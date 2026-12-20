@@ -520,7 +520,7 @@ namespace Ledger.Player
                 {
                     center.style.flexDirection=FlexDirection.Row;
                     center.style.justifyContent=Justify.Center;
-                    if(route=="markets"||route=="marketorders"||route=="trade")Art(center,"fl-"+nation,39,26).style.marginRight=7;
+                    if(route=="markets"||route=="marketorders"||route=="trade")NationBanner(center,nation,39,26).style.marginRight=7;
                     else if(route=="research")Art(center,"ui-ic-bulb",28,28).style.marginRight=6;
                     else Art(center,route=="budget"?"ui-ic-coin":route=="paths"?"ui-nav-paths":route=="workforce"?"ui-ic-worker":"ui-ic-people",28,28).style.marginRight=6;
                 }

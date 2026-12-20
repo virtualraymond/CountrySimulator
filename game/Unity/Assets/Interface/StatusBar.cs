@@ -128,17 +128,11 @@ namespace Ledger.Player
             BarEnamel(nationBox);
             var flag=BarBox(nationBox,94,89);
             flag.style.overflow=Overflow.Hidden;
-            var image=Art(flag,"fl-"+nation,94,89);
+            var image=NationBanner(flag,nation,94,89);
             if(image.image!=null)
             {
                 image.scaleMode=ScaleMode.StretchToFill;
                 image.style.width=Mathf.Max(94f,89f*image.image.width/image.image.height);
-            }
-            else
-            {
-                flag.Clear();
-                flag.style.justifyContent=Justify.Center;
-                Art(flag,"ui-ic-crown",42,42);
             }
             BarAction(flag,(string)setup.Tables["nations"][nation]["name"],()=>Navigate("state"));
             barMetrics=BarBox(nationBox,0,84,false);

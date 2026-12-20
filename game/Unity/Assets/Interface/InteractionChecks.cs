@@ -10,6 +10,40 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
+        // Exercise the real disclosure and legend on a settled report without
+        // changing orders or starting a second campaign.
+        async Task CheckOutputSelection()
+        {
+            async Task Click(VisualElement target)
+            {
+                for(int frame=0;frame<4;frame++)await Task.Yield();
+                var centre=target.worldBound.center;
+                var picked=target.panel.Pick(centre);
+                if(picked==null || (picked!=target&&!target.Contains(picked)))
+                    throw new InvalidDataException("Unreachable "+target.name);
+                using var click=ClickEvent.GetPooled(new Event {
+                    type=EventType.MouseUp,button=0,clickCount=1,mousePosition=centre
+                });
+                click.target=picked;
+                picked.SendEvent(click);
+                await Task.Yield();
+            }
+            var summary=page.Q("market-summary");
+            var output=page.Q("market-output")??throw new InvalidDataException("No settled output");
+            await Click(summary);
+            if(output.style.display.value!=DisplayStyle.None)throw new InvalidDataException("Output stayed expanded");
+            await Click(summary);
+            var entry=output.Query<VisualElement>().ToList().First(e=>e.name?.StartsWith("market-output-")==true);
+            string good=entry.name.Substring("market-output-".Length);
+            var location=page.Q<DropdownField>("market-location");
+            string place=location.value;
+            await Click(entry);
+            if(page.Q<TextField>("market-search").value!=good || location.value!=place ||
+                page.Q<Label>("market-expand-"+good)?.tooltip?.StartsWith("Collapse ")!=true)
+                throw new InvalidDataException("Output selection lost the market or good");
+            Debug.Log("Market output selected "+good+" in "+place);
+        }
+
         // Run from -ledgerLayoutCheck on a fresh Aurelith opening. Only navigation
         // and view controls are exercised. No orders, time controls or save actions.
         async Task CheckInteractions()
@@ -371,7 +405,58 @@ namespace Ledger.Player
             });
             await Sequence("technology",async ()=>{
                 await Switch("Technology","research");
-                foreach(var tab in new[]{"Transport and money","Society","Production"})await Tab(tab);
+                foreach(var tab in new[]{"Transport and money","Society","Production"})
+                {
+                    await Tab(tab);
+                    current="technology-spacing-"+tab;
+                    var tree=Body().Q<ScrollView>("technology-tree");
+                    var canvas=tree.Q("technology-canvas");
+                    var nodes=canvas.Query<Button>().ToList().Where(b=>b.name.StartsWith("technology-")).ToList();
+                    Require(nodes.Count>0,"No technologies");
+                    foreach(var card in nodes){
+                        var rect=card.layout;
+                        Require(rect.xMin>=0&&rect.xMax<=canvas.layout.width&&rect.yMin>=0&&rect.yMax<=canvas.layout.height,
+                            "Card outside canvas "+card.name);
+                        foreach(var other in nodes){
+                            if(card==other)continue;
+                            var next=other.layout;
+                            Require(Mathf.Abs(rect.center.x-next.center.x)>=rect.width+38 ||
+                                Mathf.Abs(rect.center.y-next.center.y)>=rect.height+78,"Crowded cards "+card.name+" and "+other.name);
+                        }
+                    }
+                    Require(tree.horizontalScroller.highValue<=1,"Branch does not fit horizontally");
+                    var last=nodes.OrderByDescending(b=>b.layout.y).First();
+                    tree.ScrollTo(last);
+                    await Layout();
+                    Require(tree.contentViewport.worldBound.Contains(last.worldBound.center),"Last era unreachable");
+                    tree.scrollOffset=Vector2.zero;
+                    await Layout();
+                    await Pass(current);
+                }
+                current="technology-queue";
+                var toggle=Body().Q<Button>("technology-inspector-toggle");
+                var inspector=Body().Q<ScrollView>("technology-inspector");
+                if(inspector.resolvedStyle.display==DisplayStyle.None)await Activate(toggle);
+                Require(inspector.resolvedStyle.display==DisplayStyle.Flex&&Copy().Contains("Research Queue"),"Queue missing");
+                await Activate(toggle);
+                Require(inspector.resolvedStyle.display==DisplayStyle.None,"Graph did not expand");
+                await Pass(current);
+                current="technology-search";
+                var search=Body().Q<TextField>("technology-search");
+                var graph=Body().Q("technology-canvas");
+                search.value="zz-no-tech";
+                await Layout();
+                Require(Copy().Contains("No matches in this branch."),"Missing empty search result");
+                search.value="P-49";
+                await Layout();
+                Require(Body().Q("technology-canvas")==graph,"Search replaced the tree");
+                var target=Body().Q<Button>("technology-P-49");
+                Require(Body().Q<ScrollView>("technology-tree").contentViewport.worldBound.Contains(target.worldBound.center),
+                    "Search did not reveal the final era");
+                await Activate(target);
+                Require(inspector.resolvedStyle.display==DisplayStyle.Flex&&Copy().Contains("P-49  ·  Production"),
+                    "Technology selection lost");
+                await Pass(current);
             });
             await Sequence("buildings",async ()=>{
                 await Switch("Buildings","buildings");

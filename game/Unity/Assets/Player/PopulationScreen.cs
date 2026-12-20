@@ -352,7 +352,33 @@ namespace Ledger.Player
                     standard.style.flexShrink=1;
                     living.style.paddingLeft=living.style.paddingRight=5;
                     MountPortrait(portrait);
-                    if(!(group["books"] is JObject books)){ReportCopy(card,"Income and spending: after the first week");continue;}
+                    if(!(group["books"] is JObject books))
+                    {
+                        // The census exists before the first household ledger closes.
+                        // Show measured headcounts without inventing spending shares.
+                        var note=ReportCopy(card,"Income and spending after week 1",12);
+                        note.style.height=40;note.style.color=MutedInk;
+                        var heading=ReportCopy(card,"Professions",13,true);
+                        heading.style.backgroundImage=Binding("row");
+                        heading.style.height=24;heading.style.marginBottom=2;
+                        foreach(var profession in group["profs"])
+                        {
+                            string key=(string)profession["id"];
+                            var entry=ReportLink(card,"",()=>Open("workforce","profession:"+key));
+                            entry.name="population-profession-"+key;
+                            entry.style.backgroundImage=Binding("purchase");
+                            entry.style.flexDirection=FlexDirection.Row;
+                            entry.style.height=34;entry.style.marginBottom=1;
+                            entry.style.alignItems=Align.Center;
+                            var name=ReportCopy(entry,(string)profession["name"],11,true);
+                            name.style.unityTextAlign=TextAnchor.MiddleLeft;
+                            name.style.flexGrow=1;name.style.flexBasis=0;
+                            ReportCopy(entry,ReportHeads(profession["heads"]),12,true).style.color=BarIvory;
+                            entry.tooltip=profession["name"]+" · "+ReportHeads(profession["heads"])+" people · Open Workforce";
+                        }
+                        if(!group["profs"].Any())ReportCopy(card,"Nobody",12);
+                        continue;
+                    }
                     var income=ReportLine(card,37);income.style.justifyContent=Justify.Center;
                     income.style.borderBottomColor=FineRule;income.style.borderBottomWidth=.7f;income.style.marginBottom=6;
                     Art(income,"ui-ic-coin",20,20);
@@ -373,9 +399,9 @@ namespace Ledger.Player
                         tax+=paid;
                         var row=ReportLine(taxes);
                         var t=ReportCopy(row,name,12);t.style.color=(Color)new Color32(244,164,135,255);t.style.flexGrow=1;t.style.flexShrink=1;t.style.unityTextAlign=TextAnchor.MiddleLeft;
-                        ReportCopy(row,ReportShare(paid/Math.Max(1e-9,amount)),12,true);
+                        ReportCopy(row,ReportShare(amount>0?paid/amount:double.NaN),12,true);
                     }
-                    if(tax==0)ReportCopy(taxes,"No Taxes",13).style.color=BarRed;
+                    if(tax==0)ReportCopy(taxes,"No Taxes",13).style.color=MutedInk;
                     double spend=(double)books["spend"];
                     double excess=amount>0?(amount-spend-tax)/amount:double.NaN;
                     var needs=ReportCopy(card,ReportShare(amount>0?spend/amount:double.NaN)+" Needs",13);
@@ -398,15 +424,16 @@ namespace Ledger.Player
                         Edge(purchase,new Color32(14,17,21,235),.75f,3);
                         purchase.style.borderTopWidth=.6f;purchase.style.borderTopColor=FineRule;
                         purchase.style.paddingLeft=purchase.style.paddingRight=2;
-                        Art(purchase,good?"g-"+key:"ui-ic-wagon",24,24);
+                        GoodsPicture(purchase,key,24,!good);
                         double? price=(double?)item["px"];
                         double diff=Math.Floor(((price??1)-1)*100+.5);
-                        var change=ReportCopy(purchase,!price.HasValue?"—":diff==0?"-0%":diff.ToString("+0;-0")+"%",14,true);
+                        var change=ReportCopy(purchase,!price.HasValue?"—":diff==0?"±0%":diff.ToString("+0;-0")+"%",14,true);
                         change.style.color=diff>0?(Color)new Color32(255,165,109,255):diff<0?(Color)new Color32(128,203,215,255):Paper;
                         change.style.unityTextAlign=TextAnchor.MiddleLeft;
                         change.style.flexGrow=1;
                         var share=ReportShare(amount>0?(double)item["cost"]/amount:double.NaN);
-                        ReportCopy(purchase,share,12,true).style.marginRight=3;
+                        var shareLabel=ReportCopy(purchase,share,12,true);
+                        shareLabel.style.marginRight=3;shareLabel.style.color=BarIvory;
                         string basis=!price.HasValue?"No price this week":diff==0?"At its base price":
                             Math.Abs(diff)+"% "+(diff>0?"above":"below")+" its base price where your people buy it";
                         purchase.tooltip=item["name"]+" · "+ReportMoney(item["cost"])+" a week, "+(amount>0?share+" of income":"no income")

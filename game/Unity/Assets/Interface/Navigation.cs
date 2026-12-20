@@ -205,6 +205,11 @@ namespace Ledger.Player
             }
             else if(capture.StartsWith("diplomacy-"))Render("diplomacy",await Task.Run(()=>session.Inspect("diplomacy")));
             else if(capture.StartsWith("trade-"))Render("trade",await Task.Run(()=>session.Inspect("trade")));
+            else if(capture=="markets-output")
+            {
+                Render("markets",await Task.Run(()=>session.Inspect("markets")));
+                await CheckOutputSelection();
+            }
             else if(capture=="markets-context")
             {
                 Render("markets",await Task.Run(()=>session.Inspect("markets")));

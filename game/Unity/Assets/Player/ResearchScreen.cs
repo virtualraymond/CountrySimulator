@@ -146,6 +146,17 @@ namespace Ledger.Player
             if(readOnly)trees=(JObject)r["trees"];
             JObject Info(string key)=>readOnly?(JObject)catalog[key]:tables.Find("techs",key);
             var techs = rows.Cast<JObject>().ToDictionary(x => (string)x["id"]);
+            // A hover follows adjacency lists, including cross-branch requirements.
+            var parents=new Dictionary<string,string[]>();
+            var children=new Dictionary<string,List<string>>();
+            foreach(var pair in techs){
+                var needs=pair.Value["needs"].Values<string>().ToArray();
+                parents.Add(pair.Key,needs);
+                foreach(var need in needs){
+                    if(!children.TryGetValue(need,out var links))children.Add(need,links=new List<string>());
+                    links.Add(pair.Key);
+                }
+            }
             var queue = r["queue"].Values<string>().ToList();
             var limit = (int)r["limit"];
             bool auto = (bool)r["auto"], methods = (bool)r["methods"];
@@ -160,7 +171,7 @@ namespace Ledger.Player
             string State(string key) => readOnly||!techs.ContainsKey(key)?"Not yet":(bool)techs[key]["known"]?"Known":key==(string)r["studying"]?"Studying":
                 (bool)techs[key]["open"]?"Available":"Locked";
             var banner=Box(panel,true);
-            banner.style.height=121;
+            banner.style.height=102;
             banner.style.backgroundImage=CampaignScreen.Lacquer();
             banner.style.paddingLeft=banner.style.paddingRight=10;
             CampaignScreen.ReportPainting(banner,"bn-laboratory",.34f);
@@ -195,7 +206,7 @@ namespace Ledger.Player
             var options=Box(innovation);
             options.style.width=216;
             var lanes=Box(panel,true);
-            lanes.style.height=65;
+            lanes.style.height=49;
             var legend=Box(panel,true);
             legend.style.height=22;
             foreach(var pair in new[]{("Known",Gold),("Studying",(Color)new Color32(92,181,218,255)),
@@ -219,14 +230,25 @@ namespace Ledger.Player
                 { "All technologies", "Available", "Locked", "Known" }, 0));
             filter.style.width = 204;
             Type(filters,"Search",12,Dim);
-            var search = Control(filters, new TextField());
+            var search = Control(filters, new TextField{name="technology-search"});
             search.style.width=162;
             search.style.minWidth = 125;
+            // Give the graph the full report until a technology or queue needs
+            // the inspector. Hover never moves a card under the pointer.
+            bool wide=queue.Count==0;
+            var toggle=ButtonFor(filters,"",null);
+            toggle.name="technology-inspector-toggle";
+            toggle.style.width=174;
+            toggle.style.marginLeft=10;
             var body = Row(panel);
             body.style.alignItems = Align.FlexStart;
-            var list = new ScrollView();
+            // Preserve the source graph and its clear routing channels. Spread node
+            // centres apart independently of the artwork and font sizes.
+            const float pitchY=1.78f, cardWidth=182, cardHeight=74;
+            float Top(float y)=>32+(y-38)*pitchY;
+            var list = new ScrollView(ScrollViewMode.VerticalAndHorizontal){name="technology-tree"};
             body.style.flexWrap=Wrap.NoWrap;
-            list.style.width=trees.Children<JProperty>().Max(x=>(int)x.Value["width"])+21;
+            float graphWidth=trees.Children<JProperty>().Max(x=>(int)x.Value["width"]);
             list.style.backgroundColor=(Color)new Color32(26,32,31,255);
             CampaignScreen.Edge(list,Border);
             var watermark=CampaignScreen.Art(list.contentViewport,"bg-techtree",920,530);
@@ -234,12 +256,12 @@ namespace Ledger.Player
             watermark.scaleMode=ScaleMode.ScaleAndCrop;
             watermark.style.left=watermark.style.top=0;
             watermark.style.width=watermark.style.height=Length.Percent(100);
-            watermark.style.opacity=.24f;
+            watermark.style.opacity=.38f;
             watermark.SendToBack();
             list.style.height=371;
             list.style.flexShrink=0;
             body.Add(list);
-            var detail = new ScrollView();
+            var detail = new ScrollView{name="technology-inspector"};
             detail.style.flexGrow=1;
             detail.style.flexBasis=0;
             detail.style.height=371;
@@ -259,6 +281,14 @@ namespace Ledger.Player
             panel.contentViewport.RegisterCallback<GeometryChangedEvent>(FitTree);
             body.RegisterCallback<GeometryChangedEvent>(FitTree);
             body.RegisterCallback<DetachFromPanelEvent>(_=>panel.contentViewport.UnregisterCallback<GeometryChangedEvent>(FitTree));
+            Action applyFilter=null;
+            var empty=new Label {pickingMode=PickingMode.Ignore};
+            empty.style.position=Position.Absolute;
+            empty.style.left=empty.style.top=15;
+            empty.style.color=Gold;
+            empty.style.fontSize=15;
+            list.contentViewport.Add(empty);
+
             var infoPanel=Box(detail);
             var queueRow=Box(detail);
             var automation=Box(detail);
@@ -282,7 +312,7 @@ namespace Ledger.Player
                 var line=Box(grid,true);
                 line.tooltip=$"{Name(key)} ({Info(key)["decade"]}s)";
                 line.style.width=Length.Percent(50);
-                line.style.height=30;
+                line.style.height=27;
                 Medal(line,tables,key,(string)Info(key)["branch"],23);
                 Type(line,Name(key),12,Cream).style.flexShrink=1;
                 CampaignScreen.Art(line,"ui-ic-check",12,12);
@@ -314,6 +344,7 @@ namespace Ledger.Player
                 if (!techs.ContainsKey(id)) return;
                 detail.scrollOffset=Vector2.zero;
                 inspecting=true;
+                wide=false;
                 root.userData=id;
                 selected = id;
                 lane=(string)Info(id)["branch"];
@@ -516,14 +547,14 @@ namespace Ledger.Player
                     });
                     button.name="branch-"+tab.Item1;
                     var bs=button.style;
-                    bs.flexGrow=1;bs.flexBasis=0;bs.height=55;
+                    bs.flexGrow=1;bs.flexBasis=0;bs.height=44;
                     bs.flexDirection=FlexDirection.Row;
                     bs.alignItems=Align.Center;
                     if(tab.Item1==lane){
                         bs.backgroundImage=CampaignScreen.Lacquer(true);
                         CampaignScreen.Edge(button,Gold,1,4);
                     }
-                    Medal(button,tables,null,tab.Item1,40);
+                    Medal(button,tables,null,tab.Item1,33);
                     var caption=Box(button);
                     caption.style.flexGrow=1;caption.style.flexBasis=0;
                     Type(caption,tab.Item2,16,Cream,true);
@@ -531,12 +562,18 @@ namespace Ledger.Player
                     Track(caption,knownCount/(double)branch["nodes"].Count(),tab.Item1=="P"?new Color32(218,157,92,255):
                         tab.Item1=="T"?new Color32(186,146,218,255):new Color32(118,197,230,255));
                 }
+                float pitchX=wide?1.55f:1.22f;
+                list.style.width=wide?Length.Percent(100):new Length(Mathf.Ceil(graphWidth*pitchX)+21);
+                list.style.maxWidth=Length.Percent(wide?100:79);
+                detail.style.display=wide?DisplayStyle.None:DisplayStyle.Flex;
+                toggle.text=wide?$"Research queue   {queue.Count}/{limit}":"Expand tree";
+                toggle.tooltip=wide?"Show research details, queue and automation":"Use the full width for the technology tree";
                 var offset=list.scrollOffset;
                 list.Clear();
                 var tree=trees[lane];
-                var canvas=new VisualElement();
-                canvas.style.width=(int)tree["width"];
-                canvas.style.height=(int)tree["height"];
+                var canvas=new VisualElement{name="technology-canvas"};
+                canvas.style.width=(int)tree["width"]*pitchX;
+                canvas.style.height=Top((int)tree["height"]-72)+cardHeight;
                 canvas.style.flexShrink=0;
                 list.Add(canvas);
                 var eraLabels=new List<VisualElement>();
@@ -546,15 +583,15 @@ namespace Ledger.Player
                     var shade=Box(canvas);
                     shade.style.position=Position.Absolute;
                     shade.style.left=shade.style.right=0;
-                    shade.style.top=(float)era["y"];
-                    shade.style.height=(float)era["h"];
+                    shade.style.top=Top((float)era["y"]+30)-32;
+                    shade.style.height=(float)era["h"]*pitchY;
                     shade.style.backgroundColor=stripe++%2==0?new Color(.42f,.47f,.46f,.07f):new Color(0,0,0,.075f);
                     shade.pickingMode=PickingMode.Ignore;
                     int year=(int)era["decade"];
                     string span=stripe<tree["eras"].Count()?$"{year}–{((int)tree["eras"][stripe]["decade"]-1)%100:00}":year+" onward";
                     var label=Text(canvas,$"Era {Info((string)tree["nodes"].First(n=>(int)n["decade"]==year)["id"])["tier"]}   {span}",12,true);
                     label.style.position=Position.Absolute;
-                    label.style.top=(int)era["y"];
+                    label.style.top=shade.style.top;
                     eraLabels.Add(label);
                     label.style.width=134;
                     label.style.paddingLeft=8;
@@ -569,90 +606,108 @@ namespace Ledger.Player
                 edges.StretchToParentSize();
                 canvas.Add(edges);
                 foreach(var eraLabel in eraLabels)eraLabel.BringToFront();
-                var cards=new Dictionary<string,(Button card,bool match)>();
+                var cards=new List<(string id,Button card,int state,string keywords,float y)>();
+                var matches=new HashSet<string>();
                 var chain=new HashSet<string>();
+                var traced=new HashSet<string>();
+                void Trace(string id,bool up)
+                {
+                    if(!traced.Add(id))return;
+                    chain.Add(id);
+                    if(up){
+                        if(parents.TryGetValue(id,out var required))
+                            foreach(var parent in required)Trace(parent,true);
+                    }else if(children.TryGetValue(id,out var next)){
+                        foreach(var child in next)Trace(child,false);
+                    }
+                }
                 void Highlight(string key)
                 {
+                    bool preview=key!=null;
+                    if(!preview&&inspecting)key=selected;
                     chain.Clear();
                     if(key!=null){
-                        void Trace(string id,bool parents,HashSet<string> visited){
-                            if(!visited.Add(id)||!techs.ContainsKey(id))return;
-                            chain.Add(id);
-                            var links=parents?techs[id]["needs"].Values<string>():
-                                techs.Where(t=>t.Value["needs"].Values<string>().Contains(id)).Select(t=>t.Key);
-                            foreach(var link in links)Trace(link,parents,visited);
-                        }
-                        Trace(key,true,new HashSet<string>());
-                        Trace(key,false,new HashSet<string>());
+                        traced.Clear();Trace(key,true);
+                        traced.Clear();Trace(key,false);
                     }
-                    foreach(var pair in cards)
-                        pair.Value.card.style.opacity=!pair.Value.match ? .22f:key==null||chain.Contains(pair.Key)?1f:.38f;
+                    foreach(var entry in cards)
+                        entry.card.style.opacity=!matches.Contains(entry.id) ? .22f:
+                            key==null||chain.Contains(entry.id) ? 1f : preview ? .38f : .72f;
                     edges.MarkDirtyRepaint();
+                }
+                // Two and four point paths join adjacent rows. Longer paths use
+                // the layout's free vertical lane between intervening cards.
+                var paths=new List<(string from,string to,Vector2 start,Vector2 end,float laneX,bool known)>();
+                foreach(var edge in tree["edges"]){
+                    string from=(string)edge["from"],to=(string)edge["to"];
+                    var path=(JArray)edge["points"];
+                    var first=path[0];
+                    var last=path[path.Count-1];
+                    var start=new Vector2((float)first[0]*pitchX,Top((float)first[1]-72)+cardHeight);
+                    var end=new Vector2((float)last[0]*pitchX,Top((float)last[1]));
+                    float channel=path.Count>4?(float)path[2][0]*pitchX:-1;
+                    paths.Add((from,to,start,end,channel,(bool)techs[from]["known"]));
                 }
                 edges.generateVisualContent+=ctx=>{
                     var pen=ctx.painter2D;
-                    foreach(var edge in tree["edges"])
+                    foreach(var path in paths)
                     {
-                        string from=(string)edge["from"],to=(string)edge["to"];
-                        bool hot=chain.Count>0?chain.Contains(from)&&chain.Contains(to):inspecting&&(from==selected||to==selected);
-                        pen.strokeColor=hot?Cream:(bool)techs[from]["known"]?Gold:Border;
-                        pen.lineWidth=hot?2:1;
-                        var path=edge["points"].Select(pt=>new Vector2((float)pt[0],(float)pt[1])).ToArray();
-                        pen.BeginPath();pen.MoveTo(path[0]);
-                        for(int j=1;j<path.Length-1;j++){
-                            Vector2 point=path[j],incoming=path[j-1]-point,outgoing=path[j+1]-point;
-                            float radius=Mathf.Min(10,.47f*Mathf.Min(incoming.magnitude,outgoing.magnitude));
-                            pen.LineTo(point+incoming.normalized*radius);
-                            pen.QuadraticCurveTo(point,point+outgoing.normalized*radius);
+                        bool hot=chain.Count>0?chain.Contains(path.from)&&chain.Contains(path.to):
+                            inspecting&&(path.from==selected||path.to==selected);
+                        var ink=hot?Cream:path.known?Gold:Dim;
+                        ink.a=hot?1:chain.Count>0?.13f:path.known?.8f:.42f;
+                        pen.strokeColor=ink;
+                        pen.lineWidth=hot?2.2f:1.25f;
+                        Vector2 start=path.start,end=path.end;
+                        pen.BeginPath();pen.MoveTo(start);
+                        if(path.laneX<0){
+                            var bend=Vector2.up*((end.y-start.y)*.6f);
+                            pen.BezierCurveTo(start+bend,end-bend,end);
+                        }else{
+                            var a=new Vector2(path.laneX,start.y+76);
+                            var b=new Vector2(path.laneX,end.y-76);
+                            var bend=Vector2.up*44;
+                            pen.BezierCurveTo(start+bend,a-bend,a);
+                            pen.LineTo(b);
+                            pen.BezierCurveTo(b+bend,end-bend,end);
                         }
-                        pen.LineTo(path.Last());
-                        var end=path.Last();
-                        pen.LineTo(end+new Vector2(-3,-5));pen.MoveTo(end);pen.LineTo(end+new Vector2(3,-5));pen.Stroke();
+                        pen.Stroke();
                     }
                 };
-                int count=0;
-                float? target=null;
                 foreach(var node in tree["nodes"])
                 {
                     string id=(string)node["id"];
                     var tech=techs[id];
                     var info=Info(id);
                     bool known=(bool)tech["known"],open=(bool)tech["open"];
-                    bool match=(filter.index==0||filter.index==(known?3:open?1:2)) &&
-                        (id+" "+Name(id)+" "+info["unlocks"]).IndexOf(search.value??"",StringComparison.OrdinalIgnoreCase)>=0;
                     var card=ButtonFor(canvas,"",()=>Select(id));
                     card.name="technology-"+id;
                     CampaignScreen.ContextLink(card,"research",id);
-                    cards[id]=(card,match);
+                    cards.Add((id,card,known?3:open?1:2,id+" "+Name(id)+" "+info["unlocks"],Top((float)node["y"])));
                     var s=card.style;
                     s.position=Position.Absolute;
-                    s.left=(float)node["x"]; s.top=(float)node["y"];
-                    s.width=(float)node["w"];s.height=(float)node["h"];
+                    s.left=((float)node["x"]+(float)node["w"]*.5f)*pitchX-cardWidth*.5f;
+                    s.top=Top((float)node["y"]);
+                    s.width=cardWidth;s.height=cardHeight;
                     s.marginLeft=s.marginTop=0;
                     s.paddingLeft=s.paddingRight=3;
                     s.paddingTop=s.paddingBottom=0;
                     s.flexDirection=FlexDirection.Row;
                     s.alignItems=Align.Center;
-                    s.opacity=match?1:.22f;
                     bool queued=queue.Contains(id);
                     bool lit=inspecting&&selected==id;
                     if(known)s.backgroundImage=CampaignScreen.Lacquer(true);
-                    Color tint=known?new Color(1.08f,.98f,.84f):!open?new Color(.40f,.42f,.46f):new Color(.76f,.80f,1);
+                    Color tint=known?new Color(1.15f,.97f,.81f):!open?new Color(.40f,.42f,.46f):new Color(.68f,.74f,1.12f);
                     if(id==studying)tint=new Color(.69f,1.15f,1.31f);
                     s.unityBackgroundImageTintColor=tint;
                     card.RegisterCallback<PointerLeaveEvent>(_=>s.unityBackgroundImageTintColor=tint);
                     CampaignScreen.Edge(card,lit?Cream:queued?Jade:known||open?Border:Ink,lit?2:1,4);
                     s.borderTopLeftRadius=s.borderBottomLeftRadius=25;
                     s.overflow=Overflow.Visible;
-                    if(match)
-                    {
-                        count++;
-                        if((focus&&selected==id)||(!focus&&count==1&&(!string.IsNullOrEmpty(search.value)||filter.index>0)))target=(float)node["y"];
-                    }
-                    Medal(card,tables,id,lane,39);
+                    Medal(card,tables,id,lane,46);
                     var words=new VisualElement{pickingMode=PickingMode.Ignore};
                     words.style.flexBasis=0;words.style.flexGrow=1;card.Add(words);
-                    var title=Type(words,Name(id),Name(id).Length>24?10:11,Cream,true);
+                    var title=Type(words,Name(id),Name(id).Length>24?11:12,Cream,true);
                     title.style.unityTextAlign=TextAnchor.MiddleLeft;
                     title.style.marginBottom=1;
                     string state=State(id)+(queued?$" · Queue #{queue.IndexOf(id)+1}":"");
@@ -716,20 +771,32 @@ namespace Ledger.Player
                     }
                     string needs=string.Join(", ",tech["needs"].Values<string>().Select(k=>
                         $"{Name(k)} ({Branch((string)Info(k)?["branch"])}, {State(k)})"));
-                    string rivalsText=string.Join(", ",tech["rivals"].Values<string>().Select(key=>(string)tables.Find("nations",key)?["name"]??key));
+                    // The full list remains in the scrollable inspector. On Earth it
+                    // can otherwise push even the cost and title off the screen.
+                    var knowers=(JArray)tech["rivals"];
                     var lines=new List<string>{$"{info["decade"]}s · {info["strand"]} · Era {info["tier"]}",state};
                     if((bool?)tech["ahead"]==true)lines.Add("Ahead of its time");
                     if(needs.Length>0)lines.Add("Needs "+needs);
-                    foreach(var item in tech["items"])lines.Add((string)item["title"]);
-                    if(unlocks==0)foreach(var child in techs.Where(t=>t.Value["needs"].Values<string>().Contains(id)))
-                        lines.Add("Leads to "+Name(child.Key));
-                    if(rivalsText.Length>0)lines.Add("Known by "+rivalsText);
+                    var effects=(JArray)tech["items"];
+                    foreach(var item in effects.Take(4))lines.Add((string)item["title"]);
+                    if(effects.Count>4)lines.Add($"+{effects.Count-4} more in details");
+                    if(unlocks==0&&children.TryGetValue(id,out var successors)){
+                        foreach(var child in successors.Take(4))lines.Add("Leads to "+Name(child));
+                        if(successors.Count>4)lines.Add($"+{successors.Count-4} more in details");
+                    }
+                    if(knowers.Count>0){
+                        string names=string.Join(", ",knowers.Values<string>().Take(3)
+                            .Select(key=>(string)tables.Find("nations",key)?["name"]??key));
+                        lines.Add("Known by "+names+(knowers.Count>3?$" and {knowers.Count-3} more":""));
+                    }
                     if(!string.IsNullOrEmpty((string)info["anchor"]))lines.Add((string)info["anchor"]);
                     lines.Add(readOnly?"Click to review its unlocks.":"Click for its cost and the queue.");
-                    card.tooltip=Name(id)+"\n"+string.Join("\n",lines);
+                    card.AddToClassList("technology-hint");
+                    string costLine=!readOnly&&!known?$" · {(double)tech["cost"]:N0} Innovation":"";
+                    card.tooltip=Name(id)+"\n"+state+costLine+"\n"+string.Join("\n",lines.Where(line=>line!=state));
                     void Preview(bool visible){
                         Highlight(visible?id:null);
-                        if(inspecting)return;
+                        if(inspecting||wide)return;
                         if(!visible){DrawDetail();return;}
                         infoPanel.Clear();
                         var heading=Box(infoPanel,true);
@@ -745,15 +812,37 @@ namespace Ledger.Player
                     card.RegisterCallback<FocusInEvent>(_=>Preview(true));
                     card.RegisterCallback<FocusOutEvent>(_=>Preview(false));
                 }
-                if(count==0){
-                    canvas.Clear();
-                    Text(canvas,"No matches in this branch.",15,true).style.marginLeft=15;
-                    canvas.style.height=40;
+                // Retain the canvas even for zero matches. Replacing it with a
+                // short message collapses the scroll range before the next search.
+                void FilterCards(bool initial)
+                {
+                    matches.Clear();
+                    string query=(search.value??"").Trim();
+                    bool searching=query.Length!=0||filter.index>0;
+                    float top=float.PositiveInfinity;
+                    foreach(var entry in cards){
+                        if(filter.index!=0&&filter.index!=entry.state)continue;
+                        if(query.Length!=0&&entry.keywords.IndexOf(query,StringComparison.OrdinalIgnoreCase)<0)continue;
+                        matches.Add(entry.id);
+                        if(focus ? selected==entry.id : searching&&entry.y<top)top=entry.y;
+                    }
+                    bool none=matches.Count==0;
+                    empty.text=none?"No matches in this branch.":"";
+                    canvas.style.visibility=none?Visibility.Hidden:Visibility.Visible;
+                    Highlight(null);
+                    var wanted=float.IsFinite(top)?new Vector2(0,Math.Max(0,top-90)):initial?offset:Vector2.zero;
+                    list.scrollOffset=wanted;
+                    if(initial&&float.IsFinite(top)){
+                        void Reveal(GeometryChangedEvent evt){
+                            canvas.UnregisterCallback<GeometryChangedEvent>(Reveal);
+                            canvas.schedule.Execute(()=>list.scrollOffset=wanted);
+                        }
+                        canvas.RegisterCallback<GeometryChangedEvent>(Reveal);
+                    }
                 }
+                applyFilter=()=>FilterCards(false);
+                FilterCards(true);
                 focus=false;
-                var wanted=target.HasValue?new Vector2(0,Math.Max(0,target.Value-90)):offset;
-                list.scrollOffset=wanted;
-                if(target.HasValue)canvas.schedule.Execute(()=>list.scrollOffset=wanted);
                 DrawDetail();
                 CampaignScreen.Decorate(body);
             }
@@ -763,9 +852,13 @@ namespace Ledger.Player
                 list.scrollOffset = Vector2.zero;
                 Refresh();
             }
-            search.RegisterValueChangedCallback(_ => ResetList());
+            toggle.clicked+=()=>{
+                wide=!wide;
+                Refresh();
+            };
+            search.RegisterValueChangedCallback(_ => applyFilter?.Invoke());
 
-            filter.RegisterValueChangedCallback(_ => ResetList());
+            filter.RegisterValueChangedCallback(_ => applyFilter?.Invoke());
             var requested=(string)view["selectedState"];
             if(requested!=null&&techs.ContainsKey(requested))Select(requested);
             else Refresh();
@@ -779,6 +872,7 @@ namespace Ledger.Player
                     button.SendEvent(ev);
                 }
                 if(route=="research-empty"){search.value="No matches";return;}
+                if(route=="research-queue"){if(wide)Submit(toggle);return;}
                 if(route=="research-transport"||route=="research-society"){
                     Submit(lanes.Q<Button>(route=="research-transport"?"branch-T":"branch-S"));
                     return;
@@ -797,7 +891,7 @@ namespace Ledger.Player
                 string branch=(string)Info(target)["branch"];
                 if(lane!=branch)Submit(lanes.Q<Button>("branch-"+branch));
                 var card=list.Q<Button>("technology-"+target);
-                if(route=="research-hover")card.Focus();
+                if(route=="research-hover")card.schedule.Execute(card.Focus);
                 else {
                     Submit(card);
                     if(route=="research-licence"){

@@ -476,6 +476,18 @@ namespace Ledger.Player
                 }
                 bool direct=Environment.GetEnvironmentVariable("LEDGER_UI_DIRECT")=="1" &&
                     !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LEDGER_UI_CAPTURE"));
+                bool weekOne=direct && Environment.GetEnvironmentVariable("LEDGER_UI_WEEK_ONE")=="1";
+                if(weekOne)
+                {
+                    if(next.Clock.Next.Index!=0)throw new InvalidOperationException("Week-one review requires a fresh campaign.");
+                    activeStep=Task.Run(()=>next.Advance(true));
+                    await activeStep;
+                    if(this==null || next!=session)return;
+                    ReceiveAlerts(false);
+                    Desk();
+                    await Task.Yield();
+                    Debug.Log($"Settled UI review · {setup.Map} · {nation} · week {next.Clock.Next.Week} · day {next.Clock.Next.Index}");
+                }
                 if(!direct)
                 {
                     foreach (string panel in new[] { "markets", "budget", "buildings", "laws", "research", "construction", "events", "trade", "population", "verdict", "alerts", "history", "diplomacy", "debt", "workforce" })
@@ -498,6 +510,14 @@ namespace Ledger.Player
                 }
                 if(Environment.GetEnvironmentVariable("LEDGER_UI_INTERACTIONS")=="1")
                     await CheckInteractions();
+                if(weekOne)
+                {
+                    if(next.Clock.Next.Week!=1 || next.Clock.Next.Index!=7)
+                        throw new InvalidOperationException("Expected exactly one settled week.");
+                    Debug.Log("All report captures completed at day seven");
+                    Application.Quit(0);
+                    return;
+                }
                 if (Environment.GetEnvironmentVariable("LEDGER_UI_STATIC")=="1")
                 {
                     Debug.Log("Desktop static interface checked");

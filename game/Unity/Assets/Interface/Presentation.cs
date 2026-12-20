@@ -65,6 +65,62 @@ namespace Ledger.Player
             return textures[cacheKey]=tex;
         }
 
+        // One cached illustration for the US opening standard. It is an identity
+        // mark, independent of the simulation's later state boundaries.
+        static Texture2D OpeningStarsAndStripes()
+        {
+            const string key="opening-standard-usa";
+            if(textures.TryGetValue(key,out var stored))return stored;
+            const int width=390,height=260;
+            var pixels=new Color32[width*height];
+            Color red=new Color32(173,53,54,255),ivory=new Color32(247,235,208,255);
+            Color blue=new Color32(40,59,98,255);
+            var light=new float[width];
+            var wave=new float[width];
+            for(int x=0;x<width;x++){
+                float phase=x*.049f+.45f*Mathf.Sin(x*.022f);
+                light[x]=.87f+.13f*Mathf.Sin(phase)+.055f*Mathf.Sin(phase*2+.4f);
+                wave[x]=4*Mathf.Cos(phase)+2*Mathf.Sin(.019f*x);
+            }
+            // A six-by-four field. Cache the small star mask once for all 24 stars.
+            var stars=new bool[30*35];
+            for(int j=0;j<35;j++)
+            for(int i=0;i<30;i++){
+                float dx=i-14.5f,dy=j-17;
+                float angle=Mathf.Repeat(Mathf.Atan2(dx,-dy),Mathf.PI*.4f);
+                float radius=10*Mathf.Cos(Mathf.PI*.4f)/Mathf.Cos(Mathf.Min(angle,Mathf.PI*.4f-angle)-Mathf.PI*.4f);
+                stars[j*30+i]=dx*dx+dy*dy<=radius*radius;
+            }
+            for(int y=0;y<height;y++)
+            for(int x=0;x<width;x++){
+                int v=Mathf.Clamp(y+Mathf.RoundToInt(wave[x]),0,height-1);
+                var dye=x<180&&v<140?(stars[(v%35)*30+x%30]?ivory:blue):v/20%2==0?red:ivory;
+                float grain=light[x]+((x+y)%2==0?.026f:-.026f);
+                pixels[(height-1-y)*width+x]=new Color(dye.r*grain,dye.g*grain,dye.b*grain,1);
+            }
+            var cloth=new Texture2D(width,height,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp};
+            cloth.SetPixels32(pixels);
+            cloth.Apply(true,true);
+            return textures[key]=cloth;
+        }
+
+        Image NationBanner(VisualElement parent,string id,int width,int height)
+        {
+            var flag=Art(parent,"fl-"+id,width,height);
+            if(flag.image==null&&id=="usa")flag.image=OpeningStarsAndStripes();
+            if(flag.image!=null)return flag;
+            // A national monogram distinguishes countries without painted artwork.
+            // Do not assign invented historical colours or arms.
+            string initials=(id??"").ToUpperInvariant();
+            flag.style.backgroundImage=Lacquer(true);
+            Edge(flag,Brass,1,2);
+            flag.style.justifyContent=Justify.Center;
+            var mark=BarText(flag,initials,Math.Max(8,Math.Min(height/2,width/Math.Max(2,initials.Length))),BarIvory);
+            mark.style.unityTextAlign=TextAnchor.MiddleCenter;
+            mark.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
+            return flag;
+        }
+
         internal static Image Art(VisualElement parent,string key,int width,int height,bool gilded=false)
         {
             var img=new Image{image=Painting(key,width>42,gilded),scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};

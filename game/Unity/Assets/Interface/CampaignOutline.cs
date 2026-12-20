@@ -165,7 +165,7 @@ namespace Ledger.Player
                 market.style.backgroundImage=Lacquer();market.style.flexShrink=0;
                 outline.Add(market);
                 var name=Band(market,25);
-                Art(name,"fl-"+nation,27,18);
+                NationBanner(name,nation,27,18);
                 var title=(string)setup.Tables["nations"][nation]["name"]+" Market";
                 OutlineName(name,title,true);
                 BarAction(name,title,()=>Go("markets"));
