@@ -20,7 +20,10 @@ export function* investmentDays(ctx) {
     if(w.ai?.autoBuild?.[player]) fillGovernment(ctx,player);
     yield* updatePipeline(ctx);
     if(date.monthEnd && date.month===11) compactSites(ctx);
-  } else if(date.monthEnd) yield {phase:'day',label:'investment'};
+  } else if(date.monthEnd) {
+    yield {phase:'day',label:'early investment'};
+    yield {phase:'day',label:'investment'};
+  }
   runProgress(ctx);
   if (!date.monthEnd && w.research)
     applyInnovation(ctx,yield {phase:'innovation',packet:innovationInputs(ctx)});

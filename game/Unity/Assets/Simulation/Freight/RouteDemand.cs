@@ -12,6 +12,35 @@ namespace Ledger.Simulation
         const double Minimum=RouteCosts.MinimumMargin;
         const double Standard=1+Minimum;
 
+        // Price-independent incoming stock, completed on the first day of
+        // month-end freight. Waiting stock remains separate from lot totals
+        // until the final addition to preserve browser rounding.
+        public static JObject Shipments(JObject packet)
+        {
+            int cells=(int)packet["cells"];
+            var pipe=new double[cells];
+            using var source=new MemoryStream(Convert.FromBase64String((string)packet["data"]),false);
+            using var input=new BinaryReader(source);
+            var quantities=new double[(int)packet["keys"]];
+            int lots=(int)packet["lots"];
+            for (int i=0;i<lots;i++) quantities[input.ReadInt32()]+=input.ReadDouble();
+            while (source.Position<source.Length)
+            {
+                int cell=input.ReadInt32(), key=input.ReadInt32();
+                double transit=key<0 ? 0 : quantities[key];
+                pipe[cell]=pipe[cell]+transit+input.ReadDouble();
+            }
+            using var bytes=new MemoryStream();
+            using var output=new BinaryWriter(bytes);
+            for (int i=0;i<cells;i++) if (pipe[i]!=0)
+            {
+                output.Write(i);
+                output.Write(pipe[i]);
+            }
+            return new JObject { ["cells"]=cells,
+                ["data"]=Convert.ToBase64String(bytes.GetBuffer(),0,(int)bytes.Length) };
+        }
+
         static double PlanBid(BinaryReader input,double growth)
         {
             if (!input.ReadBoolean()) return 0;
@@ -26,7 +55,7 @@ namespace Ledger.Simulation
         public static JObject Plan(JObject packet, GameTables tables)
         {
             int count=(int)packet["count"], goods=(int)packet["G"];
-            int cells=goods*(int)packet["S"], offset=(int)packet["offset"];
+            int offset=(int)packet["offset"];
             double gold=(double)packet["gold"], initial=(double)packet["startGold"];
             double growth=initial>0 && gold>0 ? gold/initial : 1;
             using var source=new MemoryStream(Convert.FromBase64String((string)packet["data"]),false);
@@ -37,13 +66,8 @@ namespace Ledger.Simulation
             source.Position=0;
             var par=new double[(int)packet["N"]];
             for (int n=0;n<par.Length;n++) par[n]=input.ReadDouble();
-            var quantities=new double[(int)packet["keys"]];
-            int lots=(int)packet["lots"];
-            for (int i=0;i<lots;i++) quantities[input.ReadInt32()]+=input.ReadDouble();
-
             var guarantees=(JArray)packet["guarantees"];
             var permitted=new Dictionary<int,int>();
-            var pipe=new double[cells];
             var rates=new double[count];
             var goodOf=new int[count];
             var order=new List<int>(count);
@@ -57,8 +81,6 @@ namespace Ledger.Simulation
                 double flow=(flags&4)!=0 ? input.ReadDouble() : 0;
                 double shipped=(flags&8)!=0 ? input.ReadDouble() : flow;
                 double prior=(flags&16)!=0 ? input.ReadDouble() : flow;
-                double waiting=(flags&32)!=0 ? input.ReadDouble() : 0;
-                double transit=(flags&64)!=0 ? quantities[input.ReadInt32()] : 0;
                 double arrived=(flags&128)!=0 ? input.ReadDouble() : flow;
                 double avg52=(flags&256)!=0 ? input.ReadDouble() : flow;
                 double tariff=(flags&512)!=0 ? input.ReadDouble() : 0;
@@ -75,18 +97,14 @@ namespace Ledger.Simulation
                 double conv=src==dst ? Standard : Tariffs.FxRate(par,src,dst)*
                     ((1+tariff-importSubsidy)/(1-Tariffs.ExchangeFee)+Minimum-subsidy+exportTariff);
                 int guaranteed=-1;
-                if (cell>=0)
+                if (cell>=0 && guarantees.Count>0)
                 {
-                    pipe[cell]=pipe[cell]+transit+waiting;
-                    if (guarantees.Count>0)
+                    if (!permitted.TryGetValue(cell,out int owner))
                     {
-                        if (!permitted.TryGetValue(cell,out int owner))
-                        {
-                            owner=Tariffs.GuaranteeOf(tables,guarantees,cell/goods,cell%goods);
-                            permitted.Add(cell,owner);
-                        }
-                        if (owner==src) guaranteed=owner;
+                        owner=Tariffs.GuaranteeOf(tables,guarantees,cell/goods,cell%goods);
+                        permitted.Add(cell,owner);
                     }
+                    if (owner==src) guaranteed=owner;
                 }
                 bool plan=kept && !blocked && guaranteed<0;
                 if (plan)
@@ -111,12 +129,7 @@ namespace Ledger.Simulation
                 return diff>0 ? 1 : diff<0 ? -1 : a.CompareTo(b);
             });
             foreach (int k in order) output.Write(k);
-            for (int i=0;i<cells;i++) if (pipe[i]!=0)
-            {
-                output.Write(i);
-                output.Write(pipe[i]);
-            }
-            return new JObject { ["cells"]=cells, ["standard"]=Standard,
+            return new JObject { ["standard"]=Standard,
                 ["data"]=Convert.ToBase64String(bytes.GetBuffer(),0,(int)bytes.Length) };
         }
     }

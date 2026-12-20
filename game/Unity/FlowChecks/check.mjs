@@ -18,7 +18,7 @@ const opening=decodeValue(JSON.parse(gunzipSync(readFileSync(join(dir,'aurelith.
 // No search, stage, simulated week, or source checkout mutation is involved.
 const base=new URL('../../core/trade/',import.meta.url);
 const browser=readFileSync(new URL('traders.js',base),'utf8');
-const first=browser.indexOf('  const targets = planJointly(');
+const first=browser.indexOf("  if (!ctx.date?.monthEnd) yield 'needs';");
 const last=browser.indexOf('  const changed = legs.allocateCapacity',first);
 ok(first>0 && last>first);
 const code=browser.replace(/from '([^']+)'/g,(_,file)=>"from '"+new URL(file,base).href+"'")+
@@ -78,7 +78,11 @@ for (const count of [0,1,32,100,1000,2500]) {
   const monthEnd=count%3===1;
   expected.date={monthEnd};
   const planner=reference(expected,expected.world.trade.routes,...args);
-  if(!monthEnd) deepStrictEqual(planner.next(),{value:'plans',done:false});
+  if(!monthEnd) {
+    const prior=structuredClone(expected.world.trade.routes);
+    deepStrictEqual(planner.next(),{value:'needs',done:false});
+    deepStrictEqual(expected.world.trade.routes,prior);
+  }
   deepStrictEqual(planner.next(),{value:undefined,done:true});
   fixtures.push({actual,expected,packet:{...packet,checks}});
 }

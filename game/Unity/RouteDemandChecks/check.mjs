@@ -7,7 +7,7 @@ import {pathToFileURL} from 'node:url';
 import {loadTables} from '../../data/load.js';
 import {decodeValue} from '../../saves/codec.js';
 import {createRng} from '../../core/rng.js';
-import {routeDemandInputs,applyRouteDemand} from '../Tools/views/route-demand.mjs';
+import {shipmentInputs,applyShipments,routeDemandInputs,applyRouteDemand} from '../Tools/views/route-demand.mjs';
 
 const dir=resolve(process.argv[2] ?? join(import.meta.dirname,'../Assets/StreamingAssets/Ledger'));
 const {tables}=await loadTables(['tables','aurelith'].map(s=>pathToFileURL(resolve(import.meta.dirname,'../../data',s))));
@@ -55,24 +55,30 @@ for (const count of [0,1,4,28,173,3000]) {
   }
   lots.push({route:'inactive',dst:1,qty:15},{route:'external',dst:-1,qty:7});
   const expectedRoutes=structuredClone(routes);
-  // The month-end quote boundary precedes the rate sort and its return value.
+  // At the shipment boundary, pricing and weekly averages are still untouched.
   const monthEnd=count%2===0;
   const planner=reference({date:{monthEnd}},world,tables,expectedRoutes,{shelf:new Float64Array(S*G)},mayGuarantee);
-  if(monthEnd) deepStrictEqual(planner.next(),{value:'quotes',done:false});
+  if(monthEnd) {
+    deepStrictEqual(planner.next(),{value:'shipments',done:false});
+    deepStrictEqual(expectedRoutes,routes);
+  }
   const {done,value:expected}=planner.next();
   ok(done);
   if(mayGuarantee){ok(expectedRoutes[0].guaranteed===0);ok(expectedRoutes[1].guaranteed===-1);}
+  const shipments=shipmentInputs({world},routes);
   const packet=routeDemandInputs({world},routes,mayGuarantee);
-  fixtures.push({packet,expected,expectedRoutes,routes});
+  fixtures.push({shipments,packet,expected,expectedRoutes,routes});
 }
 const opts={cwd:import.meta.dirname,encoding:'utf8'};
 execFileSync('dotnet',['build','-c','Release','--nologo'],{...opts,stdio:'inherit'});
-const input=fixtures.map(f=>JSON.stringify(f.packet)).join('\n')+'\n';
+const input=fixtures.flatMap(f=>[f.shipments,f.packet].map(v=>JSON.stringify(v))).join('\n')+'\n';
 const lines=execFileSync('dotnet',['bin/Release/net8.0/RouteDemandChecks.dll',dir],{...opts,input,maxBuffer:16*1024*1024}).trim().split(/\r?\n/);
 for(const [i,{packet,routes,expected,expectedRoutes}] of fixtures.entries()){
-  const result=JSON.parse(lines[i]);
-  const actual=applyRouteDemand(routes,result);
+  const stock=JSON.parse(lines[2*i]),result=JSON.parse(lines[2*i+1]);
+  const pipe=applyShipments(stock);
+  deepStrictEqual(pipe,expected.pipe,'incoming shipments '+packet.count);
+  const actual={pipe,...applyRouteDemand(routes,result)};
   for(const [k,r] of routes.entries())deepStrictEqual(r,expectedRoutes[k],'route '+k+' of '+packet.count);
   deepStrictEqual(actual,expected,'booking arrays '+packet.count);
-  console.log(packet.count,'routes matched',packet.data.length,'bytes in',result.data.length,'out');
+  console.log(packet.count,'routes matched',packet.data.length+fixtures[i].shipments.data.length,'bytes in',result.data.length+stock.data.length,'out');
 }

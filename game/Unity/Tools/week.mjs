@@ -5,6 +5,9 @@ import { householdMix } from './views/household-mix.mjs';
 import { labourRecordInputs, applyLabourRecords } from './views/labour-records.mjs';
 import { weeklyPop } from './views/weekly-pop.mjs';
 import { servantInputs, applyServants } from './views/servants.mjs';
+import { prepareInvestment } from './core/finance/investment.js';
+import { movementStates } from './core/politics/movements.js';
+import { researchSources } from './core/research/research.js';
 import { investmentDays } from './views/investment.mjs';
 import { population } from './views/population.mjs';
 import { finance } from './views/finance.mjs';
@@ -179,14 +182,20 @@ export function* settle({ctx,reasons,ledger,relay,late,sim},runs,stages,producti
   }
   yield {phase:'day',label:'freight'};
   yield* clearMarkets(ctx,order);
-  if (!date.monthEnd) yield {phase:'day',label:'clearing'};
+  if (!date.monthEnd) {
+    prepareInvestment(world,tables,date.weekOfMonth);
+    if(date.weekOfMonth===2) {
+      if(world.politics) movementStates(world);
+      if(world.research) researchSources(world,tables);
+    }
+    yield {phase:'day',label:'clearing'};
+  }
   applyHouseholdOutcome(ctx,yield {phase:'householdOutcome',packet:householdOutcomeInputs(ctx,true)});
   yield* householdMix(ctx);
   applyLabourRecords(ctx,yield {phase:'labourRecords',packet:labourRecordInputs(ctx)});
   yield* weeklyPop(ctx);
   applyServants(ctx,yield {phase:'servants',packet:servantInputs(ctx)});
   yield* finance(ctx);
-  if (date.monthEnd) yield {phase:'day',label:'finance'};
   yield* investmentDays(ctx);
   for (let i=6;i<stages.length;i++) {
     if (stages[i]==='population') {

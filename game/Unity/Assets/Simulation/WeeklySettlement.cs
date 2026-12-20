@@ -122,20 +122,21 @@ namespace Ledger.Simulation
                 Resume("day",null);
             }
             Resume("blocks",RouteBlocks.Check(Packet("blocks"),tables));
+            Resume("shipments",RouteDemand.Shipments(Packet("shipments")));
+            if (month) {
+                if ((string)result["label"] != "shipments") throw new InvalidDataException("Expected shipments boundary");
+                yield return result;
+                Resume("day",null);
+            }
             if ((string)result["phase"] == "reprice") Resume("reprice",Repricing.Run(Packet("reprice"),tables));
             Resume("routeDemand",RouteDemand.Plan(Packet("routeDemand"),tables));
-            if (month) {
-                if ((string)result["label"] != "quotes") throw new InvalidDataException("Expected quotes boundary");
-                yield return result;
-                Resume("day",null);
-            }
             Resume("imports",ImportNeeds.Plan(Packet("imports"),tables));
-            Resume("flows",FlowPlanning.Plan(Packet("flows"),tables));
             if (!month) {
-                if ((string)result["label"] != "plans") throw new InvalidDataException("Expected plans boundary");
+                if ((string)result["label"] != "needs") throw new InvalidDataException("Expected needs boundary");
                 yield return result;
                 Resume("day",null);
             }
+            Resume("flows",FlowPlanning.Plan(Packet("flows"),tables));
             Resume("capacity",FreightCapacity.Allocate(Packet("capacity")));
             if ((string)result["phase"] == "reprice") Resume("reprice",Repricing.Run(Packet("reprice"),tables));
             Resume("cash",TradeCash.Allocate(Packet("cash"),tables));
@@ -199,14 +200,12 @@ namespace Ledger.Simulation
                 Resume("bankRuns",BankRuns.Run(Packet("bankRuns")));
                 if (new GameDate(week).MonthEnd) Resume("bankMonth",BankMonth.Run(Packet("bankMonth"),tables));
             }
-            if (month) {
-                if ((string)result["label"] != "finance") throw new InvalidDataException("Expected finance boundary");
-                yield return result;
-                Resume("day",null);
-            }
             while ((string)result["phase"] == "returns") Resume("returns",Returns.Run(Packet("returns"),tables));
             if ((string)result["phase"] == "sites") Resume("sites",Sites.Run(Packet("sites"),tables));
             if (month) {
+                if ((string)result["label"] != "early investment") throw new InvalidDataException("Expected early investment boundary");
+                yield return result;
+                Resume("day",null);
                 if ((string)result["label"] != "investment") throw new InvalidDataException("Expected investment boundary");
                 yield return result;
                 Resume("day",null);
@@ -219,6 +218,16 @@ namespace Ledger.Simulation
                     Resume("populationInputs",PopulationInputs.Run(Packet("populationInputs"),tables));
                     Resume("city",City.Run(Packet("city"),tables));
                     if ((string)result["phase"] == "disease") Resume("disease",Disease.Run(Packet("disease")));
+                    if ((string)result["phase"] == "vital") Resume("vital",Vital.Run(Packet("vital")));
+                    if ((string)result["phase"] == "professions") Resume("professions",Professions.Run(Packet("professions"),tables));
+                    Resume("migrationPlans",MigrationPlans.Run(Packet("migrationPlans"),tables));
+                    Resume("emigration",Emigration.Run(Packet("emigration")));
+                    Resume("migrationLimits",MigrationLimits.Run(Packet("migrationLimits")));
+                    if ((string)result["phase"] == "distress")
+                    {
+                        Resume("distress",Distress.Run(Packet("distress")));
+                        Resume("immigration",Immigration.Run(Packet("immigration"),tables));
+                    }
                     Resume("populationTotals",PopulationTotals.Run(Packet("populationTotals")));
                 }
                 if ((string)result["label"] != "population") throw new InvalidDataException("Expected population boundary");

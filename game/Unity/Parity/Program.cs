@@ -1,14 +1,21 @@
 using System;
 using Ledger.Simulation;
 
-if (args.Length == 1 && (args[0] == "currency" || args[0] == "bankRuns" || args[0] == "populationTotals"))
+if (args.Length == 1 && (args[0] == "currency" || args[0] == "bankRuns" || args[0] == "populationTotals" || args[0] == "emigration"))
 {
     string line;
     while ((line = Console.ReadLine()) != null)
     {
         using var writer = new SaveWriter(Console.Out) { CloseOutput = false };
         var packet = GameTables.ReadJson(line);
-        (args[0] == "currency" ? Currency.Close(packet) : args[0] == "populationTotals" ? PopulationTotals.Run(packet) : BankRuns.Run(packet)).WriteTo(writer);
+        var result = args[0] switch
+        {
+            "currency" => Currency.Close(packet),
+            "populationTotals" => PopulationTotals.Run(packet),
+            "emigration" => Emigration.Run(packet),
+            _ => BankRuns.Run(packet)
+        };
+        result.WriteTo(writer);
         writer.Flush();
         Console.WriteLine();
     }

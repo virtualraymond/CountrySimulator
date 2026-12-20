@@ -69,6 +69,10 @@ for (const folder of ['core','saves','worker'])
   await cp(new URL('../../' + folder, import.meta.url),join(runtime,folder),
     {recursive:true,filter: src => !src.includes('.') || src.endsWith('.js') || !/\.[a-z]+$/i.test(src)});
 import { desktopTraders } from './routes-adapter.mjs';
+for (const [file,names] of [['services','noteCpBill'],['market/clearing','sellerUpdates,noteSales']]) {
+  const path=join(runtime,'core',file+'.js');
+  await writeFile(path,await readFile(path,'utf8')+'\nexport {'+names+'};\n');
+}
 const fiscal=join(runtime,'core/fiscal/index.js');
 const fiscalSource=await readFile(fiscal,'utf8');
 const startFiscal=fiscalSource.indexOf('export function fiscalWeekly(ctx) {');
@@ -107,10 +111,12 @@ for (const file of ['screens/gazette','kit/reasons','kit/fmt','kit/html','kit/ic
   await mkdir(join(runtime,'ui',file.split('/')[0]),{recursive:true});
   await copyFile(new URL('../../ui/'+file+'.js',import.meta.url),join(runtime,'ui',file+'.js'));
 }
-const earth = join(target,'earth1836');
-await mkdir(earth,{recursive:true});
-for (const name of ['land.webp','wash.webp','relief.png','water.json','heights','indy.glb','indy-block.png','indy-surfaces.png'])
-  await cp(new URL('../../data/earth1836/' + name,import.meta.url),join(earth,name),{recursive:true});
+if (!process.argv.includes('--simulation-only')) {
+  const earth = join(target,'earth1836');
+  await mkdir(earth,{recursive:true});
+  for (const name of ['land.webp','wash.webp','relief.png','water.json','heights','indy.glb','indy-block.png','indy-surfaces.png'])
+    await cp(new URL('../../data/earth1836/' + name,import.meta.url),join(earth,name),{recursive:true});
+}
 const rows = JSON.parse(await readFile(join(target, 'aurelith.runtime.json'),'utf8')).events.rows;
 await writeFile(join(runtime,'events.json'), JSON.stringify({
   CODE_CHOICES, CARD_TITLES, STATE_UNIT:[...STATE_UNIT],

@@ -10,7 +10,7 @@ string line;
 while ((line=Console.ReadLine())!=null)
 {
     var packet=GameTables.ReadJson(line);
-    var result=RouteDemand.Plan(packet,tables);
+    var result=packet["lots"]!=null ? RouteDemand.Shipments(packet) : RouteDemand.Plan(packet,tables);
     using var text=new StringWriter(CultureInfo.InvariantCulture);
     using var writer=new SaveWriter(text);
     result.WriteTo(writer);

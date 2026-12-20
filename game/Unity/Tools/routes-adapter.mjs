@@ -26,7 +26,7 @@ export function desktopTraders(source) {
 import {routeOrderInputs,applyRouteOrders} from '../../views/route-orders.mjs';
 import {nativeReview} from '../../views/review-offers.mjs';
 import {blocksInputs,applyBlocks} from '../../views/blocks.mjs';
-import {routeDemandInputs,applyRouteDemand} from '../../views/route-demand.mjs';
+import {shipmentInputs,applyShipments,routeDemandInputs,applyRouteDemand} from '../../views/route-demand.mjs';
 import {reprice} from '../../views/reprice.mjs';
 import {importInputs,applyImportNeeds} from '../../views/import-needs.mjs';
 import {cashInputs,applyCash} from '../../views/cash.mjs';
@@ -51,8 +51,24 @@ function* desktopFlows(ctx) {
   nat.tariffWeek?.fill(0); nat.subsidyWeek?.fill(0); nat.dutyImp?.fill(0); nat.dutyExp?.fill(0);
   world.legs?.used?.fill(0);
   const graph=legGraph(tables), svc=modeServices(tables), P=legs.ports(world,tables);
-  const {routes,prevBlocked}=applyBlocks(trade.routes,yield {phase:'blocks',packet:blocksInputs(ctx,trade.routes)});
-  trade.routes=routes;
+  const original=trade.routes;
+  const blocks=yield {phase:'blocks',packet:blocksInputs(ctx,original)};
+  // Drop inactive routes before measuring incoming stock. Block and guarantee
+  // changes belong to the pricing day, so defer their application until then.
+  if(blocks.dropped) {
+    const codes=Buffer.from(blocks.data,'base64');
+    let offset=0;
+    trade.routes=original.filter(()=>{
+      const code=codes[offset++];
+      if(code===255)return false;
+      if(code&128)offset+=4;
+      return true;
+    });
+  }
+  const pipe=applyShipments(yield {phase:'shipments',packet:shipmentInputs(ctx,trade.routes)});
+  if(ctx.date.monthEnd) yield {phase:'day',label:'shipments'};
+  const routes=trade.routes;
+  const {prevBlocked}=applyBlocks(original,blocks);
   const mayGuarantee=trade.overrides?.some(o=>o.kind===tariffs.OVERRIDE.GUARANTEE)??false;
   const shelf=inventory.shelf, us=new Array(routes.length);
   yield* reprice(ctx,routes,inventory);
@@ -60,15 +76,14 @@ function* desktopFlows(ctx) {
     routes[k].bought=0;
     us[k]=unitsOf(tables,graph,P,routes[k]);
   }
-  const {pipe,bases,margins,plan,solo,order}=applyRouteDemand(routes,yield {
+  const {bases,margins,plan,solo,order}=applyRouteDemand(routes,yield {
     phase:'routeDemand',packet:routeDemandInputs(ctx,routes,mayGuarantee)
   });
-  if(ctx.date.monthEnd) yield {phase:'day',label:'quotes'};
   const { anchors, extras }=applyImportNeeds(routes,bases,inventory,yield {
     phase:'imports',packet:importInputs(world,routes,plan,solo,bases,pipe,graph,shelf,inventory,order,lagOf)
   });
+  if(!ctx.date.monthEnd) yield {phase:'day',label:'needs'};
   applyFlows(ctx,routes,yield {phase:'flows',packet:flowInputs(ctx,routes,order,solo,margins,bases,anchors,extras,shelf)},markSeller);
-  if(!ctx.date.monthEnd) yield {phase:'day',label:'plans'};
   const changed=applyCapacity(ctx,routes,yield {phase:'capacity',packet:capacityInputs(ctx,routes)});
   yield* reprice(ctx,routes,null,changed);
   const share=applyCash(ctx,yield {phase:'cash',packet:cashInputs(ctx,routes,margins)});
