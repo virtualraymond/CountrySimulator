@@ -1,4 +1,4 @@
-import { prepare, assets, paint, height, wrap, clamp, intersects } from './earth-paint.js';
+import { prepare, assets, streamRelief, paint, height, wrap, clamp, intersects } from './earth-paint.js';
 const tau = 2 * Math.PI;
 export function createAtlas(root, ctx) {
   root.classList.add('earth');
@@ -9,9 +9,10 @@ export function createAtlas(root, ctx) {
  .earth canvas.ink{pointer-events:auto}
  .earth-tools{position:absolute;top:12px;right:12px;display:flex;gap:3px;align-items:center;padding:4px;background:#172a34e8;border:1px solid #b69c62;border-radius:5px;box-shadow:0 3px 12px #20170955}
  .earth-tools button{font:600 14px Georgia;color:#faebc7;border:1px solid #be9d5c80;border-radius:3px;background:linear-gradient(#344957,#172731);min-width:31px;height:29px;cursor:pointer;padding:0 8px}
+ .earth-tools button[hidden]{display:none!important}
  .earth-tools button:hover{color:white;border-color:#f4d08a}
  .earth-tip{position:absolute;pointer-events:none;color:#fff0cb;background:#14262ef2;border:1px solid #bc9e69;box-shadow:0 4px 16px #0006;padding:7px 12px;border-radius:4px;max-width:300px;font:15px Georgia}
- </style><canvas class="ground"></canvas><canvas class="terrain"></canvas><canvas class="ink" aria-label="Earth. Drag to pan, scroll or pinch to zoom, select a state to inspect it."></canvas><div class="earth-values mp-labels"></div><div class="earth-tip" hidden></div><div class="earth-tools mp-ui"><button title="Zoom out">−</button><button title="Zoom in">+</button><button>World</button><button>Capital</button><button title="Toggle detailed terrain">3D</button><button title="Zoom to the selected town or your capital">Town</button></div>`;
+ </style><canvas class="ground"></canvas><canvas class="terrain"></canvas><canvas class="ink" aria-label="Earth. Drag to pan, scroll or pinch to zoom, select a state to inspect it."></canvas><div class="earth-values mp-labels"></div><div class="earth-tip" hidden></div><div class="earth-tools mp-ui"><button title="Zoom out">−</button><button title="Zoom in">+</button><button>World</button><button>Capital</button><button title="Toggle detailed terrain">3D</button><button title="Zoom to the selected town or your capital">Town</button><button hidden title="Inspect the Indianapolis street prototype">Street</button></div>`;
   const [flat, gl, ink] = root.querySelectorAll('canvas'),
     g = ink.getContext('2d'),
     f = flat.getContext('2d');
@@ -33,25 +34,22 @@ export function createAtlas(root, ctx) {
   world.pickPoint = (x, y) => {
     const list = index.get(Math.floor(x) * 200 + Math.floor(y));
     if (!list) return -1;
-    for (const s of list) if (intersects(s, x, y, 0, 0) && test.isPointInPath(s.path, x, y, 'evenodd')) return s.i;
+    for (const s of list)
+      if (intersects(s, x, y, 0, 0) && test.isPointInPath(s.path, x, y, 'evenodd')) return s.i;
     return -1;
   };
-  const sheet = (world.sheet = document.createElement('canvas')),
-    p = sheet.getContext('2d');
-  let settle = 0,
-    motion = 0,
-    offsetX = 0,
-    offsetY = 0,
-    extraw = 0,
-    extrah = 0;
+  const sheet = (world.sheet = document.createElement('canvas'));
+  const terrain = (world.terrain = document.createElement('canvas'));
+  let p = sheet.getContext('2d');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let motion = 0,
+    flight,
+    previous = 0,
+    cache,
+    revision = 0;
   const layers = [flat, gl, values];
-  function resetPan() {
-    offsetX = offsetY = 0;
-    for (const layer of [...layers, ink]) {
-      layer.style.transition = '';
-      layer.style.transform = '';
-    }
-  }
+  gl.hidden = true;
+  gl.style.filter = 'saturate(1.12)';
   let lastTown = -1;
   let x = 0,
     y = -4,
@@ -74,7 +72,7 @@ export function createAtlas(root, ctx) {
     overlayLabel;
   const point = (e) => {
     const b = root.getBoundingClientRect();
-    return [e.clientX - b.left + extraw, e.clientY - b.top + extrah];
+    return [e.clientX - b.left, e.clientY - b.top];
   };
   const project = (a, b) => [
     w / 2 + wrap(a - x) * scale,
@@ -90,8 +88,116 @@ export function createAtlas(root, ctx) {
   function schedule() {
     if (!frame && !signal.aborted) frame = requestAnimationFrame(render);
   }
-  function refresh() {
+  let epoch = 0,
+    dirtyTimer,
+    raster,
+    ready = false,
+    busy = false;
+  const requests = new Map();
+  function pump() {
+    if (!ready || busy || !requests.size) return;
+    let request;
+    for (const job of requests.values()) if (!request || job.priority < request.priority) request = job;
+    requests.delete(request.id);
+    busy = true;
+    raster.postMessage(request);
+  }
+  function remember(id, tile) {
+    tiles.get(id)?.close?.();
+    tiles.set(id, tile);
+    while (tiles.size > 280) {
+      const first = tiles.keys().next().value;
+      tiles.get(first).close?.();
+      tiles.delete(first);
+    }
+  }
+  function invalidate() {
+    requests.clear();
+    epoch++;
+    for (const t of tiles.values()) t.close?.();
     tiles.clear();
+  }
+  if (typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined') {
+    try {
+      raster = new Worker(new URL('./earth-paint.js?raster', import.meta.url), { type: 'module' });
+      raster.onmessage = ({ data }) => {
+        if (data.ready) {
+          ready = true;
+          schedule();
+        } else if (data.page) {
+          const pages = (world.pages ??= new Map());
+          for (const key of pages.keys()) if (!data.keys.includes(key)) pages.delete(key);
+          pages.set(data.key, data.page);
+          invalidateDetail();
+        } else if (data.base) {
+          if (world.mode === 'political' && !tiles.has(data.id)) remember(data.id, data.tile);
+          else data.tile.close();
+        } else {
+          busy = false;
+          if (data.epoch === epoch) {
+            requests.delete(data.id);
+            remember(data.id, data.tile);
+            if (!requests.size && !dirtyTimer)
+              dirtyTimer = setTimeout(() => {
+                dirtyTimer = 0;
+                cache = null;
+                schedule();
+              }, 16);
+          } else data.tile.close();
+        }
+        pump();
+      };
+      raster.onerror = () => {
+        ready = false;
+        world.pages = null;
+        raster.terminate();
+        raster = null;
+        invalidate();
+        cache = null;
+        schedule();
+      };
+      raster.postMessage({
+        tables: { states: { rows: ctx.tables.states.rows }, nations: { rows: ctx.tables.nations.rows } },
+        store: { static: { stateNation: ctx.store.static.stateNation } },
+      });
+    } catch {
+      raster?.terminate();
+      raster = null;
+    }
+  }
+  let lastRegion = '';
+  function requestRelief() {
+    const width = (w * 1.4) / scale,
+      height = (h * 1.8 + 180) / scale;
+    if (!ready) {
+      if (!raster) streamRelief(world, x, y, width, height, signal, invalidateDetail);
+      return;
+    }
+    if (width > 50 || height > 50) return;
+    const box = [
+      Math.floor((x - width / 2) / 22.5),
+      Math.floor((x + width / 2) / 22.5),
+      Math.floor((y + 85 - height / 2) / 21.25),
+      Math.floor((y + 85 + height / 2) / 21.25),
+    ].join('/');
+    if (lastRegion === box) return;
+    lastRegion = box;
+    raster.postMessage({ region: [x, y, width, height] });
+  }
+  function refresh() {
+    revision++;
+    invalidate();
+    schedule();
+  }
+  function invalidateDetail() {
+    for (const [key, tile] of tiles)
+      if (key.endsWith('/true') && +key.split('/')[0] > 4) {
+        tile.close?.();
+        tiles.delete(key);
+      }
+    requests.clear();
+    epoch++;
+    revision++;
     schedule();
   }
   assets(world, refresh, signal);
@@ -109,12 +215,10 @@ export function createAtlas(root, ctx) {
   function resize() {
     const rw = root.clientWidth,
       rh = root.clientHeight;
-    extraw = Math.ceil(rw * 0.105);
-    extrah = Math.ceil(rh * 0.105);
-    w = ink.width = flat.width = rw + extraw * 2;
-    h = ink.height = flat.height = rh + extrah * 2;
-    for (const layer of [...layers, ink])
-      Object.assign(layer.style, { width: w + 'px', height: h + 'px', left: -extraw + 'px', top: -extrah + 'px' });
+    cache = null;
+    w = ink.width = flat.width = rw;
+    h = ink.height = flat.height = rh;
+    for (const layer of [...layers, ink]) Object.assign(layer.style, { width: w + 'px', height: h + 'px' });
     fit = Math.max(1, Math.min(rw / 366, rh / 183));
     schedule();
   }
@@ -123,27 +227,18 @@ export function createAtlas(root, ctx) {
   resize();
   function zoom(dir, at = [w / 2, h / 2]) {
     anchor = at;
-    goal = clamp(goal * 2 ** dir, 1, 1024);
+    goal = clamp(goal * 2 ** dir, 1, world.states[lastTown]?.town === 'Indianapolis' ? 16384 : 4096);
     tip.hidden = true;
-    clearTimeout(settle);
-    cancelAnimationFrame(motion);
-    const ratio = clamp(goal / z, 0.77, 2.5);
-    for (const layer of [...layers, ink]) {
-      layer.style.transformOrigin = at[0] + 'px ' + at[1] + 'px';
-      layer.style.transition = 'transform 115ms ease-out';
-      layer.style.transform = 'scale(' + ratio + ')';
-    }
-    settle = setTimeout(schedule, 95);
-    if (goal / z >= 2.5 || goal / z <= 0.4) schedule();
+    flight = null;
+    hover = -1;
+    schedule();
   }
-  function center(s, zoom = 32) {
-    clearTimeout(settle);
+  function center(s, target = 32) {
     tip.hidden = true;
     hover = -1;
-    x = s?.x ?? 0;
-    y = s?.y ?? -4;
-    goal = z = s ? zoom : 1;
     anchor = null;
+    goal = s ? target : 1;
+    flight = { x: s?.x ?? 0, y: s?.y ?? -4 };
     schedule();
   }
   buttons[0].onclick = () => zoom(-0.65);
@@ -152,11 +247,20 @@ export function createAtlas(root, ctx) {
   buttons[3].onclick = () => center(world.states[ctx.store.static.capital[ctx.store.me]]);
   buttons[4].onclick = () => {
     details = !details;
+    buttons[6].hidden = world.states[lastTown]?.town !== 'Indianapolis' || !scene || !details;
     buttons[4].textContent = details ? '3D' : '2D';
     schedule();
   };
-  buttons[5].onclick = () =>
-    center(world.states[lastTown >= 0 ? lastTown : ctx.store.static.capital[ctx.store.me]], 720);
+  buttons[5].onclick = () => {
+    const town = world.states[lastTown >= 0 ? lastTown : ctx.store.static.capital[ctx.store.me]];
+    center(town, town?.town === 'Indianapolis' ? Math.min(4096, w / (0.214 * fit)) : 720);
+  };
+  buttons[6].onclick = () => {
+    const s = world.states[lastTown];
+    if (s?.town !== 'Indianapolis') return;
+    // Front row just southwest of the courthouse, in the rotated street grid.
+    center({ x: s.x - 0.019, y: s.y + 0.0189 }, Math.min(16384, w / (fit * 0.028)));
+  };
   const touches = new Map();
   function gesture() {
     const [a, b] = touches.values();
@@ -170,6 +274,8 @@ export function createAtlas(root, ctx) {
   });
   on('pointerdown', (e) => {
     if (e.button !== 0 && e.button !== 1) return;
+    flight = anchor = null;
+    goal = z;
     suppress = touches.size > 0 || e.button === 1;
     touches.set(e.pointerId, point(e));
     ink.setPointerCapture(e.pointerId);
@@ -178,6 +284,7 @@ export function createAtlas(root, ctx) {
   });
   on('pointermove', (e) => {
     if (!touches.has(e.pointerId)) {
+      if (flight || z !== goal) return;
       const a = point(e),
         s = world.pickPoint(...ground(a));
       if (hover !== s) {
@@ -189,8 +296,8 @@ export function createAtlas(root, ctx) {
         const state = world.states[s],
           data = world.reply?.states?.[s];
         tip.textContent = state.name + ' · ' + state.n.name + (data?.note ? ' · ' + data.note : '');
-        tip.style.left = clamp(a[0] + 16 - extraw, 0, root.clientWidth - tip.offsetWidth - 8) + 'px';
-        tip.style.top = clamp(a[1] + 20 - extrah, 0, root.clientHeight - tip.offsetHeight - 8) + 'px';
+        tip.style.left = clamp(a[0] + 16, 0, root.clientWidth - tip.offsetWidth - 8) + 'px';
+        tip.style.top = clamp(a[1] + 20, 0, root.clientHeight - tip.offsetHeight - 8) + 'px';
         if (data?.explain) ink.dataset.explain = data.explain;
         else delete ink.dataset.explain;
       }
@@ -205,20 +312,14 @@ export function createAtlas(root, ctx) {
     x = wrap(x - (after[0] - before[0]) / scale);
     y -= (after[1] - before[1]) / scale / Math.cos(tilt);
     if (before[2] && after[2]) zoom(Math.log2(after[2] / before[2]), after);
-    offsetX += after[0] - before[0];
-    offsetY += after[1] - before[1];
-    if (!frame && Math.abs(offsetX) < extraw && Math.abs(offsetY) < extrah && z === goal) {
-      cancelAnimationFrame(motion);
-      for (const layer of [...layers, ink])
-        layer.style.transform = 'translate3d(' + offsetX + 'px,' + offsetY + 'px,0)';
-    } else schedule();
+    schedule();
   });
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
     on(event, (e) => {
-      touches.delete(e.pointerId);
+      if (!touches.delete(e.pointerId)) return;
       if (!touches.size) {
         ink.style.cursor = 'grab';
-        if (suppress || offsetX || offsetY) schedule();
+        if (suppress) schedule();
       }
     });
   on('pointerleave', () => {
@@ -226,36 +327,100 @@ export function createAtlas(root, ctx) {
     tip.hidden = true;
     schedule();
   });
-  function render() {
-    clearTimeout(settle);
+  function render(now) {
     frame = 0;
     if (!w || !h) return;
-    resetPan();
     const old = anchor && ground(anchor);
-    z = goal;
+    const dt = previous ? clamp(now - previous, 1, 48) : 16;
+    const t = reduced.matches ? 1 : 1 - Math.exp(-dt / (flight ? 120 : 76));
+    const dz = Math.log2(goal / z);
+    z = Math.abs(dz) < 0.001 || t === 1 ? goal : z * 2 ** (dz * t);
     scale = fit * z;
-    const physical = scene && details && world.mode === 'political' && scale > 36;
-    const moving = touches.size > 0;
-    const blend = clamp(Math.log2(scale / 26) / 1.7, 0, 1);
-    if (physical && !flat.hidden) {
-      gl.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
+    if (flight) {
+      const dx = wrap(flight.x - x),
+        dy = flight.y - y;
+      x = wrap(x + dx * t);
+      y += dy * t;
+      if ((Math.abs(dx) + Math.abs(dy)) * scale < 0.25 || t === 1) {
+        x = flight.x;
+        y = flight.y;
+        flight = null;
+      }
     }
-    tilt = physical ? (Math.PI / 4) * clamp(Math.log2(scale / 48) / 4, 0, 1) : 0;
-    amplitude = physical ? Math.min(0.55, 110 / scale) : 0;
+    const physical = scene && details && world.mode === 'political';
+    const blend = clamp(Math.log2(scale / 26) / 1.7, 0, 1);
+    const pitch = clamp(Math.log2(scale / 48) / 4, 0, 1);
+    tilt = physical ? (Math.PI / 4) * pitch * pitch * (3 - 2 * pitch) : 0;
+    amplitude = physical ? blend * Math.min(0.55, 110 / scale) : 0;
     if (old) {
       x = wrap(old[0] - (anchor[0] - w / 2) / scale);
       y =
-        old[1] - (anchor[1] - h / 2) / scale / Math.cos(tilt) - height(world, ...old) * amplitude * Math.tan(tilt);
+        old[1] -
+        (anchor[1] - h / 2) / scale / Math.cos(tilt) -
+        height(world, ...old) * amplitude * Math.tan(tilt);
     }
     if (z === goal) anchor = null;
-    y = clamp(y, -84, 84);
+    const edge = 85 - Math.min(80 / z, h / (2 * scale * Math.cos(tilt)));
+    y = clamp(y, -edge, edge);
+    const animating = z !== goal || !!flight;
+    previous = animating ? now : 0;
+    if (animating) schedule();
+    const moving = animating || touches.size > 0;
+    if (physical && scale > 44 && !flight) requestRelief();
+    const dual = physical && blend > 0 && blend < 1;
+    const key = [
+      revision,
+      world.mode,
+      hover,
+      selected,
+      dual ? 'transition' : blend,
+      z === 1,
+      x === 0 && z === 1,
+    ].join('/');
+    // Keep a geographic collar around the camera. Panning inside it only moves the GPU mesh.
+    const reuse =
+      physical &&
+      cache &&
+      cache.key === key &&
+      Math.abs(wrap(x - cache.x)) + w / (2 * scale) <= cache.width / 2 &&
+      Math.abs(y - cache.y) + h / (2 * scale * Math.cos(tilt)) + amplitude * Math.tan(tilt) <=
+        cache.height / 2 &&
+      [200, 650, 850, 1700, 5000].every((limit) => scale > limit === cache.scale > limit) &&
+      scale / cache.scale < (animating ? 1.75 : 1.08) &&
+      cache.scale / scale < 1.4;
+    if (!reuse) {
+      const width = physical ? Math.ceil(w * 1.18) : w;
+      const H = physical ? Math.ceil(h * 1.58 + 156) : h;
+      cache = { x, y, key, width: width / scale, height: H / scale, scale, dual };
+      requests.clear();
+      const ratio = physical ? Math.min(1, 2400 / width, 2400 / H) : 1;
+      compose(sheet, width, H, dual ? 0 : blend, ratio);
+      if (dual) compose(terrain, width, H, 1, ratio);
+      pump();
+    }
+    if (physical) scene.draw({ x, y, w, h, scale, tilt, amplitude, cache, blend });
+    else f.drawImage(sheet, 0, 0);
     gl.hidden = !physical;
     flat.hidden = !!physical;
-    const H = physical ? Math.ceil(h * 1.6) : h;
-    if (sheet.width !== w || sheet.height !== H) {
-      sheet.width = w;
-      sheet.height = H;
+    drawLabels();
+    clearTimeout(motion);
+    if (!moving && scale > 40 && physical && !reduced.matches) {
+      const animate = () => {
+        drawLabels();
+        motion = setTimeout(animate, 50);
+      };
+      motion = setTimeout(animate, 50);
     }
+  }
+  function compose(target, w, H, blend, ratio) {
+    const tw = Math.round(w * ratio),
+      th = Math.round(H * ratio);
+    if (target.width !== tw || target.height !== th) {
+      target.width = tw;
+      target.height = th;
+    }
+    p = target.getContext('2d');
+    p.setTransform(tw / w, 0, 0, th / H, 0, 0);
     p.fillStyle = '#68412a';
     p.fillRect(0, 0, w, H);
     if (z < 2 || Math.abs(y) + H / 2 / scale > 85)
@@ -263,38 +428,64 @@ export function createAtlas(root, ctx) {
         p.fillStyle = 'rgba(255,180,92,' + (0.075 + 0.07 * Math.sin(row * 0.41 + Math.sin(row * 0.05))) + ')';
         p.fillRect(0, row, w, 1);
       }
-    const n = 2 ** Math.max(1, Math.round(Math.log2((360 * scale) / 512))),
+    const n = 2 ** Math.max(1, Math.round(Math.log2((360 * scale * ratio) / 512))),
       size = 360 / n;
     const u0 = (x + 180 - w / 2 / scale) / size,
       v0 = (y + 90 - H / 2 / scale) / size;
     p.save();
     p.beginPath();
-    p.rect(z === 1 ? w / 2 - 180 * scale : 0, H / 2 + (-85 - y) * scale, z === 1 ? 360 * scale : w, 170 * scale);
+    p.rect(
+      z === 1 && x === 0 ? w / 2 - 180 * scale : 0,
+      H / 2 + (-85 - y) * scale,
+      z === 1 && x === 0 ? 360 * scale : w,
+      170 * scale,
+    );
     p.clip();
     for (let i = Math.floor(u0); i < u0 + w / scale / size; i++)
       for (let j = Math.max(0, Math.floor(v0)); j < Math.min(n / 2, v0 + H / scale / size); j++) {
-        const k = ((i % n) + n) % n,
-          id = [n, k, j].join('/');
-        let tile = tiles.get(id);
-        if (!tile) tile = paint(world, k * size - 180, j * size - 90, size, 512);
-        tiles.delete(id);
-        tiles.set(id, tile);
-        while (tiles.size > 162) tiles.delete(tiles.keys().next().value);
+        const k = ((i % n) + n) % n;
         const a = Math.round((i - u0) * size * scale),
           b = Math.round((j - v0) * size * scale);
         const width = Math.round((i + 1 - u0) * size * scale) - a,
           th = Math.round((j + 1 - v0) * size * scale) - b;
-        p.drawImage(tile, a, b, width, th);
-        if (blend > 0 && blend < 1 && world.mode === 'political') {
-          const other = id + '-fade';
-          if (!tiles.has(other)) tiles.set(other, paint(world, k * size - 180, j * size - 90, size, 512, n < 45));
-          p.globalAlpha = n < 45 ? blend : 1 - blend;
-          p.drawImage(tiles.get(other), a, b, width, th);
-          p.globalAlpha = 1;
+        // Keep the closest available ancestor visible until its child is ready.
+        function layer(close, opacity) {
+          if (opacity <= 0) return;
+          const id = [n, k, j, close].join('/');
+          let factor = 1,
+            tile = tiles.get(id);
+          if (!tile && ready && n > 4 && world.mode === 'political') {
+            const priority = Math.hypot(a + width / 2 - w / 2, b + th / 2 - H / 2);
+            requests.set(id, { id, n, i: k, j, close, epoch, priority });
+            while (!tile && n / factor > 4) {
+              factor *= 2;
+              tile = tiles.get([n / factor, Math.floor(k / factor), Math.floor(j / factor), close].join('/'));
+            }
+          }
+          if (!tile) {
+            const i = Math.floor(k / factor),
+              row = Math.floor(j / factor),
+              span = size * factor;
+            tile = paint(world, i * span - 180, row * span - 90, span, 512, close);
+            remember([n / factor, i, row, close].join('/'), tile);
+          }
+          if (factor === 1) {
+            // Keep the current viewport in the cache while neighbouring jobs complete.
+            tiles.delete(id);
+            tiles.set(id, tile);
+          }
+          const crop = 512 / factor;
+          p.globalAlpha = opacity;
+          p.drawImage(tile, (k % factor) * crop, (j % factor) * crop, crop, crop, a, b, width, th);
+        }
+        if (world.mode !== 'political') layer(false, 1);
+        else {
+          if (blend < 1) layer(false, 1);
+          layer(true, blend);
         }
       }
     p.restore();
-    if (z === 1) {
+    if (z === 1 && x === 0) {
       const dx = (w - scale * 360) / 2,
         dy = H / 2 + (-85 - y) * scale;
       p.lineWidth = 5;
@@ -309,7 +500,7 @@ export function createAtlas(root, ctx) {
     p.translate(w / 2, H / 2);
     p.scale(scale, scale);
     p.translate(-x, -y);
-    drawRoutes();
+    drawRoutes(w, H);
     for (const s of [hover, selected]) {
       if (s < 0 || !world.states[s]) continue;
       p.strokeStyle = s === selected ? '#ffd978' : '#ffffe9';
@@ -324,29 +515,8 @@ export function createAtlas(root, ctx) {
       }
     }
     p.restore();
-    if (physical) scene.draw({ x, y, w, h, scale, tilt, amplitude, moving });
-    else f.drawImage(sheet, 0, 0);
-    drawLabels();
-    cancelAnimationFrame(motion);
-    if (
-      !moving &&
-      scale > 40 &&
-      world.mode === 'political' &&
-      details &&
-      !matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
-      let then = performance.now();
-      function animate(now) {
-        if (now - then > 90) {
-          then = now;
-          drawLabels();
-        }
-        motion = requestAnimationFrame(animate);
-      }
-      motion = requestAnimationFrame(animate);
-    }
   }
-  function drawRoutes() {
+  function drawRoutes(w, h) {
     const rails = ctx.store.get('atlasRails'),
       mode = world.mode;
     function line(a, b, col, width, dash = []) {
@@ -495,6 +665,7 @@ export function createAtlas(root, ctx) {
         g.font = size + 'px Georgia';
         const width = g.measureText(name).width;
         if (!place(u, v, width, size)) continue;
+        g.globalAlpha = clamp((45 - scale) / 15, 0, 1) * clamp((size - 9) / 3, 0, 1);
         g.fillStyle = '#2e221be6';
         g.strokeStyle = '#fff1ce70';
         g.lineWidth = 2;
@@ -511,6 +682,7 @@ export function createAtlas(root, ctx) {
           left += advance;
         }
       }
+      g.globalAlpha = 1;
       for (const [a, b, name] of [
         [-140, 5, 'PACIFIC'],
         [-39, 1, 'ATLANTIC'],
@@ -616,8 +788,13 @@ export function createAtlas(root, ctx) {
       const name = scale > 240 ? s.town || s.name : s.name;
       g.font = (s.capital ? 'bold ' : '') + 14 * fontScale + 'px Georgia';
       const width = g.measureText(name).width + 14;
-      const v = b - Math.min(110 * fontScale, 15 * fontScale + scale * 0.032);
+      const v =
+        b -
+        (s.town === 'Indianapolis' && scale > 1800
+          ? 18 * fontScale + 0.036 * scale
+          : Math.min(110 * fontScale, 15 * fontScale + scale * 0.032));
       if (!place(a, v, width, 22 * fontScale)) continue;
+      g.globalAlpha = clamp((scale - (s.capital ? 32 : 58)) / 16, 0, 1);
       if (scale < 400) {
         g.beginPath();
         g.arc(a, b, s.capital ? 4 : 2.3, 0, tau);
@@ -632,6 +809,7 @@ export function createAtlas(root, ctx) {
       g.fill();
       g.fillStyle = '#fff2cc';
       g.fillText(name, a, v);
+      g.globalAlpha = 1;
     }
     const html = labels.join('');
     if (html !== lastLabel) {
@@ -644,6 +822,7 @@ export function createAtlas(root, ctx) {
     select(s) {
       selected = s;
       if (s >= 0) lastTown = s;
+      buttons[6].hidden = world.states[lastTown]?.town !== 'Indianapolis' || !scene || !details;
       schedule();
     },
     pick(e) {
@@ -652,21 +831,23 @@ export function createAtlas(root, ctx) {
         : -1;
     },
     update(mode, reply, label) {
+      revision++;
       overlayLabel = label;
-      if (mode !== world.mode || (mode !== 'political' && reply !== world.reply)) tiles.clear();
+      if (mode !== world.mode || (mode !== 'political' && reply !== world.reply)) invalidate();
       world.mode = mode;
       world.reply = reply;
       schedule();
     },
     dispose() {
       abort.abort();
-      clearTimeout(settle);
-      cancelAnimationFrame(motion);
+      clearTimeout(motion);
       ro.disconnect();
       cancelAnimationFrame(frame);
       scene?.dispose();
-      tiles.clear();
-      for (const k of ['land', 'relief', 'wash']) world[k]?.close();
+      clearTimeout(dirtyTimer);
+      raster?.terminate();
+      invalidate();
+      for (const k of ['land', 'relief', 'wash', 'block']) world[k]?.close();
     },
   };
 }

@@ -1,4 +1,6 @@
 import { cellStyle } from './overlays.js';
+const surface = () =>
+  typeof document === 'undefined' ? new OffscreenCanvas(512, 512) : document.createElement('canvas');
 export const clamp = (v, a, b) => Math.max(a, Math.min(v, b));
 export const wrap = (x) => x - 360 * Math.floor((x + 180) / 360);
 export function random(seed) {
@@ -23,7 +25,8 @@ export function pathOf(rings) {
   }
   return { path, west, east, north, south };
 }
-export const intersects = (p, x, y, w, h) => p.west <= x + w && p.east >= x && p.north <= y + h && p.south >= y;
+export const intersects = (p, x, y, w, h) =>
+  p.west <= x + w && p.east >= x && p.north <= y + h && p.south >= y;
 const lettering = {
   usa: [-99, -39, 37],
   can: [-103, -57, 62],
@@ -96,7 +99,8 @@ export function prepare(ctx) {
     const chunks = new Map();
     for (const [a, b] of edges.values()) {
       const key = Math.floor(a[0] / 4) * 100 + Math.floor(a[1] / 4);
-      if (!chunks.has(key)) chunks.set(key, { path: new Path2D(), west: 180, east: -180, north: 90, south: -90 });
+      if (!chunks.has(key))
+        chunks.set(key, { path: new Path2D(), west: 180, east: -180, north: 90, south: -90 });
       const c = chunks.get(key);
       c.west = Math.min(c.west, a[0], b[0]);
       c.east = Math.max(c.east, a[0], b[0]);
@@ -107,7 +111,7 @@ export function prepare(ctx) {
     }
     n.outline = [...chunks.values()];
   }
-  const grain = document.createElement('canvas');
+  const grain = surface();
   grain.width = grain.height = 512;
   const gc = grain.getContext('2d'),
     noise = gc.createImageData(512, 512),
@@ -129,7 +133,7 @@ export async function assets(world, refresh, signal) {
     }
     world[key] = bitmap;
     if (key === 'relief') {
-      const c = document.createElement('canvas');
+      const c = surface();
       c.width = bitmap.width;
       c.height = bitmap.height;
       const g = c.getContext('2d');
@@ -139,6 +143,9 @@ export async function assets(world, refresh, signal) {
   }
   await Promise.allSettled([
     image('relief', 'relief.png'),
+    ...(typeof document !== 'undefined' && world.states.some((s) => s.town === 'Indianapolis')
+      ? [image('block', 'indy-block.png')]
+      : []),
     image('land', 'land.webp'),
     image('wash', 'wash.webp'),
     fetch(url('water.json'), { signal })
@@ -149,7 +156,83 @@ export async function assets(world, refresh, signal) {
   ]);
   if (!signal.aborted) refresh();
 }
+// Page in only the elevation sheets beneath the camera. Shared borders use
+// samples on both sides, including where longitude wraps.
+export function streamRelief(world, x, y, w, h, signal, refresh) {
+  const pages = (world.pages ??= new Map());
+  if (w > 50 || h > 50) return;
+  for (let i = Math.floor((x + 180 - w / 2) / 22.5); i <= Math.floor((x + 180 + w / 2) / 22.5); i++)
+    for (
+      let j = Math.max(0, Math.floor((y + 85 - h / 2) / 21.25));
+      j <= Math.min(7, Math.floor((y + 85 + h / 2) / 21.25));
+      j++
+    ) {
+      const k = (i + 16) % 16,
+        id = j * 16 + k;
+      if (pages.has(id)) {
+        const page = pages.get(id);
+        pages.delete(id);
+        pages.set(id, page);
+        continue;
+      }
+      const page = { x: k * 22.5 - 180, y: j * 21.25 - 85 };
+      pages.set(id, page);
+      if (pages.size > 20) pages.delete(pages.keys().next().value);
+      fetch(new URL('../../data/earth1836/heights/' + k + '-' + j + '.png', import.meta.url), { signal })
+        .then((r) => r.blob())
+        .then((blob) => createImageBitmap(blob))
+        .then((bitmap) => {
+          if (signal.aborted || pages.get(id) !== page) {
+            bitmap.close();
+            return;
+          }
+          const canvas = surface();
+          canvas.width = 1024;
+          canvas.height = 967;
+          const g = canvas.getContext('2d');
+          g.drawImage(bitmap, 0, 0);
+          bitmap.close();
+          const pixels = g.getImageData(0, 0, 1024, 967);
+          const samples = (page.samples = new Uint8Array(1024 * 967));
+          for (let n = 0; n < samples.length; n++) samples[n] = pixels.data[4 * n];
+          for (let n = 0; n < samples.length; n++) {
+            const x = n % 1024;
+            const slope =
+              samples[x ? n - 1 : n] -
+              samples[x === 1023 ? n : n + 1] +
+              samples[n - 1024 >= 0 ? n - 1024 : n] -
+              samples[n + 1024 < samples.length ? n + 1024 : n];
+            const value = 128 - clamp(slope * (1 + samples[n] * 0.026), -90, 90);
+            pixels.data[4 * n] = pixels.data[4 * n + 1] = pixels.data[4 * n + 2] = value;
+          }
+          g.putImageData(pixels, 0, 0);
+          page.shade = canvas;
+          refresh(page);
+        })
+        .catch(() => {
+          /* The bundled global relief remains available offline. */
+        });
+    }
+}
 export function height(world, x, y) {
+  if (world.pages?.size) {
+    const u = ((wrap(x) + 180) / 360) * 16384,
+      v = clamp(((y + 85) / 170) * 7735, 0, 7734.999);
+    const i = Math.floor(u),
+      j = Math.floor(v),
+      dx = u - i,
+      dy = v - j;
+    const sample = (a, b) =>
+      world.pages.get(Math.floor(b / 967) * 16 + (Math.floor(a / 1024) % 16))?.samples?.[
+        (b % 967) * 1024 + (a % 1024)
+      ];
+    const h0 = sample(i, j),
+      h1 = sample(i + 1, j),
+      h2 = sample(i, j + 1),
+      h3 = sample(i + 1, j + 1);
+    if (h0 != null && h1 != null && h2 != null && h3 != null)
+      return (((1 - dy) * (h0 * (1 - dx) + h1 * dx) + dy * (h2 * (1 - dx) + h3 * dx)) / 255) ** 2;
+  }
   if (!world.heights) return 0;
   const u = ((wrap(x) + 180) / 360) * 4096,
     v = clamp(((y + 85) / 170) * 1934, 0, 1932);
@@ -160,7 +243,7 @@ export function height(world, x, y) {
   return (row(j) * (1 - v + j) + row(j + 1) * (v - j)) ** 2;
 }
 export function paint(world, x, y, size, res, physical) {
-  const c = document.createElement('canvas');
+  const c = surface();
   c.width = c.height = res;
   const g = c.getContext('2d', { willReadFrequently: true }),
     scale = res / size,
@@ -253,11 +336,17 @@ export function paint(world, x, y, size, res, physical) {
   g.save();
   g.clip(land, 'evenodd');
   const img = close ? world.land : world.wash;
-  if (img) {
+  if (img && world.wash) {
     g.globalCompositeOperation = close ? 'source-over' : 'multiply';
     g.globalAlpha = political ? (close ? 1 : 0.75) : 0.14;
     g.drawImage(img, -180, -85, 360, 170);
     if (close && political) {
+      g.globalAlpha = 0.78;
+      g.globalCompositeOperation = 'hard-light';
+      for (const page of world.pages?.values() ?? []) {
+        if (page.shade && page.x < x + size && page.x + 22.5 > x && page.y < y + size && page.y + 21.25 > y)
+          g.drawImage(page.shade, page.x, page.y, 22.5, 21.25);
+      }
       g.globalAlpha = 0.09;
       g.globalCompositeOperation = 'overlay';
       for (const period of [18, 2, 0.23]) {
@@ -314,4 +403,36 @@ export function paint(world, x, y, size, res, physical) {
     g.stroke(outlines.get(n));
   }
   return c;
+}
+
+// Only the dedicated raster worker handles these messages. The same painter
+// remains usable on the main thread for overlays and browsers without workers.
+if (import.meta.url.endsWith('?raster') && typeof document === 'undefined') {
+  let world;
+  self.onmessage = async ({ data }) => {
+    if (data.tables) {
+      world = prepare(data);
+      world.mode = 'political';
+      world.pages = new Map();
+      await new Promise((resolve) => assets(world, resolve, new AbortController().signal));
+      self.postMessage({ ready: true });
+      // Warm a coarse parent for both styles before the first wheel gesture.
+      for (const close of [true, false])
+        for (let i = 0; i < 4; i++)
+          for (let j = 0; j < 2; j++) {
+            const tile = paint(world, i * 90 - 180, j * 90 - 90, 90, 512, close).transferToImageBitmap();
+            self.postMessage({ base: true, id: [4, i, j, close].join('/'), tile }, [tile]);
+          }
+    } else if (data.region) {
+      streamRelief(world, ...data.region, new AbortController().signal, (page) => {
+        const key = [...world.pages].find(([, p]) => p === page)[0];
+        self.postMessage({ key, keys: [...world.pages.keys()], page: { samples: page.samples } });
+      });
+    } else {
+      const { id, n, i, j, close, epoch } = data;
+      const size = 360 / n;
+      const tile = paint(world, i * size - 180, j * size - 90, size, 512, close).transferToImageBitmap();
+      self.postMessage({ id, tile, epoch }, [tile]);
+    }
+  };
 }
