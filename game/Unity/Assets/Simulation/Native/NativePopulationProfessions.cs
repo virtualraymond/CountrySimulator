@@ -1,5 +1,5 @@
 using System;
-using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 
@@ -17,7 +17,7 @@ namespace Ledger.Simulation
             };
         }
 
-        static void Owners(NativeWorld w,GameTables t,JArray owners)
+        static void Owners(NativeWorld w,GameTables t,Professions.Inputs data)
         {
             var nation=Values(w,w.State["states"]["nation"]);
             var econ=Values(w,w.State["nations"]["econ"]);
@@ -34,7 +34,7 @@ namespace Ledger.Simulation
                     if (s<0) continue;
                     double levels=shares.Count>1 ? shares.Where(x=>Owner(x) && Scalar.Integer(x["id"])==n).Sum(x=>Scalar.Real(x["lv"])) : Scalar.Real(bd["levels"]);
                     double old=n==home && levels>0 ? Math.Min(1,(Scalar.OptionalReal(bd["foundingLevels"])??0)/levels) : 0;
-                    owners.Add(new JArray(s,share["lv"],old,Gentry(Scalar.Text(bd["type"]),econ[n]==0)));
+                    data.Owner(s,Scalar.Real(share["lv"]),old,Gentry(Scalar.Text(bd["type"]),econ[n]==0));
                 }
             }
         }
@@ -48,37 +48,34 @@ namespace Ledger.Simulation
             var pw=meta["pw"].ToObject<double[]>();
             int P=pw.Length;
             var p=w.State["pop"];
-            var packet=Packet(w,t,mf);
-            packet["slots"]=slots;
-            packet["pw"]=Encode(pw);
-            packet["cash"]=Encode(Values(w,w.State["households"]["cash"]));
-            packet["poor"]=Encode(w.Column(p["poorMonths"]));
-            packet["land"]=Encode(w.Column(p["freeLand"]));
-            packet["prior"]=Encode(w.Column(p["profNoted"]));
-            foreach (var key in new[]{"wage","wfh","plotIncome","spendWeek","u","openings","level"}) packet[key]=Encode(w.Column(inputs[key]));
-            if (Scalar.Integer(meta["pr"])>=0 || Scalar.Integer(meta["ge"])>=0) Owners(w,t,(JArray)packet["owners"]);
-            var output=Professions.Run(packet,t);
-            void Copy(string key,Array a)
-            {
-                var bytes=(byte[])output[key];
-                Buffer.BlockCopy(bytes,0,a,0,bytes.Length);
-            }
-            var stock=new double[P*w.Column(p["lit"]).Length];
-            Copy("qual",stock);
-            Store(w,stock);
-            Copy("poor",w.Column(p["poorMonths"]));
-            Copy("land",w.Column(p["freeLand"]));
+            var data=Prepare(w,t,mf);
+            data.Slots=slots.Select(r=>new Professions.Slot(r)).ToArray();
+            data.Weights=pw;
+            data.Cash=Values(w,w.State["households"]["cash"]);
+            data.Poor=w.Column<short>(p["poorMonths"]);
+            data.Land=w.Column<double>(p["freeLand"]);
+            data.Prior=w.Column<double>(p["profNoted"]);
+            data.Wage=Values(w,inputs["wage"]);
+            data.FarmWage=Values(w,inputs["wfh"]);
+            data.Plot=Values(w,inputs["plotIncome"]);
+            data.Spend=Values(w,inputs["spendWeek"]);
+            data.Jobless=Values(w,inputs["u"]);
+            data.Openings=Values(w,inputs["openings"]);
+            data.Level=Values(w,inputs["level"]);
+            if(Scalar.Integer(meta["pr"])>=0 || Scalar.Integer(meta["ge"])>=0)Owners(w,t,data);
+            // All requests must see pre-transfer age and qualification columns.
+            var moves=new List<Professions.Transfer>();
+            Store(w,Professions.Calculate(data,t,moves.Add));
             var transfers=new NativeMigration.Transfers(w);
-            using var r=new BinaryReader(new MemoryStream((byte[])output["moves"]));
-            while (r.BaseStream.Position<r.BaseStream.Length)
+            foreach(var move in moves)
             {
-                int k=r.ReadInt32(), s=k/64, flags=r.ReadByte();
-                var slot=slots[k%64];
+                int k=move.Key,s=k/data.Width;
+                var slot=slots[k%data.Width];
                 int from=Scalar.Integer(slot["from"]), to=Scalar.Integer(slot["to"]);
-                if ((flags&1)!=0) transfers.Move(s*P+from,s*P+to,r.ReadDouble(),r.ReadDouble(),r.ReadDouble(),Scalar.OptionalFlag(slot["litOne"])==true);
-                if ((flags&2)==0) continue;
-                double amount=r.ReadDouble(),gap=r.ReadDouble(),open=r.ReadDouble();
-                w.Column<double>(p["profNoted"])[k]=amount>0?amount:0;
+                if(move.Move)transfers.Move(s*P+from,s*P+to,move.Young,move.Workers,move.Old,Scalar.OptionalFlag(slot["litOne"])==true);
+                if(!move.Note)continue;
+                double amount=move.Amount,gap=move.Gap,open=move.Open;
+                data.Prior[k]=amount>0?amount:0;
                 JObject Factor(string key,JToken value) => new JObject { ["factor"]=key, ["value"]=value };
                 reasons.Add(new JObject { ["week"]=w.State["week"],["kind"]="profession",
                     ["actor"]=new JObject { ["type"]="state",["id"]=t["states"][s]["id"] },["act"]=slot["act"],

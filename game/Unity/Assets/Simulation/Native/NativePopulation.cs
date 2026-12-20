@@ -105,36 +105,24 @@ namespace Ledger.Simulation
                 }
             }
             Ensure("famState",new byte[S]);
-            byte[] Data(JToken token) => Encode(Values(token));
-            var packet = new JObject {
-                ["owners"]=Encode(nation.Select(n => (short)n).ToArray()), ["weeks"]=p["weeksAcc"], ["pins"]=(p["pin"] as JObject)?["fed"],
-                ["n"]=Data(p["n"]), ["heads"]=Data(h["heads"]), ["food"]=Data(h["foodFill"]), ["fed"]=Data(p["fedSum"]),
-                ["smoothed"]=Data(h["fE"]), ["wealth"]=Data(h["wl"]), ["bonus"]=Data(world["health"]?["solAdd"]),
-                ["health"]=Data(world["health"]?["food"]), ["size"]=Data(world["socsec"]?["size"]),
-                ["relief"]=new JArray(Values(world["nations"]?["poorRelief"]) ?? Array.Empty<double>()),
-                ["distress"]=h["wl"] != null ? Encode(w.Column(p["subWeeks"])) : null,
-                ["famine"]=Encode(w.Column(p["famState"])), ["lodging"]=Data(p["lodgAcc"]), ["traffic"]=Data(p["trafficAcc"]),
-                ["ports"]=Data(p["portAcc"]), ["sold"]=Encode(Lodging("sold")), ["used"]=Data(legs?["used"]), ["portUsed"]=Data(legs?["portUsed"])
-            };
-            using var r = Read(WeeklyPopulation.Run(packet,t));
-            if (h["wl"] != null) Copy(r,p["subWeeks"]);
-            int changes = r.ReadInt32(), next = 0;
-            var fed = Values(p["fedSum"]);
-            for (int i=0;i<changes;i++)
+            var famine=w.Column<byte>(p["famState"]);
+            var relief=Values(world["nations"]?["poorRelief"]);
+            var steps=relief==null?Array.Empty<int>():Array.ConvertAll(relief,v=>Convert.ToInt32(v));
+            WeeklyPopulation.Accumulate(t,Values(p["n"]),Values(h["heads"]),Values(h["foodFill"]),
+                w.Column<double>(p["fedSum"]),Values(h["fE"]),Values(h["wl"]),Values(world["health"]?["solAdd"]),
+                Values(world["socsec"]?["size"]),Values(world["health"]?["food"]),steps,nation,famine,
+                (p["pin"] as JObject)?["fed"] as JObject,w.Column<double>(p["lodgAcc"]),w.Column<double>(p["trafficAcc"]),
+                w.Column<double>(p["portAcc"]),Lodging("sold"),Values(legs?["used"]),Values(legs?["portUsed"]),
+                h["wl"]!=null?w.Column<byte>(p["subWeeks"]):null,Change);
+            p["weeksAcc"]=Scalar.Integer(p["weeksAcc"])+1;
+
+            void Change(int s,byte on,double starving,double severe)
             {
-                int s = r.ReadInt32();
-                while (next<(s+1)*P) fed[next++] = r.ReadDouble();
-                byte on = r.ReadByte();
-                double starving = r.ReadDouble(), severe = r.ReadDouble();
-                w.Column<byte>(p["famState"])[s] = on;
+                famine[s]=on;
                 Reason(new JObject { ["kind"]="pop", ["actor"]=Actor(s), ["act"]=on!=0?"famine":"fed", ["target"]=Actor(s),
                     ["amount"]=starving, ["because"]=new JArray(Factor("starving",starving),Factor("severe",severe)) });
                 if (on!=0) Alert(new JObject { ["kind"]="famine", ["state"]=Id(s), ["starving"]=starving, ["severe"]=severe, ["fed"]=1-starving });
             }
-            while (next<G) fed[next++] = r.ReadDouble();
-            foreach (string key in new[]{"lodgAcc","trafficAcc","portAcc"}) Copy(r,p[key]);
-            p["weeksAcc"]=r.ReadInt32();
-            Check(r);
         }
     }
 }

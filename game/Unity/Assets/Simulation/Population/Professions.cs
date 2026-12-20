@@ -7,7 +7,7 @@ namespace Ledger.Simulation
 {
     public sealed class Professions
     {
-        readonly struct Slot
+        internal readonly struct Slot
         {
             public readonly int From, To;
             public readonly string Condition, Basis, Split;
@@ -33,7 +33,40 @@ namespace Ledger.Simulation
         readonly double months;
         readonly double[] people, lit, pw, land, prior, cash, qual, level, openings, wage, farmWage, spend, plot, jobless;
         readonly short[] poor;
-        readonly JArray laws;
+        readonly (int Land,int Step,bool Separation)[] laws;
+        internal sealed class Inputs
+        {
+            internal int States,Width;
+            internal double Months;
+            internal Slot[] Slots=Array.Empty<Slot>();
+            internal (int Land,int Step,bool Separation)[] Laws;
+            internal double[] People, Lit, Weights, Land, Prior, Cash, Stock, Level, Openings,
+                Wage, FarmWage, Spend, Plot, Jobless, Legacy, Wealth, Bonus, Firms, Manors;
+            internal short[] Poor;
+            internal void School(int s,string tech,double levels,double fill)
+            {
+                double rate=tech switch {
+                    "university.analytical_philosophy_department"=>.20,
+                    "university.philosophy_department"=>.15, _=>.10 };
+                Bonus[s]+=rate*levels*fill;
+            }
+            internal void Owner(int s,double levels,double old,double share)
+            {
+                Firms[s]+=.05*levels*((1-old)*(1-share));
+                Manors[s]+=.05*levels*((1-old)*share);
+            }
+        }
+
+        internal readonly struct Transfer
+        {
+            internal readonly int Key;
+            internal readonly bool Move,Note;
+            internal readonly double Young,Workers,Old,Amount,Gap,Open;
+            internal Transfer(int key,bool move,bool note,double young,double workers,double old,double amount,double gap,double open)
+            {
+                Key=key;Move=move;Note=note;Young=young;Workers=workers;Old=old;Amount=amount;Gap=gap;Open=open;
+            }
+        }
         readonly double[] firms, manors;
 
         static T[] Decode<T>(JObject packet, string key, int size = 8) where T : struct
@@ -53,7 +86,26 @@ namespace Ledger.Simulation
             return bytes;
         }
 
-        Professions(JObject packet, GameTables tables)
+        static Inputs DecodeInputs(JObject packet)
+        {
+            double[] Read(string key)=>Decode<double>(packet,key);
+            int ns=(int)packet["states"];
+            var input=new Inputs {
+                States=ns,Months=(double)packet["mf"],Width=(int)packet["width"],
+                Slots=packet["slots"].Select(r=>new Slot(r)).ToArray(),
+                Laws=packet["laws"].Select(r=>((int)r[0],(int)r[1],(bool)r[2])).ToArray(),
+                People=Read("n"),Lit=Read("lit"),Weights=Read("pw"),Land=Read("land"),Prior=Read("prior"),
+                Cash=Read("cash"),Level=Read("level"),Openings=Read("openings"),Wage=Read("wage"),
+                FarmWage=Read("wfh"),Spend=Read("spendWeek"),Plot=Read("plotIncome"),Jobless=Read("u"),
+                Poor=Decode<short>(packet,"poor",2),Stock=Read("qual"),Legacy=Read("legacy"),Wealth=Read("wealth"),
+                Bonus=new double[ns],Firms=new double[ns],Manors=new double[ns]
+            };
+            foreach(var r in packet["schools"])input.School((int)r[0],(string)r[1],(double)r[2],(double)r[3]);
+            foreach(var r in packet["owners"])input.Owner((int)r[0],(double)r[1],(double)r[2],(double)r[3]);
+            return input;
+        }
+
+        Professions(Inputs input, GameTables tables)
         {
             ids = tables.Rows("professions").Select(r => (string)r["id"]).ToArray();
             if (ids.Length == 0) ids = new[] { "people" };
@@ -63,29 +115,15 @@ namespace Ledger.Simulation
             ha = Array.IndexOf(ids, "hands");
             pr = Array.IndexOf(ids, "proprietors");
             ge = Array.IndexOf(ids, "gentry");
-            states = (int)packet["states"];
-            months = (double)packet["mf"];
-            width = (int)packet["width"];
-            slots = packet["slots"].Select(r => new Slot(r)).ToArray();
-            laws = (JArray)packet["laws"];
-            double[] Read(string key) => Decode<double>(packet, key);
-            people = Read("n"); lit = Read("lit"); pw = Read("pw"); land = Read("land");
-            prior = Read("prior"); cash = Read("cash"); level = Read("level"); openings = Read("openings");
-            wage = Read("wage"); farmWage = Read("wfh"); spend = Read("spendWeek"); plot = Read("plotIncome");
-            jobless = Read("u"); poor = Decode<short>(packet, "poor", 2);
-            var stock = Read("qual");
-            qual = stock ?? new double[lit.Length * count];
-            Qualifications(packet, stock == null, Read("legacy"), Read("wealth"));
-
-            firms = new double[states];
-            manors = new double[states];
-            foreach (var owner in packet["owners"])
-            {
-                int s = (int)owner[0];
-                double levels = (double)owner[1], old = (double)owner[2], share = (double)owner[3];
-                firms[s] += .05 * levels * ((1 - old) * (1 - share));
-                manors[s] += .05 * levels * ((1 - old) * share);
-            }
+            states=input.States; months=input.Months; width=input.Width;
+            slots=input.Slots; laws=input.Laws;
+            people=input.People; lit=input.Lit; pw=input.Weights; land=input.Land;
+            prior=input.Prior; cash=input.Cash; level=input.Level; openings=input.Openings;
+            wage=input.Wage; farmWage=input.FarmWage; spend=input.Spend; plot=input.Plot;
+            jobless=input.Jobless; poor=input.Poor;
+            qual=input.Stock??new double[lit.Length*count];
+            Qualifications(input.Bonus,input.Stock==null,input.Legacy,input.Wealth);
+            firms=input.Firms; manors=input.Manors;
         }
 
         static double Growth(string from, string to, double w, double l, bool serf, bool separation)
@@ -114,21 +152,12 @@ namespace Ledger.Simulation
             }
         }
 
-        void Qualifications(JObject packet, bool seed, double[] legacy, double[] wealth)
+        void Qualifications(double[] bonus, bool seed, double[] legacy, double[] wealth)
         {
-            var bonus = new double[states];
-            foreach (var row in packet["schools"])
+            // Each state owns disjoint poor-month and qualification ranges.
+            void State(int s)
             {
-                double rate = (string)row[1] switch
-                {
-                    "university.analytical_philosophy_department" => .20,
-                    "university.philosophy_department" => .15, _ => .10
-                };
-                bonus[(int)row[0]] += rate * (double)row[2] * (double)row[3];
-            }
-            for (int s = 0; s < states; s++)
-            {
-                bool bonded = (int)laws[s][1] == 0, separation = (bool)laws[s][2];
+                bool bonded = laws[s].Step == 0, separation = laws[s].Separation;
                 for (int q = 0; q < count; q++)
                 {
                     int g = s * count + q;
@@ -145,6 +174,8 @@ namespace Ledger.Simulation
                     }
                 }
             }
+            if(states<128)for(int s=0;s<states;s++)State(s);
+            else System.Threading.Tasks.Parallel.For(0,states,State);
         }
 
         double Request(int s, Slot r, out double gap)
@@ -182,7 +213,7 @@ namespace Ledger.Simulation
             double value = k * months * basis;
             if (r.Split == "lit") value *= lit[g];
             else if (r.Split == "illit") value *= 1 - lit[g];
-            if (r.From == co && (int)laws[s][0] == 0) value *= .25;
+            if (r.From == co && laws[s].Land == 0) value *= .25;
             return Math.Min(value, work);
         }
 
@@ -229,10 +260,8 @@ namespace Ledger.Simulation
             }
         }
 
-        JObject Month()
+        void Month(Action<Transfer> record)
         {
-            using var stream = new MemoryStream();
-            using var output = new BinaryWriter(stream);
             var x = new double[slots.Length];
             var gap = new double[slots.Length];
             for (int s = 0; s < states; s++)
@@ -247,34 +276,39 @@ namespace Ledger.Simulation
                     bool move = x[i] > 0;
                     bool note = (prev == 0 && move) || (prev > 0 && (!move || Math.Abs(x[i] / prev - 1) >= .25));
                     if (!move && !note) continue;
-                    output.Write(key);
-                    output.Write((byte)((move ? 1 : 0) | (note ? 2 : 0)));
-                    if (move)
-                    {
-                        // All takes refer to the original household age mix.
-                        int o = (s * count + r.From) * 3;
-                        double fraction = Math.Min(1, x[i] / people[o + 1]);
-                        output.Write(fraction * people[o]);
-                        output.Write(fraction * people[o + 1]);
-                        output.Write(.25 * fraction * people[o + 2]);
-                    }
-                    if (note)
-                    {
-                        output.Write(x[i]);
-                        output.Write(gap[i]);
-                        output.Write(openings[s * count + r.To]);
-                    }
+                    // Capture every take against the original family mix.
+                    int o=(s*count+r.From)*3;
+                    double fraction=move?Math.Min(1,x[i]/people[o+1]):0;
+                    record(new Transfer(key,move,note,fraction*people[o],fraction*people[o+1],
+                        .25*fraction*people[o+2],x[i],gap[i],note?openings[s*count+r.To]:0));
                 }
             }
-            return new JObject
-            {
-                ["moves"] = stream.ToArray(),
-                ["qual"] = Encode(qual), ["poor"] = Encode(poor), ["land"] = Encode(land)
-            };
         }
 
-        internal static double[] QualificationsOnly(JObject packet, GameTables tables) => new Professions(packet,tables).qual;
+        internal static double[] Calculate(Inputs input,GameTables tables,Action<Transfer> record=null)
+        {
+            var model=new Professions(input,tables);
+            if(record!=null)model.Month(record);
+            return model.qual;
+        }
 
-        public static JObject Run(JObject packet, GameTables tables) => new Professions(packet, tables).Month();
+        internal static double[] QualificationsOnly(JObject packet,GameTables tables)=>Calculate(DecodeInputs(packet),tables);
+
+        public static JObject Run(JObject packet,GameTables tables)
+        {
+            var input=DecodeInputs(packet);
+            using var stream=new MemoryStream();
+            using var output=new BinaryWriter(stream);
+            var stock=Calculate(input,tables,r=>{
+                output.Write(r.Key);
+                output.Write((byte)((r.Move?1:0)|(r.Note?2:0)));
+                if(r.Move){output.Write(r.Young);output.Write(r.Workers);output.Write(r.Old);}
+                if(r.Note){output.Write(r.Amount);output.Write(r.Gap);output.Write(r.Open);}
+            });
+            return new JObject {
+                ["moves"]=stream.ToArray(), ["qual"]=Encode(stock),
+                ["poor"]=Encode(input.Poor), ["land"]=Encode(input.Land)
+            };
+        }
     }
 }
