@@ -718,7 +718,9 @@ namespace Ledger.Player
                     canvas.style.height=40;
                 }
                 focus=false;
-                list.scrollOffset=target.HasValue?new Vector2(0,Math.Max(0,target.Value-90)):offset;
+                var wanted=target.HasValue?new Vector2(0,Math.Max(0,target.Value-90)):offset;
+                list.scrollOffset=wanted;
+                if(target.HasValue)canvas.schedule.Execute(()=>list.scrollOffset=wanted);
                 DrawDetail();
                 CampaignScreen.Decorate(body);
             }
@@ -731,7 +733,9 @@ namespace Ledger.Player
             search.RegisterValueChangedCallback(_ => ResetList());
 
             filter.RegisterValueChangedCallback(_ => ResetList());
-            Refresh();
+            var requested=(string)view["selectedState"];
+            if(requested!=null&&techs.ContainsKey(requested))Select(requested);
+            else Refresh();
             if(Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck")){
                 string route=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE");
                 if(route==null||!route.StartsWith("research-"))return;
