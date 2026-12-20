@@ -21,7 +21,7 @@ import { inventoryInputs, readInventory } from './views/inventory.mjs';
 import { floorInputs, applyFloors } from './views/floors.mjs';
 import { pinPorts } from './core/trade/legs.js';
 import { offerPacket, desktopRoutes } from './core/trade/traders.js';
-import { relayOffers } from './core/trade/legs.js';
+import { relayInputs,readOffers } from './views/relay.mjs';
 import { LedgerError } from './core/ledger.js';
 import { encodeValue, decodeValue } from './saves/codec.js';
 import { beginWeek } from './core/production.js';
@@ -71,9 +71,10 @@ export function prepare(sim,handlers,ledger) {
   if (world.dayOfWeek!==6 || world.institutionDays!==6) throw Error('Unfinished interim days');
   if (world.politics?.historyStart == null) recordMood(world,world.week);
   const date=dateOf(world.week,world.startYear), reasons=[], scratch={};
+  let relay=null;
   if (world.trade?.network) {
     const packet=offerPacket(sim);
-    if (packet) scratch.offers=[relayOffers(packet)];
+    if (packet) relay=relayInputs(packet);
   }
   const ctx={world,tables,rng,date,handlers,scratch,observe:null,
     reason(rec){ reasons.push({week:world.week,...rec}); },
@@ -87,7 +88,7 @@ export function prepare(sim,handlers,ledger) {
   for (const arr of Object.values(world.flows)) if (ArrayBuffer.isView(arr)) arr.fill(0);
   ledger.begin(world,tables);
 
-  return {ctx,reasons,ledger};
+  return {ctx,reasons,ledger,relay};
 }
 
 export function productionInputs({world:w,date,rng}) {
@@ -134,7 +135,8 @@ export function installProduction(ctx,text) {
 
 // A suspended settlement has a single owner. A command, save or inspection
 // cannot interleave between production and the final accounting checks.
-export function* settle({ctx,reasons,ledger},runs,stages,production) {
+export function* settle({ctx,reasons,ledger,relay},runs,stages,production,offers) {
+  if (relay) ctx.scratch.offers=[readOffers(offers)];
   const {world,tables,date,scratch}=ctx;
   const expected=STAGES.slice(1).filter(s=>s.cadence!=='monthly'||date.monthEnd);
   if (stages[0]!=='labour'||stages[1]!=='freight'||stages.length!==expected.length||expected.some((s,i)=>s.id!==stages[i]))

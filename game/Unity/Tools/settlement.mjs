@@ -165,13 +165,13 @@ async function handle(msg) {
     receipts.length = 0;
     activeWeek = {failed:true};
     activeWeek = prepare(sim,handlers,ledger);
-    return {week:sim.world.week,buildings:packBuildings(sim.world),production:productionInputs(activeWeek.ctx)};
+    return {week:sim.world.week,relay:activeWeek.relay,buildings:packBuildings(sim.world),production:productionInputs(activeWeek.ctx)};
   }
   if (msg.action === 'settle') {
     if (!activeWeek || activeWeek.failed || msg.week !== sim.world.week) throw Error('Unexpected settlement');
     const pending = activeWeek;
     activeWeek = {failed:true};
-    const iterator = pending.iterator ?? settle(pending,msg.runs,msg.stages,msg.production);
+    const iterator = pending.iterator ?? settle(pending,msg.runs,msg.stages,msg.production,msg.offers);
     if (pending.phase !== msg.phase) throw Error('Settlement phase mismatch');
     const part = iterator.next(msg.phase==='decisions'?JSON.parse(msg.result):msg.result);
     if (!part.done) {

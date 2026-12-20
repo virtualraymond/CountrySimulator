@@ -1,6 +1,13 @@
 using System;
 using Ledger.Simulation;
 
+if (args.Length == 1 && args[0] == "capacity")
+{
+    string line;
+    while ((line = Console.ReadLine()) != null)
+        Console.WriteLine(FreightCapacity.Allocate(GameTables.ReadJson(line)));
+    return;
+}
 if (args.Length == 2 && args[1] == "floors")
 {
     var entries = Newtonsoft.Json.Linq.JArray.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(args[0],"catalog.json")));

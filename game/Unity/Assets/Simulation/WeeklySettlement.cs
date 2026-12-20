@@ -82,7 +82,8 @@ namespace Ledger.Simulation
             if ((int)opened["week"] != week) throw new InvalidDataException("Week mismatch");
             var production = Production((string)opened["production"],tables);
             var runs = Plan((string)opened["buildings"]);
-            var result = send(new { action = "settle", week, runs, production, stages = Stages(week) });
+            var offers = opened["relay"] is JObject relay ? RelayOffers.Run(relay) : null;
+            var result = send(new { action = "settle", week, runs, production, offers, stages = Stages(week) });
             JObject Packet(string stage)
             {
                 if ((string)result["phase"] != stage) throw new InvalidDataException("Expected settlement phase " + stage);
@@ -109,7 +110,10 @@ namespace Ledger.Simulation
             if ((string)result["phase"] == "overseas") Resume("overseas",Overseas.Weekly(Packet("overseas"),tables));
             Resume("transit",Transit.Run(Packet("transit"),tables));
             Resume("inventory",Inventory.Compute(Packet("inventory"),tables));
+            Resume("imports",ImportNeeds.Plan(Packet("imports"),tables));
             Resume("flows",FlowPlanning.Plan(Packet("flows"),tables));
+            Resume("capacity",FreightCapacity.Allocate(Packet("capacity")));
+            Resume("cash",TradeCash.Allocate(Packet("cash"),tables));
             if (new GameDate(week).MonthEnd) Resume("floors",FreightFloors.Compute(Packet("floors"),tables));
             if ((int)result["week"] != week + 1) throw new InvalidDataException("Clock and settlement diverged");
             return result;
