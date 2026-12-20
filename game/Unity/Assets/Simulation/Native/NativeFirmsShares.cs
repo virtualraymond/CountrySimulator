@@ -88,6 +88,28 @@ namespace Ledger.Simulation
                 shares.RemoveAt(j);
             }
             for (int i=shares.Count-1;i>=0 && shares.Count>1;i--) if (D(shares[i],"lv")<=0) shares.RemoveAt(i);
+            // One holder needs no ranking or aggregation. Loan identifiers
+            // still have to be unique in their original encounter order.
+            if(shares.Count==1)
+            {
+                var only=shares[0];
+                MirrorInteger(b,"ownerType",Scalar.Integer(only["type"]));
+                MirrorInteger(b,"ownerNation",Scalar.Integer(only["id"]));
+                NativeWorld.Put(b,"book",0d+D(only,"book"));
+                var ids=only["loanIds"] as JArray;
+                if(ids?.Count>0)b["loanIds"]=new JArray(ids.Values<long>().Distinct());
+                else if(!(b["loanIds"] is JArray current) || current.Count!=0)b["loanIds"]=new JArray();
+                bool held=Has(only["heldBy"]);
+                NativeWorld.Put(b,"missedMonths",held?0:D(only,"missedMonths"));
+                NativeWorld.Put(b,"arrearsWeek",held?-1:D(only,"arrearsWeek",-1));
+                if(held)
+                {
+                    b["bankHeld"]=true;b["heldBy"]=only["heldBy"];
+                    if(!Has(b["heldSince"]))b["heldSince"]=week;
+                }
+                else { b.Remove("bankHeld");b.Remove("heldBy");b.Remove("heldSince"); }
+                return;
+            }
             var big=shares.OrderBy(s=>Has(s["heldBy"])).ThenByDescending(s=>D(s,"lv")).ThenByDescending(s=>Scalar.Integer(s["type"])==4).First();
             b["ownerType"]=big["type"]; b["ownerNation"]=big["id"];
             NativeWorld.Put(b,"book",shares.Sum(s=>D(s,"book")));

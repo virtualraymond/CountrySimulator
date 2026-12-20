@@ -83,8 +83,7 @@ namespace Ledger.Simulation
             // Newtonsoft ignores assignments to nearly equal JValues, including tiny payments to zero.
             public static void Exact(JToken row,string field,double value)
             {
-                row[field]=JValue.CreateNull();
-                row[field]=value;
+                NativeWorld.Put(row,field,value);
             }
             double Ship(int from,int to,double gold) => NativeCurrency.ShipMetal(w,reasons,scratch,from,to,gold);
 

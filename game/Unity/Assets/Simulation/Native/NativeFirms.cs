@@ -100,7 +100,7 @@ namespace Ledger.Simulation
                     SyncOwner(b,Week(w)); SellHeld(w,reasons,scratch,i);
                     shares=NormShares(w,b);
                 }
-                var defaults=new System.Collections.Generic.List<JObject>();
+                System.Collections.Generic.List<JObject> defaults=null;
                 foreach (JObject s in shares)
                 {
                     if (Has(s["heldBy"])) continue;
@@ -116,10 +116,10 @@ namespace Ledger.Simulation
                     s["missedMonths"]=count;
                     if (missed) Note(w,reasons,Scalar.Integer(s["type"])==4?"nation":"owners",Scalar.Integer(s["id"]),"missed",b,count,
                         new JArray(Factor("missed_months",count),Factor("debt",debt-Math.Min(0,D(shares.Count>1?s:b,"cash")))));
-                    if (count>=3) defaults.Add(s);
+                    if (count>=3) (defaults??=new System.Collections.Generic.List<JObject>()).Add(s);
                 }
                 SyncOwner(b,Week(w));
-                foreach (var s in defaults) Bankrupt(w,reasons,scratch,i,s);
+                if(defaults!=null)foreach (var s in defaults) Bankrupt(w,reasons,scratch,i,s);
             }
             for (int i=0;i<buildings.Count;i++)
             {
