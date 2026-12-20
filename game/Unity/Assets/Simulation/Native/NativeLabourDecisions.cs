@@ -199,7 +199,7 @@ namespace Ledger.Simulation
             {
                 if(row.Ladder!=null) continue;
                 int i=row.Index;var b=row.Building;
-                var lines=plan?.Lines[row.Index]??Staff(w,b);int start=(int)owners.At(Scalar.Integer(b["state"]))*np;
+                var lines=plan?.Lines[row.Index]??Staff(w,b);int start=(int)owners.At(BuildingMetrics.StateOf(b))*np;
                 double wage=Scalar.Real(b["wage"]);
                 for(int j=0;j<lines.Length;j++)
                 {
@@ -222,12 +222,12 @@ namespace Ledger.Simulation
                 var row=new Input { Index=i, Building=b, Employed=Employment.Data(b["emp"]), Full=plan?.Full[i] ?? e["full"][i].ToObject<double[]>(), Need=plan?.Need[i] ?? e["need"][i].ToObject<double[]>() };
                 if(Public(w,b))
                 {
-                    var staff=plan?.Lines[i]??Staff(w,b); int s=Scalar.Integer(b["state"]);
+                    var staff=plan?.Lines[i]??Staff(w,b); int s=BuildingMetrics.StateOf(b);
                     int p=staff.Length==0?Scalar.Integer(lp["generic"]):staff[0].Profession;
                     if(p==Scalar.Integer(lp["co"]))p=Scalar.Integer(lp["ha"]);
                     row.Ladder=staff.Length==0?1:staff[0].Ladder;
                     row.StateWage=At(w,w.State["labour"]["wage"],s*np+p);
-                    if(Scalar.Text(b["type"])=="construction")row.MeanIndex=Nation(w,s)*np+p;
+                    if(BuildingMetrics.KindOf(b)=="construction")row.MeanIndex=Nation(w,s)*np+p;
                 }
                 else {row.Subsidised=Flag(b["subsidised"]);row.Tau=Pin(w,b)?["tau"];}
                 rows.Add(row);

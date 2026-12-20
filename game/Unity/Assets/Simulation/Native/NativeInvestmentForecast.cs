@@ -352,8 +352,8 @@ namespace Ledger.Simulation
                 int staple=Scalar.OptionalInteger(x["households"]?["staple"])??t["goods"].IndexOf("grain");
                 foreach(var b in HostBuildings(w,n))
                 {
-                    int s=Scalar.Integer(b["state"]);
-                    string type=Scalar.Text(b["type"]);
+                    int s=BuildingMetrics.StateOf(b);
+                    string type=BuildingMetrics.KindOf(b);
                     if(!Yes(b["closed"]) && Scalar.OptionalInteger(b["into"])==null && !Yes(b["plot"]))
                         levels[(s,type)]=Levels(s,type)+(Scalar.OptionalReal(b["levels"])??Scalar.OptionalReal(b["capacity"])??0);
                     if(Yes(b["plot"]) && staple>=0 && WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Eaten)>0)

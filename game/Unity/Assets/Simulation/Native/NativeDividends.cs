@@ -14,7 +14,7 @@ namespace Ledger.Simulation
         static bool Free(JToken share) => share["heldBy"] == null || share["heldBy"].Type == JTokenType.Null;
 
         public static (int type, int id) OwnerOf(NativeWorld w, JObject bd) =>
-            (Scalar.OptionalInteger(bd["ownerType"]) ?? Owners, Scalar.OptionalInteger(bd["ownerNation"]) ?? Nation(w, Scalar.Integer(bd["state"])));
+            (Scalar.OptionalInteger(bd["ownerType"]) ?? Owners, Scalar.OptionalInteger(bd["ownerNation"]) ?? Nation(w, BuildingMetrics.StateOf(bd)));
 
         public static double Cover(NativeWorld w, JArray reasons, JObject scratch, int b, double amount, JObject share = null)
         {
@@ -23,7 +23,7 @@ namespace Ledger.Simulation
             var sub = bd["shares"] is JArray shares && shares.Count > 1 ? share : null;
             var mark = sub ?? bd;
             (int type, int id) own = sub == null ? OwnerOf(w, bd) : (Scalar.Integer(sub["type"]), Scalar.Integer(sub["id"]));
-            int s = Scalar.Integer(bd["state"]), home = Nation(w, s), week = Scalar.Integer(w.State["week"]);
+            int s = BuildingMetrics.StateOf(bd), home = Nation(w, s), week = Scalar.Integer(w.State["week"]);
             bool abroad = own.type == Owners && own.id != home;
             double k = abroad ? NativeTrade.Convert(w, 1, own.id, home) * (1 - Tariffs.ExchangeFee) : 1;
             double paid = amount;
@@ -47,7 +47,7 @@ namespace Ledger.Simulation
                 if (unpaid > prior) NativePublicFinance.BookUnpaid(w, own.id, NativePublicFinance.LineOf(w, bd), unpaid - prior);
                 NativeWorld.Put(mark, "unpaid", unpaid);
                 mark["unpaidWk"] = week;
-                if (Scalar.OptionalFlag(NativeData.Tables(w.Data).Find("buildings", Scalar.Text(bd["type"]))?["public"]) == true) return paid;
+                if (Scalar.OptionalFlag(NativeData.Tables(w.Data).Find("buildings", BuildingMetrics.KindOf(bd))?["public"]) == true) return paid;
             }
             if (paid < amount && Scalar.OptionalFlag(bd["plot"]) != true && Scalar.OptionalFlag(bd["closed"]) != true && Scalar.OptionalFlag(bd["mothballed"]) != true)
                 bd["coverShortWk"] = week;
@@ -75,7 +75,7 @@ namespace Ledger.Simulation
         public static double FoundingShare(NativeWorld w, JObject bd, int n)
         {
             double founding = Scalar.OptionalReal(bd?["foundingLevels"]) ?? 0;
-            if (founding == 0 || Nation(w, Scalar.Integer(bd["state"])) != n) return 0;
+            if (founding == 0 || Nation(w, BuildingMetrics.StateOf(bd)) != n) return 0;
             double levels = 0;
             if (bd["shares"] is JArray shares && shares.Count > 1)
             {
@@ -274,11 +274,11 @@ namespace Ledger.Simulation
             var bd = (JObject)w.State["buildings"][b];
             recipients??=new Recipients(w);
             recipients.BindFlows(w);
-            int s=Scalar.Integer(bd["state"]),nP=recipients.Width;
+            int s=BuildingMetrics.StateOf(bd),nP=recipients.Width;
             var income=recipients.Income;
             var pool=recipients.Pool;
             var group=recipients.Group;
-            var split = DividendWeights(w, Scalar.Text(bd["type"]), s, n, bd, recipients);
+            var split = DividendWeights(w, BuildingMetrics.KindOf(bd), s, n, bd, recipients);
             int from = Building, id = b;
             if (recipients.Nations[s] != n)
             {

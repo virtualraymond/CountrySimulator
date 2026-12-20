@@ -105,7 +105,7 @@ namespace Ledger.Simulation
                 h["loanIds"]=new JArray(); h.Remove("heldBy"); h.Remove("heldSince");
                 h["missedMonths"]=0; h["arrearsWeek"]=-1; h["type"]=type; h["id"]=id; h["book"]=part;
             }
-            bd["lossWeeks"]=0; SyncOwner(bd,Week(w));
+            BuildingMetrics.Put(bd,BuildingMetrics.Field.LossWeeks,0); SyncOwner(bd,Week(w));
         }
     }
 }

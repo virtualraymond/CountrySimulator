@@ -45,7 +45,7 @@ namespace Ledger.Simulation
         static bool Flag(JToken t) => t!=null && t.Type!=JTokenType.Null && Scalar.Flag(t);
         public static bool IsActive(JObject b) => !Flag(b["plot"]) && !Flag(b["mothballed"]) && !Flag(b["closed"]) && Scalar.OptionalReal(b["capacity"])>0;
         static bool Public(NativeWorld w,JObject b) => Scalar.OptionalInteger(b["ownerType"])==4 ||
-            Scalar.OptionalFlag(NativeData.Tables(w.Data).Find("buildings",Scalar.Text(b["type"]))?["public"])==true;
+            Scalar.OptionalFlag(NativeData.Tables(w.Data).Find("buildings",BuildingMetrics.KindOf(b))?["public"])==true;
         public static bool IsCoOwned(NativeWorld w,JObject b) => Scalar.Integer(Parameters(w)["co"])>=0 &&
             Scalar.OptionalInteger(b["ownerGroup"])==Scalar.Integer(Parameters(w)["co"]);
         internal readonly struct JobLine
@@ -149,7 +149,7 @@ namespace Ledger.Simulation
 
         static void EnsureStaff(NativeWorld w,JObject bd,JobLine[] lines,int? opened,bool methodChanged)
         {
-            var lp=Parameters(w);int s=Scalar.Integer(bd["state"]), np=Scalar.Integer(lp["nP"]);
+            var lp=Parameters(w);int s=BuildingMetrics.StateOf(bd), np=Scalar.Integer(lp["nP"]);
             bool SameOccupations(JArray old)
             {
                 if (old.Count!=lines.Length) return false;

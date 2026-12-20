@@ -60,7 +60,7 @@ namespace Ledger.Simulation
             var output=new double[count]; var reserves=new double[count];
             foreach(var bd in s["buildings"])
             {
-                int n=(int)Get(w,s["states"]["nation"],Scalar.Integer(bd["state"]));
+                int n=(int)Get(w,s["states"]["nation"],BuildingMetrics.StateOf(bd));
                 if(bd["acct"] is JObject acct) output[n]+=WeeklyAccount.Read(acct,WeeklyAccount.Field.Revenue)-WeeklyAccount.Read(acct,WeeklyAccount.Field.Inputs);
                 reserves[n]+=Reserves(bd);
             }

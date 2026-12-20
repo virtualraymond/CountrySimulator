@@ -99,7 +99,7 @@ namespace Ledger.Simulation
                 bullion=miners==null || !NativeWorld.AnyPositive(w.Column(miners));
                 foreach(var b in HostBuildings(w,host))
                 {
-                    int s=Scalar.Integer(b["state"]);
+                    int s=BuildingMetrics.StateOf(b);
                     if(Nation(w,s)!=host || Yes(b["plot"]) || Yes(b["closed"]) || Scalar.OptionalInteger(b["into"])!=null || !(Open(b)>0)) continue;
                     var r=recipes.ForBuilding(b);
                     if(r.Outputs.Length==0 || r.Outputs[0].IsService) continue;
@@ -152,9 +152,9 @@ namespace Ledger.Simulation
                 var asked=emp?["req"] as JArray; var got=emp?["got"] as JArray;
                 foreach(int i in HostIndices(w,host))
                 {
-                    var b=(JObject)bld[i]; int s=Scalar.Integer(b["state"]);
+                    var b=(JObject)bld[i]; int s=BuildingMetrics.StateOf(b);
                     if(Nation(w,s)!=host || !NativeLabour.IsActive(b)) continue;
-                    int t=tables["buildings"].IndexOf(Scalar.Text(b["type"])), cell=cells.Offset[s]+t;
+                    int t=tables["buildings"].IndexOf(BuildingMetrics.KindOf(b)), cell=cells.Offset[s]+t;
                     double cap=Scalar.Real(b["capacity"]), open=Open(b), share=open/cap;
                     double run=Math.Min(share,Scalar.OptionalReal(b["runPlan"])??share);
                     var lines=NativeLabour.Staff(w,b); var staff=b["emp"] as JArray;

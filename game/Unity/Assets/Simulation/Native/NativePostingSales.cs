@@ -27,7 +27,7 @@ namespace Ledger.Simulation
                 }
                 return 1 + effect;
             }
-            string type = Scalar.Text(bd["type"]);
+            string type = BuildingMetrics.KindOf(bd);
             if (type == "port") return Effect("port");
             if (type == "wagonyard" || type == "railway") return Effect("infra");
             var row = p.T.Find("buildings",type);
@@ -66,7 +66,7 @@ namespace Ledger.Simulation
             int i = s*p.G+g;
             double initial = p.W.Column<double>(states["reserve0"])[i];
             if (!(initial > 0)) return planned;
-            var row = p.T.Find("buildings",Scalar.Text(bd["type"]));
+            var row = p.T.Find("buildings",BuildingMetrics.KindOf(bd));
             if (row == null || ((Scalar.Text(row["limit"]) ?? "").IndexOf("reserve",StringComparison.OrdinalIgnoreCase) < 0 &&
                 (p.T.Has("methods") || row["output"]?.Type != JTokenType.String))) return planned;
             var remaining = p.W.Column<double>(states["reserve"]);
@@ -103,8 +103,8 @@ namespace Ledger.Simulation
             foreach (int b in p.Plan.GoodSellers[i])
             {
                 var bd = p.Building(b);
-                bool plot = Scalar.OptionalFlag(bd["plot"]) == true;
-                int cls = s*4 + (Scalar.OptionalInteger(politics?["typeCls"]?[Scalar.Text(bd["type"])]) ?? 3);
+                bool plot = BuildingMetrics.Plot(bd);
+                int cls = s*4 + (Scalar.OptionalInteger(politics?["typeCls"]?[BuildingMetrics.KindOf(bd)]) ?? 3);
                 double made;
                 if (plot)
                     made = g == p.Grain ? Math.Max(0,NativeHouseholds.PlotMade(w,bd)) :
@@ -158,7 +158,7 @@ namespace Ledger.Simulation
                 var bd = p.Building(b);
                 var o = Array.Find(p.Plan.Methods[b].Outputs,x => x.IsService && x.Index == k);
                 double factor = p.Inputs.PostingFactor(b);
-                double use = p.Sector >= 0 && Scalar.Text(bd["type"]) == "construction" ? p.Inputs.ConstructionUse(s) : 1;
+                double use = p.Sector >= 0 && BuildingMetrics.KindOf(bd) == "construction" ? p.Inputs.ConstructionUse(s) : 1;
                 double q = o.PerCapacity * Scalar.Real(bd["capacity"]) * Scalar.Real(bd["run"]) * factor *
                     p.Inputs.EconomyOfScale(bd) * use * Bloc(p,bd,s);
                 if (q > 0) WeeklyAccount.Add(bd["acct"],WeeklyAccount.Field.MadeVal,q * p.Price(s,o));

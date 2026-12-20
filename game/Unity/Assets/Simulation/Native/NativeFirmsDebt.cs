@@ -121,7 +121,7 @@ namespace Ledger.Simulation
                 if (pick.Length==0) pick=loans;
                 var financed=pick.Where(l=>Scalar.Text(l["kind"])!="overdraft").ToArray();
                 double total=D(sh,"lv"), lv=financed.Length==0?total:Math.Min(total,Math.Max(1,financed.Sum(l=>Math.Min(D(l,"lv",total),total))));
-                bd["lossWeeks"]=0;
+                BuildingMetrics.Put(bd,BuildingMetrics.Field.LossWeeks,0);
                 var held=sh;
                 if (lv<total)
                 {

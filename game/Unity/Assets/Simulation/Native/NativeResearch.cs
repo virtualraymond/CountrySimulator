@@ -100,9 +100,9 @@ namespace Ledger.Simulation
             }
             foreach(var bd in state["buildings"])
             {
-                string type=Scalar.Text(bd["type"]);
+                string type=BuildingMetrics.KindOf(bd);
                 if((type!="university" && type!="research_laboratory") || tables.Find("buildings",type)==null)continue;
-                int n=owners[Scalar.Integer(bd["state"])];
+                int n=owners[BuildingMetrics.StateOf(bd)];
                 if((uint)n>=(uint)nn)continue;
                 double minimum=1;
                 foreach(double fill in Fill(bd["inFill"]))if(fill<minimum)minimum=fill;
@@ -143,10 +143,10 @@ namespace Ledger.Simulation
             var plants=new List<Experience.Plant>(((JArray)state["buildings"]).Count);
             foreach(var bd in state["buildings"])
             {
-                int type=tables["buildings"].IndexOf(Scalar.Text(bd["type"]));
+                int type=tables["buildings"].IndexOf(BuildingMetrics.KindOf(bd));
                 if(type<0)continue;
                 string method=Scalar.Text(bd["method"]);
-                plants.Add(new Experience.Plant { State=Scalar.Integer(bd["state"]),Type=type,Method=Method(method),
+                plants.Add(new Experience.Plant { State=BuildingMetrics.StateOf(bd),Type=type,Method=Method(method),
                     Size=Scalar.Real(bd["capacity"]),Powered=method?.Contains("steam")==true });
             }
             var loans=state["fin"] is JObject && state["banks"]?["loans"] is JObject marker?w.Column<double>(marker):null;
@@ -313,7 +313,7 @@ namespace Ledger.Simulation
                 int index = Method(Scalar.Text(bd["method"]));
                 if (index < 0 || !(tables["methods"][index]["needs"] is JArray needs)) continue;
                 var ids = new JArray(needs.Select(id=>tables["techs"].IndexOf(Scalar.Text(id))).Where(t=>t>=0));
-                if (ids.Count > 0) buildings.Add(new JArray(b,owners[Scalar.Integer(bd["state"])],WeeklyAccount.Read(bd["acct"],WeeklyAccount.Field.Revenue),bd["cash"],ids));
+                if (ids.Count > 0) buildings.Add(new JArray(b,owners[BuildingMetrics.StateOf(bd)],WeeklyAccount.Read(bd["acct"],WeeklyAccount.Field.Revenue),bd["cash"],ids));
             }
             var royalties = Licences.Royalties(new JObject { ["weeks"]=date.Month%3==2 ? 5 : 4,
                 ["week"]=Week, ["licences"]=licences, ["buildings"]=buildings });

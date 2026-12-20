@@ -37,7 +37,7 @@ namespace Ledger.Simulation
             foreach (var b in x["buildings"])
             {
                 if (Yes(b["closed"])) continue;
-                int s=Scalar.Integer(b["state"]), t=tables["buildings"].IndexOf(Scalar.Text(b["type"]));
+                int s=BuildingMetrics.StateOf(b), t=tables["buildings"].IndexOf(BuildingMetrics.KindOf(b));
                 var acct=b["acct"] as JObject;
                 double p=WeeklyAccount.Optional(acct,WeeklyAccount.Field.Profit) ?? 0;
                 if (t>=0) { profit[s*T+t]+=p; cap[s*T+t]+=Open(b); }
@@ -91,7 +91,7 @@ namespace Ledger.Simulation
             if(grain>=0) foreach(var b in x["buildings"])
                 if(Yes(b["plot"]) && WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Eaten)>0)
                 {
-                    int j=Scalar.Integer(b["state"])*I+grain;
+                    int j=BuildingMetrics.StateOf(b)*I+grain;
                     make[j]=Math.Max(0,make[j]-WeeklyAccount.Read(b["acct"],WeeklyAccount.Field.Eaten));
                 }
             int weeks=Scalar.Integer(inv["weeks"])+1;

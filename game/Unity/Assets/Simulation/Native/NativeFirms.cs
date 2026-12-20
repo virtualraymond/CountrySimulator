@@ -24,7 +24,7 @@ namespace Ledger.Simulation
             Note(w,reasons,Scalar.OptionalInteger(b["ownerType"])==4?"nation":"owners",n??Scalar.OptionalInteger(b["ownerNation"])??Host(w,b),act,b,amount,why);
         static double Level(NativeWorld w,JObject b)
         {
-            var row=Row(w,"buildings",Scalar.Text(b["type"]));
+            var row=Row(w,"buildings",BuildingMetrics.KindOf(b));
             if (D(row,"levelSize")>0) return D(row,"levelSize");
             return row?["output"]?.Type==JTokenType.String ? .1*Math.Max(0,D(b,"built",D(b,"capacity"))) : 1;
         }
@@ -33,7 +33,7 @@ namespace Ledger.Simulation
         {
             var bd=Building(w,b);
             double cap=D(bd,"capacity"), m=Moth(bd), open=cap-m, lv=Math.Min(Level(w,bd),open);
-            bd["lossWeeks"]=0;
+            BuildingMetrics.Put(bd,BuildingMetrics.Field.LossWeeks,0);
             if (lv<=0) return 0;
             bd["moth"]=m+lv;
             if (open-lv<=1e-9*cap) { bd["moth"]=cap; bd["mothballed"]=true; bd["run"]=0; }
@@ -58,7 +58,7 @@ namespace Ledger.Simulation
                 bd["revE"]=D(e,"rev")*share; bd["costE"]=D(e,"cost")*share;
                 bd["opened"]=Week(w);
             }
-            bd["lossWeeks"]=0;
+            BuildingMetrics.Put(bd,BuildingMetrics.Field.LossWeeks,0);
             var why=because==null?new JArray():new JArray(because);
             why.Add(Factor("mothballed",left>1e-9*cap?left:0));
             OwnerNote(w,reasons,bd,"reopen",lv,why);
@@ -80,13 +80,23 @@ namespace Ledger.Simulation
         {
             var buildings=(JArray)w.State["buildings"];
             var date=new GameDate(Week(w));
-            foreach (JObject b in buildings)
+            int blocks=w.LiveAccounts && buildings.Count>=1024 ? Math.Min(6,Math.Max(1,Environment.ProcessorCount/2)) : 1;
+            void RecordLoss(int block)
             {
-                if (Flag(b,"plot")) continue;
-                bool lost=!Flag(Row(w,"buildings",Scalar.Text(b["type"])),"public") && !Flag(b,"closed") &&
-                    !Flag(b,"mothballed") && D(b,"capacity")>0 && D(b,"revE",double.NaN)<D(b,"costE",double.NaN);
-                b["lossWeeks"]=lost?D(b,"lossWeeks")+1:0;
+                int end=buildings.Count*(block+1)/blocks;
+                for(int i=buildings.Count*block/blocks;i<end;i++)
+                {
+                    var b=(JObject)buildings[i];
+                    if(BuildingMetrics.Plot(b))continue;
+                    bool lost=D(b,"revE",double.NaN)<D(b,"costE",double.NaN) && !Flag(b,"closed") &&
+                        !Flag(b,"mothballed") && D(b,"capacity")>0 &&
+                        !Flag(Row(w,"buildings",BuildingMetrics.KindOf(b)),"public");
+                    BuildingMetrics.Put(b,BuildingMetrics.Field.LossWeeks,
+                        lost?(BuildingMetrics.Read(b,BuildingMetrics.Field.LossWeeks)??0)+1:0);
+                }
             }
+            if(blocks==1)RecordLoss(0);
+            else System.Threading.Tasks.Parallel.For(0,blocks,RecordLoss);
             if (!date.MonthEnd) return;
             int start=Week(w)-date.WeekOfMonth;
             for (int i=0;i<buildings.Count;i++)
@@ -123,9 +133,9 @@ namespace Ledger.Simulation
             }
             for (int i=0;i<buildings.Count;i++)
             {
-                var b=(JObject)buildings[i]; var row=Row(w,"buildings",Scalar.Text(b["type"]));
+                var b=(JObject)buildings[i]; var row=Row(w,"buildings",BuildingMetrics.KindOf(b));
                 if (Flag(b,"closed") || Flag(b,"plot") || Scalar.OptionalInteger(b["ownerType"])==4 || Flag(row,"public") ||
-                    Scalar.Text(b["type"])=="construction" || D(b,"levels")<=0 || row?["output"]?.Type==JTokenType.String) continue;
+                    BuildingMetrics.KindOf(b)=="construction" || D(b,"levels")<=0 || row?["output"]?.Type==JTokenType.String) continue;
                 double empty=Empty(b), lv=D(b,"levels");
                 double count=empty>=1-1e-9 && empty>=.1*lv-1e-9?D(b,"emptyMonths")+1:0;
                 b["emptyMonths"]=count>=6?0:count;

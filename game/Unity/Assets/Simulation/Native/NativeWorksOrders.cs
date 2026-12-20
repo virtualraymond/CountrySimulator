@@ -61,8 +61,8 @@ namespace Ledger.Simulation
             }
             foreach(var b in NativeAi.Hosts(w,scratch).Firms[n])
             {
-                if(!ids.TryGetValue(Scalar.Text(b["type"]),out int id) || Flag(b["closed"]) ||
-                    Owner(w,Scalar.Integer(b["state"]))!=n || (Scalar.OptionalInteger(b["ownerType"])??3)!=3) continue;
+                if(!ids.TryGetValue(BuildingMetrics.KindOf(b),out int id) || Flag(b["closed"]) ||
+                    Owner(w,BuildingMetrics.StateOf(b))!=n || (Scalar.OptionalInteger(b["ownerType"])??3)!=3) continue;
                 var type=types[id];
                 type.Revenue+=Math.Max(0,WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Revenue)??0);
                 types[id]=type;

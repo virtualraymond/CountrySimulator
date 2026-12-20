@@ -10,7 +10,7 @@ namespace Ledger.Simulation
         static bool Has(JToken t) => t != null && t.Type != JTokenType.Null;
         static bool Flag(JToken t,string k) => Scalar.OptionalFlag(t?[k]) ?? false;
         static JObject Building(NativeWorld w,int i) => (JObject)w.State["buildings"][i];
-        static int Host(NativeWorld w,JToken b) => w.Column<int>(w.State["states"]["nation"])[Scalar.Integer(b["state"])];
+        static int Host(NativeWorld w,JToken b) => w.Column<int>(w.State["states"]["nation"])[BuildingMetrics.StateOf(b)];
         static int Levels(JToken b) => D(b,"levels") > 0 ? Scalar.Integer(b["levels"]) :
             Math.Max(1,(int)Math.Ceiling(Math.Max(D(b,"built"),D(b,"capacity"))-1e-6));
         static JArray Loans(JToken b) => b["loanIds"] as JArray ?? new JArray();

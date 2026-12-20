@@ -13,7 +13,7 @@ namespace Ledger.Simulation
             bool owned=b["shares"] is JArray shares && shares.Count>1?
                 shares.Any(x=>Direct(x) && Scalar.Real(x["lv"])>0):Scalar.OptionalInteger(b["ownerType"])==4;
             if(!owned) return -1;
-            var type=Scalar.Text(b["type"]);
+            var type=BuildingMetrics.KindOf(b);
             var rows=w.Data["buildings"];
             var row=rows?["index"]?[type] is JValue idx?rows["rows"][(int)idx]:null;
             return type switch {
@@ -87,7 +87,7 @@ namespace Ledger.Simulation
                     foreach(var x in shares) { total+=Scalar.Real(x["lv"]); if(Direct(x)) gov+=Scalar.Real(x["lv"]); }
                     fraction=total>0?1-gov/total:1;
                 }
-                int s=Scalar.Integer(b["state"]),n=Nation(s),idx=n*5+3;
+                int s=BuildingMetrics.StateOf(b),n=Nation(s),idx=n*5+3;
                 if(fraction<=0 || V(f,"on",idx)==0) return;
                 double due=V(f,"rate",idx)*Math.Max(0,profit)*fraction;
                 if(!(due>0)) return;
@@ -142,7 +142,7 @@ namespace Ledger.Simulation
                 for(int i=0;i<buildings.Count;i++)
                 {
                     var b=(JObject)buildings[i];
-                    int s=Scalar.Integer(b["state"]);
+                    int s=BuildingMetrics.StateOf(b);
                     int n=plan.Owner[s];
                     if(plan.Floor[s]>0 && !On(b["plot"]) && !On(b["closed"]) && !On(b["mothballed"]) &&
                         Scalar.Real(b["capacity"])>0 && b["emp"] is JArray employees)
@@ -172,7 +172,7 @@ namespace Ledger.Simulation
                         mixed=total>0?direct/total:0;
                     }
                     if(!missing && !gov && mixed==null)continue;
-                    string type=Scalar.Text(b["type"]);
+                    string type=BuildingMetrics.KindOf(b);
                     if(!types.TryGetValue(type,out var info))types[type]=info=new BudgetLines.Building(tables,type);
                     var account=b["acct"];
                     var change=plan.Plant(i,info,Scalar.OptionalInteger(b["ownerNation"])??n,missing,gov,
@@ -201,7 +201,7 @@ namespace Ledger.Simulation
                 foreach(var bonus in plan.Bonuses)
                 {
                     var b=buildings[bonus.building];
-                    int s=Scalar.Integer(b["state"]),n=Scalar.OptionalInteger(b["ownerNation"])??plan.Owner[s];
+                    int s=BuildingMetrics.StateOf(b),n=Scalar.OptionalInteger(b["ownerNation"])??plan.Owner[s];
                     double paid=NativeMoney.HhPayIn(w,4,n,s,bonus.amount,"wages");
                     BookSpend(w,n,bonus.line,paid,s);
                     if(paid>0)D(fl,"wageBase")[s]+=paid;

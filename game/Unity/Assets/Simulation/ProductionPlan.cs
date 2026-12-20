@@ -65,15 +65,30 @@ namespace Ledger.Simulation
     // for save projection and leave missing or nonnumeric legacy fields alone.
     internal sealed class BuildingMetrics
     {
-        internal enum Field { Fired,Excess,Poached,Quit,From,Staff,Noted,Cap,Profit,Cover,Loss,Reserve }
+        internal enum Field { Fired,Excess,Poached,Quit,From,Staff,Noted,Cap,Profit,Cover,Loss,Reserve,LossWeeks }
         static readonly string[] Names={"firedMonth","excessMonth","poachedMonth","quitMonth","poachFrom",
-            "capStaff","runNoted","runCap","profitMonth","coverMonth","lossMonth","resNote"};
+            "capStaff","runNoted","runCap","profitMonth","coverMonth","lossMonth","resNote","lossWeeks"};
         readonly double[] values;
         readonly int[] positions;
         readonly int mask;
 
+        // Location and building kind are fixed at construction. Owner and
+        // production method deliberately remain live, since both can change.
+        readonly int? state;
+        readonly string kind;
+        readonly bool plot;
+        internal static int StateOf(JToken building) =>
+            building.Annotation<BuildingMetrics>()?.state ?? Scalar.Integer(building["state"]);
+        internal static string KindOf(JToken building) =>
+            building.Annotation<BuildingMetrics>()?.kind ?? Scalar.Text(building["type"]);
+        internal static bool Plot(JToken building) =>
+            building.Annotation<BuildingMetrics>()?.plot ?? (Scalar.OptionalFlag(building["plot"])==true);
+
         BuildingMetrics(JObject b)
         {
+            state=Scalar.OptionalInteger(b["state"]);
+            kind=Scalar.Text(b["type"]);
+            plot=Scalar.OptionalFlag(b["plot"])==true;
             values=new double[Names.Length];
             positions=new int[Names.Length];
             int pos=0;
@@ -103,6 +118,9 @@ namespace Ledger.Simulation
 
         BuildingMetrics(BuildingMetrics source)
         {
+            state=source.state;
+            kind=source.kind;
+            plot=source.plot;
             values=(double[])source.values.Clone();
             mask=source.mask;
             positions=source.positions;

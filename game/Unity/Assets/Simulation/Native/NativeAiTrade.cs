@@ -26,7 +26,7 @@ namespace Ledger.Simulation
                 for(int s=0;s<Owner.Length;s++) if((uint)Owner[s]<(uint)count) States[Owner[s]].Add(s);
                 foreach(JObject b in w.State["buildings"])
                 {
-                    int n=Owner[Scalar.Integer(b["state"])];
+                    int n=Owner[BuildingMetrics.StateOf(b)];
                     if((uint)n<(uint)count) Firms[n].Add(b);
                 }
                 Food=new int[goods]; Services=new int[goods]; Expensive=new double[goods];
@@ -100,7 +100,7 @@ namespace Ledger.Simulation
             if(recipes==null) { recipes=new Recipes(tables); scratch.AddAnnotation(recipes); }
             foreach(var b in index.Firms[n])
             {
-                string type=Scalar.Text(b["type"]);
+                string type=BuildingMetrics.KindOf(b);
                 string alias=type switch { "mill"=>"garment","plantation"=>"cottonp","ironworks"=>"steelworks","wagons"=>"wagonyard",_=>type };
                 double profit=WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Profit) ?? 0;
                 bool weighted=profit<0 && (Scalar.OptionalReal(weights?[type]) ?? Scalar.OptionalReal(weights?[alias]) ?? 1)>1;

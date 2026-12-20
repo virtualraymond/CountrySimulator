@@ -61,7 +61,7 @@ namespace Ledger.Simulation
                 {
                     var bd=buildings[b];
                     NativeMoney.Pay(w,4,n,1,b,value);
-                    BookSpend(w,n,4,value,Scalar.Integer(bd["state"]));
+                    BookSpend(w,n,4,value,BuildingMetrics.StateOf(bd));
                     subsidy[n]+=value;
                     if(bd["acct"] is JObject a) WeeklyAccount.Put(a,WeeklyAccount.Field.Profit,WeeklyAccount.Read(a,WeeklyAccount.Field.Profit)+value);
                 }
@@ -74,8 +74,8 @@ namespace Ledger.Simulation
                 for(int b=0;b<buildings.Count;b++)
                 {
                     var bd=buildings[b];
-                    int n=Nation(Scalar.Integer(bd["state"]));
-                    string type=Scalar.Text(bd["type"]);
+                    int n=Nation(BuildingMetrics.StateOf(bd));
+                    string type=BuildingMetrics.KindOf(bd);
                     bool enabled=!On(bd["plot"]) && !On(bd["closed"]) && type!="construction" &&
                         (Scalar.OptionalFlag(bd["subsidyOrder"])??byNation[n].Contains(type));
                     if(!enabled)
@@ -97,7 +97,7 @@ namespace Ledger.Simulation
                         for(int b=0;b<buildings.Count;b++)
                         {
                             var bd=buildings[b];
-                            if(Scalar.Text(bd["type"])!=Scalar.Text(x["type"]) || Nation(Scalar.Integer(bd["state"]))!=n ||
+                            if(BuildingMetrics.KindOf(bd)!=Scalar.Text(x["type"]) || Nation(BuildingMetrics.StateOf(bd))!=n ||
                                 (Scalar.OptionalInteger(bd["ownerType"])??3)!=3 || On(bd["closed"])) continue;
                             double amount=Scalar.Real(x["rate"])*Math.Max(0,WeeklyAccount.Optional(bd["acct"],WeeklyAccount.Field.Revenue)??0);
                             if(!(amount>0)) continue;

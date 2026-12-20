@@ -27,9 +27,9 @@ namespace Ledger.Simulation
                 for(int i=rows.Count*block/blocks;i<end;i++)
                 {
                     var b=rows[i];
-                    int n=owners[Scalar.Integer(b["state"])];
+                    int n=owners[BuildingMetrics.StateOf(b)];
                     if(n<0 || !(b["acct"] is JObject a)) { accountRows[i]=(-1,false,0,0); continue; }
-                    int? type=Scalar.OptionalInteger(index[Scalar.Text(b["type"])]);
+                    int? type=Scalar.OptionalInteger(index[BuildingMetrics.KindOf(b)]);
                     bool government=type.HasValue && Scalar.OptionalFlag(types[type.Value]["public"])==true;
                     double wage=WeeklyAccount.Optional(a,WeeklyAccount.Field.Wages)??double.NaN;
                     double value=government ? wage :

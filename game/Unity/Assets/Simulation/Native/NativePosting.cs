@@ -84,7 +84,7 @@ namespace Ledger.Simulation
                 if (tag != -2 && p.Inputs.Stopped(b)) { Fill(bd,tag,tag >= 0 ? 1 : 0); continue; }
                 double running = Scalar.Real(bd["capacity"]) * Scalar.Real(bd["run"]) * p.Inputs.EconomyOfScale(bd);
                 double qty = tag == -2 ? p.Plan.Carting[b] : order.Quantity * running;
-                bool sector = tag >= 0 && Scalar.Text(bd["type"]) == "construction" && p.Sector >= 0;
+                bool sector = tag >= 0 && BuildingMetrics.KindOf(bd) == "construction" && p.Sector >= 0;
                 if (sector) qty *= p.Inputs.ConstructionUse(s);
                 double current = qty;
                 if (tag >= 0 && !service && qty > 0 && Scalar.Text(p.T["goods"][idx]["spoil"]) != "Never stored")
@@ -95,7 +95,7 @@ namespace Ledger.Simulation
                 foreach (var f in recipe.Inputs) cost += f.PerCapacity * p.Price(s,f);
                 double bid = tag >= 0 ? (revenue - (cost - order.Quantity * p.Price(s,recipe.Inputs[tag]))) / order.Quantity
                                       : (revenue - cost) * running / qty;
-                if ((sector && !service) || Scalar.OptionalFlag(p.T.Find("buildings",Scalar.Text(bd["type"]))?["public"]) == true)
+                if ((sector && !service) || Scalar.OptionalFlag(p.T.Find("buildings",BuildingMetrics.KindOf(bd))?["public"]) == true)
                 {
                     var f = new Recipe.Flow { Index = idx, IsService = service };
                     double basis = p.Price(s,f,"base");
@@ -140,12 +140,12 @@ namespace Ledger.Simulation
         {
             var p = Active(w,reasons,scratch);
             var bd = p.Building(b);
-            int s = Scalar.Integer(bd["state"]);
+            int s = BuildingMetrics.StateOf(bd);
             var a = bd["acct"];
             WeeklyAccount.Add(a,WeeklyAccount.Field.Sold,got);
             WeeklyAccount.Add(a,WeeklyAccount.Field.Revenue,revenue);
             if (service) return;
-            if (Scalar.OptionalFlag(bd["plot"]) == true)
+            if (BuildingMetrics.Plot(bd))
             {
                 if (idx == p.Grain)
                 {

@@ -44,7 +44,7 @@ namespace Ledger.Simulation
                 for(int b=buildings.Count*block/blocks;b<end;b++)
                 {
                     var bd=(JObject)buildings[b];
-                    if(Scalar.OptionalFlag(bd["plot"])==true) continue;
+                    if(BuildingMetrics.Plot(bd)) continue;
                     var a=bd["acct"];
                     double cost = WeeklyAccount.Read(a,WeeklyAccount.Field.Wages) + WeeklyAccount.Read(a,WeeklyAccount.Field.Inputs), revenue = WeeklyAccount.Read(a,WeeklyAccount.Field.Revenue);
                     double profit = revenue-cost, sold = WeeklyAccount.Optional(a,WeeklyAccount.Field.MainSold) ?? 0;
@@ -68,8 +68,8 @@ namespace Ledger.Simulation
             {
                 var bd = p.Building(b);
                 var a = bd["acct"];
-                int n = p.Nations[Scalar.Integer(bd["state"])];
-                if (Scalar.OptionalFlag(bd["plot"]) == true) { SettlePlot(p,scratch,b); continue; }
+                int n = p.Nations[BuildingMetrics.StateOf(bd)];
+                if (BuildingMetrics.Plot(bd)) { SettlePlot(p,scratch,b); continue; }
                 var r = p.Plan.Methods[b];
                 if (r.Inputs.Length > 0 && r.Outputs.Length == 0 && Scalar.OptionalFlag(bd["closed"]) != true &&
                     Scalar.OptionalFlag(bd["mothballed"]) != true && Scalar.Real(bd["capacity"]) > 0) p.Inputs.PostingFactor(b);
@@ -202,7 +202,7 @@ namespace Ledger.Simulation
             var a = bd["acct"];
             WeeklyAccount.Put(a,WeeklyAccount.Field.Profit,WeeklyAccount.Read(a,WeeklyAccount.Field.Revenue));
             var lp = w.Data["labourParams"];
-            int s = Scalar.Integer(bd["state"]), co = Scalar.Integer(lp["co"]), ge = Scalar.Integer(lp["ge"]);
+            int s = BuildingMetrics.StateOf(bd), co = Scalar.Integer(lp["co"]), ge = Scalar.Integer(lp["ge"]);
             if (co < 0) return;
             var income = w.Column<double>(w.State["households"]["incomeAcc"]);
             int count = income.Length / p.Nations.Length;

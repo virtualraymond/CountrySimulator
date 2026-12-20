@@ -20,7 +20,7 @@ namespace Ledger.Simulation
         static double Reserves(JToken bd)
         {
             double cash=Scalar.OptionalReal(bd["cash"])??0;
-            if(cash<=0 || Scalar.OptionalFlag(bd["plot"])==true || Scalar.OptionalFlag(bd["closed"])==true) return 0;
+            if(cash<=0 || BuildingMetrics.Plot(bd) || Scalar.OptionalFlag(bd["closed"])==true) return 0;
             if(!(bd["shares"] is JArray shares) || shares.Count<=1) return Scalar.OptionalInteger(bd["ownerType"])==4?0:cash;
             double all=0,treasury=0;
             foreach(var share in shares)
@@ -36,7 +36,7 @@ namespace Ledger.Simulation
             if(weeks>0) return Num(w,"resSum",n)/weeks;
             double total=0;
             foreach(var bd in w.State["buildings"])
-                if(Get(w,w.State["states"]["nation"],Scalar.Integer(bd["state"]))==n) total+=Reserves(bd);
+                if(Get(w,w.State["states"]["nation"],BuildingMetrics.StateOf(bd))==n) total+=Reserves(bd);
             return total;
         }
         public static double LimitOf(NativeWorld w,int n) =>

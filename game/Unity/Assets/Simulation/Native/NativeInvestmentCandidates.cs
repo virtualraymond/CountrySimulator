@@ -194,7 +194,7 @@ namespace Ledger.Simulation
             foreach(int id in HostIndices(w,host))
             {
                 var b=(JObject)buildings[id];
-                int s=Scalar.Integer(b["state"]),j=t["buildings"].IndexOf(Scalar.Text(b["type"]));
+                int s=BuildingMetrics.StateOf(b),j=t["buildings"].IndexOf(BuildingMetrics.KindOf(b));
                 if(j<0 || Yes(b["closed"])) continue;
                 int i=cells.Offset[s]+j;
                 if(!Yes(b["plot"]) && Scalar.OptionalInteger(b["into"])==null && live[i]==0) live[i]=id+1;

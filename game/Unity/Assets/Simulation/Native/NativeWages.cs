@@ -15,8 +15,8 @@ namespace Ledger.Simulation
         {
             if (!(w.State["politics"] is JObject politics)) return false;
             var b = w.State["buildings"][building];
-            int cls = Scalar.OptionalInteger(politics["typeCls"][Scalar.Text(b["type"])]) ?? 3;
-            return w.Column<double>(politics["outMult"])[4 * Scalar.Integer(b["state"]) + cls] == 0;
+            int cls = Scalar.OptionalInteger(politics["typeCls"][BuildingMetrics.KindOf(b)]) ?? 3;
+            return w.Column<double>(politics["outMult"])[4 * BuildingMetrics.StateOf(b) + cls] == 0;
         }
 
         static JObject Employment(NativeWorld w, JObject scratch, int groups, int states)
@@ -51,7 +51,7 @@ namespace Ledger.Simulation
             {
                 var b = (JObject)buildings[i];
                 if (!Active(b) || Stopped(w, i)) continue;
-                int s = Scalar.Integer(b["state"]);
+                int s = BuildingMetrics.StateOf(b);
                 var lines = plan?.Lines[i] ?? NativeLabour.Staff(w,b);
                 double total = 0;
                 void Transfer(int recipient, double value) => NativeMoney.PayToGroup(w, NativeMoney.Building, i, s, recipient, value);
@@ -164,11 +164,11 @@ namespace Ledger.Simulation
             {
                 var b=(JObject)buildings[i];
                 if (!Active(b) || Scalar.OptionalInteger(b["ownerType"]) == Treasury) continue;
-                int? index = Scalar.OptionalInteger(types?["index"]?[Scalar.Text(b["type"])]);
+                int? index = Scalar.OptionalInteger(types?["index"]?[BuildingMetrics.KindOf(b)]);
                 if (index.HasValue && Scalar.OptionalFlag(types["rows"][index.Value]["public"]) == true) continue;
                 var lines = plan?.Lines[i] ?? NativeLabour.Staff(w,b);
                 var employment=b["emp"];
-                int start=Scalar.Integer(b["state"])*n;
+                int start=BuildingMetrics.StateOf(b)*n;
                 double baseWage=Scalar.Real(b["wage"]);
                 for (int k = 0; k < lines.Length; k++)
                 {
@@ -224,13 +224,13 @@ namespace Ledger.Simulation
             var wb = w.Column<double>(l["wbMonth"]);
             foreach (JObject b in state["buildings"])
             {
-                if (Scalar.OptionalFlag(b["plot"]) == true) continue;
+                if (BuildingMetrics.Plot(b)) continue;
                 if (Scalar.OptionalFlag(b["closed"]) != true)
                 {
                     double fraction = PrivateFraction(b);
                     if (fraction > 0)
                     {
-                        int s = Scalar.Integer(b["state"]);
+                        int s = BuildingMetrics.StateOf(b);
                         double wages = WeeklyAccount.Read(b["acct"],WeeklyAccount.Field.Wages);
                         va[s] += (WeeklyAccount.Read(b["acct"],WeeklyAccount.Field.Profit) + wages) * fraction;
                         wb[s] += wages * fraction;

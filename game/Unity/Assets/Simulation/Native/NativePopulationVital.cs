@@ -40,13 +40,13 @@ namespace Ledger.Simulation
                     extra=selected.Properties().Skip(2).Sum(field=>Scalar.OptionalReal(t.Find("methodsteps",Scalar.Text(field.Value))?["mortality"])??0);
                     extras.Add(method,extra);
                 }
-                int state=Scalar.Integer(bd["state"]);
+                int state=BuildingMetrics.StateOf(bd);
                 var staff=recipes.ForBuilding(bd).Staff;
                 for (int i=0;i<staff.Length && i<Employment.Count(emp);i++)
                 {
                     int q=staff[i].Profession;
                     if (q<0 || !(Employment.At(emp,i)>0)) continue;
-                    double risk=Risk(Scalar.Text(bd["type"]),ids[q]);
+                    double risk=Risk(BuildingMetrics.KindOf(bd),ids[q]);
                     if (extra==0 && risk==0) continue;
                     double factor=extra+states[state].Conditions*risk;
                     if(factor>0)groups[state*P+q].Risk+=factor*Employment.At(emp,i);

@@ -32,7 +32,7 @@ namespace Ledger.Simulation
         }
 
         static int Levels(double size) => Math.Max(1,(int)Math.Ceiling(size-1e-6));
-        static bool Open(JToken b) => Scalar.Text(b["type"])==Centre && Scalar.OptionalFlag(b["closed"])!=true;
+        static bool Open(JToken b) => BuildingMetrics.KindOf(b)==Centre && Scalar.OptionalFlag(b["closed"])!=true;
         static bool Enabled(NativeWorld w) => w.Data["buildings"]?["index"]?[Centre]!=null;
 
         // Trade centres always have a single share held by local owners.
@@ -73,7 +73,7 @@ namespace Ledger.Simulation
             var buildings=(JArray)w.State["buildings"];
             var units=Carried(w);
             var byState=new JObject[units.Length];
-            foreach(JObject b in buildings) if(Open(b)) byState[Scalar.Integer(b["state"])]??=b;
+            foreach(JObject b in buildings) if(Open(b)) byState[BuildingMetrics.StateOf(b)]??=b;
             int added=0;
             for(int i=0;i<units.Length;i++)
             {
@@ -107,7 +107,7 @@ namespace Ledger.Simulation
                 foreach(JObject b in w.State["buildings"])
                 {
                     if(!Open(b)) continue;
-                    int s=Scalar.Integer(b["state"]);
+                    int s=BuildingMetrics.StateOf(b);
                     double cap=Scalar.Real(b["capacity"]),need=units[s]/PerLevel(w,Nation(w,s));
                     double next=need>cap?need:need<cap*.9?need/.9:cap;
                     if(next==cap) continue;

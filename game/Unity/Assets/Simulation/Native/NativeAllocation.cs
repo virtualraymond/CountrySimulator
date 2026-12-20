@@ -131,7 +131,7 @@ namespace Ledger.Simulation
             {
                 var b=(JObject)buildings[i];
                 if(Flag(b["plot"])||!(b["emp"] is JArray staff)||!Employment.AnyPositive(staff))continue;
-                int s=Scalar.Integer(b["state"]);
+                int s=BuildingMetrics.StateOf(b);
                 if(!Active(b))
                 {
                     double total=0;
@@ -177,7 +177,7 @@ namespace Ledger.Simulation
             void Note(int s,int p,double a){if(fired!=null&&a>0)fired[s*P+p]+=a;}
             void Change(Separation.Action code,int i,double x,in Separation.Line line)
             {
-                var b=buildings[i];int s=Scalar.Integer(b["state"]),p=line.Profession;
+                var b=buildings[i];int s=BuildingMetrics.StateOf(b),p=line.Profession;
                 Employment.Put(b["emp"],(int)line.Slot,line.Staff);
                 switch(code)
                 {
@@ -190,7 +190,7 @@ namespace Ledger.Simulation
             Separation.Change apply=Change;
             foreach(var change in changes)
             {
-                var b=(JObject)buildings[change.Index];int s=Scalar.Integer(b["state"]);
+                var b=(JObject)buildings[change.Index];int s=BuildingMetrics.StateOf(b);
                 if(change.Closed>0)
                 {
                     double x=change.Closed;
@@ -251,9 +251,9 @@ namespace Ledger.Simulation
             {
                 var b=(JObject)buildings[i]; if(!Active(b))continue;
                 var lines=plan?.Lines[i]??NativeLabour.Staff(w,b);
-                int? row=Scalar.OptionalInteger(table?["index"]?[Scalar.Text(b["type"])]);
+                int? row=Scalar.OptionalInteger(table?["index"]?[BuildingMetrics.KindOf(b)]);
                 var plant=new LabourMatching.Building {
-                    Id=i, State=Scalar.Integer(b["state"]),
+                    Id=i, State=BuildingMetrics.StateOf(b),
                     Public=Scalar.OptionalInteger(b["ownerType"])==4 || row.HasValue && Flag(table["rows"][row.Value]["public"]),
                     Wage=D(b["wage"],double.NaN), Quit=BuildingMetrics.Read(b,BuildingMetrics.Field.Quit)??double.NaN,
                     Poached=BuildingMetrics.Read(b,BuildingMetrics.Field.Poached)??double.NaN, From=BuildingMetrics.Read(b,BuildingMetrics.Field.From)??double.NaN,
@@ -354,7 +354,7 @@ namespace Ledger.Simulation
                 var b=(JObject)buildings[i];
                 if(!Active(b)||!NativeLabour.IsCoOwned(w,b)||!(b["emp"] is JArray staff))continue;
                 var lines=plan?.Lines[i]??NativeLabour.Staff(w,b);
-                for(int j=0;j<lines.Length;j++)if(lines[j].Profession==co)owners[Scalar.Integer(b["state"])]+=Employment.At(staff,j);
+                for(int j=0;j<lines.Length;j++)if(lines[j].Profession==co)owners[BuildingMetrics.StateOf(b)]+=Employment.At(staff,j);
             }
             SaveOwners(owners);
             void Apply(LabourPlots.Effect code,int i,double value)
@@ -438,7 +438,7 @@ namespace Ledger.Simulation
             {
                 var b=(JObject)buildings[i];
                 if(!Active(b))continue;
-                int s=Scalar.Integer(b["state"]);
+                int s=BuildingMetrics.StateOf(b);
                 var lines=plan?.Lines[i]??NativeLabour.Staff(w,b);
                 double run=D(b["runPlan"],D(b["run"])),prev=D(b["staffFill"],1);
                 bool owned=NativeLabour.IsCoOwned(w,b);
@@ -484,14 +484,14 @@ namespace Ledger.Simulation
                 var b=(JObject)buildings[i];
                 if(Flag(b["plot"]))
                 {
-                    double cap=capacity[Scalar.Integer(b["state"])];
+                    double cap=capacity[BuildingMetrics.StateOf(b)];
                     NativeWorld.Put(b,"capacity",cap);
                     NativeWorld.Put(b,"built",Math.Max(D(b["built"]),cap));
                     b["run"]=(byte)(cap>0?1:0);b["staffFill"]=1;
                 }
                 else if(notes[i]>0)
                 {
-                    int p=notes[i]-1,g=Scalar.Integer(b["state"])*P+p;
+                    int p=notes[i]-1,g=BuildingMetrics.StateOf(b)*P+p;
                     double fill=D(b["staffFill"]);
                     Reason(b,"hire",fill<LabourGroups.HireNote?"short":"staffed",fill,p,
                         ("openings",openings[g]),("jobseekers",workers[g]));
@@ -523,7 +523,7 @@ namespace Ledger.Simulation
             foreach(JObject b in buildings)
             {
                 if(Flag(b["plot"])||!(b["emp"] is JArray staff))continue;
-                int s=Scalar.Integer(b["state"]);
+                int s=BuildingMetrics.StateOf(b);
                 if(!Active(b))
                 {
                     double total=0;total+=Employment.Sum(staff);

@@ -132,7 +132,7 @@ namespace Ledger.Simulation
             var output=new double[owners.Length];
             foreach (var b in s["buildings"])
             {
-                int state=Scalar.Integer(b["state"]);
+                int state=BuildingMetrics.StateOf(b);
                 if (owners[state]==n) output[state]+=(WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Revenue)??0)-(WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Inputs)??0);
             }
             var rows=Services(t);
@@ -162,8 +162,8 @@ namespace Ledger.Simulation
 
         static JArray Makers(NativeWorld w, int n, GameTables t, int[] owners)
         {
-            var sites = ((JArray)w.State["buildings"]).Where(b => owners[Scalar.Integer(b["state"])] == n)
-                .GroupBy(b => Scalar.Text(b["type"])).ToDictionary(g => g.Key, g => g.Count());
+            var sites = ((JArray)w.State["buildings"]).Where(b => owners[BuildingMetrics.StateOf(b)] == n)
+                .GroupBy(b => BuildingMetrics.KindOf(b)).ToDictionary(g => g.Key, g => g.Count());
             var goods = t["goods"];
             var rows = Enumerable.Range(0, goods.Count).Select(_ => new List<JObject>()).ToArray();
             foreach (var name in new[] { "methods", "methodsteps" })
