@@ -1,0 +1,178 @@
+using System;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeHouseholds
+    {
+        static readonly JObject TaxLimits = new JObject { ["headMax"]=1.5, ["bandMax"]=new JArray(.05,.10,.20) };
+
+        static int Pressure(NativeWorld w,int n,int ng)
+        {
+            if (!(w.State["fiscal"] is JObject f) || f["on"] == null || n < 0) return 2;
+            var on = w.Column<byte>(f["on"]);
+            double Rate(int k) => on[5*n+k] != 0 ? w.Column<double>(f["rate"])[5*n+k] : 0;
+            return GovernmentRefresh.Pressure(new JObject {
+                ["head"]=Rate(0), ["land"]=Rate(1), ["profit"]=Rate(3),
+                ["income"]=on[5*n+4] == 0 ? new JArray() : new JArray(Values(w,f["band"]).Skip(n*3).Take(3)),
+                ["duty"]=on[5*n+2] == 0 ? new JArray() : new JArray(Values(w,f["duty"]).Skip(n*ng).Take(ng))
+            },TaxLimits);
+        }
+
+        static JArray Types(NativeWorld w) => new JArray(w.State["buildings"].OfType<JObject>()
+            .Where(b => (double?)b["capacity"] > 0).Select(b => new {type=(string)b["type"],method=(string)b["method"]})
+            .Distinct().Select(x => JObject.FromObject(x)));
+
+        static JArray Principles(NativeWorld w)
+        {
+            var d = w.State["diplo"] as JObject;
+            var union = Values(w,d?["union"]);
+            var result = new JArray();
+            for (int n=0;n<(int)w.State["dims"]["nNations"];n++)
+            {
+                int leader = (int)(union?[n] ?? -1);
+                var bloc = leader < 0 ? null : d["blocs"].FirstOrDefault(b => (int)b["leader"] == leader);
+                result.Add(bloc?["principles"] ?? JValue.CreateNull());
+            }
+            return result;
+        }
+
+        static byte[] Tech(NativeWorld w) => Values(w,w.State["nations"]["tech"])?.Select(x => (byte)x).ToArray() ?? Array.Empty<byte>();
+
+        static byte[] Makeable(NativeWorld w,GameTables t,HouseholdPrices needs) =>
+            needs.Makeable(Tech(w),Principles(w),Types(w).Cast<JObject>().Select(new Recipes(t).ForBuilding));
+
+        public static void SetBudgets(NativeWorld w,JArray reasons,JObject scratch)
+        {
+            var t = NativeData.Tables(w.Data);
+            var needs = HouseholdBudget.PricesFor(t);
+            var groups = GroupsFor(t);
+            var state = w.State;
+            var h = state["households"];
+            var l = state["labour"];
+            var pop = state["pop"] as JObject;
+            if ((bool?)pop?["on"] != true) pop = null;
+            int ns = t["states"].Count, ng = t["goods"].Count, np = needs.NP, count = ns*np;
+            var heads = Values(w,h["heads"]);
+            var ages = Values(w,h["startAges"]);
+            var n = Values(w,pop?["n"]);
+            var city = Values(w,pop?["city"]);
+            var lit = Values(w,pop?["lit"]);
+            var initial = Values(w,h["lit0"]);
+            var owners = w.Column<int>(state["states"]["nation"]);
+            var phases = Values(w,(state["banks"] as JObject)?["phase"]);
+            var revenue = Values(w,l["plotRev"]);
+            var fertility = Values(w,state["states"]["fertility"]);
+            var yields = Values(w,l["plotYield"]);
+            var output = Values(w,state["mods"]["output"]);
+            var plots = Enumerable.Repeat(-1,ns).ToArray();
+            var buildings = (JArray)state["buildings"];
+            for (int i=0;i<buildings.Count;i++)
+            {
+                var b = buildings[i];
+                if ((bool?)b["plot"] == true && plots[(int)b["state"]] < 0) plots[(int)b["state"]] = i;
+            }
+            var dues = new double[ns]; var tax = new double[ns]; var fear = new double[ns];
+            var sold = new double[ns]; var subsist = new double[ns]; var cottage = new double[ns];
+            var grain = new double[ns]; var literacy = new double[count]; var pins = new JObject();
+            for (int s=0;s<ns;s++)
+            {
+                int nation = owners[s];
+                var row = t["states"][s];
+                tax[s] = Pressure(w,nation,ng);
+                fear[s] = state["fin"] is JObject && (phases?[nation] == 3 || phases?[nation] == 4) ? 1.5 : 1;
+                sold[s] = plots[s] >= 0 && (double)buildings[plots[s]]["capacity"] > 0 && revenue?[s] >= 0 ? revenue[s] : -1;
+                if (needs.Co >= 0)
+                {
+                    dues[s] = Dues(w,s);
+                    subsist[s] = SubsistOf(w,s);
+                    cottage[s] = CottageOf(w,s,plots[s]).cash;
+                    if (needs.StapleGood >= 0) grain[s] = yields[s] * (fertility?[s] ?? (double?)row["farmYield"] ??
+                        (double?)row["fertility"] ?? 1) * output[s*ng+needs.StapleGood];
+                }
+                for (int p=0;p<np;p++)
+                {
+                    int g = s*np+p;
+                    literacy[g] = lit?.Length == count ? lit[g] : initial?[s] ?? .30;
+                    if (!(l["pins"] is JArray active) || active.Count == 0) continue;
+                    foreach (var pin in active)
+                    {
+                        if ((string)pin["group"] != (string)row["id"]+":"+groups.Ids[p]) continue;
+                        int elapsed = (int)state["week"] - ((int?)pin["from"] ?? 0);
+                        if (elapsed >= 0 && !(elapsed >= (int?)pin["weeks"])) { pins[g.ToString()] = pin; break; }
+                    }
+                }
+            }
+            var dv = (state["warm"] as JObject)?["dissave"];
+            var lab = scratch["lab"] as JObject;
+            var packet = new JObject {
+                ["tech"]=Convert.ToBase64String(Tech(w)), ["types"]=Types(w), ["pins"]=pins, ["principles"]=Principles(w),
+                ["v3Pkg"]=Package, ["disRate"]=dv?.Type == JTokenType.Boolean && !(bool)dv ? 0 : (double?)(dv as JObject)?["rate"] ?? .05,
+                ["disWeeks"]=(double?)(dv as JObject)?["weeks"] ?? 8,
+                ["svcPaid"]=Pack(Values(w,lab?["svcPaid"]) ?? new double[count]),
+                ["coOwn"]=Pack(Values(w,lab?["coOwn"]) ?? new double[ns]),
+                ["wages"]=Pack(Values(w,l["wage"])), ["pAvg"]=Pack(Values(w,l["pAvg"])),
+                ["dues"]=Pack(dues), ["pressure"]=Pack(tax), ["fear"]=Pack(fear), ["literacy"]=Pack(literacy),
+                ["sold"]=Pack(sold), ["subsist"]=Pack(subsist), ["cottage"]=Pack(cottage), ["yield"]=Pack(grain)
+            };
+            if (needs.Packages == null) packet["v3Needs"] = new JArray(needs.List.Select(x => Legacy[x.Id] ?? new JArray()));
+            if (city?.Length == count) packet["city"] = Pack(city);
+            var indices = Enumerable.Range(0,count);
+            if (n?.Length == 3*count) packet["adults"] = Pack(indices.Select(i => n[3*i+1]).ToArray());
+            else if (ages != null)
+            {
+                packet["startAdult"] = Pack(indices.Select(i => ages[3*i+1]).ToArray());
+                packet["startTotal"] = Pack(indices.Select(i => ages[3*i]+ages[3*i+1]+ages[3*i+2]).ToArray());
+            }
+            foreach (var market in new[]{"markets","services"})
+            {
+                var m = state[market];
+                string key = market == "markets" ? "goods" : market;
+                packet[key] = Pack(Values(w,m["pe"] ?? m["price"]));
+                packet[key+"Base"] = Pack(Values(w,m["base"]));
+            }
+            foreach (var key in new[]{"heads","cash","incomeAcc","incomeLast","employed","svcHired","onPlot","tier","wl","incE","lvlNote","mix"})
+                packet[key] = Pack(Values(w,h[key]));
+            var result = HouseholdBudget.Run(packet,t);
+            var hh = new JObject {
+                ["can"]=w.AddColumn(Convert.FromBase64String((string)result["can"])),
+                ["owners"]=w.AddColumn(groups.Owner.Select(x => (byte)(x ? 1 : 0)).ToArray()),
+                ["spent"]=w.AddColumn(new double[count]), ["got"]=w.AddColumn(new double[count*ng]),
+                ["stapleGot"]=w.AddColumn(new double[count]), ["services"]=false
+            };
+            scratch["hh"] = hh;
+            foreach (var key in new[]{"qSlot","qG","qK","C","stapleQ","homeValue","eatG","stapleNeed","ds","plotPrice","dues"})
+                hh[key] = w.AddColumn(Read(result[key]));
+            void Reset(string key,int size)
+            {
+                if (h[key] == null) h[key] = w.AddColumn(new double[size]);
+                else Array.Clear(w.Column(h[key]),0,size);
+            }
+            Reset("needSpend",ns*needs.NN); Reset("buyG",count*ng); Reset("buyK",count*needs.NK); Reset("incomeAcc",count);
+            foreach (var key in new[]{"budget","spendPlan","basicCost","cpi","incomeLast","tier","wl","incE","lvlNote","payC"})
+                Copy(w,h[key],result[key]);
+            Copy(w,l["wage"],result["wages"]);
+            Copy(w,l["pAvg"],result["pAvg"]);
+            if (needs.Co >= 0) Copy(w,l["plotWage"],result["plotWage"]);
+            foreach (var key in new[]{"payS","payB","rho","wlE"})
+            {
+                if (h[key] == null || (h["payC"] == null && (key == "payS" || key == "payB"))) continue;
+                var dest = w.Column<double>(h[key]);
+                var values = Read(result[key]);
+                for (int g=0;g<count;g++) if (heads[g]>0) dest[g] = values[g];
+            }
+            if (needs.Packages != null)
+            {
+                hh["curves"] = w.AddColumn(Read(result["curves"]));
+                hh["mask"] = w.AddColumn(heads.Select(x => (byte)(x>0 ? 1 : 0)).ToArray());
+                h["payPackages"] ??= w.AddColumn(new double[count*100]);
+                var pay = Read(result["payPackages"]);
+                var dest = w.Column<double>(h["payPackages"]);
+                if (h["payC"] != null) for (int i=0;i<count;i++)
+                    if (heads[i]>0 && Workers(w,i/np,i%np)>0) Array.Copy(pay,100*i+1,dest,100*i+1,99);
+            }
+            foreach (var reason in result["reasons"]) reasons.Add(reason);
+        }
+    }
+}
