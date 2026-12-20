@@ -1,6 +1,7 @@
 """Generate or verify the separate UI stress trace. No camera poses are set."""
 import csv
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -40,6 +41,21 @@ def verify(path):
         changes = sorted(b["ms"] - a["ms"] for a, b in pairs)
         print(title, "p50/p95/p99/max update ms", *(round(changes[int(q*(len(changes)-1))], 2)
               for q in (.5, .95, .99, 1)), "over 33", sum(v > 33 for v in changes))
+        stages = ("pages", "grid", "town", "rivers", "mesh", "labels")
+        if "pages" in group[0]:
+            for row in group:
+                if (any(not math.isfinite(row[k]) or row[k] < 0 for k in stages)
+                        or abs(sum(row[k] for k in stages) - row["draw"]) > .001):
+                    raise ValueError("Inconsistent draw timings")
+            print("draw p99 ms", *(f"{k}={sorted(r[k] for r in group)[int(.99*(len(group)-1))]:.2f}"
+                                   for k in stages))
+            for a, b in sorted(pairs, key=lambda pair: pair[1]["ms"] - pair[0]["ms"], reverse=True)[:3]:
+                gap = b["ms"] - a["ms"]
+                if gap <= 33:
+                    break
+                phase = max(stages, key=a.get)
+                print("gap", round(gap, 2), "at", round(a["ms"], 2),
+                      "draw", round(a["draw"], 2), "largest draw stage", phase, round(a[phase], 2))
         if title == "reverse":
             switched = sum((a["zoom"] > 33) != (b["zoom"] > 33) for a, b in pairs)
             print("switches", switched)
