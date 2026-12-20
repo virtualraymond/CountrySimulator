@@ -21,8 +21,8 @@ namespace Ledger.Simulation
                     finance.Enqueue((JObject)reason.DeepClone());
                     if(finance.Count>1000) finance.Dequeue();
                 }
-                if((string)reason["kind"]!="trade" || !(reason["where"] is JObject where) || !(reason["target"] is JObject target)) continue;
-                string key=target["id"]+"|"+where["from"]+"|"+where["to"];
+                string key=ReportEvent.TradeKey(reason);
+                if(key==null) continue;
                 if(latest.TryGetValue(key,out var node)) history.Remove(node);
                 latest[key]=history.AddLast((key,owned ? reason : (JObject)reason.DeepClone()));
                 if(history.Count>20000) { latest.Remove(history.First.Value.Key); history.RemoveFirst(); }

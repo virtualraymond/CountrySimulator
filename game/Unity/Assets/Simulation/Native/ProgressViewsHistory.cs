@@ -33,9 +33,9 @@ namespace Ledger.Simulation
             reason["i"]=index;
             journal.Add(reason);
             string kind=(string)reason["kind"];
-            if (kind=="trade" && reason["where"] is JObject where && reason["target"] is JObject target)
+            string key=ReportEvent.TradeKey(reason);
+            if (key!=null)
             {
-                string key=Route(target,where);
                 if (lastTrade.TryGetValue(key,out var old)) routes.Remove(old.Node);
                 lastTrade[key]=(routes.AddLast(key),reason);
                 if (routes.Count>20000)
@@ -51,7 +51,7 @@ namespace Ledger.Simulation
         public JObject ReasonAt(int week,int index)
         {
             bool Match(JObject r)=>(int)r["week"]==week && (int)r["i"]==index;
-            return journal.LastOrDefault(Match) ?? kept.Values.SelectMany(x=>x).LastOrDefault(Match);
+            return ReportEvent.Resolve(journal.LastOrDefault(Match) ?? kept.Values.SelectMany(x=>x).LastOrDefault(Match));
         }
         public JArray Reasons(string[] kinds=null,int from=0,int limit=200,JObject actor=null,JObject target=null,string[] acts=null,JObject where=null)
         {
@@ -67,15 +67,15 @@ namespace Ledger.Simulation
                 var result=new JArray();
                 if (lastTrade.TryGetValue(Route(target,where),out var latest))
                 {
-                    var r=latest.Record;
+                    var r=ReportEvent.Resolve(latest.Record);
                     if ((int)r["week"]>=from && (acts==null || acts.Contains((string)r["act"])) &&
                         (!Exists(actor?["id"]) || JToken.DeepEquals(actor["id"],r["actor"]?["id"]))) result.Add(r);
                 }
                 return result;
             }
-            var loud=journal.AsEnumerable().Reverse().Where(Match).Where(r=>(int)r["week"]>=from && Include((string)r["kind"])).Take(count)
+            var loud=journal.AsEnumerable().Reverse().Where(r=>(int)r["week"]>=from && Include((string)r["kind"])).Select(ReportEvent.Resolve).Where(Match).Take(count)
                 .Where(r=>(string)r["kind"]=="trade" || !kept.ContainsKey((string)r["kind"]));
-            var quiet=kept.Where(pair=>Include(pair.Key)).SelectMany(pair=>pair.Value.AsEnumerable().Reverse().Where(Match).Take(count));
+            var quiet=kept.Where(pair=>Include(pair.Key)).SelectMany(pair=>pair.Value.AsEnumerable().Reverse().Select(ReportEvent.Resolve).Where(Match).Take(count));
             return new JArray(loud.Concat(quiet).Where(r=>(int)r["week"]>=from).OrderByDescending(r=>(int)r["week"])
                 .ThenByDescending(r=>(int)r["i"]).Take(count));
         }

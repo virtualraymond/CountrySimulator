@@ -9,9 +9,9 @@ namespace Ledger.Simulation
     public static class LabourPlots
     {
         const double HireMax = .10, Tolerance = 1e-9;
-        enum Effect : byte { Remaining, Displace, Hire, Full, Clear }
+        internal enum Effect : byte { Remaining, Displace, Hire, Full, Clear }
 
-        struct State
+        internal struct State
         {
             public bool Rural, Full;
             public double Land, PreviousOwners, Crew, Heads, Adults;
@@ -74,6 +74,15 @@ namespace Ledger.Simulation
                 writer.Write(index);
                 if (code != Effect.Clear) writer.Write(value);
             }
+            Apply(n,co,hands,population,test,householdSize,pw,part,working,rows,plots,jobless,owners,Emit);
+        }
+
+        internal delegate void Sink(Effect code,int index,double value=0);
+
+        internal static void Apply(int n,int co,int hands,int population,bool test,double householdSize,
+            double pw,double part,byte[] working,State[] rows,double[] plots,double[] jobless,double[] owners,Sink Emit)
+        {
+            int states=rows.Length;
             double Workers(State row) => population == 1 ? row.Heads * pw :
                 row.Adults >= 0 ? row.Heads * row.Adults * pw : row.Heads * part / householdSize;
             double Occupied(int s, double free)

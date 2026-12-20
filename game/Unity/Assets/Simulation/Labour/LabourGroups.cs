@@ -9,7 +9,7 @@ namespace Ledger.Simulation
     // jobs by the requested profession. "Employed" counts people by their own.
     public static class LabourGroups
     {
-        const double HireNote = .95;
+        internal const double HireNote = .95;
 
         struct Building
         {
@@ -143,29 +143,7 @@ namespace Ledger.Simulation
 
             // Include temporary jobs last. Reuse occupied for the resulting fill shares.
             var plotCapacity = new double[states];
-            for (int s = 0; s < states; s++)
-            {
-                int offset = s * professions;
-                if (hands >= 0)
-                {
-                    openings[offset + hands] += crewNeed[s];
-                    occupied[offset + hands] += crewGot[s] + peasants[s];
-                }
-                if (servant >= 0)
-                {
-                    openings[offset + servant] += serviceNeed[s];
-                    occupied[offset + servant] += serviceGot[s];
-                    vacant[offset + servant] += Math.Max(0, serviceNeed[s] - serviceGot[s]);
-                }
-                // plotWorkers adds each profession to the free Cottagers in order.
-                double capacity = co >= 0 ? Math.Max(0, workers[offset + co] - coOwn[s] - peasants[s]) : 0;
-                for (int g = offset; g < offset + professions; g++)
-                {
-                    occupied[g] = openings[g] > 0 ? Math.Min(1, occupied[g] / openings[g]) : 1;
-                    capacity += onPlot[g];
-                }
-                plotCapacity[s] = capacity;
-            }
+            Finish(states, professions, hands, servant, co, openings, occupied, vacant, crewNeed, crewGot, peasants, serviceNeed, serviceGot, workers, coOwn, onPlot, plotCapacity);
 
             using var output = new BinaryWriter(buffer,System.Text.Encoding.UTF8,true);
             foreach (var column in new[] { coOwn, openings, vacant, hired, supply, occupied, employed, pop, labour, jobless, plotSum })
@@ -190,6 +168,36 @@ namespace Ledger.Simulation
                     output.Write((ushort)b.Worst);
                     output.Write(workers[b.State * professions + b.Worst]);
                 }
+            }
+        }
+
+        internal static void Finish(int states,int professions,int hands,int servant,int co,
+            double[] openings,double[] occupied,double[] vacant,double[] crewNeed,double[] crewGot,
+            double[] peasants,double[] serviceNeed,double[] serviceGot,double[] workers,double[] coOwn,
+            double[] onPlot,double[] plotCapacity)
+        {
+            for (int s = 0; s < states; s++)
+            {
+                int offset = s * professions;
+                if (hands >= 0)
+                {
+                    openings[offset + hands] += crewNeed[s];
+                    occupied[offset + hands] += crewGot[s] + peasants[s];
+                }
+                if (servant >= 0)
+                {
+                    openings[offset + servant] += serviceNeed[s];
+                    occupied[offset + servant] += serviceGot[s];
+                    vacant[offset + servant] += Math.Max(0, serviceNeed[s] - serviceGot[s]);
+                }
+                // plotWorkers adds each profession to the free Cottagers in order.
+                double capacity = co >= 0 ? Math.Max(0, workers[offset + co] - coOwn[s] - peasants[s]) : 0;
+                for (int g = offset; g < offset + professions; g++)
+                {
+                    occupied[g] = openings[g] > 0 ? Math.Min(1, occupied[g] / openings[g]) : 1;
+                    capacity += onPlot[g];
+                }
+                plotCapacity[s] = capacity;
             }
         }
     }

@@ -51,6 +51,42 @@ namespace Ledger.Simulation
             return result;
         }
 
+        // Only the private campaign journal may defer the detail tree. Observers
+        // and standalone callers always receive complete records.
+        sealed class Detail
+        {
+            internal ReportEvent Value;
+        }
+
+        JObject Header(int week)
+        {
+            var row=new JObject { ["week"]=week, ["kind"]=Kind };
+            row.AddAnnotation(new Detail { Value=this });
+            return row;
+        }
+
+        internal static JObject Resolve(JObject row)
+        {
+            var detail=row?.Annotation<Detail>();
+            if (detail==null) return row;
+            var result=detail.Value.Report((int)row["week"]);
+            if (row["i"]!=null) result["i"]=(int)row["i"];
+            return result;
+        }
+
+        internal static string TradeKey(JObject row)
+        {
+            if ((string)row["kind"]!="trade") return null;
+            var detail=row.Annotation<Detail>();
+            if (detail!=null)
+            {
+                var e=detail.Value;
+                return e.Item+"|"+e.From+"|"+e.To;
+            }
+            if (!(row["where"] is JObject where) || !(row["target"] is JObject target)) return null;
+            return target["id"]+"|"+where["from"]+"|"+where["to"];
+        }
+
         // Retained records must still be addressable by their original weekly index.
         internal sealed class Positions : List<int> { }
 
@@ -99,7 +135,7 @@ namespace Ledger.Simulation
                     }
                     positions?.Add(index);
                     index++;
-                    output.Add(entry.Event.Report(week));
+                    output.Add(journalOnly ? entry.Event.Header(week) : entry.Event.Report(week));
                 }
                 while (cursor<tail.Length) Ordinary();
                 Clear();

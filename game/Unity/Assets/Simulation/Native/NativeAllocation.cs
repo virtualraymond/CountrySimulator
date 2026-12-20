@@ -1,5 +1,5 @@
 using System;
-using System.IO;
+using Separation=Ledger.Simulation.LabourSeparation;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 
@@ -43,19 +43,13 @@ namespace Ledger.Simulation
             if(n?.Length==heads.Length*3) adults=n;
             else ages=Stock(h["startAges"]);
         }
-        JObject Packet() => new JObject { ["nS"]=S,["nP"]=P,["co"]=co,["ha"]=ha,["sv"]=lp["sv"],["test"]=test,
-            ["population"]=adults!=null?1:ages!=null?2:0 };
-        static BinaryReader Invoke(BinaryWriter writer,JObject packet,Action<JObject,MemoryStream,MemoryStream> kernel)
+        double Workers(int g,int p)
         {
-            writer.Flush();
-            var source=(MemoryStream)writer.BaseStream;
-            source.Position=0;
-            var result=new MemoryStream();
-            kernel(packet,source,result);
-            result.Position=0;
-            return new BinaryReader(result);
+            int a=3*g;
+            if(adults!=null)return adults[a+1]*D(lp["PW"][p]);
+            if(ages!=null&&ages[a]+ages[a+1]+ages[a+2]>0)return heads[g]*ages[a+1]*D(lp["PW"][p]);
+            return heads[g]*D(lp["PART"][p])/D(lp["HPS"]);
         }
-        static bool More(BinaryReader r) => r.BaseStream.Position<r.BaseStream.Length;
         void Reason(JToken b,string kind,string act,double amount,int? target,params (string name,double value)[] factors)
         {
             var reason=new JObject { ["week"]=w.State["week"],["kind"]=kind,["actor"]=new JObject {["type"]="building",["id"]=b["id"]},["act"]=act };
@@ -113,10 +107,9 @@ namespace Ledger.Simulation
         public static void Groups(NativeWorld w,JArray reasons,JObject scratch) => new NativeAllocation(w,reasons,scratch).Groups();
         void Separate()
         {
-            using var o=new BinaryWriter(new MemoryStream());
-            o.Write(S);o.Write(P);o.Write(wp);
-            long start=o.BaseStream.Position;
-            o.BaseStream.Position+=S*(24+16*P);
+            var changes=new System.Collections.Generic.List<(int Index,int Start,int Count,bool Cut,double Reserve,double Closed)>();
+            var rows=new Separation.Line[buildings.Count];
+            int next=0;
             var owned=new double[S];var wages=Stock(l["plotWage"]);var rural=w.Column<byte>(h["rural"]);
             for(int i=0;i<buildings.Count;i++)
             {
@@ -125,61 +118,72 @@ namespace Ledger.Simulation
                 int s=(int)b["state"];
                 if(!Active(b))
                 {
-                    o.Write(i);o.Write((byte)0);o.Write((ushort)staff.Count);
-                    foreach(var x in staff)o.Write(D(x));
+                    double total=0;
+                    foreach(var x in staff)total+=D(x);
+                    if(total>0)changes.Add((i,0,0,false,0,total));
                     continue;
                 }
                 var lines=NativeLabour.Staff(w,b);var cut=plan==null ? (emp["cut"][i] as JArray)?.ToObject<double[]>() : plan.Cut[i];
                 bool farm=rural[s]!=0, owner=NativeLabour.IsCoOwned(w,b), reserve=false;
-                long header=o.BaseStream.Position;o.BaseStream.Position+=19;
-                ushort count=0;
+                int start=next;
                 for(int j=0;j<staff.Count;j++)
                 {
                     int p=lines[j].Profession;
                     double x=D(staff[j]),pay=D(b["wage"])*lines[j].Ladder,full=(plan?.Full[i][j] ?? D(emp["full"][i][j])),need=(plan?.Need[i][j] ?? D(emp["need"][i][j]));
                     if(owner&&p==co)owned[s]+=x;
                     if(!(x>0)||(x<=full&&x<=need&&!((cut?[j]??0)>0)&&!(farm&&wp[p]!=0&&pay<=wages[s])))continue;
-                    count++;reserve|=x>need;
-                    o.Write((ushort)j);o.Write((ushort)p);o.Write(x);o.Write(full);o.Write(need);
-                    if(cut!=null)o.Write(cut[j]);
-                    if(farm)o.Write(pay);
+                    reserve|=x>need;
+                    if(next==rows.Length)Array.Resize(ref rows,2*rows.Length);
+                    rows[next++]=new Separation.Line { Slot=(ushort)j,Profession=(ushort)p,Initial=x,Staff=x,
+                        Full=full,Need=need,Cut=cut?[j]??0,Pay=pay };
                 }
-                long end=o.BaseStream.Position;o.BaseStream.Position=header;
-                if(count==0)continue;
-                o.Write(i);o.Write((byte)(1|(cut!=null?2:0)|(farm?4:0)));o.Write(count);o.Write(s);
-                o.Write(reserve?NativeLabour.Reserve(w,i):0);o.BaseStream.Position=end;
+                if(next>start)changes.Add((i,start,next-start,cut!=null,reserve?NativeLabour.Reserve(w,i):0,0));
             }
-            o.BaseStream.Position=start;
+            var room=new double[S];var available=new double[S*P];
+            var land=Stock(l["plotP0"]);var crew=Stock(l["crewPeas"]);
             for(int s=0;s<S;s++)
             {
-                double peasants=co<0?0:NativeLabour.Workers(w,s,co), land=Stock(l["plotP0"])?[s]??0;
-                o.Write(rural[s]==0?0:test&&co>=0?Math.Max(land,peasants):land);
-                o.Write(co<0?0:Math.Max(0,peasants-owned[s]-(Stock(l["crewPeas"])?[s]??0)));o.Write(wages[s]);
-                for(int p=0;p<P;p++){o.Write(wp[p]!=0?NativeLabour.Workers(w,s,p):0);o.Write(plots[s*P+p]);}
-            }
-            using var r=Invoke(o,Packet(),LabourSeparation.Separate);
-            var fired=Stock(w.State["politics"]?["fired"]);
-            while(More(r))
-            {
-                int code=r.ReadByte(),i=r.ReadInt32(); double x=r.ReadDouble();
-                if(code==0){plots[i]=x;continue;}
-                var b=(JObject)buildings[i];int s=(int)b["state"];
-                void Note(int p,double a){if(fired!=null&&a>0)fired[s*P+p]+=a;}
-                if(code==1)
+                double peasants=co<0?0:Workers(s*P+co,co), cap=land?[s]??0;
+                double occupied=co<0?0:Math.Max(0,peasants-owned[s]-(crew?[s]??0));
+                if(rural[s]==0)cap=0;
+                else if(test&&co>=0)cap=Math.Max(cap,peasants);
+                for(int p=0;p<P;p++)
                 {
-                    Reason(b,"fire","mothball",x,null,("need",0),("employed",x));Plus(b,"firedMonth",x);
-                    var lines=NativeLabour.Staff(w,b);
-                    for(int k=0;k<((JArray)b["emp"]).Count;k++){Note(lines[k].Profession,D(b["emp"][k]));b["emp"][k]=0;}
-                    continue;
+                    int g=s*P+p;
+                    double workers=wp[p]!=0?Workers(g,p):0;
+                    if(plots[g]>workers)plots[g]=Math.Max(0,workers);
+                    available[g]=Math.Max(0,workers-plots[g]);
+                    occupied+=plots[g];
                 }
-                int j=r.ReadUInt16(),profession=r.ReadUInt16();NativeWorld.Put(b["emp"],j,r.ReadDouble());
+                room[s]=Math.Max(0,cap-occupied);
+            }
+            var fired=Stock(w.State["politics"]?["fired"]);
+            void Note(int s,int p,double a){if(fired!=null&&a>0)fired[s*P+p]+=a;}
+            void Change(Separation.Action code,int i,double x,in Separation.Line line)
+            {
+                var b=buildings[i];int s=(int)b["state"],p=line.Profession;
+                NativeWorld.Put(b["emp"],line.Slot,line.Staff);
                 switch(code)
                 {
-                    case 2: case 3: Plus(b,"excessMonth",x);if(code==3)Note(profession,x);break;
-                    case 4: Plus(b,"firedMonth",x);Note(profession,x);break;
-                    case 5: ToPlot(s,profession,x);Stock(l["plotIn"])[s]+=x;Stock(l["plotQuit"])[s]+=x;Plus(b,"quitMonth",x);break;
-                    default: throw new InvalidDataException("Unknown separation effect");
+                    case Separation.Action.Capacity: case Separation.Action.Glut:
+                        Plus(b,"excessMonth",x);if(code==Separation.Action.Glut)Note(s,p,x);break;
+                    case Separation.Action.Cut: Plus(b,"firedMonth",x);Note(s,p,x);break;
+                    case Separation.Action.Plot: ToPlot(s,p,x);Stock(l["plotIn"])[s]+=x;Stock(l["plotQuit"])[s]+=x;Plus(b,"quitMonth",x);break;
                 }
+            }
+            Separation.Change apply=Change;
+            foreach(var change in changes)
+            {
+                var b=(JObject)buildings[change.Index];int s=(int)b["state"];
+                if(change.Closed>0)
+                {
+                    double x=change.Closed;
+                    Reason(b,"fire","mothball",x,null,("need",0),("employed",x));Plus(b,"firedMonth",x);
+                    var lines=NativeLabour.Staff(w,b);
+                    for(int k=0;k<((JArray)b["emp"]).Count;k++){Note(s,lines[k].Profession,D(b["emp"][k]));b["emp"][k]=0;}
+                }
+                else Separation.Apply(change.Index,s,rows,change.Start,change.Count,change.Cut,rural[s]!=0,
+                    change.Reserve,wp,room,wages,available,apply);
             }
         }
         void Match()
@@ -299,121 +303,178 @@ namespace Ledger.Simulation
             }
         }
 
-        void Ages(BinaryWriter o,int g)
-        {
-            if(adults!=null)o.Write(adults[3*g+1]);
-            else if(ages!=null)for(int a=0;a<3;a++)o.Write(ages[3*g+a]);
-        }
-        void Owners(BinaryReader r,bool publish)
-        {
-            if(!(scratch["lab"] is JObject))scratch["lab"]=new JObject {["svcPaid"]=new JArray(new double[S*P])};
-            var owners=new double[S];
-            for(int s=0;s<S;s++)owners[s]=r.ReadDouble();
-            scratch["lab"]["coOwn"]=new JArray(owners);
-            if(publish)owners.CopyTo(Ensure("coOwnS",S),0);
-        }
         void Plots()
         {
             var rural=w.Column<byte>(h["rural"]);var full=w.Column<byte>(l["plotFull"]);var jobs=emp["J"];
-            using var o=new BinaryWriter(new MemoryStream());
-            o.Write(D(lp["HPS"]));o.Write(co<0?0d:D(lp["PW"][co]));o.Write(co<0?0d:D(lp["PART"][co]));o.Write(wp);
+            var land=Stock(l["plotP0"]);var previous=Stock(l["coOwnS"]);var crew=Stock(l["crewPeas"]);
+            var states=new LabourPlots.State[S];
+            var jobless=new double[S*P];
+            var owners=new double[S];
             for(int s=0;s<S;s++)
             {
-                o.Write((byte)((rural[s]!=0?1:0)|(full[s]!=0?2:0)));
-                o.Write(Stock(l["plotP0"])?[s]??0);o.Write(Stock(l["coOwnS"])?[s]??0);o.Write(Stock(l["crewPeas"])?[s]??0);
-                if(co>=0){int g=s*P+co;if(adults==null)o.Write(heads[g]);Ages(o,g);}
+                ref var row=ref states[s];
+                row.Rural=rural[s]!=0;row.Full=full[s]!=0;
+                row.Land=land?[s]??0;row.PreviousOwners=previous?[s]??0;row.Crew=crew?[s]??0;
+                row.Adults=-1;
+                if(co>=0)
+                {
+                    int g=s*P+co,a=3*g;
+                    row.Heads=adults==null?heads[g]:adults[a+1];
+                    if(adults==null && ages!=null && ages[a]+ages[a+1]+ages[a+2]>0)row.Adults=ages[a+1];
+                }
                 for(int i=s*P;i<(s+1)*P;i++)
                 {
-                    double job=D(jobs[i]);o.Write((byte)((plots[i]!=0?1:0)|(job>0?2:0)));
-                    if(plots[i]!=0)o.Write(plots[i]);if(job>0)o.Write(job);
+                    double job=D(jobs[i]);if(job>0)jobless[i]=job;
                 }
             }
             foreach(JObject b in buildings)
             {
                 if(!Active(b)||!NativeLabour.IsCoOwned(w,b)||!(b["emp"] is JArray staff))continue;
                 var lines=NativeLabour.Staff(w,b);
-                for(int j=0;j<lines.Length;j++)if(lines[j].Profession==co&&D(staff[j])!=0){o.Write((int)b["state"]);o.Write(D(staff[j]));}
+                for(int j=0;j<lines.Length;j++)if(lines[j].Profession==co)owners[(int)b["state"]]+=D(staff[j]);
             }
-            using var r=Invoke(o,Packet(),LabourPlots.Settle);
-            Owners(r,false);
-            while(More(r))
+            if(!(scratch["lab"] is JObject))scratch["lab"]=new JObject {["svcPaid"]=new JArray(new double[S*P])};
+            scratch["lab"]["coOwn"]=new JArray(owners);
+            void Apply(LabourPlots.Effect code,int i,double value)
             {
-                int code=r.ReadByte(),i=r.ReadInt32();
                 switch(code)
                 {
-                    case 0: plots[i]=r.ReadDouble();break;
-                    case 1: MoveFamilies(w,i,co,ha,r.ReadDouble());break;
-                    case 2:
-                        double moved=ToPlot(i/P,i%P,r.ReadDouble());
+                    case LabourPlots.Effect.Remaining: plots[i]=value;break;
+                    case LabourPlots.Effect.Displace: MoveFamilies(w,i,co,ha,value);break;
+                    case LabourPlots.Effect.Hire:
+                        double moved=ToPlot(i/P,i%P,value);
                         NativeWorld.Put(jobs,i,D(jobs[i])-moved);Stock(l["plotIn"])[i/P]+=moved;break;
-                    case 3:
+                    case LabourPlots.Effect.Full:
                         full[i]=1;
                         ((JArray)w.State["alerts"]).Add(new JObject {["week"]=w.State["week"],["kind"]="plots-full",
-                            ["state"]=w.Data["states"]["rows"][i]["id"],["amount"]=r.ReadDouble()});
+                            ["state"]=w.Data["states"]["rows"][i]["id"],["amount"]=value});
                         break;
-                    case 4: full[i]=0;break;
-                    default:throw new InvalidDataException("Unknown plot effect");
+                    case LabourPlots.Effect.Clear: full[i]=0;break;
                 }
             }
+            // The solver needs opening plots even while callbacks move families.
+            LabourPlots.Apply(P,co,ha,adults!=null?1:ages!=null?2:0,test,D(lp["HPS"]),
+                co<0?0:D(lp["PW"][co]),co<0?0:D(lp["PART"][co]),wp,states,(double[])plots.Clone(),jobless,owners,Apply);
         }
+
         void Groups()
         {
-            using var o=new BinaryWriter(new MemoryStream());
-            o.Write(D(lp["HPS"]));
-            for(int p=0;p<P;p++){o.Write(wp[p]);o.Write(D(lp["PW"][p]));o.Write(D(lp["PART"][p]));}
+            // Only the packet adapter needs a serialized copy of these columns.
+            double[] Reset(double[] column)
+            {
+                Array.Clear(column,0,column.Length);
+                return column;
+            }
+            var openings=Reset(Stock(l["openProd"]));
+            var vacant=Reset(Ensure("vacant",openings.Length));
+            var hired=Reset(Stock(l["hired"]));
+            var supply=Reset(Stock(l["supply"]));
+            var occupied=Reset(Stock(l["fillProd"]));
+            var employed=Reset(Stock(h["employed"]));
+            var pop=Reset(Stock(h["pop"]));
+            var labour=Reset(Stock(h["labour"]));
+            var jobless=Reset(Stock(h["jobless"]));
+            var plotSum=Reset(Stock(h["onPlotS"]));
+            var workers=new double[S*P];
             var from=Stock(l["from"]);
+            double size=D(lp["HPS"]);
+            var pw=new double[P];
+            var participation=new double[P];
+            for(int p=0;p<P;p++){pw[p]=D(lp["PW"][p]);participation[p]=D(lp["PART"][p]);}
             for(int s=0;s<S;s++)
             {
-                o.Write(D(emp["crewNeed"][s]));o.Write(D(emp["crewGot"][s]));o.Write(Stock(l["crewPeas"])?[s]??0);
-                o.Write(D(emp["svNeed"][s]));o.Write(D(emp["svGot"][s]));
-                for(int g=s*P;g<(s+1)*P;g++){o.Write(heads[g]);o.Write(plots[g]);Ages(o,g);}
-                int count=0;
-                for(int i=0;i<P*P;i++)if(from[s*P*P+i]!=0)count++;
-                o.Write(count);
-                for(int i=0;i<P*P;i++)
+                int start=s*P;
+                for(int p=0;p<P;p++)
                 {
-                    double value=from[s*P*P+i];if(value==0)continue;
-                    o.Write(i);o.Write(value);
+                    int g=start+p;
+                    pop[s]+=heads[g];
+                    plotSum[s]+=plots[g];
+                    int a=3*g;
+                    workers[g]=adults!=null ? adults[a+1]*pw[p] :
+                        ages!=null && ages[a]+ages[a+1]+ages[a+2]>0 ? heads[g]*ages[a+1]*pw[p] :
+                        heads[g]*participation[p]/size;
+                    if(wp[p]!=0){supply[g]=workers[g];labour[s]+=workers[g];}
+                }
+                for(int cell=0;cell<P*P;cell++)
+                {
+                    double value=from[start*P+cell];
+                    if(value==0)continue;
+                    hired[start+cell/P]+=value;
+                    employed[start+cell%P]+=value;
+                }
+                for(int p=0;p<P;p++)
+                {
+                    int g=start+p;
+                    if(wp[p]!=0)jobless[s]+=Math.Max(0,supply[g]-employed[g]-plots[g]);
                 }
             }
+            var owners=Reset(Ensure("coOwnS",S));
+            var capacity=new double[S];
+            var notes=new int[buildings.Count];
             for(int i=0;i<buildings.Count;i++)
             {
-                var b=(JObject)buildings[i];bool plot=Flag(b["plot"]);
-                if(!plot&&!Active(b))continue;
-                o.Write((int)b["state"]);
-                if(plot){o.Write((byte)1);o.Write(D(b["built"]));continue;}
-                var lines=NativeLabour.Staff(w,b);double run=D(b["runPlan"],D(b["run"])),prev=D(b["staffFill"],1);
-                o.Write((byte)((NativeLabour.IsCoOwned(w,b)?2:0)|(run!=1?4:0)|(prev!=1?8:0)));
-                o.Write(D(b["capacity"]));if(run!=1)o.Write(run);if(prev!=1)o.Write(prev);
-                o.Write((ushort)lines.Length);
+                var b=(JObject)buildings[i];
+                if(!Active(b))continue;
+                int s=(int)b["state"];
+                var lines=NativeLabour.Staff(w,b);
+                double run=D(b["runPlan"],D(b["run"])),prev=D(b["staffFill"],1);
+                bool owned=NativeLabour.IsCoOwned(w,b);
+                double total=0,weighted=0,staff=0,lowest=double.PositiveInfinity;
+                int worst=-1;
+                var heldByLine=b["emp"];
                 for(int j=0;j<lines.Length;j++)
                 {
-                    double req=(plan?.Request[i][j] ?? D((emp["req"][i] as JArray)?[j])),got=(plan?.Got[i][j] ?? D((emp["got"][i] as JArray)?[j]));
-                    o.Write((ushort)lines[j].Profession);o.Write(lines[j].PerCap);o.Write((plan?.Need[i][j] ?? D(emp["need"][i][j])));o.Write(D(b["emp"][j]));
-                    o.Write(req!=got);if(req!=got){o.Write(req);o.Write(got);}
+                    int p=lines[j].Profession,g=s*P+p;
+                    double req=plan?.Request[i][j] ?? D((emp["req"][i] as JArray)?[j]);
+                    double got=plan?.Got[i][j] ?? D((emp["got"][i] as JArray)?[j]);
+                    double need=plan?.Need[i][j] ?? D(emp["need"][i][j]);
+                    double held=D(heldByLine[j]),weight=lines[j].PerCap;
+                    if(owned && p==co)owners[s]+=held;
+                    openings[g]+=need;
+                    occupied[g]+=held;
+                    if(req!=got)vacant[g]+=Math.Max(0,req-got);
+                    double ratio=need>0 ? Math.Min(1,held/need) : 1;
+                    total+=weight;
+                    weighted+=weight*ratio;
+                    staff+=held;
+                    if(ratio<lowest){lowest=ratio;worst=p;}
                 }
-            }
-            using var r=Invoke(o,Packet(),LabourGroups.Settle);
-            Owners(r,true);Ensure("vacant",Stock(l["openProd"]).Length);
-            void Read(double[] values){for(int i=0;i<values.Length;i++)values[i]=r.ReadDouble();}
-            foreach(string key in new[]{"openProd","vacant","hired","supply","fillProd"})Read(Stock(l[key]));
-            foreach(string key in new[]{"employed","pop","labour","jobless","onPlotS"})Read(Stock(h[key]));
-            foreach(JObject b in buildings)
-            {
-                if(Flag(b["plot"])){NativeWorld.Put(b,"capacity",r.ReadDouble());NativeWorld.Put(b,"built",r.ReadDouble());b["run"]=r.ReadByte();b["staffFill"]=1;continue;}
-                if(!Active(b))continue;
-                int flags=r.ReadByte();
-                NativeWorld.Put(b,"run",(flags&1)!=0?r.ReadDouble():1);
-                double fill=(flags&2)!=0?r.ReadDouble():1;
-                if((flags&4)!=0)
-                {
-                    int p=r.ReadUInt16();
-                    Reason(b,"hire",(flags&8)!=0?"short":"staffed",fill,p,
-                        ("openings",Stock(l["openProd"])[(int)b["state"]*P+p]),("jobseekers",r.ReadDouble()));
-                }
+                double fill=total>0 ? weighted/total : 1;
+                if(total>0)run=Math.Min(run,staff/(total*D(b["capacity"])));
+                NativeWorld.Put(b,"run",run);
                 NativeWorld.Put(b,"staffFill",fill);
+                if((fill<LabourGroups.HireNote)!=(prev<LabourGroups.HireNote))notes[i]=worst+1;
             }
-            if(More(r))throw new InvalidDataException("Extra group settlement data");
+            if(!(scratch["lab"] is JObject))scratch["lab"]=new JObject {["svcPaid"]=new JArray(new double[S*P])};
+            scratch["lab"]["coOwn"]=new JArray(owners);
+            double[] StateValues(string key)
+            {
+                var column=new double[S];
+                var values=emp[key];
+                for(int s=0;s<S;s++)column[s]=D(values[s]);
+                return column;
+            }
+            LabourGroups.Finish(S,P,ha,(int)lp["sv"],co,openings,occupied,vacant,
+                StateValues("crewNeed"),StateValues("crewGot"),Stock(l["crewPeas"])??new double[S],
+                StateValues("svNeed"),StateValues("svGot"),workers,owners,plots,capacity);
+            for(int i=0;i<buildings.Count;i++)
+            {
+                var b=(JObject)buildings[i];
+                if(Flag(b["plot"]))
+                {
+                    double cap=capacity[(int)b["state"]];
+                    NativeWorld.Put(b,"capacity",cap);
+                    NativeWorld.Put(b,"built",Math.Max(D(b["built"]),cap));
+                    b["run"]=(byte)(cap>0?1:0);b["staffFill"]=1;
+                }
+                else if(notes[i]>0)
+                {
+                    int p=notes[i]-1,g=(int)b["state"]*P+p;
+                    double fill=D(b["staffFill"]);
+                    Reason(b,"hire",fill<LabourGroups.HireNote?"short":"staffed",fill,p,
+                        ("openings",openings[g]),("jobseekers",workers[g]));
+                }
+            }
         }
 
         public static void FitStaff(NativeWorld w,JArray reasons,JObject scratch)
