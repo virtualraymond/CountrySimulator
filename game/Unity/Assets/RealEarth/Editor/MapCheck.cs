@@ -300,6 +300,36 @@ namespace Ledger.RealEarth.Editor
                         if(zoom==560)previousShot=File.ReadAllBytes(path);
                     }
                 }
+                if(Environment.GetEnvironmentVariable("LEDGER_HOVER_CHECK")=="1")
+                {
+                    foreach(int zoom in new[]{14,38})
+                    {
+                        var target=new Point(-77.7,-40.9);
+                        earth.Camera.Focus(target,zoom,0);
+                        earth.Draw();
+                        watch.Restart();
+                        while(earth.DetailPending && watch.ElapsedMilliseconds<15000)
+                        {
+                            earth.Refresh(1);
+                            System.Threading.Thread.Sleep(2);
+                        }
+                        earth.Refresh(1);
+                        string key="unity-pa-"+zoom;
+                        Shot(key+"-idle");
+                        earth.Hover(earth.Camera.Project(target));
+                        Shot(key+"-hover");
+                        earth.Select(geo.Pick(target));
+                        Shot(key+"-both");
+                        earth.Hover(null);
+                        Shot(key+"-selected");
+                        earth.Select(-1);
+                        Shot(key+"-exit");
+                        byte[] Read(string suffix)=>File.ReadAllBytes(Path.Combine(destination,key+suffix+".png"));
+                        if(Read("-idle").SequenceEqual(Read("-hover")) || Read("-hover").SequenceEqual(Read("-both")) ||
+                           Read("-selected").SequenceEqual(Read("-both")) || Read("-selected").SequenceEqual(Read("-idle")) ||
+                           !Read("-idle").SequenceEqual(Read("-exit")))throw new InvalidDataException("Hover did not change or clear");
+                    }
+                }
                 ProjectionCheck.Run();
                 if(Environment.GetEnvironmentVariable("LEDGER_CAPTURE")=="1")
                     Capture(earth,cam,rt,Path.Combine(destination,

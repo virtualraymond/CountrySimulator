@@ -351,7 +351,7 @@ namespace Ledger.RealEarth
 
         public bool StreetVisible=>streetActive;
 
-        void Hover(Point? pixel)
+        public void Hover(Point? pixel)
         {
             cursor=pixel;
             int index=pixel.HasValue?Geography.Pick(Camera.Ground(pixel.Value)):-1;
@@ -598,7 +598,7 @@ namespace Ledger.RealEarth
             }
             else block?.Hide();
             DrawMarker?.Invoke(2);
-            rivers.Update(Camera,halfX,halfY,Height);
+            rivers.Update(Camera,halfX,halfY,Height,riverfront!=null && material.GetFloat("_Overlay")<.5f);
             DrawMarker?.Invoke(3);
             mesh.vertices=points;
             mesh.uv=uv;

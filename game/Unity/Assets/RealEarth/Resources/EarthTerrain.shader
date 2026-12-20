@@ -263,6 +263,12 @@ Shader "Ledger/EarthTerrain"
                 result=lerp(result,dirt*.82,route*smoothstep(140,180,length(q)));
                 return result*lerp(1,clamp(dot(land,float3(.45,.9,.32)),.7,1.18),outside*.63);
             }
+            bool insideHover(float2 uv,float2 px,bool detailed)
+            {
+                if(state(uv)!=_Hover)return false;
+                [branch] if(detailed)return coastline(uv,px)>=.5;
+                return true;
+            }
             float4 frag(interpolator i):SV_Target
             {
                 float2 uv=i.uv;
@@ -294,6 +300,23 @@ Shader "Ledger/EarthTerrain"
                         float glint=tex2Dlod(_Wash,float4(frac(uv*float2(94,182)),0,0)).r-.91;
                         float3 stream=lerp(float3(.125,.32,.41),float3(.40,.58,.57),bank);
                         river=lerp(river,stream+.21*glint,_Blend);
+                        [branch] if(i.band.y>1)
+                        {
+                            // Keep gravel anchored to geographic coordinates as the camera pans.
+                            float2 q=(ll+float2(84.54,39.092))/.004704;
+                            float2 tile=frac(q)*.484+float2(.508,.508);
+                            float2 rate=float2(360,170)*(.484/(.34*.004704));
+                            float3 dirt=tex2Dgrad(_Ground,tile,subX*rate,subY*rate).rgb;
+                            #ifndef UNITY_COLORSPACE_GAMMA
+                            dirt=LinearToGammaSpace(dirt);
+                            #endif
+                            float grain=fieldNoise(q*8);
+                            float shore=abs(i.band.x)+.075*(fieldNoise(q*1.2)-.5)+.05*(grain-.5);
+                            float3 gravel=lerp(dirt,dot(dirt,float3(.3,.55,.15)).xxx,.42)*(.8+.48*grain);
+                            float3 water=river+.036*(fieldNoise(q*float2(2,14))-.5);
+                            float3 wetStone=gravel*lerp(.67,1,smoothstep(.81,.96,shore));
+                            river=lerp(river,lerp(water,wetStone,smoothstep(.795,.85,shore)),saturate(i.band.y-1));
+                        }
                     }
                     river*=lerp(.64,1,SHADOW_ATTENUATION(i));
                     #ifndef UNITY_COLORSPACE_GAMMA
@@ -481,17 +504,40 @@ Shader "Ledger/EarthTerrain"
                     float3 surf=lerp(paper*float3(.8,.85,.92),float3(.19,.39,.46),_Blend);
                     color=lerp(id>0?surf:color,id>0?color:bank,coverage);
                 }
-                // Keep the same state legible through the change of surface.
-                // Spread the inner edge in screen pixels as the camera tilts.
-                [branch] if(id>0 && scenario>0 && (id==_Hover || id==_Selected))
+                // Trace inward from the true state edge in screen space. Only
+                // refine rays that actually cross a boundary, never the whole map.
+                [branch] if(scenario>0 && id>0 && scenario==_Hover)
+                {
+                    float width=clamp(_ScreenParams.y/1080.,.8,2.5)*lerp(21,30,_Blend);
+                    width*=smoothstep(0,125,_Scale)*.75+.25;
+                    float nearest=1;
+                    [loop] for(int ray=0;ray<4;ray++)
+                    {
+                        float2 dir=(ray<2?subX:subY)*((ray%2==0?1:-1)*width/.34);
+                        [branch] if(!insideHover(uv+dir*nearest,px,highCoast))
+                        {
+                            float lo=0;
+                            [loop] for(int n=0;n<5;n++)
+                            {
+                                float mid=(lo+nearest)*.5;
+                                if(insideHover(uv+dir*mid,px,highCoast))lo=mid;
+                                else nearest=mid;
+                            }
+                        }
+                    }
+                    float rim=1-smoothstep(0,1,nearest);
+                    float key=1-smoothstep(1,4,nearest*width);
+                    color=lerp(color,float3(1,.985,.965),.02+lerp(.72,.56,_Blend)*rim+.23*max(key,outline));
+                    if(scenario==_Selected)color=lerp(color,float3(1,.77,.29),.94*max(key,outline));
+                }
+                else if(id>0 && scenario>0 && id==_Selected)
                 {
                     float2 stepOut=px*(3+5*_Blend);
                     float4 edges=float4(state(uv+float2(stepOut.x,0)),state(uv-float2(stepOut.x,0)),
                         state(uv+float2(0,stepOut.y)),state(uv-float2(0,stepOut.y)));
                     float rim=saturate(dot(saturate(abs(edges-id)),float4(.6,.6,.6,.6)));
-                    float3 glow=id==_Hover?float3(1,.98,.9):float3(1,.81,.4);
                     float fade=1-smoothstep(380,1500,_Scale);
-                    color=lerp(color,glow,fade*(.04+.29*rim+.55*outline));
+                    color=lerp(color,float3(1,.81,.4),fade*(.04+.29*rim+.55*outline));
                 }
                 color*=lerp(.64,1,SHADOW_ATTENUATION(i));
                 #ifndef UNITY_COLORSPACE_GAMMA

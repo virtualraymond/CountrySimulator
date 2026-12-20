@@ -138,7 +138,7 @@ namespace Ledger.RealEarth
             return texture;
         }
 
-        public void Update(EarthCamera camera,double halfX,double halfY,Func<double,double,double> elevation)
+        public void Update(EarthCamera camera,double halfX,double halfY,Func<double,double,double> elevation,bool cincinnati=false)
         {
             double k=camera.Scale;
             vertices.Clear();coordinates.Clear();bands.Clear();indices.Clear();
@@ -158,6 +158,11 @@ namespace Ledger.RealEarth
                 double mix=preview?camera.TerrainMix:0;
                 double importance=Max(0,Min(1,(6-rank)/5.0));
                 radius+=mix*importance*importance*Min(5,k*.0037);
+                // Only the Ohio passes the landing at rank 3. Blend out before
+                // the next reach and retain the usual stroke on the atlas.
+                bool ohio=cincinnati && rank==3 && mix>0 && k>370 &&
+                    path.Left<-84.46 && path.Right>-84.64 && path.Top<-39.07 && path.Bottom>-39.11;
+                double margin=ohio?.012:0;
                 bool curve=mix>0 && bends!=null;
                 int count=curve?bends.Length:path.Vertices.Length;
                 Point Sample(int index)
@@ -182,7 +187,7 @@ namespace Ledger.RealEarth
                     double dx=EarthCamera.Wrap(p.X-prev.X),dy=p.Y-prev.Y;
                     double x=EarthCamera.Wrap(prev.X-camera.X),y=prev.Y-camera.South;
                     prev=p;
-                    if(Abs(x)>halfX+Abs(dx)||Abs(y)>halfY+Abs(dy))continue;
+                    if(Abs(x)>halfX+margin+Abs(dx)||Abs(y)>halfY+margin+Abs(dy))continue;
                     double length=Sqrt(dx*dx+dy*dy);
                     if(length<1e-8)continue;
                     int steps=Min(512,(int)Ceiling(k*length/9));
@@ -205,6 +210,15 @@ namespace Ledger.RealEarth
                         double t=(double)j/steps,u=x+dx*t,v=y+dy*t;
                         double h=elevation(camera.X+u,camera.South+v);
                         var normal=Vector3.Lerp(start,end,(float)t);
+                        float bank=0;
+                        if(ohio)
+                        {
+                            double east=camera.X+u+84.54,south=camera.South+v+39.092;
+                            double dist=Sqrt(east*east+south*south);
+                            bank=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.22f,.10f,(float)dist))
+                                *Mathf.SmoothStep(0,1,Mathf.InverseLerp(370,1800,(float)k))*(float)mix;
+                            normal*=1+bank*(float)(.0046*k/radius);
+                        }
                         var pos=new Vector3((float)(u*k),(float)(h*k+1.4),(float)(-camera.VerticalOffset(camera.South+v)*k));
                         int a=vertices.Count;
                         vertices.Add(pos-normal);vertices.Add(pos+normal);
@@ -213,7 +227,7 @@ namespace Ledger.RealEarth
                         var at=new Vector2((float)((camera.X+u+180)/360),(float)((camera.South+v+85)/170));
                         var offset=new Vector2((float)(normal.x/(360*k)),(float)(-normal.z/(170*k)));
                         coordinates.Add(at-offset);coordinates.Add(at+offset);
-                        bands.Add(new Vector2(-1,1));bands.Add(new Vector2(1,1));
+                        bands.Add(new Vector2(-1,1+bank));bands.Add(new Vector2(1,1+bank));
                         if(j==0)continue;
                         indices.Add(a-2);indices.Add(a-1);indices.Add(a);
                         indices.Add(a);indices.Add(a-1);indices.Add(a+1);
