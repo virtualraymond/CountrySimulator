@@ -3,7 +3,7 @@ import { limitOf, inSpell, premiumOf, bondRate, loanRateMult, BOND, mustDefault 
 import { bankRateOf, reservesValue, loanRate, lendingRoom, lendBook, RATIOS, PHASE_IDS } from '../core/finance/banks.js';
 import { tools, CB, MANUAL, capitalRatio } from '../core/finance/centralbank.js';
 import { STANDARD, BANKING } from '../core/finance/consts.js';
-import { FISCAL } from '../core/fiscal/consts.js';
+import { FISCAL, LINE, N_LINE, N_TAX_SLOTS } from '../core/fiscal/consts.js';
 
 import { dateOf } from '../core/state.js';
 import { priceLevel, serviceGoods } from '../core/stats/gdp.js';
@@ -40,7 +40,11 @@ export function recordCredit(sim) {
     r.banks = t.nations.rows.map((_,i)=>healthOf(w,i));
   }
   const svc = serviceGoods(t);
-  r.weeks.push({week:w.week,conf:Float32Array.from(w.banks.conf),
+  r.weeks.push({week:w.week,
+    ratio:Float32Array.from(w.nations.debt,(value,n)=>w.nations.outputYear[n]>0?value/w.nations.outputYear[n]:NaN),
+    tax:Float32Array.from(w.flows.taxWeek??[]),
+    interest:Float32Array.from(t.nations.rows,(_,n)=>w.flows.spendWeek?.[n*N_LINE+LINE.INTEREST]),
+    conf:Float32Array.from(w.banks.conf),
     metal:Float32Array.from(t.nations.rows,(_,i)=>reservesValue(w,i)),
     prices:Float32Array.from(t.nations.rows,(_,i)=>priceLevel(w,t,i,svc))});
   if (r.weeks.length>1000) r.weeks.shift();
@@ -58,6 +62,16 @@ export function debt(sim, n, amount) {
   }
   const record = records.get(sim);
   const observations = record?.weeks ?? [];
+  const year=observations.slice(-52);
+  function growth(get) {
+    if(year.length<26)return null;
+    const sum=rows=>rows.reduce((total,row)=>total+(get(row)||0),0);
+    const start=sum(year.slice(0,13));
+    return start>0?sum(year.slice(-13))/start-1:null;
+  }
+  const taxGrowth=growth(row=>row.tax.subarray(n*N_TAX_SLOTS,(n+1)*N_TAX_SLOTS).reduce((a,b)=>a+(b||0),0));
+  const interestGrowth=growth(row=>row.interest[n]);
+  const oldRatio=year.length>=4?year.find(row=>Number.isFinite(row.ratio[n]))?.ratio[n]:null;
   const standard = i=>['Silver','Bimetallic','Gold','Paper'][N.standard[i]];
   const banks = [], exchange = [], neighbours = [];
   const events = bankEvents.get(sim);
@@ -116,7 +130,7 @@ export function debt(sim, n, amount) {
     'setForeignLimit','capitalControls','suspendGold'];
   return {
     date:dateOf(w.week,w.startYear),banks,exchange,
-    cards,neighbours:neighbours.sort((a,b)=>b.size-a.size).slice(0,5),
+    taxGrowth,interestGrowth,oldRatio,displayRate:bank+N.premium[n],cards,neighbours:neighbours.sort((a,b)=>b.size-a.size).slice(0,5),
     pins:events?.pins.filter(p=>p.kind==='crisis'||p.index===n)??[],
     cycle:observations.slice(-52).map(x=>x.conf[n]),
     prices:observations.map(x=>x.prices[n]),metal:observations.slice(-14).map(x=>x.metal[n]),
