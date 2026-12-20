@@ -12,6 +12,7 @@ const {recordOverseas,transport}=await import(pathToFileURL(resolve(process.argv
 
 const dll=fileURLToPath(new URL('./bin/Release/net8.0/TransportViewChecks.dll',import.meta.url));
 for(const map of MAPS) {
+  if(process.argv.length>3 && !process.argv.slice(3).includes(map.id)) continue;
   const {tables,hash}=await loadTables([map.tables,map.map].map(p=>new URL('../../'+p,import.meta.url)));
   const sim=createSim({tables,tablesHash:hash,seed:'transport-check'});
   const w=sim.world;
