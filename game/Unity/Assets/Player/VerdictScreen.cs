@@ -35,12 +35,17 @@ namespace Ledger.Player
                     goals[i]["points"]=i==0?25:6;
                 }
             }
+            if(route=="verdict-ended"&&v["risk"] is JObject risk){
+                risk["defaults"]=2;risk["lastYear"]=year;
+            }
             v["goalPts"]=37;v["workPts"]=12.5;
             var rows=new JArray();
             foreach(var nation in tables.Rows("nations").Where(x=>(string)x["id"]!="unclaimed")){
                 int i=rows.Count;
-                rows.Add(JObject.FromObject(new{id=(string)nation["id"],rank=i+1,grade=Math.Min(i,4),
-                    total=88-i*.5,standing=180-i,scores=new[]{72.0,45,83,61,90,49.5}}));
+                int grade=route=="verdict-ended"?Math.Min(i+3,4):Math.Min(i,4);
+                double total=new[]{88,72,56,42,31}[grade];
+                rows.Add(JObject.FromObject(new{id=(string)nation["id"],rank=i+1,grade,
+                    total,standing=180-i,scores=new[]{72.0,45,83,61,90,49.5}}));
             }
             v["rows"]=rows;v["ranked"]=rows.Count;
             foreach(var (m,i) in v["measures"].Select((m,i)=>(m,i))){
@@ -101,9 +106,9 @@ namespace Ledger.Player
             int fork=(int)v["fork"],year=(int)v["year"];
             string status=(string)v["pending"] is string queued?$"Set {queued} awaits settlement.":
                 fork>=0?$"Path chosen · Set {(fork==1?"B":"A")}.":
-                year<(int)v["from"]?$"fork closed    The fork opens in the first week of {v["from"]}.":
+                year<(int)v["from"]?$"Fork closed · The fork opens in the first week of {v["from"]}.":
                 open?$"The fork is open. Choose before the end of {v["to"]}. Until then set A counts.":
-                $"fork closed    The fork closed at the end of {v["to"]}.";
+                $"Fork closed · The fork closed at the end of {v["to"]}.";
             Entry(panel,open?"ui-ic-timer":fork>=0?"ui-ic-check":"ui-ic-lock",status).style.marginTop=13;
             string Goal(JToken g)
             {
@@ -169,6 +174,9 @@ namespace Ledger.Player
                 choose.SetEnabled(open);
                 choose.style.alignSelf=Align.FlexStart;
                 choose.style.marginTop=5;
+                // An icon child disables UI Toolkit's intrinsic text width on a Button.
+                choose.style.width=139;
+                choose.style.whiteSpace=WhiteSpace.NoWrap;
                 choose.style.paddingLeft=24;
                 var indicator=Art(choose,open?"ui-nav-paths":"ui-ic-lock",15,15);
                 indicator.style.position=Position.Absolute;indicator.style.left=4;
@@ -529,6 +537,7 @@ namespace Ledger.Player
                     else visible=descending?visible.OrderByDescending(x=>(double)x[sort]):visible.OrderBy(x=>(double)x[sort]);
                     foreach(var r in visible){
                         var row=Row(list);
+                        row.style.flexWrap=Wrap.NoWrap;
                         row.style.backgroundImage=CampaignScreen.Lacquer(r==mine);
                         row.style.marginBottom=1;row.style.minHeight=32;
                         Text(row,(int)r["rank"]>0?"   #"+r["rank"]:"   —",14,r==mine).style.width=Length.Percent(10);
@@ -536,7 +545,9 @@ namespace Ledger.Player
                         var points=Text(row,$"{(double)r["total"]:N1}",14,true);points.style.width=Length.Percent(16);
                         Explain(points,"verdict:"+r["id"]+":total","Explain total");
                         var grade=Row(row);grade.style.width=Length.Percent(35);
+                        grade.style.flexWrap=Wrap.NoWrap;
                         GradeChip(grade,r);
+                        foreach(var cell in row.Children())cell.style.marginLeft=cell.style.marginRight=0;
                         row.tooltip=string.Join("   ·   ",measures.Select((title,i)=>title+" "+((double)r["scores"][i]).ToString("0")));
                     }
                     if(list.childCount==0)Text(list,"No matching nation.");
