@@ -123,9 +123,9 @@ namespace Ledger.Simulation
                 }
             }
             var r=ConstructionOrders.Run(p,tables);
-            if(r["observeRail"]!=null){ p["legs"]=LegsAt(w,tables,(int)r["observeRail"]);r=ConstructionOrders.Run(p,tables); }
-            if(Yes(r["ensure"]))EnsureState(w);
+            if(r["observeRail"]!=null){ p["legs"]=LegsAt(reasons==null && !(w.State["legs"]["railOwn"] is JObject)?w.Fork():w,tables,(int)r["observeRail"]);r=ConstructionOrders.Run(p,tables); }
             if(reasons==null)return (string)r["alert"]?["code"];
+            if(Yes(r["ensure"]))EnsureState(w);
             if(r["alert"] is JObject alert){ Emit(w,(JArray)w.State["alerts"],alert);return (string)alert["code"]; }
             var list=(JArray)f["queue"];
             if(r["remove"]!=null)list.RemoveAt((int)r["remove"]);
