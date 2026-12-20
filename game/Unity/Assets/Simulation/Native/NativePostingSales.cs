@@ -97,6 +97,7 @@ namespace Ledger.Simulation
         {
             var p = Active(w,reasons,scratch);
             int s = book.State, g = book.Item, i = s*p.G+g;
+            if (p.Plan.GoodSellers[i] == null) return;
             string id = (string)p.T["goods"][g]["id"];
             var politics = w.State["politics"] as JObject;
             foreach (int b in p.Plan.GoodSellers[i])

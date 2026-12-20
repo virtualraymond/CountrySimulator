@@ -54,7 +54,8 @@ namespace Ledger.Simulation
             var needs = HouseholdBudget.PricesFor(tables);
             var hh = scratch["hh"];
             hh["services"] = service;
-            if (service && k == needs.KDom) return;
+            // HouseholdBudget fills qG only for goods in a need's item list.
+            if (service ? k == needs.KDom : needs.Uses[k].Length == 0) return;
             int width = service ? needs.NK : tables["goods"].Count;
             double price = w.Column<double>(w.State[service ? "services" : "markets"]["pe"])[s * width + k];
             if (!(price > 0)) return;

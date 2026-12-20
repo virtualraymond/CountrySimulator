@@ -75,6 +75,7 @@ namespace Ledger.Simulation
         {
             var p = Active(w,reasons,scratch);
             var list = service ? p.Plan.ServiceBuyers[s*p.K+idx] : p.Plan.GoodBuyers[s*p.G+idx];
+            if (list == null) return;
             foreach (var order in list)
             {
                 int b = order.Building, tag = order.Slot;

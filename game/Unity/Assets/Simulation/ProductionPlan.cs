@@ -43,9 +43,11 @@ namespace Ledger.Simulation
             int states = t["states"].Count;
             goods = t["goods"].Count;
             services = recipes.ServiceCount;
-            GoodSellers = Lists<int>(states * goods);
+            // Most state-good cells have no building orders. Preserve the
+            // building traversal order and allocate only on the first post.
+            GoodSellers = new List<int>[states * goods];
             ServiceSellers = Lists<int>(states * services);
-            GoodBuyers = Lists<Order>(states * goods);
+            GoodBuyers = new List<Order>[states * goods];
             ServiceBuyers = Lists<Order>(states * services);
             Rail = new bool[states];
             Plots = new int[states];
@@ -66,16 +68,17 @@ namespace Ledger.Simulation
                 if ((bool?)building["plot"] == true)
                 {
                     if (Plots[s] < 0) Plots[s] = b;
-                    if (grain >= 0) GoodSellers[s * goods + grain].Add(b);
-                    if (fabric >= 0) GoodSellers[s * goods + fabric].Add(b);
+                    if (grain >= 0) (GoodSellers[s * goods + grain] ??= new List<int>()).Add(b);
+                    if (fabric >= 0) (GoodSellers[s * goods + fabric] ??= new List<int>()).Add(b);
                     continue;
                 }
                 foreach (var o in r.Outputs)
                 {
-                    (o.IsService ? ServiceSellers : GoodSellers)[Cell(s, o)].Add(b);
+                    ((o.IsService ? ServiceSellers : GoodSellers)[Cell(s, o)] ??= new List<int>()).Add(b);
                     if (o.IsService && o.Index == rail && (double)building["capacity"] > 0) Rail[s] = true;
                 }
-                void Buy(Recipe.Flow input, int slot) => (input.IsService ? ServiceBuyers : GoodBuyers)[Cell(s, input)]
+                void Buy(Recipe.Flow input, int slot) =>
+                    ((input.IsService ? ServiceBuyers : GoodBuyers)[Cell(s, input)] ??= new List<Order>())
                     .Add(new Order(b, slot, input.PerCapacity));
                 for (int i = 0; i < r.Inputs.Length; i++) Buy(r.Inputs[i], i);
                 for (int i = 0; i < r.Running.Length; i++) Buy(r.Running[i], -3 - i);

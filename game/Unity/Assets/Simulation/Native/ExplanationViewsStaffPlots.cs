@@ -94,7 +94,7 @@ namespace Ledger.Simulation
                 active?"Investors of this nation cannot build this type now (law, technology or resource).":"Investment is not in this game.");
             if(!active) return entry;
             int s=args.Length>2 && args[2]!="" ? Idx("states",args[2]) : -1;
-            var candidates=NativeInvestment.Candidates(world,new JArray(),new JObject(),n,n).OfType<JObject>()
+            var candidates=NativeInvestment.Candidates(world,new JArray(),new JObject(),n,n,reportType:type).OfType<JObject>()
                 .Where(x=>(string)x["type"]==type).ToArray();
             foreach(var x in candidates) NativeInvestment.PrivateQuote(world,n,x);
             var c=s>=0 ? candidates.FirstOrDefault(x=>(int)x["state"]==s) :

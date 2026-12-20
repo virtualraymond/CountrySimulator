@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Ledger.Simulation;
 using Newtonsoft.Json.Linq;
 
@@ -42,7 +43,8 @@ namespace Ledger.Player
         public string LastStage { get; private set; }
         public JObject View { get; private set; }
         public bool Ended => View["ended"]?.Type == JTokenType.String;
-        public string Warning { get; private set; }
+        Task<string> autosave = Task.FromResult<string>(null);
+        public string Warning => autosave.IsCompleted ? autosave.GetAwaiter().GetResult() : null;
 
         // No external exchange is involved in a native settlement.
         public long ExchangeTicks => 0;
@@ -168,8 +170,8 @@ namespace Ledger.Player
             else Clock.StepDay();
             if (before != Clock.Next.Week && SaveSlots.AutosaveDue(Clock.Next.Week))
             {
-                try { slots.Autosave(Snapshot(), map); Warning = null; }
-                catch (Exception error) { Warning = "Autosave failed. " + error.Message; }
+                try { autosave = slots.QueueAutosave(Snapshot(), map); }
+                catch (Exception error) { autosave = Task.FromResult("Autosave failed. " + error.Message); }
             }
         }
 
@@ -197,6 +199,7 @@ namespace Ledger.Player
         public void Dispose()
         {
             if (disposed) return;
+            autosave.GetAwaiter().GetResult();
             transaction.Dispose();
             disposed = true;
         }

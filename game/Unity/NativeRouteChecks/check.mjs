@@ -24,7 +24,7 @@ function compare(tables,world,inventory){
   checks++;
 }
 const tbl=rows=>({rows,index:new Map(rows.map((r,i)=>[r.id,i]))});
-if(!process.argv.includes("--maps-only")) for(const leader of [null,0,1]) for(const count of [7,19]){
+if(!process.argv.includes("--maps-only")) for(const leader of [null,0,1]) for(const count of [7,19,65]){
   const d=count-1;
   const tables={
     goods:tbl([{id:'haulage',kind:'freight',basePrice:2,bulk:null,bulkClass:'local',spoilWeek:1},

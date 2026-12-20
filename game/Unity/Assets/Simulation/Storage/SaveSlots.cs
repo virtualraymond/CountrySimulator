@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -31,6 +32,10 @@ namespace Ledger.Simulation
     {
         public const int ManualCount = 20, AutoCount = 5, AutosaveWeeks = 13;
         static readonly object Gate = new object();
+        // The ring is shared across sessions. A scheduled writer owns the slot
+        // files until it finishes. Readers and other writers join it under Gate.
+        // The worker itself must never acquire Gate.
+        static Task pending = Task.CompletedTask;
         static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
         readonly string directory;
         readonly Func<long> now;
@@ -127,13 +132,18 @@ namespace Ledger.Simulation
         public SaveEnvelope Load(string slot, SaveEnvelope current)
         {
             CheckLoad(current);
-            lock (Gate) return Unpack(File.ReadAllBytes(FileOf(slot)));
+            lock (Gate)
+            {
+                pending.GetAwaiter().GetResult();
+                return Unpack(File.ReadAllBytes(FileOf(slot)));
+            }
         }
 
         public byte[] Export(string slot)
         {
             lock (Gate)
             {
+                pending.GetAwaiter().GetResult();
                 byte[] bytes = File.ReadAllBytes(FileOf(slot));
                 var save = Unpack(bytes);
                 return bytes[0] == 0x1f ? bytes : Pack(save);
@@ -170,9 +180,12 @@ namespace Ledger.Simulation
         public IReadOnlyList<SaveSlot> List()
         {
             lock (Gate)
+            {
+                pending.GetAwaiter().GetResult();
                 return Enumerable.Range(1, ManualCount).Select(Manual)
                     .Concat(Enumerable.Range(1, AutoCount).Select(i => $"auto-{i}"))
                     .Select(ReadMeta).Where(s => s != null).OrderByDescending(s => s.SavedAt).ToArray();
+            }
         }
 
         static SaveSlot Meta(string slot, SaveEnvelope save, string map, long bytes, long stamp) =>
@@ -211,29 +224,65 @@ namespace Ledger.Simulation
 
         public SaveSlot SaveManual(int number, SaveEnvelope save, string map)
         {
-            lock (Gate) return Write(Manual(number), save, map);
+            lock (Gate)
+            {
+                pending.GetAwaiter().GetResult();
+                return Write(Manual(number), save, map);
+            }
         }
 
         public SaveSlot Autosave(SaveEnvelope save, string map)
         {
             lock (Gate)
             {
-                SaveSlot oldest = null;
-                for (int n = 1; n <= AutoCount; n++)
-                {
-                    string key = $"auto-{n}";
-                    var entry = ReadMeta(key);
-                    if (entry == null) return Write(key, save, map);
-                    if (oldest == null || entry.SavedAt < oldest.SavedAt) oldest = entry;
-                }
-                return Write(oldest.Slot, save, map);
+                pending.GetAwaiter().GetResult();
+                return WriteAutosave(save,map);
             }
+        }
+
+        // Ownership of this detached snapshot passes to the worker. It never
+        // reads a live campaign or reuses a caller's inbox or RNG.
+        internal Task<string> QueueAutosave(SaveEnvelope snapshot, string map)
+        {
+            lock (Gate)
+            {
+                pending.GetAwaiter().GetResult();
+                string Store()
+                {
+                    try { WriteAutosave(snapshot,map); return null; }
+                    catch (Exception error) { return "Autosave failed. " + error.Message; }
+                }
+                Task<string> write;
+                try { write = Task.Run(Store); }
+                catch (Exception e) when (e is TaskSchedulerException || e is NotSupportedException)
+                {
+                    // Only a scheduling failure is safe to retry. Never write
+                    // a second slot after a partial filesystem failure.
+                    return Task.FromResult(Store());
+                }
+                pending = write;
+                return write;
+            }
+        }
+
+        SaveSlot WriteAutosave(SaveEnvelope save, string map)
+        {
+            SaveSlot oldest = null;
+            for (int n = 1; n <= AutoCount; n++)
+            {
+                string key = $"auto-{n}";
+                var entry = ReadMeta(key);
+                if (entry == null) return Write(key, save, map);
+                if (oldest == null || entry.SavedAt < oldest.SavedAt) oldest = entry;
+            }
+            return Write(oldest.Slot, save, map);
         }
 
         public void Delete(string slot)
         {
             lock (Gate)
             {
+                pending.GetAwaiter().GetResult();
                 File.Delete(FileOf(slot));
                 File.Delete(FileOf(slot, ".meta.json"));
             }

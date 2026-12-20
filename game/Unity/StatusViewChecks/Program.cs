@@ -20,11 +20,26 @@ foreach (var field in change.Properties())
 }
 var results = new JArray();
 var views = new StatusViews();
+var markets = new MarketViews();
 for (int n=0;n<(int)world.State["dims"]["nNations"];n++)
 {
     var view = new JObject();
     if (n == 0) views.Record(world,n,new JObject(),new JArray());
     views.Read(world,n,null,view);
+    var routes = new JObject();
+    foreach (string route in new[] {"watch","olmarket","olgoods"})
+    {
+        string panel = "ui/" + route;
+        var result = new JObject();
+        views.Read(world,n,panel + "|",result);
+        markets.Read(world,n,panel + "|",result);
+        var capture = new JObject();
+        views.Read(world,n,panel,capture);
+        markets.Read(world,n,panel,capture);
+        if (!JToken.DeepEquals(result,capture)) throw new Exception(panel+" differs between navigation and layout checks");
+        routes[route] = result;
+    }
+    view["routes"] = routes;
     results.Add(view);
 }
 Console.Write(results.ToString(Newtonsoft.Json.Formatting.None));

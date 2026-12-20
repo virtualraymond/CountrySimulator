@@ -49,7 +49,7 @@ internal static class ProductionChecks
             save = world.Capture();
             buildings = (JArray)save.State["buildings"];
             JArray Buyers(System.Collections.Generic.List<ProductionPlan.Order>[] orders) => new JArray(
-                orders.Select(list => new JArray(list.Select(o => new JArray(o.Building, o.Slot, o.Quantity)))));
+                orders.Select(list => list == null ? null : new JArray(list.Select(o => new JArray(o.Building, o.Slot, o.Quantity)))));
             var data = new JArray(buildings, reasons, JArray.FromObject(plan.GoodSellers), JArray.FromObject(plan.ServiceSellers),
                 Buyers(plan.GoodBuyers), Buyers(plan.ServiceBuyers), new JArray(plan.Plots), new JArray(plan.Rail),
                 new JArray(save.State["services"], save.State["harvest"]));

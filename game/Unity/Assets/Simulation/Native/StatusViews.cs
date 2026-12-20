@@ -21,6 +21,11 @@ namespace Ledger.Simulation
         }
         public void Read(NativeWorld w, int n, string panel, JObject view)
         {
+            if (panel=="ui/watch" || panel?.StartsWith("ui/watch|",StringComparison.Ordinal)==true)
+            {
+                foreach (var item in new Reader(w,n).Watch().Properties()) view[item.Name]=item.Value;
+                return;
+            }
             if (!string.IsNullOrEmpty(panel)) return;
             var reader = new Reader(w, n);
             view["statusUI"] = reader.Status();

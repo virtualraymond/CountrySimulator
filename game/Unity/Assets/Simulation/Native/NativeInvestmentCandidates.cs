@@ -77,7 +77,7 @@ namespace Ledger.Simulation
         }
 
         public static JArray Candidates(NativeWorld w,JArray reasons,JObject scratch,int n,int host,
-            bool privateRank=false,JObject only=null)
+            bool privateRank=false,JObject only=null,string reportType=null)
         {
             var t=NativeData.Tables(w.Data);
             if(!t.Has("buildings")) return new JArray();
@@ -128,6 +128,7 @@ namespace Ledger.Simulation
                 {
                     int j=index,i=s*nt+j;
                     var row=t["buildings"][j]; string type=(string)row["id"];
+                    if(reportType!=null && reportType!=type) continue;
                     if(only!=null && (string)only["type"]!=type) continue;
                     var audit=scratch?.Annotation<NativeInvestmentAudit>();
                     bool test=row["output"]?.Type==JTokenType.String;
