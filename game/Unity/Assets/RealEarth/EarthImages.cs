@@ -26,7 +26,7 @@ namespace Ledger.RealEarth
         static T Method<T>(IntPtr obj,int slot) where T:Delegate =>
             Marshal.GetDelegateForFunctionPointer<T>(Marshal.ReadIntPtr(Marshal.ReadIntPtr(obj),slot*IntPtr.Size));
         [UnmanagedFunctionPointer(CallingConvention.StdCall,CharSet=CharSet.Unicode)]
-        delegate int Open(IntPtr factory,string file,IntPtr vendor,
+        delegate int Open(IntPtr factory,[MarshalAs(UnmanagedType.LPWStr)] string file,IntPtr vendor,
             uint access,uint cache,out IntPtr decoder);
         delegate int Frame(IntPtr decoder,uint index,out IntPtr frame);
         [DllImport(Wic)] static extern int WICConvertBitmapSource(ref Guid format,IntPtr frame,out IntPtr source);
