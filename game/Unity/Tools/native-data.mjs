@@ -1,3 +1,5 @@
+import { stapleBuilding } from '../../core/production.js';
+import { stapleGood } from '../../core/labour/params.js';
 import { slotsOf } from '../../core/pop/professions.js';
 import { meta } from '../../core/pop/state.js';
 import { RENT_PAYERS } from '../../core/pop/params.js';
@@ -24,6 +26,8 @@ function unlocks(tables) {
 // Build-time constants only. The player never evaluates scripts.
 export function nativeParameters(tables) {
   return {
+    stapleGood: stapleGood(tables, labourParams(tables)),
+    stapleBuildings: tables.goods.rows.map((_, g) => stapleBuilding(tables, g)),
     popSlots: slotsOf(tables),
     populationMeta: { ...meta(tables), rentPayers: RENT_PAYERS },
     labourParams: { ...labourParams(tables), V3_PKG, BASKET_WL },
