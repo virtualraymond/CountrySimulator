@@ -132,14 +132,16 @@ namespace Ledger.Simulation
             var state = w.State;
             var fiscal = state["fiscal"];
             int weeks = nextMonth % 3 == 2 ? 5 : 4;
-            var payments = new List<(JToken site, double want)>();
+            var payments = new List<(int index, double want)>();
             double total = 0;
-            foreach (var site in state["sites"])
+            var sites = (JArray)state["sites"];
+            for (int i = 0; i < sites.Count; ++i)
             {
+                var site = sites[i];
                 if ((int?)site["owner"] != n || !Live(site)) continue;
                 double want = Math.Max(0, 1.2 * weeks * ((double?)site["cost"] ?? 0) / Math.Max(1, (double)site["weeks"]) - (double)site["cash"]);
                 if (!(want > 0)) continue;
-                payments.Add((site, want));
+                payments.Add((i, want));
                 total += want;
             }
             if (!(total > 0)) return;
@@ -161,14 +163,12 @@ namespace Ledger.Simulation
                 w.Column<double>(fiscal["worksIssued"])[n] += sold >= total * (1 - 1e-9) ? total : sold;
             }
             double paid = 0;
-            foreach (var (site, want) in payments)
+            foreach (var (index, want) in payments)
             {
                 double amount = want * fraction;
                 if (!(amount > 0)) continue;
-                treasury[n] -= amount;
-                site["cash"] = (double)site["cash"] + amount;
-                if (state["flows"]["treasuryOut"] is JObject outgoing) w.Column<double>(outgoing)[n] += amount;
-                NativePublicFinance.BookSpend(w,n,8,amount,(int?)site["state"] ?? -1);
+                NativeMoney.Pay(w,4,n,6,index,amount);
+                NativePublicFinance.BookSpend(w,n,8,amount,(int?)sites[index]["state"] ?? -1);
                 paid += amount;
             }
             w.Column<double>(fiscal["worksPaid"])[n] += paid;
