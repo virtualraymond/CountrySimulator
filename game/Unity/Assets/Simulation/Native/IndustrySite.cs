@@ -23,7 +23,7 @@ namespace Ledger.Simulation
             if (col is JArray a) return i>=0 && i<a.Count ? D(a[i],fallback) : fallback;
             if (col is not JObject) return fallback;
             var data=w.Column(col);
-            return i>=0 && i<data.Length ? Convert.ToDouble(data.GetValue(i)) : fallback;
+            return i>=0 && i<data.Length ? NativeWorld.NumberAt(data, i) : fallback;
         }
 
         IndustrySite(NativeWorld world,int nation,int k)
@@ -46,7 +46,7 @@ namespace Ledger.Simulation
             var rows=(JArray)w.State["buildings"];
             var nation=w.Column(w.State["states"]["nation"]);
             for (int i=0;i<rows.Count;i++)
-                if ((string)rows[i]["id"]==id && Convert.ToInt32(nation.GetValue((int)rows[i]["state"]))==n)
+                if ((string)rows[i]["id"]==id && NativeWorld.IntegerAt(nation, (int)rows[i]["state"])==n)
                     return new IndustrySite(w,n,i).Record(purchases);
             return null;
         }

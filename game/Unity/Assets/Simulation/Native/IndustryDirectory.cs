@@ -39,7 +39,7 @@ namespace Ledger.Simulation
             if (!(source is JObject obj)) return;
             foreach (string key in keys) if (obj[key] != null) target[key] = obj[key];
         }
-        bool Local(JToken b) => Convert.ToInt32(countries.GetValue((int)b["state"])) == nation;
+        bool Local(JToken b) => NativeWorld.IntegerAt(countries, (int)b["state"]) == nation;
         public static void Read(NativeWorld w, int n, JObject view) => new IndustryDirectory(w,n).Registry(view);
         public static JObject Facts(NativeWorld w, int n, bool worldAverages = false) =>
             new IndustryDirectory(w,n).DirectoryFacts(worldAverages);
@@ -151,7 +151,7 @@ namespace Ledger.Simulation
             if (share == b) levels = (double?)b["levels"] > 0 ? (double)b["levels"] :
                 Math.Max(1,Math.Ceiling(Math.Max((double?)b["built"] ?? 0,(double)b["capacity"]) - 1e-6));
             double Law(string name) => (state["lawFx"] as JObject)?[name] is JObject column
-                ? Convert.ToDouble(world.Column(column).GetValue(nation)) : double.NaN;
+                ? NativeWorld.NumberAt(world.Column(column), nation) : double.NaN;
             bool forced = Law("privatize") > 0, blocked = !(state["politics"] is JObject) || Law("privateInvest") == 0;
             double price = levels > 0 ? NativeFirms.PrivatizationPrice(world,b) : 0;
             string wait = levels == 0 ? "" : share["loanIds"]?.HasValues == true && levels == 1 ? "The last level secures a loan."
@@ -251,7 +251,7 @@ namespace Ledger.Simulation
         {
             if (rule == null) return true;
             if (!(state["diplo"] is JObject d) || !(d["union"] is JObject marker)) return false;
-            int leader = Convert.ToInt32(world.Column(marker).GetValue(nation));
+            int leader = NativeWorld.IntegerAt(world.Column(marker), nation);
             if (leader < 0) return false;
             var bloc = Rows(d["blocs"]).FirstOrDefault(x => (int)x["leader"] == leader);
             return (int?)bloc?["principles"]?[(string)rule["group"]] >= (int)rule["level"];
@@ -325,7 +325,7 @@ namespace Ledger.Simulation
                     {
                         var law = tables.Find("laws",ban);
                         int group = Array.IndexOf(groups,(string)law?["group"]);
-                        if (group >= 0 && Convert.ToInt32(world.Column(state["politics"]["law"]).GetValue(nation * groups.Length + group)) == (int)law["order"] - 1)
+                        if (group >= 0 && NativeWorld.IntegerAt(world.Column(state["politics"]["law"]), nation * groups.Length + group) == (int)law["order"] - 1)
                             return "forbidden by " + (string)law["name"];
                     }
                 }
@@ -398,7 +398,7 @@ namespace Ledger.Simulation
                 bool jobs = field == "staff";
                 int k = s * tables[jobs ? "professions" : "goods"].Count + (int)item["index"];
                 var marker = jobs ? state["labour"]["wage"] : state["markets"]["price"];
-                double price = Convert.ToDouble(world.Column(marker).GetValue(k));
+                double price = NativeWorld.NumberAt(world.Column(marker), k);
                 value += (field == "outputs" ? 1 : -1) * (double)item["qty"] * price;
             }
             return value;

@@ -84,7 +84,7 @@ namespace Ledger.Simulation
                 if (col is JArray list) return (uint)i<list.Count ? (double?)list[i]??fallback : fallback;
                 if (!(col is JObject)) return fallback;
                 var a=w.Column(col);
-                return (uint)i<a.Length ? Convert.ToDouble(a.GetValue(i)) : fallback;
+                return (uint)i<a.Length ? NativeWorld.NumberAt(a, i) : fallback;
             }
             string State(int i) => (string)t["states"][i]["id"];
             JObject Method(JToken b)

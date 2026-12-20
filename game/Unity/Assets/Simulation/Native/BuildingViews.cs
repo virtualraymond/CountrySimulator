@@ -8,7 +8,7 @@ namespace Ledger.Simulation
     public sealed partial class BuildingViews
     {
         static double At(NativeWorld w,JToken field,int i,double fallback=0) =>
-            field is JObject ? Convert.ToDouble(w.Column(field).GetValue(i)) : fallback;
+            field is JObject ? NativeWorld.NumberAt(w.Column(field), i) : fallback;
         static bool Flag(JToken b,string key) => (bool?)b?[key] ?? false;
         static bool Has(JToken v) => v!=null && v.Type!=JTokenType.Null;
         static bool Fixed(string type) => type=="trade_centre" || type=="school";

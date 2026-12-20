@@ -65,7 +65,7 @@ namespace Ledger.Simulation
             Array Col(string section, string key) =>
                 (state[section] as JObject)?[key] is JObject column ? world.Column(column) : null;
             static double? Value(Array a, int i) =>
-                a != null && i >= 0 && i < a.Length ? Convert.ToDouble(a.GetValue(i)) : (double?)null;
+                a != null && i >= 0 && i < a.Length ? NativeWorld.NumberAt(a, i) : (double?)null;
             public double? At(string section, string key, int i) => Value(Col(section,key),i);
             static double? Best(Array a) => a == null ? (double?)null : a.Cast<object>().Select(x => Convert.ToDouble(x)).Append(0).Max();
             static void Put(JObject row, string key, double? value)

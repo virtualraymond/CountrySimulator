@@ -15,7 +15,7 @@ namespace Ledger.Simulation
             if (t is JArray a) return i < a.Count ? (double?)a[i] ?? fallback : fallback;
             if (!(t is JObject)) return fallback;
             var col = w.Column(t);
-            return i < col.Length ? Convert.ToDouble(col.GetValue(i)) : fallback;
+            return i < col.Length ? NativeWorld.NumberAt(col, i) : fallback;
         }
 
         static double Treasury(JToken b)

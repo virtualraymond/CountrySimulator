@@ -7,8 +7,7 @@ namespace Ledger.Simulation
 {
     public sealed partial class TradeViews
     {
-        readonly Dictionary<string,LinkedListNode<(string Key,ReportEvent.Entry Reason)>> latest = new Dictionary<string,LinkedListNode<(string,ReportEvent.Entry)>>();
-        readonly LinkedList<(string Key,ReportEvent.Entry Reason)> history = new LinkedList<(string,ReportEvent.Entry)>();
+        readonly ReportEvent.TradeHistory latest=new ReportEvent.TradeHistory();
         readonly Queue<JObject> finance = new Queue<JObject>();
         public void Record(NativeWorld w,int n,JObject scratch,JArray reasons)
         {
@@ -30,11 +29,7 @@ namespace Ledger.Simulation
                     finance.Enqueue(reason.Record);
                     if(finance.Count>1000)finance.Dequeue();
                 }
-                string key=reason.TradeKey;
-                if(key==null)continue;
-                if(latest.TryGetValue(key,out var node)) history.Remove(node);
-                latest[key]=history.AddLast((key,reason));
-                if(history.Count>20000) { latest.Remove(history.First.Value.Key); history.RemoveFirst(); }
+                latest.Remember(reason);
             }
         }
         public void Read(NativeWorld w,int n,string panel,JObject view)

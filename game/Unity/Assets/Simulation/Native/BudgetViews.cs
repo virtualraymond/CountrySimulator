@@ -31,7 +31,7 @@ namespace Ledger.Simulation
         static readonly string[] DebtCommands={"issue_bond","set_repay","repay_now","setBankRate","setLendingLimit",
             "crisisCard","setForeignLimit","capitalControls","suspendGold"};
         static double V(NativeWorld w,JToken a,int i,double fallback=0) =>
-            a is JObject?w.Column(a).GetValue(i) is object x?Convert.ToDouble(x):fallback:fallback;
+            a is JObject?NativeWorld.NumberAt(w.Column(a), i):fallback;
         static int Week(NativeWorld w)=>(int)w.State["week"];
         static GameDate Date(NativeWorld w)=>new GameDate(Week(w),(int?)w.State["startYear"]??1836);
         static int Count(NativeWorld w,string key)=>(int)w.State["dims"][key];

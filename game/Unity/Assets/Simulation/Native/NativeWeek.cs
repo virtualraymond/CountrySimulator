@@ -324,22 +324,38 @@ namespace Ledger.Simulation
         {
             readonly ReportEvent detail;
             internal readonly JObject Record;
-            internal readonly string Kind,TradeKey;
+            internal readonly string Kind;
             internal readonly int Week,Index;
 
             internal Entry(ReportEvent value,int week,int index)
             {
                 detail=value;
                 Kind=value.Kind;Week=week;Index=index;
-                if(Kind=="trade" && value.Target!=null)TradeKey=value.Item+"|"+value.From+"|"+value.To;
             }
 
             internal Entry(JObject row,int index)
             {
                 Record=row;
                 Kind=Scalar.Text(row["kind"]);Week=Scalar.OptionalInteger(row["week"])??0;Index=index;
-                if(Kind=="trade" && row["where"] is JObject where && row["target"] is JObject target)
-                    TradeKey=target["id"]+"|"+where["from"]+"|"+where["to"];
+            }
+
+            internal bool Route(out (string,string,string) key)
+            {
+                if(Kind=="trade")
+                {
+                    if(detail.Target!=null)
+                    {
+                        key=(detail.Item?.ToString()??"",detail.From??"",detail.To??"");
+                        return true;
+                    }
+                    if(Record?["where"] is JObject where && Record["target"] is JObject target)
+                    {
+                        key=(target["id"]?.ToString()??"",where["from"]?.ToString()??"",where["to"]?.ToString()??"");
+                        return true;
+                    }
+                }
+                key=default;
+                return false;
             }
 
             internal JObject Resolve()
@@ -349,6 +365,41 @@ namespace Ledger.Simulation
                 row["i"]=Index;
                 return row;
             }
+        }
+
+        // Each report reader has an independent retention window. Reuse a
+        // route's node when it moves to the end, or recycle the oldest one.
+        internal sealed class TradeHistory
+        {
+            const int Limit=20000;
+            readonly Dictionary<(string,string,string),LinkedListNode<Entry>> latest=
+                new Dictionary<(string,string,string),LinkedListNode<Entry>>();
+            readonly LinkedList<Entry> order=new LinkedList<Entry>();
+
+            internal void Remember(Entry entry)
+            {
+                if(!entry.Route(out var key))return;
+                if(latest.TryGetValue(key,out var node))
+                    order.Remove(node);
+                else
+                {
+                    if(order.Count==Limit)
+                    {
+                        node=order.First;
+                        node.Value.Route(out var expired);
+                        latest.Remove(expired);
+                        order.RemoveFirst();
+                    }
+                    else node=new LinkedListNode<Entry>(entry);
+                    latest.Add(key,node);
+                }
+                node.Value=entry;
+                order.AddLast(node);
+            }
+
+            internal Entry Find(JToken item,JToken from,JToken to) =>
+                latest.TryGetValue((item?.ToString()??"",from?.ToString()??"",to?.ToString()??""),out var node)
+                    ? node.Value : null;
         }
 
         internal sealed class Journal : List<Entry>

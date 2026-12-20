@@ -33,7 +33,7 @@ namespace Ledger.Simulation
             if (a is JArray list) return (double?)list[i] ?? fallback;
             if (!(a is JObject)) return fallback;
             var array=world.Column(a);
-            return i<0 || i>=array.Length ? fallback : Convert.ToDouble(array.GetValue(i));
+            return i<0 || i>=array.Length ? fallback : NativeWorld.NumberAt(array, i);
         }
         JObject Lookup(string table,string id)
         {

@@ -343,7 +343,7 @@ namespace Ledger.Simulation
             return new JObject {
                 ["nation"]=n,["canSwitch"]=w.Nation != null && tables["nations"].IndexOf(w.Nation) == n,
                 ["stateOwned"]=(bool?)tables.Find("buildings",type)?["public"] == true || (int?)bd["ownerType"] == NativeMoney.Treasury,
-                ["planned"]=w.State["nations"]["econ"] is JObject econ && Convert.ToInt32(w.Column(econ).GetValue(n)) == 3,
+                ["planned"]=w.State["nations"]["econ"] is JObject econ && NativeWorld.IntegerAt(w.Column(econ), n) == 3,
                 ["lockLeft"]=0,["switching"]=sw,["retool"]=(int?)bd["retool"] ?? 0,["retoolWeeks"]=4,["retoolShare"]=.5,
                 ["cards"]=groups[0]["cards"],["groups"]=groups
             };

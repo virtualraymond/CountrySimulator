@@ -11,7 +11,7 @@ namespace Ledger.Simulation
         {
             if (!(col is JObject) || i<0) return fallback;
             var a=w.Column(col);
-            return i<a.Length ? Convert.ToDouble(a.GetValue(i)) : fallback;
+            return i<a.Length ? NativeWorld.NumberAt(a, i) : fallback;
         }
 
         public static JObject Read(NativeWorld w,int n,string panel,Dictionary<string,double[]> purchases)

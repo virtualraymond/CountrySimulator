@@ -54,7 +54,7 @@ namespace Ledger.Simulation
             int ng=(int)state["dims"]["nGoods"], np=(int)w.Data["labourParams"]["nP"], generic=(int)w.Data["labourParams"]["generic"];
             int count=tables["techs"].Count;
             var local=state["buildings"].Where(b=>(bool?)b["closed"]!=true && (bool?)b["plot"]!=true &&
-                Convert.ToInt32(owners.GetValue((int)b["state"]))==n).ToLookup(b=>(string)b["type"]);
+                NativeWorld.IntegerAt(owners, (int)b["state"])==n).ToLookup(b=>(string)b["type"]);
             double Profit(JToken bd,JObject initial,string id)
             {
                 int s=(int)bd["state"];
@@ -150,7 +150,7 @@ namespace Ledger.Simulation
             string Id(int tech) => (string)techs[tech]["id"];
             string Nation(int i) => (string)nations[i]["id"];
             double Number(JToken column, int index, double fallback=0) => column is JObject
-                ? Convert.ToDouble(w.Column(column).GetValue(index)) : column is JArray list && index<list.Count ? (double?)list[index] ?? fallback : fallback;
+                ? NativeWorld.NumberAt(w.Column(column), index) : column is JArray list && index<list.Count ? (double?)list[index] ?? fallback : fallback;
             var pending = new HashSet<string>();
             foreach (var order in r["orders"] as JArray ?? new JArray())
                 if ((int)order["nation"] == n) pending.Add(Id((int)order["tech"]));
@@ -221,7 +221,7 @@ namespace Ledger.Simulation
             var pop = w.Column<double>(state["households"]["pop"]);
             var lit = w.Column<double>(r["lit"]);
             double people=0, literate=0;
-            for (int s=0; s<owners.Length; s++) if (Convert.ToInt32(owners.GetValue(s))==n)
+            for (int s=0; s<owners.Length; s++) if (NativeWorld.IntegerAt(owners, s)==n)
             {
                 people += pop[s]*1000;
                 literate += pop[s]*1000*lit[s];

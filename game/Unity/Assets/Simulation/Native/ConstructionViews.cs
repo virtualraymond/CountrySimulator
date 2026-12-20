@@ -12,7 +12,7 @@ namespace Ledger.Simulation
         JObject bills;
         static double Num(JToken t,string k,double d=0) => (double?)t?[k]??d;
         static bool Yes(JToken t) => t!=null && t.Type!=JTokenType.Null && (t is JContainer || (t.Type==JTokenType.String?(string)t!="":(bool)t));
-        static double At(NativeWorld w,JToken t,int i) => t is JObject ? Convert.ToDouble(w.Column(t).GetValue(i)) : (double?)t?[i]??0;
+        static double At(NativeWorld w,JToken t,int i) => t is JObject ? NativeWorld.NumberAt(w.Column(t), i) : (double?)t?[i]??0;
         static int Host(NativeWorld w,int s) => (int)At(w,w.State["states"]["nation"],s);
         static string State(NativeWorld w,int s) => (string)w.Data["states"]["rows"][s]["id"];
         static bool Public(JToken a) => (int?)a["ownerType"]==4 && (string)a["purpose"]=="state";

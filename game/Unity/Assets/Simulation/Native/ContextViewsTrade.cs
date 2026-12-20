@@ -13,7 +13,7 @@ namespace Ledger.Simulation
                 if(field is JArray a) return index>=0 && index<a.Count?(double)a[index]:fallback;
                 if(!(field is JObject)) return fallback;
                 var array=world.Column(field);
-                return index>=0 && index<array.Length?Convert.ToDouble(array.GetValue(index)):fallback;
+                return index>=0 && index<array.Length?NativeWorld.NumberAt(array, index):fallback;
             }
             static string Money(double x)=>StatusViews.Format(x,"money");
             static string Pct(double x)=>StatusViews.Format(x,"pct");

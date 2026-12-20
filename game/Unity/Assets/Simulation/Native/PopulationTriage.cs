@@ -66,7 +66,7 @@ namespace Ledger.Simulation
             if(a is JArray list) return i>=0 && i<list.Count?(double?)list[i]??fallback:fallback;
             if(!(a is JObject marker)) return fallback;
             var col=w.Column(marker);
-            return i>=0 && i<col.Length?Convert.ToDouble(col.GetValue(i)):fallback;
+            return i>=0 && i<col.Length?NativeWorld.NumberAt(col, i):fallback;
         }
         double V(string section,string key,int i,double fallback=0)=>At((world[section] as JObject)?[key],i,fallback);
         int Owner(int state)=>(int)V("states","nation",state);

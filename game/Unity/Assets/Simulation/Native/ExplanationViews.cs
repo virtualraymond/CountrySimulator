@@ -24,8 +24,17 @@ namespace Ledger.Simulation
             var values=world.Column(field);
             return i<values.Length?new JValue(values.GetValue(i)):null;
         }
-        double Get(JToken section,string name,int i,double fallback=0) =>
-            (double?)At((section as JObject)?[name],i)??fallback;
+        double Get(JToken section,string name,int i,double fallback=0)
+        {
+            if(i<0)return fallback;
+            var field=(section as JObject)?[name];
+            if(field is JObject marker && marker["$ta"]!=null)
+            {
+                var values=world.Column(marker);
+                return i<values.Length?NativeWorld.NumberAt(values,i):fallback;
+            }
+            return (double?)At(field,i)??fallback;
+        }
         int Idx(string table,string key)
         {
             if(int.TryParse(key,NumberStyles.None,CultureInfo.InvariantCulture,out int i)) return i;

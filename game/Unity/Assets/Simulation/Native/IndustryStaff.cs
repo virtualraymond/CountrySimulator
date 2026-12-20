@@ -181,12 +181,12 @@ namespace Ledger.Simulation
                 foreach(var (tech,add) in new[]{("P-45",10),("P-51",20)})
                 {
                     int k=t.Has("techs")?t["techs"].IndexOf(tech):-1;
-                    if(k>=0&&w.State["nations"]["tech"] is JObject techs&&Convert.ToInt32(w.Column(techs).GetValue(nation*t["techs"].Count+k))==1)
+                    if(k>=0&&w.State["nations"]["tech"] is JObject techs&&NativeWorld.IntegerAt(w.Column(techs), nation*t["techs"].Count+k)==1)
                         Cap("Technology: "+((string)t["techs"][k]["name"]??tech),add);
                 }
                 if(w.State["diplo"] is JObject diplomacy&&diplomacy["blocs"] is JArray blocs&&blocs.Count>0&&diplomacy["union"] is JObject union)
                 {
-                    int leader=Convert.ToInt32(w.Column(union).GetValue(nation));
+                    int leader=NativeWorld.IntegerAt(w.Column(union), nation);
                     var principles=leader>=0?blocs.FirstOrDefault(x=>(int)x["leader"]==leader)?["principles"] as JObject:null;
                     var rules=w.Data["politicsConstants"]["PRINCIPLES"];
                     if(principles!=null)foreach(var entry in principles.Properties())

@@ -9,10 +9,7 @@ namespace Ledger.Simulation
     {
         public Func<string,JObject> WhyTrail {get;set;}
         readonly Dictionary<string,List<ReportEvent.Entry>> kept=new Dictionary<string,List<ReportEvent.Entry>>();
-        readonly LinkedList<string> routes=new LinkedList<string>();
-        readonly Dictionary<string,(LinkedListNode<string> Node,ReportEvent.Entry Record)> lastTrade=
-            new Dictionary<string,(LinkedListNode<string>,ReportEvent.Entry)>();
-        static string Route(JToken target,JToken where)=>$"{target["id"]}|{where["from"]}|{where["to"]}";
+        readonly ReportEvent.TradeHistory lastTrade=new ReportEvent.TradeHistory();
         readonly Queue<JObject> notes=new Queue<JObject>();
         int nextNote;
         public JArray Notes=>new JArray(notes);
@@ -33,17 +30,7 @@ namespace Ledger.Simulation
             if(reason.Record!=null)reason.Record["i"]=reason.Index;
             journal.Add(reason);
             string kind=reason.Kind;
-            string key=reason.TradeKey;
-            if (key!=null)
-            {
-                if (lastTrade.TryGetValue(key,out var old)) routes.Remove(old.Node);
-                lastTrade[key]=(routes.AddLast(key),reason);
-                if (routes.Count>20000)
-                {
-                    lastTrade.Remove(routes.First.Value);
-                    routes.RemoveFirst();
-                }
-            }
+            lastTrade.Remember(reason);
             if (string.IsNullOrEmpty(kind) || kind=="trade") return;
             if (!kept.TryGetValue(kind,out var list)) kept[kind]=list=new List<ReportEvent.Entry>();
             list.Add(reason);
@@ -65,9 +52,9 @@ namespace Ledger.Simulation
             if (kinds?.Length==1 && kinds[0]=="trade" && Exists(target?["id"]) && Exists(where?["from"]) && Exists(where?["to"]))
             {
                 var result=new JArray();
-                if (lastTrade.TryGetValue(Route(target,where),out var latest))
+                if (lastTrade.Find(target["id"],where["from"],where["to"]) is ReportEvent.Entry latest)
                 {
-                    var r=latest.Record.Resolve();
+                    var r=latest.Resolve();
                     if ((int)r["week"]>=from && (acts==null || acts.Contains((string)r["act"])) &&
                         (!Exists(actor?["id"]) || JToken.DeepEquals(actor["id"],r["actor"]?["id"]))) result.Add(r);
                 }

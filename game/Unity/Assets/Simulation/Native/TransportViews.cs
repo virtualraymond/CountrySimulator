@@ -10,7 +10,7 @@ namespace Ledger.Simulation
         readonly List<(int week,double[] purse,double[] price,double[] par)> history =
             new List<(int,double[],double[],double[])>();
 
-        static int At(NativeWorld w,JToken marker,int i) => Convert.ToInt32(w.Column(marker).GetValue(i));
+        static int At(NativeWorld w,JToken marker,int i) => NativeWorld.IntegerAt(w.Column(marker), i);
         static double[] D(NativeWorld w,JToken marker) => w.Column<double>(marker);
         static bool Own(NativeWorld w,int n,int s) => At(w,w.State["states"]["nation"],s)==n;
         static string Name(JToken row) => (string)row["name"]??(string)row["id"];
