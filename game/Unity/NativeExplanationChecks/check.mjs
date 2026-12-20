@@ -5,6 +5,7 @@ import {GAME_VERSION} from '../../worker/host.js';
 import {createHistory} from '../../worker/history.js';
 import {line,info} from '../../worker/explain/lines.js';
 import {entryLines} from '../../ui/kit/tooltip.js';
+import {linkLabel} from '../../ui/screens/drawer.js';
 import {band,fmtOf} from '../../ui/kit/fmt.js';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -14,7 +15,7 @@ const {tables,hash}=await loadTables(sources);
 const sim=createSim({tables,tablesHash:hash,seed:'7'});
 const nation=tables.nations.rows[0].id;
 const save=makeEnvelope(sim,{nation,gameVersion:GAME_VERSION});
-const data={goods:{index:Object.fromEntries(tables.goods.index)}};
+const data=Object.fromEntries(['goods','states','nations'].map(k=>[k,{rows:tables[k].rows,index:Object.fromEntries(tables[k].index)}]));
 const hist=createHistory({dims:sim.world.dims});
 const price=sim.world.markets.price.slice();
 for(let week=0;week<60;week++){
@@ -37,8 +38,11 @@ for(const field of ['price','sPrice','treasury','bProfit','absent']){
   for(const value of [.5,.75,.9,1,1.15,1.3])
     entries.push({unit:'money',value,lines:[],sum:false,bandBar:{at:value,base:1,lo:.8,hi:1.2},spark:{field,index:0}});
 }
+const state=tables.states.rows[0].id,good=tables.goods.rows[0].id;
+entries[0].links=['cashband:'+nation,'debt:'+nation,'route:'+nation+':'+state+'>old_realms:'+good];
+entries[1].links=['missing:id','debt'];
 function reference(entry){
-  const out={display:entryLines(entry)};
+  const out={display:entryLines(entry),linkTitles:Object.fromEntries((entry.links??[]).map(id=>[id,linkLabel(id,tables)]))};
   if(entry.spark){
     try {out.series=hist.series({...entry.spark,weeks:26});}
     catch(error){out.series={error:error.message};}
