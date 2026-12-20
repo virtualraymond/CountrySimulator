@@ -230,9 +230,12 @@ namespace Ledger.Simulation
             w.Column<sbyte>(p["ruling"])[n]=(sbyte)leader;w.Column<int>(p["rulingSince"])[n]=week;
             int score=CabinetScore(w,n,GovernmentInputs(w,false,n)["nations"][0],mask,out double clash);
             w.Column<byte>(p["legitimacy"])[n]=(byte)score;
-            reasons.Add(JObject.FromObject(new{week,kind="politics",actor=new{type="nation",id=Scalar.Text(w.Data["nations"]["rows"][n]["id"])},
-                act="reform_government",target=new{type="group",id=GroupKeys[leader]},amount=mask,
-                because=new[]{new{factor="legitimacy",value=(double)score},new{factor="population_exposed",value=exposure},new{factor="incoherence",value=clash}}}));
+            reasons.Add(new JObject { ["week"]=week, ["kind"]="politics", ["actor"]=new JObject { ["type"]="nation",
+                ["id"]=Scalar.Text(w.Data["nations"]["rows"][n]["id"]) }, ["act"]="reform_government",
+                ["target"]=new JObject { ["type"]="group", ["id"]=GroupKeys[leader] }, ["amount"]=mask,
+                ["because"]=new JArray { new JObject { ["factor"]="legitimacy", ["value"]=(double)score },
+                new JObject { ["factor"]="population_exposed", ["value"]=exposure }, new JObject { ["factor"]="incoherence",
+                ["value"]=clash } } });
         }
     }
 }

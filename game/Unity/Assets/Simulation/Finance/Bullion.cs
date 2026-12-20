@@ -56,12 +56,9 @@ namespace Ledger.Simulation
                 double mined = 0, output = 0;
                 Era = era; Timeline = timeline;
                 if (PreviousEra != era)
-                    Reason = JObject.FromObject(new
-                    {
-                        kind = "fx", actor = new { type = "continent" }, act = "era",
-                        target = new { type = "era", id = Eras[era] }, amount = Rates[era],
-                        because = new[] { new { factor = "gold_stock", value = stock } }
-                    });
+                    Reason = new JObject { ["kind"]="fx", ["actor"]=new JObject { ["type"]="continent" }, ["act"]="era",
+                        ["target"]=new JObject { ["type"]="era", ["id"]=Eras[era] }, ["amount"]=Rates[era],
+                        ["because"]=new JArray { new JObject { ["factor"]="gold_stock", ["value"]=stock } } };
 
                 // The live bank ledger books each MINT in this same order.
                 void Mint(int n, int metal, double quantity, int building)

@@ -15,7 +15,7 @@ namespace Ledger.Simulation
             internal readonly double[] Cover;
             internal Catalog(GameTables tables)
             {
-                Recipes=new Recipes(tables);
+                Recipes=global::Ledger.Simulation.Recipes.Shared(tables);
                 Cover=new double[tables["goods"].Count];
                 for (int g=0;g<Cover.Length;g++)
                 {

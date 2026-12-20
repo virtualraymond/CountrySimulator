@@ -127,7 +127,7 @@ namespace Ledger.Simulation
                 if((int)b["state"]!=s || (bool?)b["closed"]==true || (bool?)b["mothballed"]==true || !((double?)b["capacity"]>0)) continue;
                 bool stopped=BuildingMetrics.Read(b,BuildingMetrics.Field.IdleSales)>0,limited=BuildingMetrics.Read(b,BuildingMetrics.Field.Cap)<1;
                 if(!stopped && !limited) continue;
-                var recipe=(recipes??=new Recipes(NativeData.Tables(t))).ForBuilding(b);
+                var recipe=(recipes??=Recipes.Shared(NativeData.Tables(t))).ForBuilding(b);
                 if(stopped && recipe.Outputs.Any(o=>!o.IsService && o.Index==g)) idle++;
                 if(limited && recipe.Running.Any(o=>!o.IsService && o.Index==g)) capped++;
             }

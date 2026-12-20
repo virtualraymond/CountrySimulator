@@ -39,7 +39,7 @@ namespace Ledger.Simulation
         PopulationTriage(NativeWorld worldState,int n,Dictionary<string,double[]> purchases)
         {
             w=worldState; world=w.State; me=n;
-            t=NativeData.Tables(w.Data); recipes=new Recipes(t);
+            t=NativeData.Tables(w.Data); recipes=Recipes.Shared(t);
             lp=w.Data["labourParams"]; needs=lp["needs"];
             P=(int)lp["nP"]; G=t["goods"].Count; staple=(int)needs["staple"];
             g=(int)w.Data["stapleGood"];

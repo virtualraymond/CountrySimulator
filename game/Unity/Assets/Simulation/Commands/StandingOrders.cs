@@ -118,14 +118,15 @@ namespace Ledger.Simulation
                 bool on = Enabled(args?["on"]);
                 string buildingType = Id(args?["buildingType"]);
                 if (on && Index("buildings",buildingType) < 0) { Reject("unknown_building"); return; }
-                Replace("decrees",on,JObject.FromObject(new { nation, good, buildingType }));
+                Replace("decrees",on,new JObject { ["nation"]=nation, ["good"]=good, ["buildingType"]=buildingType });
             }
             else if (kind == "set_store_order")
             {
                 var qtyWeek = args?["qtyWeek"];
                 if (!Number(qtyWeek) || double.IsNaN((double)qtyWeek) || double.IsInfinity((double)qtyWeek))
                 { Reject("bad_qty"); return; }
-                Replace("storeOrders",(double)qtyWeek != 0,JObject.FromObject(new { nation, state, good, qtyWeek }));
+                Replace("storeOrders",(double)qtyWeek != 0,new JObject { ["nation"]=nation, ["state"]=state, ["good"]=good,
+                    ["qtyWeek"]=qtyWeek });
             }
             else if (kind == "set_output_mod")
             {

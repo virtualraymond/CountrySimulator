@@ -17,7 +17,7 @@ namespace Ledger.Simulation
 
             public Sector(GameTables tables)
             {
-                Recipes = new Recipes(tables);
+                Recipes = global::Ledger.Simulation.Recipes.Shared(tables);
                 Service = Recipes.ServiceIndex("construction");
                 foreach (var row in tables.Rows("methods"))
                 {

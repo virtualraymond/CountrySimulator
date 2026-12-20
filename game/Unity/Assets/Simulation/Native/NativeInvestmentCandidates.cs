@@ -355,20 +355,21 @@ namespace Ledger.Simulation
                 if(privateRank && book!=null) bid.Priority=Priority(book,s,crew,r,exp,scale*run,target,bid.Display);
                 return null;
             }
-            var detail=JObject.FromObject(new {exp,ownExp=own,rev,bal,impact=remaining?(double?)impact:null,run,kE=scale});
+            var detail=new JObject { ["exp"]=exp, ["ownExp"]=own, ["rev"]=rev, ["bal"]=bal,
+                ["impact"]=remaining?(double?)impact:null, ["run"]=run, ["kE"]=scale };
             if(!lines) return detail;
             JObject Line(Recipe.Flow a,bool produced)
             {
                 double qty=scale*run*(produced?(book?.Produced(s,r,a) ?? Output(w,s,r,a)):a.PerCapacity);
-                return JObject.FromObject(new {item=new {kind=a.IsService?"service":"good",idx=a.Index},
-                    qty,value=qty*PriceOf(a,produced && fresh)});
+                return new JObject { ["item"]=new JObject { ["kind"]=a.IsService?"service":"good", ["idx"]=a.Index }, ["qty"]=qty,
+                    ["value"]=qty*PriceOf(a,produced && fresh) };
             }
             var outs=new JArray();var ins=new JArray();var staff=new JArray();
             foreach(var a in r.Outputs)outs.Add(Line(a,true));
             foreach(var a in r.Inputs)ins.Add(Line(a,false));
             foreach(var a in r.Running)ins.Add(Line(a,false));
-            foreach(var job in r.Staff)staff.Add(JObject.FromObject(new {prof=job.Profession,
-                n=run*job.PerCapacity,wage=run*job.PerCapacity*Wage(w,s,job.Profession)}));
+            foreach(var job in r.Staff)staff.Add(new JObject { ["prof"]=job.Profession, ["n"]=run*job.PerCapacity,
+                ["wage"]=run*job.PerCapacity*Wage(w,s,job.Profession) });
             detail["out"]=outs; detail["in"]=ins; detail["staff"]=staff;
             return detail;
         }

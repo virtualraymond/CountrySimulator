@@ -65,7 +65,7 @@ namespace Ledger.Simulation
 
         public HouseholdPrices(GameTables tables, Recipes recipes = null)
         {
-            recipes ??= new Recipes(tables);
+            recipes ??= Recipes.Shared(tables);
             goods = tables["goods"].Count;
             nations = tables["nations"].Count;
             techCount = tables.Has("techs") ? tables["techs"].Count : 0;

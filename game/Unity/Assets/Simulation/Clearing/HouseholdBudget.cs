@@ -25,7 +25,7 @@ namespace Ledger.Simulation
         HouseholdBudget(GameTables t)
         {
             tables=t;
-            recipes=new Recipes(t);
+            recipes=Recipes.Shared(t);
             needs=new HouseholdPrices(t,recipes);
             groups=new HouseholdGroups(t,needs);
             goods=t["goods"].Count;
@@ -274,14 +274,15 @@ namespace Ledger.Simulation
                 {
                     int s=note.Group/np,p=note.Group%np;
                     string id=(string)tables["states"][s]["id"]+":"+(note.Tier?"cottagers":groups.Ids[p]);
-                    if(note.Tier) reasons.Add(JObject.FromObject(new {
-                        kind="cottagers",actor=new {type="group",id},act="tier",amount=note.Value,
-                        because=new[]{new {factor="tier_from",value=note.A},new {factor="tier_to",value=note.B}}
-                    }));
+                    if(note.Tier) reasons.Add(new JObject { ["kind"]="cottagers", ["actor"]=new JObject { ["type"]="group",
+                        ["id"]=id }, ["act"]="tier", ["amount"]=note.Value,
+                        ["because"]=new JArray { new JObject { ["factor"]="tier_from", ["value"]=note.A },
+                        new JObject { ["factor"]="tier_to", ["value"]=note.B } } });
                     else if(emit!=null)emit(id,note.Rise,note.Value,note.A,note.B);
-                    else reasons.Add(JObject.FromObject(new {kind="needs",actor=new {type="group",id},
-                        act=note.Rise?"up":"down",amount=note.Value,because=new[]{
-                            new {factor="income",value=note.A},new {factor="basket_cost",value=note.B}}}));
+                    else reasons.Add(new JObject { ["kind"]="needs", ["actor"]=new JObject { ["type"]="group", ["id"]=id },
+                        ["act"]=note.Rise?"up":"down", ["amount"]=note.Value,
+                        ["because"]=new JArray { new JObject { ["factor"]="income", ["value"]=note.A },
+                        new JObject { ["factor"]="basket_cost", ["value"]=note.B } } });
                 }
             return new Dictionary<string,double[]>(32) {
                 ["budget"]=budget, ["spendPlan"]=spend, ["basicCost"]=basic,

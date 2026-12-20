@@ -69,8 +69,9 @@ namespace Ledger.Simulation
 
         static void Explain(NativeWorld w,JArray reasons,int n,string act,double amount,JObject factors)
         {
-            Emit(w,reasons,JObject.FromObject(new {kind="bond",actor=new {type="nation",id=Id(w,n)},act,amount,
-                because=factors.Properties().Select(p=>new {factor=p.Name,value=p.Value})}));
+            Emit(w,reasons,new JObject { ["kind"]="bond", ["actor"]=new JObject { ["type"]="nation", ["id"]=Id(w,n) }, ["act"]=act,
+                ["amount"]=amount,
+                ["because"]=new JArray(factors.Properties().Select(p=>new JObject { ["factor"]=p.Name,["value"]=p.Value })) });
         }
         static void Ratios(NativeWorld w,int n,JObject factors)
         {
@@ -130,7 +131,8 @@ namespace Ledger.Simulation
             void Sell(double amount,string holderType,int holder)
             {
                 int id=Scalar.Integer(cr["nextId"]); cr["nextId"]=id+1;
-                var bond=JObject.FromObject(new {id,issuer=n,kind,face=amount,rate,start=date.Week,term,holderType,holder,purpose});
+                var bond=new JObject { ["id"]=id, ["issuer"]=n, ["kind"]=kind, ["face"]=amount, ["rate"]=rate, ["start"]=date.Week,
+                    ["term"]=term, ["holderType"]=holderType, ["holder"]=holder, ["purpose"]=purpose };
                 ((JArray)cr["bonds"]).Add(bond);
                 Values(w,"debt")[n]+=amount;
                 if(holderType=="owners")
@@ -227,7 +229,7 @@ namespace Ledger.Simulation
             }
             Values(w,"debt")[n]-=lost;
             if(share==1) Prune(bonds);
-            ((JArray)cr["defaults"]).Add(JObject.FromObject(new {nation=n,week=Date(w).Week,kind=level}));
+            ((JArray)cr["defaults"]).Add(new JObject { ["nation"]=n, ["week"]=Date(w).Week, ["kind"]=level });
             if(!(nat["serviceBreach"] is JObject)) nat["serviceBreach"]=w.AddColumn(new byte[Count(w)]);
             Set(w,nat["serviceBreach"],n,1);
             if(level=="full") Set(w,nat["bondBanUntil"],n,Date(w).Week+780);
@@ -248,7 +250,7 @@ namespace Ledger.Simulation
             if(!(w.State["fiscal"] is JObject f)) return;
             Set(w,f["forced"],n,0); Set(w,f["defaultOpen"],n,-1);
             DefaultOn(w,reasons,scratch,n,choice=="partial" || choice=="full"?choice:"reschedule");
-            if(choice=="partial") Alert(w,new {kind="relations-hit",nation=Id(w,n)});
+            if(choice=="partial") Alert(w,new JObject { ["kind"]="relations-hit", ["nation"]=Id(w,n) });
         }
     }
     public static partial class NativeEvents

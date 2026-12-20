@@ -11,9 +11,10 @@ namespace Ledger.Simulation
         public static double[] StanceGains(NativeWorld w,int n,JToken lg,int step)=>CampaignGains(w,n,lg,step);
         public static JObject NewCampaign(NativeWorld w,int n,JToken lg,int target)
         {
-            var c=JObject.FromObject(new{lg,target,progress=0,start=w.State["week"],paidWeeks=0,unpaid=0,half=0,
-                conceded=new JArray(),patron=new JArray(),hist="",spent=0,stalled=0,held=0,phase=0,setbacks=0,checks=0,next=(int?)null,
-                last=(string)null,mods=new JArray(),fired=new JArray()});
+            var c=new JObject { ["lg"]=lg, ["target"]=target, ["progress"]=0, ["start"]=w.State["week"], ["paidWeeks"]=0,
+                ["unpaid"]=0, ["half"]=0, ["conceded"]=new JArray(), ["patron"]=new JArray(), ["hist"]="", ["spent"]=0,
+                ["stalled"]=0, ["held"]=0, ["phase"]=0, ["setbacks"]=0, ["checks"]=0, ["next"]=(int?)null, ["last"]=(string)null,
+                ["mods"]=new JArray(), ["fired"]=new JArray() };
             w.State["politics"]["campaign"][n]=c;
             return c;
         }
@@ -127,9 +128,10 @@ namespace Ledger.Simulation
             var pick=list.Last();
             foreach(var item in list){if(roll<item.weight){pick=item;break;}roll-=item.weight;}
             ((JArray)c["fired"]).Add(pick.id);
-            fired.Add(JObject.FromObject(new{nation=n,ev=pick.id,week}));
-            var unit=new{ev=pick.id,pick.roles,lg=c["lg"],target=c["target"],start=c["start"],result};
-            NativeEvents.Open(w,reasons,scratch,JObject.FromObject(new{@event=pick.id,nation=n,unit,kind="enactment"}));
+            fired.Add(new JObject { ["nation"]=n, ["ev"]=pick.id, ["week"]=week });
+            var unit=new JObject { ["ev"]=pick.id, ["roles"]=pick.roles, ["lg"]=c["lg"], ["target"]=c["target"],
+                ["start"]=c["start"], ["result"]=result };
+            NativeEvents.Open(w,reasons,scratch,new JObject { ["event"]=pick.id, ["nation"]=n, ["unit"]=unit, ["kind"]="enactment" });
         }
         internal static bool CampaignMatches(JObject c,JToken unit)=>c!=null&&unit is JObject&&
             JToken.DeepEquals(c["lg"],unit["lg"])&&JToken.DeepEquals(c["target"],unit["target"])&&JToken.DeepEquals(c["start"],unit["start"]);

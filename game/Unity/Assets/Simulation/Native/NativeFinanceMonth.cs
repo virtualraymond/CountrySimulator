@@ -46,9 +46,9 @@ namespace Ledger.Simulation
                 }
                 return row;
             }
-            void Alert(object fields)
+            void Alert(JObject fields)
             {
-                var alert=JObject.FromObject(fields);
+                var alert=fields;
                 alert.AddFirst(new JProperty("week",Week));
                 ((JArray)S["alerts"]).Add(alert);
             }
@@ -95,15 +95,16 @@ namespace Ledger.Simulation
                         if (act=="panic")
                         {
                             Set(Crisis["panicWeek"],n,Week);
-                            Alert(new {kind="panic",nation=n,loss_share=share});
+                            Alert(new JObject { ["kind"]="panic", ["nation"]=n, ["loss_share"]=share });
                         }
                         foreach (var hit in row.Hits)
                         {
                             int m=hit.Nation;
                             Bank("conf")[m]=hit.Confidence;
-                            reasons.Add(JObject.FromObject(new {week=Week,kind="bank",actor=new {type="bank",id=m},act="contagion",
-                                target=new {type="nation",id=n},amount=hit.Hit,because=new[] {
-                                    new {factor="exposure",value=hit.Exposure},new {factor="capital",value=Bank("capital")[m]} }}));
+                            reasons.Add(new JObject { ["week"]=Week, ["kind"]="bank", ["actor"]=new JObject { ["type"]="bank",
+                                ["id"]=m }, ["act"]="contagion", ["target"]=new JObject { ["type"]="nation", ["id"]=n },
+                                ["amount"]=hit.Hit, ["because"]=new JArray { new JObject { ["factor"]="exposure",
+                                ["value"]=hit.Exposure }, new JObject { ["factor"]="capital", ["value"]=Bank("capital")[m] } } });
                         }
                     }
                     if (row.Failure is BankMonth.Resolution failure) Fail(n,failure);
@@ -120,7 +121,8 @@ namespace Ledger.Simulation
                     {
                         int timer=row.Timer;
                         Set(B["strainUntil"],n,Week+timer);
-                        Alert(new {kind="strain",nation=n,timer,conf_drop=row.Drop,defaults=Bank("lossRing")[n*12+11]});
+                        Alert(new JObject { ["kind"]="strain", ["nation"]=n, ["timer"]=timer, ["conf_drop"]=row.Drop,
+                            ["defaults"]=Bank("lossRing")[n*12+11] });
                     }
                     Roll("lossRing",n,12,0);
                 }
@@ -128,9 +130,11 @@ namespace Ledger.Simulation
                 {
                     Crisis["count"]=Scalar.Integer(Crisis["count"])+1;
                     Crisis["lastWeek"]=Week;
-                    Alert(new {kind="continent-crisis",panic_deposit_share=result.Crisis.Value});
-                    reasons.Add(JObject.FromObject(new {week=Week,kind="bank",actor=new {type="continent"},act="crisis",amount=Scalar.Integer(Crisis["count"]),
-                        because=new[]{new {factor="panic_deposit_share",value=result.Crisis.Value}}}));
+                    Alert(new JObject { ["kind"]="continent-crisis", ["panic_deposit_share"]=result.Crisis.Value });
+                    reasons.Add(new JObject { ["week"]=Week, ["kind"]="bank", ["actor"]=new JObject { ["type"]="continent" },
+                        ["act"]="crisis", ["amount"]=Scalar.Integer(Crisis["count"]),
+                        ["because"]=new JArray { new JObject { ["factor"]="panic_deposit_share",
+                        ["value"]=result.Crisis.Value } } });
                 }
             }
             void Fail(int n,BankMonth.Resolution f)
@@ -172,18 +176,21 @@ namespace Ledger.Simulation
                 Reason("bank",n,"fail",f.Cut,("capital",capital),("deposits",deposits),("cut_share",share),
                     ("treasury_loss",treasuryLoss),("rescue",rescued));
                 Reason("bank",n,"recap",recap);
-                Alert(new {kind="bank-failure",nation=n,cut_share=share,bailout=f.Bailout,professions,recap,rescued,
-                    treasuryLoss,households,businesses,shortfall=f.Shortfall});
+                Alert(new JObject { ["kind"]="bank-failure", ["nation"]=n, ["cut_share"]=share, ["bailout"]=f.Bailout,
+                    ["professions"]=new JArray(professions), ["recap"]=recap, ["rescued"]=rescued, ["treasuryLoss"]=treasuryLoss,
+                    ["households"]=households, ["businesses"]=businesses, ["shortfall"]=f.Shortfall });
                 if (!(S["politics"] is JObject p)) return;
                 const string code="bank_failure";
                 double value=-Math.Min(3,share/.05);
                 if (value<0) for (int group=0;group<8;group++)
-                    ((JArray)p["memory"]).Add(JObject.FromObject(new {nation=n,group,value,until=Week+260,code}));
+                    ((JArray)p["memory"]).Add(new JObject { ["nation"]=n, ["group"]=group, ["value"]=value, ["until"]=Week+260,
+                        ["code"]=code });
                 for (int s=0;s<Scalar.Integer(S["dims"]["nStates"]);s++)
                     if (I(S["states"]["nation"],s)==n) NativeMovements.AddUnrest(w,s,10);
                 void Stance(int group,int step,int weeks)
                 {
-                    if (step>=0) ((JArray)p["stanceMods"]).Add(JObject.FromObject(new {nation=n,group,step,add=1,until=Week+weeks,code}));
+                    if (step>=0) ((JArray)p["stanceMods"]).Add(new JObject { ["nation"]=n, ["group"]=group, ["step"]=step,
+                        ["add"]=1, ["until"]=Week+weeks, ["code"]=code });
                 }
                 int cb=Scalar.Integer(p["lawRows"]["central"]);
                 Stance(0,cb,520); Stance(3,cb,260); Stance(5,cb,260); Stance(4,Scalar.Integer(p["lawRows"]["free"]),260);

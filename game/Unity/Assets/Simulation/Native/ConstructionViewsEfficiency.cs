@@ -14,7 +14,7 @@ namespace Ledger.Simulation
                 ["used"]=0,["offered"]=0,["dry"]=false,["levels"]=0,["sectors"]=new JArray()};
             int k=NativeServices.ServiceOf(w);
             if (k<0) return result;
-            var recipes=new Recipes(NativeData.Tables(w.Data));
+            var recipes=Recipes.Shared(NativeData.Tables(w.Data));
             var fill=new Dictionary<string,(double delivered,double demand)>();
             var switches=new Dictionary<int,JObject>();
             foreach (var a in Sites(w)) if (a["retool"] is JObject retool)

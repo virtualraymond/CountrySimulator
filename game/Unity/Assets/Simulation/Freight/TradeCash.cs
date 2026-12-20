@@ -67,11 +67,10 @@ namespace Ledger.Simulation
                 }
                 int no=needed[i]>0 && scale[i]==0 ? 1 : 0;
                 if (no==prior[i]) continue;
-                changes.Add(JObject.FromObject(new { n=i, reason=new {
-                    kind="trade", actor=new { type="trader", id=(string)tables["nations"][i]["id"] },
-                    act=no==1 ? "no_cash" : "cash_ok", amount=cash[i],
-                    because=new[] { new { factor="needed", value=needed[i] } }
-                }}));
+                changes.Add(new JObject { ["n"]=i, ["reason"]=new JObject { ["kind"]="trade",
+                    ["actor"]=new JObject { ["type"]="trader", ["id"]=(string)tables["nations"][i]["id"] },
+                    ["act"]=no==1 ? "no_cash" : "cash_ok", ["amount"]=cash[i],
+                    ["because"]=new JArray { new JObject { ["factor"]="needed", ["value"]=needed[i] } } } });
             }
 
             // Only write exceptions to full funding. Nonpositive-cost routes

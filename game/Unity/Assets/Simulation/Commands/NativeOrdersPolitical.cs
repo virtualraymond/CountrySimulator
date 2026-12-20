@@ -13,7 +13,8 @@ namespace Ledger.Simulation
             var args=cmd["args"] as JObject??new JObject();int week=Scalar.Integer(w.State["week"]);
             var p=w.State["politics"] as JObject;
             int n=nation==null?-1:tables["nations"].IndexOf(nation);
-            void RejectOrder(string code)=>((JArray)w.State["alerts"]).Add(JObject.FromObject(new{week,kind="command-rejected",command=kind,code}));
+            void RejectOrder(string code)=>((JArray)w.State["alerts"]).Add(new JObject { ["week"]=week,
+                ["kind"]="command-rejected", ["command"]=kind, ["code"]=code });
             if(kind=="decree"){RejectOrder("no_card");return;}
             if(n<0){RejectOrder("unknown_nation");return;}
             if(kind=="event_choose")
@@ -96,7 +97,8 @@ namespace Ledger.Simulation
                     if(group==1)w.Column<byte>(p["boycott"])[n]=0;break;
                 case "patronage":
                     ((JArray)c["patron"]).Add(group);((JArray)p["queue"]).Add(r["queue"]);
-                    ((JArray)p["memory"]).Add(JObject.FromObject(new{nation=n,group=5,value=-2,until=week+104,code="patronage"}));
+                    ((JArray)p["memory"]).Add(new JObject { ["nation"]=n, ["group"]=5, ["value"]=-2, ["until"]=week+104,
+                        ["code"]="patronage" });
                     if(Scalar.Flag(r["unrest"]))
                     {
                         var owner=w.Column(w.State["states"]["nation"]);
@@ -108,8 +110,10 @@ namespace Ledger.Simulation
                     var odds=Odds(w,n,lg,step,(JObject)r["campaign"]);
                     var factors=new JArray();
                     foreach(string k in new[]{"S","pass","stall","win"})factors.Add(new JObject{["factor"]=k=="S"?"support":k,["value"]=odds[k]});
-                    reasons.Add(JObject.FromObject(new{week,kind="law",actor=new{type="nation",id=nation},act="campaign",
-                        target=new{type="law",id=Scalar.Text(tables["laws"][LawRow(w,lg,step)]["id"])},amount=Scalar.Real(odds["W"]),because=factors}));
+                    reasons.Add(new JObject { ["week"]=week, ["kind"]="law", ["actor"]=new JObject { ["type"]="nation",
+                        ["id"]=nation }, ["act"]="campaign", ["target"]=new JObject { ["type"]="law",
+                        ["id"]=Scalar.Text(tables["laws"][LawRow(w,lg,step)]["id"]) }, ["amount"]=Scalar.Real(odds["W"]),
+                        ["because"]=factors });
                     break;
             }
         }

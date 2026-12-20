@@ -42,7 +42,7 @@ namespace Ledger.Simulation
         static byte[] Tech(NativeWorld w) => Values(w,w.State["nations"]["tech"])?.Select(x => (byte)x).ToArray() ?? Array.Empty<byte>();
 
         public static byte[] Makeable(NativeWorld w,GameTables t,HouseholdPrices needs) =>
-            needs.Makeable(Tech(w),Principles(w),ActiveTypes(w).Select(new Recipes(t).ForBuilding));
+            needs.Makeable(Tech(w),Principles(w),ActiveTypes(w).Select(Recipes.Shared(t).ForBuilding));
 
         // Owner decisions can switch a method between two country reviews.
         // Keep the technology floor fixed and count the live producers separately.

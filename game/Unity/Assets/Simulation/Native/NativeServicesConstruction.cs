@@ -166,7 +166,7 @@ namespace Ledger.Simulation
                 cache.Count = buildings.Count;
                 cache.Sectors = buildings.Cast<JObject>().Where(b => BuildingMetrics.KindOf(b) == "construction")
                     .ToLookup(b => BuildingMetrics.StateOf(b));
-                cache.Recipes ??= new Recipes(t);
+                cache.Recipes ??= global::Ledger.Simulation.Recipes.Shared(t);
                 cache.Construction=ServiceOf(w);
             }
             if (!cache.Rows.TryGetValue(s,out var row))

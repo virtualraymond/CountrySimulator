@@ -42,7 +42,7 @@ namespace Ledger.Simulation
             owners = w.Column<int>(w.State["states"]["nation"]);
             n = owners[s];
             capacity = (double)bd["capacity"];
-            recipes = new Recipes(t);
+            recipes = Recipes.Shared(t);
             services = (t.Has("services") ? t.Rows("services") : t.Rows("goods").Where((_,i) => MarketOrder.ServiceSlot(t,i)))
                 .Select(x => (string)x["id"]).ToArray();
             current = NativeMethodGates.Parts(t,(string)bd["method"]);

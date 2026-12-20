@@ -71,8 +71,10 @@ namespace Ledger.Simulation
                     if(forced)
                     {
                         NativeFirms.SwitchNow(w,reasons,scratch,b,Id(p));count++;
-                        reasons.Add(JObject.FromObject(new{week,kind="invest",actor=new{type="nation",id=nation},act="retool",
-                            target=new{type="building",id=type},where=new{state},amount=0,because=new[]{new{factor="law_forbids",value=1}}}));
+                        reasons.Add(new JObject { ["week"]=week, ["kind"]="invest", ["actor"]=new JObject { ["type"]="nation",
+                            ["id"]=nation }, ["act"]="retool", ["target"]=new JObject { ["type"]="building", ["id"]=type },
+                            ["where"]=new JObject { ["state"]=state }, ["amount"]=0,
+                            ["because"]=new JArray { new JObject { ["factor"]="law_forbids", ["value"]=1 } } });
                     }
                     else if(Scalar.OptionalFlag(bd["playerMethod"])!=true&&Scalar.OptionalFlag(bd["bankHeld"])!=true)
                     {
@@ -87,7 +89,8 @@ namespace Ledger.Simulation
                         if(ids.Count>0)NativeInvestment.UpgradeOnUnlock(w,reasons,scratch,n,b,ids,"law_allows");
                     }
                 }
-                if(count>0)((JArray)w.State["alerts"]).Add(JObject.FromObject(new{week,kind="methods-law",nation,count}));
+                if(count>0)((JArray)w.State["alerts"]).Add(new JObject { ["week"]=week, ["kind"]="methods-law", ["nation"]=nation,
+                    ["count"]=count });
             }
         }
     }

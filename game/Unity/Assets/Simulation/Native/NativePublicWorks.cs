@@ -40,7 +40,7 @@ namespace Ledger.Simulation
             if (tables.Find("buildings", "railway") != null && NativeConstruction.BuildingOpen(w, n, "railway"))
             {
                 if (!tables.Has("methods")) return "railway";
-                var recipes = new Recipes(tables);
+                var recipes = Recipes.Shared(tables);
                 int rail = recipes.ServiceIndex("railfreight");
                 var recipe = recipes.ForType("railway");
                 bulk = (recipe.Outputs.FirstOrDefault(x => x.IsService && x.Index == rail)?.PerCapacity ?? 0) / .0125;
@@ -86,9 +86,10 @@ namespace Ledger.Simulation
             {
                 bool enable = works[n] == 0;
                 works[n] = (byte)(enable ? 1 : 0);
-                reasons.Add(JObject.FromObject(new { week, kind = "budget", actor, act = enable ? "works_on" : "works_off",
-                    amount = avg, because = new[] { new { factor = "unemployment_avg3", value = avg },
-                        new { factor = "threshold", value = enable ? .07 : .055 } } }));
+                reasons.Add(new JObject { ["week"]=week, ["kind"]="budget", ["actor"]=actor,
+                    ["act"]=enable ? "works_on" : "works_off", ["amount"]=avg,
+                    ["because"]=new JArray { new JObject { ["factor"]="unemployment_avg3", ["value"]=avg },
+                    new JObject { ["factor"]="threshold", ["value"]=enable ? .07 : .055 } } });
             }
 
             var jobs = w.Column<double>(f["jobs"]);
@@ -117,14 +118,16 @@ namespace Ledger.Simulation
                 double size = gap * Math.Max(1, Math.Ceiling(cpu / 20)) / cpu;
                 if (line != null) size = Math.Min(size, Scalar.Real(line["size"]) * Scalar.Real(line["gap"]) / bulk);
                 if (!(size > 0)) continue;
-                var spec = JObject.FromObject(new { state = s, type, owner = n, ownerType = 4, purpose = "works", size,
-                    cost = NativeInvestment.ProjectCost(w,type,s,size), equity = 0, loan = 0, bank = -1, priority = false });
+                var spec = new JObject { ["state"]=s, ["type"]=type, ["owner"]=n, ["ownerType"]=4, ["purpose"]="works",
+                    ["size"]=size, ["cost"]=NativeInvestment.ProjectCost(w,type,s,size), ["equity"]=0, ["loan"]=0, ["bank"]=-1,
+                    ["priority"]=false };
                 if (line != null) { spec["leg"] = line["leg"]; spec["end"] = line["end"]; }
                 int index = NativeConstruction.StartSite(w,reasons,scratch,spec);
-                reasons.Add(JObject.FromObject(new { week, kind = "invest", actor, act = "build",
-                    target = new { type = "building", id = type }, where = new { state = s }, amount = size, site = index,
-                    because = new[] { new { factor = "crews_target", value = jobs[s] }, new { factor = "crews_live", value = live },
-                        new { factor = "unemployment", value = u } } }));
+                reasons.Add(new JObject { ["week"]=week, ["kind"]="invest", ["actor"]=actor, ["act"]="build",
+                    ["target"]=new JObject { ["type"]="building", ["id"]=type }, ["where"]=new JObject { ["state"]=s },
+                    ["amount"]=size, ["site"]=index, ["because"]=new JArray { new JObject { ["factor"]="crews_target",
+                    ["value"]=jobs[s] }, new JObject { ["factor"]="crews_live", ["value"]=live },
+                    new JObject { ["factor"]="unemployment", ["value"]=u } } });
             }
             Fund(w,reasons,scratch,n,nextMonth);
         }

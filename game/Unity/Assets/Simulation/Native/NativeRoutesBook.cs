@@ -501,7 +501,7 @@ namespace Ledger.Simulation
             {
                 double capacity=Open(b);
                 if(capacity<=0)continue;
-                recipes??=new Recipes(t);
+                recipes??=Recipes.Shared(t);
                 int rail=recipes.ServiceIndex("railfreight");
                 foreach(var flow in recipes.ForBuilding(b).Outputs)
                     if(flow.IsService && flow.Index==rail)

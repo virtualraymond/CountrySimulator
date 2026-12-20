@@ -102,12 +102,14 @@ namespace Ledger.Simulation
                     if (ids.Count==0) continue;
                     bd["playerMethod"]=true;
                     NativeFirms.SwitchNow(w,reasons,scratch,b,Scalar.Text(ids[0]));
-                    reasons.Add(JObject.FromObject(new { week=Week,kind="invest",actor=new { type="nation",id=Nation(n) },act="retool",
-                        target=new {type="building",id=Scalar.Text(bd["type"])},where=new {state=Scalar.Integer(bd["state"])},amount=0,
-                        because=new[]{new {factor="auto_methods",value=1}} }));
+                    reasons.Add(new JObject { ["week"]=Week, ["kind"]="invest", ["actor"]=new JObject { ["type"]="nation",
+                        ["id"]=Nation(n) }, ["act"]="retool", ["target"]=new JObject { ["type"]="building",
+                        ["id"]=Scalar.Text(bd["type"]) }, ["where"]=new JObject { ["state"]=Scalar.Integer(bd["state"]) },
+                        ["amount"]=0, ["because"]=new JArray { new JObject { ["factor"]="auto_methods", ["value"]=1 } } });
                     count++;
                 }
-                if (count>0) Alert(new {kind="methods-auto",nation=Nation(n),count,techs=learned});
+                if (count>0) Alert(new JObject { ["kind"]="methods-auto", ["nation"]=Nation(n), ["count"]=count,
+                    ["techs"]=new JArray(learned) });
             }
             for (int b=0; b<buildings.Count; b++)
             {

@@ -12,7 +12,7 @@ namespace Ledger.Simulation
             int states=t["states"].Count;
             var prices=new double[states];
             var places=new double[states];
-            var recipes=new Recipes(t);
+            var recipes=Recipes.Shared(t);
             int lodging=recipes.ServiceIndex("lodging");
             if(lodging>=0)
             {
