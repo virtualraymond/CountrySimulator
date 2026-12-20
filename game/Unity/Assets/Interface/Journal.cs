@@ -326,6 +326,7 @@ namespace Ledger.Player
             {
                 JournalStrip(panel,"ui-ic-why","Why?","Follow the cause back");
                 Trail(panel,view["trail"]);
+                TrailActions(panel,view["entryActs"]);
                 return;
             }
             var e=view["entry"];
