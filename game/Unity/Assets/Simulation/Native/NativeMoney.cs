@@ -124,29 +124,34 @@ namespace Ledger.Simulation
             }
             else
             {
-                for (int p = 0; p < count; ++p)
+                if(covers!=null || basis as string=="jobless" || basis as string=="wages")
                 {
-                    int g = offset + p;
-                    if (covers != null || basis as string == "jobless")
+                    bool wages=covers==null && basis as string=="wages";
+                    var working=w.Column<byte>(l["wp"]);
+                    var employed=w.Column<double>(h["employed"]);
+                    var source=w.Column<double>(l[wages?"wage":"supply"]);
+                    var plots=!wages && h["onPlot"] is JObject plot ? w.Column<double>(plot) : null;
+                    for(int p=0;p<count;p++)
                     {
-                        if ((covers == null || covers(p)) && w.Column<byte>(l["wp"])[p] != 0)
-                            weights[p] = Math.Max(0, w.Column<double>(l["supply"])[g] -
-                                w.Column<double>(h["employed"])[g] -
-                                (h["onPlot"] is JObject plot ? w.Column<double>(plot)[g] : 0));
+                        if((covers!=null && !covers(p)) || working[p]==0)continue;
+                        int g=offset+p;
+                        weights[p]=wages ? source[g]*employed[g] : Math.Max(0,source[g]-employed[g]-(plots?[g]??0));
                     }
-                    else if (basis as string == "wages")
-                    {
-                        if (w.Column<byte>(l["wp"])[p] != 0)
-                            weights[p] = w.Column<double>(l["wage"])[g] * w.Column<double>(h["employed"])[g];
-                    }
-                    else weights[p] = Math.Max(0, w.Column<double>(h[basis as string == "cash" ? "cash" : "heads"])[g]);
+                }
+                else
+                {
+                    var source=w.Column<double>(h[basis as string=="cash"?"cash":"heads"]);
+                    for(int p=0;p<count;p++)weights[p]=Math.Max(0,source[offset+p]);
                 }
             }
             double total = 0;
             foreach (double value in weights) total += value;
             if (!(total > 0))
+            {
+                var heads=w.Column<double>(h["heads"]);
                 for (int p = 0; p < count; ++p)
-                    total += weights[p] = Math.Max(0, w.Column<double>(h["heads"])[offset + p]);
+                    total += weights[p] = Math.Max(0, heads[offset+p]);
+            }
             if (!(total > 0)) { weights[0] = 1; total = 1; }
             for (int p = 0; p < count; ++p) weights[p] /= total;
             return weights;
@@ -155,6 +160,11 @@ namespace Ledger.Simulation
         public static double HhPayIn(NativeWorld w, int fromType, int fromId, int s, double amount, object basis = null)
         {
             if (!(amount > 0)) return 0;
+            if(basis is int profession && (uint)profession<(uint)Professions(w))
+            {
+                PayToGroup(w,fromType,fromId,s,profession,amount);
+                return amount;
+            }
             var weights = Weights(w, s, basis);
             for (int p = 0; p < weights.Length; ++p)
                 if (weights[p] > 0) PayToGroup(w, fromType, fromId, s, p, amount * weights[p]);
@@ -165,20 +175,25 @@ namespace Ledger.Simulation
             object basis = null, int tax = -1)
         {
             if (!(amount > 0)) return 0;
-            var weights = Weights(w, s, basis);
             var h = w.State["households"];
             var cash = w.Column<double>(h["cash"]);
+            double PayGroup(int g,double requested)
+            {
+                double x=Math.Min(requested,Math.Max(0,cash[g]));
+                if(!(x>0))return 0;
+                Pay(w,Households,g,toType,toId,x);
+                if(tax>=0)ColumnOfSize(w,h,"taxG",cash.Length*5)[g*5+tax]+=x;
+                return x;
+            }
+            if(basis is int profession)
+            {
+                int count=Professions(w);
+                if((uint)profession<(uint)count)return PayGroup(s*count+profession,amount);
+            }
+            var weights = Weights(w, s, basis);
             double paid = 0;
             for (int p = 0; p < weights.Length; ++p)
-            {
-                if (!(weights[p] > 0)) continue;
-                int g = s * weights.Length + p;
-                double x = Math.Min(amount * weights[p], Math.Max(0, cash[g]));
-                if (!(x > 0)) continue;
-                Pay(w, Households, g, toType, toId, x);
-                paid += x;
-                if (tax >= 0) ColumnOfSize(w, h, "taxG", cash.Length * 5)[g * 5 + tax] += x;
-            }
+                if(weights[p]>0)paid+=PayGroup(s*weights.Length+p,amount*weights[p]);
             return paid;
         }
     }

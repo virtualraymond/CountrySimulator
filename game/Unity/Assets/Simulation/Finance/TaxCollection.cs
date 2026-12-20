@@ -11,7 +11,7 @@ namespace Ledger.Simulation
         const int Cash = -1, Adults = -2, Wages = -3;
         static readonly int[] Points = { 1, 2, 0, 3, 5 };
 
-        sealed class Nation
+        internal sealed class Nation
         {
             public int Capital, Need;
             public bool Tariff;
@@ -19,9 +19,16 @@ namespace Ledger.Simulation
             public readonly bool[] On = new bool[Taxes];
             public readonly double[] Ramp = new double[Taxes], Rate = new double[Taxes];
             public readonly List<int> States = new List<int>();
+            internal void SetTax(int t,double on,double start,double rate,int week)
+            {
+                Rate[t]=rate;
+                On[t]=on==1;
+                Ramp[t]=start<0?1:Math.Min(1,.6+(1-.6)*(week-start)/52);
+                if(on!=0)Need+=Points[t];
+            }
         }
 
-        struct State
+        internal struct State
         {
             public Nation Nation;
             public bool Border;
@@ -60,11 +67,7 @@ namespace Ledger.Simulation
                 };
                 for (int t = 0; t < Taxes; t++)
                 {
-                    double on = Read(), start = Read();
-                    n.Rate[t] = Read();
-                    n.On[t] = on == 1;
-                    n.Ramp[t] = start < 0 ? 1 : Math.Min(1, .6 + (1 - .6) * (week - start) / 52);
-                    if (on != 0) n.Need += Points[t];
+                    n.SetTax(t,Read(),Read(),Read(),week);
                 }
                 for (int g = 0; g < ng; g++) if (Read() > 0 && n.On[Duty]) n.Need++;
             }
@@ -93,6 +96,43 @@ namespace Ledger.Simulation
                 double capacity = Read(), run = Read();
                 if (office != null) states[s].Cap += capacity / per * run;
             }
+            var result=Calculate(nations,states,adults,dividends,np,co,fm,full,mint);
+            foreach(double value in result.Collection)writer.Write(value);
+            foreach(double value in result.Rates)writer.Write(value);
+            foreach(var (s,tax,prof,due,amount) in result.Assessments)
+            {
+                writer.Write(s);writer.Write(tax);writer.Write(prof);writer.Write(due);writer.Write(amount);
+            }
+            foreach(var (i,due,pool,start,count) in result.Upper)
+            {
+                writer.Write(i);writer.Write(due);writer.Write(pool);writer.Write(count);
+                for(int j=start;j<start+count;j++)
+                {
+                    var (s,p,value)=result.Payments[j];
+                    writer.Write(s);writer.Write(p);writer.Write(value);
+                }
+            }
+            if(mint)foreach(double value in result.Mint)writer.Write(value);
+            return new JObject {
+                ["data"]=stream.ToArray(),["assessments"]=result.Assessments.Count,
+                ["upper"]=result.Upper.Count,["mint"]=mint
+            };
+        }
+
+        internal sealed class Result
+        {
+            internal double[] Collection,Rates,Mint;
+            internal readonly List<(int State,int Tax,int Profession,double Due,double Amount)> Assessments=new();
+            internal readonly List<(int Nation,double Due,double Pool,int Start,int Count)> Upper=new();
+            internal readonly List<(int State,int Profession,double Amount)> Payments=new();
+        }
+
+        internal static Result Calculate(Nation[] nations,State[] states,double[] adults,double[] dividends,
+            int np,int co,int fm,bool full,bool mint)
+        {
+            int ns=states.Length,nn=nations.Length;
+            var result=new Result { Collection=new double[ns],Rates=new double[nn*Taxes],Mint=mint?new double[nn]:null };
+            int rate=0;
             for (int s = 0; s < ns; s++)
             {
                 ref var state = ref states[s];
@@ -100,21 +140,18 @@ namespace Ledger.Simulation
                 int need = (n?.Need ?? 0) + (state.Border && n?.Tariff == true ? 1 : 0);
                 double ratio = need > 0 ? Math.Min(1, (state.Cap + state.Bonus) / need) : 1;
                 state.Collection = .60 + .35 * ratio;
-                writer.Write(state.Collection);
+                result.Collection[s]=state.Collection;
             }
             foreach (var n in nations)
                 for (int t = 0; t < Taxes; t++)
-                    writer.Write(n.Capital >= 0 ? states[n.Capital].Effective(n, t) : 0);
+                    result.Rates[rate++]=n.Capital >= 0 ? states[n.Capital].Effective(n, t) : 0;
 
             // Duty first, then poll and land in state order, then both income bands.
-            int assessments = 0, upper = 0;
             void Assess(int s, int tax, int prof, double due)
             {
                 if (!(due > 0)) return;
                 var state = states[s];
-                writer.Write(s); writer.Write(tax); writer.Write(prof); writer.Write(due);
-                writer.Write(state.Effective(state.Nation, tax) * due);
-                assessments++;
+                result.Assessments.Add((s,tax,prof,due,state.Effective(state.Nation,tax)*due));
             }
             for (int s = 0; s < ns; s++)
                 if (states[s].Nation?.On[Duty] == true) Assess(s, Duty, Cash, states[s].DutyBase);
@@ -159,30 +196,20 @@ namespace Ledger.Simulation
                 double mean = weight > 0 ? collected / weight : .60;
                 double amount = Math.Min(mean, n.Ramp[Income]) * (1 - n.Waste) * due;
                 double gross = n.DivHH + n.DivPool, share = gross > 0 ? n.DivHH / gross : 0;
-                writer.Write(i); writer.Write(due);
-                writer.Write(Math.Min(amount * (1 - share), Math.Max(0, n.Cash)));
-                long countAt = stream.Position;
-                int count = 0;
-                writer.Write(count);
+                double pool=Math.Min(amount*(1-share),Math.Max(0,n.Cash));
+                int start=result.Payments.Count;
                 if (share > 0)
                     foreach (int s in n.States)
                         for (int p = 0; p < np; p++)
                         {
                             double x = dividends[s * np + p];
                             if (!(x > 0)) continue;
-                            writer.Write(s); writer.Write(p); writer.Write(amount * share * x / n.DivHH);
-                            count++;
+                            result.Payments.Add((s,p,amount*share*x/n.DivHH));
                         }
-                stream.Position = countAt;
-                writer.Write(count);
-                stream.Position = stream.Length;
-                upper++;
+                result.Upper.Add((i,due,pool,start,result.Payments.Count-start));
             }
-            if (mint) foreach (var n in nations) writer.Write(MintingWeek(n.States.Count, n.Output));
-            return new JObject {
-                ["data"] = stream.ToArray(), ["assessments"] = assessments,
-                ["upper"] = upper, ["mint"] = mint
-            };
+            if(mint)for(int i=0;i<nn;i++)result.Mint[i]=MintingWeek(nations[i].States.Count,nations[i].Output);
+            return result;
         }
     }
 }

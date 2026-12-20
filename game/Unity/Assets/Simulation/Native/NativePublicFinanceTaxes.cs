@@ -53,38 +53,62 @@ namespace Ledger.Simulation
                 double workers=NativeLabour.Workers(w,s,co);
                 return Math.Max(0,workers-V(labour,"coOwnS",s)-V(labour,"crewPeas",s));
             }
-            public JObject TaxInputs()
+            TaxCollection.Result TaxInputs()
             {
-                using var stream=new MemoryStream();
-                using var writer=new BinaryWriter(stream);
-                void Put(params double[] values) { foreach(double value in values) writer.Write(value); }
                 int ng=tables["goods"].Count;
                 var svc=state["progress"]?["svc"];
                 var pop=On(state["pop"]?["on"])?state["pop"]:null;
+                var nations=new TaxCollection.Nation[nn];
+                var states=new TaxCollection.State[ns];
+                var adults=new double[ns*np];
+                var dividends=new double[ns*np];
+                var duty=new NativeWorld.NumericColumn(w,f["duty"]);
                 for(int n=0;n<nn;n++)
                 {
-                    Put(V(f,"capital",n),V(nat,"tariffLevel",n),V(f,"stamp",n*2+1),V(pol,"farmTaxMult",n,1),
-                        V(state["bureau"],"d",n),V(f,"band",3*n),V(f,"band",3*n+2),V(fl,"payoutBase",n),
-                        V(fl,"divHH",n),V(fl,"divPool",n),V(nat,"ownersCash",n),V(nat,"outputYear",n));
-                    for(int i=n*5;i<n*5+5;i++) Put(V(f,"on",i),V(f,"onWeek",i),V(f,"rate",i));
-                    for(int i=n*ng;i<(n+1)*ng;i++) Put(V(f,"duty",i));
+                    var row=nations[n]=new TaxCollection.Nation {
+                        Capital=(int)V(f,"capital",n),Tariff=V(nat,"tariffLevel",n)>0,Need=V(f,"stamp",n*2+1)>0?1:0,
+                        Farm=V(pol,"farmTaxMult",n,1),Waste=V(state["bureau"],"d",n),
+                        Lower=V(f,"band",3*n),Upper=V(f,"band",3*n+2),Payout=V(fl,"payoutBase",n),
+                        DivHH=V(fl,"divHH",n),DivPool=V(fl,"divPool",n),Cash=V(nat,"ownersCash",n),Output=V(nat,"outputYear",n)
+                    };
+                    for(int t=0;t<5;t++)
+                    {
+                        int i=n*5+t;
+                        row.SetTax(t,V(f,"on",i),V(f,"onWeek",i),V(f,"rate",i),week);
+                    }
+                    if(row.On[2])for(int i=n*ng;i<(n+1)*ng;i++)if(duty.At(i)>0)row.Need++;
                 }
+                var people=new NativeWorld.NumericColumn(w,pop!=null?pop["n"]:h["heads"]);
+                var div=new NativeWorld.NumericColumn(w,fl["divG"]);
+                var wf=D(f,"wf");
                 for(int s=0;s<ns;s++)
                 {
-                    double wage=V(labour,"wage",s*np+hands);
-                    D(f,"wf")[s]=wage;
-                    Put(Nation(s),V(f,"tariffState",s),V(svc,"collectCap",s),V(f,"capBonus",s),
-                        V(pol,"stateTaxMult",s,1),V(h,"adults",s,V(h,"pop",s)),wage,
-                        V(fl,"dutyBase",s),V(fl,"wageBase",s),Free(s),fm>=0?V(h,"employed",s*np+fm):0);
+                    int n=Nation(s);
+                    var owner=(uint)n<(uint)nn?nations[n]:null;
+                    owner?.States.Add(s);
+                    wf[s]=V(labour,"wage",s*np+hands);
+                    states[s]=new TaxCollection.State {
+                        Nation=owner,Border=V(f,"tariffState",s)!=0,Cap=V(svc,"collectCap",s),
+                        Bonus=V(f,"capBonus",s),Mult=V(pol,"stateTaxMult",s,1),
+                        Adults=V(h,"adults",s,V(h,"pop",s)),Wage=wf[s],DutyBase=V(fl,"dutyBase",s),
+                        WageBase=V(fl,"wageBase",s),Peasants=Free(s),Farmers=fm>=0?V(h,"employed",s*np+fm):0
+                    };
                     for(int g=s*np;g<(s+1)*np;g++)
-                        Put(pop!=null?V(pop,"n",3*g+1)+V(pop,"n",3*g+2):V(h,"heads",g),V(fl,"divG",g));
+                    {
+                        adults[g]=pop!=null?people.At(3*g+1)+people.At(3*g+2):people.At(g);
+                        dividends[g]=div.At(g);
+                    }
                 }
-                if(!(svc?["collectCap"] is JObject))
+                if(!(svc?["collectCap"] is JObject) && tables.Find("buildings","tax_offices") is JObject office)
+                {
+                    double jobs=(double?)office["jobsPerLevel"]??0;
+                    double per=!full && jobs>0?jobs:1;
                     foreach(var b in buildings)
                         if((string)b["type"]=="tax_offices" && !On(b["closed"]) && !On(b["mothballed"]))
-                            Put((int)b["state"],(double)b["capacity"],(double)b["run"]);
-                return new JObject {["data"]=stream.ToArray(),["week"]=week,
-                    ["np"]=np,["co"]=co,["fm"]=fm,["mint"]=On(state["fin"]?["on"]) && state["continent"]?["bullion"] is JObject};
+                            states[(int)b["state"]].Cap+=(double)b["capacity"]/per*(double)b["run"];
+                }
+                bool mint=On(state["fin"]?["on"]) && state["continent"]?["bullion"] is JObject;
+                return TaxCollection.Calculate(nations,states,adults,dividends,np,co,fm,full,mint);
             }
             void Book(int n,int t,double due,double paid)
             {
@@ -95,60 +119,61 @@ namespace Ledger.Simulation
             }
             public void Taxes()
             {
-                var result=TaxCollection.Run(TaxInputs(),tables);
-                using var input=Reader(result);
-                int Int()=>input.ReadInt32();
-                double Num()=>input.ReadDouble();
-                foreach(string key in new[]{"collect","effRate"})
-                {
-                    var col=D(f,key);
-                    for(int i=0;i<col.Length;i++) col[i]=Num();
-                }
+                var result=TaxInputs();
+                result.Collection.CopyTo(D(f,"collect"),0);
+                result.Rates.CopyTo(D(f,"effRate"),0);
                 if(h["taxG"] is JObject) Array.Clear(D(h,"taxG"),0,D(h,"taxG").Length);
                 var own=D(h,"ownTax",nn);
                 Array.Clear(own,0,nn);
-                for(int i=0;i<(int)result["assessments"];i++)
+                var taxState=D(fl,"taxState",ns);
+                var wasteState=D(fl,"wasteState",ns);
+                var owedState=D(fl,"owedState",ns);
+                var owners=new NativeWorld.NumericColumn(w,state["states"]["nation"]);
+                var starts=new NativeWorld.NumericColumn(w,f["onWeek"]);
+                var mult=new NativeWorld.NumericColumn(w,pol?["stateTaxMult"]);
+                var farm=new NativeWorld.NumericColumn(w,pol?["farmTaxMult"]);
+                var waste=new NativeWorld.NumericColumn(w,state["bureau"]?["d"]);
+                var totals=D(f,"baseTotal");var revenues=D(f,"revTotal");var weekly=D(fl,"taxWeek");
+                foreach(var (s,tax,p,due,amount) in result.Assessments)
                 {
-                    int s=Int(),n=Nation(s),tax=Int(),p=Int();
-                    double due=Num(),amount=Num();
+                    int n=(int)owners.At(s);
                     object basis=p>=0?(object)p:p==-1?"cash":p==-2?"adults":"wages";
                     double paid=NativeMoney.HhPayOut(w,s,4,n,amount,basis,tax);
-                    Book(n,tax,due,paid);
-                    double start=V(f,"onWeek",n*5+tax);
+                    int slot=n*6+tax;
+                    totals[slot]+=due;revenues[slot]+=paid;weekly[slot]+=paid;
+                    double start=starts.At(n*5+tax);
                     double ramp=start<0?1:Math.Min(1,.6+(1-.6)*(week-start)/52);
-                    double eff=Math.Min(V(f,"collect",s)*V(pol,"stateTaxMult",s,1),ramp);
-                    if(tax==1) eff*=V(pol,"farmTaxMult",n,1);
-                    double asked=eff*(1-V(state["bureau"],"d",n))*due;
-                    D(fl,"taxState",ns)[s]+=Math.Max(0,paid);
-                    D(fl,"wasteState",ns)[s]+=Math.Max(0,due-asked);
-                    D(fl,"owedState",ns)[s]+=Math.Max(0,asked-paid);
+                    double eff=Math.Min(result.Collection[s]*mult.At(s,1),ramp);
+                    if(tax==1) eff*=farm.At(n,1);
+                    double asked=eff*(1-waste.At(n))*due;
+                    taxState[s]+=Math.Max(0,paid);
+                    wasteState[s]+=Math.Max(0,due-asked);
+                    owedState[s]+=Math.Max(0,asked-paid);
                 }
-                for(int i=0;i<(int)result["upper"];i++)
+                foreach(var (n,due,pool,start,count) in result.Upper)
                 {
-                    int n=Int();
-                    double due=Num(),pool=Num(),paid=0;
-                    for(int j=Int();j>0;j--)
+                    double paid=0;
+                    for(int j=start;j<start+count;j++)
                     {
-                        int s=Int(),p=Int();
-                        paid+=NativeMoney.HhPayOut(w,s,4,n,Num(),p,4);
+                        var (s,p,value)=result.Payments[j];
+                        paid+=NativeMoney.HhPayOut(w,s,4,n,value,p,4);
                     }
                     if(pool>0) { NativeMoney.Pay(w,3,n,4,n,pool); paid+=pool; own[n]+=pool; }
                     Book(n,4,due,Math.Max(0,paid));
                 }
                 if(nat["tariffWeek"] is JObject)
                     for(int n=0;n<nn;n++) Book(n,5,V(nat,"tariffWeek",n),V(nat,"tariffWeek",n));
-                if((bool)result["mint"])
+                if(result.Mint!=null)
                 {
                     var mint=D(fl,"mintWeek",nn);
                     for(int n=0;n<nn;n++)
                     {
-                        double v=Num();
+                        double v=result.Mint[n];
                         if(v<=0) continue;
                         NativeCurrency.MintMoney(w,reasons,scratch,n,v,4,n);
                         mint[n]+=v;
                     }
                 }
-                if(input.BaseStream.Position!=input.BaseStream.Length) throw new InvalidDataException("Tax packet length");
             }
         }
     }
