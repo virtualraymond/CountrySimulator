@@ -8,11 +8,31 @@ namespace Ledger.Simulation
     // Learning the technology, distributing excess and licences stay monthly.
     public static class Innovation
     {
-        struct Nation
+        internal struct Nation
         {
             public double Fund, Uni, Lab, Patent, Principle, School, Pool, Cost, Progress;
             public double People, Literate;
             public int Project;
+            public double Rate,Premium,Adjustment,Earned;
+
+            internal void Set(double fund,double uni,double patent,double principle,double size,int project,
+                double pool,double cost,double progress)
+            {
+                Fund=.5+.5*fund;Uni=uni*Fund;Patent=patent;Principle=principle;
+                School=size<=0?0:Math.Max(1,Math.Min(5,size));
+                Project=project;Pool=pool;Cost=cost;Progress=progress;
+            }
+
+            internal void Facility(GameTables tables,int method,double staffed,double minimum)
+            {
+                staffed*=minimum>=1?1:.5+.5*Math.Max(0,minimum);
+                if(method==-2)Lab+=staffed*2;
+                else
+                {
+                    double bonus=method<0?1:(double?)tables["methods"][method]["innovation"]??1;
+                    Uni+=staffed*(bonus==0?1:bonus)*Fund;
+                }
+            }
         }
 
         public static bool Researchable(GameTables.Table techs, byte[] known, int n, int t)
@@ -45,16 +65,8 @@ namespace Ledger.Simulation
             for (int n = 0; n < count; n++)
             {
                 ref var a = ref countries[n];
-                a.Fund = .5 + .5 * reader.ReadDouble();
-                a.Uni = reader.ReadDouble() * a.Fund;
-                a.Patent = reader.ReadDouble();
-                a.Principle = reader.ReadDouble();
-                double size = reader.ReadDouble();
-                a.School = size <= 0 ? 0 : Math.Max(1, Math.Min(5, size));
-                a.Project = reader.ReadInt32();
-                a.Pool = reader.ReadDouble();
-                a.Cost = reader.ReadDouble();
-                a.Progress = reader.ReadDouble();
+                a.Set(reader.ReadDouble(),reader.ReadDouble(),reader.ReadDouble(),reader.ReadDouble(),
+                    reader.ReadDouble(),reader.ReadInt32(),reader.ReadDouble(),reader.ReadDouble(),reader.ReadDouble());
             }
             for (int s = 0; s < tables["states"].Count; s++)
             {
@@ -75,28 +87,35 @@ namespace Ledger.Simulation
                     if (fill < minimum) minimum = fill;
                 }
                 if (n < 0 || n >= count) continue;
-                staffed *= minimum >= 1 ? 1 : .5 + .5 * Math.Max(0, minimum);
-                if (method == -2) countries[n].Lab += staffed * 2;
-                else
-                {
-                    double bonus = method < 0 ? 1 : (double?)tables["methods"][method]["innovation"] ?? 1;
-                    countries[n].Uni += staffed * (bonus == 0 ? 1 : bonus) * countries[n].Fund;
-                }
+                countries[n].Facility(tables,method,staffed,minimum);
             }
-            using var stream = new MemoryStream(count * 72);
-            using var writer = new BinaryWriter(stream);
-            for (int n = 0; n < count; n++)
+            bool monthly=(bool?)packet["sourcesOnly"]==true;
+            Calculate(tables,known,countries,weeks,monthly);
+            using var stream=new MemoryStream(count*72);
+            using var writer=new BinaryWriter(stream);
+            foreach(var row in countries)
             {
-                ref var a = ref countries[n];
+                writer.Write(row.Rate);
+                writer.Write(50.0);writer.Write(row.Uni);writer.Write(row.Lab);
+                writer.Write(row.Premium);writer.Write(row.Adjustment);
+                if(monthly)continue;
+                writer.Write(row.Earned);writer.Write(row.Pool);writer.Write(row.Progress);
+            }
+            return new JObject { ["data"]=stream.ToArray() };
+        }
+
+        internal static void Calculate(GameTables tables,byte[] known,Nation[] countries,int weeks,bool monthly)
+        {
+            for(int n=0;n<countries.Length;n++)
+            {
+                ref var a=ref countries[n];
                 double raw = 50 + a.Uni + a.Lab;
                 double produced = raw * (a.Patent == 2 ? 1.10 : 1);
                 double literacy = a.People > 0 ? 100 * a.Literate / a.People : 0;
                 double cap = InnovationCap(literacy) + a.Principle * a.School;
                 double rate = Math.Min(produced, cap);
-                writer.Write(rate);
-                writer.Write(50.0); writer.Write(a.Uni); writer.Write(a.Lab);
-                writer.Write(produced - raw); writer.Write(rate - produced);
-                if ((bool?)packet["sourcesOnly"] == true) continue;
+                a.Rate=rate;a.Premium=produced-raw;a.Adjustment=rate-produced;
+                if(monthly)continue;
                 double earned = rate * weeks;
                 a.Pool += earned;
                 if (Researchable(tables["techs"], known, n, a.Project))
@@ -105,9 +124,8 @@ namespace Ledger.Simulation
                     a.Progress += used;
                     a.Pool -= used;
                 }
-                writer.Write(earned); writer.Write(a.Pool); writer.Write(a.Progress);
+                a.Earned=earned;
             }
-            return new JObject { ["data"] = stream.ToArray() };
         }
     }
 }

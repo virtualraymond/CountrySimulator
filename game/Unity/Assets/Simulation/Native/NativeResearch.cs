@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 
@@ -58,13 +57,6 @@ namespace Ledger.Simulation
             Buffer.BlockCopy(values, 0, bytes, 0, bytes.Length);
             return bytes;
         }
-        void Apply(JObject result, string key)
-        {
-            if (Scalar.Text(result[key]) == null) return;
-            var bytes = (byte[])result[key];
-            if (bytes.Length != Buffer.ByteLength(D(key))) throw new InvalidDataException(key);
-            Buffer.BlockCopy(bytes, 0, D(key), 0, bytes.Length);
-        }
         int Method(string id)
         {
             if (id == null || !tables.Has("methods")) return -1;
@@ -87,41 +79,49 @@ namespace Ledger.Simulation
         }
         void Sources(bool monthly)
         {
-            using var stream = new MemoryStream();
-            using var write = new BinaryWriter(stream);
-            for (int n = 0; n < nn; n++)
+            var countries=new Innovation.Nation[nn];
+            int weeks=Math.Min(date.WeekOfMonth+1,Math.Max(0,Week-(Scalar.OptionalInteger(r["statWeek"])??-1)));
+            var funds=D("fund");var extras=D("extraUni");var pool=D("pool");
+            var costs=D("cost");var progress=D("prog");var lit=D("lit");
+            for(int n=0;n<nn;n++)
             {
-                int t = queue[n*4], i = n*nt+t;
-                write.Write(D("fund")[n]); write.Write(D("extraUni")[n]); write.Write(Value("nations","patents",n,1));
-                write.Write(advanced[n] == 3 ? 5d : 0d); write.Write(Value("schools","size",n));
-                write.Write(t); write.Write(D("pool")[n]); write.Write(t >= 0 ? D("cost")[i] : 0); write.Write(t >= 0 ? D("prog")[i] : 0);
+                int tech=queue[n*4],i=n*nt+tech;
+                countries[n].Set(funds[n],extras[n],Value("nations","patents",n,1),advanced[n]==3?5:0,
+                    Value("schools","size",n),tech,pool[n],tech>=0?costs[i]:0,tech>=0?progress[i]:0);
             }
-            for (int s = 0; s < ns; s++)
+            var population=new NativeWorld.NumericColumn(w,state["households"]?["pop"]);
+            for(int s=0;s<ns;s++)
             {
-                write.Write(owners[s]); write.Write(Value("households","pop",s)); write.Write(D("lit")[s]);
+                int n=owners[s];
+                if((uint)n>=(uint)nn)continue;
+                double people=population.At(s)*1000;
+                countries[n].Literate+=people*lit[s];
+                countries[n].People+=people;
             }
-            foreach (var bd in state["buildings"])
+            foreach(var bd in state["buildings"])
             {
-                string type = Scalar.Text(bd["type"]);
-                if ((type != "university" && type != "research_laboratory") || tables.Find("buildings",type) == null) continue;
-                write.Write(owners[Scalar.Integer(bd["state"])]); write.Write(type == "university" ? Method(Scalar.Text(bd["method"])) : -2);
-                write.Write(Scalar.Real(bd["capacity"])); write.Write(Scalar.OptionalReal(bd["staffFill"]) ?? 1);
-                var fills = Fill(bd["inFill"]).Concat(Fill(bd["runFill"])).ToArray();
-                write.Write(fills.Length);
-                foreach (double value in fills) write.Write(value);
+                string type=Scalar.Text(bd["type"]);
+                if((type!="university" && type!="research_laboratory") || tables.Find("buildings",type)==null)continue;
+                int n=owners[Scalar.Integer(bd["state"])];
+                if((uint)n>=(uint)nn)continue;
+                double minimum=1;
+                foreach(double fill in Fill(bd["inFill"]))if(fill<minimum)minimum=fill;
+                foreach(double fill in Fill(bd["runFill"]))if(fill<minimum)minimum=fill;
+                countries[n].Facility(tables,type=="university"?Method(Scalar.Text(bd["method"])):-2,
+                    Scalar.Real(bd["capacity"])*(Scalar.OptionalReal(bd["staffFill"])??1),minimum);
             }
-            var packet = new JObject { ["data"]=stream.ToArray(), ["tech"]=Encode(known),
-                ["week"]=Week, ["statWeek"]=Scalar.OptionalInteger(r["statWeek"]) ?? -1, ["weekOfMonth"]=date.WeekOfMonth, ["sourcesOnly"]=monthly };
-            using var read = new BinaryReader(new MemoryStream((byte[])Innovation.Run(packet,tables)["data"]));
-            if (!monthly) ResetPoints();
-            for (int n = 0; n < nn; n++)
+            Innovation.Calculate(tables,known,countries,weeks,monthly);
+            if(!monthly)ResetPoints();
+            var rates=D("rate");var src=D("src");var added=monthly?null:D("added");
+            for(int n=0;n<nn;n++)
             {
-                D("rate")[n] = read.ReadDouble();
-                for (int j = 0; j < 5; j++) D("src")[n*5+j] = read.ReadDouble();
-                if (monthly) continue;
-                D("added")[n] = read.ReadDouble(); D("pool")[n] = read.ReadDouble();
-                double progress = read.ReadDouble();
-                if (queue[n*4] >= 0) D("prog")[n*nt+queue[n*4]] = progress;
+                ref var a=ref countries[n];
+                int j=n*5;
+                rates[n]=a.Rate;
+                src[j]=50;src[j+1]=a.Uni;src[j+2]=a.Lab;src[j+3]=a.Premium;src[j+4]=a.Adjustment;
+                if(monthly)continue;
+                added[n]=a.Earned;pool[n]=a.Pool;
+                if(a.Project>=0)progress[n*nt+a.Project]=a.Progress;
             }
         }
         void ResetPoints()
@@ -131,33 +131,29 @@ namespace Ledger.Simulation
         }
         void ExperienceAndSources()
         {
-            var packet = new JObject { ["states"]=ns, ["nations"]=nn, ["owners"]=new JArray(owners),
-                ["exp"]=Encode(D("exp")), ["tech"]=Encode(known), ["principles"]=new JArray(principles) };
-            if (state["fin"] is JObject && state["banks"]?["loans"] is JObject loans) packet["loans"]=Encode(w.Column(loans));
-            if (state["pop"] is JObject pop && Scalar.OptionalFlag(pop["on"]) == true)
+            var rules=Experience.For(tables);
+            if(state["pop"] is JObject pop && Scalar.OptionalFlag(pop["on"])==true)
             {
-                var h = state["households"];
-                var heads = w.Column(h["heads"]);
-                packet["lit"]=Encode(D("lit")); packet["heads"]=Encode(heads);
-                packet["stride"]=w.Column(h["cash"]).Length/ns;
-                if (pop["lit"] is JObject lit && w.Column(lit).Length == heads.Length) packet["groupLit"]=Encode(w.Column(lit));
-                else if (h["lit0"] is JObject lit0) packet["lit0"]=Encode(w.Column(lit0));
+                var h=state["households"];
+                var heads=w.Column<double>(h["heads"]);
+                var group=pop["lit"] is JObject lit && w.Column(lit).Length==heads.Length?w.Column<double>(lit):null;
+                var initial=group==null && h["lit0"] is JObject lit0?w.Column<double>(lit0):null;
+                rules.Literacy(ns,w.Column(h["cash"]).Length/ns,D("lit"),heads,group,initial);
             }
-            using var stream = new MemoryStream();
-            using var write = new BinaryWriter(stream);
-            foreach (var bd in state["buildings"])
+            var plants=new List<Experience.Plant>(((JArray)state["buildings"]).Count);
+            foreach(var bd in state["buildings"])
             {
-                int type = tables["buildings"].IndexOf(Scalar.Text(bd["type"]));
-                if (type < 0) continue;
-                string method = Scalar.Text(bd["method"]);
-                write.Write(Scalar.Integer(bd["state"])); write.Write(type); write.Write(Method(method));
-                write.Write(Scalar.Real(bd["capacity"])); write.Write(method?.Contains("steam") == true);
+                int type=tables["buildings"].IndexOf(Scalar.Text(bd["type"]));
+                if(type<0)continue;
+                string method=Scalar.Text(bd["method"]);
+                plants.Add(new Experience.Plant { State=Scalar.Integer(bd["state"]),Type=type,Method=Method(method),
+                    Size=Scalar.Real(bd["capacity"]),Powered=method?.Contains("steam")==true });
             }
-            packet["buildings"]=stream.ToArray();
-            var result = Experience.Run(packet,tables);
-            Apply(result,"lit"); Sources(true); Apply(result,"exp");
+            var loans=state["fin"] is JObject && state["banks"]?["loans"] is JObject marker?w.Column<double>(marker):null;
+            Sources(true);
+            rules.Update(ns,nn,owners,known,loans,principles,plants,D("exp"));
         }
-        void Costs()
+        void ReviewCosts(int credit)
         {
             var trade = new double[nn*(nn-1)/2];
             if (state["trade"] is JObject tr && tr["book"] is JObject book)
@@ -167,21 +163,27 @@ namespace Ledger.Simulation
                 for (int n=0; n<nn; n++) for (int m=0; m<n; m++) for (int g=0; g<ng; g++)
                     trade[n*(n-1)/2+m] += year[(n*nn+m)*ng+g] + year[(m*nn+n)*ng+g];
             }
-            var policy = new JArray();
-            for (int n=0; n<nn; n++) policy.Add(new JArray(Value("nations","patents",n,1),Value("politics","law",n*21+10,-1),
-                Value("schools","size",n), advanced[n]>0 ? .05 : 0, advanced[n]>=2 ? -.05 : 0, D("src")[n*5+4]));
-            var packet = new JObject { ["week"]=Week, ["trade"]=Encode(trade), ["known"]=Encode(known), ["exp"]=Encode(D("exp")),
-                ["first"]=Encode(w.Column(r["first"])), ["firstWeek"]=Encode(w.Column(r["firstWeek"])), ["policy"]=policy,
-                ["owners"]=Encode(owners), ["pop"]=Encode(w.Column(state["households"]["pop"])), ["lit"]=Encode(D("lit")) };
-            if (state["diplo"] is JObject d && d["pact"] is JObject pact)
+            var policy=new ResearchCosts.Policy[nn];
+            var src=D("src");
+            for(int n=0;n<nn;n++)policy[n]=new ResearchCosts.Policy(
+                Convert.ToInt32(Value("nations","patents",n,1)),Convert.ToInt32(Value("politics","law",n*21+10,-1)),
+                Value("schools","size",n),advanced[n]>0?.05:0,advanced[n]>=2?-.05:0,src[n*5+4]);
+            byte[] codes=null;
+            if(state["diplo"] is JObject d && d["pact"] is JObject pact)
             {
                 var source=w.Column(pact);
-                var codes=new byte[source.Length];
+                codes=new byte[source.Length];
                 for(int i=0;i<codes.Length;i++)codes[i]=unchecked((byte)NativeWorld.IntegerAt(source,i));
-                packet["pact"]=Encode(codes);
             }
-            var result = ResearchCosts.Run(packet,tables);
-            Apply(result,"cost"); Apply(result,"spread");
+            var calculator=ResearchCosts.For(tables);
+            var links=calculator.Links(trade,codes);
+            var literacy=calculator.Literacy(w.Column<double>(state["households"]["pop"]),D("lit"),owners);
+            // Spending can change discoveries, but never trade links or literacy.
+            void Reprice()=>calculator.Calculate(Week,links,D("exp"),w.Column<short>(r["first"]),
+                w.Column<int>(r["firstWeek"]),known,literacy,policy,D("cost"),D("spread"));
+            Reprice();
+            Spend(credit);
+            Reprice();
         }
 
         string Nation(int n) => Scalar.Text(tables["nations"][n]["id"]);
@@ -226,43 +228,41 @@ namespace Ledger.Simulation
         }
         void Spend(int credit)
         {
-            var packet = new JObject { ["credit"]=credit, ["width"]=4, ["known"]=Encode(known) };
-            foreach (var key in new[]{"auto","queue","cost","prog","pool","rate","added","paid"}) packet[key]=Encode(w.Column(r[key]));
-            var result = ResearchPoints.Spend(packet,tables);
-            using var read = new BinaryReader(new MemoryStream((byte[])result["edits"]));
-            var idle = w.Column<byte>(r["idle"]);
-            for (int n=0; n<nn; n++)
+            var idle=w.Column<byte>(r["idle"]);
+            var added=D("added");var pool=D("pool");var progress=D("prog");var cost=D("cost");
+            ResearchPoints.Spend(tables["techs"],4,credit,known,w.Column<byte>(r["auto"]),queue,
+                cost,progress,pool,D("rate"),added,D("paid"),(n,op,t,value)=>
             {
-                int head = n*4;
-                D("added")[n] = read.ReadDouble(); D("pool")[n] = 0;
-                while (true)
+                if(op==ResearchPoints.Edit.Added){added[n]=value;pool[n]=0;return;}
+                if(op==ResearchPoints.Edit.Idle || op==ResearchPoints.Edit.Pool)
                 {
-                    byte op = read.ReadByte();
-                    if (op == 5 || op == 6)
+                    pool[n]=value;
+                    if(op==ResearchPoints.Edit.Idle && idle[n]==0)
                     {
-                        D("pool")[n] = read.ReadDouble();
-                        if (op == 5 && idle[n] == 0) { idle[n]=1; Alert(new { kind="research-idle",nation=Nation(n) }); }
-                        break;
+                        idle[n]=1;
+                        Alert(new {kind="research-idle",nation=Nation(n)});
                     }
-                    if (op == 0) queue[head]=(short)read.ReadInt32();
-                    else idle[n]=0;
-                    int t = queue[head], i = n*nt+t;
-                    if (op == 4) { D("prog")[i]=read.ReadDouble(); break; }
-                    if (op == 0) { Reason(n,t,"pick",D("cost")[i]); continue; }
-                    if (op == 3)
-                    {
-                        D("prog")[i]=0; D("paid")[n]=read.ReadDouble();
-                        Learn(n,t,"research");
-                        var factors = new[] { new { factor="experience", value=.35*D("exp")[i] },
-                            new { factor="spread", value=D("spread")[i] }, new { factor="ahead of time", value=Ahead(n,t) } };
-                        Reason(n,t,"learn",D("cost")[i],JArray.FromObject(factors.OrderByDescending(f=>f.value)));
-                    }
-                    else if (op == 1 || op == 2)
-                        Reason(n,t,"drop",null,new JArray(JObject.FromObject(new { factor=op==1?"known":"needs",value=1 })));
-                    else throw new InvalidDataException("Research spending edit");
-                    Array.Copy(queue,head+1,queue,head,3); queue[head+3]=-1;
+                    return;
                 }
-            }
+                int i=n*nt+t;
+                if(op==ResearchPoints.Edit.Pick)
+                {
+                    queue[n*4]=(short)t;
+                    Reason(n,t,"pick",cost[i]);
+                    return;
+                }
+                idle[n]=0;
+                if(op==ResearchPoints.Edit.Progress){progress[i]=value;return;}
+                if(op==ResearchPoints.Edit.Learn)
+                {
+                    Learn(n,t,"research");
+                    var factors = new[] { new { factor="experience", value=.35*D("exp")[i] },
+                        new { factor="spread", value=D("spread")[i] }, new { factor="ahead of time", value=Ahead(n,t) } };
+                    Reason(n,t,"learn",cost[i],JArray.FromObject(factors.OrderByDescending(f=>f.value)));
+                }
+                else Reason(n,t,"drop",null,new JArray(new JObject {
+                    ["factor"]=op==ResearchPoints.Edit.DropKnown?"known":"needs",["value"]=1 }));
+            });
         }
 
         void SettleLicences()
@@ -330,9 +330,7 @@ namespace Ledger.Simulation
             ResetPoints();
             SettleLicences();
             ExperienceAndSources();
-            Costs();
-            Spend(credit);
-            Costs();
+            ReviewCosts(credit);
             if (!tables.Has("methods")) return;
             for (int n=0; n<nn; n++)
             {

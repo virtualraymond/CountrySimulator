@@ -16,7 +16,7 @@ namespace Ledger.Simulation
 
         // The response is a stream of edits, not a final queue. Learning must
         // update first-discovery records and emit alerts before the queue shifts.
-        enum Edit : byte { Pick, DropKnown, DropNeeds, Learn, Progress, Idle, Pool }
+        internal enum Edit : byte { Pick, DropKnown, DropNeeds, Learn, Progress, Idle, Pool, Added }
 
         static T[] Read<T>(JObject packet, string name, int size) where T : struct
         {
@@ -41,11 +41,25 @@ namespace Ledger.Simulation
             var paid = Read<double>(packet, "paid", 8);
             using var stream = new MemoryStream();
             using var edits = new BinaryWriter(stream);
+            Spend(techs,width,weeks,known,auto,queue,cost,progress,pool,rate,added,paid,(n,op,t,value)=>
+            {
+                if(op!=Edit.Added)edits.Write((byte)op);
+                if(op==Edit.Pick)edits.Write(t);
+                else if(op!=Edit.DropKnown && op!=Edit.DropNeeds)edits.Write(value);
+            });
+            return new JObject { ["edits"]=stream.ToArray() };
+        }
+
+        internal static void Spend(GameTables.Table techs,int width,int weeks,byte[] known,byte[] auto,
+            short[] queue,double[] cost,double[] progress,double[] pool,double[] rate,double[] added,
+            double[] paid,Action<int,Edit,int,double> apply)
+        {
+            int count=techs.Count;
             for (int n = 0; n < rate.Length; n++)
             {
                 double earned = rate[n] * weeks;
                 double available = pool[n] + earned;
-                edits.Write(added[n] + earned);
+                apply(n,Edit.Added,-1,added[n]+earned);
                 int offset = n * count, head = n * width;
                 bool finished = false;
                 for (int guard = 0; guard <= 4 * count + 8; guard++)
@@ -65,14 +79,12 @@ namespace Ledger.Simulation
                         }
                         if (t >= 0)
                         {
-                            edits.Write((byte)Edit.Pick);
-                            edits.Write(t);
+                            apply(n,Edit.Pick,t,0);
                         }
                     }
                     if (t < 0)
                     {
-                        edits.Write((byte)Edit.Idle);
-                        edits.Write(available);
+                        apply(n,Edit.Idle,t,available);
                         finished = true;
                         break;
                     }
@@ -80,15 +92,14 @@ namespace Ledger.Simulation
                     int i = offset + t;
                     if (!Innovation.Researchable(techs, known, n, t))
                     {
-                        edits.Write((byte)(known[i] == 1 ? Edit.DropKnown : Edit.DropNeeds));
+                        apply(n,known[i]==1?Edit.DropKnown:Edit.DropNeeds,t,0);
                     }
                     else
                     {
                         double need = cost[i] - progress[i];
                         if (available < need)
                         {
-                            edits.Write((byte)Edit.Progress);
-                            edits.Write(progress[i] + available);
+                            apply(n,Edit.Progress,t,progress[i] + available);
                             finished = true;
                             break;
                         }
@@ -97,19 +108,16 @@ namespace Ledger.Simulation
                         paid[n] += cost[i];
                         progress[i] = 0;
                         known[i] = 1;
-                        edits.Write((byte)Edit.Learn);
-                        edits.Write(paid[n]);
+                        apply(n,Edit.Learn,t,paid[n]);
                     }
                     Array.Copy(queue, head + 1, queue, head, width - 1);
                     queue[head + width - 1] = -1;
                 }
                 if (!finished)
                 {
-                    edits.Write((byte)Edit.Pool);
-                    edits.Write(available);
+                    apply(n,Edit.Pool,-1,available);
                 }
             }
-            return new JObject { ["edits"] = stream.ToArray() };
         }
     }
 }

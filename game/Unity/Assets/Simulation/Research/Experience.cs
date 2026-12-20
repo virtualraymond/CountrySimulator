@@ -118,6 +118,12 @@ namespace Ledger.Simulation
             var heads = Read(packet, "heads");
             var group = Read(packet, "groupLit");
             var initial = Read(packet, "lit0");
+            Literacy(states,stride,lit,heads,group,initial);
+            result["lit"]=Encode(lit);
+        }
+
+        internal void Literacy(int states,int stride,double[] lit,double[] heads,double[] group,double[] initial)
+        {
             for (int s = 0; s < states; s++)
             {
                 double total = 0, readers = 0;
@@ -130,7 +136,6 @@ namespace Ledger.Simulation
                 }
                 if (total > 0) lit[s] = readers / total;
             }
-            result["lit"] = Encode(lit);
         }
 
         double[] Update(JObject packet, int states)
@@ -141,11 +146,36 @@ namespace Ledger.Simulation
             var owners = packet["owners"].ToObject<int[]>();
             var known = (byte[])packet["tech"];
             var loans = Read(packet, "loans");
+            var policies=new JObject[nations];
+            for(int n=0;n<nations;n++)policies[n]=packet["principles"][n] as JObject;
+            var buildings=new List<Plant>();
+            using var stream=new MemoryStream((byte[])packet["buildings"],false);
+            using var rows=new BinaryReader(stream);
+            while(stream.Position<stream.Length)
+                buildings.Add(new Plant { State=rows.ReadInt32(),Type=rows.ReadInt32(),Method=rows.ReadInt32(),
+                    Size=rows.ReadDouble(),Powered=rows.ReadBoolean() });
+            return Update(states,nations,owners,known,loans,policies,buildings,values);
+        }
+
+        internal struct Plant
+        {
+            internal int State,Type,Method;
+            internal double Size;
+            internal bool Powered;
+        }
+
+        internal static Experience For(GameTables tables)=>Cache.GetValue(tables,t=>new Experience(t));
+
+        internal double[] Update(int states,int nations,int[] owners,byte[] known,double[] loans,JObject[] policies,
+            List<Plant> buildings,double[] values)
+        {
+            int count=sources.Length;
+            if(count==0)return values;
             var best = new int[nations * width];
             var order = new double[width];
             for (int n = 0; n < nations; n++)
             {
-                var principles = packet["principles"][n] as JObject;
+                var principles=policies[n];
                 for (int t = 0; t < width; t++)
                 {
                     best[n * width + t] = -1;
@@ -164,13 +194,11 @@ namespace Ledger.Simulation
             var largest = new double[states * width];
             var largestSteam = new double[states];
             var hasLab = new bool[states];
-            using var stream = new MemoryStream((byte[])packet["buildings"], false);
-            using var rows = new BinaryReader(stream);
-            while (stream.Position < stream.Length)
+            foreach(var building in buildings)
             {
-                int s = rows.ReadInt32(), type = rows.ReadInt32(), method = rows.ReadInt32();
-                double size = rows.ReadDouble();
-                bool powered = rows.ReadBoolean();
+                int s=building.State,type=building.Type,method=building.Method;
+                double size=building.Size;
+                bool powered=building.Powered;
                 int n = owners[s];
                 if (n < 0 || n >= nations) continue;
                 if (type == lab && size > 0) hasLab[s] = true;

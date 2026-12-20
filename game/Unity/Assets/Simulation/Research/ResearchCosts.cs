@@ -70,6 +70,11 @@ namespace Ledger.Simulation
             var pop = Read<double>(packet, "pop", 8);
             var lit = Read<double>(packet, "lit", 8);
             var owners = Read<int>(packet, "owners", 4);
+            return Literacy(pop,lit,owners);
+        }
+
+        internal double[] Literacy(double[] pop,double[] lit,int[] owners)
+        {
             var readers = new double[nations];
             var people = new double[nations];
             for (int s = 0; s < owners.Length; s++)
@@ -96,26 +101,67 @@ namespace Ledger.Simulation
             var literacy = Literacy(packet);
             var costs = new double[nations * count];
             var spread = new double[costs.Length];
+            var policies=new Policy[nations];
+            for(int n=0;n<nations;n++)
+            {
+                var row=packet["policy"][n];
+                policies[n]=new Policy((int)row[0],(int)row[1],(double)row[2],(double)row[3],(double)row[4],(double)row[5]);
+            }
+            Calculate(week,Links(trade,pact),exp,first,firstWeek,know,literacy,policies,costs,spread);
+            var result = new JObject { ["cost"] = Encode(costs), ["spread"] = Encode(spread) };
+            if (packet["litPct"] == null) result["litPct"] = Encode(literacy);
+            return result;
+        }
+
+        internal readonly struct Policy
+        {
+            internal readonly int Patent,Law;
+            internal readonly double Size,School,Ahead,Excess;
+            internal Policy(int patent,int law,double size,double school,double ahead,double excess)
+            { Patent=patent;Law=law;Size=size;School=school;Ahead=ahead;Excess=excess; }
+        }
+
+        internal static ResearchCosts For(GameTables tables)=>Cache.GetValue(tables,t=>new ResearchCosts(t));
+
+        internal double[] Links(double[] trade,byte[] pact)
+        {
+            var links=new double[nations*nations];
+            for(int n=0;n<nations;n++)for(int m=0;m<nations;m++)
+            {
+                if(n==m)continue;
+                int high=Math.Max(n,m),low=Math.Min(n,m),pair=n*nations+m;
+                double value=trade[high*(high-1)/2+low];
+                int treaty=pact!=null && pair<pact.Length?pact[pair]:0;
+                links[pair]=(neighbour[pair]?.06:0)+.01*value/100000+.04*treaty;
+            }
+            return links;
+        }
+
+        internal void Calculate(int week,double[] links,double[] exp,short[] first,int[] firstWeek,
+            byte[] know,double[] literacy,Policy[] policies,double[] costs,double[] spread)
+        {
+            Array.Clear(costs,0,costs.Length);
+            Array.Clear(spread,0,spread.Length);
             var known = new List<int>[count];
             var patents = new int[nations];
             for (int n = 0; n < nations; n++)
             {
-                patents[n] = (int)packet["policy"][n][0];
+                patents[n] = policies[n].Patent;
                 for (int t = 0; t < count; t++)
                     if (know[n * count + t] == 1) (known[t] ??= new List<int>()).Add(n);
             }
 
             for (int n = 0; n < nations; n++)
             {
-                var policy = packet["policy"][n];
-                int law = (int)policy[1];
+                var policy=policies[n];
+                int law = policy.Law;
                 double press = 1 + (law >= 0 && law < Press.Length ? Press[law] : 0);
-                double size = (double)policy[2];
+                double size = policy.Size;
                 double schools = size <= 0 ? 0 : Math.Max(1, Math.Min(5, size));
-                double excess = Math.Max(0, -(double)policy[5]);
-                double mult = press * (1 + (double)policy[3] * schools)
+                double excess = Math.Max(0, -policy.Excess);
+                double mult = press * (1 + policy.School * schools)
                     * (1 + .2 * excess / (25 + 75 * literacy[n] / 100));
-                double aheadFactor = 1 + Math.Max(-1, (double)policy[4] * schools);
+                double aheadFactor = 1 + Math.Max(-1, policy.Ahead * schools);
                 double absorb = Math.Min(1, literacy[n] / 60);
 
                 // All technologies in an era and branch share the same skipped
@@ -135,10 +181,7 @@ namespace Ledger.Simulation
                     if (known[t] != null)
                         foreach (int m in known[t])
                         {
-                            int high = Math.Max(n, m), low = Math.Min(n, m), pair = n * nations + m;
-                            double value = trade[high * (high - 1) / 2 + low];
-                            int treaty = pact != null && pair < pact.Length ? pact[pair] : 0;
-                            raw += (neighbour[pair] ? .06 : 0) + .01 * value / 100000 + .04 * treaty;
+                            raw+=links[n*nations+m];
                         }
                     double patent = patents[n] == 0 ? 1.5 : 1;
                     int owner = first[t];
@@ -148,9 +191,6 @@ namespace Ledger.Simulation
                     costs[i] = basis[t] * ahead * (1 - Math.Min(.70, .35 * exp[i] + spread[i]));
                 }
             }
-            var result = new JObject { ["cost"] = Encode(costs), ["spread"] = Encode(spread) };
-            if (packet["litPct"] == null) result["litPct"] = Encode(literacy);
-            return result;
         }
 
         public static JObject Run(JObject packet, GameTables tables) =>
