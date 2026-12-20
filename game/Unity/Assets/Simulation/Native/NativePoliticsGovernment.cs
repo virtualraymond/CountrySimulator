@@ -179,16 +179,24 @@ namespace Ledger.Simulation
                         else result.Add(NativeWorld.NumberAt(source,i));
                     return result;
                 }
+                int? tier=null;
+                if(direct && p["taxPressure"] is JObject && w.State["fiscal"] is JObject fiscal &&
+                    fiscal["on"] is JObject active && w.Column(active) is byte[] enabled)
+                {
+                    double[] Rates(string k)=>fiscal[k] is JObject marker?w.Column<double>(marker):null;
+                    tier=GovernmentRefresh.FiscalTier(n,Scalar.Integer(w.State["dims"]["nGoods"]),
+                        enabled,Rates("rate"),Rates("band"),Rates("duty"));
+                }
                 var nation=new JObject{["n"]=n,["mask"]=cabinet[n],["head"]=w.Column<sbyte>(p["headGroup"])[n],
                     ["ruling"]=w.Column<sbyte>(p["ruling"])[n],["appoint"]=!(p["rulers"][n] is JObject),
                     ["franchise"]=w.Column<byte>(p["law"])[n*21+13],["kind"]=w.Column<byte>(p["governance"])[n],
                     ["clout"]=direct?null:Slice("clout"),["party"]=direct?null:Slice("party"),["votes"]=direct?null:Slice("votes"),["groups"]=groups,
                     ["confidence"]=w.Column<double>(p["confidence"])[n],["relief"]=w.Column<double>(p["confidenceRelief"])[n],
                     ["end"]=w.Column<int>(p["reliefEnd"])[n],["until"]=w.Column<int>(p["impositionUntil"])[n],
-                    ["tax"]=p["taxPressure"] is JObject?FiscalInputs(w,n):null};
+                    ["tax"]=!tier.HasValue && p["taxPressure"] is JObject?FiscalInputs(w,n):null};
                 if(!cached)nation.AddAnnotation(positions);
                 if(direct)nation.AddAnnotation(new GovernmentRefresh.CachedGroups(cached?(JArray)p["ideology"][n]:positions.Annotation<GovernmentRefresh.Positions>()!=null?positions:null,
-                    n,w.Column<double>(p["clout"]),w.Column<double>(p["votes"]),w.Column<sbyte>(p["party"])));
+                    n,w.Column<double>(p["clout"]),w.Column<double>(p["votes"]),w.Column<sbyte>(p["party"])){TaxTier=tier});
                 nations.Add(nation);
             }
             return packet;

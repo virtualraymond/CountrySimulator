@@ -24,14 +24,30 @@ namespace Ledger.Simulation
         public static int Pressure(JObject tax, JObject packet)
         {
             if (tax == null) return 2;
-            double level = Math.Max((double)tax["head"] / (double)packet["headMax"], (double)tax["land"]);
-            int i = 0;
-            foreach (double band in tax["income"].Values<double>())
-                level = Math.Max(level, band / (double)packet["bandMax"][i++]);
-            int tier = Math.Max(Tier(level,.475,.625,.775,.925), Tier((double)tax["profit"],.0375,.075,.125,.175));
+            return Pressure((double)tax["head"],(double)tax["land"],(double)tax["profit"],
+                tax["income"].Values<double>().ToArray(),tax["duty"].Values<double>().ToArray(),
+                (double)packet["headMax"],packet["bandMax"].Values<double>().ToArray());
+        }
+
+        static readonly double[] BandLimits={.05,.10,.20};
+        internal static int FiscalTier(int n,int goods,byte[] on,double[] rates,double[] bands,double[] duties)
+        {
+            int start=5*n;
+            double Rate(int k)=>on[start+k]!=0?rates[start+k]:0;
+            var income=on[start+4]==0?default:bands.AsSpan(n*3,3);
+            var duty=on[start+2]==0?default:duties.AsSpan(n*goods,goods);
+            return Pressure(Rate(0),Rate(1),Rate(3),income,duty,1.5,BandLimits);
+        }
+
+        static int Pressure(double head,double land,double profit,
+            ReadOnlySpan<double> income,ReadOnlySpan<double> duty,double headMax,ReadOnlySpan<double> bandMax)
+        {
+            double level=Math.Max(head/headMax,land);
+            for(int i=0;i<income.Length;i++)level=Math.Max(level,income[i]/bandMax[i]);
+            int tier=Math.Max(Tier(level,.475,.625,.775,.925),Tier(profit,.0375,.075,.125,.175));
             double sum = 0;
             int count = 0;
-            foreach (double rate in tax["duty"].Values<double>())
+            foreach (double rate in duty)
                 if (rate > 0) { sum += rate; count++; }
             return count == 0 ? tier : Math.Max(tier, Tier(sum / count,.175,.225,.275,.325));
         }
@@ -105,6 +121,7 @@ namespace Ledger.Simulation
         internal sealed class CachedGroups
         {
             internal readonly JArray Positions;
+            internal int? TaxTier;
             internal readonly double[] Clout=new double[8],Votes=new double[8];
             internal readonly int[] Party=new int[8];
             internal CachedGroups(JArray positions,int n,double[] clout,double[] votes,sbyte[] party)
@@ -198,7 +215,7 @@ namespace Ledger.Simulation
                         foreach (int g in card[1].Values<int>()) rebels |= 1 << g;
                 bool appoint = (bool)nation["appoint"];
                 if (appoint && head < 0) head = (int)nation["ruling"];
-                int tax = Pressure(nation["tax"] as JObject, packet);
+                int tax=nation.Annotation<CachedGroups>()?.TaxTier??Pressure(nation["tax"] as JObject,packet);
                 double relief = (double)nation["relief"] * Math.Max(0, (double)nation["end"] - week) / 1040;
                 double bonus = 10 * Math.Max(0, (double)nation["until"] - week) / 260;
                 rows.Add(new JObject {

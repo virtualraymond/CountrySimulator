@@ -87,7 +87,8 @@ namespace Ledger.Simulation
         {
             int n = w.Column<int>(w.State["states"]["nation"])[s];
             double rate = Reform(w,n) switch {0 => .25, 1 => .15, _ => 0};
-            double e = Values(w,w.State["labour"]["emancWeek"])?[n] ?? -1;
+            var marker=w.State["labour"]["emancWeek"];
+            double e=marker is JObject ? NativeWorld.NumberAt(w.Column(marker),n) : Values(w,marker)?[n]??-1;
             return e >= 0 && Scalar.Integer(w.State["week"])-e < 1040 ? Math.Min(.25,rate+.125) : rate;
         }
 

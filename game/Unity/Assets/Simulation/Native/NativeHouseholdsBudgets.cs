@@ -7,18 +7,12 @@ namespace Ledger.Simulation
 {
     public static partial class NativeHouseholds
     {
-        static readonly JObject TaxLimits = new JObject { ["headMax"]=1.5, ["bandMax"]=new JArray(.05,.10,.20) };
-
         static int Pressure(NativeWorld w,int n,int ng)
         {
             if (!(w.State["fiscal"] is JObject f) || f["on"] == null || n < 0) return 2;
-            var on = w.Column<byte>(f["on"]);
-            double Rate(int k) => on[5*n+k] != 0 ? w.Column<double>(f["rate"])[5*n+k] : 0;
-            return GovernmentRefresh.Pressure(new JObject {
-                ["head"]=Rate(0), ["land"]=Rate(1), ["profit"]=Rate(3),
-                ["income"]=on[5*n+4] == 0 ? new JArray() : new JArray(Values(w,f["band"]).Skip(n*3).Take(3)),
-                ["duty"]=on[5*n+2] == 0 ? new JArray() : new JArray(Values(w,f["duty"]).Skip(n*ng).Take(ng))
-            },TaxLimits);
+            var on=w.Column<byte>(f["on"]);
+            return GovernmentRefresh.FiscalTier(n,ng,on,Values(w,f["rate"]),
+                on[5*n+4]==0?null:Values(w,f["band"]),on[5*n+2]==0?null:Values(w,f["duty"]));
         }
 
         static IEnumerable<JObject> ActiveTypes(NativeWorld w)
@@ -119,6 +113,7 @@ namespace Ledger.Simulation
                 var b = buildings[i];
                 if (Scalar.OptionalFlag(b["plot"]) == true && plots[Scalar.Integer(b["state"])] < 0) plots[Scalar.Integer(b["state"])] = i;
             }
+            var pressure=new int?[t["nations"].Count];
             var dues = new double[ns]; var tax = new double[ns]; var fear = new double[ns];
             var sold = new double[ns]; var subsist = new double[ns]; var cottage = new double[ns];
             var grain = new double[ns]; var literacy = new double[count]; var pins = new JObject();
@@ -126,7 +121,7 @@ namespace Ledger.Simulation
             {
                 int nation = owners[s];
                 var row = t["states"][s];
-                tax[s] = Pressure(w,nation,ng);
+                tax[s]=nation<0?2:(pressure[nation]??=Pressure(w,nation,ng));
                 fear[s] = state["fin"] is JObject && (phases?[nation] == 3 || phases?[nation] == 4) ? 1.5 : 1;
                 sold[s] = plots[s] >= 0 && Scalar.Real(buildings[plots[s]]["capacity"]) > 0 && revenue?[s] >= 0 ? revenue[s] : -1;
                 if (needs.Co >= 0)
@@ -227,7 +222,12 @@ namespace Ledger.Simulation
                 var pay = result["payPackages"];
                 var dest = w.Column<double>(h["payPackages"]);
                 if (h["payC"] != null) for (int i=0;i<count;i++)
-                    if (heads[i]>0 && Workers(w,i/np,i%np)>0) Array.Copy(pay,100*i+1,dest,100*i+1,99);
+                {
+                    if(!(heads[i]>0))continue;
+                    double workers=groups.Workers(i%np,heads[i],n?.Length==heads.Length*3?n[3*i+1]:(double?)null,
+                        ages?[3*i+1]??0,ages==null?0:ages[3*i]+ages[3*i+1]+ages[3*i+2]);
+                    if(workers>0)Array.Copy(pay,100*i+1,dest,100*i+1,99);
+                }
             }
         }
     }
