@@ -95,7 +95,7 @@ namespace Ledger.Simulation
                     BookSite(w,n,paid);
                     paidTotal[n]+=paid;
                     weeks=paid>=bill && weeks<=speed?0:weeks-speed*(paid/perWeek);
-                    p["weeks"]=weeks;
+                    NativeWorld.Put(p,"weeks",weeks);
                     if(weeks>0) continue;
                     if((string)p["kind"]=="levee") levee[s]=1;
                     else irrigation[s]=(byte)Math.Min(255,irrigation[s]+1);
@@ -112,12 +112,12 @@ namespace Ledger.Simulation
                     if(pending<=0) continue;
                     int n=(int)loan["lender"],d=(int)loan["borrower"];
                     double rate=NativeCurrency.BorrowRate(w,d);
-                    loan["rate"]=rate;
+                    NativeWorld.Put(loan,"rate",rate);
                     double got=NativeTrade.PayAcross(w,reasons,scratch,4,n,4,d,pending,"redeem");
                     var reason=Reason(n,"lend_abroad",pending,("rate",rate),("years",(double)loan["months"]/12));
                     reason["kind"]="lend";
                     reason["target"]=new JObject{["type"]="nation",["id"]=tables["nations"][d]["id"]};
-                    loan["pending"]=0; loan["owed"]=got; loan["orig"]=got; loan["start"]=week;
+                    loan["pending"]=0; NativeWorld.Put(loan,"owed",got); NativeWorld.Put(loan,"orig",got); loan["start"]=week;
                 }
                 if(!date.MonthEnd) return;
                 foreach(var loan in loans.ToArray())
@@ -135,7 +135,7 @@ namespace Ledger.Simulation
                         NativeMoney.NoteTreasuryOut(w,d,interestPaid);
                         owed-=paid;
                     }
-                    loan["owed"]=owed;
+                    NativeWorld.Put(loan,"owed",owed);
                     loan["missed"]=paid+1e-9<due?(int)loan["missed"]+1:0;
                     if(owed<=1e-9) loan.Remove();
                 }

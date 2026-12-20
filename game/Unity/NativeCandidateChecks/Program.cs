@@ -1,0 +1,12 @@
+using System;
+using System.IO;
+using System.Linq;
+using Ledger.Simulation;
+using Newtonsoft.Json.Linq;
+var w = new NativeWorld(new SaveEnvelope(Console.In.ReadToEnd()),NativeData.Load(args[0],args[1]));
+int n=int.Parse(args[2]);
+var rows=NativeInvestment.Candidates(w,new JArray(),new JObject(),n,n,true);
+var details=new JArray(rows.Cast<JObject>().Select(c=>(JToken)NativeInvestment.Detail(c)??JValue.CreateNull()));
+var before=(JArray)rows.DeepClone();
+if(rows.Count>0) NativeInvestment.Reprice((JObject)rows[0],rows.Cast<JObject>().Skip(1),1);
+Console.WriteLine(new JObject {["details"]=details,["before"]=before,["after"]=rows});
