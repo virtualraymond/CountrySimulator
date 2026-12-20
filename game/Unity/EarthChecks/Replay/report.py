@@ -14,7 +14,8 @@ def report(path):
     if min(intervals) <= 0:
         raise ValueError("Non-monotone timestamps")
     print(path.name, len(rows), "updates,", int(sum(r["events"] for r in rows)), "events")
-    for field in ("interval", "input", "advance", "draw", "submit", "read", "copy", "encoding", "cpu", "gpu"):
+    for field in ("interval", "input", "advance", "draw", "pages", "grid", "town", "rivers", "mesh", "labels",
+                  "submit", "read", "copy", "encoding", "cpu", "gpu"):
         if field != "interval" and field not in rows[0]:
             continue
         values = sorted(intervals if field == "interval" else [r[field] for r in rows])

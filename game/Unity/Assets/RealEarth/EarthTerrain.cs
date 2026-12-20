@@ -340,6 +340,8 @@ namespace Ledger.RealEarth
             return amplitude==0 || Abs(south)>85 ? 0 : Sample(x,south)*amplitude;
         }
 
+        // Optional standalone replay markers. No timer or allocation in normal play.
+        public Action<int> DrawMarker { get; set; }
         public void Draw()
         {
             view.Apply();
@@ -354,6 +356,7 @@ namespace Ledger.RealEarth
             // LateUpdate only needs to repaint while the camera is idle.
             if(Application.isPlaying)Pump(Time.unscaledDeltaTime);
             elevation?.Publish(material);
+            DrawMarker?.Invoke(0);
             for(int j=0,p=0;j<=Rows;j++)
             {
                 double dy=halfY*(2.0*j/Rows-1),south=Camera.LatitudeAt(Camera.Ordinate(Camera.South)+dy);
@@ -364,6 +367,7 @@ namespace Ledger.RealEarth
                     uv[p]=new Vector2((float)(x/360+.5),(float)(south/170+.5));
                 }
             }
+            DrawMarker?.Invoke(1);
             double east=Abs(EarthCamera.Wrap(Street.X-Camera.X)),southDistance=Abs(Street.Y-Camera.South);
             bool near=hasStreet && k>78 && east<halfX+9 && southDistance<halfY+9;
             bool visible=near && k>370 && east<halfX+.56 && southDistance<halfY+.56;
@@ -378,10 +382,13 @@ namespace Ledger.RealEarth
                 else block.Hide();
             }
             else block?.Hide();
+            DrawMarker?.Invoke(2);
             rivers.Update(Camera,halfX,halfY,Height);
+            DrawMarker?.Invoke(3);
             mesh.vertices=points;
             mesh.uv=uv;
             mesh.RecalculateBounds();
+            DrawMarker?.Invoke(4);
             labels.Draw(Camera,chosen,hovered);
             material.SetFloat("_North",(float)Camera.LatitudeAt(Camera.PaperCenter-Camera.PaperRadius));
             material.SetFloat("_South",(float)Camera.LatitudeAt(Camera.PaperCenter+Camera.PaperRadius));

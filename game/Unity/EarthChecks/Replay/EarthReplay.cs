@@ -17,9 +17,11 @@ public sealed class EarthReplay:MonoBehaviour
     VisualElement surface;
     PanelSettings panel;
     readonly Clock timer=new();
+    readonly double[] markers=new double[5];
     readonly FrameTiming[] timings=new FrameTiming[1];
     readonly List<(double ms,int events,double dispatch,double advance,double preparation,
-        double x,double y,double zoom,int tiles,double cpu,double gpu,ulong stamp,double submit,double read,double copy,double encoding,int street)> samples=new(12000);
+        double x,double y,double zoom,int tiles,double cpu,double gpu,ulong stamp,double submit,double read,double copy,double encoding,int street,
+        double pages,double grid,double town,double rivers,double mesh,double labels)> samples=new(12000);
     (string kind,double ms,float x,float y,float wheel)[] events;
     double duration,last;
     int index;
@@ -108,6 +110,7 @@ public sealed class EarthReplay:MonoBehaviour
             surface.style.flexGrow=1;
             surface.pickingMode=PickingMode.Position;
             controls=new EarthInput(surface,earth.Camera,(_,_)=>{});
+            earth.DrawMarker=i=>markers[i]=timer.Elapsed.TotalMilliseconds;
             Debug.Log($"Replay {Screen.width}x{Screen.height} {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsDeviceType} coastline={earth.CoastReady}");
         }
         catch(Exception error){Fail(error);}
@@ -180,15 +183,17 @@ public sealed class EarthReplay:MonoBehaviour
             FrameTiming frame=FrameTimingManager.GetLatestTimings(1,timings)>0?timings[0]:default;
             samples.Add((ms,index-before,sent-ms,advanced-sent,drawn-advanced,c.X,c.South,c.Zoom,
                 earth.DetailTiles,frame.cpuFrameTime,frame.gpuFrameTime,frame.frameStartTimestamp,
-                submitted-drawn,read,copy,encoding,earth.StreetVisible?1:0));
+                submitted-drawn,read,copy,encoding,earth.StreetVisible?1:0,
+                markers[0]-advanced,markers[1]-markers[0],markers[2]-markers[1],
+                markers[3]-markers[2],markers[4]-markers[3],drawn-markers[4]));
             if(ms<duration)return;
             done=true;
             while(encoders.Count>0)encoders.Dequeue().GetAwaiter().GetResult();
             using(var file=new StreamWriter(Env("LEDGER_TIMINGS")))
             {
-                file.WriteLine("ms,events,input,advance,draw,x,y,zoom,tiles,cpu,gpu,stamp,submit,read,copy,encoding,street");
+                file.WriteLine("ms,events,input,advance,draw,x,y,zoom,tiles,cpu,gpu,stamp,submit,read,copy,encoding,street,pages,grid,town,rivers,mesh,labels");
                 foreach(var s in samples)
-                    file.WriteLine(FormattableString.Invariant($"{s.ms},{s.events},{s.dispatch},{s.advance},{s.preparation},{s.x},{s.y},{s.zoom},{s.tiles},{s.cpu},{s.gpu},{s.stamp},{s.submit},{s.read},{s.copy},{s.encoding},{s.street}"));
+                    file.WriteLine(FormattableString.Invariant($"{s.ms},{s.events},{s.dispatch},{s.advance},{s.preparation},{s.x},{s.y},{s.zoom},{s.tiles},{s.cpu},{s.gpu},{s.stamp},{s.submit},{s.read},{s.copy},{s.encoding},{s.street},{s.pages},{s.grid},{s.town},{s.rivers},{s.mesh},{s.labels}"));
             }
             Debug.Log($"Street {earth.Street.X} {earth.Street.Y} loaded={earth.StreetLoaded}");
             Debug.Log($"Replay complete {index} events {samples.Count} updates");
