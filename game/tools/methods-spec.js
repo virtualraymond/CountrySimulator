@@ -4,6 +4,7 @@
 
 /** our building -> V3 building (common/buildings). Buildings V3 lacks are OWN below. */
 export const BUILDING_MAP = {
+  opiump: 'building_opium_plantation', orchard: 'building_banana_plantation', armory: 'building_arms_industry',
   farm: 'building_rye_farm', stock: 'building_livestock_ranch',
   cottonp: 'building_cotton_plantation', sugarp: 'building_sugar_plantation', tobaccop: 'building_tobacco_plantation', teap: 'building_tea_plantation',
   coffeep: 'building_coffee_plantation', silkp: 'building_silk_plantation', rubberp: 'building_rubber_plantation', vineyard: 'building_vineyard',
@@ -31,6 +32,7 @@ export const SERVICE_BASE = { railway: { pm: 'pm_early_trains', row: 'railway.ir
 
 /** V3 technology -> our tech ids (Raymond, 18 Dec 2026). A PM that today's table already gates, found by its V3 recipe, takes that gate first. */
 export const TECH_MAP = {
+  radio: ['T-21','P-06'], military_aviation: ['P-07'],
   atmospheric_engine: ['P-01'], watertube_boiler: ['P-02'], rotary_valve_engine: ['P-03'], combustion_engine: ['P-05'], compression_ignition: ['P-07'],
   electrical_generation: ['P-04'], electrical_capacitors: ['P-06'], electric_railway: ['T-23'], railways: ['T-05'], steel_railway_cars: ['T-18'],
   steam_donkey: ['P-56'], threshing_machine: ['P-39'], mechanized_farming: ['P-42'], intensive_agriculture: ['P-33'], improved_fertilizer: ['P-20'],

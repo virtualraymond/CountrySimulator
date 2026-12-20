@@ -69,14 +69,14 @@ export function basketOf(tables) {
     const svcIdx = new Map(svc.map((sv, k) => [sv.id, k]));
     const entries = [];
     for (const need of tables.needs.rows) {
-      const basic = need.basket?.basic;
+      const basic = need.values?.[9] ?? need.basket?.basic;
       const first = need.goods?.[0];
       if (!(need.level <= 2) || typeof basic !== 'number' || !first) continue;
       const isSvc = svcIdx.has(first.good);
       const idx = isSvc ? svcIdx.get(first.good) : tables.goods.index.get(first.good);
       if (idx === undefined) continue;
       const base = isSvc ? (svc[idx].basePrice ?? 1) : (tables.goods.rows[idx].basePrice ?? 1);
-      entries.push({ need: need.id, kind: isSvc ? 'service' : 'good', idx, perHead: basic * (first.weight ?? 1) * MONTH_TO_WEEK, base });
+      entries.push({ need: need.id, kind: isSvc ? 'service' : 'good', idx, perHead: need.values ? basic * 0.0035 / base : basic * (first.weight ?? 1) * MONTH_TO_WEEK, base });
     }
     let tot = 0, totG = 0;
     for (const e of entries) { tot += e.perHead * e.base; if (e.kind === 'good') totG += e.perHead * e.base; }

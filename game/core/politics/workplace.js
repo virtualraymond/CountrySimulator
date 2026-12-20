@@ -39,7 +39,7 @@ const BG = {
 // both under bg_infrastructure. Farms, ranches, vineyards (bg_agriculture), power, services and state buildings carry none.
 const GROUP_OF = {
   coalmine: 'mining', ironmine: 'mining', goldmine: 'mining', sulfurpit: 'mining', coppermine: 'mining', silvermine: 'mining',
-  cottonp: 'plantations', sugarp: 'plantations', tobaccop: 'plantations', teap: 'plantations', coffeep: 'plantations', silkp: 'plantations',
+  opiump: 'plantations', orchard: 'plantations', cottonp: 'plantations', sugarp: 'plantations', tobaccop: 'plantations', teap: 'plantations', coffeep: 'plantations', silkp: 'plantations',
   rubberp: 'rubber', timbercamp: 'logging', derrick: 'oil_extraction', fishery: 'fishing',
   garment: 'light_industry', furniture: 'light_industry', glasshouse: 'light_industry', cannery: 'light_industry', toolworks: 'light_industry',
   papermill: 'light_industry', shipyard: 'light_industry', brewery: 'light_industry', pottery: 'light_industry',

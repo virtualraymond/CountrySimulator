@@ -685,7 +685,7 @@ test('night 3: mix:<state> lists what fills each need, shares summing to 1 per n
   const by = new Map();
   for (const l of e.lines) { const n = l.key.split(':')[0]; by.set(n, (by.get(n) ?? 0) + l.value); }
   for (const [, v] of by) assert.ok(v > 0.95 && v <= 1.0000001);
-  assert.ok(e.lines.some((l) => /^Staple food: Grain at [\d.]+× normal$/.test(l.label)));
+  assert.ok(e.lines.some((l) => /^Basic food: Grain at [\d.]+× normal$/.test(l.label)));
 });
 
 test('night 3: the planner names the tech a locked building waits for (not the table word "start")', async () => {

@@ -175,6 +175,21 @@ export function planMakers(T, bRows, m) {
   const add = (res, maker, g) => { for (const [s, L] of res) { plan.push({ state: T.states.rows[s].id, type: maker.type, method: maker.method, levels: L, good: T.goods.rows[g].id }); levelsOf.set(`${s}|${maker.type}`, (levelsOf.get(`${s}|${maker.type}`) ?? 0) + L); } };
   for (let g = 0; g < nG; g++) {
     const good = T.goods.rows[g].id;
+    // Urban services and passenger trips are joint local outputs. Size once for the larger gap.
+    if (good === 'transportation') continue;
+    if (good === 'consumer_services') {
+      for (const states of byNation.values()) for (const s of states) {
+        const method = 'urban_centre.basic', type = 'urban_centre', state = T.states.rows[s].id;
+        let want = 0;
+        for (const id of ['consumer_services','transportation']) {
+          const i = s*nG + T.goods.index.get(id);
+          const per = perLevel(T,{id:'plan',type,state,method},id,'outputs');
+          want = Math.max(want,(m.hh[i]+use[i]-made[i])/per);
+        }
+        if (want > EPS) add(new Map([[s,Math.ceil(want)]]),{type,method},g);
+      }
+      continue;
+    }
     for (const [nation, states] of byNation) {
       const n = T.nations.index.get(nation);
       const u = states.map((s) => m.hh[s * nG + g] + use[s * nG + g]);

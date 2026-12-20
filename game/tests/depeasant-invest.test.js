@@ -91,8 +91,12 @@ test('plan: best return first, stops when the pool is empty, and records the unf
   assert.ok(mine.length > 0, 'some projects funded');
   assert.ok(w.invest.unfunded[n] > 0 && w.invest.unfundedCost[n] > 0, 'the rest is the unfunded queue');
   const rets = reasons.filter((r) => r.kind === 'invest' && r.act === 'build' && r.actor.id === n)   // switches are free now (17 Dec 2026): no return per pound
-    .map((r) => r.because.find((b) => b.factor === 'expected_return').value);
-  for (let i = 1; i < rets.length; i++) assert.ok(rets[i - 1] >= rets[i] - 1e-12, 'funded best return per pound first');
+    .map((r) => r.because.find((b) => b.factor === 'investment_priority').value);
+  for (let i = 1; i < rets.length; i++) assert.ok(rets[i - 1] >= rets[i] - 1e-12, 'funded highest investment priority first');
+  const returns = reasons.filter(r=>r.kind==='invest' && r.act==='build' && r.actor.id===n)
+    .map(r=>r.because.find(b=>b.factor==='expected_return').value);
+  assert.ok(returns.length >= 2);
+  for (let i=1;i<returns.length;i++) assert.ok(returns[i-1]>=returns[i]-1e-12, 'funded best return per pound first');
   // a fat pool clears the queue (or most of it)
   const fat = mkDry();
   fat.w.nations.ownersCash[n] = 1e9;

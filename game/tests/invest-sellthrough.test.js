@@ -1,3 +1,4 @@
+import { linesOf } from '../core/labour/market.js';
 // Expansion returns include remaining demand and the change in income on existing levels.
 // The first maker can attract household spending, replace imports and serve unfilled orders.
 import test from 'node:test';
@@ -76,9 +77,15 @@ for (const mode of ['open', 'queued', 'plan', 'fixed demand']) {
     m.sellOrd = new Float64Array(m.pe.length);
     m.localWanted = new Float64Array(m.pe.length);
     m.localWait = new Float64Array(m.pe.length);
+    // Both mills and mines consume tools. Hold their price at the shortage
+    // cap so queued mills cannot change the return on existing mine levels.
+    m.localWanted[camps[0].state * nG + AUR.goods.index.get('tools')] = 1e6;
     // Six sawmills make 360 timber against 540 orders. Buyers still want much more iron.
     for (const b of camps) {
       b.capacity = b.levels = b.built = b.run = 1;
+      // A settled camp can be waiting for buyers with very few workers.
+      // The experiment assumes a fully staffed level selling sixty units.
+      b.emp = linesOf(AUR,labourParams(AUR),b).map(line=>line.perCap);
       b.soldAvg = { timber: 60 };
       b.held.timber = 60 * coverOf(AUR, wood);
       const i = b.state * nG;
@@ -95,6 +102,7 @@ for (const mode of ['open', 'queued', 'plan', 'fixed demand']) {
       // Hold installed mine capacity constant across opening-map revisions.
       // The comparison requires a viable alternative with actual deposit room.
       b.capacity = b.levels = b.built = b.run = 1;
+      b.emp = linesOf(AUR,labourParams(AUR),b).map(line=>line.perCap);
       const i = b.state * nG + iron;
       w.flows.made[i] = m.sellOrd[i] = 40 * b.capacity;
       m.localWait[i] -= w.flows.made[i];

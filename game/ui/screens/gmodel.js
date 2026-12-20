@@ -152,6 +152,10 @@ export function worldOrders(store, gid) {
 const STANDARDS = [['subsistence', 'Subsistence'], ['basic', 'Basic'], ['comfortable', 'Comfortable'], ['prosperous', 'Prosperous']];
 export function needsOf(tables, gid) {
   return (tables?.needs?.rows ?? []).filter((n) => n.goods?.some((x) => x.good === gid)).map((n) => {
+    if (n.values) {
+      const from = n.values.findIndex(v=>v>0)+1, to = n.values.findLastIndex(v=>v>0)+1;
+      return {id:n.id,name:n.name,from:String(from),to:String(to)};
+    }
     const on = STANDARDS.filter(([k]) => n.basket?.[k] > 0).map(([, w]) => w);
     return { id: n.id, name: n.name, from: on[0] ?? null, to: on[on.length - 1] ?? null };
   });

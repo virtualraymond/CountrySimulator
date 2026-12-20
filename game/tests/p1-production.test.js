@@ -161,7 +161,7 @@ test('payWages (labour stage, P10): staff stock x building wage to the groups by
   P.beginWeek(F.ctx); LM.openings(F.ctx); LM.hire(F.ctx); LM.payWages(F.ctx);
   const nPF = F.tables.professions.rows.length, pi = (id) => F.tables.professions.index.get(id), FL = F.world.labour;
   const w = (id) => FL.wage[nPF + pi(id)];
-  // a new building: bw = Σ perCap x wage / LADDER ÷ Σ perCap at the state's wages, staff 0 -> requests 5% of full staff
+  // a new building: bw = 危 perCap x wage / LADDER 梅 危 perCap at the state's wages, staff 0 -> requests 5% of full staff
   let wl = 0;
   const L = LM.linesOf(F.tables, labourParams(F.tables), fb);
   L.forEach((x, l) => assert.ok(fb.emp[l] >= 0 && fb.emp[l] <= 0.05 * x.perCap * 2 + 1e-12, `line ${l}: ${fb.emp[l]}`));
@@ -405,7 +405,7 @@ test('households stand-in: budgets, model3 basket, owners at the capital only, b
   assert.equal(H.wageWeek(world, tables, 0, -1), tables.states.rows[0].wageWeek);
 });
 
-test('households stand-in, full tables: needs basket within budget shares; lodging; no shop trade', async () => {
+test('households stand-in, full tables: wealth 10 within budget, no separate lodging or shop trade', async () => {
   const { tables, world, ctx, G } = await full();
   poolCash(world);
   const B = H.basketOf(tables);
@@ -413,7 +413,7 @@ test('households stand-in, full tables: needs basket within budget shares; lodgi
   assert.deepEqual(['grain', 'fabric', 'timber', 'furniture', 'sugar'].map((id) => !!B.goods[G(id)]), [true, true, true, true, true]);
   const kL = tables.services.index.get('lodging');
   assert.equal(tables.services.index.get('shoptrade'), undefined);
-  assert.ok(B.services[kL]);
+  assert.equal(B.services[kL],null);
   H.setBudgets(ctx);
   const budget = world.households.budget[0];
   let spent = 0;
@@ -429,8 +429,7 @@ test('households stand-in, full tables: needs basket within budget shares; lodgi
   }
   assert.ok(spent > 0 && spent <= budget + 1e-9, `${spent} <= ${budget}`);
   book.reset(0, kL, true); H.postServiceBuys(ctx, book, 0, kL);
-  assert.equal(book.nBuy, 1);
-  assert.ok(book.bQty[0] * world.services.price[kL] <= world.households.budget[0] + 1e-9);
+  assert.equal(book.nBuy, 0);
   assert.equal(H.capitalOf(tables)[0], 0);
   close(H.wageWeek(world, tables, 0, tables.professions.index.get('mechanics')),
     2.4 * W * tables.professions.rows[tables.professions.index.get('mechanics')].wageMultiplier);
@@ -489,4 +488,38 @@ test('night 3: a two-output method (stock: meat + fabric) makes both goods; the 
   assert.ok(afterMeat > 0, 'meat made');
   book.reset(0, G('fabric'), false); P.postSells(ctx, book, 0, G('fabric'));
   assert.ok(bd.acct.made > afterMeat, `fabric made too (was NaN -> 0): ${bd.acct.made} vs ${afterMeat}`);
+});
+
+// Custom scenarios may still supply an explicit lodging basket.
+test('households stand-in, full tables: needs basket within budget shares; lodging; no shop trade', async () => {
+  const { tables, world, ctx, G } = await full();
+  tables.needs = {...tables.needs,rows:[...tables.needs.rows,
+    {id:'lodging',level:1,goods:[{good:'lodging'}],basket:{basic:0.5}}]};
+  poolCash(world);
+  const B = H.basketOf(tables);
+  assert.equal(B.test, false);
+  assert.deepEqual(['grain', 'fabric', 'timber', 'furniture', 'sugar'].map((id) => !!B.goods[G(id)]), [true, true, true, true, true]);
+  const kL = tables.services.index.get('lodging');
+  assert.equal(tables.services.index.get('shoptrade'), undefined);
+  assert.ok(B.services[kL]);
+  H.setBudgets(ctx);
+  const budget = world.households.budget[0];
+  let spent = 0;
+  const book = new Book();
+  for (let g = 0; g < tables.goods.rows.length; g++) {
+    book.reset(0, g, false); H.postBuys(ctx, book, 0, g);
+    for (let k = 0; k < book.nBuy; k++) {
+      if (book.bType[k] !== HOLDER.HOUSEHOLDS) continue;
+      const cost = book.bQty[k] * world.markets.price[at(world, 0, g)];
+      spent += cost;
+      H.noteBuy(ctx, 0, g, book.bQty[k], book.bQty[k], cost);
+    }
+  }
+  assert.ok(spent > 0 && spent <= budget + 1e-9, `${spent} <= ${budget}`);
+  book.reset(0, kL, true); H.postServiceBuys(ctx, book, 0, kL);
+  assert.equal(book.nBuy, 1);
+  assert.ok(book.bQty[0] * world.services.price[kL] <= world.households.budget[0] + 1e-9);
+  assert.equal(H.capitalOf(tables)[0], 0);
+  close(H.wageWeek(world, tables, 0, tables.professions.index.get('mechanics')),
+    2.4 * W * tables.professions.rows[tables.professions.index.get('mechanics')].wageMultiplier);
 });

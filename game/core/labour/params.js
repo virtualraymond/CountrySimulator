@@ -162,6 +162,7 @@ export function aboveTopWeights(N, L, out = new Float64Array(N.nN)) {
 }
 /** Victoria 3 DEPENDENT_CONSUMPTION_RATIO (common/defines/00_defines.txt): a dependent (not in the workforce) consumes this share of a working adult's needs. */
 export const DEPENDENT_CONSUMPTION = 0.5;
+export const PEASANT_MARKET_SHARE = 0.05;
 
 /** pkgAt(L) -> V3_PKG at a fractional level L (linear between whole levels; 0..WL_MAX). */
 export function pkgAt(L) {
@@ -206,6 +207,7 @@ export function wlOfLam(lam) {
  * below wealth 5, C0 x its package share; between baskets, by V3 package cost; above wealth 25, C3 x its package ÷ wealth 25's.
  */
 export function basketAt(C, L) {
+  if (C.curve) return C.curve[Math.max(0,Math.min(99,Math.floor(L)))];
   const A = BASKET_WL, v = pkgAt(L);
   if (L <= A[0]) return C[0] * v / V3_PKG[A[0]];
   for (let k = 0; k < 3; k++) {
@@ -219,6 +221,10 @@ export function basketAt(C, L) {
  * C[o..o+3] (inverse of basketAt): 0 without baskets.
  */
 export function levelOfCost(C, Y, o = 0) {
+  if (C.curve) {
+    for (let l=99;l>0;l--) if (C.curve[l] > 0 && C.curve[l] <= Y) return l;
+    return 0;
+  }
   if (!(C[o] > 0) || !(Y > 0)) return 0;
   if (Y >= C[o + 3]) return Math.min(P10.WL_MAX, levelOfPkg(Y / C[o + 3] * V3_PKG[BASKET_WL[3]]));
   if (Y < C[o]) return wlOfLam(Y / C[o]);
@@ -391,7 +397,7 @@ function compileNeeds(tables, LP) {
   const list = [];
   let slot = 0;
   for (const r of rows) {
-    if (r.id === 'services') continue;                 // s.12 issue 8: no priced good in part A
+    if (!r.values && r.id === 'services') continue;                 // s.12 issue 8: no priced good in part A
     const items = [];
     for (const it of r.goods ?? []) {
       const isSvc = tables.services ? svcIdx.has(it.good) : false;
@@ -402,7 +408,7 @@ function compileNeeds(tables, LP) {
         max: typeof it.max === 'number' ? it.max : 1, min: typeof it.min === 'number' ? it.min : 0, slot: slot++, id: it.good });
     }
     if (!items.length) continue;
-    list.push({ id: r.id, items, lodging: r.id === 'lodging' });
+    list.push({ id: r.id, items, values: r.values, lodging: r.id === 'lodging' });
   }
   const nN = list.length, nP = LP.nP;
   const Bq = new Float64Array(nN * 4);
@@ -410,6 +416,19 @@ function compileNeeds(tables, LP) {
     const row = rows.find((r) => r.id === n.id);
     LEVEL_KEYS.forEach((k, j) => { const v = row.basket?.[k]; Bq[i * 4 + j] = typeof v === 'number' ? v : 0; });
   });
+  if (list.some(n => n.values)) {
+    // Weekly quantities per thousand working adults in units of the default good.
+    const packages = new Float64Array(100 * nN);
+    list.forEach((n,i) => {
+      if (n.values?.length !== 99) throw Error('Missing wealth schedule for '+n.id);
+      const price = tables.goods.rows[n.items[0].idx].basePrice;
+      for (let l=1;l<=99;l++) packages[l*nN+i] = n.values[l-1] * 0.035 / (10 * price);
+      for (let k=0;k<4;k++) Bq[i*4+k] = packages[BASKET_WL[k]*nN+i];
+    });
+    const find = id => list.findIndex(n=>n.id===id);
+    return {list,nN,nSlots:slot,Bq,packages,luxuryFood:find('luxury_food'),staple:find('staple_food'),lodging:-1,fine:find('fine_goods'),
+      household:find('household_goods'),v3:list.map(n=>[rows.find(r=>r.id===n.id).key])};
+  }
   const mult = new Float64Array(nP * nN).fill(1), gate = new Float64Array(nP * nN).fill(1);
   const DS = new Float64Array(nP * 4);
   const ord = (id) => LP.ids.indexOf(id);

@@ -1,3 +1,4 @@
+import { pct } from '../ui/kit/fmt.js';
 // Goods from a building's page: an input or output row opens that good at the building's own state, the good page shows the same
 // price the row showed, says what is made and used there, and offers to build a maker in that state (design/ai-and-ui.md: a screen
 // that shows a problem lets the player act on it from there).
@@ -76,7 +77,7 @@ test('the Throughput label is the staffed run times the input factor, the value 
   A.bInFactor[s.i] = 0.5;
   try {
     assert.equal(processOf(store, tables, s.i).throughput, A.bRun[s.i] * 0.5);
-    assert.match(processHtml(store, tables, s, processOf(store, tables, s.i)), new RegExp(`Throughput: <b>[^<]*${Math.round(100 * A.bRun[s.i] * 0.5)}%`));
+    assert.match(processHtml(store, tables, s, processOf(store, tables, s.i)), new RegExp(`Throughput: <b>[^<]*${pct(A.bRun[s.i] * 0.5)}`));
   } finally { A.bInFactor[s.i] = keep; }
 });
 

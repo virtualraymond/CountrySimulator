@@ -11,6 +11,20 @@ const wheel = (x,y,r) => disc(x,y,r,'#39291c')+disc(x,y,r-1,gold)+disc(x,y,r-2,'
 const podium = shape(rust,'M2 18h20v3H2z')+line(gold,'M2 18h20');
 
 export const GOODS_SVG = {
+  'g-fruit':disc(8,14,7,red)+disc(15,14,7,red)+line(green,'M12 9Q12 2 20 3Q18 7 12 7',2)+line(cream,'M5 14l2-3'),
+  'g-opium':line(green,'M12 23V9M12 21l7-4',2)+disc(12,9,7,rust)+line(gold,'M6 3h12M12 6v7M8 6v6M16 6v6'),
+  'g-consumer_services':shape(rust,'M4 10H20V21H4z')+shape(gold,'M4 3H20L23 11H1z')+line(cream,'M7 5l-1 5m6-5v5m5-5l1 5M6 15h12',2),
+  'g-transportation':shape(blue,'M3 5H21V17H3z')+line(cream,'M5 9h14M9 6v6m6-6v6')+wheel(6,18,4)+wheel(18,18,4),
+  'g-radios':shape(rust,'M2 6H22V21H2z')+disc(9,13,5,gold)+disc(9,13,3,'#39291c')+line(cream,'M16 10h3M16 14h3M6 6l9-5'),
+  'g-aeroplanes':shape(cream,'M11 2h2l1 7 9 4v3l-9-1-1 5 3 1v2H8v-2l3-1-1-5-9 1v-3l9-4z'),
+  'g-luxury_clothes':shape('#ac6294','M9 2h6l1 7 6 12H2L8 9z')+line(gold,'M8 9h8M6 18h12M10 3l2 3 2-3',2),
+  'g-fine_art':shape(gold,'M2 3H22V21H2z')+shape(blue,'M5 6H19V18H5z')+disc(15,9,2,cream)+shape(green,'M5 18v-3l5-5 9 8z'),
+  'b-urban_centre':shape(gold,'M1 22V8h6v14M9 22V2h6v20M17 22V6h6v16z')+line(rust,'M4 10v9M12 5v14M20 9v10'),
+  'b-arts_academy':podium+shape(cream,'M1 8L12 1l11 7z')+line(gold,'M5 9v8M12 9v8M19 9v8',3),
+  'b-armory':podium+shape(rust,'M2 17V4h4v4h4V4h4v4h4V4h4v13z')+line(gold,'M9 18V12H15V18'),
+  'b-orchard':line(rust,'M12 22V9',4)+disc(12,10,9,green)+disc(6,10,3,red)+disc(15,6,3,red)+disc(15,14,3,red),
+  'b-opiump':line(green,'M5 21V9M12 21V4M19 21V9',2)+disc(5,9,4,red)+disc(12,5,4,red)+disc(19,9,4,red)+podium,
+
   'g-potatoes': shape('#ba763f','M3 17Q0 4 10 4T17 14Q15 22 3 17')+shape(gold,'M2 15Q1 6 8 6T10 16Q4 19 2 15M9 19Q8 14 16 10T22 17Q19 24 9 19')+line('#91532f','M5 11h.5m3 3h.5m7 2h.5m2-3h.5m-6 5h.5'),
   'g-meat': shape(cream,'M1 12C1 3 14 0 19 7s5 15-4 14S1 18 1 12')+shape(red,'M3 12C3 5 13 2 18 8s4 12-3 11S3 16 3 12')+disc(10,11,3,cream)+disc(10,11,1.5,rust),
   'g-wool': disc(12,12,10,'#bf9464')+line(cream,'M3 11Q9 7 14 3M4 15Q12 11 17 5M6 18Q11 16 14 13M9 4l2 1m-5 1 2 1m3 14q5-4 8-13m-3 12 5-8',2),

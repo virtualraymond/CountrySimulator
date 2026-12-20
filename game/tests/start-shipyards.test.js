@@ -3,6 +3,7 @@
 // ports and fisheries get the clippers they use from week 1, so shipping is not held at the price cap for want of them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { HOLDER } from '../core/money.js';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { serviceIndex, atS } from '../core/services.js';
@@ -38,8 +39,19 @@ test('start with shipyards: week-1 clippers cover the orders; by week 13 every p
   const w = sim.world; w.politics.eventsOff = 1;
   const N = w.dims.nGoods, g = tables.goods.index.get('clippers'), k = serviceIndex(tables, 'shipping');
   const sum = (a) => { let t = 0; for (let s = 0; s < w.dims.nStates; s++) t += a[s * N + g]; return t; };
-  runWeek(sim);
+  // Market demand now also includes leisure purchases and traders restocking
+  // the same ships. Check actual deliveries to industrial customers directly.
+  let productive=0, delivered=0, leisure=0, leisureGot=0;
+  runWeek(sim,{observe:{book(ctx,b) {
+    if (b.isService || b.item!==g) return;
+    for (let i=0;i<b.nBuy;i++) {
+      if (b.bType[i]===HOLDER.BUILDING) { productive+=b.bQty[i]; delivered+=b.bGot[i]; }
+      if (b.bType[i]===HOLDER.HOUSEHOLDS) { leisure+=b.bQty[i]; leisureGot+=b.bGot[i]; }
+    }
+  }}});
   assert.ok(sum(w.flows.made) >= sum(w.markets.demand), `week 1: made ${sum(w.flows.made)}, ordered ${sum(w.markets.demand)}`);
+  assert.ok(productive>0 && delivered>=productive*0.95, `industrial orders filled ${delivered} of ${productive}`);
+  assert.ok(leisure>0 && leisureGot>=0.9*leisure, `leisure filled ${leisureGot} of ${leisure}`);
   for (let t = 2; t <= 13; t++) runWeek(sim);
   assert.ok(w.trade.routes.some((r) => r.good === g && r.flow > 0), 'clippers travel between states');
   const ports = w.buildings.filter((b) => b.type === 'port');

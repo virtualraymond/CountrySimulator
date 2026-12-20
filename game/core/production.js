@@ -24,7 +24,7 @@ import { HOOKS, INCOME } from './hooks.js';
 import { dig } from './map/reserves.js';
 import * as fiscalTaxes from './fiscal/taxes.js';
 import { serviceDue } from './finance/banks.js';
-import { P10, depositShare, labourParams } from './labour/params.js';
+import { P10, depositShare, labourParams, PEASANT_MARKET_SHARE } from './labour/params.js';
 import { cottageOf, subsistOf, plotWorkers } from './labour/plots.js';
 import { CONSTRUCTION, serviceOf, noteSectorBid, siteRate } from './finance/construction.js';
 import { composeRow, stapleMaker } from './pm.js';
@@ -1060,7 +1060,13 @@ function settlePlot(ctx, b) {
     famLeft -= x;
     if (x > 0) { pay(world, HOLDER.BUILDING, b, HOLDER.HOUSEHOLDS, g, x); H.incomeAcc[g] += x; HOOKS.noteIncome(world, INCOME.LOWER, s, x); }
     const y = si * Pw * part;
-    if (y > 0) { issueSubsistence(world, n, HOLDER.HOUSEHOLDS, g, y); H.incomeAcc[g] += y; a.subsist += y; }
+    if (y > 0) {
+      // Only the market portion is spendable. In-kind needs are accounted for separately.
+      const cash = LP.needs.packages && p === co ? y * PEASANT_MARKET_SHARE : y;
+      issueSubsistence(world, n, HOLDER.HOUSEHOLDS, g, cash);
+      H.incomeAcc[g] += cash;
+      a.subsist += cash;
+    }
   };
   if (last < 0) toGroup(co, 1);
   else for (let p = 0; p < nP; p++) if (sh[p] > 0) toGroup(p, sh[p] / tot);

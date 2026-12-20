@@ -19,7 +19,11 @@ import { labourParams } from '../core/labour/params.js';
 import { HOLDER } from '../core/money.js';
 import { START_TABLES } from '../tables/schemas/index.js';
 import { freeze, reloadCheck, writeTables, loansOn } from './warmup.js';
-import { addMakers } from './start-makers.mjs';
+import { perLevel } from './start-size.mjs';
+import { pointCost } from '../core/finance/construction.js';
+import { shares } from './start-shipyards.mjs';
+import { wantedConstruction } from '../core/ai/gaps.js';
+import { svcPerLevel, addMakers, sizeMakers } from './start-makers.mjs';
 import { LG_IDS, NLG } from '../core/politics/consts.js';
 import { bureauOf, BUR, treasuryLevels } from '../core/politics/bureaucracy.js';
 import { govBureaucracy } from '../core/progress/public.js';
@@ -81,10 +85,72 @@ for (const b of tables.startBuildings.rows) {
   if (seed.nations.rows[seed.nations.index.get(state.nation)].playable && !stateOwnedRow(seed,b.type))
     b.foundingLevels = levelsOf(Math.max(b.built ?? 0,b.levels));
 }
+const sizePackages = !!seed.needs.rows[0]?.values;
+if (sizePackages) {
+  const result = sizeMakers(seed,tables.startBuildings.rows,tables.startHouseholds.rows,{weeks:5,log:console.log});
+  console.log('Opening capacity still missing', [...result.unmet]);
+  // Landlocked leisure buyers can compete for the same vessels that run ports.
+  // A port short of clippers cannot bootstrap the shipping needed to import them.
+  const local = [];
+  for (const port of tables.startBuildings.rows.filter(r=>r.type==='port' && r.levels>0)) {
+    const yards = tables.startBuildings.rows.filter(r=>r.type==='shipyard' && r.state===port.state);
+    const need = perLevel(seed,port,'clippers','inputs')*port.levels;
+    const row = {id:'plan',type:'shipyard',state:port.state,method:'shipyard.wooden_sail'};
+    const levels = Math.ceil(need/perLevel(seed,row,'clippers','outputs'))-yards.reduce((s,b)=>s+b.levels,0);
+    if (levels>0) local.push({type:row.type,state:row.state,method:row.method,levels});
+  }
+  if (local.length) addMakers(seed,tables.startBuildings.rows,tables.startHouseholds.rows,local);
+}
 const forecast = createSim({ tables:structuredClone(tables), tablesHash:hash, seed:'1', startYear:1836 });
-for (let w=0;w<WEEKS;w++) runWeek(forecast,{handlers});
+// Mature orders include household leisure, which does not exist at the seed's low wealth.
+const clipper = seed.goods.index.get('clippers');
+const clipperOrders = new Float64Array(seed.nations.rows.length);
+const observe = {offers(ctx,b) {
+  if (b.isService || b.item!==clipper) return;
+  for (let i=0;i<b.nBuy;i++) if (b.bType[i]===HOLDER.HOUSEHOLDS || b.bType[i]===HOLDER.BUILDING)
+    clipperOrders[forecast.world.states.nation[b.state]] += b.bQty[i]/5;
+}};
+for (let w=0;w<WEEKS;w++) runWeek(forecast,{handlers,observe:w>=WEEKS-5?observe:undefined});
 const opening = forecast.world;
+if (sizePackages) {
+  // Recost the seed when a change in market participation alters the investment pool.
+  for (const [n,nation] of seed.nations.rows.entries()) {
+    if (!nation.playable) continue;
+    const sectors=tables.startBuildings.rows.filter(b=>b.type==='construction' &&
+      seed.states.rows[seed.states.index.get(b.state)].nation===nation.id);
+    if (!sectors.length) continue;
+    const w=wantedConstruction({world:opening,tables:seed},n);
+    const per=svcPerLevel(seed,sectors[0],'construction');
+    const current=sectors.reduce((sum,b)=>sum+b.levels,0);
+    const bill = pointCost(opening,seed,seed.states.index.get(sectors[0].state));
+    const funded = (Math.max(0,w.poolIn) + Math.max(0,opening.fiscal.taxAvg[n])) / bill;
+    // Reserve 35% for non-construction costs. Full allocation left ten defaults in the opening trial.
+    const target=Math.min(current,Math.max(1,Math.round(0.65*Math.min(w.want,funded)/per)));
+    const levels=shares(target,sectors.map(b=>b.levels));
+    console.log(nation.id,'construction',current,'->',target,'funded',funded,'bill',bill,'pool',w.poolIn);
+    sectors.forEach((b,i)=>{
+      const share=levels[i]/b.levels;
+      b.cash*=share; b.sales*=share;
+      b.built=b.levels=levels[i];
+    });
+  }
+  tables.startBuildings.rows=tables.startBuildings.rows.filter(b=>b.type!=='construction'||b.levels>0);
+}
 const additions = [];
+if (sizePackages) {
+  const yards = tables.startBuildings.rows.filter(r=>r.type==='shipyard');
+  const output = perLevel(seed,yards[0],'clippers','outputs');
+  // Keep production near buyers. Distant yards lose their staff before routes mature.
+  for (const [n,nation] of seed.nations.rows.entries()) {
+    const ports = seed.states.rows.filter(s=>s.nation===nation.id && s.harbour>0);
+    if (!ports.length) continue;
+    const had = ports.map(s=>yards.filter(r=>r.state===s.id).reduce((a,r)=>a+r.levels,0));
+    const extra = Math.max(0,Math.ceil(clipperOrders[n]/output)-had.reduce((a,b)=>a+b,0));
+    const count = shares(extra,ports.map(()=>1));
+    for (const [i,s] of ports.entries()) if (count[i]) additions.push({type:'shipyard',state:s.id,method:yards[0].method,levels:count[i]});
+    console.log(nation.id,'clipper demand',clipperOrders[n],'additional shipyards',extra);
+  }
+}
 for (const [n,nation] of seed.nations.rows.entries()) {
   if (!nation.playable) continue;
   const row = tables.startBuildings.rows.find(r=>r.type==='government_offices' && r.state===nation.capital);
@@ -105,6 +171,10 @@ if (process.argv.includes('--plan')) {
   if (LOAD !== SRC) fs.rmSync(LOAD,{recursive:true,force:true});
   process.exit(0);
 }
+// All levels placed for the opening, including newly sized suppliers, have founding owners.
+for (const b of tables.startBuildings.rows) if (!stateOwnedRow(seed,b.type) &&
+    seed.nations.rows[seed.nations.index.get(seed.states.rows[seed.states.index.get(b.state)].nation)].playable)
+  b.foundingLevels = levelsOf(Math.max(b.built ?? 0,b.levels));
 const sim = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 }), world = sim.world;
 const nN = world.dims.nNations, nid = (n) => tables.nations.rows[n].id;
 const tech0 = Array.from(world.nations.tech), laws0 = Array.from(world.politics.law);

@@ -229,7 +229,7 @@ function needs(env, args, id) {
     const plots = p === LP.co ? Wg - (w.labour.coOwnS?.[s] ?? 0) : H.onPlot?.[g] ?? 0;
     const tax = taxExpectation(pressure(w, w.states.nation[s]), LP.strata[p]);
     const wlE = expectedWl(LP, p, people.literacy(w, s, p), Wg > 0 ? plots / Wg : 0) + tax;
-    lines.push(info('basket', 'Pop Needs position (1 Subsistence = level 5, 2 Basic = 10, 3 Comfortable = 15, 4 Prosperous = 25)', 'basket', lamOfWl(H.wl[g]), { unit: 'ratio' }),
+    lines.push(info('basket', 'Wealth level used for purchases', 'basket', H.wl[g], { unit: 'qty' }),
       info('expected', 'Expected level from class, literacy, subsistence work and taxes', 'level', wlE, { unit: 'qty' }),
       info('rho', "Level ÷ employers' target (2/3 of expected): raise at 0.9 or less, cut at 1.2 or more", 'scales', H.rho?.[g] ?? null, { unit: 'ratio' }));
   }
@@ -239,14 +239,19 @@ function needs(env, args, id) {
     const Wsv = LP.sv >= 0 ? workers(w, LP, s, LP.sv) : 0;
     const eSv = Wsv > 0 ? Math.min(1, H.employed[s * LP.nP + LP.sv] / Wsv) : 0;
     const pr = statePrices(w, t, LP, s), C = costs(LP, groupQ(w, LP, s, p, eSv), pr.Pn, pr.Psv, heads);
-    for (let k = 0; k < 4; k++) lines.push(info(`c${k}`, `${LEVEL_WORDS[k]} Pop Needs a head (this week's prices)`, 'basket', C[k] / heads, { unit: 'money' }));
+    if (C.curve && H.wl) {
+      const wl = H.wl[g], market = groupQ(w,LP,s,p,eSv).market;
+      lines.push(info('package', 'Full weekly needs per person at expected prices', 'basket', C.curve[wl]/heads, {unit:'money'}),
+        info('marketShare','Share bought on the market','basket',market,{unit:'pct'}));
+      if (wl < 99) lines.push(info('next', 'Weekly cost per person at wealth '+(wl+1),'basket',C.curve[wl+1]/heads,{unit:'money'}));
+    } else for (let k = 0; k < 4; k++) lines.push(info(`c${k}`, `${LEVEL_WORDS[k]} Pop Needs a head (this week's prices)`, 'basket', C[k] / heads, { unit: 'money' }));
   }
-  lines.push(info('food', 'Staple food (own plot + bought) ÷ needed', 'grain', H.foodFill[g], { unit: 'pct' }));
+  lines.push(info('food', 'Food fulfilled at home and through purchases', 'grain', H.foodFill[g], { unit: 'pct' }));
   const word = lam >= 4 ? 'Prosperous and above' : lam >= 1 ? `${LEVEL_WORDS[Math.min(3, Math.floor(lam))]} reached` : 'Below Subsistence';
   if (hasWl) {
     const wl = H.wl[g], sol = people.solOf(w, g), b = Math.floor(lamOfWl(wl));
     if (sol !== wl) lines.push(info('health', 'Health System effect on living standard', 'level', sol - wl, { unit: 'qty' }));
-    const at = b >= 4 ? 'Prosperous' : b >= 1 ? `${LEVEL_WORDS[b - 1]} Pop Needs reached` : 'below the Subsistence Pop Needs';
+    const at = LP.needs.packages ? 'weekly needs follow the wealth level' : b >= 4 ? 'Prosperous' : b >= 1 ? `${LEVEL_WORDS[b - 1]} Pop Needs reached` : 'below the Subsistence Pop Needs';
     return { id, title: `Standard of Living: ${pname(t, p)} in ${sname(t, s)}`, icon: 'level', unit: 'qty', value: sol, sum: false, lines,
       hint: `Level ${Math.round(sol)} of 99 (spending level ${wl}): ${at}. It climbs or falls a few levels a week as income covers the next level of Pop Needs or not.`,
       links: [`wage:${sid(t, s)}:${pid(t, p)}`, `realwage:${sid(t, s)}:${pid(t, p)}`, `fed:${sid(t, s)}`, `mix:${sid(t, s)}`] };
@@ -444,7 +449,7 @@ function mix(env, args, id) {
     });
   }
   return { id, title: `What people buy: ${t.states.rows[s].name ?? t.states.rows[s].id}`, icon: 'basket', unit: 'pct', value: null, sum: false, lines, links: [],
-    hint: (moved.length ? `${moved.join('. ')}. ` : '') + 'Within each need, shares move a little each week toward the cheaper goods (weight ÷ price²). A good not on sale here gets none.' };
+    hint: (moved.length ? `${moved.join('. ')}. ` : '') + 'Each week households adjust spending shares toward weighted sell orders. Minimum shares can create demand for goods in short supply.' };
 }
 
 /**
