@@ -1,0 +1,205 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public sealed partial class TradeViews
+    {
+        readonly Dictionary<string,LinkedListNode<(string Key,JObject Reason)>> latest = new Dictionary<string,LinkedListNode<(string,JObject)>>();
+        readonly LinkedList<(string Key,JObject Reason)> history = new LinkedList<(string,JObject)>();
+        readonly Queue<JObject> finance = new Queue<JObject>();
+        public void Record(NativeWorld w,int n,JObject scratch,JArray reasons)
+        {
+            if(reasons==null) return;
+            foreach(JObject reason in reasons)
+            {
+                if((string)reason["kind"]=="finance")
+                {
+                    finance.Enqueue((JObject)reason.DeepClone());
+                    if(finance.Count>1000) finance.Dequeue();
+                }
+                if((string)reason["kind"]!="trade" || !(reason["where"] is JObject where) || !(reason["target"] is JObject target)) continue;
+                string key=target["id"]+"|"+where["from"]+"|"+where["to"];
+                if(latest.TryGetValue(key,out var node)) history.Remove(node);
+                latest[key]=history.AddLast((key,(JObject)reason.DeepClone()));
+                if(history.Count>20000) { latest.Remove(history.First.Value.Key); history.RemoveFirst(); }
+            }
+        }
+        public void Read(NativeWorld w,int n,string panel,JObject view)
+        {
+            if (panel == "trade") view["trade"] = w.State["trade"] is JObject ? new Report(w,n,this).Build() : null;
+        }
+
+        sealed partial class Report
+        {
+            readonly TradeViews records;
+            readonly NativeWorld w;
+            readonly int n, width, week;
+            readonly string nation;
+            readonly GameTables t;
+            readonly RouteCosts.Book book;
+            readonly JObject trade, bloc, bands = new JObject();
+            readonly JObject[] goods;
+            readonly JArray orders;
+            readonly double[] price;
+            readonly int law;
+            static readonly string[] Directions = { "import","export" };
+            static double Num(JToken row,string field) => (double?)row?[field] ?? 0;
+            bool Own(int s) => s >= 0 && book.Nation[s] == n;
+            string Name(string table,int i) => (string)t[table][i]["name"] ?? (string)t[table][i]["id"];
+            string Place(string id) => (string)t.Find("states",id)?["name"] ?? (string)t.Find("overseas_regions",id)?["name"] ?? id;
+            string End(int s) => s < 0 ? t.Has("overseas_regions") && ~s < t["overseas_regions"].Count ?
+                Name("overseas_regions",~s) : "Overseas" : Name("states",s);
+            public Report(NativeWorld world,int player,TradeViews source)
+            {
+                records=source; w = world; n = player; t = NativeData.Tables(w.Data); book = NativeRoutes.Book(w);
+                week = (int)w.State["week"]; nation = (string)t["nations"][n]["id"];
+                width = t["goods"].Count; law = book.Law?[n] ?? 0;
+                trade = (JObject)w.State["trade"]; orders = trade["overrides"] as JArray ?? new JArray();
+                price = w.Column<double>(w.State["markets"]["price"]);
+                if (book.Union?[n] >= 0 && w.State["diplo"]["blocs"] is JArray blocs)
+                    bloc = (JObject)blocs.FirstOrDefault(b => (int)b["leader"] == book.Union[n]);
+                goods = t.Rows("goods").Select(r => new JObject { ["good"]=r["id"],["imports"]=0,["exports"]=0,
+                    ["internal"]=0,["count"]=0,["blocked"]=0,["exportValue"]=0,["importValue"]=0,["gap"]=0,["gapValue"]=0 }).ToArray();
+                foreach (string dir in Directions)
+                {
+                    bool imp = dir == "import";
+                    var duties = w.State["nations"][imp ? "dutyImp" : "dutyExp"] is JObject duty ? w.Column<double>(duty) : null;
+                    var levels = imp ? book.ImportLevel : book.ExportLevel;
+                    var stamp = w.State["nations"][imp ? "tariffImpWk" : "tariffExpWk"];
+                    var times = stamp is JObject ? w.Column<int>(stamp) : null;
+                    var rates = new JArray();
+                    for (int level=-3;level<=3;level++)
+                    {
+                        double cap = level < 0 ? (imp && law == 1 ? .2 : .5) : law == 0 ? 0 : !imp && law == 1 ? .2 : .5;
+                        rates.Add(cap * new[]{0,.25,.5,1}[Math.Abs(level)]);
+                    }
+                    bands[dir] = rates;
+                    for (int g=0;g<width;g++)
+                    {
+                        int i = n*width+g, changed = times?[i] ?? -1000000;
+                        bool recent = changed > -1000000 && week-changed < 13;
+                        goods[g][dir] = new JObject { ["net"]=duties?[i]??0, ["level"]=levels?[i] ?? (law==0 ? 0 : 1),
+                            ["locked"]=recent && week-changed>1, ["until"]=recent ? changed+13 : (int?)null,
+                            ["undoUntil"]=recent && week-changed<=1 ? changed+1 : (int?)null };
+                    }
+                }
+            }
+
+            public JObject Build()
+            {
+                var partners = new Dictionary<string,JObject>();
+                var perGood = goods.Select(_ => new Dictionary<string,JObject>()).ToArray();
+                var live = new JArray();
+                int count=0, interrupted=0;
+                static bool Blocked(JToken r) => !string.IsNullOrEmpty((string)r["blocked"]);
+                static double Shipped(JToken r) => Blocked(r) ? 0 : Num(r,"avg");
+                foreach (var r in trade["routes"])
+                {
+                    int src=(int)r["src"],dst=(int)r["dst"],g=(int)r["good"];
+                    bool from=Own(src),to=Own(dst);
+                    if(Num(r,"flow")>0 && !Blocked(r)) live.Add(Live((JObject)r,from||to||(int)r["nation"]==n));
+                    if (!from && !to) continue;
+                    var row=goods[g];
+                    double shipped=Shipped(r);
+                    string field=from && to ? "internal" : from ? "exports" : "imports";
+                    row[field]=Num(row,field)+shipped;
+                    if (from != to && shipped>0)
+                    {
+                        int s=from ? dst : src;
+                        string key=s<0 ? "sea"+s : "nation"+book.Nation[s], side=from ? "exportValue" : "importValue";
+                        string name=s<0 ? End(s) : (string)t["nations"][book.Nation[s]]["name"] ?? End(s);
+                        string id=s<0?NativeRoutes.End(t,s):(string)t["nations"][book.Nation[s]]["id"];
+                        string panel=s<0?"overseas":"diplomacy";
+                        if(!perGood[g].TryGetValue(key,out var link))
+                            perGood[g][key]=link=new JObject {["id"]=id,["panel"]=panel,["name"]=name,["imports"]=0,["exports"]=0,["value"]=0};
+                        link[field]=Num(link,field)+shipped;
+                        if (!partners.TryGetValue(key,out var partner))
+                            partners[key]=partner=new JObject {["id"]=id,["panel"]=panel,["name"]=name,["exportValue"]=0,["importValue"]=0};
+                        double value=shipped*price[(from ? src : dst)*width+g];
+                        link["value"]=Num(link,"value")+value;
+                        row[side]=Num(row,side)+value; partner[side]=Num(partner,side)+value;
+                    }
+                    count++; row["count"]=(int)row["count"]+1;
+                    if (Blocked(r)) { interrupted++; row["blocked"]=(int)row["blocked"]+1; }
+                }
+                Catalogue(perGood,live);
+                var embargoes=(trade["exceptions"] as JArray ?? new JArray()).Where(x=>(string)x["nation"]==nation &&
+                    (string)x["kind"]=="embargo").Select(x=>(string)x["good"]).Distinct().ToList();
+                bool canCancel=true;
+                int pending=0;
+                var desk=Desk();
+                foreach (var cmd in w.Inbox)
+                {
+                    string kind=(string)cmd["kind"];
+                    if(kind=="override") canCancel=false;
+                    if((string)cmd["nation"]!=nation) continue;
+                    if(kind=="override") pending++;
+                    var args=cmd["args"];
+                    if(kind=="tariffException")
+                    {
+                        pending++;
+                        string id=(string)args["good"];
+                        if((string)args["kind"]!="embargo") embargoes.Remove(id);
+                        else if(!embargoes.Contains(id)) embargoes.Add(id);
+                    }
+                    if(kind=="setTariffLevel")
+                    {
+                        pending++;
+                        int g=t["goods"].IndexOf((string)args["good"] ?? "");
+                        string dir=(string)args["dir"];
+                        if(g>=0 && Directions.Contains(dir)) goods[g][dir]["pending"]=args["level"];
+                    }
+                }
+                double Money(string key) => w.State["nations"][key] is JObject col ? w.Column<double>(col)[n] : 0;
+                bool Barred(int m) => (int?)bloc?["principles"]?["market_unification"]>0 && bloc["members"].Values<int>().Contains(m);
+                var active=new JArray();
+                for(int i=0;i<orders.Count;i++) if((string)orders[i]["nation"]==nation)
+                {
+                    var row=(JObject)orders[i].DeepClone();
+                    row["index"]=i; row["left"]=(int)row["until"]-week;
+                    row["cost"]=(string)row["kind"]=="guarantee" ? records.finance.Reverse()
+                        .Where(r=>(int?)r["week"]>=week-1 && (string)r["act"]=="guarantee" && (string)r["actor"]?["id"]==nation)
+                        .Take(200).Where(r=>(string)row["good"]==null || (string)r["target"]?["id"]==(string)row["good"]).Sum(r=>Num(r,"amount")):(double?)null;
+                    active.Add(row);
+                }
+                return new JObject { ["goods"]=new JArray(goods),["desk"]=desk,["live"]=live,["counts"]=counts,["agreements"]=NativeDiplomacy.Agreements(w,n),["moves"]=Moves(),["savings"]=Savings(),
+                    ["stopped"]=stopped,["law"]=law,["bands"]=bands,["partners"]=new JArray(partners.Values),
+                    ["count"]=count,["interrupted"]=interrupted,["markets"]=Markets(),["weeks"]=26,["income"]=Money("tariffWeek"),
+                    ["subsidy"]=Money("subsidyWeek"),["orders"]=active,["canCancel"]=canCancel,["pending"]=pending,
+                    ["targets"]=new JArray(t.Rows("nations").Where((_,m)=>m!=n && !Barred(m)).Select(r=>r["id"])),
+                    ["embargoes"]=new JArray(embargoes) };
+            }
+
+            JArray Markets()
+            {
+                var result=new JArray();
+                if(!((w.State["continent"] as JObject)?["overseas"] is JObject o) || !t.Has("overseas_regions")) return result;
+                var par=book.Par?[n] ?? 1;
+                if(par==0) par=1;
+                var status=o["status"] is JObject col ? w.Column<sbyte>(col) : null;
+                string[] labels={"normal","glut","thin","barter"};
+                for(int r=0;r<t["overseas_regions"].Count;r++)
+                {
+                    var rows=new JArray();
+                    for(int g=0;g<width;g++)
+                    {
+                        int i=r*width+g, side=book.OverseasSide[i];
+                        if(side==0) continue;
+                        var ring=w.Column<double>(o[side>0?"shipped":"bought"]);
+                        double moved=0,normal=w.Column<double>(o["normal"])[i];
+                        for(int j=0;j<52;j++) moved+=ring[i*52+j];
+                        int code=status?[i] ?? 0;
+                        rows.Add(new JObject { ["good"]=goods[g]["good"],["side"]=side>0?"Buys":"Sells",
+                            ["price"]=book.OverseasPrice[i]/par,["normal"]=w.Column<double>(o["ref"])[i]/par,
+                            ["share"]=normal>0?moved/normal:(double?)null,["status"]=(uint)code<labels.Length?labels[code]:"normal" });
+                    }
+                    result.Add(new JObject { ["name"]=Name("overseas_regions",r),["purse"]=w.Column<double>(o["purse"])[r]/par,["goods"]=rows });
+                }
+                return result;
+            }
+        }
+    }
+}

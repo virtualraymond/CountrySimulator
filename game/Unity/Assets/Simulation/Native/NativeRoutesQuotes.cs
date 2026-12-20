@@ -1,0 +1,120 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeRoutes
+    {
+        public static JArray TradeDesk(NativeWorld w, int n, JArray goods)
+        {
+            var t = NativeData.Tables(w.Data);
+            var ids = goods.Values<string>().Where(x => x != null).Select(t["goods"].IndexOf).Where(x => x >= 0).Take(40);
+            var quotes = QuoteTrade(w,n,ids);
+            var nations = w.Column<int>(w.State["states"]["nation"]);
+            var modes = new[] {"road","river","canal","rail","coast","sea"};
+            foreach (var item in quotes)
+            {
+                item["good"] = t["goods"][(int)item["good"]]["id"];
+                foreach (var dir in new[] {"imp","exp"})
+                {
+                    var side = item[dir];
+                    side["at"] = End(t,(int)side["at"]);
+                    foreach (var q in side["quotes"])
+                    {
+                        q["src"] = End(t,(int)q["src"]); q["dst"] = End(t,(int)q["dst"]);
+                        bool region = (int)q["region"] >= 0;
+                        q["region"] = region;
+                        q["partner"] = region ? null : t["nations"][(int)q["partner"]]["id"];
+                        int s = (int)q["dear"]["state"];
+                        q["dear"] = s < 0 ? null : new JObject { ["state"] = End(t,s), ["mine"] = nations[s] == n,
+                            ["mode"] = modes[(int)q["dear"]["mode"]] };
+                    }
+                }
+            }
+            return quotes;
+        }
+
+        public static JArray QuoteTrade(NativeWorld w,int n,IEnumerable<int> goods)
+        {
+            var t = NativeData.Tables(w.Data);
+            var result = new JArray();
+            var book = Book(w);
+            var mine = Enumerable.Range(0,book.Nation.Length).Where(s => book.Nation[s] == n).ToArray();
+            if (mine.Length == 0) return result;
+            var graph = new RouteUnits(t);
+            var costs = new RouteCosts(t,graph,book);
+            var paths = new NativePaths(w,book);
+            var ports = SeaPorts(w,t,book);
+            var (spare,gap) = NativeTraders.InventoryValues(w);
+            var trade = w.State["trade"];
+            var closed = Values<byte>(w,(w.State["legs"] as JObject)?["closed"]);
+            var live = new Dictionary<string,JToken>();
+            foreach (var r in trade["routes"]) live[(string)r["key"]] = r;
+            int width = t["goods"].Count;
+            double Convert(int nation) => Tariffs.FxRate(book.Par,nation,n);
+            foreach (int g in goods)
+            {
+                if (g < 0 || g >= width || graph.ClassAt(g) == RouteUnits.Local) continue;
+                int Cell(int s) => s*width + g;
+                int into = mine.OrderByDescending(s => gap[Cell(s)]).ThenByDescending(s => book.Expected[Cell(s)]).First();
+                int from = mine.OrderByDescending(s => spare[Cell(s)]).ThenBy(s => book.Expected[Cell(s)]).First();
+                var imports = new List<JObject>();
+                var exports = new List<JObject>();
+                void Offer(bool importing,int src,int dst,RouteUnits.Voyage sea = null)
+                {
+                    var side = importing ? imports : exports;
+                    int a = src < 0 ? sea.Port : src, b = dst < 0 ? sea.Port : dst;
+                    var route = a == b ? new RouteUnits.Route { Good = g } : paths.Path(g,a,b);
+                    if (route == null) return;
+                    route.Sea = sea;
+                    int sn = costs.NationOfEnd(src), dn = costs.NationOfEnd(dst), trader = dst < 0 ? n : dn;
+                    int partner = importing ? sn : dn, region = sea?.Region ?? -1;
+                    var c = costs.Quote(trader,src,dst,route);
+                    double k = Convert(dn), x = c.SrcPrice*c.Fx;
+                    int at = side.FindIndex(q => (int)q["partner"] == partner && (int)q["region"] == region);
+                    if (at >= 0 && (double)side[at]["landed"] <= c.Landed*k) return;
+                    const double fee = 1 / (1-Tariffs.ExchangeFee);
+                    var parts = new JObject { ["src"] = x*k,
+                        ["freight"] = (sn == dn ? c.Before + c.After : c.Before*c.Fx*fee + c.After)*k,
+                        ["fee"] = sn == dn ? 0 : x*(fee-1)*k, ["impDuty"] = c.Tariff*c.Border*k,
+                        ["expDuty"] = c.ExpTariff*x*k, ["sub"] = (c.Subsidy*x + c.ImpSub*c.Border)*k,
+                        ["margin"] = RouteCosts.MinimumMargin*x*k };
+                    int state = -1, mode = -1;
+                    double top = 0;
+                    void Charge(int s,int m,double units)
+                    {
+                        double price = units * costs.ServicePrice(s,m) * Convert(book.Nation[s]);
+                        if (price > top) { top = price; state = s; mode = m; }
+                    }
+                    var steps = graph.StepUnitsNow(route,book.Steam,book.Free);
+                    for (int i = 0; i < route.Legs.Length; i++) Charge(steps.Start[i],route.Modes[i],steps.Plan[i]);
+                    if (sea != null) Charge(sea.Port,RouteUnits.Sea,graph.SeaUnitsOf(g,sea));
+                    double buyer = dst < 0 ? Bid(w,~dst,g) : book.Expected[Cell(dst)];
+                    live.TryGetValue(Key(t,trader,src,dst,g),out var old);
+                    var block = Tariffs.BlockedBy(t,trade["overrides"] as JArray,trade["exceptions"] as JArray,closed,
+                        sn,dn,src,g,route.Legs.Where((_,i) => route.Modes[i] <= RouteUnits.Rail).ToArray());
+                    var offer = new JObject { ["src"]=src, ["dst"]=dst, ["parts"]=parts, ["landed"]=c.Landed*k,
+                        ["buyer"]=buyer*k, ["pay"]=(buyer-c.Landed)*k, ["block"]=block,
+                        ["flow"]=(double?)old?["flow"] ?? 0, ["waiting"]=(double?)old?["waiting"] ?? 0,
+                        ["dear"]=new JObject { ["state"]=state, ["mode"]=mode }, ["partner"]=partner, ["region"]=region };
+                    if (at < 0) side.Add(offer); else side[at] = offer;
+                }
+                for (int s=0;s<book.Nation.Length;s++) if (s != into) Offer(true,s,into);
+                for (int s=0;s<book.Nation.Length;s++) if (book.Nation[s] != n) Offer(false,from,s);
+                for (int r=0;r<ports.Length;r++)
+                    foreach (var port in ports[r])
+                    {
+                        if (costs.SourcePrice(~r,g) < double.PositiveInfinity) Offer(true,~r,into,port);
+                        if (Bid(w,r,g) > 0) Offer(false,from,~r,port);
+                    }
+                JArray Sort(List<JObject> list) => new JArray(list.OrderByDescending(q => (double)q["pay"]));
+                result.Add(new JObject { ["good"]=g,
+                    ["imp"]=new JObject { ["at"]=into, ["need"]=Math.Max(0,gap[Cell(into)]), ["quotes"]=Sort(imports) },
+                    ["exp"]=new JObject { ["at"]=from, ["spare"]=spare[Cell(from)], ["quotes"]=Sort(exports) } });
+            }
+            return result;
+        }
+    }
+}
