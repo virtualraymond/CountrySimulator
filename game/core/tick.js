@@ -17,6 +17,10 @@ import { runFreightStage } from './stages/freight.js';
 import { runFinanceStage } from './stages/finance.js';
 import { advanceServices } from './progress/public.js';
 import { stepSize as advanceWelfare } from './fiscal/socialSecurity.js';
+import { movementStates } from './politics/movements.js';
+import { researchSources } from './research/research.js';
+import { prepareInvestment } from './finance/investment.js';
+import { migrationTimes } from './pop/migration.js';
 import { runInvestmentStage, investmentDays } from './stages/investment.js';
 import { COMMANDS } from './commands/index.js';
 import { initFinance } from './finance/banks.js';
@@ -161,19 +165,27 @@ function* week(sim, { stages = STAGES, handlers = COMMAND_HANDLERS, ledger = nul
       stage.run(ctx);
       continue;
     }
-    // At month end, condense freight and markets to leave two days for
+    // At month end, condense freight and markets to leave three days for
     // investors and population before research, politics and AI close.
     if (stage.id === 'freight') {
       yield* freightDays(ctx);
       yield 'freight';
     } else if (stage.id === 'clearing') {
       yield* clearingDays(ctx);
-      if (!date.monthEnd) yield 'clearing';
+      if (!date.monthEnd) {
+        prepareInvestment(world, tables, date.weekOfMonth);
+        if (date.weekOfMonth === 1 && world.pop?.on) migrationTimes(world, tables);
+        if (date.weekOfMonth === 2) {
+          if (world.politics) movementStates(world);
+          if (world.research) researchSources(world, tables);
+        }
+        yield 'clearing';
+      }
     } else if (stage.id === 'investment') {
       yield* investmentDays(ctx);
     } else {
       stage.run(ctx);
-      if (date.monthEnd && (stage.id === 'finance' || stage.id === 'population')) yield stage.id;
+      if (date.monthEnd && stage.id === 'population') yield stage.id;
     }
   }
 

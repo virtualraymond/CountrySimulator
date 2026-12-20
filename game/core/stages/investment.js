@@ -29,7 +29,7 @@ export function* investmentDays(ctx) {
     investment.updatePipeline(ctx);                    // 4. being built per state x good
     if (ctx.date.monthEnd && ctx.date.month === 11) investment.compactSites(ctx);
   }
-  if (!ctx.world.fin && ctx.date.monthEnd) yield 'investment';
+  if (!ctx.world.fin && ctx.date.monthEnd) { yield 'early investment'; yield 'investment'; }
   runProgress(ctx);
   weeklyInnovation(ctx); // month-end credit stays after the trade book roll
 }
