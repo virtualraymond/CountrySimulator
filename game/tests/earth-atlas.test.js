@@ -113,7 +113,7 @@ test('Real Earth relief sheets cover the world and interpolate across page edges
   assert.equal(height(world, 0, 0), 0);
 });
 
-test('Indianapolis street is a self-contained glTF model with shared atlas UVs', () => {
+test('Indianapolis street is a self-contained glTF mesh pair with shared atlas UVs', () => {
   const file = readFileSync(new URL('../data/earth1836/indy.glb', import.meta.url));
   assert.equal(file.toString('ascii', 0, 4), 'glTF');
   assert.equal(file.readUInt32LE(4), 2);

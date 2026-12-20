@@ -403,15 +403,19 @@ export function createAtlas(root, ctx) {
       Math.abs(wrap(x - cache.x)) + w / (2 * scale) <= cache.width / 2 &&
       Math.abs(y - cache.y) + h / (2 * scale * Math.cos(tilt)) + amplitude * Math.tan(tilt) <=
         cache.height / 2 &&
+      (z > 4096) === cache.streetZoom &&
       [200, 650, 850, 1700, 5000].every((limit) => scale > limit === cache.scale > limit) &&
       scale / cache.scale < (animating ? 1.75 : 1.08) &&
       cache.scale / scale < 1.4;
     if (!reuse) {
       const width = physical ? Math.ceil(w * 1.18) : w;
       const H = physical ? Math.ceil(h * 1.58 + 156) : h;
-      cache = { x, y, key, width: width / scale, height: H / scale, scale, dual };
+      cache = { x, y, key, width: width / scale, height: H / scale, scale, dual, streetZoom: z > 4096 };
       requests.clear();
-      const ratio = physical ? Math.min(1, 2400 / width, 2400 / H) : 1;
+      // At street zoom the meadow shader supplies the fine grain. Upload only
+      // the broad ground colors when the camera crosses the cached area.
+      const limit = cache.streetZoom ? 768 : 2400;
+      const ratio = physical ? Math.min(1, limit / width, limit / H) : 1;
       compose(sheet, width, H, dual ? 0 : blend, ratio);
       if (dual) compose(terrain, width, H, 1, ratio);
       pump();
