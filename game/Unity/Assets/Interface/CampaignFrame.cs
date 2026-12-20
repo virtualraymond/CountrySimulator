@@ -241,12 +241,11 @@ namespace Ledger.Player
             Go(visits.Pop());
         }
 
-        partial void MapShortcut(VisualElement root);
+        partial void MountAtlas(VisualElement root, bool desk);
 
         void Desk()
         {
             Pause();
-            CloseAtlas();
             page.Clear();
             visits.Clear();
             Frame("desk");
@@ -292,14 +291,22 @@ namespace Ledger.Player
             root.style.flexGrow=1;
             root.style.minHeight=0;
             page.Add(root);
-            var scene=Art(root,route switch{
-                "markets" or "good" or "trade" or "overseas"=>"bg-market",
-                "laws" or "interests" or "radicals" or "diplomacy"=>"bg-politics",
-                "research"=>"bg-techtree",_=>"bg-buildings"},1440,810);
-            scene.scaleMode=ScaleMode.ScaleAndCrop;
-            scene.style.position=Position.Absolute;
-            scene.style.width=scene.style.height=Length.Percent(100);
-            scene.tintColor=new Color(.67f,.7f,.72f,1);
+            if (setup.Map == "earth1836")
+            {
+                try { MountAtlas(root, route == "desk"); }
+                catch (Exception error) { Failed(Panel(), error); return; }
+            }
+            else
+            {
+                var scene=Art(root,route switch{
+                    "markets" or "good" or "trade" or "overseas"=>"bg-market",
+                    "laws" or "interests" or "radicals" or "diplomacy"=>"bg-politics",
+                    "research"=>"bg-techtree",_=>"bg-buildings"},1440,810);
+                scene.scaleMode=ScaleMode.ScaleAndCrop;
+                scene.style.position=Position.Absolute;
+                scene.style.width=scene.style.height=Length.Percent(100);
+                scene.tintColor=new Color(.67f,.7f,.72f,1);
+            }
             var rail=new VisualElement();
             root.Add(rail);
             PlaceBox(rail,0,92,64,0);
@@ -406,7 +413,6 @@ namespace Ledger.Player
             }
             else if(route is "desk" or "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas" || root.Children().Last().style.width.value.value==440)
                 Dock(root);
-            if (route == "desk") MapShortcut(root);
             StatusBar(root);
             feedback=Inscription(root,"",13,true);
             feedback.style.position=Position.Absolute;

@@ -1,0 +1,265 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeInvestment
+    {
+        // One host's placement snapshot. The forecast queue changes as projects are chosen.
+        public sealed class CandidateDemand
+        {
+            readonly NativeWorld w;
+            readonly int host, ns, np, ng, nt, co, sv, ha;
+            readonly GameTables tables;
+            readonly Recipes recipes;
+            readonly ForecastBook book;
+            readonly JObject lp;
+            readonly bool labour, test, bullion;
+            readonly double[] live, reserved, peasants, employed, full, spare, price;
+            readonly bool[] hired;
+            readonly Dictionary<int,double> reachable = new Dictionary<int,double>();
+            HouseholdPrices needs;
+            double[] spend, ord, wait, imports, serviceWait, goodSpend, foreign;
+            byte[] can;
+
+            public CandidateDemand(NativeWorld w,int host,Recipes recipes,ForecastBook book,JObject scratch=null)
+            {
+                this.w=w; this.host=host; this.recipes=recipes; this.book=book;
+                tables=NativeData.Tables(w.Data);
+                var x=w.State;
+                lp=NativeLabour.Parameters(w);
+                ns=(int)x["dims"]["nStates"]; ng=(int)x["dims"]["nGoods"]; nt=tables["buildings"].Count;
+                np=(int)lp["nP"]; co=(int)lp["co"]; sv=(int)lp["sv"]; ha=(int)lp["ha"];
+                test=Yes(lp["test"]);
+                labour=x["labour"] is JObject && (x["households"] as JObject)?["employed"] is JObject;
+                live=new double[ns*nt]; reserved=new double[ns*np]; peasants=new double[ns];
+                employed=new double[ns*nt]; full=new double[ns*nt]; hired=new bool[ns*nt];
+                price=Col(w,x["markets"]["pe"]);
+                foreach(JObject site in x["sites"])
+                {
+                    int s=(int)site["state"];
+                    if(Nation(w,s)!=host || !NativeInvestment.Live(site) || site["retool"] is JObject) continue;
+                    string type=(string)site["type"];
+                    int t=tables["buildings"].IndexOf(type);
+                    if(t>=0) live[s*nt+t]++;
+                    if(np==0) continue;
+                    var r=LevelRecipe(w,recipes,s,type,(int?)site["bOpen"]??-1);
+                    foreach(var line in r.Staff) if(line.Profession>=0)
+                        reserved[s*np+line.Profession]+=(double)site["size"]*line.PerCapacity;
+                }
+                if(labour) ReserveJobs(scratch?["emp"] as JObject);
+                if(book==null || !(x["markets"]["localWanted"] is JObject) || !(x["markets"]["sellOrd"] is JObject)) return;
+                spare=new double[ng];
+                var miners=x["nations"]["goldMiner"] as JObject;
+                bullion=miners==null || !w.Column(miners).Cast<object>().Any(m=>Convert.ToDouble(m)>0);
+                foreach(JObject b in x["buildings"])
+                {
+                    int s=(int)b["state"];
+                    if(Nation(w,s)!=host || Yes(b["plot"]) || Yes(b["closed"]) || (int?)b["into"]!=null || !(Open(b)>0)) continue;
+                    var r=recipes.ForBuilding(b);
+                    if(r.Outputs.Length==0 || r.Outputs[0].IsService) continue;
+                    double planned=NativeLabour.SalesShare(w,b);
+                    if(!(planned<1)) continue;
+                    var staff=Staff(s,r);
+                    double per=(double)staff["perCap"];
+                    double available=per>0 ? (double)staff["free"]/per : double.PositiveInfinity;
+                    double idle=Math.Min(available,Open(b)*Math.Max(0,1-Math.Max(planned,(double?)b["run"]??0)));
+                    double scale=idle*Scale(w,b)*((double?)b["inFactor"]??1);
+                    foreach(var o in r.Outputs) if(!o.IsService) spare[o.Index]+=scale*Output(w,s,r,o);
+                }
+            }
+
+            double Jobless(int s,int p)
+            {
+                int i=s*np+p;
+                var h=w.State["households"];
+                return Math.Max(0,NativeLabour.Workers(w,s,p)-Col(w,h["employed"])[i]-(Col(w,h["onPlot"])?[i]??0));
+            }
+            bool Worker(int p) => (int)lp["WP"][p]!=0;
+            double Qualified(int s,int q,int p)
+            {
+                if(q==p || !Worker(p) || p==sv) return 0;
+                if(p==ha) return double.PositiveInfinity;
+                var stock=Col(w,(w.State["pop"] as JObject)?["qualifications"]);
+                return stock==null ? 0 : stock[(s*np+q)*np+p]*(double)lp["PW"][p];
+            }
+            double Local(int s,int p)
+            {
+                double free=Jobless(s,p)+(Col(w,w.State["households"]["onPlot"])?[s*np+p]??0);
+                if(!test) for(int q=0;q<np;q++) if(Worker(q) && q!=p)
+                    free+=Math.Min(Qualified(s,q,p),Jobless(s,q)*(double)lp["PW"][p]/(double)lp["PW"][q]);
+                foreach(int q in (JArray)lp["donors"][p]) free+=Jobless(s,q);
+                return free;
+            }
+            static double Line(JArray values,int i) => values!=null && i<values.Count ? (double?)values[i]??0 : 0;
+            static JArray Request(JArray rows,int i) => rows!=null && i<rows.Count ? rows[i] as JArray : null;
+            void ReserveJobs(JObject emp)
+            {
+                var x=w.State; var bld=(JArray)x["buildings"];
+                var asked=emp?["req"] as JArray; var got=emp?["got"] as JArray;
+                for(int i=0;i<bld.Count;i++)
+                {
+                    var b=(JObject)bld[i]; int s=(int)b["state"];
+                    if(Nation(w,s)!=host || !NativeLabour.IsActive(b)) continue;
+                    int t=tables["buildings"].IndexOf((string)b["type"]), cell=s*nt+t;
+                    double cap=(double)b["capacity"], open=Open(b), share=open/cap;
+                    double run=Math.Min(share,(double?)b["runPlan"]??share);
+                    var lines=NativeLabour.Lines(w,b); var staff=b["emp"] as JArray;
+                    for(int l=0;l<lines.Count;l++)
+                    {
+                        int p=(int)lines[l]["p"]; if(p<0) continue;
+                        double per=(double)lines[l]["perCap"], actual=Line(staff,l);
+                        if(t>=0) { full[cell]+=per*open; employed[cell]+=actual; }
+                        if(!(share>0)) continue;
+                        double v=asked!=null ? Line(Request(asked,i),l)-Line(Request(got,i),l) : per*cap*run-actual;
+                        if(v>0) reserved[s*np+p]+=v;
+                    }
+                    if(t>=0 && (staff==null || ((int?)b["hiredWk"]??-9)>=(int)x["week"]-1)) hired[cell]=true;
+                }
+                if(test || co<0) return;
+                var lab=x["labour"];
+                for(int s=0;s<ns;s++)
+                {
+                    if(Nation(w,s)!=host || !(Col(w,lab["plotWage"])?[s]>0)) continue;
+                    double left=Math.Max(0,NativeLabour.Workers(w,s,co)-(Col(w,lab["coOwnS"])?[s]??0)-(Col(w,lab["crewPeas"])?[s]??0));
+                    for(int p=0;p<np && left>0;p++)
+                    {
+                        double jobs=reserved[s*np+p];
+                        if(jobs>0 && Worker(p) && p!=sv)
+                            left-=Math.Min(Qualified(s,co,p),Math.Max(0,jobs-Local(s,p)));
+                    }
+                    peasants[s]=Math.Max(0,left);
+                }
+            }
+            public double Live(int s,int t) => live[s*nt+t];
+            public JObject Employ(int s,int t)
+            {
+                int i=s*nt+t;
+                return full[i]>0 ? new JObject { ["share"]=employed[i]/full[i], ["hired"]=hired[i] } : null;
+            }
+            public JObject Staff(int s,Recipe r)
+            {
+                var main=r.Staff.FirstOrDefault();
+                foreach(var line in r.Staff) if(line.PerCapacity>main.PerCapacity) main=line;
+                int p=main.Profession;
+                if(!labour || p<0 || !(main.PerCapacity>0))
+                    return new JObject { ["prof"]=-1, ["perCap"]=0, ["free"]=double.PositiveInfinity };
+                double available=Local(s,p)-reserved[s*np+p];
+                double pool=co>=0 ? Math.Min(peasants[s],Math.Max(0,Qualified(s,co,p)-Math.Max(0,-available))) : 0;
+                return new JObject { ["prof"]=p, ["perCap"]=main.PerCapacity, ["free"]=Math.Max(0,available)+pool, ["pool"]=pool };
+            }
+            public double? SellThrough(int t)
+            {
+                int i=host*nt+t; var inv=w.State["invest"];
+                if(At(w,inv["stSeen"],i)==0 || !(Col(w,inv["stMade"])[i]>0)) return null;
+                return Math.Min(1,Math.Max(0,Col(w,inv["stRev"])[i]/Col(w,inv["stMade"])[i]));
+            }
+
+            void Demand()
+            {
+                needs=new HouseholdPrices(tables,recipes);
+                can=NativeHouseholds.Makeable(w,tables,needs);
+                var x=w.State;var m=x["markets"];var h=x["households"] as JObject;
+                var svs=x["services"] as JObject;var flows=x["flows"] as JObject;
+                spend=new double[needs.NN];ord=new double[ng];wait=new double[ng];imports=new double[ng];
+                goodSpend=new double[ng];serviceWait=new double[needs.NK];
+                var byGood=Col(w,h?["buyG"]); var byNeed=Col(w,h?["needSpend"]);
+                for(int s=0;s<ns;s++)
+                {
+                    if(Nation(w,s)!=host) continue;
+                    for(int g=0;g<ng;g++)
+                    {
+                        int i=s*ng+g;
+                        ord[g]+=Col(w,m["sellOrd"])?[i]??0;
+                        wait[g]+=Math.Max(0,(Col(w,m["bldWait"])?[i]??0)-(Col(w,m["expWait"])?[i]??0));
+                        imports[g]+=(Col(w,flows?["shippedIn"])?[i]??0)-(Col(w,flows?["shippedOut"])?[i]??0);
+                        if(byGood!=null) for(int p=0;p<np;p++) goodSpend[g]+=byGood[(s*np+p)*ng+g];
+                    }
+                    if(byNeed!=null) for(int j=0;j<needs.NN;j++) spend[j]+=byNeed[s*needs.NN+j];
+                    for(int k=0;k<needs.NK;k++)
+                    {
+                        int i=s*needs.NK+k;
+                        serviceWait[k]+=Math.Max(0,(Col(w,svs?["demand"])?[i]??0)-(Col(w,svs?["sold"])?[i]??0));
+                    }
+                }
+                if(byNeed==null)
+                {
+                    var counted=new HashSet<int>();
+                    for(int j=0;j<needs.NN;j++) foreach(var item in needs.List[j].Items)
+                        if(!item.IsService && counted.Add(item.Index)) spend[j]+=goodSpend[item.Index];
+                }
+                for(int g=0;g<ng;g++) imports[g]=Math.Max(0,imports[g]);
+                foreign=ForeignNeed(w,host);
+            }
+
+            public (double st,double add) NewOrders(int s,Recipe r,Recipe.Flow x,ForecastBook book,bool withOwn,double scale)
+            {
+                double q=scale*Output(w,s,r,x);
+                if(!(q>0)) return (0,0);
+                if(needs==null) Demand();
+                int g=x.Index;
+                if(x.IsService) return (Math.Min(1,serviceWait[g]/q),0);
+                double pe=price[s*ng+g], qd=q+(book?.Qs[g]??0), money=0;
+                bool Ok(HouseholdPrices.Item it) => !it.IsService && (can[it.Index]==1 || it.Index==g);
+                double Supply(HouseholdPrices.Item it) => Math.Max(0,ord[it.Index])+(it.Index==g ? qd : 0);
+                for(int j=0;j<needs.NN;j++)
+                {
+                    var items=needs.List[j].Items;
+                    if(!(spend[j]>0) || !items.Any(it=>!it.IsService && it.Index==g)) continue;
+                    double supply=0, total=0, mine=0;
+                    foreach(var item in items) if(Ok(item)) supply+=Supply(item);
+                    foreach(var item in items) if(Ok(item))
+                    {
+                        double weight=item.Weight*Math.Min(item.Max,Math.Max(item.Min,supply>0?Supply(item)/supply:0));
+                        total+=weight;
+                        if(item.Index==g) mine+=weight;
+                    }
+                    if(total>0) money+=spend[j]*(mine/total);
+                }
+                double more=Math.Max(0,money-goodSpend[g]);
+                double other=Math.Max(0,imports[g]-(pe>0?goodSpend[g]/pe:0));
+                double firm=wait[g]+foreign[g]+other, committed=(book?.Qs[g]??0)-(book?.Qb[g]??0);
+                (double st,double add) AtPrice(double p) =>
+                    (Math.Min(1,Math.Max(0,(firm+(p>0?money/p:0)-committed)/q)),p>0?more/p:0);
+                if(book==null) return AtPrice(pe);
+                double Quote(double p) => book.GoodQuote(r,s,g,withOwn,scale,more/p,AtPrice(p).st);
+                if(!(more>0)) return AtPrice(book.GoodQuote(r,s,g,withOwn,scale,0,AtPrice(pe).st));
+                double basis=BaseOf(w,s,g),lo=.25*basis,hi=1.75*basis;
+                if(Quote(lo)<=lo) return AtPrice(lo);
+                if(Quote(hi)>=hi) return AtPrice(hi);
+                for(int i=0;i<30;i++) { double mid=(lo+hi)/2; if(Quote(mid)>mid) lo=mid; else hi=mid; }
+                return AtPrice((lo+hi)/2);
+            }
+
+            public double? Remaining(int s,int g)
+            {
+                if(spare==null) return null;
+                if(bullion && (string)tables["goods"][g]["id"] is "gold" or "silver") return double.PositiveInfinity;
+                int i=s*ng+g;
+                if(!reachable.TryGetValue(i,out double result))
+                {
+                    double abroad=0;
+                    if(book.Foreign[g]>0)
+                    {
+                        var costs=PathsFor(w); var par=Col(w,w.State["nations"]["par"]);
+                        var waiting=Col(w,w.State["markets"]["localWait"]);
+                        double bulk=Markets(w).Units.BulkAt(g);
+                        for(int d=0;d<ns;d++)
+                        {
+                            int j=d*ng+g, n=Nation(w,d);
+                            if(n==host || !(waiting?[j]>0)) continue;
+                            double cost=costs.Cost(g,s,d);
+                            if(double.IsInfinity(cost) || double.IsNaN(cost)) continue;
+                            double net=(price[j]-bulk*cost)*(par==null ? 1 : par[n]/par[host]);
+                            if(net>=price[i]) abroad+=waiting[j];
+                        }
+                    }
+                    reachable[i]=result=book.Buy[g]-book.Foreign[g]+abroad-Math.Max(0,book.Sell[g]-book.Imp[g])-spare[g];
+                }
+                return Math.Max(0,result+book.Qb[g]-book.Qs[g]);
+            }
+        }
+    }
+}

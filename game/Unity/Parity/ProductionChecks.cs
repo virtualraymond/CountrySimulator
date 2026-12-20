@@ -27,7 +27,16 @@ internal static class ProductionChecks
                 if (i % 5 == 0) b["runCap"] = .4;
             }
             var reasons = new JArray();
-            var plan = ProductionPlan.Run(save, setup.Tables, recipes, reasons);
+            var tables = new JObject();
+            tables.AddAnnotation(setup.Tables);
+            var world = new NativeWorld(save, tables);
+            var scratch = new JObject();
+            NativeProduction.Run(world, reasons, scratch);
+            var plan = scratch.Annotation<ProductionPlan>();
+            if (world.Column<double>(scratch["carting"]) != plan.Carting)
+                throw new InvalidDataException("Detached carting costs");
+            save = world.Capture();
+            buildings = (JArray)save.State["buildings"];
             JArray Buyers(System.Collections.Generic.List<ProductionPlan.Order>[] orders) => new JArray(
                 orders.Select(list => new JArray(list.Select(o => new JArray(o.Building, o.Slot, o.Quantity)))));
             var data = new JArray(buildings, reasons, JArray.FromObject(plan.GoodSellers), JArray.FromObject(plan.ServiceSellers),
@@ -35,14 +44,19 @@ internal static class ProductionChecks
                 new JArray(save.State["services"], save.State["harvest"]));
             File.WriteAllText(path + ".orders", data.ToString(Newtonsoft.Json.Formatting.None));
             var result = new JArray { new JArray(MarketOrder.ClearingOrder(setup.Tables)) };
+            var gates = new JArray();
             foreach (var id in File.ReadAllLines(path + ".ids"))
             {
+                gates.Add(new JArray(NativeMethodGates.Parts(setup.Tables, id),
+                    NativeMethodGates.MixLock(world, setup.Tables, 0, id, 0),
+                    NativeMethodGates.MixLock(world, setup.Tables, setup.Tables["nations"].Count - 1, id, setup.Tables["states"].Count - 1)));
                 var r = recipes.Find(id);
                 if (r == null) { result.Add(JValue.CreateNull()); continue; }
                 result.Add(new JArray(r.Id, r.Type, r.TypeIndex, r.YieldApplies,
                     Flows(r.Inputs), Flows(r.Outputs), Flows(r.Running),
                     new JArray(r.Staff.Select(s => new JArray(s.Profession, s.PerCapacity)))));
             }
+            File.WriteAllText(path + ".gates", gates.ToString(Newtonsoft.Json.Formatting.None));
             File.WriteAllText(path + ".recipes", result.ToString(Newtonsoft.Json.Formatting.None));
         }
     }

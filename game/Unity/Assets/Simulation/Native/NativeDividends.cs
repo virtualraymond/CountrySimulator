@@ -1,0 +1,256 @@
+using System;
+using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
+using static Ledger.Simulation.NativeMoney;
+
+namespace Ledger.Simulation
+{
+    public static class NativeDividends
+    {
+        static int Nation(NativeWorld w, int s) => Convert.ToInt32(w.Column(w.State["states"]["nation"]).GetValue(s));
+        static int Economy(NativeWorld w, int n) => w.State["nations"]["econ"] is JObject a
+            ? Convert.ToInt32(w.Column(a).GetValue(n)) : 1;
+        static int Nations(NativeWorld w) => (int)w.State["dims"]["nNations"];
+        static bool Free(JToken share) => share["heldBy"] == null || share["heldBy"].Type == JTokenType.Null;
+
+        public static (int type, int id) OwnerOf(NativeWorld w, JObject bd) =>
+            ((int?)bd["ownerType"] ?? Owners, (int?)bd["ownerNation"] ?? Nation(w, (int)bd["state"]));
+
+        public static double Cover(NativeWorld w, JArray reasons, JObject scratch, int b, double amount, JObject share = null)
+        {
+            if (!(amount > 0)) return 0;
+            var bd = (JObject)w.State["buildings"][b];
+            var sub = bd["shares"] is JArray shares && shares.Count > 1 ? share : null;
+            var mark = sub ?? bd;
+            (int type, int id) own = sub == null ? OwnerOf(w, bd) : ((int)sub["type"], (int)sub["id"]);
+            int s = (int)bd["state"], home = Nation(w, s), week = (int)w.State["week"];
+            bool abroad = own.type == Owners && own.id != home;
+            double k = abroad ? NativeTrade.Convert(w, 1, own.id, home) * (1 - Tariffs.ExchangeFee) : 1;
+            double paid = amount;
+            var nations = w.State["nations"];
+            if (own.type == Owners)
+                paid = Math.Min(amount, Math.Max(0, w.Column<double>(nations["ownersCash"])[own.id]) * k);
+            bool government = own.type == Treasury && w.State["fiscal"] is JObject;
+            bool capped = government && NativePublicFinance.Capped(w, own.id);
+            if (capped) paid = Math.Min(amount, Math.Max(0, w.Column<double>(nations["treasury"])[own.id]));
+            if (paid > 0)
+            {
+                if (abroad) NativeTrade.PayAcross(w, reasons, scratch, own.type, own.id, Building, b, paid / k);
+                else Pay(w, own.type, own.id, Building, b, paid);
+                if (sub != null) NativeWorld.Put(sub, "cash", (double)sub["cash"] + paid);
+                if (government) NativePublicFinance.BookSpend(w, own.id, NativePublicFinance.LineOf(w, bd), paid, s);
+            }
+            if (capped)
+            {
+                // The whole unpaid balance recurs each week. Charge only growth since the last consecutive claim.
+                double unpaid = amount - paid, prior = (int?)mark["unpaidWk"] >= week - 1 ? (double?)mark["unpaid"] ?? 0 : 0;
+                if (unpaid > prior) NativePublicFinance.BookUnpaid(w, own.id, NativePublicFinance.LineOf(w, bd), unpaid - prior);
+                NativeWorld.Put(mark, "unpaid", unpaid);
+                mark["unpaidWk"] = week;
+                if ((bool?)NativeData.Tables(w.Data).Find("buildings", (string)bd["type"])?["public"] == true) return paid;
+            }
+            if (paid < amount && (bool?)bd["plot"] != true && (bool?)bd["closed"] != true && (bool?)bd["mothballed"] != true)
+                bd["coverShortWk"] = week;
+            return paid;
+        }
+
+        static string Group(string type) => type switch
+        {
+            "farm" => "agriculture", "stock" => "ranching", "rubberp" => "rubber",
+            "timbercamp" => "logging", "fishery" => "fishing",
+            "opiump" or "orchard" or "cottonp" or "sugarp" or "tobaccop" or "teap" or "coffeep" or "silkp" or "vineyard" => "plantations",
+            _ => ""
+        };
+
+        public static double GentryShare(string type, int econ)
+        {
+            string group = Group(type);
+            double g = group switch { "agriculture" or "ranching" or "plantations" => 1, "fishing" => .25, "logging" or "rubber" => .1, _ => 0 };
+            if (g == 0) return 0;
+            double c = group switch { "agriculture" or "ranching" => .5, "plantations" => .75, _ => 1 };
+            if (econ == 0 && group != "agriculture") c *= .5;
+            return g / (g + c);
+        }
+
+        public static double FoundingShare(NativeWorld w, JObject bd, int n)
+        {
+            double founding = (double?)bd?["foundingLevels"] ?? 0;
+            if (founding == 0 || Nation(w, (int)bd["state"]) != n) return 0;
+            double levels = 0;
+            if (bd["shares"] is JArray shares && shares.Count > 1)
+            {
+                foreach (var sh in shares)
+                    if ((int)sh["type"] == Owners && (int)sh["id"] == n && Free(sh)) levels += (double)sh["lv"];
+            }
+            else levels = (double?)bd["levels"] ?? 0;
+            return levels != 0 ? Math.Min(1, founding / levels) : 0;
+        }
+
+        public static JObject Ownership(NativeWorld w, JObject bd, int n, string type, int econ)
+        {
+            double old = FoundingShare(w, bd, n), g = GentryShare(type, econ);
+            var result = new JObject { ["capital"] = (1 - old) * (1 - g), ["land"] = (1 - old) * g };
+            if (old == 0 || Group(type) is "agriculture" or "ranching" or "plantations" or "rubber")
+            {
+                NativeWorld.Put(result, "land", (double)result["land"] + old);
+                return result;
+            }
+            var order = new List<int>();
+            var counts = new Dictionary<int, double>();
+            double total = 0;
+            if (bd["emp"] is JArray emp && bd["empP"] is JArray professions)
+                for (int i = 0; i < Math.Min(emp.Count, professions.Count); i++)
+                {
+                    double x = (double)emp[i];
+                    int p = (int?)professions[i] ?? -1;
+                    if (!(x > 0) || p < 0) continue;
+                    if (!counts.TryGetValue(p, out double count)) order.Add(p);
+                    counts[p] = count + x;
+                    total += x;
+                }
+            var rows = new JArray();
+            foreach (int p in order) rows.Add(new JArray(p, old * counts[p] / total));
+            result["workers"] = rows;
+            result["vacant"] = total == 0 ? old : 0;
+            return result;
+        }
+
+        public static JObject Split(NativeWorld w, string type, int s, int n, JObject bd = null)
+        {
+            var lp = w.Data["labourParams"];
+            int nP = (int)lp["nP"], econ = Economy(w, n);
+            var owners = Ownership(w, bd, n, type, econ);
+            var heads = w.Column<double>(w.State["households"]["heads"]);
+            int[] professions = { (int)lp["pr"], (int)lp["ge"] };
+            var spare = new List<double>();
+            var parts = new JArray();
+            double pool = (double?)owners["vacant"] ?? 0, lost = 0, made = 0;
+            if (owners["workers"] is JArray workers)
+                foreach (var row in workers)
+                {
+                    int p = (int)row[0];
+                    double f = (double)row[1];
+                    double rate = (string)w.Data["professions"]["rows"][p]["id"] switch
+                    {
+                        "operatives" or "farmers" => .1, "mechanics" or "bureaucrats" => .15,
+                        "merchants" or "clergymen" => .2, _ => 0
+                    };
+                    pool += f * rate;
+                    parts.Add(new JArray(s * nP + p, f * (1 - rate)));
+                }
+
+            bool Distribute(int p, double amount)
+            {
+                if (p < 0) return false;
+                if (Nation(w, s) == n && heads[s * nP + p] > 0)
+                {
+                    parts.Add(new JArray(s * nP + p, amount));
+                    return true;
+                }
+                var groups = new List<int>();
+                double total = 0;
+                for (int g = p; g < heads.Length; g += nP)
+                    if (Nation(w, g / nP) == n && heads[g] > 0) { groups.Add(g); total += heads[g]; }
+                foreach (int g in groups) parts.Add(new JArray(g, amount * (heads[g] / total)));
+                return groups.Count > 0;
+            }
+            bool any = false;
+            for (int i = 0; i < 2; i++)
+            {
+                double share = (double)owners[i == 0 ? "capital" : "land"];
+                if (professions[i] < 0 || !(share > 0)) continue;
+                any = true;
+                double rate = i == 0 ? .30 : .20;
+                double efficiency = econ == 0 ? -.5 : econ == 1 && i == 0 ? .25 : 0;
+                double r = rate * Math.Max(0, 1 + efficiency), l = rate * Math.Min(1, Math.Max(0, -efficiency));
+                double c = rate * Math.Max(0, efficiency), keep = 1 - r - l + c;
+                pool += share * (r - c);
+                lost += share * l;
+                made += share * c;
+                if (!Distribute(professions[i], share * keep)) spare.Add(share * keep);
+            }
+            foreach (double x in spare)
+                if (!Distribute(professions[0], x) && !Distribute(professions[1], x)) pool += x;
+            if (!any && owners["workers"] == null) pool = 1;
+            return new JObject { ["pool"] = pool, ["lost"] = lost, ["made"] = made, ["parts"] = parts };
+        }
+
+        static double[] Flow(NativeWorld w, string name, int size)
+        {
+            var flows = w.State["flows"];
+            if (flows[name] is JObject marker && w.Column(marker).Length == size) return w.Column<double>(marker);
+            var values = new double[size];
+            flows[name] = w.AddColumn(values);
+            return values;
+        }
+
+        static double Adjust(NativeWorld w, JArray reasons, JObject scratch, int from, int id, int n, double amount, bool mint = false)
+        {
+            if (!(amount > 0) || !(w.State["fin"] is JObject) || !(w.State["banks"]?["deposits"] is JObject)) return 0;
+            NativeFinance.BankOp(w, reasons, scratch, n, mint ? 15 : 14, from, id, amount);
+            Flow(w, mint ? "divMade" : "divLost", Nations(w))[n] += amount;
+            return amount;
+        }
+
+        public static double PayDividend(NativeWorld w, JArray reasons, JObject scratch, int b, int n, double div)
+        {
+            if (!(div > 0)) return 0;
+            var bd = (JObject)w.State["buildings"][b];
+            int s = (int)bd["state"], groups = w.Column(w.State["households"]["cash"]).Length;
+            int nP = groups / (int)w.State["dims"]["nStates"];
+            var income = Flow(w, "divHH", Nations(w));
+            var pool = Flow(w, "divPool", Nations(w));
+            var group = Flow(w, "divG", groups);
+            var split = Split(w, (string)bd["type"], s, n, bd);
+            int from = Building, id = b;
+            if (Nation(w, s) != n)
+            {
+                div = NativeTrade.PayAcross(w, reasons, scratch, Building, b, Owners, n, div);
+                from = Owners;
+                id = n;
+            }
+            double hh = 0;
+            foreach (var part in split["parts"])
+            {
+                int g = (int)part[0];
+                double amount = div * (double)part[1];
+                if (!(amount > 0)) continue;
+                PayToGroup(w, from, id, g / nP, g % nP, amount);
+                group[g] += amount;
+                hh += amount;
+            }
+            double gone = Adjust(w, reasons, scratch, from, id, n, div * (double)split["lost"]);
+            double toPool = div - hh - gone;
+            if (toPool > 0 && from == Building) Pay(w, Building, b, Owners, n, toPool);
+            double minted = Adjust(w, reasons, scratch, Owners, n, n, div * (double)split["made"], true);
+            income[n] += hh;
+            pool[n] += toPool + minted;
+            return div;
+        }
+
+        public static double PayGovDividend(NativeWorld w, JArray reasons, JObject scratch, int b, int n, double div)
+        {
+            if (!(div > 0)) return 0;
+            double wasted = Adjust(w, reasons, scratch, Building, b, n, div * NativePublicFinance.WasteOf(w, n));
+            div -= wasted;
+            if (!(div > 0)) return wasted;
+            int econ = Economy(w, n);
+            double reinvest = econ switch { 0 => .25, 1 => 1, 2 => .5, _ => 0 };
+            double efficiency = econ switch { 2 => .5, 3 => .65, _ => .25 };
+            var flows = w.State["flows"];
+            if (!(flows["govPool"] is JObject marker) || w.Column(marker).Length != Nations(w))
+            {
+                flows["govPool"] = w.AddColumn(new double[Nations(w)]);
+                flows["govTreasury"] = w.AddColumn(new double[Nations(w)]);
+            }
+            double pool = div * reinvest;
+            double gone = Adjust(w, reasons, scratch, Building, b, n, div * ((1 - reinvest) * (1 - efficiency)));
+            if (pool > 0) Pay(w, Building, b, Owners, n, pool);
+            double tr = div - pool - gone;
+            if (tr > 0) Pay(w, Building, b, Treasury, n, tr);
+            w.Column<double>(flows["govPool"])[n] += pool;
+            w.Column<double>(flows["govTreasury"])[n] += tr;
+            return div + wasted;
+        }
+    }
+}
