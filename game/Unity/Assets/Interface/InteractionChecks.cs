@@ -17,6 +17,7 @@ namespace Ledger.Player
             var folder=Environment.GetEnvironmentVariable("LEDGER_UI_INTERACTION_DIR");
             if(!string.IsNullOrWhiteSpace(folder))Directory.CreateDirectory(folder);
             var failures=new List<string>();
+            var visitsByName=new Dictionary<string,int>();
             int passed=0;
             string current="";
             var week=session.Clock.Next.Week;
@@ -37,6 +38,9 @@ namespace Ledger.Player
             async Task Pass(string name)
             {
                 Require(week==session.Clock.Next.Week && pending==initialPending,"Unexpected campaign change");
+                visitsByName.TryGetValue(name,out var prior);
+                visitsByName[name]=prior+1;
+                if(prior>0)name+="-"+(prior+1);
                 await Evidence(name);
                 Debug.Log("Interaction checked "+name);
                 passed++;
