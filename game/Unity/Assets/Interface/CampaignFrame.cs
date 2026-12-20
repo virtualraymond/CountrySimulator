@@ -417,6 +417,7 @@ namespace Ledger.Player
             {
                 var button=Seal(rail,"ui-nav-"+entry.icon,entry.title,plans==null?33:28,()=>{
                     if(entry.route=="laws")Open("laws","overview");
+                    else if(lesson==0 && entry.route is ("budget" or "population" or "research")) OpenOverview(entry.route);
                     else Go(entry.route);
                 },route==entry.route);
                 ContextLink(button,entry.route);
@@ -442,6 +443,12 @@ namespace Ledger.Player
             if(route!="desk" && content!=null) ReportBox(route,content,reopen);
             void ReportBox(string route,VisualElement content,Action reopen)
             {
+                if(content.name=="national-overview")
+                {
+                    outline.style.display=DisplayStyle.None;
+                    root.Add(content);
+                    return;
+                }
                 var box=new VisualElement();
                 root.Add(box);
                 var s=box.style;

@@ -267,6 +267,12 @@ namespace Ledger.Player
             if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
             {
                 Debug.Log($"Layout opening map={setup.Map} nation={nation} seed={seed} network={network} difficulty={level} week={session.DisplayDay.Week} day={session.DisplayDay.DayOfWeek}");
+                if (Environment.GetEnvironmentVariable("LEDGER_CHECK_OVERVIEWS") == "1")
+                {
+                    await CheckInteractions();
+                    Application.Quit(0);
+                    return;
+                }
                 bool earthReports=setup.Map=="earth1836" && Environment.GetEnvironmentVariable("LEDGER_UI_EARTH_REPORTS")=="1";
                 if (setup.Map == "earth1836" && (!earthReports || Environment.GetEnvironmentVariable("LEDGER_CARD_CHECK")=="1"))
                 {

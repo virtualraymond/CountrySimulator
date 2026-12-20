@@ -92,6 +92,34 @@ namespace Ledger.Player
             {
                 current="open-"+route;
                 await Activate(Tip(label));
+                if (route is "budget" or "population" or "research")
+                {
+                    float until = Time.realtimeSinceStartup + 60;
+                    while (page.Q("national-overview") == null && Time.realtimeSinceStartup < until) await Task.Yield();
+                    await Layout();
+                    var overview = page.Q("national-overview");
+                    Require(overview != null && openPanel == route, "Missing overview");
+                    string target = route == "budget" ? "expense-1" : route == "population" ? "census-middle" : "branch-S";
+                    await Activate(overview.Q<Button>(target));
+                    Require(overview.Q<Button>(target).ClassListContains("chosen"), "Selection did not update");
+                    if (Environment.GetEnvironmentVariable("LEDGER_CHECK_OVERVIEWS") == "1")
+                    {
+                        // Force a fresh read of the same week without advancing campaign time.
+                        activeVisit.week--;
+                        ReloadReport();
+                        until = Time.realtimeSinceStartup + 60;
+                        while (overview.panel != null && Time.realtimeSinceStartup < until) await Task.Yield();
+                        await Layout();
+                        Require(overview.panel == null, "Overview did not refresh");
+                        overview = page.Q("national-overview");
+                        Require(overview.Q<Button>(target).ClassListContains("chosen"), "Refresh lost selection");
+                    }
+                    await Pass("overview-" + route);
+                    await Activate(overview.Q<Button>("overview-details"));
+                    until = Time.realtimeSinceStartup + 60;
+                    while (overview.panel != null && Time.realtimeSinceStartup < until) await Task.Yield();
+                    Require(overview.panel == null, "Detailed report did not open");
+                }
                 await Destination(route);
             }
             async Task Tab(string label)
@@ -133,6 +161,20 @@ namespace Ledger.Player
                 }
                 await Layout();
             }
+            if (Environment.GetEnvironmentVariable("LEDGER_CHECK_OVERVIEWS") == "1")
+            {
+                foreach (var item in new[] { ("Budget","budget"), ("Population","population"), ("Technology","research") })
+                {
+                    Desk();
+                    await Layout();
+                    await Switch(item.Item1, item.Item2);
+                    Previous();
+                    await Layout();
+                    Require(page.Q("national-overview") != null, "Back lost the overview");
+                }
+                Debug.Log("National overview checks passed");
+                return;
+            }
             await Sequence("keyboard",async ()=>{
                 await Switch("Market","markets");
                 var market=Body();
@@ -170,6 +212,8 @@ namespace Ledger.Player
                 Require(activeVisit?.route=="menu","Escape skipped campaign menu");
                 await Activate(Tip("Back"));
                 Require(Body()==budget,"Menu lost Budget");
+                await Press(KeyCode.Escape);
+                Require(page.Q("national-overview")!=null,"Escape skipped the Treasury");
                 await Press(KeyCode.Escape);
                 Require(openPanel=="desk","Menu left stale history");
             });
