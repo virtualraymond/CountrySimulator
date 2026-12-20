@@ -75,7 +75,7 @@ namespace Ledger.Simulation
                     int k=input.ReadInt32(), flags=input.ReadByte();
                     if ((flags&1)!=0) anchor[k]=input.ReadDouble();
                     if ((flags&2)!=0) extra[k]=input.ReadDouble();
-                    if ((flags&4)!=0) rows[k]["firstOrder"]=input.ReadDouble();
+                    if ((flags&4)!=0) NativeWorld.Put(rows[k],"firstOrder",input.ReadDouble());
                 }
             }
 
@@ -140,20 +140,20 @@ namespace Ledger.Simulation
                 foreach (var r in rows)
                 {
                     int f=input.ReadByte();
-                    r["seedAnchor"]=(f&1)!=0 ? input.ReadDouble() : 0;
-                    r["anchor"]=(f&2)!=0 ? input.ReadDouble() : 0;
-                    r["target"]=(f&4)!=0 ? input.ReadDouble() : 0;
-                    r["flow"]=(f&8)!=0 ? input.ReadDouble() : 0;
-                    if (I(r,"dst")<0) r["avg52"]=input.ReadDouble();
+                    NativeWorld.Put(r,"seedAnchor",(f&1)!=0 ? input.ReadDouble() : 0);
+                    NativeWorld.Put(r,"anchor",(f&2)!=0 ? input.ReadDouble() : 0);
+                    NativeWorld.Put(r,"target",(f&4)!=0 ? input.ReadDouble() : 0);
+                    NativeWorld.Put(r,"flow",(f&8)!=0 ? input.ReadDouble() : 0);
+                    if (I(r,"dst")<0) NativeWorld.Put(r,"avg52",input.ReadDouble());
                     r["age"]=I(r,"age")+1;
                     if ((f&16)!=0)
                     {
                         int i=(I(r,"nation")*S+I(r,"src"))*G+I(r,"good");
                         A(trade["held"])[i]+=D(r,"waiting");
                         Reason(r,"unship",D(r,"waiting"),new JArray(Factor((string)r["blocked"],1)));
-                        r["waiting"]=0; r["unpaid"]=0;
+                        r["waiting"]=0; NativeWorld.Put(r,"unpaid",0);
                     }
-                    r["order"]=(f&32)!=0 ? input.ReadDouble() : D(r,"flow");
+                    NativeWorld.Put(r,"order",(f&32)!=0 ? input.ReadDouble() : D(r,"flow"));
                 }
             }
         }

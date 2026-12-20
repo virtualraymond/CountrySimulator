@@ -94,7 +94,7 @@ namespace Ledger.Simulation
                 for (int k=0;k<rows.Length;k++)
                 {
                     var r=rows[k]; var path=paths[k];
-                    r["order"]=input.ReadDouble();
+                    NativeWorld.Put(r,"order",input.ReadDouble());
                     int count=path.Modes.Length;
                     var modes=new sbyte[count];
                     path.LegMode=new int[count]; path.LegShare=new double[count];
@@ -166,8 +166,8 @@ namespace Ledger.Simulation
                 {
                     var r=rows[k]; var path=paths[k]; var u=units[k];
                     double order=D(r,"order")*paid[k], waiting=D(r,"waiting");
-                    r["order"]=order; r["seedFlow"]=Math.Min(order,D(r,"seedAnchor"));
-                    r["unpaid"]=waiting-waiting*paid[k];
+                    NativeWorld.Put(r,"order",order); NativeWorld.Put(r,"seedFlow",Math.Min(order,D(r,"seedAnchor")));
+                    NativeWorld.Put(r,"unpaid",waiting-waiting*paid[k]);
                     int count=path.Legs.Length;
                     var fill=new JArray(); var overflow=new JArray(); var rail=new JArray();
                     void Post(int state,int service,int slot,double a,double b)
@@ -209,7 +209,7 @@ namespace Ledger.Simulation
                     string act=noted==0 && flow>0 ? "start" : noted>0 && flow==0 ? "stop" :
                         noted>0 && Math.Abs(flow-noted)>=.25*noted ? (flow>noted ? "raise" : "cut") : null;
                     if (act==null) continue;
-                    r["noted"]=flow;
+                    NativeWorld.Put(r,"noted",flow);
                     Reason(r,act,flow,new JArray(Factor("margin",D(r,"margin")),
                         Factor("target_flow",D(r,"target")),Factor("cash_scale",paid[k])));
                 }
