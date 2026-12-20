@@ -18,7 +18,18 @@ internal static class CampaignWeekChecks
         var slots = new SaveSlots(Path.Combine(root, "slots"));
         string ordersFile = Path.Combine(root,"player-orders.json");
         var orders = File.Exists(ordersFile) ? JObject.Parse(File.ReadAllText(ordersFile)) : null;
-        var session = new CampaignSession(root, root, slots, setup, start, false);
+        CampaignSession Open(SaveEnvelope save)
+        {
+            var game = new CampaignSession(root, root, slots, setup, save, false);
+            game.Observe = (reasons, alerts) => File.WriteAllText(Path.Combine(root,"campaign-events.json"),
+                new JObject { ["reasons"]=reasons, ["alerts"]=alerts }.ToString(Newtonsoft.Json.Formatting.None));
+            if (fault) game.BeforeStage = (w, phase) =>
+            {
+                if (phase == "ai") w.Column<double>(w.State["flows"]["made"])[0] += 1e10;
+            };
+            return game;
+        }
+        var session = Open(start);
         try
         {
             if(fault)
@@ -29,7 +40,7 @@ internal static class CampaignWeekChecks
                     session.Advance(false);
                     throw new Exception("Week published despite missing goods");
                 }
-                catch(InvalidDataException e) when(e.Message.StartsWith("ledger break [goods] week 0 at state:",StringComparison.Ordinal))
+                catch(NativeLedgerException e) when((string)e.Breaks[0]["check"]=="goods")
                 {
                     if(session.Clock.Next.Index!=6 || (int)session.View["week"]!=0)
                         throw new Exception("Failed ledger moved the campaign");
@@ -72,7 +83,7 @@ internal static class CampaignWeekChecks
                     string path=Path.Combine(root,"checkpoint.json");
                     File.WriteAllText(path,session.Snapshot().Serialize());
                     session.Dispose();
-                    session=new CampaignSession(root,root,slots,setup,new SaveEnvelope(File.ReadAllText(path)),false);
+                    session=Open(new SaveEnvelope(File.ReadAllText(path)));
                     if (session.Clock.Next.Index != day+1) throw new InvalidDataException("Reloaded at the wrong day");
                     Console.WriteLine($"Resumed week {day/7+1} after day {day%7+1}");
                 }

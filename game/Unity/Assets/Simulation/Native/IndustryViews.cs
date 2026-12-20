@@ -80,6 +80,7 @@ namespace Ledger.Simulation
 
             double At(JToken col,int i,double fallback=0)
             {
+                if (col is JArray list) return (uint)i<list.Count ? (double?)list[i]??fallback : fallback;
                 if (!(col is JObject)) return fallback;
                 var a=w.Column(col);
                 return (uint)i<a.Length ? Convert.ToDouble(a.GetValue(i)) : fallback;
@@ -128,20 +129,41 @@ namespace Ledger.Simulation
                 view["capital"]=State(cap);
                 if (route=="state")
                 {
-                    foreach (var b in buildings)
+                    int selected=target<0?cap:target;
+                    var directory=new IndustryDirectory(w,n);
+                    for(int index=0; index<buildings.Count; index++)
                     {
+                        var b=(JObject)buildings[index];
                         int i=(int)b["state"];
                         if ((!own.Contains(i) && i!=target) || Flag(b,"plot") || b["into"]?.Type is not (null or JTokenType.Null)) continue;
                         var site=new JObject { ["state"]=State(i),["closed"]=Flag(b,"closed"),["short"]=Flag(b,"short") };
                         Copy(site,b,"id","type","method","levels","capacity","staffFill","run");
                         Copy(site,b["acct"] as JObject,"revenue");
+                        if(i==selected)
+                        {
+                            string type=(string)b["type"],group=(string)t.Find("buildings",type)?["group"]??"";
+                            var (staff,need)=directory.Staff(b);
+                            bool staffed=Flag(labour,"p10") && b["emp"] is JArray;
+                            double profit=D(b["acct"],"profit");
+                            site["staff"]=staffed?staff:(double?)null;
+                            site["need"]=staffed?need:(double?)null;
+                            site["profit"]=profit;
+                            site["perWorker"]=staffed && staff>0 ? profit/(staff*1000) : (double?)null;
+                            site["costs"]=D(b["acct"],"wages")+D(b["acct"],"inputs");
+                            site["idle"]=Flag(b,"mothballed");
+                            site["strike"]=(s["politics"]?["strikes"] as JArray)?.Any(x=>(int)x["state"]==i&&(int)x["until"]>(int)s["week"])==true && NativeWages.Stopped(w,index);
+                            site["town"]=group.StartsWith("Town",StringComparison.Ordinal);
+                            site["category"]=Farms.Contains(type)?"Agriculture":group.StartsWith("Land")||group.StartsWith("Mines")?"Resource":
+                                group.StartsWith("Transport")||group.StartsWith("Public")?"Development":"Urban Buildings";
+                        }
                         sites.Add(site);
                     }
+                    StateDetails(view,selected);
                     view["books"]=Books();
                     view["land"]=Land(target<0?cap:target);
                     view["mood"]=Mood(target<0?cap:target);
                 }
-                view["commodities"]=Commodities(cap,route=="good");
+                view["commodities"]=Commodities(cap,route=="good",target<0?cap:target);
             }
 
             JObject Process(JToken b)
