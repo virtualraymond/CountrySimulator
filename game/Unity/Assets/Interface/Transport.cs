@@ -184,6 +184,13 @@ namespace Ledger.Player
         bool? shippingPendingFree,shippingPendingOff;
         CampaignSession shippingSession;
 
+        static void ShippingClear(VisualElement parent,string message)
+        {
+            var clear=BarBox(parent,422,34);
+            Art(clear,"ui-ic-check",17,17).style.marginRight=5;
+            BarText(clear,message,13,ShippingMuted);
+        }
+
         void FreightPanel(VisualElement panel,JObject view)
         {
             string Icon(string kind)=>kind switch{"haulage"=>"ui-ic-wagon","railfreight"=>"ui-ic-rail",_=>"ui-ic-ship"};
@@ -230,9 +237,7 @@ namespace Ledger.Player
                 {
                     if(!needs.Any())
                     {
-                        var clear=BarBox(body,422,34);
-                        Art(clear,"ui-ic-check",17,17);
-                        BarText(clear,"None of your states turns goods away for lack of freight.",14,ShippingMuted);
+                        ShippingClear(body,"None of your states turns goods away for lack of freight.");
                         return;
                     }
                     ShippingTable(body,needs,(root,x)=>{
@@ -267,7 +272,7 @@ namespace Ledger.Player
                 }
                 else if(tab==1)
                 {
-                    if(!view["detours"].Any()){Text(body,"No route is over capacity.",14);return;}
+                    if(!view["detours"].Any()){ShippingClear(body,"No route is over capacity.");return;}
                     ShippingTable(body,view["detours"],(root,x)=>{
                         ShippingRow(root,"Over capacity · The rest goes by road at a higher cost",line=>{
                             Art(line,"ui-ic-rail",20,20);
@@ -289,16 +294,27 @@ namespace Ledger.Player
                     void Switch(bool events,bool current,string caption,string tip)
                     {
                         bool? sent=events?shippingPendingOff:shippingPendingFree;
-                        var row=BarBox(body,422,42);
+                        var row=BarBox(body,422,39);
+                        row.style.marginBottom=5;
+                        row.style.paddingLeft=5;
                         MarketSurface(row);
                         row.tooltip=tip;
                         Art(row,"ui-ic-warning",18,18);
+                        var label=ShippingText(row," "+caption,264,12);
                         var box=new Toggle {value=sent??current};
                         row.Add(box);
-                        var label=ShippingText(row,caption,363,13);
+                        var check=box.Q<VisualElement>(className:"unity-toggle__checkmark");
+                        if(check!=null)
+                        {
+                            check.style.width=check.style.height=17;
+                            check.style.backgroundColor=Dark;
+                            check.style.unityBackgroundImageTintColor=BarGold;
+                            Edge(check,Brass,1,3);
+                        }
                         label.pickingMode=PickingMode.Position;
                         BarAction(label,tip,()=>box.value=!box.value);
-                        var receipt=Text(body,"",13,true);
+                        var receipt=ShippingText(row,"",100,12,true,BarGold);
+                        receipt.style.whiteSpace=WhiteSpace.Normal;
                         void Status()=>receipt.text=box.value==current?(events?(current?"Events OFF":"Events on"):(current?"ON":"Off"))
                             :"Turns "+((events!=box.value)?"on":"off")+" next week";
                         Status();
@@ -472,7 +488,7 @@ namespace Ledger.Player
                                 Art(band,"ui-ic-flag",17,17);
                                 string trader=(string)x["trader"]??"Trader";
                                 ShippingText(band," "+trader,151);
-                                Art(band,"ui-ic-state",17,17);
+                                Art(band,"ui-rail-state",17,17);
                                 ShippingText(band," "+x["state"],117);
                                 bool blocked=(bool)x["blocked"];
                                 ShippingText(band,blocked?"Blocked":$"{(double)x["flow"]:N1} /wk",105,13,true,blocked?BarRed:BarGold);
@@ -500,9 +516,18 @@ namespace Ledger.Player
                     string Count(string field)=>People(states.Sum(s=>(double)s[period][field]));
                     return $"▼ {Count("out")} left · ▲ {Count("in")} arrived · {Count("back")} came back";
                 }
-                Text(body,Summary("year"),14,true).tooltip="This year so far · Last year "+Summary("last");
-                ShippingFold(body,"ui-ic-state","Your states","",true,list=>{
-                    if(!states.Any()){Text(list,"Nobody has left or arrived yet.",14);return;}
+                var summary=BarBox(body,422,0);
+                summary.style.flexWrap=Wrap.Wrap;
+                summary.style.marginTop=summary.style.marginBottom=6;
+                summary.tooltip="This year so far · Last year "+Summary("last");
+                Art(summary,"ui-ic-calendar",17,17);
+                string Total(string field)=>People(states.Sum(x=>(double)x["year"][field]));
+                BarText(summary,"  ▼ "+Total("out"),13,BarRed);
+                BarText(summary," left  ·  ",13,Paper);
+                BarText(summary,"▲ "+Total("in"),13,BarGreen);
+                BarText(summary," arrived  ·  "+Total("back")+" came back",13,Paper);
+                ShippingFold(body,"ui-rail-state","Your states","",true,list=>{
+                    if(!states.Any()){ShippingClear(list,"Nobody has left or arrived yet.");return;}
                     ShippingTable(list,states,(root,x)=>{
                         var year=x["year"];
                         var last=x["last"];
@@ -529,9 +554,19 @@ namespace Ledger.Player
                         ShippingRow(root,(string)x["name"]+(sail<0?" · No sea route from your ports":""),line=>{
                             Art(line,"ui-rail-overseas",19,19);
                             ShippingText(line," "+x["name"],134);
-                            ShippingText(line,pay.HasValue?$"£{pay:N2}":"soon",78,13,true);
+                            var wage=BarBox(line,78,26);
+                            wage.style.justifyContent=Justify.FlexEnd;
+                            if(!pay.HasValue)
+                            {
+                                Art(wage,"ui-ic-timer",14,14);
+                                wage.tooltip="Wages are known from the first month end";
+                            }
+                            BarText(wage,pay.HasValue?$"£{pay:N2}":" soon",13,Paper);
                             ShippingText(line,ratio.HasValue?(ratio>1.15?"▲ ":"· ")+ratio.Value.ToString("P0"):"—",85,13,true,ratio>1.15?BarGold:Paper);
-                            ShippingText(line,sail<0?"—":$"{sail} wk",75,13,true);
+                            var journey=BarBox(line,75,26);
+                            journey.style.justifyContent=Justify.FlexEnd;
+                            if(sail>=0)Art(journey,"ui-ic-ship",15,15);
+                            BarText(journey,sail<0?"—":$" {sail} wk",13,Paper);
                         },detail=>{
                             Text(detail,pay.HasValue?$"A hand earns about £{pay:N2} a month there.":"Wages there are known from the first month end.",14);
                             if((double)x["push"]>1)Text(detail,$"Hard times push people out (×{(double)x["push"]:N1})",14,true);
@@ -542,10 +577,16 @@ namespace Ledger.Player
                 var actions=Row(body);
                 actions.style.width=422;
                 actions.style.flexWrap=Wrap.Wrap;
-                Control(actions,"Movement law",()=>Open("laws","group:land_reform")).tooltip="Land reform governs peasant movement";
-                Control(actions,"Migration law",()=>Open("laws","group:immigration"));
-                Control(actions,"Build a port",()=>Plan("port"));
-                Control(actions,"See wages",()=>Open("workforce"));
+                WelcomeAction(actions,"ui-rail-laws","Movement law",()=>Open("laws","group:land_reform")).tooltip="Land reform governs peasant movement";
+                WelcomeAction(actions,"ui-rail-laws","Migration law",()=>Open("laws","group:immigration"));
+                WelcomeAction(actions,"ui-ic-ship","Build a port",()=>Plan("port"));
+                WelcomeAction(actions,"ui-ic-worker","See wages",()=>Open("workforce"));
+                foreach(var action in actions.Children())
+                {
+                    action.style.width=197;
+                    action.style.marginBottom=4;
+                    action.style.fontSize=14;
+                }
             },(int?)view["initialTab"]??0);
         }
     }
