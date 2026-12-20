@@ -57,13 +57,18 @@ namespace Ledger.Simulation
             Buffer.BlockCopy(values, 0, bytes, 0, bytes.Length);
             return bytes;
         }
+        // Resolve a composite or alias once per monthly pass, including settlement and experience.
+        Dictionary<string,int> resolvedMethods;
         int Method(string id)
         {
             if (id == null || !tables.Has("methods")) return -1;
+            if(resolvedMethods!=null && resolvedMethods.TryGetValue(id,out int cached))return cached;
             var alias = tables.Find("methodsteps", id);
             int separator=id.IndexOf('+');
-            return tables["methods"].IndexOf(Scalar.Text(alias?["group"])=="alias" ?
+            int result=tables["methods"].IndexOf(Scalar.Text(alias?["group"])=="alias" ?
                 Scalar.Text(alias["parts"][0]) : separator<0 ? id : id.Substring(0,separator));
+            if(resolvedMethods!=null)resolvedMethods[id]=result;
+            return result;
         }
         public static void Weekly(NativeWorld w, JArray reasons, JObject scratch)
         {
@@ -310,46 +315,61 @@ namespace Ledger.Simulation
             }
             Array.Clear(D("royaltyMonth"),0,nn);
             if (!tables.Has("methods") || !licences.Any(l=>Scalar.Text(l["mode"])=="royalty" && Scalar.Integer(l["until"])>Week)) return;
-            // One shared cash balance per original building, even across competing licences.
-            var matches=new Dictionary<(int buyer,int tech),List<int>>();
+            var payments=new List<(int building,int buyer,int seller,double amount)>();
+            var active=new List<(int buyer,int tech,int seller)>();
             foreach(var l in licences)
                 if((string)l["mode"]=="royalty" && Week<(int)l["until"])
-                    matches[((int)l["buyer"],(int)l["tech"])]=new List<int>();
-            var buildings=(JArray)state["buildings"];
-            var ledger=new (double due,double cash)[buildings.Count];
+                    active.Add(((int)l["buyer"],(int)l["tech"],(int)l["seller"]));
             int weeks=date.Month%3==2 ? 5 : 4;
+            var buildings=(JArray)state["buildings"];
+            // A single licence needs neither a lookup nor a history of prior deductions.
+            var matches=active.Count>1?new Dictionary<(int buyer,int tech),List<int>>():null;
+            if(matches!=null)
+                foreach(var l in active)matches[(l.buyer,l.tech)]=new List<int>();
+            var ledger=matches==null?null:new (double due,double cash)[buildings.Count];
             for(int b=0;b<buildings.Count;b++)
             {
                 var bd=buildings[b];
+                int buyer=owners[BuildingMetrics.StateOf(bd)];
+                if(matches==null && buyer!=active[0].buyer)continue;
                 int index=Method(Scalar.Text(bd["method"]));
                 if(index<0 || !(tables["methods"][index]["needs"] is JArray needs))continue;
-                int buyer=owners[BuildingMetrics.StateOf(bd)];
-                bool charged=false;
+                bool matched=false;
                 foreach(var id in needs)
                 {
-                    int t=tables["techs"].IndexOf(Scalar.Text(id));
-                    if(t<0 || !matches.TryGetValue((buyer,t),out var rows))continue;
-                    if(rows.Count>0 && rows[rows.Count-1]==b)continue;
-                    rows.Add(b);
-                    if(charged)continue;
-                    ledger[b]=(.01*WeeklyAccount.Read(bd["acct"],WeeklyAccount.Field.Revenue)*weeks,(double)bd["cash"]);
-                    charged=true;
+                    int tech=tables["techs"].IndexOf(Scalar.Text(id));
+                    if(tech<0)continue;
+                    if(matches==null)
+                    {
+                        if(tech!=active[0].tech)continue;
+                        matched=true;
+                        break;
+                    }
+                    if(!matches.TryGetValue((buyer,tech),out var rows))continue;
+                    if(rows.Count==0 || rows[rows.Count-1]!=b)rows.Add(b);
+                    matched=true;
                 }
-            }
-            var payments=new List<(int building,int buyer,int seller,double amount)>();
-            foreach(var l in licences)
-            {
-                if((string)l["mode"]!="royalty" || Week>=(int)l["until"])continue;
-                int buyer=(int)l["buyer"];
-                foreach(int b in matches[(buyer,(int)l["tech"])])
+                if(!matched)continue;
+                double due=.01*WeeklyAccount.Read(bd["acct"],WeeklyAccount.Field.Revenue)*weeks;
+                double cash=(double)bd["cash"];
+                if(ledger!=null)ledger[b]=(due,cash);
+                else
                 {
-                    ref var row=ref ledger[b];
-                    double amount=Math.Min(row.due,Math.Max(0,row.cash));
-                    if(!(amount>0))continue;
-                    row.cash-=amount;
-                    payments.Add((b,buyer,(int)l["seller"],amount));
+                    double amount=Math.Min(due,Math.Max(0,cash));
+                    if(amount>0)payments.Add((b,buyer,active[0].seller,amount));
                 }
             }
+            // Overlapping contracts consume one shared balance in licence order.
+            if(matches!=null)
+                foreach(var l in active)
+                    foreach(int b in matches[(l.buyer,l.tech)])
+                    {
+                        ref var row=ref ledger[b];
+                        double amount=Math.Min(row.due,Math.Max(0,row.cash));
+                        if(!(amount>0))continue;
+                        row.cash-=amount;
+                        payments.Add((b,l.buyer,l.seller,amount));
+                    }
             foreach(var payment in payments)
             {
                 NativeTrade.PayAcross(w,reasons,scratch,1,payment.building,4,payment.seller,payment.amount);
@@ -362,6 +382,7 @@ namespace Ledger.Simulation
             int credit = Scalar.Integer(ResearchPoints.Begin(new JObject { ["week"]=Week, ["statWeek"]=r["statWeek"],
                 ["weekOfMonth"]=date.WeekOfMonth })["credit"]);
             ResetPoints();
+            resolvedMethods=new Dictionary<string,int>(StringComparer.Ordinal);
             SettleLicences();
             ExperienceAndSources();
             ReviewCosts(credit);
