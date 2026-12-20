@@ -65,6 +65,65 @@ test('pausing an offer search cancels it before a replacement week can settle', 
   assert.equal(out.filter(m => m.type === OUT.ERROR).length, 0);
 });
 
+test('browser clock: six light days, one settlement, matching weekly history and monthly results', async () => {
+  const { host, out } = makeHost(), weekly = makeHost();
+  const init = { type: IN.INIT, seed: '7', sources: SOURCES };
+  await host.handle(init);
+  await weekly.host.handle(init);
+  for (let week = 0; week < 13; week++) {
+    for (let day = 1; day < 7; day++) {
+      await host.handle({ type: IN.DAY });
+      assert.deepEqual(out.at(-1), { type: OUT.DAY, week, dayOfWeek: day });
+    }
+    await host.handle({ type: IN.DAY });
+    await weekly.host.handle({ type: IN.STEP, weeks: 1 });
+    assert.equal(out.at(-1).type, OUT.SNAPSHOT);
+    assert.equal(out.at(-1).week, week + 1);
+    assert.equal(hashWorld(host.sim.world), hashWorld(weekly.host.sim.world));
+  }
+  assert.deepEqual(out.filter(m => m.type === OUT.SNAPSHOT && m.month).map(m => m.week), [4,8,13]);
+});
+
+test('midweek saves resume the clock, keep pending orders and reject invalid days', async () => {
+  const { host, out } = makeHost();
+  await host.handle({ type: IN.INIT, seed: '7', sources: SOURCES });
+  for (let i = 0; i < 3; i++) await host.handle({ type: IN.DAY });
+  const order = { kind: 'noSuchCommand', nation: 'nation_a', args: {} };
+  await host.handle({ type: IN.COMMAND, cmd: order });
+  await host.handle({ type: IN.SAVE });
+  const envelope = out.at(-1).envelope;
+  assert.equal(envelope.date.dayOfWeek, 3);
+  assert.equal(envelope.state.dayOfWeek, 3);
+  await host.handle({ type: IN.DAY });
+  await host.handle({ type: IN.LOAD, envelope });
+  assert.equal(out.at(-1).full.date.dayOfWeek, 3);
+  await host.handle({ type: IN.COMMAND, cmd: order });
+  assert.deepEqual(host.sim.inbox.map(cmd => cmd.seq), [0, 1]);
+  for (let i = 0; i < 4; i++) await host.handle({ type: IN.DAY });
+  assert.equal(host.sim.world.week, 1);
+  assert.equal(host.sim.world.dayOfWeek, undefined);
+  envelope.state.dayOfWeek = 7;
+  await host.handle({ type: IN.LOAD, envelope });
+  assert.equal(out.at(-1).type, OUT.ERROR);
+});
+
+test('daily speed III yields seven times per week, pauses and resumes midweek', async () => {
+  let next, delay, time = 0;
+  const host = createHost({ post() {}, now: () => time, schedule(fn, ms) { next = fn; delay = ms; return 1; },
+    cancel() { next = null; } });
+  await host.handle({ type: IN.INIT, seed: '7', sources: SOURCES });
+  await host.handle({ type: IN.RUN, speed: 5, daily: true });
+  await next();
+  assert.ok(Math.abs(delay - 200 / 7) < 1e-6);
+  await host.handle({ type: IN.RUN, speed: 0 });
+  assert.equal(next, null);
+  assert.equal(host.sim.world.dayOfWeek, 1);
+  await host.handle({ type: IN.RUN, speed: 'max', daily: true });
+  for (let i = 0; i < 6; i++) { await next(); assert.equal(delay, 0); }
+  assert.equal(host.sim.world.week, 1);
+  await host.handle({ type: IN.RUN, speed: 0 });
+});
+
 function makeHost() {
   const out = [];
   const host = createHost({ post: (m) => out.push(m) });

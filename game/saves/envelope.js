@@ -57,7 +57,8 @@ export function makeEnvelope(sim, { gameVersion = '0.0.0', nation = null } = {})
     seed: rng.seed,
     rng,
     week: world.week,
-    date: dateOf(world.week, world.startYear),
+    date: world.dayOfWeek ? { ...dateOf(world.week, world.startYear), dayOfWeek: world.dayOfWeek }
+      : dateOf(world.week, world.startYear),
     nation,
     ids: idsOf(sim.tables),
     needSlots: needSlots(sim.tables),
@@ -117,6 +118,8 @@ export function checkEnvelope(env, maxVersion = SAVE_VERSION) {
   if (!Array.isArray(env.inbox)) bad('command queue missing');
   if (!isObj(env.state)) bad('world state missing');
   if (env.state.week !== env.week) bad('week does not match the world state');
+  const day = env.state.dayOfWeek;
+  if (day !== undefined && (!Number.isInteger(day) || day < 0 || day > 6)) bad('invalid day of week');
   const d = env.state.dims;
   if (!isObj(d) || d.nGoods !== env.ids.goods.length || d.nStates !== env.ids.states.length || d.nNations !== env.ids.nations.length) {
     bad('world sizes do not match the id lists');

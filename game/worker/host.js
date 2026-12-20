@@ -82,6 +82,7 @@ export function createHost({
   let ledger = null;
   let speed = 0;          // weeks per second; 0 = paused; Infinity = as fast as possible
   let timer = null;
+  let daily = false, nextDayAt = 0, leads = null;
   let seq = 0;
   let monthMs = 0;        // tick time summed over the current game month
   let lastMonthMs = null; // last finished game month
@@ -108,6 +109,7 @@ export function createHost({
   let generation = 0, workers = [];
   function stop() {
     generation++;
+    leads = null;
     for (const w of workers) { w.abort?.(); w.terminate(); }
     workers = [];
     speed = 0;
@@ -175,6 +177,9 @@ export function createHost({
     try {
       // Hold references across year-end compaction so a finished state site can still be explained.
       const publicSites = (sim.world.sites ?? []).filter(s => s.purpose === 'state' && s.owner === me && !s.done && !s.abandoned);
+      // Only the day cursor changes before settlement. Omit it at week
+      // boundaries so weekly saves, ledgers and world hashes stay identical.
+      if (sim.world.dayOfWeek != null) delete sim.world.dayOfWeek;
       res = runWeek(sim, { ledger, handlers, observe: orders.observe, offers });
       for (const s of publicSites) if (s.done || s.abandoned) {
         outcomes.set(s.type + '/' + s.state, { week: sim.world.week, abandoned: !!s.abandoned, cancelled: !!s.cancelled, stuck: s.stuck });
@@ -256,29 +261,50 @@ export function createHost({
     return Promise.all(jobs);
   }
 
+  // Quotes depend on the opening world, before queued orders. Start them
+  // while the calendar is advancing. Pause and load discard unfinished work.
+  async function prepareOffers(id) {
+    try {
+      const packet = offerPacket(sim);
+      return packet ? await parallelOffers(packet) : null;
+    } catch (e) {
+      if (generation !== id) return null;
+      for (const w of workers) { w.abort?.(); w.terminate(); }
+      workers = [];
+      offerWorker = null;
+      console.warn('Trade workers unavailable', e);
+      return null; // runWeek repeats the same search synchronously
+    }
+  }
+
+  function advanceDay(offers = null, start = null) {
+    const w = sim.world, day = w.dayOfWeek ?? 0;
+    if (day === 6) return oneWeek(offers, start);
+    w.dayOfWeek = day + 1;
+    post({ type: OUT.DAY, week: w.week, dayOfWeek: w.dayOfWeek });
+    return true;
+  }
+
   async function loop() {
     timer = null;
     if (!sim || speed <= 0) return;
-    const start = now();
+    const start = now(), id = generation;
+    if (!leads && sim.world.trade?.network && offerWorker && offerThreads > 1)
+      leads = prepareOffers(id);
+    const settle = !daily || sim.world.dayOfWeek === 6;
     let offers = null;
-    if (sim.world.trade?.network && offerWorker && offerThreads > 1) {
-      const id = generation;
-      try {
-        const packet = offerPacket(sim);
-        if (packet) offers = await parallelOffers(packet);
-      } catch (e) {
-        if (generation !== id) return;
-        for (const w of workers) { w.abort?.(); w.terminate(); }
-        workers = [];
-        offerWorker = null; // unsupported nested workers, use identical serial search
-        console.warn('Trade workers unavailable', e);
-      }
+    if (settle && leads) {
+      offers = await leads;
       if (generation !== id) return;
+      leads = null;
     }
-    if (!oneWeek(offers, offers ? start : null)) return;
-    // The speed is weeks per second. A slow week already used its interval.
-    // Always yield once to process pause and orders, even when behind.
-    const delay = Number.isFinite(speed) ? Math.max(0, 1000 / speed - (now() - start)) : 0;
+    if (daily ? !advanceDay(offers, start) : !oneWeek(offers, offers ? start : null)) return;
+    if (generation !== id) return;
+    // Preserve weeks/sec and yield for controls. Catch up at most six light
+    // days after a heavy close. Never drop a day or queue multiple weeks.
+    const interval = 1000 / speed;
+    if (daily) nextDayAt = Math.max(nextDayAt + interval / 7, now() - 6 * interval / 7);
+    const delay = Math.max(0, (daily ? nextDayAt : start + interval) - now());
     timer = schedule(loop, delay);
   }
 
@@ -338,11 +364,14 @@ export function createHost({
     // the real stages: goods (+ transit), finite, stock owners, overseas; money: fixed (Phase 2) or bank money (Phase 3)
     ledger = checks ? createLedger(sim.world.fin ? PHASE3_CHECKS : PHASE2_CHECKS) : null;
     receipts.clear(); outcomes.clear(); weekReceipts = [];
-    seq = 0; monthMs = 0; lastMonthMs = null; maxMonthMs = 0;
+    // A midweek save can contain player orders waiting for day seven.
+    seq = sim.inbox.reduce((next, cmd) => Number.isSafeInteger(cmd.seq) ? Math.max(next, cmd.seq + 1) : next, 0);
+    monthMs = 0; lastMonthMs = null; maxMonthMs = 0;
     hist = createHistory({ dims: sim.world.dims, nServices: listServices(tables).length, nProf: tables.professions?.rows?.length ?? 0, nIG: tables.interest_groups?.rows?.length ?? 0, nRegions: tables.overseas_regions?.rows?.length ?? 0 });
     forecast = createForecast();
     lists = createListWatch();
     const full = buildSnapshot(sim, { me });
+    if (sim.world.dayOfWeek) full.date.dayOfWeek = sim.world.dayOfWeek;
     full.month = monthOf(sim, me);
     full.lists = lists.next(sim);
     if (notes.length) full.alerts.push(...notes);
@@ -384,9 +413,17 @@ export function createHost({
           if (!sim) throw new Error('run before init');
           const s = msg.speed === 'max' ? Infinity : Number(msg.speed) || 0;
           stop();
+          daily = msg.daily === true;
+          if (daily) nextDayAt = now();
           speed = Math.max(0, s);
           if (speed > 0) timer = schedule(loop, 0);
           else logTry((l) => l.flush());   // paused: what the log holds goes to disk now
+          return;
+        }
+        case IN.DAY: {
+          if (!sim) throw new Error('day before init');
+          stop();
+          if (advanceDay()) drain();
           return;
         }
         case IN.STEP: {
