@@ -5,9 +5,12 @@ namespace Ledger.Simulation
 {
     public static partial class NativeEvents
     {
-        public static void Run(NativeWorld w,JArray reasons,JObject scratch,bool enabled=true)
+        public static void Run(NativeWorld w,JArray reasons,JObject scratch,bool enabled=true) =>
+            RunTracked(w,reasons,scratch,enabled);
+
+        internal static bool RunTracked(NativeWorld w,JArray reasons,JObject scratch,bool enabled)
         {
-            Cards(w,reasons,scratch);
+            bool dispatched=Cards(w,reasons,scratch);
             var s=w.State; var e=s["events"]; var banks=s["banks"];
             int week=Scalar.Integer(s["week"]), count=Scalar.Integer(s["dims"]["nNations"]);
             if(e?["goldRing"] is JObject ring && banks?["gold"] is JObject gold)
@@ -23,7 +26,7 @@ namespace Ledger.Simulation
                     values[i]=now;
                 }
             }
-            if(!enabled || !(e?["ids"] is JArray ids)) return;
+            if(!enabled || !(e?["ids"] is JArray ids)) return dispatched;
             int stride=Math.Max(count,Scalar.Integer(s["dims"]["nStates"]));
             var stage=w.Column<sbyte>(e["stage"]); var last=w.Column<int>(e["last"]);
             var actions=new int[count];
@@ -71,10 +74,12 @@ namespace Ledger.Simulation
                         if(s["politics"] is JObject p && (Scalar.OptionalInteger(p["eventsOff"])??1)==1) continue;
                         last[offset+n]=week;
                         if(situation) stage[offset+n]=1;
+                        dispatched=true;
                         Fire(w,reasons,scratch,n,id,situation);
                     }
                 }
             }
+            return dispatched;
         }
 
         static void Fire(NativeWorld w,JArray reasons,JObject scratch,int n,string id,bool situation)

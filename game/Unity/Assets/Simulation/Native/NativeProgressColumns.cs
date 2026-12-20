@@ -11,6 +11,8 @@ namespace Ledger.Simulation
         double At(JToken token, int i, double fallback=0) => Values(token) is Array a ? NativeWorld.NumberAt(a, i) : fallback;
         (int Nation, bool Public, double Value, double Wage)[] accountRows;
         HashSet<string> governmentTypes;
+        double[] rawIncome;
+        JArray accountBuildings;
         void Accounts(double[] income,double[] wages)
         {
             if(governmentTypes==null)
@@ -23,8 +25,12 @@ namespace Ledger.Simulation
                         governmentTypes.Add(pair.Name);
             }
             var rows=(JArray)state["buildings"];
-            // Events can change owners between the feed and annual passes.
-            // Reuse the buffer, recompute the rows and sum in the original order.
+            // Feed pinning only changes displayed columns. Week invalidates on scrap or event actions.
+            if(wages==null && rawIncome!=null && ReferenceEquals(rows,accountBuildings) && rows.Count==accountRows.Length)
+            {
+                Array.Copy(rawIncome,income,income.Length);
+                return;
+            }
             if(accountRows==null || accountRows.Length<rows.Count)
                 accountRows=new (int,bool,double,double)[rows.Count];
             int blocks=rows.Count>=512 ? Math.Min(6,Math.Max(1,Environment.ProcessorCount/2)) : 1;
@@ -52,6 +58,11 @@ namespace Ledger.Simulation
                 if(row.Nation<0)continue;
                 if(wages!=null && !row.Public)wages[row.Nation]+=row.Wage;
                 income[row.Nation]+=row.Value;
+            }
+            if(wages!=null)
+            {
+                rawIncome=income;
+                accountBuildings=rows;
             }
         }
 

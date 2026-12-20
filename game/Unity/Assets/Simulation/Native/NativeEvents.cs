@@ -70,11 +70,12 @@ namespace Ledger.Simulation
             dispatch(w,reasons,scratch,new JObject { ["kind"]=kind,["nation"]=nation,["args"]=args,["seq"]=-1,["src"]=src });
         }
 
-        static void Cards(NativeWorld w,JArray reasons,JObject scratch)
+        static bool Cards(NativeWorld w,JArray reasons,JObject scratch)
         {
             var e=w.State["events"];
             int week=Scalar.Integer(w.State["week"]);
-            if(!(e?["cards"] is JArray cards)) return;
+            if(!(e?["cards"] is JArray cards)) return false;
+            bool dispatched=false;
             RollYear(w);
             var timers=(JArray)e["timers"];
             if(timers.Count!=0)
@@ -82,23 +83,26 @@ namespace Ledger.Simulation
                 e["timers"]=new JArray(timers.Where(t=>Scalar.Integer(t["week"])>week));
                 foreach(var t in timers.Where(t=>Scalar.Integer(t["week"])<=week))
                 {
+                    dispatched=true;
                     var n=t["nation"];
                     Dispatch(w,reasons,scratch,Scalar.Text(t["kind"]),n.Type==JTokenType.Integer?NationId(w,Scalar.Integer(n)):n,t["args"],"timer");
                 }
             }
-            if(cards.Count==0) return;
+            if(cards.Count==0) return dispatched;
             var keep=new JArray();
             for(int i=0;i<cards.Count;i++)
             {
                 var card=(JObject)cards[i];
                 var choices=Choices(w,card,out bool stale);
                 if(stale) continue;
+                dispatched=true;
                 var choice=card["choice"];
                 if(choices!=null && choices.Any(c=>JToken.DeepEquals(c,choice))) Apply(w,reasons,scratch,card,Scalar.Text(choice),"choose");
                 else if(week>=Scalar.Integer(card["due"])) Apply(w,reasons,scratch,card,Scalar.Text(choices?.First),"default");
                 else keep.Add(card);
             }
             e["cards"]=keep;
+            return dispatched;
         }
     }
 }
