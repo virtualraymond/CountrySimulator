@@ -55,9 +55,10 @@ namespace Ledger.Simulation
         }
 
         static readonly ConditionalWeakTable<Recipe,StaffCache> StaffByRecipe=new ConditionalWeakTable<Recipe,StaffCache>();
-        internal static JobLine[] Staff(NativeWorld w,JObject b)
+        internal static JobLine[] Staff(NativeWorld w,JObject b)=>Staff(w,b,Method(w,b));
+
+        static JobLine[] Staff(NativeWorld w,JObject b,Recipe method)
         {
-            var method=Method(w,b);
             if (!StaffByRecipe.TryGetValue(method,out var cache)) cache=BuildStaff(w,method);
             return IsCoOwned(w,b) ? cache.Cooperative : cache.Standard;
         }
@@ -207,10 +208,12 @@ namespace Ledger.Simulation
         {
             internal readonly double[][] Full, Need, Request, Got, Cut;
             internal readonly JobLine[][] Lines;
+            internal readonly Recipe[] Methods;
             internal double[] Jobs;
             internal Staffing(int buildings)
             {
                 Lines=new JobLine[buildings][];
+                Methods=new Recipe[buildings];
                 Full=new double[buildings][]; Need=new double[buildings][];
                 Request=new double[buildings][]; Got=new double[buildings][]; Cut=new double[buildings][];
             }
@@ -254,7 +257,8 @@ namespace Ledger.Simulation
             {
                 var b=(JObject)bld[i]; NativeWorld.Put(b,"runPlan",Scalar.Real(b["run"]));
                 if(Flag(b["plot"])) continue;
-                var lines=plan.Lines[i]=Staff(w,b);
+                var method=plan.Methods[i]=Method(w,b);
+                var lines=plan.Lines[i]=Staff(w,b,method);
                 EnsureStaff(w,b,lines,null,false);
                 double cap=Math.Max(0,Scalar.Real(b["capacity"])),run=Scalar.Real(b["run"]);
                 bool active=IsActive(b);

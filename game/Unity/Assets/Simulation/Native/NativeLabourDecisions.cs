@@ -102,11 +102,10 @@ namespace Ledger.Simulation
                     rho.At(g,1),expected,saving,basic,baskets,costs,offset);
             }
             static double? Numeric(JToken t) => t?.Type==JTokenType.Integer || t?.Type==JTokenType.Float ? Scalar.OptionalReal(t) : null;
-            foreach(var row in rows)
+            var baseFloor=new NativeWorld.NumericColumn(w,w.State["labour"]["w0Fa"]);
+            void Evaluate(Input row,int state)
             {
-                if(row.Ladder!=null) continue;
                 var b=row.Building;
-                int state=Scalar.Integer(b["state"]);
                 var pin=Pin(w,b);
                 var employment=b["emp"];
                 var lines=plan?.Lines[row.Index]??Staff(w,b);
@@ -117,7 +116,7 @@ namespace Ledger.Simulation
                 row.Pinned=margin.HasValue;
                 row.Margin=margin ?? (rev>0 ? (rev-cost)/rev : -1);
                 row.Reserve=Numeric(pin?["reserve"]) ?? (reserve>0 ? (Scalar.OptionalReal(b["cash"])??0)/reserve : 0);
-                double floor=.5*At(w,w.State["labour"]["w0Fa"],state);
+                double floor=.5*baseFloor.At(state);
                 double staff=0, weighted=0, largest=-1, fallbackPay=0;
                 LabourSignals.Group fallback=null;
                 for(int j=0;j<lines.Length;j++)
@@ -139,7 +138,7 @@ namespace Ledger.Simulation
                 }
                 row.Rho=pressure ?? (staff>0 ? weighted/staff : fallback?.PayRho(fallbackPay) ?? 1);
                 row.Floor=floor;
-                double wage=Scalar.Real(b["wage"]);
+                double wage=basePay;
                 if(wage<(double)row.Floor-1e-12)wage=(double)row.Floor;
                 double required=0,held=0;
                 if(!row.Pinned)
@@ -148,38 +147,64 @@ namespace Ledger.Simulation
                     if(required>0)held=Employment.Sum(row.PreviewEmployment??employment);
                 }
                 bool under=required>0 && held<=1e-12;
-                var x=Price(w,b,lines,wage,false,!under && !(bool)row.Pinned,out double sold,prices);
+                var x=Price(w,b,lines,wage,false,!under && !(bool)row.Pinned,out double sold,prices,plan?.Methods[row.Index]);
                 row.Revenue=x.Revenue;row.Cost=x.Cost;row.Sold=sold;
                 double payroll=0;
                 for(int i=0;i<lines.Length;i++) payroll+=(under?lines[i].PerCap:Employment.OrZero(employment,i))*wage*lines[i].Ladder;
-                double basis=Scalar.OptionalReal(b["revE"])??0;
+                double basis=rev;
                 row.Under=under; row.DecisionMargin=row.Margin;
                 if(under)
                 {
-                    var shortage=Price(w,b,lines,wage,true,false,out _,prices);
+                    var shortage=Price(w,b,lines,wage,true,false,out _,prices,plan?.Methods[row.Index]);
                     basis=shortage.Revenue;payroll*=Scalar.Real(b["capacity"]);
                     row.DecisionMargin=basis>0?(basis-(double)shortage.Cost)/basis:-1;
                     row.DecisionRevenue=basis;row.DecisionCost=shortage.Cost;
                 }
                 row.WageShare=basis>0?payroll/basis:1;
             }
+
+            // Signals read the opening snapshot. Group by state so each floor
+            // and profession cache belongs to a single worker. Decisions and
+            // the construction wage snapshot still run in building order.
+            int workers=plan==null || !w.LiveAccounts || rows.Count<512?1:Math.Min(6,Math.Max(1,Environment.ProcessorCount/2));
+            if(workers==1)
+            {
+                foreach(var row in rows)if(row.Ladder==null)Evaluate(row,Scalar.Integer(row.Building["state"]));
+                return;
+            }
+            var blocks=new List<(Input Row,int State)>[workers];
+            for(int i=0;i<workers;i++)blocks[i]=new List<(Input,int)>(rows.Count/workers);
+            foreach(var row in rows)
+            {
+                if(row.Ladder!=null)continue;
+                int state=Scalar.Integer(row.Building["state"]);
+                blocks[state%workers].Add((row,state));
+            }
+            System.Threading.Tasks.Parallel.For(0,workers,i=>
+            {
+                foreach(var item in blocks[i])Evaluate(item.Row,item.State);
+            });
         }
 
         static double[] NationMean(NativeWorld w,List<Input> rows,JArray patches,Staffing plan)
         {
             var lp=Parameters(w);int np=Scalar.Integer(lp["nP"]);
             var num=new double[Scalar.Integer(w.State["dims"]["nNations"])*np];var den=new double[num.Length];
+            var paid=new bool[np];
+            int sv=Scalar.Integer(lp["sv"]);
+            for(int i=0;i<np;i++)paid[i]=Flag(lp["WP"][i]) && i!=sv;
+            var owners=new NativeWorld.NumericColumn(w,w.State["states"]["nation"]);
             // Earlier decisions have already updated the live wage.
             foreach(var row in rows)
             {
                 if(row.Ladder!=null) continue;
                 int i=row.Index;var b=row.Building;
-                var lines=plan?.Lines[row.Index]??Staff(w,b);int start=Nation(w,Scalar.Integer(b["state"]))*np;
+                var lines=plan?.Lines[row.Index]??Staff(w,b);int start=(int)owners.At(Scalar.Integer(b["state"]))*np;
                 double wage=Scalar.Real(b["wage"]);
                 for(int j=0;j<lines.Length;j++)
                 {
-                    int p=lines[j].Profession;double employed=Employment.At(b["emp"],j);
-                    if(employed<=0 || !Flag(lp["WP"][p]) || p==Scalar.Integer(lp["sv"]))continue;
+                    int p=lines[j].Profession;double employed=row.Employed?[j]??Employment.At(b["emp"],j);
+                    if(employed<=0 || !paid[p])continue;
                     num[start+p]+=employed*wage*lines[j].Ladder;den[start+p]+=employed;
                 }
             }

@@ -72,10 +72,10 @@ namespace Ledger.Simulation
             }
         }
 
-        static (double Revenue,double Cost) Price(NativeWorld w,JObject b,JobLine[] lines,double wage,bool shortage,bool sales,out double sold,WagePrices prices=null)
+        static (double Revenue,double Cost) Price(NativeWorld w,JObject b,JobLine[] lines,double wage,bool shortage,bool sales,out double sold,WagePrices prices=null,Recipe method=null)
         {
             prices??=new WagePrices(w);
-            var r=Method(w,b);int s=Scalar.Integer(b["state"]);
+            var r=method??Method(w,b);int s=Scalar.Integer(b["state"]);
             double cap=Scalar.Real(b["capacity"]),scale=Scale(w,b);
             double fertility=1;
             if(r.YieldApplies)
