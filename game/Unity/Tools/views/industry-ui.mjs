@@ -2,7 +2,7 @@ import { answerDetail } from '../worker/detail.js';
 import { hasArable, arableUsed } from '../core/map/land.js';
 import { HOLDER } from '../core/money.js';
 import { subsidisedOf } from '../core/fiscal/levies.js';
-import { signals } from '../core/labour/market.js';
+import { operatingSignals, signals } from '../core/labour/market.js';
 import { staffNumbers } from '../worker/explain/staff.js';
 import { fxRate, lawCap, levelAt, levelLock } from '../core/trade/tariffs.js';
 import { median } from '../worker/overlays.js';
@@ -49,6 +49,14 @@ const outputHistory = new WeakMap();
 export function recordIndustry(sim) {
   const w=sim.world, points=outputHistory.get(sim) ?? [];
   if(points.at(-1)?.week===w.week) return;
+  const pending=observers.get(sim);
+  if(pending) {
+    const {tally,n}=pending, book=tally.last(w,n);
+    if(book && book.week===w.week-1) completed.set(sim,{last:(world,me)=>
+      world===sim.world && me===n && world.week===book.week+1 ? book : null});
+    else completed.delete(sim);
+    observers.delete(sim);
+  }
   const output=new Float64Array(w.dims.nStates);
   const siteData=new Float32Array(3*w.buildings.length);
   w.buildings.forEach((b,i)=>{
@@ -87,6 +95,42 @@ function stateBooks(sim,states) {
     }
   }
   return Object.fromEntries([...rows.values()].map(r=>[r.id,r]));
+}
+
+import { ordersRows, ordersTally } from '../worker/orders.js';
+import { HOOKS } from '../core/hooks.js';
+
+// Keep the completed book visible while the next week runs. Midweek views
+// read a copy of the opening world, so key by campaign, nation and week.
+const observers=new WeakMap(), completed=new WeakMap();
+export function industryObserver(sim,n) {
+  const tally=ordersTally(()=>n);
+  observers.set(sim,{tally,n});
+  return tally.observe;
+}
+export function industryOrders(sim) {
+  return completed.get(sim);
+}
+
+// As in bmodel.productivityAverages, compare annual value added per
+// thousand employees, ranking ties in the original building order.
+function comparisons(w,t,site) {
+  let all=0,workers=0,type=0,staff=0;
+  const rows=[];
+  for(const b of w.buildings) {
+    if(b.plot||b.type==='plots'||!Array.isArray(b.emp))continue;
+    const heads=staffNumbers(w,t,b).E*1000;
+    if(!(heads>0))continue;
+    const value=((b.acct?.revenue??0)-(b.acct?.inputs??0))*52*1000;
+    all+=value;workers+=heads;
+    if(b.type===site.type){type+=value;staff+=heads;}
+    rows.push({b,p:value/heads});
+  }
+  rows.sort((a,b)=>b.p-a.p);
+  const same=rows.filter(r=>r.b.type===site.type);
+  const rank=list=>list.findIndex(r=>r.b===site)+1||null;
+  return {rankAll:rank(rows),ofAll:rows.length,rankType:rank(same),ofType:same.length,
+    typeAvg:staff?type/staff:null,allAvg:workers?all/workers:null};
 }
 
 // Match goodcard.goodFacts when no settled order tally is available. The
@@ -131,10 +175,10 @@ function siteProcess(w,t,b) {
       value:!Number.isFinite(total)?qty*scale*price:worth>0?total*qty*scale*price/worth:total/rows.length}));
   }
   const a=b.acct??{};
-  return {throughput,inputs:lines(method.inputs,a.inputs),outputs:lines(method.outputs,a.revenue,a.made)};
+  return {throughput,inputs:lines(method.inputs,a.inputs??0),outputs:lines(method.outputs,a.revenue??0,a.made??0)};
 }
 
-export function industry(sim, n, route, selected) {
+export function industry(sim, n, route, selected, hhBuy) {
   const {world:w,tables:t}=sim;
   const states = t.states.rows.flatMap((_,s)=>w.states.nation[s]===n ? [s] : []);
   const own = new Set(states);
@@ -142,11 +186,14 @@ export function industry(sim, n, route, selected) {
   if(route==='site'){
     const index=w.buildings.findIndex(b=>b.id===selected && own.has(b.state));
     if(index<0) return {record:null};
-    const record=answerDetail({sim,me:n},{what:'building',id:String(index)});
+    const record=answerDetail({sim,me:n,hhBuy},{what:'building',id:String(index)});
     const {shares,levels,nudges,loans,workforce,hires,staffShort,stockView,trade,admin}=record;
     const history=(outputHistory.get(sim)??[]).filter(x=>x.siteData.length>3*index)
       .map(x=>({week:x.week,profit:x.siteData[3*index],made:x.siteData[3*index+1],staff:x.siteData[3*index+2]}));
-    return {record:{shares,levels,nudges,loans,workforce,hires,staffShort,stockView,trade,admin,history,
+    const b=w.buildings[index];
+    return {record:{methods:record.methods,staffFill:b.staffFill,bOutM:HOOKS.outMult(w,b.state,index),
+      bReserve:Array.isArray(b.emp)?operatingSignals(w,b).res:null,...comparisons(w,t,b),
+      shares,levels,nudges,loans,workforce,hires,staffShort,stockView,trade,admin,history,
       process:siteProcess(w,t,w.buildings[index])}};
   }
   // The desk's common state indices cover domestic holdings. For a foreign
@@ -201,6 +248,13 @@ export function industry(sim, n, route, selected) {
       item.history=trends(sim).series({field:'price',index:idx}).values[0];
       const production = new Map(), prices=[];
       const bySide=side=>Array.from(amountsByType.get(id)?.[side]?.values()??[]).sort((a,b)=>b.amount-a.amount);
+      const tally=industryOrders(sim);
+      const orders=ordersRows(w,t,tally,g,n);
+      if(orders.week!=null) {
+        for(const row of [...orders.buy,...orders.sell])for(const part of row.parts??[])
+          if(part.region)part.regionName=t.overseas_regions?.rows.find(x=>x.id===part.region)?.name??part.region;
+        item.orders=orders;
+      }
       item.sold=bySide('outputs');
       item.bought=bySide('inputs');
       const law=w.nations.tariffLevel?.[n]??0;
