@@ -44,7 +44,7 @@ namespace Ledger.Player
             ScrollView Body()=>page.Query<ScrollView>().ToList().First(x=>x!=outline && !outline.Contains(x));
             string Copy()=>string.Join("\n",Body().Query<TextElement>().ToList()
                 .Where(x=>!string.IsNullOrWhiteSpace(x.text)).Select(x=>x.text));
-            Button Named(string label)=>page.Query<Button>().ToList().FirstOrDefault(x=>
+            Button Named(string label)=>Body().Query<Button>().ToList().FirstOrDefault(x=>
                 x.text?.Trim()==label || (string.IsNullOrWhiteSpace(x.text) &&
                 x.Query<Label>().ToList().Any(child=>child.text?.Trim()==label)));
             Button Tip(string label)=>page.Query<Button>().ToList().FirstOrDefault(x=>x.tooltip==label);
@@ -94,7 +94,7 @@ namespace Ledger.Player
             {
                 current=openPanel+"-"+label.ToLowerInvariant().Replace(' ','-');
                 string before=Copy();
-                await Activate(Named(label));
+                await Activate(openPanel=="markets" && label=="Goods"?Body().Q<Button>("market-goods-tab"):Named(label));
                 Require(Copy()!=before,"Panel text unchanged after "+label);
                 await Pass(current);
             }
@@ -121,9 +121,7 @@ namespace Ledger.Player
                 await Tab("Unfilled");
                 await Tab("Goods");
                 current="market-grain";
-                var row=Body().Query<VisualElement>().ToList().First(x=>
-                    x.tooltip?.StartsWith("Grain · ")==true && x.tooltip.Contains("Select for details"));
-                var picked=await Hit(row);
+                var picked=await Hit(Body().Q<Label>("market-expand-grain"));
                 using(var click=ClickEvent.GetPooled())
                 {
                     click.target=picked;
@@ -141,7 +139,6 @@ namespace Ledger.Player
                 await Destination("markets");
             });
             await Sequence("trade",async ()=>{
-                current="market-to-trade";
                 await Switch("Market","markets");
                 current="market-to-trade";
                 await Activate(Named("Trade"));
@@ -162,8 +159,10 @@ namespace Ledger.Player
             await Sequence("budget",async ()=>{
                 await Switch("Budget","budget");
                 current="budget-locked";
-                Require(Body().Query<Button>().ToList().Any(x=>!x.enabledInHierarchy && x.tooltip=="Locked"),
-                    "Missing disabled tax level");
+                var locked=Body().Query<Button>().ToList().Where(x=>x.tooltip?.StartsWith("Requires ")==true && x.Q<Image>()!=null).ToList();
+                Require(locked.Count>=5 && locked.All(x=>!x.enabledInHierarchy),"Locked tax presets absent or actionable");
+                Body().ScrollTo(locked.First());
+                await Layout();
                 await Pass(current);
                 foreach(var tab in new[]{"States","Assets","Capital","Overview"})await Tab(tab);
             });
@@ -204,9 +203,57 @@ namespace Ledger.Player
                     "Cannot reach end of directory");
                 await Pass(current);
                 current="building-registry";
-                await Activate(Named("Building Registry"));
+                await Activate(page.Query<Button>().ToList().First(x=>x.text=="Building Registry"));
                 await Destination("registry");
             });
+            await Sequence("gazette",async ()=>{
+                await Switch("Gazette","gazette");
+                await Tab("Causes");
+                Require(Copy().Contains("A quiet year"),"Missing empty crisis section");
+                await Tab("News");
+                Require(!Copy().Contains("A quiet year"),"Causes remained visible");
+            });
+            await Sequence("why",async ()=>{
+                await Switch("Why?","why");
+                Require(Copy().Contains("Nothing is going wrong"),"Missing quiet opening explanation");
+                current="why-to-log";
+                await Activate(Named("Open the Log"));
+                await Destination("log");
+                Require(Copy().Contains("Ledger log"),"Missing Log header");
+                foreach(var title in new[]{"Notes","Yours only","Everything"})
+                {
+                    current="log-"+title.ToLowerInvariant().Replace(' ','-');
+                    var chip=Named(title);
+                    await Activate(chip);
+                    float deadline=Time.realtimeSinceStartup+15;
+                    while((chip.panel!=null || page.Q<Button>()==null) && Time.realtimeSinceStartup<deadline)await Task.Yield();
+                    await Layout();
+                    Require(chip.panel==null && Named(title)?.style.borderTopWidth.value>=1.5f,"Filter did not select");
+                    await Pass(current);
+                }
+            });
+            await Sequence("workforce",async ()=>{
+                await Switch("Workforce","workforce");
+                await Tab("Peasant pool");
+                await Tab("Professions");
+                current="workforce-state";
+                var picker=Body().Query<VisualElement>().ToList().First(x=>x.tooltip?.StartsWith("Wage, living standard")==true);
+                string before=Copy();
+                await Activate(picker.Query<Button>().ToList()[1]);
+                Require(Copy()!=before,"State did not change the local wage report");
+                await Pass(current);
+                current="workforce-laws";
+                await Activate(Named("Laws that move these numbers"));
+                await Destination("laws");
+            });
+            Func<string,Task> Route(string group)=>route=>{
+                current=group+"-"+route;
+                return Destination(route);
+            };
+            await Sequence("hud",()=>CheckHudInteractions(Activate,Pass,Route("hud")));
+            await Sequence("economics",()=>CheckEconomicInteractions(Activate,Pass,Route("economics")));
+            await Sequence("industry",()=>CheckIndustryInteractions(Activate,Pass,Route("industry")));
+            await Sequence("reports",()=>CheckReportInteractions(Activate,Pass,Route("reports")));
             await Sequence("tooltip",async ()=>{
                 current="budget-tooltip";
                 var target=Tip("Budget");
