@@ -353,12 +353,12 @@ namespace Ledger.Player
                             foreach(var route in new[]{"site","log","gazette","drawer","alerts","state","good","events","markets","trade","trade-quotes","trade-routes","budget"})
                             {
                                 Debug.Log("Checking settled report "+route);
-                                var selected=route switch{"budget"=>"budget-0","trade-quotes"=>"trade-expanded",_=>route};
+                                var captureRoute=route switch{"budget"=>"budget-0","trade-quotes"=>"trade-expanded",_=>route};
                                 var previous=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE");
                                 try
                                 {
-                                    Environment.SetEnvironmentVariable("LEDGER_UI_ROUTE",selected);
-                                    await CapturePage(selected,Path.Combine(after,"week-"+route+".png"),null);
+                                    Environment.SetEnvironmentVariable("LEDGER_UI_ROUTE",captureRoute);
+                                    await CapturePage(captureRoute,Path.Combine(after,"week-"+route+".png"),null);
                                 }
                                 finally { Environment.SetEnvironmentVariable("LEDGER_UI_ROUTE",previous); }
                             }
