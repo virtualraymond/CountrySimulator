@@ -14,6 +14,7 @@ namespace Ledger.Player
             var panel=Panel();
             var data=view["workforce"];
             var rows=data["rows"].Children<JObject>().ToArray();
+            string[] colours={"#c9a27a","#a8d27a","#8fae5a","#8fb0cc","#6fb6de","#c8735a","#d8b45a","#b994e0","#e08fa6","#b3ab9a","#e2c27c","#d9d2b0","#c7b6e8","#a9524a"};
             if(rows.Length==0){ Text(panel,"Professions: not yet (the labour system is not running).");return; }
             var states=data["states"].Children<JObject>().ToArray();
             var pool=data["pool"];
@@ -27,6 +28,7 @@ namespace Ledger.Player
             var hero=ReportLine(panel,48);
             hero.style.backgroundImage=Binding("summary");
             hero.style.paddingLeft=9;
+            hero.tooltip="Workers without a job. People working a subsistence plot count as employed.";
             Art(hero,"ui-ic-worker",30,30);
             ReportCopy(hero,ReportHeads(rows.Sum(x=>(double?)x["jobless"])),25,true).style.color=BarGold;
             var jobLabel=ReportCopy(hero,"jobless",15);
@@ -36,6 +38,7 @@ namespace Ledger.Player
             {
                 var tile=new VisualElement();
                 metrics.Add(tile);
+                tile.tooltip=title=="vacancies"?"Unfilled jobs across your states.":title=="average wage"?"Weekly wage averaged over all wage earners in your states.":"Peasant workers remaining on subsistence plots.";
                 tile.style.width=Length.Percent(32);
                 tile.style.height=52;
                 tile.style.justifyContent=Justify.Center;
@@ -86,9 +89,9 @@ namespace Ledger.Player
             }
             VisualElement Band(string key,string title,string icon,int width,int size)
             {
-                var line=ReportLine(body,32);
+                var line=ReportLine(body);line.style.minHeight=size>16?39:32;
                 line.style.marginBottom=2;
-                line.style.backgroundImage=Binding(expanded.Contains(key)?"tab":"row");
+                line.style.backgroundImage=expanded.Contains(key)?Binding("tab"):Lacquer();
                 line.style.borderBottomWidth=.7f;line.style.borderBottomColor=FineRule;
                 line.style.borderTopWidth=.45f;line.style.borderTopColor=FineRule;
                 var cell=Cell(line,width,null,true);
@@ -99,7 +102,7 @@ namespace Ledger.Player
                 medal.style.backgroundImage=Medallion(false);
                 medal.style.overflow=Overflow.Hidden;
                 Edge(medal,Brass,.6f,size);
-                Art(medal,icon,size,size);
+                Art(medal,Painting(icon)!=null?icon:"ui-ic-worker",size,size);
                 var name=ReportCopy(cell,title,13,true);
                 name.style.flexShrink=1;
                 BarAction(line,title,()=>Toggle(expanded,key));
@@ -119,6 +122,18 @@ namespace Ledger.Player
                     tick.style.backgroundColor=Color.white;
                 }
             }
+            void Trend(VisualElement cell,JToken token,string description)
+            {
+                if(!((double?)token is double delta)||Math.Abs(delta)<.005)return;
+                cell.style.flexWrap=Wrap.Wrap;
+                cell.style.justifyContent=Justify.FlexEnd;
+                var badge=ReportCopy(cell,(delta>0?"▲ ":"▼ ")+ReportRate(Math.Abs(delta)),11,true);
+                badge.style.color=delta>0?BarGreen:BarRed;
+                badge.style.width=Length.Percent(100);
+                badge.style.unityTextAlign=TextAnchor.MiddleRight;
+                badge.pickingMode=PickingMode.Position;
+                badge.tooltip=description+" · change over the last "+data["weeks"]+" weeks";
+            }
             void Draw()
             {
                 tabs.Clear();body.Clear();
@@ -133,13 +148,18 @@ namespace Ledger.Player
                     foreach(var x in data["short"]){
                         var near=x["near"];
                         string where=near is JObject?$"{ReportHeads(near["jobless"])} jobless in {near["name"]}, {near["hops"]} land connections away":"None reachable by land";
-                        ReportCopy(body,$"{x["name"]} · {ReportHeads(x["open"])} vacancies, {ReportHeads(x["jobless"])} available. Most openings in {x["atName"]}. {where}.");
+                        var warning=WelcomeLine(body,"ui-ic-warning",17);
+                        var message=ReportCopy(warning,$"Short of {x["name"]} · {ReportHeads(x["open"])} vacancies, {ReportHeads(x["jobless"])} available"+((double?)x["peasants"]>0?" (peasants included)":"")+$" · {x["atName"]}.",13);
+                        message.style.flexShrink=1;message.style.color=BarGold;
+                        message.style.unityTextAlign=TextAnchor.MiddleLeft;
+                        warning.tooltip=where;
                     }
-                    foreach(var x in data["covered"])ReportCopy(body,$"Peasants can cover the shortage of {x["name"]} if wages are high enough.");
+                    foreach(var x in data["covered"])ReportCopy(body,$"{ReportHeads(x["open"])} jobs open for {x["name"]}. Peasants can fill them.");
                 }
                 if(Fold("Professions","ui-ic-worker",rows.Length.ToString()))
                 {
                     var picker=ReportLine(body);picker.style.flexWrap=Wrap.Wrap;
+                    picker.tooltip="Wage, living standard and food coverage use the selected state.";
                     Art(picker,"ui-nav-state",14,14);
                     ReportCopy(picker," Wages in  ");
                     for(int i=0;i<states.Length;i++){
@@ -166,19 +186,32 @@ namespace Ledger.Player
                     foreach(var r in ordered)
                     {
                         string id=(string)r["id"];
-                        var line=Band(id,(string)r["name"],"pf-"+id,32,24);
+                        var line=Band(id,(string)r["name"],"pf-"+id,32,29);
+                        var profession=r["qualification"]?.ToString()??(string)r["education"]??"";
+                        if(id=="cottagers")profession+="\nPeasants work a subsistence plot in each state. The family eats what it grows and surplus food spoils.";
+                        if(id=="servants")profession+="\nServants work for Aristocrats, Capitalists and well-off households.";
+                        line.tooltip=r["name"]+"\n"+profession;
+                        if(ColorUtility.TryParseHtmlString(colours[(int)r["p"]%colours.Length],out var shade)){
+                            line.style.borderLeftWidth=2;line.style.borderLeftColor=shade;
+                        }
                         var local=r["byState"][at];
                         string sid=(string)states[at]["id"];
-                        ReportCopy(Cell(line,18,"ui-ic-people"),ReportHeads(r["heads"]),12);
+                        var population=Cell(line,18,"ui-ic-people");
+                        ReportCopy(population,ReportHeads(r["heads"]),12);
+                        Trend(population,r["headChange"],"People in this profession across your states");
                         var jobless=Cell(line,17,"ui-ic-worker");
                         ReportCopy(jobless,ReportHeads(r["jobless"]),12);
                         BarAction(jobless,"Explain unemployment",()=>Navigate("drawer","jobless:"+sid));
                         if((double?)local["heads"]<.05)ReportCopy(Cell(line,32),"none in "+states[at]["name"],11);
                         else{
                             bool owner=(bool)r["owner"]&&!((double?)local["wage"]>0);
-                            var pay=Cell(line,17,owner?null:"ui-ic-coin");
+                            var pay=Cell(line,17,owner?"ui-ic-info":"ui-ic-coin");
+                            if(owner)pay.tooltip="No wage. "+r["name"]+" live on "+(((string)r["education"]).Contains("land")?"rent from their land.":"dividends from what they own.");
                             ReportCopy(pay,owner?((string)r["education"]).Contains("land")?"rent":"dividends":ReportMoney(local["wage"]),12);
-                            if(!owner)BarAction(pay,"Explain wage",()=>Navigate("drawer",$"wage:{sid}:{r["p"]}"));
+                            if(!owner){
+                                BarAction(pay,"Explain wage",()=>Navigate("drawer",$"wage:{sid}:{r["p"]}"));
+                                Trend(pay,local["wageChange"],"Wage in "+states[at]["name"]);
+                            }
                             var living=Cell(line,15);
                             ReportCopy(living,((double?)local["living"])?.ToString("0")??"—",12);
                             BarAction(living,"Explain living standard",()=>Navigate("drawer",$"needs:{sid}:{r["p"]}"));
@@ -188,16 +221,57 @@ namespace Ledger.Player
                 }
                 if((double?)data["farmShare"] is double share&&Fold("Leaving the land","g-grain")){
                     Gauge(share,.3,.6);
-                    ReportCopy(body,ReportRate(share)+" on the land · "+(share<.3?"leader: under 30%":share>.6?"laggard: over 60%":"between 30% and 60%"));
+                    var summary=ReportCopy(body,ReportRate(share)+" of the workforce works the land · "+(share<.3?"leader: under 30%":share>.6?"laggard: over 60%":"between 30% and 60%"));
+                    summary.style.color=share<.3?BarGreen:share>.6?BarRed:BarGold;
+                    summary.pickingMode=PickingMode.Position;
+                    summary.tooltip="Farms, plantations, timber camps, fisheries and subsistence plots.";
+                    if(data["landYears"] is JArray years&&years.Count>1){
+                        var values=years.Select(x=>(double)x["v"]).ToArray();
+                        var label=$"{years.First["year"]}   {ReportRate(values[0])}     ·     {years.Last["year"]}   {ReportRate(values.Last())}";
+                        ReportTrend(body,values,.3,.6,label,true);
+                    }
                 }
                 ReportLink(body,"Laws that move these numbers",()=>Open("laws"));
             }
             void Details(JToken r,JToken local)
             {
-                ReportCopy(body,$"Vacancies  {ReportHeads(r["open"])}      In subsistence farming  {ReportHeads(r["onPlot"])}");
-                if((double?)local["heads"]>=.05)
-                    ReportCopy(body,$"Real wage  {ReportMoney(local["real"])}     Fed  {ReportRate(local["fed"])}     Literacy  {ReportRate(local["literacy"])}");
-                if((string)r["qualification"] is string note)ReportCopy(body,note,12);
+                var facts=ReportLine(body);facts.style.flexWrap=Wrap.Wrap;
+                facts.style.backgroundImage=Binding("summary");
+                facts.style.marginBottom=5;
+                void Fact(string icon,string label,string text,string why=null,Color? colour=null,string tip=null){
+                    var cell=ReportLine(facts);cell.style.minHeight=28;
+                    cell.style.width=Length.Percent(label=="In subsistence farming"?55:label=="Vacancies"?45:33.33f);
+                    cell.style.paddingLeft=cell.style.paddingRight=4;
+                    cell.style.borderBottomWidth=.5f;cell.style.borderBottomColor=FineRule;
+                    Art(cell,icon,15,15);
+                    var key=ReportCopy(cell,label,12);key.style.flexGrow=key.style.flexShrink=1;
+                    var value=ReportCopy(cell,text,12,true);value.style.color=colour??(why==null?Paper:BarBlue);
+                    if(why!=null)BarAction(cell,"Explain "+label,()=>Navigate("drawer",why));
+                    if(tip!=null)cell.tooltip=tip;
+                }
+                string where=states[at]["id"]+":"+r["p"];
+                Fact("ui-rail-building","Vacancies",ReportHeads(r["open"]));
+                Fact("ui-ic-plot","In subsistence farming",ReportHeads(r["onPlot"]),"plots:"+view["nation"]);
+                if((double?)local["heads"]>=.05){
+                    bool owner=(bool)r["owner"]&&!((double?)local["wage"]>0);
+                    double? fed=(double?)local["fed"];
+                    Fact("ui-ic-coin","Real wage",owner?"—":ReportMoney(local["real"]),owner?null:"realwage:"+where);
+                    Fact("g-grain","Fed",ReportRate(local["fed"])+(fed<.8?" hungry":fed<.95?" short":""),null,
+                        fed<.8?BarRed:fed<.95?BarGold:fed.HasValue?BarGreen:MutedInk,"Staple needs met by subsistence food and purchases this week.");
+                    Fact("ui-ic-book","Literacy",ReportRate(local["literacy"]),"literacy:"+where);
+                }
+                if((double?)r["open"]>.05){
+                    double idleCount=(double?)r["jobless"]??0;
+                    double ratio=idleCount>.05?(double)r["open"]/idleCount:double.PositiveInfinity;
+                    ReportCopy(body,idleCount>.05?ratio.ToString(ratio<10?"0.0":"0")+" vacancies per unemployed worker":"Vacancies but no unemployed workers",12,true).style.color=ratio>1?BarGold:MutedInk;
+                }
+                if((string)r["qualification"] is string note){
+                    var qualification=WelcomeLine(body,"ui-ic-book",16);
+                    var copy=ReportCopy(qualification,note,12);
+                    copy.style.flexShrink=1;copy.style.color=MutedInk;
+                    copy.style.unityTextAlign=TextAnchor.MiddleLeft;
+                    qualification.style.marginBottom=5;
+                }
                 var jobs=Enumerable.Range(0,states.Length);
                 int[] Top(string key)=>jobs.Where(i=>(double?)r["byState"][i][key]>.5)
                     .OrderByDescending(i=>(double)r["byState"][i][key]).Take(3).ToArray();
@@ -214,10 +288,10 @@ namespace Ledger.Player
                         }
                     }
                     if(openings.Length>0&&idle.Length>0&&openings[0]!=idle[0])
-                        ReportCopy(body,"apart").tooltip="Vacancies and unemployed are in different states.";
+                        ReportCopy(body,"Vacancies and unemployed workers are in different states.",12,true).style.color=BarGold;
                 }
                 var d=r["detail"];
-                ReportCopy(body,"Works in",13,true);
+                ReportStrip(body,"Works in","ui-rail-building");
                 if(!d["employers"].HasValues)ReportCopy(body,"no buildings employ them");
                 if(d["employers"].HasValues){
                     var employers=ReportLine(body);employers.style.flexWrap=Wrap.Wrap;
@@ -225,7 +299,7 @@ namespace Ledger.Player
                         string type=(string)e["type"];
                         string name=(string)setup.Tables.Find("buildings",type)?["name"]??type;
                         string full=(double)e["full"]>(double)e["employed"]*1.1?" / "+ReportHeads(e["full"]):"";
-                        ReportLink(employers,name+"  "+ReportHeads(e["employed"])+full,()=>Plan(type)).tooltip=e["sites"]+" sites";
+                        ReportLink(employers,name+"  "+ReportHeads(e["employed"])+full,()=>Plan(type)).tooltip=$"{e["sites"]} sites · {ReportHeads(e["employed"])} of {ReportHeads(e["full"])} workers at full capacity";
                     }
                 }
                 string Good(JToken g)=>(string)setup.Tables.Find("goods",(string)g["good"])?["name"]??(string)g["good"];
@@ -246,19 +320,25 @@ namespace Ledger.Player
                         var chip=ReportCopy(needs,text,12);
                         chip.style.marginRight=6;chip.style.marginBottom=3;
                         chip.style.backgroundColor=Slate;
+                        chip.pickingMode=PickingMode.Position;
+                        chip.tooltip=x["goods"]?.HasValues==true?string.Join(", ",x["goods"].Select(g=>Good(g)+" "+ReportRate(g["share"]))):"Nothing bought";
                         chip.style.paddingLeft=chip.style.paddingRight=4;
                         if((double?)x["fill"]<.9)chip.style.color=BarGold;
                     }
                 }
-                ReportCopy(body,"Buys",13,true).tooltip=ReportMoney(d["value"])+" last week";
+                ReportStrip(body,"Buys","ui-ic-basket").tooltip=ReportMoney(d["value"])+" last week";
                 if(d["rows"]?.HasValues!=true)ReportCopy(body,"nothing bought last week");
                 else{
                     var goods=ReportLine(body);goods.style.flexWrap=Wrap.Wrap;
                     foreach(var item in d["rows"].Take(6)){
                         string id=(string)item["good"];
-                        var good=ReportLine(goods,27);
-                        Art(good,"g-"+id,21,21);
-                        ReportCopy(good,Good(item)+" "+ReportRate(item["share"])+"  ");
+                        var good=ReportLine(goods);good.style.width=Length.Percent(32.5f);
+                        good.style.marginRight=2;good.style.marginBottom=2;good.style.minHeight=39;
+                        good.style.backgroundImage=Lacquer();
+                        Edge(good,FineRule,.7f,3);
+                        Art(good,"g-"+id,29,29);
+                        var caption=ReportCopy(good,Good(item)+"\n"+ReportRate(item["share"]),12,true);
+                        caption.style.flexShrink=caption.style.flexGrow=1;
                         BarAction(good,(string)setup.Tables.Find("goods",id)?["name"]??id,()=>Navigate("good",id));
                     }
                 }
@@ -272,9 +352,11 @@ namespace Ledger.Player
                 }
                 foreach(int i in order){
                     var state=r["byState"][i];
-                    var line=ReportLine(body,28);
+                    var line=ReportLine(body);line.style.minHeight=31;
+                    line.style.backgroundImage=Binding("row");line.style.marginBottom=1;
                     string id=(string)states[i]["id"];
-                    ReportLink(Cell(line,25,null,true),(string)states[i]["name"],()=>Navigate("state",id,2));
+                    var stateLink=ReportLink(Cell(line,25,null,true),(string)states[i]["name"],()=>Navigate("state",id,2));
+                    stateLink.style.flexShrink=1;
                     ReportCopy(Cell(line,25),ReportHeads(state["heads"]));
                     var count=Cell(line,25);
                     ReportCopy(count,ReportHeads(state["jobless"]));
@@ -309,9 +391,13 @@ namespace Ledger.Player
                         var line=Band(id,nation?"Nation":(string)place["name"],nation?"ui-ic-flag":"ui-nav-state",33,14);
                         double peasants=(double)place["peasants"],capacity=(double)place["P0"];
                         double wage=(double)place["wage"],threshold=(double)place["threshold"],gap=wage-threshold;
-                        ReportCopy(Cell(line,22),peasants.ToString("N1"));
+                        var population=Cell(line,22);
+                        ReportCopy(population,peasants.ToString("N1"));
+                        population.tooltip=$"Peasant workers on plots, including wage workers parked there. One unit is 1,000 workers. Plot land {capacity:N1}.";
                         ReportCopy(Cell(line,23),capacity>0?(peasants/capacity).ToString("N2")+(peasants>capacity?" ▲":""):"—");
-                        var value=ReportCopy(Cell(line,21),(gap>=0?"▲ +":"▼ −")+ReportMoney(Math.Abs(gap)),12);
+                        var difference=Cell(line,21,gap>=0?"ui-ic-check":"ui-ic-lock");
+                        difference.tooltip=gap>=0?"Laborer wages reach the threshold. Peasants can leave for wage jobs.":"Laborer wages are below the threshold. Peasants stay on the land.";
+                        var value=ReportCopy(difference,(gap>=0?"▲ +":"▼ −")+ReportMoney(Math.Abs(gap)),12);
                         if(gap>=0)value.style.color=(Color)new Color32(151,216,152,255);
                         if(!expanded.Contains(id))continue;
                         ReportCopy(body,$"Peasant income  {ReportMoney(place["income"])}     Leave at  {ReportMoney(threshold)}  vs  {ReportMoney(wage)}");
@@ -321,9 +407,12 @@ namespace Ledger.Player
                 }
                 if(Fold("Turning point","ui-ic-trend")){
                     var channels=places.SelectMany(x=>x["channels"]).GroupBy(x=>(string)x["id"]).Select(g=>g.First());
-                    if(!channels.Any())ReportCopy(body,"steady").tooltip="Crowding, the staple price and the size of the pool are all steady.";
-                    foreach(var c in channels.OrderByDescending(x=>(double?)x["value"]))
-                        ReportCopy(body,(string)c["label"]).tooltip=(string)c["note"];
+                    if(!channels.Any())ReportCopy(body,"Crowding, the staple price and the size of the pool are all steady.");
+                    foreach(var c in channels.OrderByDescending(x=>(double?)x["value"])){
+                        var row=WelcomeLine(body,(string)c["id"]=="food"?"g-grain":"ui-ic-plot",18);
+                        ReportCopy(row,(string)c["label"],13,true);
+                        row.tooltip=(string)c["note"];
+                    }
                     if(places.Any(x=>(bool?)x["quota"]==true))ReportCopy(body,"quota holds some back");
                 }
             }

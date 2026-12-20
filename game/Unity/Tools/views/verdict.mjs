@@ -3,6 +3,62 @@ import { dateOf } from '../core/state.js';
 import { archetypeId, GOALS, FORK_FROM, FORK_TO, goalPoints } from '../core/progress/paths.js';
 import { WEIGHTS, EARLY_CAP } from '../core/progress/verdict.js';
 import { answerDetail } from '../worker/detail.js';
+import { DIPLO } from '../core/politics/consts.js';
+import { fxRate, GOLD } from '../core/trade/tariffs.js';
+import { reasonNamer, reasonText } from '../ui/kit/reasons.js';
+import { rivalWhy } from '../ui/screens/gazette.js';
+
+// Desktop equivalents of the two history queries in ui/screens/verdict.js.
+// Retain snapshots of existing scores, never call the year-end scorer.
+const histories=new WeakMap();
+const causes=new Set(['bank.crisis','bank.panic','bond.default','bond.partial_default',
+  'bond.reschedule','bond.default_spell','event.revolution','event.regime_fall']);
+export function recordVerdict(sim,reasons=[]){
+  const w=sim.world,v=w.verdict;
+  const h=histories.get(sim)??{years:new Map(),events:[]};
+  const month=!histories.has(sim)||dateOf(w.week-1,w.startYear).monthEnd;
+  if(month&&w.week>=52&&v?.weight){
+    h.years.set(dateOf(w.week,w.startYear).year,
+      [v.total,...Object.keys(WEIGHTS).map(k=>v[k])].map(values=>values.slice()));
+    if(h.years.size>64)h.years.delete(h.years.keys().next().value);
+  }
+  for(const x of reasons)if(['bank','bond','event'].includes(x.kind))h.events.push(x);
+  if(h.events.length>400)h.events.splice(0,h.events.length-400);
+  histories.set(sim,h);
+}
+
+function context(sim,n){
+  const {world:w,tables:t}=sim,id=t.nations.rows[n].id;
+  const h=histories.get(sim);
+  function trend(index){
+    const series=Array.from(h?.years??[],([year,values])=>({year,v:values[index][n]})).filter(x=>Number.isFinite(x.v));
+    if(series.length<2)return null;
+    const last=series.at(-1),first=series.find(x=>x.year>=last.year-5);
+    return first===last?null:{from:first.year,d:last.v-first.v};
+  }
+  const name=reasonNamer(t);
+  const priority=x=>x.kind==='bank'&&x.act==='crisis'?0:x.actor?.id===id?1:2;
+  const events=(h?.events??[]).slice().reverse().filter(x=>causes.has(x.kind+'.'+x.act)&&priority(x)<2)
+    .sort((a,b)=>priority(a)-priority(b)||b.week-a.week).slice(0,5).map(x=>{
+      const {icon,text}=reasonText(x,{name});
+      return {week:x.week,year:dateOf(x.week,w.startYear).year,icon,text,why:rivalWhy(x.because)};
+    });
+  // As in the browser, compare in gold and count every nation in the continental total.
+  const outputs=t.nations.rows.map((_,i)=>(w.nations.outputYear?.[i]??0)*fxRate(w,i,GOLD));
+  let counterweight=null;
+  if(outputs[n]>0){
+    let total=0,second=0,next=null;
+    outputs.forEach((x,i)=>{
+      if(x>0)total+=x;
+      if(i!==n&&x>second){second=x;next=t.nations.rows[i].id;}
+    });
+    const lead=second>0?outputs[n]/second:Infinity,share=outputs[n]/total;
+    const line=DIPLO.HEGEMON_NEXT,limit=DIPLO.HEGEMON_SHARE;
+    const tone=lead>line||share>limit?'neg':lead>.8*line||share>.8*limit?'warn':'pos';
+    counterweight={lead:Number.isFinite(lead)?lead:null,share,next,tone,line,limit,bonus:DIPLO.HEGEMON};
+  }
+  return {events,counterweight,trends:Array.from({length:7},(_,i)=>trend(i))};
+}
 
 export function verdict(sim, n) {
   const { world: w, tables } = sim;
@@ -39,7 +95,7 @@ export function verdict(sim, n) {
       rank: mine.rank ? 1 + list.filter(x => Math.round(x) > Math.round(score)).length : null,
       tied: mine.rank ? list.filter(x => Math.round(x) === Math.round(score)).length - 1 : 0 };
   });
-  return { year, scored, arch, fork, active, open, pending: pending?.args?.set ?? null,
+  return { ...context(sim,n), present:!!v?.weight, year, scored, arch, fork, active, open, pending: pending?.args?.set ?? null,
     from: FORK_FROM, to: FORK_TO, paths, rows, measures, ranked: ranked.length,
     over: p?.over?.kind ?? null, earlyCap: EARLY_CAP, endLine: v?.endLine ?? '',
     marks: p?.marks?.[n] ?? 0, goalPts: scored ? v.goalPts[n] : null,

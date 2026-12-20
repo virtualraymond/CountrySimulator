@@ -1,15 +1,54 @@
-import { buildSnapshot } from '../worker/snapshot.js';
+import { dateOf } from '../core/state.js';
 import { solOf } from '../core/people.js';
 import { answerDetail } from '../worker/detail.js';
 import { depeasant } from '../worker/depeasant.js';
 
-// Use the same land-share reader as the browser.
+// The desktop worker retains only the two profession arrays and annual land share.
+const history = new WeakMap();
+function farmShares({world:w,tables:t}) {
+  const h=w.households;
+  if(!h?.labour)return [];
+  // Same projection as worker/snapshot.js, without building a second full snapshot at month end.
+  const land=new Set(t.buildings.rows.filter(r=>/^Land\b/.test(r.group??'')).map(r=>r.id));
+  const labour=new Float64Array(w.dims.nNations),farm=new Float64Array(labour.length);
+  for(let s=0;s<w.dims.nStates;s++){
+    const n=w.states.nation[s];
+    if(n>=0){labour[n]+=Math.max(0,h.labour[s]);farm[n]+=h.onPlotS?.[s]??0;}
+  }
+  for(const b of w.buildings){
+    if(b.plot||b.closed||!land.has(b.type)||!Array.isArray(b.emp))continue;
+    const n=w.states.nation[b.state];
+    if(n>=0)for(const count of b.emp)farm[n]+=count;
+  }
+  return Array.from(farm,(x,n)=>labour[n]>0?x/labour[n]:null);
+}
+
+export function recordWorkforce(sim){
+  const w=sim.world;
+  if(!w.households?.heads||!w.labour?.wage)return;
+  const h=history.get(sim)??{samples:[],years:new Map()};
+  if(h.samples.at(-1)?.week===w.week)return;
+  if(!h.samples.length||dateOf(w.week-1,w.startYear).monthEnd){
+    h.years.set(dateOf(w.week,w.startYear).year,farmShares(sim));
+    if(h.years.size>64)h.years.delete(h.years.keys().next().value);
+  }
+  h.samples.push({week:w.week,heads:Float32Array.from(w.households.heads),wage:Float32Array.from(w.labour.wage)});
+  if(h.samples.length>52)h.samples.shift();
+  history.set(sim,h);
+}
+
+// ui/screens/workforce.js ignores zero and missing observations at either end.
+function change(values){
+  const valid=values.filter(x=>Number.isFinite(x)&&x>0);
+  return valid.length>=2?valid.at(-1)/valid[0]-1:null;
+}
 export function workforce(sim, n, hhBuy) {
   const { world: w, tables: t } = sim, H = w.households, L = w.labour;
   const professions = t.professions?.rows ?? [], nP = professions.length;
   const stateNation = w.states.nation, names = t.states.rows.map(r => r.name ?? r.id);
   const own = Array.from(stateNation.keys()).filter(s => stateNation[s] === n);
   const states = own.map(s => ({ s, id: t.states.rows[s].id, name: names[s] }));
+  const {samples=[],years=new Map()}=history.get(sim)??{};
   const capital = t.states.index.get(t.nations.rows[n].capital);
   const initial = Math.max(0, own.indexOf(capital));
   if (!H || !L || !nP || !states.length) return { states, initial, rows: [] };
@@ -25,19 +64,21 @@ export function workforce(sim, n, hhBuy) {
     const byState = own.map(s => {
       const i = s * nP + p, heads = H.heads[i], wage = L.wage?.[i];
       if (!owner && heads > 0 && wage > 0) { wages += heads * wage; earners += heads; }
-      return { s, heads, open: open?.[i], jobless: jobless?.[i], onPlot: H.onPlot?.[i], wage,
+      return { s, heads, wageChange:change(samples.map(x=>x.wage[i])), open: open?.[i], jobless: jobless?.[i], onPlot: H.onPlot?.[i], wage,
         real: H.cpi?.[s] > 0 ? wage / H.cpi[s] : 0, living: H.wl ? solOf(w, i) : H.level?.[i],
         fed: H.foodFill?.[i], literacy: w.pop?.lit?.[i] };
     });
     const sum = key => byState[0][key] == null ? null : byState.reduce((a, x) => a + x[key], 0);
     hireable += sum('onPlot') ?? 0;
     const detail = answerDetail(env, { what: 'hhbuy', args: { prof: id } });
-    return { id, p, name: name ?? id, education, qualification: qualificationNote[id], owner, byState,
+    const headChange=change(samples.map(x=>own.reduce((sum,s)=>sum+(x.heads[s*nP+p]||0),0)));
+    return { id, p, headChange, name: name ?? id, education, qualification: qualificationNote[id], owner, byState,
       heads: sum('heads'), jobless: sum('jobless'), onPlot: sum('onPlot'), open: sum('open'), detail };
   });
   const legs = (t.legs?.rows ?? []).map(r => ({ from: t.states.index.get(r.from), to: t.states.index.get(r.to) }));
-  const farmShare = buildSnapshot(sim, { me: n, compactRoutes: true }).arrays.farmShare?.[n];
-  return { states, initial, rows, farmShare, wage: earners ? wages / earners : null, pool: depeasant(env),
+  const farmShare=farmShares(sim)[n];
+  const landYears=Array.from(years,([year,a])=>({year,v:a[n]})).filter(x=>Number.isFinite(x.v));
+  return { states, initial, rows, farmShare, landYears, weeks:samples.length, wage: earners ? wages / earners : null, pool: depeasant(env),
     ...shortages(rows, open, jobless, { stateNation, legs }, own, names, nP, hireable) };
 }
 
