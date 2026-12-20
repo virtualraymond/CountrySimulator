@@ -23,7 +23,7 @@ execFileSync('dotnet',['build','-c','Release','-p:NuGetAudit=false'],{cwd,stdio:
 for (const id of process.argv.length>3?process.argv.slice(3):['test5','mid12','aurelith','earth1836','earth']) {
   const tables=JSON.parse(read(id+'.runtime.json'));
   for (const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
-  for (const mode of ['weekly','fit']) {
+  for (const mode of id==='test5'?['weekly','fit','absent','stale','axis']:['weekly','fit']) {
     const save=JSON.parse(gunzipSync(read(id+'.opening.gz')));
     const world=decodeValue(save.state), reasons=[], scratch={};
     const ctx={world,tables,scratch,reason:r=>reasons.push({week:world.week,...r}),alert:a=>world.alerts.push({week:world.week,...a})};
@@ -36,7 +36,13 @@ for (const id of process.argv.length>3?process.argv.slice(3):['test5','mid12','a
     reasons.length=0;
     const input=JSON.stringify({save,scratch:plain({emp:scratch.emp,lab:scratch.lab})});
     separate(ctx);match(ctx);plotsStep(ctx);settleGroups(ctx);
-    if (mode==='fit') {settle(ctx);fitStaff(ctx);}
+    if (mode!=='weekly') {
+      settle(ctx);
+      if (mode==='absent') delete scratch.emp;
+      if (mode==='stale') scratch.emp.nB=-1;
+      if (mode==='axis') scratch.emp.J=[];
+      fitStaff(ctx);
+    }
     const native=JSON.parse(execFileSync('dotnet',['bin/Release/net8.0/AllocationChecks.dll',root,id,mode],
       {cwd,input,maxBuffer:512*1024*1024}));
     compare(native.reasons,reasons,id+'.reasons');
