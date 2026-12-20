@@ -3,6 +3,7 @@ import { hasArable, arableUsed } from '../core/map/land.js';
 import { HOLDER } from '../core/money.js';
 import { subsidisedOf } from '../core/fiscal/levies.js';
 import { operatingSignals, signals } from '../core/labour/market.js';
+import { HOOKS } from '../core/hooks.js';
 import { staffNumbers } from '../worker/explain/staff.js';
 import { fxRate, lawCap, levelAt, levelLock } from '../core/trade/tariffs.js';
 import { median } from '../worker/overlays.js';
@@ -11,11 +12,49 @@ import { liveRetools } from '../core/finance/investment.js';
 import { mixLock, stepOpen } from '../core/research/gates.js';
 import { canonical, idOf, methodRow, stapleMaker, reachParts, replacePart } from '../core/pm.js';
 
+// Match snapshot.comingOf and the browser's buildingCore and productivityAverages readers.
+export function directoryFacts(w,t,n,worldAverages=false) {
+  const byId={}, pending=new Map(), types=new Map();
+  let queuedLevels=0,unfunded=0,staff=0,value=0;
+  function add({type,state,size,nation}){
+    if(nation!==n || !(size>0))return;
+    const key=type+'|'+state;
+    queuedLevels+=size;
+    pending.set(key,(pending.get(key)??0)+size);
+  }
+  for(const x of w.sites??[]) if(!x.done&&!x.abandoned&&!x.retool){
+    add(x);
+    if(x.nation===n&&x.stall)unfunded++;
+  }
+  for(const x of w.fiscal?.queue??[]) if(!(x.leg>=0))add(x);
+  const strikes=new Set((w.politics?.strikes??[]).filter(x=>x.until>w.week).map(x=>x.state));
+  w.buildings.forEach((b,i)=>{
+    const local=w.states.nation[b.state]===n;
+    if(b.plot||b.type==='plots'||(!local&&!worldAverages))return;
+    const {E,need}=Array.isArray(b.emp)?staffNumbers(w,t,b):{E:0,need:0};
+    if(worldAverages&&E>0){
+      const amount=((b.acct?.revenue??0)-(b.acct?.inputs??0))*52;
+      const group=types.get(b.type)??{staff:0,value:0};
+      group.staff+=E; group.value+=amount; types.set(b.type,group);
+      staff+=E; value+=amount;
+    }
+    if(!local||b.into!=null)return;
+    const key=b.type+'|'+b.state;
+    byId[b.id]={staff:E,need,staffFill:need>0?Math.min(1,Math.max(0,E/need)):null,
+      reserve:Array.isArray(b.emp)?operatingSignals(w,b).res:null,
+      strike:strikes.has(b.state)&&HOOKS.outMult(w,b.state,i)===0,queued:pending.get(key)??0};
+    pending.delete(key);
+  });
+  return {byId,queuedLevels,unfunded,worldAverage:staff>0?value/staff:null,
+    typeAverages:Object.fromEntries([...types].map(([id,x])=>[id,x.value/x.staff]))};
+}
+
 function registry(w,t,n,own) {
+  const {byId,queuedLevels,unfunded,worldAverage,typeAverages}=directoryFacts(w,t,n,true);
   const busy=liveRetools(w), sites=[];
   w.buildings.forEach((b,i)=>{
     if(!own.has(b.state) || b.plot || b.type==='plots' || b.into!=null) return;
-    const {id,type,method,capacity,staffFill,run}=b;
+    const {id,type,method,capacity,run}=b;
     const options=[];
     if(!busy.has(i) && !b.bankHeld) for(const m of t.methods?.rows ?? []){
       if(m.building!==type) continue;
@@ -26,17 +65,16 @@ function registry(w,t,n,own) {
       if(target===canonical(t,method) || mixLock(w,t,n,target,b.state)) continue;
       options.push({id:m.id,name:m.name,method:target,requires:result.with});
     }
-    const staff=Array.isArray(b.emp)?staffNumbers(w,t,b):null;
     const owner=b.ownerType===HOLDER.TREASURY?'Government':b.ownerNation!=null&&b.ownerNation!==n?'Foreign':'Private';
     const recipe=methodRow(t,type,method);
-    sites.push({id,type,method,capacity,levels:b.levels,staffFill,run,state:t.states.rows[b.state].id,
-      owner,staff:staff?.E,need:staff?.need,cash:b.cash,reserve:staff?signals(w,t,i).res:null,
+    sites.push({id,type,method,capacity,levels:b.levels,...byId[id],worldAverage,typeAverage:typeAverages[type],run,state:t.states.rows[b.state].id,
+      owner,cash:b.cash,
       profit:b.acct?.profit,inputs:b.acct?.inputs,wages:b.acct?.wages,
       consumes:recipe?.inputs?.map(x=>x.good)??[],makes:recipe?.outputs?.map(x=>x.good)??[],
       subsidised:!!subsidisedOf(w,n,b),idle:!!b.mothballed,
       revenue:b.acct?.revenue,closed:!!b.closed,short:!!b.short,sale:saleOffer(w,t,b,n),options});
   });
-  return {sites};
+  return {sites,queuedLevels,unfunded};
 }
 // Read-only projection. National prices use the capital while orders and stocks
  // cover the entire country, matching the Market and its outliner.
