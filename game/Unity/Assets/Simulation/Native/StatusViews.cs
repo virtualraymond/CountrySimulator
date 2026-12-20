@@ -6,9 +6,19 @@ namespace Ledger.Simulation
 {
     public sealed partial class StatusViews
     {
-        // All fields come from the current published world, including after reload.
-        public void Record(NativeWorld w, int n, JObject scratch, JArray reasons) { }
+        readonly ConstructionViews construction;
+        readonly bool ownHistory;
 
+        public StatusViews(ConstructionViews existing = null)
+        {
+            construction = existing ?? new ConstructionViews();
+            ownHistory = existing == null;
+        }
+
+        public void Record(NativeWorld w, int n, JObject scratch, JArray reasons)
+        {
+            if (ownHistory) construction.Record(w,n,scratch,reasons);
+        }
         public void Read(NativeWorld w, int n, string panel, JObject view)
         {
             if (!string.IsNullOrEmpty(panel)) return;
@@ -16,18 +26,17 @@ namespace Ledger.Simulation
             view["statusUI"] = reader.Status();
             view["watch"] = reader.Watch();
             view["outliner"] ??= new JObject();
-            view["outliner"]["paused"] = reader.At("fiscal", "worksPaused", n) > 0;
-            view["outliner"]["projects"] = reader.Projects;
+            reader.Outliner((JObject)view["outliner"],construction.WorksQueue(w,n));
         }
 
-        sealed class Reader
+        sealed partial class Reader
         {
             readonly NativeWorld world;
             readonly JObject state;
             readonly GameTables t;
             readonly int n, week, capital;
             readonly int[] own;
-            public readonly JArray Projects = new JArray();
+            int underway;
 
             public Reader(NativeWorld w, int nation)
             {
@@ -44,11 +53,7 @@ namespace Ledger.Simulation
                     {
                         int s = (int)site["state"];
                         if ((bool?)site["done"] == true || (bool?)site["abandoned"] == true || owner[s] != n) continue;
-                        Projects.Add(new JObject {
-                            ["type"] = site["type"], ["state"] = t["states"][s]["name"],
-                            ["public"] = (int?)site["ownerType"] == 4 && (string)site["purpose"] == "state",
-                            ["work"] = (double?)site["crewWeeks"] > 0 ? (double)site["workDone"] / (double)site["crewWeeks"] : 0
-                        });
+                        underway++;
                     }
             }
 
@@ -155,7 +160,7 @@ namespace Ledger.Simulation
                 m["display"] = Display(m);
                 int rank = (int)(At("verdict","rank",n) ?? 0);
                 m["rank"] = rank < 0 && Col("verdict","rank") is sbyte[] ? rank + 256 : rank;
-                m["works"] = new JObject { ["underway"] = Projects.Count,
+                m["works"] = new JObject { ["underway"] = underway,
                     ["waiting"] = ((state["fiscal"] as JObject)?["queue"] as JArray)?.Count(x => (int?)x["nation"] == n) ?? 0 };
                 return m;
             }

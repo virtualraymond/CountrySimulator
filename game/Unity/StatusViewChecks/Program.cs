@@ -23,7 +23,7 @@ var views = new StatusViews();
 for (int n=0;n<(int)world.State["dims"]["nNations"];n++)
 {
     var view = new JObject();
-    views.Record(world,n,new JObject(),new JArray());
+    if (n == 0) views.Record(world,n,new JObject(),new JArray());
     views.Read(world,n,null,view);
     results.Add(view);
 }

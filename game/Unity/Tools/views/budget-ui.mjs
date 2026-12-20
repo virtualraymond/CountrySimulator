@@ -4,11 +4,13 @@ import {TAX_NAMES,TAX_LEGITIMACY} from '../core/politics/loyalty.js';
 import {RATE,BAND_IDS,DUTY_GOODS} from '../core/fiscal/consts.js';
 import {weekBalance} from './weekbal.js';
 import {TAX_SLOTS,outlook,stateBooks,collectionText,LINES,lineEffect,HOLD_WORDS} from './budget-model.js';
-import {debt} from './debt.mjs';
+import {DEMAND_GROWTH} from '../core/finance/consts.js';
+import {debt,recordCredit} from './debt.mjs';
 
 // Mirrors the worker's Float32 weekly rings. Histories begin afresh on load.
 const history=new WeakMap();
 export function recordBudget(sim){
+  recordCredit(sim);
   const w=sim.world;
   const samples=history.get(sim)??[];
   if(samples.at(-1)?.week===w.week)return;
@@ -92,9 +94,15 @@ export function budgetUI(sim,n) {
     .sort((x,y)=>(y.value===-1?1e9:y.value)-(x.value===-1?1e9:x.value));
   const spending=model.row('spendWeek',n,LINES.length)?.reduce((x,y)=>x+y,0);
   const forecast=outlook(a.treasury[n],a.revenueYear[n]/52-spending,snap.week,snap.date?.year);
-  return {history:fiscalHistory(sim,n,model,a),states,forecast,coming,pressure:TAX_NAMES[pressure],effect:TAX_LEGITIMACY[pressure],legitimacy:a.legitimacy?.[n],
+  const funding=answerDetail({sim,me:n},{what:'buildPlan'});
+  const assetRate=Number.isFinite(a.bankRate?.[n])&&Number.isFinite(a.premium?.[n])?a.bankRate[n]+a.premium[n]:null;
+  return {assetRate,funding,week:snap.week,growth:DEMAND_GROWTH,hot:a.phase?.[n]===2,
+    returnsKnown:Array.isArray(month.invest.types),history:fiscalHistory(sim,n,model,a),states,forecast,coming,pressure:TAX_NAMES[pressure],effect:TAX_LEGITIMACY[pressure],legitimacy:a.legitimacy?.[n],
     mint:a.mintWeek?.[n]??0,levy:a.levyWeek?.[n]??0,levies:answerDetail({sim,me:n},{what:'levies'}),
-    lines:LINES.map(([key,label],i)=>({key,label,effect:lineEffect(key,a.spendLevel?.[n*LINES.length+i]).text})),
+    lines:LINES.map(([key,label],i)=>{
+      const {text,tone}=lineEffect(key,a.spendLevel?.[n*LINES.length+i]);
+      return {key,label,effect:text,tone};
+    }),
     bands:BAND_IDS.map((band,i)=>({band,min:RATE.BAND_MIN[i],max:RATE.BAND_MAX[i]})),
     duties:DUTY_GOODS.map(good=>({good,min:RATE.DUTY_MIN,max:RATE.DUTY_MAX})),
     finance:debt(sim,n),pool:a.ownersCash?.[n],held:month.invest.held[n]??null,types,

@@ -40,7 +40,7 @@ namespace Ledger.Simulation
             return s;
         }
         static bool Visible(string s) => s.Any(c => c >= '1' && c <= '9');
-        static string Num(JToken x, int? dp = null)
+        public static string Num(JToken x, int? dp = null)
         {
             if (!Numeric(x)) return "—";
             double v = (double)x, a = Math.Abs(v);
@@ -48,14 +48,14 @@ namespace Ledger.Simulation
             if (!Visible(s)) return !dp.HasValue && v >= .0005 ? "<0.01" : s;
             return v < 0 ? "−"+s : s;
         }
-        static string Pct(JToken x)
+        public static string Pct(JToken x)
         {
             if (!Numeric(x)) return "—";
             double v = (double)x, a = Math.Abs(v)*100;
             string s = Fixed(a,a < 10 ? 1 : 0);
             return Visible(s) ? (v < 0 ? "−" : "")+s+"%" : "0%";
         }
-        static string Money(JToken x)
+        public static string Money(JToken x)
         {
             if (!Numeric(x)) return "—";
             double v = (double)x, a = Math.Abs(v);
@@ -63,7 +63,7 @@ namespace Ledger.Simulation
                 a >= 1e3 ? Fixed(a/1e3,a < 1e4 ? 1 : 0)+"k" : Fixed(a,a < 10 ? 2 : 0);
             return (v < 0 && Visible(s) ? "−£" : "£")+s;
         }
-        static string Heads(JToken x)
+        public static string Heads(JToken x)
         {
             if (!Numeric(x)) return "—";
             double v = (double)x, a = Math.Abs(v);

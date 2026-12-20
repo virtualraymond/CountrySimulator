@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
+import {execFileSync,spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {Book,clearUniform,settleBook} from '../../core/market/clearing.js';
 import {encodeValue} from '../../saves/codec.js';
@@ -30,7 +30,8 @@ for(const law of [0,1,2,3]) for(const qty of [0.25,5,12,100]) for(const auto of 
   settleBook(ctx,b,b.pStar);
   expected.push({state:encodeValue(world),reasons,price:b.pStar});
 }
-const args=process.argv[2]?[process.argv[2]]:['run','--project',fileURLToPath(new URL('.',import.meta.url)),'-c','Release'];
+execFileSync('dotnet',['build',import.meta.dirname,'-c','Release'],{stdio:'inherit'});
+const args=[fileURLToPath(new URL('./bin/Release/net8.0/NativeClearingChecks.dll',import.meta.url))];
 const r=spawnSync('dotnet',args,{input:JSON.stringify(inputs),encoding:'utf8',maxBuffer:8*1024*1024});
 if(r.status!==0)throw Error(r.stderr+r.stdout);
 const results=JSON.parse(r.stdout);

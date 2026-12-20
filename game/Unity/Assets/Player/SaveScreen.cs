@@ -15,10 +15,16 @@ namespace Ledger.Player
     {
         // The caller pauses settlement while this screen owns the active envelope.
         public static void Show(VisualElement container, SaveSlots slots, SaveEnvelope current,
-            string currentMap, Action<SaveEnvelope, string> loaded, Action back)
+            string currentMap, Action<SaveEnvelope, string> loaded, Action back, Func<string,string> nationName = null)
         {
             var surface = new VisualElement();
             container.Add(surface);
+            surface.style.backgroundColor = (Color)new Color32(40,37,32,255);
+            surface.style.paddingLeft = surface.style.paddingRight = 10;
+            CampaignScreen.Edge(surface, new Color32(182,149,83,255), 2, 3);
+            string sort = "";
+            bool descending = false;
+            string Nation(SaveSlot slot) => slot?.Nation == null ? "Observer" : nationName?.Invoke(slot.Nation) ?? slot.Nation;
             var controls = new VisualElement();
             var message = Text(surface, "", 16);
             var confirmation = new VisualElement();
@@ -148,23 +154,32 @@ namespace Ledger.Player
             void Slot(string id, string title, SaveSlot entry, int manual = 0)
             {
                 var line = Row(controls);
-                line.style.borderBottomWidth = 1;
-                line.style.borderBottomColor = (Color)new Color32(63, 78, 84, 255);
-                line.style.paddingBottom = 6;
-                line.style.paddingTop = 6;
-                var details = new VisualElement();
-                details.style.flexGrow = 1;
-                details.style.flexBasis = 270;
-                line.Add(details);
-                Text(details, entry == null ? title + " · Empty" : title + " · " + (entry.Nation ?? "Observer"), 17, true);
-                if (entry != null)
-                {
-                    var timestamp = DateTimeOffset.FromUnixTimeMilliseconds(entry.SavedAt).LocalDateTime;
-                    Text(details, $"{entry.Map ?? "Unknown map"} · {entry.Date.Year}, week {entry.Date.WeekOfYear + 1} · {timestamp:g}", 14);
-                }
+                line.style.flexWrap = Wrap.NoWrap;
+                line.style.minHeight = 36;
+                line.style.marginBottom = 2;
+                line.style.backgroundImage = CampaignScreen.Lacquer();
+                line.style.unityBackgroundImageTintColor = entry == null ? new Color(.78f,.78f,.78f) : Color.white;
+                var slot = Row(line);
+                slot.style.width = Length.Percent(13);
+                CampaignScreen.Art(slot, manual > 0 ? "ui-rail-saves" : "ui-ic-timer", 18, 18);
+                Text(slot, title, 14, true);
+                var game = Row(line);
+                game.style.width = Length.Percent(20);
+                game.style.flexWrap = Wrap.NoWrap;
+                CampaignScreen.Art(game, entry == null ? "ui-ic-info" : "ui-ic-flag", 17, 17);
+                var identity = Text(game, entry == null ? "Empty" : Nation(entry) + "\n" + (entry.Map ?? "?"), 13);
+                identity.style.flexGrow = 1;
+                identity.style.flexBasis = 0;
+                identity.style.marginLeft = 5;
+                if (entry == null) identity.style.color = (Color)new Color32(202,193,171,255);
+                Text(line, entry == null ? "" : DateCaption(entry.Date), 13).style.width = Length.Percent(15);
+                Text(line, entry == null ? "" : DateTimeOffset.FromUnixTimeMilliseconds(entry.SavedAt).LocalDateTime.ToString("G"), 13).style.width = Length.Percent(19);
+                line = Row(line);
+                line.style.flexGrow = 1;
+                line.style.flexBasis = 0;
                 if (manual > 0 && current != null)
                 {
-                    void Write() => Change("Saving…", () => slots.SaveManual(manual, current, currentMap), "Saved in " + title + ".");
+                    void Write() => Change("Saving…", () => slots.SaveManual(manual, current, currentMap), "Saved in " + title + (entry == null ? "." : ", replacing the earlier save."));
                     Click(line, "Save here", () =>
                     {
                         if (entry == null) Write();
@@ -181,7 +196,11 @@ namespace Ledger.Player
             void Draw(IReadOnlyList<SaveSlot> entries)
             {
                 controls.Clear();
-                Text(controls, "Saved campaigns", 30, true);
+                var mast = Row(controls);
+                CampaignScreen.WelcomeMast(mast);
+                mast.style.justifyContent = Justify.Center;
+                CampaignScreen.Art(mast,"ui-rail-saves",28,28);
+                Text(mast, "Saves", 26, true);
                 if (locked) Text(controls, "Sealed ledger · Loading and importing are locked. Saving continues.", 16);
 #if !UNITY_STANDALONE_WIN && !UNITY_EDITOR_WIN
                 Text(controls, "Full path for import or export", 15);
@@ -191,34 +210,74 @@ namespace Ledger.Player
 #endif
                 var actions = Row(controls);
                 Click(actions, "Back", back);
-                var latest = entries.FirstOrDefault();
+                var latest = entries.OrderByDescending(s => s.SavedAt).FirstOrDefault();
                 if (latest != null && current == null)
-                    Click(actions, "Continue · " + (latest.Nation ?? latest.Slot), () => Open(() => slots.Load(latest.Slot, null), latest.Map));
+                    Click(actions, "Continue · " + (Nation(latest) + " · " + DateCaption(latest.Date)), () => Open(() => slots.Load(latest.Slot, null), latest.Map));
                 Click(actions, "Import save", () => Transfer(false, "", null)).SetEnabled(!locked);
                 if (current != null)
                     Click(actions, "Export current", () => Transfer(true, SaveSlots.ExportName(current), () => SaveSlots.Pack(current)));
                 if (entries.Count == 0) Text(controls, "No local saves yet.", 16);
-                Text(controls, $"Rolling autosaves · Every {SaveSlots.AutosaveWeeks} weeks", 21, true);
+                Text(controls, $"{SaveSlots.ManualCount} slots and {SaveSlots.AutoCount} rolling autosaves (every {SaveSlots.AutosaveWeeks} weeks)", 15, true).style.unityTextAlign = TextAnchor.MiddleCenter;
+                var head = Row(controls);
+                head.style.flexWrap = Wrap.NoWrap;
+                void Header(string label, int width)
+                {
+                    var button = Click(head, label + (sort == label ? descending ? " ▼" : " ▲" : ""), () =>
+                    {
+                        descending = sort == label && !descending;
+                        sort = label;
+                        Draw(entries);
+                    });
+                    button.style.width = Length.Percent(width);
+                    button.style.marginLeft = button.style.marginRight = 0;
+                    button.style.unityTextAlign = TextAnchor.MiddleLeft;
+                }
+                Header("Slot",13);
+                Header("Game",20);
+                Header("Game date",15);
+                Header("Saved at",19);
+                Text(head, "Actions", 14, true);
                 var bySlot = entries.ToDictionary(e => e.Slot);
-                var automatic = Enumerable.Range(1, SaveSlots.AutoCount)
-                    .OrderByDescending(n => bySlot.TryGetValue($"auto-{n}", out var value) ? value.SavedAt : -1);
-                foreach (int n in automatic)
+                var numbers = Enumerable.Range(1, SaveSlots.ManualCount)
+                    .Concat(Enumerable.Range(1, SaveSlots.AutoCount).Select(n => 1000+n));
+                var rows = numbers.Select(key =>
                 {
-                    bySlot.TryGetValue($"auto-{n}", out var entry);
-                    Slot($"auto-{n}", $"Autosave {n}", entry);
-                }
-                Text(controls, "Manual saves", 21, true);
-                for (int n = 1; n <= SaveSlots.ManualCount; n++)
+                    bool auto = key > 1000;
+                    int n = key % 1000;
+                    string id = auto ? $"auto-{n}" : $"manual-{n:00}";
+                    bySlot.TryGetValue(id, out var entry);
+                    return (key, id, n, auto, entry);
+                });
+                if (sort == "")
+                    rows = rows.OrderBy(r => r.auto).ThenByDescending(r => r.auto ? r.entry?.SavedAt ?? -1 : 0);
+                else
                 {
-                    bySlot.TryGetValue($"manual-{n:00}", out var entry);
-                    Slot($"manual-{n:00}", $"Slot {n:00}", entry, n);
+                    IComparable Value(int key, SaveSlot entry)
+                    {
+                        switch (sort)
+                        {
+                            case "Game": return Nation(entry);
+                            case "Game date": return entry?.Week;
+                            case "Saved at": return entry?.SavedAt;
+                            default: return key;
+                        }
+                    }
+                    var ordered = rows.OrderBy(r => sort != "Slot" && r.entry == null);
+                    rows = descending ? ordered.ThenByDescending(r => Value(r.key,r.entry)) : ordered.ThenBy(r => Value(r.key,r.entry));
                 }
+                foreach (var r in rows)
+                    Slot(r.id, (r.auto ? "Autosave " : "Slot ") + r.n, r.entry, r.auto ? 0 : r.n);
+                if (container.parent != null) CampaignScreen.Decorate(container.parent);
+                controls.name = "save-list-ready";
             }
 
             Click(controls, "Back", back);
             Click(controls, "Retry", Refresh);
             Refresh();
         }
+
+        internal static string DateCaption(GameDate date) =>
+            $"wk {date.WeekOfMonth+1} {System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetAbbreviatedMonthName(date.Month+1)} {date.Year}";
 
         static Label Text(VisualElement parent, string text, int size, bool gold = false)
         {
@@ -245,11 +304,11 @@ namespace Ledger.Player
         static Button Click(VisualElement parent, string text, Action action)
         {
             var button = new Button(action) { text = text, enableRichText = false };
-            button.style.color = (Color)new Color32(22, 35, 46, 255);
-            button.style.minHeight = 34;
-            button.style.fontSize = 16;
-            button.style.paddingLeft = 12;
-            button.style.paddingRight = 12;
+            CampaignScreen.Enamel(button);
+            button.style.minHeight = 29;
+            button.style.fontSize = 13;
+            button.style.paddingLeft = 7;
+            button.style.paddingRight = 7;
             parent.Add(button);
             return button;
         }

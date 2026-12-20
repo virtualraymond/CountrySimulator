@@ -79,7 +79,7 @@ namespace Ledger.Simulation
             {
                 if((string)b["type"]!="construction" || Flag(b["closed"]) || Owner(w,(int)b["state"])!=n) continue;
                 buildings.Add(new JObject { ["method"]=b["method"],
-                    ["open"]=Math.Max(0,(double)b["capacity"]-((double?)b["moth"]??0)),
+                    ["open"]=Flag(b["mothballed"])?0:Math.Max(0,(double)b["capacity"]-Math.Max(0,(double?)b["moth"]??0)),
                     ["run"]=(double?)b["run"]??1, ["input"]=(double?)b["inFactor"]??1 });
             }
             var packet=new JObject { ["n"]=n,["buildings"]=buildings,

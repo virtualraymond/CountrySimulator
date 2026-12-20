@@ -30,29 +30,40 @@ namespace Ledger.Simulation
             return (int?)bloc?["principles"]?[(string)rule["group"]] >= (int)rule["level"];
         }
 
+        internal static bool StepOpen(NativeWorld w, GameTables tables, int n, JObject row)
+        {
+            if (row["principle"] is JObject rule && !Principle(w,n,rule)) return false;
+            return TechOpen(w,tables,n,row);
+        }
+
+        static bool TechOpen(NativeWorld w, GameTables tables, int n, JObject row)
+        {
+            if (!tables.Has("techs")) return true;
+            if ((bool?)row["openTech"] == true) return false;
+            if ((bool?)row["start"] == true || !(row["needs"] is JArray needs)) return true;
+            var techs = tables["techs"];
+            var known = w.State["nations"]["tech"] is JObject marker ? w.Column<byte>(marker) : null;
+            foreach (string tech in needs)
+            {
+                int index = techs.IndexOf(tech);
+                if (index < 0 || known == null || known[n * techs.Count + index] != 1) return false;
+            }
+            return true;
+        }
+
         public static string MixLock(NativeWorld w, GameTables tables, int n, string id, int? state = null)
+            => Inspect(w,tables,n,id,state).code;
+
+        internal static (string code,string group,JToken cause) Inspect(NativeWorld w,GameTables tables,int n,string id,int? state)
         {
             var parts = Parts(tables, id);
-            if (parts == null) return "unknown";
+            if (parts == null) return ("unknown",null,null);
             var rows = parts.Properties().Skip(1).ToDictionary(p => p.Name, p =>
                 tables.Find(p.Name == "technique" ? "methods" : "methodsteps", (string)p.Value));
-            foreach (var row in rows.Values)
-                if (row["principle"] is JObject rule && !Principle(w, n, rule)) return "principle";
-            if (tables.Has("techs"))
-            {
-                var techs = tables["techs"];
-                var known = w.State["nations"]["tech"] is JObject marker ? w.Column<byte>(marker) : null;
-                foreach (var row in rows.Values)
-                {
-                    if ((bool?)row["openTech"] == true) return "tech";
-                    if ((bool?)row["start"] == true || !(row["needs"] is JArray needs)) continue;
-                    foreach (string tech in needs)
-                    {
-                        int index = techs.IndexOf(tech);
-                        if (index < 0 || known == null || known[n * techs.Count + index] != 1) return "tech";
-                    }
-                }
-            }
+            foreach (var pair in rows)
+                if (pair.Value["principle"] is JObject rule && !Principle(w, n, rule)) return ("principle",pair.Key,rule);
+            foreach (var pair in rows)
+                if (!TechOpen(w,tables,n,pair.Value)) return ("tech",pair.Key,pair.Value);
             if (n >= 0 && w.State["politics"] is JObject politics)
                 foreach (var pair in rows)
                 {
@@ -62,7 +73,7 @@ namespace Ledger.Simulation
                         var law = tables.Find("laws", ban);
                         int group = Array.IndexOf(Groups, (string)law?["group"]);
                         if (group >= 0 && Convert.ToInt32(w.Column(politics["law"]).GetValue(n * Groups.Length + group)) == (int)law["order"] - 1)
-                            return "law";
+                            return ("law",pair.Key,law);
                     }
                 }
             foreach (var row in rows.Values)
@@ -71,11 +82,12 @@ namespace Ledger.Simulation
                     {
                         string group = (string)gate["group"];
                         rows.TryGetValue(group, out var other);
-                        if (((int?)other?[group == "technique" ? "order" : "step"] ?? 0) < (int)gate["min"]) return "gate";
+                        if (((int?)other?[group == "technique" ? "order" : "step"] ?? 0) < (int)gate["min"])
+                            return ("gate",group,gate);
                     }
             if (state.HasValue && rows.Values.Any(r => (bool?)r["river"] == true)
-                && (bool?)tables["states"][state.Value]["river"] != true) return "river";
-            return null;
+                && (bool?)tables["states"][state.Value]["river"] != true) return ("river","technique",null);
+            return default;
         }
     }
 }

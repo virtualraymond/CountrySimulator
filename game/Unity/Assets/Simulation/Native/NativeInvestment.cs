@@ -93,7 +93,7 @@ namespace Ledger.Simulation
             item["because"]=new JArray(Factor(why,1),Factor("expected_return",c["perUnit"]["ret"]),Factor("hurdle",c["perUnit"]["hurdle"]));
             reasons.Add(item);
         }
-        static IEnumerable<string> Plan(NativeWorld w,JArray reasons,JObject scratch)
+        internal static IEnumerable<string> Plan(NativeWorld w,JArray reasons,JObject scratch)
         {
             var x=w.State; var inv=x["invest"]; int N=(int)x["dims"]["nNations"];
             if(Col(w,inv["unfunded"])?.Length!=N)
@@ -112,6 +112,8 @@ namespace Ledger.Simulation
                 if(n==N/7) yield return "early investment";
                 if(n==3*N/4) yield return "investment";
                 bool priv=Allowed(n) && !Yes(inv["banPrivate"]), moth=HasMoth(w,n);
+                var audit=NativeInvestmentAudit.Begin(w,scratch,n,"owners");
+                if(!priv) audit?.Finish(Yes(inv["banPrivate"]) ? "private_disabled" : "private_banned");
                 if(!priv && !moth) continue;
                 var home=Candidates(w,reasons,scratch,n,n,priv);
                 if(moth) Reopen(w,reasons,scratch,n,home);
@@ -120,7 +122,7 @@ namespace Ledger.Simulation
                 var bloc=Bloc(w,n);
                 if((int?)(bloc?["principles"] as JObject)?["foreign_investment"]>=3)
                     for(int h=0;h<N;h++) if(n!=h && bloc["members"].Values<int>().Contains(h) && Rank(w,n)>Rank(w,h) && Allowed(h))
-                        candidates.AddRange(Candidates(w,reasons,scratch,n,h,true).OfType<JObject>());
+                        { audit?.Scan(h); candidates.AddRange(Candidates(w,reasons,scratch,n,h,true).OfType<JObject>()); }
                 foreach(var c in candidates)
                 {
                     if(c["leg"]!=null || c["place"]?["room"]==null) continue;
@@ -153,7 +155,7 @@ namespace Ledger.Simulation
                 while(queue.Count>0)
                 {
                     var it=queue[0]; queue.RemoveAt(0);
-                    if(it.Switch!=null) { FundSwitch(w,reasons,scratch,n,it.Switch,conf); continue; }
+                    if(it.Switch!=null) { string outcome=FundSwitch(w,reasons,scratch,n,it.Switch,conf); audit?.Switch(it.Switch,outcome); continue; }
                     var c=it.Candidate; var u=c["perUnit"]; var pl=c["place"]; var staff=pl["staff"];
                     int s=(int)c["state"], prof=(int)staff["prof"], host=(int?)c["host"]??n;
                     if(c["priority"] is JObject priority) { priority["variation"]=it.Variation; priority["score"]=it.Score; }
@@ -169,6 +171,7 @@ namespace Ledger.Simulation
                     if(why!=null || full)
                     {
                         if(full && (why==null || why=="owners_cash")) why="site_limit";
+                        audit?.Record(c,why);
                         if(why=="owners_cash") { unf[n]++; unfCost[n]+=planned*(double)u["cost"]/k; }
                         if(why=="below_hurdle") why=(double?)u["raw"]>(double)u["hurdle"] ? "shortage" : null;
                         if(blocked==null && why!=null) { blocked=c; problem=why; }
@@ -202,9 +205,10 @@ namespace Ledger.Simulation
                     if(Yes(pl["newLine"])) because.Add(Factor("imports",(double)pl["buys"]-(double)pl["makes"]));
                     var item=Reason(w,n,c,"build"); item["amount"]=size; item["because"]=because; item["site"]=site;
                     reasons.Add(item);
+                    audit?.Record(c,"highest_priority",null,true);
                     if(counts) lim["open"]=(int)lim["open"]+1;
                     foreach(var changed in Reprice(c,queue.Select(p=>p.Candidate),size))
-                        queue.First(p=>ReferenceEquals(p.Candidate,changed)).Value();
+                        { var update=queue.First(p=>ReferenceEquals(p.Candidate,changed)); audit?.Changed(changed,update.Return); update.Value(); }
                     Sort();
                     if(size<planned)
                     {
@@ -212,6 +216,7 @@ namespace Ledger.Simulation
                         reasons.Add(item);
                     }
                 }
+                audit?.Finish();
                 Hold(w,reasons,n,blocked,problem);
             }
         }

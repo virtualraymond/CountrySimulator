@@ -62,8 +62,15 @@ namespace Ledger.Simulation
             var packet=new JObject { ["budget"]=budget??Budget(w,n), ["k"]=n==host?1:Fx(n,host)*.995,
                 ["banks"]=banks, ["rows"]=new JArray(row) };
             var quote=(JObject)PrivateQuotes.Run(packet)["quotes"][0];
-            u["hurdle"]=quote["hurdle"]; u["ret"]=quote["ret"];
-            if(own!=null) own["ret"]=quote["own"];
+            // Newtonsoft treats close floating values as equal on assignment. The financed
+            // return must replace even a sub-epsilon pre-quote value in the reason.
+            void Replace(JToken obj,string key,JToken value)
+            {
+                obj[key]?.Parent.Remove();
+                obj[key]=value;
+            }
+            Replace(u,"hurdle",quote["hurdle"]); Replace(u,"ret",quote["ret"]);
+            if(own!=null) Replace(own,"ret",quote["own"]);
             c["funding"]=new JObject { ["available"]=quote["available"], ["equity"]=quote["equity"], ["loan"]=quote["loan"],
                 ["rate"]=(quote["lender"] as JObject)?["rate"], ["missing"]=quote["missing"], ["size"]=quote["size"] };
             foreach(string key in new[]{"available","missing","ret","own","hurdle"}) quote.Remove(key);

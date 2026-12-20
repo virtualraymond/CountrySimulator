@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import {join,resolve} from 'node:path';
+import {gunzipSync} from 'node:zlib';
+import {decodeValue} from '../../saves/codec.js';
+import {saleOffer} from '../../core/fiscal/statebuild.js';
+import {offer} from '../../core/fiscal/nationalize.js';
+import {subsidisedOf} from '../../core/fiscal/levies.js';
+import {methodOpen,stepOpen,lawForbidding} from '../../core/research/gates.js';
+import {liveRetools} from '../../core/finance/investment.js';
+import {buildPlan} from '../../worker/build-plan.js';
+
+const root=resolve(process.argv[2]);
+const {methodInputs}=await import(new URL('file:///'+join(root,'Runtime/views/buildings.mjs').replaceAll('\\','/')));
+execFileSync('dotnet',['build',import.meta.dirname,'-c','Release'],{stdio:'inherit'});
+for(const map of ['test5','mid12','aurelith']) {
+  const tables=JSON.parse(readFileSync(join(root,map+'.runtime.json')));
+  for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
+  const opening=JSON.parse(gunzipSync(readFileSync(join(root,map+'.opening.gz'))));
+  const w=decodeValue(opening.state),sim={world:w,tables,inbox:[]},n=0;
+  const actual=JSON.parse(execFileSync('dotnet',[join(import.meta.dirname,'bin/Release/net8.0/BuildingViewChecks.dll'),root,map],{maxBuffer:128*1024*1024}));
+  const expected={funding:buildPlan({sim,me:n},null),methodInputs:methodInputs(sim,n),methodLocks:{},
+    buildings:w.buildings.filter(b=>w.states.nation[b.state]===n).map(b=>({...b,sale:saleOffer(w,tables,b,n),subsidised:subsidisedOf(w,n,b),nat:offer(w,tables,b,n)})),
+    retooling:[...liveRetools(w)].map(b=>w.buildings[b].id)};
+  for(const m of tables.methods?.rows??[]) if(!methodOpen(w,tables,n,m.id)) expected.methodLocks[m.id]=m.needsText||'Requires research';
+  for(const r of tables.methodsteps?.rows??[]) {
+    if(!stepOpen(w,tables,n,r)) expected.methodLocks[r.id]=r.needsText||'Requires research';
+    const law=lawForbidding(w,tables,n,r);
+    if(law) expected.methodLocks[r.id]??='Forbidden by '+law;
+  }
+  for(const type of ['farm','railway','port','school','coalmine','garment','mill'])
+    if(tables.buildings.index.has(type)) {
+      const plan=expected[type]=buildPlan({sim,me:n},type);
+      const built=new Map();
+      plan.builtByType={};
+      for(const b of w.buildings) {
+        if(b.into!=null || w.states.nation[b.state]!==n) continue;
+        const state=tables.states.rows[b.state].id;
+        const levels=(b.plot || b.type==="plots" ? b.built : b.levels)??0;
+        plan.builtByType[b.type]=(plan.builtByType[b.type]??0)+levels;
+        if(b.type===type) built.set(state,(built.get(state)??0)+levels);
+      }
+      for(const row of plan.states) row.built=built.get(row.state)??0;
+    }
+  for(const [key,value] of Object.entries(expected)) assert.deepEqual(actual[key],JSON.parse(JSON.stringify(value)));
+  console.log(map,actual.buildings.length,'building rows and funding matched');
+}

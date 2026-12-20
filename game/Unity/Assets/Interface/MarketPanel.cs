@@ -16,7 +16,7 @@ namespace Ledger.Player
             public int Index, PriceState;
             public string Id, Name, Category;
             public bool Service, Short, Glut;
-            public double Price, Base, Buy, Sell, Lost, LostValue, Value, Made, Shelf, Inputs, Stores, Spoiled, Imports, Exports, Pipeline, Produced;
+            public double SortPrice, Price, Base, Buy, Sell, Lost, LostValue, Value, Made, Shelf, Inputs, Stores, Spoiled, Imports, Exports, Pipeline, Produced;
             public double Stock => Shelf+Inputs+Stores;
             public double Premium => Base>0 ? Price/Base-1 : 0;
             public bool Dormant => !Service && Math.Max(Math.Max(Buy,Sell),Math.Max(Stock,Math.Max(Imports,Exports)))<=1e-9;
@@ -172,6 +172,7 @@ namespace Ledger.Player
                             denominator+=Get("base",Reference())*x.Buy;
                         }
                     }
+                    x.SortPrice=Get("base",Reference())>0?Get("price",Reference())/Get("base",Reference()):Get("price",Reference());
                     x.Price=Get("price",at);x.Base=Get("base",at);x.PriceState=at;
                     marketLines.Add(x);
                 }
@@ -182,6 +183,7 @@ namespace Ledger.Player
             Label Cell(VisualElement parent,string caption,int width,int size,Color tint,TextAnchor align=TextAnchor.MiddleRight)
             {
                 var l=BarText(parent,caption,size,tint);
+                l.pickingMode=PickingMode.Position;
                 l.style.width=width;l.style.unityTextAlign=align;
                 l.style.overflow=Overflow.Hidden;l.style.textOverflow=TextOverflow.Ellipsis;
                 return l;
@@ -214,16 +216,23 @@ namespace Ledger.Player
             Action repaint=null;
             void Switch(int next)
             {
-                mode=next;category=null;sortKey=null;
-                search.SetValueWithoutNotify("");
-                folded.Clear();repaint();
+                mode=next;
+                repaint();
             }
-            var all=ButtonAt(tabs,"Goods",61,()=>Switch(0));
+            int goodsMode=0;
+            var selectedGood=(string)view["selectedState"];
+            if(selectedGood?.StartsWith("good:",StringComparison.Ordinal)==true)
+            {
+                string id=selectedGood.Substring(5);
+                if(catalog.Any(x=>x.Id==id)){open.Add(id);search.SetValueWithoutNotify(id);}
+            }
+            var all=ButtonAt(tabs,"Goods",61,()=>Switch(goodsMode));
+            all.name="market-goods-tab";
             ButtonAt(tabs,"Trade",58,()=>Open("trade"));
             var food=ButtonAt(tabs,"Food",53,()=>Switch(1));
             var unmet=ButtonAt(tabs,"Unfilled",73,()=>Switch(2));
             ButtonAt(tabs,"Tariffs",64,()=>Open("trade","tariffs"));
-            ButtonAt(tabs,"Agreements",101,()=>Open("diplomacy"));
+            ButtonAt(tabs,"Agreements",101,()=>Open("trade","agreements"));
             foreach(var tab in tabs.Children().OfType<Button>())MarketTab(tab,false);
             var reveal=BarBox(tools,102,28);
             reveal.style.backgroundImage=Lacquer();Edge(reveal,outline,1,3);
@@ -252,6 +261,10 @@ namespace Ledger.Player
             foreach(var opt in new[]{(0,"All",44),(5,"Exporting",88),(6,"Importing",88),(3,"Short",60),(4,"Glut",50)})
                 choices[opt.Item1]=ButtonAt(filters,opt.Item2,opt.Item3,()=>Switch(opt.Item1));
             var symbols=new Dictionary<string,VisualElement>();
+            var every=BarBox(categories,37,37);
+            every.style.marginRight=6;every.style.justifyContent=Justify.Center;
+            Art(every,"ui-rail-market",23,23);
+            BarAction(every,"Every category",()=>{category=null;repaint();});
             foreach(var group in catalog.GroupBy(x=>x.Category))
             {
                 var icon=BarBox(categories,37,37);
@@ -318,7 +331,7 @@ namespace Ledger.Player
                 badge.style.backgroundColor=BarGold;
                 Cell(badge,count.ToString(),22,12,Dark,TextAnchor.MiddleCenter).style.textShadow=default(TextShadow);
             }
-            string foodSort="starving";
+            string foodSort=null;
             bool foodDescending=true;
             void FoodStates()
             {
@@ -353,7 +366,7 @@ namespace Ledger.Player
                 double Metric(int s)=>foodSort=="starving"?Share(s):foodSort=="fed"?
                     (double)extra["food"][s]["fed"]:1-(double)extra["food"][s]["fed"];
                 var scope=Scope();
-                var ordered=foodSort=="name"?(foodDescending?scope.OrderByDescending(State):scope.OrderBy(State)):
+                IEnumerable<int> ordered=foodSort==null?scope:foodSort=="name"?(foodDescending?scope.OrderByDescending(State):scope.OrderBy(State)):
                     (foodDescending?scope.OrderByDescending(Metric):scope.OrderBy(Metric));
                 foreach(var s in ordered)
                 {
@@ -372,7 +385,11 @@ namespace Ledger.Player
 
             void Draw()
             {
-                filter.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
+                bool goodsTab=mode!=1 && mode!=2;
+                if(goodsTab)goodsMode=mode;
+                tools.style.display=goodsTab?DisplayStyle.Flex:DisplayStyle.None;
+                banner.style.display=tools.style.display;
+                filter.style.display=goodsTab && expanded?DisplayStyle.Flex:DisplayStyle.None;
                 chevron.text=expanded?"  ˅ ":"  › ";
                 foreach(var b in new[]{all,food,unmet})
                 {
@@ -380,11 +397,12 @@ namespace Ledger.Player
                     MarketTab(b,selected);
                 }
                 foreach(var kv in choices)kv.Value.style.color=kv.Key==mode?BarGold:Paper;
+                every.style.backgroundImage=Medallion(category==null);
                 foreach(var kv in symbols)kv.Value.style.backgroundImage=Medallion(kv.Key==category);
                 Summary();
                 table.Clear();
                 ranking.SetValueWithoutNotify(ranking.choices[sortKey switch{"price"=>1,"lost"=>2,"absolute"=>3,"name"=>4,_=>0}]);
-                string keyword=(search.value??"").Trim();
+                string keyword=goodsTab?(search.value??"").Trim():"";
                 if(mode==1)
                 {
                     var foodRows=Scope().Where(s=>s<extra["food"].Count()).Select(s=>extra["food"][s]).ToList();
@@ -392,22 +410,55 @@ namespace Ledger.Player
                     if(heads>0)
                     {
                         double hunger=foodRows.Sum(x=>(double)x["heads"]*Math.Max(0,1-(double)x["fed"]))/heads;
-                        BarText(table,$"  {hunger:P1} staple need unmet   ·   {foodRows.Count(x=>(bool)x["famine"])} states in famine",14,Paper);
+                        int famines=foodRows.Count(x=>(bool)x["famine"]);
+                        var harvest=BarBox(table,422,74);
+                        harvest.style.marginTop=4;harvest.style.marginBottom=3;
+                        harvest.style.overflow=Overflow.Hidden;
+                        harvest.style.backgroundColor=new Color32(36,37,31,255);
+                        var field=Art(harvest,BuildingPaintingKey("farm"),132,74);
+                        field.scaleMode=ScaleMode.ScaleAndCrop;
+                        field.style.opacity=.78f;
+                        var message=BarBox(harvest,285,66,false);
+                        message.style.justifyContent=Justify.Center;
+                        message.style.alignItems=Align.Center;
+                        BarText(message,famines==0?"No ongoing famines":famines==1?"1 state in famine":famines+" states in famine",
+                            18,famines>0?BarRed:BarGold);
+                        BarText(message,$"{hunger:P1} of the staple need unmet",14,Paper);
+                        harvest.tooltip="Peasants eat from their own plots first. Hunger measures the share of the staple need left unmet, weighted by population.";
+                        Edge(harvest,outline,1,3);
                     }
                     ButtonAt(table,"Food security and famine relief",419,()=>Open("population"));
                 }
-                if(mode>=3 || category!=null || place>=0)
+                if(goodsTab && (mode>=3 || category!=null || place>=0 || keyword.Length>0))
                 {
                     string label=mode switch{3=>"Shortages",4=>"Gluts",5=>"Exports",6=>"Imports",_=>"Market"};
                     if(category!=null)label+=" · "+Category(category);
-                    ButtonAt(table,label+"  ·  Clear filters",419,()=>{locations.SetValueWithoutNotify(names[0]);place=-1;Read();Switch(0);});
+                    ButtonAt(table,label+"  ·  Clear filters",419,()=>{locations.SetValueWithoutNotify(names[0]);place=-1;category=null;search.SetValueWithoutNotify("");Read();Switch(0);});
                 }
-                var matches=marketLines.Where(x=>(category==null||category==x.Category) &&
+                var matches=marketLines.Where(x=>(!goodsTab||category==null||category==x.Category) &&
                     (x.Name.IndexOf(keyword,StringComparison.OrdinalIgnoreCase)>=0 || x.Id.IndexOf(keyword,StringComparison.OrdinalIgnoreCase)>=0)
                     && (mode switch{1=>x.Category=="staple",2=>!x.Service && x.Lost>0 && x.Lost>=x.Buy*.005,
                         3=>x.Short,4=>x.Glut,5=>x.Exports>0,6=>x.Imports>0,_=>true})).ToList();
-                if(matches.Count==0){Text(table,"Nothing matches. Clear the filter or search.");return;}
-                if(mode==2)BarText(table,$"  {matches.Count} goods unfilled   ·   {MarketMoney(matches.Sum(x=>x.LostValue))} /wk",15,BarGold);
+                if(mode==2){Unfilled(matches);return;}
+                if(mode==1)
+                {
+                    var staples=BarBox(table,422,28);
+                    MarketFold(staples);
+                    bool closed=folded.Contains("foodStaples");
+                    BarText(staples,closed?"   ›   ":"   ˅   ",14,BarGold);
+                    if(matches.Count>0)MarketIcon(staples,matches[0],18);
+                    BarText(staples,$"  Staple goods   ·   {matches.Count(x=>x.Short)} short",14,Paper);
+                    BarAction(staples,"Staples short in at least one state",()=>{
+                        if(!folded.Add("foodStaples"))folded.Remove("foodStaples");Draw();
+                    });
+                    if(closed){FoodStates();return;}
+                }
+                if(matches.Count==0)
+                {
+                    Text(table,mode==1?"No staple goods.":"Nothing matches. Clear the filter or search.");
+                    if(mode==1)FoodStates();
+                    return;
+                }
                 var head=BarBox(table,422,23);
                 head.style.backgroundImage=Lacquer();
                 head.style.borderBottomWidth=1;head.style.borderBottomColor=outline;
@@ -428,10 +479,15 @@ namespace Ledger.Player
                 Head("Good",156,"name");Head("Price",78,"price");Head("Unfilled",49,"lost");
                 Head("Balance",54,"balance");Head("Sell/wk",40,"sell");Head("Buy/wk",41,"buy");
                 double Metric(MarketLine x)=>sortKey switch{
-                    "price"=>x.Premium,"absolute"=>x.Price,"lost"=>x.Lost,"balance"=>x.Value,"sell"=>x.Sell,"buy"=>x.Buy,_=>x.LostValue};
+                    "price"=>x.SortPrice,"absolute"=>x.Price,"lost"=>x.Lost,"balance"=>x.Value,"sell"=>x.Sell,"buy"=>x.Buy,_=>x.LostValue};
                 if(sortKey=="name")matches=(descending?matches.OrderByDescending(x=>x.Name):matches.OrderBy(x=>x.Name)).ToList();
                 else if(sortKey!=null || mode==2)matches=(descending || sortKey==null?matches.OrderByDescending(Metric):matches.OrderBy(Metric)).ToList();
-                foreach(var group in matches.GroupBy(x=>sortKey==null && mode!=2?x.Category:"goods"))
+                if(sortKey!=null && goodsTab)
+                {
+                    matches=matches.OrderBy(x=>x.Service).ToList();
+                    ButtonAt(table,"Group by category",418,()=>{sortKey=null;Draw();});
+                }
+                foreach(var group in matches.GroupBy(x=>mode==1?"goods":sortKey==null||x.Service?x.Category:"goods"))
                 {
                     var key=group.Key;
                     if(key!="goods")
@@ -448,6 +504,7 @@ namespace Ledger.Player
                         BarAction(header,shut?"Expand":"Fold",()=>{if(!folded.Add(key))folded.Remove(key);Draw();});
                         if(shut)continue;
                     }
+                    if(mode==1){foreach(var staple in group)Line(staple);continue;}
                     foreach(var x in group.Where(x=>!x.Dormant))Line(x);
                     int dead=group.Count(x=>x.Dormant);
                     if(dead==0)continue;
@@ -463,10 +520,120 @@ namespace Ledger.Player
                 if(mode==1)FoodStates();
             }
 
+            IEnumerable<JToken> Producers(MarketLine x)=>extra["makers"]?[x.Index] is JArray a?a:Enumerable.Empty<JToken>();
+            string ProducerName(string type)=>(string)setup.Tables.Find("buildings",type)?["name"]??type;
+            void BuildMaker(VisualElement actions,MarketLine x)
+            {
+                var maker=Producers(x).FirstOrDefault(m=>(bool)m["open"]);
+                if(maker==null)return;
+                string type=(string)maker["type"];
+                ButtonAt(actions,"Build",85,()=>Plan(type)).tooltip="Build "+ProducerName(type)+" to make "+x.Name;
+            }
+            void MakerTiles(VisualElement card,MarketLine x)
+            {
+                var makers=Producers(x).ToList();
+                if(makers.Count==0)return;
+                var tiles=BarBox(card,410,38);
+                Cell(tiles,"Produced by",100,13,dim,TextAnchor.MiddleLeft);
+                foreach(var m in makers.Take(4))
+                {
+                    string type=(string)m["type"];
+                    var tile=BarBox(tiles,61,34);
+                    tile.style.marginRight=4;
+                    MarketSurface(tile);
+                    Art(tile,BuildingPaintingKey(type),32,32);
+                    Cell(tile,m["sites"].ToString(),24,12,BarGold);
+                    BarAction(tile,ProducerName(type)+" · "+m["sites"]+" of yours",()=>Plan(type));
+                }
+                if(makers.Count>4)Cell(tiles,"+"+(makers.Count-4),42,13,dim).tooltip=
+                    string.Join(", ",makers.Skip(4).Select(m=>ProducerName((string)m["type"])));
+            }
+
+            void Unfilled(List<MarketLine> matches)
+            {
+                var losses=extra["losses"].Where(q=>place<0 || (int)q["state"]==place)
+                    .OrderByDescending(q=>(double)q["lost"]).ToLookup(q=>(int)q["g"]);
+                string Why(JToken q)=>((string)q["cause"]) switch {
+                    "Blocked"=>"Blocked · "+(((string)q["block"]) switch {
+                        "embargo_good"=>"embargo on this good","export_ban"=>"export ban",
+                        "closed_leg"=>"road or river closed",_=> (string)q["block"]??"embargo"}),
+                    "No route"=>"No import route","Supply short"=>"Sources sold out",
+                    "Growing"=>"Imports growing",_=>"Imports at full flow"};
+                string Tip(JToken q)=>((string)q["cause"]) switch {
+                    "Blocked"=>"Routes that would bring it are blocked.",
+                    "No route"=>"No source lands it cheaper after freight and duty.",
+                    "Supply short"=>"The source market sold out. More freight will not help.",
+                    "Growing"=>"Imports move a quarter of the way to their target each week.",
+                    _=>"All profitable routes are full. Remaining bids are below import costs."};
+                int Affected(string cause)=>matches.Count(x=>losses[x.Index].Any(q=>(string)q["cause"]==cause));
+                var plate=BarBox(table,422,35);
+                plate.style.backgroundImage=Lacquer();
+                Art(plate,"ui-ic-warning",24,24);
+                BarText(plate,"  "+MarketMoney(matches.Sum(x=>x.LostValue))+" of orders unfilled a week",15,Paper);
+                plate.tooltip="Unfilled buy orders valued at each state's price";
+                var totals=BarBox(table,422,30);
+                Cell(totals,$"{matches.Count} goods unfilled",138,13,Paper,TextAnchor.MiddleCenter);
+                Cell(totals,Affected("Blocked")+" blocked",112,13,BarGold,TextAnchor.MiddleCenter);
+                Cell(totals,Affected("No route")+" no import route",163,13,BarGold,TextAnchor.MiddleCenter);
+                var head=BarBox(table,422,24);
+                MarketFold(head);
+                Cell(head,"  Good",207,12,dim,TextAnchor.MiddleLeft);
+                Cell(head,"Unfilled",67,12,dim);
+                Cell(head,"Filled",63,12,dim);
+                Cell(head,"Worth",77,12,dim);
+                if(matches.Count==0)Text(table,"Every buy order in your states was filled this week.");
+                foreach(var x in matches.OrderByDescending(x=>x.LostValue).ThenByDescending(x=>x.Lost))
+                {
+                    var main=losses[x.Index].FirstOrDefault();
+                    if(main==null)continue;
+                    var line=BarBox(table,422,44);
+                    ContextLink(line,"good",x.Id,place<0?null:states[place]);
+                    MarketSurface(line);
+                    line.style.marginTop=2;
+                    line.style.borderLeftWidth=3;line.style.borderLeftColor=MarketTone(x.Category);
+                    bool showing=open.Contains(x.Id);
+                    Cell(line,showing?"▼":"▶",16,10,BarGold);
+                    MarketIcon(line,x,28);
+                    var title=BarBox(line,160,42,false);
+                    var name=Cell(title,x.Name,160,14,Paper,TextAnchor.MiddleLeft);
+                    BarAction(name,"Open "+x.Name,()=>Navigate("good",x.Id));
+                    Cell(title,Why(main),160,11,BarGold,TextAnchor.MiddleLeft).tooltip=Why(main)+" · "+Tip(main);
+                    Cell(line,MarketQty(x.Lost),67,13,Paper);
+                    Cell(line,(1-x.Lost/x.Buy).ToString("P1"),63,12,BarIvory);
+                    Cell(line,MarketMoney(x.LostValue),77,13,BarGold);
+                    BarAction(line,Tip(main),()=>{if(!open.Add(x.Id))open.Remove(x.Id);Draw();});
+                    if(!showing)continue;
+                    var card=BarBox(table,422,0,false);
+                    card.style.backgroundColor=(Color)new Color32(30,32,30,240);
+                    var labels=BarBox(card,422,23);
+                    Cell(labels,"  State",134,12,dim,TextAnchor.MiddleLeft);
+                    Cell(labels,"Unmet",58,12,dim);
+                    Cell(labels,"Filled",58,12,dim);
+                    Cell(labels,"     Why",162,12,dim,TextAnchor.MiddleLeft);
+                    foreach(var q in losses[x.Index])
+                    {
+                        int s=(int)q["state"],i=s*goods.Count+x.Index;
+                        var row=BarBox(card,422,27);
+                        Cell(row,"  "+State(s),134,12,BarGold,TextAnchor.MiddleLeft);
+                        Cell(row,MarketQty((double)q["lost"]),58,12,Paper);
+                        Cell(row,((double)data["fill"][i]).ToString("P1"),58,12,BarIvory);
+                        string reason=Why(q)+((int)data["band"][i]>0?" · rationed":"");
+                        Cell(row,"  "+reason,167,12,Paper,TextAnchor.MiddleLeft);
+                        BarAction(row,State(s)+" · "+reason+" · "+Tip(q),()=>Navigate("state",states[s]));
+                    }
+                    var actions=BarBox(card,414,34);
+                    BuildMaker(actions,x);
+                    ButtonAt(actions,"Trade orders",119,()=>Open("trade","orders:"+x.Id));
+                    ButtonAt(actions,"Routes",84,()=>Open("trade","routes:"+x.Id));
+                    ButtonAt(actions,"Open",68,()=>Navigate("good",x.Id));
+                }
+            }
+
             void Line(MarketLine x)
             {
                 bool details=open.Contains(x.Id);
                 var line=BarBox(table,422,28);
+                if(!x.Service)ContextLink(line,"good",x.Id,place<0?null:states[place]);
                 line.style.marginBottom=1;
                 MarketSurface(line);
                 line.style.borderLeftWidth=3;line.style.borderLeftColor=MarketTone(x.Category);
@@ -476,10 +643,18 @@ namespace Ledger.Player
                 var tint=MarketTone(x.Category);tint.a=.17f;
                 wash.style.backgroundColor=tint;
                 wash.pickingMode=PickingMode.Ignore;
-                BarText(identity,details?"  ▼ ":"  ▶ ",10,BarGold);
+                var expand=Cell(identity,details?"▼":"▶",18,11,BarGold,TextAnchor.MiddleCenter);
+                expand.name="market-expand-"+x.Id;
+                expand.style.height=28;
+                expand.tooltip=(details?"Collapse ":"Expand ")+x.Name;
                 MarketIcon(identity,x,23);
                 var name=BarBox(identity,105,25);name.style.marginLeft=3;
-                var caption=Cell(name," "+x.Name,105,13,Paper,TextAnchor.MiddleLeft);
+                var caption=Cell(name,x.Name,105,x.Name.Length>15?11:13,Paper,TextAnchor.MiddleLeft);
+                if(x.Name.Length>14)
+                {
+                    caption.style.whiteSpace=WhiteSpace.Normal;
+                    caption.style.height=27;
+                }
                 if(!x.Service)
                 {
                     caption.style.borderBottomWidth=1;caption.style.borderBottomColor=outline;
@@ -493,21 +668,43 @@ namespace Ledger.Player
                 BarRim(price,Slate,3);
                 Cell(price,x.Price>=10 && x.Price<100?$"£{x.Price:0.0}":MarketMoney(x.Price),37,11,Paper,TextAnchor.MiddleCenter);
                 Cell(price,x.Base<=0?"—":normal?"±0%":x.Premium.ToString("▲0%;▼0%;±0%"),36,11,ink,TextAnchor.MiddleCenter);
-                price.tooltip=State(x.PriceState)+" · Base "+MarketMoney(x.Base);
+                string priceTip=State(x.PriceState)+" · Base "+MarketMoney(x.Base);
+                if(x.PriceState==Reference())
+                {
+                    string explanation=(x.Service?"sprice:":"price:")+states[x.PriceState]+":"+x.Id;
+                    ExplainHint(price,explanation);
+                    BarAction(price,priceTip+" · Explain price",()=>Navigate("drawer",explanation));
+                }
+                else price.tooltip=priceTip;
                 Indicator(price,71,x.Premium/.75,ink,17);
                 if(x.Dormant)Cell(line,"Not traded",178,12,dim,TextAnchor.MiddleCenter);
                 else
                 {
-                    bool missing=x.Lost>0 && MarketLine.Shown(x.Lost)>=MarketLine.Shown(x.Buy)*.005;
-                    Cell(line,(x.Short?"! ":"")+(missing?MarketQty(x.Lost):"—"),51,12,x.Short?BarGold:dim);
+                    bool missing=!x.Service && x.Lost>0 && MarketLine.Shown(x.Lost)>=MarketLine.Shown(x.Buy)*.005;
+                    var unmetCell=Cell(line,(x.Short?"! ":"")+(missing?MarketQty(x.Lost):x.Service&&!x.Short?"":"—"),51,12,x.Short?BarGold:dim);
+                    double gapUnits=Math.Max(0,-x.Gap);
+                    unmetCell.tooltip=(x.Short?"Price at ceiling and buyers rationed. ":"")+
+                        (missing?$"{MarketQty(x.Lost)} of {MarketQty(x.Buy)} wanted went unfilled. {1-x.Lost/x.Buy:P1} filled."+
+                        (gapUnits>0?$" {MarketQty(Math.Max(0,gapUnits-x.Lost))} bought from stocks beyond sell orders.":""):
+                        x.Service?"Local service":"Every buy order was filled.");
                     var gap=BarBox(line,54,25);
                     bool even=Math.Abs(x.Gap)<.05;
                     var hue=even?dim:x.Gap<0?BarRed:BarGreen;
                     var signed=even?"±0":(x.Gap>0?"+":"−")+MarketQty(Math.Abs(x.Gap));
                     Cell(gap,signed,54,12,hue).style.marginBottom=4;
                     Indicator(gap,23,x.Gap/Math.Max(1e-9,Math.Max(x.Sell,x.Buy)),hue,20);
-                    Cell(line,MarketQty(x.Sell),40,12,Paper);
-                    Cell(line,MarketQty(x.Buy),41,12,BarIvory);
+                    void Order(string side,double quantity,int width,Color color)
+                    {
+                        var label=Cell(line,MarketQty(quantity),width,12,color);
+                        string tip=(side=="sell"?"Offered for sale":"Wanted")+" per week · "+MarketQty(quantity);
+                        if(place>=0){label.tooltip=tip;return;}
+                        label.style.borderBottomWidth=1;label.style.borderBottomColor=outline;
+                        string explanation="marketorders:"+side+":"+x.Id;
+                        ExplainHint(label,explanation);
+                        BarAction(label,tip+" · Show breakdown",()=>Navigate("drawer",explanation));
+                    }
+                    Order("sell",x.Sell,40,Paper);
+                    Order("buy",x.Buy,41,BarIvory);
                 }
                 BarAction(line,x.Name+" · "+State(x.PriceState)+" · "+MarketMoney(x.Price)+
                     (x.Short?" · Rationed":"")+(x.Glut?" · Glut":"")+" · Select for details",
@@ -528,12 +725,21 @@ namespace Ledger.Player
                     double cover=x.Buy>1e-9?x.Stock/x.Buy:double.NaN;
                     string duration=double.IsNaN(cover)?"—":cover>=99?"99+ wk":cover.ToString(cover<10?"0.0":"0")+" wk";
                     Pair("Stocks  "+MarketQty(x.Stock),"Cover  "+duration);
+                    Pair("On shelves  "+MarketQty(x.Shelf),"In stores  "+MarketQty(x.Stores));
                     Pair("Input stocks  "+MarketQty(x.Inputs),"Spoiled /wk  "+MarketQty(x.Spoiled));
                     Pair("Imports /wk  "+MarketQty(x.Imports),"Exports /wk  "+MarketQty(x.Exports));
                     var rank=extra["rank"][x.Index] as JObject;
                     Pair(rank==null?"No domestic production":$"Rank #{rank["rank"]} · {(double)rank["share"]:P1}",
                         (x.Value<0?"Deficit  ":"Surplus  ")+MarketMoney(Math.Abs(x.Value))+"/wk");
-                    if(x.Pipeline>0)Pair("Being built  "+MarketQty(x.Pipeline),x.Produced>0?$"{x.Pipeline/x.Produced:P0} of output":"New production");
+                    if(x.Pipeline>0)
+                    {
+                        var coming=BarBox(card,410,23);
+                        Cell(coming,"Being built  "+MarketQty(x.Pipeline),204,13,BarGold,TextAnchor.MiddleLeft);
+                        Cell(coming,x.Produced>0?$"{x.Pipeline/x.Produced:P0} of output":"New production",203,13,Paper,TextAnchor.MiddleLeft);
+                        string explanation="coming:"+(place<0?(string)nationRow["id"]:states[place])+":"+x.Id;
+                        ExplainHint(coming,explanation);
+                        BarAction(coming,"Explain the production coming online",()=>Navigate("drawer",explanation));
+                    }
                     foreach(var loss in extra["losses"].Where(q=>(int)q["g"]==x.Index && (place<0 || (int)q["state"]==place))
                         .OrderByDescending(q=>(double)q["lost"]))
                     {
@@ -541,10 +747,11 @@ namespace Ledger.Player
                         var report=BarBox(card,410,23);
                         Cell(report,State(s),160,13,BarGold,TextAnchor.MiddleLeft);
                         Cell(report,MarketQty((double)loss["lost"])+" unfilled",100,12,dim);
-                        Cell(report,(string)loss["cause"],138,13,Paper);
+                        Cell(report,(string)loss["cause"]=="No route"?"No import route":(string)loss["cause"],138,13,Paper);
                         BarAction(report,"Open state",()=>Navigate("state",states[s]));
                     }
                 }
+                if(!x.Service)MakerTiles(card,x);
                 var actions=BarBox(card,410,33);
                 if(!x.Service)
                 {
@@ -553,7 +760,7 @@ namespace Ledger.Player
                     ButtonAt(actions,"Routes",84,()=>Open("trade","routes:"+x.Id));
                 }
                 else ButtonAt(actions,"Freight",110,()=>Navigate("freight"));
-                ButtonAt(actions,"Build",85,()=>Go("planner"));
+                if(!x.Service && x.Gap<=-.05)BuildMaker(actions,x);
             }
             repaint=Draw;
             if(Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
@@ -633,11 +840,15 @@ namespace Ledger.Player
                     foreach(var item in items)
                     {
                         string id=(string)item["id"],name=(string)item["name"];
-                        var pin=pins.OfType<JObject>().FirstOrDefault(x=>(string)x["route"]=="good" && (string)x["id"]==id);
-                        double price=(double)item["price"],vs=Premium(item),supply=(double)item["supply"],demand=(double)item["demand"];
+                        var pin=pinned?pins[(int)item["pinIndex"]] as JObject:null;
+                        string local=(string)pin?["state"];
+                        string key=id+"|"+local;
+                        double? observed=local==null?(double?)item["price"]:WatchValue(session.View,pin);
+                        if(local!=null)name+=" · "+((string)setup.Tables.Find("states",local)?["name"]??local);
+                        double price=observed??0,vs=Premium(item),supply=(double)item["supply"],demand=(double)item["demand"];
                         double? limit=(double?)pin?["limit"];
                         bool above=(bool?)pin?["above"]!=false;
-                        bool hit=limit.HasValue && (above?price>limit.Value:price<limit.Value);
+                        bool hit=observed.HasValue && limit.HasValue && (above?price>limit.Value:price<limit.Value);
                         var row=BarBox(list,404,39);row.style.marginTop=1;
                         MarketSurface(row);
                         if(hit)row.style.backgroundColor=(Color)new Color32(86,50,46,225);
@@ -649,12 +860,14 @@ namespace Ledger.Player
                         caption.style.width=pinned?181:239;caption.style.overflow=Overflow.Hidden;
                         caption.style.textOverflow=TextOverflow.Ellipsis;
                         BarText(captions,$"Supply {MarketQty(supply)}   ·   Orders {MarketQty(demand)}",11,BarIvory);
-                        var cost=BarText(line,MarketMoney(price),12,Paper);
+                        var cost=BarText(line,observed.HasValue?MarketMoney(price):"—",12,Paper);
                         cost.style.width=57;cost.style.unityTextAlign=TextAnchor.MiddleRight;
                         var delta=BarBox(line,62,36);delta.style.justifyContent=Justify.FlexEnd;
-                        BarText(delta,vs.ToString("+0%;−0%;±0%"),12,vs>0?(Color)new Color32(240,161,93,255):vs<0?BarBlue:BarIvory);
+                        BarText(delta,local!=null?"Local":vs.ToString("+0%;−0%;±0%"),12,local!=null?BarGold:vs>0?(Color)new Color32(240,161,93,255):vs<0?BarBlue:BarIvory);
                         Indicator(delta,53,(supply-demand)/Math.Max(1e-9,Math.Max(supply,demand)),supply>=demand?BarGreen:BarRed,29);
-                        BarAction(line,$"{name}   ·   £{price:N2}   ·   {vs:+0.0%;−0.0%;0%} vs base",()=>Navigate("good",id));
+                        ContextLink(line,"good",id,local);
+                        if(local==null)BarAction(line,$"{name}   ·   £{price:N2}   ·   {vs:+0.0%;−0.0%;0%} vs base",()=>Navigate("good",id));
+                        else BarAction(line,name+" · Explain local price · National orders below",()=>Navigate("drawer","price:"+local+":"+id));
                         if(!pinned||pin==null)continue;
                         void Mini(string icon,string tip,Action click,bool on)
                         {
@@ -663,10 +876,10 @@ namespace Ledger.Player
                             Edge(chip,on?BarGold:(Color)rim,1,4);
                             Art(chip,icon,19,19);BarAction(chip,tip,click);
                         }
-                        Mini("ui-ic-alert","Edit price alert",()=>{edit=edit==id?null:id;Rebuild();},limit.HasValue);
+                        Mini("ui-ic-alert","Edit price alert",()=>{edit=edit==key?null:key;Rebuild();},limit.HasValue);
                         Mini("ui-ic-pin","Unpin "+name,()=>{pin.Remove();StorePins(pins);Rebuild();},true);
                         if(limit.HasValue)BarText(list,$"{(hit?"Alert":"Watching")}   ·   {(above?"above":"below")} £{limit.Value:N2}",12,hit?BarRed:BarGold);
-                        if(edit!=id)continue;
+                        if(edit!=key)continue;
                         var form=BarBox(list,404,34);
                         var op=new DropdownField(new List<string>{"Above £","Below £"},above?0:1);
                         op.style.width=110;op.style.fontSize=13;
@@ -681,8 +894,20 @@ namespace Ledger.Player
                         Key(form,"Clear",()=>{pin.Remove("limit");StorePins(pins);edit=null;Rebuild();},69).SetEnabled(limit.HasValue);
                     }
                 }
-                if(pinned)Group("Pinned goods",pins.Where(x=>(string)x["route"]=="good")
-                    .Select(x=>goods.FirstOrDefault(g=>(string)g["id"]==(string)x["id"])).Where(g=>g!=null).ToList());
+                if(pinned)
+                {
+                    var watched=new List<JObject>();
+                    for(int i=0;i<pins.Count;i++)
+                    {
+                        if((string)pins[i]["route"]!="good")continue;
+                        var good=goods.FirstOrDefault(g=>(string)g["id"]==(string)pins[i]["id"]);
+                        if(good==null)continue;
+                        var entry=(JObject)good.DeepClone();
+                        entry["pinIndex"]=i;
+                        watched.Add(entry);
+                    }
+                    Group("Pinned goods",watched);
+                }
                 else foreach(int d in new[]{1,-1})Group(d>0?"Dearest above base":"Cheapest below base",
                     goods.Where(x=>d*Premium(x)>.005).OrderByDescending(x=>d*Premium(x)).Take(4).ToList());
                 Decorate(list);
@@ -707,7 +932,7 @@ namespace Ledger.Player
                     BarPlace(rect,x,y);rect.style.width=w;rect.style.height=h;
                     rect.style.backgroundColor=MarketTone(item.Category);
                     Edge(rect,Dark,.5f,0);
-                    BarAction(rect,$"{item.Name} · {item.Made/total:P1}",()=>Navigate("good",item.Id));
+                    BarAction(rect,$"{item.Name} · {item.Made/total:P1}",()=>Open("markets","good:"+item.Id));
                     return;
                 }
                 int split=first+1;
@@ -730,7 +955,7 @@ namespace Ledger.Player
                 var name=BarText(row,item.Name,12,Paper);
                 name.style.width=108;name.style.overflow=Overflow.Hidden;name.style.textOverflow=TextOverflow.Ellipsis;
                 BarText(row,$"{item.Made/total:P0}   {MarketMoney(item.Made)}",12,BarGold);
-                BarAction(row,"Weekly output at each state's prices",()=>Navigate("good",item.Id));
+                BarAction(row,"Weekly output at each state's prices",()=>Open("markets","good:"+item.Id));
             }
         }
     }

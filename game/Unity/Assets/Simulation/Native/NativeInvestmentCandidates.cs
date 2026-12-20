@@ -127,19 +127,25 @@ namespace Ledger.Simulation
                 {
                     int j=index,i=s*nt+j;
                     var row=t["buildings"][j]; string type=(string)row["id"];
-                    if(only!=null && (string)only["type"]!=type || Yes(row["public"]) || type=="construction") continue;
+                    if(only!=null && (string)only["type"]!=type) continue;
+                    var audit=scratch?.Annotation<NativeInvestmentAudit>();
                     bool test=row["output"]?.Type==JTokenType.String;
-                    if(test)
+                    string denied=null;
+                    if(Yes(row["public"]) || type=="construction") denied="government_only";
+                    else if(test)
                     {
-                        if((int?)row["fromYear"]>((int?)x["startYear"]??1836)+(int)x["week"]/52 ||
-                            Yes(row["restricted"]) && t["states"][s]["allowed"]?.Any(a=>(string)a==type)!=true) continue;
+                        if((int?)row["fromYear"]>((int?)x["startYear"]??1836)+(int)x["week"]/52) denied="year";
+                        else if(Yes(row["restricted"]) && t["states"][s]["allowed"]?.Any(a=>(string)a==type)!=true) denied="restricted";
                     }
-                    else if(!(row["build"] is JObject) || (row["unlockTechs"] as JArray)?.Any(a=>!Knows(w,n,(string)a))==true) continue;
+                    else if(!(row["build"] is JObject)) denied="not_buildable";
+                    else if(row["unlockTechs"] is JArray unlock)
+                        foreach(string tech in unlock) if(!Knows(w,n,tech)) { denied="locked:"+tech; break; }
+                    if(denied!=null) { audit?.Inspect(s,type,null,null,denied); continue; }
                     var r=LevelRecipe(w,recipes,s,type);
                     var o=r?.Outputs.FirstOrDefault();
-                    if(o==null) continue;
+                    if(o==null) { audit?.Inspect(s,type,r,null,"no_output"); continue; }
                     double cost=ProjectCost(w,type,s,1);
-                    if(!(cost>0)) continue;
+                    if(!(cost>0)) { audit?.Inspect(s,type,r,null,"no_build_cost"); continue; }
                     double duration=BuildYears(w,s,row);
                     double signal=Materials(t,row).Any(mt=>Col(w,inv["fillLast"])[s*ng+mt.g]<.99)?1:0;
                     if(type=="railway" && x["legs"] is JObject &&
@@ -252,6 +258,7 @@ namespace Ledger.Simulation
                         return detail;
                     }
                     Value(c,forecast);
+                    audit?.Inspect(s,type,r,c,null);
                     c.AddAnnotation(new Revision {Book=forecast,Update=target=>Value(target,forecast),
                         Detail=()=>new JObject {["at"]=Value(null,forecast,true,true),
                             ["no"]=forecast==null?null:Value(null,forecast,false),["now"]=Value(null,null,true,true)},
