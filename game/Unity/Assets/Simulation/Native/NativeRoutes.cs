@@ -191,14 +191,35 @@ namespace Ledger.Simulation
                 bool Worth(Candidate c,double price) => c != null && (c.Cost.Landed < price ||
                     c.Cost.CostUnit < price && Flowing(c.Nation,c.Src,c.Dst,c.Path.Good)) && !Blocked(c.Src,c.Dst,c.Path);
                 void Commit(Candidate c) => Keep(c.Nation,c.Src,c.Dst,c.Path,c.Cost);
+                // Currency rates are fixed for the search. For a given good,
+                // every destination in a country uses the same trade policy.
+                // Keep the original order of all floating point operations.
+                int countries=t["nations"].Count;
+                var exchange=new double[countries][];
+                var multiplier=new double[countries][];
+                var priced=new int[countries][];
+                for(int dn=0;dn<countries;dn++)
+                {
+                    var rates=exchange[dn]=new double[countries];
+                    multiplier[dn]=new double[countries];
+                    priced[dn]=new int[countries];
+                    for(int sn=0;sn<countries;sn++)rates[sn]=Tariffs.FxRate(book.Par,sn,dn);
+                }
+                var sourcePrice=new double[states];
+                var subsidy=new double[countries];
                 for (int g = 0; g < goods; g++)
                 {
                     if (graph.ClassAt(g) == RouteUnits.Local) continue;
+                    for(int s=0;s<states;s++)sourcePrice[s]=book.Expected[s*goods+g];
+                    for(int n=0;n<countries;n++)subsidy[n]=Subsidy(n,g);
                     for (int d = 0; d < states; d++)
                     {
                         if (!InSlice(d)) continue;
                         int dn = book.Nation[d];
-                        double pd = Price(d,g);
+                        var rates=exchange[dn];
+                        var factors=multiplier[dn];
+                        var stamps=priced[dn];
+                        double pd=sourcePrice[d];
                         bool plain = !book.Free && book.TradeAdvantage[dn] == 0;
                         var top = new List<Candidate>();
                         for (int r = 0; r < ports.Length; r++)
@@ -220,20 +241,25 @@ namespace Ledger.Simulation
                         {
                             if (s == d) continue;
                             int sn = book.Nation[s];
-                            double x = Price(s,g) * Tariffs.FxRate(book.Par,sn,dn);
+                            double x = sourcePrice[s] * rates[sn];
                             double cut = sn == dn ? 0 : subvention;
                             if (x * (1-cut) >= pd) continue;
                             if (double.IsPositiveInfinity(floor)) continue;
                             double shipping = bulk * floor;
-                            double minimum = (x * (1 - (sn == dn ? 0 : Subsidy(sn,g))) + shipping) * (1-cut);
+                            double minimum = (x * (1 - (sn == dn ? 0 : subsidy[sn])) + shipping) * (1-cut);
                             if (Cut(minimum) >= pd) continue;
                             if (plain)
                             {
                                 if (sn != dn)
                                 {
-                                    double duty = Math.Max(0,costs.ImportTariff(dn,sn,g));
-                                    double export = Tariffs.ExportTariffRate(sn,Law(sn),Level(sn,g,book.ExportLevel));
-                                    minimum = x * ((1 + duty - cut) / (1 - Tariffs.ExchangeFee) + export - Subsidy(sn,g)) + shipping * (1-cut);
+                                    if(stamps[sn]!=g+1)
+                                    {
+                                        double duty=Math.Max(0,costs.ImportTariff(dn,sn,g));
+                                        double export=Tariffs.ExportTariffRate(sn,Law(sn),Level(sn,g,book.ExportLevel));
+                                        factors[sn]=(1+duty-cut)/(1-Tariffs.ExchangeFee)+export-subsidy[sn];
+                                        stamps[sn]=g+1;
+                                    }
+                                    minimum=x*factors[sn]+shipping*(1-cut);
                                 }
                                 if (Cut(minimum) >= pd || (Cut(minimum + RouteCosts.MinimumMargin*x) >= pd && !Flowing(dn,s,d,g))) continue;
                             }
@@ -279,8 +305,8 @@ namespace Ledger.Simulation
                             foreach (var (s,floor) in Sources(g,p))
                             {
                                 int sn = book.Nation[s];
-                                double x = Price(s,g) * (book.Par?[sn] ?? 1);
-                                double bound = x * (1 - Subsidy(sn,g)) + sea +
+                                double x = sourcePrice[s] * (book.Par?[sn] ?? 1);
+                                double bound = x * (1 - subsidy[sn]) + sea +
                                     (s == p ? 0 : graph.BulkAt(g) * floor * par);
                                 bounds.Add(bound + RouteCosts.MinimumMargin*x,s);
                                 minimum = Math.Min(minimum,bound);
