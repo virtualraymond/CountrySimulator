@@ -385,6 +385,18 @@ namespace Ledger.Simulation
         public static void FitStaff(NativeWorld w,JArray reasons,JObject scratch)
         {
             if(!Flag(w.State["labour"]?["p10"])||w.State["households"]?["onPlot"]==null)return;
+            // Population can run without a preceding labour phase. Construction
+            // can also change the building axis between hiring and month end.
+            int count=((JArray)w.State["buildings"]).Count, states=(int)w.State["dims"]["nStates"];
+            int groups=w.Column(w.State["households"]["cash"]).Length;
+            if(!(scratch["emp"] is JObject e)||(int?)e["nB"]!=count||(e["J"] as JArray)?.Count!=groups)
+            {
+                var fresh=new JObject {["nB"]=count,["lay"]=new JArray(new int[count]),["J"]=new JArray(new double[groups])};
+                foreach(string key in new[]{"crewNeed","crewGot","svNeed","svGot"})fresh[key]=new JArray(new double[states]);
+                foreach(string key in new[]{"need","full","req","got","cut"})
+                    fresh[key]=new JArray(Enumerable.Range(0,count).Select(_=>JValue.CreateNull()));
+                scratch["emp"]=fresh;
+            }
             new NativeAllocation(w,reasons,scratch).FitStaff();
         }
         void FitStaff()
