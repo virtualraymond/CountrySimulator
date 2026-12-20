@@ -13,6 +13,145 @@ namespace Ledger.Simulation
         readonly Dictionary<long, Array> columns = new Dictionary<long, Array>();
         readonly Dictionary<Array, long> identities = new Dictionary<Array, long>();
         static long sequence;
+        readonly Dictionary<long,TradeColumn> tradeColumns=new Dictionary<long,TradeColumn>();
+
+        // Nation x state x good grids have millions of empty positions. Keep
+        // the logical index, but only retain entries different from the default.
+        internal sealed class TradeColumn
+        {
+            double[] dense;
+            Dictionary<int,double> entries;
+            readonly double empty;
+            internal readonly int Length;
+            internal bool Sparse => entries!=null;
+            internal IEnumerable<int> Keys => entries.Keys;
+
+            internal TradeColumn(double[] values,bool compact)
+            {
+                Length=values.Length;
+                dense=values;
+                if (!compact || Length<4096) return;
+                int negatives=0;
+                for(int i=0;i<Length;i++) if(values[i]==-1) negatives++;
+                empty=negatives>Length/2 ? -1 : 0;
+                var map=new Dictionary<int,double>();
+                for(int i=0;i<Length;i++)
+                {
+                    double x=values[i];
+                    if (x==empty && (x!=0 || BitConverter.DoubleToInt64Bits(x)==0)) continue;
+                    if (map.Count>Length/8) return;
+                    map.Add(i,x);
+                }
+                dense=null;
+                entries=map;
+            }
+
+            TradeColumn(TradeColumn source)
+            {
+                Length=source.Length; empty=source.empty;
+                entries=new Dictionary<int,double>(source.entries);
+            }
+            internal TradeColumn Fork() => new TradeColumn(this);
+
+            internal double this[int i]
+            {
+                get
+                {
+                    if (dense!=null) return dense[i];
+                    if ((uint)i>=(uint)Length) throw new IndexOutOfRangeException();
+                    return entries.TryGetValue(i,out double value) ? value : empty;
+                }
+                set
+                {
+                    if (dense!=null) { dense[i]=value; return; }
+                    if ((uint)i>=(uint)Length) throw new IndexOutOfRangeException();
+                    if (value==empty && (value!=0 || BitConverter.DoubleToInt64Bits(value)==0)) entries.Remove(i);
+                    else entries[i]=value;
+                }
+            }
+
+            internal IEnumerable<int> Positions()
+            {
+                if (!Sparse || empty!=0) return System.Linq.Enumerable.Range(0,Length);
+                var keys=new int[entries.Count];
+                entries.Keys.CopyTo(keys,0);
+                Array.Sort(keys);
+                return keys;
+            }
+
+            internal bool ZeroDefault => Sparse && empty==0;
+
+            internal void RollMonth(TradeColumn month,int slot,double[] year)
+            {
+                int start=slot*month.Length;
+                Array.Clear(year,0,year.Length);
+                if (ZeroDefault && month.ZeroDefault)
+                {
+                    // Traverse months in the same order as the browser, even
+                    // when a prior year's slot is being replaced.
+                    foreach (int i in Positions())
+                        if (i>=start && i<start+month.Length) entries.Remove(i);
+                    foreach (var pair in month.entries) entries[start+pair.Key]=pair.Value;
+                    month.entries.Clear();
+                    foreach (int i in Positions()) year[i%month.Length]+=entries[i];
+                    return;
+                }
+
+                var ring=Materialize();
+                var values=month.Materialize();
+                Array.Copy(values,0,ring,start,values.Length);
+                for(int m=0;m<12;m++)
+                    for(int i=0;i<year.Length;i++) year[i]+=ring[m*values.Length+i];
+                Array.Clear(values,0,values.Length);
+            }
+
+            internal double[] Expand()
+            {
+                if (dense!=null) return dense;
+                var values=new double[Length];
+                if (empty!=0) Array.Fill(values,empty);
+                foreach(var pair in entries) values[pair.Key]=pair.Value;
+                return values;
+            }
+
+            internal double[] Materialize()
+            {
+                dense=Expand();
+                entries=null;
+                return dense;
+            }
+        }
+
+        internal void CompactTrade()
+        {
+            if (!(State["trade"] is JObject trade)) return;
+            var book=trade["book"] as JObject;
+            foreach (var token in new[]{trade["held"],trade["inAvg"],trade["landed"],trade["soldAvg"],
+                                         book?["month"],book?["ring"]})
+            {
+                if (!(token is JObject marker)) continue;
+                long id=(long)marker[Key];
+                if (tradeColumns.ContainsKey(id)) continue;
+                var values=Column<double>(marker);
+                var data=new TradeColumn(values,true);
+                tradeColumns.Add(id,data);
+                if (!data.Sparse) continue;
+                columns.Remove(id);
+                identities.Remove(values);
+            }
+        }
+
+        internal TradeColumn TradeValues(JToken marker)
+        {
+            if (marker==null || marker.Type==JTokenType.Null) return null;
+            long id=(long)marker[Key];
+            if(tradeColumns.TryGetValue(id,out var data)) return data;
+            return tradeColumns[id]=new TradeColumn(Column<double>(marker),false);
+        }
+
+        internal TradeColumn SparseTrade(JToken marker) =>
+            tradeColumns.TryGetValue((long)marker[Key],out var column) && column.Sparse ? column : null;
+
         readonly SaveEnvelope envelope;
         readonly JObject root;
         internal interface ITradeRows
@@ -114,7 +253,12 @@ namespace Ledger.Simulation
                 else
                 {
                     long id = (long)marker[Key];
-                    if (columns.ContainsKey(id)) continue;
+                    if (columns.ContainsKey(id) || tradeColumns.ContainsKey(id)) continue;
+                    if (source.tradeColumns.TryGetValue(id,out var trade) && trade.Sparse)
+                    {
+                        tradeColumns.Add(id,trade.Fork());
+                        continue;
+                    }
                     var clone = (Array)source.Column(marker).Clone();
                     columns.Add(id, clone);
                     identities.Add(clone, id);
@@ -124,10 +268,20 @@ namespace Ledger.Simulation
 
         public Array Column(JToken marker)
         {
-            if (!(marker is JObject obj) || !(obj[Key] is JValue id) || id.Type != JTokenType.Integer ||
-                !columns.TryGetValue((long)id, out var buffer))
-                throw new InvalidDataException("Unknown native column at " + marker?.Path);
-            return buffer;
+            if (marker is JObject obj && obj[Key] is JValue token && token.Type==JTokenType.Integer)
+            {
+                long id=(long)token;
+                if (columns.TryGetValue(id,out var buffer)) return buffer;
+                // Generic consumers expect a writable dense array. Preserve
+                // that contract for every subsequent reader of this column.
+                if (tradeColumns.TryGetValue(id,out var trade))
+                {
+                    var values=trade.Materialize();
+                    identities.Add(values,id);
+                    return columns[id]=values;
+                }
+            }
+            throw new InvalidDataException("Unknown native column at " + marker?.Path);
         }
 
         public T[] Column<T>(JToken marker)
@@ -156,7 +310,7 @@ namespace Ledger.Simulation
         {
             var copy = envelope.Snapshot();
             foreach (var marker in Markers(copy))
-                marker.Replace(SaveArrays.Encode((string)marker["$ta"], Column(marker)));
+                marker.Replace(SaveArrays.Encode((string)marker["$ta"], SparseTrade(marker)?.Expand() ?? Column(marker)));
             if (State["trade"]?["routes"]?.Annotation<ITradeRows>() is ITradeRows routes)
                 copy["state"]["trade"]["routes"] = routes.Export(true);
             return new SaveEnvelope(copy);

@@ -13,7 +13,7 @@ namespace Ledger.Simulation
         {
             public readonly Dictionary<int, double> Plan = new Dictionary<int, double>();
             public readonly Dictionary<int, List<int>> Routes = new Dictionary<int, List<int>>();
-            public readonly double[] Held, Inflow, Landed, Sold;
+            public readonly NativeWorld.TradeColumn Held, Inflow, Landed, Sold;
             public readonly List<int>[] Sellers;
             public readonly List<int> Stocked=new List<int>();
             public readonly int Stride, Goods;
@@ -23,14 +23,25 @@ namespace Ledger.Simulation
                 var trade = w.State["trade"];
                 Goods = width;
                 Stride = area;
-                Held = Values(w, trade["held"]);
-                Inflow = Values(w, trade["inAvg"]);
-                Landed = Values(w, trade["landed"]);
-                Sold = Values(w, trade["soldAvg"]);
+                Held = w.TradeValues(trade["held"]);
+                Inflow = w.TradeValues(trade["inAvg"]);
+                Landed = w.TradeValues(trade["landed"]);
+                Sold = w.TradeValues(trade["soldAvg"]);
                 Sellers = new List<int>[area];
                 // Clearing only consumes this cell's stock. Keep zero-stock entries
                 // with averages to decay or scheduled arrivals to initialise.
-                for (int k = 0; k < Held.Length; k++)
+                IEnumerable<int> Active()
+                {
+                    if (!Held.ZeroDefault || Inflow!=null && (!Inflow.ZeroDefault || !Landed.ZeroDefault))
+                        return Enumerable.Range(0,Held.Length);
+                    var indices=new HashSet<int>(Held.Keys);
+                    if (Inflow!=null) { indices.UnionWith(Inflow.Keys); indices.UnionWith(Landed.Keys); }
+                    var sorted=new int[indices.Count];
+                    indices.CopyTo(sorted);
+                    Array.Sort(sorted);
+                    return sorted;
+                }
+                foreach(int k in Active())
                 {
                     if (Held[k]>0) Stocked.Add(k);
                     else if (Inflow==null || (Inflow[k]==0 && !(Landed[k]>0))) continue;
@@ -109,7 +120,7 @@ namespace Ledger.Simulation
 
         public static void NoteSold(NativeWorld w, int id, int state, int good, double got)
         {
-            var sold = Values(w, w.State["trade"]["soldAvg"]);
+            var sold = w.TradeValues(w.State["trade"]["soldAvg"]);
             if (sold == null) return;
             int k = id * Area(w) + state * Width(w) + good;
             sold[k] = sold[k] >= 0 ? sold[k] + (got - sold[k]) / 13 : got;
@@ -119,7 +130,7 @@ namespace Ledger.Simulation
         {
             if (!(qty > 0)) return;
             int i = state * Width(w) + good, j = id * Area(w) + i;
-            var held = Values(w, w.State["trade"]["held"]);
+            var held = w.TradeValues(w.State["trade"]["held"]);
             double left = held[j] - qty;
             if (left < -1e-9 * Math.Max(1, qty)) throw new InvalidOperationException("Trader stock underflow");
             held[j] = Math.Max(0, left);

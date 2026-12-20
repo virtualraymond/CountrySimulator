@@ -118,15 +118,9 @@ namespace Ledger.Simulation
                 }
             }
             if(!(w.State["trade"]?["book"] is JObject book)) return;
-            var ring=D(w,book,"ring");
-            var month=D(w,book,"month");
-            var year=D(w,book,"year");
-            int slot=new GameDate((int)w.State["week"]).Month;
-            Array.Copy(month,0,ring,slot*month.Length,month.Length);
-            Array.Clear(year,0,year.Length);
-            for(int m=0;m<12;m++)
-                for(int i=0;i<year.Length;i++) year[i]+=ring[m*month.Length+i];
-            Array.Clear(month,0,month.Length);
+            var ring=w.TradeValues(book["ring"]);
+            var month=w.TradeValues(book["month"]);
+            ring.RollMonth(month,new GameDate((int)w.State["week"]).Month,D(w,book,"year"));
         }
     }
 }

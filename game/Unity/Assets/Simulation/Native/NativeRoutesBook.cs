@@ -253,7 +253,11 @@ namespace Ledger.Simulation
 
     public static partial class NativeRoutes
     {
-        public static void EnableTable(NativeWorld w) => TradeRows.Enable(w);
+        public static void EnableTable(NativeWorld w)
+        {
+            TradeRows.Enable(w);
+            w.CompactTrade();
+        }
 
         internal static void StoreCosts(TradeRow r, RouteCosts.Breakdown c, double destinationPrice)
         {

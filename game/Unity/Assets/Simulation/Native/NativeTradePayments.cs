@@ -143,7 +143,7 @@ namespace Ledger.Simulation
         public static void NoteTrade(NativeWorld w,int importer,int exporter,int g,double gold)
         {
             if(!(w.State["trade"]?["book"] is JObject b) || !(gold>0) || importer<0 || exporter<0 || importer==exporter) return;
-            D(w,b,"month")[(importer*(int)w.State["dims"]["nNations"]+exporter)*Goods(w)+g]+=gold;
+            w.TradeValues(b["month"])[(importer*(int)w.State["dims"]["nNations"]+exporter)*Goods(w)+g]+=gold;
         }
     }
 }

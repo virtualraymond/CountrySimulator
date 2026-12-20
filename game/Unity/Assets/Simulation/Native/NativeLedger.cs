@@ -82,6 +82,17 @@ namespace Ledger.Simulation
                 foreach (var field in fields.Properties())
                 {
                     if (!(field.Value is JObject marker) || marker["$ta"] == null) continue;
+                    if (world.SparseTrade(marker) is NativeWorld.TradeColumn sparse)
+                    {
+                        int first=sparse.Length;
+                        foreach (int i in sparse.Keys)
+                        {
+                            double value=sparse[i];
+                            if (!(value>=double.MinValue && value<=double.MaxValue) && i<first) first=i;
+                        }
+                        if(first<sparse.Length) live.Invalid.Add((section.Name+"."+field.Name,sparse.Length,first,sparse[first]));
+                        continue;
+                    }
                     var array=world.Column(marker);
                     if (array is double[] doubles)
                     {
@@ -128,9 +139,9 @@ namespace Ledger.Simulation
                 Inventory(b["held"],state,owned);
                 if (inside!=null) Inventory(b["inStock"],state,inside);
             }
-            var held=Values(State["trade"]?["held"]) ?? Array.Empty<double>();
-            if (owned.Length>0)
-                for (int i=0;i<held.Length;i++)
+            var held=world.TradeValues(State["trade"]?["held"]);
+            if (owned.Length>0 && held!=null)
+                foreach (int i in held.Positions())
                     if (held[i]!=0) owned[i%owned.Length]+=held[i];
             foreach (var route in TradeRows.Get(world))
             {

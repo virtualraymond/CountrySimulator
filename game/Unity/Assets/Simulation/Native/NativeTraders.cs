@@ -76,8 +76,8 @@ namespace Ledger.Simulation
                     idle[i] += full * (double)b["idleSales"];
                 }
             }
-            var held = Values(w, state["trade"]["held"]);
-            for (int j = 0; j < held.Length; j++) if (held[j] > 0) shelf[j % cells] += held[j];
+            var held = w.TradeValues(state["trade"]["held"]);
+            foreach (int j in held.Positions()) if (held[j] > 0) shelf[j % cells] += held[j];
             var markets = state["markets"];
             var flow = Values(w, markets["flowAvg"]);
             var exports = Values(w, markets["exportAvg"]);
@@ -162,7 +162,7 @@ namespace Ledger.Simulation
                 stock[i] -= loss;
                 Record(i, loss);
             }
-            var held = Values(w, trade["held"]);
+            var held = w.TradeValues(trade["held"]);
             var stocked = scratch["stockedTraders"] as JArray;
             if (stocked != null) scratch["stockedTraders"] = null;
             // Clearing only subtracts inventory. Reuse its positive entries in
@@ -170,7 +170,7 @@ namespace Ledger.Simulation
             System.Collections.Generic.IEnumerable<int> positions=stocked?.Values<int>();
             if (positions==null && scratch.Annotation<Orders>() is Orders orders && ReferenceEquals(orders.Held,held))
                 positions=orders.Stocked;
-            foreach (int j in positions ?? Enumerable.Range(0,held.Length))
+            foreach (int j in positions ?? held.Positions())
             {
                 double loss = held[j] * goods.SpoilRates[j % width];
                 if (!(loss > 0)) continue;

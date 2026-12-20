@@ -140,7 +140,7 @@ namespace Ledger.Simulation
                     if (result.Unship)
                     {
                         int i=(nations[k]*S+sources[k])*G+goods[k];
-                        A(trade["held"])[i]+=waitingQty[k];
+                        w.TradeValues(trade["held"])[i]+=waitingQty[k];
                         Reason(k,"unship",waitingQty[k],r.Blocked);
                         waitingQty[k]=0;
                         r.Waiting=0; r.Unpaid = 0;

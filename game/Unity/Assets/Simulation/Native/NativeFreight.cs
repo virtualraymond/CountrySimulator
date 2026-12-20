@@ -90,9 +90,9 @@ namespace Ledger.Simulation
                 int i=dst*G+g, t=n*S*G+i;
                 transit[i]-=q;
                 if (q<=0) continue;
-                A(trade["held"])[t]+=q;
+                w.TradeValues(trade["held"])[t]+=q;
                 A(s["stocks"]["qty"])[i]+=q;
-                if (trade["landed"] is JObject landed) A(landed)[t]+=q;
+                if (trade["landed"] is JObject landed) w.TradeValues(landed)[t]+=q;
             }
             // Detach survivors before reinsertion so long voyages do not copy their lots each week.
             if(remaining.Count!=lots.Count)
