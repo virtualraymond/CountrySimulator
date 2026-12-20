@@ -63,73 +63,206 @@ namespace Ledger.Simulation
         double Term(int t,int lg,int from,int to) =>
             (Stance(t,lg,to)-Stance(t,lg,from)) * -.25 * ((double?)types[t]["enactMult"] ?? 1);
 
-        // Match the script's order of predicates and its strict inequalities.
+        HashSet<string> known,relevant;
+        string governance;
+        readonly Dictionary<JToken,Func<bool>> conditions=new Dictionary<JToken,Func<bool>>();
         bool Test(JToken c)
         {
-            if (!Present(c)) return true;
-            if (c["all"] != null) return c["all"].All(Test);
-            if (c["any"] != null) return c["any"].Any(Test);
-            if (c["not"] != null) return !Test(c["not"]);
-            if (c["never"]?.Type == JTokenType.String ? !string.IsNullOrEmpty((string)c["never"]) : (bool?)c["never"] == true) return false;
-            if (Present(c["tech"])) return Has(nation["known"],(string)c["tech"]);
-            if (c["governance"] != null) return Has(c["governance"],(string)nation["governance"]);
-            if (c["law"] != null) return c["law"].Any(id=>current.Contains((string)id));
-            if (c["igNotMarginal"] != null) return Has(nation["relevant"],(string)c["igNotMarginal"]);
-            if (c["modernization"] != null)
-            {
-                var kind = (string)c["modernization"];
-                return current.Contains("economic_system.traditional_order") || current.Contains("land_reform.serfdom")
-                    || (kind!="critical" && kind!="focus" && current.Contains("education.no_public_schools"));
-            }
-            if (c["movementExists"] != null) return own.Any(m=>m.Key==(string)c["movementExists"]);
-            var req = c["movement"];
-            if (req != null) return own.Any(m=>Has(req["types"],m.Key) && m.Support >= (double)req["minSupport"]);
-            if (c["peasantShare"] != null) return peasant > (double)c["peasantShare"];
-            if (group < 0) return false;
-            var prof = professions[group%np];
-            if (c["strata"] != null) return (string)c["strata"]==(string)prof["stratum"];
-            if (c["prof"] != null) return Has(c["prof"],(string)prof["type"]);
-            if (c["sol"] != null) return (string)c["sol"]=="below" ? sol[group]<expected[group] : sol[group]>expected[group];
-            if (c["rural"] != null) return (bool)prof["rural"];
-            throw new InvalidOperationException("Unknown movement condition "+c);
+            if(!Present(c))return true;
+            if(!conditions.TryGetValue(c,out var test))conditions[c]=test=Condition(c);
+            return test();
         }
 
-        double Weight(JToken ops, string type, double v)
+        // Resolve script fields once for a monthly calculation. All group and
+        // nation inputs are read when each operation runs, in script order.
+        sealed class Rule
         {
-            int g=group, s=g/np;
-            foreach (var op in ops)
+            internal bool[] Skip;
+            internal Func<double,double> Apply;
+        }
+        Rule[] rules;
+
+        bool[] Matches(Func<JToken,bool> match)
+        {
+            var values=new bool[np];
+            for(int p=0;p<np;p++)values[p]=match(professions[p]);
+            return values;
+        }
+
+        Func<bool> Condition(JToken c)
+        {
+            if(!Present(c))return ()=>true;
+            if(c["all"]!=null || c["any"]!=null)
             {
-                if (op["add"] != null) v+=(double)op["add"];
-                else if (op["addUrban"] != null) v+=(double)op["addUrban"]*city[s];
-                else if (op["addLin"] != null) v+=(double)op["addLin"][0]+(double)op["addLin"][1]*city[s];
-                else if (op["pop"] != null) v+=(double?)op["pop"][type]??(double?)op["def"]??0;
-                else if (op["mul"] != null) v*=(double)op["mul"];
-                else if (op["mulLit"] is JObject l) v*=Math.Min(lit[g]+(double)l["add"],(double?)l["max"]??double.PositiveInfinity);
-                else if (op["mulRad"] is JObject r) v*=(double)r["add"]+(double)r["k"]*rad[g];
-                else if (op["mulLoy"] is JObject a) v*=(double)a["add"]+(double)a["k"]*loy[g];
-                else if (op["solGap"] is JObject gap) v+=Math.Min((double?)gap["max"]??double.PositiveInfinity,expected[g]-sol[g]);
-                else if (op["solGapAbove"] is JObject surplus) v+=Math.Max((double?)surplus["min"]??double.NegativeInfinity,expected[g]-sol[g]);
-                else if (op["mulUnemployed"] != null) v*=1+((double)op["mulUnemployed"]-1)*jobless[s];
-                else if (op["mulYears"] != null) v*=1+(double)op["mulYears"]*(week/52.0);
-                else if (op["mulMovRad"] is JObject mr)
+                bool all=c["all"]!=null;
+                var children=c[all?"all":"any"].Select(Condition).ToArray();
+                return ()=>
+                {
+                    foreach(var child in children)if(child()!=all)return !all;
+                    return all;
+                };
+            }
+            if(c["not"]!=null)
+            {
+                var child=Condition(c["not"]);
+                return ()=>!child();
+            }
+            if(c["never"]?.Type==JTokenType.String?!string.IsNullOrEmpty((string)c["never"]):(bool?)c["never"]==true)
+                return ()=>false;
+            if(Present(c["tech"]))
+            {
+                string key=(string)c["tech"];
+                return ()=>known.Contains(key);
+            }
+            if(c["governance"]!=null)
+            {
+                var forms=c["governance"].Values<string>().ToArray();
+                return ()=>Array.IndexOf(forms,governance)>=0;
+            }
+            if(c["law"]!=null)
+            {
+                var ids=c["law"].Values<string>().ToArray();
+                return ()=>
+                {
+                    foreach(var id in ids)if(current.Contains(id))return true;
+                    return false;
+                };
+            }
+            if(c["igNotMarginal"]!=null)
+            {
+                string key=(string)c["igNotMarginal"];
+                return ()=>relevant.Contains(key);
+            }
+            if(c["modernization"]!=null)
+            {
+                string kind=(string)c["modernization"];
+                return ()=>current.Contains("economic_system.traditional_order") || current.Contains("land_reform.serfdom")
+                    || (kind!="critical" && kind!="focus" && current.Contains("education.no_public_schools"));
+            }
+            if(c["movementExists"]!=null)
+            {
+                string key=(string)c["movementExists"];
+                return ()=>
+                {
+                    foreach(var m in own)if(m.Key==key)return true;
+                    return false;
+                };
+            }
+            if(c["movement"] is JObject req)
+            {
+                var keys=new HashSet<string>(req["types"].Values<string>());
+                double threshold=(double)req["minSupport"];
+                return ()=>
+                {
+                    foreach(var m in own)if(keys.Contains(m.Key) && m.Support>=threshold)return true;
+                    return false;
+                };
+            }
+            if(c["peasantShare"]!=null)
+            {
+                double threshold=(double)c["peasantShare"];
+                return ()=>peasant>threshold;
+            }
+            if(c["sol"]!=null && c["strata"]==null && c["prof"]==null)
+            {
+                bool below=(string)c["sol"]=="below";
+                return ()=>group>=0 && (below?sol[group]<expected[group]:sol[group]>expected[group]);
+            }
+            bool[] match;
+            if(c["strata"]!=null)match=Matches(p=>(string)c["strata"]==(string)p["stratum"]);
+            else if(c["prof"]!=null)match=Matches(p=>Has(c["prof"],(string)p["type"]));
+            else if(c["rural"]!=null)match=Matches(p=>(bool?)p["rural"]==true);
+            else return ()=>group<0?false:throw new InvalidOperationException("Unknown movement condition "+c);
+            return ()=>group>=0 && match[group%np];
+        }
+
+        Func<double,double> Operation(JToken op)
+        {
+            if(op["add"]!=null){double k=(double)op["add"];return v=>v+k;}
+            if(op["addUrban"]!=null){double k=(double)op["addUrban"];return v=>v+k*city[group/np];}
+            if(op["addLin"]!=null)
+            {
+                double a=(double)op["addLin"][0],k=(double)op["addLin"][1];
+                return v=>v+(a+k*city[group/np]);
+            }
+            if(op["pop"]!=null)
+            {
+                var add=new double[np];
+                for(int p=0;p<np;p++)add[p]=(double?)op["pop"][(string)professions[p]["type"]]??(double?)op["def"]??0;
+                return v=>v+add[group%np];
+            }
+            if(op["mul"]!=null){double k=(double)op["mul"];return v=>v*k;}
+            if(op["mulLit"] is JObject l)
+            {
+                double add=(double)l["add"],max=(double?)l["max"]??double.PositiveInfinity;
+                return v=>v*Math.Min(lit[group]+add,max);
+            }
+            if(op["mulRad"] is JObject r)
+            {
+                double a=(double)r["add"],k=(double)r["k"];
+                return v=>v*(a+k*rad[group]);
+            }
+            if(op["mulLoy"] is JObject loyalty)
+            {
+                double a=(double)loyalty["add"],k=(double)loyalty["k"];
+                return v=>v*(a+k*loy[group]);
+            }
+            if(op["solGap"] is JObject gap)
+            {
+                double max=(double?)gap["max"]??double.PositiveInfinity;
+                return v=>v+Math.Min(max,expected[group]-sol[group]);
+            }
+            if(op["solGapAbove"] is JObject surplus)
+            {
+                double min=(double?)surplus["min"]??double.NegativeInfinity;
+                return v=>v+Math.Max(min,expected[group]-sol[group]);
+            }
+            if(op["mulUnemployed"]!=null)
+            {
+                double k=(double)op["mulUnemployed"]-1;
+                return v=>v*(1+k*jobless[group/np]);
+            }
+            if(op["mulYears"]!=null)
+            {
+                double k=1+(double)op["mulYears"]*(week/52.0);
+                return v=>v*k;
+            }
+            if(op["mulMovRad"] is JObject mr)
+            {
+                var keys=new HashSet<string>(mr["types"].Values<string>());
+                double min=(double)mr["minSupport"],basis=(double)mr["base"];
+                return v=>
                 {
                     double sum=0;
                     bool apply=false;
-                    foreach (var m in own) if (Has(mr["types"],m.Key))
+                    foreach(var m in own)if(keys.Contains(m.Key))
                     {
-                        if (m.Support>=(double)mr["minSupport"]) apply=true;
+                        if(m.Support>=min)apply=true;
                         sum+=m.Activism;
                     }
-                    if (apply) v*=(double)mr["base"]+sum;
-                }
-                else if (op["if"] != null)
-                {
-                    var branch=op[Test(op["if"])?"then":"else"];
-                    if (Present(branch)) v=Weight(branch,type,v);
-                }
-                else throw new InvalidOperationException("Unknown movement operation "+op);
+                    return apply?v*(basis+sum):v;
+                };
             }
-            return v;
+            if(op["if"]!=null)
+            {
+                var test=Condition(op["if"]);
+                var yes=Program(op["then"]);
+                var no=Program(op["else"]);
+                return v=>test()?yes(v):no(v);
+            }
+            return v=>throw new InvalidOperationException("Unknown movement operation "+op);
+        }
+
+        Func<double,double> Program(JToken ops)
+        {
+            if(!Present(ops))return v=>v;
+            var steps=ops.Select(Operation).ToArray();
+            if(steps.Length==1)return steps[0];
+            return v=>
+            {
+                foreach(var step in steps)v=step(v);
+                return v;
+            };
         }
 
         void Change(Movement m,double fraction,bool loyal)
@@ -233,23 +366,30 @@ namespace Ledger.Simulation
                 if (!active.ContainsKey(t) && !blocked.Contains(t) && Test(types[t]["create"]))
                 { candidates.Add(t); order.Add(t); }
             var targets=order.ToDictionary(t=>t,t=>new double[groups.Length]);
+            var weightsForNation=new (Rule Rule,double Bonus,double[] Target)[order.Count];
+            for(int j=0;j<order.Count;j++)
+            {
+                int t=order[j];
+                var row=types[t];
+                var rule=rules[t]??=new Rule { Skip=Matches(p=>Has(row["exclude"],(string)p["type"])), Apply=Program(row["weight"]) };
+                active.TryGetValue(t,out var m);
+                double bonus=m?.Action=="suppress"?5*(-.5-press):m?.Action=="bolster"?10*(.5+press):0;
+                weightsForNation[j]=(rule,bonus,targets[t]);
+            }
             for (int i=0;i<groups.Length;i++)
             {
                 group=groups[i];
                 if (!(heads[group]>0)) continue;
-                string prof=(string)professions[group%np]["type"];
+                int profession=group%np;
                 double total=0;
-                foreach (int t in order)
+                foreach(var item in weightsForNation)
                 {
-                    var row=types[t];
-                    if (Has(row["exclude"],prof)) continue;
-                    active.TryGetValue(t,out var m);
-                    double bonus=m?.Action=="suppress"?5*(-.5-press):m?.Action=="bolster"?10*(.5+press):0;
-                    double v=Math.Max(0,Weight(row["weight"],prof,bonus))*.01;
-                    targets[t][i]=v;
+                    if(item.Rule.Skip[profession])continue;
+                    double v=Math.Max(0,item.Rule.Apply(item.Bonus))*.01;
+                    item.Target[i]=v;
                     total+=v;
                 }
-                if (total>1) foreach (int t in order) targets[t][i]/=total;
+                if(total>1)foreach(var item in weightsForNation)item.Target[i]/=total;
             }
             group=-1;
             var created=new JArray();
@@ -404,6 +544,9 @@ namespace Ledger.Simulation
         void Prepare(JToken entry,int cottager)
         {
             nation=entry;
+            known=new HashSet<string>(entry["known"]?.Values<string>()??Array.Empty<string>());
+            relevant=new HashSet<string>(entry["relevant"]?.Values<string>()??Array.Empty<string>());
+            governance=(string)entry["governance"];
             n=(int)nation["n"];
             security=nation["security"];
             law=nation["law"].Values<int>().ToArray();
@@ -445,6 +588,8 @@ namespace Ledger.Simulation
         {
             week=(int)p["week"]; months=(int)p["months"]; weeks=(int)p["weeks"]; next=(int)p["nextId"];
             types=p["types"]; professions=p["professions"]; laws=p["laws"]; np=professions.Count();
+            conditions.Clear();
+            rules=new Rule[types.Count()];
             var cols=Live?.Columns??p["cols"].Select(Decode).ToArray();
             heads=cols[0]; rad=cols[1]; loy=cols[2]; lit=cols[3]; expected=cols[4]; city=cols[5];
             jobless=cols[6]; sol=cols[7]; weights=cols[8]; acc=cols[9];
