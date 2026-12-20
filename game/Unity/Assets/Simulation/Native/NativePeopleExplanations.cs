@@ -1,0 +1,544 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public sealed partial class ExplanationViews
+    {
+        static JObject PeopleOptions(string unit,string link=null)
+        {
+            var o=new JObject{["unit"]=unit};
+            if(link!=null)o["link"]=link;
+            return o;
+        }
+        static JObject PeopleLink(string link)=>new JObject{["link"]=link};
+        static JObject PeopleResidual(string key="other",string label="Other",string icon="info")=>
+            new JObject{["key"]=key,["label"]=label,["icon"]=icon};
+        static JObject PeopleEntry(string title,string icon,string unit,JToken value,bool sum,JArray lines,string hint,
+            JArray links=null,JArray extra=null)
+        {
+            var e=new JObject{["title"]=title,["icon"]=icon,["unit"]=unit,["value"]=value,["sum"]=sum,["lines"]=lines};
+            if(hint!=null)e["hint"]=hint;
+            if(links!=null)e["links"]=links;
+            if(extra!=null)
+            {
+                foreach(var line in extra) lines.Add(line);
+                e["extraInfo"]=extra.Count;
+            }
+            return e;
+        }
+        static JObject PeopleSpark(string field,int s)=>new JObject{["field"]=field,["axis"]="S",["index"]=s};
+        string PeopleId(string table,int i)=>(string)Row(table,i)?["id"]??i.ToString();
+        string PeopleName(string table,int i)=>(string)Row(table,i)?["name"]??PeopleId(table,i);
+        double PeopleSol(int g)=>Math.Max(0,Math.Min(99,Get(w["households"],"wl",g)+Get(w["health"],"solAdd",g)));
+        double PeopleLit(int s,int g)=>(bool?)w["pop"]?["on"]==true?
+            Get(w["pop"],"lit",g):Get(w["households"],"lit0",s,.3);
+
+        partial void People(string kind,string[] args,string id,ref JObject entry)
+        {
+            if(!(kind is "pop" or "wage" or "realwage" or "jobless" or "moves" or "needs" or "literacy" or
+                "fed" or "disease" or "rent" or "deaths" or "migration" or "mix" or "egap" or "vital")) return;
+            var H=w["households"]; var P=w["pop"];var L=w["labour"];var lp=t["labourParams"];
+            if((kind is "vital" or "deaths" or "migration" or "disease") && (bool?)P?["on"]!=true)
+                throw new ArgumentException("explain: population (P4) is off in this game");
+            if(kind=="pop" && H?["heads"]==null)
+                throw new ArgumentException("explain pop: people are not tracked in this game");
+            if(kind=="egap" && (H?["wl"]==null || H["wlE"]==null))
+                throw new ArgumentException("explain: living levels (P10) are off in this game");
+            if(kind=="needs" && (H?["heads"]==null || H["wl"]==null && H["level"]==null))
+                throw new ArgumentException("explain needs: standard of living is not tracked in this game");
+            int np=(int)lp["nP"],ns=(int)w["dims"]["nStates"];
+            bool national=kind is "vital" or "egap" || ((kind is "pop" or "literacy" or "jobless") &&
+                t["states"]["index"][args[0]]==null && t["nations"]["index"][args[0]]!=null);
+            int s=national?-1:Idx("states",args[0]);
+            int n=national?Idx("nations",args[0]):(int)Get(w["states"],"nation",s);
+            string sid=PeopleId("states",s),sn=PeopleName("states",s),nid=PeopleId("nations",n),nn=PeopleName("nations",n);
+            string Pid(int i)=>PeopleId("professions",i);
+            string Pname(int i)=>PeopleName("professions",i);
+            string Sid(int i)=>PeopleId("states",i);
+            string Sname(int i)=>PeopleName("states",i);
+            double Heads(int g)=>Get(H,"heads",g);
+            double Month(int state,int col)=>Get(P,"month",9*state+col);
+            var professions=Enumerable.Range(0,np);
+            var states=national?Enumerable.Range(0,ns).Where(i=>Get(w["states"],"nation",i)==n).ToArray():new[]{s};
+            int p=args.Length>1 && args[1]!="" && kind!="vital"?Idx("professions",args[1]):-1,g=s*np+p;
+            var parts=new JArray();var extra=new JArray();
+            if(kind=="pop")
+            {
+                var groups=(national?states.AsEnumerable():professions)
+                    .Select(i=>(i,h:national?professions.Sum(j=>Heads(i*np+j)):Heads(s*np+i)))
+                    .Where(x=>x.h>0).OrderByDescending(x=>x.h).ToArray();
+                foreach(var (i,h) in groups) parts.Add(national?
+                    Line("s_"+Sid(i),Sname(i),"state",h,PeopleLink("pop:"+Sid(i))):
+                    Line("p_"+Pid(i),Pname(i),"people",h,PeopleLink($"needs:{sid}:{Pid(i)}")));
+                entry=PeopleEntry("People of "+(national?nn:sn),"people","heads",groups.Sum(x=>x.h),true,parts,
+                    national?"Everyone living in your states (thousands). Each state opens its people by profession.":
+                    "Everyone living here, by profession (thousands). Each opens that profession's standard of living.",
+                    national?new JArray($"vital:{nid}:net"):new JArray("migration:"+sid,"jobless:"+sid));
+                return;
+            }
+            if(kind=="literacy")
+            {
+                if(national)
+                {
+                    var rows=states.Select(i=>(i,h:professions.Sum(j=>Heads(i*np+j)),
+                        r:professions.Sum(j=>Heads(i*np+j)*PeopleLit(i,i*np+j)))).Where(x=>x.h>0).OrderByDescending(x=>x.h).ToArray();
+                    double total=rows.Sum(x=>x.h),v=0;
+                    foreach(var (i,h,r) in rows)
+                    {
+                        double rate=r/h,c=h*rate/total;v+=c;
+                        parts.Add(Line("s_"+Sid(i),$"{Sname(i)}: {Fixed(100*rate,rate<.1?1:0)}% read ({JsRound(100*h/total)}% of people)","book",c,PeopleLink("literacy:"+Sid(i))));
+                    }
+                    entry=PeopleEntry("Literacy in "+nn,"book","pct",v,true,parts,
+                        "Share of your people who read: each state weighted by its people. Schools and universities raise it at each year end.");
+                    return;
+                }
+                extra.Add(Info("school","Schools institution: law rate × institution size (literacy moves toward it)","book",
+                    At(w["progress"]?["svc"]?["schoolRate"],s),PeopleOptions("pct")));
+                extra.Add(Info("step","Each year-end literacy closes 5% of the gap to the school rate","calendar",null,new JObject{["word"]=true}));
+                if(p>=0) entry=PeopleEntry($"Literacy: {Pname(p)} in {sn}","book","pct",PeopleLit(s,g),false,extra,null,new JArray("literacy:"+sid));
+                else
+                {
+                    double h=professions.Sum(j=>Heads(s*np+j)),v=0;
+                    foreach(int i in professions)
+                    {
+                        double x=Heads(s*np+i);
+                        if(x<=0 || h<=0) continue;
+                        double c=x*PeopleLit(s,s*np+i)/h; v+=c;
+                        parts.Add(Line("p_"+Pid(i),$"{Pname(i)} ({JsRound(100*x/h)}% of people)","book",c,PeopleLink($"literacy:{sid}:{Pid(i)}")));
+                    }
+                    entry=PeopleEntry("Literacy in "+sn,"book","pct",v,true,Ledger(v,parts,PeopleResidual()),
+                        "Share of people who read: each profession weighted by its people.",null,extra);
+                }
+                return;
+            }
+            if(kind=="vital")
+            {
+                string measure=args.ElementAtOrDefault(1)??"births";
+                var (name,icon)=measure switch {
+                    "births"=>("Births","people"),"deaths"=>("Deaths","cross"),"natural"=>("Natural growth","people"),
+                    "net"=>("Net movement","migration"),_=>throw new ArgumentException("Unknown vital measure")
+                };
+                double total=states.Sum(i=>professions.Sum(j=>Heads(i*np+j)));
+                if(total<=0){entry=PeopleEntry(name+": "+nn,icon,"permille",null,false,parts,"No people counted yet.");return;}
+                double Count(int i)=>measure switch{
+                    "births"=>Month(i,0),"deaths"=>Month(i,1)+Month(i,2),"natural"=>Month(i,0)-Month(i,1)-Month(i,2),
+                    _=>Month(i,3)+Month(i,6)+Month(i,7)-Month(i,4)-Month(i,5)
+                };
+                var rows=states.Select(i=>(i,v:Count(i)*12/total*1000)).OrderByDescending(x=>Math.Abs(x.v)).ToArray();
+                foreach(var (i,v) in rows.Take(8)) parts.Add(Line("s_"+Sid(i),Sname(i),"state",v,measure=="births"?null:
+                    PeopleLink((measure=="net"?"migration:":"deaths:")+Sid(i))));
+                if(rows.Length>8)parts.Add(Line("rest",$"{rows.Length-8} more states","state",rows.Skip(8).Sum(x=>x.v)));
+                double value=rows.Sum(x=>x.v);
+                entry=PeopleEntry(name+": "+nn,icon,"permille",value,true,Ledger(value,parts,PeopleResidual("rounding","Rounding")),
+                    "Last month, per 1,000 people a year: each state adds its own month against the whole nation's people.");
+                return;
+            }
+            if(kind=="egap")
+            {
+                var rows=states.Select(i=>(i,h:Heads(i*np+p),v:PeopleSol(i*np+p),e:Get(H,"wlE",i*np+p))).Where(x=>x.h>0).ToArray();
+                double h=rows.Sum(x=>x.h),v=h>0?rows.Sum(x=>x.h*x.v)/h:0,e=h>0?rows.Sum(x=>x.h*x.e)/h:0;
+                parts.Add(Line("wl","Living level (people-weighted)","basket",v));
+                parts.Add(Line("expect","What an employed worker expects","worker",-e));
+                foreach(var row in rows.Where(x=>x.h>=.05).OrderByDescending(x=>x.h).Take(8))
+                {
+                    string k=row.h<10?Fixed(row.h,1):JsRound(row.h).ToString(CultureInfo.InvariantCulture);
+                    extra.Add(Info("s_"+Sid(row.i),$"{Sname(row.i)}: gap ({k}k people)","state",row.v-row.e,PeopleOptions("qty",$"needs:{Sid(row.i)}:{Pid(p)}")));
+                }
+                entry=PeopleEntry($"Gap to Expected Standard of Living: {Pname(p)}, {nn}","worker","qty",v-e,true,
+                    Ledger(v-e,parts,PeopleResidual("rounding","Rounding")),v-e<0?
+                    "Below zero: they live worse than their memory of work says they should.":"At or above what they expect.",null,extra);
+                return;
+            }
+            if(kind=="jobless")
+            {
+                double lab=states.Sum(i=>Get(H,"labour",i)),tot=states.Sum(i=>Get(H,"jobless",i));
+                foreach(int i in professions)
+                {
+                    if(!(bool)lp["WP"][i])continue;
+                    double v=states.Sum(j=>Math.Max(0,Get(L,"supply",j*np+i)-Get(H,"employed",j*np+i)-Get(H,"onPlot",j*np+i)));
+                    if(national?v>=.005:v>0)parts.Add(Line("p_"+Pid(i),Pname(i),"worker",v));
+                }
+                if(national)parts=new JArray(parts.OrderByDescending(a=>(double)a["value"]));
+                extra.Add(Info("labour","Workers (thousands of workers)","people",lab,PeopleOptions("qty")));
+                extra.Add(Info("rate","Unemployed share","worker",lab>0?tot/lab:0,PeopleOptions("pct")));
+                string plots=H["onPlotS"]!=null?"plots:"+(national?nid:sid):null;
+                if(plots!=null)extra.Add(Info("plots","In Subsistence Farming (at work, not counted)","plot",
+                    states.Sum(i=>Get(H,"onPlotS",i)),PeopleOptions("qty",plots)));
+                var fiscal=w["fiscal"] as JObject;
+                if(national)
+                {
+                    if(fiscal?["works"]!=null)extra.Add(Info("works","Works programme: "+(Get(fiscal,"works",n)>0?"running":"off"),
+                        "shovel-rail",null,new JObject{["word"]=true}));
+                    foreach(int i in states.OrderByDescending(i=>Get(H,"jobless",i)).Take(5))
+                        extra.Add(Info("s_"+Sid(i),"In "+Sname(i),"state",Get(H,"jobless",i),PeopleOptions("qty","jobless:"+Sid(i))));
+                }
+                else if(fiscal?["jobs"]!=null)extra.Add(Info("works","Works programme construction workers wanted here","shovel-rail",Get(fiscal,"jobs",s),PeopleOptions("qty")));
+                entry=PeopleEntry("Unemployed in "+(national?nn:sn),"worker","qty",tot,true,Ledger(tot,parts,PeopleResidual()),
+                    national?"Thousands of workers of a wage profession with no job and no place in subsistence farming this week, by profession; each state below opens its own.":
+                    "Workers of a wage profession with no job and no place in subsistence farming this week.",
+                    national?new JArray(fiscal!=null?"works:"+nid:null,plots):new JArray($"wage:{sid}:{Pid((int)lp["generic"])}",plots,"unrest:"+sid),extra);
+                if(!national)entry["spark"]=PeopleSpark("jobless",s);
+                return;
+            }
+            if(kind=="rent")
+            {
+                var meta=t["populationMeta"];
+                int k=(int)meta["lodging"];
+                if(k<0){entry=PeopleEntry("Rent in "+sn,"coin","money",null,false,parts,"This map has no Lodging service: no rent is paid.");return;}
+                double price=Get(w["services"],"price",s*(int)meta["nK"]+k);
+                string link=$"sprice:{sid}:lodging";
+                parts.Add(Info("price","Lodging price (a place a month)","coin",price,PeopleOptions("money",link)));
+                if((bool?)P?["on"]==true)
+                {
+                    parts.Add(Info("places","Places in lodging houses","state",Get(P,"places",s),PeopleOptions("qty")));
+                    parts.Add(Info("city","City people (thousands)","people",professions.Sum(i=>Get(P,"city",s*np+i)),PeopleOptions("qty")));
+                    parts.Add(Info("avg","Rent remembered (slow average)","timer",Get(P,"rentAvg",s),PeopleOptions("money")));
+                    parts.Add(Info("cap","Rent cap (Housing law: rent control)","lock",Get(P,"rentCap",s)>0?At(P["rentCap"],s):null,PeopleOptions("money")));
+                }
+                entry=PeopleEntry("Rent in "+sn,"coin","money",price,false,parts,
+                    "More lodging places (build Tenements here) lower it; more city people raise it. Rent control in the Housing law caps it.",new JArray(link,"disease:"+sid));
+                return;
+            }
+            if(kind=="deaths")
+            {
+                double died=Month(s,1),epi=Month(s,2),rate=0,total=0;
+                foreach(int i in professions)
+                {
+                    int k=s*np+i;
+                    double x=Get(P,"n",k*3)+Get(P,"n",k*3+1)+Get(P,"n",k*3+2);
+                    rate+=Get(P,"dRate",k)*x;total+=x;
+                }
+                parts.Add(Line("normal","Deaths (age, food, city life)","cross",died));
+                extra.Add(Info("rate","Death rate a year per 1,000 (people-weighted)","cross",total>0?new JValue(rate/total):null,PeopleOptions("qty")));
+                extra.Add(Info("births","Born last month","people",Month(s,0),PeopleOptions("qty")));
+                foreach(var r in BlocInfo(n,"mortality"))extra.Add(r);
+                entry=PeopleEntry("Deaths in "+sn+" last month","cross","qty",died+epi,true,
+                    Ledger(died+epi,parts,PeopleResidual("epidemic","Died of epidemics","warning")),
+                    "Hunger raises deaths up to 4 times; city slums add more; the Health System lowers them.",new JArray("fed:"+sid,"disease:"+sid),extra);
+                return;
+            }
+            int step=(int)Get(w["nations"],"poorRelief",n);
+            double size=Get(w["socsec"],"size",n,2),level=size<=0?0:Math.Max(1,Math.Min(5,size));
+            if(kind=="fed")
+            {
+                int good=(int)t["stapleGood"];
+                string gid=good>=0?PeopleId("goods",good):null;
+                double h=0,f=0,severe=0,starve=0,food=Get(w["health"],"food",n)+(step>0?level*(step==3?.03:.02):0);
+                foreach(int i in professions)
+                {
+                    int k=s*np+i;
+                    double x=Heads(k);
+                    if(x<=0)continue;
+                    double fill=Get(H,"foodFill",k),security=Get(H,"fE",k,1)+food;
+                    h+=x;f+=x*fill;
+                    if(security<.4) starve+=x;
+                    if(security<.2) severe+=x;
+                    parts.Add(Info("p_"+Pid(i),Pname(i)+": staple (own plot + bought) ÷ needed","grain",fill,PeopleOptions("pct")));
+                }
+                if((bool?)P?["on"]==true)
+                {
+                    if(h>0)
+                    {
+                        parts.Add(Info("starving","People starving (food security under 40%; famine at 35%)","warning",starve/h,PeopleOptions("pct")));
+                        parts.Add(Info("severe","People severely starving (under 20%; famine at 15%)","warning",severe/h,PeopleOptions("pct")));
+                    }
+                    parts.Add(Info("famine","State in famine","warning",Get(P,"famState",s)>0?1:0,PeopleOptions("qty")));
+                }
+                entry=PeopleEntry("Fed in "+sn,"grain","pct",h>0?f/h:good>=0?Get(w["markets"],"hhFill",s*(int)w["dims"]["nGoods"]+good):1,
+                    false,new JArray(parts.Take(12)),gid!=null?$"Pops' {gid}: share of their staple they ate this week, from their own plots or bought.":null,
+                    gid!=null?new JArray($"price:{sid}:{gid}",$"ration:{sid}:{gid}"):null);
+                entry["spark"]=PeopleSpark("fed",s);
+                return;
+            }
+            if(kind=="mix")
+            {
+                var needs=lp["needs"];
+                if(H["mix"]==null || !(needs?["list"] is JArray))throw new ArgumentException("explain mix: pop spending mixes are not tracked in this game");
+                var moved=new List<string>();
+                foreach(var need in needs["list"])
+                {
+                    var items=(JArray)need["items"];
+                    if(items.Count<2) continue;
+                    string key=(string)need["id"];
+                    string name=(string)t["needs"]?["rows"]?.FirstOrDefault(r=>(string)r["id"]==key)?["name"]??key.Replace('_',' ');
+                    var shares=items.Select(it=>Get(H,"mix",s*(int)needs["nSlots"]+(int)it["slot"])).ToArray();
+                    double total=shares.Sum(); if(total==0)total=1;
+                    for(int i=0;i<items.Count;i++)
+                    {
+                        var item=items[i];double share=shares[i]/total;
+                        if(share<.005)continue;
+                        bool good=(string)item["kind"]=="good";
+                        int j=(int)item["idx"],index=s*(int)w["dims"]["nGoods"]+j;
+                        string key2=(string)item["id"];
+                        var row=Row(good?"goods":"services",j);
+                        string label=(string)row?["name"]??key2;
+                        double basis=good?Get(w["markets"],"base",index,(double?)row?["basePrice"]??0):0;
+                        double rel=basis>0?Get(w["markets"],"price",index)/basis:0;
+                        parts.Add(Info(key+":"+key2,name+": "+label+(basis>0?$" at {Fixed(rel,2)}× normal":""),
+                            good?"g-"+key2:"coin",share,PeopleOptions("pct",good?$"price:{sid}:{key2}":null)));
+                        if(i==0 && rel>1.3 && share<.7)moved.Add($"{label} at {Fixed(rel,1)}× normal: {JsRound((1-share)*100)}% of {name.ToLowerInvariant()} bought as other goods");
+                    }
+                }
+                entry=PeopleEntry("What people buy: "+sn,"basket","pct",null,false,parts,(moved.Count>0?string.Join(". ",moved)+". ":"")+
+                    "Each week households adjust spending shares toward weighted sell orders. Minimum shares can create demand for goods in short supply.");
+                return;
+            }
+            if(kind is "moves" or "disease" or "migration")
+            {
+                int week=(int)w["week"];
+                var actor=new JObject{["id"]=sid};
+                if(kind=="moves")
+                {
+                    var records=Journal?.Reasons(new[]{"profession"},week-13,20,actor)??new JArray();
+                    foreach(var rec in records.Take(8))
+                        parts.Add(Info("r"+parts.Count,$"wk {rec["week"]}: {rec["act"]} to {(string)rec["target"]?["id"]??"?"}",
+                            (string)rec["act"]=="promote"?"up":"down",rec["amount"],PeopleOptions("qty")));
+                    entry=PeopleEntry("Job moves in "+sn,"worker","qty",records.Count,false,parts,
+                        records.Count>0?"People change profession at month ends when wages or openings differ.":"No profession moves recorded in the last 13 weeks.",
+                        new JArray("jobless:"+sid));
+                    return;
+                }
+                if(kind=="disease")
+                {
+                    double remaining=Get(P,"cholera",s);
+                    parts.Add(Info("weeks","Cholera: weeks left of the outbreak","warning",remaining,PeopleOptions("weeks")));
+                    parts.Add(Info("pressure","Disease pressure (0-100)","gauge",Get(P,"pressure",s),PeopleOptions("qty")));
+                    parts.Add(Info("slum","Share of city people in slums (last month)","state",Month(s,8),PeopleOptions("pct")));
+                    parts.Add(Info("epi","Died of epidemics last month","cross",Month(s,2),PeopleOptions("qty")));
+                    var rec=Journal?.Reasons(new[]{"disease"},0,1,actor).FirstOrDefault();
+                    foreach(var b in rec?["because"] as JArray??new JArray())
+                        parts.Add(Info("b_"+b["factor"],$"Last outbreak (wk {rec["week"]}): {((string)b["factor"]).Replace('_',' ')}","info",b["value"],PeopleOptions("qty")));
+                    entry=PeopleEntry("Disease in "+sn,"warning","weeks",remaining,false,new JArray(parts.Take(12)),
+                        remaining>0?"Cholera is running here.":"No outbreak now.",new JArray("deaths:"+sid,"rent:"+sid));
+                    return;
+                }
+                parts.Add(Line("in","Moved in from other states","migration",Month(s,3)));
+                parts.Add(Line("out","Moved out to other states","migration",-Month(s,4)));
+                parts.Add(Line("emig","Emigrated overseas","ship",-Month(s,5)));
+                parts.Add(Line("immig","Immigrants from overseas","ship",Month(s,6)));
+                double net=Month(s,3)-Month(s,4)-Month(s,5)+Month(s,6)+Month(s,7);
+                var recs=Journal?.Reasons(new[]{"migrate"},week-5,200,actor)??new JArray();
+                var arrivals=Journal?.Reasons(new[]{"migrate"},week-5,200,null,new JObject{["type"]="state",["id"]=sid},new[]{"move"})??new JArray();
+                string Place(string table,string key)=>(string)t[table]?["rows"]?.FirstOrDefault(x=>(string)x["id"]==key)?["name"]??key;
+                void AddRoutes(IEnumerable<JToken> records,string field,string prefix,string word)
+                {
+                    var routes=records.Where(x=>(double?)x["amount"]>0 && (string)x[field]?["id"]!=null)
+                        .GroupBy(x=>(string)x[field]["id"]).Select(a=>(key:a.Key,v:a.Sum(x=>(double)x["amount"]))).OrderByDescending(a=>a.v).ToArray();
+                    int count=0;
+                    foreach(var (key,v) in routes.Take(4).Where(a=>a.v>=.005))
+                    {
+                        extra.Add(Info(prefix+"_"+key,word+" "+Place("states",key),"migration",v,PeopleOptions("heads","migration:"+key)));
+                        count++;
+                    }
+                    double rest=routes.Skip(count).Sum(x=>x.v);
+                    int left=routes.Length-count;
+                    if(rest>=.005)extra.Add(Info(prefix+"_rest",$"{word} {left} other state"+(left==1?"":"s"),"migration",rest,PeopleOptions("heads")));
+                }
+                AddRoutes(arrivals,"actor","from","From");
+                AddRoutes(recs.Where(r=>(string)r["act"]=="move" && (string)r["target"]?["type"]=="state"),"target","to","To");
+                foreach(var line in BlocInfo(n,"quota","attract","wide"))extra.Add(line);
+                double count=Enumerable.Range(s*np*3,np*3).Sum(i=>Get(P,"n",i));
+                if(count>0)
+                {
+                    double gone=Month(s,4)+Month(s,5),lim=MigrationLimits.MoveLimit(count,1,NativeBlocs.Fx(world,n,"quota"));
+                    bool full=Get(P,"outNoted",s,1)<1;
+                    extra.Add(Info("cap_limit",$"Moved out this month: {JsRound(gone*10)/10} of a limit of {JsRound(lim*10)/10}"+(full?" (limit reached)":""),
+                        full?"warning":"timer",lim>0?gone/lim:0,PeopleOptions("pct")));
+                }
+                if(recs.FirstOrDefault() is JObject last)
+                {
+                    var target=last["target"];
+                    string to=(string)target?["type"] switch{
+                        "region"=>Place("overseas_regions",(string)target["id"]),"state"=>Place("states",(string)target["id"]),_=>null
+                    };
+                    int k=0;
+                    foreach(var factor in last["because"] as JArray??new JArray())
+                    {
+                        string key=(string)factor["factor"];
+                        string label=key switch{"gap"=>"how much better the move looked","p_home"=>"prospects at home",
+                            "p_dest"=>"prospects there","cost_weeks"=>"cost of the move (weeks of pay)",_=>null};
+                        if(label==null)continue;
+                        string prefix=k==0?$"Last move (wk {last["week"]}"+(to!=null?", to "+to:"")+"): ":"… ";
+                        extra.Add(Info("b_"+key,prefix+label,"info",factor["value"],PeopleOptions("qty")));
+                        if(++k==4)break;
+                    }
+                }
+                entry=PeopleEntry("Migration in "+sn+" last month","migration","heads",net,true,
+                    Ledger(net,parts,PeopleResidual("returned","Returned from overseas","ship")),
+                    "People move where prospects (wages and jobs, less the cost of the move) are better.",
+                    new JArray("jobless:"+sid,"rent:"+sid),extra);
+                return;
+            }
+            if(kind=="needs" && p<0)
+            {
+                double h=0,a=0;
+                var rows=new List<(double,JObject)>();
+                foreach(int j in professions)
+                {
+                    int k=s*np+j;
+                    double x=Heads(k);
+                    if(x<=.0005)continue;
+                    double v=H["wl"]!=null?PeopleSol(k):Get(H,"level",k);
+                    h+=x;a+=x*v;
+                    string name=(string)Row("professions",j)?["name"]??"profession "+j;
+                    rows.Add((x,Info("p:"+Pid(j),$"{name}: {Fixed(JsRound(x*1000),0)} people","level",v,PeopleOptions("qty",$"needs:{sid}:{Pid(j)}"))));
+                }
+                entry=PeopleEntry("Standard of Living: "+sn,"level","qty",h>0?new JValue(a/h):null,false,
+                    new JArray(rows.OrderByDescending(x=>x.Item1).Take(11).Select(x=>x.Item2)),
+                    "Weighted by people. 25 = Subsistence, 50 = Basic, 74 = Comfortable, 99 = Prosperous. Open a profession for its Pop Needs and wage.",new JArray("mix:"+sid));
+                return;
+            }
+            string suffix=sid+":"+Pid(p),who=Pname(p)+" in "+sn;
+            double wage=Get(L,"wage",g);
+            if(kind=="realwage")
+            {
+                double cpi=Get(H,"cpi",s);
+                parts.Add(Info("wage","Going wage a week","coin",wage,PeopleOptions("money","wage:"+suffix)));
+                parts.Add(Info("cpi","÷ cost of living (Basic Pop Needs now ÷ at base prices)","basket",cpi,PeopleOptions("ratio")));
+                entry=PeopleEntry("Real wage: "+who,"coin","money",cpi>0?wage/cpi:0,false,parts,
+                    "In base-price money: what the wage buys.",new JArray("wage:"+suffix,"needs:"+suffix));
+                return;
+            }
+            int sv=(int)lp["sv"],co=(int)lp["co"];
+            if(kind=="wage")
+            {
+                bool wp=(bool)lp["WP"][p],privateRate=(bool?)L["p10"]==true && wp && p!=sv && p!=co;
+                double relief=step>0 && Get(L,"wp",p)>0?(.2+(step==3?.1:0))*level*Get(w["fiscal"],"wf",s):0;
+                double floor=NativeLabour.LawWageFloor(world,s,p);
+                int staple=(int)t["stapleGood"],idx=s*(int)w["dims"]["nGoods"]+staple;
+                double plot=staple<0?0:Get(L,"plotYield",s)*Get(w["states"],"fertility",s,1)*Get(w["mods"],"output",idx)*
+                    Get(w["markets"],w["markets"]["pe"]!=null?"pe":"price",idx)*(1-NativeHouseholds.Dues(world,s));
+                JArray lines,links;
+                string hint;
+                if(privateRate)
+                {
+                    var num=new Dictionary<string,double>();
+                    double den=0;
+                    foreach(var bd in w["buildings"].OfType<JObject>())
+                    {
+                        string type=(string)bd["type"];
+                        if((int)bd["state"]!=s || !NativeLabour.IsActive(bd) || !(bd["emp"] is JArray emp) ||
+                            (int?)bd["ownerType"]==4 || (bool?)NativeData.Tables(t).Find("buildings",type)?["public"]==true) continue;
+                        var jobs=NativeLabour.Lines(world,bd);
+                        for(int k=0;k<jobs.Count && k<emp.Count;k++)
+                        {
+                            double x=(double)emp[k];
+                            if(x<=0 || (int)jobs[k]["p"]!=p)continue;
+                            num.TryGetValue(type,out double value);
+                            num[type]=value+x*(double)bd["wage"]*(double)jobs[k]["lad"];
+                            den+=x;
+                        }
+                    }
+                    var ordered=num.OrderByDescending(x=>x.Value).ToArray();
+                    foreach(var pair in ordered.Take(8)) parts.Add(Line("t_"+pair.Key,
+                        ((string)NativeData.Tables(t).Find("buildings",pair.Key)?["name"]??pair.Key)+" (share of the mean)","building",pair.Value/den));
+                    if(ordered.Length>8)parts.Add(Line("t_rest","Other building types","building",ordered.Skip(8).Sum(x=>x.Value/den)));
+                    lines=Ledger(wage,parts,PeopleResidual("since",den>0?"Changed since the labour stage (closures, mothballs)":"Unchanged: no one of this profession employed"));
+                    extra.Add(Info("employed","Employed in private buildings (thousands of workers)","worker",den,PeopleOptions("qty")));
+                    extra.Add(Info("plot","Subsistence farming yields a worker (the outside option)","plot",Get(L,"plotWage",s,plot),PeopleOptions("money")));
+                    links=new JArray("jobless:"+sid,"plots:"+sid,"needs:"+suffix);
+                    hint="Each building sets its own wage from its margin, its reserve and its workers' wealth; this is their mean, weighted by staff.";
+                }
+                else
+                {
+                    double start=Get(L,"wageMonth",g),d=Get(L,"openProd",g),workers=wp?NativeLabour.Workers(world,s,p):0;
+                    double target=d>0 && workers>0?Math.Min(2*wage,Math.Max(.5*wage,wage*(1+.5*(d-workers)/Math.Min(d,workers)))):workers>0?.5*wage:d>0?2*wage:wage;
+                    parts.Add(Line("month_start","Wage at the start of the month","calendar",start));
+                    lines=Ledger(wage,parts,PeopleResidual("this_month","Moved this month (vacancies vs job seekers, drift, floors)","trend"));
+                    extra.Add(Info("openings","Vacancies this week (thousands of workers)","hard-hat",d));
+                    extra.Add(Info("seekers","Workers of this profession (thousands of workers)","worker",workers));
+                    extra.Add(Info("target","Where the market pulls it (target wage)","trend",wp?new JValue(target):null,PeopleOptions("money")));
+                    extra.Add(Info("rise","Rises close 25% of the gap a week; falls at once","info",null,new JObject{["word"]=true}));
+                    double va=Get(L,"va12",s);
+                    extra.Add(Info("share12","Wages ÷ value added, 12 months (no raise at 90% or more)","coin",
+                        (int?)L["months"]>=1 && va>0?new JValue(Get(L,"wb12",s)/va):null,PeopleOptions("pct")));
+                    double share=.75+((int)Get(w["nations"],"combination",n) switch{0=>-.05,2=>.05,_=>0})+(Get(w["nations"],"hours",n)==2?.03:0);
+                    extra.Add(Info("share_target","Share the month-end drift steers to (laws)","scales",share,PeopleOptions("pct")));
+                    extra.Add(Info("sticky","Sticky floor: 99% of the month-start wage","lock",.99*start,PeopleOptions("money")));
+                    extra.Add(Info("plot_floor","Floor: what a Peasant plot yields","grain",co>=0 && p!=sv && Heads(s*np+co)>0?plot:0,PeopleOptions("money")));
+                    links=new JArray("realwage:"+suffix,"jobless:"+sid,"needs:"+suffix);
+                    hint=wp?"A wage reason is recorded on a 5% move.":"Not a wage profession: income comes from subsistence farming or ownership.";
+                }
+                extra.Add(Info("relief","Welfare tops income up to (not a wage floor)","life-ring",relief,PeopleOptions("money")));
+                extra.Add(Info("law_floor","Floor: minimum wage or union rate (laws)","scales",floor,PeopleOptions("money")));
+                entry=PeopleEntry("Going wage: "+who,"coin","money",wage,true,lines,hint,links,extra);
+                return;
+            }
+
+            var tables=NativeData.Tables(t);
+            var prices=HouseholdBudget.PricesFor(tables);
+            var householdGroups=new HouseholdGroups(tables,prices);
+            double heads=Heads(g),work=NativeLabour.Workers(world,s,p);
+            bool wealth=H["wl"]!=null;
+            int wl=(int)Get(H,"wl",g);
+            string[] words={"Subsistence","Basic","Comfortable","Prosperous"};
+            if(wealth)
+            {
+                double plots=p==co?work-Get(L,"coOwnS",s):Get(H,"onPlot",g);
+                double expected=householdGroups.ExpectedWl(p,PeopleLit(s,g),work>0?plots/work:0)+NativeHouseholds.PeopleTax(world,n,householdGroups.Strata[p]);
+                parts.Add(Info("basket","Wealth level used for purchases","basket",wl,PeopleOptions("qty")));
+                parts.Add(Info("expected","Expected level from class, literacy, subsistence work and taxes","level",expected,PeopleOptions("qty")));
+                parts.Add(Info("rho","Level ÷ employers' target (2/3 of expected): raise at 0.9 or less, cut at 1.2 or more","scales",At(H["rho"],g),PeopleOptions("ratio")));
+            }
+            parts.Add(Info("income","Income a head this week","coin",heads>0?Get(H,"incomeLast",g)/heads:0,PeopleOptions("money")));
+            parts.Add(Info("spend","Planned spending a head this week","basket",heads>0?Get(H,"spendPlan",g)/heads:0,PeopleOptions("money")));
+            if(heads>0)
+            {
+                double supply=sv>=0?NativeLabour.Workers(world,s,sv):0;
+                double eSv=supply>0?Math.Min(1,Get(H,"employed",s*np+sv)/supply):0;
+                var q=householdGroups.GroupQ(p,(int)Get(H,"tier",s),heads,work,eSv,(bool?)P?["on"]==true?Get(P,"city",g):(double?)null);
+                var c=NativeHouseholds.PeoplePrices(world,tables,prices,s).Costs(q,heads);
+                if(c.Curve!=null && wealth)
+                {
+                    parts.Add(Info("package","Full weekly needs per person at expected prices","basket",c.Curve[wl]/heads,PeopleOptions("money")));
+                    parts.Add(Info("marketShare","Share bought on the market","basket",q.Market,PeopleOptions("pct")));
+                    if(wl<99)parts.Add(Info("next","Weekly cost per person at wealth "+(wl+1),"basket",c.Curve[wl+1]/heads,PeopleOptions("money")));
+                }
+                else for(int i=0;i<4;i++)parts.Add(Info("c"+i,words[i]+" Pop Needs a head (this week's prices)","basket",c[i]/heads,PeopleOptions("money")));
+            }
+            parts.Add(Info("food","Food fulfilled at home and through purchases","grain",Get(H,"foodFill",g),PeopleOptions("pct")));
+            var related=new JArray("wage:"+suffix,"realwage:"+suffix,"fed:"+sid,"mix:"+sid);
+            if(wealth)
+            {
+                double sol=PeopleSol(g);
+                if(sol!=wl)parts.Add(Info("health","Health System effect on living standard","level",sol-wl,PeopleOptions("qty")));
+                int reached=lp["BASKET_WL"].Values<int>().Count(x=>x<=wl);
+                string at=prices.Packages!=null?"weekly needs follow the wealth level":reached>=4?"Prosperous":
+                    reached>=1?words[reached-1]+" Pop Needs reached":"below the Subsistence Pop Needs";
+                entry=PeopleEntry("Standard of Living: "+who,"level","qty",sol,false,parts,
+                    $"Level {JsRound(sol)} of 99 (spending level {wl}): {at}. It climbs or falls a few levels a week as income covers the next level of Pop Needs or not.",related);
+            }
+            else
+            {
+                double lam=Get(H,"level",g);
+                string word=lam>=4?"Prosperous and above":lam>=1?words[Math.Min(3,(int)lam)]+" reached":"Below Subsistence";
+                entry=PeopleEntry("Living level: "+who,"basket","ratio",lam,false,parts,
+                    word+". Level k + share of the way to the next level of Pop Needs (0 = nothing, 1 Subsistence, 2 Basic, 3 Comfortable, 4 Prosperous).",related);
+            }
+        }
+    }
+
+    public static partial class NativeHouseholds
+    {
+        internal static double PeopleTax(NativeWorld w,int n,string stratum)
+        {
+            int i=Pressure(w,n,(int)w.State["dims"]["nGoods"]);
+            var amounts=stratum=="upper"?new[]{-3,-1.5,0,3.5,7}:stratum=="middle"?new[]{-2,-1d,0,2.5,5}:new[]{-1,-.5,0,1.5,3};
+            return i>=0 && i<5?amounts[i]:0;
+        }
+
+        internal static HouseholdPlan PeoplePrices(NativeWorld w,GameTables tables,HouseholdPrices needs,int s)
+        {
+            var m=w.State["markets"];var services=w.State["services"];
+            var q=needs.StatePrices(s,Makeable(w,tables,needs),Values(w,w.State["households"]["mix"]),
+                Values(w,m["pe"]??m["price"]),Values(w,services["pe"]??services["price"]),
+                Values(w,m["base"]),Values(w,services["base"]),Values(w,w.State["labour"]["wage"]));
+            var legacy=needs.Packages!=null?null:needs.List.Select(x=>Legacy[x.Id]?.ToObject<double[][]>()??Array.Empty<double[]>()).ToArray();
+            return new HouseholdPlan(q.Pn,q.Psv,needs.Hps,Package.ToObject<double[]>(),needs.Packages,needs.Fine,legacy);
+        }
+    }
+}

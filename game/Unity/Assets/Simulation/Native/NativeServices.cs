@@ -97,6 +97,7 @@ namespace Ledger.Simulation
                     double floor = Read(w,sv["floor"],cell,Running(names[k]) ? .7 : .25)*basis;
                     book.ClearUniform(basis,new PriceCurve(PriceCurve.ServiceCover,4,true),
                         NativeClearing.Policy(w,reasons,scratch,book),current:w.Column<double>(sv["price"])[cell],cap:cap>0 ? cap : double.PositiveInfinity,floor:floor);
+                    NativeOrderTally.Observe(w,scratch,book);
                     NativeClearing.SettleBook(w,reasons,scratch,book,book.Price);
                     Record(w,reasons,book,cell,names[k],book.Price);
                 }

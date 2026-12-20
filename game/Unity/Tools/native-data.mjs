@@ -1,3 +1,12 @@
+import { lawEffects, effectCount } from '../../ui/kit/laweffects.js';
+import { LAW_COLUMNS } from '../../ui/screens/laws.js';
+import { legitimacyLevel } from '../../core/politics/elections.js';
+import { TARIFF_LEVELS, LEVEL_FRACTION } from '../../core/trade/tariffs.js';
+import { FISCAL, LINE_IDS } from '../../core/fiscal/consts.js';
+import { DEP } from '../../core/labour/params.js';
+import { BOND } from '../../core/finance/bonds.js';
+import { WORKPLACE } from '../../core/politics/workplace.js';
+import { reliefRate } from '../../core/fiscal/socialSecurity.js';
 import { stapleBuilding } from '../../core/production.js';
 import { stapleGood } from '../../core/labour/params.js';
 import { slotsOf } from '../../core/pop/professions.js';
@@ -26,6 +35,17 @@ function unlocks(tables) {
 // Build-time constants only. The player never evaluates scripts.
 export function nativeParameters(tables) {
   return {
+    lawDisplay: {
+      columns: LAW_COLUMNS, levels: [0,25,50,75,90].map(legitimacyLevel),
+      tariffs: TARIFF_LEVELS.map(x=>x*LEVEL_FRACTION[1]), caps: FISCAL.CAP, lines: LINE_IDS,
+      premium: [0,0,BOND.GOLD,BOND.PAPER], minimum: WORKPLACE.MIN_WAGE,
+      welfare: [0,1,2,3].map(k=>reliefRate(k,1)), redemption: DEP.REDEEM, term: DEP.REDEEM_WEEKS,
+      dues: ['serfdom','tenant_farmers','commercialized_agriculture','homesteading'].map(id=>DEP.DUES[id]??0),
+      effects: (tables.laws?.rows??[]).map(row=>{
+        const effects=lawEffects(row);
+        return {effects,effectCount:effectCount(effects)};
+      }),
+    },
     stapleGood: stapleGood(tables, labourParams(tables)),
     stapleBuildings: tables.goods.rows.map((_, g) => stapleBuilding(tables, g)),
     popSlots: slotsOf(tables),

@@ -1,5 +1,4 @@
 import { answerDetail } from '../worker/detail.js';
-import { check } from '../core/fiscal/statebuild.js';
 
 // Rolling observations are scoped to the loaded campaign and never enter saves.
 const history = new WeakMap();
@@ -21,19 +20,12 @@ export function transport(sim, n, route) {
   const state = s => t.states.rows[s].name ?? t.states.rows[s].id;
   if (route === 'freight') {
     const {states,legs,freeFreight,eventsOff} = detail('overlay','bottlenecks');
-    const ctx = {tables:t,world:{...w,fiscal:{...w.fiscal}}};
-    const quote = args => ({args,reason:w.fiscal ? check(ctx,n,args) : 'no_fiscal'});
-    const needs = states.flatMap(x => x.needs ?? []).filter(x=>x.mine).sort((a,b)=>b.goods-a.goods);
-    for (const x of needs) {
-      x.orders = (x.levels > 1 ? [x.levels,1] : x.levels > 0 ? [1] : [])
-        .map(size => quote({state:x.state,type:x.build,size}));
-    }
-    const detours = (legs ?? []).filter(l=>own(l.from)||own(l.to)).sort((a,b)=>b.used-a.used).map(l=>{
-      const s = own(l.from) ? l.from : l.to;
-      return {from:state(l.from),to:state(l.to),modes:l.modes.join(', '),used:l.used,
-        order:quote({state:t.states.rows[s].id,type:'railway',size:1,leg:l.i})};
-    });
-    const other=states.reduce((sum,x,s)=>sum+(own(s)?0:x.v??0),0);
+    const all = states.flatMap(x => x.needs ?? []);
+    const needs = all.filter(x=>x.mine).sort((a,b)=>b.goods-a.goods || a.state.localeCompare(b.state));
+    const detours = (legs ?? []).filter(l=>own(l.from)||own(l.to)).sort((a,b)=>b.used-a.used).slice(0,10)
+      .map(l=>({from:state(l.from),to:state(l.to),modes:l.modes.join(', '),used:l.used,
+        fromId:t.states.rows[l.from].id,toId:t.states.rows[l.to].id}));
+    const other=all.reduce((sum,x)=>sum+(x.mine?0:x.goods),0);
     return {needs,detours,freeFreight,eventsOff,other};
   }
   const {regions} = detail('overseas');
@@ -58,8 +50,9 @@ export function transport(sim, n, route) {
     // other nations. Mark the player's endpoints separately for filtering.
     if (region && s>=0) region.routes.push({state:state(s),stateId:t.states.rows[s].id,
       mine:own(s),good:t.goods.rows[r.good].name,goodId:t.goods.rows[r.good].id,
-      trader:t.nations.rows[r.nation]?.name,
+      key:r.key,nation:r.nation,trader:t.nations.rows[r.nation]?.name,
       outgoing,blocked:!!r.blocked,flow:r.flow ?? 0});
   }
+  for (const region of regions) region.routes.sort((a,b)=>b.flow-a.flow || String(a.key).localeCompare(String(b.key)));
   return {regions,migration};
 }

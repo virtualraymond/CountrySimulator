@@ -1,3 +1,4 @@
+import {nativeParameters,orderedValue} from '../Tools/native-data.mjs';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -11,6 +12,7 @@ import {makeEnvelope} from '../../saves/envelope.js';
 const dll = process.argv[2] ?? fileURLToPath(new URL('./bin/Release/net8.0/TransactionChecks.dll', import.meta.url));
 for (const source of MAPS.filter(x => ['test5','aurelith'].includes(x.id))) {
   const {tables} = await loadTables([source.tables, source.map].map(path => new URL('../../' + path, import.meta.url)));
+  for(const spell of [1,0]){
   const sim = createSim({tables,seed:'services'});
   const {world:w} = sim;
   w.week = 3;
@@ -22,11 +24,18 @@ for (const source of MAPS.filter(x => ['test5','aurelith'].includes(x.id))) {
   w.fiscal.uRing[0]=.1;
   w.fiscal.uOverride.fill(0);
   w.fiscal.auto[0]=source.id === 'test5' ? 0 : 1;
-  w.nations.spell[0]=1;
+  w.nations.spell[0]=spell;
+  if(!spell){
+    w.fiscal.auto[0]=1;
+    w.fiscal.level[8]=1;
+    const s=w.states.nation.findIndex(x=>x===0);
+    w.fiscal.uOverride[s]=.5;
+    w.households.labour[s]=10000;
+  }
   w.flows.taxWeek[0]=20;
   w.sites.push({state:0,owner:0,ownerType:4,purpose:'works',cost:100,weeks:5,cash:1,crewWeeks:5,workDone:0});
   const result=spawnSync('dotnet',[dll,'services'],{encoding:'utf8',maxBuffer:256*1024*1024,
-    input:JSON.stringify(tables)+'\n'+JSON.stringify(makeEnvelope(sim))+'\n'});
+    input:[tables,makeEnvelope(sim),nativeParameters(tables)].map(x=>JSON.stringify(x,orderedValue)).join('\n')+'\n'});
   if(result.status!==0)throw Error(result.stderr || String(result.error));
   const [save,got]=result.stdout.trim().split(/\r?\n/).map(s=>JSON.parse(s));
   const reasons=[];
@@ -38,5 +47,7 @@ for (const source of MAPS.filter(x => ['test5','aurelith'].includes(x.id))) {
   const expected=JSON.parse(JSON.stringify(makeEnvelope(sim)));
   for(const key of Object.keys(expected.state)) assert.deepEqual(save.state[key],expected.state[key],key);
   assert.deepEqual(got,reasons);
-  console.log(source.id,'public services, works and default funding passed');
+  if(!spell)assert.ok(w.sites.length>1);
+  console.log(source.id,spell?'default funding':'site creation and bonds','passed');
+  }
 }

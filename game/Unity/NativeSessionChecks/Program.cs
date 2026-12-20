@@ -9,7 +9,7 @@ using Ledger.Player;
 
 string root=args[0],content=args[1],map=args[2];
 string FileAt(string name)=>Path.Combine(root,name+".json");
-SaveEnvelope Read(string name)=>new SaveEnvelope(File.ReadAllText(FileAt(name)));
+SaveEnvelope ReadEnvelope(string name)=>new SaveEnvelope(File.ReadAllText(FileAt(name)));
 void Output(string name,SaveEnvelope save)=>File.WriteAllText(FileAt("actual-"+name),save.Serialize());
 void Require(bool ok,string message){if(!ok)throw new InvalidDataException(message);}
 var schedule=JObject.Parse(File.ReadAllText(FileAt("commands")));
@@ -32,7 +32,7 @@ void CheckRing(int week){
 #if SLOTS_ONLY
 Require(args[3]=="slots","Incorrect binary");
 var data=NativeData.Load(content,map);
-var world=new NativeWorld(Read("before-interim"),data);
+var world=new NativeWorld(ReadEnvelope("before-interim"),data);
 double sequence=CommandInbox.NextSequence(world.Inbox);
 void Enqueue(int day)=>world.Inbox.Add(CommandInbox.Label((JObject)schedule[day.ToString()],sequence++,true));
 Enqueue(0);
@@ -45,14 +45,14 @@ for(int day=1;day<=6;day++){
     sequence=CommandInbox.NextSequence(world.Inbox);
 }
 for(int week=1;week<=14;week++){
-    if(SaveSlots.AutosaveDue(week))slots.Autosave(Read("expected-week-"+week),map);
+    if(SaveSlots.AutosaveDue(week))slots.Autosave(ReadEnvelope("expected-week-"+week),map);
     CheckRing(week);
 }
 Output("week-13",slots.Load("auto-1",null));
 if(map=="test5"){
     var manual=slots.Export("manual-20");
     for(int i=2;i<=6;i++){
-        var m=slots.Autosave(Read("expected-week-13"),map);
+        var m=slots.Autosave(ReadEnvelope("expected-week-13"),map);
         Require(m.Slot=="auto-"+((i-1)%5+1),"oldest autosave replacement");
     }
     Require(slots.List().Count(x=>x.Automatic)==5,"five-slot ring");
@@ -64,7 +64,7 @@ var catalog=JArray.Parse(File.ReadAllText(Path.Combine(content,"catalog.json")))
 var setup=new CampaignSetup(content,catalog.OfType<JObject>().Single(e=>(string)e["id"]==map));
 
 CampaignSession Open(SaveEnvelope save)=>new CampaignSession(content,root,slots,setup,save,false);
-var session=Open(Read("start"));
+var session=Open(ReadEnvelope("start"));
 void Issue(int day){
     var cmd=(JObject)schedule[day.ToString()];
     var before=cmd.ToString();
