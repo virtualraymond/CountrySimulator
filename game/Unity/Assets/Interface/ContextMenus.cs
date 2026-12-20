@@ -256,6 +256,39 @@ namespace Ledger.Player
             scroll.Q<Button>()?.Focus();
         }
 
+        // Isolated layout check only. Send an actual secondary press to the
+        // price cell, then verify the resulting enabled and locked controls.
+        async Task CaptureMarketContext()
+        {
+            for(int i=0;i<6;i++)await Task.Yield();
+            var line=page.Query<VisualElement>().ToList().First(el=>
+                ContextTargets.TryGetValue(el,out var hit) &&
+                (string)hit["args"]?["good"]=="grain" && el.worldBound.width>0 && el.worldBound.height>0);
+            var price=line.Query<VisualElement>().ToList().FirstOrDefault(el=>HintId(el)?.StartsWith("price:")==true);
+            var point=(price??line).worldBound.center;
+            var target=line.panel.Pick(point);
+            if(target==null || (target!=line && !line.Contains(target)))
+                throw new InvalidOperationException("Grain row obscured at "+point);
+            var right=new Event {type=EventType.MouseDown,button=1,mousePosition=point};
+            using(var press=PointerDownEvent.GetPooled(right))
+            {
+                press.target=target;
+                target.SendEvent(press);
+            }
+            var box=page.Q("context-menu");
+            for(int i=0;i<600 && box?.Q<Button>()==null;i++)await Task.Yield();
+            if(box?.Q<Button>()==null)throw new InvalidOperationException("Grain context menu did not open");
+            for(int i=0;i<6;i++)await Task.Yield();
+            var labels=box.Query<Label>().ToList();
+            foreach(string name in new[]{"Information","Imports","Exports","Produced in","Consumed in","Close the panel"})
+                if(!labels.Any(l=>l.text.StartsWith(name)))throw new InvalidOperationException("Missing menu item "+name);
+            if(!labels.Any(l=>l.text=="not dutiable" && !l.enabledInHierarchy))
+                throw new InvalidOperationException("Missing disabled grain duty");
+            if(box.worldBound.xMin<0 || box.worldBound.yMin<0 || box.worldBound.xMax>page.worldBound.xMax+1 || box.worldBound.yMax>page.worldBound.yMax+1)
+                throw new InvalidOperationException("Off-screen grain context menu: "+box.worldBound);
+            Debug.Log("Grain context links, tariff controls, duty lock and bounds checked");
+        }
+
         void OpenContextTarget(JToken link)
         {
             var args=link[1];
@@ -283,4 +316,3 @@ namespace Ledger.Player
         }
     }
 }
-
