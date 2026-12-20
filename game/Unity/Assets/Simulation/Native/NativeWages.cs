@@ -139,20 +139,6 @@ namespace Ledger.Simulation
             }
         }
 
-        static JObject Factor(string name, double value) => new JObject { ["factor"] = name, ["value"] = value };
-        static JObject Note(NativeWorld w, string kind, string type, JToken id, string act, double amount, params JObject[] factors)
-        {
-            var note = new JObject
-            {
-                ["week"] = w.State["week"], ["kind"] = kind, ["actor"] = new JObject { ["type"] = type, ["id"] = id },
-                ["act"] = act
-            };
-            if (kind == "wage" || act == "dismiss") note["target"] = new JObject { ["type"] = "profession", ["id"] = "servants" };
-            note["amount"] = amount;
-            note["because"] = new JArray(factors);
-            return note;
-        }
-
         public static void Update(NativeWorld w, JArray reasons, JObject scratch)
         {
             var l = w.State["labour"];
@@ -213,8 +199,9 @@ namespace Ledger.Simulation
                 wage[g] = value = Math.Max(value, .99 * month[g]);
                 if (noted[g] > 0 ? Math.Abs(value / noted[g] - 1) >= .05 : value > 0)
                 {
-                    reasons.Add(Note(w, "wage", "state", w.Data["states"]["rows"][s]["id"],
-                        value >= noted[g] ? "rise" : "fall", value, Factor("openings", need), Factor("jobseekers", workers)));
+                    new ReportEvent { Kind="wage", Actor=((JValue)w.Data["states"]["rows"][s]["id"]).Value,
+                        Act=value>=noted[g]?"rise":"fall", Target="profession", Item="servants", Amount=value,
+                        A=need, B=workers }.Emit(reasons,Scalar.Integer(w.State["week"]));
                     noted[g] = value;
                 }
             }
@@ -237,6 +224,7 @@ namespace Ledger.Simulation
         {
             var state = w.State;
             var l = state["labour"];
+            int week=Scalar.Integer(state["week"]);
             var va = w.Column<double>(l["vaMonth"]);
             var wb = w.Column<double>(l["wbMonth"]);
             foreach (JObject b in state["buildings"])
@@ -258,12 +246,13 @@ namespace Ledger.Simulation
                 double excess=BuildingMetrics.Read(b,BuildingMetrics.Field.Excess)??0;
                 double quit=BuildingMetrics.Read(b,BuildingMetrics.Field.Quit)??0;
                 if(excess>1e-9)
-                    reasons.Add(Note(w,"fire","building",b["id"],"excess",excess,Factor("employed",employed)));
+                    new ReportEvent { Kind="fire",Actor=((JValue)b["id"]).Value,Act="excess",Amount=excess,A=employed }.Emit(reasons,week);
                 if(quit>1e-9)
-                    reasons.Add(Note(w,"fire","building",b["id"],"quit",quit,Factor("employed",employed)));
-                if (BuildingMetrics.Read(b,BuildingMetrics.Field.Poached) > 1e-9)
-                    reasons.Add(Note(w, "poach", "building", b["id"], "poach", (BuildingMetrics.Read(b,BuildingMetrics.Field.Poached)??0),
-                        Factor("wage", Scalar.Real(b["wage"])), Factor("from_wage", (BuildingMetrics.Read(b,BuildingMetrics.Field.From)??0))));
+                    new ReportEvent { Kind="fire",Actor=((JValue)b["id"]).Value,Act="quit",Amount=quit,A=employed }.Emit(reasons,week);
+                double poached=BuildingMetrics.Read(b,BuildingMetrics.Field.Poached)??0;
+                if(poached>1e-9)
+                    new ReportEvent { Kind="poach",Actor=((JValue)b["id"]).Value,Act="poach",Amount=poached,
+                        A=Scalar.Real(b["wage"]),B=BuildingMetrics.Read(b,BuildingMetrics.Field.From)??0 }.Emit(reasons,week);
                 for(int slot=0;slot<5;slot++)BuildingMetrics.Put(b,(BuildingMetrics.Field)slot,0);
             }
             if (!monthEnd) return;
@@ -277,10 +266,10 @@ namespace Ledger.Simulation
                 var wage = w.Column<double>(l["plotWage"]);
                 for (int s = 0; s < va.Length; s++)
                 {
-                    if (enter[s] > 1e-9) reasons.Add(Note(w, "plots", "state", states[s]["id"], "absorb", enter[s],
-                        Factor("jobless", jobless[s]), Factor("plot_wage", wage[s]), Factor("quit", quit[s])));
-                    if (leave[s] > 1e-9) reasons.Add(Note(w, "plots", "state", states[s]["id"], "leave", leave[s],
-                        Factor("jobless", jobless[s]), Factor("plot_wage", wage[s])));
+                    if (enter[s] > 1e-9) new ReportEvent { Kind="plots",Actor=((JValue)states[s]["id"]).Value,
+                        Act="absorb",Amount=enter[s],A=jobless[s],B=wage[s],C=quit[s] }.Emit(reasons,week);
+                    if (leave[s] > 1e-9) new ReportEvent { Kind="plots",Actor=((JValue)states[s]["id"]).Value,
+                        Act="leave",Amount=leave[s],A=jobless[s],B=wage[s] }.Emit(reasons,week);
                     enter[s] = leave[s] = quit[s] = 0;
                 }
             }
@@ -300,7 +289,8 @@ namespace Ledger.Simulation
                 double last = previous[s], now = hired[s * ids.Length + sv];
                 if (last > 0 && now <= .9 * last)
                 {
-                    reasons.Add(Note(w, "fire", "state", states[s]["id"], "dismiss", last - now, Factor("hired_last_month", last)));
+                    new ReportEvent { Kind="fire",Actor=((JValue)states[s]["id"]).Value,Act="dismiss",
+                        Target="profession",Item="servants",Amount=last-now,A=last }.Emit(reasons,week);
                     if (now <= .75 * last && last - now >= .05) alerts.Add(new JObject
                         { ["week"] = state["week"], ["kind"] = "servants-dismissed", ["state"] = states[s]["id"], ["amount"] = last - now });
                 }

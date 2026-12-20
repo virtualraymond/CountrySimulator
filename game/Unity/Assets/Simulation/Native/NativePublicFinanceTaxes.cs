@@ -17,7 +17,6 @@ namespace Ledger.Simulation
             readonly bool full;
             readonly JArray buildings;
             readonly NativeWorld.NumericColumn owners;
-            NativeLabour.WorkerSupply? workersByState;
             public Week(NativeWorld world, JArray log, JObject work)
             {
                 w=world; reasons=log; scratch=work;
@@ -48,13 +47,6 @@ namespace Ledger.Simulation
             int Nation(int s)=>(int)owners.At(s);
             static bool On(JToken token)=>token!=null && token.Type!=JTokenType.Null && Scalar.Flag(token);
 
-            double Free(int s)
-            {
-                if(!full || co<0) return 0;
-                workersByState??=new NativeLabour.WorkerSupply(w);
-                double workers=workersByState.Value.At(s,co);
-                return Math.Max(0,workers-V(labour,"coOwnS",s)-V(labour,"crewPeas",s));
-            }
             TaxCollection.Result TaxInputs()
             {
                 int ng=tables["goods"].Count;
@@ -82,18 +74,30 @@ namespace Ledger.Simulation
                 }
                 var people=new NativeWorld.NumericColumn(w,pop!=null?pop["n"]:h["heads"]);
                 var div=new NativeWorld.NumericColumn(w,fl["divG"]);
+                var tariffStateColumn=new NativeWorld.NumericColumn(w,f?["tariffState"]);
+                var collectCapColumn=new NativeWorld.NumericColumn(w,svc?["collectCap"]);
+                var capBonusColumn=new NativeWorld.NumericColumn(w,f?["capBonus"]);
+                var stateTaxMultColumn=new NativeWorld.NumericColumn(w,pol?["stateTaxMult"]);
+                var adultsColumn=new NativeWorld.NumericColumn(w,h?["adults"]);
+                var popColumn=new NativeWorld.NumericColumn(w,h?["pop"]);
+                var dutyBaseColumn=new NativeWorld.NumericColumn(w,fl?["dutyBase"]);
+                var wageBaseColumn=new NativeWorld.NumericColumn(w,fl?["wageBase"]);
+                var employedColumn=new NativeWorld.NumericColumn(w,h?["employed"]);
+                var coOwnSColumn=new NativeWorld.NumericColumn(w,labour?["coOwnS"]);
+                var crewPeasColumn=new NativeWorld.NumericColumn(w,labour?["crewPeas"]);
+                bool peasants=full && co>=0;
+                var workers=peasants?new NativeLabour.WorkerSupply(w):default;
                 var wf=D(f,"wf");
                 for(int s=0;s<ns;s++)
                 {
                     int n=Nation(s);
                     var owner=(uint)n<(uint)nn?nations[n]:null;
                     owner?.States.Add(s);
-                    wf[s]=V(labour,"wage",s*np+hands);
                     states[s]=new TaxCollection.State {
-                        Nation=owner,Border=V(f,"tariffState",s)!=0,Cap=V(svc,"collectCap",s),
-                        Bonus=V(f,"capBonus",s),Mult=V(pol,"stateTaxMult",s,1),
-                        Adults=V(h,"adults",s,V(h,"pop",s)),Wage=wf[s],DutyBase=V(fl,"dutyBase",s),
-                        WageBase=V(fl,"wageBase",s),Peasants=Free(s),Farmers=fm>=0?V(h,"employed",s*np+fm):0
+                        Nation=owner,Border=tariffStateColumn.At(s)!=0,Cap=collectCapColumn.At(s),
+                        Bonus=capBonusColumn.At(s),Mult=stateTaxMultColumn.At(s,1),
+                        Adults=adultsColumn.At(s,popColumn.At(s)),Wage=wf[s],DutyBase=dutyBaseColumn.At(s),
+                        WageBase=wageBaseColumn.At(s),Peasants=peasants?Math.Max(0,workers.At(s,co)-coOwnSColumn.At(s)-crewPeasColumn.At(s)):0,Farmers=fm>=0?employedColumn.At(s*np+fm):0
                     };
                     for(int g=s*np;g<(s+1)*np;g++)
                     {

@@ -16,7 +16,9 @@ namespace Ledger.Simulation
         {
             public void Run()
             {
-                for(int s=0;s<ns;s++) D(f,"wf")[s]=V(labour,"wage",s*np+hands);
+                var wf=D(f,"wf");
+                var wages=new NativeWorld.NumericColumn(w,labour["wage"]);
+                for(int s=0;s<ns;s++) wf[s]=wages.At(s*np+hands);
                 Transactions.AdvanceServices(w,7-(Scalar.OptionalInteger(state["institutionDays"])??0),true);
                 Taxes();
                 Budget();

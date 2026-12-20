@@ -381,16 +381,19 @@ namespace Ledger.Simulation
         {
             readonly Array values;
             readonly double[] doubles;
+            readonly int[] integers;
             readonly JArray literal;
             internal NumericColumn(NativeWorld world,JToken token)
             {
                 literal=token as JArray;
                 values=token is JObject ? world.Column(token) : null;
                 doubles=values as double[];
+                integers=values?.GetType()==typeof(int[])?(int[])values:null;
             }
             internal double At(int index,double fallback=0)
             {
                 if(doubles!=null)return index<doubles.Length?doubles[index]:fallback;
+                if(integers!=null)return index<integers.Length?integers[index]:fallback;
                 if(values!=null)return index<values.Length?NumberAt(values,index):fallback;
                 return literal!=null && index<literal.Count ? (double?)literal[index]??fallback : fallback;
             }

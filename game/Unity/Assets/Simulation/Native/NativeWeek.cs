@@ -307,7 +307,7 @@ namespace Ledger.Simulation
             bool posting=Kind=="migrate" || Kind=="finance" || (Kind=="produce" && Block=="reserve_share");
             if (week.HasValue && !posting) result["week"]=week.Value;
             result["kind"]=Kind;
-            result["actor"]=new JObject { ["type"]=(Kind=="ration" || Kind=="price" || Kind=="migrate") ? "state" : Kind=="trade" ? "trader" : Kind=="needs" ? "group" : Kind=="finance" && Act=="cover" ? "owners" : "building", ["id"]=new JValue(Actor) };
+            result["actor"]=new JObject { ["type"]=(Kind=="ration" || Kind=="price" || Kind=="migrate" || Kind=="plots" || (Kind=="wage" && Target=="profession") || (Kind=="fire" && Act=="dismiss")) ? "state" : Kind=="trade" ? "trader" : Kind=="needs" ? "group" : Kind=="finance" && Act=="cover" ? "owners" : "building", ["id"]=new JValue(Actor) };
             if(!Freight || Target==null)result["act"]=Act;
             if (Target!=null && (Kind!="produce" || posting)) result["target"]=new JObject { ["type"]=Target, ["id"]=new JValue(Item) };
             if (Kind=="trade" && Target!=null) result["where"]=new JObject { ["from"]=From, ["to"]=To };
@@ -358,6 +358,24 @@ namespace Ledger.Simulation
                 factors.Add(Factor("jobseekers",B));
                 if(Act=="fail")factors.Add(Factor("hire_rate",C));
             }
+            else if(Kind=="plots")
+            {
+                factors.Add(Factor("jobless",A));
+                factors.Add(Factor("plot_wage",B));
+                if(Act=="absorb")factors.Add(Factor("quit",C));
+            }
+            else if(Kind=="poach")
+            {
+                factors.Add(Factor("wage",A));
+                factors.Add(Factor("from_wage",B));
+            }
+            else if(Kind=="wage" && Target=="profession")
+            {
+                factors.Add(Factor("openings",A));
+                factors.Add(Factor("jobseekers",B));
+            }
+            else if(Kind=="fire" && Act=="dismiss")factors.Add(Factor("hired_last_month",A));
+            else if(Kind=="fire" && (Act=="excess" || Act=="quit"))factors.Add(Factor("employed",A));
             else if(Kind=="fire" && Act=="mothball")
             {
                 factors.Add(Factor("need",A));
