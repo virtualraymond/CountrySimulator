@@ -19,7 +19,6 @@ namespace Ledger.Simulation
         Dictionary<long,Array> spareColumns;
         Func<JObject,JObject> copyState;
         partial void BeginBuffers(NativeWorld world);
-        partial void PrepareCopy();
         partial void RetireBuffers(NativeWorld previous);
         partial void FinishBuffers(NativeWorld world);
         partial void ReleaseBuffers();
@@ -105,7 +104,6 @@ namespace Ledger.Simulation
 
         void Begin()
         {
-            if(reuseColumns && copyState==null)PrepareCopy();
             var copy=copyState;
             copyState=null;
             working = Published.Fork(spareColumns,copy);

@@ -69,11 +69,6 @@ namespace Ledger.Simulation
             world.Reports=reports??=new ReportEvent.Buffer();
             spareBudget=null;
         }
-        partial void PrepareCopy()
-        {
-            if(Published.LiveAccounts)copyState=source=>CopyState(source,null,null);
-        }
-
         partial void RetireBuffers(NativeWorld previous)
         {
             spareBudget=previous.BudgetBuffers;
@@ -83,22 +78,20 @@ namespace Ledger.Simulation
             spare.Replace(new JArray());
             var politics=previous.State["politics"] as JObject;
             politics?.Replace(new JObject());
-            copyState=source=>CopyState(source,spare,politics);
-        }
-
-        static JObject CopyState(JObject source,JArray spare,JObject politics)
-        {
-            var copy=new JObject();
-            foreach(var field in source.Properties())
+            copyState=source=>
             {
-                var value=field.Value;
-                if(field.Name=="buildings" && value is JArray buildings)
-                    copy.Add(field.Name,Refresh(buildings,spare??new JArray()));
-                else if(field.Name=="politics" && politics!=null && value is JObject && UpdateValue(value,politics))
-                    copy.Add(field.Name,politics);
-                else copy.Add(field.Name,value.DeepClone());
-            }
-            return copy;
+                var copy=new JObject();
+                foreach(var field in source.Properties())
+                {
+                    var value=field.Value;
+                    if(field.Name=="buildings" && value is JArray buildings)
+                        copy.Add(field.Name,Refresh(buildings,spare));
+                    else if(field.Name=="politics" && politics!=null && value is JObject && UpdateValue(value,politics))
+                        copy.Add(field.Name,politics);
+                    else copy.Add(field.Name,value.DeepClone());
+                }
+                return copy;
+            };
         }
 
         // Only the retired campaign is writable here. No container from the
@@ -144,23 +137,21 @@ namespace Ledger.Simulation
         static JArray Refresh(JArray buildings,JArray spare)
         {
             if(spare.Parent!=null)throw new InvalidOperationException("retired rows still attached");
-            int count=buildings.Count;
-            int common=Math.Min(count,spare.Count);
-            var changed=new JToken[count];
+            int count=Math.Min(buildings.Count,spare.Count);
+            var replace=new bool[count];
             int workers=Math.Max(1,Math.Min(6,Environment.ProcessorCount/2));
             System.Threading.Tasks.Parallel.For(0,workers,block=>
             {
                 int end=count*(block+1)/workers;
                 for(int i=count*block/workers;i<end;i++)
                 {
-                    var source=buildings[i];
-                    if(i>=common || !UpdateValue(source,spare[i]))changed[i]=source.DeepClone();
+                    var row=spare[i];
+                    replace[i]=!UpdateValue(buildings[i],row);
                 }
             });
-            // Attaching rows modifies sibling links and must stay ordered.
             while(spare.Count>count)spare.RemoveAt(spare.Count-1);
-            for(int i=0;i<common;i++)if(changed[i]!=null)spare[i]=changed[i];
-            for(int i=common;i<count;i++)spare.Add(changed[i]);
+            for(int i=0;i<count;i++)if(replace[i])spare[i]=buildings[i].DeepClone();
+            for(int i=count;i<buildings.Count;i++)spare.Add(buildings[i].DeepClone());
             return spare;
         }
         partial void FinishBuffers(NativeWorld world)
