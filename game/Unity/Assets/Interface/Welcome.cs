@@ -119,6 +119,16 @@ namespace Ledger.Player
         {
             sizeStep = Mathf.Clamp(PlayerPrefs.GetInt(SizePreference,10),8,16);
             ResizeWelcome();
+            var keys=page.panel.visualTree;
+            keys.RegisterCallback<KeyDownEvent>(CampaignKey,TrickleDown.TrickleDown);
+            keys.RegisterCallback<KeyDownEvent>(ReportKey);
+            void Release(KeyUpEvent e){if(e.keyCode==KeyCode.Space)spaceHeld=false;}
+            keys.RegisterCallback<KeyUpEvent>(Release,TrickleDown.TrickleDown);
+            page.RegisterCallback<DetachFromPanelEvent>(_=>{
+                keys.UnregisterCallback<KeyDownEvent>(CampaignKey,TrickleDown.TrickleDown);
+                keys.UnregisterCallback<KeyDownEvent>(ReportKey);
+                keys.UnregisterCallback<KeyUpEvent>(Release,TrickleDown.TrickleDown);
+            });
             page.RegisterCallback<GeometryChangedEvent>(_ => ResizeWelcome());
             page.RegisterCallback<KeyDownEvent>(e =>
             {

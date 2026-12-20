@@ -224,14 +224,7 @@ namespace Ledger.Player
                 BarRim(b,new Color32(117,96,61,255),15);
             }
             Art(help,"ui-ic-help",16,16);Art(step,"ui-ic-step",16,16);
-            BarAction(help,"Help",()=>{
-                var panel=Panel();
-                Text(panel,"Time and government",28,true);
-                Text(panel,"Choose I, II, III, IV or V for 1, 2, 5, 20 weeks per second or maximum speed.");
-                Text(panel,"Advance one day with the step button. Hold Shift while clicking it to finish the week.");
-                Text(panel,"Select a figure to open its ledger. Open a warning to review problems and available actions.");
-                Control(panel,"Back",Desk);
-            });
+            BarAction(help,"Keys and help (H)",CampaignHelp);
             step.tooltip="Advance one day. Shift-click to finish the week.";
             step.RegisterCallback<ClickEvent>(ev=>{if(!busy){Pause();Step(ev.shiftKey);}});
             foreach(int x in new[]{-11,139})
@@ -245,6 +238,119 @@ namespace Ledger.Player
                 jewel.pickingMode=core.pickingMode=PickingMode.Ignore;
             }
             StatusRefresh();
+        }
+
+        void CampaignHelp()
+        {
+            if(page.Q("campaign-help")!=null)return;
+            var shade=new VisualElement{name="campaign-help"};
+            shade.style.position=Position.Absolute;
+            shade.style.left=shade.style.right=shade.style.top=shade.style.bottom=0;
+            shade.style.backgroundColor=new Color(0,0,0,.58f);
+            shade.style.alignItems=Align.Center;
+            shade.style.justifyContent=Justify.Center;
+            page.Add(shade);
+            var box=new VisualElement();
+            shade.Add(box);
+            box.style.width=540;
+            box.style.backgroundImage=Lacquer(true);
+            WelcomeBorder(box,2,Brass);
+            var title=Band(box,54);
+            title.style.backgroundImage=Lacquer();
+            Ornament(title);
+            title.style.paddingLeft=title.style.paddingRight=12;
+            Art(title,"ui-ic-help",28,28);
+            var caption=Text(title,"Keys and help",22,true);
+            caption.style.flexGrow=1;
+            caption.style.unityTextAlign=TextAnchor.MiddleCenter;
+            caption.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
+            Seal(title,"ui-ic-close","Close",32,()=>shade.RemoveFromHierarchy());
+            void Key(string key,string description)
+            {
+                var row=Band(box,38);
+                row.style.paddingLeft=row.style.paddingRight=14;
+                Text(row,key,15,true).style.width=142;
+                var copy=Text(row,description,14);
+                copy.style.flexGrow=1;
+                copy.style.whiteSpace=WhiteSpace.Normal;
+            }
+            Key("Space","Pause or resume at the selected speed");
+            Key("I to V","1, 2, 5 or 20 weeks per second, or maximum");
+            Key("Step","Advance one day. Shift-click to finish the week.");
+            Key("[   ]","Previous or next state under your control");
+            Key("Enter","Activate the focused control");
+            Key("Ctrl + = / - / 0","Enlarge, reduce or reset the interface");
+            Key("H or ?","Show this help");
+            Key("Escape","Close a dialog, explanation or report");
+            var close=Control(box,"Close",()=>shade.RemoveFromHierarchy());
+            close.style.alignSelf=Align.FlexEnd;
+            close.style.marginRight=close.style.marginBottom=12;
+            Decorate(box);
+            close.Focus();
+        }
+
+        string keyboardState;
+        bool spaceHeld;
+        void CampaignKey(KeyDownEvent e)
+        {
+            if(session==null || actions?.parent!=page || e.ctrlKey || e.commandKey || e.altKey)return;
+            var target=e.target as VisualElement;
+            if(target is TextField || target?.GetFirstAncestorOfType<TextField>()!=null)return;
+            if(e.keyCode==KeyCode.Space)
+            {
+                e.StopImmediatePropagation();
+                if(spaceHeld)return;
+                spaceHeld=true;
+                if(speed==0)SetGear(barGear);
+                else { Pause(); Refresh(); }
+            }
+        }
+
+        void ReportKey(KeyDownEvent e)
+        {
+            if(session==null || busy || actions?.parent!=page || e.ctrlKey || e.commandKey || e.altKey)return;
+            var target=e.target as VisualElement;
+            if(target is TextField || target?.GetFirstAncestorOfType<TextField>()!=null)return;
+            var help=page.Q("campaign-help");
+            if(help!=null)
+            {
+                if(e.keyCode==KeyCode.Escape){help.RemoveFromHierarchy();e.StopPropagation();}
+                return;
+            }
+            if(page.Q("welcome-settings")!=null)return;
+            switch(e.keyCode)
+            {
+                case KeyCode.Escape:
+                    if(openPanel=="drawer")Previous();
+                    else if(openPanel!="desk")Desk();
+                    else return;
+                    break;
+                case KeyCode.H: case KeyCode.Question: CampaignHelp();break;
+                case KeyCode.Slash: if(!e.shiftKey)return;CampaignHelp();break;
+                case KeyCode.LeftBracket: case KeyCode.RightBracket:
+                    int step=e.keyCode==KeyCode.RightBracket?1:-1;
+                    string prior=keyboardState,selected=null;
+                    ReadReport("ui/state",view=>{
+                        if(selected!=null)NavigateStateFromKeyboard(view,selected);
+                    },list=>{
+                        var states=list["states"].Values<string>().ToList();
+                        if(states.Count==0)return null;
+                        int index=states.IndexOf(prior);
+                        selected=states[((index<0?0:index)+step+states.Count)%states.Count];
+                        return "ui/state|"+selected;
+                    });
+                    break;
+                default:return;
+            }
+            e.StopPropagation();
+        }
+
+        void NavigateStateFromKeyboard(JObject view,string id)
+        {
+            view["selection"]=id;
+            LessonEvent("select",new {type="state",id});
+            LessonEvent("open",new {screen="state"});
+            ShowInterface("state",view);
         }
 
         void SetGear(int i)

@@ -798,6 +798,7 @@ namespace Ledger.Player
                 int index=states.IndexOf(selection);
                 if(index<0) index=states.IndexOf(cap);
                 string sid=states[index];
+                keyboardState=sid;
                 bool foreign=view["foreign"]!=null;
                 if(foreign)country=Name("nations",(string)view["foreign"]);
                 var state=t["states"][sid];
