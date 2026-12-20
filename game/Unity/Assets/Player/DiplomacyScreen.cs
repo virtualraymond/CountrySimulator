@@ -113,7 +113,7 @@ namespace Ledger.Player
                 Tile("barred-gate",ag["wars"].Count().ToString(),"tariff wars",85);
                 var links=BarBox(summary,422,32);
                 var bloc=blocs?["me"]?["bloc"] as JObject;
-                Art(links,"ui-ic-crown",20,20);
+                Art(links,"ui-ic-crown",20,20).style.marginRight=4;
                 BarText(links,bloc==null?"No Power Bloc":bloc["members"].Count()+" in your bloc",12,dim).style.marginRight=8;
                 Act(links,bloc==null?"Form a Trade League":"View Trade League",League).SetEnabled(blocs!=null);
                 Act(links,"Trade",()=>Open("trade"));
@@ -165,24 +165,26 @@ namespace Ledger.Player
                         var c=countries[i];
                         string id=(string)c["id"];
                         bool twoLines=((string)c["name"]).Length>20;
-                        var row=BarBox(list,422,twoLines?41:31);
+                        var row=BarBox(list,422,0);
+                        row.style.minHeight=31;
                         row.style.marginTop=1;row.style.borderBottomWidth=1;
                         row.style.borderBottomColor=(Color)new Color32(117,100,67,130);
-                        var country=BarBox(row,218,twoLines?39:28);
+                        var country=BarBox(row,218,0);
+                        country.style.minHeight=28;
                         MarketSurface(country);
                         BarText(country,"›",15,BarGold).style.marginLeft=4;
                         var flag=Art(country,"fl-"+id,26,18);
                         if(flag.image==null)flag.image=Painting("ui-ic-flag",false);
                         flag.style.marginLeft=4;flag.style.marginRight=4;
                         var name=BarText(country,(string)c["name"],twoLines?12:13,Paper);
-                        name.style.whiteSpace=WhiteSpace.Normal;name.style.maxHeight=twoLines?36:25;
-                        name.style.width=169;name.style.overflow=Overflow.Hidden;name.style.textOverflow=TextOverflow.Ellipsis;
+                        name.style.whiteSpace=WhiteSpace.Normal;name.style.width=165;
+                        name.style.marginTop=name.style.marginBottom=2;
                         double r=(double)c["relations"];
                         var rel=BarBox(row,75,25);rel.style.justifyContent=Justify.Center;
                         BarText(rel,(r< -10?"▼ ":r>=30?"▲ ":"■ ")+Signed(r),13,Tint(r));
                         var count=BarBox(row,57,25);count.style.justifyContent=Justify.Center;
                         Art(count,"ui-ic-scroll",15,15);
-                        BarText(count,Pacts(c).ToString(),12,Paper);
+                        BarText(count,Pacts(c).ToString(),12,Paper).style.marginLeft=3;
                         var credit=BarBox(row,72,25);credit.style.justifyContent=Justify.Center;
                         int phase=(int)c["phaseOrder"];
                         string word=(string)c["phase"]??"—";
@@ -286,6 +288,7 @@ namespace Ledger.Player
                     var verdict=BarText(scoreBar,$"Trade offer   ·   {(score<0?"refuses":"accepts")}  {Part(answer["score"])}",14,
                         score<0?new Color32(104,33,26,255):new Color32(33,67,33,255));
                     verdict.style.marginLeft=8;
+                    verdict.style.textShadow=new TextShadow{color=Color.clear};
                     var toggle=Act(scoreBar,"Score details",()=>{shown=!shown;detail.style.display=shown?DisplayStyle.Flex:DisplayStyle.None;});
                     toggle.style.marginLeft=StyleKeyword.Auto;toggle.tooltip=scoreBar.tooltip=terms;
                     sheet.Add(detail);detail.style.display=shown?DisplayStyle.Flex:DisplayStyle.None;
@@ -298,7 +301,10 @@ namespace Ledger.Player
                     row.style.minHeight=39;row.style.marginTop=2;
                     MarketSurface(row);
                     row.tooltip=(string)a["tip"];
-                    Art(row,"ui-ic-"+a["icon"],23,23).style.marginLeft=4;
+                    string icon=(string)a["icon"];
+                    var image=Art(row,(icon=="diplomacy"||icon=="trade"?"ui-nav-":"ui-ic-")+icon,23,23);
+                    if(image.image==null)image.image=Painting("ui-ic-scroll");
+                    image.style.marginLeft=4;
                     var cmd=a["cmd"] as JObject;
                     bool claim=(string)a["dialog"]=="claim";
                     bool sent=cmd!=null && queued.Any(q=>(string)q["kind"]==(string)cmd["kind"] && JToken.DeepEquals(q["args"],cmd["args"]));
@@ -410,14 +416,21 @@ namespace Ledger.Player
                     var controls=BarBox(body,420,32);
                     var results=new VisualElement();
                     bool descending=false;
+                    bool? current=null;
+                    Button stateSort=null,ratioSort=null;
+                    stateSort=Act(controls,"State",()=>Sort(false));
+                    ratioSort=Act(controls,"Power ratio",()=>Sort(true));
                     void Sort(bool power)
                     {
                         results.Clear();
+                        descending=current==power ? !descending : power;
+                        current=power;
+                        string arrow=descending?" ▼":" ▲";
+                        stateSort.text="State"+(power?"":arrow);
+                        ratioSort.text="Power ratio"+(power?arrow:"");
                         var ordered=power?states.OrderBy(s=>(double?)s["ratio"]):states.OrderBy(s=>(string)s["name"]);
                         Draw(descending?ordered.Reverse().ToArray():ordered.ToArray());
-                        descending=!descending;
                     }
-                    Act(controls,"State",()=>Sort(false));Act(controls,"Power ratio",()=>Sort(true));
                     body.Add(results);
                     Draw(states);
                     void Draw(JToken[] ordered)
@@ -477,7 +490,12 @@ namespace Ledger.Player
                 if (blocs == null) { Copy(body,"Trade Leagues unavailable."); return; }
                 var player = blocs["me"];
                 var bloc = player["bloc"] as JObject;
-                Copy(body,"Trade League",22,true);
+                var banner=BarBox(body,418,48);
+                banner.style.backgroundImage=Lacquer();
+                banner.style.justifyContent=Justify.Center;
+                Art(banner,"fl-"+me,42,28).style.marginRight=8;
+                BarText(banner,"Trade League",18,Paper);
+                Art(banner,"ui-ic-crown",30,30).style.marginLeft=8;
                 Copy(body,"Once a second member joins, members trade tariff-free and share the leader’s external tariff. The leader’s trade centres handle 25% more.");
                 if (bloc == null)
                     Order("Form a Trade League","formBloc",new {},(string)player["form"] switch

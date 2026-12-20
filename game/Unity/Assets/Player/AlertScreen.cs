@@ -8,7 +8,20 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
-        readonly List<JObject> feed = new List<JObject>();
+        // The Log keeps every note, including rivals. Status badges, the tutorial
+        // and event-card links use the player's notes and continent-wide notices.
+        readonly List<JObject> receivedNotes = new List<JObject>();
+        IEnumerable<JObject> feed => receivedNotes.Where(a=>(bool?)a["mine"]!=false);
+
+        bool VisibleNote(JObject note)
+        {
+            string kind=(string)note["kind"];
+            int serial=(int)note["serial"];
+            return kind!=null && !snoozed.ContainsKey(kind)
+                && !(dismissed.TryGetValue(kind,out int last) && last>=serial)
+                && !(hiddenRows.TryGetValue(AlertKey(note),out int through) && through>=serial);
+        }
+        IEnumerable<JObject> JournalFeed() => receivedNotes.Where(VisibleNote);
         readonly Dictionary<string,int> snoozed = new Dictionary<string,int>();
         readonly Dictionary<string,int> dismissed = new Dictionary<string,int>();
         readonly Dictionary<string,int> hiddenRows = new Dictionary<string,int>();
@@ -19,13 +32,13 @@ namespace Ledger.Player
 
         void ReceiveAlerts(bool reset)
         {
-            if (reset) { feed.Clear(); snoozed.Clear(); dismissed.Clear(); alertIndex = 0; hiddenRows.Clear(); foldedAlerts.Clear(); foldedAlerts.UnionWith(PlayerPrefs.GetString("Ledger.AlertFolds","").Split(',').Where(k=>k.Length>0)); allUrgent = false; closedEvents.Clear(); }
+            if (reset) { receivedNotes.Clear(); snoozed.Clear(); dismissed.Clear(); alertIndex = 0; hiddenRows.Clear(); foldedAlerts.Clear(); foldedAlerts.UnionWith(PlayerPrefs.GetString("Ledger.AlertFolds","").Split(',').Where(k=>k.Length>0)); allUrgent = false; closedEvents.Clear(); }
             foreach (var a in session.View["alerts"].OfType<JObject>())
             {
                 a["serial"] = ++alertIndex;
-                feed.Add(a);
+                receivedNotes.Add(a);
             }
-            if (feed.Count > 3000) feed.RemoveRange(0, feed.Count - 3000);
+            if (receivedNotes.Count > 3000) receivedNotes.RemoveRange(0, receivedNotes.Count - 3000);
             int week = (int)session.View["week"];
             foreach (var key in snoozed.Keys.Where(k => snoozed[k] <= week).ToList()) snoozed.Remove(key);
             repaintSituation?.Invoke();
@@ -49,8 +62,7 @@ namespace Ledger.Player
             }
             return records.Where(a => {
                 string kind = (string)a["kind"];
-                if (kind == null || (hiddenRows.TryGetValue(AlertKey(a),out int through) && through >= (int)a["serial"]) || snoozed.ContainsKey(kind) ||
-                    (dismissed.TryGetValue(kind, out int last) && last >= (int)a["serial"])) return false;
+                if (!VisibleNote(a)) return false;
                 var info = labels["alerts"][kind];
                 return (bool?)info?["bar"] != false && now - ((int?)a["week"] ?? 0) <= ((int?)info?["keep"] ?? 4)
                     && (kind != "servants-dismissed" || ((double?)a["amount"] ?? 0) >= .05);
@@ -151,14 +163,15 @@ namespace Ledger.Player
             if (snoozed.Count > 0) AlertButton(top,$"Restore snoozed ({snoozed.Count})",()=>{ snoozed.Clear(); Refresh(); });
             if (offset >= 0)
             {
+                var news=feed.Where(VisibleNote).ToList();
                 if (offset > 0) AlertButton(top,"Newer",()=>Refresh(offset-50));
-                if (feed.Count > offset + 50) AlertButton(top,"Older",()=>Refresh(offset+50));
-                foreach (var a in feed.AsEnumerable().Reverse().Skip(offset).Take(50))
+                if (news.Count > offset + 50) AlertButton(top,"Older",()=>Refresh(offset+50));
+                foreach (var a in news.AsEnumerable().Reverse().Skip(offset).Take(50))
                 {
                     Text(panel,$"Week {a["week"]}   ·   {a["info"]?["title"] ?? a["kind"]}",15,true);
                     Text(panel,Subject(a),14);
                 }
-                if (feed.Count == 0) Text(panel,"No news yet.");
+                if (news.Count == 0) Text(panel,"No news yet.");
                 return;
             }
             AlertGroups(panel,()=>Refresh(),false);

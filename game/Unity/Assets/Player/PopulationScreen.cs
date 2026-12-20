@@ -661,7 +661,24 @@ namespace Ledger.Player
                 var state=new DropdownField(new[]{"All States"}.Concat(places.Select(x=>(string)x["name"])).ToList(),1+Array.FindIndex(places,x=>(string)x["id"]==(string)filter["state"]));
                 tools.Add(state);state.style.width=Length.Percent(37);
                 state.tooltip="Show one state of the chosen country or all its states";
-                foreach(var pick in new[]{country,state}){pick.style.fontSize=13;pick.style.height=32;pick.style.paddingTop=pick.style.paddingBottom=0;}
+                // Reclaim the popup label's unused end margin for long country and state names.
+                foreach(var pick in new[]{country,state})
+                {
+                    pick.style.fontSize=13;pick.style.height=32;
+                    pick.style.paddingTop=pick.style.paddingBottom=0;
+                    pick.tooltip=pick.value+"\n"+pick.tooltip;
+                    var input=pick.Q<VisualElement>(className:"unity-base-field__input");
+                    if(input==null)continue;
+                    input.style.paddingLeft=5;input.style.paddingRight=3;
+                    input.Query<TextElement>().ForEach(label=>{
+                        label.style.marginLeft=label.style.marginRight=0;
+                        label.style.paddingLeft=label.style.paddingRight=0;
+                        label.style.flexGrow=label.style.flexShrink=1;label.style.minWidth=0;
+                        label.style.fontSize=12;label.style.whiteSpace=WhiteSpace.NoWrap;
+                        label.style.overflow=Overflow.Hidden;label.style.textOverflow=TextOverflow.Ellipsis;
+                        label.tooltip=pick.tooltip;
+                    });
+                }
                 state.RegisterValueChangedCallback(_=>FoodScope(scope,state.index==0?null:(string)places[state.index-1]["id"],visit));
                 ReportCopy(body,"Staple Food consists of the following substitutable goods",12).style.unityTextAlign=TextAnchor.MiddleLeft;
                 var head=ReportLine(body,27);

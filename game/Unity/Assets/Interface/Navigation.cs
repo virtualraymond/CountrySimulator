@@ -72,7 +72,7 @@ namespace Ledger.Player
             }
             string selection=(string)view["selection"];
             int tab=(int?)view["initialTab"]??0;
-            Frame(route,()=>Navigate(route,selection,tab));
+            Frame(route,route=="radicals"?AllegianceReopen():()=>Navigate(route,selection,tab));
         }
 
         async Task CheckInterface()
@@ -109,7 +109,7 @@ namespace Ledger.Player
             }
             try{
                 foreach(var route in batch.Split(',')){
-                    if(route.Length==0||route.Any(c=>!char.IsLetterOrDigit(c)&&c!='-'))throw new InvalidDataException("Unexpected capture route");
+                    if(route.Length==0||route.Any(c=>!char.IsLetterOrDigit(c)&&c!='-'&&c!='_'&&c!='.'))throw new InvalidDataException("Unexpected capture route");
                     Environment.SetEnvironmentVariable("LEDGER_UI_ROUTE",route);
                     await CapturePage(route,Path.Combine(Path.GetDirectoryName(path),route+".png"),population);
                     Debug.Log("Captured native interface "+route);
@@ -147,6 +147,18 @@ namespace Ledger.Player
             else if(capture=="planner" || capture.StartsWith("planner-")){
                 ConstructionPicker(await Task.Run(()=>session.Inspect("construction")));
                 Frame("planner");
+            }
+            else if(capture=="site-project")
+            {
+                var project=await Task.Run(()=>session.Inspect("construction"));
+                var site=project["construction"]["sites"].First();
+                ProjectSheet(Panel(),project,(string)site["type"],(string)site["state"],true);
+                Frame("site");
+            }
+            else if(capture.StartsWith("state-") || capture.StartsWith("good-"))
+            {
+                string route=capture.Split('-')[0];
+                ShowInterface(route,await Task.Run(()=>session.Inspect("ui/"+route)));
             }
             else if(capture=="site" || capture.StartsWith("site-")){
                 var detail=await Task.Run(()=>session.Inspect("buildings"));

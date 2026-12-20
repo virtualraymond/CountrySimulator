@@ -159,6 +159,7 @@ for (const file of [
   await mkdir(join(runtime,'ui',file.split('/')[0]),{recursive:true});
   await copyFile(new URL('../../ui/'+file+'.js',import.meta.url),join(runtime,'ui',file+'.js'));
 }
+await (await import('./context-content.mjs')).packageContext(runtime);
 // Only the alert reader belongs in the player. The browser bar and its DOM
 // dependencies would pull in the complete web screen registry.
 const alertSource=await readFile(new URL('../../ui/screens/alerts.js',import.meta.url),'utf8');

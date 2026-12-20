@@ -55,6 +55,14 @@ namespace Ledger.Player
             return button;
         }
 
+        internal static void WelcomeMast(VisualElement head)
+        {
+            head.style.minHeight = 70;
+            head.style.paddingTop = 12;
+            head.style.backgroundImage = Lacquer();
+            Ornament(head);
+        }
+
         ScrollView WelcomeFrame(bool title)
         {
             Pause();
@@ -72,12 +80,13 @@ namespace Ledger.Player
             var head = Row(frame);
             head.style.marginBottom = 0;
             head.style.paddingLeft = head.style.paddingRight = 12;
-            head.style.minHeight = 70;
-            head.style.backgroundImage = Lacquer();
+            WelcomeMast(head);
             head.style.backgroundColor = (Color)new Color32(46,70,92,255);
             head.style.borderBottomColor = (Color)new Color32(125,97,40,255);
             head.style.borderBottomWidth = 2;
-            if (!title) WelcomeAction(head,"ui-ic-back","Title",FrontPage);
+            var leading = WelcomeLine(head,null);
+            leading.style.width = 260;
+            if (!title) WelcomeAction(leading,"ui-ic-back","Title",FrontPage);
             var caption = WelcomeLine(head,title ? "ui-ic-title" : "ui-rail-setup",30);
             caption.style.flexGrow = 1;
             caption.style.justifyContent = Justify.Center;
@@ -85,8 +94,11 @@ namespace Ledger.Player
             heading.style.letterSpacing = 1.5f;
             heading.style.unityFontStyleAndWeight = FontStyle.Bold;
             heading.style.unityFontDefinition = FontDefinition.FromFont(displayFace);
-            WelcomeSettings(head);
-            DisplayButton(head);
+            var trailing = WelcomeLine(head,null);
+            trailing.style.width = 260;
+            trailing.style.justifyContent = Justify.FlexEnd;
+            WelcomeSettings(trailing);
+            DisplayButton(trailing);
             var scroll = new ScrollView();
             scroll.style.flexGrow = 1;
             scroll.style.minHeight = 0;
@@ -254,6 +266,11 @@ namespace Ledger.Player
             option.style.justifyContent = Justify.FlexStart;
             option.style.alignItems = Align.Center;
             Art(option,icon,19,19);
+            // The setup descriptions use four spaces as a field boundary.
+            // UI Toolkit collapses whitespace, so keep the name and dials distinct.
+            var parts = caption.Split(new[]{"    "},StringSplitOptions.None);
+            if (parts.Length >= 2 && !parts[1].StartsWith("·",StringComparison.Ordinal))
+                caption = parts[0] + "  ·  " + parts[1] + (parts.Length > 2 ? "\n" + parts[2] : "");
             var label = Text(option,caption,14);
             label.style.marginLeft = 8;
             label.style.marginTop = label.style.marginBottom = 1;

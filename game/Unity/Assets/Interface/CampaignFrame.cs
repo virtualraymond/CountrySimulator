@@ -362,7 +362,8 @@ namespace Ledger.Player
             rank.text=place>0?place.ToString():"–";
             foreach(var entry in RailItems)
             {
-                Seal(rail,"ui-nav-"+entry.icon,entry.title,plans==null?33:28,()=>Go(entry.route),route==entry.route);
+                var button=Seal(rail,"ui-nav-"+entry.icon,entry.title,plans==null?33:28,()=>Go(entry.route),route==entry.route);
+                ContextLink(button,entry.route);
 
             }
 
@@ -463,38 +464,13 @@ namespace Ledger.Player
                 guide.style.backgroundImage=Lacquer(true);
                 LessonCard(guide);Decorate(guide);
             }
-            BindHints(root);
+            BindNativeHints(root);
+            BindContextMenus(root,route);
             Refresh();
         }
 
         int panelWeek;
         Button outdated;
-
-        static void BindHints(VisualElement root)
-        {
-            var hint=Inscription(root,"",14,true);
-            hint.pickingMode=PickingMode.Ignore;
-            hint.style.position=Position.Absolute;
-            hint.style.display=DisplayStyle.None;
-            hint.style.maxWidth=350;
-            hint.style.whiteSpace=WhiteSpace.Normal;
-            root.RegisterCallback<PointerMoveEvent>(ev=>{
-                var target=ev.target as VisualElement;
-                while(target!=null && string.IsNullOrEmpty(target.tooltip))target=target.parent;
-                if(target==null){hint.style.display=DisplayStyle.None;return;}
-                hint.text=target.tooltip;
-                hint.style.display=DisplayStyle.Flex;
-                var point=root.WorldToLocal(ev.position);
-                bool right=point.x>root.layout.width/2, bottom=point.y>root.layout.height/2;
-                hint.style.left=right?StyleKeyword.Auto:new StyleLength(point.x+14);
-                hint.style.right=right?new StyleLength(root.layout.width-point.x+14):StyleKeyword.Auto;
-                hint.style.top=bottom?StyleKeyword.Auto:new StyleLength(point.y+16);
-                hint.style.bottom=bottom?new StyleLength(root.layout.height-point.y+12):StyleKeyword.Auto;
-            },TrickleDown.TrickleDown);
-            root.RegisterCallback<PointerLeaveEvent>(_=>hint.style.display=DisplayStyle.None);
-            hint.style.paddingLeft=hint.style.paddingRight=10;hint.style.backgroundImage=Lacquer();
-            Edge(hint,Brass);
-        }
 
         void Dock(VisualElement root)
         {

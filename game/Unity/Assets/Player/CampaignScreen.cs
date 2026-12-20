@@ -262,7 +262,7 @@ namespace Ledger.Player
             var start = WelcomeAction(Row(right),"ui-ic-play","Start in 1836",()=>Begin(scroll));
             start.style.marginTop = 12;
             Decorate(page);
-            if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
+            if (session==null && Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
                 StartCoroutine(CaptureSetup());
         }
 

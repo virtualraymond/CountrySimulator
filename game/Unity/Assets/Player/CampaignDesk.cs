@@ -256,8 +256,7 @@ namespace Ledger.Player
         {
             Debug.LogException(e);
             Text(panel, e.Message);
-            Control(panel, "Back", () => { if (session == null) FrontPage(); else Desk(); },
-                id => (string)setup.Tables.Find("nations",id)?["name"] ?? id);
+            Control(panel, "Back", () => { if (session == null) Draw(); else Desk(); });
         }
 
         void Saves(SaveEnvelope save)

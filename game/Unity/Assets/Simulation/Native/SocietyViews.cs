@@ -20,6 +20,13 @@ namespace Ledger.Simulation
             bool outliner = string.IsNullOrEmpty(panel);
             string route = outliner ? "oligs" : panel.StartsWith("ui/", StringComparison.Ordinal) ? panel.Substring(3) : panel;
             if (route != "oligs" && route != "interests" && route != "radicals") return;
+            if (route == "radicals")
+            {
+                var allegiance = new JObject();
+                Radicals(w, n, allegiance);
+                view["society"] = allegiance;
+                return;
+            }
             var p = w.State["politics"] as JObject;
             var groups = new JArray();
             if (outliner)
@@ -69,7 +76,6 @@ namespace Ledger.Simulation
             if (outliner) return;
             var data = new JObject { ["groups"] = groups, ["election"] = PVal(w, "election", n), ["freeUntil"] = PVal(w, "freeReform", n) };
             if (route == "interests") Cabinets(w, n, cabinet, data);
-            if (route == "radicals") Radicals(w, n, data);
             view["society"] = data;
         }
 
@@ -178,7 +184,7 @@ namespace Ledger.Simulation
             var parts = new JObject {
                 ["clout"] = power * weight, ["votes"] = votes * (new[] {0,65,110}[fr] + (kind == 2 ? 10 : kind == 3 ? 20 : 0)),
                 ["size"] = Math.Min(0, 20 * (allowed - entities.Count)), ["head"] = head >= 0 && (mask & (1 << head)) != 0 ? bonus : 0,
-                ["taxes"] = Tax[tier], ["confidence"] = -50 * loss, ["imposition"] = PVal(w, "impositionBonus", n),
+                ["taxes"] = Tax[tier], ["confidence"] = loss == 0 ? 0 : -50 * loss, ["imposition"] = PVal(w, "impositionBonus", n),
                 ["incoherence"] = incoherence
             };
             double total = parts.Properties().Aggregate(0d, (a, pair) => a + (double)pair.Value);

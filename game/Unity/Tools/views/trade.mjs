@@ -32,11 +32,12 @@ export function trade(sim, n) {
     }
   });
   const services=new Set(listServices(t).map(r=>r.id));
-  const local=goods.map((row,g)=>({g,demand:0,unfilled:0,short:false}));
+  const local=goods.map((row,g)=>({g,supply:0,demand:0,unfilled:0,short:false}));
   // As in the Chrome overview, value each state's supply gap at its own price.
   for(let s=0;s<t.states.rows.length;s++) if(own(s)) {
     goods.forEach((row,g)=>{
       const i=s*goods.length+g, gap=w.markets.supply[i]-w.markets.demand[i];
+      local[g].supply+=w.markets.supply[i];
       local[g].demand+=w.markets.demand[i];
       local[g].unfilled+=w.markets.demand[i]*Math.max(0,1-w.markets.fill[i]);
       local[g].short ||= isShortage(w.markets.band[i]);
@@ -47,9 +48,9 @@ export function trade(sim, n) {
   // Match Trade Desk's per-side cap. Quote once per inspection, never on ticks.
   const importList=[], exportList=[], capital=t.states.index.get(t.nations.rows[n].capital);
   const home=own(capital)?capital:t.states.rows.findIndex((_,s)=>own(s));
-  for(const {g,demand,unfilled,short} of local){
+  for(const {g,supply,demand,unfilled,short} of local){
     if(services.has(goods[g].good) || home<0) continue;
-    const gap=goods[g].gap, tolerance=Math.max(.5,.02*demand);
+    const gap=supply-demand, tolerance=Math.max(.5,.02*demand);
     const need=short || gap< -tolerance;
     const qty=need?Math.max(-gap,unfilled):gap;
     if(need?qty<=.05:qty<=tolerance)continue;
@@ -124,22 +125,25 @@ export function trade(sim, n) {
             ((block==='embargo'&&o.kind==='embargo'&&o.target===partner)||
              (block==='export_ban'&&o.kind==='export_ban'&&(!o.state||o.state===q.src))||
              (block==='closed_leg'&&o.kind==='close_leg'))?[index]:[]);
-          if(match.length===1) add('Review '+block.replaceAll('_',' '),{kind:'review',index:match[0]},
-            'Check the scope before cancelling this order.',profit);
+          if(match.length===1) add('Cancel '+block.replaceAll('_',' '),{kind:'override',args:{cancel:match[0]}},
+            'This order will no longer protect the market.',profit);
+          else if(match.length>1)add('Review orders',{kind:'review'},'Multiple orders match this restriction. Check their scope before cancelling.');
           else if(partner) add('Diplomacy',{kind:'diplomacy',partner},'Review restrictions with the other nation.');
         }
       }
-      if((status==='Freight'||status==='Goods wait')&&q.dear?.mine){
+      if((status==='Freight'||status==='Goods wait')&&q.dear){
         const type={road:'wagonyard',river:'wagonyard',canal:'wagonyard',rail:'railway',coast:'port',sea:'port'}[q.dear.mode];
-        if(type)add('Build '+type,build(q.dear.state,type),'Highest freight cost at '+place(q.dear.state)+'.');
+        if(type && q.dear.mine)add('Build '+(t.buildings?.rows[t.buildings.index.get(type)]?.name??type),
+          build(q.dear.state,type),'Highest freight cost at '+place(q.dear.state)+'.');
+        else if(type)add('',{kind:'note'},'The most expensive freight leg starts abroad in '+place(q.dear.state)+'.');
       }
       if(status==='No price gap' && makeAtHome)
         add('Build '+(t.buildings?.rows[t.buildings.index.get(maker)]?.name??maker),makeAtHome,
           'Produce locally in '+place(side.at)+'. The imported good costs at least as much at source.');
       if(flow>.01 && imp && partner && partner!==nation && !block)
-        add('Embargo for 26 weeks',{kind:'override',args:{kind:'embargo',target:partner,good:id,weeks:26}},
+        add('Embargo for 26 weeks',{kind:'override',impact:-profit*flow,args:{kind:'embargo',target:partner,good:id,weeks:26}},
           'Stops this good in both directions and worsens relations.');
-      const report={dir,partner,region:q.region,from:place(q.src),to:place(q.dst),block,flow,waiting:q.waiting,parts:p,buyer:q.buyer,
+      const report={dir,partner,region:q.region,src:q.src,dst:q.dst,from:place(q.src),to:place(q.dst),block,flow,waiting:q.waiting,parts:p,buyer:q.buyer,
         landed:q.landed,pay,status,actions};
       if(gap>1e-6 && status in counts)counts[status]++;
       if(gap>1e-6 && ['Freight','Tariff','Blocked'].includes(status))
@@ -168,7 +172,7 @@ export function trade(sim, n) {
     const from = own(r.src), to = own(r.dst);
     if(r.flow>0 && !r.blocked){
       const landed=r.landed??(r.dst>=0?w.markets.price[r.dst*goods.length+r.good]:0);
-      live.push({g:r.good,from:end(r.src),to:end(r.dst),src:endpoint(r.src),dst:endpoint(r.dst),
+      live.push({key:r.key,g:r.good,from:end(r.src),to:end(r.dst),src:endpoint(r.src),dst:endpoint(r.dst),
         fromSea:r.src<0,toSea:r.dst<0,mine:from||to||r.nation===n,nation:t.nations.rows[r.nation]?.id,
         shipped:r.avg??0,asked:r.flow,landed,value:(r.avg??0)*landed,margin:r.margin,
         freight:r.freightUnit??0,tariff:r.tariff>0&&r.border>0?r.tariff*r.border:0,

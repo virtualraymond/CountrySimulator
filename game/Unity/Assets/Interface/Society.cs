@@ -201,19 +201,50 @@ namespace Ledger.Player
                     "Build"=>("ui-ic-crane","New buildings hire the jobless",()=>Plan(null)),
                     _=>throw new ArgumentOutOfRangeException(nameof(label),label,"Unknown allegiance action")
                 };
-                var link=ReportLink(links,label,action.follow);
+                // A Button containing an image no longer measures its own text.
+                // Let the row measure both children, keeping the whole pair clickable.
+                var link=ReportLink(links,"",action.follow);
+                link.name=label;
                 link.tooltip=action.hint;
-                link.style.paddingLeft=22;
-                var icon=Art(link,action.icon,16,16);
-                icon.style.position=Position.Absolute;
-                icon.style.left=3;
-                icon.style.top=Length.Percent(50);
-                icon.style.marginTop=-8;
+                link.style.flexDirection=FlexDirection.Row;
+                link.style.alignItems=Align.Center;
+                link.style.justifyContent=Justify.Center;
+                link.style.flexShrink=0;
+                link.style.flexGrow=1;
+                Art(link,action.icon,16,16).style.marginRight=4;
+                ReportCopy(link,label,13).style.whiteSpace=WhiteSpace.NoWrap;
             }
+        }
+
+        sealed class AllegianceView
+        {
+            public int tab;
+            public readonly System.Collections.Generic.HashSet<string> opened=new System.Collections.Generic.HashSet<string>();
+            public readonly string[] keys=new string[5];
+            public readonly bool[] descending=new bool[5];
+        }
+
+        AllegianceView allegianceView;
+        int restoreAllegianceVersion=-1;
+
+        // Each frame owns its own state, including when another Radicals visit
+        // intervenes. A superseding navigation must not inherit a stale request.
+        Action AllegianceReopen()
+        {
+            var saved=allegianceView;
+            return ()=>{
+                allegianceView=saved;
+                restoreAllegianceVersion=navigationVersion+1;
+                Navigate("radicals",null,saved.tab);
+            };
         }
 
         void AllegiancePanel(VisualElement panel,JObject data,int initialTab)
         {
+            var stateView=restoreAllegianceVersion==navigationVersion && allegianceView!=null
+                ? allegianceView : new AllegianceView{tab=Mathf.Clamp(initialTab,0,4)};
+            restoreAllegianceVersion=-1;
+            allegianceView=stateView;
             if((bool?)data["ready"]==false){
                 ReportCopy(panel,"Radicals and loyalists are not tracked in this game.");
                 return;
@@ -257,10 +288,10 @@ namespace Ledger.Player
             Tile("ui-ic-people",ReportHeads(neutral),"neutral · "+Portion(neutral),Paper);
             var tabs=ReportLine(panel,34);
             var body=new VisualElement();panel.Add(body);
-            int tab=Mathf.Clamp(initialTab,0,4);
-            var opened=new System.Collections.Generic.HashSet<string>();
-            var keys=new string[5];
-            var descending=new bool[5];
+            int tab=stateView.tab;
+            var opened=stateView.opened;
+            var keys=stateView.keys;
+            var descending=stateView.descending;
             void Toggle(string key){
                 if(!opened.Add(key))opened.Remove(key);
                 Draw();
@@ -395,7 +426,7 @@ namespace Ledger.Player
                 foreach(var x in rows){
                     string id=(string)x["id"],key=group+":"+id;
                     double r=Fraction(x),l=(double)x["people"]>0?(double)x["loy"]/(double)x["people"]:0;
-                    var row=ReportLine(body);row.style.minHeight=36;row.style.marginBottom=2;
+                    var row=ReportLine(body);row.style.minHeight=28;row.style.marginBottom=1;
                     row.style.backgroundImage=Binding("purchase");
                     var name=ReportLine(row);name.style.width=Length.Percent(43);
                     ReportCopy(name,opened.Contains(key)?" ⌄ ":" › ",15,true).style.color=BarGold;
@@ -404,6 +435,8 @@ namespace Ledger.Player
                     label.style.flexShrink=1;
                     if(tab==3){
                         label.pickingMode=PickingMode.Position;
+                        label.style.borderBottomWidth=.65f;
+                        label.style.borderBottomColor=BarGold;
                         BarAction(label,"Open "+x["name"],()=>Navigate("state",id));
                     }
                     var amount=ReportCopy(row,ReportHeads(x["rad"]),13);
@@ -434,7 +467,7 @@ namespace Ledger.Player
             void Draw(){
                 tabs.Clear();body.Clear();
                 foreach(int i in new[]{0,1,2,3,4}){
-                    var button=ReportLink(tabs,new[]{"Overview","Professions","Interest Groups","States","History"}[i],()=>{tab=i;Draw();});
+                    var button=ReportLink(tabs,new[]{"Overview","Professions","Interest Groups","States","History"}[i],()=>{stateView.tab=tab=i;Draw();});
                     button.style.flexGrow=1;button.style.fontSize=12;
                     ReportTab(button,i==tab);
                 }

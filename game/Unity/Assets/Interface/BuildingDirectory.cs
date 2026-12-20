@@ -16,6 +16,34 @@ namespace Ledger.Player
             "urban_centre"=>"b-exchange","construction"=>"ui-ic-crane",_=>"b-"+type
         };
 
+        // A step-zero modifier means no add-on. Muscle is a real power source.
+        void MarkEmptyStep(VisualElement plate,string id)
+        {
+            var step=setup.Tables.Find("methodsteps",id);
+            if((int?)step?["step"]!=0||(string)step["group"]=="power")return;
+            var art=plate as Image??plate.Q<Image>();
+            if(art!=null)art.style.opacity=.18f;
+            var mark=new VisualElement{pickingMode=PickingMode.Ignore};
+            mark.style.position=Position.Absolute;
+            mark.style.left=mark.style.right=mark.style.top=mark.style.bottom=0;
+            plate.Add(mark);
+            mark.generateVisualContent+=context=>{
+                var pen=context.painter2D;
+                var center=new Vector2(mark.layout.width*.5f,mark.layout.height*.5f);
+                float radius=Mathf.Min(center.x,center.y)*.62f;
+                var diagonal=new Vector2(radius*.707f,radius*.707f);
+                pen.lineWidth=Mathf.Max(1.5f,radius*.2f);
+                pen.strokeColor=new Color32(174,138,189,255);
+                pen.BeginPath();
+                pen.Arc(center,radius,Angle.Degrees(0),Angle.Degrees(360));
+                pen.Stroke();
+                pen.BeginPath();
+                pen.MoveTo(center-diagonal);
+                pen.LineTo(center+diagonal);
+                pen.Stroke();
+            };
+        }
+
         sealed class DirectoryVisit
         {
             public string search="",area,type,sort="Size";
@@ -34,14 +62,18 @@ namespace Ledger.Player
             Open("buildings");
         }
 
+        int directoryQueuedLevels, directoryUnfunded;
+
         // One card per type. Expanding it exposes the exact sites and their orders.
         void BuildingDirectory(JObject view)
         {
+            directoryQueuedLevels=(int?)view["directory"]?["queuedLevels"]??0;
+            directoryUnfunded=(int?)view["directory"]?["unfunded"]??0;
             var panel=Panel();
             var tables=setup.Tables;
             int owner=tables["nations"].IndexOf((string)view["nation"]);
             var visit=DirectoryState();
-            string area=visit.area;
+            string area=visit.area=(string)view["selectedState"]??visit.area;
             JToken Facts(JObject b)=>view["directory"]?["byId"]?[(string)b["id"]]??b;
             double Staff(JObject b)=>(double?)Facts(b)["staff"]??(b["emp"] as JArray)?.Values<double>().Sum()??0;
             int Queued(JObject b)=>(int?)Facts(b)["queued"]??0;
@@ -188,7 +220,7 @@ namespace Ledger.Player
                         Highlight();
                         Draw();
                     });
-                    chip.SetEnabled(count>0 || value=="All");
+
                     chips[value]=chip;
                 }
                 Highlight();
@@ -319,7 +351,7 @@ namespace Ledger.Player
                     toggle.tooltip=Caption(type);
                     ContextLink(toggle,"type",type);
                     var prod=group.Select(Productivity).Where(x=>x.HasValue).Select(x=>x.Value).ToArray();
-                    var range=Text(top,prod.Length==0 ? "—" : prod.Min()==prod.Max() ? $"£{prod.Min():N1}" : $"£{prod.Min():N1} – {prod.Max():N1}",13);
+                    var range=Text(top,prod.Length==0 ? "—" : prod.Min()==prod.Max() ? $"£{prod.Min():N2}" : $"£{prod.Min():N2} – {prod.Max():N2}",13);
                     range.style.color=(Color)(prod.Length>0 && prod.Min()<0 ? new Color32(230,135,110,255) : new Color32(158,201,124,255));
                     range.style.marginRight=5;
                     range.tooltip="Productivity · (weekly revenue − inputs) × 52 ÷ staff in thousands";
@@ -359,12 +391,39 @@ namespace Ledger.Player
                             plate.style.height=aggregate?34:42;
                             plate.style.maxWidth=aggregate?35:45;
                             Edge(plate,active?Brass:(Color)bronze,active?2:1);
+                            MarkEmptyStep(plate,common.Key);
+                            var switching=choices.SelectMany(x=>x["options"].OfType<JObject>())
+                                .Where(x=>(double?)x["delivery"]!=null&&(string)x["id"]!=common.Key).ToList();
+                            if(switching.Count>0)
+                            {
+                                var wrench=Art(plate,"ui-ic-wrench",13,13);
+                                wrench.style.position=Position.Absolute;
+                                wrench.style.left=wrench.style.bottom=0;
+                                wrench.pickingMode=PickingMode.Ignore;
+                                plate.tooltip+="\nSwitching to "+string.Join(", ",switching.Select(o=>(string)o["name"]).Distinct())+
+                                    $" · {switching.Average(o=>(double)o["delivery"]):P0} of equipment delivered. The current method remains in use until delivery.";
+                            }
+                            var fresh=choices.SelectMany(x=>x["fresh"]?.Values<string>()??Enumerable.Empty<string>()).Distinct().ToList();
+                            if(fresh.Count>0)
+                            {
+                                plate.tooltip+=" · Available: "+string.Join(", ",fresh);
+                                var dot=Text(plate,"●",11,true);
+                                dot.style.position=Position.Absolute;
+                                dot.style.left=dot.style.top=0;
+                                dot.style.marginTop=0;
+                                dot.style.color=(Color)new Color32(144,214,114,255);
+                                dot.pickingMode=PickingMode.Ignore;
+                            }
                             if(!aggregate)continue;
                             var number=Text(plate,common.Count().ToString(),11,true);
                             number.style.position=Position.Absolute;
                             number.style.right=number.style.top=0;
                             number.style.marginTop=0;
+                            number.style.width=number.style.minWidth=common.Count()>=10?19:14;
+                            number.style.height=14;
+                            number.style.unityTextAlign=TextAnchor.MiddleCenter;
                             number.style.backgroundColor=Dark;
+                            Edge(number,bronze,1,7);
                             number.pickingMode=PickingMode.Ignore;
                             plate.tooltip+=" · "+common.Count()+" sites using this method";
                         }
@@ -416,12 +475,22 @@ namespace Ledger.Player
                             int active=offers.Count(x=>x.same);
                             string reason=offers.Where(x=>!x.same).Select(x=>(string)x.offer["lock"]).FirstOrDefault(x=>x!=null);
                             string note=eligibleOffers.Count>0?"Switch "+eligibleOffers.Count+" sites":active==offers.Count?"In use":reason??"Switching";
-                            choose.tooltip=note+" · "+string.Join(", ",required);
+                            var deliveries=offers.Where(x=>!x.same&&(double?)x.offer["delivery"]!=null).ToList();
+                            if(deliveries.Count>0)
+                                note+=$" · {deliveries.Count} switching · {deliveries.Average(x=>(double)x.offer["delivery"]):P0} equipment delivered";
+                            if(required.Any())note+=" · Includes "+string.Join(", ",required);
+                            choose.tooltip=note;
                             var delta=offers.Average(x=>(double)x.offer["delta"]);
                             var price=Text(line,$"{delta:+£0.00;-£0.00;±0}/wk",12,true);
                             price.tooltip="Change per level at current local prices and wages, averaged across sites";
-                            var effects=option["effects"].OfType<JObject>().Select(x=>x["name"]+" "+((double)x["qty"]).ToString("+0.###;-0.###;0"));
-                            Text(picker,$"{active}/{offers.Count} active · {note} · "+string.Join(" · ",effects),12).style.whiteSpace=WhiteSpace.Normal;
+                            var lines=new List<string>{$"{active}/{offers.Count} active",note};
+                            if((double?)option["bureaucracy"]>0)lines.Add("Bureaucracy +"+option["bureaucracy"]);
+                            foreach(var groupEffects in option["effects"].OfType<JObject>().GroupBy(x=>(string)x["field"]))
+                            {
+                                string label=groupEffects.Key switch {"staff"=>"Jobs (thousands)","inputs"=>"Inputs",_=>"Outputs"};
+                                lines.Add(label+" "+string.Join(", ",groupEffects.Select(x=>x["name"]+" "+((double)x["qty"]).ToString("0.###"))));
+                            }
+                            Text(picker,string.Join(" · ",lines),12).style.whiteSpace=WhiteSpace.Normal;
                         }
                     }
                     Plates(tools,first,true);
@@ -505,17 +574,21 @@ namespace Ledger.Player
                         ContextLink(button,"site",(string)site["id"]);
                         string statusIcon=Status(site) switch {
                             "Short of inputs"=>"st-short-inputs","Short of staff"=>"st-short-staff",
-                            "Losing money"=>"st-losing","Mothballed"=>"st-mothballed",_=>"st-running"};
+                            "Losing money"=>"st-losing","Mothballed"=>"st-mothballed","Closed" or "On strike"=>"warning",_=>"st-running"};
                         var indicators=Line(entry);
                         indicators.tooltip=Status(site)+" · "+Ownership(site);
                         Art(indicators,"ui-ic-"+statusIcon,20,20);
                         Art(indicators,"ui-ic-own-"+(Ownership(site)=="Government"?"state":Ownership(site).ToLowerInvariant()),20,20);
                         double? productivity=Productivity(site);
-                        var metric=Text(entry,productivity.HasValue?$"£{productivity:N1}":"—",12,true);
+                        var metric=Text(entry,productivity.HasValue?$"£{productivity:N2}":"—",12,true);
                         metric.style.width=60;
                         metric.style.unityTextAlign=TextAnchor.MiddleCenter;
                         metric.tooltip=range.tooltip;
-                        Text(entry,$"Lv {Size(site):0.#}"+(Queued(site)>0?" +"+Queued(site):""),12).style.width=59;
+                        var limit=(double?)Facts(site)["limit"];
+                        var levels=Text(entry,$"{Size(site):N0}"+(limit.HasValue?$"/{limit:N0}":"")+
+                            (Queued(site)>0?" +"+Queued(site):""),12);
+                        levels.style.width=80;
+                        levels.tooltip="Built levels / local level limit + levels under construction";
                         BuildSeal(entry,type,sid,"Build in "+State(site),25);
                         Seal(entry,"ui-ic-menu","Manage this site",25,()=>Details(site));
                         var detail=Line(inset);
@@ -524,14 +597,36 @@ namespace Ledger.Player
                         books.style.flexGrow=1; books.style.flexBasis=0;
                         books.style.marginLeft=6;
                         detail.Add(books);
-                        var workers=Staff(site);
-                        var employment=Text(books,$"{workers*1000:N0} workers",12);
-                        employment.style.backgroundColor=(Color)new Color32(25,83,98,255);
-                        employment.style.marginBottom=employment.style.marginTop=1;
-                        employment.tooltip=$"Staff filled {(double?)Facts(site)["staffFill"]:P1}";
-                        var cash=Text(books,$"£{(double?)site["cash"]:N1} cash",12);
-                        cash.style.backgroundColor=(Color)new Color32(122,83,39,255);
-                        cash.style.marginBottom=cash.style.marginTop=1;
+                        void Track(string caption,double? ratio,Color colour,string tip)
+                        {
+                            var band=new VisualElement();
+                            band.style.height=20;
+                            band.style.marginBottom=2;
+                            band.style.backgroundColor=(Color)new Color32(31,29,26,255);
+                            band.tooltip=tip;
+                            books.Add(band);
+                            var fill=new VisualElement{pickingMode=PickingMode.Ignore};
+                            fill.style.height=Length.Percent(100);
+                            fill.style.width=Length.Percent(Mathf.Clamp01((float)(ratio??0))*100);
+                            fill.style.backgroundColor=colour;
+                            band.Add(fill);
+                            var label=Text(band,caption+(ratio.HasValue?$" · {ratio:P0}":""),12);
+                            label.style.whiteSpace=WhiteSpace.NoWrap;
+                            label.style.overflow=Overflow.Hidden;
+                            label.style.textOverflow=TextOverflow.Ellipsis;
+                            label.style.right=3;
+                            band.tooltip=label.text+" · "+tip;
+                            label.style.position=Position.Absolute;
+                            label.style.left=3;
+                            label.style.top=0;
+                            label.style.marginTop=0;
+                            label.pickingMode=PickingMode.Ignore;
+                        }
+                        Track($"{Staff(site)*1000:N0} workers",(double?)Facts(site)["staffFill"],
+                            new Color32(25,83,98,255),"Workers employed and share of desired jobs filled");
+                        double? reserve=(double?)Facts(site)["reserve"];
+                        Track($"£{(double?)site["cash"]:N1} cash",reserve.HasValue?Math.Clamp(reserve.Value,0,1):null,
+                            new Color32(122,83,39,255),"Cash held and share of target reserves");
                         Picker(site);
                     }
                 }
