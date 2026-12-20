@@ -47,6 +47,11 @@ namespace Ledger.Simulation
                 return A(legs[key]);
             }
 
+            // Only live campaigns own independent route buffers. Standalone
+            // packets may alias columns and must keep their original traversal.
+            int Blocks => w.LiveAccounts && rows.Length>=4096 ?
+                Math.Min(6,Math.Max(1,Environment.ProcessorCount/2)) : 1;
+
             void Capacity()
             {
                 int L=tables["legs"].Count;
@@ -103,47 +108,56 @@ namespace Ledger.Simulation
                         Record(full,i,"leg",Scalar.Text(tables["legs"][l]["id"]),m,over[i]);
                     }
                 }
-                for (int k=0;k<rows.Length;k++)
+                // Allocation has finished all shared reductions. Requote only
+                // the affected routes, just as in Prepare's independent pass.
+                int blocks=Blocks;
+                if(blocks==1)Apply(0);
+                else System.Threading.Tasks.Parallel.For(0,blocks,Apply);
+                void Apply(int block)
                 {
-                    var r=rows[k]; var path=paths[k];
-                    r.Order = orders[k]=routes[k].Order;
-                    int count=path.Modes.Length;
-                    var previousModes=path.LegMode;
-                    var previousShares=path.LegShare;
-                    bool replaceModes=previousModes?.Length!=count;
-                    bool replaceShares=previousShares?.Length!=count;
-                    bool changed=false;
-                    for (int i=0;i<count;i++)
+                    int end=rows.Length*(block+1)/blocks;
+                    for(int k=rows.Length*block/blocks;k<end;k++)
                     {
-                        int mode=path.Modes[i];
-                        double fraction=mode>0 && mode<=3 ? allocation.Share[4*path.Legs[i]+mode] : 1;
-                        int selected=fraction>0 ? mode : 0;
-                        double share=fraction>0 ? fraction : 1;
-                        int priorMode=previousModes==null ? mode : i<previousModes.Length ? previousModes[i] : -1;
-                        double priorShare=previousModes==null || previousShares==null || priorMode==RouteUnits.Road
-                            ? 1 : i<previousShares.Length ? previousShares[i] : double.NaN;
-                        if (selected!=priorMode || share!=priorShare) changed=true;
-                        if (!replaceModes && previousModes[i]!=selected) replaceModes=true;
-                        if (!replaceShares && previousShares[i]!=share) replaceShares=true;
-                    }
-                    // Preserve existing vectors when capacity did not
-                    // change the allocation. Do not mutate potentially shared columns.
-                    if (replaceModes || replaceShares)
-                    {
-
-                        if (replaceModes) path.LegMode=new int[count];
-                        if (replaceShares) path.LegShare=new double[count];
+                        var r=rows[k]; var path=paths[k];
+                        r.Order = orders[k]=routes[k].Order;
+                        int count=path.Modes.Length;
+                        var previousModes=path.LegMode;
+                        var previousShares=path.LegShare;
+                        bool replaceModes=previousModes?.Length!=count;
+                        bool replaceShares=previousShares?.Length!=count;
+                        bool changed=false;
                         for (int i=0;i<count;i++)
                         {
                             int mode=path.Modes[i];
                             double fraction=mode>0 && mode<=3 ? allocation.Share[4*path.Legs[i]+mode] : 1;
-                            if (replaceModes) path.LegMode[i]=(fraction>0 ? mode : 0);
-                            if (replaceShares) path.LegShare[i]=fraction>0 ? fraction : 1;
+                            int selected=fraction>0 ? mode : 0;
+                            double share=fraction>0 ? fraction : 1;
+                            int priorMode=previousModes==null ? mode : i<previousModes.Length ? previousModes[i] : -1;
+                            double priorShare=previousModes==null || previousShares==null || priorMode==RouteUnits.Road
+                                ? 1 : i<previousShares.Length ? previousShares[i] : double.NaN;
+                            if (selected!=priorMode || share!=priorShare) changed=true;
+                            if (!replaceModes && previousModes[i]!=selected) replaceModes=true;
+                            if (!replaceShares && previousShares[i]!=share) replaceShares=true;
                         }
+                        // Preserve existing vectors when capacity did not
+                        // change the allocation. Do not mutate potentially shared columns.
+                        if (replaceModes || replaceShares)
+                        {
+
+                            if (replaceModes) path.LegMode=new int[count];
+                            if (replaceShares) path.LegShare=new double[count];
+                            for (int i=0;i<count;i++)
+                            {
+                                int mode=path.Modes[i];
+                                double fraction=mode>0 && mode<=3 ? allocation.Share[4*path.Legs[i]+mode] : 1;
+                                if (replaceModes) path.LegMode[i]=(fraction>0 ? mode : 0);
+                                if (replaceShares) path.LegShare[i]=fraction>0 ? fraction : 1;
+                            }
 
 
+                        }
+                        if (changed) Quote(k);
                     }
-                    if (changed) Quote(k);
                 }
             }
 
@@ -205,52 +219,66 @@ namespace Ledger.Simulation
                 int[] svc={road,road,road,Array.IndexOf(ids,"railfreight"),ship,ship};
                 // Scoped to the campaign's current week through service settlement.
                 var freight=workspace.Freight;
-                freight.Reset(S*ids.Length,rows.Length);
+                // Network pooling groups across routes, so it uses one list per cell.
+                int blocks=Scalar.OptionalFlag(trade["network"])==true ? 1 : Blocks;
+                freight.Reset(S*ids.Length,rows.Length,blocks);
                 scratch.RemoveAnnotations<NativeTraders.FreightOrders>();
                 scratch.AddAnnotation(freight);
-                for (int k=0;k<rows.Length;k++)
+                if(blocks==1)PostRange(0);
+                else System.Threading.Tasks.Parallel.For(0,blocks,PostRange);
+                void PostRange(int block)
                 {
-                    var r=rows[k]; var path=paths[k]; var u=units[k];
-                    double order=orders[k]*paid[k], waiting=waitingQty[k];
-                    r.Order = order; r.SeedFlow = freight.Seeds[k]=Math.Min(order,r.SeedAnchor);
-                    r.Unpaid = waiting-waiting*paid[k];
-                    int count=path.Legs.Length;
-                    // The weekly fork owns these buffers. Every slot is
-                    // overwritten below, including a possible sea extension.
-                    int size=count+(path.Sea==null?0:1);
-                    var fill=r.Fill?.Length==size?r.Fill:new double[size];
-                    var overflow=r.FillRoad?.Length==count?r.FillRoad:new double[count];
-                    var rail=r.FillRail2?.Length==count?r.FillRail2:new double[count];
-                    void Post(int state,int service,int slot,double a,double b)
+                    int offset=block*freight.Width;
+                    int end=rows.Length*(block+1)/blocks;
+                    for(int k=rows.Length*block/blocks;k<end;k++)
                     {
-                        if (service<0 || !(order>0 || waiting>0)) return;
-                        freight.Add(state*ids.Length+service,k,k*64+slot,a,b);
-                    }
-                    for (int i=0;i<count;i++)
-                    {
-                        int mode=path.LegMode[i], service=svc[mode], start=u.Start[i], l=path.Legs[i];
-                        double unitsHere=RouteUnits.StepUnits(u,path,i,mode), share=path.LegShare[i];
-                        bool buy=unitsHere>0 && service>=0, second=false;
-                        fill[i]=buy?0:1;
-                        overflow[i]=share<1 && u.Road[i]>0 && road>=0 ? 0 : 1;
-                        if (mode==RouteUnits.Rail && book.LegacyRail[l]==0 && book.RailCapacity[l]>0)
+                        var r=rows[k]; var path=paths[k]; var u=units[k];
+                        double order=orders[k]*paid[k], waiting=waitingQty[k];
+                        r.Order = order; r.SeedFlow = freight.Seeds[k]=Math.Min(order,r.SeedAnchor);
+                        r.Unpaid = waiting-waiting*paid[k];
+                        int count=path.Legs.Length;
+                        // The weekly fork owns these buffers. Every slot is
+                        // overwritten below, including a possible sea extension.
+                        int size=count+(path.Sea==null?0:1);
+                        var fill=r.Fill?.Length==size?r.Fill:new double[size];
+                        var overflow=r.FillRoad?.Length==count?r.FillRoad:new double[count];
+                        var rail=r.FillRail2?.Length==count?r.FillRail2:new double[count];
+                        void Post(int state,int service,int slot,double a,double b)
                         {
-                            var edge=graph.GetLeg(l);
-                            double a=book.RailWeight[l*2], b=book.RailWeight[l*2+1];
-                            second=a>0 && b>0;
-                            Post(b>a ? edge.To : edge.From,service,i,share*(second?Math.Max(a,b):1),unitsHere);
-                            if (second) Post(b>a ? edge.From : edge.To,service,32+i,share*Math.Min(a,b),unitsHere);
+                            if (service<0 || !(order>0 || waiting>0)) return;
+                            freight.Add(offset+state*ids.Length+service,k,k*64+slot,a,b);
                         }
-                        else Post(start,service,i,share,unitsHere);
-                        rail[i]=buy && second ? 0 : 1;
-                        if (share<1) Post(start,road,16+i,1-share,u.Road[i]);
+                        for (int i=0;i<count;i++)
+                        {
+                            int mode=path.LegMode[i], service=svc[mode], start=u.Start[i], l=path.Legs[i];
+                            double unitsHere=RouteUnits.StepUnits(u,path,i,mode), share=path.LegShare[i];
+                            bool buy=unitsHere>0 && service>=0, second=false;
+                            fill[i]=buy?0:1;
+                            overflow[i]=share<1 && u.Road[i]>0 && road>=0 ? 0 : 1;
+                            if (mode==RouteUnits.Rail && book.LegacyRail[l]==0 && book.RailCapacity[l]>0)
+                            {
+                                var edge=graph.GetLeg(l);
+                                double a=book.RailWeight[l*2], b=book.RailWeight[l*2+1];
+                                second=a>0 && b>0;
+                                Post(b>a ? edge.To : edge.From,service,i,share*(second?Math.Max(a,b):1),unitsHere);
+                                if (second) Post(b>a ? edge.From : edge.To,service,32+i,share*Math.Min(a,b),unitsHere);
+                            }
+                            else Post(start,service,i,share,unitsHere);
+                            rail[i]=buy && second ? 0 : 1;
+                            if (share<1) Post(start,road,16+i,1-share,u.Road[i]);
+                        }
+                        if (path.Sea!=null)
+                        {
+                            fill[count]=r.SeaUnits>0 && ship>=0 ? 0 : 1;
+                            Post(path.Sea.Port,ship,count,r.SeaUnits,path.Sea.Steam ? 1 : .5);
+                        }
+                        r.Fill=fill; r.FillRoad=overflow; r.FillRail2=rail;
                     }
-                    if (path.Sea!=null)
-                    {
-                        fill[count]=r.SeaUnits>0 && ship>=0 ? 0 : 1;
-                        Post(path.Sea.Port,ship,count,r.SeaUnits,path.Sea.Steam ? 1 : .5);
-                    }
-                    r.Fill=fill; r.FillRoad=overflow; r.FillRail2=rail;
+                }
+                // Reasons, including Noted updates, follow the original route order.
+                for(int k=0;k<rows.Length;k++)
+                {
+                    var r=rows[k];
                     double flow=flows[k];
                     if (Blocked(r) && !prior[k]) Reason(k,"blocked",flow,r.Blocked);
                     double noted=r.Noted??double.NaN;

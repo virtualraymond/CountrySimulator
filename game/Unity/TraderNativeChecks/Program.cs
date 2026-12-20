@@ -29,6 +29,19 @@ NativeTraders.TakeHeld(world, 0, 0, 0, .23);
 NativeTraders.NoteSold(world, 0, 0, 0, .23);
 NativeTraders.NoteBuy(world, reasons, scratch, 0, 0, 3, 2, 12, false, 0);
 var freight=new NativeTraders.FreightOrders();
+// Two consecutive route ranges must post into the same book in route
+// order even when the second range finishes first. Reuse it for pooling.
+freight.Reset(1,2,2);
+freight.Add(1,1,64,1,1);
+freight.Add(0,0,0,1,1);
+world.State["trade"]["network"]=false;
+book.Reset(0,0,true);
+NativeTraders.PostFreightBuys(world,book,freight,new[]{1d},0);
+if(book.BuyCount!=2 || book.Buyers[0].Tag!=0 || book.Buyers[1].Tag!=64 ||
+    book.Buyers[0].Quantity!=4 || book.Buyers[1].Quantity!=2)
+    throw new Exception("Freight range order or paid quantity");
+world.State["trade"]["network"]=true;
+freight.Reset(1,2);
 freight.Add(0,0,0,1,1);
 freight.Add(0,1,64,1,1);
 scratch.AddAnnotation(freight);

@@ -181,8 +181,12 @@ namespace Ledger.Simulation
         internal sealed class FreightOrders
         {
             internal List<(int Route,int Tag,double Share,double Units)>[] Cells;
-            internal void Reset(int count,int routes)
+            internal int Width, Blocks;
+            internal void Reset(int count,int routes,int blocks=1)
             {
+                Width=count;
+                Blocks=blocks;
+                count*=blocks;
                 if(Cells==null || Cells.Length!=count)Cells=new List<(int,int,double,double)>[count];
                 else foreach(var list in Cells)list?.Clear();
                 Pools.Clear();
@@ -214,29 +218,43 @@ namespace Ledger.Simulation
             PostFreightBuys(w,book,scratch.Annotation<FreightOrders>(),prices,key);
         }
 
+        // Goods purchases can change the paid quantity after booking.
+        static double FreightBasis(TradeRow r) => r.Src<0 ? r.Order : Math.Max(0,r.Waiting-r.Unpaid);
+
         internal static void PostFreightBuys(NativeWorld w,OrderBook book,FreightOrders freight,double[] prices,int key)
         {
-            if(freight==null || (uint)key>=(uint)freight.Cells.Length)return;
+            if(freight==null || (uint)key>=(uint)freight.Width)return;
             var list=freight.Cells[key];
-            if(list==null || list.Count==0)return;
-            var trade = w.State["trade"];
             double bid = prices[key] * 1.75;
-            bool pool = Scalar.OptionalFlag(trade["network"]) == true && list.Count > 1;
-            var groups = pool ? new List<Group>() : null;
+            // Each block owns a consecutive range of route IDs. Read blocks in
+            // order so that bids, rounding, rationing and receipts stay identical.
+            if(freight.Blocks==1 && (list==null || list.Count==0))return;
+            if(freight.Blocks>1 || list.Count==1 || Scalar.OptionalFlag(w.State["trade"]["network"])!=true)
+            {
+                TradeRows routes=null;
+                for(int i=key;i<freight.Cells.Length;i+=freight.Width)
+                {
+                    var batch=freight.Cells[i];
+                    if(batch==null || batch.Count==0)continue;
+                    routes??=TradeRows.Get(w);
+                    foreach(var order in batch)
+                    {
+                        var r=routes[order.Route];
+                        double qty=FreightBasis(r)*order.Share*order.Units;
+                        if(qty>0)book.AddBuy(Holder.Trader,r.Nation,qty,bid,BuyerClass.Trader,tag:order.Tag);
+                    }
+                }
+                return;
+            }
+            var groups = new List<Group>();
             var activeRows=TradeRows.Get(w);
-            var index = pool ? new Dictionary<(int, int?, int?, int?), Group>() : null;
+            var index = new Dictionary<(int, int?, int?, int?), Group>();
             foreach(var order in list)
             {
                 var r = activeRows[order.Route];
                 int tag = order.Tag, n = r.Nation;
-                double basis = r.Src < 0 ? r.Order : Math.Max(0, r.Waiting - (r.Unpaid));
-                double qty = basis * order.Share * order.Units;
+                double qty = FreightBasis(r) * order.Share * order.Units;
                 if (!(qty > 0)) continue;
-                if (!pool)
-                {
-                    book.AddBuy(Holder.Trader, n, qty, bid, BuyerClass.Trader, tag: tag);
-                    continue;
-                }
                 int slot = tag % 64, i = slot % 16;
                 int? mode = slot >= 16 && slot < 32 ? 0 : At(r.Path.LegMode ?? r.Path.Modes, i);
                 var groupKey = (n, mode, At(r.Path.Legs, mode == 5 ? i + 1 : i), At(r.Path.Dir, i));
@@ -248,7 +266,6 @@ namespace Ledger.Simulation
                 group.Quantity += qty;
                 group.Tags.Add(tag);
             }
-            if(!pool)return;
             foreach (var group in groups)
             {
                 int tag = group.Tags[0];
@@ -262,7 +279,7 @@ namespace Ledger.Simulation
             }
         }
 
-        sealed class Purchases
+        internal sealed class Purchases
         {
             internal readonly TradeRows Routes;
             internal readonly int[] Nation;
@@ -279,16 +296,25 @@ namespace Ledger.Simulation
             }
         }
 
+        internal static Purchases PurchasesFor(NativeWorld w,JObject scratch)
+        {
+            var data=w.LiveAccounts?scratch.Annotation<Purchases>():null;
+            if(data!=null)return data;
+            data=new Purchases(w,scratch);
+            if(w.LiveAccounts)scratch.AddAnnotation(data);
+            return data;
+        }
+
         public static void NoteBuy(NativeWorld w, JArray reasons, JObject scratch, int id, int tag, double qty,
             double units, double cost, bool service, int state)
         {
             using var routeScope = w.LiveAccounts ? null : TradeRows.Open(w);
-            var data=w.LiveAccounts?scratch.Annotation<Purchases>():null;
-            if(data==null)
-            {
-                data=new Purchases(w,scratch);
-                if(w.LiveAccounts)scratch.AddAnnotation(data);
-            }
+            NoteBuy(w,scratch,PurchasesFor(w,scratch),id,tag,qty,units,cost,service,state);
+        }
+
+        internal static void NoteBuy(NativeWorld w,JObject scratch,Purchases data,int id,int tag,double qty,
+            double units,double cost,bool service,int state)
+        {
             var routes=data.Routes;
             if (service)
             {
