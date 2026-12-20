@@ -1,5 +1,10 @@
 // The player owns the schedule and production plan. Keep the outstanding
 // weekly context private until all stages and the books have closed.
+import { householdOutcomeInputs, applyHouseholdOutcome } from './views/household-outcome.mjs';
+import { householdMix } from './views/household-mix.mjs';
+import { recordWeek, monthEnd as labourMonthEnd } from './core/labour/market.js';
+import { popWeekly } from './core/stages/population.js';
+import { planServants } from './core/households.js';
 import { clearMarkets } from './views/clearing.mjs';
 import { staffingInputs, applyStaffing } from './views/staffing.mjs';
 import { encodeDecisions, decodeDecisions } from './views/decisions.mjs';
@@ -21,7 +26,7 @@ import { transitInputs, applyTransit } from './views/transit.mjs';
 import { inventoryInputs, readInventory } from './views/inventory.mjs';
 import { floorInputs, applyFloors } from './views/floors.mjs';
 import { pinPorts } from './core/trade/legs.js';
-import { desktopRoutes } from './core/trade/traders.js';
+import { desktopRoutes, markSeller } from './core/trade/traders.js';
 import { offerInputs } from './views/offers.mjs';
 import { readOffers } from './views/relay.mjs';
 import { LedgerError } from './core/ledger.js';
@@ -137,7 +142,7 @@ export function* settle({ctx,reasons,ledger,relay},runs,stages,production,offers
   if (relay) ctx.scratch.offers=[readOffers(offers)];
   const {world,tables,date,scratch}=ctx;
   const expected=STAGES.slice(1).filter(s=>s.cadence!=='monthly'||date.monthEnd);
-  if (stages[0]!=='labour'||stages[1]!=='freight'||stages[2]!=='clearing'||stages.length!==expected.length||expected.some((s,i)=>s.id!==stages[i]))
+  if (stages[0]!=='labour'||stages[1]!=='freight'||stages[2]!=='clearing'||stages[3]!=='households'||stages.length!==expected.length||expected.some((s,i)=>s.id!==stages[i]))
     throw Error('Unity and browser stage schedules differ');
   installProduction(ctx,production);
   beginWeek(ctx);
@@ -158,7 +163,7 @@ export function* settle({ctx,reasons,ledger,relay},runs,stages,production,offers
       applyTariffs(ctx,yield {phase:'tariffs',packet:tariffInputs(ctx)});
     if (world.continent?.overseas!=null)
       applyOverseas(ctx,yield {phase:'overseas',packet:overseasInputs(ctx)});
-    applyTransit(ctx,yield {phase:'transit',packet:transitInputs(ctx)});
+    applyTransit(ctx,yield {phase:'transit',packet:transitInputs(ctx)},markSeller);
     ctx.inventory=readInventory(yield {phase:'inventory',packet:inventoryInputs(ctx)});
     try { yield* desktopRoutes(ctx); }
     finally { delete ctx.inventory; }
@@ -167,7 +172,13 @@ export function* settle({ctx,reasons,ledger,relay},runs,stages,production,offers
     pinPorts(world,tables,false);
   }
   yield* clearMarkets(ctx,order);
-  for (let i=3;i<stages.length;i++) expected[i].run(ctx);
+  applyHouseholdOutcome(ctx,yield {phase:'householdOutcome',packet:householdOutcomeInputs(ctx,true)});
+  yield* householdMix(ctx);
+  recordWeek(ctx);
+  if (date.monthEnd) labourMonthEnd(ctx);
+  popWeekly(ctx);
+  planServants(ctx);
+  for (let i=4;i<stages.length;i++) expected[i].run(ctx);
   const breaks=ledger.end(world,tables);
   if (breaks.length) throw new LedgerError(breaks);
   delete world.dayOfWeek;

@@ -45,6 +45,7 @@ namespace Ledger.Simulation
             var permitted=new Dictionary<int,int>();
             var pipe=new double[cells];
             var rates=new double[count];
+            var goodOf=new int[count];
             var order=new List<int>(count);
             using var bytes=new MemoryStream();
             using var output=new BinaryWriter(bytes);
@@ -91,6 +92,7 @@ namespace Ledger.Simulation
                 if (plan)
                 {
                     rates[k]=landed>0 ? margin/landed : margin;
+                    goodOf[k]=(cell<0?-1-cell:cell)%goods;
                     order.Add(k);
                 }
                 int result=(avg!=0?1:0)|(conv!=Standard?2:0)|(guaranteed>=0?4:0)|(basis!=avg?8:0)|
@@ -104,6 +106,7 @@ namespace Ledger.Simulation
             }
             if (source.Position!=offset) throw new InvalidDataException("Route demand packet size mismatch");
             order.Sort((a,b)=>{
+                if (goodOf[a]!=goodOf[b]) return goodOf[a].CompareTo(goodOf[b]);
                 double diff=rates[b]-rates[a];
                 return diff>0 ? 1 : diff<0 ? -1 : a.CompareTo(b);
             });

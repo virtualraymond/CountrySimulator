@@ -66,7 +66,7 @@ export function flowInputs({world:w},routes,order,solo,margins,bases,anchors,ext
     gold:bullion?.goldStock??0,startGold:bullion?.goldStock0??0,data:bytes.toString('base64',0,p)};
 }
 
-export function applyFlows(ctx,routes,result) {
+export function applyFlows(ctx,routes,result,markSeller) {
   const {world:w,tables:t}=ctx, bytes=Buffer.from(result.data,'base64');
   let p=0;
   const num=()=>{const x=bytes.readDoubleLE(p);p+=8;return x;};
@@ -81,6 +81,7 @@ export function applyFlows(ctx,routes,result) {
     if(flags&16){
       const key=(r.nation*w.dims.nStates+r.src)*w.dims.nGoods+r.good;
       w.trade.held[key]+=r.waiting;
+      markSeller?.(w,key);
       const to=r.dst<0 ? t.overseas_regions?.rows[-1-r.dst]?.id??('region'+(-1-r.dst)) : t.states.rows[r.dst].id;
       ctx.reason({kind:'trade',actor:{type:'trader',id:t.nations.rows[r.nation].id},act:'unship',
         target:{type:'good',id:t.goods.rows[r.good].id},where:{from:t.states.rows[r.src].id,to},amount:r.waiting,

@@ -69,6 +69,8 @@ for (const folder of ['core','saves','worker'])
   await cp(new URL('../../' + folder, import.meta.url),join(runtime,folder),
     {recursive:true,filter: src => !src.includes('.') || src.endsWith('.js') || !/\.[a-z]+$/i.test(src)});
 import { desktopTraders } from './routes-adapter.mjs';
+const households=join(runtime,'core/households.js');
+await writeFile(households,await readFile(households,'utf8')+'\nexport {hh,levelPin};\n');
 const traders=join(runtime,'core/trade/traders.js');
 await writeFile(traders,desktopTraders(await readFile(traders,'utf8')));
 for (const name of ['settlement.mjs','week.mjs'])

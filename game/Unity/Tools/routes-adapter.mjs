@@ -32,6 +32,12 @@ import {importInputs,applyImportNeeds} from '../../views/import-needs.mjs';
 import {cashInputs,applyCash} from '../../views/cash.mjs';
 import {capacityInputs,applyCapacity} from '../../views/capacity.mjs';
 import {flowInputs,applyFlows} from '../../views/flows.mjs';
+// Native cargo writes bypass creditShelf. Mark the touched seller in
+// the same derived index that the next clearing will reuse.
+export function markSeller(world,k) {
+  const cache=sellerIndex.get(world.trade);
+  if(cache) cache.flags[k>>>5]|=1<<(k&31);
+}
 ${discovery}candidateUnits=false;
       yield* nativeReview(ctx,keepRoute,ctx.scratch.offers ?? [legs.relayOffers(offerPacket(ctx))],
         byKey,spareAt,ctx.inventory.makers,TRADE.KEEP);
@@ -59,7 +65,7 @@ function* desktopFlows(ctx) {
   const { anchors, extras }=applyImportNeeds(routes,bases,inventory,yield {
     phase:'imports',packet:importInputs(world,routes,plan,solo,bases,pipe,graph,shelf,inventory,order,lagOf)
   });
-  applyFlows(ctx,routes,yield {phase:'flows',packet:flowInputs(ctx,routes,order,solo,margins,bases,anchors,extras,shelf)});
+  applyFlows(ctx,routes,yield {phase:'flows',packet:flowInputs(ctx,routes,order,solo,margins,bases,anchors,extras,shelf)},markSeller);
   const changed=applyCapacity(ctx,routes,yield {phase:'capacity',packet:capacityInputs(ctx,routes)});
   yield* reprice(ctx,routes,null,changed);
   const share=applyCash(ctx,yield {phase:'cash',packet:cashInputs(ctx,routes,margins)});

@@ -63,7 +63,7 @@ export function routeDemandInputs({world:w},routes,mayGuarantee) {
 
 export function applyRouteDemand(routes,result) {
   const pipe=new Float64Array(result.cells), bases=new Float64Array(routes.length),
-    margins=new Float64Array(routes.length), plan=[], solo=[], order=[];
+    margins=new Float64Array(routes.length), plan=[], solo=[];
   const bytes=Buffer.from(result.data,'base64');
   let p=0;
   const num=()=>{const x=bytes.readDoubleLE(p);p+=8;return x;};
@@ -80,7 +80,8 @@ export function applyRouteDemand(routes,result) {
     if(flags&64)plan.push(k);
     if(flags&128)solo.push(k);
   }
-  for(let j=0;j<plan.length;j++)order.push(int());
+  const order=new Int32Array(plan.length);
+  for(let j=0;j<plan.length;j++)order[j]=int();
   while(p<bytes.length)pipe[int()]=num();
   return {pipe,bases,margins,plan,solo,order};
 }

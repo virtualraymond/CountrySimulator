@@ -48,7 +48,7 @@ export function transitInputs({world:w}) {
 
 // Complete spoilage before the first sale. Keep the original lot objects for
 // later arrivals and replay each sale with the original FX and ledger hooks.
-export function applyTransit(ctx,result) {
+export function applyTransit(ctx,result,markSeller) {
   const w=ctx.world, {lots,routes,held,landed}=w.trade, o=w.continent?.overseas;
   const buf=Buffer.from(result.data,'base64');
   let pos=0;
@@ -87,6 +87,7 @@ export function applyTransit(ctx,result) {
       if (code&8) {
         const t=integer();
         held[t]=number();
+        markSeller?.(w,t);
         w.stocks.qty[i]=number();
         if (landed) landed[t]=number();
       }

@@ -17,7 +17,7 @@ const start=browser.indexOf('  const needed = new Float64Array(nN), need = new F
 const end=browser.indexOf('  // P10 speed-cold: this loop also builds routeIndex',start);
 ok(start>0 && end>start);
 const code=browser.replace(/from '([^']+)'/g,(_,file)=>"from '"+new URL(file,base).href+"'")+
-  '\nexport function reference(ctx,routes,margins){const {world,tables}=ctx,nN=world.dims.nNations,trade=world.trade,changed=[];\n'+
+  '\nexport function reference(ctx,routes,margins){const {world,tables}=ctx,nN=world.dims.nNations,trade=world.trade,changed=[],rates=new Float64Array(routes.length),priority=(a,b)=>rates[b]-rates[a]||a-b;\n'+
   browser.slice(start,end)+'\nreturn share;}';
 const {reference}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const random=createRng('trade sector').stream('cash');

@@ -125,6 +125,8 @@ namespace Ledger.Simulation
             Resume("cash",TradeCash.Allocate(Packet("cash"),tables));
             Resume("routeOrders",RouteOrders.Apply(Packet("routeOrders")));
             if (new GameDate(week).MonthEnd) Resume("floors",FreightFloors.Compute(Packet("floors"),tables));
+            var budgets = HouseholdBudget.Run(Packet("budgets"),tables);
+            Resume("budgets",budgets);
             Resume("spoil",StockSpoilage.Run(Packet("spoil"),tables));
             Resume("traderSpoil",TraderSettlement.Spoil(Packet("traderSpoil"),tables));
             Resume("dispatch",Dispatch.Run(Packet("dispatch"),tables));
@@ -135,6 +137,10 @@ namespace Ledger.Simulation
                 for (int n = 0; n < treasury.Count; n++)
                     if ((double)treasury[n] < 0) overdrawn.Add(n);
             Resume("traderSettlement",new { balances, overdrawn });
+            var outcome = Packet("householdOutcome");
+            if (outcome["mask"] != null) outcome["curves"] = budgets["curves"];
+            Resume("householdOutcome",HouseholdOutcome.Run(outcome,tables));
+            if ((string)result["phase"] == "householdMix") Resume("householdMix",HouseholdMix.Run(Packet("householdMix"),tables));
             if ((int)result["week"] != week + 1) throw new InvalidDataException("Clock and settlement diverged");
             return result;
         }

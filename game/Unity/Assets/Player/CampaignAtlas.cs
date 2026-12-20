@@ -63,7 +63,7 @@ namespace Ledger.Player
             try
             {
                 var tables = setup.Tables;
-                var geography = new EarthGeography(tables["states"].Rows);
+                var geography = new EarthGeography(tables["states"].Rows,tables["nations"].Rows);
                 atlasCamera = new GameObject("Campaign atlas");
                 var camera = atlasCamera.AddComponent<Camera>();
                 camera.depth = 2;

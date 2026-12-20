@@ -13,6 +13,7 @@ try {
     '../TariffChecks/check.mjs','../OverseasChecks/check.mjs','../TransitChecks/check.mjs',
     '../InventoryChecks/check.mjs','../FlowChecks/check.mjs','../RouteUnitChecks/check.mjs',
     '../RouteCostChecks/check.mjs','../CashChecks/check.mjs','../ImportChecks/check.mjs','../RelayChecks/check.mjs','../OfferGraphChecks/check.mjs','../OfferChecks/check.mjs','../RepriceChecks/check.mjs','../RouteDemandChecks/check.mjs','../BlockChecks/check.mjs','../OrderChecks/check.mjs','../TransportChecks/check.mjs','../ReviewOfferChecks/check.mjs',
+    '../HouseholdPlanChecks/check.mjs','../HouseholdGroupChecks/check.mjs','../HouseholdPriceChecks/check.mjs','../BudgetChecks/check.mjs','../OutcomeChecks/check.mjs','../MixChecks/check.mjs',
     '../SpoilChecks/check.mjs','../DispatchChecks/check.mjs','../TraderChecks/check.mjs',
     '../ServiceChecks/check.mjs','../HarvestChecks/check.mjs','../InputChecks/check.mjs','../CommandChecks/check.mjs','../InstitutionChecks/check.mjs','../MarketChecks/check.mjs','../ProgressChecks/check.mjs'])
     execFileSync(process.execPath, [file, scratch], opts);
