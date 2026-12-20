@@ -96,10 +96,16 @@ namespace Ledger.Player
                 terrain = new EarthTerrain(earth, camera, geography, tables["nations"].Rows.Select(n => (string)n["id"]).ToArray(),
                     Path.Combine(directory, setup.Map), Screen.width, Screen.height);
                 lastFrame = default;
+                var ids = tables["states"].Rows.Select(s => (string)s["name"] + " · " + (string)s["id"]).ToList();
+                int start = tables["states"].IndexOf((string)tables["nations"][nation]["capital"] ?? "");
+                if (start < 0) start = geography.Owners.IndexOf(nation);
+                var chooser = new DropdownField(ids, Math.Max(start, 0));
+                chooser.name = "atlas-state";
                 void Pick(int index)
                 {
                     info.Clear();
                     terrain.Select(index);
+                    chooser.SetValueWithoutNotify(index < 0 ? null : ids[index]);
                     if (index < 0)
                     {
                         Text(info, "Select a state · Scroll to zoom · Drag to pan", 15);
@@ -124,18 +130,23 @@ namespace Ledger.Player
                     if (clicks >= 2 && index >= 0) terrain.Camera.Focus(geography.Centers[index], 32, .7);
                 });
                 Control(controls, "World", terrain.Camera.World);
-                Control(controls, "Town", () =>
+                int indy = geography.Towns.IndexOf("Indianapolis");
+                if (indy >= 0)
                 {
-                    int indy = geography.Towns.IndexOf("Indianapolis");
-                    if (indy >= 0) terrain.Camera.Focus(geography.Centers[indy], 1470, .85);
-                });
-                Control(controls, "Indianapolis street", () =>
-                    terrain.Camera.Focus(new EarthCamera.Point(terrain.Street.X, terrain.Street.Y - .003), 8500, .85));
-                var ids = tables["states"].Rows.Select(s => (string)s["name"] + " · " + (string)s["id"]).ToList();
-                int start = tables["states"].IndexOf((string)tables["nations"][nation]["capital"] ?? "");
-                if (start < 0) start = geography.Owners.IndexOf(nation);
-                var chooser = new DropdownField(ids, Math.Max(start, 0));
+                    Control(controls, "Town", () =>
+                    {
+                        Pick(indy);
+                        terrain.Camera.Focus(geography.Centers[indy], 1470, .85);
+                    }).name = "atlas-town";
+                    Control(controls, "Indianapolis street", () =>
+                    {
+                        Pick(indy);
+                        terrain.Camera.Focus(new EarthCamera.Point(terrain.Street.X, terrain.Street.Y - .003), 8500, .85);
+                    }).name = "atlas-street";
+                }
                 chooser.style.width = 300;
+                var field = chooser.Q<VisualElement>(className: "unity-base-field__input");
+                if (field != null) field.style.color = (Color)new Color32(24, 34, 42, 255);
                 chooser.style.height = 34;
                 chooser.RegisterValueChangedCallback(_ =>
                 {

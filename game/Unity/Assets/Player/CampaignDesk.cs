@@ -122,14 +122,20 @@ namespace Ledger.Player
                     await Capture("atlas");
                     Debug.Log("Desktop atlas rendered");
                     int town = terrain.Geography.Towns.IndexOf("Indianapolis");
-                    terrain.Camera.Focus(terrain.Geography.Centers[town], 1470, 0);
-                    DrawAtlas();
-                    await Task.Yield();
+                    async Task Travel(string control, double zoom)
+                    {
+                        await Submit(control);
+                        double deadline = Time.realtimeSinceStartupAsDouble + 10;
+                        while (terrain.Camera.Moving && Time.realtimeSinceStartupAsDouble < deadline)
+                            await Task.Yield();
+                        if (town < 0 || page.Q<DropdownField>("atlas-state").index != town ||
+                            Math.Abs(terrain.Camera.Zoom - zoom) > .01)
+                            throw new InvalidOperationException("Incorrect campaign destination " + control);
+                    }
+                    await Travel("atlas-town", 1470);
                     await Capture("town");
                     Debug.Log("Desktop Indianapolis town rendered");
-                    terrain.Camera.Focus(new Ledger.RealEarth.EarthCamera.Point(terrain.Street.X, terrain.Street.Y - .003), 8500, 0);
-                    DrawAtlas();
-                    await Task.Yield();
+                    await Travel("atlas-street", 8500);
                     if (!terrain.StreetLoaded) throw new InvalidOperationException("Indianapolis street did not load");
                     Debug.Log("Desktop Indianapolis street rendered");
                     await Capture("street");
