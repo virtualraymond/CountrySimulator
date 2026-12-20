@@ -98,6 +98,7 @@ namespace Ledger.Player
                 if(front)args["front"]=true;
                 session.Issue(JObject.FromObject(new {kind="state_build",nation,args}));
                 submittedLevels[(type,best.id)]=best.sent+count;
+                lastOutline=null;UpdateOutline();
                 pending=$"{title} × {count:0} in {best.name} submitted for settlement.";
                 Note(pending,false);
             }
@@ -242,7 +243,9 @@ namespace Ledger.Player
             string State(string id)=>(string)setup.Tables.Find("states",id)?["name"] ?? id;
             string Icon(string id)=>BuildingPaintingKey(id);
             string selected=(string)view["pickedType"];
-            if (!types.Contains(selected)) selected=types[0];
+            if(Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="planner-grain")selected="farm";
+            bool overview=!types.Contains(selected);
+            if(overview)selected=types[0];
             string group=Group(selected);
             int levels=1;
             bool availableOnly=false;
@@ -274,21 +277,32 @@ namespace Ledger.Player
                 if (active) Edge(button,Brass,2);
                 return button;
             }
+            var overviewBody=new VisualElement();
+            panel.Add(overviewBody);
+            string sortBy="gdp";
+            bool descending=true;
+            void Choose(string id)
+            {
+                overview=false;
+                selected=id;
+                foreach(var child in panel.contentContainer.Children())child.style.display=child==overviewBody?DisplayStyle.None:DisplayStyle.Flex;
+                panel.scrollOffset=Vector2.zero;
+                LoadForecast();
+            }
             void PaintDock()
             {
                 tabs.Clear();
                 tiles.Clear();
                 foreach (string category in types.Select(Group).Distinct())
-                    ButtonAt(tabs,category,()=>{ group=category; tiles.scrollOffset=Vector2.zero; PaintDock(); },group==category);
+                    ButtonAt(tabs,category,()=>{ group=category; tiles.scrollOffset=Vector2.zero; PaintDock(); if(overview)PaintOverview(); },group==category);
                 var catalog=types.Where(x=>Group(x)==group).ToList();
                 tiles.contentContainer.style.justifyContent=catalog.Count>14 ? Justify.FlexStart : Justify.Center;
                 foreach (string id in catalog)
                 {
                     var item=ButtonAt(tiles,"",()=>{
                         if(busy || session!=pickerSession || session.Clock.Next.Week!=pickerWeek)return;
-                        selected=id;
-                        LoadForecast();
-                    },id==selected);
+                        Choose(id);
+                    },!overview && id==selected);
                     item.style.flexDirection=FlexDirection.Column;
                     item.style.flexShrink=0;
                     item.style.paddingLeft=item.style.paddingRight=2;
@@ -297,7 +311,7 @@ namespace Ledger.Player
                     item.style.alignItems=Align.Center;
                     item.style.justifyContent=Justify.Center;
                     Art(item,Icon(id),42,42);
-                    double built=(double?)forecast?["builtByType"]?[id]??0;
+                    double built=(double?)plan["builtByType"]?[id]??0;
                     double queued=plan["queue"].Concat(plan["sites"]).Where(x=>(string)x["type"]==id)
                         .Sum(x=>(double?)x["size"]??1)+submittedLevels.Where(x=>x.Key.type==id).Sum(x=>x.Value);
                     void Corner(string text,bool right)
@@ -426,6 +440,7 @@ namespace Ledger.Player
                     }
                     catch(Exception e){error=e.Message;break;}
                 }
+                if(count>0){lastOutline=null;UpdateOutline();}
                 pending=$"{Name(selected)} · {total:0.##} levels submitted in {count} state(s). Check the queue after settlement.";
                 status.text=pending+(error==null?"":" "+error);
                 LoadForecast();
@@ -646,7 +661,82 @@ namespace Ledger.Player
                 if(orders.Count==0)Text(list,availableOnly?"No eligible states. Clear the filter to see why.":"No states can build this type now.",13);
             }
             filter.clicked+=()=>{availableOnly=!availableOnly;PaintRows();};
-            LoadForecast();
+            void PaintOverview()
+            {
+                overviewBody.Clear();
+                var head=WelcomeLine(overviewBody,"ui-ic-crane",22);
+                Text(head,"Production in States",16,true).style.flexGrow=1;
+                ButtonAt(head,"Queue",()=>Open("construction"));
+                var columns=Row(overviewBody);
+                void Sort(string key,string label,int width,string tip)
+                {
+                    var b=ButtonAt(columns,label+(sortBy==key?(descending?" ↓":" ↑"):""),()=>{
+                        descending=key==sortBy?!descending:key!="name";
+                        sortBy=key;
+                        PaintOverview();
+                    },sortBy==key);
+                    b.style.width=width;
+                    b.tooltip=tip;
+                }
+                Sort("name","State",130,"Sort by name");
+                Sort("population","Population",105,"Sort by population");
+                Sort("gdp","GDP Contribution",148,"Sales less inputs this week × 52");
+                var rows=plan["states"].Children().ToArray();
+                var total=rows.Sum(x=>(double?)x["gdp"]??0);
+                var ordered=sortBy=="name" ? rows.OrderBy(x=>State((string)x["state"])) :
+                    rows.OrderBy(x=>(descending?-1:1)*((double?)x[sortBy]??-1));
+                foreach(var state in sortBy=="name" && descending?ordered.Reverse():ordered.AsEnumerable())
+                {
+                    string sid=(string)state["state"];
+                    var row=WelcomeLine(overviewBody,null);
+                    row.style.backgroundImage=Lacquer(true);
+                    var link=ButtonAt(row,State(sid),()=>Navigate("state",sid));
+                    link.style.width=130;
+                    link.tooltip="Open "+State(sid);
+                    double? pop=(double?)state["population"];
+                    var count=Text(row,pop>=1000?$"{pop/1000:0.##}M":pop.HasValue?$"{pop:0.##}k":"–",13);
+                    count.style.width=105;
+                    count.style.unityTextAlign=TextAnchor.MiddleRight;
+                    double gdp=(double)state["gdp"];
+                    var value=Text(row,$"£{gdp:N2}",13,true);
+                    value.style.width=141;
+                    value.style.unityTextAlign=TextAnchor.MiddleRight;
+                    var share=new VisualElement();
+                    row.Add(share);
+                    share.style.width=20*Mathf.Clamp01(total>0?(float)(gdp/total):0);
+                    share.style.height=12;
+                    share.style.backgroundColor=Brass;
+                    value.tooltip=share.tooltip=total>0?$"{gdp/total:P1} of national GDP":"No GDP share yet";
+                }
+                Text(overviewBody,group,16,true);
+                var cards=Row(overviewBody);
+                cards.style.flexWrap=Wrap.Wrap;
+                var busyLevels=plan["queue"].Concat(plan["sites"]).ToArray();
+                foreach(string id in types.Where(t=>Group(t)==group))
+                {
+                    var card=ButtonAt(cards,"",()=>Choose(id));
+                    card.style.width=197;
+                    card.style.height=54;
+                    card.style.flexDirection=FlexDirection.Row;
+                    Art(card,Icon(id),35,35);
+                    double built=(double?)plan["builtByType"]?[id]??0;
+                    double queued=busyLevels.Where(x=>(string)x["type"]==id).Sum(x=>(double?)x["size"]??1);
+                    var caption=Text(card,Name(id)+"\n"+$"{built:0.#} built"+(queued>0?$" · {queued:0.#} queued":""),12);
+                    caption.style.flexShrink=1;
+                    caption.pickingMode=PickingMode.Ignore;
+                    bool locked=(string)first[Array.IndexOf(types,id)]["reason"]=="locked";
+                    card.tooltip=locked?"Locked · check Technology":Name(id)+" · compare states";
+                    if(locked)card.style.opacity=.6f;
+                }
+                Text(overviewBody,$"{busyLevels.Sum(x=>(double?)x["size"]??1):0.#} levels queued or under construction. Pick a building to see where it pays best.",13);
+            }
+            if(overview)
+            {
+                foreach(var child in panel.contentContainer.Children())child.style.display=child==overviewBody?DisplayStyle.Flex:DisplayStyle.None;
+                PaintDock();
+                PaintOverview();
+            }
+            else Choose(selected);
             Decorate(panel);
         }
     }
