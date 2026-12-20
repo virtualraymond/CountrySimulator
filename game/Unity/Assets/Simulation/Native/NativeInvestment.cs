@@ -103,9 +103,10 @@ namespace Ledger.Simulation
             RankBids(bids,work,start,middle);
             RankBids(bids,work,middle,end);
             if(BeforeOrEqual(bids[middle-1],bids[middle]))return;
-            Array.Copy(bids,start,work,start,middle-start);
-            int left=start,right=middle;
-            for(int i=start;left<middle;i++)
+            int length=middle-start;
+            Array.Copy(bids,start,work,0,length);
+            int left=0,right=middle;
+            for(int i=start;left<length;i++)
                 bids[i]=right==end || BeforeOrEqual(work[left],bids[right]) ? work[left++] : bids[right++];
         }
 

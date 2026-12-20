@@ -10,30 +10,61 @@ namespace Ledger.Simulation
         {
             // The existing native planning kernels accept compact, first-touch
             // cell indices. Keep insertion order explicit across runtimes.
-            sealed class Cells
+            internal sealed class Cells
             {
-                readonly Dictionary<int,int> ids=new Dictionary<int,int>();
-                public readonly List<int> Keys=new List<int>();
+                // The same two passes run in sequence. Reuse their dense cell map
+                // and value buffers, never a price, order or allocation result.
+                int[] domestic=Array.Empty<int>(),abroad=Array.Empty<int>();
+                internal readonly List<int> Keys=new List<int>();
+                internal ImportNeeds.Route[] Needs;
+                internal ImportNeeds.Cell[] Imports;
+                internal FlowPlanning.Route[] Targets;
+                internal FlowPlanning.Cell[] FlowCells;
+                internal double[] Pipe,Need,Landed,Flows,Waiting,Orders,Margin,Basis,Anchor,Extra;
+                internal bool[] Prior;
+                internal int[] Guarantees;
+                internal readonly List<int> Plan=new List<int>(),Solo=new List<int>();
+
+                internal static T[] Reset<T>(ref T[] rows,int count)
+                {
+                    if(rows==null || rows.Length<count)
+                        rows=new T[Math.Max(count,(rows?.Length??0)*2)];
+                    else Array.Clear(rows,0,count);
+                    return rows;
+                }
+
+                internal Cells Begin(int size)
+                {
+                    if(domestic.Length<size)domestic=new int[size];
+                    else Array.Clear(domestic,0,domestic.Length);
+                    Array.Clear(abroad,0,abroad.Length);
+                    Keys.Clear();
+                    return this;
+                }
                 public int Index(int key)
                 {
-                    if (ids.TryGetValue(key,out int i)) return i;
-                    ids.Add(key,Keys.Count);
+                    int slot=key<0 ? ~key : key;
+                    if(key<0 && slot>=abroad.Length)
+                        Array.Resize(ref abroad,Math.Max(slot+1,Math.Max(64,abroad.Length*2)));
+                    var map=key<0 ? abroad : domestic;
+                    if(map[slot]!=0)return map[slot]-1;
                     Keys.Add(key);
+                    map[slot]=Keys.Count;
                     return Keys.Count-1;
                 }
             }
 
             void Needs()
             {
-                Array.Copy(basis,anchor,basis.Length);
-                var cells=new Cells();
-                var routes=new ImportNeeds.Route[rows.Length];
+                Array.Copy(basis,anchor,rows.Length);
+                var cells=workspace.Begin(S*G);
+                var routes=Cells.Reset(ref cells.Needs,rows.Length);
                 var dense=new int[plan.Count+solo.Count];
                 plan.CopyTo(dense); solo.CopyTo(dense,plan.Count);
                 bool domestic=false;
                 foreach(int k in dense)
                 {
-                    int src=sources[k],dst=destinations[k],g=goods[k];
+                    int src=rows[k].Src,dst=rows[k].Dst,g=rows[k].Good;
                     ref var r=ref routes[k];
                     r.Src=src<0 ? -1 : cells.Index(src*G+g);
                     r.Dst=dst<0 ? -1 : cells.Index(dst*G+g);
@@ -49,8 +80,8 @@ namespace Ledger.Simulation
                 var makers=B(inventory["makers"]); var average=A(markets["flowAvg"]);
                 var wanted=local is JObject ? A(local) : null;
                 var cover=ImportNeeds.Cover(tables);
-                var data=new ImportNeeds.Cell[cells.Keys.Count];
-                for(int j=0;j<data.Length;j++)
+                var data=Cells.Reset(ref cells.Imports,cells.Keys.Count);
+                for(int j=0;j<cells.Keys.Count;j++)
                 {
                     int c=cells.Keys[j];
                     ref var cell=ref data[j];
@@ -60,7 +91,11 @@ namespace Ledger.Simulation
                     cell.Local=(wanted?[c]??0)-own[c]; cell.Pipe=pipe[c];
                 }
                 ImportNeeds.Allocate(routes,data,order,dense);
-                foreach(var c in data) if(c.Spare!=c.Original) spare[c.Index]=c.Spare;
+                for(int j=0;j<cells.Keys.Count;j++)
+                {
+                    ref var changed=ref data[j];
+                    if(changed.Spare!=changed.Original)spare[changed.Index]=changed.Spare;
+                }
                 foreach(int k in dense)
                 {
                     ref var r=ref routes[k];
@@ -73,14 +108,14 @@ namespace Ledger.Simulation
 
             void Targets()
             {
-                var cells=new Cells();
+                var cells=workspace.Begin(S*G);
                 var sequence=new int[solo.Count+order.Length];
                 solo.CopyTo(sequence); order.CopyTo(sequence,solo.Count);
-                var routes=new FlowPlanning.Route[rows.Length];
+                var routes=Cells.Reset(ref cells.Targets,rows.Length);
                 for(int k=0;k<rows.Length;k++)
                 {
                     var r=rows[k];
-                    int src=sources[k],dst=destinations[k],g=goods[k];
+                    int src=rows[k].Src,dst=rows[k].Dst,g=rows[k].Good;
                     ref var route=ref routes[k];
                     route.Src=cells.Index(src*G+g); route.Dst=cells.Index(dst*G+g);
                     route.Kept=Kept(r); route.Blocked=Blocked(r); route.Guaranteed=guarantees[k]>=0;
@@ -100,10 +135,10 @@ namespace Ledger.Simulation
                 double gold=Scalar.OptionalReal(bullion?["goldStock"])??0,start=Scalar.OptionalReal(bullion?["goldStock0"])??0;
                 double growth=gold>0 && start>0 ? gold/start : 1;
                 var o=w.State["continent"]?["overseas"];
-                var data=new FlowPlanning.Cell[cells.Keys.Count];
+                var data=Cells.Reset(ref cells.FlowCells,cells.Keys.Count);
                 var bases=A(markets["base"]); var averages=A(markets["flowAvg"]); var prices=A(markets["pe"]);
                 double[] shipments=null;
-                for(int j=0;j<data.Length;j++)
+                for(int j=0;j<cells.Keys.Count;j++)
                 {
                     int key=cells.Keys[j],end=(int)Math.Floor((double)key/G),g=key-end*G;
                     ref var cell=ref data[j];
@@ -135,11 +170,11 @@ namespace Ledger.Simulation
                     r.Anchor = route.Anchor;
                     r.Target = route.Target;
                     r.Flow = flows[k]=result.Flow;
-                    if(destinations[k]<0) r.Avg52 = result.Average;
+                    if(rows[k].Dst<0) r.Avg52 = result.Average;
                     r.Age=r.Age+1;
                     if (result.Unship)
                     {
-                        int i=(nations[k]*S+sources[k])*G+goods[k];
+                        int i=(rows[k].Nation*S+rows[k].Src)*G+rows[k].Good;
                         w.TradeValues(trade["held"])[i]+=waitingQty[k];
                         Reason(k,"unship",waitingQty[k],r.Blocked);
                         waitingQty[k]=0;

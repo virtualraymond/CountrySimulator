@@ -22,9 +22,9 @@ namespace Ledger.Simulation
                 {
                     int k=change.Route;
                     new ReportEvent {
-                        Kind="trade",Freight=true,Actor=Scalar.Text(tables["nations"][nations[k]]["id"]),
-                        Target="good",Item=Scalar.Text(tables["goods"][goods[k]]["id"]),
-                        From=NativeRoutes.End(tables,sources[k]),To=NativeRoutes.End(tables,destinations[k]),
+                        Kind="trade",Freight=true,Actor=Scalar.Text(tables["nations"][rows[k].Nation]["id"]),
+                        Target="good",Item=Scalar.Text(tables["goods"][rows[k].Good]["id"]),
+                        From=NativeRoutes.End(tables,rows[k].Src),To=NativeRoutes.End(tables,rows[k].Dst),
                         Act=change.Action,Amount=change.Amount,Block=change.Block,
                         A=rows[k].Margin,B=rows[k].Target,C=change.Paid
                     }.Emit(reasons);
@@ -153,16 +153,16 @@ namespace Ledger.Simulation
                 var noCash=B(trade["noCash"]);
                 var needed=new double[N];
                 var countryRows=new List<int>[N];
-                var need=new double[rows.Length];
+                var need=Cells.Reset(ref workspace.Need,rows.Length);
                 var share=Enumerable.Repeat(1d,rows.Length).ToArray();
                 for (int k=0;k<rows.Length;k++)
                 {
                     var r=rows[k];
-                    int n=nations[k];
+                    int n=rows[k].Nation;
                     (countryRows[n]??=new List<int>()).Add(k);
                     if (orders[k]>0) need[k]=orders[k]*r.CostN;
-                    if (sources[k]>=0 && waitingQty[k]>0)
-                        need[k]+=waitingQty[k]*(r.FreightUnit*Tariffs.FxRate(book.Par,costs.NationOfEnd(destinations[k]),n));
+                    if (rows[k].Src>=0 && waitingQty[k]>0)
+                        need[k]+=waitingQty[k]*(r.FreightUnit*Tariffs.FxRate(book.Par,costs.NationOfEnd(rows[k].Dst),n));
                     needed[n]+=need[k];
                     if (!Kept(r)) margin[k]=r.Margin;
                 }
