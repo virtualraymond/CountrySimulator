@@ -125,7 +125,7 @@ namespace Ledger.Simulation
             foreach(JObject b in w["buildings"])
             {
                 if((int)b["state"]!=s || (bool?)b["closed"]==true || (bool?)b["mothballed"]==true || !((double?)b["capacity"]>0)) continue;
-                bool stopped=(double?)b["idleSales"]>0,limited=(double?)b["runCap"]<1;
+                bool stopped=(double?)b["idleSales"]>0,limited=BuildingMetrics.Read(b,BuildingMetrics.Field.Cap)<1;
                 if(!stopped && !limited) continue;
                 var recipe=(recipes??=new Recipes(NativeData.Tables(t))).ForBuilding(b);
                 if(stopped && recipe.Outputs.Any(o=>!o.IsService && o.Index==g)) idle++;

@@ -227,10 +227,10 @@ namespace Ledger.Simulation
                 foreach (string act in new[] { "excess", "quit" })
                     if (Scalar.OptionalReal(b[act + "Month"]) > 1e-9)
                         reasons.Add(Note(w, "fire", "building", b["id"], act, Scalar.Real(b[act + "Month"]), Factor("employed", employed)));
-                if (Scalar.OptionalReal(b["poachedMonth"]) > 1e-9)
-                    reasons.Add(Note(w, "poach", "building", b["id"], "poach", Scalar.Real(b["poachedMonth"]),
-                        Factor("wage", Scalar.Real(b["wage"])), Factor("from_wage", Scalar.Real(b["poachFrom"]))));
-                foreach (string key in new[] { "excessMonth", "quitMonth", "poachedMonth", "firedMonth", "poachFrom" }) b[key] = 0;
+                if (BuildingMetrics.Read(b,BuildingMetrics.Field.Poached) > 1e-9)
+                    reasons.Add(Note(w, "poach", "building", b["id"], "poach", (BuildingMetrics.Read(b,BuildingMetrics.Field.Poached)??0),
+                        Factor("wage", Scalar.Real(b["wage"])), Factor("from_wage", (BuildingMetrics.Read(b,BuildingMetrics.Field.From)??0))));
+                for(int slot=0;slot<5;slot++)BuildingMetrics.Put(b,(BuildingMetrics.Field)slot,0);
             }
             if (!monthEnd) return;
             var jobless = w.Column<double>(state["households"]["jobless"]);

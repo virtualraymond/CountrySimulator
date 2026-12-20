@@ -151,7 +151,12 @@ namespace Ledger.Simulation
                 }
                 bd["emp"]=Zero(lines.Length);
                 Default(bd,"hireRate",.05);
-                foreach(string key in new[]{"hireWait","cool","hireFail","firedMonth","excessMonth","poachedMonth","quitMonth","poachFrom"}) Default(bd,key,0);
+                foreach(string key in new[]{"hireWait","cool","hireFail"}) Default(bd,key,0);
+                for(int slot=0;slot<5;slot++)
+                {
+                    var key=(BuildingMetrics.Field)slot;
+                    if(!BuildingMetrics.Read(bd,key).HasValue)BuildingMetrics.Put(bd,key,0);
+                }
                 if(Scalar.OptionalReal(bd["revE"])==null || Scalar.OptionalReal(bd["costE"])==null)
                 {
                     var price=ExpectedWeek(w,bd);
@@ -183,9 +188,9 @@ namespace Ledger.Simulation
                 foreach(var pair in pool) if(pair.Value>0)
                 {
                     if((w.State["politics"] as JObject)?["fired"] is JObject fired) w.Column<double>(fired)[s*np+pair.Key]+=pair.Value;
-                    NativeWorld.Put(bd,"firedMonth",(Scalar.OptionalReal(bd["firedMonth"])??0)+pair.Value);
+                    BuildingMetrics.Put(bd,BuildingMetrics.Field.Fired,(BuildingMetrics.Read(bd,BuildingMetrics.Field.Fired)??0)+pair.Value);
                 }
-                NativeWorld.Put(bd,"capStaff",cap);bd["emp"]=next;
+                BuildingMetrics.Put(bd,BuildingMetrics.Field.Staff,cap);bd["emp"]=next;
             }
             else
             {
@@ -265,7 +270,7 @@ namespace Ledger.Simulation
                 }
                 if(!active) plan.Request[i]=new double[lines.Length];
                 plan.Got[i]=new double[lines.Length];
-                NativeWorld.Put(b,"capStaff",cap);
+                BuildingMetrics.Put(b,BuildingMetrics.Field.Staff,cap);
             }
             scratch["emp"]=e;
             return plan;

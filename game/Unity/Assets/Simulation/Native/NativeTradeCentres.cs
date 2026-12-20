@@ -83,7 +83,7 @@ namespace Ledger.Simulation
                 {
                     b=NewCentre(w,i,units[i]/PerLevel(w,n));
                     buildings.Add(b);
-                    if(w.State["fiscal"] is JObject) b["profitMonth"]=0;
+                    if(w.State["fiscal"] is JObject) BuildingMetrics.Put(b,BuildingMetrics.Field.Profit,0);
                     added++;
                 }
                 b["ownerType"]=3;
@@ -92,7 +92,7 @@ namespace Ledger.Simulation
                 b["mothballed"]=false;
                 b["hold"]=false;
                 if((Scalar.OptionalReal(b["moth"])??0)!=0) b["moth"]=0;
-                if(w.State["fiscal"] is JObject) b["runCap"]=1;
+                if(w.State["fiscal"] is JObject) BuildingMetrics.Put(b,BuildingMetrics.Field.Cap,1);
                 Share(b);
                 if(byState[i]==null && w.State["labour"]?["wage"] is JObject) NativeLabour.EnsureStaff(w,b);
             }

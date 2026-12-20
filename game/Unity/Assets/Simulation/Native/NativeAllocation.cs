@@ -22,7 +22,6 @@ namespace Ledger.Simulation
         static double D(JToken x,double fallback=0) => Scalar.OptionalReal(x) ?? fallback;
         static bool Flag(JToken x) => Scalar.OptionalFlag(x) ?? false;
         static bool Active(JToken b) => !Flag(b["plot"]) && !Flag(b["closed"]) && !Flag(b["mothballed"]) && D(b["capacity"])>0;
-        static void Plus(JToken o,string name,double x) => NativeWorld.Put(o,name,D(o[name])+x);
         double[] Stock(JToken x) => x==null || x.Type==JTokenType.Null ? null : w.Column<double>(x);
         double[] Ensure(string key,int size)
         {
@@ -174,9 +173,9 @@ namespace Ledger.Simulation
                 switch(code)
                 {
                     case Separation.Action.Capacity: case Separation.Action.Glut:
-                        Plus(b,"excessMonth",x);if(code==Separation.Action.Glut)Note(s,p,x);break;
-                    case Separation.Action.Cut: Plus(b,"firedMonth",x);Note(s,p,x);break;
-                    case Separation.Action.Plot: ToPlot(s,p,x);Stock(l["plotIn"])[s]+=x;Stock(l["plotQuit"])[s]+=x;Plus(b,"quitMonth",x);break;
+                        BuildingMetrics.Add(b,BuildingMetrics.Field.Excess,x);if(code==Separation.Action.Glut)Note(s,p,x);break;
+                    case Separation.Action.Cut: BuildingMetrics.Add(b,BuildingMetrics.Field.Fired,x);Note(s,p,x);break;
+                    case Separation.Action.Plot: ToPlot(s,p,x);Stock(l["plotIn"])[s]+=x;Stock(l["plotQuit"])[s]+=x;BuildingMetrics.Add(b,BuildingMetrics.Field.Quit,x);break;
                 }
             }
             Separation.Change apply=Change;
@@ -186,7 +185,7 @@ namespace Ledger.Simulation
                 if(change.Closed>0)
                 {
                     double x=change.Closed;
-                    Reason(b,"fire","mothball",x,null,("need",0),("employed",x));Plus(b,"firedMonth",x);
+                    Reason(b,"fire","mothball",x,null,("need",0),("employed",x));BuildingMetrics.Add(b,BuildingMetrics.Field.Fired,x);
                     var lines=plan?.Lines[change.Index]??NativeLabour.Staff(w,b);
                     for(int k=0;k<((JArray)b["emp"]).Count;k++){Note(s,lines[k].Profession,D(b["emp"][k]));b["emp"][k]=0;}
                 }
@@ -253,8 +252,8 @@ namespace Ledger.Simulation
                 var plant=new LabourMatching.Building {
                     Id=i, State=Scalar.Integer(b["state"]),
                     Public=Scalar.OptionalInteger(b["ownerType"])==4 || row.HasValue && Flag(table["rows"][row.Value]["public"]),
-                    Wage=D(b["wage"],double.NaN), Quit=D(b["quitMonth"],double.NaN),
-                    Poached=D(b["poachedMonth"],double.NaN), From=D(b["poachFrom"],double.NaN),
+                    Wage=D(b["wage"],double.NaN), Quit=BuildingMetrics.Read(b,BuildingMetrics.Field.Quit)??double.NaN,
+                    Poached=BuildingMetrics.Read(b,BuildingMetrics.Field.Poached)??double.NaN, From=BuildingMetrics.Read(b,BuildingMetrics.Field.From)??double.NaN,
                     Rate=D(b["hireRate"],double.NaN), Failed=Scalar.OptionalInteger(b["hireFail"])??0, Vacancies=Scalar.OptionalInteger(b["vacWk"])??-1
                 };
                 solver.buildings.Add(plant);
@@ -297,8 +296,8 @@ namespace Ledger.Simulation
             foreach(var plant in solver.buildings)
             {
                 int i=plant.Id;var b=buildings[i];
-                NativeWorld.Put(b,"quitMonth",plant.Quit); NativeWorld.Put(b,"poachedMonth",plant.Poached);
-                NativeWorld.Put(b,"poachFrom",plant.From);
+                BuildingMetrics.Put(b,BuildingMetrics.Field.Quit,plant.Quit); BuildingMetrics.Put(b,BuildingMetrics.Field.Poached,plant.Poached);
+                BuildingMetrics.Put(b,BuildingMetrics.Field.From,plant.From);
                 foreach(var x in plant.Lines)
                 {
                     NativeWorld.Put(b["emp"],x.Slot,x.Staff);
@@ -520,7 +519,7 @@ namespace Ledger.Simulation
                 {
                     double total=0;foreach(var amount in staff)total+=D(amount);
                     if(!(total>0))continue;
-                    Reason(b,"fire","mothball",total,null,("need",0),("employed",total));Plus(b,"firedMonth",total);
+                    Reason(b,"fire","mothball",total,null,("need",0),("employed",total));BuildingMetrics.Add(b,BuildingMetrics.Field.Fired,total);
                     var rows=NativeLabour.Staff(w,b);
                     for(int j=0;j<staff.Count;j++)
                     {
@@ -564,7 +563,7 @@ namespace Ledger.Simulation
                     {
                         if(x.p!=p)continue;
                         double before=D(x.b["emp"][x.slot]),cut=before*(1-k);
-                        NativeWorld.Put(x.b["emp"],x.slot,before-cut);Plus(x.b,"quitMonth",cut);
+                        NativeWorld.Put(x.b["emp"],x.slot,before-cut);BuildingMetrics.Add(x.b,BuildingMetrics.Field.Quit,cut);
                     }
                     if(p==ha)NativeWorld.Put(emp["crewGot"],s,D(emp["crewGot"][s])*k);
                     if(p==sv)NativeWorld.Put(emp["svGot"],s,D(emp["svGot"][s])*k);

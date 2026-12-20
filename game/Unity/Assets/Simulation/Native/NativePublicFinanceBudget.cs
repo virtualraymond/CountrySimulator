@@ -76,8 +76,8 @@ namespace Ledger.Simulation
             public void ProfitTax(int i)
             {
                 var b=buildings[i];
-                double profit=Scalar.OptionalReal(b["profitMonth"])??0;
-                b["profitMonth"]=0;
+                double profit=BuildingMetrics.Read(b,BuildingMetrics.Field.Profit)??0;
+                BuildingMetrics.Put(b,BuildingMetrics.Field.Profit,0);
                 double fraction=Scalar.OptionalInteger(b["ownerType"])==4?0:1;
                 if(b["shares"] is JArray shares && shares.Count>1)
                 {
@@ -198,7 +198,7 @@ namespace Ledger.Simulation
                 {
                     int flags=input.ReadByte();
                     if((flags&1)!=0) buildings[i]["ownerType"]=4;
-                    if((flags&2)!=0) NativeWorld.Put(buildings[i],"runCap",Num());
+                    if((flags&2)!=0) BuildingMetrics.Put(buildings[i],BuildingMetrics.Field.Cap,Num());
                 }
                 D(f,"obl4",32*nn);
                 for(int n=0;n<nn;n++)

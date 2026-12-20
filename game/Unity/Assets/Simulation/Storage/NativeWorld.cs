@@ -186,7 +186,11 @@ namespace Ledger.Simulation
         internal HouseholdBudget.Workspace BudgetBuffers;
         internal NativeMigration.OriginBook Origins;
         internal bool LiveAccounts {get;private set;}
-        public void EnableAccountRows()=>LiveAccounts=true;
+        public void EnableAccountRows()
+        {
+            LiveAccounts=true;
+            BuildingMetrics.Enable(State["buildings"]);
+        }
         readonly SaveEnvelope envelope;
         readonly JObject root;
         internal interface ITradeRows
@@ -410,6 +414,7 @@ namespace Ledger.Simulation
             if(LiveAccounts && State["buildings"] is JArray buildings)
                 for(int i=0;i<buildings.Count;i++)
                 {
+                    BuildingMetrics.Restore(buildings[i],(JObject)copy["state"]["buildings"][i]);
                     var marker=buildings[i]["acct"];
                     if(marker?.Annotation<WeeklyAccount>()!=null)
                         copy["state"]["buildings"][i]["acct"]=WeeklyAccount.View(marker);

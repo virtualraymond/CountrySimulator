@@ -134,6 +134,8 @@ namespace Ledger.Simulation
             k["built"]=D(k,"built",D(k,"capacity"))+D(g,"built");
             k["levels"]=Levels(k)+Levels(g);
             if (D(k,"moth")>0 || D(g,"moth")>0) k["moth"]=Math.Max(0,D(k,"moth"))+Math.Max(0,D(g,"moth"));
+            BuildingMetrics.Restore(k,k);
+            BuildingMetrics.Restore(g,g);
             WeeklyAccount.Restore(k["acct"]);
             WeeklyAccount.Restore(g["acct"]);
             foreach (var key in new[]{"held","inStock","outAvg","acct"})

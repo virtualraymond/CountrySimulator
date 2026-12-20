@@ -4,6 +4,92 @@ using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
 {
+    // The simulation owns these counters. Keep the original field positions
+    // for save projection and leave missing or nonnumeric legacy fields alone.
+    internal sealed class BuildingMetrics
+    {
+        internal enum Field { Fired,Excess,Poached,Quit,From,Staff,Noted,Cap,Profit,Cover,Loss,Reserve }
+        static readonly string[] Names={"firedMonth","excessMonth","poachedMonth","quitMonth","poachFrom",
+            "capStaff","runNoted","runCap","profitMonth","coverMonth","lossMonth","resNote"};
+        readonly double[] values;
+        readonly int[] positions;
+        readonly int mask;
+
+        BuildingMetrics(JObject b)
+        {
+            values=new double[Names.Length];
+            positions=new int[Names.Length];
+            int pos=0;
+            foreach(var prop in b.Properties())
+            {
+                int slot=Array.IndexOf(Names,prop.Name);
+                if(slot>=0 && (prop.Value.Type==JTokenType.Float || prop.Value.Type==JTokenType.Integer))
+                {
+                    positions[slot]=pos;
+                    values[slot]=Scalar.Real(prop.Value);
+                    mask|=1<<slot;
+                }
+                pos++;
+            }
+            for(int i=0;i<Names.Length;i++)if(Has(i))b.Remove(Names[i]);
+        }
+
+        BuildingMetrics(BuildingMetrics source)
+        {
+            values=(double[])source.values.Clone();
+            mask=source.mask;
+            positions=source.positions;
+        }
+
+        bool Has(int slot)=>(mask&(1<<slot))!=0;
+        internal static void Enable(JToken rows)
+        {
+            if(rows is JArray buildings)
+                foreach(JObject b in buildings)
+                    if(b.Annotation<BuildingMetrics>()==null)b.AddAnnotation(new BuildingMetrics(b));
+        }
+        internal static void Fork(JToken source,JToken target)
+        {
+            var row=source.Annotation<BuildingMetrics>();
+            target.RemoveAnnotations<BuildingMetrics>();
+            target.AddAnnotation(row==null?new BuildingMetrics((JObject)target):new BuildingMetrics(row));
+        }
+        internal static double? Read(JToken b,Field key)
+        {
+            var row=b.Annotation<BuildingMetrics>();
+            int index=(int)key;
+            return row!=null && row.Has(index)?row.values[index]:Scalar.OptionalReal(b[Names[index]]);
+        }
+        internal static void Put(JToken b,Field key,double value)
+        {
+            var row=b.Annotation<BuildingMetrics>();
+            int index=(int)key;
+            if(row!=null && row.Has(index))row.values[index]=value;
+            else NativeWorld.Put(b,Names[index],value);
+        }
+        internal static void Add(JToken b,Field key,double delta)=>Put(b,key,(Read(b,key)??0)+delta);
+        internal static void Restore(JToken source,JObject target)
+        {
+            var row=source.Annotation<BuildingMetrics>();
+            if(row==null)return;
+            target.RemoveAnnotations<BuildingMetrics>();
+            var next=target.First;
+            int left=row.mask,index=0;
+            while(left!=0)
+            {
+                int slot=-1;
+                for(int i=0;i<Names.Length;i++)
+                    if((left&(1<<i))!=0 && (slot<0 || row.positions[i]<row.positions[slot]))slot=i;
+                var property=new JProperty(Names[slot],row.values[slot]);
+                while(next!=null && index<row.positions[slot]){next=next.Next;index++;}
+                if(next==null)target.Add(property);
+                else next.AddBeforeSelf(property);
+                index++;
+                left&=~(1<<slot);
+            }
+        }
+    }
+
     // An account owns only the numeric fields reset each week. Keep unknown
     // fields and shortage lists on the marker for imported saves and tools.
     internal sealed class WeeklyAccount
@@ -44,6 +130,7 @@ namespace Ledger.Simulation
             if(!(source is JArray before) || !(target is JArray after))return;
             for(int i=0;i<before.Count;i++)
             {
+                BuildingMetrics.Fork(before[i],after[i]);
                 var row=before[i]["acct"]?.Annotation<WeeklyAccount>();
                 if(row==null)continue;
                 var marker=after[i]["acct"];
@@ -233,7 +320,7 @@ namespace Ledger.Simulation
         {
             return PlannedRun(Scalar.OptionalFlag(building["mothballed"]) == true || Scalar.OptionalFlag(building["closed"]) == true,
                 Scalar.OptionalFlag(building["plot"]) == true, Scalar.Real(building["capacity"]),
-                fiscal ? Scalar.OptionalReal(building["runCap"]) ?? 1 : 1, Scalar.OptionalReal(building["moth"]) ?? 0);
+                fiscal ? BuildingMetrics.Read(building,BuildingMetrics.Field.Cap) ?? 1 : 1, Scalar.OptionalReal(building["moth"]) ?? 0);
         }
 
         public static double PlannedRun(bool closed, bool plot, double capacity, double cap, double moth)
@@ -256,7 +343,7 @@ namespace Ledger.Simulation
                 NativeWorld.Put(building, "run", run);
                 if (Scalar.OptionalFlag(building["plot"]) == true || Scalar.OptionalFlag(building["mothballed"]) == true || Scalar.OptionalFlag(building["closed"]) == true)
                     continue;
-                double noted = Scalar.OptionalReal(building["runNoted"]) ?? 1;
+                double noted = BuildingMetrics.Read(building,BuildingMetrics.Field.Noted) ?? 1;
                 if (Math.Abs(run - noted) < .05) continue;
                 var main = Methods[b].MainGood;
                 string good = main == null ? null : (string)tables["goods"][main.Index]["id"];
@@ -267,7 +354,7 @@ namespace Ledger.Simulation
                     Kind="produce",Actor=(building["id"] as JValue)?.Value,Act=run<noted?"cut":"raise",Amount=run,
                     Target=good==null?null:"good",Item=good,A=weeks
                 }.Emit(reasons,Scalar.Integer(state["week"]));
-                NativeWorld.Put(building, "runNoted", run);
+                BuildingMetrics.Put(building,BuildingMetrics.Field.Noted,run);
             }
         }
     }

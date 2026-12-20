@@ -67,7 +67,7 @@ namespace Ledger.Simulation
                 }
                 if (fiscal)
                 {
-                    Add(bd,"profitMonth",profit);
+                    BuildingMetrics.Add(bd,BuildingMetrics.Field.Profit,profit);
                     if (monthEnd)
                     {
                         double before = Scalar.Real(bd["cash"]);
@@ -120,8 +120,8 @@ namespace Ledger.Simulation
                             covers[owner.id] += amount * rate;
                         }
                         div = -amount;
-                        Add(bd,"coverMonth",amount);
-                        Add(bd,"lossMonth",f*profit);
+                        BuildingMetrics.Add(bd,BuildingMetrics.Field.Cover,amount);
+                        BuildingMetrics.Add(bd,BuildingMetrics.Field.Loss,f*profit);
                     }
                     else
                     {
@@ -150,20 +150,20 @@ namespace Ledger.Simulation
                 WeeklyAccount.Put(a,WeeklyAccount.Field.Dividend,paid);
                 WeeklyAccount.Put(a,WeeklyAccount.Field.Retained,profit - service - tax - paid);
                 WeeklyAccount.Put(a,WeeklyAccount.Field.Svc,service);
-                double res = target > 0 ? Scalar.Real(bd["cash"])/target : 0, last = Scalar.OptionalReal(bd["resNote"]) ?? res;
+                double res = target > 0 ? Scalar.Real(bd["cash"])/target : 0, last = BuildingMetrics.Read(bd,BuildingMetrics.Field.Reserve) ?? res;
                 if ((last >= .5 && res < .5) || (last < 1 && res >= 1))
                     p.Reason(JObject.FromObject(new {kind="finance",actor=new {type="building",id=bd["id"]},
                         act=res < .5 ? "reserve_low" : "reserve_full",amount=res,because=new [] {
                             new {factor="margin",value=revE > 0 ? (revE-costE)/revE : -1},new {factor="costs_week",value=costE}
                         }}));
-                NativeWorld.Put(bd,"resNote",res);
-                if (monthEnd && Scalar.OptionalReal(bd["coverMonth"]) > 0)
+                BuildingMetrics.Put(bd,BuildingMetrics.Field.Reserve,res);
+                if (monthEnd && BuildingMetrics.Read(bd,BuildingMetrics.Field.Cover) > 0)
                 {
                     p.Reason(JObject.FromObject(new {kind="finance",actor=new {type="owners",id=p.T["nations"][n]["id"]},
-                        act="cover",target=new {type="building",id=bd["id"]},amount=bd["coverMonth"],
-                        because=new [] {new {factor="loss",value=bd["lossMonth"]}}}));
-                    NativeWorld.Put(bd,"coverMonth",0);
-                    NativeWorld.Put(bd,"lossMonth",0);
+                        act="cover",target=new {type="building",id=bd["id"]},amount=BuildingMetrics.Read(bd,BuildingMetrics.Field.Cover),
+                        because=new [] {new {factor="loss",value=BuildingMetrics.Read(bd,BuildingMetrics.Field.Loss)}}}));
+                    BuildingMetrics.Put(bd,BuildingMetrics.Field.Cover,0);
+                    BuildingMetrics.Put(bd,BuildingMetrics.Field.Loss,0);
                 }
             }
             for (int n = 0; n < nations; n++)
