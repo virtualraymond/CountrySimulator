@@ -21,6 +21,15 @@ namespace Ledger.Simulation
             ["Uint8ClampedArray"] = (typeof(byte), 1)
         };
 
+        internal static string NameOf(Array values, string name)
+        {
+            if (name == null && values?.GetType() == typeof(byte[])) return "Uint8Array";
+            foreach (var pair in Types)
+                if ((name == null || name == pair.Key) && values?.GetType() == pair.Value.Element.MakeArrayType())
+                    return pair.Key;
+            throw new InvalidDataException("Unsupported column type");
+        }
+
         internal static int Width(string name)
         {
             if (name == null || !Types.TryGetValue(name, out var type))
