@@ -25,7 +25,7 @@ namespace Ledger.Simulation
                 return levels;
             }
             if (Scalar.OptionalInteger(b["ownerType"]) != 4) return 0;
-            if (Scalar.OptionalReal(b["levels"]) > 0) return Scalar.Real(b["levels"]);
+            if (Scalar.OptionalReal(b["levels"]) is double size && size>0) return size;
             return Math.Max(1, Math.Ceiling(Math.Max(Scalar.OptionalReal(b["built"]) ?? 0, Scalar.OptionalReal(b["capacity"]) ?? 0) - 1e-6));
         }
 
@@ -144,7 +144,7 @@ namespace Ledger.Simulation
             }
             var wealth = H["wl"] == null ? null : w.Column(H["wl"]);
             var values = wealth as double[];
-            if (wealth != null && values == null) values = NativeWorld.Numbers(wealth).ToArray();
+            if (wealth != null && values == null) values = NativeWorld.Numbers(wealth);
             var rows = new double[N * 15];
             int index = 0;
             var laws = state["nations"];

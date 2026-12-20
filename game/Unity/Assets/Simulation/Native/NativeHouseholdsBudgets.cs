@@ -114,6 +114,7 @@ namespace Ledger.Simulation
                 if (Scalar.OptionalFlag(b["plot"]) == true && plots[Scalar.Integer(b["state"])] < 0) plots[Scalar.Integer(b["state"])] = i;
             }
             var pressure=new int?[t["nations"].Count];
+            var plotInputs=needs.Co<0?null:new PlotInputs(w);
             var dues = new double[ns]; var tax = new double[ns]; var fear = new double[ns];
             var sold = new double[ns]; var subsist = new double[ns]; var cottage = new double[ns];
             var grain = new double[ns]; var literacy = new double[count]; var pins = new JObject();
@@ -128,7 +129,7 @@ namespace Ledger.Simulation
                 {
                     dues[s] = Dues(w,s);
                     subsist[s] = SubsistOf(w,s);
-                    cottage[s] = CottageOf(w,s,plots[s]).cash;
+                    cottage[s] = plotInputs.Cottage(s,plots[s]).cash;
                     if (needs.StapleGood >= 0) grain[s] = yields[s] * (fertility?[s] ?? Scalar.OptionalReal(row["farmYield"]) ??
                         Scalar.OptionalReal(row["fertility"]) ?? 1) * output[s*ng+needs.StapleGood];
                 }

@@ -209,8 +209,7 @@ namespace Ledger.Simulation
             if (WeeklyAccount.Optional(a,WeeklyAccount.Field.RevDues) > 0 && ge >= 0 && Scalar.Real(bd["cash"]) > 0)
                 Pay(w,Building,b,Households,s*count+ge,Math.Min(WeeklyAccount.Read(a,WeeklyAccount.Field.RevDues),Scalar.Real(bd["cash"])));
             double own = At(w,scratch["lab"]?["coOwn"],s);
-            var shares = NativeHouseholds.PlotShares(w,s,own);
-            double workers = NativeHouseholds.PlotWorkers(w,s,own);
+            var shares = p.Plots.Shares(s,own,out double workers);
             int last = -1;
             double total = 0;
             for (int i=0;i<count;i++) if (shares[i] > 0) { last = i; total += shares[i]; }

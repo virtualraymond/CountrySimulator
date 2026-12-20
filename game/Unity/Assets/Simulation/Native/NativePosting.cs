@@ -11,6 +11,8 @@ namespace Ledger.Simulation
         internal sealed class Week
         {
             public bool NoReserves;
+            NativeHouseholds.PlotInputs plots;
+            public NativeHouseholds.PlotInputs Plots=>plots??=new NativeHouseholds.PlotInputs(W);
             public readonly NativeWorld W;
             public readonly GameTables T;
             public readonly ProductionPlan Plan;
@@ -29,7 +31,10 @@ namespace Ledger.Simulation
                 internal bool Ready,Public,Stopped,Sector;
             }
             readonly Producer[] producers;
-            internal readonly double[] Output,PoliticalOutput,Fertility;
+            internal readonly double[] Output,PoliticalOutput,Fertility,Made,Offers;
+            internal readonly string[] GoodIds;
+            internal readonly JObject ClassByType;
+            internal readonly bool HasPolitics;
             internal ref readonly Producer GetProducer(int index,JObject row)
             {
                 ref var item=ref producers[index];
@@ -55,6 +60,10 @@ namespace Ledger.Simulation
                 double[] Bind(string group,string field) => w.State[group]?[field] is JObject marker ? w.Column<double>(marker) : null;
                 Output=Bind("mods","output");
                 PoliticalOutput=Bind("politics","outMult");
+                HasPolitics=w.State["politics"] is JObject;
+                if(HasPolitics)ClassByType=w.State["politics"]["typeCls"] as JObject;
+                Offers=Bind("politics","offerMult");
+                Made=Bind("flows","made");
                 Fertility=Bind("states","fertility");
                 goodsExpected=Bind("markets","pe");
                 servicesExpected=Bind("services","pe");
@@ -71,6 +80,8 @@ namespace Ledger.Simulation
                 G = T["goods"].Count;
                 K = recipes.ServiceCount;
                 Store=new bool[G];
+                GoodIds=new string[G];
+                for(int i=0;i<G;i++)GoodIds[i]=Scalar.Text(T["goods"][i]["id"]);
                 for(int i=0;i<G;i++)Store[i]=Scalar.Text(T["goods"][i]["spoil"])!="Never stored";
                 Grain = T["goods"].IndexOf(Scalar.Text(T.Find("needs","staple_food")?["goods"]?.First?["good"]) ?? "grain");
                 if (Grain < 0) Grain = T["goods"].IndexOf("grain");

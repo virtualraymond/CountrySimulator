@@ -103,17 +103,16 @@ namespace Ledger.Simulation
             var w = p.W;
             int s = book.State, g = book.Item, i = s*p.G+g;
             if (p.Plan.GoodSellers[i] == null) return;
-            string id = Scalar.Text(p.T["goods"][g]["id"]);
-            var politics = w.State["politics"] as JObject;
+            string id = p.GoodIds[g];
             foreach (int b in p.Plan.GoodSellers[i])
             {
                 var bd = p.Building(b);
                 bool plot = BuildingMetrics.Plot(bd);
-                int cls = s*4 + (Scalar.OptionalInteger(politics?["typeCls"]?[BuildingMetrics.KindOf(bd)]) ?? 3);
+                int cls = s*4 + (Scalar.OptionalInteger(p.ClassByType?[BuildingMetrics.KindOf(bd)]) ?? 3);
                 double made;
                 if (plot)
-                    made = g == p.Grain ? Math.Max(0,NativeHouseholds.PlotMade(w,bd)) :
-                        NativeHouseholds.CottageOf(w,s,p.Plan.Plots[s]).made;
+                    made = g == p.Grain ? Math.Max(0,p.Plots.Made(s,bd)) :
+                        p.Plots.Cottage(s,p.Plan.Plots[s]).made;
                 else
                 {
                     var recipe = p.Plan.Methods[b];
@@ -130,7 +129,7 @@ namespace Ledger.Simulation
                         made *= p.Fertility!=null ? p.Fertility[s] :
                             Scalar.OptionalReal(state["farmYield"]) ?? Scalar.OptionalReal(state["fertility"]) ?? 1;
                     }
-                    if (politics != null) made *= p.PoliticalOutput[cls];
+                    if (p.HasPolitics) made *= p.PoliticalOutput[cls];
                     made *= Bloc(p,bd,s);
                     if (bd["ramp"] is JObject ramp)
                         made *= .5 + .5 * Math.Min(1,Math.Max(0,(Scalar.Real(w.State["week"]) - Scalar.Real(ramp["w0"])) / Math.Max(1,Scalar.Real(ramp["len"]))));
@@ -141,7 +140,7 @@ namespace Ledger.Simulation
                 if (made > 0)
                 {
                     p.Inputs.Stocks.AddHeld(bd,g,made);
-                    w.Column<double>(w.State["flows"]["made"])[i] += made;
+                    p.Made[i] += made;
                     WeeklyAccount.Add(bd["acct"],plot && g != p.Grain ? WeeklyAccount.Field.MadeF : WeeklyAccount.Field.Made,made);
                 }
                 var average = Object(bd,"outAvg");
@@ -153,7 +152,7 @@ namespace Ledger.Simulation
                 var previous=NativeWorld.Shelf.Read(sold,id);
                 double sales=previous??output;
                 if (!previous.HasValue) NativeWorld.Shelf.Write(sold,id,sales);
-                if (!plot && politics != null) qty *= w.Column<double>(politics["offerMult"])[cls];
+                if (!plot && p.HasPolitics) qty *= p.Offers[cls];
                 book.AddSell(Holder.Building,b,qty,-1,sales,plot ? 0 : Scalar.OptionalReal((bd["anchor"] as JObject)?[id]) ?? 0,
                     plot ? 0 : Scalar.OptionalReal((bd["trend"] as JObject)?[id]) ?? 0,output);
             }

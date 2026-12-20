@@ -45,6 +45,8 @@ namespace Ledger.Simulation
         {
             public readonly GameTables Tables;
             public readonly MarketGoods Goods;
+            readonly string[] stateIds;
+            internal string StateId(int s)=>stateIds[s]??=Scalar.Text(Tables["states"][s]["id"]);
             public readonly MarketStocks Stocks;
             internal readonly int[] nations;
             readonly int[] home;
@@ -102,6 +104,7 @@ namespace Ledger.Simulation
                 professions=cash.Length/nations.Length;
                 Tables = NativeData.Tables(w.Data);
                 Goods = new MarketGoods(Tables);
+                stateIds=new string[nations.Length];
                 double[] Stock(string key) => w.Column<double>(w.State["stocks"][key]);
                 Stocks = new MarketStocks(Goods, Stock("qty"), Stock("inQty"), Stock("store"));
             }
@@ -254,7 +257,7 @@ namespace Ledger.Simulation
         static void Stores(NativeWorld w, Context c, OrderBook book, double cover, bool buying)
         {
             if (!(w.State["nations"]["storeOrders"] is JArray orders) || orders.Count == 0) return;
-            string sid = Scalar.Text(c.Tables["states"][book.State]["id"]), gid = c.Goods.Id[book.Item];
+            string sid = c.StateId(book.State), gid = c.Goods.Id[book.Item];
             double left = c.Stocks.Store[book.State * c.Goods.Id.Length + book.Item];
             foreach (var o in orders)
             {
@@ -276,7 +279,7 @@ namespace Ledger.Simulation
         {
             var c = Get(w, scratch);
             var nations = w.State["nations"];
-            int n = w.Column<int>(w.State["states"]["nation"])[book.State];
+            int n = c.nations[book.State];
             var laws = w.Column<sbyte>(nations["econ"]);
             bool owned = n >= 0 && n < laws.Length;
             var law = owned ? (EconomicSystem)laws[n] : EconomicSystem.Market;
@@ -297,13 +300,14 @@ namespace Ledger.Simulation
                         if (b >= 0) p.BlockedBuildings.Add(b);
                     }
             }
+            int reportWeek=Scalar.Integer(w.State["week"]);
             p.OnRation = (b, code, amount, min, max) =>
             {
                 new ReportEvent {
-                    Kind="ration", Actor=Scalar.Text(c.Tables["states"][b.State]["id"]), Act="ration",
+                    Kind="ration", Actor=c.StateId(b.State), Act="ration",
                     Target=b.IsService ? "service" : "good", Item=item, Amount=amount,
                     Law=owned ? (int?)code : null, A=min, B=max
-                }.Emit(reasons,Scalar.Integer(w.State["week"]));
+                }.Emit(reasons,reportWeek);
             };
             return p;
         }

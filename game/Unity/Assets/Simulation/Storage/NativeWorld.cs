@@ -481,6 +481,49 @@ namespace Ledger.Simulation
         {
             if(values is double[] doubles)return doubles;
             var result=new double[values.Length];
+            var type=values.GetType();
+            if(type==typeof(int[]))
+            {
+                var source=(int[])values;
+                for(int i=0;i<source.Length;i++)result[i]=source[i];
+                return result;
+            }
+            if(type==typeof(byte[]))
+            {
+                var source=(byte[])values;
+                for(int i=0;i<source.Length;i++)result[i]=source[i];
+                return result;
+            }
+            if(type==typeof(sbyte[]))
+            {
+                var source=(sbyte[])values;
+                for(int i=0;i<source.Length;i++)result[i]=source[i];
+                return result;
+            }
+            if(type==typeof(float[]))
+            {
+                var source=(float[])values;
+                for(int i=0;i<source.Length;i++)result[i]=source[i];
+                return result;
+            }
+            if(type==typeof(short[]))
+            {
+                var source=(short[])values;
+                for(int i=0;i<source.Length;i++)result[i]=source[i];
+                return result;
+            }
+            if(type==typeof(ushort[]))
+            {
+                var source=(ushort[])values;
+                for(int i=0;i<source.Length;i++)result[i]=source[i];
+                return result;
+            }
+            if(type==typeof(uint[]))
+            {
+                var source=(uint[])values;
+                for(int i=0;i<source.Length;i++)result[i]=source[i];
+                return result;
+            }
             for(int i=0;i<result.Length;i++)result[i]=NumberAt(values,i);
             return result;
         }
@@ -489,6 +532,31 @@ namespace Ledger.Simulation
         {
             if(values.GetType()==typeof(int[]))return (int[])values;
             var result=new int[values.Length];
+            var type=values.GetType();
+            if(type==typeof(byte[]))
+            {
+                var source=(byte[])values;
+                for(int i=0;i<source.Length;i++)result[i]=source[i];
+                return result;
+            }
+            if(type==typeof(sbyte[]))
+            {
+                var source=(sbyte[])values;
+                for(int i=0;i<source.Length;i++)result[i]=source[i];
+                return result;
+            }
+            if(type==typeof(short[]))
+            {
+                var source=(short[])values;
+                for(int i=0;i<source.Length;i++)result[i]=source[i];
+                return result;
+            }
+            if(type==typeof(ushort[]))
+            {
+                var source=(ushort[])values;
+                for(int i=0;i<source.Length;i++)result[i]=source[i];
+                return result;
+            }
             for(int i=0;i<result.Length;i++)result[i]=IntegerAt(values,i);
             return result;
         }
