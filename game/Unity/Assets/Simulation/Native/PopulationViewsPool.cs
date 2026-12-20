@@ -59,7 +59,7 @@ namespace Ledger.Simulation
                 if((bool?)b["plot"]==true || (bool?)b["closed"]==true || owners[(int)b["state"]]!=me) continue;
                 if((int?)b["vacWk"]>=4) vac++;
                 if((bool?)b["short"]==true) shortage++;
-                else if(WeeklyAccount.Optional(b["acct"],"profit")<0 && WeeklyAccount.Optional(b["acct"],"revenue")>0) loss++;
+                else if(WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Profit)<0 && WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Revenue)>0) loss++;
             }
             return JObject.FromObject(new {week,states,nation=new {peasants=people,P0=capacity,crowd=capacity>0?people/capacity:0,
                 income=average,threshold=1.1*average,wage=people>0?pay/people:0,channel=top},

@@ -62,7 +62,7 @@ namespace Ledger.Simulation
                     NativeMoney.Pay(w,4,n,1,b,value);
                     BookSpend(w,n,4,value,Scalar.Integer(bd["state"]));
                     subsidy[n]+=value;
-                    if(bd["acct"] is JObject a) WeeklyAccount.Put(a,"profit",WeeklyAccount.Read(a,"profit")+value);
+                    if(bd["acct"] is JObject a) WeeklyAccount.Put(a,WeeklyAccount.Field.Profit,WeeklyAccount.Read(a,WeeklyAccount.Field.Profit)+value);
                 }
                 var defaults=Carriers();
                 for(int b=0;b<buildings.Count;b++)
@@ -78,7 +78,7 @@ namespace Ledger.Simulation
                         continue;
                     }
                     bd["subsidised"]=true;
-                    double loss=-(WeeklyAccount.Optional(bd["acct"],"profit")??0);
+                    double loss=-(WeeklyAccount.Optional(bd["acct"],WeeklyAccount.Field.Profit)??0);
                     NativeWorld.Put(bd,"subsidyWeek",loss>0?loss:0);
                     if(loss>0) Subsidize(n,b,loss);
                 }
@@ -93,11 +93,11 @@ namespace Ledger.Simulation
                             var bd=buildings[b];
                             if(Scalar.Text(bd["type"])!=Scalar.Text(x["type"]) || Nation(Scalar.Integer(bd["state"]))!=n ||
                                 (Scalar.OptionalInteger(bd["ownerType"])??3)!=3 || On(bd["closed"])) continue;
-                            double amount=Scalar.Real(x["rate"])*Math.Max(0,WeeklyAccount.Optional(bd["acct"],"revenue")??0);
+                            double amount=Scalar.Real(x["rate"])*Math.Max(0,WeeklyAccount.Optional(bd["acct"],WeeklyAccount.Field.Revenue)??0);
                             if(!(amount>0)) continue;
                             NativeMoney.Pay(w,1,b,4,n,amount);
                             levy[n*3+2]+=amount; weekly[n]+=amount;
-                            WeeklyAccount.Put(bd["acct"],"profit",WeeklyAccount.Read(bd["acct"],"profit")-amount);
+                            WeeklyAccount.Put(bd["acct"],WeeklyAccount.Field.Profit,WeeklyAccount.Read(bd["acct"],WeeklyAccount.Field.Profit)-amount);
                         }
                     }
                     else if(Scalar.Text(x["kind"])=="guarantee")
@@ -105,7 +105,7 @@ namespace Ledger.Simulation
                         int b=0;
                         while(b<buildings.Count && !JToken.DeepEquals(buildings[b]["id"],x["building"])) b++;
                         if(b==buildings.Count || Nation(Scalar.Integer(buildings[b]["state"]))!=n) { x["until"]=week; continue; }
-                        double gap=.05/52*(Scalar.OptionalReal(buildings[b]["book"])??0)-(WeeklyAccount.Optional(buildings[b]["acct"],"profit")??0);
+                        double gap=.05/52*(Scalar.OptionalReal(buildings[b]["book"])??0)-(WeeklyAccount.Optional(buildings[b]["acct"],WeeklyAccount.Field.Profit)??0);
                         if(gap>0) Subsidize(n,b,gap);
                     }
                 }

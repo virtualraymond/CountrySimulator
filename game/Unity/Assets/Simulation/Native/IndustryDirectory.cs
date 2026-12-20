@@ -110,7 +110,7 @@ namespace Ledger.Simulation
                 if (averages && e > 0)
                 {
                     var acct = b["acct"] as JObject;
-                    double amount = (WeeklyAccount.Optional(acct,"revenue") ?? 0) - (WeeklyAccount.Optional(acct,"inputs") ?? 0);
+                    double amount = (WeeklyAccount.Optional(acct,WeeklyAccount.Field.Revenue) ?? 0) - (WeeklyAccount.Optional(acct,WeeklyAccount.Field.Inputs) ?? 0);
                     amount *= 52;
                     types.TryGetValue(type, out var old);
                     types[type] = (old.staff + e,old.value + amount);

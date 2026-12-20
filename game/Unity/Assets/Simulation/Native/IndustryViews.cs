@@ -23,8 +23,8 @@ namespace Ledger.Simulation
             for (int i=0;i<buildings.Count;i++)
             {
                 var b=buildings[i]; var a=b["acct"] as JObject;
-                output[(int)b["state"]]+=WeeklyAccount.Read(a,"revenue")-WeeklyAccount.Read(a,"inputs");
-                sites[i*3]=(float)WeeklyAccount.Read(a,"profit"); sites[i*3+1]=(float)WeeklyAccount.Read(a,"made");
+                output[(int)b["state"]]+=WeeklyAccount.Read(a,WeeklyAccount.Field.Revenue)-WeeklyAccount.Read(a,WeeklyAccount.Field.Inputs);
+                sites[i*3]=(float)WeeklyAccount.Read(a,WeeklyAccount.Field.Profit); sites[i*3+1]=(float)WeeklyAccount.Read(a,WeeklyAccount.Field.Made);
                 foreach (double e in b["emp"] as JArray??new JArray()) sites[i*3+2]=(float)(sites[i*3+2]+e);
             }
             history.Enqueue((week,output,sites));
@@ -144,12 +144,12 @@ namespace Ledger.Simulation
                             string type=(string)b["type"],group=(string)t.Find("buildings",type)?["group"]??"";
                             var (staff,need)=directory.Staff(b);
                             bool staffed=Flag(labour,"p10") && b["emp"] is JArray;
-                            double profit=WeeklyAccount.Read(b["acct"],"profit");
+                            double profit=WeeklyAccount.Read(b["acct"],WeeklyAccount.Field.Profit);
                             site["staff"]=staffed?staff:(double?)null;
                             site["need"]=staffed?need:(double?)null;
                             site["profit"]=profit;
                             site["perWorker"]=staffed && staff>0 ? profit/(staff*1000) : (double?)null;
-                            site["costs"]=WeeklyAccount.Read(b["acct"],"wages")+WeeklyAccount.Read(b["acct"],"inputs");
+                            site["costs"]=WeeklyAccount.Read(b["acct"],WeeklyAccount.Field.Wages)+WeeklyAccount.Read(b["acct"],WeeklyAccount.Field.Inputs);
                             site["idle"]=Flag(b,"mothballed");
                             site["strike"]=(s["politics"]?["strikes"] as JArray)?.Any(x=>(int)x["state"]==i&&(int)x["until"]>(int)s["week"])==true && NativeWages.Stopped(w,index);
                             site["town"]=group.StartsWith("Town",StringComparison.Ordinal);
@@ -191,8 +191,8 @@ namespace Ledger.Simulation
                     return rows;
                 }
                 var a=b["acct"] as JObject;
-                return new JObject { ["throughput"]=throughput,["inputs"]=Lines("inputs",WeeklyAccount.Read(a,"inputs")),
-                    ["outputs"]=Lines("outputs",WeeklyAccount.Read(a,"revenue"),WeeklyAccount.Read(a,"made")) };
+                return new JObject { ["throughput"]=throughput,["inputs"]=Lines("inputs",WeeklyAccount.Read(a,WeeklyAccount.Field.Inputs)),
+                    ["outputs"]=Lines("outputs",WeeklyAccount.Read(a,WeeklyAccount.Field.Revenue),WeeklyAccount.Read(a,WeeklyAccount.Field.Made)) };
             }
         }
     }

@@ -121,7 +121,7 @@ namespace Ledger.Simulation
             {
                 int s=(int)b["state"]; string type=(string)b["type"];
                 var acct=b["acct"] as JObject;
-                output[s]+=WeeklyAccount.Read(acct,"revenue")-WeeklyAccount.Read(acct,"inputs");
+                output[s]+=WeeklyAccount.Read(acct,WeeklyAccount.Field.Revenue)-WeeklyAccount.Read(acct,WeeklyAccount.Field.Inputs);
                 if (Host(w,s)==n) built[type]=Num(built,type)+Num(b,Yes(b["plot"])?"built":"levels");
             }
             var later=new JObject(); var sold=new JArray(); var missing=new JObject();

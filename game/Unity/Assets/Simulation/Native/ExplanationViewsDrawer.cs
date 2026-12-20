@@ -64,7 +64,7 @@ namespace Ledger.Simulation
             foreach(var building in w["buildings"])
             {
                 var acct=building["acct"] as JObject;
-                weekly[(int)building["state"]]+=(WeeklyAccount.Optional(acct,"revenue")??0)-(WeeklyAccount.Optional(acct,"inputs")??0);
+                weekly[(int)building["state"]]+=(WeeklyAccount.Optional(acct,WeeklyAccount.Field.Revenue)??0)-(WeeklyAccount.Optional(acct,WeeklyAccount.Field.Inputs)??0);
             }
             slot["sOutput"]=Array.ConvertAll(weekly,v=>(float)v);
             var fed=slot["fed"]=new float[states];

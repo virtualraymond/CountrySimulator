@@ -107,7 +107,7 @@ namespace Ledger.Simulation
             foreach(var e in Effects(w,n,"buildSpeed")) effects.Add(e.text);
             plan["principles"]=effects;
             plan["subsidy"]=new JObject { ["reason"]=f==null?"no_fiscal":row==null?"unknown_type":null,["active"]=active,
-                ["eligible"]=eligible.Count,["weekly"]=eligible.Sum(b=>-Math.Min(0,WeeklyAccount.Optional(b["acct"],"profit")??0)) };
+                ["eligible"]=eligible.Count,["weekly"]=eligible.Sum(b=>-Math.Min(0,WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Profit)??0)) };
             plan["receipt"]=null;
             plan["investors"]=Investors(w,n,type,row);
             if(reader==null) return;

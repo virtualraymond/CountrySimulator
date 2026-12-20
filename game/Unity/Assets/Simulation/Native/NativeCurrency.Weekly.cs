@@ -61,7 +61,7 @@ namespace Ledger.Simulation
             foreach(var bd in s["buildings"])
             {
                 int n=(int)Get(w,s["states"]["nation"],Scalar.Integer(bd["state"]));
-                if(bd["acct"] is JObject acct) output[n]+=WeeklyAccount.Read(acct,"revenue")-WeeklyAccount.Read(acct,"inputs");
+                if(bd["acct"] is JObject acct) output[n]+=WeeklyAccount.Read(acct,WeeklyAccount.Field.Revenue)-WeeklyAccount.Read(acct,WeeklyAccount.Field.Inputs);
                 reserves[n]+=Reserves(bd);
             }
             nat["ringWeeks"]=Math.Min(52,Scalar.Integer(nat["ringWeeks"])+1);

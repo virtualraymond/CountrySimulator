@@ -72,7 +72,7 @@ namespace Ledger.Simulation
                     "of orders unfilled a week","explain:price:"+worst["id"]+":"+id,"market","good",id)));
             }
             Finish("shelves");
-            double Profit(JObject b)=>WeeklyAccount.Optional(b["acct"],"profit")??0;
+            double Profit(JObject b)=>WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Profit)??0;
             foreach(var group in w["buildings"].OfType<JObject>().Where(b=>NativeLabour.IsActive(b) &&
                 Get(w["states"],"nation",(int)b["state"])==me).GroupBy(b=>(string)b["type"]))
             {

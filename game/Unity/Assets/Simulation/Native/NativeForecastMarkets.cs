@@ -133,7 +133,7 @@ namespace Ledger.Simulation
             foreach (var b in s["buildings"])
             {
                 int state=Scalar.Integer(b["state"]);
-                if (owners[state]==n) output[state]+=(WeeklyAccount.Optional(b["acct"],"revenue")??0)-(WeeklyAccount.Optional(b["acct"],"inputs")??0);
+                if (owners[state]==n) output[state]+=(WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Revenue)??0)-(WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Inputs)??0);
             }
             var rows=Services(t);
             var service=new JObject();

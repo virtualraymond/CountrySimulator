@@ -155,7 +155,7 @@ namespace Ledger.Simulation
                     {
                         if ((int)b["state"]!=i) continue;
                         var acct=b["acct"] as JObject;
-                        output+=(WeeklyAccount.Read(acct,"revenue")-WeeklyAccount.Read(acct,"inputs"))*52;
+                        output+=(WeeklyAccount.Read(acct,WeeklyAccount.Field.Revenue)-WeeklyAccount.Read(acct,WeeklyAccount.Field.Inputs))*52;
                         if ((string)t.Find("buildings",(string)b["type"])?["group"]!="Transport" || D(b,"levels")<=0) continue;
                         transport+=D(b,"levels"); used+=D(b,"levels")*Math.Max(0,Math.Min(1,D(b,"run",1)));
                     }

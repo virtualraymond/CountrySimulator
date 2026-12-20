@@ -9,6 +9,7 @@ namespace Ledger.Simulation
     internal sealed class WeeklyAccount
     {
         static readonly string[] Names={"made","sold","mainSold","revenue","wages","inputs","profit","madeVal","eaten","dividend","retained","svc","revDues","revFood","revFab","soldFab","madeF","subsist","spoiled"};
+        internal enum Field { Made, Sold, MainSold, Revenue, Wages, Inputs, Profit, MadeVal, Eaten, Dividend, Retained, Svc, RevDues, RevFood, RevFab, SoldFab, MadeF, Subsist, Spoiled }
         const int Standard=12;
         readonly double[] amounts;
         readonly string[] order;
@@ -50,59 +51,28 @@ namespace Ledger.Simulation
                 marker.AddAnnotation(new WeeklyAccount(row));
             }
         }
-        static int Slot(string field)=>field switch {
-            "made"=>0,
-            "sold"=>1,
-            "mainSold"=>2,
-            "revenue"=>3,
-            "wages"=>4,
-            "inputs"=>5,
-            "profit"=>6,
-            "madeVal"=>7,
-            "eaten"=>8,
-            "dividend"=>9,
-            "retained"=>10,
-            "svc"=>11,
-            "revDues"=>12,
-            "revFood"=>13,
-            "revFab"=>14,
-            "soldFab"=>15,
-            "madeF"=>16,
-            "subsist"=>17,
-            "spoiled"=>18,
-            _=>-1
-        };
-        internal static double? Optional(JToken marker,string field)
+        internal static double? Optional(JToken marker,Field field)
         {
             if(marker==null)return null;
             var row=marker.Annotation<WeeklyAccount>();
-            if(row!=null)
-            {
-                int slot=Slot(field);
-                if((uint)slot<(uint)row.amounts.Length)return row.amounts[slot];
-            }
-            return Scalar.OptionalReal(marker[field]);
+            int slot=(int)field;
+            if(row!=null && slot<row.amounts.Length)return row.amounts[slot];
+            return Scalar.OptionalReal(marker[Names[slot]]);
         }
-        internal static double Read(JToken marker,string field)=>Optional(marker,field)??0;
-        internal static void Put(JToken marker,string field,double amount)
+        internal static double Read(JToken marker,Field field)=>Optional(marker,field)??0;
+        internal static void Put(JToken marker,Field field,double amount)
         {
             var row=marker.Annotation<WeeklyAccount>();
-            if(row!=null)
-            {
-                int slot=Slot(field);
-                if((uint)slot<(uint)row.amounts.Length){row.amounts[slot]=amount;return;}
-            }
-            NativeWorld.Put(marker,field,amount);
+            int slot=(int)field;
+            if(row!=null && slot<row.amounts.Length)row.amounts[slot]=amount;
+            else NativeWorld.Put(marker,Names[slot],amount);
         }
-        internal static void Add(JToken marker,string field,double amount)
+        internal static void Add(JToken marker,Field field,double amount)
         {
             var row=marker.Annotation<WeeklyAccount>();
-            if(row!=null)
-            {
-                int slot=Slot(field);
-                if((uint)slot<(uint)row.amounts.Length){row.amounts[slot]+=amount;return;}
-            }
-            NativeWorld.Put(marker,field,(Scalar.OptionalReal(marker[field])??0)+amount);
+            int slot=(int)field;
+            if(row!=null && slot<row.amounts.Length)row.amounts[slot]+=amount;
+            else NativeWorld.Put(marker,Names[slot],(Scalar.OptionalReal(marker[Names[slot]])??0)+amount);
         }
         internal static JObject View(JToken marker)
         {
@@ -111,7 +81,7 @@ namespace Ledger.Simulation
             var result=new JObject();
             foreach(string field in row.order)
             {
-                int i=Slot(field);
+                int i=Array.IndexOf(Names,field);
                 if((uint)i<(uint)row.amounts.Length)result[field]=row.amounts[i];
                 else if(marker[field]!=null)result[field]=marker[field];
             }
