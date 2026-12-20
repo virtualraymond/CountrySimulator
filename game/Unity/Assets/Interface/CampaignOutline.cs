@@ -120,6 +120,9 @@ namespace Ledger.Player
         void UpdateOutline()
         {
             if(outline==null || outline.panel==null || lastOutline==session.View)return;
+            // A weekly refresh must not detach the click target between press and release.
+            if(outline.panel.GetCapturingElement(PointerId.mousePointerId) is VisualElement held &&
+                held.name=="construction-queue-row" && outline.Contains(held))return;
             if(lastOutline!=null && outline.panel.focusController.focusedElement is VisualElement focus && outline.Contains(focus)
                 && (focus is TextField || focus is DoubleField || focus.GetFirstAncestorOfType<TextField>()!=null || focus.GetFirstAncestorOfType<DoubleField>()!=null))
             {
@@ -363,6 +366,15 @@ namespace Ledger.Player
                 }
                 int more=government?sites.Count-active:Math.Max(0,sites.Count-7);
                 if(more>0)BarText(row,"+"+more,11,BarGold);
+                row.name="construction-queue-row";
+                row.RegisterCallback<PointerDownEvent>(e=>{
+                    if(e.button==0 && e.pointerId==PointerId.mousePointerId)row.CapturePointer(e.pointerId);
+                });
+                row.RegisterCallback<PointerUpEvent>(e=>{
+                    if(e.button==0 && row.HasPointerCapture(e.pointerId))row.ReleasePointer(e.pointerId);
+                });
+                row.RegisterCallback<PointerCancelEvent>(e=>row.ReleasePointer(e.pointerId));
+                row.RegisterCallback<PointerCaptureOutEvent>(_=>row.schedule.Execute(UpdateOutline));
                 BarAction(row,(government?$"Government construction · {active} under way · {more} queued"+(stopped?" · Paused":""):
                     $"Private construction · {active} under way")+" · Open queue",()=>Open("construction"));
             }
