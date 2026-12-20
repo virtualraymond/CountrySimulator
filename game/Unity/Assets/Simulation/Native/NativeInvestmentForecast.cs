@@ -95,7 +95,14 @@ namespace Ledger.Simulation
             readonly int[] nations;
             readonly double[] par,prices,wanted,best,waiting;
             readonly bool[] known;
-            readonly int[][] buyers,unfilled;
+            readonly struct Destination
+            {
+                internal readonly int State,Nation;
+                internal readonly double Price,Orders;
+                internal Destination(int state,int nation,double price,double orders)
+                { State=state;Nation=nation;Price=price;Orders=orders; }
+            }
+            readonly Destination[][] buyers,unfilled;
             readonly MarketPaths graph;
 
             public PriceScan(NativeWorld w)
@@ -108,16 +115,23 @@ namespace Ledger.Simulation
                 prices=Col(w,m["pe"]);
                 wanted=Col(w,m["localWanted"])??Col(w,m["buyLocal"])??Col(w,m["demand"]);
                 best=new double[nations.Length*width]; known=new bool[best.Length];
-                buyers=new int[width][]; unfilled=new int[width][];
+                buyers=new Destination[width][]; unfilled=new Destination[width][];
                 waiting=Col(w,m["localWait"]);
                 graph=Markets(w);
             }
 
-            int[] OrderingStates(double[] orders,int g)
+            Destination[] OrderingStates(double[] orders,int g)
             {
-                var states=new List<int>();
-                for(int d=0;d<nations.Length;d++) if(orders[d*width+g]>0) states.Add(d);
-                return states.ToArray();
+                int count=0;
+                for(int i=g;i<nations.Length*width;i+=width)if(orders[i]>0)count++;
+                var rows=new Destination[count];
+                int next=0;
+                for(int d=0;d<nations.Length;d++)
+                {
+                    int i=d*width+g;
+                    if(orders[i]>0)rows[next++]=new Destination(d,nations[d],prices[i],orders[i]);
+                }
+                return rows;
             }
 
             public double Abroad(int host,int s,int g)
@@ -127,15 +141,15 @@ namespace Ledger.Simulation
                 if(destinations.Length==0) return 0;
                 var costs=graph.Paths.CostsFrom(g,s);
                 double bulk=graph.Units.BulkAt(g),local=prices[s*width+g],abroad=0;
-                foreach(int d in destinations)
+                double localPar=par==null?1:par[host];
+                for(int i=0;i<destinations.Length;i++)
                 {
-                    int nation=nations[d];
-                    if(nation==host) continue;
-                    double cost=costs[d];
-                    if(double.IsInfinity(cost) || double.IsNaN(cost)) continue;
-                    int j=d*width+g;
-                    double net=(prices[j]-bulk*cost)*(par==null ? 1 : par[nation]/par[host]);
-                    if(net>=local) abroad+=waiting[j];
+                    ref readonly var buyer=ref destinations[i];
+                    if(buyer.Nation==host)continue;
+                    double cost=costs[buyer.State];
+                    if(double.IsInfinity(cost)||double.IsNaN(cost))continue;
+                    double net=(buyer.Price-bulk*cost)*(par==null?1:par[buyer.Nation]/localPar);
+                    if(net>=local)abroad+=buyer.Orders;
                 }
                 return abroad;
             }
@@ -150,11 +164,15 @@ namespace Ledger.Simulation
                     var active=buyers[g]??=OrderingStates(wanted,g);
                     double bulk=graph.Units.BulkAt(g);
                     var costs=graph.Paths.CostsFrom(g,s);
-                    foreach(int d in active)
+                    double localPar=par==null?1:par[nations[s]];
+                    for(int i=0;i<active.Length;i++)
                     {
-                        if(d==s || !(costs[d]<double.PositiveInfinity)) continue;
-                        double net=(prices[d*width+g]-bulk*costs[d])*(par==null?1:par[nations[d]]/par[nations[s]]);
-                        if(net>value) value=net;
+                        ref readonly var buyer=ref active[i];
+                        if(buyer.State==s)continue;
+                        double cost=costs[buyer.State];
+                        if(!(cost<double.PositiveInfinity))continue;
+                        double net=(buyer.Price-bulk*cost)*(par==null?1:par[buyer.Nation]/localPar);
+                        if(net>value)value=net;
                     }
                 }
                 known[key]=true;

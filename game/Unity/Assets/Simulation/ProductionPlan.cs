@@ -101,6 +101,16 @@ namespace Ledger.Simulation
             return result;
         }
 
+        // Reuse numeric slots across weeks. The same immutable boxed zero can
+        // seed every account until the first posting replaces its value.
+        static readonly object AccountZero=0d;
+        static void ResetField(JToken account,string field)
+        {
+            if(account[field] is JValue value && (value.Type==JTokenType.Integer || value.Type==JTokenType.Float))
+                value.Value=AccountZero;
+            else account[field]=0d;
+        }
+
         public static void ResetAccounts(JObject state)
         {
             int week = (int)state["week"];
@@ -111,9 +121,9 @@ namespace Ledger.Simulation
                     building.Remove("ramp");
                 if (building["runFill"] is JArray fill) fill.Clear();
                 var account = building["acct"];
-                foreach (string field in Accounts) account[field] = 0;
+                foreach (string field in Accounts) ResetField(account,field);
                 if ((bool?)building["plot"] == true)
-                    foreach (string field in PlotAccounts) account[field] = 0;
+                    foreach (string field in PlotAccounts) ResetField(account,field);
             }
         }
 

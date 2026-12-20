@@ -39,6 +39,86 @@ namespace Ledger.Simulation
             }
         }
 
+        // Origin fractions are accumulated between unrest updates. Keep them
+        // in source order for the same comparisons as the browser's numeric keys.
+        internal sealed class OriginBook
+        {
+            internal sealed class Row
+            {
+                internal int Count;
+                internal int[] Keys=new int[2];
+                internal double[] Values=new double[2];
+                internal void Add(int key,double amount)
+                {
+                    int at=0;
+                    while(at<Count && Keys[at]<key)at++;
+                    if(at<Count && Keys[at]==key){Values[at]+=amount;return;}
+                    if(Count==Keys.Length)
+                    {
+                        Array.Resize(ref Keys,Count*2);
+                        Array.Resize(ref Values,Count*2);
+                    }
+                    if(at<Count)
+                    {
+                        Array.Copy(Keys,at,Keys,at+1,Count-at);
+                        Array.Copy(Values,at,Values,at+1,Count-at);
+                    }
+                    Keys[at]=key;Values[at]=amount;Count++;
+                }
+                internal Row Copy()=>new Row { Count=Count,Keys=(int[])Keys.Clone(),Values=(double[])Values.Clone() };
+            }
+            internal readonly Row[] Rows;
+            internal OriginBook(int groups){Rows=new Row[groups];}
+            internal OriginBook Fork()
+            {
+                var copy=new OriginBook(Rows.Length);
+                for(int i=0;i<Rows.Length;i++)copy.Rows[i]=Rows[i]?.Copy();
+                return copy;
+            }
+            internal Row Get(int group,double initial)
+            {
+                var row=Rows[group];
+                if(row!=null)return row;
+                row=new Row();
+                row.Add(group,initial);
+                return Rows[group]=row;
+            }
+            internal JObject Export()
+            {
+                var result=new JObject();
+                for(int g=0;g<Rows.Length;g++)
+                {
+                    var row=Rows[g];
+                    if(row==null)continue;
+                    var fields=new JObject();
+                    for(int i=0;i<row.Count;i++)fields[row.Keys[i].ToString()]=row.Values[i];
+                    result[g.ToString()]=fields;
+                }
+                return result;
+            }
+        }
+
+        public static void EnableOrigins(NativeWorld w)
+        {
+            if(!(w.State["politics"] is JObject p) || !(p["headsPrev"] is JObject previous))return;
+            var book=new OriginBook(w.Column(previous).Length);
+            if(p["origins"] is JObject saved)
+            {
+                foreach(var field in saved.Properties())
+                {
+                    if(!int.TryParse(field.Name,out int g) || (uint)g>=(uint)book.Rows.Length || !(field.Value is JObject entries))return;
+                    var row=book.Rows[g]=new OriginBook.Row();
+                    foreach(var pair in entries.Properties())
+                    {
+                        if(!int.TryParse(pair.Name,out int key) || (uint)key>=(uint)book.Rows.Length)return;
+                        row.Add(key,(double)pair.Value);
+                    }
+                }
+                p["origins"]=new JObject();
+            }
+            w.Origins=book;
+        }
+
         static JObject Origin(JToken politics,int g,double initial)
         {
             if (!(politics["origins"] is JObject)) politics["origins"]=new JObject();
@@ -64,13 +144,27 @@ namespace Ledger.Simulation
             var p=w.State["politics"];
             if(p?["headsPrev"]==null) return;
             var prev=w.Column<double>(p["headsPrev"]);
-            var outgoing=Origin(p,from,prev[from]>0?source:0);
-            var incoming=Origin(p,to,prev[to]>0?dest:0);
-            foreach(var prop in outgoing.Properties().ToArray())
+            if(w.Origins!=null)
             {
-                double amount=(double)prop.Value*f;
-                NativeWorld.Put(incoming,prop.Name,((double?)incoming[prop.Name]??0)+amount);
-                NativeWorld.Put(outgoing,prop.Name,(double)prop.Value-amount);
+                var outgoing=w.Origins.Get(from,prev[from]>0?source:0);
+                var incoming=w.Origins.Get(to,prev[to]>0?dest:0);
+                for(int i=0;i<outgoing.Count;i++)
+                {
+                    double amount=outgoing.Values[i]*f;
+                    incoming.Add(outgoing.Keys[i],amount);
+                    outgoing.Values[i]-=amount;
+                }
+            }
+            else
+            {
+                var outgoing=Origin(p,from,prev[from]>0?source:0);
+                var incoming=Origin(p,to,prev[to]>0?dest:0);
+                foreach(var prop in outgoing.Properties().ToArray())
+                {
+                    double amount=(double)prop.Value*f;
+                    NativeWorld.Put(incoming,prop.Name,((double?)incoming[prop.Name]??0)+amount);
+                    NativeWorld.Put(outgoing,prop.Name,(double)prop.Value-amount);
+                }
             }
             foreach(string key in new[]{"rad","loy"})
             {
@@ -93,8 +187,16 @@ namespace Ledger.Simulation
             var prev=w.Column<double>(p["headsPrev"]);
             if(prev[g]<=0) return;
             double remaining=Math.Max(0,after-added), f=before>0?remaining/before:0;
-            var origins=Origin(p,g,before);
-            foreach(var prop in origins.Properties().ToArray()) NativeWorld.Put(origins,prop.Name,(double)prop.Value*f);
+            if(w.Origins!=null)
+            {
+                var row=w.Origins.Get(g,before);
+                for(int i=0;i<row.Count;i++)row.Values[i]*=f;
+            }
+            else
+            {
+                var origins=Origin(p,g,before);
+                foreach(var prop in origins.Properties().ToArray()) NativeWorld.Put(origins,prop.Name,(double)prop.Value*f);
+            }
             w.Column<double>(p["fired"])[g]*=f;
             foreach(string key in new[]{"rad","loy"}) w.Column<double>(p[key])[g]*=after>0?remaining/after:0;
             prev[g]=after;

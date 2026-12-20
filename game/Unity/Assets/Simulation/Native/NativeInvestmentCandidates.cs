@@ -174,7 +174,7 @@ namespace Ledger.Simulation
             }
             var fc=x["markets"]?["pe"] is JObject && x["flows"]?["made"] is JObject ?
                 new ForecastBook(w,host,recipes,scratch?["pending"] as JArray):null;
-            var demand=new CandidateDemand(w,host,recipes,fc,scratch,cells);
+            var demand=new CandidateDemand(w,host,recipes,fc,scratch,cells,priceScan);
             // Laws, technology and bloc principles stay fixed for one host scan.
             // River access is the only state-dependent gate. Margins remain local.
             var allowed=new OpeningPrices(w,recipes,nt);

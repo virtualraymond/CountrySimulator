@@ -162,7 +162,11 @@ namespace Ledger.Simulation
                             if(d<0) Move(origin==g?0:9,-d);
                             if(d>0) Move(origin==g?0:6,d,false);
                         }
-                        if(p["origins"]?[g.ToString()] is JObject origins)
+                        if(w.Origins?.Rows[g] is NativeMigration.OriginBook.Row row)
+                        {
+                            for(int kOrigin=0;kOrigin<row.Count;kOrigin++)Compare(row.Keys[kOrigin],row.Values[kOrigin]/h);
+                        }
+                        else if(w.Origins==null && p["origins"]?[g.ToString()] is JObject origins)
                             foreach(var pair in origins.Properties().OrderBy(x=>int.Parse(x.Name))) Compare(int.Parse(pair.Name),(double)pair.Value/h);
                         else Compare(g,Math.Min(hp/h,1));
                     }
@@ -211,6 +215,7 @@ namespace Ledger.Simulation
                                 .OrderByDescending(i=>gr[i]).Take(3).Select(i=>Line(Causes[i],gr[i])))});
             }
             p["origins"]=new JObject();
+            if(w.Origins!=null)Array.Clear(w.Origins.Rows,0,w.Origins.Rows.Length);
             for(int s=0;s<ns;s++) tax[s]*=Col("turmoilTax")[s];
         }
     }

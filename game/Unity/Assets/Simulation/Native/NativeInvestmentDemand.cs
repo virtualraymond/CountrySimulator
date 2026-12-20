@@ -53,7 +53,7 @@ namespace Ledger.Simulation
             public CandidateDemand(NativeWorld w,int host,Recipes recipes,ForecastBook book,JObject scratch=null)
                 : this(w,host,recipes,book,scratch,null) { }
 
-            internal CandidateDemand(NativeWorld w,int host,Recipes recipes,ForecastBook book,JObject scratch,HostCells cells)
+            internal CandidateDemand(NativeWorld w,int host,Recipes recipes,ForecastBook book,JObject scratch,HostCells cells,PriceScan prices=null)
             {
                 this.w=w; this.host=host; this.recipes=recipes; this.book=book;
                 tables=NativeData.Tables(w.Data);
@@ -66,7 +66,7 @@ namespace Ledger.Simulation
                 this.cells=cells??new HostCells(w,host,ns,nt);
                 gold=tables["goods"].IndexOf("gold"); silver=tables["goods"].IndexOf("silver");
                 var buildingIndex=x.Annotation<BuildingIndex>();
-                if(buildingIndex?.Planning==true) scan=buildingIndex.Prices;
+                scan=prices ?? (buildingIndex?.Planning==true ? buildingIndex.Prices : null);
                 // Labour supply is fixed for this host scan. Reservations and
                 // available peasants remain separate and are applied after lookup.
                 int jobs=this.cells.States.Count*np;

@@ -152,6 +152,7 @@ namespace Ledger.Simulation
         internal TradeColumn SparseTrade(JToken marker) =>
             tradeColumns.TryGetValue((long)marker[Key],out var column) && column.Sparse ? column : null;
 
+        internal NativeMigration.OriginBook Origins;
         readonly SaveEnvelope envelope;
         readonly JObject root;
         internal interface ITradeRows
@@ -259,6 +260,7 @@ namespace Ledger.Simulation
             root = snapshot;
             envelope = new SaveEnvelope(root);
             State = envelope.State;
+            Origins=source?.Origins?.Fork();
             if (source?.State["trade"]?["routes"]?.Annotation<ITradeRows>() is ITradeRows routes)
             {
                 var marker = State["trade"]["routes"];
@@ -335,6 +337,7 @@ namespace Ledger.Simulation
                 marker.Replace(SaveArrays.Encode((string)marker["$ta"], SparseTrade(marker)?.Expand() ?? Column(marker)));
             if (State["trade"]?["routes"]?.Annotation<ITradeRows>() is ITradeRows routes)
                 copy["state"]["trade"]["routes"] = routes.Export(true);
+            if(Origins!=null)copy["state"]["politics"]["origins"]=Origins.Export();
             return new SaveEnvelope(copy);
         }
     }
