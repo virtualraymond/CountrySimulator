@@ -22,7 +22,7 @@ export function recordJournal(sim, reasons, hhBuy) {
   recordOverseas(sim);
   recordIndustry(sim);
   const w=sim.world, t=sim.tables;
-  const book=journals.get(sim) ?? {hist:createHistory({dims:w.dims}),notes:new Map(),next:0};
+  const book=journals.get(sim) ?? {hist:createHistory({dims:w.dims}),notes:new Map(),known:new Set(),next:0};
   const {price,supply,demand,hhFill}=w.markets, g=stapleGood(t,labourParams(t));
   const fed=Float64Array.from(w.states.nation,(_,s)=>fedState(w,s,g>=0 && hhFill ? hhFill[s*w.dims.nGoods+g] : 1));
   book.hist.push({week:w.week,reasons,arrays:{price,supply,demand,shippedIn:w.flows?.shippedIn,fed}});
@@ -116,7 +116,8 @@ function journalView(sim,n,route,id,purchases) {
   }
   const all=hist.reasons({limit:200});
   const rows=id && id!=='alerts' ? hist.reasons({kinds:[id],limit:200}) : all;
-  const kinds=[...new Set([...all,...rows].map(r=>r.kind))].sort();
+  for(const row of rows) book.known.add(row.kind);
+  const kinds=[...book.known].sort();
   const mine=new Set(logRows(rows,[],{...options,mineOnly:true}).map(r=>r.order));
   const records=logRows(rows,[],{...options,filter:id||'all'}).map(r=>({...r,mine:mine.has(r.order),word:kindWord(r.kind)}));
   return {kinds,words:kinds.map(kindWord),records,startYear};

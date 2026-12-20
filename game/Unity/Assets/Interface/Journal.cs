@@ -378,7 +378,8 @@ namespace Ledger.Player
                     label.style.flexGrow=1;
                     label.style.flexBasis=0;
                     label.style.marginLeft=5;
-                    JLine(button,news&&week.HasValue?"wk "+(week.Value%52+1):date).style.flexShrink=0;
+                    string stamp=week.HasValue?"wk "+(week.Value%52+1)+(news?"":" ’"+((startYear+week.Value/52)%100).ToString("D2")):date;
+                    JLine(button,stamp).style.flexShrink=0;
                     body.Add(details);
                     var text=JLine(details,title);
                     text.style.color=(string)item["tone"] switch{
@@ -459,15 +460,16 @@ namespace Ledger.Player
             var notes=JournalFeed().Where(a=>(filter==""||filter=="alerts") && (!mine || (bool?)a["mine"]!=false))
                 .Select(a=>(JToken)new JObject{
                     ["week"]=a["week"],["order"]=((int?)a["week"]??0)*100000+99999,["text"]=Subject(a),
-                    ["icon"]=a["info"]?["icon"]??"info",["word"]="Note",
+                    ["icon"]=a["info"]?["icon"]??"info",["word"]="Note",["src"]="alert",
                     ["tone"]=(string)a["info"]?["sev"] switch{"red"=>"neg","amber"=>"warn",_=>"info"},
                     ["ref"]=a["journalIndex"]==null?null:"alert:"+a["journalIndex"]}).ToArray();
-            var entries=records.Concat(notes).OrderByDescending(x=>(long)x["order"]).ToArray();
+            var entries=records.Concat(notes).OrderByDescending(x=>(long)x["order"]).Take(200).ToArray();
+            int noteCount=entries.Count(x=>(string)x["src"]=="alert");
             JLine(panel,"Ledger log",true);
             JournalStrip(panel,"ui-nav-log",entries.Length+" entries shown","Decisions are the last 200 of their kind. Notes are the alerts seen this session.");
             var counts=Row(panel);
-            JournalCount(counts,"scroll",entries.Length-notes.Length,"decisions","Decisions recorded, newest first");
-            JournalCount(counts,"alert",notes.Length,"notes","Alerts seen this session");
+            JournalCount(counts,"scroll",entries.Length-noteCount,"decisions","Decisions recorded, newest first");
+            JournalCount(counts,"alert",noteCount,"notes","Alerts seen this session");
             var chips=Row(panel);
             void Chip(string kind,string title)=>JournalButton(chips,title,()=>Navigate(route,kind,mine?1:0),filter==kind);
             Chip("","Everything");
