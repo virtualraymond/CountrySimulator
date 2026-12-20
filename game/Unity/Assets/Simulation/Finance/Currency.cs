@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -27,7 +28,41 @@ namespace Ledger.Simulation
             var purse=Read(Math.Max(0,regions)); var normal=Read(purse.Length);
             var hoard=Read(count); var standard=Read(count); var peg=Read(count);
             var weight=Read(count); var initial=Read(count);
-            var floats=new JArray(); var revalue=new JArray(); var drain=new JArray();
+            var ledger=new Entries();
+            for(int j=0;j<(int)packet["loans"];j++)
+                ledger.Loans.Add(((int)input.ReadDouble(),(int)input.ReadDouble(),(int)input.ReadDouble(),
+                    input.ReadDouble()+input.ReadDouble()));
+            while(input.BaseStream.Position<bytes.Length)
+                ledger.Bonds.Add(((int)input.ReadDouble(),(int)input.ReadDouble(),input.ReadDouble()));
+            price=Close(count,regions,year,(double)packet["old"],price,gold,silver,hg,hs,foreign,bonds,owed,
+                noted,draining,par,history,purse,normal,hoard,standard,peg,weight,initial,ledger);
+            static JArray Export(List<(int Nation,double Amount)> list)
+            {
+                var rows=new JArray();
+                foreach(var row in list)rows.Add(new JArray(row.Nation,row.Amount));
+                return rows;
+            }
+            using var stream=new MemoryStream();
+            using var writer=new BinaryWriter(stream);
+            writer.Write(stock);writer.Write(price);
+            foreach(var array in new[]{gold,silver,hg,hs,foreign,bonds,owed,noted,draining,par,history,purse})
+                foreach(double x in array) writer.Write(x);
+            return new JObject {["data"]=stream.ToArray(),["floats"]=Export(ledger.Floats),
+                ["revalue"]=Export(ledger.Revalue),["drain"]=Export(ledger.Drain)};
+        }
+
+        internal sealed class Entries
+        {
+            internal readonly List<(int Currency,int Lender,int Borrower,double Amount)> Loans=new();
+            internal readonly List<(int Issuer,int Holder,double Face)> Bonds=new();
+            internal readonly List<(int Nation,double Amount)> Floats=new(),Revalue=new(),Drain=new();
+        }
+
+        internal static double Close(int count,int regions,int year,double old,double price,double[] gold,
+            double[] silver,double[] hg,double[] hs,double[] foreign,double[] bonds,double[] owed,double[] noted,
+            double[] draining,double[] par,double[] history,double[] purse,double[] normal,double[] hoard,
+            double[] standard,double[] peg,double[] weight,double[] initial,Entries ledger)
+        {
             double total=0;
             foreach(double amount in normal) total+=amount;
             if(regions>=0) for(int n=0;n<count;n++)
@@ -43,7 +78,7 @@ namespace Ledger.Simulation
 
             var before=(double[])par.Clone();
             var value=new double[count];
-            double left=.6*Math.Min(1,Math.Max(0,(year-(double)packet["old"]+1)/20));
+            double left=.6*Math.Min(1,Math.Max(0,(year-old+1)/20));
             for(int n=0;n<count;n++)
             {
                 value[n]=(gold[n]+silver[n]*price)/par[n];
@@ -61,7 +96,7 @@ namespace Ledger.Simulation
                 if(p>0 && p!=par[n]) {par[n]=p;moved=true;}
                 if(standard[n]==3 && Math.Abs(par[n]-noted[n])>=.02*noted[n])
                 {
-                    floats.Add(new JArray(n,par[n]/noted[n]-1));
+                    ledger.Floats.Add((n,par[n]/noted[n]-1));
                     noted[n]=par[n];
                 }
             }
@@ -85,19 +120,13 @@ namespace Ledger.Simulation
                     if(gap>0 && regions>=0 && need>1e-12) missing[n]=need;
                 }
                 double Diff(int cur,int n)=>par[cur]/par[n]-before[cur]/before[n];
-                for(int j=0;j<(int)packet["loans"];j++)
+                foreach(var (cur,lender,borrower,amount) in ledger.Loans)
                 {
-                    int cur=(int)input.ReadDouble(), lender=(int)input.ReadDouble(), borrower=(int)input.ReadDouble();
-                    double amount=input.ReadDouble()+input.ReadDouble();
                     if(amount==0) continue;
                     if(lender>=0) loans[lender]+=amount*Diff(cur,lender);
                     if(borrower>=0) loans[borrower]-=amount*Diff(cur,borrower);
                 }
-                while(input.BaseStream.Position<bytes.Length)
-                {
-                    int issuer=(int)input.ReadDouble(), holder=(int)input.ReadDouble();
-                    debt[holder]+=input.ReadDouble()*Diff(issuer,holder);
-                }
+                foreach(var (issuer,holder,face) in ledger.Bonds)debt[holder]+=face*Diff(issuer,holder);
                 for(int n=0;n<count;n++)
                 {
                     loans[n]-=owed[n]*(1/par[n]-1/before[n]);
@@ -105,7 +134,7 @@ namespace Ledger.Simulation
                     if(loans[n]!=0) foreign[n]+=loans[n];
                     if(debt[n]!=0) bonds[n]+=debt[n];
                     double delta=metal+loans[n]+debt[n];
-                    if(delta!=0) revalue.Add(new JArray(n,delta));
+                    if(delta!=0) ledger.Revalue.Add((n,delta));
                 }
                 // Any residual shortfall becomes overseas debt at the new par.
                 for(int n=0;n<count;n++) if(missing[n]>0)
@@ -115,23 +144,17 @@ namespace Ledger.Simulation
                     foreach(double amount in purse) total+=Math.Max(0,amount);
                     for(int r=0;r<regions;r++) purse[r]-=total>0?need*Math.Max(0,purse[r])/total:need/regions;
                     hg[n]+=need; owed[n]+=need; foreign[n]-=need/par[n];
-                    revalue.Add(new JArray(n,-need/par[n]));
+                    ledger.Revalue.Add((n,-need/par[n]));
                 }
             }
             for(int n=0;n<count;n++)
             {
                 bool on=standard[n]==2 && history[n]>0 && (history[n]-gold[n])/history[n]>.1;
-                if(on && draining[n]==0) drain.Add(new JArray(n,(history[n]-gold[n])/history[n]));
+                if(on && draining[n]==0) ledger.Drain.Add((n,(history[n]-gold[n])/history[n]));
                 draining[n]=on?1:0;
                 history[n]=gold[n];
             }
-            using var stream=new MemoryStream();
-            using var writer=new BinaryWriter(stream);
-            writer.Write(stock);writer.Write(price);
-            foreach(var array in new[]{gold,silver,hg,hs,foreign,bonds,owed,noted,draining,par,history,purse})
-                foreach(double x in array) writer.Write(x);
-            return new JObject {["data"]=stream.ToArray(),["floats"]=floats,
-                ["revalue"]=revalue,["drain"]=drain};
+            return price;
         }
     }
 }
