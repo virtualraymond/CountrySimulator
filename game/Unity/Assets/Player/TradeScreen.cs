@@ -135,7 +135,7 @@ namespace Ledger.Player
             var net=Text(plate,Money(exports-imports),15,true);
             net.style.color=exports>=imports?Surplus:Deficit;
             Text(plate,"Trade balance /wk",13).style.marginLeft=6;
-            Text(plate,$"·   {data["partners"].Count()} partners",13,true).style.marginLeft=6;
+            Text(plate,$"·   {Money((double)data["subsidy"])} subventions",12).style.marginLeft=6;
             var stats = Row(panel);
             void Tile(string title,string value,string key)
             {
@@ -152,8 +152,9 @@ namespace Ledger.Player
             }
             Tile("Exports",Money(exports),"ui-ic-pallet");
             Tile("Imports",Money(imports),"ui-ic-wagon");
+            Tile("Partners",data["partners"].Select(p=>(string)p["name"]).Distinct().Count().ToString(),"ui-ic-flag");
             Tile("Tariffs",Money((double)data["income"]),"ui-ic-coin");
-            Tile("Subventions",Money((double)data["subsidy"]),"ui-ic-scales");
+
             var tabs = Row(panel);
             var status = Text(panel, !active ? "Orders unavailable." : (int)data["pending"] > 0 ?
                 $"{data["pending"]} orders await settlement." : "Merchants choose routes. Orders take effect at weekly settlement.", 13, true);
@@ -499,18 +500,19 @@ namespace Ledger.Player
                 }
                 Text(orderHost,"New trade order",15,true);
                 var form = Row(orderHost);
-                var kind = Choice(form, new[] { "Guarantee supply", "Ban exports", "Embargo a nation", "Close a leg" },1);
+                var kind = Choice(form, new[] { "Ban exports", "Guarantee supply", "Embargo a nation", "Close a leg" });
                 Text(form, "Weeks");
                 var duration = Control(form, new IntegerField { value = weeks });
                 duration.style.width = 76;
                 Text(form, $"1–{weeks}");
                 var orderGoods=keys.Where((key,i)=>!(bool)goods[i]["service"]).ToList();
+                string selectedGood=filterSelection?keys[chosen]:null;
                 var fields = new VisualElement();
                 orderHost.Add(fields);
                 void Configure()
                 {
                     fields.Clear();
-                    int mode = kind.index;
+                    int mode = new[]{1,0,2,3}[kind.index];
                     bool all = mode == 1 || mode == 2;
                     var row = Row(fields);
                     DropdownField good = null, location = null;
@@ -520,17 +522,21 @@ namespace Ledger.Player
                         Text(row,"Good").style.width=58;
                         var labels = orderGoods.Select(Good).ToList();
                         if (all) labels.Insert(0, "All goods");
-                        good = Choice(row, labels, Math.Max(0,orderGoods.IndexOf(keys[chosen])) + (all ? 1 : 0));
+                        labels.Insert(0,"— choose a good —");
+                        int selectedIndex=selectedGood==null?0:selectedGood=="*"?(all?1:0):orderGoods.IndexOf(selectedGood)+(all?2:1);
+                        good=Choice(row,labels,selectedIndex);
                         good.style.width=346;
                         good.RegisterValueChangedCallback(_ =>
                         {
-                            int i = good.index - (all ? 1 : 0);
-                            if (i >= 0) chosen = keys.IndexOf(orderGoods[i]);
+                            int i=good.index-(all?2:1);
+                            selectedGood=good.index==0?null:i<0?"*":orderGoods[i];
+                            if(i>=0)chosen=keys.IndexOf(orderGoods[i]);
                         });
                     }
                     var options = mode == 3 ? legs.Select(Leg).ToList() : mode == 2 ?
                         targets.Select(id => Country(id) + " · " + id).ToList() : states.Select(id => State(id) + " · " + id).ToList();
                     if (mode == 1) options.Insert(0, "All states");
+                    if (mode == 0 && options.Count>0) options.Insert(0, "— choose a state —");
                     if (options.Count == 0) { Text(fields, "No eligible target for this order."); return; }
                     var targetRow=Row(fields);
                     Text(targetRow,mode==3?"Leg":mode==2?"Nation":"State").style.width=58;
@@ -540,21 +546,27 @@ namespace Ledger.Player
                         "Keeps goods at home and reduces opportunities for export sales.",
                         "Blocks trade with the named nation. Power bloc rules can exclude partners.",
                         "Closes the selected connection for all traffic." }[mode]);
+                    var error=Text(fields,"",12);
+                    error.style.color=Deficit;
+                    error.style.display=DisplayStyle.None;
+                    void Invalid(string text){error.text=text;error.style.display=DisplayStyle.Flex;}
                     ButtonFor(fields, "Submit order", () =>
                     {
                         int length = duration.value;
-                        if (length < 1 || length > weeks) { status.text = $"Choose 1–{weeks} weeks."; return; }
+                        if(length<1||length>weeks){Invalid($"Choose 1–{weeks} weeks.");return;}
+                        if(mode==0&&(good.index==0||location.index==0)){Invalid("A guarantee needs a state and one good.");return;}
+                        if(mode==1&&good.index==0){Invalid("Choose a good or All goods.");return;}
                         var args = new JObject { ["weeks"] = length, ["kind"] = new[] { "guarantee", "export_ban", "embargo", "close_leg" }[mode] };
                         if (good != null)
                         {
-                            int i = good.index - (all ? 1 : 0);
+                            int i=good.index-(all?2:1);
                             args["good"] = i < 0 ? null : orderGoods[i];
                         }
                         int pos = location.index;
                         if (mode == 3) args["leg"] = legs[pos]["id"];
                         else if (mode == 2) args["target"] = targets[pos];
                         else if (mode == 1) args["state"] = pos == 0 ? null : states[pos - 1];
-                        else args["state"] = states[pos];
+                        else args["state"] = states[pos-1];
                         Submit("override", args, $"{kind.value} · {good?.value ?? ""} · {location.value} · {length} weeks");
                     }, active);
                 }
@@ -636,7 +648,7 @@ namespace Ledger.Player
                 Button button=null;
                 button=ButtonFor(line,sent.Contains(key)?"Queued":label,()=>{
                     if(kind=="diplomacy"){open?.Invoke("diplomacy",(string)action["partner"]);return;}
-                    if(kind=="review"){chosen=index;Orders();return;}
+                    if(kind=="review"){chosen=index;filterSelection=true;Orders();return;}
                     if(kind=="override"&&args?["cancel"]!=null&&!canCancel){button.text="Await settlement";button.SetEnabled(false);return;}
                     if(!sent.Add(key)){button.SetEnabled(false);button.text="Queued";return;}
                     try
@@ -832,7 +844,7 @@ namespace Ledger.Player
                             if(!expand || details.childCount>0)return;
                             var links=Row(details);
                             ButtonFor(links,"Good",()=>navigate("good",id),navigate!=null);
-                            ButtonFor(links,"Orders",()=>{chosen=index;Orders();});
+                            ButtonFor(links,"Orders",()=>{chosen=index;filterSelection=true;Orders();});
                             ButtonFor(links,"Tariffs",()=>{chosen=index;filterSelection=true;Tariffs();});
                             ButtonFor(links,"Shipments",()=>{chosen=index;filterSelection=true;Routes();});
                             if(quotes.Count==0)Text(details,"No route reaches this market by road, river, rail or port.");

@@ -32,11 +32,12 @@ export function trade(sim, n) {
     }
   });
   const services=new Set(listServices(t).map(r=>r.id));
-  const local=goods.map((row,g)=>({g,demand:0,unfilled:0,short:false}));
+  const local=goods.map((row,g)=>({g,supply:0,demand:0,unfilled:0,short:false}));
   // As in the Chrome overview, value each state's supply gap at its own price.
   for(let s=0;s<t.states.rows.length;s++) if(own(s)) {
     goods.forEach((row,g)=>{
       const i=s*goods.length+g, gap=w.markets.supply[i]-w.markets.demand[i];
+      local[g].supply+=w.markets.supply[i];
       local[g].demand+=w.markets.demand[i];
       local[g].unfilled+=w.markets.demand[i]*Math.max(0,1-w.markets.fill[i]);
       local[g].short ||= isShortage(w.markets.band[i]);
@@ -47,9 +48,9 @@ export function trade(sim, n) {
   // Match Trade Desk's per-side cap. Quote once per inspection, never on ticks.
   const importList=[], exportList=[], capital=t.states.index.get(t.nations.rows[n].capital);
   const home=own(capital)?capital:t.states.rows.findIndex((_,s)=>own(s));
-  for(const {g,demand,unfilled,short} of local){
+  for(const {g,supply,demand,unfilled,short} of local){
     if(services.has(goods[g].good) || home<0) continue;
-    const gap=goods[g].gap, tolerance=Math.max(.5,.02*demand);
+    const gap=supply-demand, tolerance=Math.max(.5,.02*demand);
     const need=short || gap< -tolerance;
     const qty=need?Math.max(-gap,unfilled):gap;
     if(need?qty<=.05:qty<=tolerance)continue;
