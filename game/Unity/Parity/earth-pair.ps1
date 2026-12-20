@@ -5,9 +5,12 @@ param(
  [Parameter(Mandatory)][string]$Revision,
  [ValidateSet('trace','clean')][string]$Mode='trace',
  [ValidateRange(1,104)][int]$Weeks=8,
+ [ValidateSet('Release','Master')][string]$Compiler,
  [switch]$UnityFirst
 )
 $ErrorActionPreference='Stop'
+if(!$Compiler){$Compiler=if($Mode -eq 'trace'){'Release'}else{'Master'}}
+if($Mode -eq 'clean' -and $Compiler -ne 'Master'){throw 'Clean timing requires Master'}
 $Player=(Resolve-Path $Player).Path
 $root=Split-Path $Player
 foreach($file in 'GameAssembly.dll','Ledger_Data/il2cpp_data/Metadata/global-metadata.dat'){
@@ -63,6 +66,14 @@ function Read-ExternalLoad([int]$ownedId){
 function Read-Load($phase,[int]$ownedId=0){
  $external=Read-ExternalLoad $ownedId
  $sample=[ordered]@{time=(Get-Date -Format o);phase=$phase;otherPlayer=$external.otherPlayer;compiler=$external.compiler;externalNodeCores=$external.nodeCores;cpu=$cpu.NextValue();diskBusy=100-$disk.NextValue();freeMB=$ram.NextValue();commit=$commit.NextValue()}
+ if($phase -eq 'unity'){
+  $playerProcess=Get-Process -Id $ownedId -ErrorAction SilentlyContinue
+  if($playerProcess){
+   $sample.playerPid=$ownedId
+   $sample.playerPeakWorkingSetBytes=$playerProcess.PeakWorkingSet64
+   $sample.playerPrivateBytes=$playerProcess.PrivateMemorySize64
+  }
+ }
  $sample|ConvertTo-Json -Compress|Add-Content "$dir/load.jsonl"
  return $sample
 }
@@ -78,7 +89,7 @@ function Wait-Quiet{
  }
 }
 $sequence=if($UnityFirst){'unity','chrome'}else{'chrome','unity'}
-@{revision=$sha;player=$Player;assembly=(Get-FileHash "$root/GameAssembly.dll").Hash;mode=$Mode;weeks=$Weeks;order=$sequence;scenario='Earth 1836 USA standard seed 1 network off 3840x2160'}|ConvertTo-Json|Set-Content "$dir/run.json"
+@{revision=$sha;player=$Player;assembly=(Get-FileHash "$root/GameAssembly.dll").Hash;mode=$Mode;autosave=$false;compiler=$Compiler;weeks=$Weeks;order=$sequence;scenario='Earth 1836 USA standard seed 1 network off 3840x2160'}|ConvertTo-Json|Set-Content "$dir/run.json"
 foreach($phase in $sequence){
  Wait-Quiet
  if($phase -eq 'chrome'){
@@ -100,7 +111,10 @@ foreach($phase in $sequence){
  if($p.ExitCode -ne 0){throw "$phase failed"}
  if($phase -eq 'chrome'){
   $result=Get-Content "$dir/chrome.json" -Raw|ConvertFrom-Json
+  if($result.autosave -isnot [bool] -or $result.autosave){throw 'Missing Chrome autosave-off evidence'}
   if($result.seen.Count -ne $Weeks -or $result.hash -ne '05fb044297f1738b'){throw 'Wrong Chrome campaign'}
+ }elseif(!(Select-String -Path "$dir/player.log" -SimpleMatch "CHECK autosave=off compiler=$Compiler")){
+  throw 'Rebuild the staged player with matching compiler and autosave evidence'
  }elseif(!(Select-String -Path "$dir/player.log" -Pattern 'CHECK done') -or ($Mode -eq 'trace' -and !(Test-Path "$dir/stages.txt"))){throw 'Missing player evidence'}
 }
 python "$PSScriptRoot/earth_score.py" "$dir/report" $dir

@@ -7,6 +7,9 @@ if root not in u.parents or (u/'Temp/UnityLockfile').exists():
     raise SystemExit("Expected closed staging project in thread TEMP")
 mode=sys.argv[2]
 if mode not in ('trace','clean'): raise SystemExit("Choose trace or clean")
+compiler = sys.argv[3] if len(sys.argv)>3 else ('Master' if mode=='clean' else 'Release')
+if compiler not in ('Release','Master') or (mode=='clean' and compiler!='Master'):
+    raise SystemExit('Use Master for clean, Release or Master for trace')
 r=u/'Assets'
 n=r/'Simulation/Native'
 def put(file,edits):
@@ -19,6 +22,8 @@ put(r/'Player/CampaignDesk.cs',[('            if(isolatedEarthSlots &&','''     
             {
                 try {
                     await Task.Delay(700);
+                    if(session.AutosaveEnabled)throw new Exception("Expected autosave off");
+                    Debug.Log("CHECK autosave=off compiler=DRIVER_COMPILER");
                     if(page.Q("earth-surface")==null || atlasCamera==null)throw new Exception("missing map");
                     for(int w=0;w<int.Parse(Environment.GetEnvironmentVariable("CHECK_WEEKS"));w++){
                         var watch=System.Diagnostics.Stopwatch.StartNew();
@@ -32,14 +37,14 @@ put(r/'Player/CampaignDesk.cs',[('            if(isolatedEarthSlots &&','''     
                 }catch(Exception error){Debug.LogException(error);Application.Quit(1);}
                 return;
             }
-            if(isolatedEarthSlots &&''')])
+            if(isolatedEarthSlots &&'''.replace('DRIVER_COMPILER',compiler))])
 
 
 if mode=='clean' and (n/'SpeedTrace.cs').exists(): raise SystemExit('Use a fresh stage without tracing files')
 put(r/'Editor/DesktopBuild.cs',[('            Prepare();',"""            Prepare();
             var target=UnityEditor.Build.NamedBuildTarget.Standalone;
             PlayerSettings.SetIl2CppCompilerConfiguration(target,Il2CppCompilerConfiguration.COMPILER);
-            Debug.Log("Trial IL2CPP configuration "+PlayerSettings.GetIl2CppCompilerConfiguration(target));""".replace("COMPILER","Master" if mode=="clean" else "Release"))])
+            Debug.Log("Trial IL2CPP configuration "+PlayerSettings.GetIl2CppCompilerConfiguration(target));""".replace("COMPILER",compiler))])
 if mode=='clean': sys.exit(0)
 (n/'SpeedTrace.cs').write_text(r"""using System;
 using System.IO;

@@ -19,10 +19,10 @@ w.onmessage=({data:m})=>{
   setTimeout(step,100);
  } else if(m.type==='snapshot'){
   seen.push({week:m.week,roundtrip:performance.now()-stamp,parts:m.parts,pairs:m.pairs});
-  if(seen.length<${weeks})setTimeout(step,100);else{w.terminate();done({hash,seen,ua:navigator.userAgent});}
+  if(seen.length<${weeks})setTimeout(step,100);else{w.terminate();done({hash,seen,autosave:false,ua:navigator.userAgent});}
  }
 };
-w.postMessage({type:'init',nation:'usa',seed:'1',network:false,checks:true,sources:['data/tables/','data/earth1836/'].map(p=>new URL(p,location.href).href)});
+w.postMessage({type:'init',autosave:false,nation:'usa',seed:'1',network:false,checks:true,sources:['data/tables/','data/earth1836/'].map(p=>new URL(p,location.href).href)});
 </script>`;
 let chrome;const edits={
 '/core/tick.js':[['const { world, tables, rng } = sim;', 'const { world, tables, rng } = sim;'],['function* week(sim,','function* week(sim,'],["if (world.politics?.historyStart == null)","globalThis.pairs={};globalThis.endFn=(k,t)=>{let d=performance.now()-t;let a=globalThis.pairs[k]??=[0,0,0];a[0]+=d;a[1]++;a[2]=Math.max(a[2],d)};globalThis.elapsed={}; let at=performance.now(), part='opening'; globalThis.mark=k=>{let end=performance.now();globalThis.elapsed[part]=(globalThis.elapsed[part]||0)+(end-at);at=end;part=k}; if (world.politics?.historyStart == null)"],['onStage?.(stage.id','globalThis.mark(stage.id);onStage?.(stage.id'],['prepareInvestment(world, tables, date.weekOfMonth);','globalThis.mark("prepareInvestment");prepareInvestment(world, tables, date.weekOfMonth);'],['if (late) for (const cmd','globalThis.mark("ledger");if (late) for (const cmd'],['return { week: world.week - 1, date, reasons','globalThis.mark("publish"); return { week: world.week - 1, date, reasons']],
