@@ -93,11 +93,10 @@ namespace Ledger.Simulation
                     values.Add(p["revAcc"]!=null?At(w,p["headsPrev"],j):0);
                 }
             }
-            var result=Ledger.Simulation.Revolutions.Run(new JObject {["states"]=new JArray(states),["edges"]=edges,
+            var result=Ledger.Simulation.Revolutions.Rise(new JObject {["states"]=new JArray(states),["edges"]=edges,
                 ["P"]=np,["NG"]=8,["support"]=x["support"],["influences"]=x["influences"],["supports"]=x["supports"],
-                ["igSupport"]=new JArray(Numbers(w,x["igSupport"])),["data"]=Encode(values)});
+                ["igSupport"]=new JArray(Numbers(w,x["igSupport"]))},values,out var data);
             w.Column<int>(p["revCool"])[n]=Scalar.Integer(w.State["week"])+Scalar.Integer(result["cooldown"]);
-            var data=Decode(result["data"]);
             int i=0;
             foreach(int s in states)
             {

@@ -9,13 +9,6 @@ namespace Ledger.Simulation
     {
         static readonly string[] LawGroups="economic_system tariff monetary_standard banking working_hours combination poor_relief land_reform immigration education press public_spending factory_smoke franchise patents housing health_system bureaucracy church_and_state policing internal_security".Split(' ');
         static readonly string[] Groups="millmasters squires devout leagues grange reform_clubs petty_bourgeoisie armed_forces".Split(' ');
-        static byte[] Encode(IEnumerable<double> numbers)
-        {
-            var a=numbers.ToArray();
-            var bytes=new byte[a.Length*8];
-            Buffer.BlockCopy(a,0,bytes,0,bytes.Length);
-            return bytes;
-        }
         static double[] Decode(JToken t)
         {
             var bytes=(byte[])t;
@@ -88,6 +81,7 @@ namespace Ledger.Simulation
                 type["stances"]=stances;
             }
             var techs=rows.Descendants().OfType<JProperty>().Where(x=>x.Name=="tech" && x.Value.Type==JTokenType.String).Select(x=>Scalar.Text(x.Value)).Distinct().ToArray();
+            var live=new PoliticalMovements.LiveInputs();
             var nations=new JArray();
             for(int n=0;n<Scalar.Integer(w.State["dims"]["nNations"]);n++)
             {
@@ -110,11 +104,7 @@ namespace Ledger.Simulation
                 foreach(var x in m["list"].Where(x=>Scalar.Integer(x["nation"])==n))
                 {
                     var record=(JObject)x.DeepClone();
-                    var share=Numbers(w,x["share"]);
-                    var pairs=new List<double>();
-                    if(share.Length==heads.Length)
-                        for(int i=0;i<share.Length;i++) if(share[i]!=0){pairs.Add(i);pairs.Add(share[i]);}
-                    record["share"]=Encode(pairs);
+                    live.Prior[Scalar.Integer(x["id"])]=w.TradeValues(x["share"]);
                     list.Add(record);
                 }
                 var ig=new JArray();
@@ -132,21 +122,23 @@ namespace Ledger.Simulation
                     ["radical"]=radical,["unrest"]=h>0?u/h:0,["relevant"]=new JArray(Groups.Where((_,i)=>Relevant(w,n,i))),
                     ["known"]=new JArray(techs.Where(Known)),["ig"]=ig,["list"]=list});
             }
-            var cols=new JArray();
-            foreach(var x in new[]{pin["heads"],p["rad"],p["loy"],pin["lit"],pin["expected"],pin["city"],pin["jobless"]})
-                cols.Add(Encode(Numbers(w,x)));
-            cols.Add(Encode(Enumerable.Range(0,heads.Length).Select(g=>Sol(w,g))));
-            foreach(var x in new[]{scratch["politicsWSPG"],p["movementAcc"]}) cols.Add(x==null?JValue.CreateNull():new JValue(Encode(Numbers(w,x))));
-            var kernel=new PoliticalMovements();
+            var sol=new double[heads.Length];
+            for(int g=0;g<sol.Length;g++)sol[g]=Sol(w,g);
+            var acc=p["movementAcc"];
+            live.Columns=new[] {heads,(double[])Numbers(w,p["rad"]).Clone(),(double[])Numbers(w,p["loy"]).Clone(),
+                Numbers(w,pin["lit"]),Numbers(w,pin["expected"]),Numbers(w,pin["city"]),Numbers(w,pin["jobless"]),sol,
+                scratch["politicsWSPG"]==null?null:Numbers(w,scratch["politicsWSPG"]),
+                acc==null?null:(double[])Numbers(w,acc).Clone()};
+            var kernel=new PoliticalMovements { Live=live };
             var r=kernel.Run(new JObject {["nations"]=nations,["professions"]=new JArray(professions.Select(Profession)),
                 ["cottager"]=Array.IndexOf(professions,"cottagers"),["week"]=week,["months"]=months,
                 ["weeks"]=new GameDate(week).Month%3==2?5:4,["nextId"]=m["nextId"],["recent"]=m["recent"],["failed"]=m["failed"],
-                ["cost"]=200,["laws"]=laws,["types"]=types,["cols"]=cols});
+                ["cost"]=200,["laws"]=laws,["types"]=types});
             while(r["draw"]!=null) r=kernel.Run(new JObject {["roll"]=w.Random["movements"].Next()});
-            Apply(w,reasons,r,m,heads.Length,months);
+            Apply(w,reasons,r,m,heads.Length,months,live);
         }
         static JObject Line(string factor,double amount)=>new JObject {["factor"]=factor,["value"]=amount};
-        static void Apply(NativeWorld w,JArray reasons,JObject r,JObject m,int count,int months)
+        static void Apply(NativeWorld w,JArray reasons,JObject r,JObject m,int count,int months,PoliticalMovements.LiveInputs live)
         {
             var p=w.State["politics"];
             var all=(JArray)m["list"];
@@ -162,7 +154,7 @@ namespace Ledger.Simulation
                 {
                     var x=byId[Scalar.Integer(c[0])];
                     NativeWorld.Put(x,"activism",Scalar.Real(c[1]));
-                    if(w.Column(x["share"]).Length!=count) x["share"]=w.AddColumn(new double[count]);
+                    if(w.TradeValues(x["share"]).Length!=count) x["share"]=w.SparseDoubles(count);
                 }
                 for(int i=0;i<21;i++) w.Column<sbyte>(m["lawSeen"])[n*21+i]=(sbyte)Law(w,n,i);
                 m["campSeen"][n]=batch["campaign"];
@@ -176,7 +168,7 @@ namespace Ledger.Simulation
                 {
                     int id=Scalar.Integer(c[0]);
                     var x=new JObject {["id"]=id,["nation"]=n,["type"]=c[1],["typeId"]=w.Data["movements"]["rows"][Scalar.Integer(c[1])]["id"],
-                        ["born"]=w.State["week"],["bornMonth"]=months,["share"]=w.AddColumn(new double[count]),["support"]=0,["popular"]=0,
+                        ["born"]=w.State["week"],["bornMonth"]=months,["share"]=w.SparseDoubles(count),["support"]=0,["popular"]=0,
                         ["strength"]=0,["activism"]=0,["target"]=0,["targetLines"]=new JArray(),["action"]=null,
                         ["igSupport"]=w.AddColumn(new double[8]),["influences"]=new JArray(),["supports"]=new JArray(),["revProgress"]=0};
                     m["nextId"]=id+1;
@@ -188,10 +180,9 @@ namespace Ledger.Simulation
                 foreach(var u in batch["updated"])
                 {
                     var x=byId[Scalar.Integer(u["id"])];
-                    var share=w.Column<double>(x["share"]);
-                    Array.Clear(share,0,count);
-                    var pairs=Decode(u["share"]);
-                    for(int i=0;i<pairs.Length;i+=2) share[(int)pairs[i]]=pairs[i+1];
+                    var share=w.TradeValues(x["share"]);
+                    share.Clear();
+                    foreach(var pair in live.Updated[Scalar.Integer(u["id"])])share[pair.Key]=pair.Value;
                     NativeWorld.Put(x,"prevSupport",Scalar.Real(x["support"]));
                     foreach(string key in new[]{"support","popular","strength"}) NativeWorld.Put(x,key,Scalar.Real(u[key]));
                     if(u["gone"]!=null)
@@ -213,7 +204,8 @@ namespace Ledger.Simulation
                 for(int k=0;k<8;k++) Set(m["ig"],n*8+k,batch["ig"][k]);
             }
             m["failed"]=r["failed"];m["recent"]=r["recent"];
-            foreach(string key in new[]{"rad","loy"}) Decode(r[key]).CopyTo(w.Column(p[key]),0);
+            live.Columns[1].CopyTo(w.Column(p["rad"]),0);
+            live.Columns[2].CopyTo(w.Column(p["loy"]),0);
             if(r["acc"]?.Type==JTokenType.String) p["movementAcc"]=w.AddColumn(Decode(r["acc"]));
         }
     }

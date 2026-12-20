@@ -35,6 +35,19 @@ namespace Ledger.Simulation
             internal bool Sparse => entries!=null;
             internal IEnumerable<int> Keys => entries.Keys;
 
+            internal TradeColumn(int length)
+            {
+                Length=length;
+                entries=new Dictionary<int,double>();
+            }
+
+            internal void Clear()
+            {
+                if(dense!=null)Array.Clear(dense,0,Length);
+                else if(empty==0)entries.Clear();
+                else Array.Clear(Materialize(),0,Length);
+            }
+
             internal TradeColumn(double[] values,bool compact)
             {
                 Length=values.Length;
@@ -150,6 +163,13 @@ namespace Ledger.Simulation
                 columns.Remove(id);
                 identities.Remove(values);
             }
+        }
+
+        internal JObject SparseDoubles(int length)
+        {
+            long id=System.Threading.Interlocked.Increment(ref sequence);
+            tradeColumns.Add(id,new TradeColumn(length));
+            return new JObject { ["$ta"]="Float64Array", [Key]=id };
         }
 
         internal TradeColumn TradeValues(JToken marker)

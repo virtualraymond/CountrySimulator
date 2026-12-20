@@ -70,6 +70,19 @@ namespace Ledger.Simulation
 
         static JObject Rise(JObject packet)
         {
+            var bytes=(byte[])packet["data"];
+            if(bytes.Length%8!=0)throw new InvalidDataException("Uprising packet size mismatch");
+            var values=new double[bytes.Length/8];
+            Buffer.BlockCopy(bytes,0,values,0,bytes.Length);
+            var result=Rise(packet,values,out var data);
+            var output=new byte[data.Length*8];
+            Buffer.BlockCopy(data,0,output,0,output.Length);
+            result["data"]=output;
+            return result;
+        }
+
+        internal static JObject Rise(JObject packet,IReadOnlyList<double> values,out double[] output)
+        {
             int professions = (int)packet["P"], groups = (int)packet["NG"];
             var rebels = Rebels(packet, groups);
             var states = packet["states"].ToObject<int[]>();
@@ -81,40 +94,39 @@ namespace Ledger.Simulation
                 links[a].Add(b);
                 links[b].Add(a);
             }
-            using var input = new BinaryReader(new MemoryStream((byte[])packet["data"], false));
+            int cursor=0,at=0;
             var lean = new double[groups];
             var share = new double[professions];
             for (int p = 0; p < professions; p++)
             {
-                for (int g = 0; g < groups; g++) lean[g] = input.ReadDouble();
+                for (int g = 0; g < groups; g++) lean[g] = values[cursor++];
                 foreach (int rebel in rebels) share[p] += lean[rebel] / 100;
                 share[p] = Clamp(share[p], 0, 1);
             }
             var local = new Dictionary<int, double>();
             var radical = new double[professions];
-            using var bytes = new MemoryStream();
-            using var output = new BinaryWriter(bytes);
+            output=new double[states.Length*(professions+1)];
             foreach (int state in states)
             {
                 double weight = 0, total = 0;
                 for (int g = 0; g < groups; g++)
                 {
-                    double value = input.ReadDouble();
+                    double value = values[cursor++];
                     total += value;
                     if (Array.IndexOf(rebels, g) >= 0) weight += value;
                 }
                 local[state] = total > 0 ? weight / total : 0;
-                double acc = input.ReadDouble();
+                double acc = values[cursor++];
                 for (int p = 0; p < professions; p++)
                 {
-                    double old = input.ReadDouble(), removed = old * share[p];
-                    acc += removed * input.ReadDouble();
+                    double old = values[cursor++], removed = old * share[p];
+                    acc += removed * values[cursor++];
                     radical[p] = old - removed;
                 }
-                output.Write(acc);
-                foreach (double value in radical) output.Write(value);
+                output[at++]=acc;
+                foreach (double value in radical) output[at++]=value;
             }
-            if (input.BaseStream.Position != input.BaseStream.Length) throw new InvalidDataException("Uprising packet size mismatch");
+            if (cursor!=values.Count) throw new InvalidDataException("Uprising packet size mismatch");
             int count = states.Length == 0 ? 0 : Math.Max(1, Math.Min((int)Math.Floor(.75 * states.Length),
                 Round(1.5 * (double)packet["support"] * states.Length)));
             var chosen = new HashSet<int>();
@@ -134,8 +146,7 @@ namespace Ledger.Simulation
                 chosen.Add(best);
                 ordered.Add(best);
             }
-            return new JObject { ["states"] = ordered, ["rebels"] = new JArray(rebels), ["cooldown"] = 156,
-                ["data"] = bytes.ToArray() };
+            return new JObject { ["states"] = ordered, ["rebels"] = new JArray(rebels), ["cooldown"] = 156 };
         }
 
         public static JObject Run(JObject packet) => packet["states"] != null ? Rise(packet) : Organise(packet);

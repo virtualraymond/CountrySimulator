@@ -20,6 +20,15 @@ namespace Ledger.Simulation
             public double Share(int g) => Shares.TryGetValue(g, out var x) ? x : 0;
         }
 
+        // Gameplay passes columns directly. The packet adapter remains for
+        // standalone inputs and recorded comparisons.
+        internal sealed class LiveInputs
+        {
+            internal double[][] Columns;
+            internal readonly Dictionary<int,NativeWorld.TradeColumn> Prior=new Dictionary<int,NativeWorld.TradeColumn>();
+            internal readonly Dictionary<int,Dictionary<int,double>> Updated=new Dictionary<int,Dictionary<int,double>>();
+        }
+        internal LiveInputs Live;
         int week, months, weeks, next, np, ng, n, group;
         JToken nation, types, laws, professions, security;
         int[] law, groups;
@@ -273,12 +282,18 @@ namespace Ledger.Simulation
             foreach (int g in m.Shares.Keys.ToArray()) if (!local.Contains(g)) Move(g,0);
             for (int i=0;i<groups.Length;i++) Move(groups[i],targets[i]);
             m.Support=Support(null,m,out double pop,out double power);
-            var pairs=new double[m.Shares.Count*2];
-            int pos=0;
-            foreach (var x in m.Shares) { pairs[pos++]=x.Key; pairs[pos++]=x.Value; }
-            m.Update=new JObject {
-                ["id"]=m.Id,["share"]=Encode(pairs),["support"]=m.Support,["popular"]=pop,["strength"]=power
-            };
+            m.Update=new JObject { ["id"]=m.Id };
+            if(Live!=null)Live.Updated[m.Id]=m.Shares;
+            else
+            {
+                var pairs=new double[m.Shares.Count*2];
+                int pos=0;
+                foreach(var x in m.Shares){pairs[pos++]=x.Key;pairs[pos++]=x.Value;}
+                m.Update["share"]=Encode(pairs);
+            }
+            m.Update["support"]=m.Support;
+            m.Update["popular"]=pop;
+            m.Update["strength"]=power;
         }
 
         void Activism(Movement m)
@@ -416,8 +431,18 @@ namespace Ledger.Simulation
                     Born=(int)input["bornMonth"], Support=(double)input["support"], Activism=(double)input["activism"],
                     Target=(double)input["target"], Since=(int?)action?["since"]??0, Action=(string)action?["kind"]
                 };
-                var pairs=Decode(input["share"]);
-                for (int i=0;i<pairs.Length;i+=2) m.Shares[(int)pairs[i]]=pairs[i+1];
+                if(Live!=null)
+                {
+                    var share=Live.Prior[m.Id];
+                    if(share.Length==heads.Length)
+                        foreach(int index in share.Positions())
+                            if(share[index]!=0)m.Shares[index]=share[index];
+                }
+                else
+                {
+                    var pairs=Decode(input["share"]);
+                    for(int i=0;i<pairs.Length;i+=2)m.Shares[(int)pairs[i]]=pairs[i+1];
+                }
                 own.Add(m);
             }
         }
@@ -426,7 +451,7 @@ namespace Ledger.Simulation
         {
             week=(int)p["week"]; months=(int)p["months"]; weeks=(int)p["weeks"]; next=(int)p["nextId"];
             types=p["types"]; professions=p["professions"]; laws=p["laws"]; np=professions.Count();
-            var cols=p["cols"].Select(Decode).ToArray();
+            var cols=Live?.Columns??p["cols"].Select(Decode).ToArray();
             heads=cols[0]; rad=cols[1]; loy=cols[2]; lit=cols[3]; expected=cols[4]; city=cols[5];
             jobless=cols[6]; sol=cols[7]; weights=cols[8]; acc=cols[9];
             strength=new double[heads.Length];
@@ -458,6 +483,11 @@ namespace Ledger.Simulation
                 foreach (var m in own) Activism(m);
                 Influence(batch);
                 batches.Add(batch);
+            }
+            if(Live!=null)
+            {
+                yield return new JObject { ["batches"]=batches,["failed"]=failed,["recent"]=recent };
+                yield break;
             }
             yield return new JObject {
                 ["batches"]=batches,["failed"]=failed,["recent"]=recent,
