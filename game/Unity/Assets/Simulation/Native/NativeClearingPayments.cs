@@ -29,6 +29,7 @@ namespace Ledger.Simulation
             const double net = 1 - .005;
             c ??= Get(w, scratch);
             int s = book.State, g = book.Item, n = c.nations[s];
+            NativeTraders.Purchases purchases=null;
             foreach (ref readonly var b in book.Buyers)
             {
                 if (!(b.Got > 0)) continue;
@@ -61,7 +62,10 @@ namespace Ledger.Simulation
                         else NativeHouseholds.NoteBuy(w, reasons, scratch, b.Id, g, b.Quantity, b.Got, cost);
                         break;
                     case Holder.Trader when book.IsService:
-                        NativeTraders.NoteBuy(w, reasons, scratch, b.Id, b.Tag, b.Quantity, b.Got, cost, true, s);
+                        if(w.LiveAccounts)
+                            NativeTraders.NoteBuy(w,scratch,purchases??=NativeTraders.PurchasesFor(w,scratch),
+                                b.Id,b.Tag,b.Quantity,b.Got,cost,true,s);
+                        else NativeTraders.NoteBuy(w,reasons,scratch,b.Id,b.Tag,b.Quantity,b.Got,cost,true,s);
                         break;
                     case Holder.Site:
                         var site = (JObject)w.State["sites"][b.Id];

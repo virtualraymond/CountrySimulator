@@ -55,10 +55,12 @@ namespace Ledger.Simulation
             internal readonly double[] Par,Owners,In,Out;
             internal double[] Gold,Deposits,Cross;
             internal readonly int Count;
+            internal readonly bool Finance;
             internal NativeCurrency.ReserveColumns Reserves;
             internal MarketPayments(NativeWorld w)
             {
                 var s=w.State;var nat=s["nations"];
+                Finance=s["fin"] is JObject;
                 Owners=D(w,nat,"ownersCash");
                 Count=Scalar.Integer(s["dims"]["nNations"]);
                 if(nat["par"] is JObject)Par=D(w,nat,"par");
@@ -85,9 +87,8 @@ namespace Ledger.Simulation
             int toType,int toId,double amountFrom,string purpose,int a,int b,MarketPayments market)
         {
             var s=w.State;
-            var flows=s["flows"];
             if(!(amountFrom>0)) return a==b?amountFrom:0;
-            if(fromType==4 && purpose!="redeem" && flows?["treasuryOut"] is JObject t)
+            if(fromType==4 && purpose!="redeem" && s["flows"]?["treasuryOut"] is JObject t)
                 w.Column<double>(t)[fromId]+=amountFrom;
             double rate=market==null?Convert(w,1,a,b):Tariffs.FxRate(market.Par,a,b),fee=Tariffs.ExchangeFee*amountFrom;
             double got=a==b?amountFrom:(1-Tariffs.ExchangeFee)*amountFrom*rate;
@@ -96,10 +97,11 @@ namespace Ledger.Simulation
             if(market!=null && toType==5)market.Trader(toId,got);
             else Cash(w,toType,toId,got);
             if(a==b) return got;
-            var nat=s["nations"];
-            var owners=market?.Owners??D(w,nat,"ownersCash");
-            var gold=market==null?D(w,nat,"goldNet"):market.Gold??=D(w,nat,"goldNet");
-            bool finance=s["fin"] is JObject;
+            // The account columns and finance mode are fixed during clearing.
+            // Resolve JSON markers only on first use, even for foreign freight.
+            var owners=market?.Owners??D(w,s["nations"],"ownersCash");
+            var gold=market==null?D(w,s["nations"],"goldNet"):market.Gold??=D(w,s["nations"],"goldNet");
+            bool finance=market?.Finance??(s["fin"] is JObject);
             if(a<0)
             {
                 owners[b]+=fee*rate;
@@ -107,20 +109,20 @@ namespace Ledger.Simulation
                 if(finance)
                 {
                     D(w,s["banks"],"deposits")[b]+=amountFrom*rate;
-                    D(w,flows,"bankCross")[b]+=amountFrom*rate;
+                    D(w,s["flows"],"bankCross")[b]+=amountFrom*rate;
                     NativeCurrency.ShipMetal(w,reasons,scratch,a,b,amountFrom,-1);
                 }
             }
             else
             {
                 owners[a]+=fee;
-                double value=(1-Tariffs.ExchangeFee)*amountFrom*(market?.Par??D(w,nat,"par"))[a];
+                double value=(1-Tariffs.ExchangeFee)*amountFrom*(market?.Par??D(w,s["nations"],"par"))[a];
                 gold[a]-=value;
                 if(b>=0) gold[b]+=value;
                 if(finance)
                 {
                     var deposits=market==null?D(w,s["banks"],"deposits"):market.Deposits??=D(w,s["banks"],"deposits");
-                    var cross=market==null?D(w,flows,"bankCross"):market.Cross??=D(w,flows,"bankCross");
+                    var cross=market==null?D(w,s["flows"],"bankCross"):market.Cross??=D(w,s["flows"],"bankCross");
                     deposits[a]-=amountFrom-fee;
                     cross[(market?.Count??Scalar.Integer(s["dims"]["nNations"]))+a]+=amountFrom-fee;
                     if(b>=0) { deposits[b]+=got;cross[b]+=got; }
