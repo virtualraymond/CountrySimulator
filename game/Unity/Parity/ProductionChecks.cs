@@ -1,0 +1,49 @@
+using System;
+using System.IO;
+using System.Linq;
+using Ledger.Simulation;
+using Newtonsoft.Json.Linq;
+
+internal static class ProductionChecks
+{
+    static JArray Flows(Recipe.Flow[] flows) => new JArray(flows.Select(f =>
+        new JArray(f.IsService, f.Index, f.PerCapacity, f.CostShare, f.Minor)));
+
+    public static void Run(string directory)
+    {
+        foreach (JObject entry in JArray.Parse(File.ReadAllText(Path.Combine(directory, "catalog.json"))))
+        {
+            var setup = new CampaignSetup(directory, entry);
+            string path = Path.Combine(directory, setup.Map);
+            var recipes = new Recipes(setup.Tables);
+            var save = SaveEnvelope.NewGame(directory, setup, (string)setup.Nations[0]["id"], "1", "standard", false);
+            var buildings = (JArray)save.State["buildings"];
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                var b = buildings[i];
+                if (i % 11 == 0) b["closed"] = true;
+                if (i % 13 == 0) b["mothballed"] = true;
+                if (i % 7 == 0) b["moth"] = (double)b["capacity"] * .25;
+                if (i % 5 == 0) b["runCap"] = .4;
+            }
+            var reasons = new JArray();
+            var plan = ProductionPlan.Run(save, setup.Tables, recipes, reasons);
+            JArray Buyers(System.Collections.Generic.List<ProductionPlan.Order>[] orders) => new JArray(
+                orders.Select(list => new JArray(list.Select(o => new JArray(o.Building, o.Slot, o.Quantity)))));
+            var data = new JArray(buildings, reasons, JArray.FromObject(plan.GoodSellers), JArray.FromObject(plan.ServiceSellers),
+                Buyers(plan.GoodBuyers), Buyers(plan.ServiceBuyers), new JArray(plan.Plots), new JArray(plan.Rail),
+                new JArray(save.State["services"], save.State["harvest"]));
+            File.WriteAllText(path + ".orders", data.ToString(Newtonsoft.Json.Formatting.None));
+            var result = new JArray { new JArray(MarketOrder.ClearingOrder(setup.Tables)) };
+            foreach (var id in File.ReadAllLines(path + ".ids"))
+            {
+                var r = recipes.Find(id);
+                if (r == null) { result.Add(JValue.CreateNull()); continue; }
+                result.Add(new JArray(r.Id, r.Type, r.TypeIndex, r.YieldApplies,
+                    Flows(r.Inputs), Flows(r.Outputs), Flows(r.Running),
+                    new JArray(r.Staff.Select(s => new JArray(s.Profession, s.PerCapacity)))));
+            }
+            File.WriteAllText(path + ".recipes", result.ToString(Newtonsoft.Json.Formatting.None));
+        }
+    }
+}

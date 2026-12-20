@@ -1,0 +1,76 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Ledger.Editor
+{
+    public static class DesktopBuild
+    {
+        const string Main = "Assets/Ledger.unity";
+        const string Panel = "Assets/LedgerPanel.asset";
+
+        public static void Prepare()
+        {
+            if (!File.Exists("Assets/StreamingAssets/Ledger/catalog.json"))
+                throw new FileNotFoundException("Run node Tools/content.mjs before building.");
+            PlayerSettings.companyName = "Kingdom Simulator";
+            PlayerSettings.productName = "Ledger of Nations";
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+            PlayerSettings.defaultIsNativeResolution = true;
+            PlayerSettings.resizableWindow = true;
+            PlayerSettings.defaultScreenWidth = 1440;
+            PlayerSettings.defaultScreenHeight = 900;
+            PlayerSettings.runInBackground = true;
+            if (!File.Exists(Main))
+            {
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                var panel = AssetDatabase.LoadAssetAtPath<PanelSettings>(Panel);
+                if (panel == null)
+                {
+                    panel = ScriptableObject.CreateInstance<PanelSettings>();
+                    panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+                    panel.referenceResolution = new Vector2Int(1440, 900);
+                    panel.match = 0.5f;
+                    panel.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>("Assets/Ledger.tss");
+                    if (!panel.themeStyleSheet) throw new Exception("Missing theme");
+                    AssetDatabase.CreateAsset(panel, Panel);
+                }
+                var camera = new GameObject("Map camera").AddComponent<Camera>();
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color32(17, 30, 39, 255);
+                camera.orthographic = true;
+                var root = new GameObject("Campaign");
+                root.AddComponent<UIDocument>().panelSettings = panel;
+                if (!EditorSceneManager.SaveScene(scene, Main)) throw new Exception("Scene save failed");
+            }
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Main, true) };
+            AssetDatabase.SaveAssets();
+        }
+
+        [MenuItem("Ledger/Build Windows")]
+        public static void Windows()
+        {
+            Prepare();
+            string output = Environment.GetEnvironmentVariable("LEDGER_PREVIEW_SLOT");
+            if (string.IsNullOrEmpty(output)) output = "Windows";
+            if (!System.Text.RegularExpressions.Regex.IsMatch(output, @"\A[A-Za-z0-9_-]+\z"))
+                throw new ArgumentException("Invalid preview folder name.");
+            var scene = EditorSceneManager.OpenScene(Main);
+            var campaign = Array.Find(scene.GetRootGameObjects(), obj => obj.name == "Campaign");
+            if (!campaign || !campaign.GetComponent<UIDocument>() || GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(campaign) != 0)
+                throw new InvalidOperationException("Campaign scene needs a UI document and no missing scripts.");
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { Main },
+                locationPathName = "Builds/" + output + "/Ledger.exe",
+                target = BuildTarget.StandaloneWindows64
+            });
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new Exception("Windows player build failed with " + report.summary.totalErrors + " errors");
+        }
+    }
+}

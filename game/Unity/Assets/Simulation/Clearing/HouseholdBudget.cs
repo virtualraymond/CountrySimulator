@@ -1,0 +1,227 @@
+using System;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    // Weekly household planning. The opening scenario already contains the
+    // start pass, which uses different income estimates and spending limits.
+    public sealed class HouseholdBudget
+    {
+        static readonly ConditionalWeakTable<GameTables,HouseholdBudget> Cache =
+            new ConditionalWeakTable<GameTables,HouseholdBudget>();
+        readonly HouseholdPrices needs;
+        readonly HouseholdGroups groups;
+        readonly Recipes recipes;
+        readonly GameTables tables;
+        readonly int hired, goods;
+        readonly double[] food;
+        static readonly double[][] Tax = {
+            new double[]{-1,-.5,0,1.5,3}, new double[]{-2,-1,0,2.5,5}, new double[]{-3,-1.5,0,3.5,7}
+        };
+
+        HouseholdBudget(GameTables t)
+        {
+            tables=t;
+            recipes=new Recipes(t);
+            needs=new HouseholdPrices(t,recipes);
+            groups=new HouseholdGroups(t,needs);
+            goods=t["goods"].Count;
+            hired=Array.IndexOf(groups.Ids,"hands");
+            food=new double[goods];
+            if (needs.Packages!=null && needs.Staple>=0)
+            {
+                var row=t["goods"][needs.List[needs.Staple].Items[0].Index];
+                for(int i=0;i<goods;i++)
+                    food[i]=((double?)t["goods"][i]["basePrice"]??0)/(double)row["basePrice"];
+            }
+        }
+
+        public static HouseholdPrices PricesFor(GameTables tables) =>
+            Cache.GetValue(tables,t=>new HouseholdBudget(t)).needs;
+
+        public static JObject Run(JObject packet,GameTables tables) =>
+            Cache.GetValue(tables,t=>new HouseholdBudget(t)).Compute(packet);
+
+        static string Encode(double[] data)
+        {
+            var bytes=new byte[data.Length*8];
+            Buffer.BlockCopy(data,0,bytes,0,bytes.Length);
+            return Convert.ToBase64String(bytes);
+        }
+
+        JObject Compute(JObject packet)
+        {
+            double[] Read(string field)
+            {
+                string text=(string)packet[field];
+                if (text==null) return null;
+                var bytes=Convert.FromBase64String(text);
+                var values=new double[bytes.Length/8];
+                Buffer.BlockCopy(bytes,0,values,0,bytes.Length);
+                return values;
+            }
+            var h=Read("heads");
+            int count=h.Length, np=needs.NP, ns=count/np, nk=needs.NK;
+            int co=needs.Co, sv=needs.Sv, g0=needs.StapleGood;
+            var tech=Convert.FromBase64String((string)packet["tech"]??"");
+            var active=packet["types"].Cast<JObject>().Select(recipes.ForBuilding);
+            var can=needs.Makeable(tech,packet["principles"] as JArray,active);
+            var pkg=packet["v3Pkg"].ToObject<double[]>();
+            var legacy=packet["v3Needs"]?.ToObject<double[][][]>();
+            var pins=packet["pins"] as JObject;
+            double disRate=(double?)packet["disRate"]??.05, disWeeks=(double?)packet["disWeeks"]??8;
+            var price=Read("goods"); var local=Read("services"); var mix=Read("mix");
+            var gb=Read("goodsBase"); var sb=Read("servicesBase");
+            var wages=Read("wages"); var cash=Read("cash"); var income=Read("incomeAcc");
+            var employed=Read("employed"); var servants=Read("svcHired"); var onPlot=Read("onPlot");
+            var paid=Read("svcPaid"); var coOwn=Read("coOwn"); var fear=Read("fear");
+            var tier=Read("tier"); var average=Read("pAvg"); var levels=Read("wl");
+            var expected=Read("incE"); var notes=Read("lvlNote"); var dues=Read("dues");
+            var pressure=Read("pressure"); var literacy=Read("literacy"); var sold=Read("sold");
+            var yield=Read("yield"); var cottage=Read("cottage"); var subsist=Read("subsist");
+            var adults=Read("adults"); var startAdult=Read("startAdult"); var startTotal=Read("startTotal");
+            var city=Read("city");
+            var budget=new double[count]; var spend=new double[count]; var basic=new double[ns];
+            var cpi=new double[ns]; var plotPrice=new double[ns]; var plotWage=new double[ns];
+            var payC=new double[count*4]; var payS=new double[count]; var payB=new double[count];
+            var payPackages=needs.Packages==null?null:new double[count*100];
+            var curves=needs.Packages==null?null:new double[count*100];
+            var rho=new double[count]; var wlE=new double[count]; var costs=new double[count*4];
+            var slots=new double[count*needs.NSlots]; var qG=new double[count*goods]; var qK=new double[count*nk];
+            var staple=new double[count]; var home=new double[count]; var eat=new double[count];
+            var stapleNeed=new double[count]; var ds=new double[count]; var reasons=new JArray();
+            double Workers(int i) => groups.Workers(i%np,h[i],adults?[i],startAdult?[i]??0,startTotal?[i]??0);
+            for(int s=0;s<ns;s++)
+            {
+                int o=s*np;
+                var pr=needs.StatePrices(s,can,mix,price,local,gb,sb,wages);
+                var planner=new HouseholdPlan(pr.Pn,pr.Psv,needs.Hps,pkg,needs.Packages,needs.Fine,legacy);
+                double current=0, baseline=0;
+                for(int j=0;j<needs.NN;j++)
+                {
+                    double units=needs.Packages!=null?1:needs.List[j].Lodging?needs.RuLodging:needs.RuGood;
+                    current+=needs.Bq[4*j+1]*units*pr.Pn[j];
+                    baseline+=needs.Bq[4*j+1]*units*pr.Pb[j];
+                }
+                cpi[s]=baseline>0?current/baseline:1;
+                double domestic=sv>=0?Workers(o+sv):0, eSv=domestic>0?Math.Min(1,employed[o+sv]/domestic):0;
+                double coWorkers=co>=0?Workers(o+co):0;
+                plotPrice[s]=g0>=0?price[s*goods+g0]:0;
+                if(average!=null) average[s]+=(plotPrice[s]-average[s])/13;
+                double basketSum=0, workerSum=0;
+                for(int p=0;p<np;p++)
+                {
+                    int i=o+p;
+                    double heads=h[i], earned=income[i];
+                    if(p==co) wages[i]=coWorkers>0?earned/coWorkers:0;
+                    if(!(heads>0)) continue;
+                    string id=(string)tables["states"][s]["id"]+":"+groups.Ids[p];
+                    if(p==co)
+                    {
+                        double wage=hired>=0?wages[o+hired]:0;
+                        double ratio=coWorkers>0 && wage>0?(earned/coWorkers)/wage:0;
+                        int next=ratio<.9?0:ratio<1.3?1:2;
+                        if(next!=tier[s]) reasons.Add(JObject.FromObject(new {
+                            kind="cottagers",actor=new {type="group",id=(string)tables["states"][s]["id"]+":cottagers"},
+                            act="tier",amount=ratio,because=new[]{new {factor="tier_from",value=tier[s]},new {factor="tier_to",value=(double)next}}
+                        }));
+                        tier[s]=next;
+                    }
+                    double workers=Workers(i);
+                    var q=groups.GroupQ(p,(int)tier[s],heads,workers,eSv,city?[i]);
+                    var c=planner.Costs(q,heads);
+                    Array.Copy(c.Values,0,costs,4*i,4);
+                    if(c.Curve!=null) Array.Copy(c.Curve,0,curves,100*i,100);
+                    stapleNeed[i]=needs.Staple>=0?heads*q.Q[needs.Staple*4]:0;
+                    double rate=p==co?(tier[s]==0?0:tier[s]==1?.03:.08):groups.Rate[p];
+                    double line=(groups.Bline[p]==1?c[0]:groups.Bline[p]==2?c[1]:0)*q.Market;
+                    double saving=rate*fear[s]*Math.Max(0,earned-line);
+                    if(workers>0)
+                    {
+                        for(int a=0;a<4;a++) payC[4*i+a]=c[a]/workers;
+                        if(c.Curve!=null) for(int l=1;l<=99;l++) payPackages[i*100+l]=c.Curve[l]/workers;
+                        if(groups.WP[p]) {basketSum+=c[1];workerSum+=workers;}
+                    }
+                    payS[i]=rate*fear[s]; payB[i]=workers>0?line/workers:0;
+                    double available=Math.Max(0,cash[i])+paid[i], f=groups.Owner[p]?1:.5;
+                    double draw=disRate*Math.Max(0,cash[i]-disWeeks*Math.Max(0,earned));
+                    double net=(earned-saving+draw)/q.Market;
+                    expected[i]+=.25*(net-expected[i]);
+                    var pin=pins?[i.ToString()];
+                    int level=planner.LevelStep((int)levels[i],expected[i],c,(double?)pin?["target"],(bool?)pin?["deep"]??false);
+                    levels[i]=level;
+                    double basket=planner.BasketAt(c,level);
+                    double want=basket+(needs.Packages==null && level>=99?f*Math.Max(0,expected[i]-basket):0);
+                    if(needs.Packages!=null)
+                    {
+                        want=c.Curve[level]*q.Market;
+                        if(q.Market<1)
+                        {
+                            home[i]=c.Curve[level]*(1-q.Market);
+                            int pos=level*needs.NN;
+                            eat[i]=heads*q.Dc*(1-q.Market)*(needs.Packages[pos+needs.Staple]+
+                                needs.Packages[pos+needs.LuxuryFood]*food[needs.List[needs.LuxuryFood].Items[0].Index]);
+                        }
+                        stapleNeed[i]=heads*needs.Packages[needs.NN+needs.Staple]*q.Dc;
+                    }
+                    spend[i]=Math.Max(0,Math.Min(available,want));
+                    var planned=planner.Plan(q,c,heads,spend[i],f,level);
+                    ds[i]=planned.Ds;
+                    double sub=p==co?(coWorkers>0?Math.Max(0,coWorkers-coOwn[s])/coWorkers:0)
+                        :groups.WP[p] && workers>0 && onPlot!=null?Math.Min(1,onPlot[i]/workers):0;
+                    int tax=(int)pressure[s];
+                    double adjustment=tax>=0 && tax<5?Tax[groups.Strata[p]=="upper"?2:groups.Strata[p]=="middle"?1:0][tax]:0;
+                    double target=groups.ExpectedWl(p,literacy[i],sub)+adjustment;
+                    rho[i]=target>0?levels[i]/(.67*target):1;
+                    wlE[i]=groups.ExpectedWl(p,literacy[i])+adjustment;
+                    for(int j=0;j<needs.NN;j++)
+                    {
+                        var need=needs.List[j];
+                        double qty=heads*planned.Qh[j];
+                        if(needs.Packages==null && j==needs.Staple) qty+=servants[i]*needs.Hps*(12.0/52)*1.1*needs.RuGood;
+                        if(need.Lodging) qty+=servants[i]*needs.Hps*(12.0/52)*.5*needs.RuLodging;
+                        if(!(qty>0)) continue;
+                        foreach(var item in need.Items)
+                        {
+                            double share=pr.Share[item.Slot];
+                            if(!(share>0)) continue;
+                            double part=qty*share;
+                            if(item.IsService) qK[i*nk+item.Index]+=part;
+                            else
+                            {
+                                slots[i*needs.NSlots+item.Slot]=part;
+                                qG[i*goods+item.Index]+=part;
+                                if(j==needs.Staple || j==needs.LuxuryFood) staple[i]+=needs.Packages!=null?part*food[item.Index]:part;
+                            }
+                        }
+                    }
+                    budget[i]=Math.Min(Math.Max(0,cash[i]),Math.Max(0,planned.Spend-paid[i]));
+                    double lam=planner.LamOfWl(level), floor=Math.Floor(lam);
+                    if(floor!=notes[i])
+                    {
+                        reasons.Add(JObject.FromObject(new {kind="needs",actor=new {type="group",id},
+                            act=floor>notes[i]?"up":"down",amount=lam,because=new[]{
+                                new {factor="income",value=expected[i]},new {factor="basket_cost",value=basket}}}));
+                        notes[i]=floor;
+                    }
+                }
+                basic[s]=workerSum>0?basketSum/workerSum:0;
+                if(co>=0) plotWage[s]=(sold[s]>=0?sold[s]:(1-dues[s])*yield[s]*(average?[s]??plotPrice[s])+cottage[s])+subsist[s];
+            }
+            return new JObject {
+                ["can"]=Convert.ToBase64String(can), ["budget"]=Encode(budget), ["spendPlan"]=Encode(spend), ["basicCost"]=Encode(basic),
+                ["cpi"]=Encode(cpi), ["incomeLast"]=Encode(income), ["wages"]=Encode(wages),
+                ["plotWage"]=Encode(plotWage), ["tier"]=Encode(tier), ["pAvg"]=average==null?null:Encode(average),
+                ["wl"]=Encode(levels), ["incE"]=Encode(expected), ["lvlNote"]=Encode(notes),
+                ["payC"]=Encode(payC), ["payS"]=Encode(payS), ["payB"]=Encode(payB),
+                ["payPackages"]=payPackages==null?null:Encode(payPackages), ["rho"]=Encode(rho), ["wlE"]=Encode(wlE),
+                ["qSlot"]=Encode(slots), ["qG"]=Encode(qG), ["qK"]=Encode(qK), ["C"]=Encode(costs),
+                ["stapleQ"]=Encode(staple), ["homeValue"]=Encode(home), ["eatG"]=Encode(eat),
+                ["stapleNeed"]=Encode(stapleNeed), ["ds"]=Encode(ds), ["plotPrice"]=Encode(plotPrice),
+                ["dues"]=Encode(dues), ["curves"]=curves==null?null:Encode(curves), ["reasons"]=reasons
+            };
+        }
+    }
+}
