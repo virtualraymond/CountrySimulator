@@ -340,6 +340,39 @@ namespace Ledger.RealEarth
             return amplitude==0 || Abs(south)>85 ? 0 : Sample(x,south)*amplitude;
         }
 
+        // The camera projection separates across axes. Reuse one longitude
+        // per column and one inverse projection per row across the entire grid.
+        readonly double[] longitude=new double[Columns+1],latitude=new double[Rows+1];
+        readonly float[] localX=new float[Columns+1],localZ=new float[Rows+1],mapU=new float[Columns+1];
+        void FillGrid(double halfX,double halfY,double k)
+        {
+            var camera=Camera;
+            double center=camera.Ordinate(camera.South);
+            for(int i=0;i<=Columns;i++)
+            {
+                double dx=halfX*(2.0*i/Columns-1);
+                longitude[i]=camera.X+dx;
+                localX[i]=(float)(dx*k);
+                mapU[i]=(float)(longitude[i]/360+.5);
+            }
+            for(int j=0;j<=Rows;j++)
+            {
+                double dy=halfY*(2.0*j/Rows-1);
+                latitude[j]=camera.LatitudeAt(center+dy);
+                localZ[j]=(float)(-dy*k);
+            }
+            for(int j=0,p=0;j<=Rows;j++)
+            {
+                double south=latitude[j];
+                float v=(float)(south/170+.5);
+                for(int i=0;i<=Columns;i++,p++)
+                {
+                    points[p]=new Vector3(localX[i],(float)(Height(longitude[i],south)*k),localZ[j]);
+                    uv[p]=new Vector2(mapU[i],v);
+                }
+            }
+        }
+
         // Optional standalone replay markers. No timer or allocation in normal play.
         public Action<int> DrawMarker { get; set; }
         public void Draw()
@@ -357,16 +390,7 @@ namespace Ledger.RealEarth
             if(Application.isPlaying)Pump(Time.unscaledDeltaTime);
             elevation?.Publish(material);
             DrawMarker?.Invoke(0);
-            for(int j=0,p=0;j<=Rows;j++)
-            {
-                double dy=halfY*(2.0*j/Rows-1),south=Camera.LatitudeAt(Camera.Ordinate(Camera.South)+dy);
-                for(int i=0;i<=Columns;i++,p++)
-                {
-                    double dx=halfX*(2.0*i/Columns-1),x=Camera.X+dx;
-                    points[p]=new Vector3((float)(dx*k),(float)(Height(x,south)*k),(float)(-dy*k));
-                    uv[p]=new Vector2((float)(x/360+.5),(float)(south/170+.5));
-                }
-            }
+            FillGrid(halfX,halfY,k);
             DrawMarker?.Invoke(1);
             double east=Abs(EarthCamera.Wrap(Street.X-Camera.X)),southDistance=Abs(Street.Y-Camera.South);
             bool near=hasStreet && k>78 && east<halfX+9 && southDistance<halfY+9;
