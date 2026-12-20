@@ -80,7 +80,7 @@ namespace Ledger.Simulation
                     stances.Add(new JArray(laws[i].Select(id=>(int?)type["stances"]?[LawGroups[i]]?[((string)id).Substring(LawGroups[i].Length+1)]??0)));
                 type["stances"]=stances;
             }
-            var techs=rows.Descendants().OfType<JProperty>().Where(x=>x.Name=="tech").Select(x=>(string)x.Value).Distinct().ToArray();
+            var techs=rows.Descendants().OfType<JProperty>().Where(x=>x.Name=="tech" && x.Value.Type==JTokenType.String).Select(x=>(string)x.Value).Distinct().ToArray();
             var nations=new JArray();
             for(int n=0;n<(int)w.State["dims"]["nNations"];n++)
             {
@@ -135,7 +135,7 @@ namespace Ledger.Simulation
             foreach(var x in new[]{pin["heads"],p["rad"],p["loy"],pin["lit"],pin["expected"],pin["city"],pin["jobless"]})
                 cols.Add(Encode(Numbers(w,x)));
             cols.Add(Encode(Enumerable.Range(0,heads.Length).Select(g=>Sol(w,g))));
-            foreach(var x in new[]{scratch["politicsWSPG"],p["movementAcc"]}) cols.Add(x==null?null:Encode(Numbers(w,x)));
+            foreach(var x in new[]{scratch["politicsWSPG"],p["movementAcc"]}) cols.Add(x==null?JValue.CreateNull():new JValue(Encode(Numbers(w,x))));
             var kernel=new PoliticalMovements();
             var r=kernel.Run(new JObject {["nations"]=nations,["professions"]=new JArray(professions.Select(Profession)),
                 ["cottager"]=Array.IndexOf(professions,"cottagers"),["week"]=week,["months"]=months,
