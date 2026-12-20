@@ -1,3 +1,6 @@
+import { desktopTraders } from './routes-adapter.mjs';
+import { monthAdapters } from './month-adapter.mjs';
+import {saveAdapter} from './save-adapter.mjs';
 import { CODE_CHOICES, CARD_TITLES, STATE_UNIT, optionsFor } from '../../ui/screens/cards.js';
 import { buildModel, labelFrames } from '../../ui/map/painted.js';
 import { layoutDown, LANES, overlaps } from '../../ui/screens/techlayout.js';
@@ -26,6 +29,9 @@ import { canonicalJson, hashText } from '../../core/hash.js';
 const target = process.argv[2] ?? fileURLToPath(new URL('../Assets/StreamingAssets/Ledger/', import.meta.url));
 const campaignPreview=process.argv.includes('--campaign-preview');
 if(campaignPreview&&(!process.argv[2]||target.startsWith('--')))throw Error('A separate preview directory is required');
+// Only explicit development fixtures include the browser comparison code.
+const nativeOnly=!process.argv[2] || process.argv.includes('--native-only') || campaignPreview ||
+  /(?:^|[\\/])StreamingAssets(?:[\\/]|$)/i.test(target);
 await mkdir(target, { recursive: true });
 if(campaignPreview&&(await readdir(target)).length)throw Error('Preview directory must be empty');
 const catalog = [];
@@ -74,7 +80,7 @@ for (const {id, name, tables, map} of MAPS) {
   catalog.push({id, name, hash: loaded.hash,saveShape:arrayShape(createWorld(loaded.tables)),saveRules:await saveContent(target,id,loaded.tables,opening)});
   console.log(id, loaded.hash, loaded.tables.nations.rows.length, loaded.tables.states.rows.length);
 }
-for (let i = 1; i <= 9; i++) {
+if (!nativeOnly) for (let i = 1; i <= 9; i++) {
   const file = 'ch' + i + '.json';
   await copyFile(new URL('../../data/tutorial/' + file, import.meta.url), join(target, file));
 }
@@ -83,16 +89,46 @@ await writeFile(join(target, 'setup.json'), JSON.stringify({ alerts:Object.fromE
   const {sev,bar,levers}=alertInfo({kind});
   return [kind,{sev,bar,keep:SEV[sev].keep,links:levers.map(x=>x.screen==='money' ? x.args?.tab ?? 'budget' : x.screen)}];
 })), goals: GOALS, difficulties: DIFFS, forks: FORK_NAMES, starts: START }));
+if (!process.argv.includes('--simulation-only')) {
+  const artRoot=new URL('../../art/',import.meta.url);
+  const index={};
+  const paintings=join(target,'Paintings');
+  await mkdir(paintings,{recursive:true});
+  for(const {id,files} of JSON.parse(await readFile(new URL('manifest.json',artRoot),'utf8')).images) {
+    const sorted=files.slice().sort((a,b)=>a.width-b.width);
+    const small=sorted.find(x=>x.width>=96)??sorted.at(-1);
+    const large=sorted.at(-1);
+    index[id]=[];
+    for(const item of new Set([small,large])) {
+      const path=id+'-'+item.width+'.webp';
+      await copyFile(new URL(item.file,artRoot),join(paintings,path));
+      index[id].push([path,item.width,item.height]);
+    }
+  }
+  await writeFile(join(target,'interface.json'),JSON.stringify(index));
+}
+if (!campaignPreview&&!process.argv.includes('--simulation-only')) {
+  const earth = join(target,'earth1836');
+  await mkdir(earth,{recursive:true});
+  for (const name of ['land.webp','wash.webp','relief.png','water.json','heights','indy.glb','indy-block.png','indy-surfaces.png'])
+    await cp(new URL('../../data/earth1836/' + name,import.meta.url),join(earth,name),{recursive:true});
+}
+const rows = JSON.parse(await readFile(join(target, 'aurelith.runtime.json'),'utf8')).events.rows;
+await writeFile(join(target,'events.json'), JSON.stringify({
+  CODE_CHOICES, CARD_TITLES, STATE_UNIT:[...STATE_UNIT],
+  rows:Object.fromEntries(rows.map(row=>[row.id, optionsFor({event:row.id},row)]))
+}));
+
+if (!nativeOnly) await browserFixtures();
+
+async function browserFixtures() {
 const runtime = join(target,'Runtime');
 await mkdir(join(runtime,'data'), { recursive:true });
 await copyFile(new URL('../../data/load.js',import.meta.url),join(runtime,'data','load.js'));
 for (const folder of ['core','saves','worker'])
   await cp(new URL('../../' + folder, import.meta.url),join(runtime,folder),
     {recursive:true,filter: src => !src.includes('.') || src.endsWith('.js') || !/\.[a-z]+$/i.test(src)});
-import { desktopTraders } from './routes-adapter.mjs';
-import { monthAdapters } from './month-adapter.mjs';
 await monthAdapters(runtime);
-import {saveAdapter} from './save-adapter.mjs';
 await saveAdapter(runtime);
 for (const [file,names] of [['production','prep'],['fiscal/nationalize','payOwners,pushRadicals'],['politics/imposition','drop,bump'],['politics/campaigns','finish'],['progress/events','fire'],['ai/gaps','freeHands'],['ai/index','DESK_BY_ID,DESKS'],['services','noteCpBill'],['market/clearing','sellerUpdates,noteSales']]) {
   const path=join(runtime,'core',file+'.js');
@@ -134,24 +170,6 @@ await writeFile(join(runtime,'package.json'), JSON.stringify({type:'module', pri
 await cp(new URL('./views/', import.meta.url),join(runtime,'views'),{recursive:true});
 await (await import('./status-content.mjs')).packageStatus(runtime);
 await (await import('./tutorial-content.mjs')).packageTutorial(runtime);
-if (!process.argv.includes('--simulation-only')) {
-  const artRoot=new URL('../../art/',import.meta.url);
-  const index={};
-  const paintings=join(target,'Paintings');
-  await mkdir(paintings,{recursive:true});
-  for(const {id,files} of JSON.parse(await readFile(new URL('manifest.json',artRoot),'utf8')).images) {
-    const sorted=files.slice().sort((a,b)=>a.width-b.width);
-    const small=sorted.find(x=>x.width>=96)??sorted.at(-1);
-    const large=sorted.at(-1);
-    index[id]=[];
-    for(const item of new Set([small,large])) {
-      const path=id+'-'+item.width+'.webp';
-      await copyFile(new URL(item.file,artRoot),join(paintings,path));
-      index[id].push([path,item.width,item.height]);
-    }
-  }
-  await writeFile(join(target,'interface.json'),JSON.stringify(index));
-}
 for (const file of [
   'screens/gazette','screens/log','kit/tooltip','kit/scale','kit/spark','screens/country','screens/radicals',
   'kit/techunlocks','kit/laweffects','kit/chips','kit/tone','kit/pricetip','kit/own','kit/turmoil',
@@ -184,14 +202,5 @@ await writeFile(join(runtime,'ui/screens/alerts.js'),[
   readerPart(situations,'export const rowKey','export function situationGroups'),
   readerPart(acts,'export function leverTitle','/**')
 ].join('\n'));
-if (!campaignPreview&&!process.argv.includes('--simulation-only')) {
-  const earth = join(target,'earth1836');
-  await mkdir(earth,{recursive:true});
-  for (const name of ['land.webp','wash.webp','relief.png','water.json','heights','indy.glb','indy-block.png','indy-surfaces.png'])
-    await cp(new URL('../../data/earth1836/' + name,import.meta.url),join(earth,name),{recursive:true});
+await copyFile(join(target,'events.json'),join(runtime,'events.json'));
 }
-const rows = JSON.parse(await readFile(join(target, 'aurelith.runtime.json'),'utf8')).events.rows;
-await writeFile(join(runtime,'events.json'), JSON.stringify({
-  CODE_CHOICES, CARD_TITLES, STATE_UNIT:[...STATE_UNIT],
-  rows:Object.fromEntries(rows.map(row=>[row.id, optionsFor({event:row.id},row)]))
-}));
