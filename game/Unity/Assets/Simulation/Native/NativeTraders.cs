@@ -132,7 +132,7 @@ namespace Ledger.Simulation
                         if (!(loss > 0)) continue;
                         int i = (int)b["state"] * width + g;
                         double left = q - loss;
-                        if (left <= 1e-12) lots.Remove(id); else lots[id] = left;
+                        if (left <= 1e-12) lots.Remove(id); else NativeWorld.Put(lots, id, left);
                         if (incoming) input[i] -= left <= 1e-12 ? q : loss;
                         else stock[i] -= loss;
                         Record(i, loss);
@@ -167,8 +167,8 @@ namespace Ledger.Simulation
                 if (src < 0 || !(rate > 0 && q > 0)) continue;
                 int i = src * width + g;
                 double loss = q * rate;
-                r["waiting"] = q - loss;
-                if (((double?)r["unpaid"] ?? 0) != 0) r["unpaid"] = (double)r["unpaid"] * (1 - rate);
+                NativeWorld.Put(r, "waiting", q - loss);
+                if (((double?)r["unpaid"] ?? 0) != 0) NativeWorld.Put(r, "unpaid", (double)r["unpaid"] * (1 - rate));
                 stock[i] -= loss;
                 Record(i, loss);
             }
