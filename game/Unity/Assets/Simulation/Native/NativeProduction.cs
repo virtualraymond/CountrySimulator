@@ -1,0 +1,21 @@
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeProduction
+    {
+        public static void Run(NativeWorld w, JArray reasons, JObject scratch)
+        {
+            var tables = NativeData.Tables(w.Data);
+            var state = w.State;
+            if ((int)state["week"] == 0) ServiceBases.Initialize(state, tables, w);
+            Harvest.Run(state, w.Random, tables, reasons, w);
+            ProductionPlan.ResetAccounts(state);
+            var plan = new ProductionPlan(tables, state, new Recipes(tables));
+            scratch.RemoveAnnotations<ProductionPlan>();
+            scratch.AddAnnotation(plan);
+            scratch["carting"] = w.AddColumn(plan.Carting);
+            plan.Plan(state, reasons);
+        }
+    }
+}
