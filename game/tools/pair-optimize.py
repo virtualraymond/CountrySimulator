@@ -10,6 +10,8 @@ Signs in through `ant auth login` (or ANTHROPIC_API_KEY if set).
 Each pair writes: <id>/Cs.optimized.cs (if returned), <id>/response.md, <id>/meta.json.
 """
 import argparse
+import threading
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import re
@@ -71,6 +73,7 @@ def main():
     ap.add_argument("--budget-usd", type=float, default=5.0)
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--max-tokens", type=int, default=64000)
+    ap.add_argument("--parallel", type=int, default=1, help="pairs sent at once")
     args = ap.parse_args()
 
     with open(args.pairs, encoding="utf-8") as f:
@@ -83,26 +86,24 @@ def main():
     spent = 0.0
     total_in_est = 0.0
 
-    for p in pairs:
+    lock = threading.Lock()
+    state = {"spent": 0.0, "stop": False}
+
+    def work(p):
         cs_text, js_text = read(p["cs"]), read(p["js"])
         user = build_user(p["cs"], cs_text, p["js"], js_text)
         messages = [{"role": "user", "content": user}]
 
-        if args.dry_run:
-            n = client.messages.count_tokens(model=args.model, system=SYSTEM, messages=messages).input_tokens
-            est_out = min(32000, int(n * 0.6))
-            cost = n * PRICE_IN / 1e6 + est_out * PRICE_OUT / 1e6
-            total_in_est += cost
-            print(f"{p['id']}  in={n:>7}  est_out={est_out:>6}  est_usd={cost:.3f}  {p['cs']}")
-            continue
-
         folder = os.path.join(args.out, p["id"])
         if os.path.exists(os.path.join(folder, "meta.json")) and not args.force:
-            print(f"{p['id']} already done (use --force to redo)")
-            continue
-        if spent >= args.budget_usd:
-            print(f"budget reached (${spent:.2f} of ${args.budget_usd:.2f}); stopping before {p['id']}")
-            break
+            print(f"{p['id']} already done (use --force to redo)", flush=True)
+            return
+        with lock:
+            if state["spent"] >= args.budget_usd:
+                state["stop"] = True
+        if state["stop"]:
+            print(f"budget reached; skipping {p['id']}", flush=True)
+            return
 
         os.makedirs(folder, exist_ok=True)
         t0 = time.time()
@@ -118,7 +119,9 @@ def main():
 
         text = "".join(b.text for b in msg.content if b.type == "text")
         cost = msg.usage.input_tokens * PRICE_IN / 1e6 + msg.usage.output_tokens * PRICE_OUT / 1e6
-        spent += cost
+        with lock:
+            state["spent"] += cost
+            total = state["spent"]
 
         with open(os.path.join(folder, "response.md"), "w", encoding="utf-8") as f:
             f.write(text)
@@ -134,7 +137,28 @@ def main():
         }
         with open(os.path.join(folder, "meta.json"), "w", encoding="utf-8") as f:
             json.dump(meta, f, indent=1)
-        print(f"{p['id']}  stop={msg.stop_reason}  code={'yes' if m else 'NO'}  usd={cost:.3f}  total=${spent:.2f}")
+        print(f"{p['id']}  stop={msg.stop_reason}  code={'yes' if m else 'NO'}  usd={cost:.3f}  total=${total:.2f}", flush=True)
+
+    if args.dry_run:
+        for p in pairs:
+            messages = [{"role": "user", "content": build_user(p["cs"], read(p["cs"]), p["js"], read(p["js"]))}]
+            n = client.messages.count_tokens(model=args.model, system=SYSTEM, messages=messages).input_tokens
+            est_out = min(32000, int(n * 0.6))
+            cost = n * PRICE_IN / 1e6 + est_out * PRICE_OUT / 1e6
+            total_in_est += cost
+            print(f"{p['id']}  in={n:>7}  est_out={est_out:>6}  est_usd={cost:.3f}  {p['cs']}")
+    elif args.parallel > 1:
+        with ThreadPoolExecutor(max_workers=args.parallel) as ex:
+            for fut in [ex.submit(work, p) for p in pairs]:
+                try:
+                    fut.result()
+                except Exception as e:
+                    print(f"error: {e!r}", flush=True)
+    else:
+        for p in pairs:
+            work(p)
+            if state["stop"]:
+                break
 
     if args.dry_run:
         print(f"estimated input+output cost for {len(pairs)} pairs: ${total_in_est:.2f}")
