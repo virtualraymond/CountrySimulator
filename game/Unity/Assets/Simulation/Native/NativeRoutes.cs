@@ -38,6 +38,54 @@ namespace Ledger.Simulation
             return -1;
         }
 
+        // Most searches stop after a prefix. Use the original tuple comparison
+        // (double bound, then ascending state) even when trimming the heap.
+        sealed class OfferHeap
+        {
+            readonly (double Bound,int Src)[] entries;
+            int count;
+
+            public OfferHeap(int states) => entries = new (double,int)[states];
+            public void Reset() => count = 0;
+            public void Add(double bound,int src) => entries[count++] = (bound,src);
+
+            void Sink(int i)
+            {
+                var item = entries[i];
+                for (int child = 2*i+1; child < count; child = 2*i+1)
+                {
+                    if (child+1 < count && entries[child+1].CompareTo(entries[child]) < 0) child++;
+                    if (entries[child].CompareTo(item) >= 0) break;
+                    entries[i] = entries[child];
+                    i = child;
+                }
+                entries[i] = item;
+            }
+
+            public void Build()
+            {
+                for (int i = count/2-1; i >= 0; i--) Sink(i);
+            }
+
+            public bool Pop(out double bound,out int src)
+            {
+                if (count == 0) { bound = 0; src = 0; return false; }
+                (bound,src) = entries[0];
+                entries[0] = entries[--count];
+                if (count > 0) Sink(0);
+                return true;
+            }
+
+            public void KeepStocked(double[] spare,int goods,int good)
+            {
+                int retained = 0;
+                for (int i = 0; i < count; i++)
+                    if (spare[entries[i].Src*goods+good] != 0) entries[retained++] = entries[i];
+                count = retained;
+                Build();
+            }
+        }
+
         public static void Run(NativeWorld w, JArray reasons, JObject scratch)
         {
             var t = NativeData.Tables(w.Data);
@@ -110,6 +158,24 @@ namespace Ledger.Simulation
             else
             {
                 var paths = new NativePaths(w,book);
+                var bounds = new OfferHeap(states);
+                // A path class shares the same frozen graph across goods. Include
+                // the destination for local port exports, but skip it on imports.
+                var columns = new Dictionary<(int,int),List<(int Src,double Floor)>>();
+                List<(int Src,double Floor)> Sources(int good,int dst)
+                {
+                    var key = (paths.Kind(good),dst);
+                    if (columns.TryGetValue(key,out var column)) return column;
+                    column = new List<(int,double)>();
+                    for (int src = 0; src < states; src++)
+                    {
+                        if (src == dst) column.Add((src,0));
+                        else if (!double.IsPositiveInfinity(paths.Cost(good,src,dst)))
+                            column.Add((src,paths.Floor(good,src,dst)));
+                    }
+                    columns.Add(key,column);
+                    return column;
+                }
                 var spare = w.Column<double>(scratch["inventory"]["spare"]);
                 var gap = w.Column<double>(scratch["inventory"]["gap"]);
                 int Law(int n) => book.Law?[n] ?? 0;
@@ -149,15 +215,14 @@ namespace Ledger.Simulation
                             if (Worth(best,pd)) top.Add(best);
                         }
                         top.Sort(Compare);
-                        var bounds = new List<(double Bound,int Src)>();
-                        for (int s = 0; s < states; s++)
+                        bounds.Reset();
+                        foreach (var (s,floor) in Sources(g,d))
                         {
                             if (s == d) continue;
                             int sn = book.Nation[s];
                             double x = Price(s,g) * Tariffs.FxRate(book.Par,sn,dn);
                             double cut = sn == dn ? 0 : Tariffs.ImportSubventionRate(dn,Law(dn),Level(dn,g,book.ImportLevel));
                             if (x * (1-cut) >= pd) continue;
-                            double floor = paths.Floor(g,s,d);
                             if (double.IsPositiveInfinity(floor)) continue;
                             double shipping = graph.BulkAt(g) * floor;
                             double minimum = (x * (1 - (sn == dn ? 0 : Subsidy(sn,g))) + shipping) * (1-cut);
@@ -172,15 +237,21 @@ namespace Ledger.Simulation
                                 }
                                 if (Cut(minimum) >= pd || (Cut(minimum + RouteCosts.MinimumMargin*x) >= pd && !Flowing(dn,s,d,g))) continue;
                             }
-                            bounds.Add((minimum + RouteCosts.MinimumMargin*x,s));
+                            bounds.Add(minimum + RouteCosts.MinimumMargin*x,s);
                         }
-                        bounds.Sort();
+                        bounds.Build();
                         double need = Math.Max(0,gap[d*goods+g]);
-                        foreach (var (bound,s) in bounds)
+                        while (bounds.Pop(out double bound,out int s))
                         {
                             int cover = Covered(top,need), limit = Math.Max(cover,KeepCount-1);
                             if (cover >= 0 && limit < top.Count && Cut(bound) > top[limit].Cost.Landed) break;
-                            if (plain && spare[s*goods+g] == 0 && top.Count >= KeepCount && Cut(bound) > top[KeepCount-1].Cost.Landed) continue;
+                            if (plain && spare[s*goods+g] == 0 && top.Count >= KeepCount && Cut(bound) > top[KeepCount-1].Cost.Landed)
+                            {
+                                // The retained price can only fall. Later empty
+                                // sources cannot enter the top three or fill a gap.
+                                bounds.KeepStocked(spare,goods,g);
+                                continue;
+                            }
                             var candidate = Offer(dn,s,d,g);
                             if (Worth(candidate,pd)) top.Insert(~top.BinarySearch(candidate,Comparer<Candidate>.Create(Compare)),candidate);
                         }
@@ -204,21 +275,20 @@ namespace Ledger.Simulation
                             double units = graph.SeaUnitsOf(g,port);
                             double sea = units > 0 ? units * costs.ServicePrice(p,RouteUnits.Sea) * par : 0;
                             double minimum = double.PositiveInfinity;
-                            var sources = new List<(double Bound,int Src)>();
-                            for (int s = 0; s < states; s++)
+                            bounds.Reset();
+                            foreach (var (s,floor) in Sources(g,p))
                             {
-                                if (s != p && double.IsPositiveInfinity(paths.Cost(g,s,p))) continue;
                                 int sn = book.Nation[s];
                                 double x = Price(s,g) * (book.Par?[sn] ?? 1);
                                 double bound = x * (1 - Subsidy(sn,g)) + sea +
-                                    (s == p ? 0 : graph.BulkAt(g) * paths.Floor(g,s,p) * par);
-                                sources.Add((bound + RouteCosts.MinimumMargin*x,s));
+                                    (s == p ? 0 : graph.BulkAt(g) * floor * par);
+                                bounds.Add(bound + RouteCosts.MinimumMargin*x,s);
                                 minimum = Math.Min(minimum,bound);
                             }
                             if (Cut(minimum) >= bid) continue;
-                            sources.Sort();
+                            bounds.Build();
                             Candidate best = null;
-                            foreach (var (bound,s) in sources)
+                            while (bounds.Pop(out double bound,out int s))
                             {
                                 if (best != null && Cut(bound) > best.Cost.Landed) break;
                                 var c = Offer(book.Nation[s],s,~r,g,port);

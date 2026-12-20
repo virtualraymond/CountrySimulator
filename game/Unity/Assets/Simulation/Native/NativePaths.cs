@@ -54,7 +54,7 @@ namespace Ledger.Simulation
         }
 
         // Bulk, general and fine share the same unit multipliers.
-        int Kind(int good) => units.ClassAt(good) < Local ? Bulk : units.ClassAt(good);
+        internal int Kind(int good) => units.ClassAt(good) < Local ? Bulk : units.ClassAt(good);
 
         List<Edge>[] Read(byte[] data)
         {
