@@ -17,7 +17,9 @@ import { clearingOrder } from '../../core/market/clearing.js';
 const dir = resolve(process.argv[2]);
 const checks = [];
 const flows = arr => arr.map(f => [f.item.kind === 'service', f.item.idx, f.perCap, f.costShare ?? 0, !!f.minor]);
+const preview = process.argv.includes('--campaign-preview');
 for (const map of MAPS) {
+  if (preview && !['aurelith','mid12','test5'].includes(map.id)) continue;
   const {tables:t} = await loadTables([map.tables, map.map].map(p => new URL('../../' + p, import.meta.url)));
   const ids = new Set(compileRecipes(t).list.map(r => r.id));
   for (const b of t.buildings.rows) for (const mix of legalMixes(t,b.id)) ids.add(idOf(t,mix));
@@ -82,7 +84,8 @@ for (const {map, expected, names, effects} of checks) {
   const reference = [encodeValue(world.buildings),reasons,sellG,sellK,buyG,buyK,[...plots],[...rail].map(Boolean),[encodeValue(world.services),encodeValue(world.harvest ?? null)]];
   for (const [group, list] of reference.entries()) {
     deepStrictEqual(orders[group].length,list.length, map.id + ' group ' + group);
-    list.forEach((value,i) => deepStrictEqual(orders[group][i], JSON.parse(JSON.stringify(value)), map.id + ' group ' + group + ' row ' + i));
+    if (group === 2 || group === 4) deepStrictEqual(orders[group], JSON.parse(JSON.stringify(list)), map.id + " sparse postings " + group);
+    else list.forEach((value,i) => deepStrictEqual(orders[group][i], JSON.parse(JSON.stringify(value)), map.id + ' group ' + group + ' row ' + i));
   }
   console.log(map.id, world.buildings.length, 'building plans and order indices matched');
   console.log(map.id, expected.length - 1, 'recipes, aliases and market order matched');
