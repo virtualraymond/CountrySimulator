@@ -176,8 +176,7 @@ namespace Ledger.Simulation
             void Reprice()=>calculator.Calculate(Week,links,D("exp"),w.Column<short>(r["first"]),
                 w.Column<int>(r["firstWeek"]),known,literacy,policy,D("cost"),D("spread"));
             Reprice();
-            Spend(credit);
-            Reprice();
+            if (Spend(credit)) Reprice();
         }
 
         string Nation(int n) => Scalar.Text(tables["nations"][n]["id"]);
@@ -220,8 +219,9 @@ namespace Ledger.Simulation
             double size = Value("schools","size",n);
             return .25*sum*(1+(advanced[n]>=2 && size>0 ? -.05*Math.Max(1,Math.Min(5,size)) : 0));
         }
-        void Spend(int credit)
+        bool Spend(int credit)
         {
+            bool discovered=false;
             var idle=w.Column<byte>(r["idle"]);
             var added=D("added");var pool=D("pool");var progress=D("prog");var cost=D("cost");
             ResearchPoints.Spend(tables["techs"],4,credit,known,w.Column<byte>(r["auto"]),queue,
@@ -250,6 +250,7 @@ namespace Ledger.Simulation
                 if(op==ResearchPoints.Edit.Learn)
                 {
                     Learn(n,t,"research");
+                    discovered=true;
                     var factors = new[] { new { factor="experience", value=.35*D("exp")[i] },
                         new { factor="spread", value=D("spread")[i] }, new { factor="ahead of time", value=Ahead(n,t) } };
                     Reason(n,t,"learn",cost[i],new JArray(factors.OrderByDescending(f=>f.value).Select(f=>new JObject { ["factor"]=f.factor,["value"]=f.value })));
@@ -257,6 +258,7 @@ namespace Ledger.Simulation
                 else Reason(n,t,"drop",null,new JArray(new JObject {
                     ["factor"]=op==ResearchPoints.Edit.DropKnown?"known":"needs",["value"]=1 }));
             });
+            return discovered;
         }
 
         void SettleLicences()
