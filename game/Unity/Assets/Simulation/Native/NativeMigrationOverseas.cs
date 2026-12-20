@@ -148,7 +148,7 @@ namespace Ledger.Simulation
                     double amount=i==ports.Length-1?home-paid:home*(double)ports[i]["capacity"]/cap;
                     if(!(amount>0)) continue;
                     cash[g]-=amount;
-                    ports[i]["cash"]=(double)ports[i]["cash"]+amount;
+                    NativeWorld.Put(ports[i],"cash",(double)ports[i]["cash"]+amount);
                     paid+=amount;
                 }
                 Transfer(carrier);
