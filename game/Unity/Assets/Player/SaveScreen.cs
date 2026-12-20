@@ -172,7 +172,7 @@ namespace Ledger.Player
                 identity.style.flexBasis = 0;
                 identity.style.marginLeft = 5;
                 if (entry == null) identity.style.color = (Color)new Color32(202,193,171,255);
-                Text(line, entry == null ? "" : DateCaption(entry.Date), 13).style.width = Length.Percent(15);
+                Text(line, entry == null ? "" : DateCaption(entry.Date, entry.DayOfWeek), 13).style.width = Length.Percent(15);
                 Text(line, entry == null ? "" : DateTimeOffset.FromUnixTimeMilliseconds(entry.SavedAt).LocalDateTime.ToString("G"), 13).style.width = Length.Percent(19);
                 line = Row(line);
                 line.style.flexGrow = 1;
@@ -276,8 +276,10 @@ namespace Ledger.Player
             Refresh();
         }
 
-        internal static string DateCaption(GameDate date) =>
-            $"wk {date.WeekOfMonth+1} {System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetAbbreviatedMonthName(date.Month+1)} {date.Year}";
+        // Browser slot rows include the partial day. Continue keeps the weekly caption.
+        internal static string DateCaption(GameDate date, int dayOfWeek = 0) =>
+            $"wk {date.WeekOfMonth+1} {System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetAbbreviatedMonthName(date.Month+1)} {date.Year}" +
+            (dayOfWeek > 0 ? $" · Day {dayOfWeek + 1}" : "");
 
         static Label Text(VisualElement parent, string text, int size, bool gold = false)
         {
