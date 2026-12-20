@@ -15,7 +15,8 @@ import { fillMissing } from '../saves/migrations.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
-import { createSim, runWeek } from '../core/tick.js';
+import { createSim, runInterimDay, runWeek } from '../core/tick.js';
+import { makeEnvelope, openEnvelope } from '../saves/envelope.js';
 import { bureauOf, bureauState, update, buildMultOf, wasteOf, levelCost, nationPeople, treasuryLevels, BUR, INSTITUTIONS } from '../core/politics/bureaucracy.js';
 import { schoolState, schoolsLevel, stepSize, schoolView, SCHOOLS } from '../core/progress/schools.js';
 import { eduStep } from '../core/progress/public.js';
@@ -31,6 +32,33 @@ const W = sim.world;
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 const schooled = () => { for (let n = 0; n < W.dims.nNations; n++) if (eduStep(W, n) >= 1 && W.states.nation.includes(n)) return n; throw new Error('none'); };
 const N = schooled();
+
+test('a daily institution increment survives midweek saves and never repeats at settlement', () => {
+  const fresh = () => {
+    const s = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 });
+    s.world.nations.education[N] = 2;
+    const school = schoolState(s.world, tables);
+    school.level[N] = 2; school.size[N] = 1;
+    return s;
+  };
+  const daily = fresh(), fast = fresh();
+  const initialSites = JSON.stringify(daily.world.sites);
+  for (let i = 1; i <= 3; i++) {
+    runInterimDay(daily);
+    near(daily.world.schools.size[N], 1 + i * 0.0028);
+  }
+  const { sim: loaded } = openEnvelope(makeEnvelope(daily), { tables, tablesHash: hash });
+  for (let i = 4; i <= 6; i++) {
+    runInterimDay(loaded);
+    near(loaded.world.schools.size[N], 1 + i * 0.0028);
+  }
+  assert.equal(JSON.stringify(loaded.world.sites), initialSites);
+  assert.throws(() => runInterimDay(loaded), /settlement/);
+  runWeek(loaded); runWeek(fast);
+  near(loaded.world.schools.size[N], 1 + SCHOOLS.SIZE_WEEK);
+  near(loaded.world.schools.size[N], fast.world.schools.size[N]);
+  assert.equal(loaded.world.institutionDays, undefined);
+});
 
 test('produced = 100 + staffed Government offices levels x their method Bureaucracy a level; used = states + schools + treasury building levels; the lines add up', () => {
   const v = bureauOf(W, tables, N), adm = W.progress.svc.adminCap[N];

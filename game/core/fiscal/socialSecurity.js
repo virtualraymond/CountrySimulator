@@ -83,12 +83,13 @@ export function ssState(world, tables) {
   return S;
 }
 
-/** stepSize(world, tables): weekly, each nation's size moves SIZE_WEEK toward its investment level, up or down. */
-export function stepSize(world, tables) {
+/** stepSize(world, tables, days): daily, or seven days for a standalone weekly call, each nation's size moves SIZE_WEEK toward its investment level, up or down. */
+export function stepSize(world, tables, days = 7) {
   const S = ssState(world, tables);
   for (let n = 0; n < S.level.length; n++) {
     const d = S.level[n] - S.size[n];
-    S.size[n] += Math.abs(d) <= SOCSEC.SIZE_WEEK ? d : Math.sign(d) * SOCSEC.SIZE_WEEK;
+    const step = SOCSEC.SIZE_WEEK * (days / 7);
+    S.size[n] += Math.abs(d) <= step ? d : Math.sign(d) * step;
   }
 }
 

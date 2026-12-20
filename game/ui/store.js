@@ -53,6 +53,7 @@ export function createStore() {
       if (!st.snap || st.week !== msg.week) return;
       st.date = { ...st.date, dayOfWeek: msg.dayOfWeek };
       st.snap.date = st.date;
+      st.snap.institutionSizes = msg.sizes;
     },
 
     snapshot(msg) {

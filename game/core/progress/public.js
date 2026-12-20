@@ -94,6 +94,16 @@ export function officeOutput(world, tables, b, effective = effOf(world,tables,b)
   return { effective, rate, points: effective * rate, staff: people.staffFill(world,b), inputs: inFactorOf(bd), run: bd.runPlan ?? bd.run };
 }
 
+// One investment level still takes about a year. Weekly effects and
+// bureaucracy are calculated once after the last daily increment.
+export function advanceServices(world, tables, days) {
+  stepSize(world, tables, days);
+  workplaceStepSize(world, tables, days);
+  healthStepSize(world, tables, days);
+  for (let n = 0; n < world.dims.nNations; n++)
+    for (const id of Object.keys(SECURITY)) syncSecurity(world, tables, n, id, true, days);
+}
+
 /** outputs(ctx): s.4.3, every state; adminCap per nation. */
 export function outputs(ctx) {
   const { world, tables } = ctx, P = world.progress, svc = P.svc;
@@ -118,9 +128,7 @@ export function outputs(ctx) {
       default: break;                              // university: P6-research owns its research points
     }
   });
-  stepSize(world, tables);                         // the Schools institution's size moves toward its level (schools.js)
-  workplaceStepSize(world, tables);                // so does the Workplace Safety institution's (politics/workplace.js)
-  healthStepSize(world, tables);                   // and the Health System's, with the effects deaths, food and politics read (health.js)
+  advanceServices(world, tables, 7 - (world.institutionDays ?? 0));
   for (let s = 0; s < nS; s++) {
     svc.places[s] = 0;                             // no school places: access is the institution's size
     const nat = world.states.nation[s];
@@ -128,8 +136,6 @@ export function outputs(ctx) {
     svc.tradeSchool[s] = Math.min(TRADE_CAP, trade[s]);
     svc.collectCap[s] = tax[s];
   }
-  for (let n = 0; n < world.dims.nNations; n++)
-    for (const id of Object.keys(SECURITY)) syncSecurity(world,tables,n,id,true);
   bureauUpdate(world, tables);                     // Bureaucracy: produced (the adminCap above) against used (core/politics/bureaucracy.js)
 }
 

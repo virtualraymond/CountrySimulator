@@ -73,7 +73,9 @@ test('browser clock: six light days, one settlement, matching weekly history and
   for (let week = 0; week < 13; week++) {
     for (let day = 1; day < 7; day++) {
       await host.handle({ type: IN.DAY });
-      assert.deepEqual(out.at(-1), { type: OUT.DAY, week, dayOfWeek: day });
+      const { sizes, ...clock } = out.at(-1);
+      assert.deepEqual(clock, { type: OUT.DAY, week, dayOfWeek: day });
+      assert.equal(sizes.schools, host.sim.world.schools?.size[0]);
     }
     await host.handle({ type: IN.DAY });
     await weekly.host.handle({ type: IN.STEP, weeks: 1 });
