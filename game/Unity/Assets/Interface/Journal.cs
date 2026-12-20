@@ -117,7 +117,7 @@ namespace Ledger.Player
             {
                 string label=(string)link["label"], target=(string)link["ref"];
                 if(link["value"]?.Type is JTokenType.Float or JTokenType.Integer)
-                    label+="   "+Figure(link["value"],(string)link["unit"]);
+                    label+="   "+((string)link["formatted"]??Figure(link["value"],(string)link["unit"]));
                 if(!compact && link["week"]?.Type==JTokenType.Integer)
                     label="wk "+((int)link["week"]%52+1)+"   "+label;
                 if(string.IsNullOrEmpty(target))JLine(host,label);
@@ -151,13 +151,24 @@ namespace Ledger.Player
             foreach(var group in active)
             {
                 var a=group.Last();
-                JLine(panel,Subject(a),true);
+                var severity=(string)a["info"]?["sev"];
+                var heading=Row(panel);
+                heading.style.flexWrap=Wrap.NoWrap;
+                heading.style.backgroundColor=Slate;
+                heading.style.paddingLeft=heading.style.paddingRight=6;
+                string icon="ui-ic-"+a["info"]?["icon"];
+                Art(heading,Painting(icon)!=null?icon:"ui-ic-alert",19,19);
+                var subject=JLine(heading,Subject(a),true);
+                subject.style.flexGrow=1;
+                subject.style.marginLeft=6;
+                var priority=severity switch{"red"=>"Act soon","amber"=>"Worth fixing",_=>"News"};
+                JLine(heading,priority+(group.Count()>1?" ×"+group.Count():"")).style.flexShrink=0;
                 var trail=view["attention"]?[(string)a["journalIndex"]??""];
                 Trail(panel,trail,true);
                 TrailActions(panel,trail?["acts"]);
                 var row=Row(panel);
-                if(a["journalIndex"]!=null)JournalButton(row,"Why?",()=>Navigate("drawer","alert:"+a["journalIndex"]));
-                JournalButton(row,"Open alerts",()=>Alerts());
+                if(a["journalIndex"]?.Type==JTokenType.Integer)JournalButton(row,"Full chain",()=>Navigate("drawer","alert:"+a["journalIndex"]));
+                JournalButton(row,"Open alerts",()=>Go("alerts"));
                 foreach(var lever in a["info"]?["levers"] as JArray ?? new JArray())
                 {
                     if((bool?)lever["acts"]==true)continue;
@@ -325,7 +336,7 @@ namespace Ledger.Player
             if(!string.IsNullOrEmpty((string)e["hint"]))JLine(panel,(string)e["hint"]);
             var links=Row(panel);
             foreach(string id in e["links"]?.Values<string>()??Enumerable.Empty<string>())
-                EntryTarget(links,id.Split(':')[0].Replace('_',' '),id);
+                EntryTarget(links,(string)view["linkTitles"]?[id]??id,id);
             if(e["id"]!=null)JournalButton(links,"Why?",()=>Navigate("drawer","explain:"+e["id"]));
             foreach(string route in new[]{"budget","debt","markets","trade"})JournalButton(links,"Open "+route,()=>Open(route));
             JournalButton(links,"Action log",()=>Navigate("log"));
@@ -427,7 +438,7 @@ namespace Ledger.Player
                     toggle.style.alignItems=Align.Center;
                     var marker=JLine(toggle,"▼");
                     toggle.clicked+=()=>marker.text=content.style.display.value==DisplayStyle.None?"▶":"▼";
-                    Art(toggle,Painting("ui-ic-"+icon)!=null?"ui-ic-"+icon:"ui-ic-scroll",18,18);
+                    Art(toggle,icon=="grain"?"ui-ic-wheat":Painting("ui-ic-"+icon)!=null?"ui-ic-"+icon:"ui-ic-scroll",18,18);
                     var heading=JLine(toggle,title,true);
                     heading.style.flexGrow=1;
                     heading.style.unityTextAlign=TextAnchor.MiddleLeft;

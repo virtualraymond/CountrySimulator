@@ -7,25 +7,34 @@ import { industry, recordIndustry } from './industry-ui.mjs';
 import { explain } from '../worker/explain/index.js';
 import { reasonNamer, reasonText } from '../ui/kit/reasons.js';
 import { gazetteOf, rivalWhy, SECTIONS, FACTOR_WORDS } from '../ui/screens/gazette.js';
+import { linkLabel, humanize } from '../ui/screens/drawer-labels.js';
 import { logRows, kindWord } from '../ui/screens/log.js';
 import { createHistory } from '../worker/history.js';
 import { whyTrail } from '../worker/why.js';
 import { problems } from '../worker/why-problems.js';
-import { dateOf } from '../core/state.js';
+import { dateOf, listServices } from '../core/state.js';
 import { fedState } from '../core/people.js';
 import { stapleGood, labourParams } from '../core/labour/params.js';
 
 // Match Chrome's reason indices and per-kind retention. Only copy the
-// weekly series used by cause chains. buildSnapshot would drain alerts.
+// weekly series used by cause chains and drawer trend lines. buildSnapshot would drain alerts.
 const journals = new WeakMap();
 export function recordJournal(sim, reasons, hhBuy) {
   recordOverseas(sim);
   recordIndustry(sim);
   const w=sim.world, t=sim.tables;
-  const book=journals.get(sim) ?? {hist:createHistory({dims:w.dims}),notes:new Map(),known:new Set(),next:0};
+  const book=journals.get(sim) ?? {hist:createHistory({dims:w.dims,nServices:listServices(t).length}),notes:new Map(),known:new Set(),next:0};
   const {price,supply,demand,hhFill}=w.markets, g=stapleGood(t,labourParams(t));
   const fed=Float64Array.from(w.states.nation,(_,s)=>fedState(w,s,g>=0 && hhFill ? hhFill[s*w.dims.nGoods+g] : 1));
-  book.hist.push({week:w.week,reasons,arrays:{price,supply,demand,shippedIn:w.flows?.shippedIn,fed}});
+  // Same source fields and state grouping as worker/snapshot.js.
+  const sOutput=new Float64Array(w.dims.nStates);
+  for(const b of w.buildings) sOutput[b.state]+=(b.acct?.revenue??0)-(b.acct?.inputs??0);
+  const {treasury,debt,outputYear}=w.nations;
+  book.hist.push({week:w.week,reasons,arrays:{
+    price,supply,demand,shippedIn:w.flows?.shippedIn,fed,treasury,debt,outputYear,sOutput,
+    sPrice:w.services?.price,unrest:w.politics?.unrest,jobless:w.households?.jobless,
+    conf:w.banks?.conf,rpWeek:w.research?.rate,standing:w.verdict?.standing??w.progress?.standing
+  }});
   book.hhBuy=hhBuy;
   journals.set(sim,book);
 }
@@ -70,6 +79,10 @@ function journalView(sim,n,route,id,purchases) {
       link.label=reasonText(link.rec,{name}).text;
       link.why=rivalWhy(link.rec.because);
     }
+    for(const link of [...result.links,...result.also]) {
+      if(!link.rec && !link.alert) link.label=humanize(link.label,t);
+      if(link.value!=null && link.unit!=='word') link.formatted=fmtOf(link.unit)(link.value);
+    }
     for(const b of result.because??[]) {
       b.label=FACTOR_WORDS[b.factor]??b.factor.replaceAll('_',' ');
       const v=b.value;
@@ -81,6 +94,10 @@ function journalView(sim,n,route,id,purchases) {
     const report=problems(env);
     for(const group of report.groups) for(const item of group.rows) {
       item.formattedSize=fmtOf(item.unit)(item.size);
+      for(const link of item.trail?.links??[]) {
+        link.label=humanize(link.label,t);
+        if(link.value!=null && link.unit!=='word') link.formatted=fmtOf(link.unit)(link.value);
+      }
     }
     const latest=new Map();
     for(const note of book.notes.values()) {
@@ -104,7 +121,8 @@ function journalView(sim,n,route,id,purchases) {
       try { series=hist.series({...entry.spark,weeks:26}); }
       catch(error) { series={error:error.message}; }
     }
-    return {entry,display:entryLines(entry),series,...bandText(entry)};
+    const linkTitles=Object.fromEntries((entry.links??[]).map(key=>[key,linkLabel(key,t)]));
+    return {entry,display:entryLines(entry),series,linkTitles,...bandText(entry)};
   }
   if(route==='gazette') {
     const year=Number(id)||(date.month===0 && date.year>startYear ? date.year-1 : date.year);
