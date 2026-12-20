@@ -259,21 +259,32 @@ namespace Ledger.Simulation
             var fillLast=Col(w,inv["fillLast"]);
             var buyLast=Col(w,inv["buyLast"]);
             var makeLast=Col(w,inv["makeLast"]);
-            var gates=new (string Id,bool Test,bool Restricted,string Denied)[nt];
-            for(int j=0;j<nt;j++)
+            // Technology is checked against the investor, even on foreign
+            // projects. Cache those gates independently of the host prices.
+            var ownerGates=buildingsIndex?.AllOwners==true
+                ? buildingsIndex.OwnerGates??=new Dictionary<int,(string Id,bool Test,bool Restricted,string Denied)[]>()
+                : null;
+            var openings=ownerGates==null?null:buildingsIndex.OpeningRecipes??=new Recipe[ns*nt];
+            (string Id,bool Test,bool Restricted,string Denied)[] gates;
+            if(ownerGates==null || !ownerGates.TryGetValue(n,out gates))
             {
-                var row=t["buildings"][j];
-                string id=Scalar.Text(row["id"]),denied=null;
-                bool test=row["output"]?.Type==JTokenType.String;
-                if(Yes(row["public"]) || id=="construction") denied="government_only";
-                else if(test)
+                gates=new (string Id,bool Test,bool Restricted,string Denied)[nt];
+                for(int j=0;j<nt;j++)
                 {
-                    if(Scalar.OptionalInteger(row["fromYear"])>(Scalar.OptionalInteger(x["startYear"])??1836)+Scalar.Integer(x["week"])/52) denied="year";
+                    var row=t["buildings"][j];
+                    string id=Scalar.Text(row["id"]),denied=null;
+                    bool test=row["output"]?.Type==JTokenType.String;
+                    if(Yes(row["public"]) || id=="construction") denied="government_only";
+                    else if(test)
+                    {
+                        if(Scalar.OptionalInteger(row["fromYear"])>(Scalar.OptionalInteger(x["startYear"])??1836)+Scalar.Integer(x["week"])/52) denied="year";
+                    }
+                    else if(!(row["build"] is JObject)) denied="not_buildable";
+                    else if(row["unlockTechs"] is JArray unlock)
+                        foreach(string tech in unlock) if(!Knows(w,n,tech)) { denied="locked:"+tech; break; }
+                    gates[j]=(id,test,test && Yes(row["restricted"]),denied);
                 }
-                else if(!(row["build"] is JObject)) denied="not_buildable";
-                else if(row["unlockTechs"] is JArray unlock)
-                    foreach(string tech in unlock) if(!Knows(w,n,tech)) { denied="locked:"+tech; break; }
-                gates[j]=(id,test,test && Yes(row["restricted"]),denied);
+                if(ownerGates!=null)ownerGates.Add(n,gates);
             }
             // Keep the full table for exclusion reports. Other hosts need
             // only eligible types, in table order, for each of their states.
@@ -320,7 +331,11 @@ namespace Ledger.Simulation
                     var row=t["buildings"][j];
                     // live holds the first eligible building in the same order as LevelRecipe.
                     var current=live[i]==0 ? null : (JObject)buildings[live[i]-1];
-                    var r=RecipeForLevel(w,recipes,s,type,current,allowed,j);
+                    // A reopened building can change live capacity. Memoize only
+                    // unbuilt methods, whose inputs are fixed for PlanOwners.
+                    var r=current==null && openings!=null
+                        ? (openings[s*nt+j]??=RecipeForLevel(w,recipes,s,type,null,allowed,j))
+                        : RecipeForLevel(w,recipes,s,type,current,allowed,j);
                     var o=r!=null && r.Outputs.Length>0?r.Outputs[0]:null;
                     if(o==null) { audit?.Inspect(s,type,r,null,"no_output"); continue; }
                     if(points==null)
