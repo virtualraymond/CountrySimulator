@@ -105,16 +105,29 @@ namespace Ledger.Simulation
         {
             copyState=source=>
             {
-                var copy=new JObject();
-                foreach(var field in source.Properties())
+                // Source fields are independent reads. Never add children to
+                // the same JObject from two workers. Publish in source order
+                // only after all copies have joined, including exceptional exits.
+                var fields=new JProperty[source.Count];
+                var values=new JToken[fields.Length];
+                int index=0;
+                foreach(var field in source.Properties())fields[index++]=field;
+                void Copy(int i)
                 {
+                    var field=fields[i];
                     var value=field.Value;
                     if(field.Name=="buildings" && value is JArray buildings)
-                        copy.Add(field.Name,Refresh(buildings,spare));
+                        values[i]=Refresh(buildings,spare);
                     else if(field.Name=="politics" && politics!=null && value is JObject && UpdateValue(value,politics))
-                        copy.Add(field.Name,politics);
-                    else copy.Add(field.Name,value.DeepClone());
+                        values[i]=politics;
+                    else values[i]=value.DeepClone();
                 }
+                if(spare.Count>=1024 && Environment.ProcessorCount>=4)
+                    System.Threading.Tasks.Parallel.For(0,fields.Length,
+                        new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism=4 },Copy);
+                else for(int i=0;i<fields.Length;i++)Copy(i);
+                var copy=new JObject();
+                for(int i=0;i<fields.Length;i++)copy.Add(fields[i].Name,values[i]);
                 return copy;
             };
         }
@@ -172,11 +185,19 @@ namespace Ledger.Simulation
                 {
                     var row=spare[i];
                     replace[i]=!UpdateValue(buildings[i],row);
+                    if(!replace[i])WeeklyAccount.ForkRow(buildings[i],row);
                 }
             });
             while(spare.Count>count)spare.RemoveAt(spare.Count-1);
-            for(int i=0;i<count;i++)if(replace[i])spare[i]=buildings[i].DeepClone();
-            for(int i=count;i<buildings.Count;i++)spare.Add(buildings[i].DeepClone());
+            for(int i=0;i<buildings.Count;i++)
+            {
+                if(i<count && !replace[i])continue;
+                var row=buildings[i].DeepClone();
+                WeeklyAccount.ForkRow(buildings[i],row);
+                if(i<count)spare[i]=row;
+                else spare.Add(row);
+            }
+            spare.AddAnnotation(new WeeklyAccount.PreparedRows());
             return spare;
         }
         partial void FinishBuffers(NativeWorld world)

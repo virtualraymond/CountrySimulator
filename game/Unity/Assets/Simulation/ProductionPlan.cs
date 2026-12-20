@@ -232,29 +232,43 @@ namespace Ledger.Simulation
                 marker.AddAnnotation(new WeeklyAccount(marker,plot));
             }
         }
+        internal static void ForkRow(JToken source,JToken target)
+        {
+            BuildingMetrics.Fork(source,target);
+            NativeWorld.Shelf.Fork(source,target);
+            Employment.Fork(source,target);
+            var row=source["acct"]?.Annotation<WeeklyAccount>();
+            var marker=target["acct"];
+            if(row==null){marker?.RemoveAnnotations<WeeklyAccount>();return;}
+            var retired=marker.Annotation<WeeklyAccount>();
+            if(retired!=null && !ReferenceEquals(row,retired) && ReferenceEquals(row.order,retired.order))
+            {
+                Array.Copy(row.amounts,retired.amounts,row.amounts.Length);
+                return;
+            }
+            marker.RemoveAnnotations<WeeklyAccount>();
+            marker.AddAnnotation(new WeeklyAccount(row));
+        }
+
+        // A retired buffer receives the typed values along with its JSON
+        // fields. A normal snapshot still needs to copy them after cloning.
+        internal sealed class PreparedRows { }
+
         internal static void Fork(JToken source,JToken target)
         {
             if(!(source is JArray before) || !(target is JArray after))return;
+            if(after.Annotation<PreparedRows>()!=null)
+            {
+                after.RemoveAnnotations<PreparedRows>();
+                return;
+            }
             int blocks=before.Count>=1024?Math.Min(6,Math.Max(1,Environment.ProcessorCount/2)):1;
             void CopyRows(int block)
             {
                 int end=before.Count*(block+1)/blocks;
                 for(int i=before.Count*block/blocks;i<end;i++)
                 {
-                    BuildingMetrics.Fork(before[i],after[i]);
-                    NativeWorld.Shelf.Fork(before[i],after[i]);
-                    Employment.Fork(before[i],after[i]);
-                    var row=before[i]["acct"]?.Annotation<WeeklyAccount>();
-                    var marker=after[i]["acct"];
-                    if(row==null){marker?.RemoveAnnotations<WeeklyAccount>();continue;}
-                    var retired=marker.Annotation<WeeklyAccount>();
-                    if(retired!=null && !ReferenceEquals(row,retired) && ReferenceEquals(row.order,retired.order))
-                    {
-                        Array.Copy(row.amounts,retired.amounts,row.amounts.Length);
-                        continue;
-                    }
-                    marker.RemoveAnnotations<WeeklyAccount>();
-                    marker.AddAnnotation(new WeeklyAccount(row));
+                    ForkRow(before[i],after[i]);
                 }
             }
             if(blocks==1)CopyRows(0);
