@@ -300,8 +300,35 @@ namespace Ledger.Player
             double need=record["workforce"].Sum(x=>(double?)x["need"]??0);
             double revenue=(double?)a?["revenue"]??0, inputs=(double?)a?["inputs"]??0, wages=(double?)a?["wages"]??0;
             var numbers=Strip(info);
-            Caption(numbers,$"Size\n{b["levels"]} levels",true);
-            Caption(numbers,workers>0?$"Productivity\n£{52*(revenue-inputs)/workers:N1}":"Productivity\n—",true).tooltip="Value added each year per 1,000 workers · (Revenue − Inputs) × 52 ÷ staff in thousands"
+            var size=Caption(numbers,$"Size\n{b["levels"]} levels",true);
+            size.style.flexGrow=.75f;
+            var profits=record["history"].Select(x=>(double)x["profit"]).ToArray();
+            if(profits.Length>=2)
+            {
+                var spark=new VisualElement();
+                spark.style.width=68;spark.style.height=36;spark.style.backgroundColor=(Color)new Color32(22,28,32,255);
+                spark.tooltip=$"Weekly profit · £{profits.Last():N2} · click for history";
+                spark.RegisterCallback<ClickEvent>(_=>Select(3));
+                spark.generateVisualContent+=context=>{
+                    var pen=context.painter2D;
+                    double low=Math.Min(0,profits.Min()),span=Math.Max(.01,Math.Max(0,profits.Max())-low);
+                    float Y(double value)=>spark.contentRect.height-4-(float)((value-low)*(spark.contentRect.height-8)/span);
+                    pen.lineWidth=1;pen.strokeColor=new Color32(91,91,83,255);
+                    pen.BeginPath();pen.MoveTo(new Vector2(0,Y(0)));pen.LineTo(new Vector2(spark.contentRect.width,Y(0)));pen.Stroke();
+                    pen.strokeColor=Brass;pen.lineWidth=1.5f;pen.BeginPath();
+                    for(int i=0;i<profits.Length;i++)
+                    {
+                        var point=new Vector2(3+(spark.contentRect.width-6)*i/(profits.Length-1),Y(profits[i]));
+                        if(i==0)pen.MoveTo(point);else pen.LineTo(point);
+                    }
+                    pen.Stroke();
+                };
+                numbers.Add(spark);
+            }
+            double productivity=workers>0?52*(revenue-inputs)/workers:0;
+            string comparison=workers>0&&(double?)record["typeAvg"] is double average&&average>0?
+                $"\n{productivity/average-1:+0%;-0%;0%} vs {title}":"";
+            Caption(numbers,workers>0?$"Productivity\n£{productivity:N2}"+comparison:"Productivity\n—",true).tooltip="Value added each year per 1,000 workers · (Revenue − Inputs) × 52 ÷ staff in thousands"
                 +((double?)record["typeAvg"] is double avg?$"\n{title} average £{avg:N2}":"")
                 +((double?)record["allAvg"] is double all?$"\nWorld average £{all:N2}":"");
             Caption(numbers,workers>0?$"Annual wage\n£{52*wages/workers:N1}":"Annual wage\n—",true).tooltip="Annual pay per 1,000 workers";
@@ -340,8 +367,8 @@ namespace Ledger.Player
 
             var employment=new VisualElement();
             var reserves=new VisualElement();
-            employment.style.flexGrow=reserves.style.flexGrow=1;
-            employment.style.flexBasis=reserves.style.flexBasis=0;
+            employment.style.flexShrink=reserves.style.flexShrink=0;
+            employment.style.height=reserves.style.height=8;
 
             Gauge(employment,need>0?workers/need:workers>0?1:0,new Color32(61,172,179,255));
             Gauge(reserves,reserve??(cashHeld>0?1:0),new Color32(196,139,55,255));
@@ -363,7 +390,7 @@ namespace Ledger.Player
                 double current=(double?)active?["profit"]??0;
                 double scale=(double?)b["capacity"]??0;
                 if(scale<=0)scale=Math.Max(1,(double?)b["levels"]??1);
-                string Flows(JToken card,string side,double divisor)=>string.Join(" · ",card[side].Select(x=>{
+                string Flows(JToken card,string side,double divisor)=>!card[side].Any()?"None":string.Join(" · ",card[side].Select(x=>{
                     string good=((string)x["good"]).Replace("service:","");
                     return $"{Name(t.Find("goods",good)!=null?"goods":"services",good)} {(double)x["qty"]/divisor:N1}";
                 }));
@@ -436,7 +463,24 @@ namespace Ledger.Player
                                 foreach(string tech in card["needs"].Values<string>())
                                     Link(Strip(frame),Name("techs",tech),()=>Open("research",tech));
                             }
-                            Caption(frame,"Output · "+Flows(card,"outputs",1)+"   Inputs · "+Flows(card,"inputs",1)).tooltip=tip;
+                            var flowLine=Row(frame);
+                            flowLine.style.marginBottom=2;flowLine.tooltip=tip;
+                            foreach(string side in new[]{"inputs","outputs"})
+                            {
+                                if(side=="outputs")Art(flowLine,"ui-ic-push-arrow",17,17);
+                                if(!card[side].Any())Text(flowLine,side=="inputs"?"No inputs":"No output",12);
+                                foreach(var flow in card[side])
+                                {
+                                    string good=((string)flow["good"]).Replace("service:","");
+                                    var cell=Strip(flowLine);
+                                    cell.style.marginRight=4;
+                                    if(Painting("g-"+good)!=null)Art(cell,"g-"+good,20,20);
+                                    else Text(cell,Name("services",good),12);
+                                    Text(cell,$"{(double)flow["qty"]:N1}",13).tooltip=Name(t.Find("goods",good)!=null?"goods":"services",good)+" · "+tip;
+                                }
+                            }
+                            Art(flowLine,"ui-ic-worker",18,18);
+                            Text(flowLine,Compact(((JObject)card["staff"]).Properties().Sum(p=>(double)p.Value)*1000),13);
                             if(card["unskilled"] is JObject un)
                                 Caption(frame,$"{un["prof"]} · better above £{(double?)un["wStar"]:N2}, now £{(double?)un["wageNow"]:N2}");
                             else if(card["breakEven"] is JObject be)
@@ -464,13 +508,25 @@ namespace Ledger.Player
                     tile.style.backgroundColor=(Color)new Color32(70,57,41,255);
                     Edge(tile,new Color32(126,108,77,255));
                     Art(tile,Icon(now),39,39);
-                    tile.tooltip=group["label"]+" · "+ForecastTip(now);
-                    int count=group["cards"].Count(c=>(bool?)c["open"]==true&&(bool?)c["current"]!=true
-                        &&c["needs"].Any()&&((int?)c["step"]??0)>((int?)now["step"]??0));
-                    if(count>0)
+                    var cards=group["cards"];
+                    int count=cards.Count(c=>(bool?)c["open"]==true||(bool?)c["current"]==true);
+                    var fresh=cards.Where(c=>(bool?)c["open"]==true&&(bool?)c["current"]!=true
+                        &&c["needs"].Any()&&((int?)c["step"]??0)>((int?)now["step"]??0)).ToArray();
+                    var next=cards.FirstOrDefault(c=>(bool?)c["open"]!=true&&(bool?)c["current"]!=true);
+                    var change=cards.FirstOrDefault(c=>(bool?)c["switchTo"]==true);
+                    tile.tooltip=group["label"]+" · "+ForecastTip(now)
+                        +(change!=null?$"\nSwitching to {change["name"]} · {(double?)methodsData["switching"]?["got"]:P0} of equipment in"
+                        :fresh.Length>0?"\nNew · "+string.Join(", ",fresh.Select(c=>(string)c["name"]))
+                        :next!=null?$"\nNext · {next["name"]} · {(string)(next["lock"] as JObject)?["text"]??(string)next["needsText"]}":"")
+                        +$"\n{count} available · click to change";
+                    if(count>1)
                     {
                         var badge=Caption(tile,count.ToString(),true);
-                        badge.style.position=Position.Absolute;badge.style.right=0;badge.style.top=-3;
+                        badge.style.position=Position.Absolute;badge.style.right=0;badge.style.top=-2;
+                        badge.style.width=badge.style.height=16;badge.style.unityTextAlign=TextAnchor.MiddleCenter;
+                        badge.style.marginTop=badge.style.marginBottom=0;
+                        badge.style.color=(Color)new Color32(154,220,136,255);
+                        Edge(badge,fresh.Length>0?Brass:Dark,1,8);
                         badge.style.backgroundColor=(Color)new Color32(26,53,41,255);
                         badge.pickingMode=PickingMode.Ignore;
                     }
@@ -485,8 +541,9 @@ namespace Ledger.Player
             double operating=revenue-inputs-wages;
             double profit=(double?)a?["profit"]??operating;
             double fees=profit-operating;
-            Link(balance,$"Weekly balance {profit:+£#,0.00;-£#,0.00;£0.00}",()=>Navigate("drawer","bprofit:"+id))
-                .tooltip=$"Revenue £{revenue:N2} − inputs £{inputs:N2} − wages £{wages:N2}"
+            var weekly=Link(balance,$"Weekly balance {profit:+£#,0.00;-£#,0.00;£0.00}",()=>Navigate("drawer","bprofit:"+id));
+            weekly.style.color=profit>0?(Color)new Color32(144,214,114,255):profit<0?(Color)new Color32(255,127,108,255):Paper;
+            weekly.tooltip=$"Revenue £{revenue:N2} − inputs £{inputs:N2} − wages £{wages:N2}"
                     +(Math.Abs(fees)<.005?"":fees>0?$" + subsidy £{fees:N2}":$" − licence fee £{-fees:N2}");
             if(Math.Abs(fees)>=.005)Caption(info,fees>0?$"Subsidy +£{fees:N2}":$"Licence fee −£{-fees:N2}");
             Caption(info,$"Revenue £{revenue:N2} · Inputs £{inputs:N2} · Wages £{wages:N2}");
@@ -569,7 +626,7 @@ namespace Ledger.Player
                 }
                 Link(Strip(info),"Open trade",()=>Open("trade"));
             }
-            Caption(modifiers,$"Run rate {(double?)b["run"]:P1} · Inputs {(double?)b["inFactor"]:P1} · Staffing {(double?)b["staffFill"]:P1}");
+            Caption(modifiers,$"Output run {Math.Min(1,(double?)b["run"]??0):P1} · Staffing {((double?)b["staffFill"]??0):P1}").tooltip="Staff, inputs and idle levels";
             if((double?)record["bOutM"] is double outputFactor)
                 Caption(modifiers,"Turmoil, laws and events · "+(outputFactor>=.995?"±0":$"−{1-outputFactor:P1}")).tooltip="Interest groups, laws and strikes";
             foreach(var ledger in new[]{record["buse"] as JObject,outlook})
@@ -790,10 +847,10 @@ namespace Ledger.Player
                     var line=Strip(jobs);
                     string portrait="pf-"+job["prof"];
                     Art(line,Painting(portrait)!=null?portrait:"ui-ic-worker",32,32);
-                    Caption(line,(string)job["name"],true);
+                    Caption(line,(string)job["name"],true).style.flexGrow=1.1f;
                     Caption(line,$"£{(double?)job["wage"]:N2}");
-                    Caption(line,Compact((double)job["employed"]*1000)+" / "+Compact((double)job["need"]*1000));
-                    Caption(line,(double?)job["sol"] is double sol?sol.ToString("N0"):"—");
+                    Caption(line,Compact((double)job["employed"]*1000)+" / "+Compact((double)job["need"]*1000)).style.flexGrow=1.55f;
+                    Caption(line,(double?)job["sol"] is double sol?sol.ToString("N0"):"—").style.flexGrow=.65f;
                     var goods=Row(line);
                     goods.style.marginBottom=0;
                     goods.style.flexBasis=0;goods.style.flexGrow=1;
@@ -808,8 +865,12 @@ namespace Ledger.Player
                 }
                 if(!records.Any())Caption(jobs,"No hired staff.");
             }
-            foreach(var (label,key) in new[]{("Profession","name"),("Wage /wk","wage"),("Staff / need","employed"),("Living","sol")})
-                Link(head,label,()=>Employment(key)).userData=key;
+            foreach(var (label,key,weight) in new[]{("Profession","name",1.55f),("Wage /wk","wage",1f),("Staff / need","employed",1.55f),("SoL","sol",.65f)})
+            {
+                var sortButton=Link(head,label,()=>Employment(key));
+                sortButton.userData=key;sortButton.style.flexGrow=weight;
+                sortButton.tooltip=key switch {"wage"=>"Going wage per week in this state","employed"=>"Employed / needed","sol"=>"Standard of living",_=>"Sort by profession"};
+            }
             Caption(head,"Spends on",true).tooltip="The goods this profession spent most on last week";
             Employment(null);
             if(record["hires"] is JObject hires && (double?)hires["staff"]>0)
@@ -819,12 +880,22 @@ namespace Ledger.Player
             if(!record["history"].Any())Caption(charts,"No historical data");
             Link(Strip(staff),"Workforce",()=>Open("workforce"));
             Link(Strip(staff),"Explain hiring",()=>Navigate("drawer","bstaff:"+id));
-            foreach(var (label,key) in new[]{("Weekly profit","profit"),("Output","made"),("Workers","staff")})
+            var historyPair=new VisualElement();
+            historyPair.style.flexDirection=FlexDirection.Row;
+            foreach(var (label,key) in new[]{("Profit per week","profit"),("Output a week","made"),("Staff","staff")})
             {
                 var values=record["history"].Select(x=>(double)x[key]*(key=="staff"?1000:1)).ToArray();
                 if(values.Length==0)continue;
-                Caption(charts,label+" · "+(key=="profit"?"£":"")+Compact(values.Last()),true);
-                if(values.Length==1){Caption(charts,"One weekly report available.");continue;}
+                var section=new VisualElement();
+                if(key=="profit")charts.Add(section);
+                else
+                {
+                    section.style.flexGrow=1;section.style.flexBasis=0;
+                    section.style.marginRight=3;historyPair.Add(section);
+                }
+                Heading(section,label);
+                if(values.Length==1){Caption(section,"Too few weeks yet. The chart fills in as the game runs.");continue;}
+                Caption(section,(key=="profit"?"£":"")+Compact(values.Last()),true);
                 var plot=new VisualElement();
                 plot.style.height=key=="profit"?120:76;
                 string Point(int index)=>$"Week {record["history"][index]["week"]} · {label} {(key=="profit"?"£":"")}{values[index]:N2}";
@@ -834,7 +905,7 @@ namespace Ledger.Player
                     plot.tooltip=Point(Mathf.RoundToInt(position*(values.Length-1)));
                 });
                 plot.style.backgroundColor=(Color)new Color32(21,32,35,255);
-                charts.Add(plot);
+                section.Add(plot);
                 plot.generateVisualContent+=context=>{
                     var pen=context.painter2D;
                     pen.lineWidth=2;pen.strokeColor=key=="profit"?Brass:key=="made"?new Color32(217,143,176,255):new Color32(120,180,230,255);
@@ -848,6 +919,7 @@ namespace Ledger.Player
                     pen.Stroke();
                 };
             }
+            charts.Add(historyPair);
             info.Add(methods);
             methods.name=hasCards?"site-method-cards":"site-method-fallback";
             if(record["levels"] is JObject authority)
