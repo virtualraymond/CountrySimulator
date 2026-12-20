@@ -3,12 +3,15 @@ import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 await import('../../core/stages/politics.js');
+const {run:browserEvents}=await import('../../core/progress/events.js');
+const {REGISTRY}=await import('../../core/progress/triggers.js');
 const {runProgress}=await import('../../core/stages/progress.js');
 const {initProgress}=await import('../../core/progress/init.js');
 
 const content=resolve(process.argv[2] ?? resolve(import.meta.dirname,'../Assets/StreamingAssets/Ledger'));
 await import(pathToFileURL(resolve(content,'Runtime/core/stages/politics.js')));
 const {weeklyProgress}=await import(pathToFileURL(resolve(content,'Runtime/views/weekly-progress.mjs')));
+const {eventTriggers}=await import(pathToFileURL(resolve(content,'Runtime/views/event-triggers.mjs')));
 function dotnet(args,input) {
   const r=spawnSync('dotnet',args,{cwd:import.meta.dirname,encoding:'utf8',input,maxBuffer:32*1024*1024});
   if (r.error) throw r.error;
@@ -84,11 +87,55 @@ const tests=['opening','pinned','legacy','defaults','human','states','year','for
   const gen=weeklyProgress(ctx);
   return {mode,ctx,expected,gen,next:gen.next()};
 });
-for (let stage=0;stage<2;stage++) {
+// Give every registered condition a chance to fire, to be suppressed and to close.
+const {readFileSync}=await import('node:fs');
+const {gunzipSync}=await import('node:zlib');
+const {decodeValue}=await import('../../saves/codec.js');
+const read=file=>readFileSync(resolve(content,'aurelith.'+file));
+const source=JSON.parse(gunzipSync(read('opening.gz'))).state;
+const reference=JSON.parse(read('runtime.json'));
+for(const t of Object.values(reference))t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
+function triggerFixture(mode) {
+  const world=decodeValue(source), E=world.events, B=world.banks;
+  const stride=Math.max(world.dims.nNations,world.dims.nStates);
+  world.week=300;
+  world.setup.player=0;
+  world.politics.eventsOff=+(mode==='off');
+  B.panic.fill(mode==='closing'?0:1);
+  B.phase.fill(mode==='closing'?0:2);
+  B.loss12.fill(100); B.capital.fill(10); B.conf.fill(30);
+  world.central.card.fill(0);
+  world.nations.standard.fill(2);
+  world.progress.feed.unemp.fill(mode==='closing'?.054:.071);
+  B.gold.fill(89); B.gold[1]=90; E.goldRing.fill(100);
+  E.ids=Object.keys(REGISTRY);
+  E.hold=new Int16Array(stride*E.ids.length);
+  E.stage=new Int8Array(E.hold.length);
+  E.last=new Int32Array(E.hold.length).fill(mode==='cooldown'?299:0);
+  E.endHold=new Int16Array(E.hold.length);
+  E.ids.forEach((id,i)=>{
+    const ev=REGISTRY[id], begin=i*stride;
+    E.hold.fill(mode==='saturated'?32767:(ev.hold??1)-1,begin,begin+stride);
+    if(mode==='closing'&&ev.kind==='situation'){
+      E.stage.fill(1,begin,begin+stride);
+      E.endHold.fill(ev.endWeeks-1,begin,begin+stride);
+    }
+  });
+  const log=[];
+  return {world,tables:reference,date:{year:1841},log,reason:e=>log.push(e),alert:e=>log.push(e)};
+}
+for(const mode of ['fire','cooldown','closing','off','saturated','skip']) {
+  const ctx=triggerFixture(mode),expected=triggerFixture(mode);
+  browserEvents(expected,{fire:mode!=='skip'});
+  const gen=eventTriggers(ctx,mode!=='skip');
+  tests.push({mode,ctx,expected,gen,next:gen.next()});
+  if(mode==='fire')assert.deepEqual(new Set(expected.log.filter(x=>x.act==='fire').map(x=>x.target.id)),new Set(Object.keys(REGISTRY)));
+  if(mode==='closing')assert.ok(expected.log.some(x=>x.act==='end'));
+}
+while (tests.some(t=>!t.next.done)) {
   const current=tests.filter(t=>!t.next.done);
   const input=current.map(t=>{
-    assert.equal(t.next.value.phase,'weeklyProgress');
-    return JSON.stringify(t.next.value.packet);
+    return JSON.stringify(t.next.value);
   }).join('\n');
   const results=dotnet(['bin/Release/net8.0/WeeklyProgressChecks.dll'],input).split(/\r?\n/);
   assert.equal(results.length,current.length);

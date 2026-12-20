@@ -239,8 +239,10 @@ namespace Ledger.Simulation
             }
             if ((string)result["phase"] == "returns") Resume("returns",Returns.Run(Packet("returns"),tables));
             PlanOwners();
-            while ((string)result["phase"] == "weeklyProgress")
-                Resume("weeklyProgress",WeeklyProgress.Run(Packet("weeklyProgress")));
+            while ((string)result["phase"] is string progress &&
+                (progress=="weeklyProgress" || progress=="publicServices" || progress=="commission" ||
+                 progress=="eventTriggers" || progress=="weeklyPaths"))
+                Resume(progress,ProgressStage.Run(progress,Packet(progress)));
             if ((string)result["phase"] == "innovation") Resume("innovation",Innovation.Run(Packet("innovation"),tables));
             if (month) {
                 if ((string)result["phase"] == "populationInputs")

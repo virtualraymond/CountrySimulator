@@ -5,4 +5,7 @@ using Newtonsoft.Json.Linq;
 
 string line;
 while ((line = Console.ReadLine()) != null)
-    Console.WriteLine(WeeklyProgress.Run(JObject.Parse(line)).ToString(Formatting.None));
+{
+    var request=JObject.Parse(line);
+    Console.WriteLine(ProgressStage.Run((string)request["phase"],(JObject)request["packet"]).ToString(Formatting.None));
+}

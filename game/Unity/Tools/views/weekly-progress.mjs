@@ -2,8 +2,10 @@
 import '../core/stages/progress.js';
 import * as losses from '../core/progress/losses.js';
 import * as services from '../core/progress/public.js';
-import * as events from '../core/progress/events.js';
-import * as paths from '../core/progress/paths.js';
+import { eventTriggers } from './event-triggers.mjs';
+import { weeklyPaths } from './weekly-paths.mjs';
+import { publicServices } from './public-services.mjs';
+import { commission } from './commission.mjs';
 import * as verdict from '../core/progress/verdict.js';
 import { famineHeads } from '../core/people.js';
 
@@ -104,13 +106,13 @@ function verdictPacket({world:w,tables,date}) {
 
 export function* weeklyProgress(ctx) {
   const w=ctx.world,p=w.progress;
-  if (!p) { events.run(ctx,{fire:false}); return; }
+  if (!p) { yield* eventTriggers(ctx,false); return; }
   const wasOver=p.over;
   applyFeeds(ctx,yield {phase:'weeklyProgress',packet:feedPacket(ctx)});
-  services.outputs(ctx);
-  losses.commission(ctx);
-  events.run(ctx,{fire:!!wasOver || !p.over});
-  paths.weekly(ctx);
+  yield* publicServices(ctx);
+  yield* commission(ctx);
+  yield* eventTriggers(ctx,!!wasOver || !p.over);
+  yield* weeklyPaths(ctx);
   const r=yield {phase:'weeklyProgress',packet:verdictPacket(ctx)};
   const A=w.verdict.acc,Y=p.yearAcc;
   install(r.data,...financial.map(k=>A[k]),...annual.map(k=>Y[k]));
@@ -118,7 +120,7 @@ export function* weeklyProgress(ctx) {
   Y.weeks=r.yearWeeks;
   if (r.close) {
     for (const [n,kind] of r.marks) losses.mark(ctx,n,kind);
-    paths.yearEnd(ctx);
+    yield* weeklyPaths(ctx,true);
     verdict.closeYear(ctx);
   }
   if (p.over && !p.scored) {

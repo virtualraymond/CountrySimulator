@@ -6,6 +6,11 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Assets/Simulation/Progress/WeeklyProgress.cs" />
+    <Compile Include="../Assets/Simulation/Progress/PublicServices.cs" />
+    <Compile Include="../Assets/Simulation/Progress/Commission.cs" />
+    <Compile Include="../Assets/Simulation/Progress/EventTriggers.cs" />
+    <Compile Include="../Assets/Simulation/Progress/WeeklyPaths.cs" />
+    <Compile Include="../Assets/Simulation/Progress/ProgressStage.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 </Project>
