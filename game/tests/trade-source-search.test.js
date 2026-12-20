@@ -87,6 +87,21 @@ test('network pools only common freight, splits a partial load and pays once', (
   assert.deepEqual(routes.map(r => r.waiting), [1,2,3]);
 });
 
+test('freight groups separate payers, modes and physical legs, including overseas fees', () => {
+  const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', network: true });
+  const ctx = ctxOf(sim), w = sim.world;
+  const routes = w.trade.routes = [[0,0,2], [1,0,2], [0,1,2], [0,0,3], [0,0,2], [0], [1]].map(([nation, mode, leg]) => ({
+    nation, src: 0, waiting: 1, legs: leg == null ? [] : [leg],
+    modes: mode == null ? [] : [mode], dir: leg == null ? [] : [1], fill: [0],
+  }));
+  const freight = [routes.flatMap((_, i) => [i, i * 64, 1, 1])];
+  ctx.scratch.routeIndex = { routes, n: routes.length, freight };
+  const bids = [];
+  traders.postFreightBuys(ctx, { addBuyAt: (...args) => bids.push(args) }, 0, 0);
+  assert.deepEqual(bids.map(b => b[2]), [2,1,1,1,1,1]);
+  assert.deepEqual(ctx.scratch.freightPools, [[0, 256]]);
+});
+
 test('network saves the mode and settles in the same order across worker counts', () => {
   const create = () => createSim({ tables: T5, tablesHash: 'h', seed: '1', network: true });
   const a = create(), b = create();

@@ -611,15 +611,24 @@ export function relayOffers(packet, part = 0, parts = 1) {
   for (let j = part; j < goods.length; j += parts) {
     const { g, graph, ask, bulk, bid, discount } = goods[j];
     const { start, to, leg, eCost, eMode, ports, sail, coastIn, nation, domestic, homeSail } = graphs[graph];
-    const heap = [], seen = Array.from({ length: n + ports.length }, () => []);
-    const local = domestic && Array.from({ length: n + domestic.length }, () => []);
+    // Each stop keeps at most "keep" distinct sources. National and global
+    // offers have separate slots, including their respective sea hubs.
+    const seaEnd = n + ports.length, books = seaEnd + (domestic ? n + domestic.length : 0);
+    const counts = new Int32Array(books), sources = new Int32Array(books * keep);
+    const heap = [];
     function book(v, src) {
-      if (local && v < n && nation[v] === nation[src]) return local[v];
-      return v >= seen.length ? local[v - ports.length] : seen[v];
+      if (domestic && v < n && nation[v] === nation[src]) return seaEnd + v;
+      return v >= seaEnd ? v + n : v;
+    }
+    function full(id, src) {
+      const count = counts[id];
+      if (count >= keep) return true;
+      const offset = id * keep;
+      for (let i = 0; i < count; i++) if (sources[offset + i] === src) return true;
+      return false;
     }
     function push(v, cost, src, prev, edge, mode, land, sailed) {
-      const list = book(v, src);
-      if (!Number.isFinite(cost) || list.length >= keep || list.includes(src)) return;
+      if (!Number.isFinite(cost) || full(book(v, src), src)) return;
       let i = heap.length;
       while (i > 0) {
         const parent = (i - 1) >> 1;
@@ -642,11 +651,11 @@ export function relayOffers(packet, part = 0, parts = 1) {
         heap[i] = last;
       }
       const { v, src, cost, land, sailed } = a;
-      const list = book(v, src);
-      if (list.length >= keep || list.includes(src)) continue;
-      list.push(src);
+      const id = book(v, src);
+      if (full(id, src)) continue;
+      sources[id * keep + counts[id]++] = src;
       if (v >= n) {
-        const targets = v < seen.length ? ports[v-n] : domestic[v-seen.length];
+        const targets = v < seaEnd ? ports[v-n] : domestic[v-seaEnd];
         for (const p of targets) if (p !== a.prev.v)
           push(p, cost + bulk * coastIn[p], src, a.prev, -1, MODE.SEA, land, true);
         continue;
@@ -666,8 +675,8 @@ export function relayOffers(packet, part = 0, parts = 1) {
       if (!sailed && sail[v]) {
         for (let z = 0; z < ports.length; z++)
           push(n + z, cost + bulk * sail[v][z], src, a, -1, MODE.SEA, land, true);
-        if (local && nation[v] === nation[src]) for (const [z, fee] of homeSail[v])
-          push(seen.length + z, cost + bulk * fee, src, a, -1, MODE.SEA, land, true);
+        if (domestic && nation[v] === nation[src]) for (const [z, fee] of homeSail[v])
+          push(seaEnd + z, cost + bulk * fee, src, a, -1, MODE.SEA, land, true);
       }
     }
   }

@@ -286,7 +286,17 @@ export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover
     if (!(lo < hi)) p = hi;
     else if (supply(lo) >= demand(lo)) p = lo;
     else {
-      for (let k = 0; k < BISECT; k++) { const mid = Math.sqrt(lo * hi); if (supply(mid) >= demand(mid)) hi = mid; else lo = mid; }
+      for (let k = 0; k < BISECT; k++) {
+        const mid = Math.sqrt(lo * hi);
+        // Once rounding leaves both bounds unchanged every later step repeats.
+        if (supply(mid) >= demand(mid)) {
+          if (mid === hi) break;
+          hi = mid;
+        } else {
+          if (mid === lo) break;
+          lo = mid;
+        }
+      }
       p = hi;
       // Shortage at a bid (19 Dec 2026, markets-trade.md): when the offers cover the wants only because a buyer's bid falls
       // inside the last step (its whole order leaves the market), the market is short at that bid: the price is the bid
