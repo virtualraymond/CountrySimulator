@@ -14,6 +14,7 @@ export const guides = [
   ['convergence','convergence.mjs'],['review','compare.mjs'],['reform','invariants.mjs']
 ];
 export const impact = [
+  [/^Unity\//, 'Run native smoke checks, inspect affected Unity projects and check player behavior in the editor for interface changes'],
   [/^tools\/earth-street\.py$/, 'Rebuild data/earth1836/indy.glb, run tests/earth-atlas.test.js and inspect the Indiana Street and Town views'],
   [/^tools\/(custom-map|earth1836)\.py$/, 'Regenerate maps/earth.geojson and data/earth as applicable and run tests/earth.test.js'],
   [/^core\/(market|trade|production|households|finance|fiscal|labour|pop|stages|money|scale|state|tick)/,

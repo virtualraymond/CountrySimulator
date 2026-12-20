@@ -1,7 +1,11 @@
 # Ledger of Nations v2: architecture
 
-Source of truth for the module layout and the interfaces every package builds behind.
-Plan: `lon\design\plans\build_plan.md` (sections 1, 2, 4, 6, 8). Change an interface here first, then the code.
+Unity is the player target. In the guarded checkout, Unity/Assets/Simulation owns native rules and time, Player drives playback, Interface owns screens and RealEarth owns map rendering. Check which modules are present before making claims about a build. Unity/*Checks contains .NET probes. Unity/Parity and Unity/Tools provide comparison and content utilities where integrated. See Unity/Handoff/VERIFY.md when present for required inputs.
+
+## JavaScript reference architecture
+
+The following contracts describe the reference runtime used by parity checks and data tools.
+Plan: `lon\design\plans\build_plan.md` (sections 1, 2, 4, 6, 8). Trace shared contracts through both runtimes before changing them.
 
 Ground rules
 - Plain JavaScript ES modules, `"type": "module"`, zero dependencies. Node 22+ for tests and the harness.
