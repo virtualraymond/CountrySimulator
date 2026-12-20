@@ -111,6 +111,12 @@ namespace Ledger.Player
                     if(busy || session.Ended)return;
                     try
                     {
+                        if((string)cmd["kind"]=="state_build")
+                        {
+                            var args=cmd["args"];
+                            DirectBuild((string)args["type"],(string)args["state"],(int?)args["size"]??1);
+                            return;
+                        }
                         var order=(JObject)cmd.DeepClone();
                         order["nation"]=nation;
                         session.Issue(order);
