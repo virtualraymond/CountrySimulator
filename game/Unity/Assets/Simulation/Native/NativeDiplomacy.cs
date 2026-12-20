@@ -92,8 +92,49 @@ namespace Ledger.Simulation
             (w.State["nations"]["par"] is JObject p ? w.Column<double>(p)[n] : 1);
 
         static readonly JObject Thresholds=new JObject{["treaty"]=20,["pact"]=40,["guarantee"]=40,["alliance"]=60};
+        bool AtLimit(int n)
+        {
+            var agreements=new NativeWorld.NumericColumn(w,d["agree"]);
+            int used=0;
+            for(int m=0;m<N;m++)if(m!=n && agreements.At(n*N+m)>0)used++;
+            if(used<3)return false;
+            int techs=tables.Has("techs")?tables["techs"].Count:0,admin=0;
+            var known=new NativeWorld.NumericColumn(w,nations["tech"]);
+            for(int k=0;k<techs;k++)
+                if(known.At(n*techs+k)==1 && Scalar.Text(tables["techs"][k]["id"]).StartsWith("S-AD",StringComparison.Ordinal))admin++;
+            return DiplomaticOrders.AtLimit(used,admin,3);
+        }
+
+        internal string ProposalError(int a,int b,string kind)
+        {
+            if(a<0)return "unknown_nation";
+            if(politics==null)return "politics";
+            if(b<0 || a==b || kind==null || Thresholds[kind]==null)return "bad_args";
+            int i=a*N+b;
+            string code=DiplomaticOrders.Proposal(kind,(int)D("agree",i),(int)D("ally",i),D("rel",i),
+                Scalar.Real(Thresholds[kind]),out bool needsSlot);
+            return needsSlot && (AtLimit(a)||AtLimit(b))?"limit":code;
+        }
+
+        internal string EmbassyError(int a,int b)
+        {
+            if(a<0)return "unknown_nation";
+            if(politics==null)return "politics";
+            if(b<0)return "bad_args";
+            int i=a*N+b;
+            return DiplomaticOrders.Embassy(tables,a,b,D("embassy",i)!=0,D("rel",i),50,
+                GoodwillOf(w,a,b),50,d["wars"].Any(x=>Pair(x,a,b)),Embargo(a,b));
+        }
+
         JObject Validate(string kind,int a,int b,JToken agreement=null,JToken good=null)
         {
+            if(kind=="proposeAgreement" || kind=="improveRelations")
+            {
+                bool propose=kind=="proposeAgreement";
+                string code=propose?ProposalError(a,b,agreement?.Type==JTokenType.String?Scalar.Text(agreement):null):EmbassyError(a,b);
+                if(code!=null)return new JObject { ["alert"]=new JObject { ["kind"]="command-rejected",["command"]=kind,["code"]=code } };
+                return new JObject { ["act"]=propose?"propose":"open",["a"]=a,["b"]=b };
+            }
             var p=new JObject{["kind"]=kind,["nation"]=a>=0?Id(a):null,["partner"]=b>=0?Id(b):null,
                 ["politics"]=politics!=null,["agreement"]=agreement};
             if(a>=0 && b>=0 && politics!=null)
@@ -107,22 +148,13 @@ namespace Ledger.Simulation
                 p["embassy"]=D("embassy",i)!=0; p["end"]=50; p["maximum"]=50;
                 p["goodwill"]=GoodwillOf(w,a,b); p["embargo"]=Embargo(a,b);
                 p["agreed"]=D("agree",i); p["ally"]=D("ally",i); p["reverse"]=D("ally",b*N+a);
-                p["thresholds"]=Thresholds; p["limit"]=3;
-                if(kind=="proposeAgreement" && D("agree",i)==0)
-                {
-                    int t=tables.Has("techs")?tables["techs"].Count:0;
-                    JObject Side(int n)=>new JObject{
-                        ["agreements"]=new JArray(Enumerable.Range(0,N).Select(m=>D("agree",n*N+m))),
-                        ["known"]=new JArray(Enumerable.Range(0,t).Select(k=>Read(nations["tech"],n*t+k)))};
-                    p["from"]=Side(a); p["to"]=Side(b);
-                }
             }
             return DiplomaticOrders.Run(p,tables);
         }
         public static string CheckPropose(NativeWorld w,int a,int b,string kind) =>
-            Scalar.Text(new NativeDiplomacy(w).Validate("proposeAgreement",a,b,kind)["alert"]?["code"]);
+            new NativeDiplomacy(w).ProposalError(a,b,kind);
         public static string CheckEmbassy(NativeWorld w,int a,int b) =>
-            Scalar.Text(new NativeDiplomacy(w).Validate("improveRelations",a,b)["alert"]?["code"]);
+            new NativeDiplomacy(w).EmbassyError(a,b);
 
         internal void Order(JObject cmd)
         {

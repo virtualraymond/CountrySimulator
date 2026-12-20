@@ -92,23 +92,47 @@ namespace Ledger.Simulation
         }
 
         static double Agreement(int level) => level == 1 ? .7 : level == 2 ? .4 : level == 3 ? 0 : 1;
-        static double Tariff(JToken row)
+        internal struct Partner
         {
-            int level = (int)row["tariff"];
-            return level == 1 || level == 2 ? .5 : 0;
+            internal string Id,Proposal;
+            internal int Level,Tariff;
+            internal bool Open,Embassy;
+            internal double Goodwill;
         }
 
-        int Diplomacy(JObject p, int n, double[] year)
+        internal sealed class Relations
         {
-            var partners = (JArray)p["partners"];
-            int count = partners.Count, goods = (int)p["goods"], player = (int)p["player"];
-            double revenue = (double)p["revenue"], par = (double)p["par"];
+            internal Partner[] Partners;
+            internal int Goods,Player,Appetite;
+            internal double Revenue,Par;
+            internal double? Cost;
+            internal bool Recall,Improve;
+            internal byte[] Flows;
+
+            internal static Relations FromPacket(JObject p)=>new Relations {
+                Partners=p["partners"].Select(row=>new Partner {
+                    Id=(string)row["id"],Proposal=(string)row["proposal"],Level=(int)row["level"],Tariff=(int)row["tariff"],
+                    Open=(bool?)row["open"]??false,Embassy=(bool?)row["embassy"]??false,Goodwill=(double?)row["goodwill"]??0
+                }).ToArray(),
+                Goods=(int)p["goods"],Player=(int)p["player"],Appetite=(int)p["appetite"],
+                Revenue=(double)p["revenue"],Par=(double)p["par"],Cost=(double?)p["cost"],
+                Recall=(bool?)p["recall"]??false,Improve=(bool?)p["improve"]??false,Flows=(byte[])p["flows"]
+            };
+        }
+
+        static double Tariff(Partner row)=>row.Tariff==1 || row.Tariff==2 ? .5 : 0;
+
+        int Diplomacy(Relations p, int n, double[] year)
+        {
+            var partners=p.Partners;
+            int count=partners.Length,goods=p.Goods,player=p.Player;
+            double revenue=p.Revenue,par=p.Par;
             double Ratio(double saving) => revenue > 0 ? saving / (.01 * revenue) : 0;
             var value = new double[count];
             var purchases = new double[count];
             // Comparison packets carry packed partner rows. Campaigns already
             // own the full buyer × seller × good grid in native order.
-            using var reader = year==null ? new BinaryReader(new MemoryStream((byte[])p["flows"], false)) : null;
+            using var reader = year==null ? new BinaryReader(new MemoryStream(p.Flows, false)) : null;
             var sold = year==null ? new double[goods] : null;
             double home = Tariff(partners[n]);
             for (int m = 0; m < count; m++)
@@ -132,14 +156,14 @@ namespace Ledger.Simulation
             }
             double Saving(int m, string kind)
             {
-                double now = Agreement((int)partners[m]["level"]);
+                double now = Agreement(partners[m].Level);
                 double after = Agreement(kind == "treaty" ? 1 : 2);
                 return value[m] * Math.Max(0, now - after) / par;
             }
 
             int units = 0;
             var others = Enumerable.Range(0, count).Where(m => m != n).ToArray();
-            if (others.Count(m => (int)partners[m]["level"] > 0) < (int)p["appetite"])
+            if (others.Count(m => partners[m].Level > 0) < p.Appetite)
             {
                 var buyers = Enumerable.Range(0, count).Where(m => m != player && purchases[m] > 0)
                     .OrderByDescending(m => purchases[m]).Take(3).ToArray();
@@ -147,7 +171,7 @@ namespace Ledger.Simulation
                 int best = -1;
                 foreach (int m in others)
                 {
-                    string kind = (string)partners[m]["proposal"];
+                    string kind = partners[m].Proposal;
                     if (kind == null) continue;
                     units++;
                     double saved = Saving(m, kind);
@@ -156,38 +180,38 @@ namespace Ledger.Simulation
                 }
                 if (best >= 0)
                 {
-                    string id = (string)partners[best]["id"], kind = (string)partners[best]["proposal"];
+                    string id = partners[best].Id, kind = partners[best].Proposal;
                     Queue("proposeAgreement", new JObject { ["to"] = id, ["kind"] = kind },
                         "pact", "nation", id, high, ("tariff_saving", saving), ("ratio", high), ("kind", kind));
                 }
             }
 
-            if ((double?)p["cost"] == null) return units;
-            double cost = (double)p["cost"];
-            var mine = others.Where(m => (bool)partners[m]["embassy"]).OrderBy(m => (double)partners[m]["goodwill"]).ToArray();
+            if (p.Cost == null) return units;
+            double cost = p.Cost.Value;
+            var mine = others.Where(m => partners[m].Embassy).OrderBy(m => partners[m].Goodwill).ToArray();
             int remaining = mine.Length;
             foreach (int m in mine)
             {
-                if (!(treasury < 2 * cost * remaining) || !(bool)p["recall"]) break;
-                string id = (string)partners[m]["id"];
+                if (!(treasury < 2 * cost * remaining) || !p.Recall) break;
+                string id = partners[m].Id;
                 Queue("recallEmbassy", new JObject { ["to"] = id }, "embassy_recall", "nation", id,
                     cost, ("treasury", treasury));
                 remaining--;
                 units++;
             }
-            if (cost > 0 && treasury >= 26 * cost * (remaining + 1) && (bool)p["improve"])
+            if (cost > 0 && treasury >= 26 * cost * (remaining + 1) && p.Improve)
             {
                 double high = 0, saving = 0;
                 int best = -1;
                 foreach (int m in others)
                 {
-                    if (!(bool)partners[m]["open"]) continue;
+                    if (!partners[m].Open) continue;
                     double saved = Saving(m, "treaty"), ratio = Ratio(saved);
                     if (ratio >= 1.2 && ratio > high) { high = ratio; saving = saved; best = m; }
                 }
                 if (best >= 0)
                 {
-                    string id = (string)partners[best]["id"];
+                    string id = partners[best].Id;
                     Queue("improveRelations", new JObject { ["to"] = id }, "embassy", "nation", id,
                         high, ("tariff_saving", saving), ("ratio", high), ("weekly_cost", cost));
                     units++;
@@ -198,14 +222,15 @@ namespace Ledger.Simulation
 
         public static JObject Run(JObject packet) => Run(packet,null);
 
-        internal static JObject Run(JObject packet,double[] year)
+        internal static JObject Run(JObject packet,double[] year,Relations relations=null)
         {
             if ((bool?)packet["opponent"] == true) return new JObject { ["opponent"] = Opponent(packet) };
             var desk = new YearDesk((double)packet["cash"]);
             int units = 1;
             if (packet["laws"] is JObject laws) units += desk.Laws(laws);
             if (packet["campaign"] is JObject campaign) units += desk.Concede(campaign);
-            if (packet["diplo"] is JObject diplo) units += desk.Diplomacy(diplo, (int)packet["n"],year);
+            if(relations==null && packet["diplo"] is JObject diplo)relations=Relations.FromPacket(diplo);
+            if(relations!=null)units+=desk.Diplomacy(relations,(int)packet["n"],year);
             return new JObject { ["commands"] = desk.commands, ["units"] = units };
         }
     }

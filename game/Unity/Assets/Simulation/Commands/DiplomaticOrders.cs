@@ -16,6 +16,8 @@ namespace Ledger.Simulation
                 (row["playable"]?.Type==JTokenType.Boolean && !(bool)row["playable"]);
         }
 
+        internal static bool AtLimit(int used,int admin,int limit)=>used>=limit+admin/3;
+
         static bool AtLimit(GameTables tables,JToken side,int n,int limit)
         {
             var agreements=(JArray)side["agreements"];
@@ -25,7 +27,32 @@ namespace Ledger.Simulation
             var known=(JArray)side["known"];
             for (int t=0;t<known.Count;t++)
                 if ((int)known[t]==1 && Text(tables["techs"][t]["id"]).StartsWith("S-AD",StringComparison.Ordinal)) admin++;
-            return used>=limit+admin/3;
+            return AtLimit(used,admin,limit);
+        }
+
+        // The AI evaluates every partner. Inspect agreement and technology
+        // columns only when this proposal would actually occupy another slot.
+        internal static string Proposal(string kind,int agreement,int ally,double relation,double threshold,out bool needsSlot)
+        {
+            needsSlot=false;
+            bool trade=kind=="treaty" || kind=="pact";
+            if(!trade && kind!="guarantee" && kind!="alliance")return "bad_args";
+            if(trade ? agreement>=(kind=="treaty"?1:2) : kind=="guarantee" ? ally>=1 : ally==2)return "exists";
+            if(relation<threshold)return "relations";
+            needsSlot=trade && agreement==0;
+            return null;
+        }
+
+        internal static string Embassy(GameTables tables,int a,int b,bool embassy,double relation,double end,
+            double goodwill,double maximum,bool war,bool embargo)
+        {
+            if(a==b)return "self";
+            if(Decentralized(tables,a) || Decentralized(tables,b))return "decentralized";
+            if(embassy)return "exists";
+            if(relation>=end)return "relations";
+            if(goodwill>=maximum)return "goodwill";
+            if(war)return "war";
+            return embargo?"embargo":null;
         }
 
         public static JObject Run(JObject p,GameTables tables)
@@ -66,14 +93,9 @@ namespace Ledger.Simulation
             if (b<0) return Reject("bad_args");
             if (cmd=="improveRelations")
             {
-                if (a==b) return Reject("self");
-                if (Decentralized(tables,a) || Decentralized(tables,b)) return Reject("decentralized");
-                if ((bool)p["embassy"]) return Reject("exists");
-                if ((double)p["relation"]>=(double)p["end"]) return Reject("relations");
-                if ((double)p["goodwill"]>=(double)p["maximum"]) return Reject("goodwill");
-                if ((bool)p["war"]) return Reject("war");
-                if ((bool)p["embargo"]) return Reject("embargo");
-                return Act("open");
+                string code=Embassy(tables,a,b,(bool)p["embassy"],(double)p["relation"],(double)p["end"],
+                    (double)p["goodwill"],(double)p["maximum"],(bool)p["war"],(bool)p["embargo"]);
+                return code==null?Act("open"):Reject(code);
             }
             if (a==b) return Reject("bad_args");
             if (cmd=="recallEmbassy") return (bool)p["embassy"] ? Act("recall") : Reject("none");
@@ -83,9 +105,9 @@ namespace Ledger.Simulation
             int agreement=(int)p["agreed"],ally=(int)p["ally"];
             if (cmd=="proposeAgreement")
             {
-                if (tradeKind ? agreement>=level : guarantee ? ally>=1 : ally==2) return Reject("exists");
-                if ((double)p["relation"]<(double)p["thresholds"][kind]) return Reject("relations");
-                if (tradeKind && agreement==0)
+                string code=Proposal(kind,agreement,ally,(double)p["relation"],(double)p["thresholds"][kind],out bool needsSlot);
+                if(code!=null)return Reject(code);
+                if(needsSlot)
                 {
                     int limit=(int)p["limit"];
                     if (AtLimit(tables,p["from"],a,limit) || AtLimit(tables,p["to"],b,limit)) return Reject("limit");

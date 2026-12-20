@@ -34,10 +34,10 @@ namespace Ledger.Simulation
                 if (p["campaign"][n] is JObject c) packet["campaign"] = Concede(ctx, p, rows, c);
                 else packet["laws"] = Proposals(ctx, p, rows);
             }
-            if (s["diplo"] is JObject diplo) packet["diplo"] = Diplomacy(ctx, diplo);
+            var relations=s["diplo"] is JObject diplo?Diplomacy(ctx,diplo):null;
             var year=(s["trade"] as JObject)?["book"]?["year"];
             var result = YearDesk.Run(packet,year is JObject ? w.Column<double>(year) :
-                year is JArray values ? values.Values<double>().ToArray() : Array.Empty<double>());
+                year is JArray values ? values.Values<double>().ToArray() : Array.Empty<double>(),relations);
             foreach (var cmd in result["commands"])
                 ctx.Queue(Scalar.Text(cmd["kind"]), (JObject)cmd["args"], Scalar.Text(cmd["act"]), (JObject)cmd["reason"]);
             return Scalar.Integer(result["units"]);
@@ -131,14 +131,15 @@ namespace Ledger.Simulation
             return new JObject { ["promises"] = promises, ["group"] = Parties[g], ["before"] = o["win"], ["after"] = next["win"] };
         }
 
-        static JObject Diplomacy(Desk ctx, JObject d)
+        static YearDesk.Relations Diplomacy(Desk ctx, JObject d)
         {
             int n = ctx.N;
             var w = ctx.W;
             var s = w.State;
             int count = Scalar.Integer(s["dims"]["nNations"]), goods = Scalar.Integer(s["dims"]["nGoods"]);
             int player = Scalar.OptionalInteger(s["ai"]["difficulty"]) == 2 ? Scalar.OptionalInteger((s["setup"] as JObject)?["player"]) ?? -1 : -1;
-            var partners = new JArray();
+            var partners = new YearDesk.Partner[count];
+            var diplomacy=new NativeDiplomacy(w);
             bool embassies = d["embassy"] is JObject;
             for (int m = 0; m < count; m++)
             {
@@ -149,33 +150,22 @@ namespace Ledger.Simulation
                 {
                     double rel = Read(w, d, "rel", i);
                     string kind = rel >= 40 ? "pact" : rel >= 20 ? "treaty" : null;
-                    if (kind != null && string.IsNullOrEmpty(NativeDiplomacy.CheckPropose(w, n, m, kind))) proposal = kind;
-                    if (embassies && kind == null && NativeDiplomacy.CheckPropose(w, n, m, "treaty") == "relations"
-                        && string.IsNullOrEmpty(NativeDiplomacy.CheckEmbassy(w, n, m))) open = true;
+                    if (kind != null && string.IsNullOrEmpty(diplomacy.ProposalError(n, m, kind))) proposal = kind;
+                    if (embassies && kind == null && diplomacy.ProposalError(n, m, "treaty") == "relations"
+                        && string.IsNullOrEmpty(diplomacy.EmbassyError(n, m))) open = true;
                 }
-                partners.Add(new JObject
-                {
-                    ["id"] = w.Data["nations"]["rows"][m]["id"],
-                    ["level"] = Read(w, d, "agree", i),
-                    ["tariff"] = Read(w, s["nations"], "tariffLevel", m),
-                    ["proposal"] = proposal,
-                    ["open"] = open,
-                    ["embassy"] = embassy,
-                    ["goodwill"] = embassy ? NativeDiplomacy.GoodwillOf(w, n, m) : 0
-                });
+                partners[m]=new YearDesk.Partner {
+                    Id=Scalar.Text(w.Data["nations"]["rows"][m]["id"]),
+                    Level=(int)Read(w,d,"agree",i),Tariff=(int)Read(w,s["nations"],"tariffLevel",m),
+                    Proposal=proposal,Open=open,Embassy=embassy,Goodwill=embassy?NativeDiplomacy.GoodwillOf(w,n,m):0
+                };
             }
-            double par = Read(w, s["nations"], "par", n);
-            return new JObject
-            {
-                ["partners"] = partners,
-                ["player"] = player,
-                ["goods"] = goods,
-                ["appetite"] = ctx.Dials["pacts"],
-                ["revenue"] = Read(w, s["nations"], "revenueYear", n),
-                ["par"] = par == 0 ? 1 : par,
-                ["cost"] = embassies ? (double?)NativeDiplomacy.EmbassyCost(w, n) : null,
-                ["recall"] = true,
-                ["improve"] = true
+            double par=Read(w,s["nations"],"par",n);
+            return new YearDesk.Relations {
+                Partners=partners,Player=player,Goods=goods,Appetite=Scalar.Integer(ctx.Dials["pacts"]),
+                Revenue=Read(w,s["nations"],"revenueYear",n),Par=par==0?1:par,
+                Cost=embassies?(double?)NativeDiplomacy.EmbassyCost(w,n):null,
+                Recall=true,Improve=true
             };
         }
     }
