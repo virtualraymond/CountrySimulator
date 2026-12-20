@@ -11,6 +11,8 @@ import { LedgerError } from './ledger.js';
 import { runProduction } from './stages/production.js';
 import { runClearing } from './stages/clearing.js';
 import { runHouseholds } from './stages/households.js';
+import { offerPacket } from './trade/traders.js';
+import { relayOffers } from './trade/legs.js';
 import { runFreightStage } from './stages/freight.js';
 import { runFinanceStage } from './stages/finance.js';
 import { runInvestmentStage } from './stages/investment.js';
@@ -61,7 +63,7 @@ export const COMMAND_HANDLERS = { ...COMMANDS };
  * Init order (specs/INDEX.md s.2): initFinance -> initFiscal (finance on and fiscal) -> initResearch -> initPolitics
  * (law mirrors, R8) -> initPop (pop) -> initProgress -> openingClout -> initAi.
  */
-export function createSim({ tables, tablesHash, seed, startYear, finance = true, fiscal = true, pop = true }) {
+export function createSim({ tables, tablesHash, network = false, seed, startYear, finance = true, fiscal = true, pop = true }) {
   const world = createWorld(tables, { startYear }), rng = createRng(seed);
   const fin = finance && tables.nations?.rows?.length;
   if (fin) initFinance(world, tables, rng);
@@ -74,6 +76,7 @@ export function createSim({ tables, tablesHash, seed, startYear, finance = true,
   openingClout(world, tables);
   initAi(world, tables, rng);
   ensureCentres(world, tables);                     // one trade centre per state, the owners' (markets-trade.md)
+  if (network) world.trade.network = true;
   return { tables, tablesHash, world, rng, inbox: [] };
 }
 
@@ -84,14 +87,18 @@ export function createSim({ tables, tablesHash, seed, startYear, finance = true,
  * observe: optional read-only hooks for the harness and tests, e.g. { ration(ctx, book, nation) } called after
  * each rationing; never used by the game, never allowed to change the world.
  */
-export function runWeek(sim, { stages = STAGES, handlers = COMMAND_HANDLERS, ledger = null, observe = null } = {}) {
+export function runWeek(sim, { stages = STAGES, handlers = COMMAND_HANDLERS, ledger = null, observe = null, offers = null } = {}) {
   const { world, tables, rng } = sim;
   if (world.politics?.historyStart == null) recordMood(world,world.week);
   const date = dateOf(world.week, world.startYear);
+  if (world.trade?.network && !offers) {
+    const packet = offerPacket(sim);
+    if (packet) offers = [relayOffers(packet)];
+  }
   const reasons = [];
   const ctx = {
     tables, world, rng, date,
-    scratch: {},   // per-week working data shared between stages (never saved; saves happen between weeks)
+    scratch: offers ? { offers } : {},   // per-week working data shared between stages (never saved; saves happen between weeks)
     observe,       // read-only hooks (runWeek option): the harness's, and in the game the worker's orders tally (worker/orders.js)
     handlers,      // the command handlers in force (card timers run commands through them)
     reason(rec) { reasons.push({ week: world.week, ...rec }); },

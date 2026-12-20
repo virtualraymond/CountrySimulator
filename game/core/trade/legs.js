@@ -543,7 +543,7 @@ export function freightCostRows(world, tables, cls, maxLegs = 8) {
   return searchPaths(world, tables, cls, maxLegs, true);
 }
 
-function searchPaths(world, tables, cls, maxLegs, rowsOnly) {
+function transportEdges(world, tables, cls) {
   const G = legGraph(tables), nS = world.dims.nStates, L = world.legs;
   const par = world.nations.par, nationOf = world.states.nation;
   const gold = (s) => (par ? par[nationOf[s]] : 1);
@@ -569,10 +569,115 @@ function searchPaths(world, tables, cls, maxLegs, rowsOnly) {
   // Without a sailing table every port has one outbound cost to all other
   // ports. Only a strict improvement on the best departure can relax a port.
   const uniformSea = !G.sailWeeks;
-  const nP = portList.length, seaOut = new Float64Array(nP * nP).fill(Infinity), coastIn = new Float64Array(nS).fill(Infinity);
+  const nP = portList.length, coastIn = new Float64Array(nS).fill(Infinity);
   const portAt = new Int32Array(nS).fill(-1);
   portList.forEach((p, i) => { portAt[p] = i; });
   for (const p of portList) coastIn[p] = priceLeg(world, tables, p, MODE.COAST, p, 1, cls, -1, P.steam[p] === 1) * gold(p);
+  return { G, eCost, eMode, gold, P, portList, coastIn, portAt, uniformSea, nP };
+}
+
+// Snapshot only the transport graph. Each sea zone acts as a relay for
+// prices, never for cargo. Actual routes still name both physical ports.
+export function offerGraph(world, tables, cls) {
+  const { G, eCost, eMode, portList, coastIn, gold } = transportEdges(world, tables, cls);
+  const zones = [...new Set(portList.map(p => G.seaZone[p]))];
+  const ports = zones.map(z => portList.filter(p => G.seaZone[p] === z));
+  const sail = [];
+  for (const p of portList) sail[p] = ports.map(group =>
+    coastIn[p] + legCost(world, tables, -1, MODE.SEA, p, 1, cls, group[0]) * gold(p));
+  // A parallel domestic relay keeps duty-free offers visible. Every
+  // departure still buys freight and lands through a real port.
+  const nation = world.states.nation, domestic = [], homeSail = [];
+  for (let z = 0; z < ports.length; z++) {
+    const home = new Map();
+    for (const p of ports[z]) {
+      const n = nation[p];
+      if (!home.has(n)) home.set(n, domestic.push([]) - 1);
+      domestic[home.get(n)].push(p);
+    }
+    for (const p of portList) if (home.has(nation[p]))
+      (homeSail[p] ??= []).push([home.get(nation[p]), sail[p][z]]);
+  }
+  return { start: G.adjStart, to: G.adjTo, leg: G.adjLeg, eCost, eMode, ports, sail, coastIn,
+    nation, domestic, homeSail };
+}
+
+// Multi-source shortest paths, settled in price order. Relay the cheapest
+// distinct sellers per stop. Discarded offers can include useful second-tier
+// suppliers (including ones with lower duties). Only discovery is approximate.
+export function relayOffers(packet, part = 0, parts = 1) {
+  const { n, goods, graphs, keep, maxLand, stride, first } = packet;
+  const result = [];
+  for (let j = part; j < goods.length; j += parts) {
+    const { g, graph, ask, bulk, bid, discount } = goods[j];
+    const { start, to, leg, eCost, eMode, ports, sail, coastIn, nation, domestic, homeSail } = graphs[graph];
+    const heap = [], seen = Array.from({ length: n + ports.length }, () => []);
+    const local = domestic && Array.from({ length: n + domestic.length }, () => []);
+    function book(v, src) {
+      if (local && v < n && nation[v] === nation[src]) return local[v];
+      return v >= seen.length ? local[v - ports.length] : seen[v];
+    }
+    function push(v, cost, src, prev, edge, mode, land, sailed) {
+      const list = book(v, src);
+      if (!Number.isFinite(cost) || list.length >= keep || list.includes(src)) return;
+      let i = heap.length;
+      while (i > 0) {
+        const parent = (i - 1) >> 1;
+        if (heap[parent].cost <= cost) break;
+        heap[i] = heap[parent]; i = parent;
+      }
+      heap[i] = { v, cost, src, prev, edge, mode, land, sailed };
+    }
+    for (let s = 0; s < n; s++) if (ask[s] < Infinity) push(s, ask[s], s, null, -1, -1, 0, false);
+    while (heap.length) {
+      const a = heap[0], last = heap.pop();
+      if (heap.length) {
+        let i = 0;
+        while (2 * i + 1 < heap.length) {
+          let k = 2 * i + 1;
+          if (k + 1 < heap.length && heap[k+1].cost < heap[k].cost) k++;
+          if (last.cost <= heap[k].cost) break;
+          heap[i] = heap[k]; i = k;
+        }
+        heap[i] = last;
+      }
+      const { v, src, cost, land, sailed } = a;
+      const list = book(v, src);
+      if (list.length >= keep || list.includes(src)) continue;
+      list.push(src);
+      if (v >= n) {
+        const targets = v < seen.length ? ports[v-n] : domestic[v-seen.length];
+        for (const p of targets) if (p !== a.prev.v)
+          push(p, cost + bulk * coastIn[p], src, a.prev, -1, MODE.SEA, land, true);
+        continue;
+      }
+      if (v !== src && v % stride === first && bid[v] > 0) {
+        // Don't send a losing offer to the central book. Ignore freight
+        // here since treaties can reduce it. Always relay through the stop.
+        const subsidy = discount && nation[src] !== nation[v] ? discount[nation[src]] : 0;
+        if (packet.margin == null || ask[src] * (1 + packet.margin - subsidy) < bid[v]) {
+          result.push(g, v, src, land + Number(sailed));
+          for (let b = a; b.prev; b = b.prev) result.push(b.edge, b.mode, b.prev.v);
+        }
+      }
+      if (land < maxLand) for (let i = start[v]; i < start[v+1]; i++) {
+        if (eMode[i] >= 0) push(to[i], cost + bulk * eCost[i], src, a, leg[i], eMode[i], land + 1, sailed);
+      }
+      if (!sailed && sail[v]) {
+        for (let z = 0; z < ports.length; z++)
+          push(n + z, cost + bulk * sail[v][z], src, a, -1, MODE.SEA, land, true);
+        if (local && nation[v] === nation[src]) for (const [z, fee] of homeSail[v])
+          push(seen.length + z, cost + bulk * fee, src, a, -1, MODE.SEA, land, true);
+      }
+    }
+  }
+  return Int32Array.from(result);
+}
+
+function searchPaths(world, tables, cls, maxLegs, rowsOnly) {
+  const nS = world.dims.nStates;
+  const { G, eCost, eMode, gold, P, portList, coastIn, portAt, uniformSea, nP } = transportEdges(world, tables, cls);
+  const seaOut = new Float64Array(nP * nP).fill(Infinity);
   for (let i = 0; i < nP; i++) {
     const p = portList[i], coastOut = priceLeg(world, tables, p, MODE.COAST, p, 1, cls, -1, P.steam[p] === 1);
     for (let j = 0; j < nP; j++) {

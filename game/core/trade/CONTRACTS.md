@@ -24,7 +24,7 @@ Lead (this contract): file layout, signatures, the pure helpers marked `DONE` (`
 2. `overseas.weekly` - ring slot for this week zeroed, pools refill, own cycle, region prices step 1/13 toward the depth target.
 3. `traders.spoilTransit` - lots lose goods.md spoilage for the week.
 4. `traders.arrive` - lots due land in `trade.held` at their destination (for sale this week) or are sold to their region.
-5. `week % 4 === 0`: `traders.findRoutes` - cheapest landed cost per (destination, good) from every state within 8 land legs and every region via ports; keep 3; on last week's prices and last week's leg use.
+5. Traders review destinations every four weeks, staggered on large maps. The default search compares all reachable sellers and keeps extra sources when the cheapest three lack volume. In the optional Earth experiment (`trade.network`), merchants relay separate home and foreign shortlists over open links using the previous week's offers. The workers only find leads. The main simulation checks current costs, restrictions and capacity, takes up to three new leads per market and retains paying live routes. A blocked or depleted offer can hide a supplier until a later review. Connected abstract regions use the full search.
 6. `traders.planFlows` - margin from this week's posted prices; target flow; quarter step; overrides (blocked -> 0 the same week); guaranteed supply; `legs.allocateCapacity` (over capacity -> road, coast leg cuts the order); cash limit (`cashScale`, no money -> no orders) -> `route.order`.
 7. Month end: `legs.monthEnd` - freight floors at the carriers' running cost.
 
@@ -34,7 +34,7 @@ Lead (this contract): file layout, signatures, the pure helpers marked `DONE` (`
 - 2.iv(b) after `stores.postBuys`: `traders.postBuys` - route orders in the **source** state's book (`CLS.TRADER`, tag = route index, bid = landed value). Traders compete like any buyer; at the ceiling the Economic system law rations them (`CLS.TRADER` ranks as 'other' under Planned).
 - 3b. **new** after `stocks.spoil`: `traders.spoilHeld` - `trade.held` and `route.waiting` spoil at the store rate.
 - `settleBook`: TRADER sellers give up `trade.held`; TRADER buyers keep the goods in the source stock as `route.waiting` (no `used`); any buyer and seller of different nations pay through `tariffs.payAcross`.
-- 4. in `clearService`, after `households.postServiceBuys`: `traders.postFreightBuys` - freight for goods waiting, per leg, in the state where the leg starts, from that leg's service (road/river/canal -> `haulage`, rail -> `railfreight`, coast/sea -> `shipping` in the port state). Freight is cleared after goods, so the units to carry are known.
+- 4. in `clearService`, after `households.postServiceBuys`: `traders.postFreightBuys` - freight for goods waiting, per leg, in the state where the leg starts, from that leg's service (road/river/canal -> `haulage`, rail -> `railfreight`, coast/sea -> `shipping` in the port state). Freight clears after goods. In the Earth experiment, matching bids share a purchase only within the same service book, payer, leg, direction and mode. Each route receives the same fill fraction and keeps its own cargo, duties and arrival time.
 - 4b. **new** after `services.clearServices`: `traders.dispatch` - waiting goods ship in proportion to the worst freight fill on their path; tariff, subsidy, carrier share and guarantee paid; lots created.
 - 5. `production.settle`, then 5b. **new** `traders.settle` - trade-sector cash over 8 weeks of purchases to owners.
 
