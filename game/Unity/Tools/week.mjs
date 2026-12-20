@@ -1,5 +1,15 @@
 // The player owns the schedule and production plan. Keep the outstanding
 // weekly context private until all stages and the books have closed.
+import { staffingInputs, applyStaffing } from './views/staffing.mjs';
+import { encodeDecisions, decodeDecisions } from './views/decisions.mjs';
+import { separationInputs, applySeparation } from './views/separation.mjs';
+import { wageInputs, applyWages } from './views/wages.mjs';
+import { plotInputs, applyPlots } from './views/plots.mjs';
+import { matchingInputs, applyMatching } from './views/matching.mjs';
+import { groupInputs, applyGroups } from './views/groups.mjs';
+import { paymentInputs, applyPayments } from './views/payments.mjs';
+import { expectationInputs, applyExpectations } from './views/expectations.mjs';
+import { signalInputs, applySignals } from './views/signals.mjs';
 import { STAGES } from './core/tick.js';
 import { dateOf } from './core/state.js';
 import { recordMood } from './core/politics/unrest.js';
@@ -116,15 +126,27 @@ export function installProduction(ctx,text) {
   }
 }
 
-export function close({ctx,reasons,ledger},runs,stages,production) {
+// A suspended settlement has a single owner. A command, save or inspection
+// cannot interleave between production and the final accounting checks.
+export function* settle({ctx,reasons,ledger},runs,stages,production) {
   const {world,tables,date,scratch}=ctx;
   const expected=STAGES.slice(1).filter(s=>s.cadence!=='monthly'||date.monthEnd);
-  if (stages.length!==expected.length||expected.some((s,i)=>s.id!==stages[i]))
+  if (stages[0]!=='labour'||stages.length!==expected.length||expected.some((s,i)=>s.id!==stages[i]))
     throw Error('Unity and browser stage schedules differ');
   installProduction(ctx,production);
   beginWeek(ctx);
   applyPlan(ctx,runs);
-  for (const stage of expected) stage.run(ctx);
+  applyStaffing(ctx,yield {phase:'staffing',packet:staffingInputs(ctx)});
+  applySignals(ctx,yield {phase:'signals',packet:signalInputs(ctx)});
+  applyExpectations(ctx,yield {phase:'expectations',packet:expectationInputs(ctx)});
+  decodeDecisions(ctx,yield {phase:'decisions',packet:encodeDecisions(ctx)});
+  applySeparation(ctx,yield {phase:'separation',packet:separationInputs(ctx)});
+  applyMatching(ctx,yield {phase:'matching',packet:matchingInputs(ctx)});
+  applyPlots(ctx,yield {phase:'plots',packet:plotInputs(ctx)});
+  applyGroups(ctx,yield {phase:'groups',packet:groupInputs(ctx)});
+  applyPayments(ctx,yield {phase:'payments',packet:paymentInputs(ctx)});
+  applyWages(ctx,yield {phase:'wages',packet:wageInputs(ctx)});
+  for (let i=1;i<stages.length;i++) expected[i].run(ctx);
   const breaks=ledger.end(world,tables);
   if (breaks.length) throw new LedgerError(breaks);
   delete world.dayOfWeek;

@@ -65,6 +65,11 @@ namespace Ledger.Simulation
                 result["streams"] = JObject.FromObject(random.Capture());
                 result["reasons"] = reasons;
             }
+            return Encode(result);
+        }
+
+        static string Encode(JObject result)
+        {
             using var buffer = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
             using var writer = new SaveWriter(buffer);
             result.WriteTo(writer);
@@ -78,6 +83,28 @@ namespace Ledger.Simulation
             var production = Production((string)opened["production"],tables);
             var runs = Plan((string)opened["buildings"]);
             var result = send(new { action = "settle", week, runs, production, stages = Stages(week) });
+            JObject Packet(string stage)
+            {
+                if ((string)result["phase"] != stage) throw new InvalidDataException("Expected settlement phase " + stage);
+                return result["packet"] is JObject obj ? obj : GameTables.ReadJson((string)result["packet"]);
+            }
+            void Resume(string phase, object value)
+            {
+                result = send(new { action = "settle", week, phase, result = value });
+            }
+            var staffing = new LabourDemand(Packet("staffing"));
+            Resume("staffing",staffing.Result);
+            Resume("signals",LabourSignals.Compute(Packet("signals")));
+            Resume("expectations",LabourExpectations.Compute(Packet("expectations"),tables));
+            var decisions = DecisionTransfer.Decode(Packet("decisions"));
+            staffing.SupplyStaff((JArray)decisions["rows"]);
+            Resume("decisions",Encode(DecisionTransfer.Encode(LabourDecisions.Decide(decisions,staffing.NationMean))));
+            Resume("separation",LabourSeparation.Separate(Packet("separation")));
+            Resume("matching",LabourMatching.Match(Packet("matching")));
+            Resume("plots",LabourPlots.Settle(Packet("plots")));
+            Resume("groups",LabourGroups.Settle(Packet("groups")));
+            Resume("payments",LabourPayments.Pay(Packet("payments")));
+            Resume("wages",LabourWages.Derive(Packet("wages")));
             if ((int)result["week"] != week + 1) throw new InvalidDataException("Clock and settlement diverged");
             return result;
         }

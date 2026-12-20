@@ -1,6 +1,21 @@
 using System;
 using Ledger.Simulation;
 
+if (args.Length == 1 && args[0] == "demand")
+{
+    string line;
+    while ((line = Console.ReadLine()) != null)
+    {
+        var demand = new LabourDemand(GameTables.ReadJson(line));
+        var output = demand.Result;
+        output["means"] = new Newtonsoft.Json.Linq.JArray(demand.NationMean(new Newtonsoft.Json.Linq.JArray()));
+        using var writer = new SaveWriter(Console.Out) { CloseOutput = false };
+        output.WriteTo(writer);
+        writer.Flush();
+        Console.WriteLine();
+    }
+    return;
+}
 if (args.Length == 2 && args[1] == "weekly") { WeeklyChecks.Run(args[0]); return; }
 if (args.Length == 2 && args[1] == "production") { ProductionChecks.Run(args[0]); return; }
 if (args.Length > 0) { ContentChecks.Run(args[0]); return; }

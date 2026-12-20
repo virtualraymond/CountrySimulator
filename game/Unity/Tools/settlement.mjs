@@ -17,7 +17,7 @@ import { createInterface } from 'node:readline';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { prepare, close, packBuildings, productionInputs } from './week.mjs';
+import { prepare, settle, packBuildings, productionInputs } from './week.mjs';
 import { createSim, COMMAND_HANDLERS } from './core/tick.js';
 import { createLedger } from './core/ledger.js';
 import { PHASE3_CHECKS } from './core/finance/checks.js';
@@ -171,7 +171,14 @@ async function handle(msg) {
     if (!activeWeek || activeWeek.failed || msg.week !== sim.world.week) throw Error('Unexpected settlement');
     const pending = activeWeek;
     activeWeek = {failed:true};
-    const {reasons,scratch} = close(pending,msg.runs,msg.stages,msg.production);
+    const iterator = pending.iterator ?? settle(pending,msg.runs,msg.stages,msg.production);
+    if (pending.phase !== msg.phase) throw Error('Settlement phase mismatch');
+    const part = iterator.next(msg.phase==='decisions'?JSON.parse(msg.result):msg.result);
+    if (!part.done) {
+      activeWeek = {iterator,phase:part.value.phase};
+      return part.value;
+    }
+    const {reasons,scratch} = part.value;
     activeWeek = null;
     purchases = summariseHouseholds(sim,scratch?.hh);
     if (sim.world.setup?.player >= 0) n = sim.world.setup.player;

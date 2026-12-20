@@ -7,7 +7,10 @@ import { join, resolve } from 'node:path';
 const scratch = await mkdtemp(join(tmpdir(), (process.env.CODEX_THREAD_ID || 'ledger') + '-unity-'));
 const opts = {cwd:import.meta.dirname, stdio:'inherit', windowsHide:true};
 try {
-  for (const file of ['check.mjs','content.mjs','panels.mjs','weekly.mjs','production.mjs','../ServiceChecks/check.mjs','../HarvestChecks/check.mjs','../InputChecks/check.mjs','../CommandChecks/check.mjs','../InstitutionChecks/check.mjs','../MarketChecks/check.mjs','../ProgressChecks/check.mjs'])
+  for (const file of ['check.mjs','content.mjs','panels.mjs','weekly.mjs','production.mjs','staffing.mjs',
+    '../DecisionChecks/check.mjs','../SignalChecks/check.mjs','../ExpectationChecks/check.mjs','../SeparationChecks/check.mjs',
+    '../MatchingChecks/check.mjs','../PlotChecks/check.mjs','../GroupChecks/check.mjs','../PaymentChecks/check.mjs','../WageChecks/check.mjs',
+    '../ServiceChecks/check.mjs','../HarvestChecks/check.mjs','../InputChecks/check.mjs','../CommandChecks/check.mjs','../InstitutionChecks/check.mjs','../MarketChecks/check.mjs','../ProgressChecks/check.mjs'])
     execFileSync(process.execPath, [file, scratch], opts);
   const input = execFileSync(process.execPath,['../ForecastChecks/check.mjs'],
     {cwd:import.meta.dirname,windowsHide:true,maxBuffer:64*1024*1024});
