@@ -107,7 +107,8 @@ namespace Ledger.Player
             var service=extra["service"];
             var services=service["rows"].OfType<JObject>().ToList();
             var serviceIds=new HashSet<string>(services.Select(x=>(string)x["id"]));
-            string State(int s)=>(string)setup.Tables.Find("states",states[s])?["name"]??states[s];
+            var localNames=ReportStateNames(states);
+            string State(int s)=>localNames[states[s]];
             string Category(string key)=>key switch {
                 "staple"=>"Staple goods","raw"=>"Raw materials","energy"=>"Energy",
                 "industrial"=>"Industrial goods","consumer"=>"Consumer goods","luxury"=>"Luxury goods",
@@ -210,14 +211,14 @@ namespace Ledger.Player
             var filter=BarBox(content,422,0,false);
             var table=BarBox(content,422,0,false);
             int mode=((string)view["selectedState"]) switch { "tab:food"=>1,"tab:unfilled"=>2,_=>0 };
-            bool expanded=false,outputOpen=false;
+            bool expanded=false,outputOpen=true;
             string category=null;
             var folded=new HashSet<string>();
             var deadOpen=new HashSet<string>();
             var open=new HashSet<string>();
             string sortKey=null;
             bool descending=true;
-            var search=new TextField();
+            var search=new TextField{name="market-search"};
             Action repaint=null;
             void Switch(int next)
             {
@@ -254,10 +255,8 @@ namespace Ledger.Player
             tools.Add(search);
             var selectors=BarBox(filter,422,34);
             var names=Enumerable.Range(0,states.Count).Select(State).ToList();
-            var repeats=names.GroupBy(x=>x).Where(g=>g.Count()>1).Select(g=>g.Key).ToHashSet();
-            for(int i=0;i<states.Count;i++)if(repeats.Contains(names[i]))names[i]+=" ("+states[i]+")";
             names.Insert(0,"National market");
-            var locations=new DropdownField(names,place+1);
+            var locations=new DropdownField(names,place+1){name="market-location"};
             locations.style.width=213;selectors.Add(locations);
             ButtonAt(selectors,"Prices and orders",199,Orders);
             var filters=BarBox(filter,422,34);
@@ -291,23 +290,53 @@ namespace Ledger.Player
                 repaint();
             });
 
+            void PickOutput(MarketLine item)
+            {
+                // Drill into the displayed market without losing the state selector.
+                category=null;
+                folded.Remove(item.Category);
+                open.Add(item.Id);
+                search.SetValueWithoutNotify(item.Id);
+                Switch(0);
+            }
+            int summaryPlace=int.MinValue;
             void Summary()
             {
+                // Only a new report or market scope changes these figures.
+                if(summaryPlace==place)return;
+                summaryPlace=place;
                 banner.Clear();
-                var plate=BarBox(banner,422,30);
-                plate.style.backgroundImage=Lacquer();
-                plate.style.paddingLeft=8;plate.style.marginTop=4;
+                var plate=BarBox(banner,422,36);
+                plate.name="market-summary";
+                plate.style.backgroundImage=Lacquer(true);
+                plate.style.paddingLeft=6;plate.style.marginTop=3;
                 plate.style.borderLeftWidth=3;plate.style.borderLeftColor=BarGold;
-                Art(plate,"ui-ic-coin",22,22);
-                BarText(plate,haveOutput?MarketMoney(weeklyGdp)+"/wk":"after week 1",15,haveOutput?Paper:dim).style.marginLeft=5;
-                BarText(plate,"GDP",13,dim).style.marginLeft=7;
-                if(place>=0)Cell(plate,"   "+State(place),160,13,BarGold,TextAnchor.MiddleLeft);
+                Art(plate,"ui-ic-scales",28,24);
+                var scopeName=place>=0?State(place):(string)nationRow["name"];
+                var scopeLabel=Cell(plate,scopeName,185,14,BarIvory,TextAnchor.MiddleLeft);
+                scopeLabel.style.marginLeft=6;
+                scopeLabel.tooltip=scopeName;
+                Art(plate,"ui-ic-coin",19,19);
+                Cell(plate,haveOutput?"GDP  "+MarketMoney(weeklyGdp)+"/wk":"GDP after week 1",139,13,haveOutput?Paper:dim);
                 if(haveOutput)
                 {
-                    BarText(plate,outputOpen?"   −":"   +",16,BarGold);
-                    BarAction(plate,"Output by good · GDP deducts goods used as inputs",()=>{outputOpen=!outputOpen;Summary();});
-                    if(outputOpen)MarketComposition(banner,marketLines);
+                    var arrow=Cell(plate,"",23,15,BarGold,TextAnchor.MiddleCenter);
+                    var output=BarBox(banner,422,0,false);
+                    output.name="market-output";
+                    void ShowOutput()
+                    {
+                        arrow.text=outputOpen?"˅":"›";
+                        output.style.display=outputOpen?DisplayStyle.Flex:DisplayStyle.None;
+                        if(outputOpen&&output.childCount==0)MarketComposition(output,marketLines,PickOutput);
+                    }
+                    BarAction(plate,"Output by good · GDP deducts goods used as inputs",()=>{
+                        outputOpen=!outputOpen;
+                        if(panel.userData is MarketSelection selection)selection.output=outputOpen;
+                        ShowOutput();
+                    });
+                    ShowOutput();
                 }
+                else plate.tooltip="Weekly output by good appears once production is recorded.";
                 var stats=BarBox(banner,422,48);
                 void Tile(string key,string caption,string value,Color color,string tip,int target)
                 {
@@ -651,16 +680,16 @@ namespace Ledger.Player
                 var identity=BarBox(line,153,28);
                 var wash=BarBox(identity,153,28);
                 BarPlace(wash,0,0);
-                var tint=MarketTone(x.Category);tint.a=.17f;
+                var tint=MarketTone(x.Category);tint.a=details?.38f:.23f;
                 wash.style.backgroundColor=tint;
                 wash.pickingMode=PickingMode.Ignore;
-                var expand=Cell(identity,details?"▼":"▶",18,11,BarGold,TextAnchor.MiddleCenter);
+                var expand=Cell(identity,details?"˅":"›",18,15,BarGold,TextAnchor.MiddleCenter);
                 expand.name="market-expand-"+x.Id;
                 expand.style.height=28;
                 expand.tooltip=(details?"Collapse ":"Expand ")+x.Name;
                 MarketIcon(identity,x,23);
                 var name=BarBox(identity,105,25);name.style.marginLeft=3;
-                var caption=Cell(name,x.Name,105,x.Name.Length>15?11:13,Paper,TextAnchor.MiddleLeft);
+                var caption=Cell(name,x.Name,105,x.Name.Length>15?11:14,details?BarGold:Paper,TextAnchor.MiddleLeft);
                 if(x.Name.Length>14)
                 {
                     caption.style.whiteSpace=WhiteSpace.Normal;
@@ -703,7 +732,7 @@ namespace Ledger.Player
                     var hue=even?dim:x.Gap<0?BarRed:BarGreen;
                     var signed=even?"±0":(x.Gap>0?"+":"−")+MarketQty(Math.Abs(x.Gap));
                     Cell(gap,signed,54,12,hue).style.marginBottom=4;
-                    Indicator(gap,23,x.Gap/Math.Max(1e-9,Math.Max(x.Sell,x.Buy)),hue,20);
+                    Indicator(gap,49,x.Gap/Math.Max(1e-9,Math.Max(x.Sell,x.Buy)),hue,20);
                     void Order(string side,double quantity,int width,Color color)
                     {
                         var label=Cell(line,MarketQty(quantity),width,12,color);
@@ -935,12 +964,19 @@ namespace Ledger.Player
             Rebuild();
         }
 
-        void MarketComposition(VisualElement root,List<MarketLine> all)
+        void MarketComposition(VisualElement root,List<MarketLine> all,Action<MarketLine> pick)
         {
             var items=all.Where(x=>x.Made>0).OrderByDescending(x=>x.Made).ToList();
             double total=items.Sum(x=>x.Made);
             if(total<=0)return;
-            var card=BarBox(root,422,145);
+            var title=BarBox(root,422,23);
+            MarketFold(title);
+            var heading=BarText(title,"Output by good",14,BarIvory);
+            heading.style.marginLeft=8;heading.style.flexGrow=1;
+            BarText(title,MarketMoney(total)+" per week",13,BarGold).style.marginRight=8;
+            title.tooltip="Gross production at local prices. GDP deducts intermediate goods.";
+            var card=BarBox(root,422,142);
+            card.style.backgroundColor=(Color)new Color32(25,32,34,226);
             var chart=BarBox(card,144,133);
             chart.style.marginLeft=4;
             void Divide(int first,int end,double amount,float x,float y,float w,float h)
@@ -952,7 +988,14 @@ namespace Ledger.Player
                     BarPlace(rect,x,y);rect.style.width=w;rect.style.height=h;
                     rect.style.backgroundColor=MarketTone(item.Category);
                     Edge(rect,Dark,.5f,0);
-                    BarAction(rect,$"{item.Name} · {item.Made/total:P1}",()=>Open("markets","good:"+item.Id));
+                    float size=Mathf.Min(w,h);
+                    if(size>=20){
+                        int diameter=Math.Min(35,(int)size-2);
+                        var picture=BarBox(rect,diameter,diameter);
+                        BarPlace(picture,(w-diameter)*.5f,(h-diameter)*.5f);
+                        MarketIcon(picture,item,diameter);
+                    }
+                    BarAction(rect,$"{item.Name} · {item.Made/total:P1} · {MarketMoney(item.Made)} per week",()=>pick(item));
                     return;
                 }
                 int split=first+1;
@@ -972,10 +1015,14 @@ namespace Ledger.Player
                 var row=BarBox(legend,248,22);
                 var tile=BarBox(row,10,10);tile.style.marginLeft=6;tile.style.backgroundColor=MarketTone(item.Category);
                 MarketIcon(row,item,19);
-                var name=BarText(row,item.Name,12,Paper);
+                var name=BarText(row,item.Name,13,Paper);
                 name.style.width=108;name.style.overflow=Overflow.Hidden;name.style.textOverflow=TextOverflow.Ellipsis;
-                BarText(row,$"{item.Made/total:P0}   {MarketMoney(item.Made)}",12,BarGold);
-                BarAction(row,"Weekly output at each state's prices",()=>Open("markets","good:"+item.Id));
+                var share=BarText(row,item.Made/total<.005?"<1%":$"{item.Made/total:P0}",12,BarGold);
+                share.style.width=40;share.style.unityTextAlign=TextAnchor.MiddleRight;
+                var amount=BarText(row,MarketMoney(item.Made),12,BarIvory);
+                amount.style.width=59;amount.style.unityTextAlign=TextAnchor.MiddleRight;
+                row.name="market-output-"+item.Id;
+                BarAction(row,$"{item.Name} · {item.Made/total:P1} at local prices · Show orders",()=>pick(item));
             }
         }
     }

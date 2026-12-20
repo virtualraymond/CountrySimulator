@@ -145,6 +145,23 @@ namespace Ledger.Player
                 if(capture=="workforce-profession") jobs["selectedProfession"]="cottagers";
                 jobs["workforceTab"]=capture=="workforce-1"?1:0;
                 Render("workforce",jobs);
+                if(capture=="workforce-selector")
+                {
+                    var picker=page.Q<DropdownField>("workforce-state")??throw new InvalidDataException("No workforce selector");
+                    var choices=picker.choices;
+                    if(choices.Count!=choices.Distinct().Count())throw new InvalidDataException("Ambiguous workforce states");
+                    var original=picker.index;
+                    int selected=(original+1)%choices.Count;
+                    picker.index=selected;
+                    await Task.Yield();
+                    picker=page.Q<DropdownField>("workforce-state");
+                    if(picker.index!=selected)throw new InvalidDataException("Wrong wage location");
+                    picker.index=original;
+                    await Task.Yield();
+                    if(page.Q<DropdownField>("workforce-state").index!=original)
+                        throw new InvalidDataException("Wage location not restored");
+                    Debug.Log($"Verified {choices.Count} distinct workforce locations and restored {choices[original]}");
+                }
             }
             else if(capture.StartsWith("freight-") || capture.StartsWith("overseas-") || capture.StartsWith("radicals-"))
             {
@@ -205,6 +222,11 @@ namespace Ledger.Player
             }
             else if(capture.StartsWith("diplomacy-"))Render("diplomacy",await Task.Run(()=>session.Inspect("diplomacy")));
             else if(capture.StartsWith("trade-"))Render("trade",await Task.Run(()=>session.Inspect("trade")));
+            else if(capture=="markets-output")
+            {
+                Render("markets",await Task.Run(()=>session.Inspect("markets")));
+                await CheckOutputSelection();
+            }
             else if(capture=="markets-context")
             {
                 Render("markets",await Task.Run(()=>session.Inspect("markets")));

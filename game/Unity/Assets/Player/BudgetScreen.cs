@@ -128,7 +128,7 @@ namespace Ledger.Player
                 closedBudgetSections.Remove(heading.name);
                 var rows=heading.parent;
                 rows.ElementAt(rows.IndexOf(heading)+1).style.display=DisplayStyle.Flex;
-                heading.Q<Label>().text="▼   "+heading.name;
+                heading.Q<Label>().text="˅   "+heading.name;
                 panel.schedule.Execute(()=>panel.ScrollTo(heading));
             }
             void Heading(string name,double? value=null,int dir=0)
@@ -144,7 +144,7 @@ namespace Ledger.Player
                 var caption=ReportCopy(line,"",16,true);
                 void Show(bool visible){
                     section.style.display=visible?DisplayStyle.Flex:DisplayStyle.None;
-                    caption.text=(visible?"▼   ":"›   ")+name;
+                    caption.text=(visible?"˅   ":"›   ")+name;
                     if(visible)closedBudgetSections.Remove(name);else closedBudgetSections.Add(name);
                 }
                 Show(!closedBudgetSections.Contains(name));
@@ -195,7 +195,7 @@ namespace Ledger.Player
                     extra.style.backgroundImage=Binding("summary");
                     void Toggle(){
                         if(extra.childCount>0){extra.Clear();label.text="›  "+name;openBudgetLines.Remove(name);}
-                        else{draw(extra);label.text="▼  "+name;openBudgetLines.Add(name);}
+                        else{draw(extra);label.text="˅  "+name;openBudgetLines.Add(name);}
                     }
                     BarAction(title,tip??"Show or hide "+name+" details",Toggle);
                     if(openBudgetLines.Contains(name))Toggle();
@@ -508,6 +508,7 @@ namespace Ledger.Player
                 if(!(books["states"] is JObject ledger)){if(!waste)ReportCopy(body,"State books are available after the first week.");return;}
                 double Lost(JToken x)=>(double)x["waste"]+(double)x["owed"];
                 if(!ledger["rows"].Any()){if(!waste)ReportCopy(body,"This nation holds no states.");return;}
+                var stateNames=ReportStateNames(ledger["rows"].Select(row=>(string)row["id"]));
                 var rows=ledger["rows"].Where(x=>!waste||Lost(x)>.005)
                     .OrderByDescending(x=>waste?Lost(x):(double)x["tax"]).ThenByDescending(x=>waste?0:(double)x["spend"]).ToArray();
                 if(waste)Heading("Unrealized Taxes",rows.Sum(Lost),-1);
@@ -528,10 +529,10 @@ namespace Ledger.Player
                     var cell=ReportLine(line);
                     cell.style.width=Length.Percent(waste?40:33);
                     var marker=ReportCopy(cell," › ",16,true);marker.style.color=BarGold;
-                    var state=ReportCopy(cell,(string)r["name"],13,true);
+                    var state=ReportCopy(cell,stateNames[id],13,true);
                     state.style.flexShrink=1;state.style.unityTextAlign=TextAnchor.MiddleLeft;
                     state.pickingMode=PickingMode.Position;
-                    BarAction(state,"Open "+r["name"],()=>Navigate("state",id));
+                    BarAction(state,"Open "+stateNames[id],()=>Navigate("state",id));
                     bool full=!((double?)r["need"]>0)||(double?)r["cap"]>=(double?)r["need"]-1e-9;
                     if(waste)Amount(line,(double)r["waste"],-1,14).style.width=Length.Percent(30);
                     else{
@@ -557,7 +558,7 @@ namespace Ledger.Player
                         if(openBudgetLines.Contains(key))openBudgetLines.Remove(key);
                         else openBudgetLines.Add(key);
                         if(details.childCount>0){details.Clear();marker.text=" › ";return;}
-                        marker.text=" ▼ ";
+                        marker.text=" ˅ ";
                         var note=ReportCopy(details,(string)r["note"]);
                         note.style.marginTop=note.style.marginBottom=5;
                         var totals=ReportLine(details,25);totals.style.justifyContent=Justify.SpaceAround;
@@ -570,7 +571,7 @@ namespace Ledger.Player
                     }
                     if(openBudgetLines.Remove(key))Toggle();
                     string tip=waste?"Tax waste is due but not requested. Uncollected taxes were requested but payers lacked cash.":
-                        $"{r["name"]} paid {ReportMoney(r["tax"])} in taxes and received {ReportMoney(r["spend"])} in spending this week. {r["note"]}";
+                        $"{stateNames[id]} paid {ReportMoney(r["tax"])} in taxes and received {ReportMoney(r["spend"])} in spending this week. {r["note"]}";
                     BarAction(line,tip,Toggle);
                 }
                 if(waste)return;
@@ -765,7 +766,7 @@ namespace Ledger.Player
                         Edge(button,FineRule,.7f,3);
                         var more=new VisualElement();body.Add(more);
                         void Toggle(){
-                            if(more.childCount==0){button.text="▼   "+label;draw(more);openBudgetLines.Add(label);}
+                            if(more.childCount==0){button.text="˅   "+label;draw(more);openBudgetLines.Add(label);}
                             else{button.text="›   "+label;more.Clear();openBudgetLines.Remove(label);}
                         }
                         button.clicked+=Toggle;

@@ -115,7 +115,11 @@ namespace Ledger.Player
                 s.borderTopColor=BarGold;
                 s.borderBottomColor=(Color)new Color32(79,57,40,255);
                 box.RegisterCallback<GeometryChangedEvent>(_=>Place(layer,depth));
-                if(!string.IsNullOrEmpty(layer.plain))HintLabel(box,layer.plain,14);
+                if(!string.IsNullOrEmpty(layer.plain))
+                {
+                    if(anchor.ClassListContains("technology-hint"))TechnologyHint(box,anchor,layer.plain);
+                    else HintLabel(box,layer.plain,14);
+                }
                 if(id==null)return;
                 s.width=360;
                 box.schedule.Execute(async ()=>{
@@ -203,6 +207,36 @@ namespace Ledger.Player
             label.style.whiteSpace=WhiteSpace.Normal;
             label.style.flexShrink=1;
             return label;
+        }
+
+        static void TechnologyHint(VisualElement box,VisualElement anchor,string text)
+        {
+            var parts=text.Split(new[]{'\n'},3);
+            if(parts.Length!=3){HintLabel(box,text,14);return;}
+            box.style.width=354;
+            box.style.backgroundColor=(Color)new Color32(41,32,34,255);
+            box.style.unityBackgroundImageTintColor=new Color(1,.83f,.84f,1);
+            var heading=BarBox(box,0,0);
+            heading.style.paddingBottom=6;
+            heading.style.marginBottom=5;
+            heading.style.borderBottomWidth=1;
+            heading.style.borderBottomColor=Brass;
+            heading.pickingMode=PickingMode.Ignore;
+            var icon=anchor.Q<Image>();
+            if(icon?.image!=null)
+            {
+                var medal=new Image{image=icon.image,pickingMode=PickingMode.Ignore};
+                medal.style.width=medal.style.height=39;
+                medal.style.marginRight=7;
+                medal.style.flexShrink=0;
+                heading.Add(medal);
+            }
+            var names=new VisualElement{pickingMode=PickingMode.Ignore};
+            names.style.flexGrow=1;names.style.flexBasis=0;
+            heading.Add(names);
+            HintLabel(names,parts[0],17,true).style.color=BarIvory;
+            HintLabel(names,parts[1],13,true).style.color=BarGold;
+            HintLabel(box,parts[2],14);
         }
 
         static void HintContents(VisualElement body,JObject view)

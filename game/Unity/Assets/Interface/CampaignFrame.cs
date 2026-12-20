@@ -520,13 +520,13 @@ namespace Ledger.Player
                 {
                     center.style.flexDirection=FlexDirection.Row;
                     center.style.justifyContent=Justify.Center;
-                    if(route=="markets"||route=="marketorders"||route=="trade")Art(center,"fl-"+nation,39,26).style.marginRight=7;
+                    if(route=="markets"||route=="marketorders"||route=="trade")NationBanner(center,nation,39,26).style.marginRight=7;
                     else if(route=="research")Art(center,"ui-ic-bulb",28,28).style.marginRight=6;
                     else Art(center,route=="budget"?"ui-ic-coin":route=="paths"?"ui-nav-paths":route=="workforce"?"ui-ic-worker":"ui-ic-people",28,28).style.marginRight=6;
                 }
                 center.style.paddingTop=compact?0:5;
                 int size=compact?17:title.Length>21?15:title.Length>15?18:23;
-                var caption=Inscription(center,compact?"Construction Interaction":title,size);
+                var caption=Inscription(center,compact?"Construction Interaction":route=="research"?"Technology Tree":title,size);
                 caption.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
                 caption.style.unityTextOutlineColor=(Color)new Color32(25,19,17,210);
                 caption.style.unityTextOutlineWidth=.11f;

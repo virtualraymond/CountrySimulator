@@ -25,6 +25,8 @@ namespace Ledger.Player
             var rows=data["rows"].Children<JObject>().ToArray();
             string[] colours={"#c9a27a","#a8d27a","#8fae5a","#8fb0cc","#6fb6de","#c8735a","#d8b45a","#b994e0","#e08fa6","#b3ab9a","#e2c27c","#d9d2b0","#c7b6e8","#a9524a"};
             var states=data["states"].Children<JObject>().ToArray();
+            var stateNames=ReportStateNames(states.Select(s=>(string)s["id"]));
+            string LocalName(int i)=>stateNames[(string)states[i]["id"]];
             var pool=data["pool"];
             var visit=session==null?new WorkforceVisit():workforceVisits.GetValue(session,_=>new WorkforceVisit());
             visit.State=(string)view["selectedState"]??visit.State;
@@ -80,7 +82,7 @@ namespace Ledger.Player
             }
             bool Fold(string title,string icon,string note="")
             {
-                var row=ReportStrip(body,(folded.Contains(title)?"›   ":"▼   ")+title,icon);
+                var row=ReportStrip(body,(folded.Contains(title)?"›   ":"˅   ")+title,icon);
                 var label=ReportCopy(row,note,12);
                 label.style.flexGrow=1;label.style.unityTextAlign=TextAnchor.MiddleRight;label.style.marginRight=6;
                 BarAction(row,title,()=>Toggle(folded,title));
@@ -135,7 +137,7 @@ namespace Ledger.Player
                 line.style.borderBottomWidth=.7f;line.style.borderBottomColor=FineRule;
                 line.style.borderTopWidth=.45f;line.style.borderTopColor=FineRule;
                 var cell=Cell(line,width,null,true);
-                ReportCopy(cell,expanded.Contains(key)?" ▼ ":" › ",15,true).style.color=BarGold;
+                ReportCopy(cell,expanded.Contains(key)?" ˅ ":" › ",15,true).style.color=BarGold;
                 var medal=ReportLine(cell,size+3);
                 medal.style.width=size+3;medal.style.marginRight=4;
                 medal.style.justifyContent=Justify.Center;
@@ -216,9 +218,33 @@ namespace Ledger.Player
                     picker.tooltip="Wage, living standard and food coverage use the selected state.";
                     Art(picker,"ui-nav-state",14,14);
                     ReportCopy(picker," Wages in  ");
-                    for(int i=0;i<states.Length;i++){
+                    void PickState(int index){
+                        if(index==at||index<0||index>=states.Length)return;
+                        at=index;
+                        visit.State=(string)states[at]["id"];
+                        Draw();
+                    }
+                    if(states.Length>5){
+                        // A large country otherwise pushes the wage table below
+                        // several dozen buttons before the first profession.
+                        picker.style.flexWrap=Wrap.NoWrap;
+                        picker.style.height=34;
+                        var previous=ReportLink(picker,"‹",()=>PickState((at+states.Length-1)%states.Length));
+                        var choice=new DropdownField(Enumerable.Range(0,states.Length).Select(LocalName).ToList(),at)
+                            {name="workforce-state"};
+                        choice.style.flexGrow=1;choice.style.flexBasis=0;choice.style.minWidth=0;
+                        choice.style.height=27;choice.style.fontSize=13;
+                        picker.Add(choice);
+                        choice.RegisterValueChangedCallback(_=>PickState(choice.index));
+                        var next=ReportLink(picker,"›",()=>PickState((at+1)%states.Length));
+                        previous.style.width=next.style.width=32;
+                        previous.style.fontSize=next.style.fontSize=18;
+                        previous.tooltip="Previous state";
+                        next.tooltip="Next state";
+                    }
+                    else for(int i=0;i<states.Length;i++){
                         int here=i;
-                        var button=ReportLink(picker,(string)states[i]["name"],()=>{at=here;visit.State=(string)states[at]["id"];Draw();});
+                        var button=ReportLink(picker,LocalName(i),()=>PickState(here));
                         button.style.paddingLeft=button.style.paddingRight=7;
                         button.style.height=26;
                         if(i==at){
@@ -269,7 +295,7 @@ namespace Ledger.Player
                         if((double?)local["heads"]<.05){
                             var absent=Cell(line,32,"ui-ic-info");
                             absent.tooltip="Unfold the row for each state.";
-                            ReportCopy(absent,"none in "+states[at]["name"],11).style.flexShrink=1;
+                            ReportCopy(absent,"none in "+LocalName(at),11).style.flexShrink=1;
                         }
                         else{
                             bool owner=(bool)r["owner"]&&!((double?)local["wage"]>0);
@@ -278,7 +304,7 @@ namespace Ledger.Player
                             ReportCopy(pay,owner?((string)r["education"]).Contains("land")?"rent":"dividends":ReportMoney(local["wage"]),12);
                             if(!owner){
                                 ExplainCell(pay,"Explain wage",$"wage:{sid}:{r["p"]}");
-                                Trend(pay,local["wageChange"],"Wage in "+states[at]["name"]);
+                                Trend(pay,local["wageChange"],"Wage in "+LocalName(at));
                             }
                             var living=Cell(line,15);
                             double? level=(double?)local["living"];
@@ -357,7 +383,7 @@ namespace Ledger.Player
                         if(indices.Length==0)ReportCopy(links," none");
                         foreach(int i in indices){
                             string sid=(string)states[i]["id"];
-                            ContextLink(ReportLink(links,states[i]["name"]+" "+ReportHeads(r["byState"][i][key]),()=>Navigate("state",sid,2)),"state",sid);
+                            ContextLink(ReportLink(links,LocalName(i)+" "+ReportHeads(r["byState"][i][key]),()=>Navigate("state",sid,2)),"state",sid);
                         }
                     }
                     if(openings.Length>0&&idle.Length>0&&openings[0]!=idle[0])
@@ -438,7 +464,7 @@ namespace Ledger.Player
                     var line=ReportLine(body);line.style.minHeight=31;
                     line.style.backgroundImage=Binding("row");line.style.marginBottom=1;
                     string id=(string)states[i]["id"];
-                    var stateLink=ReportLink(Cell(line,25,null,true),(string)states[i]["name"],()=>Navigate("state",id,2));
+                    var stateLink=ReportLink(Cell(line,25,null,true),LocalName(i),()=>Navigate("state",id,2));
                     ContextLink(stateLink,"state",id);
                     stateLink.style.flexShrink=1;
                     ReportCopy(Cell(line,25),ReportHeads(state["heads"]));
@@ -472,7 +498,7 @@ namespace Ledger.Player
                     foreach(var place in list.Prepend((JObject)pool["nation"])){
                         bool nation=place==pool["nation"];
                         string id="pool:"+place["id"];
-                        var line=Band(id,nation?"Nation":(string)place["name"],nation?"ui-ic-flag":"ui-nav-state",33,14);
+                        var line=Band(id,nation?"Nation":stateNames.TryGetValue((string)place["id"],out string localName)?localName:(string)place["name"],nation?"ui-ic-flag":"ui-nav-state",33,14);
                         if(!nation)ContextLink(line,"state",(string)place["id"]);
                         double peasants=(double)place["peasants"],capacity=(double)place["P0"];
                         double wage=(double)place["wage"],threshold=(double)place["threshold"],gap=wage-threshold;

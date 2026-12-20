@@ -78,7 +78,7 @@ namespace Ledger.Player
             double Staff(JObject b)=>(double?)Facts(b)["staff"]??(b["emp"] as JArray)?.Values<double>().Sum()??0;
             int Queued(JObject b)=>(int?)Facts(b)["queued"]??0;
             var stateIds=view["states"].Values<string>().OrderBy(id=>(string)tables.Find("states",id)?["name"]).ToList();
-            var places=ConstructionStateNames(stateIds);
+            var places=ReportStateNames(stateIds);
             string State(JObject b)
             {
                 var state=tables["states"][(int)b["state"]];

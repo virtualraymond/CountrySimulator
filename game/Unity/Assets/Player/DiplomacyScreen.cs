@@ -26,8 +26,7 @@ namespace Ledger.Player
             Color Tint(double value)=>value< -10?BarRed:value>=30?BarGreen:Paper;
             Image Flag(VisualElement parent,string nation,int width,int height)
             {
-                var flag=Art(parent,"fl-"+nation,width,height);
-                if(flag.image==null)flag.image=Painting("ui-ic-flag");
+                var flag=NationBanner(parent,nation,width,height);
                 flag.tooltip=Name(nation);
                 return flag;
             }

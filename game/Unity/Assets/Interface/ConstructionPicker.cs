@@ -299,40 +299,6 @@ namespace Ledger.Player
             await System.Threading.Tasks.Task.Yield();
         }
 
-        // Resolve names once per report. Earth stores longitude and degrees south.
-        Dictionary<string,string> ConstructionStateNames(IEnumerable<string> states)
-        {
-            var names=new Dictionary<string,string>();
-            var first=new Dictionary<string,string>();
-            foreach(string id in states)
-            {
-                var state=setup.Tables.Find("states",id);
-                string label=(string)state?["name"]??id;
-                names[id]=label;
-                if(first.TryAdd(label,id))continue;
-                string prior=first[label];
-                var other=setup.Tables.Find("states",prior);
-                double dx=((double?)state?["x"]??0)-((double?)other?["x"]??0);
-                double dy=((double?)state?["y"]??0)-((double?)other?["y"]??0);
-                if(Math.Abs(dx)>Math.Abs(dy))
-                {
-                    names[id]=label+(dx>0?" (E)":" (W)");
-                    names[prior]=label+(dx>0?" (W)":" (E)");
-                }
-                else if(dy!=0)
-                {
-                    names[id]=label+(dy>0?" (S)":" (N)");
-                    names[prior]=label+(dy>0?" (N)":" (S)");
-                }
-                else
-                {
-                    names[id]=label+" · "+id;
-                    names[prior]=label+" · "+prior;
-                }
-            }
-            return names;
-        }
-
         void ConstructionPicker(JObject view)
         {
             var panel = Panel();
@@ -348,7 +314,7 @@ namespace Ledger.Player
             JObject Building(string id)=>setup.Tables.Find("buildings",id);
             string Name(string id)=>(string)Building(id)?["name"] ?? id;
             string Group(string id)=>((string)Building(id)?["group"] ?? "Other").Split(':',',','(')[0].Split(new[]{" and "},StringSplitOptions.None)[0].Trim();
-            var placeNames=ConstructionStateNames(plan["states"].Select(x=>(string)x["state"]));
+            var placeNames=ReportStateNames(plan["states"].Select(x=>(string)x["state"]));
             string State(string id)=>placeNames.TryGetValue(id,out string label)?label:(string)setup.Tables.Find("states",id)?["name"]??id;
             string Icon(string id)=>id=="construction"?"b-tools":BuildingPaintingKey(id);
             string Heads(double? v)=>!v.HasValue?"—":v>=10000?$"{v/1000:N1}M":v>=1000?$"{v/1000:N2}M":
