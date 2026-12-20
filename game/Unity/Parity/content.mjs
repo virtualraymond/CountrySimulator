@@ -55,6 +55,7 @@ for (const map of MAPS) {
     for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) compare(a[key], b[key], path + '.' + key);
     throw Error(path + ' shape differs');
   }
-  compare(reference, campaign, map.id);
+  compare(reference,parseSave(await readFile(join(dir,map.id+'.initial'),'utf8')),map.id+' initial');
+  compare(reference, campaign, map.id+' checkpoint');
   console.log(map.id, expected.length, 'playable nations and full opening matched');
 }

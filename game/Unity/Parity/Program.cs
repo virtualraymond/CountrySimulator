@@ -58,6 +58,17 @@ if ((args.Length == 2 && (args[0] == "ledger" || args[0] == "politicalOrders" ||
     }
     return;
 }
+if (args.Length == 1 && args[0] == "arrayCodec")
+{
+    string line;
+    while((line=Console.ReadLine())!=null)
+    {
+        var packet=GameTables.ReadJson(line);
+        var encoded=SaveArrays.Encode((string)packet["$ta"],SaveArrays.Decode(packet));
+        Console.WriteLine(encoded.ToString(Newtonsoft.Json.Formatting.None));
+    }
+    return;
+}
 if (args.Length == 1 && args[0] == "capacity")
 {
     string line;

@@ -118,7 +118,7 @@ if(orders) {
 // Save all unfiltered records before journal truncation and player filtering.
 // These are otherwise transient and do not survive in the envelope.
 const worker=file('Runtime/settlement.mjs');
-const sourceText=await readFile(worker,'utf8');
+const sourceText="import {writeFile} from 'node:fs/promises';\n"+await readFile(worker,'utf8');
 const anchor='const {reasons,scratch} = part.value;';
 assert.equal(sourceText.split(anchor).length,2,'Expected a unique settlement completion point');
 await writeFile(worker,sourceText.replace(anchor,anchor+

@@ -10,14 +10,23 @@ namespace Ledger.Simulation
     {
         const int Page = 4096;
         const int Limit = 256 * 1024 * 1024;
-        static readonly Dictionary<string, Type> Types = new Dictionary<string, Type>
+        static readonly byte[] ZeroPage = new byte[Page];
+        static readonly Dictionary<string, (Type Element, int Width)> Types =
+            new Dictionary<string, (Type, int)>(StringComparer.Ordinal)
         {
-            ["Float64Array"] = typeof(double), ["Float32Array"] = typeof(float),
-            ["Int32Array"] = typeof(int), ["Uint32Array"] = typeof(uint),
-            ["Int16Array"] = typeof(short), ["Uint16Array"] = typeof(ushort),
-            ["Int8Array"] = typeof(sbyte), ["Uint8Array"] = typeof(byte),
-            ["Uint8ClampedArray"] = typeof(byte)
+            ["Float64Array"] = (typeof(double), 8), ["Float32Array"] = (typeof(float), 4),
+            ["Int32Array"] = (typeof(int), 4), ["Uint32Array"] = (typeof(uint), 4),
+            ["Int16Array"] = (typeof(short), 2), ["Uint16Array"] = (typeof(ushort), 2),
+            ["Int8Array"] = (typeof(sbyte), 1), ["Uint8Array"] = (typeof(byte), 1),
+            ["Uint8ClampedArray"] = (typeof(byte), 1)
         };
+
+        internal static int Width(string name)
+        {
+            if (name == null || !Types.TryGetValue(name, out var type))
+                throw new InvalidDataException("Unknown numeric array");
+            return type.Width;
+        }
 
         static void NativeOrder(byte[] bytes, int width)
         {
@@ -29,7 +38,7 @@ namespace Ledger.Simulation
         {
             if (!Types.TryGetValue((string)data["$ta"] ?? "", out var type))
                 throw new InvalidDataException("Unknown numeric array");
-            int width = Buffer.ByteLength(Array.CreateInstance(type, 1));
+            int width = type.Width;
             byte[] bytes;
             if (data["blocks"] is JArray blocks)
             {
@@ -58,34 +67,57 @@ namespace Ledger.Simulation
                 if (bytes.Length % width != 0) throw new InvalidDataException("Broken array length");
             }
             NativeOrder(bytes, width);
-            var result = Array.CreateInstance(type, bytes.Length / width);
+            var result = Array.CreateInstance(type.Element, bytes.Length / width);
             Buffer.BlockCopy(bytes, 0, result, 0, bytes.Length);
             return result;
         }
 
         public static JObject Encode(string name, Array values)
         {
-            if (!Types.TryGetValue(name, out var type) || values.GetType() != type.MakeArrayType())
+            int width = Width(name);
+            if (values == null || values.GetType() != Types[name].Element.MakeArrayType())
                 throw new InvalidDataException("Array type mismatch");
-            var data = new JObject { ["$ta"] = name };
             var bytes = new byte[Buffer.ByteLength(values)];
             Buffer.BlockCopy(values, 0, bytes, 0, bytes.Length);
-            NativeOrder(bytes, Buffer.ByteLength(Array.CreateInstance(type, 1)));
-            if (bytes.Length < 4 * 1024 * 1024) data["b64"] = Convert.ToBase64String(bytes);
-            else
+            NativeOrder(bytes, width);
+            return EncodeBytes(name, bytes);
+        }
+
+        // The caller already supplied little-endian bytes. Compare raw pages
+        // so that negative zero and every NaN payload count as nonzero.
+        internal static JObject EncodeBytes(string name, byte[] bytes)
+        {
+            int width = Width(name);
+            if (bytes == null || bytes.Length % width != 0)
+                throw new InvalidDataException("Broken array length");
+            var data = new JObject { ["$ta"] = name };
+            if (bytes.Length >= 4 * 1024 * 1024)
             {
-                if (bytes.Length > Limit) throw new InvalidDataException("Matrix exceeds save format limit");
-                var pages = new JArray();
-                for (int i = 0; i < bytes.Length; i += Page)
+                // Count a partial final page at full price. The browser uses
+                // dense encoding at exactly 75%. Delay Base64 until we know.
+                var offsets = new List<int>();
+                for (int i = 0; i < bytes.Length; )
                 {
                     int count = Math.Min(Page, bytes.Length - i);
-                    int j = i;
-                    while (j < i + count && bytes[j] == 0) j++;
-                    if (j < i + count) pages.Add(new JArray(i, Convert.ToBase64String(bytes, i, count)));
+                    if (!bytes.AsSpan(i, count).SequenceEqual(ZeroPage.AsSpan(0, count)))
+                    {
+                        offsets.Add(i);
+                        if ((long)offsets.Count * Page * 4 >= (long)bytes.Length * 3) break;
+                    }
+                    i += count;
                 }
-                data["byteLength"] = bytes.Length;
-                data["blocks"] = pages;
+                if ((long)offsets.Count * Page * 4 < (long)bytes.Length * 3)
+                {
+                    if (bytes.Length > Limit) throw new InvalidDataException("Matrix exceeds save format limit");
+                    var pages = new JArray();
+                    foreach (int offset in offsets)
+                        pages.Add(new JArray(offset, Convert.ToBase64String(bytes, offset, Math.Min(Page, bytes.Length - offset))));
+                    data["byteLength"] = bytes.Length;
+                    data["blocks"] = pages;
+                    return data;
+                }
             }
+            data["b64"] = Convert.ToBase64String(bytes);
             return data;
         }
     }

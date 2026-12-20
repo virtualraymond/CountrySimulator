@@ -61,6 +61,61 @@ namespace Ledger.Simulation
             return save;
         }
 
+        // Assemble current-format saves in the player. The worker supplies only
+        // live state, RNG, player and pending orders, with raw numeric columns.
+        public static SaveEnvelope Capture(Stream source, GameTables tables, string version)
+        {
+            const int chunk = 65536;
+            using var reader = new BinaryReader(source,System.Text.Encoding.UTF8,true);
+            int length = reader.ReadInt32();
+            if (length < 2 || length > source.Length - source.Position)
+                throw new InvalidDataException("Incomplete checkpoint");
+            var data = GameTables.ReadJson(new System.Text.UTF8Encoding(false,true).GetString(reader.ReadBytes(length)));
+            if ((int?)data["state"]?["shapeVersion"] != 1)
+                throw new InvalidDataException("Unsupported world shape");
+            foreach (var column in data.Descendants().OfType<JObject>().Where(x => x["$ta"] != null).ToList())
+            {
+                string name = (string)column["$ta"];
+                int count = (int)column["bytes"];
+                if (count < 0 || count > 256*1024*1024 || count % SaveArrays.Width(name) != 0 ||
+                    !(column["offsets"] is JArray offsets))
+                    throw new InvalidDataException("Invalid checkpoint column");
+                byte[] bytes = new byte[count];
+                int next = 0;
+                foreach (var offset in offsets)
+                {
+                    int start = (int)offset;
+                    if (offset.Type != JTokenType.Integer || start < next || start >= count || start % chunk != 0)
+                        throw new InvalidDataException("Invalid checkpoint offset");
+                    next = Math.Min(start+chunk,count);
+                    for (int pos = start; pos < next;)
+                    {
+                        int read = reader.Read(bytes,pos,next-pos);
+                        if (read == 0) throw new EndOfStreamException("Incomplete checkpoint column");
+                        pos += read;
+                    }
+                }
+                column.Replace(SaveArrays.EncodeBytes(name,bytes));
+            }
+            if (source.Position != source.Length) throw new InvalidDataException("Extra checkpoint bytes");
+            data["format"] = "lon-save";
+            data["saveVersion"] = 1;
+            data["gameVersion"] = version;
+            data["tablesHash"] = tables.Hash;
+            data["seed"] = data["rng"]["seed"];
+            data["week"] = data["state"]["week"];
+            var ids = new JObject();
+            foreach (string table in new[] { "goods","states","nations" })
+                ids[table] = new JArray(tables.Rows(table).Select(row => (string)row["id"]));
+            data["ids"] = ids;
+            var slots = new JArray();
+            foreach (var need in tables.Rows("needs"))
+                if ((string)need["id"] != "services")
+                    foreach (var item in need["goods"]) slots.Add((string)need["id"] + "/" + (string)item["good"]);
+            data["needSlots"] = slots;
+            return new SaveEnvelope(data);
+        }
+
         SaveEnvelope(JObject data)
         {
             root = data;

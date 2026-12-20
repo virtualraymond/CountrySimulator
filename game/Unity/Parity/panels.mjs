@@ -1,6 +1,7 @@
 // Exercise each packaged view and compare its saved state with an unopened campaign.
 import { execFileSync } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
 import { equal, ok } from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -10,12 +11,19 @@ const panels = ['markets','budget','buildings','laws','research','construction',
   'population','verdict','alerts','history','diplomacy','debt','workforce'];
 const key = {budget:'fiscal',population:'households'};
 for (const {id:map} of JSON.parse(await readFile(join(dir,'catalog.json')))) {
-  const nation = JSON.parse(await readFile(join(dir,map+'.runtime.json'))).nations.rows[0].id;
+  const tables = JSON.parse(await readFile(join(dir,map+'.runtime.json')));
+  const nation = tables.nations.rows[0].id;
+  const verify = `import {eventHandler} from './core/events/cards.js';
+    await import('./settlement.mjs');
+    for(const id of ${JSON.stringify(tables.enact_events?.rows.map(row=>row.id)??[])})
+      if(!eventHandler(id))throw Error('Missing campaign event '+id);`;
   const file = join(dir,map+'.panels.json');
   async function capture(names) {
-    const requests = [{action:'start',fresh:true,map,nation,seed:'1',version:'test',inbox:[]},
+    await writeFile(file,gunzipSync(await readFile(join(dir,map+'.opening.gz'))));
+    const requests = [{action:'start',fresh:true,map,nation},
       ...names.map(panel=>({action:'inspect',panel,day:0})),{action:'save',day:0}];
-    const result = execFileSync(process.execPath,[join(dir,'Runtime','settlement.mjs'),file],{
+    const result = execFileSync(process.execPath,['--input-type=module','-e',verify,'settlement.mjs',file],{
+      cwd:join(dir,'Runtime'),
       input: requests.map(x=>JSON.stringify(x)).join('\n')+'\n',encoding:'utf8',windowsHide:true,maxBuffer:32*1024*1024
     }).trim().split('\n').map(x=>JSON.parse(x));
     equal(result.length,requests.length);

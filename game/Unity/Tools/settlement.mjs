@@ -19,14 +19,17 @@ import { construction, recordWork, trends } from './views/construction.mjs';
 import { laws } from './views/laws.mjs';
 // Transitional desktop worker. Private, line-delimited stdio to one Unity player.
 import { createInterface } from 'node:readline';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openingKinds } from './views/opening-orders.mjs';
 import { prepare, settle, packBuildings, productionInputs } from './week.mjs';
 import { restoreRng } from './core/rng.js';
-import { createSim, COMMAND_HANDLERS } from './core/tick.js';
-import { makeEnvelope, openEnvelope } from './saves/envelope.js';
+import { ensureEnactEvents } from './core/politics/enactevents.js';
+import { decodeValue } from './saves/codec.js';
+import { COMMAND_HANDLERS } from './core/tick.js';
+import { checkpoint } from './views/checkpoint.mjs';
+import { openEnvelope } from './saves/envelope.js';
 import { capOf } from './core/fiscal/budget.js';
 import { lawForbidding, methodOpen, stepOpen, taxOpen } from './core/research/gates.js';
 import { liveRetools } from './core/finance/investment.js';
@@ -34,7 +37,7 @@ import { liveRetools } from './core/finance/investment.js';
 const content = fileURLToPath(new URL('../', import.meta.url));
 const scratch = process.argv[2];
 const catalog = JSON.parse(await readFile(join(content, 'catalog.json')));
-let sim, n, result = '', gameVersion;
+let sim, n, result = '';
 const receipts = [];
 function receipt(kind,rejection) {
   receipts.push(kind.replaceAll('_',' ') + (rejection ? ' declined · ' + rejection.replaceAll('_',' ') : ' accepted'));
@@ -51,7 +54,7 @@ const handlers = Object.fromEntries(Object.entries(COMMAND_HANDLERS).map(([kind,
   return value;
 }]));
 
-async function start({map, fresh, seed, nation, network, inbox, version}) {
+async function start({map, fresh, nation}) {
   purchases = null;
   forecast = createForecast();
   warnings = [];
@@ -60,17 +63,21 @@ async function start({map, fresh, seed, nation, network, inbox, version}) {
   const tables = JSON.parse(await readFile(join(content, map + '.runtime.json'), 'utf8'));
   for (const table of Object.values(tables)) table.index = new Map(table.rows.map((r,i) => [r.id,i]));
   const options = {tables, tablesHash:entry.hash};
+  const data=JSON.parse(await readFile(scratch,'utf8'));
   if (fresh) {
-    sim = createSim({...options, seed, network});
-    sim.inbox.push(...inbox);
+    // The player already created the seeded world from the packaged opening.
+    // Register event handlers without generating a second world or RNG.
+    if(data.tablesHash!==entry.hash || data.week!==0 || data.state.week!==0 || data.state.dayOfWeek)
+      throw Error('Unexpected campaign opening');
+    ensureEnactEvents(tables);
+    sim={...options,rng:restoreRng(data.rng),world:decodeValue(data.state),inbox:decodeValue(data.inbox)};
   } else {
-    const opened = openEnvelope(await readFile(scratch, 'utf8'), options);
+    const opened = openEnvelope(data, options);
     sim = opened.sim;
     result = opened.notes.map(note => note.kind).join(' · ');
   }
   n = tables.nations.index.get(nation);
   if (n == null) throw Error('Nation absent from selected map');
-  gameVersion = version;
   recordJournal(sim,[]);
   recordWork(sim);
 }
@@ -232,9 +239,7 @@ async function handle(msg) {
     if (receipts.length) result = 'Week ' + sim.world.week + ' · ' + receipts.join(' · ');
   }
   if (msg.action === 'save') {
-
-    const envelope = makeEnvelope(opening??sim,{gameVersion,nation:sim.tables.nations.rows[n].id});
-    await writeFile(scratch, JSON.stringify(envelope));
+    await checkpoint(scratch,opening??sim,sim.tables.nations.rows[n].id);
     return {saved:true};
   }
   if (msg.action==='start') return {...describe(),commands:openingKinds};

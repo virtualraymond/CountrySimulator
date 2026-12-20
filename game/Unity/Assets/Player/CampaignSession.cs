@@ -8,14 +8,14 @@ using Newtonsoft.Json.Linq;
 
 namespace Ledger.Player
 {
-    // The native UI and clock own the campaign. One private process executes
-    // the reference settlement until every economic stage passes C# parity.
+    // The player owns the clock, seeded opening and save format. The worker
+    // still holds live state and supplies the remaining settlement callbacks.
     public sealed class CampaignSession : IDailySystems, IDailyWork, IDisposable
     {
         readonly Process worker;
         readonly string scratch;
         readonly SaveSlots slots;
-        readonly string map;
+        readonly string map, gameVersion;
         readonly GameTables tables;
         readonly JObject cursor;
         InstitutionGrowth growth;
@@ -36,6 +36,7 @@ namespace Ledger.Player
         {
             slots = storage;
             map = setup.Map;
+            gameVersion = save.GameVersion;
             tables = setup.Tables;
             scratch = Path.Combine(temporary, Guid.NewGuid().ToString("N") + ".json");
             var runtime = Path.Combine(content, "Runtime");
@@ -54,11 +55,11 @@ namespace Ledger.Player
             worker.ErrorDataReceived += (_, line) => { if (line.Data != null && error.Length < 1500) error += line.Data + "\n"; };
             try
             {
-                if (!fresh) File.WriteAllText(scratch, save.Serialize(), new UTF8Encoding(false));
+                File.WriteAllText(scratch, save.Serialize(), new UTF8Encoding(false));
                 worker.Start();
                 worker.BeginErrorReadLine();
-                View = Send(new { action = "start", map, fresh, seed = save.Random.Seed, nation = save.Nation,
-                    network = (bool?)save.State["trade"]?["network"] == true, inbox = save.Inbox, version = save.GameVersion });
+                View = Send(new { action = "start", map, fresh, nation = save.Nation });
+                File.Delete(scratch);
                 commands = new System.Collections.Generic.HashSet<string>(View["commands"].Values<string>(),StringComparer.Ordinal);
                 View.Remove("commands");
                 growth = new InstitutionGrowth((JObject)View["institutions"]);
@@ -122,8 +123,16 @@ namespace Ledger.Player
         }
         public SaveEnvelope Snapshot()
         {
-            Send(new { action = "save", day = Clock.Next.DayOfWeek, sizes = Sizes() });
-            try { return new SaveEnvelope(File.ReadAllText(scratch)); }
+            try
+            {
+                var reply = Send(new { action = "save", day = Clock.Next.DayOfWeek, sizes = Sizes() });
+                if ((bool?)reply["saved"] != true) throw new InvalidDataException("Missing campaign checkpoint");
+                using var file = File.OpenRead(scratch);
+                var save = SaveEnvelope.Capture(file,tables,gameVersion);
+                if ((int)save.State["week"] != Clock.Next.Week || ((int?)save.State["dayOfWeek"] ?? 0) != Clock.Next.DayOfWeek)
+                    throw new InvalidDataException("Campaign checkpoint clock mismatch");
+                return save;
+            }
             finally { File.Delete(scratch); }
         }
 
