@@ -342,9 +342,10 @@ namespace Ledger.Player
                                 await CaptureInterface(Path.Combine(after,"week-"+tab+".png"));
                             }
                             var jobs=await Task.Run(()=>next.Inspect("workforce"));
-                            jobs["selectedProfession"]="cottagers";
                             for(int tab=0;tab<2;tab++)
                             {
+                                if(tab==0)jobs["selectedProfession"]="cottagers";
+                                else jobs.Remove("selectedProfession");
                                 Workforce(jobs,tab);
                                 Frame("workforce");
                                 await CaptureInterface(Path.Combine(after,"jobs-"+tab+".png"));
@@ -352,7 +353,14 @@ namespace Ledger.Player
                             foreach(var route in new[]{"site","log","gazette","drawer","alerts","state","good","events","markets","trade","trade-quotes","trade-routes","budget"})
                             {
                                 Debug.Log("Checking settled report "+route);
-                                await CapturePage(route,Path.Combine(after,"week-"+route+".png"),null);
+                                var selected=route switch{"budget"=>"budget-0","trade-quotes"=>"trade-expanded",_=>route};
+                                var previous=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE");
+                                try
+                                {
+                                    Environment.SetEnvironmentVariable("LEDGER_UI_ROUTE",selected);
+                                    await CapturePage(selected,Path.Combine(after,"week-"+route+".png"),null);
+                                }
+                                finally { Environment.SetEnvironmentVariable("LEDGER_UI_ROUTE",previous); }
                             }
                             if(Environment.GetEnvironmentVariable("LEDGER_UI_CHECK_WHY")=="1")
                                 await CapturePage("why",Path.Combine(after,"week-why.png"),null);
