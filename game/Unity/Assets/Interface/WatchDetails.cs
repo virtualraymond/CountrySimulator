@@ -11,7 +11,9 @@ namespace Ledger.Player
     {
         string WatchKey => "ledger.watch." + setup.Map + "." + nation;
         JArray Pins => JArray.Parse(PlayerPrefs.GetString(WatchKey,"[]"));
-        bool IsPinned(string route,string id) => Pins.Any(x => (string)x["route"] == route && (string)x["id"] == id);
+        bool IsPinned(string route,string id,string state=null) => Pins.Any(x =>
+            (string)x["route"]==route && (string)x["id"]==id &&
+            (route!="good" || state==null || ((string)x["state"]??(string)session.View["watch"]?["stateId"])==state));
         readonly HashSet<string> triggeredWatches = new HashSet<string>();
         bool addingWatch;
         string editingWatch;
@@ -26,8 +28,7 @@ namespace Ledger.Player
         void AddWatch(string route,string id,string label,string state=null)
         {
             var pins=Pins;
-            if(state==null && IsPinned(route,id))return;
-            if(state!=null && pins.Any(x=>(string)x["route"]==route && (string)x["id"]==id && ((string)x["state"]??(string)session.View["watch"]?["stateId"])==state))return;
+            if(IsPinned(route,id,state))return;
             var group=pins.Where(x=>((string)x["route"]=="good")==(route=="good")).ToList();
             if(group.Count >= (route=="good"?24:8))group.First().Remove();
             var item=new JObject { ["route"]=route, ["id"]=id, ["label"]=label };
