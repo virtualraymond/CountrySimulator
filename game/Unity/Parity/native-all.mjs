@@ -92,7 +92,8 @@ if (values.list) {
   const parent = join(tmpdir(),process.env.CODEX_THREAD_ID || 'ledger');
   mkdirSync(parent,{recursive:true});
   const scratch = mkdtempSync(join(parent,'native-suite-'));
-  const env = {...process.env,TMPDIR:scratch,TMP:scratch,TEMP:scratch,
+  // A shared Roslyn server can hold analyzer DLLs open under TEMP after the last check.
+  const env = {...process.env,TMPDIR:scratch,TMP:scratch,TEMP:scratch,UseSharedCompilation:"false",
     CODEX_THREAD_ID:process.env.CODEX_THREAD_ID || 'ledger'};
   mkdirSync(join(scratch,env.CODEX_THREAD_ID),{recursive:true});
   const failed = [];
