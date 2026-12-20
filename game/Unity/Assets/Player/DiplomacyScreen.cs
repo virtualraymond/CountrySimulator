@@ -533,7 +533,7 @@ namespace Ledger.Player
                     Copy(body,$"Mandates {bloc["mandates"]} / {bloc["maxMandates"]}   ·   {bloc["progress"]} of {bloc["need"]}   ·   {rate["weekly"]} per week").tooltip=
                         $"Rank {rate["rank"]}  ·  {Math.Max(1,6-(int)rate["rank"])} a week\nGreat Powers {rate["great"]} × 10   ·   Major {rate["major"]} × 5   ·   Minor {rate["minor"]} × 2\nCohesion multiplier {rate["mult"]}\nA league needs two members to earn mandates.";
                     var leave = player["leave"];
-                    Order(leads ? "Disband the league for all members" : "Leave league","leaveBloc",new {},(string)leave["reason"] switch
+                    Order(leads ? "Disband the bloc" : "Leave the bloc","leaveBloc",new {},(string)leave["reason"] switch
                     {
                         "cooldown" => $"Requires {leave["weeks"]} weeks of membership",
                         "leverage" => $"Leader advantage {leave["advantage"]} exceeds {leave["limit"]}", var code => code
