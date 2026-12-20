@@ -19,7 +19,7 @@ namespace Ledger.Simulation
         {
             var state = w.State;
             double Law(string name) => state["lawFx"]?[name] is JObject field ?
-                Convert.ToDouble(w.Column(field).GetValue(n)) : double.NaN;
+                NativeWorld.NumberAt(w.Column(field), n) : double.NaN;
             if (!(state["politics"] is JObject) || Law("privateInvest") == 0) return;
             bool forced = Law("privatize") > 0;
             var t = NativeData.Tables(w.Data);
@@ -28,7 +28,7 @@ namespace Ledger.Simulation
             var candidates = new List<(JObject building, double profit)>();
             foreach (JObject b in state["buildings"])
             {
-                if (!forced && ((int?)b["saleNation"] != n || Convert.ToInt32(nation.GetValue((int)b["state"])) != n)) continue;
+                if (!forced && ((int?)b["saleNation"] != n || NativeWorld.IntegerAt(nation, (int)b["state"]) != n)) continue;
                 string type = (string)b["type"];
                 if ((bool?)b["closed"] == true || (bool?)b["plot"] == true || !((double?)b["capacity"] > 0) ||
                     Infrastructure.Contains(type) || (bool?)t.Find("buildings", type)?["public"] == true ||

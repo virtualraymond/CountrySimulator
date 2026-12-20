@@ -27,7 +27,7 @@ namespace Ledger.Simulation
                 if(t==null || t.Type==JTokenType.Null || i<0) return fallback;
                 if(t is JArray a) return i<a.Count ? (double?)a[i]??fallback : fallback;
                 var b=world.Column(t);
-                return i<b.Length ? Convert.ToDouble(b.GetValue(i)) : fallback;
+                return i<b.Length ? NativeWorld.NumberAt(b, i) : fallback;
             }
             double Get(string key,int i,double fallback=0)=>At(p[key],i,fallback);
             void Put(string key,int i,double value)

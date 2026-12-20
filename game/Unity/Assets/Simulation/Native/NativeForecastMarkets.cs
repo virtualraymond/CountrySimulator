@@ -199,7 +199,7 @@ namespace Ledger.Simulation
         {
             if (col==null || col.Type==JTokenType.Null) return fallback;
             if (col is JArray list) return (double?)list[i]??fallback;
-            return Convert.ToDouble(w.Column(col).GetValue(i));
+            return NativeWorld.NumberAt(w.Column(col), i);
         }
 
         static JArray Food(NativeWorld w,int n,int[] states,GameTables t)

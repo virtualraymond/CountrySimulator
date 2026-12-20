@@ -18,7 +18,7 @@ namespace Ledger.Simulation
             if (marker == null || marker.Type == JTokenType.Null || index < 0) return fallback;
             if (marker is JArray a) return index < a.Count ? (double?)a[index] ?? fallback : fallback;
             var values = w.Column(marker);
-            return index < values.Length ? Convert.ToDouble(values.GetValue(index)) : fallback;
+            return index < values.Length ? NativeWorld.NumberAt(values, index) : fallback;
         }
 
         public static void MonthEnd(NativeWorld w, JArray reasons, JObject scratch)

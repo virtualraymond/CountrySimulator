@@ -10,7 +10,7 @@ namespace Ledger.Simulation
             w.State[group]?[key] switch
             {
                 JArray list when i>=0 && i<list.Count => (double?)list[i]??missing,
-                JObject column => Convert.ToDouble(w.Column(column).GetValue(i)),
+                JObject column => NativeWorld.NumberAt(w.Column(column), i),
                 _ => missing
             };
         public static bool Capped(NativeWorld w,int n)=>

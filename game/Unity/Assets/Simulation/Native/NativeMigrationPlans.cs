@@ -13,7 +13,7 @@ namespace Ledger.Simulation
             if (marker is JArray values)
                 return i >= 0 && i < values.Count ? (double?)values[i] ?? fallback : fallback;
             var a=w.Column(marker);
-            return i<a.Length?Convert.ToDouble(a.GetValue(i)):fallback;
+            return i<a.Length?NativeWorld.NumberAt(a, i):fallback;
         }
 
         static int Reform(NativeWorld w,GameTables tables,int n)

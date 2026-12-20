@@ -8,7 +8,7 @@ namespace Ledger.Simulation
     {
         static int Week(NativeWorld w) => (int)w.State["week"];
         static double Col(NativeWorld w,JToken marker,int n,double fallback=0) =>
-            !Has(marker)?fallback:marker is JArray ? (double)marker[n] : Convert.ToDouble(w.Column(marker).GetValue(n));
+            !Has(marker)?fallback:marker is JArray ? (double)marker[n] : NativeWorld.NumberAt(w.Column(marker), n);
         static JObject Row(NativeWorld w,string table,string key) => (int?)w.Data[table]?["index"]?[key] is int i ?
             (JObject)w.Data[table]["rows"][i] : null;
         static JObject Actor(NativeWorld w,string type,int n) => new JObject {["type"]=type,["id"]=w.Data["nations"]["rows"][n]["id"]};

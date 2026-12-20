@@ -7,9 +7,9 @@ namespace Ledger.Simulation
 {
     public static class NativeDividends
     {
-        static int Nation(NativeWorld w, int s) => Convert.ToInt32(w.Column(w.State["states"]["nation"]).GetValue(s));
+        static int Nation(NativeWorld w, int s) => w.Column<int>(w.State["states"]["nation"])[s];
         static int Economy(NativeWorld w, int n) => w.State["nations"]["econ"] is JObject a
-            ? Convert.ToInt32(w.Column(a).GetValue(n)) : 1;
+            ? NativeWorld.IntegerAt(w.Column(a), n) : 1;
         static int Nations(NativeWorld w) => (int)w.State["dims"]["nNations"];
         static bool Free(JToken share) => share["heldBy"] == null || share["heldBy"].Type == JTokenType.Null;
 

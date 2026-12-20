@@ -7,7 +7,7 @@ namespace Ledger.Simulation
     public static partial class NativeTrade
     {
         static double[] D(NativeWorld w,JToken obj,string key) => w.Column<double>(obj[key]);
-        static int At(NativeWorld w,JToken marker,int i) => System.Convert.ToInt32(w.Column(marker).GetValue(i));
+        static int At(NativeWorld w,JToken marker,int i) => NativeWorld.IntegerAt(w.Column(marker), i);
         static int Goods(NativeWorld w) => (int)w.State["dims"]["nGoods"];
         static int Nation(NativeWorld w,int state) => At(w,w.State["states"]["nation"],state);
         public static int HolderNation(NativeWorld w,int type,int id)

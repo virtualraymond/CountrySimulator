@@ -61,7 +61,7 @@ namespace Ledger.Simulation
             foreach(var m in p["stanceMods"])
                 if((int)m["nation"]==n && (int)m["group"]==g && (int)m["step"]==row && (int)m["until"]>(int)w.State["week"])s+=(int)m["add"];
             if(g==0 && w.State["banks"] is JObject bank && bank["phase"] is JObject phase &&
-                Convert.ToInt32(w.Column(phase).GetValue(n))==4 && (row==LawRow(w,1,2)||row==LawRow(w,11,0)))s++;
+                NativeWorld.IntegerAt(w.Column(phase), n)==4 && (row==LawRow(w,1,2)||row==LawRow(w,11,0)))s++;
             return Math.Max(-2,Math.Min(2,s));
         }
         public static void InitHead(NativeWorld w)
@@ -93,7 +93,7 @@ namespace Ledger.Simulation
         static JObject FiscalInputs(NativeWorld w,int n)
         {
             if(!(w.State["fiscal"] is JObject f) || !(f["on"] is JObject))return null;
-            bool On(int k)=>Convert.ToInt32(w.Column(f["on"]).GetValue(5*n+k))!=0;
+            bool On(int k)=>NativeWorld.IntegerAt(w.Column(f["on"]), 5*n+k)!=0;
             double Rate(int k)=>On(k)?w.Column<double>(f["rate"])[n*5+k]:0;
             int goods=(int)w.State["dims"]["nGoods"];
             JArray Slice(string k,int size)=>new JArray(w.Column<double>(f[k]).Skip(n*size).Take(size));

@@ -18,7 +18,7 @@ namespace Ledger.Simulation
                 !JToken.DeepEquals(c["start"], u["start"])) return scores;
             var ev = w.Data["enact_events"]["rows"].OfType<JObject>().FirstOrDefault(x => (string)x["id"] == (string)card["event"]);
             if (ev == null) return scores;
-            int ruler = Convert.ToInt32(w.Column(p["ruling"]).GetValue(n));
+            int ruler = NativeWorld.IntegerAt(w.Column(p["ruling"]), n);
             foreach (var option in ev["options"].OfType<JObject>())
             {
                 var copy = (JObject)c.DeepClone();

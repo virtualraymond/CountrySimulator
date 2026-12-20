@@ -25,7 +25,7 @@ namespace Ledger.Simulation
         public static double LoanRate(double bankRate, double conf, bool foreign = false) =>
             bankRate + .02 + .04 * (1 - Math.Min(100, Math.Max(0, conf)) / 100) + (foreign ? .005 : 0);
         public static double BankRateOf(NativeWorld w, int n) =>
-            w.State["central"]?["on"] is JObject on && Convert.ToInt32(w.Column(on).GetValue(n)) != 0
+            w.State["central"]?["on"] is JObject on && NativeWorld.IntegerAt(w.Column(on), n) != 0
                 ? w.Column<double>(w.State["central"]["rate"])[n] : (double?)w.State["continent"]?["rate"] ?? .05;
 
         public static double BankOp(NativeWorld w, JArray reasons, JObject scratch, int n, int op, int holderType, int holderId, double amount, JObject loan = null)
@@ -55,7 +55,7 @@ namespace Ledger.Simulation
             int Professions => w.Column(S["households"]["cash"]).Length / w.Column(S["states"]["nation"]).Length;
             double[] D(JToken marker) => w.Column<double>(marker);
             double[] Bank(string key) => D(B[key]);
-            int I(JToken marker,int i) => Convert.ToInt32(w.Column(marker).GetValue(i));
+            int I(JToken marker,int i) => NativeWorld.IntegerAt(w.Column(marker), i);
             void Set(JToken marker,int i,int value)
             {
                 var a = w.Column(marker);
@@ -158,7 +158,7 @@ namespace Ledger.Simulation
             {
                 var d=S["diplo"];
                 if (d==null || d.Type==JTokenType.Null) return true;
-                if (Convert.ToDouble(w.Column(d["rel"]).GetValue(m*Count+n)) < -25) return false;
+                if (NativeWorld.NumberAt(w.Column(d["rel"]), m*Count+n) < -25) return false;
                 string a=(string)d["ids"][m],b=(string)d["ids"][n];
                 return !(S["trade"]?["overrides"] is JArray overrides && overrides.Any(o =>
                     (string)o["kind"]=="embargo" && (int)o["until"]>Week &&

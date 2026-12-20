@@ -9,18 +9,18 @@ namespace Ledger.Simulation
     {
         internal sealed class HostCells
         {
-            public readonly int[] Offset;
+            public readonly int[] Offset,Row;
             public readonly List<int> States=new List<int>();
             public readonly int Count;
 
             public HostCells(NativeWorld w,int host,int ns,int nt)
             {
                 var nations=w.Column<int>(w.State["states"]["nation"]);
-                Offset=new int[ns];
+                Offset=new int[ns]; Row=new int[ns];
                 for(int s=0;s<ns;s++)
                 {
                     if(nations[s]!=host) { Offset[s]=-1; continue; }
-                    Offset[s]=States.Count*nt;
+                    Row[s]=States.Count; Offset[s]=States.Count*nt;
                     States.Add(s);
                 }
                 Count=States.Count*nt;
@@ -42,6 +42,8 @@ namespace Ledger.Simulation
             readonly bool[] hired;
             readonly Dictionary<int,double> reachable = new Dictionary<int,double>();
             readonly int gold,silver;
+            readonly double[] jobless,local;
+            readonly bool[] joblessKnown,localKnown;
             PriceScan scan;
             HouseholdPrices needs;
             double[] spend, ord, wait, imports, serviceWait, goodSpend, foreign;
@@ -64,6 +66,11 @@ namespace Ledger.Simulation
                 gold=tables["goods"].IndexOf("gold"); silver=tables["goods"].IndexOf("silver");
                 var buildingIndex=x.Annotation<BuildingIndex>();
                 if(buildingIndex?.Planning==true) scan=buildingIndex.Prices;
+                // Labour supply is fixed for this host scan. Reservations and
+                // available peasants remain separate and are applied after lookup.
+                int jobs=this.cells.States.Count*np;
+                jobless=new double[jobs]; local=new double[jobs];
+                joblessKnown=new bool[jobs]; localKnown=new bool[jobs];
                 live=new double[this.cells.Count]; reserved=new double[ns*np]; peasants=new double[ns];
                 employed=new double[live.Length]; full=new double[live.Length]; hired=new bool[live.Length];
                 price=Col(w,x["markets"]["pe"]);
@@ -107,9 +114,12 @@ namespace Ledger.Simulation
             int Profession(Recipe.Job job) => job.Profession<0 ? (int)lp["generic"] : job.Profession;
             double Jobless(int s,int p)
             {
+                int key=cells.Row[s]*np+p;
+                if(joblessKnown[key]) return jobless[key];
                 int i=s*np+p;
                 var h=w.State["households"];
-                return Math.Max(0,NativeLabour.Workers(w,s,p)-Col(w,h["employed"])[i]-(Col(w,h["onPlot"])?[i]??0));
+                joblessKnown[key]=true;
+                return jobless[key]=Math.Max(0,NativeLabour.Workers(w,s,p)-Col(w,h["employed"])[i]-(Col(w,h["onPlot"])?[i]??0));
             }
             bool Worker(int p) => (int)lp["WP"][p]!=0;
             double Qualified(int s,int q,int p)
@@ -121,11 +131,14 @@ namespace Ledger.Simulation
             }
             double Local(int s,int p)
             {
+                int key=cells.Row[s]*np+p;
+                if(localKnown[key]) return local[key];
                 double free=Jobless(s,p)+(Col(w,w.State["households"]["onPlot"])?[s*np+p]??0);
                 if(!test) for(int q=0;q<np;q++) if(Worker(q) && q!=p)
                     free+=Math.Min(Qualified(s,q,p),Jobless(s,q)*(double)lp["PW"][p]/(double)lp["PW"][q]);
                 foreach(int q in (JArray)lp["donors"][p]) free+=Jobless(s,q);
-                return free;
+                localKnown[key]=true;
+                return local[key]=free;
             }
             static double Line(JArray values,int i) => values!=null && i<values.Count ? (double?)values[i]??0 : 0;
             static JArray Request(JArray rows,int i) => rows!=null && i<rows.Count ? rows[i] as JArray : null;
@@ -154,9 +167,10 @@ namespace Ledger.Simulation
                 }
                 if(test || co<0) return;
                 var lab=x["labour"];
-                for(int s=0;s<ns;s++)
+                var plotWage=Col(w,lab["plotWage"]);
+                foreach(int s in cells.States)
                 {
-                    if(Nation(w,s)!=host || !(Col(w,lab["plotWage"])?[s]>0)) continue;
+                    if(!(plotWage?[s]>0)) continue;
                     double left=Math.Max(0,NativeLabour.Workers(w,s,co)-(Col(w,lab["coOwnS"])?[s]??0)-(Col(w,lab["crewPeas"])?[s]??0));
                     for(int p=0;p<np && left>0;p++)
                     {

@@ -11,10 +11,10 @@ namespace Ledger.Simulation
         {
             int row=LawRow(w,lg,step);
             if(row<0||!LawOpen(w,n,(string)LawRows(w)[row]["id"]))return false;
-            if(lg==20 && step==3 && Convert.ToInt32(w.Column(w.State["nations"]["press"]).GetValue(n))<2)return false;
+            if(lg==20 && step==3 && NativeWorld.IntegerAt(w.Column(w.State["nations"]["press"]), n)<2)return false;
             if(lg==9 && step==0 && w.State["diplo"] is JObject d && d["union"] is JObject union)
             {
-                int leader=Convert.ToInt32(w.Column(union).GetValue(n));
+                int leader=NativeWorld.IntegerAt(w.Column(union), n);
                 if(leader>=0 && d["blocs"].Any(b=>(int)b["leader"]==leader && (int?)b["principles"]?["advanced_research"]>0))return false;
             }
             return true;
@@ -217,7 +217,7 @@ namespace Ledger.Simulation
                 var lean=w.Column<double>(p["lean"]);int np=lean.Length/clout.Length;
                 var shares=p["memberShares"] is JObject?w.Column<double>(p["memberShares"]):null;
                 var owners=w.Column(w.State["states"]["nation"]);
-                for(int s=0;s<owners.Length;s++)if(Convert.ToInt32(owners.GetValue(s))==n)
+                for(int s=0;s<owners.Length;s++)if(NativeWorld.IntegerAt(owners, s)==n)
                 {
                     var removed=new double[np];
                     for(int i=0;i<np;i++)for(int g=0;g<8;g++)if((old&~mask&(1<<g))!=0)

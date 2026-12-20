@@ -12,7 +12,7 @@ namespace Ledger.Simulation
             token is JObject ? w.Column(token) switch {
                 int[] a=>a[i], byte[] a=>a[i], sbyte[] a=>a[i], short[] a=>a[i],
                 ushort[] a=>a[i], double[] a=>Convert.ToInt32(a[i]),
-                var other=>Convert.ToInt32(other.GetValue(i))
+                var other=>NativeWorld.IntegerAt(other, i)
             } : fallback;
         static bool Knows(NativeWorld w,int n,string id)
         {
@@ -187,7 +187,7 @@ namespace Ledger.Simulation
             var x=w.State; var control=x["credit"]?["controls"];
             if(At(w,x["nations"]["banking"],m,2)==0 || At(w,control,m)!=0 || At(w,control,n)!=0 || !Knows(w,m,"T-43")) return false;
             if(!(x["diplo"] is JObject d)) return true;
-            if(Convert.ToDouble(w.Column(d["rel"]).GetValue(m*(int)x["dims"]["nNations"]+n)) < -25) return false;
+            if(NativeWorld.NumberAt(w.Column(d["rel"]), m*(int)x["dims"]["nNations"]+n) < -25) return false;
             string a=(string)d["ids"][m], b=(string)d["ids"][n];
             return !(x["trade"]?["overrides"] as JArray ?? new JArray()).Any(o=>(string)o["kind"]=="embargo" &&
                 (int)o["until"]>(int)x["week"] && ((string)o["nation"]==a && (string)o["target"]==b ||

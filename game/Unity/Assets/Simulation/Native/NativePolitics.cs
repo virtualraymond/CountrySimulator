@@ -49,7 +49,7 @@ namespace Ledger.Simulation
                 var values=marker is JObject?w.Column(marker):null;
                 for(int n=0;n<count;n++)
                 {
-                    int value=values==null?-1:Convert.ToInt32(values.GetValue(n));
+                    int value=values==null?-1:NativeWorld.IntegerAt(values, n);
                     laws[21*n+lg]=(byte)(value<0?defaults[lg]:value);
                 }
             }

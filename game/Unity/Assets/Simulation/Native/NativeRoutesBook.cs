@@ -22,17 +22,17 @@ namespace Ledger.Simulation
                 }
                 if (!(field is JObject column)) return null;
                 var values = w.Column(column);
-                if (values is int[] ids) return (int[])ids.Clone();
+                if (values.GetType() == typeof(int[]) && values is int[] ids) return (int[])ids.Clone();
                 var copy = new int[values.Length];
                 // Widen packed direction and mode columns without boxing each leg.
-                if (values is sbyte[] signs)
+                if (values.GetType() == typeof(sbyte[]) && values is sbyte[] signs)
                     for (int i = 0; i < signs.Length; i++) copy[i] = signs[i];
                 else if (values is byte[] modes)
                     for (int i = 0; i < modes.Length; i++) copy[i] = modes[i];
-                else if (values is short[] legs)
+                else if (values.GetType() == typeof(short[]) && values is short[] legs)
                     for (int i = 0; i < legs.Length; i++) copy[i] = legs[i];
                 else
-                    for (int i = 0; i < values.Length; i++) copy[i] = Convert.ToInt32(values.GetValue(i));
+                    for (int i = 0; i < values.Length; i++) copy[i] = NativeWorld.IntegerAt(values, i);
                 return copy;
             }
             var sea = route["sea"] as JObject;

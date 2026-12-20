@@ -265,14 +265,20 @@ namespace Ledger.Simulation
             NativeAllocation.Settle(w, reasons, scratch);
             l["months"] = months + 1;
             var labour = w.Column<double>(state["households"]["labour"]);
-            var nation = w.Column(state["states"]["nation"]);
+            var nation = w.Column<int>(state["states"]["nation"]);
             var unemployment = w.Column<double>(l["unemp"]);
+            var jobs = new double[unemployment.Length];
+            var workers = new double[unemployment.Length];
+            for (int s = 0; s < nation.Length; s++)
+            {
+                int owner = nation[s];
+                if ((uint)owner >= (uint)unemployment.Length) continue;
+                jobs[owner] += jobless[s];
+                workers[owner] += labour[s];
+            }
             for (int n = 0; n < unemployment.Length; n++)
             {
-                double jobs = 0, workers = 0;
-                for (int s = 0; s < nation.Length; s++)
-                    if (Convert.ToInt32(nation.GetValue(s)) == n) { jobs += jobless[s]; workers += labour[s]; }
-                double rate = workers > 0 ? jobs / workers : 0;
+                double rate = workers[n] > 0 ? jobs[n] / workers[n] : 0;
                 if (rate >= .10 && unemployment[n] < .10) alerts.Add(new JObject
                     { ["week"] = state["week"], ["kind"] = "unemployment", ["nation"] = w.Data["nations"]["rows"][n]["id"], ["amount"] = rate });
                 unemployment[n] = rate;

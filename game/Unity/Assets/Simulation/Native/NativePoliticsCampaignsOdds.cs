@@ -8,7 +8,7 @@ namespace Ledger.Simulation
     internal static class CampaignFields
     {
         internal static double Read(NativeWorld w, JToken col, int i, double fallback=0) =>
-            col is JObject ? Convert.ToDouble(w.Column(col).GetValue(i)) : fallback;
+            col is JObject ? NativeWorld.NumberAt(w.Column(col), i) : fallback;
         internal static void Put(NativeWorld w,JToken col,int i,double value)
         {
             var a=w.Column(col);

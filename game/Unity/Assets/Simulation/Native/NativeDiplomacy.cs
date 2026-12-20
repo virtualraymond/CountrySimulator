@@ -27,7 +27,7 @@ namespace Ledger.Simulation
         static GameTables Tables(NativeWorld w) => NativeData.Tables(w.Data);
 
         double Read(JToken marker,int i,double fallback=0) => marker is JObject ?
-            Convert.ToDouble(w.Column(marker).GetValue(i)) : marker is JArray a ? (double)a[i] : fallback;
+            NativeWorld.NumberAt(w.Column(marker), i) : marker is JArray a ? (double)a[i] : fallback;
         double D(string key,int i) => Read(d[key],i);
         void Set(string key,int i,double value)
         {

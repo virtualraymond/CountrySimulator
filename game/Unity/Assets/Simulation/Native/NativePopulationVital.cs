@@ -65,7 +65,7 @@ namespace Ledger.Simulation
                 if (col==null || index<0) return fallback;
                 if (col is JArray list) return index<list.Count ? (double?)list[index]??fallback : fallback;
                 var a=w.Column(col);
-                return index<a.Length ? Convert.ToDouble(a.GetValue(index)) : fallback;
+                return index<a.Length ? NativeWorld.NumberAt(a, index) : fallback;
             }
             for (int s=0;s<S;s++)
             {

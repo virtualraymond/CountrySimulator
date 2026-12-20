@@ -6,7 +6,7 @@ namespace Ledger.Simulation
     public static partial class NativeAi
     {
         static double Value(NativeWorld w,JToken field,int i) => field==null || field.Type==JTokenType.Null ? 0 :
-            Convert.ToDouble(w.Column(field).GetValue(i));
+            NativeWorld.NumberAt(w.Column(field), i);
 
         static void Records(NativeWorld w)
         {

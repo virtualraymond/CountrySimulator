@@ -172,7 +172,7 @@ namespace Ledger.Simulation
             if (t is JArray list) return i < list.Count ? (int?)list[i] : null;
             if (!(t is JObject)) return null;
             var a = w.Column(t);
-            return i < a.Length ? Convert.ToInt32(a.GetValue(i)) : (int?)null;
+            return i < a.Length ? NativeWorld.IntegerAt(a, i) : (int?)null;
         }
 
         public static void PostFreightBuys(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, int s, int k)
@@ -252,7 +252,7 @@ namespace Ledger.Simulation
                 NativeWorld.Put(r, "waiting", (double)r["waiting"] + units);
                 Values(w, w.State["stocks"]["qty"])[state * Width(w) + (int)r["good"]] += units;
             }
-            int from = Convert.ToInt32(w.Column(w.State["states"]["nation"]).GetValue(state));
+            int from = w.Column<int>(w.State["states"]["nation"])[state];
             var par = Values(w, w.State["nations"]["par"]);
             var spent = scratch["tradeSpent"] ??= w.AddColumn(new double[(int)w.State["dims"]["nNations"]]);
             Values(w, spent)[id] += cost * (from == id || par == null ? 1 : par[from] / par[id]);

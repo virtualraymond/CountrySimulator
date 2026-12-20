@@ -167,6 +167,26 @@ namespace Ledger.Simulation
             // River access is the only state-dependent gate. Margins remain local.
             var allowed=new string[nt*2][];
             var output=new List<Bid>();
+            var audit=scratch?.Annotation<NativeInvestmentAudit>();
+            var fillLast=Col(w,inv["fillLast"]);
+            var buyLast=Col(w,inv["buyLast"]);
+            var makeLast=Col(w,inv["makeLast"]);
+            var gates=new (string Id,bool Test,bool Restricted,string Denied)[nt];
+            for(int j=0;j<nt;j++)
+            {
+                var row=t["buildings"][j];
+                string id=(string)row["id"],denied=null;
+                bool test=row["output"]?.Type==JTokenType.String;
+                if(Yes(row["public"]) || id=="construction") denied="government_only";
+                else if(test)
+                {
+                    if((int?)row["fromYear"]>((int?)x["startYear"]??1836)+(int)x["week"]/52) denied="year";
+                }
+                else if(!(row["build"] is JObject)) denied="not_buildable";
+                else if(row["unlockTechs"] is JArray unlock)
+                    foreach(string tech in unlock) if(!Knows(w,n,tech)) { denied="locked:"+tech; break; }
+                gates[j]=(id,test,test && Yes(row["restricted"]),denied);
+            }
             foreach(int state in cells.States)
             {
                 int s=state;
@@ -178,22 +198,12 @@ namespace Ledger.Simulation
                 for(int index=0;index<nt;index++)
                 {
                     int j=index,i=cells.Offset[s]+j;
-                    var row=t["buildings"][j]; string type=(string)row["id"];
+                    var (type,test,restricted,denied)=gates[j];
                     if(reportType!=null && reportType!=type) continue;
                     if(only!=null && (string)only["type"]!=type) continue;
-                    var audit=scratch?.Annotation<NativeInvestmentAudit>();
-                    bool test=row["output"]?.Type==JTokenType.String;
-                    string denied=null;
-                    if(Yes(row["public"]) || type=="construction") denied="government_only";
-                    else if(test)
-                    {
-                        if((int?)row["fromYear"]>((int?)x["startYear"]??1836)+(int)x["week"]/52) denied="year";
-                        else if(Yes(row["restricted"]) && t["states"][s]["allowed"]?.Any(a=>(string)a==type)!=true) denied="restricted";
-                    }
-                    else if(!(row["build"] is JObject)) denied="not_buildable";
-                    else if(row["unlockTechs"] is JArray unlock)
-                        foreach(string tech in unlock) if(!Knows(w,n,tech)) { denied="locked:"+tech; break; }
+                    if(denied==null && restricted && t["states"][s]["allowed"]?.Any(a=>(string)a==type)!=true) denied="restricted";
                     if(denied!=null) { audit?.Inspect(s,type,null,null,denied); continue; }
+                    var row=t["buildings"][j];
                     // live holds the first eligible building in the same order as LevelRecipe.
                     var current=live[i]==0 ? null : (JObject)buildings[live[i]-1];
                     var r=RecipeForLevel(w,recipes,s,type,current,allowed,j);
@@ -207,19 +217,19 @@ namespace Ledger.Simulation
                     double cost=ProjectCost(w,type,s,1,cpCost);
                     if(!(cost>0)) { audit?.Inspect(s,type,r,null,"no_build_cost"); continue; }
                     double duration=BuildYears(w,s,row,points);
-                    double signal=Materials(t,row).Any(mt=>Col(w,inv["fillLast"])[s*ng+mt.g]<.99)?1:0;
+                    double signal=Materials(t,row).Any(mt=>fillLast[s*ng+mt.g]<.99)?1:0;
                     if(type=="railway" && x["legs"] is JObject &&
                         RailCandidates(w,t,recipes,s,row,r,conf,need,cost,signal,duration,output,privateRank?fc:null,report)) continue;
                     // Regular projects also depend on the inputs of the local
                     // construction sector. Rail lines use their own bill above.
-                    pointShortage??=points.Any(mt=>Col(w,inv["fillLast"])[s*ng+mt.g]<.99);
+                    pointShortage??=points.Any(mt=>fillLast[s*ng+mt.g]<.99);
                     if(pointShortage.Value) signal=1;
                     bool fresh=all[i]<=0 && !(demand.Live(s,j)>0);
                     bool ringed=natCap[j]>0 && !fresh;
                     var forecast=test?null:fc;
                     int Key(Recipe.Flow a)=>a.Index+(a.IsService?ng:0);
                     int main=Key(o);
-                    double buys=Col(w,inv["buyLast"])?[s*ni+main]??0,makes=Col(w,inv["makeLast"])?[s*ni+main]??0;
+                    double buys=buyLast?[s*ni+main]??0,makes=makeLast?[s*ni+main]??0;
                     double q1=Output(w,s,r,o);
                     double Return(double exp)=>exp/(cost*(1+need*duration));
                     var staff=demand.Staff(s,r);

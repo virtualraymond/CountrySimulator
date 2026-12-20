@@ -11,7 +11,7 @@ namespace Ledger.Simulation
         {
             var a = (t as JObject)?[field];
             if (a == null || a.Type == JTokenType.Null) return 0;
-            return a is JArray ? (double)a[i] : Convert.ToDouble(w.Column(a).GetValue(i));
+            return a is JArray ? (double)a[i] : NativeWorld.NumberAt(w.Column(a), i);
         }
 
         static string Pack(List<double> data)

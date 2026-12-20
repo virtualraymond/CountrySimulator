@@ -89,7 +89,7 @@ namespace Ledger.Simulation
                     {
                         var law = tables.Find("laws", ban);
                         int group = Array.IndexOf(Groups, (string)law?["group"]);
-                        if (group >= 0 && Convert.ToInt32(w.Column(politics["law"]).GetValue(n * Groups.Length + group)) == (int)law["order"] - 1)
+                        if (group >= 0 && NativeWorld.IntegerAt(w.Column(politics["law"]), n * Groups.Length + group) == (int)law["order"] - 1)
                             return ("law",pair.Key,law);
                     }
                 }

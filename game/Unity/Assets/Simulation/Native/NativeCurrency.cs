@@ -12,7 +12,9 @@ namespace Ledger.Simulation
     {
         // Table rows are immutable across campaign forks. The kernels consume GameTables.
         static readonly ConditionalWeakTable<JObject,GameTables> Cache = new ConditionalWeakTable<JObject,GameTables>();
-        static GameTables Tables(NativeWorld w) => Cache.GetValue(w.Data, data =>
+        // Loaded campaigns already own the canonical tables. Only standalone
+        // inputs without a campaign need to construct them from the wire data.
+        static GameTables Tables(NativeWorld w) => w.Data.Annotation<GameTables>() ?? Cache.GetValue(w.Data, data =>
         {
             var rows = new JObject();
             foreach (var key in new[]{"goods","overseas_regions","nations","states","techs"})
@@ -25,7 +27,7 @@ namespace Ledger.Simulation
         static int Count(NativeWorld w) => (int)w.State["dims"]["nNations"];
         static string Id(NativeWorld w,int n) => (string)w.Data["nations"]["rows"][n]["id"];
         static double Get(NativeWorld w,JToken field,int i,double fallback=0) =>
-            field == null || field.Type==JTokenType.Null ? fallback : Convert.ToDouble(w.Column(field).GetValue(i));
+            field == null || field.Type==JTokenType.Null ? fallback : NativeWorld.NumberAt(w.Column(field), i);
         static void Set(NativeWorld w,JToken field,int i,double x)
         {
             var a = w.Column(field);

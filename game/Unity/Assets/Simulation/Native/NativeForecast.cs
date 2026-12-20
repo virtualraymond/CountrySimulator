@@ -91,7 +91,7 @@ namespace Ledger.Simulation
             }
 
             var nat=s["nations"];
-            double Val(JToken col,int i) => col==null ? 0 : Convert.ToDouble(w.Column(col).GetValue(i));
+            double Val(JToken col,int i) => col==null ? 0 : NativeWorld.NumberAt(w.Column(col), i);
             if (nat?["debt"]!=null && nat["outputYear"]!=null)
             {
                 double debt=Val(nat["debt"],n), year=Val(nat["outputYear"],n), ratio=year>0 ? debt/year : 0;

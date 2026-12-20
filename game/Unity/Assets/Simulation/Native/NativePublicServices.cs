@@ -11,7 +11,7 @@ namespace Ledger.Simulation
         {
             if (marker == null || marker.Type == JTokenType.Null) return 0;
             if (marker is JArray list) return (double)list[i];
-            return Convert.ToDouble(w.Column(marker).GetValue(i));
+            return NativeWorld.NumberAt(w.Column(marker), i);
         }
 
         static double TreasuryLevels(JToken b)

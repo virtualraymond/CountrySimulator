@@ -37,7 +37,7 @@ namespace Ledger.Simulation
                 var leaders = w.Column(union);
                 for (int n = 0; n < nn; n++)
                 {
-                    int leader = Convert.ToInt32(leaders.GetValue(n));
+                    int leader = NativeWorld.IntegerAt(leaders, n);
                     if (leader < 0) continue;
                     principles[n] = (JObject)blocs.FirstOrDefault(b => (int)b["leader"] == leader)?["principles"];
                     advanced[n] = (int?)principles[n]?["advanced_research"] ?? 0;
@@ -49,7 +49,7 @@ namespace Ledger.Simulation
         double Value(string section, string key, int i, double other = 0)
         {
             if (!(state[section] is JObject obj)) return other;
-            if (obj[key] is JObject marker) return Convert.ToDouble(w.Column(marker).GetValue(i));
+            if (obj[key] is JObject marker) return NativeWorld.NumberAt(w.Column(marker), i);
             return obj[key] is JArray list && i<list.Count ? (double?)list[i] ?? other : other;
         }
         static string Encode(Array values)

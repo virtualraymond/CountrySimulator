@@ -109,7 +109,7 @@ namespace Ledger.Simulation
             }
             if (cost > 0 && w.State["fiscal"] is JObject fiscal)
             {
-                int n = Convert.ToInt32(w.Column(w.State["states"]["nation"]).GetValue(s));
+                int n = w.Column<int>(w.State["states"]["nation"])[s];
                 double duty = w.Column<double>(fiscal["duty"])[n * ng + good];
                 if (duty > 0) w.Column<double>(w.State["flows"]["dutyBase"])[s] += duty * cost;
             }

@@ -16,7 +16,7 @@ namespace Ledger.Simulation
         }
         static double At(NativeWorld w,JToken col,int i,double fallback=0) =>
             col==null || col.Type==JTokenType.Null ? fallback :
-            col is JArray ? (double?)col[i] ?? fallback : Convert.ToDouble(w.Column(col).GetValue(i));
+            col is JArray ? (double?)col[i] ?? fallback : NativeWorld.NumberAt(w.Column(col), i);
         static int Host(NativeWorld w,int s) => (int)At(w,w.State["states"]["nation"],s);
         static int Level(NativeWorld w,int n,string group) {
             var d=w.State["diplo"];

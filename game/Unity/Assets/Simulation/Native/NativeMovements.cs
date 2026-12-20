@@ -19,7 +19,7 @@ namespace Ledger.Simulation
             if(t is JArray list) return i>=0 && i<list.Count ? (double?)list[i]??fallback : fallback;
             if(!(t is JObject)) return fallback;
             var a=w.Column(t);
-            return i>=0 && i<a.Length ? Convert.ToDouble(a.GetValue(i)) : fallback;
+            return i>=0 && i<a.Length ? NativeWorld.NumberAt(a, i) : fallback;
         }
         static int Law(NativeWorld w,int n,int lg)=>(int)At(w,w.State["politics"]["law"],21*n+lg);
         static string Governance(NativeWorld w,int n)=>(string)w.Data["nations"]["rows"][n]["governance"]??"monarchy";

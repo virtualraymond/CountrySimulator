@@ -89,7 +89,7 @@ namespace Ledger.Simulation
             double share=total>0?members.Sum(n=>GdpGold(w,n))/total:0;
             var others=members.Where(n=>n!=l);
             var rel=w.Column(w.State["diplo"]["rel"]);
-            double worst=others.Select(n=>Convert.ToDouble(rel.GetValue(n*count+l))).Append(0).Min();
+            double worst=others.Select(n=>NativeWorld.NumberAt(rel, n*count+l)).Append(0).Min();
             var dep=Dependency(w);
             double dependence=others.Select(n=>dep[n*count+l]).DefaultIfEmpty(3.5).Min();
             if(parts!=null)
@@ -134,7 +134,7 @@ namespace Ledger.Simulation
                 var values=w.Column<double>(y);
                 for(int g=0;g<goods;g++) trade+=values[(l*count+t)*goods+g]+values[(t*count+l)*goods+g];
             }
-            double rel=Convert.ToDouble(w.Column(w.State["diplo"]["rel"]).GetValue(l*count+t));
+            double rel=NativeWorld.NumberAt(w.Column(w.State["diplo"]["rel"]), l*count+t);
             double dep=Dependency(w)[t*count+l];
             double leverage=Math.Max(0,Math.Min(200,.5*Advantage(w,l,t))),commerce=Math.Min(50,50000*(trade/52)/min);
             double relations=rel>=80?100:rel>=50?50:0,dependence=dep>1?Math.Min(50,25*(dep-1)):Math.Max(-50,50*(dep-1));

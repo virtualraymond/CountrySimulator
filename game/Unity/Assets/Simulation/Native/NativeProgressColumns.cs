@@ -8,7 +8,7 @@ namespace Ledger.Simulation
     public sealed partial class NativeProgress
     {
         Array Values(JToken token) => token is JObject ? w.Column(token) : null;
-        double At(JToken token, int i, double fallback=0) => Values(token) is Array a ? Convert.ToDouble(a.GetValue(i)) : fallback;
+        double At(JToken token, int i, double fallback=0) => Values(token) is Array a ? NativeWorld.NumberAt(a, i) : fallback;
         static void Append(List<double> buffer, Array values)
         {
             if (values is double[] row) buffer.AddRange(row);
@@ -67,7 +67,7 @@ namespace Ledger.Simulation
             for (int s=0; s<S; s++)
             {
                 double sum=0;
-                if (famine != null && Convert.ToDouble(famine.GetValue(s)) > 0)
+                if (famine != null && NativeWorld.NumberAt(famine, s) > 0)
                     for (int j=0; j<P; j++) sum += Math.Max(0,heads[s*P+j]);
                 data.Add(sum);
             }

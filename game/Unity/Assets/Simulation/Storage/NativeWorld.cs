@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -43,8 +42,42 @@ namespace Ledger.Simulation
         public NativeWorld(SaveEnvelope save, JObject data = null)
             : this(save.Snapshot(), data ?? new JObject(), null) { }
 
-        static List<JObject> Markers(JObject tree) =>
-            tree.Descendants().OfType<JObject>().Where(o => o["$ta"] != null).ToList();
+        // Follow sibling links without allocating a descendant iterator for
+        // each property. Capture replaces markers, so collect before writing.
+        static List<JObject> Markers(JObject tree)
+        {
+            var result = new List<JObject>();
+            void Visit(JContainer parent)
+            {
+                for (var node = parent.First; node != null; node = node.Next)
+                {
+                    if (node is JObject row && row["$ta"] != null) result.Add(row);
+                    if (node is JContainer child) Visit(child);
+                }
+            }
+            Visit(tree);
+            return result;
+        }
+
+        // Mixed columns occur in shared code such as policy and population.
+        // Use exact element types because signed and unsigned arrays can
+        // satisfy the same CLR array type test. Keep conversion rounding.
+        internal static double NumberAt(Array column, int index)
+        {
+            var type = column.GetType();
+            if (type == typeof(double[])) return ((double[])column)[index];
+            if (type == typeof(int[])) return ((int[])column)[index];
+            if (type == typeof(byte[])) return ((byte[])column)[index];
+            if (type == typeof(sbyte[])) return ((sbyte[])column)[index];
+            if (type == typeof(float[])) return ((float[])column)[index];
+            if (type == typeof(short[])) return ((short[])column)[index];
+            if (type == typeof(ushort[])) return ((ushort[])column)[index];
+            if (type == typeof(uint[])) return ((uint[])column)[index];
+            return Convert.ToDouble(column.GetValue(index));
+        }
+
+        internal static int IntegerAt(Array column, int index) =>
+            Convert.ToInt32(NumberAt(column, index));
 
         NativeWorld(JObject snapshot, JObject data, NativeWorld source)
         {
@@ -71,8 +104,8 @@ namespace Ledger.Simulation
 
         public Array Column(JToken marker)
         {
-            if (!(marker is JObject obj) || !(obj[Key]?.Type == JTokenType.Integer) ||
-                !columns.TryGetValue((long)obj[Key], out var buffer))
+            if (!(marker is JObject obj) || !(obj[Key] is JValue id) || id.Type != JTokenType.Integer ||
+                !columns.TryGetValue((long)id, out var buffer))
                 throw new InvalidDataException("Unknown native column at " + marker?.Path);
             return buffer;
         }

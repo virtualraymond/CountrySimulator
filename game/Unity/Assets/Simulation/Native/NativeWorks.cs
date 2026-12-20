@@ -13,7 +13,7 @@ namespace Ledger.Simulation
             if (a is JArray list) return i < list.Count ? (double?)list[i] ?? fallback : fallback;
             if (a is not JObject obj) return fallback;
             if (obj["$ta"] == null) return (double?)obj[i.ToString()] ?? fallback;
-            return Convert.ToDouble(w.Column(a).GetValue(i));
+            return NativeWorld.NumberAt(w.Column(a), i);
         }
 
         static bool Flag(JToken x) => x != null && x.Type != JTokenType.Null && (bool)x;

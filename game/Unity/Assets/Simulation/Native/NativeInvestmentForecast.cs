@@ -184,6 +184,7 @@ namespace Ledger.Simulation
             readonly NativeWorld w;
             readonly Recipes recipes;
             readonly int ng;
+            readonly double[] basis,marketPrices;
 
             public ForecastBook(NativeWorld world, int n, Recipes r, JArray pending=null)
             {
@@ -201,6 +202,8 @@ namespace Ledger.Simulation
                 Buy=new double[count]; Sell=new double[count]; Qb=new double[count]; Qs=new double[count];
                 Imp=new double[count]; Use=new double[ng]; Industry=new double[ng];
                 var shipped=new double[ng]; var m=x["markets"]; var f=x["flows"]; var sv=x["services"] as JObject;
+                basis=Col(w,m["base"]);
+                marketPrices=Col(w,m["pe"]);
                 var use=Col(w,m["recurring"])??Col(w,m["localWanted"]); var industry=Col(w,m["buildingUse"]);
                 var buy=Col(w,m["localWanted"])??Col(w,m["buyLocal"])??Col(w,m["demand"]);
                 var made=Col(w,f["made"]); var from=Col(w,f["shippedOut"]); var to=Col(w,f["shippedIn"]);
@@ -290,16 +293,17 @@ namespace Ledger.Simulation
                 if(own)
                 {
                     foreach(var x in r.Outputs) if(Key(x)==key) os+=Output(w,s,r,x)*run;
-                    foreach(var x in r.Inputs.Concat(r.Running)) if(Key(x)==key) ob+=x.PerCapacity*run;
+                    foreach(var x in r.Inputs) if(Key(x)==key) ob+=x.PerCapacity*run;
+                    foreach(var x in r.Running) if(Key(x)==key) ob+=x.PerCapacity*run;
                     ob+=extra;
                 }
                 double result=price*Factor(key,ob,os);
                 if(key>=ng) return result;
-                double b=BaseOf(w,s,key);
+                double b=basis?[s*ng+key]??BaseOf(w,s,key);
                 return Math.Min(1.75*b,Math.Max(.25*b,result));
             }
             public double GoodQuote(Recipe r,int s,int g,bool withOwn,double scale,double extra,double share=1) =>
-                Quote(r,s,g,withOwn,share*scale,extra,Col(w,w.State["markets"]["pe"])[s*ng+g]);
+                Quote(r,s,g,withOwn,share*scale,extra,marketPrices[s*ng+g]);
         }
     }
 }

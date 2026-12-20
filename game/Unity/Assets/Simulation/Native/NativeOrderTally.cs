@@ -27,7 +27,7 @@ namespace Ledger.Simulation
         {
             var tables=NativeData.Tables(w.Data);
             int nation=tables["nations"].IndexOf(w.Nation??"");
-            if (nation<0 || Convert.ToInt32(w.Column(w.State["states"]["nation"]).GetValue(book.State))!=nation) return;
+            if (nation<0 || w.Column<int>(w.State["states"]["nation"])[book.State]!=nation) return;
             int now=(int)w.State["week"], g=book.IsService ? ~book.Item : book.Item;
             var week=Books.GetValue(w,_=>new Week());
             if (now!=week.Number || nation!=week.Nation)
@@ -76,7 +76,7 @@ namespace Ledger.Simulation
             JObject Place(int x)
             {
                 if (x<0) return new JObject { ["region"]=Id("overseas_regions",~x,(~x).ToString()),["nation"]=null,["own"]=false };
-                int owner=x<owners.Length?Convert.ToInt32(owners.GetValue(x)):-1;
+                int owner=x<owners.Length?NativeWorld.IntegerAt(owners, x):-1;
                 return new JObject { ["state"]=Id("states",x,x.ToString()),["nation"]=Id("nations",owner),["own"]=owner==n };
             }
             var pops=new JObject(); var sites=new JObject(); var exports=new JObject(); var imports=new JObject();

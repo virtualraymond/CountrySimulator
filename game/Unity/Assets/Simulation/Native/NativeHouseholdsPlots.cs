@@ -72,7 +72,7 @@ namespace Ledger.Simulation
         {
             var step = w.State["nations"]["landReform"];
             if (w.State["politics"] is JObject && step != null && w.Column(step).Length > n)
-                return Convert.ToInt32(w.Column(step).GetValue(n));
+                return NativeWorld.IntegerAt(w.Column(step), n);
             var laws = NativeData.Tables(w.Data)["nations"][n]["laws"];
             string id = ((string)(laws?["land_reform"] ?? laws?["land_tenure"]))?.Split('.').Last();
             return id switch {

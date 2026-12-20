@@ -41,7 +41,7 @@ namespace Ledger.Simulation
             for(int b=0;b<buildings.Count;b++)
             {
                 var bd=buildings[b];int state=(int)bd["state"];string type=(string)bd["type"];
-                if(Convert.ToInt32(owner.GetValue(state))!=n||!gated.Contains(type)||busy.Contains(b)||
+                if(NativeWorld.IntegerAt(owner, state)!=n||!gated.Contains(type)||busy.Contains(b)||
                     (bool?)bd["closed"]==true||(bool?)bd["plot"]==true)continue;
                 var p=NativeMethodGates.Parts(t,(string)bd["method"]);if(p==null)continue;
                 bool forced=false;

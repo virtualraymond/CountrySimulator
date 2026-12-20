@@ -8,7 +8,7 @@ namespace Ledger.Simulation
         static double Value(NativeWorld w,JToken root,string field,int i,double fallback=0)
         {
             if(!(root is JObject) || !(root[field] is JObject col)) return fallback;
-            return Convert.ToDouble(w.Column(col).GetValue(i));
+            return NativeWorld.NumberAt(w.Column(col), i);
         }
         static double ReliefCap(NativeWorld w,int n) => Value(w,w.State["nations"],"publicSpending",n) switch
         {

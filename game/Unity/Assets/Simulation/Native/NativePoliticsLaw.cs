@@ -78,7 +78,7 @@ namespace Ledger.Simulation
                         var pin=scratch["politicsPin"] as JObject??Gather(w);
                         double heads=0,city=0,lit=0;int np=(int)pin["nP"];
                         var owner=w.Column(w.State["states"]["nation"]);
-                        for(int s=0;s<owner.Length;s++)if(Convert.ToInt32(owner.GetValue(s))==n)
+                        for(int s=0;s<owner.Length;s++)if(NativeWorld.IntegerAt(owner, s)==n)
                             for(int j=s*np;j<(s+1)*np;j++)
                             {
                                 double h=(double)pin["heads"][j];heads+=h;city+=(double)pin["city"][s]*h;lit+=(double)pin["lit"][j]*h;

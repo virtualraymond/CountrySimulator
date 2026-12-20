@@ -35,7 +35,7 @@ namespace Ledger.Simulation
             {
                 if(obj?[key] is JArray list) return index<list.Count?(double?)list[index]??fallback:fallback;
                 if(!(obj?[key] is JObject col)) return fallback;
-                return Convert.ToDouble(w.Column(col).GetValue(index));
+                return NativeWorld.NumberAt(w.Column(col), index);
             }
             double[] D(JToken obj,string key,int size=-1)
             {

@@ -35,7 +35,7 @@ namespace Ledger.Simulation
                 if(!(leg["modes"] is JArray modes) || !modes.Any(v=>(string)v=="road" || (string)v=="rail")) continue;
                 int s=t["states"].IndexOf((string)leg["from"]),u=t["states"].IndexOf((string)leg["to"]);
                 if(s<0 || u<0) continue;
-                int a=Convert.ToInt32(owner.GetValue(s)),b=Convert.ToInt32(owner.GetValue(u));
+                int a=NativeWorld.IntegerAt(owner, s),b=NativeWorld.IntegerAt(owner, u);
                 if(a>=0 && b>=0 && a!=b) borders[a*n+b]=borders[b*n+a]=1;
             }
             return borders;

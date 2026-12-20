@@ -17,7 +17,7 @@ namespace Ledger.Simulation
             if (a is JArray list) return i<list.Count ? (double?)list[i]??fallback : fallback;
             if (!(a is JObject)) return fallback;
             var col=w.Column(a);
-            return i<col.Length ? Convert.ToDouble(col.GetValue(i)) : fallback;
+            return i<col.Length ? NativeWorld.NumberAt(col, i) : fallback;
         }
         static int Nation(NativeWorld w,int s) => (int)At(w,w.State["states"]["nation"],s);
         static bool Flag(JToken t) => t!=null && t.Type!=JTokenType.Null && (bool)t;
