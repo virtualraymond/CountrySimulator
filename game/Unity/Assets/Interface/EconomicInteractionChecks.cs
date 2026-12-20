@@ -22,7 +22,7 @@ namespace Ledger.Player
             ScrollView Body()=>page.Query<ScrollView>().ToList()
                 .First(x=>x!=outline && !outline.Contains(x) && Displayed(x));
             Button Named(VisualElement root,string name)=>root.Query<Button>().ToList().FirstOrDefault(b=>
-                Displayed(b) && (b.text?.Trim()==name || b.Query<Label>().ToList().Any(l=>l.text?.Trim()==name)))
+                Displayed(b) && ((openPanel=="debt" && b.tooltip==name) || b.text?.Trim()==name || b.Query<Label>().ToList().Any(l=>l.text?.Trim()==name)))
                 ?? throw new InvalidDataException("Missing "+name+" on "+openPanel);
             // Shipping tabs retain previously visited bodies under display:none.
             // Ignore them, along with the shared HUD and transient tooltip layer.
