@@ -1,10 +1,14 @@
 // Imported from Runtime/views in the Windows player.
+import { answerDetail } from '../worker/detail.js';
+import { techUnlocks } from '../ui/kit/techunlocks.js';
 import { dateOf } from '../core/state.js';
 import { staticOf } from '../worker/snapshot.js';
 import { treeOf } from '../core/research/tree.js';
 import { researchable, innovationCapOf, QUEUE } from '../core/research/research.js';
 import { licencePrice, ROYALTY, ROYALTY_W } from '../core/research/licences.js';
 
+// Remember discoveries seen in this campaign only, without writing to the save.
+const visits = new WeakMap();
 export function research(sim, n) {
   const {world:w, tables:t} = sim;
   const r = w.research;
@@ -32,21 +36,29 @@ export function research(sim, n) {
     }
     submitted = true;
   }
+  const history = visits.get(w) ?? new Map();
+  visits.set(w,history);
+  const previous = history.get(n);
+  const seen = new Set();
+  const recent = previous?.recent.slice() ?? [];
   const techs = [];
   for (let i=0; i<tr.nT; i++) {
     if (!tr.real[i]) continue;
     const k = n*tr.nT+i;
-    const rivals = [], sellers = [];
-    for (let m=0; m<w.dims.nNations; m++) {
-      if (m === n || !known(m,i)) continue;
-      rivals.push(t.nations.rows[m].id);
-      if (!known(n,i) && (w.nations.patents?.[m] ?? 1) !== 0 && r.sells?.[m] !== 0)
-        sellers.push(t.nations.rows[m].id);
+    if (known(n,i)) {
+      seen.add(id(i));
+      if (previous && !previous.seen.has(id(i))) recent.unshift(id(i));
     }
-    techs.push({ id:id(i), rivals, ahead:studying===id(i) && year<t.techs.rows[i].decade, known:known(n,i), open:researchable(w,t,n,i),
+    const {known:holders,economy,licence} = answerDetail({sim,me:n},{what:'tech',id:id(i)});
+    const rivals = holders.filter(key=>key!==nation);
+    const sellers = licence?.sellers ?? [];
+    const items = techUnlocks(t,id(i)).items;
+    techs.push({ id:id(i), rivals, holders, items, economy:economy.filter(x=>x.sites>0), ahead:studying===id(i) && year<t.techs.rows[i].decade, known:known(n,i), open:researchable(w,t,n,i),
       needs:Array.from(tr.needs[i],id), missing:Array.from(tr.needs[i]).filter(j=>!known(n,j)).map(id), base:tr.baseCost[i], cost:r.cost[k], progress:r.prog[k],
       price:licencePrice(t,i)/(w.nations.par?.[n] || 1), pending:pending.has(id(i)), sellers });
   }
-  return { techs, queue, studying, colours, auto, methods, submitted, limit:QUEUE, rate:r.rate[n], cap:innovationCapOf(w,n),
+  recent.length = Math.min(6,recent.length);
+  history.set(n,{seen,recent});
+  return { techs, recent, queue, studying, colours, auto, methods, submitted, limit:QUEUE, rate:r.rate[n], cap:innovationCapOf(w,n),
     pool:r.pool[n], royalty:ROYALTY, years:ROYALTY_W/52, treasury:w.nations.treasury[n] };
 }
