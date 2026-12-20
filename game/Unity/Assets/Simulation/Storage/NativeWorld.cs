@@ -200,6 +200,9 @@ namespace Ledger.Simulation
             // JContainer can discard nearly equal doubles on replacement.
             if (row[key] is JValue old && old.Type==JTokenType.Float)
             {
+                // Unchanged values need no boxed replacement. Compare the bits
+                // so signed zero and small real changes are still written.
+                if(old.Value is double prior && BitConverter.DoubleToInt64Bits(prior)==BitConverter.DoubleToInt64Bits(value))return;
                 old.Value=value;
                 return;
             }

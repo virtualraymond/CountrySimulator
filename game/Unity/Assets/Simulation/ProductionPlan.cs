@@ -231,9 +231,9 @@ namespace Ledger.Simulation
 
         public static double PlannedRun(JObject building, bool fiscal)
         {
-            return PlannedRun((bool?)building["mothballed"] == true || (bool?)building["closed"] == true,
-                (bool?)building["plot"] == true, (double)building["capacity"],
-                fiscal ? (double?)building["runCap"] ?? 1 : 1, (double?)building["moth"] ?? 0);
+            return PlannedRun(Scalar.OptionalFlag(building["mothballed"]) == true || Scalar.OptionalFlag(building["closed"]) == true,
+                Scalar.OptionalFlag(building["plot"]) == true, Scalar.Real(building["capacity"]),
+                fiscal ? Scalar.OptionalReal(building["runCap"]) ?? 1 : 1, Scalar.OptionalReal(building["moth"]) ?? 0);
         }
 
         public static double PlannedRun(bool closed, bool plot, double capacity, double cap, double moth)
@@ -248,24 +248,25 @@ namespace Ledger.Simulation
         public void Plan(JObject state, JArray reasons)
         {
             var buildings = (JArray)state["buildings"];
+            bool fiscal=state["fiscal"] is JObject;
             for (int b = 0; b < Methods.Length; b++)
             {
                 var building = (JObject)buildings[b];
-                double run = PlannedRun(building, state["fiscal"] is JObject);
+                double run = PlannedRun(building, fiscal);
                 NativeWorld.Put(building, "run", run);
-                if ((bool?)building["plot"] == true || (bool?)building["mothballed"] == true || (bool?)building["closed"] == true)
+                if (Scalar.OptionalFlag(building["plot"]) == true || Scalar.OptionalFlag(building["mothballed"]) == true || Scalar.OptionalFlag(building["closed"]) == true)
                     continue;
-                double noted = (double?)building["runNoted"] ?? 1;
+                double noted = Scalar.OptionalReal(building["runNoted"]) ?? 1;
                 if (Math.Abs(run - noted) < .05) continue;
                 var main = Methods[b].MainGood;
                 string good = main == null ? null : (string)tables["goods"][main.Index]["id"];
-                double held = good == null ? 0 : (double?)building["held"][good] ?? 0;
-                double sold = (double?)building["sales"] ?? 0;
+                double held = good == null ? 0 : Scalar.OptionalReal(building["held"][good]) ?? 0;
+                double sold = Scalar.OptionalReal(building["sales"]) ?? 0;
                 double weeks = held > 0 ? (sold > 0 ? held / sold : 1e9) : 0;
                 new ReportEvent {
                     Kind="produce",Actor=(building["id"] as JValue)?.Value,Act=run<noted?"cut":"raise",Amount=run,
                     Target=good==null?null:"good",Item=good,A=weeks
-                }.Emit(reasons,(int)state["week"]);
+                }.Emit(reasons,Scalar.Integer(state["week"]));
                 NativeWorld.Put(building, "runNoted", run);
             }
         }

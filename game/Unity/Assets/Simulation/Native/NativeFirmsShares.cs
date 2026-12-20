@@ -32,6 +32,12 @@ namespace Ledger.Simulation
             ["missedMonths"]=0,["arrearsWeek"]=-1
         };
 
+        static void MirrorInteger(JObject share,string key,int value)
+        {
+            var field=share[key];
+            if(field?.Type!=JTokenType.Integer || Scalar.Long(field)!=value)share[key]=value;
+        }
+
         static readonly string[] MirrorFields={"book","cash","missedMonths","arrearsWeek"};
 
         // A single share mirrors the building. With several holders their records are authoritative.
@@ -44,9 +50,9 @@ namespace Ledger.Simulation
             if (shares.Count==1)
             {
                 var s=(JObject)shares[0];
-                s["type"]=Scalar.OptionalInteger(b["ownerType"])??3;
-                s["id"]=Scalar.OptionalInteger(b["ownerNation"])??Host(w,b);
-                s["lv"]=levels;
+                MirrorInteger(s,"type",Scalar.OptionalInteger(b["ownerType"])??3);
+                MirrorInteger(s,"id",Scalar.OptionalInteger(b["ownerNation"])??Host(w,b));
+                MirrorInteger(s,"lv",levels);
                 foreach (string key in MirrorFields)
                     NativeWorld.Put(s,key,D(b,key,key=="arrearsWeek"?-1:0));
                 var ids=b["loanIds"] as JArray;
