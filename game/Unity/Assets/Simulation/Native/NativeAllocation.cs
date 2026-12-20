@@ -18,6 +18,8 @@ namespace Ledger.Simulation
         readonly double[] heads,plots,ages,adults;
         readonly bool test;
         readonly byte[] wp;
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<JToken,byte[]> ProfessionFlags =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<JToken,byte[]>();
         readonly bool population;
 
         static double D(JToken x,double fallback=0) => Scalar.OptionalReal(x) ?? fallback;
@@ -36,7 +38,7 @@ namespace Ledger.Simulation
             lp=NativeLabour.Parameters(w); weights=NativeLabour.Weights(lp); h=(JObject)w.State["households"]; l=(JObject)w.State["labour"];
             buildings=(JArray)w.State["buildings"];
             S=Scalar.Integer(w.State["dims"]["nStates"]); P=Scalar.Integer(lp["nP"]); co=Scalar.Integer(lp["co"]); ha=Scalar.Integer(lp["ha"]);
-            test=Flag(lp["test"]); wp=lp["WP"].Select(x=>(byte)(Flag(x)?1:0)).ToArray();
+            test=Flag(lp["test"]); wp=ProfessionFlags.GetValue(lp["WP"],row=>row.Select(x=>(byte)(Flag(x)?1:0)).ToArray());
             heads=Stock(h["heads"]); plots=Stock(h["onPlot"]);
             population=Flag(w.State["pop"]?["on"]);
             var n=population?Stock(w.State["pop"]["n"]):null;
@@ -123,12 +125,45 @@ namespace Ledger.Simulation
         public static void Match(NativeWorld w,JArray reasons,JObject scratch) => new NativeAllocation(w,reasons,scratch).Match();
         public static void Plots(NativeWorld w,JArray reasons,JObject scratch) => new NativeAllocation(w,reasons,scratch).Plots();
         public static void Groups(NativeWorld w,JArray reasons,JObject scratch) => new NativeAllocation(w,reasons,scratch).Groups();
+        internal sealed class SeparationBuffers
+        {
+            internal readonly System.Collections.Generic.List<(int Index,int Start,int Count,bool Cut,double Reserve,double Closed)> Changes =
+                new System.Collections.Generic.List<(int,int,int,bool,double,double)>();
+            internal Separation.Line[] Rows;
+            internal double[] Owned,Room,Available,Crews,Jobless,OpeningPlots,Workers,Capacity,Demand,Free,Shortfall;
+            internal LabourPlots.State[] States;
+            internal int[] Notes;
+            internal System.Collections.Generic.List<(int building,int slot,int p)>[] ByState;
+        }
+
+        SeparationBuffers Buffers()
+        {
+            var buffers=w.ClearingBuffers;
+            return buffers==null ? new SeparationBuffers() : (buffers.Separation??=new SeparationBuffers());
+        }
+
+        static T[] Storage<T>(ref T[] array,int length,bool clear=true)
+        {
+            if(array?.Length!=length)array=new T[length];
+            else if(clear)Array.Clear(array,0,length);
+            return array;
+        }
+
         void Separate()
         {
-            var changes=new System.Collections.Generic.List<(int Index,int Start,int Count,bool Cut,double Reserve,double Closed)>();
-            var rows=new Separation.Line[buildings.Count];
+            var work=Buffers();
+            var changes=work.Changes;
+            changes.Clear();
+            if(work.Rows==null || work.Rows.Length<buildings.Count)work.Rows=new Separation.Line[buildings.Count];
+            var rows=work.Rows;
             int next=0;
-            var owned=new double[S];var wages=Stock(l["plotWage"]);var rural=w.Column<byte>(h["rural"]);
+            if(work.Owned?.Length!=S)
+            {
+                work.Owned=new double[S];
+                work.Room=new double[S];
+            }
+            else Array.Clear(work.Owned,0,S);
+            var owned=work.Owned;var wages=Stock(l["plotWage"]);var rural=w.Column<byte>(h["rural"]);
             for(int i=0;i<buildings.Count;i++)
             {
                 var b=(JObject)buildings[i];
@@ -157,7 +192,10 @@ namespace Ledger.Simulation
                 }
                 if(next>start)changes.Add((i,start,next-start,cut!=null,reserve?NativeLabour.Reserve(w,i):0,0));
             }
-            var room=new double[S];var available=new double[S*P];
+            work.Rows=rows;
+            var room=work.Room;
+            if(work.Available?.Length!=S*P)work.Available=new double[S*P];
+            var available=work.Available;
             var land=Stock(l["plotP0"]);var crew=Stock(l["crewPeas"]);
             for(int s=0;s<S;s++)
             {
@@ -219,7 +257,8 @@ namespace Ledger.Simulation
                 NativeProfessions.UpdateQualifications(w,0);
                 transfers=null;
             }
-            var crews=new double[S];
+            var temp=Buffers();
+            var crews=Storage(ref temp.Crews,S);
             if(test&&ha>=0&&w.State["sites"] is JArray sites)
                 foreach(var site in sites)
                 {
@@ -347,8 +386,10 @@ namespace Ledger.Simulation
         {
             var rural=w.Column<byte>(h["rural"]);var full=w.Column<byte>(l["plotFull"]);var jobs=emp["J"];
             var land=Stock(l["plotP0"]);var previous=Stock(l["coOwnS"]);var crew=Stock(l["crewPeas"]);
-            var states=new LabourPlots.State[S];
-            var jobless=new double[S*P];
+            var temp=Buffers();
+            var states=Storage(ref temp.States,S);
+            var jobless=Storage(ref temp.Jobless,S*P,false);
+            // Published into lab scratch for the following budget pass.
             var owners=new double[S];
             for(int s=0;s<S;s++)
             {
@@ -364,7 +405,7 @@ namespace Ledger.Simulation
                 }
                 for(int i=s*P;i<(s+1)*P;i++)
                 {
-                    double job=plan?.Jobs?[i]??D(jobs[i]);if(job>0)jobless[i]=job;
+                    double job=plan?.Jobs?[i]??D(jobs[i]);jobless[i]=job>0?job:0;
                 }
             }
             for(int i=0;i<buildings.Count;i++)
@@ -395,8 +436,10 @@ namespace Ledger.Simulation
                 }
             }
             // The solver needs opening plots even while callbacks move families.
+            var opening=Storage(ref temp.OpeningPlots,plots.Length,false);
+            Array.Copy(plots,opening,plots.Length);
             LabourPlots.Apply(P,co,ha,adults!=null?1:ages!=null?2:0,test,weights.HouseholdSize,
-                co<0?0:weights.Weight[co],co<0?0:weights.Participation[co],wp,states,(double[])plots.Clone(),jobless,owners,Apply);
+                co<0?0:weights.Weight[co],co<0?0:weights.Participation[co],wp,states,opening,jobless,owners,Apply);
         }
 
         void Groups()
@@ -417,7 +460,8 @@ namespace Ledger.Simulation
             var labour=Reset(Stock(h["labour"]));
             var jobless=Reset(Stock(h["jobless"]));
             var plotSum=Reset(Stock(h["onPlotS"]));
-            var workers=new double[S*P];
+            var temp=Buffers();
+            var workers=Storage(ref temp.Workers,S*P,false);
             var from=Stock(l["from"]);
             double size=weights.HouseholdSize;
             var pw=weights.Weight;
@@ -450,8 +494,8 @@ namespace Ledger.Simulation
                 }
             }
             var owners=Reset(Ensure("coOwnS",S));
-            var capacity=new double[S];
-            var notes=new int[buildings.Count];
+            var capacity=Storage(ref temp.Capacity,S);
+            var notes=Storage(ref temp.Notes,buildings.Count);
             for(int i=0;i<buildings.Count;i++)
             {
                 var b=(JObject)buildings[i];
@@ -536,10 +580,17 @@ namespace Ledger.Simulation
         }
         void FitStaff()
         {
-            var byState=Enumerable.Range(0,S).Select(_=>new System.Collections.Generic.List<(JObject b,int slot,int p)>()).ToArray();
-            var fired=Stock(w.State["politics"]?["fired"]);
-            foreach(JObject b in buildings)
+            var temp=Buffers();
+            var byState=Storage(ref temp.ByState,S,false);
+            for(int s=0;s<S;s++)
             {
+                if(byState[s]==null)byState[s]=new System.Collections.Generic.List<(int,int,int)>();
+                else byState[s].Clear();
+            }
+            var fired=Stock(w.State["politics"]?["fired"]);
+            for(int index=0;index<buildings.Count;index++)
+            {
+                var b=(JObject)buildings[index];
                 if(Flag(b["plot"])||!(b["emp"] is JArray staff))continue;
                 int s=BuildingMetrics.StateOf(b);
                 if(!Active(b))
@@ -556,19 +607,21 @@ namespace Ledger.Simulation
                     continue;
                 }
                 var lines=NativeLabour.Staff(w,b);
-                for(int j=0;j<Math.Min(lines.Length,Employment.Count(staff));j++)byState[s].Add((b,j,lines[j].Profession));
+                for(int j=0;j<Math.Min(lines.Length,Employment.Count(staff));j++)byState[s].Add((index,j,lines[j].Profession));
             }
             int sv=Scalar.Integer(lp["sv"]);
             var from=Stock(l["from"]);Array.Clear(from,0,from.Length);
             var labourSupply=new NativeLabour.WorkerSupply(w);
             var hiredTotals=Stock(l["hired"]);var employedTotals=Stock(h["employed"]);
             var supplies=Stock(l["supply"]);var unemployed=Stock(h["jobless"]);var onPlots=Stock(h["onPlotS"]);
-            var demand=new double[P];var free=new double[P];var shortfall=new double[P];
+            var demand=Storage(ref temp.Demand,P,false);
+            var free=Storage(ref temp.Free,P,false);
+            var shortfall=Storage(ref temp.Shortfall,P,false);
             for(int s=0;s<S;s++)
             {
                 int start=s*P,offset=start*P;
-                Array.Clear(demand,0,P);Array.Clear(free,0,P);Array.Clear(shortfall,0,P);
-                foreach(var x in byState[s])demand[x.p]+=Employment.At(x.b["emp"],x.slot);
+                Array.Clear(demand,0,P);
+                foreach(var x in byState[s])demand[x.p]+=Employment.At(buildings[x.building]["emp"],x.slot);
                 if(ha>=0)demand[ha]+=plan?.CrewGot?[s]??D(emp["crewGot"][s]);
                 if(sv>=0)demand[sv]+=plan?.ServantGot?[s]??D(emp["svGot"][s]);
                 for(int p=0;p<P;p++)
@@ -594,8 +647,9 @@ namespace Ledger.Simulation
                     foreach(var x in byState[s])
                     {
                         if(x.p!=p)continue;
-                        double before=Employment.At(x.b["emp"],x.slot),cut=before*(1-k);
-                        Employment.Put(x.b["emp"],x.slot,before-cut);BuildingMetrics.Add(x.b,BuildingMetrics.Field.Quit,cut);
+                        var b=(JObject)buildings[x.building];
+                        double before=Employment.At(b["emp"],x.slot),cut=before*(1-k);
+                        Employment.Put(b["emp"],x.slot,before-cut);BuildingMetrics.Add(b,BuildingMetrics.Field.Quit,cut);
                     }
                     if(p==ha)
                     {

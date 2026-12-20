@@ -66,13 +66,39 @@ namespace Ledger.Simulation
                 Transit=Values(stocks["inTransit"]) };
             var packet=new JObject { ["qty32"]=world.Column(stocks["qty"]) is float[] };
             packet.AddAnnotation(live);
-            if (!end) return packet;
+            if (!end)
+            {
+                // The schedule opens one ledger per working transaction. Every
+                // opening cell is written before the first production stage.
+                if(world.ClearingBuffers is NativeClearing.Workspace work)
+                {
+                    if(work.Opening?.Length!=live.Qty.Length)work.Opening=new double[live.Qty.Length];
+                    live.Opening=work.Opening;
+                }
+                return packet;
+            }
             packet["dims"]=State["dims"];
             packet["week"]=Week;
             var flows=State["flows"];
             live.Made=Values(flows["made"]); live.Used=Values(flows["used"]);
             live.ShippedIn=Values(flows["shippedIn"]); live.ShippedOut=Values(flows["shippedOut"]);
-            live.Owned=(double[])Values(stocks["store"]).Clone();
+            var store=Values(stocks["store"]);
+            var buffers=world.ClearingBuffers;
+            if(buffers==null)live.Owned=(double[])store.Clone();
+            else
+            {
+                // Only the synchronous closing report sees the inventory scratch.
+                if(buffers.Owned?.Length!=store.Length)buffers.Owned=new double[store.Length];
+                Array.Copy(store,buffers.Owned,store.Length);
+                live.Owned=buffers.Owned;
+                if(live.Stock!=null)
+                {
+                    int length=live.Stock.Length;
+                    if(buffers.Inside?.Length!=length)buffers.Inside=new double[length];
+                    else Array.Clear(buffers.Inside,0,length);
+                    live.Inside=buffers.Inside;
+                }
+            }
             live.Inventory=Ownership;
 
             // Preserve the first nonfinite cell of every floating column in world order.

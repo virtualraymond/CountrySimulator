@@ -29,6 +29,16 @@ namespace Ledger.Simulation
             const double net = 1 - .005;
             c ??= Get(w, scratch);
             int s = book.State, g = book.Item, n = c.nations[s];
+            // Sellers and their countries stay fixed during settlement. Keep each
+            // payment separate and in posting order, including exchange fees.
+            var buffers=Buffers(w,scratch);
+            if(buffers.Sellers.Length<book.SellCount)
+                Array.Resize(ref buffers.Sellers,Math.Max(book.SellCount,Math.Max(8,buffers.Sellers.Length*2)));
+            var filled=buffers.Sellers;
+            int count=0;
+            foreach(ref readonly var offer in book.Sellers)
+                if(offer.Got>0)
+                    filled[count++]=(offer.Type,offer.Id,c.Country(w,offer.Type,offer.Id),offer.Got/sold);
             NativeTraders.Purchases purchases=null;
             foreach (ref readonly var b in book.Buyers)
             {
@@ -36,11 +46,11 @@ namespace Ledger.Simulation
                 double cost = b.Got * price;
                 if (b.Type == Holder.Site) Fund(w, reasons, scratch, b.Id, cost);
                 int buyer = c.Country(w,b.Type,b.Id);
-                foreach (ref readonly var a in book.Sellers)
+                for(int j=0;j<count;j++)
                 {
-                    if (!(a.Got > 0)) continue;
-                    double part = cost * (a.Got / sold);
-                    int seller = c.Country(w,a.Type,a.Id);
+                    ref readonly var a=ref filled[j];
+                    double part = cost * a.Share;
+                    int seller = a.Nation;
                     if(buyer==seller)c.Transfer(w,b.Type,b.Id,a.Type,a.Id,part);
                     else
                     {

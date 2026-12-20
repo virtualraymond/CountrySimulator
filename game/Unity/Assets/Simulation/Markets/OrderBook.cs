@@ -67,6 +67,77 @@ namespace Ledger.Simulation.Markets
         Buy[] buyers;
         Sell[] sellers;
         int[] queue;
+        // Pack only books that actually enter bisection. Small books already
+        // fit in a few cache lines. The final recording pass uses the full rows.
+        const int PackAt=8;
+        (double Quantity,double Bid,bool Household)[] bids;
+        (double Quantity,double Normal,double Price,double Ceiling)[] asks;
+
+        void PrepareSearch(in PriceCurve curve)
+        {
+            if(BuyCount>=PackAt)
+            {
+                if(bids==null || bids.Length<BuyCount)bids=new (double,double,bool)[buyers.Length];
+                for(int i=0;i<BuyCount;i++)
+                {
+                    ref readonly var b=ref buyers[i];
+                    bids[i]=(b.Quantity,b.Bid,b.Type==Holder.Households);
+                }
+            }
+            if(SellCount>=PackAt)
+            {
+                if(asks==null || asks.Length<SellCount)asks=new (double,double,double,double)[sellers.Length];
+                for(int i=0;i<SellCount;i++)
+                {
+                    ref readonly var a=ref sellers[i];
+                    asks[i]=(a.Quantity,a.Normal,a.Price,a.Price*curve.Top);
+                }
+            }
+        }
+
+        double SearchDemand(double p)
+        {
+            if(BuyCount<PackAt)return Demand(p);
+            if(p<=lowestBid)return BuyTotal;
+            if(!hasHouseholds && p>highestBid)return 0;
+            double total=0;
+            for(int i=0;i<BuyCount;i++)
+            {
+                ref readonly var b=ref bids[i];
+                total+=p<=b.Bid ? b.Quantity : b.Household ? b.Quantity*b.Bid/p : 0;
+            }
+            return total;
+        }
+
+        double SearchSupply(double p,in PriceCurve curve)
+        {
+            if(SellCount==1)
+            {
+                ref readonly var a=ref sellers[0];
+                if(!(p<a.Price*curve.Top))return a.Quantity;
+                double keep=a.Normal*(curve.Cover*curve.ReserveRatio(p/a.Price));
+                return keep>0 ? Math.Max(0,a.Quantity-keep) : a.Quantity;
+            }
+            if(SellCount<PackAt)return Supply(p,curve);
+            double total=0,last=double.NaN,reserve=0;
+            for(int j=0;j<SellCount;j++)
+            {
+                ref readonly var a=ref asks[j];
+                double amount=a.Quantity;
+                if(p<a.Ceiling)
+                {
+                    if(last!=a.Price)
+                    {
+                        last=a.Price;
+                        reserve=curve.Cover*curve.ReserveRatio(p/last);
+                    }
+                    double keep=a.Normal*reserve;
+                    if(keep>0)amount=Math.Max(0,amount-keep);
+                }
+                total+=amount;
+            }
+            return total;
+        }
         static readonly string[] Plan = { "hh_staple", "state", "industry", "other" };
 
         public OrderBook(int capacity = 64)
@@ -216,12 +287,13 @@ namespace Ledger.Simulation.Markets
                 else if (Supply(lo, curve) >= Demand(lo)) p = lo;
                 else
                 {
+                    PrepareSearch(curve);
                     for (int step = 0; step < 60; step++)
                     {
                         double mid = Math.Sqrt(lo * hi);
                         // Once rounding leaves both bounds unchanged, all
                         // remaining iterations would compare the same orders.
-                        if (Supply(mid, curve) >= Demand(mid))
+                        if (SearchSupply(mid, curve) >= SearchDemand(mid))
                         {
                             if (mid == hi) break;
                             hi = mid;
