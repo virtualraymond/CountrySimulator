@@ -134,6 +134,30 @@ namespace Ledger.Simulation
             RemapTrade(state,fresh,maps,tables);
         }
 
+        static void RepriceConstruction(NativeWorld w,GameTables tables)
+        {
+            int k=NativeServices.ServiceOf(w);
+            if (k<0 || !(w.State["services"] is JObject sv) || tables.Find("services","construction")?["basePrice"]?.Type is JTokenType.Float or JTokenType.Integer) return;
+            var price=w.Column<double>(sv["price"]);
+            var last=w.Column<double>(sv["lastPrice"]);
+            var basis=w.Column<double>(sv["base"]);
+            var local=w.State["markets"]["base"] is JObject m ? w.Column<double>(m) : null;
+            int ns=tables["states"].Count, ng=tables["goods"].Count;
+            for (int s=0;s<ns;s++)
+            {
+                int i=s*(basis.Length/ns)+k;
+                double cost=0;
+                foreach (var (g,q) in NativeServices.PointQty(w,s))
+                    cost+=q*(local!=null ? local[s*ng+g] : (double?)tables["goods"][g]["basePrice"]??1);
+                basis[i]=cost;
+                if (price[i]!=1 || last[i]!=1) continue;
+                price[i]=last[i]=cost;
+                var band=w.Column(sv["band"]);
+                band.SetValue(Convert.ChangeType(0,band.GetType().GetElementType()),i);
+                if (sv["pe"] is JObject pe) w.Column<double>(pe)[i]=cost;
+            }
+        }
+
         static void RemapTrade(JObject state,JToken fresh,Dictionary<string,int[]> maps,GameTables tables)
         {
             int[] mn=maps["nations"],ms=maps["states"],mg=maps["goods"];
