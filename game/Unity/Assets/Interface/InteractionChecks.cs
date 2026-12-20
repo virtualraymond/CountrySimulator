@@ -200,6 +200,8 @@ namespace Ledger.Player
             });
             await Sequence("budget",async ()=>{
                 await Switch("Budget","budget");
+                // A capture batch can leave the same campaign on its Capital tab.
+                if(lastBudgetTab!=0)await Tab("Overview");
                 current="budget-locked";
                 var locked=Body().Query<Button>().ToList().Where(x=>x.tooltip?.StartsWith("Requires ")==true && x.Q<Image>()!=null).ToList();
                 Require(locked.Count>=5 && locked.All(x=>!x.enabledInHierarchy),"Locked tax presets absent or actionable");

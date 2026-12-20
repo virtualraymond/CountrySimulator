@@ -522,7 +522,7 @@ namespace Ledger.Player
             }
 
             IEnumerable<JToken> Producers(MarketLine x)=>extra["makers"]?[x.Index] is JArray a?a:Enumerable.Empty<JToken>();
-            string ProducerName(string type)=>(string)setup.Tables.Find("buildings",type)?["name"]??type;
+            string ProducerName(string type)=>type=="plots"?"Subsistence Farming":(string)setup.Tables.Find("buildings",type)?["name"]??type;
             void BuildMaker(VisualElement actions,MarketLine x)
             {
                 var maker=Producers(x).FirstOrDefault(m=>(bool)m["open"]);

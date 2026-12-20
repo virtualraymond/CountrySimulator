@@ -239,10 +239,6 @@ namespace Ledger.Player
                         string after=Environment.GetEnvironmentVariable("LEDGER_UI_AFTER_WEEK");
                         if(!string.IsNullOrEmpty(after))
                         {
-                            foreach(var route in new[]{"site","log","gazette","why","drawer","alerts","state","good","events"})
-                            {
-                                await CapturePage(route,Path.Combine(after,"week-"+route+".png"),null);
-                            }
                             var census=await Task.Run(()=>next.Inspect("population"));
                             for(int tab=0;tab<4;tab++)
                             {
@@ -258,6 +254,13 @@ namespace Ledger.Player
                                 Frame("workforce");
                                 await CaptureInterface(Path.Combine(after,"jobs-"+tab+".png"));
                             }
+                            foreach(var route in new[]{"site","log","gazette","drawer","alerts","state","good","events","markets","trade","trade-quotes","trade-routes","budget"})
+                            {
+                                Debug.Log("Checking settled report "+route);
+                                await CapturePage(route,Path.Combine(after,"week-"+route+".png"),null);
+                            }
+                            if(Environment.GetEnvironmentVariable("LEDGER_UI_CHECK_WHY")=="1")
+                                await CapturePage("why",Path.Combine(after,"week-why.png"),null);
                         }
                     }
                 }
