@@ -125,7 +125,7 @@ namespace Ledger.Simulation
             string label=(string)t.Find("buildings",id)?["name"]??id;
             if(!plans.TryGetValue(id,out var plan)) plans[id]=plan=BuildingViews.Plan(w,me,id,1);
             var inv=Objects((plan["investors"] as JObject)?["states"]).ToDictionary(x=>(string)x["state"],x=>(double?)x["ret"]??double.NegativeInfinity);
-            var pick=Objects(plan["states"]).Where(x=>x["reason"]==null || x["reason"].Type==JTokenType.Null)
+            var pick=Objects(plan["states"]).Where(x=>(string)x["reason"]==null)
                 .Select(x=>(x,i:t["states"].IndexOf((string)x["state"])))
                 .Select(o=>(o.x,o.i,room:Math.Floor(BuildingViews.Room(w,o.i,id)+1e-9))).Where(o=>o.room>=1)
                 .OrderByDescending(o=>o.i==s).ThenByDescending(o=>inv.TryGetValue((string)o.x["state"],out var r)?r:double.NegativeInfinity)

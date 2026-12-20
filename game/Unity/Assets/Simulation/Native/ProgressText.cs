@@ -146,6 +146,8 @@ namespace Ledger.Simulation
             ["shortage_cut"] = "shortage cut",
         };
         static readonly string[] Phases = { "recovery","expansion","overheating","panic","depression" };
+        public static string FactorLabel(string key) => Words.TryGetValue(key,out var text)?text:key.Replace('_',' ');
+
         static string Factor(string f,JToken value)
         {
             string raw = Raw(value);
