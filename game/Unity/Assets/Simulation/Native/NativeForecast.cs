@@ -146,9 +146,24 @@ namespace Ledger.Simulation
             string nation=Scalar.Text(tables["nations"][n]["id"]);
             var owners=w.Column<int>(w.State["states"]["nation"]);
             var alerts=(JArray)w.State["alerts"];
-            Dictionary<string,int> buildings=null;
+            // A building id is either text or an integer. Keep those domains
+            // separate without serializing every building when an alert arrives.
+            Dictionary<(JTokenType Kind,string Text,long Number),int> buildings=null;
+            static (JTokenType,string,long) Key(JToken id)=>id.Type switch {
+                JTokenType.Integer=>(id.Type,null,Scalar.Long(id)),
+                JTokenType.String=>(id.Type,Scalar.Text(id),0),
+                _=>(id.Type,id.ToString(Newtonsoft.Json.Formatting.None),0)
+            };
             bool Number(JToken x) => x?.Type is JTokenType.Integer or JTokenType.Float;
-            foreach (var a in alerts.Concat(warnings??new JArray()))
+            // Published alerts leave the world at this boundary. Detach them
+            // in one pass while retaining independent copies of caller warnings.
+            var pending=alerts.ToArray();
+            alerts.Clear();
+            foreach (var a in pending)Append((JObject)a);
+            if(warnings!=null)foreach(var warning in warnings)Append((JObject)warning.DeepClone());
+            return result;
+
+            void Append(JObject a)
             {
                 bool? mine = null;
                 var country=a["nation"];
@@ -165,20 +180,18 @@ namespace Ledger.Simulation
                     {
                         if (buildings==null)
                         {
-                            buildings=new Dictionary<string,int>();
-                            foreach (var b in w.State["buildings"]) buildings[b["id"].ToString(Newtonsoft.Json.Formatting.None)]=Scalar.Integer(b["state"]);
+                            var rows=(JArray)w.State["buildings"];
+                            buildings=new Dictionary<(JTokenType,string,long),int>(rows.Count);
+                            foreach (var b in rows) buildings[Key(b["id"])]=BuildingMetrics.StateOf(b);
                         }
-                        if (!buildings.TryGetValue(a["building"].ToString(Newtonsoft.Json.Formatting.None),out state)) state=-1;
+                        if (!buildings.TryGetValue(Key(a["building"]),out state)) state=-1;
                     }
                     if (state>=0) mine = state<owners.Length && owners[state]==n;
                 }
                 // Keep the global history and let the player's feed filter it.
-                var note = (JObject)a.DeepClone();
-                note["mine"] = mine;
-                result.Add(note);
+                a["mine"] = mine;
+                result.Add(a);
             }
-            alerts.Clear();
-            return result;
         }
     }
 }

@@ -30,7 +30,7 @@ namespace Ledger.Player
         readonly BuildingViews buildings;
         readonly AlertViews alerts = new AlertViews();
         readonly BudgetViews budget = new BudgetViews();
-        readonly TradeViews trade = new TradeViews();
+        readonly TradeViews trade;
         readonly PopulationViews population = new PopulationViews();
         readonly ContextViews context = new ContextViews();
         JObject scratch;
@@ -54,6 +54,7 @@ namespace Ledger.Player
         public CampaignSession(string content, string temporary, SaveSlots storage, CampaignSetup setup,
             SaveEnvelope save, bool fresh, bool measure = false, bool consumeOpeningRows = false)
         {
+            trade = new TradeViews(progress);
             slots = storage;
             map = setup.Map;
             var data = NativeData.Load(content, setup);

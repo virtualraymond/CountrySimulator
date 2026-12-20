@@ -9,7 +9,7 @@ namespace Ledger.Simulation
     {
         public Func<string,JObject> WhyTrail {get;set;}
         readonly Dictionary<string,List<ReportEvent.Entry>> kept=new Dictionary<string,List<ReportEvent.Entry>>();
-        readonly ReportEvent.TradeHistory lastTrade=new ReportEvent.TradeHistory();
+        internal readonly ReportEvent.TradeHistory lastTrade=new ReportEvent.TradeHistory();
         readonly Queue<JObject> notes=new Queue<JObject>();
         int nextNote;
         public JArray Notes=>new JArray(notes);

@@ -7,7 +7,18 @@ namespace Ledger.Simulation
 {
     public sealed partial class TradeViews
     {
-        readonly ReportEvent.TradeHistory latest=new ReportEvent.TradeHistory();
+        readonly ReportEvent.TradeHistory latest;
+        readonly bool shared;
+
+        public TradeViews() { latest=new ReportEvent.TradeHistory(); }
+
+        // CampaignSession records progress before trade on every publication.
+        // The two route panels use the same keys, order and retention window.
+        public TradeViews(ProgressViews progress)
+        {
+            latest=progress.lastTrade;
+            shared=true;
+        }
         readonly Queue<JObject> finance = new Queue<JObject>();
         public void Record(NativeWorld w,int n,JObject scratch,JArray reasons)
         {
@@ -17,7 +28,7 @@ namespace Ledger.Simulation
                 int index=0;
                 foreach(JObject row in reasons)
                 {
-                    if((string)row["kind"]=="trade" || (string)row["kind"]=="finance")
+                    if((!shared && (string)row["kind"]=="trade") || (string)row["kind"]=="finance")
                         yield return new ReportEvent.Entry((JObject)row.DeepClone(),index);
                     index++;
                 }
@@ -29,7 +40,7 @@ namespace Ledger.Simulation
                     finance.Enqueue(reason.Record);
                     if(finance.Count>1000)finance.Dequeue();
                 }
-                latest.Remember(reason);
+                if(!shared)latest.Remember(reason);
             }
         }
         public void Read(NativeWorld w,int n,string panel,JObject view)
