@@ -1,3 +1,33 @@
+import { kHeads, qtyText } from '../ui/kit/fmt.js';
+import { alertInfo, names, recoveryText, TITLES, rowKey, leverTitle } from '../ui/screens/alerts.js';
+import { famineTriage } from '../worker/famine.js';
+
+// Format copies only. Standing emergencies are not new history records.
+const recovery = new WeakMap();
+export function presentAlerts(sim,n,v) {
+  const N = names(sim.tables,v.nation);
+  function decorate(a) {
+    const info = alertInfo(a,N);
+    return {...a,info:{...info,key:rowKey(a),title:TITLES[a.kind]?.replace(/[{}]/g,'')}};
+  }
+  v.alerts = v.alerts.map(decorate);
+  const w = sim.world;
+  if (!w.pop?.famState?.some((flag,i)=>flag && w.states.nation[i]===n)) return;
+  const memo = recovery.get(sim) ?? new Map();
+  recovery.set(sim,memo);
+  const week = w.week;
+  for (const old of memo.keys()) if (old < week-4) memo.delete(old);
+  const current = new Map();
+  memo.set(week,current);
+  const action = b => b && {...b,tip:leverTitle(b)};
+  v.standingFamine = famineTriage({sim,me:n}).filter(x=>x.famine).map(x=>{
+    current.set(x.state,x.fed);
+    const fedThen = memo.get(week-4)?.get(x.state) ?? x.fedThen;
+    return decorate({kind:'famine',state:x.state,week,starving:x.share,severe:x.severe,
+      triage:{...x,summary:kHeads(x.hungry)+' hungry'+(x.short>=.5?', '+qtyText(x.short)+' '+x.goodName+' a week short':''),recovery:recoveryText({...x,fedThen}),best:action(x.best),also:x.also?.slice(0,2).map(action)}});
+  });
+}
+
 import { readFileSync } from 'node:fs';
 import { offeredChoices, eventHandler } from '../core/events/cards.js';
 import { enactView } from '../core/politics/enactevents.js';
@@ -23,12 +53,12 @@ const options = card => {
 export function recordEvents(sim,n,reasons) {
   const nation = sim.tables.nations.rows[n].id;
   const history = notices.get(sim) ?? [];
-  for (const r of reasons ?? []) {
+  for (const [index,r] of (reasons ?? []).entries()) {
     if (r.kind !== 'event' || !['choose','default','auto'].includes(r.act) ||
         ![n,nation].includes(r.actor?.id)) continue;
     const event = r.target?.id, choice = r.because?.find(b => b.factor === 'choice')?.value;
     const label = options({event}).find(o => o.id === choice)?.label ?? choice;
-    history.push({nation, event:title(sim.tables,event), week:r.week, choice:label, act:r.act});
+    history.push({nation, ref:`reason:${r.week}:${r.i ?? index}`, event:title(sim.tables,event), week:r.week, choice:label, act:r.act});
   }
   notices.set(sim,history.slice(-3));
 }
@@ -93,17 +123,17 @@ export function events(sim,n) {
     const offered = offeredChoices(ctx,card) ?? [];
     const where = copy.STATE_UNIT.includes(card.event) && Number.isInteger(card.unit) ? t.states.rows[card.unit] : null;
     const bloc = card.event.startsWith('BLOC_') ? blocCardView(w,t,card) : null;
-    const labels = enact?.options.map(o => ({id:o.id,label:o.text,text:o.lines.map(l=>l.text).join(' · ')}))
+    const labels = enact?.options.map(o => ({id:o.id,label:o.text,chips:o.lines.map(l=>l.text),chipTones:o.lines.map(l=>l.tone)}))
       ?? options(card);
     const choices = [...labels];
     for (const id of offered) if (!labels.some(o => o.id === id)) choices.push({id,label:id});
-    const replies = choices.map(({id,label,text}) => ({
-      id,label,text,open:offered.includes(id),default:id === offered[0],
+    const replies = choices.map(({id,label,text,chips,chipTones,tone}) => ({
+      id,label,text,chips,chipTones,tone,open:offered.includes(id),default:id === offered[0],
       cost:card.event === 'L10' && id === 'A' ? EVENTS.GARRISON_WEEKS * weeklyCost(w,gather(ctx),n) : null,
     }));
     return {id:card.id, title:enact?.title ?? title(t,card.event), remaining, chosen, replies,
       description:enact?.desc, because:enact?.because ?? row?.trigger, enactment:!!enact,
-      state:where?.name, turmoil:where ? w.politics?.unrest?.[card.unit] : null,
+      stateId:where?.id,state:where?.name, turmoil:where ? w.politics?.unrest?.[card.unit] : null,
       bloc:bloc ? {...bloc,from:lookup(t.nations,bloc.from)?.name ?? bloc.from} : null};
   });
   return {...status,cards,options:status.crisis ? crisisOptions(sim,n) : [],
