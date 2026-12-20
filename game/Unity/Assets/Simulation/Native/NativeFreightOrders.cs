@@ -11,9 +11,6 @@ namespace Ledger.Simulation
         sealed partial class Planner
         {
             static readonly string[] Modes={"road","river","canal","rail","coast","sea"};
-            static JObject Factor(string factor,double value) => new JObject { ["factor"]=factor, ["value"]=value };
-            JObject Trader(int nation) => new JObject { ["type"]="trader",["id"]=tables["nations"][nation]["id"] };
-
             // Keep decisions in route order. Export before the next phase can append events.
             readonly List<(int Route,string Action,double Amount,string Block,double Paid)> changes=new();
             void Reason(int k,string act,double amount,string block=null,double paid=0) =>
@@ -24,15 +21,13 @@ namespace Ledger.Simulation
                 foreach(var change in changes)
                 {
                     int k=change.Route;
-                    var because=change.Action=="blocked" || change.Action=="unship"
-                        ? new JArray(Factor(change.Block,1))
-                        : new JArray(Factor("margin",rows[k].Margin),
-                            Factor("target_flow",rows[k].Target),Factor("cash_scale",change.Paid));
-                    reasons.Add(new JObject {
-                        ["kind"]="trade",["actor"]=Trader(nations[k]),
-                        ["target"]=new JObject { ["type"]="good",["id"]=tables["goods"][goods[k]]["id"] },
-                        ["where"]=new JObject { ["from"]=NativeRoutes.End(tables,sources[k]),["to"]=NativeRoutes.End(tables,destinations[k]) },
-                        ["act"]=change.Action,["amount"]=change.Amount,["because"]=because });
+                    new ReportEvent {
+                        Kind="trade",Freight=true,Actor=(string)tables["nations"][nations[k]]["id"],
+                        Target="good",Item=(string)tables["goods"][goods[k]]["id"],
+                        From=NativeRoutes.End(tables,sources[k]),To=NativeRoutes.End(tables,destinations[k]),
+                        Act=change.Action,Amount=change.Amount,Block=change.Block,
+                        A=rows[k].Margin,B=rows[k].Target,C=change.Paid
+                    }.Emit(reasons);
                 }
                 changes.Clear();
             }
@@ -178,8 +173,8 @@ namespace Ledger.Simulation
                     if (no!=noCash[n])
                     {
                         noCash[n]=no;
-                        reasons.Add(new JObject { ["kind"]="trade",["actor"]=Trader(n),["act"]=no!=0?"no_cash":"cash_ok",
-                            ["amount"]=cash[n],["because"]=new JArray(Factor("needed",needed[n])) });
+                        new ReportEvent { Kind="trade",Freight=true,Actor=(string)tables["nations"][n]["id"],
+                            Act=no!=0?"no_cash":"cash_ok",Amount=cash[n],A=needed[n] }.Emit(reasons);
                     }
                     if (scale>=1 || countryRows[n]==null) continue;
                     var pending=new List<int>(countryRows[n].Count);

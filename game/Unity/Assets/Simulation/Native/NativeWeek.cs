@@ -8,7 +8,8 @@ namespace Ledger.Simulation
     // reports by remembering the number of ordinary entries already emitted.
     internal struct ReportEvent
     {
-        internal string Kind, Actor, Act, Target, Item, From, To;
+        internal string Kind, Actor, Act, Target, Item, From, To, Block;
+        internal bool Freight;
         internal int? Law;
         internal double Amount, A, B, C, D, E;
 
@@ -21,9 +22,10 @@ namespace Ledger.Simulation
             if (week.HasValue) result["week"]=week.Value;
             result["kind"]=Kind;
             result["actor"]=new JObject { ["type"]=(Kind=="ration" || Kind=="price") ? "state" : Kind=="trade" ? "trader" : "group", ["id"]=Actor };
-            result["act"]=Act;
+            if(!Freight || Target==null)result["act"]=Act;
             if (Target!=null) result["target"]=new JObject { ["type"]=Target, ["id"]=Item };
-            if (Kind=="trade") result["where"]=new JObject { ["from"]=From, ["to"]=To };
+            if (Kind=="trade" && Target!=null) result["where"]=new JObject { ["from"]=From, ["to"]=To };
+            if(Freight && Target!=null)result["act"]=Act;
             result["amount"]=Number(Amount);
             var factors=new JArray();
             if (Kind=="ration")
@@ -40,6 +42,17 @@ namespace Ledger.Simulation
                 var sell=Factor("sell",B);
                 factors.Add(C>0 ? buy : sell);
                 factors.Add(C>0 ? sell : buy);
+            }
+            else if(Freight)
+            {
+                if(Target==null)factors.Add(Factor("needed",A));
+                else if(Act=="blocked" || Act=="unship")factors.Add(Factor(Block,1));
+                else
+                {
+                    factors.Add(Factor("margin",A));
+                    factors.Add(Factor("target_flow",B));
+                    factors.Add(Factor("cash_scale",C));
+                }
             }
             else if (Kind=="trade")
             {
@@ -58,93 +71,93 @@ namespace Ledger.Simulation
             return result;
         }
 
-        // Only the private campaign journal may defer the detail tree. Observers
-        // and standalone callers always receive complete records.
-        sealed class Detail
+        // Journal entries stay typed until a panel requests the full report.
+        // Ordinary records are already complete and keep their original index.
+        internal sealed class Entry
         {
-            internal ReportEvent Value;
-        }
+            readonly ReportEvent detail;
+            internal readonly JObject Record;
+            internal readonly string Kind,TradeKey;
+            internal readonly int Week,Index;
 
-        JObject Header(int week)
-        {
-            var row=new JObject { ["week"]=week, ["kind"]=Kind };
-            row.AddAnnotation(new Detail { Value=this });
-            return row;
-        }
-
-        internal static JObject Resolve(JObject row)
-        {
-            var detail=row?.Annotation<Detail>();
-            if (detail==null) return row;
-            var result=detail.Value.Report((int)row["week"]);
-            if (row["i"]!=null) result["i"]=(int)row["i"];
-            return result;
-        }
-
-        internal static string TradeKey(JObject row)
-        {
-            if ((string)row["kind"]!="trade") return null;
-            var detail=row.Annotation<Detail>();
-            if (detail!=null)
+            internal Entry(ReportEvent value,int week,int index)
             {
-                var e=detail.Value;
-                return e.Item+"|"+e.From+"|"+e.To;
+                detail=value;
+                Kind=value.Kind;Week=week;Index=index;
+                if(Kind=="trade" && value.Target!=null)TradeKey=value.Item+"|"+value.From+"|"+value.To;
             }
-            if (!(row["where"] is JObject where) || !(row["target"] is JObject target)) return null;
-            return target["id"]+"|"+where["from"]+"|"+where["to"];
+
+            internal Entry(JObject row,int index)
+            {
+                Record=row;
+                Kind=(string)row["kind"];Week=(int?)row["week"]??0;Index=index;
+                if(Kind=="trade" && row["where"] is JObject where && row["target"] is JObject target)
+                    TradeKey=target["id"]+"|"+where["from"]+"|"+where["to"];
+            }
+
+            internal JObject Resolve()
+            {
+                if(Record!=null)return Record;
+                var row=detail.Report(Week);
+                row["i"]=Index;
+                return row;
+            }
         }
 
-        // Retained records must still be addressable by their original weekly index.
-        internal sealed class Positions : List<int> { }
+        internal sealed class Journal : List<Entry>
+        {
+            internal Journal(int capacity):base(capacity) { }
+        }
 
         internal sealed class Buffer : List<(int At,ReportEvent Event)>
         {
-            internal void Flush(JArray output,int week,bool journalOnly=false)
+            void Publish(JArray output,int week)
             {
-                if (Count==0 && !journalOnly) return;
-                int first=Count==0 ? output.Count : this[0].At;
-                var tail=new JToken[output.Count-first];
-                for (int i=tail.Length-1;i>=0;i--)
+                var journal=new Journal(output.Count+Math.Min(Count,4000));
+                output.AddAnnotation(journal);
+                int cursor=0,index=0,ration=0,needs=0,price=0;
+                int cutoff=output.Count+Count-4000;
+                foreach(var entry in this)
                 {
-                    tail[i]=output[first+i];
-                    output.RemoveAt(first+i);
+                    if(entry.Event.Kind=="ration")ration++;
+                    if(entry.Event.Kind=="needs")needs++;
+                    if(entry.Event.Kind=="price")price++;
                 }
-                var positions=journalOnly ? new Positions() : null;
-                int cursor=0,index=first,ration=0,needs=0;
-                int cutoff=first+tail.Length+Count-4000;
-                if (journalOnly)
+                void Ordinary()=>journal.Add(new Entry((JObject)output[cursor++],index++));
+                foreach(var entry in this)
                 {
-                    output.AddAnnotation(positions);
-                    for (int i=0;i<first;i++) positions.Add(i);
-                    foreach (var entry in this)
-                    {
-                        if (entry.Event.Kind=="ration") ration++;
-                        if (entry.Event.Kind=="needs") needs++;
-                    }
-                }
-                void Ordinary()
-                {
-                    positions?.Add(index);
-                    index++;
-                    output.Add(tail[cursor++]);
-                }
-                foreach (var entry in this)
-                {
-                    while (first+cursor<entry.At) Ordinary();
-                    // Neither event participates in notices, trade history or bank reports.
-                    // Keep the union of the last 4000 events and last 1000 of each kind.
-                    if (journalOnly && index<cutoff &&
-                        ((entry.Event.Kind=="ration" && ration-- > 1000) ||
-                         (entry.Event.Kind=="needs" && needs-- > 1000)))
+                    while(cursor<entry.At)Ordinary();
+                    // Keep the union of the global and per-kind retention windows.
+                    if(index<cutoff && ((entry.Event.Kind=="ration" && ration-- > 1000) ||
+                        (entry.Event.Kind=="needs" && needs-- > 1000) ||
+                        (entry.Event.Kind=="price" && price-- > 1000)))
                     {
                         index++;
                         continue;
                     }
-                    positions?.Add(index);
-                    index++;
-                    output.Add(journalOnly ? entry.Event.Header(week) : entry.Event.Report(week));
+                    journal.Add(new Entry(entry.Event,week,index++));
                 }
-                while (cursor<tail.Length) Ordinary();
+                while(cursor<output.Count)Ordinary();
+            }
+
+            internal void Flush(JArray output,int week,bool journalOnly=false)
+            {
+                if(journalOnly){Publish(output,week);Clear();return;}
+                if(Count==0)return;
+                int first=this[0].At;
+                var tail=new JToken[output.Count-first];
+                for(int i=tail.Length-1;i>=0;i--)
+                {
+                    tail[i]=output[first+i];
+                    output.RemoveAt(first+i);
+                }
+                int cursor=0;
+                foreach(var entry in this)
+                {
+                    while(first+cursor<entry.At)output.Add(tail[cursor++]);
+                    output.Add(entry.Event.Report(week));
+                }
+                while(cursor<tail.Length)output.Add(tail[cursor++]);
                 Clear();
             }
         }

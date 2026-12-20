@@ -8,7 +8,8 @@ namespace Ledger.Simulation
     // One instance per campaign. History belongs to the display and must never enter a save.
     public sealed partial class ProgressViews
     {
-        readonly List<JObject> journal=new List<JObject>(), notices=new List<JObject>();
+        readonly List<ReportEvent.Entry> journal=new List<ReportEvent.Entry>();
+        readonly List<JObject> notices=new List<JObject>();
         readonly List<float?[]> history=new List<float?[]>();
         readonly SortedDictionary<int,double[]> years=new SortedDictionary<int,double[]>();
         static readonly string[] Series={"treasury","debt","ownersCash","conGov","conPriv"};
@@ -69,38 +70,24 @@ namespace Ledger.Simulation
                 if (years.Count>64) years.Remove(years.Keys.First());
             }
             history.Add(sample); Trim(history,52);
-            // These two kinds have no independent notice or trade history.
-            // Skip copies that both retention windows would immediately discard.
-            var positions=reasons.Annotation<ReportEvent.Positions>();
-            int ration=0,needs=0,index=0;
-            if (positions==null && reasons.Count>4000)
-                foreach (var row in Rows(reasons))
-                {
-                    string name=(string)row["kind"];
-                    if (name=="ration") ration++;
-                    if (name=="needs") needs++;
-                }
-            foreach (var r in Rows(reasons))
+            IEnumerable<ReportEvent.Entry> Copies()
             {
-                string kind=(string)r["kind"];
-                if (positions==null && index<reasons.Count-4000 && ((kind=="ration" && ration-- > 1000) || (kind=="needs" && needs-- > 1000)))
-                {
-                    index++;
-                    continue;
-                }
-                // The campaign releases this batch after publication. Public
-                // callers and complete observers retain their own immutable copy.
-                var copy=positions==null ? (JObject)r.DeepClone() : r;
-                Remember(copy,positions==null ? index : positions[index]);
-                index++;
-
+                int index=0;
+                foreach(var row in Rows(reasons))
+                    yield return new ReportEvent.Entry((JObject)row.DeepClone(),index++);
+            }
+            foreach(var entry in reasons.Annotation<ReportEvent.Journal>() ?? Copies())
+            {
+                Remember(entry);
+                string kind=entry.Kind;
+                var r=entry.Record;
                 if (kind=="event" && Mine(Obj(r["actor"])?["id"]) && new[]{"choose","default","auto"}.Contains((string)r["act"]))
                 {
                     string id=(string)r["target"]["id"], choice=(string)Rows(r["because"]).FirstOrDefault(b=>(string)b["factor"]=="choice")?["value"];
                     var opt=Options(id,null).FirstOrDefault(o=>(string)o["id"]==choice);
                     var notice=new JObject { ["nation"]=nation,["event"]=Title(id),["week"]=r["week"],["act"]=r["act"] };
                     if (choice!=null) notice["choice"]=(string)opt?["label"]??choice;
-                    notice["ref"]=Reference(copy);
+                    notice["ref"]=Reference(r);
                     notices.Add(notice);
                 }
             }

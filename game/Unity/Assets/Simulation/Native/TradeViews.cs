@@ -7,24 +7,33 @@ namespace Ledger.Simulation
 {
     public sealed partial class TradeViews
     {
-        readonly Dictionary<string,LinkedListNode<(string Key,JObject Reason)>> latest = new Dictionary<string,LinkedListNode<(string,JObject)>>();
-        readonly LinkedList<(string Key,JObject Reason)> history = new LinkedList<(string,JObject)>();
+        readonly Dictionary<string,LinkedListNode<(string Key,ReportEvent.Entry Reason)>> latest = new Dictionary<string,LinkedListNode<(string,ReportEvent.Entry)>>();
+        readonly LinkedList<(string Key,ReportEvent.Entry Reason)> history = new LinkedList<(string,ReportEvent.Entry)>();
         readonly Queue<JObject> finance = new Queue<JObject>();
         public void Record(NativeWorld w,int n,JObject scratch,JArray reasons)
         {
             if(reasons==null) return;
-            bool owned=reasons.Annotation<ReportEvent.Positions>()!=null;
-            foreach(JObject reason in reasons)
+            IEnumerable<ReportEvent.Entry> Copies()
             {
-                if((string)reason["kind"]=="finance")
+                int index=0;
+                foreach(JObject row in reasons)
                 {
-                    finance.Enqueue((JObject)reason.DeepClone());
-                    if(finance.Count>1000) finance.Dequeue();
+                    if((string)row["kind"]=="trade" || (string)row["kind"]=="finance")
+                        yield return new ReportEvent.Entry((JObject)row.DeepClone(),index);
+                    index++;
                 }
-                string key=ReportEvent.TradeKey(reason);
-                if(key==null) continue;
+            }
+            foreach(var reason in reasons.Annotation<ReportEvent.Journal>() ?? Copies())
+            {
+                if(reason.Kind=="finance")
+                {
+                    finance.Enqueue(reason.Record);
+                    if(finance.Count>1000)finance.Dequeue();
+                }
+                string key=reason.TradeKey;
+                if(key==null)continue;
                 if(latest.TryGetValue(key,out var node)) history.Remove(node);
-                latest[key]=history.AddLast((key,owned ? reason : (JObject)reason.DeepClone()));
+                latest[key]=history.AddLast((key,reason));
                 if(history.Count>20000) { latest.Remove(history.First.Value.Key); history.RemoveFirst(); }
             }
         }

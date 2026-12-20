@@ -125,7 +125,11 @@ namespace Ledger.Player
             status.Record(w, nation, scratch, reasons);
             explanations.Record(w, nation, scratch, reasons);
             // Detach journal entries so keeping one never retains all siblings.
-            if (Observe==null) reasons.Clear();
+            if (Observe==null)
+            {
+                reasons.Clear();
+                reasons=null;
+            }
             var view = Describe(w, null);
             view["alerts"] = NativeForecast.Alerts(w, nation, warnings);
             alerts.Present(w, nation, view);

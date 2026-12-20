@@ -55,7 +55,7 @@ namespace Ledger.Simulation
                 foreach(var r in ranked.Take(20).Union(ranked.Where(q=>(bool)q["mine"]).Take(20)))
                 {
                     string key=goods[(int)r["g"]]["good"]+"|"+r["src"]+"|"+r["dst"];
-                    if(records.latest.TryGetValue(key,out var node)) r["last"]=ProgressText.Format(w,ReportEvent.Resolve(node.Value.Reason))["text"];
+                    if(records.latest.TryGetValue(key,out var node)) r["last"]=ProgressText.Format(w,node.Value.Reason.Resolve())["text"];
                 }
             }
         }

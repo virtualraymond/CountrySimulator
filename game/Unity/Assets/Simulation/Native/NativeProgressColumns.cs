@@ -9,40 +9,35 @@ namespace Ledger.Simulation
     {
         Array Values(JToken token) => token is JObject ? w.Column(token) : null;
         double At(JToken token, int i, double fallback=0) => Values(token) is Array a ? NativeWorld.NumberAt(a, i) : fallback;
-        static void Append(List<double> buffer, Array values)
+        void Accounts(double[] income,double[] wages)
         {
-            if (values is double[] row) buffer.AddRange(row);
-            else if (values != null) foreach (var value in values) buffer.Add(Convert.ToDouble(value));
+            var buildings=w.Data["buildings"];
+            var index=buildings["index"];
+            var types=buildings["rows"];
+            foreach(var b in state["buildings"])
+            {
+                int n=owners[(int)b["state"]];
+                if(n<0 || !(b["acct"] is JObject a))continue;
+                int? type=(int?)index[(string)b["type"]];
+                double wage=(double?)a["wages"]??double.NaN;
+                if(type.HasValue && (bool?)types[type.Value]["public"]==true)income[n]+=wage;
+                else
+                {
+                    if(wages!=null)wages[n]+=wage;
+                    income[n]+=((double?)a["revenue"]??double.NaN)-((double?)a["inputs"]??double.NaN);
+                }
+            }
         }
 
-        // The weekly kernel reads uniform doubles, even when the native column is narrower.
-        byte[] WithAccounts(List<double> buffer)
+        void Install(WeeklyProgress.Columns data,IEnumerable<JToken> targets)
         {
-            var buildings = w.Data["buildings"];
-            foreach (var b in state["buildings"])
+            int i=0;
+            foreach(var target in targets)
             {
-                int n = owners[(int)b["state"]];
-                if (n < 0 || !(b["acct"] is JObject a)) continue;
-                int? type = (int?)buildings["index"][(string)b["type"]];
-                bool pub = type.HasValue && (bool?)buildings["rows"][type.Value]["public"] == true;
-                buffer.Add(pub ? ~n : n);
-                foreach (string k in new[]{"wages","revenue","inputs"}) buffer.Add((double?)a[k] ?? double.NaN);
+                var column=w.Column<double>(target);
+                var source=data.Output[i++];
+                if(!ReferenceEquals(source,column))source.CopyTo(column,0);
             }
-            var bytes = new byte[buffer.Count*8];
-            Buffer.BlockCopy(buffer.ToArray(),0,bytes,0,bytes.Length);
-            return bytes;
-        }
-        void Install(JObject result, IEnumerable<JToken> targets)
-        {
-            var bytes = (byte[])result["data"];
-            int offset=0;
-            foreach (var target in targets)
-            {
-                var column = w.Column<double>(target);
-                Buffer.BlockCopy(bytes,offset,column,0,column.Length*8);
-                offset += column.Length*8;
-            }
-            if (offset != bytes.Length) throw new InvalidOperationException("Invalid weekly progress result");
         }
 
         void UpdateFeeds()
@@ -58,38 +53,44 @@ namespace Ledger.Simulation
             var defaults = (state["credit"] as JObject)?["defaults"] as JArray;
             var setup = state["setup"] as JObject;
             var f = p["feed"];
-            var data = new List<double>();
-            Append(data,owners);
-            Append(data,Values(p["lastOwner"]));
-            Append(data,heads);
-            Append(data,Values(h["labour"]));
-            Append(data,Values(h["jobless"]));
+            var data = new WeeklyProgress.Columns(Accounts);
+            data.Add(owners);
+            data.Add(Values(p["lastOwner"]));
+            data.Add(heads);
+            data.Add(Values(h["labour"]));
+            data.Add(Values(h["jobless"]));
+            var hungry=new double[S];
             for (int s=0; s<S; s++)
             {
                 double sum=0;
                 if (famine != null && NativeWorld.NumberAt(famine, s) > 0)
                     for (int j=0; j<P; j++) sum += Math.Max(0,heads[s*P+j]);
-                data.Add(sum);
+                hungry[s]=sum;
             }
+            data.Add(hungry);
             bool hasLit = lit?.Length == heads.Length;
-            if (hasLit) Append(data,lit);
-            else for (int s=0; s<S; s++) data.Add(At(h["lit0"],s,.30));
+            if (hasLit) data.Add(lit);
+            else
+            {
+                var initial=new double[S];
+                for(int s=0;s<S;s++)initial[s]=At(h["lit0"],s,.30);
+                data.Add(initial);
+            }
             if (unrest?.Length != N && unrest?.Length != S) unrest = null;
-            Append(data,unrest);
-            Append(data,spending);
-            Append(data,works);
-            Append(data,Values(p["spendRing"]));
-            Append(data,Values(state["nations"]["treasury"]));
+            data.Add(unrest);
+            data.Add(spending);
+            data.Add(works);
+            data.Add(Values(p["spendRing"]));
+            data.Add(Values(state["nations"]["treasury"]));
             foreach (var field in new[]{"feed","pin"})
-                foreach (var k in Feeds) Append(data,Values(p[field][k]));
+                foreach (var k in Feeds) data.Add(Values(p[field][k]));
             var result = WeeklyProgress.Run(new JObject {
                 ["N"]=N, ["S"]=S, ["P"]=P, ["U"]=unrest?.Length ?? 0, ["week"]=date.Week,
                 ["weeks"]=p["spendWeeks"], ["hasLit"]=hasLit, ["out"]=spending!=null, ["works"]=works!=null,
                 ["defaults"]=defaults?.Count > (int)p["defSeen"] ? defaults : null, ["seen"]=p["defSeen"],
-                ["player"]=(int?)setup?["player"] ?? -1, ["difficulty"]=(int?)setup?["difficulty"] ?? 0,
-                ["data"]=WithAccounts(data)
-            });
-            Install(result,Feeds.Select(k => f[k]).Concat(new[]{p["spendRing"],p["spend13"]}));
+                ["player"]=(int?)setup?["player"] ?? -1, ["difficulty"]=(int?)setup?["difficulty"] ?? 0
+            },data);
+            Install(data,Feeds.Select(k => f[k]).Concat(new[]{p["spendRing"],p["spend13"]}));
             p["spendWeeks"]=result["weeks"];
             foreach (var d in result["defaults"])
             {
@@ -138,27 +139,29 @@ namespace Ledger.Simulation
             var v=state["verdict"];
             var acc=v["acc"];
             var year=p["yearAcc"];
-            var data=new List<double>();
-            Append(data,owners);
-            Append(data,Values(state["nations"]["par"]) ?? Enumerable.Repeat(1.0,N).ToArray());
+            var data=new WeeklyProgress.Columns(Accounts);
+            data.Add(owners);
+            data.Add(Values(state["nations"]["par"]) ?? Enumerable.Repeat(1.0,N).ToArray());
+            var goods=new double[(int)state["dims"]["nGoods"]];
+            int next=0;
             foreach (var row in w.Data["goods"]["rows"])
             {
                 string kind=(string)row["kind"];
-                data.Add(kind=="freight" || kind=="service" ? 0 : 1);
+                goods[next++]=kind=="freight" || kind=="service" ? 0 : 1;
             }
-            Append(data,Values(state["markets"]["price"]));
-            Append(data,Values(state["flows"]["made"]));
-            Append(data,Values(state["services"]["sold"]));
+            data.Add(goods);
+            data.Add(Values(state["markets"]["price"]));
+            data.Add(Values(state["flows"]["made"]));
+            data.Add(Values(state["services"]["sold"]));
             foreach (string k in new[]{"inc","wkInc","workers","pop","unemp","unrest","famineShare"})
-                Append(data,Values(p["feed"][k]));
+                data.Add(Values(p["feed"][k]));
             var columns=Financial.Select(k=>acc[k]).Concat(Annual.Select(k=>year[k])).ToArray();
-            foreach (var column in columns) Append(data,Values(column));
+            foreach (var column in columns) data.Add(Values(column));
             var result=WeeklyProgress.Run(new JObject {
                 ["score"]=true, ["N"]=N, ["S"]=S, ["G"]=state["dims"]["nGoods"], ["K"]=v["nSv"],
-                ["weeks"]=acc["weeks"], ["yearWeeks"]=year["weeks"], ["close"]=date.WeekOfYear==51,
-                ["data"]=WithAccounts(data)
-            });
-            Install(result,columns);
+                ["weeks"]=acc["weeks"], ["yearWeeks"]=year["weeks"], ["close"]=date.WeekOfYear==51
+            },data);
+            Install(data,columns);
             acc["weeks"]=result["weeks"];
             year["weeks"]=result["yearWeeks"];
             foreach (var mark in result["marks"]) Mark((int)mark[0],(string)mark[1]);

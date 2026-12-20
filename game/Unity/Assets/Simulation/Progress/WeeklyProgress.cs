@@ -6,13 +6,36 @@ namespace Ledger.Simulation
 {
     public static class WeeklyProgress
     {
-        sealed class Columns
+        internal sealed class Columns
         {
             readonly byte[] data;
+            readonly System.Collections.Generic.List<double[]> inputs;
+            readonly Action<double[],double[]> accounts;
+            internal double[][] Output { get; private set; }
+            internal Columns(Action<double[],double[]> accounts)
+            {
+                inputs=new System.Collections.Generic.List<double[]>(36);
+                this.accounts=accounts;
+            }
+            internal void Add(Array values)
+            {
+                if(values==null || values.Length==0)return;
+                if(values is double[] doubles){inputs.Add(doubles);return;}
+                var row=new double[values.Length];
+                for(int i=0;i<row.Length;i++)row[i]=NativeWorld.NumberAt(values,i);
+                inputs.Add(row);
+            }
             int offset;
             public Columns(byte[] bytes) { data = bytes; }
             public double[] Read(int count)
             {
+                if(inputs!=null)
+                {
+                    if(count==0)return Array.Empty<double>();
+                    var row=inputs[offset++];
+                    if(row.Length!=count)throw new InvalidDataException("Invalid progress column length");
+                    return row;
+                }
                 var values = new double[count];
                 Buffer.BlockCopy(data, offset, values, 0, count * 8);
                 offset += count * 8;
@@ -20,6 +43,12 @@ namespace Ledger.Simulation
             }
             public void Accounts(double[] income, double[] wages = null)
             {
+                if(accounts!=null)
+                {
+                    if(offset!=inputs.Count)throw new InvalidDataException("Extra progress columns");
+                    accounts(income,wages);
+                    return;
+                }
                 // Public buildings encode the bitwise complement of their nation.
                 if ((data.Length - offset) % 32 != 0) throw new InvalidDataException("Invalid progress accounts");
                 while (offset < data.Length)
@@ -35,8 +64,9 @@ namespace Ledger.Simulation
                     offset += 32;
                 }
             }
-            public static byte[] Pack(params double[][] columns)
+            public byte[] Pack(params double[][] columns)
             {
+                if(inputs!=null){Output=columns;return null;}
                 int bytes = 0;
                 foreach (var column in columns) bytes += column.Length * 8;
                 var data = new byte[bytes];
@@ -140,7 +170,7 @@ namespace Ledger.Simulation
                 average[n] = sum / weeks;
                 danger[n] = feed[1][n] >= 45 && treasury[n] < 8 * average[n] ? 1 : 0;
             }
-            return new JObject { ["data"] = Columns.Pack(feed[0], feed[1], feed[2], feed[3], feed[4], feed[5], feed[6],
+            return new JObject { ["data"] = c.Pack(feed[0], feed[1], feed[2], feed[3], feed[4], feed[5], feed[6],
                 feed[7], feed[8], feed[9], ring, average), ["weeks"] = weeks, ["danger"] = new JArray(danger),
                 ["defaults"] = Defaults(packet), ["changed"] = changed };
         }
@@ -198,14 +228,15 @@ namespace Ledger.Simulation
                 if (annualFamine[n] >= .10) marks.Add(new JArray(n, "famine"));
                 if (annualUnrest[n] / yearWeeks >= 50) marks.Add(new JArray(n, "turbulent"));
             }
-            return new JObject { ["data"] = Columns.Pack(va, inc, wk, labour, pop, statePrices, gp, made, services,
+            return new JObject { ["data"] = c.Pack(va, inc, wk, labour, pop, statePrices, gp, made, services,
                 annualUnemployment, annualUnrest, annualFamine), ["weeks"] = (int)packet["weeks"] + 1,
                 ["yearWeeks"] = yearWeeks, ["close"] = close, ["marks"] = marks };
         }
 
-        public static JObject Run(JObject packet)
+        public static JObject Run(JObject packet)=>Run(packet,new Columns((byte[])packet["data"]));
+
+        internal static JObject Run(JObject packet,Columns c)
         {
-            var c = new Columns((byte[])packet["data"]);
             int n = (int)packet["N"], s = (int)packet["S"];
             return (bool?)packet["score"] == true ? Accumulate(packet, c, n, s) : Feed(packet, c, n, s);
         }

@@ -8,10 +8,10 @@ namespace Ledger.Simulation
     public sealed partial class ProgressViews
     {
         public Func<string,JObject> WhyTrail {get;set;}
-        readonly Dictionary<string,List<JObject>> kept=new Dictionary<string,List<JObject>>();
+        readonly Dictionary<string,List<ReportEvent.Entry>> kept=new Dictionary<string,List<ReportEvent.Entry>>();
         readonly LinkedList<string> routes=new LinkedList<string>();
-        readonly Dictionary<string,(LinkedListNode<string> Node,JObject Record)> lastTrade=
-            new Dictionary<string,(LinkedListNode<string>,JObject)>();
+        readonly Dictionary<string,(LinkedListNode<string> Node,ReportEvent.Entry Record)> lastTrade=
+            new Dictionary<string,(LinkedListNode<string>,ReportEvent.Entry)>();
         static string Route(JToken target,JToken where)=>$"{target["id"]}|{where["from"]}|{where["to"]}";
         readonly Queue<JObject> notes=new Queue<JObject>();
         int nextNote;
@@ -28,12 +28,12 @@ namespace Ledger.Simulation
                 alert["journalIndex"]=nextNote++;
             }
         }
-        void Remember(JObject reason,int index)
+        void Remember(ReportEvent.Entry reason)
         {
-            reason["i"]=index;
+            if(reason.Record!=null)reason.Record["i"]=reason.Index;
             journal.Add(reason);
-            string kind=(string)reason["kind"];
-            string key=ReportEvent.TradeKey(reason);
+            string kind=reason.Kind;
+            string key=reason.TradeKey;
             if (key!=null)
             {
                 if (lastTrade.TryGetValue(key,out var old)) routes.Remove(old.Node);
@@ -45,13 +45,13 @@ namespace Ledger.Simulation
                 }
             }
             if (string.IsNullOrEmpty(kind) || kind=="trade") return;
-            if (!kept.TryGetValue(kind,out var list)) kept[kind]=list=new List<JObject>();
+            if (!kept.TryGetValue(kind,out var list)) kept[kind]=list=new List<ReportEvent.Entry>();
             list.Add(reason);
         }
         public JObject ReasonAt(int week,int index)
         {
-            bool Match(JObject r)=>(int)r["week"]==week && (int)r["i"]==index;
-            return ReportEvent.Resolve(journal.LastOrDefault(Match) ?? kept.Values.SelectMany(x=>x).LastOrDefault(Match));
+            bool Match(ReportEvent.Entry r)=>r.Week==week && r.Index==index;
+            return (journal.LastOrDefault(Match) ?? kept.Values.SelectMany(x=>x).LastOrDefault(Match))?.Resolve();
         }
         public JArray Reasons(string[] kinds=null,int from=0,int limit=200,JObject actor=null,JObject target=null,string[] acts=null,JObject where=null)
         {
@@ -67,17 +67,19 @@ namespace Ledger.Simulation
                 var result=new JArray();
                 if (lastTrade.TryGetValue(Route(target,where),out var latest))
                 {
-                    var r=ReportEvent.Resolve(latest.Record);
+                    var r=latest.Record.Resolve();
                     if ((int)r["week"]>=from && (acts==null || acts.Contains((string)r["act"])) &&
                         (!Exists(actor?["id"]) || JToken.DeepEquals(actor["id"],r["actor"]?["id"]))) result.Add(r);
                 }
                 return result;
             }
-            var loud=journal.AsEnumerable().Reverse().Where(r=>(int)r["week"]>=from && Include((string)r["kind"])).Select(ReportEvent.Resolve).Where(Match).Take(count)
-                .Where(r=>(string)r["kind"]=="trade" || !kept.ContainsKey((string)r["kind"]));
-            var quiet=kept.Where(pair=>Include(pair.Key)).SelectMany(pair=>pair.Value.AsEnumerable().Reverse().Select(ReportEvent.Resolve).Where(Match).Take(count));
-            return new JArray(loud.Concat(quiet).Where(r=>(int)r["week"]>=from).OrderByDescending(r=>(int)r["week"])
-                .ThenByDescending(r=>(int)r["i"]).Take(count));
+            bool filter=actor!=null || target!=null || where!=null || acts!=null;
+            bool Accept(ReportEvent.Entry row)=>!filter || Match(row.Resolve());
+            var loud=journal.AsEnumerable().Reverse().Where(r=>r.Week>=from && Include(r.Kind))
+                .Where(Accept).Take(count).Where(r=>r.Kind=="trade" || !kept.ContainsKey(r.Kind));
+            var quiet=kept.Where(pair=>Include(pair.Key)).SelectMany(pair=>pair.Value.AsEnumerable().Reverse().Where(Accept).Take(count));
+            return new JArray(loud.Concat(quiet).Where(r=>r.Week>=from).OrderByDescending(r=>r.Week)
+                .ThenByDescending(r=>r.Index).Take(count).Select(r=>r.Resolve()));
         }
         static string Word(string kind)=>kind switch {
             "default"=>"closures","ai"=>"AI decisions","produce"=>"production","ration"=>"rationing",_=>kind
