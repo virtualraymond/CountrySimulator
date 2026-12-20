@@ -19,6 +19,13 @@ internal static class Program
         while (Console.ReadLine() is string line)
         {
             var options = GameTables.ReadJson(line);
+            if (options["overview"] is JToken nation)
+            {
+                var view = CampaignOverview.Read(world, (int)nation, "", args[2] == "earth1836");
+                File.WriteAllText(FileAt("overview"), view.ToString(Formatting.None));
+                Console.WriteLine("overview");
+                continue;
+            }
             if (options["roundtrip"] is JArray names)
             {
                 foreach (string name in names)
