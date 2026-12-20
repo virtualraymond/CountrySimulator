@@ -10,7 +10,11 @@ namespace Ledger.Simulation
     internal sealed class TradeRow
     {
         internal string Key, Blocked;
-        internal int Nation, Good, Src, Dst, Age, Guaranteed, Kept;
+        internal int Nation, Good, Src, Dst, Age, Guaranteed;
+        // An imported boolean stays boolean until route search assigns a numeric flag.
+        int kept;
+        bool booleanKept;
+        internal int Kept { get=>kept; set { kept=value; booleanKept=false; } }
         internal double Landed, Margin, Flow, Target, Order, Bought, Waiting, Unpaid, Arrived, FirstOrder, Anchor;
         internal double? Avg, Avg52, Shipped, Noted, Seed;
         internal RouteUnits.Route Path;
@@ -56,7 +60,7 @@ namespace Ledger.Simulation
             var c=spare==null || ReferenceEquals(this,spare)?new TradeRow():spare;
             c.Key=Key; c.Blocked=Blocked;
             c.Nation=Nation; c.Good=Good; c.Src=Src; c.Dst=Dst;
-            c.Age=Age; c.Guaranteed=Guaranteed; c.Kept=Kept;
+            c.Age=Age; c.Guaranteed=Guaranteed; c.Kept=Kept; c.booleanKept=booleanKept;
             c.Landed=Landed; c.Margin=Margin; c.Flow=Flow; c.Target=Target; c.Order=Order;
             c.Bought=Bought; c.Waiting=Waiting; c.Unpaid=Unpaid; c.Arrived=Arrived;
             c.FirstOrder=FirstOrder; c.Anchor=Anchor; c.Avg=Avg; c.Avg52=Avg52;
@@ -94,6 +98,7 @@ namespace Ledger.Simulation
                 Age=Scalar.OptionalInteger(r["age"]) ?? 0,
                 Guaranteed=Scalar.OptionalInteger(r["guaranteed"]) ?? -1,
                 Kept=Scalar.OptionalInteger(r["kept"]) ?? 0,
+                booleanKept=r["kept"]?.Type==JTokenType.Boolean,
                 Landed=Scalar.OptionalReal(r["landed"]) ?? 0,
                 Margin=Scalar.OptionalReal(r["margin"]) ?? 0,
                 Flow=Scalar.OptionalReal(r["flow"]) ?? 0,
@@ -157,7 +162,7 @@ namespace Ledger.Simulation
                 ["dst"]=Dst,
                 ["age"]=Age,
                 ["guaranteed"]=Guaranteed,
-                ["kept"]=Kept,
+                ["kept"]=booleanKept ? (JToken)(Kept!=0) : Kept,
                 ["landed"]=Landed,
                 ["margin"]=Margin,
                 ["flow"]=Flow,
