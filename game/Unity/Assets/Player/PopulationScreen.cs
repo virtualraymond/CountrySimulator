@@ -244,7 +244,7 @@ namespace Ledger.Player
             banner.style.backgroundImage=Binding("summary");
             banner.style.marginBottom=5;
             Edge(banner,FineRule,1,3);
-            void Metric(string icon,string title,string value,string tip)
+            void Metric(string icon,string title,string value,string tip,int warning=0)
             {
                 var cell=ReportLine(banner,36);
                 cell.style.width=Length.Percent(49);
@@ -255,13 +255,17 @@ namespace Ledger.Player
                 Art(cell,icon,22,22).style.marginRight=5;
                 var key=ReportCopy(cell,title,14);
                 key.style.color=MutedInk;key.style.flexGrow=1;key.style.unityTextAlign=TextAnchor.MiddleLeft;
-                ReportCopy(cell,value,16,true);
+                if(warning!=0)Art(cell,warning==2?"ui-ic-warning":"ui-ic-timer",14,14);
+                var number=ReportCopy(cell,value,16,true);
+                if(warning!=0)number.style.color=warning==2?BarRed:BarGold;
             }
             int famines=(int)food["ownFamine"];
             Metric("ui-ic-people","Population",ReportHeads(totals["people"]),"Everyone living in your states");
             Metric("ui-ic-level",(string)report["standard"],"("+N(report["living"])+")","Standard of living, weighted by population");
             Metric("ui-ic-worker","Jobless",ReportHeads(totals["jobless"]),"People without work. People working family plots count as working.");
-            Metric("g-"+report["staple"],famines==0?"Fed":"Fed, "+famines+" in famine",ReportRate(totals["fed"]),"Share of food needs met");
+            Metric("g-"+report["staple"],famines==0?"Fed":"Fed, "+famines+" in famine",ReportRate(totals["fed"]),
+                "Share of food needs met, averaged over your people",
+                famines>0||(double?)totals["fed"]<.8?2:(double?)totals["fed"]<.95?1:0);
             Metric("ui-ic-book","Literacy",ReportRate(totals["lit"]),"Share of people who can read");
             Metric("ui-rail-building","In cities",ReportRate(totals["city"]),"Share of people living in cities");
             var tabs=ReportLine(panel,32);
@@ -556,7 +560,13 @@ namespace Ledger.Player
                         string value=key=="living"?N(row[key]):key=="people"||key=="jobless"?ReportHeads(row[key]):ReportRate(row[key]);
                         var cell=ReportCopy(line,value,13);
                         cell.style.width=Length.Percent(17.5f);
-                        if(key=="fed"&&(starving||declared))cell.style.color=declared?BarRed:BarGold;
+                        if(key=="fed"&&(double?)row[key]<.95){
+                            bool low=(double)row[key]<.8;
+                            cell.style.color=low?BarRed:BarGold;
+                            cell.text=(low?"! ":"▼ ")+value;
+                            cell.pickingMode=PickingMode.Position;
+                            cell.tooltip=low?"Under 80% of food needs met":"Short of food, under 95% of needs met";
+                        }
                         if(key=="living"||key=="jobless"){
                             cell.pickingMode=PickingMode.Position;
                             BarAction(cell,"Explain "+title,()=>Navigate("drawer",(key=="living"?"needs:":"jobless:")+id));
@@ -644,19 +654,34 @@ namespace Ledger.Player
                 Art(tools,"ui-population",15,15);
                 var country=new DropdownField(new[]{own,"All Countries"}.Concat(nations.Select(x=>(string)x["name"])).ToList(),Math.Max(0,scopes.IndexOf(scope)));
                 country.style.width=Length.Percent(51);tools.Add(country);
+                country.tooltip="Show one country or all countries";
                 country.RegisterValueChangedCallback(_=>FoodScope(scopes[country.index],null,visit));
                 var places=food["pool"].ToArray();
                 Art(tools,"ui-nav-state",15,15);
                 var state=new DropdownField(new[]{"All States"}.Concat(places.Select(x=>(string)x["name"])).ToList(),1+Array.FindIndex(places,x=>(string)x["id"]==(string)filter["state"]));
                 tools.Add(state);state.style.width=Length.Percent(37);
+                state.tooltip="Show one state of the chosen country or all its states";
                 foreach(var pick in new[]{country,state}){pick.style.fontSize=13;pick.style.height=32;pick.style.paddingTop=pick.style.paddingBottom=0;}
                 state.RegisterValueChangedCallback(_=>FoodScope(scope,state.index==0?null:(string)places[state.index-1]["id"],visit));
                 ReportCopy(body,"Staple Food consists of the following substitutable goods",12).style.unityTextAlign=TextAnchor.MiddleLeft;
                 var head=ReportLine(body,27);
                 float[] widths={23,18,19,16,12,12};
-                int c=0;
-                foreach(string name in new[]{"Good","Avg price","Shortage","Balance","Sell","Buy"})
-                    ReportCopy(head,name,11,true).style.width=Length.Percent(widths[c++]);
+                Label FoodCell(VisualElement row,int column,string text,string hint,bool heading=false)
+                {
+                    var cell=ReportCopy(row,text,heading?11:12,heading);
+                    cell.style.width=Length.Percent(widths[column]);
+                    cell.pickingMode=PickingMode.Position;
+                    cell.tooltip=hint;
+                    return cell;
+                }
+                const string sellHint="Sell orders · goods offered for sale a week";
+                const string buyHint="Buy orders · goods wanted a week";
+                FoodCell(head,0,"Good","Staple good",true);
+                FoodCell(head,1,"Avg price","Average price per unit weighted by demand",true);
+                FoodCell(head,2,"Shortage","Whether buyers can fill their orders",true);
+                FoodCell(head,3,"Balance","Sell minus buy orders",true);
+                FoodCell(head,4,"Sell",sellHint,true);
+                FoodCell(head,5,"Buy",buyHint,true);
                 if(!food["rows"].Any())ReportCopy(body,"No staple goods.");
                 double peak=Math.Max(.00001,food["rows"].Select(g=>Math.Abs((double)g["balance"])).DefaultIfEmpty().Max());
                 foreach(var good in food["rows"])
@@ -667,7 +692,10 @@ namespace Ledger.Player
                     var label=ReportLine(line);label.style.width=Length.Percent(widths[0]);
                     Art(label,"g-"+id,19,19);
                     ReportCopy(label,(string)good["name"],12,true).style.flexShrink=1;
-                    BarAction(line,"Open "+good["name"],()=>Navigate("good",id));
+                    string selectedState=(string)filter["state"];
+                    void ShowGood()=>Navigate("good",string.IsNullOrEmpty(selectedState)?id:id+"|"+selectedState);
+                    BarAction(line,"Open "+good["name"],ShowGood);
+                    Submit(line,ShowGood);
                     var average=ReportCopy(line,ReportMoney(good["price"]),13);
                     average.style.width=Length.Percent(widths[1]);
                     average.pickingMode=PickingMode.Position;
@@ -677,7 +705,7 @@ namespace Ledger.Player
                     if((bool)good["short"])shortage.style.color=BarRed;
                     else if((bool)good["priced"])shortage.style.color=BarGold;
                     shortage.pickingMode=PickingMode.Position;
-                    shortage.tooltip=(bool)good["short"]?"At least one state has unmet demand at the +75% price ceiling.":(bool)good["priced"]?"Some orders remain unfilled below the price ceiling.":"Every order is filled.";
+                    shortage.tooltip=(bool)good["short"]?"At least one state has unmet demand at the +75% price ceiling.":(bool)good["priced"]?$"Orders unfilled below the price ceiling. {Qty((double)good["sell"])} offered against {Qty((double)good["buy"])} wanted a week.":"Every order is filled.";
                     double balance=(double)good["balance"];
                     var meter=new VisualElement();line.Add(meter);meter.style.width=Length.Percent(widths[3]);
                     meter.tooltip=$"Sell {Qty((double)good["sell"])} minus buy {Qty((double)good["buy"])} a week";
@@ -688,8 +716,8 @@ namespace Ledger.Player
                     float width=(float)(Math.Abs(balance)*50/peak);
                     fill.style.marginLeft=Length.Percent(balance>=0?50:50-width);fill.style.width=Length.Percent(width);
                     fill.style.height=4;fill.style.backgroundColor=colour;
-                    ReportCopy(line,Qty((double)good["sell"]),12).style.width=Length.Percent(widths[4]);
-                    ReportCopy(line,Qty((double)good["buy"]),12).style.width=Length.Percent(widths[5]);
+                    FoodCell(line,4,Qty((double)good["sell"]),sellHint);
+                    FoodCell(line,5,Qty((double)good["buy"]),buyHint);
                 }
                 ReportCopy(body,"Goods contribution to the Staple Food need",14,true).style.marginTop=11;
                 var mix=ReportLine(body,35);
@@ -711,10 +739,12 @@ namespace Ledger.Player
                 {
                     var item=WelcomeLine(harvest,"ui-ic-"+h["icon"],16);
                     item.style.backgroundImage=Lacquer();
-                    item.tooltip=h["states"]+" states";
+                    double yieldChange=Math.Floor((double)h["intensity"]+.5);
+                    item.tooltip=h["name"]+" in "+h["states"]+((int)h["states"]==1?" state":" states")
+                        +"\nAverage harvest yield change "+yieldChange.ToString("+0;-0;0")+"%";
                     ReportCopy(item,(string)h["name"]).style.flexGrow=1;
                     var down=(double)h["intensity"]<0;
-                    ReportCopy(item,(down?"▼ ":"▲ ")+Math.Abs((double)h["intensity"]).ToString("0")+"%").style.color=down?BarRed:BarGreen;
+                    ReportCopy(item,(down?"▼ ":"▲ ")+Math.Abs(yieldChange).ToString("0")+"%").style.color=down?BarRed:BarGreen;
                 }
                 var hunger=new VisualElement();pair.Add(hunger);hunger.style.width=Length.Percent(51);
                 ReportCopy(hunger,"Starvation",14,true).style.marginTop=10;
@@ -762,7 +792,7 @@ namespace Ledger.Player
                     ratio.style.flexGrow=1;ratio.style.color=(double)x["starve"]>=.35?BarRed:BarGold;
                     ReportCopy(row,ReportRate(x["severe"])+" severe",12,true).style.color=(double)x["severe"]>=.15?BarRed:BarGold;
                     if((int)x["famine"]>0)ReportCopy(row,"   Famine",12,true).style.color=BarRed;
-                    BarAction(row,$"Show only {x["name"]} · {ReportRate(x["starve"])} of {ReportHeads(x["people"])} starving",()=>FoodScope(scope,id,visit));
+                    BarAction(row,$"Show only {x["name"]} · {ReportRate(x["starve"])} of {ReportHeads(x["people"])} starving, {ReportRate(x["severe"])} severely",()=>FoodScope(scope,id,visit));
                     Submit(row,()=>FoodScope(scope,id,visit));
                 }
                 if(food["targetTriage"] is JObject triage)
