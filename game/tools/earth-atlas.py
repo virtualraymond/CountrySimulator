@@ -12,6 +12,31 @@ from shapely.ops import nearest_points
 src = Path(sys.argv[1])
 dest = Path('data/earth1836')
 dest.mkdir(exist_ok=True)
+
+def detail():
+    # 16 x 8 geographic sheets, one Mercator column group in memory at once.
+    target = dest / 'heights'
+    target.mkdir(exist_ok=True)
+    lat = np.radians(np.linspace(85, -85, 7736))
+    row = (1 - np.arcsinh(np.tan(lat)) / math.pi) * 8192 - .5
+    lo = row.astype(int)
+    frac = (row - lo).astype('f')[:, None]
+    for i in range(16):
+        band = np.empty((16384, 1024), dtype='f')
+        for j in range(64):
+            for k in range(4):
+                with Image.open(src / 'z6' / f'{4*i+k}-{j}.png') as image:
+                    rgb = np.asarray(image, dtype='f')
+                    band[256*j:256*j+256, 256*k:256*k+256] = rgb[:,:,0]*256 + rgb[:,:,1] - 32768
+        metres = band[lo]*(1-frac) + band[lo+1]*frac
+        pixels = np.minimum(255, np.sqrt(metres.clip(0))*2.8).astype('uint8')
+        for j in range(8):
+            Image.fromarray(pixels[967*j:967*j+967]).save(target / f'{i}-{j}.png')
+
+if '--detail' in sys.argv:
+    detail()
+    sys.exit()
+
 def read(p):
     return json.loads(Path(p).read_text(encoding='utf8'))
 def save(name, obj):

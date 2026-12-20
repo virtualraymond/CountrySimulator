@@ -25,7 +25,7 @@ This is a cold start. Real Earth gives owners six months of the estimated nation
 
 ## Real Earth · 1836
 
-New games use the expanded Earth choice. The legacy Earth choice still reads its original tables. The two sets of state IDs and hashes are separate. Both use the Earth camera. Scroll or pinch to zoom, drag the land or sea to pan, and click to inspect a state. Town frames the selected settlement or the player capital. The 3D button toggles terrain rendering.
+New games use the expanded Earth choice. The legacy Earth choice still reads its original tables. The two sets of state IDs and hashes are separate. Both use the Earth camera. Scroll or pinch to zoom, drag the land or sea to pan, and click to inspect a state. Town frames the selected settlement or the player capital. The 3D button toggles terrain rendering. In expanded Earth, select Indiana and use Town to see the Indianapolis prototype or Street to inspect three houses southwest of the square. These views illustrate the same state. The individual addresses are decorative. The local indy-block.png material sheet contains generated brick, slate, clapboard and paving textures for that block. The camera and lighting operate on geometry.
 
 This scenario uses contemporary geographic boundaries as building blocks for approximate 1836 regions. It inherits the legacy country groupings. Names and settlement locations can reflect later geography. Population weights use the area of each district adjusted for latitude. Buildings use integer allocations, ports require coasts, mines stay with their deposits, and the national endowments come from legacy Earth. Roads illustrate connections between centres. Building clusters represent state totals. The industry and terrain art carries no independent simulation effects.
 
@@ -36,6 +36,7 @@ Use a separate source directory. Install Shapely 2.2, pyshp 3.2, NumPy, SciPy an
 - Download the Natural Earth 1:10m [administrative divisions](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-1-states-provinces/), populated places simple, rivers and lake centerlines, and lakes. Keep the last three in their original ZIPs. Unpack the administrative shapefile into adm.
 - Run the following command from the source directory using Mapshaper 0.8.24. Simplification operates on shared boundaries.
 - Save all 256 zoom 4 [Terrarium terrain tiles](https://registry.opendata.aws/terrain-tiles/) as X-Y.png, with X and Y each from 0 through 15. The source URL pattern is `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/4/X/Y.png`.
+- For the streamed 16,384 × 7,736 relief layer, also cache zoom 6 tiles under SOURCE_DIRECTORY/z6 with X and Y from 0 through 63. Run `python tools/earth-atlas.py SOURCE_DIRECTORY --detail` to rebuild just the 128 local elevation sheets.
 - From game run `python tools/earth-atlas.py SOURCE_DIRECTORY` then `node --test tests/earth.test.js tests/earth-atlas.test.js`. Check the generated totals before shipping.
 
 ```powershell

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { wrap, height } from '../ui/map/earth-paint.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -85,4 +86,29 @@ test('Geographic wrapping and relief samples are continuous across the antimerid
   heights[0] = 255;
   assert.equal(height({ heights }, 180, -85), height({ heights }, -180, -85));
   assert.equal(height({ heights }, 0, -85), 0);
+});
+
+test('Real Earth relief sheets cover the world and interpolate across page edges', () => {
+  for (let i = 0; i < 16; i++)
+    for (let j = 0; j < 8; j++) {
+      const png = readFileSync(new URL(`../data/earth1836/heights/${i}-${j}.png`, import.meta.url));
+      assert.equal(png.readUInt32BE(16), 1024);
+      assert.equal(png.readUInt32BE(20), 967);
+    }
+  const dark = { samples: new Uint8Array(967 * 1024) };
+  const light = { samples: new Uint8Array(967 * 1024).fill(255) };
+  const world = {
+    pages: new Map([
+      [15, dark],
+      [0, light],
+      [1, dark],
+      [16, dark],
+    ]),
+  };
+  assert.equal(height(world, -180, -85), 1);
+  assert.equal(height(world, 180, -85), 1);
+  assert.equal(height(world, 180 - 180 / 16384, -85), 0.25);
+  assert.equal(height(world, -157.5 - 180 / 16384, -85), 0.25);
+  assert.ok(Math.abs(height(world, -180, -85 + (966.5 * 170) / 7735) - 0.25) < 1e-9);
+  assert.equal(height(world, 0, 0), 0);
 });
