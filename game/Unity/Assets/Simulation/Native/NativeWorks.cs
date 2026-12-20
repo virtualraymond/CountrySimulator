@@ -60,59 +60,66 @@ namespace Ledger.Simulation
         public static int Cost(NativeWorld w,JArray reasons,JObject scratch,int n,JObject d) =>
             w.State["invest"] is JObject ? Math.Min(6,NativeAi.Hosts(w,scratch).States[n].Count)+Scalar.Integer(d["K"]) : 1;
 
-        internal static JObject Score(NativeWorld w,int n,JObject d,JArray all,Func<JObject,string> hold,int[] states=null)
+        static JObject Score(NativeWorld w,int n,JObject d,List<NativeInvestment.Bid> all,int[] states)
         {
             var t=NativeData.Tables(w.Data);
             var a=w.State["ai"];
             states??=States(w,n);
             var m=w.State["markets"];
             int G=t["goods"].Count;
-            using var data=new MemoryStream();
-            using var writer=new BinaryWriter(data);
-            foreach (int s in states)
+            var markets=new List<(int state,double signal)>(states.Length);
+            var options=new List<WorksDesk.Option>(all.Count);
+            var bases=m["base"] is JObject x && x["$ta"]!=null?w.Column(x):null;
+            var prices=m["pe"] is JObject y && y["$ta"]!=null?w.Column(y):null;
+            var demand=m["demand"] is JObject z && z["$ta"]!=null?w.Column(z):null;
+            foreach(int s in states)
+            {
+                double signal=0;
                 for(int g=0;g<G;g++)
                 {
                     int i=s*G+g;
-                    writer.Write(At(w,m["base"],i,Scalar.OptionalReal(t["goods"][g]["basePrice"])??1));
-                    writer.Write(At(w,m["pe"],i));
-                    writer.Write(At(w,m["demand"],i));
+                    double basis=bases==null?At(w,m["base"],i,Scalar.OptionalReal(t["goods"][g]["basePrice"])??1):NativeWorld.NumberAt(bases,i);
+                    double price=prices==null?At(w,m["pe"],i):NativeWorld.NumberAt(prices,i);
+                    double wanted=demand==null?At(w,m["demand"],i):NativeWorld.NumberAt(demand,i);
+                    signal+=Math.Max(0,price/basis-1)*wanted*basis;
                 }
+                markets.Add((s,signal));
+            }
             var types=new JArray();
             var ids=new Dictionary<string,int>();
             for (int i=0;i<all.Count;i++)
             {
-                var c=(JObject)all[i];
-                if (hold(c)!=null) continue;
-                string type=Scalar.Text(c["type"]);
+                var c=all[i];
+                if(!NativeInvestment.Eligible(c))continue;
+                string type=c.Type;
                 if (!ids.TryGetValue(type,out int id))
                 {
                     id=types.Count;
                     ids.Add(type,id);
                     types.Add(new JArray(type,Weight(w,d,type),type is "railway" or "port" or "wagons" or "wagonyard"));
                 }
-                writer.Write(i); writer.Write(Scalar.Integer(c["state"])); writer.Write(id);
-                writer.Write(Scalar.Real(c["perUnit"]["exp"])); writer.Write(Scalar.Real(c["perUnit"]["cost"]));
-                writer.Write(Scalar.OptionalReal(c["perUnit"]["signal"])??0);
+                options.Add(new WorksDesk.Option { Index=i,State=c.State,Type=id,Profit=c.Project.Exp,
+                    Cost=c.Project.Cost,Signal=c.Signal });
             }
             var intents=(JArray)a["intents"][n];
             var prev=intents.Last;
-            var result=WorksDesk.Run(new JObject {
-                ["G"]=G, ["states"]=new JArray(states), ["types"]=types, ["data"]=data.ToArray(),
+            var result=WorksDesk.Score(new JObject {
+                ["types"]=types,
                 ["works"]=At(w,(w.State["fiscal"] as JObject)?["works"],n)==1 || At(w,a["worksOn"],n)==1,
                 ["band"]=Band(w,n), ["jobless"]=Jobless(w,n,states), ["arch"]=d["arch"], ["H"]=d["H"],
                 ["Hf"]=d["Hf"]??1, ["K"]=d["K"], ["noise"]=d["a"], ["audit"]=false,
                 ["previous"]=Scalar.Text(prev?["desk"])=="works" ? new JArray(prev["target"]?["id"],prev["target"]?["state"]) : null,
                 ["stateIds"]=new JArray(states.Select(s=>t["states"][s]["id"]))
-            },w.Random["ai:"+Scalar.Text(t["nations"][n]["id"])]);
+            },w.Random["ai:"+Scalar.Text(t["nations"][n]["id"])],states,markets,options);
             int index=Scalar.Integer(result["index"]);
             var best=index<0 ? null : all[index];
             w.Column<double>(a["planR"])[n]=Scalar.Real(result["score"]);
-            a["planType"][n]=best?["type"];
-            w.Column<int>(a["planState"])[n]=Scalar.OptionalInteger(best?["state"])??-1;
+            a["planType"][n]=best?.Type;
+            w.Column<int>(a["planState"])[n]=best?.State??-1;
             if (Scalar.Flag(result["intent"]))
             {
                 intents.Add(new JObject { ["desk"]="works",["act"]="build",["week"]=w.State["week"],
-                    ["target"]=Target(Scalar.Text(best["type"]),t["states"][Scalar.Integer(best["state"])]["id"]) });
+                    ["target"]=Target(best.Type,t["states"][best.State]["id"]) });
                 while (intents.Count>3) intents.RemoveAt(0);
             }
             return result;

@@ -9,21 +9,21 @@ namespace Ledger.Simulation
     {
         // During owner planning only the player's audit needs a projection.
         // The same numeric bid feeds the inspector and the actual funding decision.
-        sealed class Bid
+        internal sealed class Bid
         {
             public int State;
             public string Type;
             public int? Host,Leg,End;
             public PrivateQuotes.Project Project;
             public (int Profession,double PerCap,double Free,double Pool) Staff;
-            public double Return,Hurdle,Trend,Buys,Makes;
+            public double Return,Hurdle,Trend,Buys,Makes,Signal;
             public double? Priority;
             public bool Fresh;
             public Revision Revision;
             public JObject Report;
         }
 
-        sealed class Revision
+        internal sealed class Revision
         {
             public ForecastBook Book;
             public HashSet<int> Keys;
@@ -111,8 +111,34 @@ namespace Ledger.Simulation
             finally { if(scoped) w.State.RemoveAnnotations<BuildingIndex>(); }
         }
 
+        internal static List<Bid> WorksBids(NativeWorld w,JArray reasons,JObject scratch,int nation,bool reprice=false)
+        {
+            if(!NativeData.Tables(w.Data).Has("buildings"))return new List<Bid>();
+            bool scoped=w.State.Annotation<BuildingIndex>()==null;
+            if(scoped)w.State.AddAnnotation(new BuildingIndex(w));
+            try
+            {
+                bool audit=scratch?.Annotation<NativeInvestmentAudit>()!=null;
+                return ScanCandidates(w,reasons,scratch,nation,nation,false,null,null,audit,!reprice);
+            }
+            finally { if(scoped)w.State.RemoveAnnotations<BuildingIndex>(); }
+        }
+
+        // Same constraints as InvestorHold. Works only ranks candidates and
+        // never edits their forecast, so no report or revision is needed.
+        internal static bool Eligible(Bid bid)
+        {
+            var project=bid.Project;
+            double min=project.Whole?1:.5;
+            if(!(bid.Return>bid.Hurdle) || project.Room<min || project.Moth)return false;
+            if(project.Local && !(project.Own/(project.Cost*(1+bid.Hurdle*project.Time))>=bid.Hurdle))return false;
+            if(project.Employment<.8 && !project.Hired)return false;
+            var staff=bid.Staff;
+            return !(staff.Profession>=0 && staff.PerCap>0 && Math.Max(0,staff.Free)/staff.PerCap<min);
+        }
+
         static List<Bid> ScanCandidates(NativeWorld w,JArray reasons,JObject scratch,int n,int host,
-            bool privateRank,JObject only,string reportType,bool report)
+            bool privateRank,JObject only,string reportType,bool report,bool worksOnly=false)
         {
             var t=NativeData.Tables(w.Data);
             var x=w.State; var inv=x["invest"];
@@ -248,7 +274,7 @@ namespace Ledger.Simulation
                     var staff=demand.Staff(s,r);
                     var employment=demand.Employ(s,j);
                     var bid=new Bid {
-                        State=s,Type=type,Host=host==n ? null : host,Staff=staff,Fresh=fresh,Buys=buys,Makes=makes,
+                        State=s,Type=type,Signal=signal,Host=host==n ? null : host,Staff=staff,Fresh=fresh,Buys=buys,Makes=makes,
                         Trend=ringed?trend[j]:0,Hurdle=need,
                         Project=new PrivateQuotes.Project {
                             Cost=cost,Time=duration,Whole=!test,Local=cap[i]>0 || fresh,
@@ -379,6 +405,7 @@ namespace Ledger.Simulation
                     }
                     Value(bid.Report,forecast);
                     audit?.Inspect(s,type,r,bid.Report,null);
+                    if(worksOnly && !report){output.Add(bid);continue;}
                     bid.Revision=new Revision { Book=forecast,Update=target=>Value(target,forecast),
                         Detail=report ? ()=>new JObject {["at"]=Value(null,forecast,true,true,true),
                             ["no"]=forecast==null?null:Value(null,forecast,false,false,true),["now"]=Value(null,null,true,true,true)} : null,

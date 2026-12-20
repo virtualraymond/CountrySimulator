@@ -34,7 +34,7 @@ namespace Ledger.Simulation
                 double f=Math.Min(1,gap/capacity);
                 double exp=52*f*margin*conf;
                 var bid=new Bid {
-                    State=s,Type="railway",Leg=l,End=edge.From==s?0:1,
+                    State=s,Type="railway",Signal=signal,Leg=l,End=edge.From==s?0:1,
                     Staff=(-1,0,double.PositiveInfinity,0),Hurdle=need,Return=exp/(cost*(1+need*duration)),
                     Project=new PrivateQuotes.Project { Cost=cost,Exp=exp,Time=duration,Employment=1,
                         Max=size*gap/capacity,Scale=size*Math.Max(1,gap/capacity) }

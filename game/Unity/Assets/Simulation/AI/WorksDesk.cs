@@ -8,7 +8,7 @@ namespace Ledger.Simulation
 {
     public static class WorksDesk
     {
-        sealed class Option
+        internal sealed class Option
         {
             public int Index, State, Type;
             public double Profit, Cost, Signal, Horizon, Weight, Initial, Score, Noise;
@@ -27,9 +27,6 @@ namespace Ledger.Simulation
         {
             int goods = (int)packet["G"];
             var states = packet["states"].Values<int>().ToArray();
-            var types = packet["types"].Select(t => new {
-                Id = (string)t[0], Weight = (double)t[1], Infrastructure = (bool)t[2]
-            }).ToArray();
             using var source = new MemoryStream((byte[])packet["data"], false);
             using var input = new BinaryReader(source);
             var markets = new List<(int state, double signal)>(states.Length);
@@ -43,9 +40,6 @@ namespace Ledger.Simulation
                 }
                 markets.Add((s, signal));
             }
-            markets.Sort((a,b) => b.signal != a.signal ? b.signal.CompareTo(a.signal) : a.state.CompareTo(b.state));
-            var selected = new HashSet<int>(markets.Take(6).Select(x => x.state));
-            var margins = new Dictionary<int, double>();
             var options = new List<Option>();
             while (source.Position < source.Length)
             {
@@ -54,6 +48,21 @@ namespace Ledger.Simulation
                     Profit = input.ReadDouble(), Cost = input.ReadDouble(), Signal = input.ReadDouble()
                 };
                 options.Add(c);
+            }
+            return Score(packet,stream,states,markets,options);
+        }
+
+        internal static JObject Score(JObject packet,RandomStreams.Stream stream,int[] states,
+            List<(int state,double signal)> markets,List<Option> options)
+        {
+            var types=packet["types"].Select(t=>new {
+                Id=(string)t[0], Weight=(double)t[1], Infrastructure=(bool)t[2]
+            }).ToArray();
+            markets.Sort((a,b) => b.signal != a.signal ? b.signal.CompareTo(a.signal) : a.state.CompareTo(b.state));
+            var selected = new HashSet<int>(markets.Take(6).Select(x => x.state));
+            var margins = new Dictionary<int, double>();
+            foreach(var c in options)
+            {
                 if (!selected.Contains(c.State)) { c.Excluded = "state_shortlist"; continue; }
                 double margin = c.Cost > 0 ? c.Profit / c.Cost : double.NegativeInfinity;
                 if (!margins.TryGetValue(c.Type, out double prior) || margin > prior) margins[c.Type] = margin;

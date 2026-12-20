@@ -7,14 +7,13 @@ namespace Ledger.Simulation
 {
     public static partial class NativeWorks
     {
-        static void Build(NativeWorld w,JArray reasons,int n,JObject c,JObject result)
+        static void Build(NativeWorld w,JArray reasons,int n,NativeInvestment.Bid c,JObject result)
         {
             if(w.State["fiscal"] is not JObject f) return;
             var t=NativeData.Tables(w.Data);
-            var u=c["perUnit"];
-            var place=c["place"] as JObject;
-            var staff=place?["staff"] as JObject;
-            int? rail=Scalar.OptionalInteger(c["leg"]);
+            var project=c.Project;
+            var staff=c.Staff;
+            int? rail=c.Leg;
             double size=1;
             if(rail is int l)
             {
@@ -25,20 +24,20 @@ namespace Ledger.Simulation
             }
             var order=WorksOrders.Build(Band(w,n),Items(f["queue"]).Any(q=>Scalar.Integer(q["nation"])==n),
                 Items(w.State["sites"]).Count(x=>Government(x) && Owner(w,Scalar.Integer(x["state"]))==n),
-                Scalar.Real(NativeInvestment.SiteLimit(w,n)["cp"]),rail.HasValue,Flag(c["whole"]),
-                Scalar.OptionalReal(c["maxSize"])!=null,Scalar.OptionalInteger(staff?["prof"])>=0,
-                Scalar.Real(result["score"]),Scalar.Real(result["bar"]),Scalar.Real(c["scale"]),
-                Scalar.Real(u["ret"]),Scalar.Real(u["hurdle"]),Scalar.OptionalReal(c["maxSize"])??double.PositiveInfinity,
-                Scalar.OptionalReal(place?["room"])??double.PositiveInfinity,Scalar.OptionalReal(staff?["perCap"])??0,Scalar.OptionalReal(staff?["free"])??0,size);
+                Scalar.Real(NativeInvestment.SiteLimit(w,n)["cp"]),rail.HasValue,project.Whole,
+                project.Max.HasValue,staff.Profession>=0,
+                Scalar.Real(result["score"]),Scalar.Real(result["bar"]),project.Scale,
+                c.Return,c.Hurdle,project.Max??double.PositiveInfinity,project.Room??double.PositiveInfinity,
+                staff.Profession>=0?staff.PerCap:0,staff.Free,size);
             if(!order.Size.HasValue) return;
-            var args=new JObject { ["state"]=t["states"][Scalar.Integer(c["state"])]["id"],["type"]=c["type"],["size"]=order.Size.Value };
+            var args=new JObject { ["state"]=t["states"][c.State]["id"],["type"]=c.Type,["size"]=order.Size.Value };
             if(rail.HasValue) args["leg"]=t["legs"][rail.Value]["id"];
             if(NativeConstruction.Check(w,n,args)!=null || !NativeAi.Issue(w,n,"state_build",args)) return;
             BuildReason(w,reasons,n,args,new JArray(Factor("benefit_ratio",result["score"]),Factor("bar",result["bar"]),
-                Factor("cost_unit",u["cost"])));
+                Factor("cost_unit",project.Cost)));
         }
 
-        static void Nudge(NativeWorld w,JArray reasons,int n,JObject d,JArray all,JObject scratch)
+        static void Nudge(NativeWorld w,JArray reasons,int n,JObject d,List<NativeInvestment.Bid> all,JObject scratch)
         {
             if(w.State["fiscal"] is not JObject f) return;
             var t=NativeData.Tables(w.Data);
@@ -57,9 +56,8 @@ namespace Ledger.Simulation
             int next=0;
             foreach(var c in all)
             {
-                var u=c["perUnit"];
-                candidates[next++]=new WorksOrders.Candidate { Type=Id(Scalar.Text(c["type"])),Hurdle=Scalar.Real(u["hurdle"]),
-                    Return=Scalar.Real(u["ret"]),Signal=Scalar.OptionalReal(u["signal"])??double.NaN };
+                candidates[next++]=new WorksOrders.Candidate { Type=Id(c.Type),Hurdle=c.Hurdle,
+                    Return=c.Return,Signal=c.Signal };
             }
             foreach(var b in NativeAi.Hosts(w,scratch).Firms[n])
             {
@@ -94,11 +92,11 @@ namespace Ledger.Simulation
         public static int Run(NativeWorld w,JArray reasons,JObject scratch,int n,JObject d)
         {
             if(w.State["invest"] is not JObject) return 1;
-            var all=NativeInvestment.Candidates(w,reasons,scratch,n,n);
-            var result=Score(w,n,d,all,NativeInvestment.InvestorHold,NativeAi.Hosts(w,scratch).States[n].ToArray());
+            var all=NativeInvestment.WorksBids(w,reasons,scratch,n);
+            var result=Score(w,n,d,all,NativeAi.Hosts(w,scratch).States[n].ToArray());
             Project(w,reasons,scratch,n,"construction");
             int index=Scalar.Integer(result["index"]);
-            if(index>=0) Build(w,reasons,n,(JObject)all[index],result);
+            if(index>=0) Build(w,reasons,n,all[index],result);
             Project(w,reasons,scratch,n,"bureaucracy");
             Project(w,reasons,scratch,n,"freight");
             Nudge(w,reasons,n,d,all,scratch);
@@ -115,39 +113,44 @@ namespace Ledger.Simulation
             if(cash<13*spend*Scalar.Real(NativeAi.Dials(w,n)["B"]) || cash< -1e-9) return;
             double gap=NativePublicServices.GovernmentGap(w,n);
             if(!(gap>1e-9)) return;
-            var all=NativeInvestment.Candidates(w,reasons,scratch,n,n);
-            var choices=all.OfType<JObject>().Where(c=>Flag(c["whole"]) && Scalar.OptionalInteger(c["leg"])==null &&
-                Scalar.Real(c["place"]["room"])>=1).ToList();
+            var choices=NativeInvestment.WorksBids(w,reasons,scratch,n,true);
+            choices.RemoveAll(b=>!b.Project.Whole || b.Leg.HasValue || !(b.Project.Room>=1));
             while(gap>1e-9)
             {
-                JObject best=null;
+                NativeInvestment.Bid best=null;
                 foreach(var c in choices)
-                    if(NativeInvestment.InvestorHold(c)==null && (best==null || Scalar.Real(c["perUnit"]["ret"])>Scalar.Real(best["perUnit"]["ret"])))
-                        best=c;
-                if(best==null) break;
-                int state=Scalar.Integer(best["state"]);
-                string type=Scalar.Text(best["type"]);
-                var place=best["place"];
+                    if(NativeInvestment.Eligible(c) && (best==null || c.Return>best.Return))best=c;
+                if(best==null)break;
+                int state=best.State;
+                string type=best.Type;
                 var args=new JObject { ["state"]=t["states"][state]["id"],["type"]=type,["size"]=1 };
-                if(NativeConstruction.Check(w,n,args)!=null) { place["room"]=0; continue; }
+                if(NativeConstruction.Check(w,n,args)!=null) { best.Project.Room=0; continue; }
                 var q=new JObject { ["state"]=state,["type"]=type,["size"]=1 };
                 int index=NativeConstruction.StartOrder(w,reasons,scratch,n,q,1);
                 gap-=NativeServices.SitePlan(w,(JObject)x["sites"][index]);
-                BuildReason(w,reasons,n,args,new JArray(Factor("expected_return",best["perUnit"]["ret"]),
-                    Factor("hurdle",best["perUnit"]["hurdle"])));
-                var st=place["staff"];
-                double per=Scalar.Real(st["perCap"]), shared=Math.Max(0,per-(Scalar.Real(st["free"])-(Scalar.OptionalReal(st["pool"])??0)));
-                foreach(var c in choices)
+                BuildReason(w,reasons,n,args,new JArray(Factor("expected_return",best.Return),
+                    Factor("hurdle",best.Hurdle)));
+                var st=best.Staff;
+                double shared=Math.Max(0,st.PerCap-(st.Free-st.Pool));
+                if(st.Profession>=0)
+                    foreach(var c in choices)
+                    {
+                        if(c.State!=state)continue;
+                        if(c.Staff.Profession==st.Profession)c.Staff.Free-=st.PerCap;
+                        else if(c.Staff.Pool!=0)c.Staff.Free-=shared;
+                        if(c.Staff.Pool!=0)c.Staff.Pool-=shared;
+                    }
+                var update=best.Revision;
+                if(update?.Book!=null)
                 {
-                    if(Scalar.Integer(c["state"])!=state || Scalar.Integer(st["prof"])<0) continue;
-                    var staff=c["place"]["staff"];
-                    double pool=Scalar.OptionalReal(staff["pool"])??0;
-                    if(Scalar.Integer(staff["prof"])==Scalar.Integer(st["prof"])) staff["free"]=Scalar.Real(staff["free"])-per;
-                    else if(pool!=0) staff["free"]=Scalar.Real(staff["free"])-shared;
-                    if(pool!=0) staff["pool"]=pool-shared;
+                    update.Book.Add(state,type,1);
+                    foreach(var c in choices)
+                    {
+                        var revision=c.Revision;
+                        if(revision?.Book==update.Book && revision.Keys.Overlaps(update.Keys))revision.Update(c.Report);
+                    }
                 }
-                NativeInvestment.Reprice(best,choices,1);
-                place["room"]=Scalar.Real(place["room"])-1;
+                best.Project.Room-=1;
             }
         }
     }
