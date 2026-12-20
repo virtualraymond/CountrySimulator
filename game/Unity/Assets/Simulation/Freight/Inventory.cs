@@ -12,7 +12,7 @@ namespace Ledger.Simulation
     public static class Inventory
     {
         const double RouteHorizon = 8;
-        static readonly ConditionalWeakTable<GameTables, Catalog> Catalogs = new ConditionalWeakTable<GameTables, Catalog>();
+        internal static readonly ConditionalWeakTable<GameTables, Catalog> Catalogs = new ConditionalWeakTable<GameTables, Catalog>();
 
         // levelLimit(tables,{type,state}) has no occupied-building subtraction.
         static bool HasRoom(GameTables tables, JObject limits, string type, JObject state)
@@ -49,7 +49,7 @@ namespace Ledger.Simulation
             }
         }
 
-        sealed class Catalog
+        internal sealed class Catalog
         {
             internal readonly Recipes Recipes;
             internal readonly double[] Cover, Fertility;
