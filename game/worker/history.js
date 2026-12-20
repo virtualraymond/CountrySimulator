@@ -109,6 +109,9 @@ export function createHistory({ dims, nServices = 0, nProf = 0, nIG = 0, nRegion
         for (let i = 0; i < R.length; i++) R[i][slot] = v && i < v.length ? v[i] : NaN;
       }
       count++; lastWeek = snap.week;
+      // A live Map iterator skips deleted keys and sees reinsertions at the end.
+      // Advance once per eviction instead of rescanning deleted slots from the start.
+      const oldestRoute = routeLast.keys();
       (snap.reasons ?? []).forEach((rec, k) => { reasons[rHead] = { ...rec, i: k };   // i = index in its week (why refs reason:<week>:<i>)
         rHead = (rHead + 1) % REASON_RING; if (rCount < REASON_RING) rCount++;
         let K = kept.get(rec.kind);
@@ -117,7 +120,7 @@ export function createHistory({ dims, nServices = 0, nProf = 0, nIG = 0, nRegion
         if (rec.kind === 'trade' && rec.where && rec.target) {
           const rk = `${rec.target.id}|${rec.where.from}|${rec.where.to}`;
           routeLast.delete(rk); routeLast.set(rk, reasons[(rHead - 1 + REASON_RING) % REASON_RING]);
-          if (routeLast.size > ROUTE_LAST) routeLast.delete(routeLast.keys().next().value);
+          if (routeLast.size > ROUTE_LAST) routeLast.delete(oldestRoute.next().value);
         } });
       for (const a of snap.alerts ?? []) { alerts[aCount % ALERT_RING] = { index: aCount, ...a }; aCount++; }
       if (snap.month && snap.date && snap.arrays?.farmShare) {

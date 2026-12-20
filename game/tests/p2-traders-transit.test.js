@@ -28,6 +28,20 @@ test('indexed trader offers preserve order and update empty shelves with inflow 
   assert.deepEqual(run(true), run(false));
 });
 
+test('indexed spoilage uses remaining stock after sales and drops its index', () => {
+  const run = indexed => {
+    const tables = makeTables(), world = bareWorld(tables), ctx = ctxOf(tables, world);
+    traders.addTraderHeld(world, 1, 2, GRAIN, 10);
+    if (indexed) traders.indexSellers(ctx);
+    traders.takeTraderHeld(world, 1, 2, GRAIN, 3);
+    traders.spoilHeld(ctx);
+    traders.addTraderHeld(world, 0, 1, GRAIN, 5);
+    traders.spoilHeld(ctx);
+    return [world.trade.held, world.stocks.qty, world.flows.spoiled, world.flows.used];
+  };
+  assert.deepEqual(run(true), run(false));
+});
+
 function makeTables() {
   return {
     goods: tbl([

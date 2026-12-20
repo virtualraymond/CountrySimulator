@@ -13,6 +13,14 @@ const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(
 const tbl = (rows) => ({ rows, index: new Map(rows.map((r, i) => [r.id, i])) });
 const { ROAD, RIVER, RAIL, COAST, SEA } = legs.MODE;
 
+test('shared path classes have equal costs and exclude local and self-propelled goods', () => {
+  for (const cls of Object.values(legs.CLS)) {
+    const shared = legs.pathClass(cls);
+    if (cls === legs.CLS.SELF || cls === legs.CLS.LOCAL) assert.equal(shared, cls);
+    else assert.deepEqual(legs.CLASS_MODE[shared], legs.CLASS_MODE[cls]);
+  }
+});
+
 // Worked example 3 chain: d (Highlands) - w (Hills) - o (Plains) - j, all freight services at 0.60.
 // j and p are ports one sea hop apart; nation nb (state p) has par 2.
 function chain() {

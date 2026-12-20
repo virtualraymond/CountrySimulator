@@ -17,7 +17,7 @@
 //   sim.me            the player's nation index (ready.me)
 //   sim.terminate()
 
-import { IN, OUT } from './protocol.js';
+import { IN, OUT, receiveRoutes } from './protocol.js';
 
 const WORKER_URL = new URL('./worker.js', import.meta.url);
 
@@ -86,7 +86,7 @@ function tryWorker(onMessage, initMsg) {
 export async function startSim({ seed = '1', startYear, sources, base = defaultBase(), mode = 'auto', checks = true, nation = null, envelope = null, reasons = null } = {}) {
   if (!Array.isArray(sources) || !sources.length) throw new Error('startSim: sources missing');
   const abs = sources.map((s) => new URL(s, base).href);
-  const initMsg = withLog({ type: IN.INIT, seed, startYear, sources: abs, checks, ...(reasons ? { reasons } : {}), ...(nation != null ? { nation } : {}), ...(envelope ? { envelope } : {}) });
+  const initMsg = withLog({ type: IN.INIT, compactRoutes: true, seed, startYear, sources: abs, checks, ...(reasons ? { reasons } : {}), ...(nation != null ? { nation } : {}), ...(envelope ? { envelope } : {}) });
 
   const listeners = new Map();
   let readyResolve, readyReject;
@@ -95,6 +95,7 @@ export async function startSim({ seed = '1', startYear, sources, base = defaultB
   const pending = new Map();   // detail reqId -> { resolve, reject }
   let nextReq = 1;
   const onMessage = (msg) => {
+    if (msg.type === OUT.SNAPSHOT) receiveRoutes(msg.trade);
     if (msg.reqId != null && pending.has(msg.reqId) && (msg.type === OUT.DETAIL || msg.type === OUT.ERROR)) {
       const p = pending.get(msg.reqId); pending.delete(msg.reqId);
       if (msg.type === OUT.DETAIL) p.resolve(msg.data); else p.reject(Object.assign(new Error(msg.message), msg));
@@ -124,7 +125,7 @@ export async function startSim({ seed = '1', startYear, sources, base = defaultB
   }
 
   const ready = await readyP;
-  const send = (msg) => port.postMessage(withLog(msg));   // INIT / LOAD carry the play-log flag
+  const send = (msg) => port.postMessage(withLog(msg.type === IN.INIT ? { ...msg, compactRoutes: true } : msg));   // INIT / LOAD carry the play-log flag
   return {
     mode: used,
     fallbackWhy,

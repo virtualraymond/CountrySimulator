@@ -93,11 +93,15 @@ export function setCpBill(world, n, bill) { let a = billCache2.get(world); if (!
 export function pointQty(world, tables, s) {
   let c = qtyCache.get(world);
   if (c && c.week === world.week && c.n === world.buildings.length) { const v = c.by.get(s); if (v) return v; }
-  else qtyCache.set(world, c = { week: world.week, n: world.buildings.length, by: new Map() });
+  else {
+    qtyCache.set(world, c = { week: world.week, n: world.buildings.length, by: new Map(), sectors: [] });
+    // Index membership only. Built levels and recipes are read at first use.
+    for (const bd of world.buildings) if (bd.type === CONSTRUCTION) (c.sectors[bd.state] ??= []).push(bd);
+  }
   const k = serviceOf(tables), acc = new Map();
   let W = 0;
-  if (k >= 0) for (const bd of world.buildings) {
-    if (bd.type !== CONSTRUCTION || bd.state !== s || !(bd.built > 0)) continue;
+  if (k >= 0) for (const bd of c.sectors[s] ?? []) {
+    if (!(bd.built > 0)) continue;
     const r = recipeOf(tables, bd), o = r.outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
     if (!(o?.perCap > 0)) continue;
     const w = o.perCap * bd.built;

@@ -372,7 +372,7 @@ export function setBudgets(ctx, opts = {}) {
     made *= 1 - dues;                                               // the families' part (start pass estimate below)
     const taxTier = pressure(world, world.states.nation[s]);
     const si = LP.co >= 0 ? subsistOf(world, tables, s) : 0;       // subsistence income per plot worker (paid in settlePlot)
-    const cot = LP.co >= 0 ? cottageOf(world, tables, s) : null;
+    const cot = LP.co >= 0 ? cottageOf(world, tables, s, plots[s]) : null;
     let basicC = 0, basicW = 0;                                     // Wage boards floor (L5): Basic basket per worker
     for (let p = 0; p < nP; p++) {
       const g = o + p, heads = H.heads[g];

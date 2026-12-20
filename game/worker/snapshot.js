@@ -14,6 +14,8 @@ import { listServices, dateOf } from '../core/state.js';
 import { priceLevel, serviceGoods, gdpGrowth } from '../core/stats/gdp.js';
 import { techId } from '../core/pm.js';
 import * as people from '../core/people.js';
+import { packRoutes } from './protocol.js';
+import { pinRail } from '../core/trade/rail.js';
 import { MODE, MODE_IDS, legCapacity } from '../core/trade/legs.js';
 import { PHASE_IDS, BANK, backed, bankRateOf, reservesValue } from '../core/finance/banks.js';
 import { lendGrowth, climate, aiRateTarget, CB as CBK } from '../core/finance/centralbank.js';
@@ -70,25 +72,32 @@ export const HEALTH_IDS = Object.freeze(['failing', 'rebuilding', 'weak', 'stret
  *              shipped (smoothed actual shipments a week; flow is what traders ask for), margin, landed, freight (per unit, dst money), modes (mode ids per step), blocked }
  *   nation   { cash, goldNet, tariffWeek, par }   (arrays per nation)
  */
-export function tradeSnapshot(sim) {
+export function tradeSnapshot(sim, compactRoutes = false) {
   const w = sim.world, t = sim.tables;
   if (!w.trade || !w.legs) return null;
   const L = w.legs, nLegs = t.legs?.rows.length ?? 0;
   const legs = [];
-  for (let l = 0; l < nLegs; l++) {
-    const modes = [];
-    for (const m of [MODE.ROAD, MODE.RIVER, MODE.CANAL, MODE.RAIL]) {
-      const cap = legCapacity(w, t, l, m), used = L.used[l * NM + m];
-      if (cap > 0 || used > 0) modes.push({ m: MODE_IDS[m], used, cap: Number.isFinite(cap) ? cap : null, full: L.full[l * NM + m] });
+  // No railway changes while reading the legs. Validate the network once.
+  const pin = nLegs > 0 && L.railOwn;
+  const wasPinned = pin && pinRail(w, t, true);
+  try {
+    for (let l = 0; l < nLegs; l++) {
+      const modes = [];
+      for (const m of [MODE.ROAD, MODE.RIVER, MODE.CANAL, MODE.RAIL]) {
+        const cap = legCapacity(w, t, l, m), used = L.used[l * NM + m];
+        if (cap > 0 || used > 0) modes.push({ m: MODE_IDS[m], used, cap: Number.isFinite(cap) ? cap : null, full: L.full[l * NM + m] });
+      }
+      legs.push({ i: l, modes, closed: L.closed[l] });
     }
-    legs.push({ i: l, modes, closed: L.closed[l] });
+  } finally {
+    if (pin && !wasPinned) pinRail(w, t, false);
   }
   const ports = [];
   for (let s = 0; s < w.dims.nStates; s++) {
     const cap = legCapacity(w, t, s, MODE.COAST);
     if (cap > 0 || L.portUsed[s] > 0) ports.push({ s, used: L.portUsed[s], cap, full: L.portFull[s] });
   }
-  const routes = w.trade.routes.map((r) => ({
+  const routes = (compactRoutes ? packRoutes(w.trade.routes, MODE_IDS) : null) ?? w.trade.routes.map((r) => ({
     key: r.key, nation: r.nation, good: r.good, src: r.src, dst: r.dst, flow: r.flow, target: r.target, order: r.order,
     bought: r.bought, shipped: r.avg ?? 0, margin: r.margin, landed: r.landed, freight: r.freightUnit ?? 0,
     // night 3 (bible s.7 "freight per unit, tariff"): the duty a unit, buyer's money (tariffs.landedInto: tariff × border)
@@ -252,7 +261,7 @@ function campaignSnap(sim, me) {
   });
 }
 
-export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
+export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0, compactRoutes = false } = {}) {
   const w = sim.world, t = sim.tables;
   const { nStates: nS, nNations: nN, nGoods: nG } = w.dims;
   const f = (a) => Float64Array.from(a);
@@ -428,7 +437,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     reasons,
     timing,
     campaign: campaignSnap(sim, me),
-    trade: tradeSnapshot(sim),
+    trade: tradeSnapshot(sim, compactRoutes),
     finance: financeSnapshot(sim),
     coming: comingOf(w, me),
   };
@@ -518,8 +527,12 @@ function reserved(arrays, sim) {
   put(arrays, 'onPlot', copy(H?.onPlotS));     // P10 s.8: Σ per state (shown beside jobless)
   if (L?.plotP0) {   // arable land as in V3 (core/map/land.js): levels held by agriculture, peasant plot jobs (su) and their workers
     const u = f64(nS).fill(NaN), pj = f64(nS), pw = f64(nS);
+    // arableUsed needs only local records, in their original summation order.
+    const local = Array.from({ length: nS }, () => ({ buildings: [], sites: [] }));
+    for (const b of w.buildings) local[b.state]?.buildings.push(b);
+    for (const site of w.sites ?? []) local[site.state]?.sites.push(site);
     for (let s = 0; s < nS; s++) {
-      if (hasArable(t, s)) u[s] = arableUsed(w, s);
+      if (hasArable(t, s)) u[s] = arableUsed(local[s], s);
       pj[s] = L.plotP0[s]; pw[s] = H?.rural?.[s] ? plotWorkers(w, t, s, L.coOwnS?.[s] ?? 0) : 0;
     }
     arrays.arableUsed = u; arrays.plotJobs = pj; arrays.plotWork = pw;

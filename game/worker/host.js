@@ -191,7 +191,7 @@ export function createHost({
     timing.maxMonthMs = maxMonthMs;
     const b0 = now();
     syncMe();   // an order applied this week may have been the take-over
-    const snap = buildSnapshot(sim, { reasons: res.reasons, timing, me });
+    const snap = buildSnapshot(sim, { reasons: res.reasons, timing, me, compactRoutes: lastInit?.compactRoutes });
     if (weekReceipts.length) { snap.receipts = weekReceipts; weekReceipts = []; }
     if (res.date.monthEnd) snap.month = monthOf(sim, me);
     if (forecast) { const fa = forecast.next(sim, hist, me); if (fa.length) snap.alerts.push(...fa); }   // bible s.17 forecast alerts
@@ -201,7 +201,10 @@ export function createHost({
     logTry((l) => l.week(res, snap));      // the play log reads them too (month end: nation / state lines)
     if (!allReasons) snap.reasons = pageReasons(snap.reasons);   // history and play log keep every record; the page reads only these
     timing.msBuild = now() - b0;
-    post(snap, transferOf(snap));
+    const transfer = transferOf(snap);
+    const routes = snap.trade?.routes;
+    if (routes && !Array.isArray(routes)) transfer.push(routes.values.buffer, routes.modes.buffer);
+    post(snap, transfer);
     if (autoOn && sim.world.week % AUTOSAVE_WEEKS === 0) autoSave();
     return true;
   }
@@ -227,8 +230,11 @@ export function createHost({
   function loop() {
     timer = null;
     if (!sim || speed <= 0) return;
+    const start = now();
     if (!oneWeek()) return;
-    const delay = Number.isFinite(speed) ? 1000 / speed : 0;
+    // The speed is weeks per second. A slow week already used its interval.
+    // Always yield once to process pause and orders, even when behind.
+    const delay = Number.isFinite(speed) ? Math.max(0, 1000 / speed - (now() - start)) : 0;
     timer = schedule(loop, delay);
   }
 

@@ -3,15 +3,43 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createHistory, ROUTE_LAST } from '../worker/history.js';
 import { createHost } from '../worker/host.js';
 import { startSim } from '../worker/client.js';
-import { IN, OUT } from '../worker/protocol.js';
+import { IN, OUT, packRoutes, receiveRoutes } from '../worker/protocol.js';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { hashWorld } from '../core/state.js';
 
 const FIX = new URL('./fixtures/', import.meta.url);
 const SOURCES = [new URL('tables/', FIX).href, new URL('map/', FIX).href];
+
+test('compact weekly routes survive transfer with exact prices, paths and blocked codes', () => {
+  const row = { key: 'x', nation: 0, good: 3, src: -1, dst: 1, flow: 1 / 3, target: 4,
+    order: 2, bought: 1, margin: -0.125, landed: 9 };
+  const packed = packRoutes([{ ...row, modes: [0, 8], blocked: 'closed', sea: {}, tariff: .2, border: 3 },
+    { ...row, key: 'y', avg: .1, freightUnit: 2 }], ['road']);
+  const trade = structuredClone({ routes: packed }, { transfer: [packed.values.buffer, packed.modes.buffer] });
+  receiveRoutes(trade);
+  assert.deepEqual(trade.routes, [
+    { ...row, modes: ['road', '?'], blocked: 'closed', sea: 1, tariffUnit: .2 * 3, shipped: 0, freight: 0 },
+    { ...row, key: 'y', modes: [], blocked: null, sea: 0, tariffUnit: 0, shipped: .1, freight: 2 },
+  ]);
+  assert.equal(packRoutes([{ ...row, bought: undefined }], []), null);
+});
+
+test('trade history evicts in last-use order across repeated keys and weeks', () => {
+  const h = createHistory({ dims: { nStates: 2, nGoods: 1, nNations: 1 } });
+  const rec = id => ({ kind: 'trade', target: { id }, where: { from: 0, to: 1 } });
+  const lookup = id => h.reasons({ ...rec(id), kinds: ['trade'] });
+  h.push({ week: 1, arrays: {}, reasons: Array.from({ length: ROUTE_LAST }, (_, i) => rec(i)) });
+  h.push({ week: 2, arrays: {}, reasons: [rec(0), rec(ROUTE_LAST), rec(2), rec(ROUTE_LAST + 1)] });
+  assert.equal(lookup(0)[0].i, 0);
+  assert.deepEqual(lookup(1), []);
+  assert.equal(lookup(2)[0].i, 2);
+  assert.deepEqual(lookup(3), []);
+  assert.equal(lookup(4)[0].i, 4);
+});
 
 function makeHost() {
   const out = [];
@@ -54,6 +82,28 @@ test('host: same world as running the core directly (worker adds nothing)', asyn
   for (let i = 0; i < 20; i++) runWeek(sim);
   host.sim.world.alerts.length = 0; sim.world.alerts.length = 0;
   assert.equal(hashWorld(host.sim.world), hashWorld(sim.world));
+});
+
+test('host: week and snapshot time count toward the selected speed, with no catch-up bursts', async () => {
+  let clock = 0, work = 250, next, delay;
+  const host = createHost({
+    now: () => clock,
+    post: m => { if (m.type === OUT.SNAPSHOT) clock += work; },
+    schedule: (fn, ms) => { next = fn; delay = ms; return 1; },
+    cancel: () => { next = null; },
+  });
+  await host.handle({ type: IN.INIT, sources: SOURCES });
+  await host.handle({ type: IN.RUN, speed: 2 });
+  next();
+  assert.equal(delay, 250);
+  work = 800;
+  next();
+  assert.equal(delay, 0);
+  work = 25;
+  next();
+  assert.equal(delay, 475);
+  await host.handle({ type: IN.RUN, speed: 0 });
+  assert.equal(next, null);
 });
 
 test('host: run then pause; commands get seq; unknown messages give errors; save answers with an envelope', async () => {

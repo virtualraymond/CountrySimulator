@@ -66,19 +66,18 @@ export function makeBook(ctx, n, local = null) {
   const { world, tables } = ctx, { nStates: nS, nGoods: nG } = world.dims, nK = listServices(tables).length, nI = nG + nK;
   const buy = new Float64Array(nI), sell = new Float64Array(nI), qb = new Float64Array(nI), qs = new Float64Array(nI), imp = new Float64Array(nI);
   const m = world.markets, f = world.flows, sv = world.services;
+  const shipped = new Float64Array(nG);
   for (let s = 0; s < nS; s++) {
     if (world.states.nation[s] !== n) continue;
     for (let g = 0; g < nG; g++) {
       const i = s * nG + g;
       buy[g] += m.localWanted?.[i] ?? m.buyLocal?.[i] ?? m.demand[i]; sell[g] += f.made[i];
-      if (f.shippedOut) { buy[g] += f.shippedOut[i]; sell[g] += f.shippedIn[i]; }   // shipments; within the nation they cancel below
+      if (f.shippedOut) { buy[g] += f.shippedOut[i]; sell[g] += f.shippedIn[i]; shipped[g] += f.shippedOut[i]; imp[g] += f.shippedIn[i]; }   // shipments; within the nation they cancel below
     }
     for (let k = 0; k < nK; k++) { buy[nG + k] += sv?.demand?.[s * nK + k] ?? 0; sell[nG + k] += sv?.supply?.[s * nK + k] ?? 0; }
   }
   if (f.shippedOut) for (let g = 0; g < nG; g++) {   // keep only the net: exports count as orders, imports as supply
-    let o = 0, i = 0;
-    for (let s = 0; s < nS; s++) if (world.states.nation[s] === n) { o += f.shippedOut[s * nG + g]; i += f.shippedIn[s * nG + g]; }
-    const both = Math.min(o, i); buy[g] -= both; sell[g] -= both; imp[g] = i - both;
+    const both = Math.min(shipped[g], imp[g]); buy[g] -= both; sell[g] -= both; imp[g] -= both;
   }
   const foreign = foreignNeed(world, tables, n);
   for (let g = 0; g < nG; g++) buy[g] += foreign[g];

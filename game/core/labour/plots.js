@@ -166,7 +166,7 @@ export function cottageStart(tables, s) {
  * worker; cash = q x margin (income per peasant); wool = the wool they use a week.
  * Without the row (old tables): q = 0.1 PI ÷ the base margin and the fabric costs nothing, as before the rework.
  */
-export function cottageOf(world, tables, s) {
+export function cottageOf(world, tables, s, plotIndex) {
   const none = { q: 0, made: 0, cash: 0, price: 0, wool: 0 };
   const LP = labourParams(tables);
   if (LP.test || LP.co < 0) return none;
@@ -185,7 +185,7 @@ export function cottageOf(world, tables, s) {
   const free = freePeasants(world, tables, s);
   const q0 = cottageRate(tables) ?? DEP.CASH_PI * piWeek(tables, s) / baseMargin;
   // Raymond, 18 Dec 2026: the families spin only what sells (the plot's fabric sales plus refilling its shelf), like every producer
-  const plot = world.buildings.find((bd) => bd.plot && bd.state === s);
+  const plot = plotIndex === undefined ? world.buildings.find((bd) => bd.plot && bd.state === s) : world.buildings[plotIndex];
   const made = plot ? salesPlan(world, tables, plot, g, q0 * free) : q0 * free, q = free > 0 ? made / free : q0;
   return { q, made, cash: q * Math.max(0, margin), price, wool: q * woolPer };
 }

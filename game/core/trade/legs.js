@@ -53,6 +53,12 @@ export const CLASS_MODE = Object.freeze([
   Object.freeze([1, 1, 1, 1, 1, 1]), Object.freeze([1, 1, 1, 1, 1, 1]), Object.freeze([1, 1, 1, 1, 1, 1]),
 ]);
 
+// Paths price one bulk unit. Equal mode multipliers give identical edges,
+// including ties. Self-propelled goods and local goods have special costs.
+const pathClasses = CLASS_MODE.map(row =>
+  CLASS_MODE.findIndex(other => row.every((k, m) => k === other[m])));
+export const pathClass = cls => pathClasses[cls] ?? cls;
+
 /**
  * bulkClassOf(row) -> CLS. DONE. row.bulkClass if given ('bulk'|'general'|'fine'|'local'), else from goods.md:
  * row.local or a service -> LOCAL; id 'clippers' / 'steamers' or bulk null with sailsItself -> SELF; bulk >= 0.8 BULK;
@@ -560,6 +566,9 @@ function searchPaths(world, tables, cls, maxLegs, rowsOnly) {
   const P = ports(world, tables), portList = [];
   for (let s = 0; s < nS; s++) if (G.seaZone[s] >= 0 && P.levels[s] > 0 && !L?.portFull[s]) portList.push(s);
   // seaOut[iu x nP + iv] = coast at port u + the sail from u to v, in gold (per port pair: sail weeks by zones)
+  // Without a sailing table every port has one outbound cost to all other
+  // ports. Only a strict improvement on the best departure can relax a port.
+  const uniformSea = !G.sailWeeks;
   const nP = portList.length, seaOut = new Float64Array(nP * nP).fill(Infinity), coastIn = new Float64Array(nS).fill(Infinity);
   const portAt = new Int32Array(nS).fill(-1);
   portList.forEach((p, i) => { portAt[p] = i; });
@@ -596,7 +605,7 @@ function searchPaths(world, tables, cls, maxLegs, rowsOnly) {
     const o = src * nS;
     cur.fill(Infinity); cur[src] = 0;
     act[0] = src;
-    let nAct = 1, changed = true;
+    let nAct = 1, changed = true, bestSea = Infinity;
     for (let round = 0; round < maxLegs; round++) {
       nxt.set(cur);
       changed = false;
@@ -613,6 +622,11 @@ function searchPaths(world, tables, cls, maxLegs, rowsOnly) {
         const iu = portAt[u];
         if (iu >= 0) {
           const row = iu * nP;
+          if (uniformSea && nP > 1) {
+            const departure = cu + seaOut[row + (iu === 0 ? 1 : 0)];
+            if (departure >= bestSea) continue;
+            bestSea = departure;
+          }
           for (let iv = 0; iv < nP; iv++) {
             const v = portList[iv], c = cu + seaOut[row + iv] + coastInP[iv];
             if (c < nxt[v]) {
@@ -845,11 +859,11 @@ export function allocateCapacity(world, tables, routes, reason = null) {
  * [0.25, 0.999 x 1.75]. No carrier in s -> FREIGHT_FLOOR (0.7). Method inputs (fodder, coal) count as
  * running costs (markets s.3.4 "wages + materials").
  */
-export function runningCostFloor(world, tables, s, k) {
+export function runningCostFloor(world, tables, s, k, buildings = world.buildings) {
   const nK = nServicesOf(world), nG = world.dims.nGoods;
   const price = (it) => (it.kind === 'good' ? world.markets.price[s * nG + it.idx] : world.services.price[s * nK + it.idx]);
   let cost = 0, out = 0;
-  for (const b of world.buildings) {
+  for (const b of buildings) {
     if (b.state !== s || !(b.capacity > 0)) continue;
     const r = recipeOf(tables, b);
     const o = r.outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
@@ -871,9 +885,11 @@ export function monthEnd(ctx) {
   const { world, tables } = ctx;
   if (!world.services.floor) initLegs(world, tables);
   const nS = world.dims.nStates, nK = nServicesOf(world);
+  const byState = Array.from({ length: nS }, () => []);
+  for (const b of world.buildings) byState[b.state].push(b);
   for (const id of RUNNING_COST_SERVICES) {
     const k = serviceIndex(tables, id);
     if (k < 0) continue;
-    for (let s = 0; s < nS; s++) world.services.floor[s * nK + k] = runningCostFloor(world, tables, s, k);
+    for (let s = 0; s < nS; s++) world.services.floor[s * nK + k] = runningCostFloor(world, tables, s, k, byState[s]);
   }
 }

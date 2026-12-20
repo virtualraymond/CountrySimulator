@@ -289,7 +289,7 @@ function prep(ctx) {
   }
   if (!ctx.scratch.carting || ctx.scratch.carting.length !== B.length) ctx.scratch.carting = new Float64Array(B.length);
   const pub = Uint8Array.from(ctx.tables.buildings?.rows ?? [], (row) => (row.public === true ? 1 : 0));   // public rows by type index
-  ctx.scratch.prod = { recipes, sellG, sellK, buyG, buyK, rail, kCart, nK, pub, factors: new Map() };
+  ctx.scratch.prod = { plots: households.plotOf(world), recipes, sellG, sellK, buyG, buyK, rail, kCart, nK, pub, factors: new Map() };
   return ctx.scratch.prod;
 }
 
@@ -690,7 +690,7 @@ function plotSell(ctx, book, b, g) {
 function cottageSell(ctx, book, b, g) {
   const { world, tables } = ctx;
   const bd = world.buildings[b], i = at(world, bd.state, g);
-  const made = cottageOf(world, tables, bd.state).made;
+  const made = cottageOf(world, tables, bd.state, ctx.scratch.prod.plots[bd.state]).made;
   if (made > 0) {
     stocks.addHeld(world, tables, bd, g, made);
     world.flows.made[i] += made;
