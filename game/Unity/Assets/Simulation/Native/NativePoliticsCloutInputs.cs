@@ -36,7 +36,7 @@ namespace Ledger.Simulation
                 // Browser typed arrays truncate and wrap before storing integer writes.
                 if(a is sbyte[] signed)signed[i]=unchecked((sbyte)(int)value);
                 else if(a is byte[] unsigned)unsigned[i]=unchecked((byte)(int)value);
-                else a.SetValue(Convert.ChangeType(value,a.GetType().GetElementType()),i);
+                else NativeWorld.SetNumber(a, i, value);
             }
             int Country(int s)=>(int)At(owner,s);
             double[] Taxes(int n,out byte tier)

@@ -396,6 +396,71 @@ namespace Ledger.Simulation
             }
         }
 
+        // Compare actual element types because CLR array casts can alias signed
+        // and unsigned arrays. Convert preserves the prior checked rounding.
+        internal static void SetNumber(Array column, int index, double value)
+        {
+            var type = column.GetType();
+            if (type == typeof(double[])) { ((double[])column)[index] = value; return; }
+            if (type == typeof(int[])) { ((int[])column)[index] = Convert.ToInt32(value); return; }
+            if (type == typeof(byte[])) { ((byte[])column)[index] = Convert.ToByte(value); return; }
+            if (type == typeof(sbyte[])) { ((sbyte[])column)[index] = Convert.ToSByte(value); return; }
+            if (type == typeof(float[])) { ((float[])column)[index] = (float)value; return; }
+            if (type == typeof(short[])) { ((short[])column)[index] = Convert.ToInt16(value); return; }
+            if (type == typeof(ushort[])) { ((ushort[])column)[index] = Convert.ToUInt16(value); return; }
+            if (type == typeof(uint[])) { ((uint[])column)[index] = Convert.ToUInt32(value); return; }
+            column.SetValue(Convert.ChangeType(value, type.GetElementType()), index);
+        }
+
+        internal static void CopyNumbers(double[] source, Array column)
+        {
+            var type = column.GetType();
+            if (type == typeof(double[])) { source.CopyTo(column, 0); return; }
+            if (type == typeof(int[]))
+            {
+                var target = (int[])column;
+                for (int i = 0; i < source.Length; i++) target[i] = Convert.ToInt32(source[i]);
+                return;
+            }
+            if (type == typeof(byte[]))
+            {
+                var target = (byte[])column;
+                for (int i = 0; i < source.Length; i++) target[i] = Convert.ToByte(source[i]);
+                return;
+            }
+            if (type == typeof(sbyte[]))
+            {
+                var target = (sbyte[])column;
+                for (int i = 0; i < source.Length; i++) target[i] = Convert.ToSByte(source[i]);
+                return;
+            }
+            if (type == typeof(float[]))
+            {
+                var target = (float[])column;
+                for (int i = 0; i < source.Length; i++) target[i] = (float)source[i];
+                return;
+            }
+            if (type == typeof(short[]))
+            {
+                var target = (short[])column;
+                for (int i = 0; i < source.Length; i++) target[i] = Convert.ToInt16(source[i]);
+                return;
+            }
+            if (type == typeof(ushort[]))
+            {
+                var target = (ushort[])column;
+                for (int i = 0; i < source.Length; i++) target[i] = Convert.ToUInt16(source[i]);
+                return;
+            }
+            if (type == typeof(uint[]))
+            {
+                var target = (uint[])column;
+                for (int i = 0; i < source.Length; i++) target[i] = Convert.ToUInt32(source[i]);
+                return;
+            }
+            for (int i = 0; i < source.Length; i++) SetNumber(column, i, source[i]);
+        }
+
         internal static double NumberAt(Array column, int index)
         {
             var type = column.GetType();

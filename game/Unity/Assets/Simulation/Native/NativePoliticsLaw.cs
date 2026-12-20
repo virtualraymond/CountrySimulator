@@ -11,7 +11,7 @@ namespace Ledger.Simulation
         static readonly string[] TaxKeys={"head","land","duty","profit","income"};
         static void PutNumber(NativeWorld w,JToken field,int i,int value)
         {
-            var a=w.Column(field);a.SetValue(Convert.ChangeType(value,a.GetType().GetElementType()),i);
+            var a=w.Column(field);NativeWorld.SetNumber(a, i, value);
         }
         static void ChangeMirror(NativeWorld w,int n,int lg,int step)
         {

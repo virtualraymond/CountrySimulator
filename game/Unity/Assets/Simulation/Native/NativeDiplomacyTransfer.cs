@@ -138,7 +138,7 @@ namespace Ledger.Simulation
             }
             else k=Fx(n,m);
             var owner=w.Column(state["states"]["nation"]);
-            owner.SetValue(Convert.ChangeType(m,owner.GetType().GetElementType()),s);
+            NativeWorld.SetNumber(owner, s, m);
             foreach(var x in sites){x["nation"]=m;if(Scalar.OptionalInteger(x["owner"])==n)x["owner"]=m;}
             foreach(var b in buildings)
             {

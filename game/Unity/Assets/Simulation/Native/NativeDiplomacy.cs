@@ -32,7 +32,7 @@ namespace Ledger.Simulation
         void Set(string key,int i,double value)
         {
             var a=w.Column(d[key]);
-            a.SetValue(Convert.ChangeType(value,a.GetType().GetElementType()),i);
+            NativeWorld.SetNumber(a, i, value);
         }
         string Id(int n) => Scalar.Text(tables["nations"][n]["id"]);
         JObject Nation(int n) => new JObject{["type"]="nation",["id"]=Id(n)};

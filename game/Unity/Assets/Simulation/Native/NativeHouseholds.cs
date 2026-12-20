@@ -20,9 +20,7 @@ namespace Ledger.Simulation
             if (target == null) return;
             var dest = w.Column(target);
             if (data.Length != dest.Length) throw new ArgumentException(target.Path);
-            if (dest is double[] d) data.CopyTo(d, 0);
-            else for (int i = 0; i < data.Length; i++)
-                dest.SetValue(Convert.ChangeType(data[i], dest.GetType().GetElementType()), i);
+            NativeWorld.CopyNumbers(data, dest);
         }
 
         public static void PostBuys(NativeWorld w, JArray reasons, JObject scratch, OrderBook book)

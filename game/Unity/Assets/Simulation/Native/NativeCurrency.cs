@@ -31,7 +31,7 @@ namespace Ledger.Simulation
         static void Set(NativeWorld w,JToken field,int i,double x)
         {
             var a = w.Column(field);
-            a.SetValue(Convert.ChangeType(x,a.GetType().GetElementType()),i);
+            NativeWorld.SetNumber(a, i, x);
         }
         static void Emit(NativeWorld w,JArray log,JObject item)
         {

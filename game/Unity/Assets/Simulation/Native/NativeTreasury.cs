@@ -63,7 +63,7 @@ namespace Ledger.Simulation
             int i=index??n;
             if(a[key] is JArray list) { list[i]=value; return; }
             var column=w.Column(a[key]);
-            column.SetValue(Convert.ChangeType(value,column.GetType().GetElementType()),i);
+            NativeWorld.SetNumber(column, i, value);
         }
 
         double? Jobless()

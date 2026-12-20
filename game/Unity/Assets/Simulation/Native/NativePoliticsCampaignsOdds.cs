@@ -12,7 +12,7 @@ namespace Ledger.Simulation
         internal static void Put(NativeWorld w,JToken col,int i,double value)
         {
             var a=w.Column(col);
-            a.SetValue(Convert.ChangeType(value,a.GetType().GetElementType()),i);
+            NativeWorld.SetNumber(a, i, value);
         }
         internal static double PVal(NativeWorld w,string key,int i,double fallback=0) =>
             Read(w,w.State["politics"][key],i,fallback);

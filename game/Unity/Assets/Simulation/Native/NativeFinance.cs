@@ -59,7 +59,7 @@ namespace Ledger.Simulation
             void Set(JToken marker,int i,int value)
             {
                 var a = w.Column(marker);
-                a.SetValue(Convert.ChangeType(value, a.GetType().GetElementType()), i);
+                NativeWorld.SetNumber(a, i, value);
             }
             double Par(int n) => N["par"] == null ? 1 : D(N["par"])[n];
             double Fx(int from,int to) => from == to ? 1 : Par(from)/Par(to);
