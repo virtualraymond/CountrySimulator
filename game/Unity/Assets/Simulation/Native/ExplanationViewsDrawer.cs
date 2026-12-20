@@ -139,9 +139,107 @@ namespace Ledger.Simulation
             return new JObject { ["rows"]=rows, ["total"]=sum?Fmt(unit,units/k):DisplayValue(unit,entry["value"]) };
         }
 
+        static readonly Dictionary<string,string> LinkKinds = new Dictionary<string,string>
+        {
+            ["egap"]="Gap to Expected Standard of Living",
+            ["route"]="Trade route",
+            ["price"]="Price",
+            ["wage"]="Wage",
+            ["rent"]="Rent",
+            ["fed"]="Fed share",
+            ["buse"]="Building",
+            ["bprofit"]="Profit",
+            ["balance"]="Treasury balance",
+            ["spend"]="Spending",
+            ["debt"]="Debt",
+            ["disease"]="Disease",
+            ["jobless"]="Unemployed",
+            ["plots"]="Subsistence Farming",
+            ["conf"]="Credit confidence",
+            ["relations"]="Relations",
+            ["campaign"]="Enactment",
+            ["verdict"]="Verdict",
+            ["rp"]="Innovation",
+            ["unrest"]="Turmoil",
+            ["leg"]="Freight leg",
+            ["tariff"]="Tariff",
+            ["cashband"]="Cash band",
+            ["bond"]="Bond",
+            ["needs"]="Standard of Living",
+            ["sprice"]="Service price",
+            ["ration"]="Rationing",
+            ["deaths"]="Deaths",
+            ["phase"]="Credit phase",
+            ["pull"]="Sway",
+            ["mix"]="What people buy",
+            ["output"]="Output",
+            ["literacy"]="Literacy",
+            ["migration"]="Migration",
+            ["realwage"]="Real wage",
+            ["pool"]="Investment Pool",
+            ["vital"]="Population rate",
+            ["works"]="Works programme",
+            ["bmargin"]="Margin",
+            ["breserve"]="Reserve",
+            ["bstaff"]="Staff",
+            ["bwage"]="Wages paid",
+            ["health"]="Bank health",
+            ["lawstep"]="Law",
+            ["mood"]="Approval",
+            ["standing"]="Prestige",
+            ["taxrate"]="Tax rate",
+            ["techcost"]="Tech cost",
+            ["voice"]="Clout",
+            ["wants"]="Wants",
+            ["crisis"]="Crisis",
+            ["gold"]="Gold",
+            ["coming"]="Coming",
+            ["project"]="Project",
+            ["glut"]="Glut",
+            ["oprice"]="Overseas price",
+            ["fx"]="Exchange rate",
+            ["typeret"]="Return by type",
+            ["moves"]="Profession moves",
+            ["answer"]="Answer",
+            ["gap"]="Gap to the leader",
+            ["pop"]="People",
+            ["sprofit"]="Building profit",
+            ["gdp"]="Output a year",
+            ["plevel"]="Price level",
+        };
+
+        string LinkTitle(string id)
+        {
+            var parts=id.Split(':');
+            if(parts.Length<2 || !LinkKinds.TryGetValue(parts[0],out var kind)) return id;
+            string Name(System.Text.RegularExpressions.Match match)
+            {
+                string key=match.Value;
+                foreach(var table in new[]{"states","nations","overseas_regions","interest_groups","professions","goods"})
+                    if(t[table]?["index"]?[key] is JValue index && index.Type==JTokenType.Integer)
+                    {
+                        string name=(string)Row(table,(int)index)?["name"]??key;
+                        return table=="goods"?name.ToLowerInvariant():name;
+                    }
+                return key;
+            }
+            string Part(string part)
+            {
+                string text=System.Text.RegularExpressions.Regex.Replace(part.Replace(">"," > "),
+                    @"\b[a-z][a-z0-9_]*\b",Name,System.Text.RegularExpressions.RegexOptions.ECMAScript);
+                if(text.Length>0) text=char.ToUpperInvariant(text[0])+text.Substring(1);
+                return text.Replace(" > "," → ").Replace('_',' ');
+            }
+            int start=parts[0]=="route" && parts.Length>3?2:1;
+            return kind+": "+string.Join(", ",parts.Skip(start).Select(Part));
+        }
+
         void Drawer(JObject view,JObject entry)
         {
             view["entry"]=entry;
+            var titles=new JObject();
+            foreach(string key in entry["links"] as JArray??new JArray()) titles[key]=LinkTitle(key);
+            view["linkTitles"]=titles;
             view["display"]=Display(entry);
             if(entry["spark"] is JObject spark)
                 view["series"]=Series((string)spark["field"],(int?)spark["index"]??0,26);

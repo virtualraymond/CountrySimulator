@@ -58,8 +58,9 @@ namespace Ledger.Simulation
             "combination","poor_relief","land_reform","immigration","education","press","public_spending","factory_smoke",
             "franchise","patents","housing","health_system","bureaucracy","church_and_state","policing","internal_security"};
         static readonly string[] Phases={"recovery","expansion","overheating","panic","depression"};
+        // An unblocked route can carry a null string JValue before its first save/reload.
         static bool Truth(JToken x)=>x!=null && x.Type!=JTokenType.Null &&
-            (x.Type==JTokenType.String ? ((string)x).Length!=0 : x is JContainer || (bool)x);
+            (x.Type==JTokenType.String ? !string.IsNullOrEmpty((string)x) : x is JContainer || (bool)x);
         string Sid(int i)=>i>=0 && i<S?(string)tables["states"][i]["id"]:null;
         JObject Intent(int n)
         {
