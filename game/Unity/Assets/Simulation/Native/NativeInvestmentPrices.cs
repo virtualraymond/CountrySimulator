@@ -66,7 +66,12 @@ namespace Ledger.Simulation
             return m;
         }
 
-        static IEnumerable<string> Mixes(GameTables t,string type)
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,
+            System.Collections.Concurrent.ConcurrentDictionary<string,string[]>> Combinations = new();
+        static string[] Mixes(GameTables t,string type) =>
+            Combinations.GetOrCreateValue(t).GetOrAdd(type,id=>EnumerateMixes(t,id).ToArray());
+
+        static IEnumerable<string> EnumerateMixes(GameTables t,string type)
         {
             foreach(var m in t.Rows("methods").Where(a=>(string)a["building"]==type))
             {

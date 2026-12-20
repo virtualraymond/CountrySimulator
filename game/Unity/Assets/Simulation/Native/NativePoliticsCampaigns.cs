@@ -28,7 +28,7 @@ namespace Ledger.Simulation
                 because=new[]{new{factor="setbacks",value=c["setbacks"]},new{factor="checks",value=c["checks"]}}}));
             Notice(w,new JObject{["kind"]="campaign-failed",["nation"]=Country(w,n),["code"]="setbacks"});
         }
-        static double CampaignCost(NativeWorld w,JObject pin,int n)=>.006*(double)pin["weekOutput"][n]*PVal(w,"campaignCostMult",n);
+        public static double WeeklyCost(NativeWorld w,JObject pin,int n)=>.006*(double)pin["weekOutput"][n]*PVal(w,"campaignCostMult",n);
         static int CampaignCapital(NativeWorld w,int n)
         {
             string id=(string)w.Data["nations"]["rows"][n]["capital"];
@@ -68,10 +68,10 @@ namespace Ledger.Simulation
             {
                 if(!(p["campaign"][n] is JObject c))continue;
                 var lg=c["lg"];int target=(int)c["target"];
-                if(!Convert.ToBoolean((object)(c["imposed"] as JValue)?.Value)&&CampaignNeedsMovement(w,n,lg,target))continue;
+                if(!Convert.ToBoolean((object)(c["imposed"] as JValue)?.Value)&&MovementRequired(w,n,lg,target))continue;
                 foreach(var key in new[]{"phase","setbacks","checks"})if(c[key]==null||c[key].Type==JTokenType.Null)c[key]=0;
                 foreach(var key in new[]{"mods","fired"})if(!(c[key] is JArray))c[key]=new JArray();
-                double cost=CampaignCost(w,pin,n);
+                double cost=WeeklyCost(w,pin,n);
                 int cap=CampaignCapital(w,n),steps=Math.Min(new GameDate(week).WeekOfMonth+1,week+1-(int)c["start"]);
                 var actor=new{type="nation",id=Country(w,n)};
                 for(int j=0;j<steps;j++)

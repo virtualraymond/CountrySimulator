@@ -6,6 +6,8 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 var data = GameTables.ReadJson(File.ReadAllText(args[0]));
+var text = File.ReadAllText(args[0]);
+data.AddAnnotation(new GameTables(text, GameTables.HashText(text)));
 var world = new NativeWorld(new SaveEnvelope(Console.ReadLine()), data);
 var scratch = new JObject();
 var reasons = new JArray();
