@@ -324,6 +324,9 @@ namespace Ledger.Player
                 Copy(body,$"Embassy   ·   £{(double)e["cost"]:N2} per week   ·   +{e["gain"]} weekly   ·   goodwill {(double)embassy["goodwill"]:N1} / {e["max"]}");
                 if((bool)embassy["stalled"])Copy(body,"Unpaid this week. Goodwill is unchanged.");
                 var deal=ag["list"].FirstOrDefault(x=>(string)x["nation"]==id);
+                var agreements=new[]{(string)deal?["kind"],(string)deal?["ally"]}.Where(x=>!string.IsNullOrEmpty(x));
+                var termsHeld=Copy(body,"Agreements   ·   "+string.Join("  ·  ",agreements.DefaultIfEmpty("none")));
+                if((double?)deal?["cut"] is double cut)termsHeld.tooltip=$"Tariffs cut {cut:P0}";
                 var league=(string)blocs?["of"]?[id];
                 if(league!=null)Copy(body,"Trade League of "+Name(league));
                 if(blocs?["leverage"]?[id] is JObject leverage)
@@ -350,7 +353,8 @@ namespace Ledger.Player
                 var risk=ag["risk"].FirstOrDefault(r=>(string)r["nation"]==id);
                 if(risk!=null)Copy(body,$"Retaliation likely   ·   You buy {(double)risk["share"]:P0} of their exports. Leading good is {risk["good"]}.");
                 var debt=c["debts"];
-                Copy(body,$"They owe £{(double)debt["theyOwe"]:N0}   ·   You owe £{(double)debt["weOwe"]:N0}").tooltip=
+                if((double)debt["theyOwe"]<=0 && (double)debt["weOwe"]<=0)Copy(body,"Money between you   ·   nothing owed");
+                else Copy(body,$"They owe £{(double)debt["theyOwe"]:N0}   ·   You owe £{(double)debt["weOwe"]:N0}").tooltip=
                     $"They owe  ·  Bonds £{(double?)debt["bondsHeld"]:N0}  ·  Loans £{(double?)debt["loansHeld"]:N0}\nYou owe  ·  Bonds £{(double?)debt["bondsOwed"]:N0}  ·  Loans £{(double?)debt["loansOwed"]:N0}";
                 Copy(body,"Intentions",18,true);
                 if(ag["intents"]?[i]?["campaign"] is JObject law)Copy(body,$"Campaigning for {law["law"]??law["group"]}   ·   {Math.Min(1,(double?)law["progress"]??0):P0}");
@@ -532,9 +536,16 @@ namespace Ledger.Player
             Tab("Nations",Nations);
             Tab("Moves",()=>Moves(0));
             Tab("Trade League",League);
+            // The country comparison in Chrome selects the largest economy.
+            if(capture=="diplomacy-country" || capture=="diplomacy-score")
+                index=Math.Max(0,Array.FindIndex(countries,x=>(int?)x["rank"]==1));
             if(capture=="diplomacy-moves")Moves(0);
             else if(capture=="diplomacy-league")League();
-            else if(capture=="diplomacy-claim" && countries.Length>0)Claims((string)countries[index]["id"]);
+            else if(capture=="diplomacy-claim" && countries.Length>0)
+            {
+                index=Math.Max(0,Array.FindIndex(countries,x=>data["claims"]["states"].Any(s=>(string)s["holder"]==(string)x["id"])));
+                Claims((string)countries[index]["id"]);
+            }
             else if(selected || capture=="diplomacy-country" || capture=="diplomacy-score")Country();
             else Nations();
         }
