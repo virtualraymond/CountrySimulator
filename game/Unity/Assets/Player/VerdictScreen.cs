@@ -9,9 +9,56 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
+        // Layout captures exercise the real controls on isolated view copies.
+        // Never advance the clock, score a year or send a command to create a fixture.
+        internal static string ReportCapture(string prefix){
+            string route=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE");
+            return route!=null&&route.StartsWith(prefix+"-",StringComparison.Ordinal)
+                &&Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck")?route:null;
+        }
+
+        internal static JObject AssessmentFixture(JObject source,GameTables tables,string route){
+            var copy=(JObject)source.DeepClone();
+            var v=(JObject)copy["verdict"];
+            int year=(int)v["from"];
+            v["year"]=year;v["scored"]=true;
+            v["open"]=route=="paths-open";
+            if(route=="paths-pending")v["pending"]="B";
+            if(route=="paths-chosen"){v["fork"]=1;v["active"]=1;}
+            if(route=="verdict-ended"){
+                v["over"]="receivership";v["endLine"]="receivership:"+year;
+            }
+            int active=(int)v["active"];
+            if(v["paths"] is JArray paths&&paths.Count>active&&paths[active] is JArray goals){
+                for(int i=0;i<goals.Count;i++){
+                    goals[i]["progress"]=i==0?1:.4;
+                    goals[i]["points"]=i==0?25:6;
+                }
+            }
+            v["goalPts"]=37;v["workPts"]=12.5;
+            var rows=new JArray();
+            foreach(var nation in tables.Rows("nations").Where(x=>(string)x["id"]!="unclaimed")){
+                int i=rows.Count;
+                rows.Add(JObject.FromObject(new{id=(string)nation["id"],rank=i+1,grade=Math.Min(i,4),
+                    total=88-i*.5,standing=180-i,scores=new[]{72.0,45,83,61,90,49.5}}));
+            }
+            v["rows"]=rows;v["ranked"]=rows.Count;
+            foreach(var (m,i) in v["measures"].Select((m,i)=>(m,i))){
+                m["score"]=rows[0]["scores"][i];m["median"]=35+i*4;
+                m["rank"]=1;m["tied"]=rows.Count-1;
+            }
+            v["trends"]=JArray.FromObject(Enumerable.Range(0,7).Select(i=>new{from=year-5,d=i-3}));
+            return copy;
+        }
+
         void NationalPaths(JObject view,Action<JObject> issue)
         {
             var panel=Panel();
+            if(ReportCapture("paths") is string route){
+                view=AssessmentFixture(view,setup.Tables,route);
+                issue=_=>throw new InvalidOperationException("Preview only");
+                ReportCopy(panel,"Layout fixture · No orders",12);
+            }
             var v=view["verdict"];
             string nation=(string)view["nation"],arch=(string)v["arch"];
             string Name(string table,string id)=>(string)setup.Tables.Find(table,id)?["name"]??id.Replace('_',' ');
@@ -143,6 +190,8 @@ namespace Ledger.Player
 
         public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back, Action<string> go=null, Action<string,string,int> navigate=null)
         {
+            string capture=CampaignScreen.ReportCapture("verdict");
+            if(capture!=null)view=CampaignScreen.AssessmentFixture(view,tables,capture);
             root.Clear();
             var page = root as ScrollView;
             if (page == null)
@@ -162,7 +211,7 @@ namespace Ledger.Player
             heading.style.backgroundImage=CampaignScreen.Lacquer();
             heading.style.paddingLeft=heading.style.paddingRight=10;
             CampaignScreen.Art(heading,"ui-ic-laurel",30,30);
-            Text(heading, "  The Verdict of 1900", 22, true).style.flexGrow = 1;
+            Text(heading, "  The Verdict of 1900"+(capture==null?"":"  ·  Layout fixture"), 22, true).style.flexGrow = 1;
             heading.tooltip="Scores are assessed each year from the last five years. The first scores arrive at the end of the first year. The final assessment closes 1900.";
             Click(heading, "Back", back);
             if (!(view["verdict"] is JObject v)) { Text(page, "Scoring is unavailable."); return; }
@@ -173,6 +222,14 @@ namespace Ledger.Player
                 return (string)tables.Find(table, id)?["name"] ?? id?.Replace('_', ' ');
             }
             string Grade(JToken row) => Grades[(int)row["grade"]];
+            void GradeChip(VisualElement host,JToken row){
+                int index=(int)row["grade"];
+                string icon=index switch{0=>"laurel",1=>"check",2=>"scales",3=>"warning",_=>"cross"};
+                CampaignScreen.Art(host,"ui-ic-"+icon,16,16).style.marginRight=4;
+                Text(host,Grade(row),14).style.color=index switch{
+                    0 or 1=>(Color)new Color32(143,216,153,255),3=>Gold,4=>(Color)new Color32(244,137,114,255),_=>Cream
+                };
+            }
             string over = (string)v["over"];
             var rows = v["rows"].OfType<JObject>().ToArray();
             var mine = rows.FirstOrDefault(x => (string)x["id"] == nation);
@@ -224,7 +281,8 @@ namespace Ledger.Player
             }
             if(mine!=null){
                 var total=Strip(page,"Total","ui-ic-laurel");
-                var points=Text(total,$"{(double)mine["total"]:N1} / 100   ·   {Grade(mine)}   ·   {Trend(0)}",17,true);
+                var points=Text(total,$"{(double)mine["total"]:N1} / 100   ·   {Trend(0)}    ",17,true);
+                GradeChip(total,mine);
                 Explain(points,"verdict:"+nation+":total","Explain total score");
                 Text(total,(int)mine["rank"]>0?$"      Rank {mine["rank"]} of {v["ranked"]}      ":"   Unranked   ",15);
                 var prestige=Text(total,$"Prestige {(double)mine["standing"]:N0}",15,true);
@@ -248,7 +306,8 @@ namespace Ledger.Player
             Click(tabs,"National path",()=>Select(Paths));
             Click(tabs,"Standings",()=>Select(Standings));
             Click(tabs,"Risks",()=>Select(Risks));
-            Select(Scores);
+            if(capture=="verdict-standings")Select(Standings);
+            else Select(Scores);
 
             void Radar(VisualElement host){
                 var chart=new VisualElement();host.Add(chart);
@@ -303,7 +362,15 @@ namespace Ledger.Player
                     Text(waiting,(bool?)v["present"]==false?"Scores are not running in this game yet.":"The first scores come at the end of the first year.",14);
                     Text(panel,string.Join("     ·     ",measures),14).style.color=Cream;
                 }else{
-                    Strip(panel,"Your scores in gold   ·   Continental median dashed","ui-ic-scales");
+                    var scoreBand=Strip(panel,"Your scores in gold   ·   Continental median dashed","ui-ic-scales");
+                    if(capture=="verdict-scored"){
+                        Text(scoreBand,"Layout fixture",12);
+                        scoreBand.RegisterCallback<GeometryChangedEvent>(_=>{
+                            if(scoreBand.panel==null)return;
+                            float y=scoreBand.worldBound.y-page.contentContainer.worldBound.y;
+                            page.scrollOffset=new Vector2(0,y);
+                        });
+                    }
                     var comparison=Row(panel);comparison.style.flexWrap=Wrap.NoWrap;
                     Radar(comparison);
                     var list=new VisualElement();comparison.Add(list);list.style.flexGrow=1;
@@ -468,7 +535,8 @@ namespace Ledger.Player
                         Text(row,Name("nations",r["id"])+(r==mine?" (you)":""),14,r==mine).style.width=Length.Percent(38);
                         var points=Text(row,$"{(double)r["total"]:N1}",14,true);points.style.width=Length.Percent(16);
                         Explain(points,"verdict:"+r["id"]+":total","Explain total");
-                        Text(row,Grade(r),14).style.width=Length.Percent(35);
+                        var grade=Row(row);grade.style.width=Length.Percent(35);
+                        GradeChip(grade,r);
                         row.tooltip=string.Join("   ·   ",measures.Select((title,i)=>title+" "+((double)r["scores"][i]).ToString("0")));
                     }
                     if(list.childCount==0)Text(list,"No matching nation.");
@@ -526,7 +594,9 @@ namespace Ledger.Player
                     row.style.backgroundColor=new Color(0,0,0,.14f);
                     row.style.marginBottom=.7f;
                     CampaignScreen.Art(row,"pf-"+x["prof"],20,20).style.marginRight=5;
-                    Text(row,Name("professions",x["prof"]),13).style.width=138;
+                    var profession=Text(row,Name("professions",x["prof"]),13);
+                    profession.style.width=138;
+                    profession.style.marginTop=profession.style.marginBottom=0;
                     var track=new VisualElement();row.Add(track);
                     track.style.flexGrow=1;track.style.height=8;
                     track.style.backgroundColor=new Color(1,1,1,.09f);
@@ -539,9 +609,11 @@ namespace Ledger.Player
                     zero.style.top=-2;zero.style.width=1;zero.style.height=12;zero.style.backgroundColor=Cream;
                     foreach(string field in new[]{"wl","expect"}){
                         var value=Text(row,((double)x[field]).ToString("0.0"),12);
+                        value.style.marginTop=value.style.marginBottom=0;
                         value.style.width=59;value.style.unityTextAlign=TextAnchor.MiddleRight;
                     }
                     var delta=Text(row,(d<0?"▼ −":"▲ +")+Math.Abs(d).ToString("0.0"),13);
+                    delta.style.marginTop=delta.style.marginBottom=0;
                     delta.style.width=84;delta.style.unityTextAlign=TextAnchor.MiddleRight;
                     delta.style.marginRight=7;delta.style.color=d<0?red:green;
                     Explain(row,"egap:"+nation+":"+x["prof"],"Explain "+Name("professions",x["prof"])+" living standards");

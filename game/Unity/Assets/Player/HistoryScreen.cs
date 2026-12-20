@@ -11,6 +11,15 @@ namespace Ledger.Player
         void History(JObject view)
         {
             var panel = Panel();
+            bool preview=ReportCapture("history")=="history-trend";
+            if(preview){
+                view=(JObject)view.DeepClone();
+                view["week"]=51;
+                foreach(var series in ((JObject)view["history"]).Properties().ToArray()){
+                    int offset=series.Name=="treasury"?0:2;
+                    series.Value=JArray.FromObject(Enumerable.Range(0,52).Select(i=>100*(offset+Math.Sin(i*.25)+i*.01)));
+                }
+            }
             int week=(int)view["week"];
             string WeekLabel(int index){
                 var date=new Ledger.Simulation.GameDate(index,(int?)view["startYear"]??1836);
@@ -21,7 +30,7 @@ namespace Ledger.Player
             heading.style.backgroundImage=Lacquer();
             heading.style.paddingLeft=heading.style.paddingRight=13;
             Art(heading,"ui-ic-book",32,32).style.marginRight=10;
-            var title=ReportCopy(heading,"National accounts",23,true);
+            var title=ReportCopy(heading,preview?"National accounts · Layout fixture":"National accounts",23,true);
             title.style.color=BarGold;title.style.flexGrow=1;title.style.unityTextAlign=TextAnchor.MiddleLeft;
             ReportLink(heading,"Campaign",Desk);
             ReportLink(heading,"Budget",()=>Open("budget"));
