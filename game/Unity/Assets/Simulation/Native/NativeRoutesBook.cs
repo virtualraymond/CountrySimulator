@@ -251,6 +251,11 @@ namespace Ledger.Simulation
         }
     }
 
+    public sealed partial class NativeWorld
+    {
+        internal volatile NativeRoutes.TransportBuildings TransportIndex;
+    }
+
     public static partial class NativeRoutes
     {
         public static void EnableTable(NativeWorld w)
@@ -345,10 +350,40 @@ namespace Ledger.Simulation
         static double Open(JToken b) => Scalar.OptionalFlag(b["closed"]) == true || Scalar.OptionalFlag(b["mothballed"]) == true ?
             0 : Math.Max(0, Scalar.Real(b["capacity"]) - Math.Max(0, Scalar.OptionalReal(b["moth"]) ?? 0));
 
+        // A campaign appends new buildings and closes retired ones in place.
+        // Index identities only. Re-read operating levels and methods each pass.
+        internal sealed class TransportBuildings
+        {
+            internal readonly JArray Source;
+            internal readonly int Count;
+            internal readonly List<(int State,JObject Building)> Ports=new(),Railways=new();
+            internal TransportBuildings(JArray rows)
+            {
+                Source=rows;
+                Count=rows.Count;
+                foreach(JObject b in rows)
+                {
+                    string type=BuildingMetrics.KindOf(b);
+                    if(type=="port")Ports.Add((BuildingMetrics.StateOf(b),b));
+                    else if(type=="railway")Railways.Add((BuildingMetrics.StateOf(b),b));
+                }
+            }
+        }
+
+        static TransportBuildings Transport(NativeWorld w)
+        {
+            var rows=(JArray)w.State["buildings"];
+            var index=w.TransportIndex;
+            if(index!=null && index.Source==rows && index.Count==rows.Count)return index;
+            index=new TransportBuildings(rows);
+            if(w.LiveAccounts)w.TransportIndex=index;
+            return index;
+        }
+
         public static double[] Ports(NativeWorld w)
         {
             var levels = new double[Scalar.Integer(w.State["dims"]["nStates"])];
-            foreach (var b in w.State["buildings"]) if (BuildingMetrics.KindOf(b) == "port") levels[BuildingMetrics.StateOf(b)] += Open(b);
+            foreach (var port in Transport(w).Ports) levels[port.State] += Open(port.Building);
             return levels;
         }
 
@@ -387,16 +422,23 @@ namespace Ledger.Simulation
                         if (Scalar.OptionalInteger(principles[group]) > 0) infra[n] += .1;
                 }
             var output = new double[book.Nation.Length];
-            Recipes recipes = null;
-            foreach (JObject b in state["buildings"])
+            var transport=Transport(w);
+            foreach(var (s,b) in transport.Ports)
+                if(Open(b)>0 && b["method"]?.Type==JTokenType.String &&
+                    Scalar.Text(b["method"]).IndexOf("sail",StringComparison.OrdinalIgnoreCase)<0)book.Steam[s]=1;
+            Recipes recipes=null;
+            foreach(var (s,b) in transport.Railways)
             {
-                int s = Scalar.Integer(b["state"]);
-                if (Scalar.Text(b["type"]) == "port" && Open(b) > 0 && b["method"]?.Type == JTokenType.String &&
-                    (Scalar.Text(b["method"])).IndexOf("sail", StringComparison.OrdinalIgnoreCase) < 0) book.Steam[s] = 1;
-                if (Scalar.Text(b["type"]) != "railway" || Open(b) <= 0) continue;
-                recipes ??= new Recipes(t);
-                var flow = recipes.ForBuilding(b).Outputs.FirstOrDefault(x => x.IsService && x.Index == recipes.ServiceIndex("railfreight"));
-                output[s] += Open(b) * (flow?.PerCapacity ?? 0) * (1 + infra[book.Nation[s]]);
+                double capacity=Open(b);
+                if(capacity<=0)continue;
+                recipes??=new Recipes(t);
+                int rail=recipes.ServiceIndex("railfreight");
+                foreach(var flow in recipes.ForBuilding(b).Outputs)
+                    if(flow.IsService && flow.Index==rail)
+                    {
+                        output[s]+=capacity*flow.PerCapacity*(1+infra[book.Nation[s]]);
+                        break;
+                    }
             }
             if (!(state["legs"] is JObject legs) || !t.Has("legs")) return book;
             var graph = RouteUnits.For(t);

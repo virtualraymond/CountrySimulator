@@ -182,7 +182,8 @@ namespace Ledger.Simulation
 
         public Recipe ForBuilding(JObject building)
         {
-            var recipe = Find((string)building["method"]);
+            var method=building["method"];
+            var recipe = Find(method is JValue token && token.Value is string id ? id : (string)method);
             if (recipe != null) return recipe;
             return ForType((string)building["type"]);
         }

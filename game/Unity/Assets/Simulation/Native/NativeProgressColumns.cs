@@ -10,11 +10,18 @@ namespace Ledger.Simulation
         Array Values(JToken token) => token is JObject ? w.Column(token) : null;
         double At(JToken token, int i, double fallback=0) => Values(token) is Array a ? NativeWorld.NumberAt(a, i) : fallback;
         (int Nation, bool Public, double Value, double Wage)[] accountRows;
+        HashSet<string> governmentTypes;
         void Accounts(double[] income,double[] wages)
         {
-            var buildings=w.Data["buildings"];
-            var index=buildings["index"];
-            var types=buildings["rows"];
+            if(governmentTypes==null)
+            {
+                governmentTypes=new HashSet<string>(StringComparer.Ordinal);
+                var buildings=w.Data["buildings"];
+                var types=buildings["rows"];
+                foreach(var pair in ((JObject)buildings["index"]).Properties())
+                    if(Scalar.OptionalInteger(pair.Value) is int type && Scalar.OptionalFlag(types[type]["public"])==true)
+                        governmentTypes.Add(pair.Name);
+            }
             var rows=(JArray)state["buildings"];
             // Events can change owners between the feed and annual passes.
             // Reuse the buffer, recompute the rows and sum in the original order.
@@ -29,8 +36,7 @@ namespace Ledger.Simulation
                     var b=rows[i];
                     int n=owners[BuildingMetrics.StateOf(b)];
                     if(n<0 || !(b["acct"] is JObject a)) { accountRows[i]=(-1,false,0,0); continue; }
-                    int? type=Scalar.OptionalInteger(index[BuildingMetrics.KindOf(b)]);
-                    bool government=type.HasValue && Scalar.OptionalFlag(types[type.Value]["public"])==true;
+                    bool government=governmentTypes.Contains(BuildingMetrics.KindOf(b));
                     double wage=WeeklyAccount.Optional(a,WeeklyAccount.Field.Wages)??double.NaN;
                     double value=government ? wage :
                         (WeeklyAccount.Optional(a,WeeklyAccount.Field.Revenue)??double.NaN)-

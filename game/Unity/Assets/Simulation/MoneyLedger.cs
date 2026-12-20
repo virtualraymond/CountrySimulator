@@ -80,8 +80,8 @@ namespace Ledger.Simulation
                 }
                 if (live!=null)
                 {
-                    if (live.Buildings!=null) foreach (var b in live.Buildings) Add((int)nation[(int)b["state"]],(double)b["cash"]);
-                    if (live.Sites!=null) foreach (var site in live.Sites) Add((int)site["nation"],(double)site["cash"]);
+                    if (live.Buildings!=null) foreach (var b in live.Buildings) Add((int)nation[BuildingMetrics.StateOf(b)],Scalar.Real(b["cash"]));
+                    if (live.Sites!=null) foreach (var site in live.Sites) Add(Scalar.Integer(site["nation"]),Scalar.Real(site["cash"]));
                     Overseas=live.Overseas;
                 }
                 else
