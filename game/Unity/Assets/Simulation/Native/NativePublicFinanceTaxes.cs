@@ -24,13 +24,7 @@ namespace Ledger.Simulation
                 nat=state["nations"]; labour=state["labour"]; pol=state["politics"];
                 week=(int)state["week"]; date=new GameDate(week);
                 buildings=(JArray)state["buildings"];
-                tables=w.Data.Annotation<GameTables>();
-                if(tables==null)
-                {
-                    string json=w.Data.ToString(Newtonsoft.Json.Formatting.None);
-                    tables=new GameTables(json,GameTables.HashText(json));
-                    w.Data.AddAnnotation(tables);
-                }
+                tables=NativeData.Tables(w.Data);
                 nn=tables["nations"].Count; ns=tables["states"].Count;
                 np=w.Column(labour["wp"]).Length;
                 int Prof(string id)=>tables.Has("professions")?tables["professions"].IndexOf(id):-1;
@@ -39,6 +33,7 @@ namespace Ledger.Simulation
             }
             double V(JToken obj,string key,int index,double fallback=0)
             {
+                if(obj?[key] is JArray list) return index<list.Count?(double?)list[index]??fallback:fallback;
                 if(!(obj?[key] is JObject col)) return fallback;
                 return Convert.ToDouble(w.Column(col).GetValue(index));
             }
@@ -52,16 +47,10 @@ namespace Ledger.Simulation
             static bool On(JToken token)=>token!=null && token.Type!=JTokenType.Null && (bool)token;
             static BinaryReader Reader(JObject result)=>new BinaryReader(new MemoryStream(Convert.FromBase64String((string)result["data"])));
 
-            double Free(int s, JToken pop)
+            double Free(int s)
             {
                 if(!full || co<0) return 0;
-                int g=s*np+co, a=g*3;
-                var row=tables["professions"][co];
-                double workers;
-                if(pop!=null) workers=V(pop,"n",a+1)*(double)row["pw"];
-                else if(V(h,"startAges",a)+V(h,"startAges",a+1)+V(h,"startAges",a+2)>0)
-                    workers=V(h,"heads",g)*V(h,"startAges",a+1)*(double)row["pw"];
-                else workers=V(h,"heads",g)*(double)row["part"];
+                double workers=NativeLabour.Workers(w,s,co);
                 return Math.Max(0,workers-V(labour,"coOwnS",s)-V(labour,"crewPeas",s));
             }
             public JObject TaxInputs()
@@ -86,7 +75,7 @@ namespace Ledger.Simulation
                     D(f,"wf")[s]=wage;
                     Put(Nation(s),V(f,"tariffState",s),V(svc,"collectCap",s),V(f,"capBonus",s),
                         V(pol,"stateTaxMult",s,1),V(h,"adults",s,V(h,"pop",s)),wage,
-                        V(fl,"dutyBase",s),V(fl,"wageBase",s),Free(s,pop),fm>=0?V(h,"employed",s*np+fm):0);
+                        V(fl,"dutyBase",s),V(fl,"wageBase",s),Free(s),fm>=0?V(h,"employed",s*np+fm):0);
                     for(int g=s*np;g<(s+1)*np;g++)
                         Put(pop!=null?V(pop,"n",3*g+1)+V(pop,"n",3*g+2):V(h,"heads",g),V(fl,"divG",g));
                 }
