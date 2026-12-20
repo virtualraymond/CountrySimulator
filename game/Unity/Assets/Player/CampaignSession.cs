@@ -21,7 +21,9 @@ namespace Ledger.Player
         readonly SocietyViews society = new SocietyViews();
         readonly DiplomacyViews diplomacy = new DiplomacyViews();
         readonly ResearchViews research;
-        readonly StatusViews status = new StatusViews();
+        readonly StatusViews status;
+        readonly IndustryViews industry;
+        readonly LawViews laws = new LawViews();
         readonly TransportViews transport = new TransportViews();
         readonly ConstructionViews construction = new ConstructionViews();
         readonly BuildingViews buildings;
@@ -66,6 +68,8 @@ namespace Ledger.Player
             Clock = new DailyClock(cursor, this, week => new GameDate(week).MonthEnd);
             research = new ResearchViews(content);
             buildings = new BuildingViews(construction);
+            industry = new IndustryViews { Population = population };
+            status = new StatusViews(construction);
             explanations.Journal = progress;
             progress.WhyTrail = explanations.WhyTrail;
             forecast.Seed(world);
@@ -97,6 +101,8 @@ namespace Ledger.Player
             trade.Record(w, nation, scratch, reasons);
             population.Record(w, nation, scratch, reasons);
             context.Record(w, nation, scratch, reasons);
+            industry.Record(w, nation, scratch, reasons);
+            laws.Record(w, nation, scratch, reasons);
             status.Record(w, nation, scratch, reasons);
             explanations.Record(w, nation, scratch, reasons);
             var view = Describe(w, null);
@@ -121,6 +127,8 @@ namespace Ledger.Player
             trade.Read(w, nation, panel, view);
             population.Read(w, nation, panel, view);
             context.Read(w, nation, panel, view);
+            industry.Read(w, nation, panel, view);
+            laws.Read(w, nation, panel, view);
             explanations.Read(w, nation, panel, view);
             progress.Read(w, nation, panel, view);
             return view;

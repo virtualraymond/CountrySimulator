@@ -103,7 +103,7 @@ namespace Ledger.Simulation
 
         public void Read(NativeWorld w,int n,string panel,JObject view)
         {
-            if(panel.StartsWith("plan/",StringComparison.Ordinal))
+            if(panel?.StartsWith("plan/",StringComparison.Ordinal) == true)
             {
                 var plan=Funding(w,n);
                 CompletePlan(w,n,panel.Substring(5),1,plan,this);
