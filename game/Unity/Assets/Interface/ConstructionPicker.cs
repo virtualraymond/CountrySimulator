@@ -440,9 +440,7 @@ namespace Ledger.Player
             panel.Add(list);
             void LoadForecast()
             {
-                // Plan renders a preselected type after Inspect has completed,
-                // while ReadReport still holds the user-input guard.
-                if(session!=pickerSession || session.Clock.Next.Week!=pickerWeek)
+                if(busy || session!=pickerSession || session.Clock.Next.Week!=pickerWeek)
                 {
                     status.text="Refresh construction to see the current estimates.";
                     return;
