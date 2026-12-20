@@ -5,6 +5,10 @@ const root=process.argv[2]?pathToFileURL(resolve(process.argv[2])+'/'):new URL('
 const runtime=file=>import(new URL('Runtime/'+file,root));
 const {populationReport}=await runtime('views/population.mjs');
 const {workforce}=await runtime('views/workforce.mjs');
+const {budgetUI}=await runtime('views/budget-ui.mjs');
+import {modelOf} from '../../ui/screens/money/index.js';
+import {stateBooks,collectionText} from '../../ui/screens/money/states.js';
+import {balanceOf} from '../../ui/screens/money/budget.js';
 import {workforceModel} from '../../ui/screens/workforce.js';
 import {foodSecModel} from '../../ui/screens/foodsec.js';
 import {populationModel} from '../../ui/screens/population.js';
@@ -29,6 +33,15 @@ for (const {id,hash} of JSON.parse(read('catalog.json'))) {
   const report=populationReport(sim,n);
   const snapshot=buildSnapshot(sim,{me:n,compactRoutes:true});
   const expected=populationModel(tables,snapshot,staticOf(sim),n);
+  {
+    const budget=budgetUI(sim,n);
+    const money=modelOf({snap:snapshot,stat:staticOf(sim),me:n,tables});
+    const books=stateBooks(money);
+    for(const row of books?.rows??[])row.note=collectionText(row);
+    assert.deepEqual(budget.states,books);
+    const sum=list=>list.reduce((x,y)=>x+y,0);
+    assert.equal(sum(money.row('taxWeek',n,6))+budget.levy+budget.mint-sum(money.row('spendWeek',n,18)),balanceOf(money).bal);
+  }
   const jobs=workforce(sim,n);
   const chrome=workforceModel(tables,snapshot,staticOf(sim),n);
   assert.equal(jobs.farmShare,snapshot.arrays.farmShare[n]);

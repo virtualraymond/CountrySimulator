@@ -5,6 +5,7 @@ import { interfaceView, recordJournal } from './views/interface.mjs';
 import { institutionPacket, applyGrowth } from './views/institutions.mjs';
 import { methodInputs } from './views/buildings.mjs';
 import { diplomacy, recordMoves } from './views/diplomacy.mjs';
+import { budgetUI } from './views/budget-ui.mjs';
 import { debt } from './views/debt.mjs';
 import { workforce } from './views/workforce.mjs';
 import { summariseHouseholds } from './worker/host.js';
@@ -105,6 +106,7 @@ function describe(panel) {
     v.retooling = [...liveRetools(w)].map(b=>w.buildings[b].id);
   }
   if (panel === 'budget') {
+    v.books = budgetUI(sim,n);
     const f = w.fiscal, slice = (a,len)=>a ? Array.from(a.subarray(n*len,(n+1)*len)) : Array(len).fill(0);
     v.fiscal = {cap:capOf(w,n),open:[0,1,2,3,4].map(k=>taxOpen(w,t,n,k)),autoBudget:w.ai?.autoBudget?.[n]??0,
       taxWeek:slice(w.flows.taxWeek,6), spendWeek:slice(w.flows.spendWeek,18)};
@@ -197,14 +199,16 @@ async function handle(msg) {
     return {week:sim.world.week,relay:activeWeek.relay,buildings:packBuildings(sim.world),production:productionInputs(activeWeek.ctx)};
   }
   if (msg.action === 'settle') {
-    if (!activeWeek || activeWeek.failed || msg.week !== sim.world.week) throw Error('Unexpected settlement');
+    if (!activeWeek || activeWeek.failed || msg.week !== (activeWeek.openingWeek ?? sim.world.week)) throw Error('Unexpected settlement');
     const pending = activeWeek;
     activeWeek = {failed:true};
     const iterator = pending.iterator ?? settle(pending,msg.runs,msg.stages,msg.production,msg.offers,msg.order);
     if (pending.phase !== msg.phase) throw Error('Settlement phase mismatch');
     const part = iterator.next(msg.phase==='decisions'?JSON.parse(msg.result):msg.result);
     if (!part.done) {
-      activeWeek = {iterator,phase:part.value.phase,late:pending.late};
+      // Final cabinet updates read the new calendar week before this settlement returns.
+      // Every continuation still belongs to the week accepted at the first request.
+      activeWeek = {iterator,phase:part.value.phase,late:pending.late,openingWeek:msg.week};
       return part.value;
     }
     const {reasons,scratch} = part.value;

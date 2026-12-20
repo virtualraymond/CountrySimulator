@@ -14,7 +14,7 @@ const assets=join(project,'Assets');
 await mkdir(assets);
 for(const folder of ['ProjectSettings','Packages'])await cp(join(root,folder),join(project,folder),{recursive:true});
 for(const file of await readdir(join(root,'Assets'))) {
-  if(['RealEarth','RealEarth.meta','StreamingAssets','StreamingAssets.meta'].includes(file))continue;
+  if(['RealEarth','RealEarth.meta','StreamingAssets','StreamingAssets.meta','Ledger.unity','Ledger.unity.meta'].includes(file))continue;
   await cp(join(root,'Assets',file),join(assets,file),{recursive:true,filter:path=>!path.match(/CampaignAtlas\.cs(\.meta)?$/)});
 }
 await cp(join(root,'Assets/RealEarth/EarthImages.cs'),join(assets,'Interface/EarthImages.cs'));
@@ -31,6 +31,7 @@ for(const file of [desk,join(assets,'Interface/Welcome.cs'),join(assets,'Interfa
   await writeFile(file,(await readFile(file,'utf8')).replaceAll('CloseAtlas();',''));
 const screen=join(assets,'Player/CampaignScreen.cs');
 await writeFile(screen,(await readFile(screen,'utf8')).replace('Application.persistentDataPath, "Campaigns"','Application.persistentDataPath, "CampaignPreview"'));
+// Both players use CampaignScreen.AttachCampaign on scene load.
 const target=join(assets,'StreamingAssets/Ledger');
 execFileSync(process.execPath,[join(root,'Tools/content.mjs'),target,'--campaign-preview'],{stdio:'inherit',windowsHide:true});
 const catalog=JSON.parse(await readFile(join(target,'catalog.json'),'utf8'));

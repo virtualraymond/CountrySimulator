@@ -32,6 +32,17 @@ export async function packageStatus(runtime) {
     part(food,'export function stapleGoods','export const foodSecBadge')
   ];
   await writeFile(join(runtime,'views/population-model.js'),models.join('\n'));
+  const budget=await readFile(new URL('screens/money/budget.js',ui),'utf8');
+  const states=await readFile(new URL('screens/money/states.js',ui),'utf8');
+  const investment=await readFile(new URL('screens/money/invest.js',ui),'utf8');
+  await writeFile(join(runtime,'views/budget-model.js'),[
+    "import { pct as fmtPct } from './fmt.js';",
+    part(budget,'export const TAX_SLOTS','/** Obligation lines'),
+    part(budget,'export function outlook(','function outlookHtml'),
+    part(budget,'export function lineEffect','export function spendControlsHtml'),
+    part(states,'export const COLLECT','/** officeBtn'),
+    part(investment,'export const HOLD_WORDS','/**\n * returnsHtml')
+  ].join('\n'));
   const src = await readFile(new URL('screens/topbar.js',ui),'utf8');
   const start = src.indexOf('const at = (a, i)');
   const end = src.indexOf('/** art(',start);

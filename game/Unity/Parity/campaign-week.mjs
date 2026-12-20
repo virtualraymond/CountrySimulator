@@ -1,4 +1,4 @@
-// Default to the first Aurelith month. An optional week count covers longer regressions.
+// Default to the first Aurelith month. Optional arguments select the week count and catalog map ID.
 // Pass the generated content directory. All writes and the observation hook
 // stay in a private copy, including when a shared runtime is being rebuilt.
 import assert from 'node:assert/strict';
@@ -12,6 +12,8 @@ import { runWeek } from '../../core/tick.js';
 import { openEnvelope, makeEnvelope } from '../../saves/envelope.js';
 import { decodeTyped } from '../../saves/codec.js';
 
+const map=process.argv[4]??'aurelith';
+assert.match(map,/^[a-z0-9_-]+$/);
 const weeks=Number(process.argv[3]??4);
 assert.ok(Number.isInteger(weeks)&&weeks>=1&&weeks<=52);
 const source=resolve(process.argv[2]??resolve(import.meta.dirname,'../Assets/StreamingAssets/Ledger'));
@@ -22,13 +24,13 @@ const file=name=>join(root,name);
 const json=async name=>JSON.parse(await readFile(file(name),'utf8'));
 const save=(name,obj)=>writeFile(file(name),JSON.stringify(obj));
 console.log('Campaign week scratch',root);
-for(const name of ['catalog.json','aurelith.runtime.json','aurelith.json','aurelith.opening.gz','Runtime'])
+for(const name of ['catalog.json',map+'.runtime.json',map+'.json',map+'.opening.gz','Runtime'])
   await cp(join(source,name),file(name),{recursive:true});
 
-const tables=await json('aurelith.runtime.json');
+const tables=await json(map+'.runtime.json');
 for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
-const opening=JSON.parse(gunzipSync(await readFile(file('aurelith.opening.gz'))));
-const entry=(await json('catalog.json')).find(m=>m.id==='aurelith');
+const opening=JSON.parse(gunzipSync(await readFile(file(map+'.opening.gz'))));
+const entry=(await json('catalog.json')).find(m=>m.id===map);
 assert.equal(opening.tablesHash,entry.hash);
 assert.equal(opening.week,0);
 assert.equal(opening.state.alerts.length,0);
@@ -91,6 +93,6 @@ for(let week=1;week<=weeks;week++) {
   }
   if(errors.length) throw Error('Campaign mismatches (native vs browser)\n'+errors.join('\n'));
   assert.equal(actual.week,week);
-  console.log(`Aurelith week ${week} matched the complete save, ${reasons.length} reasons and ${alerts.length} alerts.`);
+  console.log(`${map} week ${week} matched the complete save, ${reasons.length} reasons and ${alerts.length} alerts.`);
 }
 await rm(root,{recursive:true,force:true});

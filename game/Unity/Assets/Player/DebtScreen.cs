@@ -8,14 +8,17 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
-        void Debt(JObject view)
+        void Debt(JObject view,VisualElement host=null,int section=-1)
         {
-            var panel = Panel();
-            var header = Row(panel);
-            Text(header, "Debt and credit", 28, true).style.flexGrow = 1;
-            Control(header, "Budget", () => Open("budget"));
-            Control(header, "Back", Desk);
-            if (!(view["debt"] is JObject d))
+            var panel = host??Panel();
+            if(host==null){
+                var header = Row(panel);
+                Text(header, "Debt and credit", 28, true).style.flexGrow = 1;
+                Control(header, "Budget", () => Open("budget"));
+                Control(header, "Back", Desk);
+            }
+            var finance=host==null?view["debt"]:view["books"]["finance"];
+            if (!(finance is JObject d))
             {
                 Text(panel, "This map does not run the banking system.");
                 return;
@@ -24,13 +27,15 @@ namespace Ledger.Player
             var orders = d["pending"].Values<string>().ToList();
             var feedback = Text(panel, orders.Count == 0 ? "Orders are processed at weekly settlement." :
                 $"{orders.Count} financial orders await settlement.", 15, true);
+            if(host!=null&&orders.Count==0)feedback.style.display=DisplayStyle.None;
             var tabs = Row(panel);
             var content = new VisualElement();
             panel.Add(content);
             void StartTab()
             {
+                if(host!=null)return;
                 content.Clear();
-                panel.scrollOffset = Vector2.zero;
+                if(panel is ScrollView scroll)scroll.scrollOffset = Vector2.zero;
             }
             bool Send(string kind, object args, string label)
             {
@@ -38,15 +43,17 @@ namespace Ledger.Player
                 {
                     session.Issue(new JObject { ["kind"] = kind, ["nation"] = (string)view["nation"], ["args"] = JObject.FromObject(args) });
                     orders.Add(kind);
+                    feedback.style.display=DisplayStyle.Flex;
                     feedback.text = $"Submitted · {label}. Awaiting settlement.";
                     pending = feedback.text;
-                    panel.scrollOffset = Vector2.zero;
+                    if(panel is ScrollView scroll)scroll.scrollOffset = Vector2.zero;
                     return true;
                 }
                 catch (Exception error)
                 {
+                    feedback.style.display=DisplayStyle.Flex;
                     feedback.text = "Submission failed. " + error.Message;
-                    panel.scrollOffset = Vector2.zero;
+                    if(panel is ScrollView scroll)scroll.scrollOffset = Vector2.zero;
                     return false;
                 }
             }
@@ -64,8 +71,9 @@ namespace Ledger.Player
             bool Check(double v, double lo, double hi)
             {
                 if (v >= lo && v <= hi && !double.IsInfinity(v)) return true;
+                feedback.style.display=DisplayStyle.Flex;
                 feedback.text = double.IsInfinity(hi) ? $"Enter an amount of at least £{lo:N0}." : $"Choose a value from {lo:0.##} to {hi:0.##}.";
-                panel.scrollOffset = Vector2.zero;
+                if(panel is ScrollView scroll)scroll.scrollOffset = Vector2.zero;
                 return false;
             }
             double balance = (double)d["debt"], revenue = (double)d["revenue"], service = (double)d["service"];
@@ -264,6 +272,11 @@ namespace Ledger.Player
                 var actions = Row(content);
                 Control(actions, "Impose controls", () => Send("capitalControls", new { on = true }, "Impose capital controls"));
                 Control(actions, "Lift controls", () => Send("capitalControls", new { on = false }, "Lift capital controls"));
+            }
+            if(host!=null){
+                if(section==2){Assets();Holdings();}
+                else{Credit();Currency();}
+                return;
             }
             Control(tabs, "Assets and repayment", Assets);
             Control(tabs, "Bond holders", Holdings);

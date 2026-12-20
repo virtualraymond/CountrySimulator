@@ -93,6 +93,11 @@ namespace Ledger.Player
             if (string.IsNullOrEmpty(path)) return;
             string capture=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")??"state";
             if(capture=="planner") { }
+            else if(capture.StartsWith("budget-"))
+            {
+                Budget(await Task.Run(()=>session.Inspect("budget")),cmd=>session.Issue(cmd),int.Parse(capture.Substring(7)));
+                Frame("budget");
+            }
             else if(capture.StartsWith("population-"))
             {
                 Population(population,int.Parse(capture.Substring(11)));
