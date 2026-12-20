@@ -16,6 +16,7 @@ namespace Ledger.RealEarth
         readonly GameObject model;
         readonly List<Material> materials=new List<Material>();
         public Texture2D Ground { get; }
+        public Texture2D Masonry { get; }
         const string Digest="0244B7835D08D075D7E440F00D6C97128913BE2B83756AFEB737915B53F9A534";
         T Own<T>(T item) where T:Object { owned.Add(item); return item; }
 
@@ -31,7 +32,7 @@ namespace Ledger.RealEarth
                     throw new InvalidDataException("Unrecognized Indianapolis model version");
                 int size=BitConverter.ToInt32(bytes,12), start=28+size;
                 var gltf=JObject.Parse(Encoding.UTF8.GetString(bytes,20,size));
-                var masonry=Own(EarthImages.Png(Path.Combine(folder,"indy-block.png")));
+                var masonry=Masonry=Own(EarthImages.Png(Path.Combine(folder,"indy-block.png")));
                 var surfaces=Ground=Own(EarthImages.Png(Path.Combine(folder,"indy-surfaces.png")));
                 var shader=Resources.Load<Shader>("EarthBlock");
                 Town(masonry,shader,population);
@@ -94,9 +95,10 @@ namespace Ledger.RealEarth
             model.SetActive(true);
             foreach(var material in materials)material.SetFloat("_Visibility",visibility);
             model.transform.localPosition=center;
-            model.transform.localRotation=Quaternion.Euler(0,.31f*Mathf.Rad2Deg,0);
+            model.transform.localRotation=Quaternion.Euler(0,(riverfront?-.264f:.31f)*Mathf.Rad2Deg,0);
             model.transform.localScale=Vector3.one*scale;
         }
+        public bool Visible=>model.activeSelf;
         public void Hide()=>model.SetActive(false);
         public void Dispose()
         {

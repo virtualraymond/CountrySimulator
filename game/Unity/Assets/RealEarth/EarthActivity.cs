@@ -8,7 +8,16 @@ namespace Ledger.RealEarth
     public sealed class EarthActivity
     {
         public const int Version=2;
-        const int Stride=7;
+
+        // Only the surrounding homes vary. The approved square and street
+        // block remain fixed. Street, chapel and square exclusions leave 85 sites.
+        public static int IndianapolisLots(double populationThousands)
+        {
+            if (double.IsNaN(populationThousands) || double.IsInfinity(populationThousands) || populationThousands<0)
+                throw new ArgumentOutOfRangeException(nameof(populationThousands));
+            return 25+(int)Math.Min(60,Math.Max(12,Math.Sqrt(populationThousands)*5.3));
+        }
+        public const int Stride=7;
         readonly float[] landscape,ports,rails;
         readonly List<int> states=new(),legs=new();
         public IReadOnlyList<int> DirtyStates {get;}
