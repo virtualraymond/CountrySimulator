@@ -98,6 +98,40 @@ function scarce(w, ctx, want, anchor = 0) {
 }
 const levels = (w, n, type, state, k) => { for (let i = 0; i < k; i++) w.sites.push({ id: w.sites.length, type, state, nation: n, owner: n, size: 1, done: false, abandoned: false }); };
 
+test('single state capacity checks match the full index before and after new commitments', () => {
+  const { w, ctx } = mk();
+  for (const type of ['farm', 'timbercamp', 'toolworks']) {
+    for (const state of [0, 1]) {
+      const check = () => assert.equal(inv.limitRoom(ctx, state, type), inv.limitRoom(ctx, state, type, inv.limitUse(ctx)));
+      check();
+      w.sites.push({ state, type, size: 1 }, { state, type, size: 2, done: true },
+        { state, type, size: 3, retool: { b: 1 } });
+      check();
+    }
+  }
+});
+
+test('single-good price search agrees with the complete forecast after each new order', () => {
+  const { w, ctx } = mk();
+  const bd = w.buildings.find(b => b.type === 'toolworks'), s = bd.state;
+  const book = makeBook(ctx, w.states.nation[s]);
+  const recipe = inv.levelRecipe(w, AUR, bd.type, s);
+  const item = recipe.outputs.find(x => x.item.kind === 'good').item;
+  const base = () => w.markets.pe[s * w.dims.nGoods + item.idx];
+  // Repeated output and input lines for the same good must all count.
+  const r = { ...recipe, outputs: [...recipe.outputs, { item, perCap: .17 }],
+    inputs: [...recipe.inputs, { item, perCap: .41 }], runGoods: [...recipe.runGoods, { item, perCap: .35 }] };
+  for (const own of [false, true]) {
+    const quote = book.goodQuote(r, s, item.idx, own, 1.13);
+    for (const share of [0, .47, 1]) {
+      const price = book.priceFn(r, s, base, own, new Map([[item.idx, .39]]), share * 1.13);
+      assert.equal(quote(.39, share), price(w, AUR, s, item));
+      book.add(s, bd.type, 1);
+      assert.equal(quote(.39, share), price(w, AUR, s, item));
+    }
+  }
+});
+
 test('queued expansions scale both sides of production on existing levels, only within their state', () => {
   const { w, ctx } = mk(), type = 'toolworks';
   const bd = w.buildings.find(b => b.type === type), state = bd.state, n = w.states.nation[state];

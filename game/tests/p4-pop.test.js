@@ -11,7 +11,7 @@ import { v3Birth, v3Mortality, famineWeek, month as vitalMonth } from '../core/p
 import { read } from '../core/pop/inputs.js';
 import { update as cityUpdate } from '../core/pop/city.js';
 import { moveGroup, familyTake } from '../core/pop/move.js';
-import { landWeeks, moveCost, chain } from '../core/pop/migration.js';
+import { landWeeks, moveCost, chain, UNREACHABLE } from '../core/pop/migration.js';
 import { emigrate, regionProspects, landBonus } from '../core/pop/abroad.js';
 import { syncTotals, meta } from '../core/pop/state.js';
 import { peopleCheck, peopleOkCheck } from '../core/pop/checks.js';
@@ -163,6 +163,17 @@ test('city: pressure worked example (Pr 280, H 154, fed 1, cover 0, traffic 15 -
   near(w.pop.slum[g('t5_a1', 'ha')], 180);
   near(w.pop.rentCap[s], 2.4);
   near(HOOKS.rentCap(w, s), 2.4);
+});
+
+test('migration paths stop at eight legs in either direction and reset for each source', () => {
+  const rows = Array.from({ length: 10 }, (_, i) => ({ id: String(i), nation: 'a' }));
+  const states = { rows, index: new Map(rows.map((s, i) => [s.id, i])) };
+  const legs = { rows: rows.slice(1).map((s, i) => ({ id: 'l' + i, from: String(i), to: s.id, modes: ['road'] })) };
+  const times = landWeeks({ dims: { nStates: 10 } }, { states, legs });
+  for (let a = 0; a < 10; a++) for (let b = 0; b < 10; b++) {
+    const d = Math.abs(a - b);
+    assert.equal(times[a * 10 + b], d <= 8 ? d : UNREACHABLE);
+  }
 });
 
 test('migration cost: land weeks (<= 8 legs), border 13, land laws do not tax passage, chain', () => {
