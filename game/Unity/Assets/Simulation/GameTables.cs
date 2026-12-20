@@ -37,6 +37,8 @@ namespace Ledger.Simulation
 
         readonly Dictionary<string, Table> tables = new Dictionary<string, Table>(StringComparer.Ordinal);
         public string Hash { get; }
+        public bool Has(string name) => tables.ContainsKey(name);
+        public IEnumerable<JObject> Rows(string name) => Has(name) ? tables[name].Rows : Array.Empty<JObject>();
         public Table this[string name] => tables[name];
         public JObject Find(string name, string id) => id != null && tables.TryGetValue(name, out var table) && table.IndexOf(id) >= 0 ? table[id] : null;
 

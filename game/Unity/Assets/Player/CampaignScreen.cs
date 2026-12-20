@@ -9,7 +9,7 @@ using UnityEngine.UIElements;
 
 namespace Ledger.Player
 {
-    public sealed class CampaignScreen : MonoBehaviour
+    public sealed partial class CampaignScreen : MonoBehaviour
     {
         VisualElement page;
         JObject labels;
@@ -33,6 +33,7 @@ namespace Ledger.Player
             page.style.alignItems = Align.Center;
             try
             {
+                slots = new SaveSlots(Path.Combine(Application.persistentDataPath, "Campaigns"));
                 maps = JArray.Parse(File.ReadAllText(Path.Combine(directory, "catalog.json")));
                 labels = JObject.Parse(File.ReadAllText(Path.Combine(directory, "setup.json")));
                 LoadMap();
@@ -96,7 +97,10 @@ namespace Ledger.Player
             scroll.style.paddingBottom = 28;
             page.Add(scroll);
             Text(scroll, "LEDGER OF NATIONS     /     1836", 16, true);
-            Text(scroll, "New game", 36);
+            var title = Row(scroll);
+            Text(title, "New game", 36).style.flexGrow = 1;
+            Control(title, "Saved games", () => Saves(null));
+            Control(title, "Tutorials", Tutorials);
             Choice(scroll, "Map", maps.Select(m => (string)m["id"] == "earth" ? "Real Earth (legacy · 216 states)" :
                 (string)m["name"]).ToArray(), map, i => { map = i; LoadMap(); });
             if (setup.Nations.Count == 0) { Text(scroll, "No playable nations on this map."); return; }
@@ -207,7 +211,7 @@ namespace Ledger.Player
             {
                 var save = await Task.Run(() => SaveEnvelope.NewGame(directory, setup, nation, seed, difficulty, network));
                 if (this == null) return;
-                ShowStates(scroll, save);
+                await Connect(save, setup, true);
             }
             catch (Exception error)
             {
@@ -217,36 +221,5 @@ namespace Ledger.Player
             }
         }
 
-        void ShowStates(ScrollView scroll, SaveEnvelope save)
-        {
-            scroll.Clear();
-            scroll.Add(new Button(Draw) { text = "Back to setup" });
-            Text(scroll, (string)setup.Tables["nations"][nation]["name"], 32, true);
-            Text(scroll, $"{labels["difficulties"][level]["name"]} · Seed {seed}" + (setup.Map == "earth1836" && network ? " · Living trade network" : ""));
-            var result = Text(scroll, "");
-            result.style.whiteSpace = WhiteSpace.Normal;
-            var export = new Button { text = "Export opening save" };
-            export.clicked += async () =>
-            {
-                export.SetEnabled(false);
-                try
-                {
-                    string path = Path.Combine(Application.persistentDataPath, "Opening-" + Guid.NewGuid().ToString("N") + ".json");
-                    await Task.Run(() => File.WriteAllText(path, save.Serialize()));
-                    result.text = "Saved to " + path;
-                }
-                catch (Exception error) { result.text = error.Message; }
-                finally { export.SetEnabled(true); }
-            };
-            scroll.Add(export);
-            result.BringToFront();
-            if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
-            {
-                File.WriteAllText(Path.Combine(Application.temporaryCachePath, "LedgerOpening.json"), save.Serialize());
-                Application.Quit();
-            }
-            foreach (var s in setup.States(nation))
-                Text(scroll, $"{s["name"]} · {s["terrain"]} · {s["pop"]} thousand people");
-        }
     }
 }

@@ -1,3 +1,4 @@
+import { GOALS } from '../../core/progress/paths.js';
 import { createSim } from '../../core/tick.js';
 import { BULLION } from '../../core/finance/currency.js';
 import { meta } from '../../core/pop/state.js';
@@ -5,7 +6,7 @@ import { makeEnvelope } from '../../saves/envelope.js';
 import { GAME_VERSION } from '../../worker/host.js';
 import { gzipSync } from 'node:zlib';
 // Build the player content from the same ordered, migrated rows the browser uses.
-import { mkdir, writeFile, copyFile } from 'node:fs/promises';
+import { mkdir, writeFile, copyFile, cp } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DIFFS } from '../../ui/screens/setup.js';
@@ -22,6 +23,7 @@ for (const {id, name, tables, map} of MAPS) {
   const loaded = await loadTables(sources);
   const raw = Object.assign({}, ...(await Promise.all(sources.map(loadSource))).map(s => s.raw));
   for (const key in raw) raw[key].rows = loaded.tables[key].rows;
+  await writeFile(join(target, id + '.runtime.json'), JSON.stringify(raw));
   const body = canonicalJson(raw);
   if (hashText(body) !== loaded.hash) throw Error('Table hash mismatch for ' + id);
   await writeFile(join(target, id + '.json'), body);
@@ -45,4 +47,11 @@ for (let i = 1; i <= 9; i++) {
   await copyFile(new URL('../../data/tutorial/' + file, import.meta.url), join(target, file));
 }
 await writeFile(join(target, 'catalog.json'), JSON.stringify(catalog));
-await writeFile(join(target, 'setup.json'), JSON.stringify({ difficulties: DIFFS, forks: FORK_NAMES, starts: START }));
+await writeFile(join(target, 'setup.json'), JSON.stringify({ goals: GOALS, difficulties: DIFFS, forks: FORK_NAMES, starts: START }));
+const runtime = join(target,'Runtime');
+await mkdir(runtime, { recursive:true });
+for (const folder of ['core','saves'])
+  await cp(new URL('../../' + folder, import.meta.url),join(runtime,folder),
+    {recursive:true,filter: src => !src.includes('.') || src.endsWith('.js') || !/\.[a-z]+$/i.test(src)});
+await copyFile(new URL('./settlement.mjs',import.meta.url),join(runtime,'settlement.mjs'));
+await writeFile(join(runtime,'package.json'), JSON.stringify({type:'module', private:true}));

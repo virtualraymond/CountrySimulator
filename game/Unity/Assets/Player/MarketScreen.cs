@@ -1,0 +1,206 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Ledger.Simulation;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Ledger.Player
+{
+    public static class MarketScreen
+    {
+        static readonly Color Cream = new Color32(236, 227, 202, 255);
+        static readonly Color Gold = new Color32(229, 190, 121, 255);
+        static readonly Color Ink = new Color32(17, 30, 39, 255);
+        static readonly Color Panel = new Color32(27, 46, 58, 255);
+
+        static VisualElement Row(VisualElement parent)
+        {
+            var row = new VisualElement();
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.alignItems = Align.Center;
+            row.style.marginBottom = 5;
+            parent.Add(row);
+            return row;
+        }
+
+        static Label Text(VisualElement parent, string value, int size = 16, bool gold = false)
+        {
+            var label = new Label(value);
+            label.style.fontSize = size;
+            label.style.color = gold ? Gold : Cream;
+            label.style.whiteSpace = WhiteSpace.Normal;
+            label.style.marginBottom = 4;
+            parent.Add(label);
+            return label;
+        }
+
+        static T Control<T>(VisualElement row, T field, float weight) where T : VisualElement
+        {
+            field.style.flexBasis = 0;
+            field.style.flexGrow = weight;
+            field.style.minWidth = 0;
+            field.style.marginRight = 6;
+            field.style.height = 32;
+            field.style.color = Ink;
+            field.style.fontSize = 16;
+            row.Add(field);
+            return field;
+        }
+
+        static void Cell(VisualElement row, string content, float weight, bool heading = false)
+        {
+            var label = Text(row, content, 15, heading);
+            label.style.flexBasis = 0;
+            label.style.flexGrow = weight;
+            label.style.minWidth = 0;
+            label.style.unityTextAlign = TextAnchor.MiddleRight;
+        }
+
+        static string Number(double value) => value.ToString(Math.Abs(value) < 10 ? "N2" : "N1");
+
+        public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back)
+        {
+            root.Clear();
+            var panel = new VisualElement();
+            panel.style.width = Length.Percent(100);
+            panel.style.maxWidth = 1050;
+            panel.style.flexGrow = 1;
+            panel.style.minHeight = 0;
+            panel.style.alignSelf = Align.Center;
+            panel.style.paddingLeft = panel.style.paddingRight = 14;
+            panel.style.paddingTop = 12;
+            panel.style.backgroundColor = Ink;
+            root.Add(panel);
+
+            var nation = (string)view["nation"];
+            var top = Row(panel);
+            var title = Text(top, "Markets  ·  " + ((string)tables.Find("nations", nation)?["name"] ?? nation), 24, true);
+            title.style.flexGrow = 1;
+            var exit = new Button(back) { text = "Back" };
+            exit.style.width = 100;
+            exit.style.height = 32;
+            exit.style.color = Ink;
+            top.Add(exit);
+            var states = view["states"] as JArray;
+            var goods = tables["goods"];
+            if (states == null || states.Count == 0 || goods.Count == 0)
+            {
+                Text(panel, "There are no local markets to show.");
+                return;
+            }
+            var markets = view["markets"] as JObject;
+            bool Available(string key) => markets?[key] is JArray values && values.Count == states.Count * goods.Count;
+            if (!new[] { "price", "base", "supply", "demand", "fill" }.All(Available))
+            {
+                Text(panel, "Market figures are incomplete. Reopen Markets after settlement.");
+                return;
+            }
+            var names = states.Values<string>().Select(id => (string)tables.Find("states", id)?["name"] ?? id).ToList();
+            var repeated = new HashSet<string>(names.GroupBy(name => name).Where(group => group.Count() > 1).Select(group => group.Key));
+            for (int i = 0; i < names.Count; i++)
+                if (repeated.Contains(names[i])) names[i] += " (" + states[i] + ")";
+
+            var filters = Row(panel);
+            Text(filters, "State");
+            var state = Control(filters, new DropdownField(names, 0), 3);
+            Text(filters, "Search");
+            var search = Control(filters, new TextField(), 2);
+            Text(filters, "Rank by");
+            var sort = Control(filters, new DropdownField(new List<string> { "Highest premium", "Lowest fill", "Lowest price vs base", "Name" }, 0), 3);
+            Text(panel, "Supply shows units offered. Demand includes all posted orders. Fill shows the share received.", 14);
+
+            var header = Row(panel);
+            var nameHeading = Text(header, "Select a good", 15, true);
+            nameHeading.style.flexBasis = 0;
+            nameHeading.style.flexGrow = 2.2f;
+            foreach (var col in new[] { "Price", "vs base", "Supply", "Demand", "Fill" }) Cell(header, col, 1, true);
+            var list = new ScrollView();
+            list.style.flexGrow = 1;
+            list.style.minHeight = 150;
+            if (root is ScrollView) list.style.height = 365;
+            panel.Add(list);
+
+            var selected = Text(panel, "Select a good to set its national trade level.", 17, true);
+            var desk = Row(panel);
+            Text(desk, "National order");
+            var direction = Control(desk, new DropdownField(new List<string> { "Import", "Export" }, 0), 2);
+            var levels = new List<string> { "Subvention 3", "Subvention 2", "Subvention 1", "None", "Tariff 1", "Tariff 2", "Tariff 3" };
+            var level = Control(desk, new DropdownField(levels, 3), 3);
+            var send = Control(desk, new Button { text = "Submit order" }, 2);
+            send.style.backgroundColor = Gold;
+            var message = Text(panel, "Subventions draw on the treasury. Tariffs increase border costs. Trade law and cooldowns apply.", 14);
+            int good = -1;
+            double Value(string key, int g) => (double)markets[key][state.index * goods.Count + g];
+            double Premium(int g) => Value("base", g) > 0 ? Value("price", g) / Value("base", g) - 1 : double.NaN;
+            string Name(int g) => (string)goods[g]["name"] ?? (string)goods[g]["id"];
+            Button previous = null;
+            void Select(int g, Button button)
+            {
+                if (previous != null) previous.style.backgroundColor = Cream;
+                previous = button;
+                previous.style.backgroundColor = Gold;
+                good = g;
+                selected.text = $"{Name(g)}  ·  Local base {Number(Value("base", g))}  ·  Orders apply to every state in the nation";
+                send.SetEnabled(issue != null && tables.Find("nations", nation) != null);
+            }
+
+            send.clicked += () =>
+            {
+                if (good < 0 || issue == null) return;
+                string dir = direction.index == 0 ? "import" : "export";
+                var args = new JObject { ["good"] = (string)goods[good]["id"], ["dir"] = dir, ["level"] = level.index - 3 };
+                var command = new JObject { ["kind"] = "setTariffLevel", ["nation"] = nation, ["args"] = args };
+                try
+                {
+                    issue(command);
+                    message.text = $"Submitted {Name(good)} · {dir} · {level.value}. Awaiting settlement.";
+                }
+                catch (Exception error) { message.text = "Order failed. " + error.Message; }
+            };
+
+            void Draw()
+            {
+                list.Clear();
+                list.scrollOffset = Vector2.zero;
+                previous = null;
+                good = -1;
+                send.SetEnabled(false);
+                selected.text = issue == null ? "Trade orders unavailable." : "Select a good to set its national trade level.";
+                string filter = (search.value ?? "").Trim();
+                var matches = Enumerable.Range(0, goods.Count).Where(g =>
+                    Name(g).IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    ((string)goods[g]["id"]).IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0);
+                var ranked = sort.index switch
+                {
+                    1 => matches.OrderBy(g => Value("fill", g)),
+                    2 => matches.OrderBy(g => double.IsNaN(Premium(g))).ThenBy(Premium),
+                    3 => matches.OrderBy(Name, StringComparer.OrdinalIgnoreCase),
+                    _ => matches.OrderByDescending(Premium)
+                };
+                int rank = 0;
+                foreach (int g in ranked)
+                {
+                    var row = Row(list);
+                    if (++rank % 2 == 1) row.style.backgroundColor = Panel;
+                    var button = Control(row, new Button { text = Name(g), tooltip = Name(g) }, 2.2f);
+                    button.style.backgroundColor = Cream;
+                    button.style.unityTextAlign = TextAnchor.MiddleLeft;
+                    button.clicked += () => Select(g, button);
+                    double ratio = Premium(g);
+                    Cell(row, Number(Value("price", g)), 1);
+                    Cell(row, double.IsNaN(ratio) ? "—" : ratio.ToString("+0.0%;-0.0%;0%"), 1);
+                    Cell(row, Number(Value("supply", g)), 1);
+                    Cell(row, Number(Value("demand", g)), 1);
+                    Cell(row, Value("fill", g).ToString("P1"), 1);
+                }
+                if (rank == 0) Text(list, "No goods match this search.");
+            }
+            state.RegisterValueChangedCallback(_ => Draw());
+            search.RegisterValueChangedCallback(_ => Draw());
+            sort.RegisterValueChangedCallback(_ => Draw());
+            Draw();
+        }
+    }
+}

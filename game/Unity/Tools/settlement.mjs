@@ -1,0 +1,115 @@
+// Transitional desktop worker. Private, line-delimited stdio to one Unity player.
+import { createInterface } from 'node:readline';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createSim, runWeek, COMMAND_HANDLERS } from './core/tick.js';
+import { createLedger } from './core/ledger.js';
+import { PHASE3_CHECKS } from './core/finance/checks.js';
+import { PHASE2_CHECKS } from './core/trade/checks.js';
+import { makeEnvelope, openEnvelope } from './saves/envelope.js';
+import { capOf } from './core/fiscal/budget.js';
+import { methodOpen, stepOpen, taxOpen } from './core/research/gates.js';
+import { liveRetools } from './core/finance/investment.js';
+
+const content = fileURLToPath(new URL('../', import.meta.url));
+const scratch = process.argv[2];
+const catalog = JSON.parse(await readFile(join(content, 'catalog.json')));
+let sim, ledger, n, seq, result = '', gameVersion;
+const receipts = [];
+const handlers = Object.fromEntries(Object.entries(COMMAND_HANDLERS).map(([kind, handler]) => [kind, (ctx, cmd) => {
+  if (!cmd.args?.receiptId || cmd.src === 'ai') return handler(ctx, cmd);
+  let rejection;
+  const value = handler({...ctx, alert(a) {
+    if (a.kind === 'command-rejected') rejection = a.code;
+    ctx.alert(a);
+  }}, cmd);
+  receipts.push(kind.replaceAll('_',' ') + (rejection ? ' declined · ' + rejection.replaceAll('_',' ') : ' accepted'));
+  return value;
+}]));
+
+async function start({map, fresh, seed, nation, network, inbox, version}) {
+  const entry = catalog.find(m => m.id === map);
+  if (!entry) throw Error('Unknown map');
+  const tables = JSON.parse(await readFile(join(content, map + '.runtime.json'), 'utf8'));
+  for (const table of Object.values(tables)) table.index = new Map(table.rows.map((r,i) => [r.id,i]));
+  const options = {tables, tablesHash:entry.hash};
+  if (fresh) {
+    sim = createSim({...options, seed, network});
+    sim.inbox.push(...inbox);
+  } else {
+    const opened = openEnvelope(await readFile(scratch, 'utf8'), options);
+    sim = opened.sim;
+    result = opened.notes.map(note => note.kind).join(' · ');
+  }
+  n = tables.nations.index.get(nation);
+  if (n == null) throw Error('Nation absent from selected map');
+  gameVersion = version;
+  seq = sim.inbox.reduce((next,cmd) => Math.max(next,(cmd.seq ?? -1)+1),0);
+  ledger = createLedger(sim.world.fin ? PHASE3_CHECKS : PHASE2_CHECKS);
+}
+
+function describe(panel) {
+  const {world:w, tables:t} = sim;
+  const nation = t.nations.rows[n].id;
+  const states = t.states.rows.map((_,i) => i).filter(i => w.states.nation[i] === n);
+  const v = {nation, week:w.week, states:states.map(i=>t.states.rows[i].id),
+    population:states.map(i=>w.households.pop[i]), treasury:w.nations.treasury[n],
+    debt:w.nations.debt?.[n] ?? 0, econ:w.nations.econ[n], result,
+    ended:w.progress?.over?.kind, alerts:w.alerts.slice(-4).map(a=>a.kind)};
+  if (panel === 'markets') {
+    v.markets = {};
+    const count = t.goods.rows.length;
+    for (const key of ['price','base','supply','demand','fill'])
+      v.markets[key] = states.flatMap(s=>Array.from(w.markets[key].subarray(s*count,(s+1)*count)));
+  }
+  if (panel === 'buildings') {
+    v.buildings = w.buildings.filter(b=>w.states.nation[b.state]===n);
+    v.methodLocks = {};
+    for (const m of t.methods?.rows ?? []) if (!methodOpen(w,t,n,m.id)) v.methodLocks[m.id] = m.needsText || 'Requires research';
+    for (const r of t.methodsteps?.rows ?? []) if (!stepOpen(w,t,n,r)) v.methodLocks[r.id] = r.needsText || 'Requires research';
+    v.retooling = [...liveRetools(w)].map(b=>w.buildings[b].id);
+  }
+  if (panel === 'budget') {
+    const f = w.fiscal, slice = (a,len)=>a ? Array.from(a.subarray(n*len,(n+1)*len)) : Array(len).fill(0);
+    v.fiscal = {cap:capOf(w,n),open:[0,1,2,3,4].map(k=>taxOpen(w,t,n,k)),autoBudget:w.ai?.autoBudget?.[n]??0,
+      taxWeek:slice(w.flows.taxWeek,6), spendWeek:slice(w.flows.spendWeek,18)};
+    for (const [k,len] of Object.entries({on:5,rate:5,band:3,duty:t.goods.rows.length,level:18}))
+      v.fiscal[k] = slice(f[k],len);
+    for (const k of ['works','worksPaused','worksAutoPause','forced','pace']) v.fiscal[k]=f[k]?.[n]??0;
+  }
+  return v;
+}
+
+async function handle(msg) {
+  if (msg.action === 'start') await start(msg);
+  if (msg.action === 'queue') {
+    const cmd = msg.command;
+    if (!Object.hasOwn(handlers,cmd.kind)) throw Error('Invalid command');
+    cmd.args ??= {};
+    cmd.args.receiptId = 'desktop-' + seq;
+    sim.inbox.push({...cmd, seq:seq++});
+    return {queued:true};
+  }
+  if (msg.action === 'week') {
+    if (sim.world.progress?.over) throw Error('This campaign has ended');
+    receipts.length = 0;
+    delete sim.world.dayOfWeek;
+    runWeek(sim,{ledger, handlers});
+    if (sim.world.setup?.player >= 0) n = sim.world.setup.player;
+    if (receipts.length) result = 'Week ' + sim.world.week + ' · ' + receipts.join(' · ');
+  }
+  if (msg.action === 'save') {
+    if (msg.day) sim.world.dayOfWeek = msg.day;
+    else delete sim.world.dayOfWeek;
+    const envelope = makeEnvelope(sim,{gameVersion,nation:sim.tables.nations.rows[n].id});
+    await writeFile(scratch, JSON.stringify(envelope));
+    return {saved:true};
+  }
+  return describe(msg.panel);
+}
+
+for await (const line of createInterface({input:process.stdin, crlfDelay:Infinity})) {
+  try { process.stdout.write(JSON.stringify(await handle(JSON.parse(line))) + '\n'); }
+  catch (e) { process.stdout.write(JSON.stringify({error:e.message}) + '\n'); }
+}

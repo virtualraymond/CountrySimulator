@@ -1,0 +1,191 @@
+using System;
+using System.Collections.Generic;
+
+namespace Ledger.Simulation.Markets
+{
+    // One building and one good. A missing history differs from a recorded zero.
+    public sealed class SellerHistory
+    {
+        public double? SoldAverage, PreviousShelf, Trend, Anchor;
+    }
+
+    public readonly struct PriceChange
+    {
+        public readonly int State, Item;
+        public readonly bool IsService;
+        public readonly string Action;
+        public readonly double Price, Buy, Sell;
+        public bool BuyFirst => Buy >= Sell;
+
+        internal PriceChange(OrderBook book, int band, double buy, double sell)
+        {
+            State = book.State;
+            Item = book.Item;
+            IsService = book.IsService;
+            Action = band < 0 ? "floor" : band > 0 ? "ceiling" : "normal";
+            Price = book.Price;
+            Buy = buy;
+            Sell = sell;
+        }
+    }
+
+    // One instance per goods grid or services grid. Borrow saved arrays and
+    // allocate missing columns on demand, including those absent in old saves.
+    public sealed class MarketState
+    {
+        readonly int width, cells;
+        readonly IDictionary<string, Array> arrays;
+        public readonly double[] Base, Price, LastPrice, Expected, Demand, Supply, Fill;
+        public readonly sbyte[] Band;
+        public Action<PriceChange> OnPriceChange;
+
+        public MarketState(int states, int items, IDictionary<string, Array> arrays = null)
+        {
+            width = items;
+            cells = checked(states * items);
+            this.arrays = arrays ?? new Dictionary<string, Array>(StringComparer.Ordinal);
+            Base = Column("base");
+            Price = Column("price");
+            LastPrice = Column("lastPrice");
+            Expected = Column("pe");
+            Demand = Column("demand");
+            Supply = Column("supply");
+            Fill = Column("fill");
+            Band = Get<sbyte>("band");
+        }
+
+        T[] Get<T>(string key)
+        {
+            if (!arrays.TryGetValue(key, out var column)) arrays[key] = column = new T[cells];
+            if (!(column is T[] values) || values.Length != cells) throw new ArgumentException("Invalid market column " + key);
+            return values;
+        }
+
+        public double[] Column(string key) => Get<double>(key);
+
+        static void Smooth(double[] values, int i, double amount) =>
+            values[i] += (amount - values[i]) / PriceCurve.OutputWindow;
+
+        public void RecordMarket(OrderBook book, Func<int, double> routeSeed = null)
+        {
+            int i = book.State * width + book.Item;
+            double recurring = 0, useWait = 0, industrial = 0, filled = 0, households = 0, hhGot = 0;
+            double local = 0, exports = 0, seedWait = 0, wait = 0, expWait = 0, localWait = 0;
+            double budgetGap = 0, bidGap = 0, localWanted = 0;
+            foreach (var buyer in book.Buyers)
+            {
+                double q = buyer.Quantity, eligible = buyer.Demand(book.Price);
+                double missing = Math.Max(0, eligible - buyer.Got);
+                filled += buyer.Got;
+                if (buyer.Type == Holder.Households)
+                {
+                    households += q;
+                    hhGot += buyer.Got;
+                    budgetGap += q - eligible;
+                }
+                else bidGap += q - eligible;
+
+                if (buyer.Type == Holder.Trader)
+                {
+                    exports += eligible;
+                    expWait += missing;
+                    double seed = buyer.Tag >= 0 && routeSeed != null ? routeSeed(buyer.Tag) : 0;
+                    if (seed > 0) seedWait += Math.Min(missing, seed);
+                }
+                else
+                {
+                    local += q;
+                    localWanted += eligible;
+                    localWait += missing;
+                    double use = Math.Min(eligible, buyer.CurrentUse);
+                    recurring += use;
+                    useWait += Math.Max(0, use - buyer.Got);
+                    if (buyer.Type == Holder.Building) industrial += use;
+                }
+                if (buyer.Type == Holder.Building || buyer.Type == Holder.Trader) wait += missing;
+            }
+
+            Smooth(Column("exportAvg"), i, exports);
+            Smooth(Column("seedWaitAvg"), i, seedWait);
+            Column("recurring")[i] = recurring;
+            Column("useWait")[i] = useWait;
+            Column("buildingUse")[i] = industrial;
+            Column("localWanted")[i] = localWanted;
+            Column("localWait")[i] = localWait;
+            Column("budgetGap")[i] = budgetGap;
+            Column("bidGap")[i] = bidGap;
+            Supply[i] = book.OfferAtPrice ?? book.SellTotal;
+            Column("sellOrd")[i] = book.NormalTotal;
+            Column("bldWait")[i] = wait;
+            Column("expWait")[i] = expWait;
+            Demand[i] = book.BuyTotal;
+            Column("buyLocal")[i] = local;
+            Fill[i] = book.BuyTotal > 0 ? Math.Min(1, filled / book.BuyTotal) : 1;
+            Column("hhFill")[i] = households > 0 ? Math.Min(1, hhGot / households) : 1;
+        }
+
+        public void StepPrice(OrderBook book, int band, double buy, double sell)
+        {
+            int i = book.State * width + book.Item;
+            LastPrice[i] = Price[i];
+            Price[i] = book.Price;
+            Expected[i] += .5 * (book.Price - Expected[i]);
+            if (Band[i] == band) return;
+            Band[i] = (sbyte)band;
+            OnPriceChange?.Invoke(new PriceChange(book, band, buy, sell));
+        }
+
+        public void UpdatePrice(OrderBook book, double cover)
+        {
+            int i = book.State * width + book.Item;
+            StepPrice(book, book.Band(cover, Base[i]), Demand[i], Supply[i]);
+            Smooth(Column("flowAvg"), i, book.SoldTotal + book.Rationed);
+        }
+
+        // buildingHistory(id, item) returns a mutable slot for this building's good.
+        public void NoteSales(OrderBook book, Func<int, int, SellerHistory> buildingHistory, double[] traderSoldAvg)
+        {
+            foreach (var seller in book.Sellers)
+            {
+                if (seller.Type == Holder.Building)
+                {
+                    var history = buildingHistory(seller.Id, book.Item);
+                    double? old = history.SoldAverage;
+                    history.SoldAverage = old.HasValue ? old.Value + (seller.Got - old.Value) / PriceCurve.OutputWindow : seller.Got;
+                }
+                else if (seller.Type == Holder.Trader && traderSoldAvg != null)
+                {
+                    int i = seller.Id * cells + book.State * width + book.Item;
+                    if (traderSoldAvg[i] >= 0) Smooth(traderSoldAvg, i, seller.Got);
+                    else traderSoldAvg[i] = seller.Got;
+                }
+            }
+        }
+
+        // Both adjustments are off in core/market/clearing.js. Never allocate a
+        // history entry for an idle hook or change a trader's anchor.
+        public void SellerUpdates(OrderBook book, double price, Func<int, int, SellerHistory> buildingHistory,
+            double lookaheadWeeks = 0, double normalPriceDrift = 0)
+        {
+            if (lookaheadWeeks == 0 && normalPriceDrift == 0) return;
+            foreach (var seller in book.Sellers)
+            {
+                if (seller.Type != Holder.Building) continue;
+                var history = buildingHistory(seller.Id, book.Item);
+                if (lookaheadWeeks != 0)
+                {
+                    double end = seller.Quantity - seller.Got;
+                    double delta = (end - (history.PreviousShelf ?? end)) / Math.Max(1e-9, seller.Sales);
+                    double trend = history.Trend ?? 0;
+                    history.Trend = trend + .3 * (delta - trend);
+                    history.PreviousShelf = end;
+                }
+                if (normalPriceDrift != 0)
+                {
+                    double anchor = history.Anchor ?? Base[book.State * width + book.Item];
+                    history.Anchor = anchor + normalPriceDrift * (price - anchor);
+                }
+            }
+        }
+    }
+}

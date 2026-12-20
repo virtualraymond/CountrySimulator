@@ -1,0 +1,127 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using Ledger.Simulation;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Player
+{
+    // The native UI and clock own the campaign. One private process executes
+    // the reference settlement until every economic stage passes C# parity.
+    public sealed class CampaignSession : IDailySystems, IDisposable
+    {
+        readonly Process worker;
+        readonly string scratch;
+        readonly SaveSlots slots;
+        readonly string map;
+        readonly JObject cursor;
+        public readonly DailyClock Clock;
+        public JObject View { get; private set; }
+        public bool Ended => View["ended"]?.Type == JTokenType.String;
+        public string Warning { get; private set; }
+        bool disposed;
+
+        public CampaignSession(string content, string temporary, SaveSlots storage, string mapId, SaveEnvelope save, bool fresh)
+        {
+            slots = storage;
+            map = mapId;
+            scratch = Path.Combine(temporary, Guid.NewGuid().ToString("N") + ".json");
+            var runtime = Path.Combine(content, "Runtime");
+            var exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "nodejs", "node.exe");
+            if (!File.Exists(exe)) throw new FileNotFoundException("This preview needs Node.js in Program Files.", exe);
+            var start = new ProcessStartInfo(exe, "settlement.mjs \"" + scratch + "\"")
+            {
+                WorkingDirectory = runtime, CreateNoWindow = true, UseShellExecute = false,
+                RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                StandardOutputEncoding = new UTF8Encoding(false), StandardErrorEncoding = new UTF8Encoding(false)
+            };
+            worker = new Process { StartInfo = start };
+            string error = "";
+            worker.ErrorDataReceived += (_, line) => { if (line.Data != null && error.Length < 1500) error += line.Data + "\n"; };
+            try
+            {
+                if (!fresh) File.WriteAllText(scratch, save.Serialize(), new UTF8Encoding(false));
+                worker.Start();
+                worker.BeginErrorReadLine();
+                View = Send(new { action = "start", map, fresh, seed = save.Random.Seed, nation = save.Nation,
+                    network = (bool?)save.State["trade"]?["network"] == true, inbox = save.Inbox, version = save.GameVersion });
+                cursor = new JObject { ["week"] = View["week"], ["dims"] = save.State["dims"] };
+                if (save.State["dayOfWeek"] != null) cursor["dayOfWeek"] = save.State["dayOfWeek"];
+                Clock = new DailyClock(cursor, this, week => new GameDate(week).MonthEnd);
+            }
+            catch (Exception e)
+            {
+                Dispose();
+                throw new InvalidOperationException(e.Message + " " + error, e);
+            }
+        }
+
+        JObject Send(object request)
+        {
+            if (disposed) throw new ObjectDisposedException(nameof(CampaignSession));
+            string msg = JsonConvert.SerializeObject(request, new JsonSerializerSettings { StringEscapeHandling = StringEscapeHandling.EscapeNonAscii });
+            worker.StandardInput.WriteLine(msg);
+            worker.StandardInput.Flush();
+            string line = worker.StandardOutput.ReadLine();
+            if (line == null) throw new IOException("The simulation process exited.");
+            var response = JObject.Parse(line);
+            if (response["error"] != null) throw new InvalidDataException((string)response["error"]);
+            return response;
+        }
+
+        public JObject Inspect(string panel) => Send(new { action = "inspect", panel });
+        public void Issue(JObject command) => Send(new { action = "queue", command });
+        public SaveEnvelope Snapshot()
+        {
+            Send(new { action = "save", day = Clock.Next.DayOfWeek });
+            try { return new SaveEnvelope(File.ReadAllText(scratch)); }
+            finally { File.Delete(scratch); }
+        }
+
+        public void Advance(bool week)
+        {
+            int before = Clock.Next.Week;
+            if (week) Clock.FinishCurrentWeek();
+            else Clock.StepDay();
+            if (before != Clock.Next.Week && SaveSlots.AutosaveDue(Clock.Next.Week))
+            {
+                try { slots.Autosave(Snapshot(), map); Warning = null; }
+                catch (Exception error) { Warning = "Autosave failed. " + error.Message; }
+            }
+        }
+
+        // The reference runWeek owns all monthly decisions and accounting.
+        public void PrepareStates(SimulationDay day, int first, int end) { }
+        public void Apply(SimulationDay day, DailyAction kind, JObject data) =>
+            throw new InvalidOperationException("Unsupported scheduled action " + kind);
+        public void SettleWeek(int week)
+        {
+            View = Send(new { action = "week" });
+            if ((int)View["week"] != week + 1) throw new InvalidDataException("Clock and settlement diverged");
+        }
+        public void DecideMonth(int week) { }
+        public void FinishWeek(int week) { }
+
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            try
+            {
+                if (!worker.HasExited)
+                {
+                    worker.StandardInput.Close();
+                    if (!worker.WaitForExit(1000)) worker.Kill();
+                }
+            }
+            catch (InvalidOperationException) { }
+            finally
+            {
+                worker.Dispose();
+                if (File.Exists(scratch)) File.Delete(scratch);
+            }
+        }
+    }
+}

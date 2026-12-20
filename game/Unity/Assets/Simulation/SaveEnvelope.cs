@@ -14,6 +14,8 @@ namespace Ledger.Simulation
         public RandomStreams Random { get; }
         public JObject State => (JObject)root["state"];
         public JArray Inbox => (JArray)root["inbox"];
+        public string Nation => (string)root["nation"];
+        public string GameVersion => (string)root["gameVersion"];
         public string TablesHash => (string)root["tablesHash"];
 
         public SaveEnvelope(string text) : this(GameTables.ReadJson(text)) { }
@@ -82,6 +84,8 @@ namespace Ledger.Simulation
                 !JToken.DeepEquals(root["week"], state["week"]) ||
                 !(state["dims"] is JObject dims) || !(root["ids"] is JObject ids))
                 throw new InvalidDataException("Invalid world state");
+            if (state["dayOfWeek"] is JToken day && (day.Type != JTokenType.Integer || (int)day < 0 || (int)day > 6))
+                throw new InvalidDataException("Invalid day of week");
             foreach (string key in new[] { "goods", "states", "nations" })
             {
                 string dim = "n" + char.ToUpperInvariant(key[0]) + key.Substring(1);
@@ -98,6 +102,7 @@ namespace Ledger.Simulation
             var d = new GameDate((int)State["week"], (int?)State["startYear"] ?? 1836);
             root["date"] = JObject.FromObject(new { week = d.Week, year = d.Year, month = d.Month,
                 weekOfYear = d.WeekOfYear, weekOfMonth = d.WeekOfMonth, monthEnd = d.MonthEnd });
+            if ((int?)State["dayOfWeek"] > 0) root["date"]["dayOfWeek"] = State["dayOfWeek"];
             using var buffer = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
             using var writer = new SaveWriter(buffer);
             root.WriteTo(writer);
