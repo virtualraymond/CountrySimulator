@@ -453,23 +453,36 @@ namespace Ledger.Player
         {
             Debug.LogException(e);
             Text(panel, e.Message);
-            Control(panel, "Back", () => { if (session == null) Draw(); else Desk(); });
+            void Return() { if(session==null)Draw(); else Previous(); }
+            BindBack(panel,Return);
+            Control(panel,"Back",Return);
         }
 
-        void Saves(SaveEnvelope save)
+        void Saves(SaveEnvelope save,bool fromTitle=true)
         {
-            SaveScreen.Show(Panel(), slots, save, setup.Map, (save, id) => Restore(save, id), () => { if (session == null) FrontPage(); else Desk(); },
+            var panel=Panel();
+            Action back=fromTitle ? FrontPage : Previous;
+            SaveScreen.Show(panel, slots, save, setup.Map, (save, id) => Restore(save, id), back,
                 id => (string)setup.Tables.Find("nations",id)?["name"] ?? id);
         }
 
-        async void SaveMenu()
+        // Menus have no report frame. Rebuild them on return so their clock
+        // controls always point at the current session.
+        void EnterMenu(string route)
         {
+            Remember(route);
+            activeVisit=new Visit{route=route,reopen=()=>Go(route)};
+        }
+
+        async void SaveMenu(bool fromTitle=false)
+        {
+            if(!fromTitle)EnterMenu("saves");
             var panel = Panel();
             Text(panel, "Preparing save…");
             try
             {
                 var snapshot = await Task.Run(session.Snapshot);
-                if (this != null) Saves(snapshot);
+                if (this != null && panel.panel!=null) Saves(snapshot,fromTitle);
             }
             catch (Exception e) { Failed(panel, e); }
         }
@@ -478,6 +491,7 @@ namespace Ledger.Player
         {
             var panel = Panel();
             Text(panel, "Tutorial starting positions", 28, true);
+            BindBack(panel,Draw);
             Control(panel, "Back", Draw);
             for (int i = 1; i <= 9; i++)
             {
@@ -497,17 +511,22 @@ namespace Ledger.Player
 
         void ConfirmNewGame()
         {
+            EnterMenu("setup");
             var confirm = Panel();
+            BindBack(confirm,Previous);
             Text(confirm, "Leave this campaign? Unsaved progress will be lost.", 20);
-            Control(confirm, "Stay", Desk);
+            Control(confirm, "Back", Previous);
             Control(confirm, "Leave campaign", () => { session.Dispose(); session = null; lesson = 0; FrontPage(); });
             Decorate(confirm);
         }
 
         void CampaignMenu()
         {
+            EnterMenu("menu");
             var panel = Panel();
+            BindBack(panel,Previous);
             var top = Row(panel);
+            Seal(top,"ui-ic-back","Back",37,Previous);
             Text(top, (string)setup.Tables["nations"][nation]["name"], 30, true).style.flexGrow = 1;
             date = Text(top, "", 21);
             DisplayButton(top);
@@ -535,7 +554,7 @@ namespace Ledger.Player
             Control(links, "Laws", () => Open("laws"));
             Control(links, "Construction", () => Open("construction"));
             Control(links, "National accounts", () => Open("history"));
-            notices = Control(links, "Alerts", () => Alerts());
+            notices = Control(links, "Alerts", () => Go("alerts"));
             Control(links, "Diplomacy", () => Open("diplomacy"));
             Control(links, "Debt and credit", () => Open("debt"));
             Control(links, "Workforce", () => Open("workforce"));
@@ -544,7 +563,7 @@ namespace Ledger.Player
             Control(links, "Events", () => Open("events"));
             Control(links, "National paths and verdict", () => Open("verdict"));
             if (setup.Map == "earth1836") Control(links, "World map", Desk);
-            Control(links, "Save and load", SaveMenu);
+            Control(links, "Save and load", ()=>SaveMenu());
             Control(links, "New game", ConfirmNewGame);
             DirectoryBar(actions);
             feedback = Text(panel, "", 17, true);
@@ -754,7 +773,7 @@ namespace Ledger.Player
                 pending = "Orders queued for the next weekly settlement.";
             }
             if (name == "markets") MarketPanel(view);
-            else if (name == "marketorders") MarketScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+            else if (name == "marketorders") MarketScreen.Show(Panel(), setup.Tables, view, Issue, Back);
             else if (name == "buildings") BuildingDirectory(view);
             else if (name == "laws") Politics(view,Issue);
             else if (name == "research") ResearchScreen.Show(Panel(), setup.Tables, view, Issue, JObject.Parse(File.ReadAllText(Path.Combine(directory, setup.Map + ".trees.json"))),
@@ -763,10 +782,10 @@ namespace Ledger.Player
                     else if(route=="laws") Open("laws","group:"+id);
                     else Navigate(route,id);
                 });
-            else if (name == "construction") ConstructionScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+            else if (name == "construction") ConstructionScreen.Show(Panel(), setup.Tables, view, Issue, Back);
             else if (name == "population") Population(view);
             else if (name == "events") ShowEvents(view, Issue);
-            else if (name == "trade") TradeScreen.Show(Panel(), setup.Tables, view, Issue, Desk, Open, (r,id)=>Navigate(r,id), Plan, BuildSeal);
+            else if (name == "trade") TradeScreen.Show(Panel(), setup.Tables, view, Issue, Back, Open, (r,id)=>Navigate(r,id), Plan, BuildSeal);
             else if (name == "history") History(view);
             else if (name == "alerts") Alerts();
             else if (name == "debt") Debt(view);
@@ -776,7 +795,7 @@ namespace Ledger.Player
             else if (name == "verdict")
             {
                 view["forks"] = labels["forks"];
-                VerdictScreen.Show(Panel(), setup.Tables, view, Issue, Desk, Go, Navigate);
+                VerdictScreen.Show(Panel(), setup.Tables, view, Issue, Back, Go, Navigate);
             }
             else Budget(view,Issue);
             Frame(name,()=>Open(name,state));

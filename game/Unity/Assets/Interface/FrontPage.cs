@@ -84,7 +84,7 @@ namespace Ledger.Player
             last.style.marginBottom=17;
             last.style.color=(Color)new Color32(222,205,171,255);
             Option("ui-rail-setup","New game",Draw);
-            Option("ui-rail-saves","Saves",()=>{if(session==null)Saves(null);else SaveMenu();});
+            Option("ui-rail-saves","Saves",()=>{if(session==null)Saves(null);else SaveMenu(true);});
             var tools=WelcomeLine(panel,null);
             tools.style.marginTop=23;
             WelcomeSettings(tools);
@@ -97,9 +97,11 @@ namespace Ledger.Player
             if(!System.IO.File.Exists(System.IO.Path.Combine(directory,"ch1.json")))
             {
                 NativeTitleMenu();
+                if(session!=null)BindBack(page[0],Desk);
                 return;
             }
             var panel = WelcomeFrame(true);
+            if(session!=null)BindBack(panel,Desk);
             WelcomeCopy(panel,"ui-ic-title","Ledger of Nations",26,32);
             WelcomeCopy(panel,"ui-rail-map","Aurelith, 1836 to 1900: an economy to run, and a Verdict at the end.");
             var bar = Row(panel);
@@ -113,7 +115,7 @@ namespace Ledger.Player
             });
             play.SetEnabled(latest != null);
             WelcomeAction(bar,"ui-rail-setup","New game",Draw);
-            WelcomeAction(bar,"ui-rail-saves","Saves",()=>{if(session==null) Saves(null); else SaveMenu();});
+            WelcomeAction(bar,"ui-rail-saves","Saves",()=>{if(session==null) Saves(null); else SaveMenu(true);});
             if (session != null) WelcomeAction(bar,"ui-rail-map","Back to the game",Desk);
 
             var body = Row(panel);
@@ -343,6 +345,8 @@ namespace Ledger.Player
             heading.style.unityTextAlign=TextAnchor.MiddleCenter;
             heading.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
             void Close()=>shade.RemoveFromHierarchy();
+            BindBack(shade,Close);
+            Seal(title,"ui-ic-back","Back",30,Close).SendToBack();
             Seal(title,"ui-ic-close","Close",30,Close);
             var list=new ScrollView();
             sheet.Add(list);

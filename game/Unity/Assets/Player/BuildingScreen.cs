@@ -29,7 +29,7 @@ namespace Ledger.Player
                 var view=await System.Threading.Tasks.Task.Run(()=>active.Inspect("construction"));
                 if(this==null||active!=session||page.panel==null)return;
                 ProjectSheet(page,view,type,sid,buildings["states"].Values<string>().Contains(sid));
-                Frame("site");
+                Frame("site",()=>OpenBuildingProject(type,sid),type+"|"+sid);
             }
             catch(Exception e){if(this!=null&&active==session&&page.panel!=null)Failed(Panel(),e);}
         }
@@ -148,7 +148,8 @@ namespace Ledger.Player
                         Text(menu,"Cancel construction",16,true);
                         Text(menu,"Cancelling one level removes the least advanced one. Work and materials spent on cancelled levels are lost.",14);
                         var buttons=Row(menu);
-                        ActionButton(buttons,"Keep building",menu.Clear);
+                        BindBack(buttons,menu.Clear);
+                        ActionButton(buttons,"Back",menu.Clear);
                         ActionButton(buttons,"Cancel one level",()=>Stop(false));
                         ActionButton(buttons,"Cancel all "+cancel["levels"],()=>Stop(true));
                     }).SetEnabled(!session.Ended);
@@ -183,7 +184,7 @@ namespace Ledger.Player
             if(record==null)
             {
                 Text(page,"This building is no longer available.");
-                Control(page,"Back to buildings",()=>Open("buildings"));
+                Control(page,"Back",Back);
                 return page;
             }
             string Name(string table,string key)=>(string)t.Find(table,key)?["name"]??key;
@@ -435,7 +436,8 @@ namespace Ledger.Player
                     choices.Clear();
                     var header=Strip(choices);
                     Caption(header,selected==null?"Compare methods":(string)selected["label"],true);
-                    Link(header,"Back to building",()=>choices.Clear());
+                    BindBack(header,choices.Clear);
+                    Link(header,"Back to building",choices.Clear);
                     Caption(choices,"Whole building per week at current prices · hover for one level.");
                     JToken pinned=null;
                     foreach(var group in list.Where(g=>selected==null||selected==g))
@@ -833,7 +835,7 @@ namespace Ledger.Player
                         Link(buy,"Without compensation",()=>Nationalize(false)).tooltip="Triple the radicalism and diplomatic penalties.";
                 }
             }
-            Link(Strip(info),"Back to buildings",()=>Open("buildings"));
+            Link(Strip(info),"Back",Back);
             Heading(staff,$"Employees · {workers*1000:N0}");
             var head=Strip(staff);
             string sorting=null;

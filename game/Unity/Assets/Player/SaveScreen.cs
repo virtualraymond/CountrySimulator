@@ -54,7 +54,8 @@ namespace Ledger.Player
                     confirmation.Clear();
                     message.text = "";
                 }
-                Click(row, "Cancel", Close);
+                CampaignScreen.BindBack(row,Close);
+                Click(row, "Back", Close);
                 Click(row, action, () => { Close(); yes(); });
             }
 
@@ -272,6 +273,7 @@ namespace Ledger.Player
             }
 
             Click(controls, "Back", back);
+            CampaignScreen.BindBack(surface,()=>{if(!busy)back();});
             Click(controls, "Retry", Refresh);
             Refresh();
         }

@@ -430,7 +430,7 @@ namespace Ledger.Player
                     var actions=Row(preview);
                     Control(actions,"Start subsidy",()=>{Subsidise(true);preview.Clear();});
                     Control(actions,"Stop subsidy",()=>{Subsidise(false);preview.Clear();});
-                    Control(actions,"Cancel",preview.Clear);
+                    BindBack(Control(actions,"Back",preview.Clear),preview.Clear);
                     Decorate(preview);
                 }
                 var subsidies=Control(batch,"Subsidy",ReviewSubsidies);
@@ -498,8 +498,8 @@ namespace Ledger.Player
                         if(needs.Count>0) Text(row,"Includes "+string.Join(", ",needs),15);
                     }
                 }
-                var methods=Control(batch,"Switch method",()=>{ ReviewMethods();Control(preview,"Cancel",preview.Clear);Decorate(preview); });
-                var sales=Control(batch,"Privatize",()=>{ ReviewSales();Control(preview,"Cancel",preview.Clear);Decorate(preview); });
+                var methods=Control(batch,"Switch method",()=>{ ReviewMethods();BindBack(Control(preview,"Back",preview.Clear),preview.Clear);Decorate(preview); });
+                var sales=Control(batch,"Privatize",()=>{ ReviewSales();BindBack(Control(preview,"Back",preview.Clear),preview.Clear);Decorate(preview); });
                 void UpdateSelection()
                 {
                     preview.Clear();

@@ -64,7 +64,8 @@ namespace Ledger.Player
             }
             string selection=(string)view["selection"];
             int tab=(int?)view["initialTab"]??0;
-            Frame(route,route=="radicals"?AllegianceReopen():()=>Navigate(route,selection,tab));
+            Frame(route,route=="radicals"?AllegianceReopen():()=>Navigate(route,selection,tab),
+                route=="state"?keyboardState:selection);
         }
 
         async Task CheckInterface(bool direct,Action<string> verifyBackdrop)

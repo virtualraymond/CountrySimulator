@@ -367,7 +367,8 @@ namespace Ledger.Player
                     Edge(note,Brass);
                     Text(note,Name(id),16,true);
                     Text(note,reason,14).style.whiteSpace=WhiteSpace.Normal;
-                    ButtonAt(note,"Close",note.RemoveFromHierarchy);
+                    BindBack(note,note.RemoveFromHierarchy);
+                    ButtonAt(note,"Back",note.RemoveFromHierarchy);
                     page.Add(note);
                 }
                 tiles.contentContainer.style.justifyContent=catalog.Count>14 ? Justify.FlexStart : Justify.Center;

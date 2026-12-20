@@ -630,7 +630,7 @@ namespace Ledger.Player
                         {
                             if (Send("suspendGold", new { }, "Switch to paper")) Refresh(Currency);
                         });
-                        ReportLink(confirm, "Cancel", ()=>Refresh(Currency));
+                        BindBack(ReportLink(confirm, "Back", ()=>Refresh(Currency)),()=>Refresh(Currency));
                     };
                 }
                 else Copy(content,"Suspend gold payments · Requires the gold standard.",13);

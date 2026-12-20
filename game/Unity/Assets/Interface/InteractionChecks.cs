@@ -119,17 +119,17 @@ namespace Ledger.Player
                 }
             }
 
-            async Task Press(KeyCode key)
+            async Task Press(KeyCode key,VisualElement target=null)
             {
                 using(var down=KeyDownEvent.GetPooled((char)0,key,EventModifiers.None))
                 {
-                    down.target=actions;
-                    actions.SendEvent(down);
+                    down.target=target??page;
+                    (target??page).SendEvent(down);
                 }
                 using(var up=KeyUpEvent.GetPooled((char)0,key,EventModifiers.None))
                 {
-                    up.target=actions;
-                    actions.SendEvent(up);
+                    up.target=page;
+                    page.SendEvent(up);
                 }
                 await Layout();
             }
@@ -153,7 +153,25 @@ namespace Ledger.Player
                 Require(openPanel=="state" && keyboardState!=selected,"State did not change");
                 await Pass(current);
                 await Press(KeyCode.Escape);
-                Require(openPanel=="desk","Escape left state open");
+                Require(openPanel=="state" && keyboardState==selected,"Escape skipped previous state");
+                await Press(KeyCode.Escape);
+                Require(openPanel=="markets" && Body()==market,"Escape skipped Market");
+                await Activate(Tip("Back"));
+                Require(openPanel=="desk","Back did not reach map");
+                await Press(KeyCode.Escape);
+                Require(openPanel=="desk","Escape left map");
+                await Switch("Budget","budget");
+                var budget=Body();
+                Go("menu");
+                await Layout();
+                ConfirmNewGame();
+                await Layout();
+                await Press(KeyCode.Escape);
+                Require(activeVisit?.route=="menu","Escape skipped campaign menu");
+                await Activate(Tip("Back"));
+                Require(Body()==budget,"Menu lost Budget");
+                await Press(KeyCode.Escape);
+                Require(openPanel=="desk","Menu left stale history");
             });
             await Sequence("market",async ()=>{
                 await Switch("Market","markets");
@@ -249,6 +267,11 @@ namespace Ledger.Player
                 current="building-registry";
                 await Activate(page.Query<Button>().ToList().First(x=>x.text=="Building Registry"));
                 await Destination("registry");
+                await Press(KeyCode.Escape);
+                Require(Body()==body,"Registry lost directory");
+                search.Focus();
+                await Press(KeyCode.Escape,search);
+                Require(openPanel=="desk","Search swallowed Escape");
             });
             await Sequence("gazette",async ()=>{
                 await Switch("Gazette","gazette");
@@ -377,7 +400,7 @@ namespace Ledger.Player
                 Require(ActionButton("Start in 1836")!=null,"Missing setup controls");
                 await Pass(current);
                 current="setup-back";
-                await Activate(ActionButton("Title"));
+                await Activate(ActionButton("Back"));
                 Require(ActionButton("New game")!=null,"Missing title screen");
                 await Pass(current);
                 current="saves-open";
@@ -393,6 +416,8 @@ namespace Ledger.Player
                 var first=page.Query<Label>().ToList().First(x=>x.text.StartsWith("Slot ")||x.text.StartsWith("Autosave "));
                 Require(first.text.StartsWith("Autosave "),"Save list did not reverse");
                 await Pass(current);
+                await Press(KeyCode.Escape);
+                Require(ActionButton("New game")!=null,"Escape skipped title from Saves");
             });
             await Sequence("tooltip",async ()=>{
                 current="budget-tooltip";

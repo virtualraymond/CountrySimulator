@@ -265,6 +265,8 @@ namespace Ledger.Player
             caption.style.flexGrow=1;
             caption.style.unityTextAlign=TextAnchor.MiddleCenter;
             caption.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
+            BindBack(shade,shade.RemoveFromHierarchy);
+            Seal(title,"ui-ic-back","Back",32,shade.RemoveFromHierarchy).SendToBack();
             Seal(title,"ui-ic-close","Close",32,()=>shade.RemoveFromHierarchy());
             void Key(string key,string description)
             {
@@ -282,7 +284,7 @@ namespace Ledger.Player
             Key("Enter","Activate the focused control");
             Key("Ctrl + = / - / 0","Enlarge, reduce or reset the interface");
             Key("H or ?","Show this help");
-            Key("Escape","Close a dialog, explanation or report");
+            Key("Escape","Go back one screen, ending at the map");
             var close=Control(box,"Close",()=>shade.RemoveFromHierarchy());
             close.style.alignSelf=Align.FlexEnd;
             close.style.marginRight=close.style.marginBottom=12;
@@ -304,6 +306,27 @@ namespace Ledger.Player
         bool spaceHeld;
         void CampaignKey(KeyDownEvent e)
         {
+            if(e.keyCode==KeyCode.Escape && !e.ctrlKey && !e.commandKey && !e.altKey)
+            {
+                var back=CurrentBack();
+                if(back==null)return;
+                // Let Unity-owned popups such as dropdowns consume their own keys.
+                if(e.target is VisualElement focus && focus!=page.panel.visualTree &&
+                    focus!=page && !page.Contains(focus))return;
+                e.StopImmediatePropagation();
+                if(!busy)back();
+                else if(autoPlaying)
+                {
+                    RequestPause();
+                    void ResumeBack()
+                    {
+                        if(busy)page.schedule.Execute(ResumeBack);
+                        else if(CurrentBack()==back)back();
+                    }
+                    page.schedule.Execute(ResumeBack);
+                }
+                return;
+            }
             if(session==null || actions?.parent!=page || e.ctrlKey || e.commandKey || e.altKey)return;
             var target=e.target as VisualElement;
             if(target is TextField || target?.GetFirstAncestorOfType<TextField>()!=null)return;
@@ -331,11 +354,6 @@ namespace Ledger.Player
             if(page.Q("welcome-settings")!=null)return;
             switch(e.keyCode)
             {
-                case KeyCode.Escape:
-                    if(openPanel=="drawer")Previous();
-                    else if(openPanel!="desk")Desk();
-                    else return;
-                    break;
                 case KeyCode.H: case KeyCode.Question: CampaignHelp();break;
                 case KeyCode.Slash: if(!e.shiftKey)return;CampaignHelp();break;
                 case KeyCode.LeftBracket: case KeyCode.RightBracket:

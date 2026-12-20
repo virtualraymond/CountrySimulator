@@ -242,6 +242,7 @@ namespace Ledger.Player
                 var rank=blocs?["ranks"]?[id];
                 var header=BarBox(body,420,0);
                 header.style.backgroundImage=Lacquer();
+                if(!selected)BindBack(header,Nations);
                 Act(header,"‹ Nations",Nations);
                 Flag(header,id,38,26).style.marginRight=5;
                 ContextLink(header,"diplomacy",id);
@@ -410,7 +411,7 @@ namespace Ledger.Player
             void Claims(string id)
             {
                 StartPage("Nations");
-                Act(body,"‹ Back to "+Name(id),Country);
+                BindBack(Act(body,"‹ Back to "+Name(id),Country),Country);
                 Copy(body,"Border claims   ·   "+Name(id),20,true);
                 var claims = data["claims"];
                 var states = claims["states"].Where(s => (string)s["holder"] == id).ToArray();
@@ -467,6 +468,7 @@ namespace Ledger.Player
                 // Move filters follow the source table, independent of the relations sort.
                 var all = countries.Append(data["home"]).OrderBy(c=>(int)c["i"]).ToArray();
                 var filters=Row(body);
+                if(nation!=null)BindBack(filters,Country);
                 filters.style.width=420;
                 var feed = new VisualElement();
                 void Filter(int j)

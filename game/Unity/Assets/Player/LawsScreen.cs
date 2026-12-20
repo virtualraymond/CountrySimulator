@@ -13,7 +13,7 @@ namespace Ledger.Player
         {
             var panel=Panel();
             if(!(view["laws"] is JObject model)||!(model["government"] is JObject data)){
-                LawsScreen.Show(panel,setup.Tables,view,issue,Desk);return;
+                LawsScreen.Show(panel,setup.Tables,view,issue,Previous);return;
             }
             string nation=(string)view["nation"];
             var country=setup.Tables.Find("nations",nation);
@@ -534,12 +534,13 @@ namespace Ledger.Player
                     Submit("startCampaign",new{lawGroup=id,step=(string)step["id"]});
                     Draw(tab,tab=="board"?null:id);
                 });
-                Link(actions,"Cancel",()=>Draw(tab,tab=="board"?null:id));
+                void Cancel()=>Draw(tab,tab=="board"?null:id);
+                BindBack(Link(actions,"Back",Cancel),Cancel);
             }
             void LawDetail(JToken group)
             {
                 var top=ReportLine(body,51);
-                Link(top,"All laws",()=>Draw("laws"));
+                BindBack(Link(top,"All laws",()=>Draw("laws")),()=>Draw("laws"));
                 ReportCopy(top,(string)group["name"],19,true).style.flexGrow=1;
                 ReportCopy(top,"Only groups in government vote. Shares are national clout.",13);
                 var line=ReportLine(body);line.style.alignItems=Align.FlexStart;
@@ -750,7 +751,7 @@ namespace Ledger.Player
                     removed!=0&&proposal?["cost"]!=null?$"Removing {Members(removed)} pushes 25% of their supporters toward radicalism (about {(double)proposal["cost"]:P2} of the population).":
                     "Removing a group pushes 25% of its supporters toward radicalism.");
                 var actions=ReportLine(parent,45);actions.style.justifyContent=Justify.Center;
-                Link(actions,"Cancel",()=>Choose(null));Link(actions,"Reset",()=>Choose(incumbent));
+                BindBack(Link(actions,"Back",()=>Choose(null)),()=>Choose(null));Link(actions,"Reset",()=>Choose(incumbent));
                 bool warn=(int?)proposal?["score"]<25;
                 var confirm=Link(actions,warn&&confirmLow?"Confirm illegitimate government":"Confirm",()=>{
                     if(warn&&!confirmLow){confirmLow=true;Draw("government");return;}
