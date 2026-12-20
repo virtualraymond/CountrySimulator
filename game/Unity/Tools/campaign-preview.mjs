@@ -14,7 +14,7 @@ const assets=join(project,'Assets');
 await mkdir(assets);
 for(const folder of ['ProjectSettings','Packages'])await cp(join(root,folder),join(project,folder),{recursive:true});
 for(const file of await readdir(join(root,'Assets'))) {
-  if(['RealEarth','RealEarth.meta','StreamingAssets','StreamingAssets.meta'].includes(file))continue;
+  if(['RealEarth','RealEarth.meta','StreamingAssets','StreamingAssets.meta','Ledger.unity','Ledger.unity.meta'].includes(file))continue;
   await cp(join(root,'Assets',file),join(assets,file),{recursive:true,filter:path=>!path.match(/CampaignAtlas\.cs(\.meta)?$/)});
 }
 await cp(join(root,'Assets/RealEarth/EarthImages.cs'),join(assets,'Interface/EarthImages.cs'));
@@ -31,6 +31,29 @@ for(const file of [desk,join(assets,'Interface/Welcome.cs'),join(assets,'Interfa
   await writeFile(file,(await readFile(file,'utf8')).replaceAll('CloseAtlas();',''));
 const screen=join(assets,'Player/CampaignScreen.cs');
 await writeFile(screen,(await readFile(screen,'utf8')).replace('Application.persistentDataPath, "Campaigns"','Application.persistentDataPath, "CampaignPreview"'));
+// Do not serialize the partial controller as a scene script in the staged project.
+// Unity can embed a transient MonoScript reference when reimporting its reduced source set.
+const builder=join(assets,'Editor/DesktopBuild.cs');
+const buildCode=await readFile(builder,'utf8');
+if(!buildCode.includes('root.AddComponent<CampaignScreen>();'))throw Error('Campaign root changed');
+await writeFile(builder,buildCode.replace('root.AddComponent<CampaignScreen>();',''));
+await writeFile(join(assets,'Player/PreviewStartup.cs'),`
+using UnityEngine;
+using UnityEngine.UIElements;
+namespace Ledger.Player
+{
+    static class PreviewStartup
+    {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void StartPreview()
+        {
+            var root = GameObject.Find("Campaign");
+            if (!root || !root.GetComponent<UIDocument>()) throw new System.InvalidOperationException("Missing campaign document");
+            root.AddComponent<CampaignScreen>();
+        }
+    }
+}
+`);
 const target=join(assets,'StreamingAssets/Ledger');
 execFileSync(process.execPath,[join(root,'Tools/content.mjs'),target,'--campaign-preview'],{stdio:'inherit',windowsHide:true});
 const catalog=JSON.parse(await readFile(join(target,'catalog.json'),'utf8'));
