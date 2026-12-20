@@ -29,6 +29,20 @@ for(const map of ['test5','mid12','aurelith']) {
     const law=lawForbidding(w,tables,n,r);
     if(law) expected.methodLocks[r.id]??='Forbidden by '+law;
   }
+  for(const type of ['farm','railway','port','school','coalmine','garment','mill'])
+    if(tables.buildings.index.has(type)) {
+      const plan=expected[type]=buildPlan({sim,me:n},type);
+      const built=new Map();
+      plan.builtByType={};
+      for(const b of w.buildings) {
+        if(b.into!=null || w.states.nation[b.state]!==n) continue;
+        const state=tables.states.rows[b.state].id;
+        const levels=(b.plot || b.type==="plots" ? b.built : b.levels)??0;
+        plan.builtByType[b.type]=(plan.builtByType[b.type]??0)+levels;
+        if(b.type===type) built.set(state,(built.get(state)??0)+levels);
+      }
+      for(const row of plan.states) row.built=built.get(row.state)??0;
+    }
   for(const [key,value] of Object.entries(expected)) assert.deepEqual(actual[key],JSON.parse(JSON.stringify(value)));
   console.log(map,actual.buildings.length,'building rows and funding matched');
 }

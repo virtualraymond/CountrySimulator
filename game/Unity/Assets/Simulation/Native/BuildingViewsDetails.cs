@@ -124,6 +124,7 @@ namespace Ledger.Simulation
                     Offers(w,n,b,copy);
                 list.Add(copy);
             }
+            view["directory"]=IndustryDirectory.Facts(w,n);
             view["buildings"]=list;
             view["methodInputs"]=Inputs(w,n);
             view["methodLocks"]=Locks(w,n);

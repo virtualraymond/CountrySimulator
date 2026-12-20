@@ -14,5 +14,13 @@ var view=new JObject();
 var buildings=new BuildingViews();
 buildings.Read(w,0,"buildings",view);
 view["funding"]=BuildingViews.Plan(w,0,null);
+foreach(string type in new[]{"farm","railway","port","school","coalmine","garment","mill"})
+{
+    var row=NativeData.Tables(data).Find("buildings",type);
+    if(row==null) continue;
+    var panel=new JObject();
+    buildings.Read(w,0,"plan/"+type,panel);
+    view[type]=panel["plan"];
+}
 if(!JToken.DeepEquals(initial,w.Capture().Snapshot())) throw new Exception("Inspection changed the world");
 Console.WriteLine(view.ToString(Formatting.None));
