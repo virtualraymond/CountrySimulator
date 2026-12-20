@@ -348,7 +348,7 @@ namespace Ledger.Simulation
         public static double[] Ports(NativeWorld w)
         {
             var levels = new double[Scalar.Integer(w.State["dims"]["nStates"])];
-            foreach (var b in w.State["buildings"]) if (Scalar.Text(b["type"]) == "port") levels[Scalar.Integer(b["state"])] += Open(b);
+            foreach (var b in w.State["buildings"]) if (BuildingMetrics.KindOf(b) == "port") levels[BuildingMetrics.StateOf(b)] += Open(b);
             return levels;
         }
 

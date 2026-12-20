@@ -138,7 +138,7 @@ namespace Ledger.Simulation
                     ["capacity"]=b["capacity"],["moth"]=Scalar.OptionalReal(b["moth"])??0,
                     ["bloc"]=Bloc(w,n,Scalar.Text(b["type"])),["scale"]=input.EconomyOfScale(b) });
             }
-            var ports=NativeRoutes.Ports(w);
+            var ports=NativeAi.Hosts(w,scratch).Ports(w);
             var rows=new JArray();
             foreach(int s in states)
             {

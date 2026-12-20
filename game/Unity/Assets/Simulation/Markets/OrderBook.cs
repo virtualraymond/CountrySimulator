@@ -131,7 +131,7 @@ namespace Ledger.Simulation.Markets
                 sellers[i].Got = BuyTotal <= SellTotal ? Math.Min(sellers[i].Quantity, sellers[i].Quantity * r) : sellers[i].Quantity;
         }
 
-        double Supply(double p, PriceCurve curve, bool record = false)
+        double Supply(double p, in PriceCurve curve, bool record = false)
         {
             double total = 0, last = double.NaN, ratio = 0;
             for (int j = 0; j < SellCount; j++)

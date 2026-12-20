@@ -30,8 +30,17 @@ namespace Ledger.Simulation.Markets
             Top = tapered ? Ceiling : Math.Min(Ceiling, DMath.Pow(.05, -1 / eta));
         }
 
-        public double ReserveRatio(double x) => tapered && x >= join
-            ? Math.Max(0, Ceiling - x) * slope : DMath.Pow(x, -Eta);
+        public double ReserveRatio(double x)
+        {
+            if(tapered && x>=join)return Math.Max(0,Ceiling-x)*slope;
+            // Preserve the repeated-squaring order used by DMath.Pow.
+            if(Eta==4)
+            {
+                double square=x*x;
+                return 1/(square*square);
+            }
+            return DMath.Pow(x,-Eta);
+        }
 
         public double ShelfPrice(double anchor, double shelf, double sales)
         {

@@ -17,6 +17,8 @@ namespace Ledger.Simulation
             internal readonly List<int>[] States;
             internal readonly int[] Owner,Food,Services;
             internal readonly double[] Expensive;
+            double[] ports;
+            internal double[] Ports(NativeWorld world) => ports??=NativeRoutes.Ports(world);
             internal HostIndex(NativeWorld w,GameTables t)
             {
                 Owner=w.Column<int>(w.State["states"]["nation"]);
