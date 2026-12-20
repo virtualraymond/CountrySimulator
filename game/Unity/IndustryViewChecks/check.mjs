@@ -31,7 +31,7 @@ for(const map of (process.argv.slice(4).length ? process.argv.slice(4) : ['test5
   const expected={};
   for(const panel of panels) {
     const food=populationReport(sim,0,null,panel).food;
-    
+
     expected[panel]=food;
   }
   recordIndustry(sim);recordWork(sim);
