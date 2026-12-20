@@ -85,7 +85,9 @@ namespace Ledger.Player
             Desk();
             if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
             {
-                if (setup.Map == "earth1836")
+                Debug.Log($"Layout opening map={setup.Map} nation={nation} seed={seed} network={network} difficulty={level} week={session.Clock.Next.Week} day={session.Clock.Next.DayOfWeek}");
+                bool earthReports=setup.Map=="earth1836" && Environment.GetEnvironmentVariable("LEDGER_UI_EARTH_REPORTS")=="1";
+                if (setup.Map == "earth1836" && !earthReports)
                 {
                     async Task Submit(string name)
                     {
@@ -198,7 +200,7 @@ namespace Ledger.Player
                     await CheckInteractions();
                 var snapshot = await Task.Run(next.Snapshot);
                 File.WriteAllText(Path.Combine(temp, "LedgerOpening.json"), snapshot.Serialize());
-                if (setup.Map == "aurelith")
+                if (setup.Map == "aurelith" || earthReports)
                 {
                     for (int i = 0; i < 6; i++) next.Advance(false);
                     var daily = await Task.Run(next.Snapshot);
@@ -528,7 +530,7 @@ namespace Ledger.Player
             else if (name == "construction") ConstructionScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
             else if (name == "population") Population(view);
             else if (name == "events") ShowEvents(view, Issue);
-            else if (name == "trade") TradeScreen.Show(Panel(), setup.Tables, view, Issue, Desk, Open, (r,id)=>Navigate(r,id), Plan);
+            else if (name == "trade") TradeScreen.Show(Panel(), setup.Tables, view, Issue, Desk, Open, (r,id)=>Navigate(r,id), Plan, BuildSeal);
             else if (name == "history") History(view);
             else if (name == "alerts") Alerts();
             else if (name == "debt") Debt(view);
