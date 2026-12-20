@@ -110,6 +110,7 @@ namespace Ledger.Simulation
             readonly Dictionary<(int,int),int> guarantees=new Dictionary<(int,int),int>();
             readonly Dictionary<(int,int),bool> exceptions=new Dictionary<(int,int),bool>();
             readonly List<(int Source,int Target,int State,int Good,bool Ban)> restrictions=new List<(int,int,int,int,bool)>();
+            readonly HashSet<(int,int,int)> embargoes,bans;
             internal Policy(GameTables tables,JToken overrides,JToken exceptions)
             {
                 int Id(string table,JToken id,int missing)
@@ -133,6 +134,14 @@ namespace Ledger.Simulation
                     if(kind=="embargo" || kind=="export_ban")
                         restrictions.Add((nation,Id("nations",x["target"],Gold),state,good,kind=="export_ban"));
                 }
+                if(restrictions.Count>=16)
+                {
+                    embargoes=new HashSet<(int,int,int)>();
+                    bans=new HashSet<(int,int,int)>();
+                    foreach(var r in restrictions)
+                        if(r.Ban)bans.Add((r.Source,r.State,r.Good));
+                        else embargoes.Add((Math.Min(r.Source,r.Target),Math.Max(r.Source,r.Target),r.Good));
+                }
             }
             internal int Guarantee(int state,int good)=>
                 state>=0 && guarantees.TryGetValue((state,good),out int n)?n:-1;
@@ -140,6 +149,15 @@ namespace Ledger.Simulation
             {
                 if(src==dst)return null;
                 if(dst!=Gold && exceptions.TryGetValue((dst,good),out bool embargo) && embargo)return "embargo_good";
+                if(embargoes!=null)
+                {
+                    int a=Math.Min(src,dst),b=Math.Max(src,dst);
+                    if(embargoes.Contains((a,b,Any)) || embargoes.Contains((a,b,good)))return "embargo";
+                    if(bans.Contains((src,Any,Any)) || bans.Contains((src,Any,good)) ||
+                        (state>=0 && (bans.Contains((src,state,Any)) || bans.Contains((src,state,good)))))
+                        return "export_ban";
+                    return null;
+                }
                 bool banned=false;
                 foreach(var r in restrictions)
                 {
