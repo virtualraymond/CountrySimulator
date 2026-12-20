@@ -170,13 +170,7 @@ namespace Ledger.Simulation
                 {
                     var key = (paths.Kind(good),dst);
                     if (columns.TryGetValue(key,out var column)) return column;
-                    column = new List<(int,double)>();
-                    for (int src = 0; src < states; src++)
-                    {
-                        if (src == dst) column.Add((src,0));
-                        else if (paths.Reachable(good,src,dst,out double floorCost))
-                            column.Add((src,floorCost));
-                    }
+                    column=paths.Sources(good,dst);
                     columns.Add(key,column);
                     return column;
                 }

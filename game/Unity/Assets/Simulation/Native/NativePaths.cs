@@ -16,9 +16,22 @@ namespace Ledger.Simulation
         readonly double[] gold;
         readonly bool unsafeFloor, costsOnly;
         readonly Dictionary<int,Graph> graphs = new Dictionary<int,Graph>();
-        readonly int[] active;
-        readonly bool[] queued;
-        double[] spare, current;
+        // Search buffers belong to one worker. Graph topology is immutable
+        // after construction and each source writes exclusively to its own row.
+        sealed class Workspace
+        {
+            internal readonly int[] Active;
+            internal readonly bool[] Queued;
+            internal readonly double[] First,Second;
+            internal double[] Departures=Array.Empty<double>();
+            internal Workspace(int size)
+            {
+                Active=new int[size];Queued=new bool[size];
+                First=new double[size];Second=new double[size];
+            }
+        }
+        readonly Workspace serial;
+        Workspace[] workers;
 
         sealed class Graph
         {
@@ -27,7 +40,8 @@ namespace Ledger.Simulation
             public readonly Row[] Rows;
             public readonly double[][] Departure;
             public int[][] Ports;
-            public double[] Arrival, BestDeparture;
+            public double[] Arrival;
+            public bool Prepared;
 
             public Graph(List<Edge>[] lists)
             {
@@ -80,10 +94,7 @@ namespace Ledger.Simulation
                     if (edge.Road < 2.5 || edge.Rail < 3.5) unsafeFloor = true;
                 }
             }
-            active = new int[gold.Length];
-            queued = new bool[gold.Length];
-            current = new double[gold.Length];
-            spare = new double[gold.Length];
+            serial=new Workspace(gold.Length);
             var transport = new TransportEdges(w, book, NativeRoutes.Ports(w));
             for (int g = 0; g < tables["goods"].Count; g++)
             {
@@ -110,7 +121,6 @@ namespace Ledger.Simulation
                 .Select(g=>g.Select(p=>p.state).ToArray()).ToArray();
             result.Ports=groups;
             result.Arrival=new double[gold.Length];
-            result.BestDeparture=new double[groups.Length];
             foreach (var a in ports)
             {
                 result.Arrival[a.state]=a.arrival;
@@ -127,21 +137,50 @@ namespace Ledger.Simulation
             return result;
         }
 
-        Row Solve(int good, int src)
+        void PrepareSources(Graph graph)
         {
-            int kind = Kind(good), n = gold.Length;
-            var graph = graphs[kind];
+            if(graph.Prepared || gold.Length<256)return;
+            int count=Math.Min(8,Math.Min(graph.Rows.Length,Math.Max(1,Environment.ProcessorCount/2)));
+            if(count<2)return;
+            if(workers==null)
+            {
+                workers=new Workspace[count];
+                workers[0]=serial;
+                for(int i=1;i<count;i++)workers[i]=new Workspace(gold.Length);
+            }
+            // A destination column visits every source. Split whole blocks so
+            // no two workers initialize the same lazy row storage.
+            System.Threading.Tasks.Parallel.For(0,count,worker=>
+            {
+                for(int block=worker;block<graph.Rows.Length;block+=count)
+                {
+                    int end=Math.Min(gold.Length,(block+1)*64);
+                    for(int src=block*64;src<end;src++)Solve(graph,src,workers[worker]);
+                }
+            });
+            graph.Prepared=true;
+        }
+
+        Row Solve(int good,int src)=>Solve(graphs[Kind(good)],src,serial);
+
+        Row Solve(Graph graph,int src,Workspace workspace)
+        {
+            int n=gold.Length;
             // Lazy blocks keep sparse forecast queries from allocating a full matrix.
             int first=src & ~63, offset=(src-first)*n;
             var row=graph.Rows[src/64] ??= new Row(Math.Min(64,n-first)*n,costsOnly);
             if (row.Ready[src-first]) return row;
             var edges = graph.Edges;
             var start = graph.Start;
-            var best=graph.BestDeparture;
+            if(workspace.Departures.Length<graph.Ports.Length)
+                workspace.Departures=new double[graph.Ports.Length];
+            var best=workspace.Departures;
+            var active=workspace.Active;
+            var queued=workspace.Queued;
             Array.Fill(best,Inf);
-            var cur = current;
+            var cur = workspace.First;
             Array.Fill(cur, Inf);
-            var next = spare;
+            var next = workspace.Second;
             int count = 1;
             active[0] = src;
             cur[src] = 0;
@@ -191,8 +230,6 @@ namespace Ledger.Simulation
                 for (int v = 0; v < n; v++) if (next[v] != cur[v]) active[count++]=v;
                 (cur, next) = (next, cur);
             }
-            spare = next;
-            current = cur;
             for (int v = 0; v < n; v++) row.Cost[offset+v] = cur[v] / gold[v];
 
             if (costsOnly) { row.Ready[src-first]=true; return row; }
@@ -239,11 +276,20 @@ namespace Ledger.Simulation
             return row;
         }
 
-        internal bool Reachable(int good,int src,int dst,out double floor)
+        internal List<(int Src,double Floor)> Sources(int good,int destination)
         {
-            var row=Solve(good,src);
-            floor=row.Floor[(src&63)*gold.Length+dst];
-            return !double.IsPositiveInfinity(row.Cost[(src&63)*gold.Length+dst]);
+            var graph=graphs[Kind(good)];
+            PrepareSources(graph);
+            int n=gold.Length;
+            var result=new List<(int,double)>(n);
+            for(int src=0;src<n;src++)
+            {
+                if(src==destination){result.Add((src,0));continue;}
+                var row=graph.Prepared ? graph.Rows[src/64] : Solve(graph,src,serial);
+                int cell=(src&63)*n+destination;
+                if(!double.IsPositiveInfinity(row.Cost[cell]))result.Add((src,row.Floor[cell]));
+            }
+            return result;
         }
 
         public double Floor(int good, int src, int dst) => Solve(good, src).Floor[(src&63)*gold.Length+dst];

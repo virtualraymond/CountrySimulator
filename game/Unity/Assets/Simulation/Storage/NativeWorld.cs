@@ -10,6 +10,15 @@ namespace Ledger.Simulation
     public sealed class NativeWorld
     {
         const string Key = "$nativeColumn";
+
+        // A fork creates a new set of handles. Bind those exact instances
+        // directly and leave aliases created by JSON assignment on the id path.
+        sealed class ByReference : IEqualityComparer<JToken>
+        {
+            public bool Equals(JToken a,JToken b)=>ReferenceEquals(a,b);
+            public int GetHashCode(JToken token)=>System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(token);
+        }
+        readonly Dictionary<JToken,Array> handles=new Dictionary<JToken,Array>(768,new ByReference());
         readonly Dictionary<long, Array> columns = new Dictionary<long, Array>();
         readonly Dictionary<Array, long> identities = new Dictionary<Array, long>();
         static long sequence;
@@ -124,6 +133,8 @@ namespace Ledger.Simulation
 
         internal void CompactTrade()
         {
+            // A legacy import may contain several handles for one sparse grid.
+            handles.Clear();
             if (!(State["trade"] is JObject trade)) return;
             var book=trade["book"] as JObject;
             foreach (var token in new[]{trade["held"],trade["inAvg"],trade["landed"],trade["soldAvg"],
@@ -284,6 +295,7 @@ namespace Ledger.Simulation
                         continue;
                     }
                     var clone = (Array)source.Column(marker).Clone();
+                    handles.Add(marker,clone);
                     columns.Add(id, clone);
                     identities.Add(clone, id);
                 }
@@ -292,6 +304,7 @@ namespace Ledger.Simulation
 
         public Array Column(JToken marker)
         {
+            if(marker!=null && handles.TryGetValue(marker,out var direct))return direct;
             if (marker is JObject obj && obj[Key] is JValue token && token.Type==JTokenType.Integer)
             {
                 long id=(long)token;
@@ -325,7 +338,9 @@ namespace Ledger.Simulation
                 columns.Add(id, values);
                 identities.Add(values, id);
             }
-            return new JObject { ["$ta"] = kind, [Key] = id };
+            var marker=new JObject { ["$ta"] = kind, [Key] = id };
+            handles.Add(marker,values);
+            return marker;
         }
 
         public NativeWorld Fork() => new NativeWorld(envelope.Snapshot(), Data, this);
