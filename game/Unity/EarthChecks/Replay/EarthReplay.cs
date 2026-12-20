@@ -17,6 +17,8 @@ public sealed class EarthReplay:MonoBehaviour
     VisualElement surface;
     PanelSettings panel;
     readonly Clock timer=new();
+    bool visible;
+    readonly List<(double ms,ulong present,ulong complete,double wait)> presents=new(6000);
     readonly double[] markers=new double[5];
     readonly FrameTiming[] timings=new FrameTiming[1];
     readonly List<(double ms,int events,double dispatch,double advance,double preparation,
@@ -67,7 +69,10 @@ public sealed class EarthReplay:MonoBehaviour
     {
         try
         {
-            QualitySettings.vSyncCount=0;
+            visible=Env("LEDGER_VISIBLE")=="1";
+            if(visible && !string.IsNullOrEmpty(Env("LEDGER_RECORD")))
+                throw new InvalidOperationException("Use a separate recording pass");
+            QualitySettings.vSyncCount=visible?1:0;
             Application.targetFrameRate=-1;
             Application.runInBackground=true;
             string folder=Env("LEDGER_MAP");
@@ -90,9 +95,13 @@ public sealed class EarthReplay:MonoBehaviour
                 image=new Texture2D(Screen.width,Screen.height,TextureFormat.RGBA32,false);
             }
             cam=gameObject.AddComponent<Camera>();
-            cam.enabled=false;
-            target=new RenderTexture(Screen.width,Screen.height,24);
-            cam.targetTexture=target;
+            cam.enabled=visible;
+            if(!visible)
+            {
+                target=new RenderTexture(Screen.width,Screen.height,24);
+                cam.targetTexture=target;
+            }
+            else Debug.Log($"Visible replay VSYNC={QualitySettings.vSyncCount} timer={FrameTimingManager.GetCpuTimerFrequency()}");
             cam.clearFlags=CameraClearFlags.SolidColor;
             cam.backgroundColor=Color.magenta;
             var view=gameObject.AddComponent<EarthView>();
@@ -135,7 +144,7 @@ public sealed class EarthReplay:MonoBehaviour
     void Update()
     {
         if(done)return;
-        if(Time.frameCount<15){cam.Render();return;}
+        if(Time.frameCount<15){if(!visible)cam.Render();return;}
         try
         {
             if(!timer.IsRunning)
@@ -172,7 +181,7 @@ public sealed class EarthReplay:MonoBehaviour
             double advanced=timer.Elapsed.TotalMilliseconds;
             earth.Draw();
             double drawn=timer.Elapsed.TotalMilliseconds;
-            cam.Render();
+            if(!visible)cam.Render();
             double submitted=timer.Elapsed.TotalMilliseconds;
             read=copy=encoding=0;
             var previous=RenderTexture.active;
@@ -181,6 +190,7 @@ public sealed class EarthReplay:MonoBehaviour
             if(done)return;
             FrameTimingManager.CaptureFrameTimings();
             FrameTiming frame=FrameTimingManager.GetLatestTimings(1,timings)>0?timings[0]:default;
+            if(visible)presents.Add((ms,frame.cpuTimePresentCalled,frame.cpuTimeFrameComplete,frame.cpuMainThreadPresentWaitTime));
             samples.Add((ms,index-before,sent-ms,advanced-sent,drawn-advanced,c.X,c.South,c.Zoom,
                 earth.DetailTiles,frame.cpuFrameTime,frame.gpuFrameTime,frame.frameStartTimestamp,
                 submitted-drawn,read,copy,encoding,earth.StreetVisible?1:0,
@@ -194,6 +204,12 @@ public sealed class EarthReplay:MonoBehaviour
                 file.WriteLine("ms,events,input,advance,draw,x,y,zoom,tiles,cpu,gpu,stamp,submit,read,copy,encoding,street,pages,grid,town,rivers,mesh,labels");
                 foreach(var s in samples)
                     file.WriteLine(FormattableString.Invariant($"{s.ms},{s.events},{s.dispatch},{s.advance},{s.preparation},{s.x},{s.y},{s.zoom},{s.tiles},{s.cpu},{s.gpu},{s.stamp},{s.submit},{s.read},{s.copy},{s.encoding},{s.street},{s.pages},{s.grid},{s.town},{s.rivers},{s.mesh},{s.labels}"));
+            }
+            if(visible)
+            {
+                using var stream=new StreamWriter(Env("LEDGER_TIMINGS")+".present");
+                stream.WriteLine("ms,present,complete,wait");
+                foreach(var p in presents)stream.WriteLine(FormattableString.Invariant($"{p.ms},{p.present},{p.complete},{p.wait}"));
             }
             Debug.Log($"Street {earth.Street.X} {earth.Street.Y} loaded={earth.StreetLoaded}");
             Debug.Log($"Replay complete {index} events {samples.Count} updates");
