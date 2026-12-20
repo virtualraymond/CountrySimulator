@@ -94,7 +94,7 @@ namespace Ledger.Simulation
                     double buyer = dst < 0 ? Bid(w,~dst,g) : book.Expected[Cell(dst)];
                     live.TryGetValue((trader,src,dst,g),out var old);
                     var block = Tariffs.BlockedBy(t,trade["overrides"] as JArray,trade["exceptions"] as JArray,closed,
-                        sn,dn,src,g,route.Legs.Where((_,i) => route.Modes[i] <= RouteUnits.Rail).ToArray());
+                        sn,dn,src,g,null) ?? ClosedLandLeg(closed,route);
                     var offer = new JObject { ["src"]=src, ["dst"]=dst, ["parts"]=parts, ["landed"]=c.Landed*k,
                         ["buyer"]=buyer*k, ["pay"]=(buyer-c.Landed)*k, ["block"]=block,
                         ["flow"]=old?.Flow ?? 0, ["waiting"]=old?.Waiting ?? 0,

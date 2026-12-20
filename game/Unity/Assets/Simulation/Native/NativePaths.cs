@@ -371,38 +371,43 @@ namespace Ledger.Simulation
         {
             var row = Solve(good, src);
             if (row.Cost[(src&63)*gold.Length+dst] == Inf) return null;
-            var legs = new List<int>();
-            var modes = new List<int>();
-            var dir = new List<int>();
-            void Step(int leg, int mode, int direction)
-            {
-                legs.Add(leg);
-                modes.Add(mode);
-                dir.Add(direction);
-            }
             int offset=(src&63)*gold.Length;
-            int land = 0, count = 0;
-            for (int v = dst; v != src; v = row.From[offset+v])
+            int land=0, count=0, steps=0;
+            // The predecessor chain is frozen. Count coastal transfers before
+            // allocating so we can write straight into the final route arrays.
+            for(int v=dst;v!=src;v=row.From[offset+v])
             {
-                if (++count > gold.Length) throw new InvalidDataException("Freight path loop");
-                int u = row.From[offset+v];
-                if (row.Mode[offset+v] == Sea)
+                if(++count>gold.Length)throw new InvalidDataException("Freight path loop");
+                if(row.Mode[offset+v]==Sea)steps+=3;
+                else
                 {
-                    Step(v, Coast, 0);
-                    Step(-1, Sea, 0);
-                    Step(u, Coast, 0);
+                    if(++land>Limit)return null;
+                    steps++;
+                }
+            }
+            var path=new Route { Good=good };
+            if(steps==0)return path;
+            var legs=path.Legs=new int[steps];
+            var modes=path.Modes=new int[steps];
+            var dir=path.Dir=new int[steps];
+            for(int v=dst;v!=src;v=row.From[offset+v])
+            {
+                int u=row.From[offset+v],mode=row.Mode[offset+v];
+                if(mode==Sea)
+                {
+                    steps-=3;
+                    legs[steps]=u; legs[steps+1]=-1; legs[steps+2]=v;
+                    modes[steps]=Coast; modes[steps+1]=Sea; modes[steps+2]=Coast;
                 }
                 else
                 {
-                    if (++land > Limit) return null;
-                    int l = row.Leg[offset+v];
-                    Step(l, row.Mode[offset+v], units.GetLeg(l).From == u ? 1 : -1);
+                    int leg=row.Leg[offset+v];
+                    legs[--steps]=leg;
+                    modes[steps]=mode;
+                    dir[steps]=units.GetLeg(leg).From==u?1:-1;
                 }
             }
-            legs.Reverse();
-            modes.Reverse();
-            dir.Reverse();
-            return new Route { Good = good, Legs = legs.ToArray(), Modes = modes.ToArray(), Dir = dir.ToArray() };
+            return path;
         }
     }
 }

@@ -86,6 +86,18 @@ namespace Ledger.Simulation
             }
         }
 
+        static string ClosedLandLeg(byte[] closed,Route path)
+        {
+            if(closed!=null)
+                for(int i=0;i<path.Legs.Length;i++)
+                {
+                    int leg=path.Legs[i];
+                    if(path.Modes[i]<=RouteUnits.Rail && (uint)leg<closed.Length && closed[leg]!=0)
+                        return "closed_leg";
+                }
+            return null;
+        }
+
         public static void Run(NativeWorld w, JArray reasons, JObject scratch)
         {
             using var routeScope = TradeRows.Open(w);
@@ -122,7 +134,7 @@ namespace Ledger.Simulation
             bool Blocked(int src, int dst, Route path) =>
                 Tariffs.BlockedBy(t, trade["overrides"] as JArray, trade["exceptions"] as JArray, closed,
                     costs.NationOfEnd(src), costs.NationOfEnd(dst), src, path.Good,
-                    closed == null ? null : path.Legs.Where((_, i) => path.Modes[i] <= RouteUnits.Rail).ToArray()) != null;
+                    null) != null || ClosedLandLeg(closed,path)!=null;
             double Price(int dst, int g) => dst >= 0 ? book.Expected[dst * goods + g] : Bid(w, ~dst, g);
 
             void Keep(int n, int src, int dst, Route path, Quote cost)
@@ -196,9 +208,9 @@ namespace Ledger.Simulation
                 Candidate Offer(int n,int src,int dst,int g,Voyage sea = null)
                 {
                     int a = src < 0 ? sea.Port : src, b = dst < 0 ? sea.Port : dst;
-                    var p = a == b ? new Route { Good = g } : paths.Path(g,a,b);
-                    if (p == null) return null;
-                    var path = new Route { Good = g, Legs = p.Legs, Dir = p.Dir, Modes = p.Modes, Sea = sea };
+                    var path = a == b ? new Route { Good = g } : paths.Path(g,a,b);
+                    if (path == null) return null;
+                    path.Sea=sea;
                     return new Candidate { Nation = n, Src = src, Dst = dst, Path = path,
                         Cost = costs.Quote(n,src,dst,path), Spare = src < 0 ? double.PositiveInfinity : spare[src*goods+g] };
                 }
@@ -219,6 +231,10 @@ namespace Ledger.Simulation
                     priced[dn]=new int[countries];
                     for(int sn=0;sn<countries;sn++)rates[sn]=Tariffs.FxRate(book.Par,sn,dn);
                 }
+                var ordering=Comparer<Candidate>.Create(Compare);
+                var top=new List<Candidate>();
+                var exports=new List<Candidate>();
+                var seen=new HashSet<int>();
                 var sourcePrice=new double[states];
                 var subsidy=new double[countries];
                 for (int g = 0; g < goods; g++)
@@ -235,7 +251,7 @@ namespace Ledger.Simulation
                         var stamps=priced[dn];
                         double pd=sourcePrice[d];
                         bool plain = !book.Free && book.TradeAdvantage[dn] == 0;
-                        var top = new List<Candidate>();
+                        top.Clear();
                         for (int r = 0; r < ports.Length; r++)
                         {
                             if (double.IsPositiveInfinity(costs.SourcePrice(~r,g))) continue;
@@ -247,7 +263,7 @@ namespace Ledger.Simulation
                             }
                             if (Worth(best,pd)) top.Add(best);
                         }
-                        top.Sort(Compare);
+                        top.Sort(ordering);
                         bounds.Reset();
                         double subvention=Tariffs.ImportSubventionRate(dn,Law(dn),Level(dn,g,book.ImportLevel));
                         double bulk=graph.BulkAt(g);
@@ -293,7 +309,7 @@ namespace Ledger.Simulation
                                 continue;
                             }
                             var candidate = Offer(dn,s,d,g);
-                            if (Worth(candidate,pd)) top.Insert(~top.BinarySearch(candidate,Comparer<Candidate>.Create(Compare)),candidate);
+                            if (Worth(candidate,pd)) top.Insert(~top.BinarySearch(candidate,ordering),candidate);
                         }
                         int last = Covered(top,need);
                         if (last < 0) last = top.Count-1;
@@ -304,7 +320,7 @@ namespace Ledger.Simulation
                     {
                         double bid = Price(~r,g);
                         if (!InSlice(~r) || bid <= 0) continue;
-                        var exports = new List<Candidate>();
+                        exports.Clear();
                         foreach (var port in ports[r])
                         {
                             // The browser ranks sources by a lower bound in gold. Even
@@ -336,7 +352,7 @@ namespace Ledger.Simulation
                             }
                             if (Worth(best,bid)) exports.Add(best);
                         }
-                        var seen = new HashSet<int>();
+                        seen.Clear();
                         foreach (var c in exports.OrderBy(c => c.Cost.Landed).ThenBy(c => c.Src))
                             if (seen.Add(c.Src)) Commit(c);
                     }
