@@ -47,12 +47,13 @@ for(const week of [3,7,12,16]) {
   for(const m of p.mods) if(m.field==='stateTaxMult'&&m.until>week&&m.state>=0)p.stateTaxMult[m.state]*=m.mult;
   updateUnrest(ctx,pin,MONTH_WEEKS[ctx.date.month],bread);
   for(let s=0;s<w.dims.nStates;s++)p.stateTaxMult[s]*=p.turmoilTax[s];
-  for(let n=0;n<w.dims.nNations;n++) updateRevolution(ctx,pin,n); composeOut(w,tables);
+  for(let n=0;n<w.dims.nNations;n++) updateRevolution(ctx,pin,n);
+  composeOut(w,tables);
   const current=p.mov.list[0];
   const best=current?movementStep(ctx,current.nation,current):null;
   if(current&&week===16) endRevolution(ctx,current.nation,[1,3],"rulers",current.id,null);
   const expected=makeEnvelope(sim,options);
-  const actual=JSON.parse(JSON.stringify(JSON.parse(execFileSync('dotnet',[process.env.LEDGER_MOVEMENT_CHECK_DLL??join(import.meta.dirname,'bin/Release/net8.0/MovementChecks.dll')],{input,maxBuffer:256*1024*1024}))));
+  const actual=JSON.parse(JSON.stringify(JSON.parse(execFileSync('dotnet',[join(import.meta.dirname,'bin/Release/net8.0/MovementChecks.dll')],{input,maxBuffer:256*1024*1024}))));
   const want=JSON.parse(JSON.stringify({best,diplo:expected.state.diplo,politics:expected.state.politics,alerts:w.alerts,bread:Array.from(bread),reasons,rng:expected.rng}));
   for(const key of Object.keys(want.politics)) assert.deepEqual(actual.politics[key],want.politics[key],key);
   assert.deepEqual(actual,want);

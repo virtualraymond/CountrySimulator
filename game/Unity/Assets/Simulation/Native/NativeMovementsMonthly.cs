@@ -161,7 +161,7 @@ namespace Ledger.Simulation
                 foreach(var c in batch["changes"])
                 {
                     var x=byId[(int)c[0]];
-                    x["activism"]=c[1];
+                    NativeWorld.Put(x,"activism",(double)c[1]);
                     if(w.Column(x["share"]).Length!=count) x["share"]=w.AddColumn(new double[count]);
                 }
                 for(int i=0;i<21;i++) w.Column<sbyte>(m["lawSeen"])[n*21+i]=(sbyte)Law(w,n,i);
@@ -192,8 +192,8 @@ namespace Ledger.Simulation
                     Array.Clear(share,0,count);
                     var pairs=Decode(u["share"]);
                     for(int i=0;i<pairs.Length;i+=2) share[(int)pairs[i]]=pairs[i+1];
-                    x["prevSupport"]=x["support"];
-                    foreach(string key in new[]{"support","popular","strength"}) x[key]=u[key];
+                    NativeWorld.Put(x,"prevSupport",(double)x["support"]);
+                    foreach(string key in new[]{"support","popular","strength"}) NativeWorld.Put(x,key,(double)u[key]);
                     if(u["gone"]!=null)
                     {
                         Reason(x,"movement_disbanded",u["support"],new JArray(Line((string)u["gone"],1),Line("support",(double)u["support"])));
@@ -201,7 +201,11 @@ namespace Ledger.Simulation
                     }
                     if(u["detail"] is JObject detail)
                     {
-                        foreach(var field in detail.Properties()) x[field.Name]=field.Value;
+                        foreach(var field in detail.Properties())
+                        {
+                            if(field.Value.Type==JTokenType.Float) NativeWorld.Put(x,field.Name,(double)field.Value);
+                            else x[field.Name]=field.Value;
+                        }
                         u["weights"].Values<double>().ToArray().CopyTo(w.Column(x["igSupport"]),0);
                     }
                 }
