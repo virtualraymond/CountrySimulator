@@ -46,8 +46,12 @@ namespace Ledger.Simulation
         }
 
         double[] D(string key) => w.Column<double>(r[key]);
-        double Value(string section, string key, int i, double other = 0) =>
-            state[section] is JObject obj && obj[key] is JObject marker ? Convert.ToDouble(w.Column(marker).GetValue(i)) : other;
+        double Value(string section, string key, int i, double other = 0)
+        {
+            if (!(state[section] is JObject obj)) return other;
+            if (obj[key] is JObject marker) return Convert.ToDouble(w.Column(marker).GetValue(i));
+            return obj[key] is JArray list && i<list.Count ? (double?)list[i] ?? other : other;
+        }
         static string Encode(Array values)
         {
             var bytes = new byte[Buffer.ByteLength(values)];
