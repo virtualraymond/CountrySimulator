@@ -3,35 +3,57 @@ import { injectInventory } from './inventory-adapter.mjs';
 // The browser still owns route discovery and clearing indexes. Generate a
 // resumable desktop variant at packaging time, keeping synchronous callers intact.
 export function desktopTraders(source) {
-  source=injectInventory(source);
+  source=injectInventory(source.replaceAll('\r\n','\n'));
   function marker(text) {
     const start=source.indexOf(text);
     if (start<0 || start!==source.lastIndexOf(text)) throw Error('Unexpected freight source near '+text);
     return start;
   }
-  const head=marker('function stepFlows(ctx, inventory) {');
-  const pipe=marker(', pipe = new Float64Array(shelf.length)');
-  const bases=marker('const bases = new Float64Array(routes.length), margins');
-  const loop=source.indexOf('for (let k = 0; k < routes.length; k++) {',bases);
-  const quoted=marker('const quoted = route.kept && inventory?.inSlice(route.dst);');
-  const store=marker('if (!quoted) storeCosts(world, route, routeCosts(ctx, route, graph, u, cOut));');
-  const imports=marker('const { anchors, extras } = importNeeds(');
-  const plan=marker('const targets = planJointly(');
-  const capacity=marker('const changed = legs.allocateCapacity(');
-  const cash=marker('const needed = new Float64Array(nN), need = new Float64Array(routes.length);');
+  const search=marker('function searchRoutes(ctx) {');
+  const review=marker('reviewOffers(ctx, graph, keepRoute, ctx.scratch.offers');
+  const cleanup=marker('delete ctx.scratch.offers;');
+  const stop=marker('export function quoteTrade(');
   const index=marker('// P10 speed-cold: this loop also builds routeIndex');
+  const order=marker('route.order *= share[idx];');
+  const fill=marker('// fill: legs with no freight to buy count as full.');
+  const reasons=source.indexOf('// Reasons on change only.',fill);
+  const cache=source.indexOf('\n  }\n  if (ctx.scratch) {',reasons);
   const end=marker('function isDead(');
-  if (!(head<pipe && pipe<bases && bases<loop && loop<quoted && quoted<store && store<imports && imports<plan && plan<capacity && capacity<cash && cash<index && index<end)) throw Error('Freight stage order changed');
-  const start=source.slice(head,pipe).replace('function stepFlows','function* desktopFlows')+
-    ';\n  yield* reprice(ctx,routes,inventory);\n  '+source.slice(loop,quoted)+'}\n  ';
+  if (!(search<review && review<cleanup && cleanup<stop && stop<index && index<order && order<fill && fill<reasons && reasons<cache && cache<end))
+    throw Error('Freight stage order changed');
+  const discovery=source.slice(search,review).replace('function searchRoutes','function* desktopSearch');
   return source+`
+import {routeOrderInputs,applyRouteOrders} from '../../views/route-orders.mjs';
+import {nativeReview} from '../../views/review-offers.mjs';
+import {blocksInputs,applyBlocks} from '../../views/blocks.mjs';
 import {routeDemandInputs,applyRouteDemand} from '../../views/route-demand.mjs';
 import {reprice} from '../../views/reprice.mjs';
 import {importInputs,applyImportNeeds} from '../../views/import-needs.mjs';
 import {cashInputs,applyCash} from '../../views/cash.mjs';
 import {capacityInputs,applyCapacity} from '../../views/capacity.mjs';
 import {flowInputs,applyFlows} from '../../views/flows.mjs';
-${start}const {pipe,bases,margins,plan,solo,order}=applyRouteDemand(routes,yield {
+${discovery}candidateUnits=false;
+      yield* nativeReview(ctx,keepRoute,ctx.scratch.offers ?? [legs.relayOffers(offerPacket(ctx))],
+        byKey,spareAt,ctx.inventory.makers,TRADE.KEEP);
+      candidateUnits=true;
+      ${source.slice(cleanup,stop)}
+function* desktopFlows(ctx) {
+  const inventory=(yield* desktopSearch(ctx)) ?? {...ctx.inventory,inSlice:()=>false};
+  inventory.spare=inventory.spare.slice();
+  const {world,tables}=ctx, nat=world.nations, trade=world.trade;
+  nat.tariffWeek?.fill(0); nat.subsidyWeek?.fill(0); nat.dutyImp?.fill(0); nat.dutyExp?.fill(0);
+  world.legs?.used?.fill(0);
+  const graph=legGraph(tables), svc=modeServices(tables), P=legs.ports(world,tables);
+  const {routes,prevBlocked}=applyBlocks(trade.routes,yield {phase:'blocks',packet:blocksInputs(ctx,trade.routes)});
+  trade.routes=routes;
+  const mayGuarantee=trade.overrides?.some(o=>o.kind===tariffs.OVERRIDE.GUARANTEE)??false;
+  const shelf=inventory.shelf, us=new Array(routes.length);
+  yield* reprice(ctx,routes,inventory);
+  for(let k=0;k<routes.length;k++) {
+    routes[k].bought=0;
+    us[k]=unitsOf(tables,graph,P,routes[k]);
+  }
+  const {pipe,bases,margins,plan,solo,order}=applyRouteDemand(routes,yield {
     phase:'routeDemand',packet:routeDemandInputs(ctx,routes,mayGuarantee)
   });
   const { anchors, extras }=applyImportNeeds(routes,bases,inventory,yield {
@@ -41,7 +63,8 @@ ${start}const {pipe,bases,margins,plan,solo,order}=applyRouteDemand(routes,yield
   const changed=applyCapacity(ctx,routes,yield {phase:'capacity',packet:capacityInputs(ctx,routes)});
   yield* reprice(ctx,routes,null,changed);
   const share=applyCash(ctx,yield {phase:'cash',packet:cashInputs(ctx,routes,margins)});
-  ${source.slice(index,end)}
+  applyRouteOrders(ctx,routes,share,yield {phase:'routeOrders',packet:routeOrderInputs(routes,share,prevBlocked)},flowReason);
+  ${source.slice(index,order)}${source.slice(fill,reasons)}${source.slice(cache,end)}
 export function* desktopRoutes(ctx) {
   // Keep one rate cache for the whole stage, as in runFreight.
   // Detach it while waiting for native work.
@@ -51,7 +74,7 @@ export function* desktopRoutes(ctx) {
     let step;
     rateMemo=memo;
     try {
-      run ??= desktopFlows(ctx,searchRoutes(ctx));
+      run ??= desktopFlows(ctx);
       step=run.next(reply);
     } finally { rateMemo=null; }
     if (step.done) return;

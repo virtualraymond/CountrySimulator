@@ -12,7 +12,7 @@ try {
     '../MatchingChecks/check.mjs','../PlotChecks/check.mjs','../GroupChecks/check.mjs','../PaymentChecks/check.mjs','../WageChecks/check.mjs',
     '../TariffChecks/check.mjs','../OverseasChecks/check.mjs','../TransitChecks/check.mjs',
     '../InventoryChecks/check.mjs','../FlowChecks/check.mjs','../RouteUnitChecks/check.mjs',
-    '../RouteCostChecks/check.mjs','../CashChecks/check.mjs','../ImportChecks/check.mjs','../RelayChecks/check.mjs','../OfferGraphChecks/check.mjs','../OfferChecks/check.mjs','../RepriceChecks/check.mjs','../RouteDemandChecks/check.mjs',
+    '../RouteCostChecks/check.mjs','../CashChecks/check.mjs','../ImportChecks/check.mjs','../RelayChecks/check.mjs','../OfferGraphChecks/check.mjs','../OfferChecks/check.mjs','../RepriceChecks/check.mjs','../RouteDemandChecks/check.mjs','../BlockChecks/check.mjs','../OrderChecks/check.mjs','../TransportChecks/check.mjs','../ReviewOfferChecks/check.mjs',
     '../ServiceChecks/check.mjs','../HarvestChecks/check.mjs','../InputChecks/check.mjs','../CommandChecks/check.mjs','../InstitutionChecks/check.mjs','../MarketChecks/check.mjs','../ProgressChecks/check.mjs'])
     execFileSync(process.execPath, [file, scratch], opts);
   const input = execFileSync(process.execPath,['../ForecastChecks/check.mjs'],

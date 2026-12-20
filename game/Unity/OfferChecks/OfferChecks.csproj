@@ -7,6 +7,7 @@
   <ItemGroup>
     <Compile Include="../Assets/Simulation/Freight/OfferPacket.cs" />
     <Compile Include="../Assets/Simulation/Freight/OfferGraph.cs" />
+    <Compile Include="../Assets/Simulation/Freight/TransportEdges.cs" />
     <Compile Include="../Assets/Simulation/Freight/RouteUnits.cs" />
     <Compile Include="../Assets/Simulation/Freight/Inventory.cs" />
     <Compile Include="../Assets/Simulation/Freight/Tariffs.cs" />

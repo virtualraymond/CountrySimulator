@@ -1,7 +1,7 @@
-import { CLS, goodFreight, pathClass, pinPorts } from '../core/trade/legs.js';
+import { CLS, pathClass } from '../core/trade/legs.js';
 import { TRADE } from '../core/trade/traders.js';
 import { inventoryInputs } from './inventory.mjs';
-import { offerGraphInputs } from './offer-graph.mjs';
+import { transportInputs } from './transport.mjs';
 
 // Before commands, freeze the same transport graph and prices as offerPacket.
 // Skip inactive slices here to avoid sending a world snapshot for no work.
@@ -12,15 +12,7 @@ export function offerInputs({world:w,tables}) {
   const stride=!w.week && !w.trade.routes.length ? 1 : slices;
   const first=w.week%TRADE.ROUTE_EVERY;
   if (first>=stride) return null;
-  const graphs={}, {cls}=goodFreight(tables);
-  pinPorts(w,tables,true);
-  try {
-    for (const kind of cls) {
-      if (kind===CLS.LOCAL) continue;
-      const graph=pathClass(kind);
-      graphs[graph]??=offerGraphInputs(w,tables,kind);
-    }
-  } finally { pinPorts(w,tables,false); }
+  const transport=transportInputs(w,tables);
 
   const buf=Buffer.allocUnsafe(nNations*(9+2*nGoods)+n*(2+9*nGoods));
   let pos=0;
@@ -40,6 +32,6 @@ export function offerInputs({world:w,tables}) {
       buf[pos++]=(m.flowAvg[i]>0?1:0)|(m.localWanted?.[i]>0?2:0);
     }
   }
-  return {stride,first,graphs,classes:Object.values(CLS).map(pathClass),
+  return {stride,first,transport,classes:Object.values(CLS).map(pathClass),
     inventory:inventoryInputs({world:w,tables}),data:buf.toString('base64',0,pos)};
 }

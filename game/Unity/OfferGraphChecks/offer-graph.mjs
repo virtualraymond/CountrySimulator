@@ -1,4 +1,16 @@
-import { MODE, transportEdges, servicePrice } from '../core/trade/legs.js';
+// Read private browser helpers for differential tests without editing or exporting them in the player.
+import { registerHooks } from 'node:module';
+import { readFileSync } from 'node:fs';
+const source=new URL('../../core/trade/legs.js',import.meta.url);
+const testURL=source.href+'?test-transport';
+const hooks=registerHooks({
+  load(url,context,next) {
+    if (url!==testURL) return next(url,context);
+    return {format:'module',shortCircuit:true,source:readFileSync(source,'utf8')+'\nexport {transportEdges,servicePrice};'};
+  }
+});
+const {MODE,transportEdges,servicePrice}=await import(testURL);
+hooks.deregister();
 
 // The pinned edge snapshot includes the cheapest usable land mode and
 // inbound coast price. Send each port once, with no pairwise sailing matrix.

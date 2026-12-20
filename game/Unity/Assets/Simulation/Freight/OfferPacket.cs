@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using Newtonsoft.Json.Linq;
 
@@ -97,8 +96,9 @@ namespace Ledger.Simulation
             output.Write(1);
             output.Write(Margin);
             output.Write(graphs.Count);
+            var transport = new TransportEdges((JObject)packet["transport"], tables);
             foreach (int graph in graphs)
-                output.Write(OfferGraph.Build((string)packet["graphs"][graph.ToString(CultureInfo.InvariantCulture)], tables));
+                output.Write(OfferGraph.Build(transport.Build(graph), tables));
             output.Write(selected.Count);
             foreach (var item in selected)
             {

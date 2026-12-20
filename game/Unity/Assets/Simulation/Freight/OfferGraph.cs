@@ -27,10 +27,9 @@ namespace Ledger.Simulation
             }
         }
 
-        public static byte[] Build(string snapshot, GameTables tables)
+        public static byte[] Build(byte[] data, GameTables tables)
         {
             var routes = Routes.GetValue(tables, t => new RouteUnits(t));
-            var data = Convert.FromBase64String(snapshot);
             using var input = new BinaryReader(new MemoryStream(data));
             int n = input.ReadInt32(), kind = input.ReadInt32();
             if (n != tables["states"].Count) throw new InvalidDataException("Transport state count");

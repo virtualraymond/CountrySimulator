@@ -110,6 +110,8 @@ namespace Ledger.Simulation
             if ((string)result["phase"] == "overseas") Resume("overseas",Overseas.Weekly(Packet("overseas"),tables));
             Resume("transit",Transit.Run(Packet("transit"),tables));
             Resume("inventory",Inventory.Compute(Packet("inventory"),tables));
+            if ((string)result["phase"] == "reviewOffers") Resume("reviewOffers",ReviewOffers.Run(Packet("reviewOffers"),tables));
+            Resume("blocks",RouteBlocks.Check(Packet("blocks"),tables));
             if ((string)result["phase"] == "reprice") Resume("reprice",Repricing.Run(Packet("reprice"),tables));
             Resume("routeDemand",RouteDemand.Plan(Packet("routeDemand"),tables));
             Resume("imports",ImportNeeds.Plan(Packet("imports"),tables));
@@ -117,6 +119,7 @@ namespace Ledger.Simulation
             Resume("capacity",FreightCapacity.Allocate(Packet("capacity")));
             if ((string)result["phase"] == "reprice") Resume("reprice",Repricing.Run(Packet("reprice"),tables));
             Resume("cash",TradeCash.Allocate(Packet("cash"),tables));
+            Resume("routeOrders",RouteOrders.Apply(Packet("routeOrders")));
             if (new GameDate(week).MonthEnd) Resume("floors",FreightFloors.Compute(Packet("floors"),tables));
             if ((int)result["week"] != week + 1) throw new InvalidDataException("Clock and settlement diverged");
             return result;

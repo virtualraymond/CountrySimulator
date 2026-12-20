@@ -9,7 +9,7 @@ import { decodeValue } from '../../saves/codec.js';
 
 const content=resolve(process.argv[2] ?? resolve(import.meta.dirname,'../Assets/StreamingAssets/Ledger'));
 const view=name=>import(pathToFileURL(resolve(content,'Runtime/views/'+name+'.mjs')));
-const {offerGraphInputs}=await view('offer-graph');
+import { offerGraphInputs } from './offer-graph.mjs';
 const {relayGraph}=await view('relay');
 const read=name=>readFileSync(resolve(content,name));
 function dotnet(args,input) {
