@@ -163,6 +163,7 @@ namespace Ledger.Player
             banner.style.height=121;
             banner.style.backgroundImage=CampaignScreen.Lacquer();
             banner.style.paddingLeft=banner.style.paddingRight=10;
+            CampaignScreen.ReportPainting(banner,"bn-laboratory",.34f);
             CampaignScreen.Edge(banner,Border);
             var current=Box(banner,true);
             current.style.flexGrow=1;
@@ -233,7 +234,7 @@ namespace Ledger.Player
             watermark.scaleMode=ScaleMode.ScaleAndCrop;
             watermark.style.left=watermark.style.top=0;
             watermark.style.width=watermark.style.height=Length.Percent(100);
-            watermark.style.opacity=.12f;
+            watermark.style.opacity=.24f;
             watermark.SendToBack();
             list.style.height=371;
             list.style.flexShrink=0;
