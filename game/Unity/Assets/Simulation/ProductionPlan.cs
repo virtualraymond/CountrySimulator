@@ -355,7 +355,7 @@ namespace Ledger.Simulation
             return slots;
         }
 
-        public ProductionPlan(GameTables t, JObject state, Recipes recipes)
+        public ProductionPlan(GameTables t, JObject state, Recipes recipes, bool sparseServices=false)
         {
             tables = t;
             int states = t["states"].Count;
@@ -364,9 +364,9 @@ namespace Ledger.Simulation
             // Most state-good cells have no building orders. Preserve the
             // building traversal order and allocate only on the first post.
             GoodSellers = new List<int>[states * goods];
-            ServiceSellers = Lists<int>(states * services);
+            ServiceSellers = sparseServices ? new List<int>[states * services] : Lists<int>(states * services);
             GoodBuyers = new List<Order>[states * goods];
-            ServiceBuyers = Lists<Order>(states * services);
+            ServiceBuyers = sparseServices ? new List<Order>[states * services] : Lists<Order>(states * services);
             Rail = new bool[states];
             Plots = new int[states];
             Array.Fill(Plots, -1);
@@ -381,7 +381,7 @@ namespace Ledger.Simulation
             for (int b = 0; b < buildings.Count; b++)
             {
                 var building = (JObject)buildings[b];
-                int s = (int)building["state"];
+                int s = BuildingMetrics.StateOf(building);
                 var r = Methods[b] = recipes.ForBuilding(building);
                 if ((bool?)building["plot"] == true)
                 {
@@ -400,7 +400,7 @@ namespace Ledger.Simulation
                     .Add(new Order(b, slot, input.PerCapacity));
                 for (int i = 0; i < r.Inputs.Length; i++) Buy(r.Inputs[i], i);
                 for (int i = 0; i < r.Running.Length; i++) Buy(r.Running[i], -3 - i);
-                if (cart >= 0) ServiceBuyers[s * services + cart].Add(new Order(b, -2, 0));
+                if (cart >= 0) (ServiceBuyers[s * services + cart] ??= new List<Order>()).Add(new Order(b, -2, 0));
             }
         }
 

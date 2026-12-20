@@ -36,32 +36,47 @@ namespace Ledger.Simulation
             var floor = w.Column<double>(sv["floor"]);
             var wages = w.Column<double>(w.State["labour"]["wage"]);
             int goods = price.Length / count, professions = wages.Length / count;
-            var buildings = w.State["buildings"].Cast<JObject>().Where(b => Scalar.Real(b["capacity"]) > 0)
-                .ToLookup(b => Scalar.Integer(b["state"]));
-            for (int k = 0; k < names.Length; k++)
+            // Resolve the recipe once per building, then accumulate in original
+            // building order for each service. Only the first matching output counts.
+            var active = Enumerable.Range(0,names.Length).Where(k=>Running(names[k])).ToArray();
+            if (active.Length==0) return;
+            var costs = new double[basis.Length];
+            var outputs = new double[basis.Length];
+            foreach (JObject building in w.State["buildings"])
             {
-                if (!Running(names[k])) continue;
-                for (int s = 0; s < count; s++)
+                double capacity = Scalar.Real(building["capacity"]);
+                if (!(capacity > 0)) continue;
+                int s = BuildingMetrics.StateOf(building);
+                if ((uint)s >= (uint)count) continue;
+                var recipe = recipes.ForBuilding(building);
+                double cost = 0;
+                bool priced = false;
+                double Price(Recipe.Flow f) => f.IsService ? local[s*names.Length+f.Index] : price[s*goods+f.Index];
+                foreach (int k in active)
                 {
-                    int cell = s * names.Length + k;
-                    double cost = 0, output = 0;
-                    double Price(Recipe.Flow x) => x.IsService ? local[s*names.Length+x.Index] : price[s*goods+x.Index];
-                    foreach (var b in buildings[s])
+                    Recipe.Flow output = null;
+                    foreach (var f in recipe.Outputs)
+                        if (f.IsService && f.Index == k) { output = f; break; }
+                    if (output == null || !(output.PerCapacity > 0)) continue;
+                    if (!priced)
                     {
-                        var r = recipes.ForBuilding(b);
-                        var o = Array.Find(r.Outputs,x => x.IsService && x.Index == k);
-                        if (o == null || !(o.PerCapacity > 0)) continue;
-                        double c = 0, capacity = Scalar.Real(b["capacity"]);
-                        foreach (var job in r.Staff) c += wages[s*professions+job.Profession]*job.PerCapacity;
-                        foreach (var x in r.Inputs) c += Price(x)*x.PerCapacity;
-                        foreach (var x in r.Running) c += Price(x)*x.PerCapacity;
-                        cost += c*capacity;
-                        output += o.PerCapacity*capacity;
+                        foreach (var job in recipe.Staff) cost += wages[s*professions+job.Profession]*job.PerCapacity;
+                        foreach (var f in recipe.Inputs) cost += Price(f)*f.PerCapacity;
+                        foreach (var f in recipe.Running) cost += Price(f)*f.PerCapacity;
+                        priced = true;
                     }
-                    floor[cell] = output > 0 && basis[cell] > 0
-                        ? Math.Min(1.75*.999, Math.Max(.25,cost/output/basis[cell])) : .7;
+                    int cell = s*names.Length+k;
+                    costs[cell] += cost*capacity;
+                    outputs[cell] += output.PerCapacity*capacity;
                 }
             }
+            foreach (int k in active)
+                for (int s = 0; s < count; s++)
+                {
+                    int cell = s*names.Length+k;
+                    floor[cell] = outputs[cell] > 0 && basis[cell] > 0
+                        ? Math.Min(1.75*.999, Math.Max(.25,costs[cell]/outputs[cell]/basis[cell])) : .7;
+                }
         }
 
         public static void Run(NativeWorld w, JArray reasons, JObject scratch)
@@ -81,6 +96,9 @@ namespace Ledger.Simulation
             var seen=new int[policies.Length];
             var bases=columns.Base;
             var currentPrices=w.Column<double>(sv["price"]);
+            NativePosting.Week production=null;
+            NativeHouseholds.Orders households=null;
+            var freight=scratch.Annotation<NativeTraders.FreightOrders>();
             var curve=new PriceCurve(PriceCurve.ServiceCover,4,true);
             for (int k = 0; k < names.Length; k++)
             {
@@ -104,11 +122,14 @@ namespace Ledger.Simulation
                 for (int s = 0; s < nation.Length; s++)
                 {
                     book.Reset(s,k,true);
-                    NativePosting.PostServiceSells(w,reasons,scratch,book,s,k);
-                    NativePosting.PostBuys(w,reasons,scratch,book,s,k,true);
-                    NativeHouseholds.PostServiceBuys(w,reasons,scratch,book,s,k);
-                    NativeTraders.PostFreightBuys(w,reasons,scratch,book,s,k);
                     int cell = s*names.Length+k;
+                    production??=NativePosting.Active(w,reasons,scratch);
+                    if(production.Plan.ServiceSellers[cell]?.Count>0)
+                        NativePosting.PostServiceSells(production,book,s,k);
+                    if(production.Plan.ServiceBuyers[cell]?.Count>0)
+                        NativePosting.PostBuys(production,book,s,k,true);
+                    NativeHouseholds.Post(w,households??=NativeHouseholds.OrdersFor(w,scratch),book,s,k,true);
+                    NativeTraders.PostFreightBuys(w,book,freight,currentPrices,cell);
                     double cap = names[k]=="lodging" ? rents.At(s) : 0;
                     double basis = bases[cell];
                     double floor = floors.At(cell,Running(names[k]) ? .7 : .25)*basis;

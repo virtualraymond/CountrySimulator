@@ -164,8 +164,8 @@ namespace Ledger.Simulation
                 cache.Rows.Clear();
                 cache.Week = week;
                 cache.Count = buildings.Count;
-                cache.Sectors = buildings.Cast<JObject>().Where(b => Scalar.Text(b["type"]) == "construction")
-                    .ToLookup(b => Scalar.Integer(b["state"]));
+                cache.Sectors = buildings.Cast<JObject>().Where(b => BuildingMetrics.KindOf(b) == "construction")
+                    .ToLookup(b => BuildingMetrics.StateOf(b));
                 cache.Recipes ??= new Recipes(t);
                 cache.Construction=ServiceOf(w);
             }

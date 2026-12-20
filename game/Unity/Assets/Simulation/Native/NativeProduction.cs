@@ -11,7 +11,7 @@ namespace Ledger.Simulation
             if (Scalar.Integer(state["week"]) == 0) ServiceBases.Initialize(state, tables, w.Column);
             Harvest.Run(state, w.Random, tables, reasons, w);
             ProductionPlan.ResetAccounts(state,w.LiveAccounts);
-            var plan = new ProductionPlan(tables, state, new Recipes(tables));
+            var plan = new ProductionPlan(tables, state, new Recipes(tables), sparseServices:true);
             scratch.RemoveAnnotations<ProductionPlan>();
             scratch.AddAnnotation(plan);
             scratch["carting"] = w.AddColumn(plan.Carting);

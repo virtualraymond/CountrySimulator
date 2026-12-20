@@ -204,7 +204,11 @@ namespace Ledger.Simulation
         {
             var prices = Values(w, w.State["services"]["price"]);
             int key = s * (prices.Length / Scalar.Integer(w.State["dims"]["nStates"])) + k;
-            var freight=scratch.Annotation<FreightOrders>();
+            PostFreightBuys(w,book,scratch.Annotation<FreightOrders>(),prices,key);
+        }
+
+        internal static void PostFreightBuys(NativeWorld w,OrderBook book,FreightOrders freight,double[] prices,int key)
+        {
             if (freight==null || !freight.Cells.TryGetValue(key,out var list)) return;
             var trade = w.State["trade"];
             double bid = prices[key] * 1.75;

@@ -160,11 +160,19 @@ namespace Ledger.Simulation
 
         public static void PostServiceSells(NativeWorld w,JArray reasons,JObject scratch,OrderBook book,int s,int k)
         {
-            var p = Active(w,reasons,scratch);
-            foreach (int b in p.Plan.ServiceSellers[s*p.K+k])
+            PostServiceSells(Active(w,reasons,scratch),book,s,k);
+        }
+
+        internal static void PostServiceSells(Week p,OrderBook book,int s,int k)
+        {
+            var sellers=p.Plan.ServiceSellers[s*p.K+k];
+            if(sellers==null)return;
+            foreach (int b in sellers)
             {
                 var bd = p.Building(b);
-                var o = Array.Find(p.Plan.Methods[b].Outputs,x => x.IsService && x.Index == k);
+                Recipe.Flow o = null;
+                foreach(var flow in p.Plan.Methods[b].Outputs)
+                    if(flow.IsService && flow.Index==k) { o=flow; break; }
                 double factor = p.Inputs.PostingFactor(b);
                 double use = p.Sector >= 0 && BuildingMetrics.KindOf(bd) == "construction" ? p.Inputs.ConstructionUse(s) : 1;
                 double q = o.PerCapacity * Scalar.Real(bd["capacity"]) * Scalar.Real(bd["run"]) * factor *

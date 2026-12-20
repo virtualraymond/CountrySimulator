@@ -22,6 +22,31 @@ namespace Ledger.Simulation.Production
         readonly sbyte[] union;
         readonly double[] output, demand;
         readonly double?[] factors, construction;
+        // Market membership is fixed for the clearing week, but capacity
+        // and site demand are read when that market is first visited.
+        Dictionary<int,List<int>> districts;
+        Dictionary<int,List<JToken>> localSites;
+        int Market(int s)=>nations[s]<0?~s:nations[s];
+        void IndexConstruction()
+        {
+            districts=new Dictionary<int,List<int>>();
+            localSites=new Dictionary<int,List<JToken>>();
+            for(int s=0;s<nations.Length;s++)
+            {
+                int key=Market(s);
+                if(!districts.TryGetValue(key,out var states))districts.Add(key,states=new List<int>());
+                states.Add(s);
+            }
+            if(!(world["sites"] is JArray sites))return;
+            foreach(var site in sites)
+            {
+                int s=(int)site["state"];
+                if((uint)s>=(uint)nations.Length)continue;
+                int key=Market(s);
+                if(!localSites.TryGetValue(key,out var rows))localSites.Add(key,rows=new List<JToken>());
+                rows.Add(site);
+            }
+        }
         readonly int width, sector;
         readonly Dictionary<int, int> caps = new Dictionary<int, int>();
         public MarketStocks Stocks { get; }
@@ -105,27 +130,30 @@ namespace Ledger.Simulation.Production
         {
             if (construction[state] is double cached) return cached;
             if (sector < 0 || demand == null || (int)world["week"] < 1) return 1;
-            int n = nations[state];
-            bool Own(int s) => n < 0 ? s == state : nations[s] == n;
+            if(districts==null)IndexConstruction();
+            int key=Market(state);
+            var states=districts[key];
             double capacity = 0, sites = 0;
-            for (int s = 0; s < nations.Length; s++)
+            foreach (int s in states)
             {
-                if (!Own(s)) continue;
-                foreach (int b in plan.ServiceSellers[s * services.Length + sector])
+                var sellers=plan.ServiceSellers[s * services.Length + sector];
+                if(sellers==null)continue;
+                foreach (int b in sellers)
                 {
                     var o = Array.Find(plan.Methods[b].Outputs, f => f.IsService && f.Index == sector);
                     if (o != null) capacity += o.PerCapacity * (double)buildings[b]["capacity"] * (double)buildings[b]["run"];
                 }
             }
-            foreach (var site in world["sites"] as JArray ?? new JArray())
+            if(localSites.TryGetValue(key,out var rows))
+            foreach (var site in rows)
             {
-                if (!Own((int)site["state"]) || (bool?)site["done"] == true || (bool?)site["abandoned"] == true ||
+                if ((bool?)site["done"] == true || (bool?)site["abandoned"] == true ||
                     site["retool"] is JObject || (bool?)site["retool"] == true || !((double?)site["crewWeeks"] > 0)) continue;
                 sites += Math.Min((double?)site["rate"] ?? 20, Math.Max(0, (double)site["crewWeeks"] - (double)site["workDone"]));
             }
             double wanted = Math.Max(demand[state * services.Length + sector], sites);
             double use = capacity > 0 ? Math.Min(1, wanted / capacity) : 0;
-            for (int s = 0; s < nations.Length; s++) if (Own(s)) construction[s] = use;
+            foreach (int s in states) construction[s] = use;
             return use;
         }
 

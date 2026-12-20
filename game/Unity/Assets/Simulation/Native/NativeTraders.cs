@@ -50,7 +50,7 @@ namespace Ledger.Simulation
             var idle = new double[cells];
             foreach (JObject b in state["buildings"])
             {
-                int s = Scalar.Integer(b["state"]);
+                int s = BuildingMetrics.StateOf(b);
                 void Accumulate(JToken lots, double[] totals)
                 {
                     if (!(lots is JObject items)) return;
@@ -72,7 +72,7 @@ namespace Ledger.Simulation
                 }
                 Accumulate(b["held"], shelf);
                 Accumulate(b["outAvg"], own);
-                if (Scalar.OptionalFlag(b["plot"]) == true || Scalar.OptionalFlag(b["closed"]) == true || Scalar.OptionalFlag(b["mothballed"]) == true ||
+                if (BuildingMetrics.Plot(b) || Scalar.OptionalFlag(b["closed"]) == true || Scalar.OptionalFlag(b["mothballed"]) == true ||
                     !(Scalar.OptionalReal(b["capacity"]) > 0 && Scalar.OptionalReal(b["idleSales"]) > 0)) continue;
                 var recipe = c.Recipes.ForBuilding(b);
                 double capacity = Scalar.Real(b["capacity"]);
@@ -173,7 +173,7 @@ namespace Ledger.Simulation
                         if (g<0) continue;
                         double q = Scalar.OptionalReal(property.Value) ?? 0, loss = q * goods.SpoilRates[g];
                         if (!(loss > 0)) continue;
-                        int i = Scalar.Integer(b["state"]) * width + g;
+                        int i = BuildingMetrics.StateOf(b) * width + g;
                         double left = q - loss;
                         if (left <= 1e-12) lots.Remove(id); else NativeWorld.Put(lots, id, left);
                         if (incoming) input[i] -= left <= 1e-12 ? q : loss;
