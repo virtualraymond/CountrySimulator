@@ -33,14 +33,15 @@ namespace Ledger.Simulation
             if (Missing("buyAcc",S*I)) foreach(string key in new[]{"buyAcc","makeAcc","buyLast","makeLast"}) Add(key,S*I);
             var profit=Field("profitCell"); var natProfit=Field("natProfit");
             var revenue=Field("stRev"); var made=Field("stMade"); var seen=w.Column<byte>(inv["stSeen"]);
-            double[] wr=new double[N*T], wm=new double[N*T], cap=new double[S*T];
+            bool closing=new GameDate(Scalar.Integer(x["week"])).MonthEnd;
+            double[] wr=new double[N*T], wm=new double[N*T], cap=closing?new double[S*T]:null;
             foreach (var b in x["buildings"])
             {
                 if (Yes(b["closed"])) continue;
                 int s=BuildingMetrics.StateOf(b), t=tables["buildings"].IndexOf(BuildingMetrics.KindOf(b));
                 var acct=b["acct"] as JObject;
                 double p=WeeklyAccount.Optional(acct,WeeklyAccount.Field.Profit) ?? 0;
-                if (t>=0) { profit[s*T+t]+=p; cap[s*T+t]+=Open(b); }
+                if (t>=0) { profit[s*T+t]+=p; if(closing)cap[s*T+t]+=Open(b); }
                 if (Yes(b["plot"])) continue;
                 natProfit[nation[s]]+=p;
                 if (t<0) continue;
@@ -96,16 +97,17 @@ namespace Ledger.Simulation
                 }
             int weeks=Scalar.Integer(inv["weeks"])+1;
             inv["weeks"]=weeks;
-            if(!new GameDate(Scalar.Integer(x["week"])).MonthEnd) return;
+            if(!closing)return;
             void Clear(double[] a) => Array.Clear(a,0,a.Length);
             buy.CopyTo(Field("buyLast"),0); make.CopyTo(Field("makeLast"),0);
             Clear(buy); Clear(make);
             var ring=Field("profitRing");
+            // Save the new final entries before one overlapping shift. An
+            // idle cell repeats its previous final observation.
             for(int c=0;c<cap.Length;c++)
-            {
-                Array.Copy(ring,c*36+1,ring,c*36,35);
-                if(cap[c]>0) ring[c*36+35]=profit[c]/cap[c];
-            }
+                profit[c]=cap[c]>0 ? profit[c]/cap[c] : ring[c*36+35];
+            if(cap.Length>0)Array.Copy(ring,1,ring,0,cap.Length*36-1);
+            for(int c=0;c<cap.Length;c++)ring[c*36+35]=profit[c];
             Clear(profit);
             if(Missing("capLast",cap.Length)) inv["capLast"]=w.AddColumn(cap);
             else

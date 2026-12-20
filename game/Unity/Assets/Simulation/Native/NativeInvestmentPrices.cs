@@ -217,7 +217,22 @@ namespace Ledger.Simulation
             var x=w.State; var a=x["invest"]; var t=NativeData.Tables(w.Data); var recipes=new Recipes(t);
             int G=t["goods"].Count;
             var pipeline=Col(w,a["pipeline"]); var coming=Col(w,a["coming"]); var owed=Col(w,a["owed"]);
-            var current=new double[pipeline.Length];
+            Array.Clear(pipeline,0,pipeline.Length);
+            Array.Clear(owed,0,owed.Length);
+            Array.Clear(coming,0,coming.Length);
+            // Only states with a non-retool site can have a positive pipeline.
+            // Material commitments below still include every live site.
+            var active=new bool[t["states"].Count];
+            bool any=false;
+            foreach(var site in x["sites"])
+                if(Live(site) && !(site["retool"] is JObject))
+                {
+                    active[Scalar.Integer(site["state"])]=true;
+                    any=true;
+                }
+            // The coming column is output-only during this pass. Accumulate
+            // current supply there before converting each cell into a ratio.
+            var current=coming;
             var output=Col(w,x["mods"]?["output"]);
             var yields=FactsFor(t).Yield;
             double Produced(int s,Recipe r,Recipe.Flow o)
@@ -228,11 +243,10 @@ namespace Ledger.Simulation
             var limits=new int[t["nations"].Count];
             var live=new Dictionary<(int State,string Type),JObject>();
             var buildings=(JArray)x["buildings"];
-            Array.Clear(pipeline,0,pipeline.Length); Array.Clear(owed,0,owed.Length);
-            foreach(JObject b in buildings)
+            if(any)foreach(JObject b in buildings)
             {
-                if(Yes(b["closed"])) continue;
                 int s=BuildingMetrics.StateOf(b);
+                if((uint)s>=(uint)active.Length || !active[s] || Yes(b["closed"]))continue;
                 if(!BuildingMetrics.Plot(b) && Scalar.OptionalInteger(b["into"])==null)
                     live.TryAdd((s,BuildingMetrics.KindOf(b)),b);
                 if(!(Scalar.OptionalReal(b["capacity"])>0)) continue;
@@ -259,7 +273,9 @@ namespace Ledger.Simulation
                     owed[Scalar.Integer(site["owner"])*G+t["goods"].IndexOf(m.Name)]+=Math.Max(0,Scalar.Real(m.Value)-
                         Scalar.Real(site["got"][m.Name])-(Scalar.OptionalReal((site["skip"] as JObject)?[m.Name])??0));
             }
-            for(int i=0;i<coming.Length;i++) coming[i]=pipeline[i]>0 ? current[i]>0 ? pipeline[i]/current[i] : 1 : 0;
+            for(int s=0;s<active.Length;s++)if(active[s])
+                for(int i=s*G,end=i+G;i<end;i++)
+                    coming[i]=pipeline[i]>0 ? current[i]>0 ? pipeline[i]/current[i] : 1 : 0;
         }
 
         static bool ForeignOk(NativeWorld w,int m,int n)
