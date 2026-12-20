@@ -6,6 +6,7 @@ import { labourRecordInputs, applyLabourRecords } from './views/labour-records.m
 import { weeklyPop } from './views/weekly-pop.mjs';
 import { servantInputs, applyServants } from './views/servants.mjs';
 import { investmentDays } from './views/investment.mjs';
+import { population } from './views/population.mjs';
 import { finance } from './views/finance.mjs';
 import { clearMarkets } from './views/clearing.mjs';
 import { staffingInputs, applyStaffing } from './views/staffing.mjs';
@@ -188,8 +189,10 @@ export function* settle({ctx,reasons,ledger,relay,late,sim},runs,stages,producti
   if (date.monthEnd) yield {phase:'day',label:'finance'};
   yield* investmentDays(ctx);
   for (let i=6;i<stages.length;i++) {
-    expected[i].run(ctx);
-    if (stages[i]==='population') yield {phase:'day',label:'population'};
+    if (stages[i]==='population') {
+      yield* population(ctx);
+      yield {phase:'day',label:'population'};
+    } else expected[i].run(ctx);
   }
   for (const cmd of late) sim.inbox.push(cmd);
   const breaks=ledger.end(world,tables);

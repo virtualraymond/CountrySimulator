@@ -22,7 +22,7 @@ const first=browser.indexOf('  const targets = planJointly(');
 const last=browser.indexOf('  const changed = legs.allocateCapacity',first);
 ok(first>0 && last>first);
 const code=browser.replace(/from '([^']+)'/g,(_,file)=>"from '"+new URL(file,base).href+"'")+
-  '\nexport function reference(ctx,routes,order,solo,margins,bases,anchors,extras,shelf){const {world,tables}=ctx;\n'+
+  '\nexport function* reference(ctx,routes,order,solo,margins,bases,anchors,extras,shelf){const {world,tables}=ctx;\n'+
   browser.slice(first,last)+'\n}';
 const {reference}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const random=createRng('route planners').stream('test');
@@ -74,7 +74,12 @@ for (const count of [0,1,32,100,1000,2500]) {
   const actual=context(world),expected=context(structuredClone(world));
   const args=[order,solo,margins,bases,anchors,extras,shelf];
   const packet=flowInputs(actual,world.trade.routes,...args);
-  reference(expected,expected.world.trade.routes,...args);
+  // Resume the browser planner after its non-month-end scheduling boundary.
+  const monthEnd=count%3===1;
+  expected.date={monthEnd};
+  const planner=reference(expected,expected.world.trade.routes,...args);
+  if(!monthEnd) deepStrictEqual(planner.next(),{value:'plans',done:false});
+  deepStrictEqual(planner.next(),{value:undefined,done:true});
   fixtures.push({actual,expected,packet:{...packet,checks}});
 }
 const opts={cwd:import.meta.dirname,encoding:'utf8'};

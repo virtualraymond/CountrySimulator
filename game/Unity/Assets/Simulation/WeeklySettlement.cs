@@ -214,6 +214,13 @@ namespace Ledger.Simulation
             if ((string)result["phase"] == "returns") Resume("returns",Returns.Run(Packet("returns"),tables));
             if ((string)result["phase"] == "innovation") Resume("innovation",Innovation.Run(Packet("innovation"),tables));
             if (month) {
+                if ((string)result["phase"] == "populationInputs")
+                {
+                    Resume("populationInputs",PopulationInputs.Run(Packet("populationInputs"),tables));
+                    Resume("city",City.Run(Packet("city"),tables));
+                    if ((string)result["phase"] == "disease") Resume("disease",Disease.Run(Packet("disease")));
+                    Resume("populationTotals",PopulationTotals.Run(Packet("populationTotals")));
+                }
                 if ((string)result["label"] != "population") throw new InvalidDataException("Expected population boundary");
                 yield return result;
                 Resume("day",null);

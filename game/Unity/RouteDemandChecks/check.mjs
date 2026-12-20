@@ -22,7 +22,7 @@ const priced=browser.indexOf('    const srcN = nationOfEnd(world, route.src)',pr
 const end=browser.indexOf('  const { anchors, extras } = importNeeds(',priced);
 ok(start>0 && pricing>start && priced>pricing && end>priced);
 const code=browser.replace(/from '([^']+)'/g,(_,file)=>"from '"+new URL(file,base).href+"'")+
-  '\nexport function reference(world,tables,routes,inventory,mayGuarantee){\n'+
+  '\nexport function* reference(ctx,world,tables,routes,inventory,mayGuarantee){\n'+
   browser.slice(start,pricing)+browser.slice(priced,end)+'\nreturn {pipe,bases,margins,plan,solo,order};}';
 const {reference}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const random=createRng('demand').stream('routes'), fixtures=[];
@@ -55,7 +55,12 @@ for (const count of [0,1,4,28,173,3000]) {
   }
   lots.push({route:'inactive',dst:1,qty:15},{route:'external',dst:-1,qty:7});
   const expectedRoutes=structuredClone(routes);
-  const expected=reference(world,tables,expectedRoutes,{shelf:new Float64Array(S*G)},mayGuarantee);
+  // The month-end quote boundary precedes the rate sort and its return value.
+  const monthEnd=count%2===0;
+  const planner=reference({date:{monthEnd}},world,tables,expectedRoutes,{shelf:new Float64Array(S*G)},mayGuarantee);
+  if(monthEnd) deepStrictEqual(planner.next(),{value:'quotes',done:false});
+  const {done,value:expected}=planner.next();
+  ok(done);
   if(mayGuarantee){ok(expectedRoutes[0].guaranteed===0);ok(expectedRoutes[1].guaranteed===-1);}
   const packet=routeDemandInputs({world},routes,mayGuarantee);
   fixtures.push({packet,expected,expectedRoutes,routes});
