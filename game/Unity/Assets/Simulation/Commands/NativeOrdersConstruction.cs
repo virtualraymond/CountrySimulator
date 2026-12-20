@@ -16,6 +16,11 @@ namespace Ledger.Simulation
             var recipes=new Recipes(t);
             return (recipes.ForBuilding(new JObject {["type"]="railway"}).Outputs.FirstOrDefault(x=>x.IsService&&x.Index==recipes.ServiceIndex("railfreight"))?.PerCapacity??0)/.0125;
         }
+        public static double LegSize(NativeWorld w,int leg) {
+            var t=NativeData.Tables(w.Data);
+            return LegSize(w,t,new RouteUnits(t),leg);
+        }
+        public static bool LinesOn(NativeWorld w) => w.State["legs"] is JObject && Bulk(NativeData.Tables(w.Data))>0;
         static double LegSize(NativeWorld w,GameTables t,RouteUnits graph,int l) {
             var e=graph.GetLeg(l);
             double factor=At(w,w.State["legs"]["passBuilt"],l)>0&&Yes(t["legs"][l]["needsPass"])?3.5:e.Rail;
@@ -110,7 +115,7 @@ namespace Ledger.Simulation
                                 double room=LimitRoom(w,s,type);
                                 if(!double.IsInfinity(room)){
                                     p["room"]=room;p["private"]=PrivateLevels(w,s,type);
-                                    p["queued"]=queue.Where(q=>(int)q["state"]==s&&!((int?)q["leg"]>=0)&&Key((string)q["type"])==Key(type)).Sum(q=>(double)q["size"]);
+                                    p["queued"]=QueuedLevels(w,s,type);
                                 }
                             }
                         }
