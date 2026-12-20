@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { cp, mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -47,6 +48,8 @@ const schedule={};
 if(orders) {
   const state=tables.states.rows.find((s,i)=>sim.world.states.nation[i]===tables.nations.index.get(nation)).id;
   const good=tables.goods.rows[0].id;
+  const building=sim.world.buildings.find(b=>!b.plot&&!b.closed&&sim.world.states.nation[b.state]===tables.nations.index.get(nation));
+  const target=building.id;
   const command=(kind,args)=>({kind,args,nation});
   schedule[0]=[
     command('progress_setup',{player:nation,difficulty:'standard'}),
@@ -60,6 +63,14 @@ if(orders) {
     command('set_auto_build',{on:false}),command('set_auto_budget',{on:false}),
     command('set_repay',{pace:0,keep:0}),command('set_works_autopause',{on:true}),
     command('setForeignLimit',{share:.2}),command('capitalControls',{on:true}),
+    command('set_idle',{building:target,op:'idle'}),command('set_method',{building:target,method:'missing'}),
+    command('downsize',{building:-1}),command('state_build',{state,type:building.type,size:1}),
+    command('state_build_move',{index:0,dir:1}),command('state_build_cancel',{index:0}),
+    command('state_site_cancel',{site:-1}),command('debug_political_events',{off:false}),
+    command('press_claim',{state}),command('movement_bolster',{movement:-1}),
+    command('movement_suppress',{movement:-1}),command('movement_cancel_action',{movement:-1}),
+    command('repay_now',{amount:5}),command('issue_bond',{face:100,kind:'10y'}),
+    command('nudge',{kind:'licence',type:building.type,rate:.01}),command('lend_abroad',{to:nation,amount:10}),
     command('crisisCard',{choice:'invalid'}),command('quarantine',{on:true}),
     command('set_tax_on',{tax:'head',on:true}),command('set_tax',{tax:'head',rate:.1}),
     command('set_duty',{good,rate:.1}),command('set_spending',{line:'admin',level:.75}),
@@ -72,6 +83,13 @@ if(orders) {
   ];
   schedule[2]=[command('quarantine',{on:false}),command('set_works_pause',{paused:false}),command('debug_free_freight',{on:false}),
     command('set_store_order',{state,good,qtyWeek:0}),command('setBankRate',{rate:2})];
+  const {openingKinds}=await import(pathToFileURL(file('Runtime/views/opening-orders.mjs')));
+  const tested=new Set(Object.values(schedule).flat().map(c=>c.kind));
+  for(const kind of openingKinds) {
+    assert.ok(Object.hasOwn(COMMAND_HANDLERS,kind),'Unknown order '+kind);
+    assert.ok(tested.has(kind),'Missing campaign exercise for '+kind);
+  }
+  console.log(openingKinds.length,'of',Object.keys(COMMAND_HANDLERS).length,'opening commands routed through C#');
   await save('player-orders.json',schedule);
 }
 

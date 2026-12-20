@@ -8,6 +8,7 @@ const scratch = await mkdtemp(join(tmpdir(), (process.env.CODEX_THREAD_ID || 'le
 const opts = {cwd:import.meta.dirname, stdio:'inherit', windowsHide:true};
 try {
   for (const file of ['check.mjs','content.mjs','../InterfaceChecks/openings.mjs','panels.mjs','weekly.mjs','campaign-week.mjs','month-close.mjs','treasury.mjs','projects.mjs','owners.mjs','candidates.mjs','quotes.mjs','leaders.mjs','law-effects.mjs','campaigns.mjs','../BlocMonthChecks/check.mjs',
+    'treasury-orders.mjs','../BuildingOrderChecks/check.mjs','../ConstructionOrderChecks/check.mjs','../MovementOrderChecks/check.mjs',
     'currency-orders.mjs','../TaxOrderChecks/check.mjs','../ResearchOrderChecks/check.mjs','../TradeOrderChecks/check.mjs',
     '../BankOrderChecks/check.mjs','../WorksPolicyChecks/check.mjs','../InstitutionOrderChecks/check.mjs',
     '../HostCapacityChecks/check.mjs','../SiteCapacityChecks/check.mjs','../PlacementLimitChecks/check.mjs',
