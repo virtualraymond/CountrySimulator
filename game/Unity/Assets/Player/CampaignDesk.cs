@@ -93,7 +93,7 @@ namespace Ledger.Player
         async Task Connect(SaveEnvelope save, CampaignSetup selected, bool fresh)
         {
             string temp = Application.temporaryCachePath;
-            var next = await Task.Run(() => new CampaignSession(directory, temp, slots, selected, save, fresh));
+            var next = await Task.Run(() => new CampaignSession(directory, temp, slots, selected, save, fresh, consumeOpeningRows:fresh));
             if (this == null) { next.Dispose(); return; }
             session?.Dispose();
             CloseAtlas();

@@ -91,6 +91,16 @@ namespace Ledger.Simulation
             for(int i=0;i<Names.Length;i++)if(Has(i))b.Remove(Names[i]);
         }
 
+        // The discarded opening envelope predates numeric packing. Match the
+        // shape of the live rows before using those containers as spare space.
+        internal static void PrepareSpare(JToken source,JObject spare)
+        {
+            var row=source.Annotation<BuildingMetrics>();
+            if(row!=null)
+                for(int i=0;i<Names.Length;i++)if(row.Has(i))spare.Remove(Names[i]);
+            if(Employment.Data(source["emp"])!=null && spare["emp"] is JArray counts)counts.Clear();
+        }
+
         BuildingMetrics(BuildingMetrics source)
         {
             values=(double[])source.values.Clone();

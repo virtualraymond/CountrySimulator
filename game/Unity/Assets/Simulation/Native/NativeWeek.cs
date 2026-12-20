@@ -78,6 +78,24 @@ namespace Ledger.Simulation
             spare.Replace(new JArray());
             var politics=previous.State["politics"] as JObject;
             politics?.Replace(new JObject());
+            ReserveRows(spare,politics);
+        }
+
+        // Only the fresh-campaign loader transfers ownership. Save imports,
+        // previews and replays keep their independent input envelopes.
+        public void TakeOpeningRows(JArray spare)
+        {
+            CheckIdle();
+            if(!reuseColumns || spare.Parent!=null || stages!=null || copyState!=null)
+                throw new InvalidOperationException("Expected detached opening rows before settlement");
+            var buildings=(JArray)Published.State["buildings"];
+            for(int i=0;i<Math.Min(buildings.Count,spare.Count);i++)
+                BuildingMetrics.PrepareSpare(buildings[i],(JObject)spare[i]);
+            ReserveRows(spare,null);
+        }
+
+        void ReserveRows(JArray spare,JObject politics)
+        {
             copyState=source=>
             {
                 var copy=new JObject();

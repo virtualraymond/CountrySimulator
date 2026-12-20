@@ -52,7 +52,7 @@ namespace Ledger.Player
         public long ExchangeBytes => 0;
 
         public CampaignSession(string content, string temporary, SaveSlots storage, CampaignSetup setup,
-            SaveEnvelope save, bool fresh, bool measure = false)
+            SaveEnvelope save, bool fresh, bool measure = false, bool consumeOpeningRows = false)
         {
             slots = storage;
             map = setup.Map;
@@ -71,6 +71,11 @@ namespace Ledger.Player
             transaction = new Transactions(world, BeginWeek);
 #else
             transaction = new Transactions(world, BeginWeek, reuseColumns:true);
+            if(fresh && consumeOpeningRows && save.State["buildings"] is JArray rows)
+            {
+                rows.Replace(new JArray());
+                transaction.TakeOpeningRows(rows);
+            }
 #endif
             var cursor = new JObject { ["week"] = world.State["week"], ["dims"] = world.State["dims"] };
             if (world.State["dayOfWeek"] != null) cursor["dayOfWeek"] = world.State["dayOfWeek"];
