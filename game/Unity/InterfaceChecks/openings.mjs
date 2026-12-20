@@ -4,6 +4,8 @@ import {resolve} from 'node:path';
 const root=process.argv[2]?pathToFileURL(resolve(process.argv[2])+'/'):new URL('../Assets/StreamingAssets/Ledger/',import.meta.url);
 const runtime=file=>import(new URL('Runtime/'+file,root));
 const {populationReport}=await runtime('views/population.mjs');
+const {workforce}=await runtime('views/workforce.mjs');
+import {workforceModel} from '../../ui/screens/workforce.js';
 import {foodSecModel} from '../../ui/screens/foodsec.js';
 import {populationModel} from '../../ui/screens/population.js';
 const {staticOf,buildSnapshot}=await runtime('worker/snapshot.js');
@@ -25,7 +27,21 @@ for (const {id,hash} of JSON.parse(read('catalog.json'))) {
   const before = hashWorld(sim.world);
   const n = tables.nations.rows.findIndex(x=>x.id!=='unclaimed' && x.playable!==false);
   const report=populationReport(sim,n);
-  const expected=populationModel(tables,buildSnapshot(sim,{me:n,compactRoutes:true}),staticOf(sim),n);
+  const snapshot=buildSnapshot(sim,{me:n,compactRoutes:true});
+  const expected=populationModel(tables,snapshot,staticOf(sim),n);
+  const jobs=workforce(sim,n);
+  const chrome=workforceModel(tables,snapshot,staticOf(sim),n);
+  assert.equal(jobs.farmShare,snapshot.arrays.farmShare[n]);
+  assert.equal(jobs.states[jobs.initial].s,chrome.at);
+  assert.equal(jobs.rows.length,chrome.rows.length);
+  for(const row of jobs.rows){
+    const ref=chrome.rows[row.p];
+    for(const key of ['id','heads','open','jobless','onPlot'])assert.equal(row[key],ref[key],id+' '+row.id+' '+key);
+    for(const [i,local] of row.byState.entries()){
+      for(const key of ['s','heads','open','jobless','wage','living','literacy','fed','real'])
+        assert.equal(local[key],ref.byState[i][key],id+' '+row.id+' '+i+' '+key);
+    }
+  }
   assert.deepEqual(report.rows,expected.rows);
   assert.deepEqual(report.nat,expected.nat);
   const {strata}=expected;

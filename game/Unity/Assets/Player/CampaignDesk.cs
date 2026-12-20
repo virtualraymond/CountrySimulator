@@ -131,6 +131,14 @@ namespace Ledger.Player
                                 Frame("population");
                                 await CaptureInterface(Path.Combine(after,"week-"+tab+".png"));
                             }
+                            var jobs=await Task.Run(()=>next.Inspect("workforce"));
+                            jobs["selectedProfession"]="cottagers";
+                            for(int tab=0;tab<2;tab++)
+                            {
+                                Workforce(jobs,tab);
+                                Frame("workforce");
+                                await CaptureInterface(Path.Combine(after,"jobs-"+tab+".png"));
+                            }
                         }
                     }
                 }

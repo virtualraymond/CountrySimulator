@@ -1,8 +1,9 @@
+import { buildSnapshot } from '../worker/snapshot.js';
 import { solOf } from '../core/people.js';
 import { answerDetail } from '../worker/detail.js';
 import { depeasant } from '../worker/depeasant.js';
 
-// Match the workforce screen without building the full trade and map snapshot.
+// Use the same land-share reader as the browser.
 export function workforce(sim, n, hhBuy) {
   const { world: w, tables: t } = sim, H = w.households, L = w.labour;
   const professions = t.professions?.rows ?? [], nP = professions.length;
@@ -35,7 +36,8 @@ export function workforce(sim, n, hhBuy) {
       heads: sum('heads'), jobless: sum('jobless'), onPlot: sum('onPlot'), open: sum('open'), detail };
   });
   const legs = (t.legs?.rows ?? []).map(r => ({ from: t.states.index.get(r.from), to: t.states.index.get(r.to) }));
-  return { states, initial, rows, wage: earners ? wages / earners : null, pool: depeasant(env),
+  const farmShare = buildSnapshot(sim, { me: n, compactRoutes: true }).arrays.farmShare?.[n];
+  return { states, initial, rows, farmShare, wage: earners ? wages / earners : null, pool: depeasant(env),
     ...shortages(rows, open, jobless, { stateNation, legs }, own, names, nP, hireable) };
 }
 
