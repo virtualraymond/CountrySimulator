@@ -695,8 +695,8 @@ namespace Ledger.Player
                 search.style.flexGrow=1;
                 search.style.minWidth=0;
                 controls.Add(search);
-                var sorter=new DropdownField(new List<string>{"Market order","Name","Price ↑","Price ↓","Stock ↑","Stock ↓"},0);
-                sorter.style.width=146;
+                var sorter=new DropdownField(new List<string>{"Default","Name","Price ↑","Price ↓","Stock ↑","Stock ↓"},0);
+                sorter.style.width=170;
                 controls.Add(sorter);
                 var table=new VisualElement();
                 body.Add(table);
@@ -744,12 +744,12 @@ namespace Ledger.Player
                         }
                         if(Math.Abs(Vs(x))>=.005)quote.style.color=Vs(x)>0?BarGold:BarBlue;
                         double demand=(double)x["demand"];
-                        var volume=Cell(line,Qty((double)x["supply"])+" / "+Qty(demand)+((string)x["band"]=="Short"?$"\n{(double)x["fill"]:P0} filled":""),109);
+                        var volume=Cell(line,Units((double)x["supply"])+" / "+Units(demand)+((string)x["band"]=="Short"?$"\n{(double)x["fill"]:P0} filled":""),109);
                         volume.style.fontSize=12;
                         if(service){Cell(line,"—",68);continue;}
                         double stock=(double)x["stock"];
                         double weeks=demand>0?stock/demand:double.PositiveInfinity;
-                        var cover=Cell(line,(double.IsInfinity(weeks)?"—":weeks>=99?"99+ wk":weeks.ToString("0.#")+" wk")+"\n"+Qty(stock),68);
+                        var cover=Cell(line,(double.IsInfinity(weeks)?"—":weeks>=99?"99+ wk":weeks.ToString("0.#")+" wk")+"\n"+Units(stock),68);
                         cover.style.fontSize=12;
                         cover.tooltip=$"Shelf {(double)x["shelf"]:N1} · Inputs {(double)x["inputs"]:N1} · Stores {(double)x["store"]:N1}\nSpoiled {(double)x["spoiled"]:N1} · Shipped in {(double)x["imp"]:N1} · Shipped out {(double)x["exp"]:N1}";
                         if(weeks<3)cover.style.color=weeks<1?BarRed:BarGold;
@@ -1312,8 +1312,8 @@ namespace Ledger.Player
                 if(tab==2){
                     Text(body,$"Market Price   £{(double)good["price"]:N2}",17,true);
                     var sortBar=Strip(body);
-                    var keys=new[]{"State","Made","Imports","Used","Exports","Balance","Local price","Levels"};
-                    var fields=new[]{"","made","imp","used","exp","balance","price","levels"};
+                    var keys=new[]{"Default","State","Made","Imports","Used","Exports","Balance","Local price","Levels"};
+                    var fields=new[]{"","","made","imp","used","exp","balance","price","levels"};
                     var sort=new DropdownField(keys.ToList(),0);
                     sort.style.flexGrow=1;
                     sortBar.Add(sort);
@@ -1324,8 +1324,9 @@ namespace Ledger.Player
                     void DrawLocal(){
                         list.Clear();
                         order.text=desc?"Descending":"Ascending";
-                        var ranked=states.OrderBy(State);
-                        if(sort.index>0)ranked=states.OrderBy(s=>(double)good["local"][s][fields[sort.index]]).ThenBy(State);
+                        order.SetEnabled(sort.index!=0);
+                        var ranked=sort.index==0?states.OrderBy(_=>0):states.OrderBy(State);
+                        if(sort.index>1)ranked=states.OrderBy(s=>(double)good["local"][s][fields[sort.index]]).ThenBy(State);
                         foreach(var sid in desc?ranked.Reverse():ranked){
                             var local=good["local"][sid];
                             var line=Strip(list);
@@ -1339,15 +1340,15 @@ namespace Ledger.Player
                             Cell(line,"Lv "+local["levels"]+(queued>0?" (+"+Qty(queued)+")":""),84,true);
                             if((bool?)local["host"]==true)BuildSeal(line,(string)good["maker"],sid,"Build in "+State(sid),25);
                             var numbers=Strip(list);
-                            for(int k=1;k<=5;k++){
+                            for(int k=2;k<=6;k++){
                                 double q=(double)local[fields[k]];
-                                var cell=Cell(numbers,keys[k]+"\n"+(k==5&&q>0?"+":"")+((k==2||k==4)&&q==0?"—":Qty(q)));
+                                var cell=Cell(numbers,keys[k]+"\n"+(k==6?q>0?"+":q==0?"±":"":"")+((k==3||k==5)&&q==0?"—":Units(q)));
                                 cell.style.unityTextAlign=TextAnchor.MiddleCenter;
-                                cell.tooltip=k==5?"Sell orders minus buy orders including traders":keys[k]+" per week";
+                                cell.tooltip=k==6?"Sell orders minus buy orders including traders":keys[k]+" per week";
                             }
                         }
                     }
-                    sort.RegisterValueChangedCallback(_=>{desc=sort.index>0;DrawLocal();});
+                    sort.RegisterValueChangedCallback(_=>{desc=sort.index>1;DrawLocal();});
                     order.clicked+=()=>{desc=!desc;DrawLocal();};
                     DrawLocal();
                     return;
@@ -1393,7 +1394,7 @@ namespace Ledger.Player
                             Art(row,BuildingPaintingKey(type),32,32);
                             if(active>0)Cell(row,active.ToString(),28,true);
                             Cell(row,(string)method["name"],0,true);
-                            Cell(row,Name("buildings",type)+" · "+Qty((double)method["qty"])+"/lvl");
+                            Cell(row,Name("buildings",type)+" · "+Units((double)method["qty"])+"/lvl");
                             foreach(var tech in method["needs"].Values<string>()){
                                 var unlock=Small(steps,"Requires "+Name("techs",tech),()=>Open("research",tech));
                                 unlock.style.minHeight=32;
