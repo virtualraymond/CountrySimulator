@@ -206,6 +206,8 @@ namespace Ledger.Player
 
         async Task CaptureInterface(string path, Camera backdrop = null)
         {
+            if(backdrop==null && page.Q("earth-surface")!=null)
+                backdrop=atlasCamera?.GetComponent<Camera>() ?? throw new InvalidOperationException("Missing Earth backdrop for report");
             var settings = GetComponent<UIDocument>().panelSettings;
             var target = new RenderTexture(Screen.width,Screen.height,24);
             target.Create();

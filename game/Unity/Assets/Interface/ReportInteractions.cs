@@ -51,6 +51,10 @@ namespace Ledger.Player
             Expect("A trend appears after the first week");
             await activate(Named("Budget"));
             await destination("budget");
+            // Money remembers the last tab across unmounts, including a trip through History.
+            Expect("Interest rate");
+            await pass("reports-budget-retained-assets");
+            await activate(Named("Overview"));
             Expect("National Revenue");
             await pass("reports-budget-overview");
         }
