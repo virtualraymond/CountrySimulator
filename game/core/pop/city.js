@@ -14,11 +14,19 @@ const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
 export function placesOf(world, tables, s) {
   const M = meta(tables);
   if (M.lodging < 0) return 0;
+  return lodging(world, tables, M, s, null);
+}
+
+// Keep each state's original building and output order when counting all states.
+function lodging(world, tables, M, s, totals) {
   let h = 0;
   for (const b of world.buildings) {
-    if (b.state !== s || !(b.capacity > 0)) continue;
+    if ((!totals && b.state !== s) || !(b.capacity > 0)) continue;
     for (const o of recipeOf(tables, b).outputs) {
-      if (o.item.kind === 'service' && o.item.idx === M.lodging) h += b.capacity * o.perCap * 52 / 12;
+      if (o.item.kind !== 'service' || o.item.idx !== M.lodging) continue;
+      const beds = b.capacity * o.perCap * 52 / 12;
+      if (totals) totals[b.state] += beds;
+      else h += beds;
     }
   }
   return h;
@@ -67,6 +75,8 @@ export function update(ctx, I, mf) {
   const M = meta(tables), Pp = world.pop, S = world.dims.nStates, P = M.nP, n = Pp.n;
   const F = () => new Float64Array(S);
   const C = { svCity: F(), Pc: F(), Pr: F(), Ps: F(), cityShare: F() };
+  const beds = F();
+  if (M.lodging >= 0) lodging(world, tables, M, null, beds);
   let tMean = 0;
   for (let s = 0; s < S; s++) tMean += Pp.trafficAcc[s];
   tMean /= S;
@@ -96,7 +106,7 @@ export function update(ctx, I, mf) {
     // places and slums (s.6.2)
     const pinH = pinOf(world, tables, 'places', s), pinHoused = pinOf(world, tables, 'housed', s);
     const active = M.lodging >= 0 || pinH !== undefined || pinHoused !== undefined;
-    const H = pinH !== undefined ? pinH : placesOf(world, tables, s);
+    const H = pinH !== undefined ? pinH : beds[s];
     let Ps = 0;
     if (active) {
       const wk = Pp.weeksAcc > 0 ? Pp.weeksAcc : 1;
