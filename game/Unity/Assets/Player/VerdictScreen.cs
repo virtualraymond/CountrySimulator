@@ -114,7 +114,7 @@ namespace Ledger.Player
         static readonly Color Gold = new Color32(229, 190, 121, 255);
         static readonly string[] Grades = { "Exemplar of Aurelith", "Commended", "Respectable", "Faltering", "Found Wanting" };
 
-        public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back)
+        public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back, Action<string> go=null, Action<string,string,int> navigate=null)
         {
             root.Clear();
             var page = root as ScrollView;
@@ -125,14 +125,17 @@ namespace Ledger.Player
                 page.style.minHeight = 0;
                 root.Add(page);
             }
-            page.style.backgroundColor = Ink;
+            page.style.backgroundColor = Color.clear;
             page.style.width = Length.Percent(100);
             page.style.maxWidth = 1050;
             page.style.alignSelf = Align.Center;
             page.style.paddingLeft = page.style.paddingRight = 14;
             page.style.paddingTop = 12;
             var heading = Row(page);
-            Text(heading, "Verdict of 1900", 28, true).style.flexGrow = 1;
+            heading.style.backgroundImage=CampaignScreen.Lacquer();
+            heading.style.paddingLeft=heading.style.paddingRight=10;
+            CampaignScreen.Art(heading,"ui-ic-laurel",30,30);
+            Text(heading, "  The Verdict of 1900", 22, true).style.flexGrow = 1;
             Click(heading, "Back", back);
             if (!(view["verdict"] is JObject v)) { Text(page, "Scoring is unavailable."); return; }
             string nation = (string)view["nation"];
@@ -145,7 +148,7 @@ namespace Ledger.Player
             string over = (string)v["over"];
             var rows = v["rows"].OfType<JObject>().ToArray();
             var mine = rows.FirstOrDefault(x => (string)x["id"] == nation);
-            Text(page, Name("nations", nation) + " · " + v["year"], 20);
+            Text(page, Name("nations", nation) + " · " + v["year"], 15);
             if (over != null)
             {
                 Text(page, over switch
@@ -156,49 +159,165 @@ namespace Ledger.Player
                     _ => "This campaign has ended."
                 }, 18, true);
             }
-            if (mine == null) Text(page, "The first score arrives at the end of the first year. Scores update each December.");
-            else
-            {
-                string place = (int)mine["rank"] > 0 ? $"Rank {mine["rank"]} of {v["ranked"]}" : "Unranked";
-                Text(page, $"{mine["total"]:N1} / 100 · {Grade(mine)} · {place} · Prestige {mine["standing"]:N0}", 22, true);
+            Color blue=new Color32(155,203,226,255);
+            Color red=new Color32(244,137,114,255);
+            Color green=new Color32(143,216,153,255);
+            string[] measures={"Weight","Prosperity","Welfare","Knowledge","Stability","Destiny"};
+            string[] icons={"ui-ic-scales","ui-ic-trend","ui-ic-worker","ui-ic-book","ui-ic-flag","ui-nav-paths"};
+            string[] targets={"planner","markets","workforce","research","assets","paths"};
+            string[] links={"Build…","See Market","See Workforce","See Technology","See Debt","See Paths"};
+            string[] notes={"Share and growth of continental real output.","Real income per person against the median nation.",
+                "Level and growth of workers’ real income.","Technologies owned and literacy.",
+                "Defaults, famines and falls reduce stability.","Three national goals and completed great works."};
+            void Explain(VisualElement e,string key,string tip){
+                e.tooltip=tip;
+                if(navigate==null)return;
+                e.RegisterCallback<ClickEvent>(ev=>{ev.StopPropagation();navigate("drawer",key,0);});
+                e.RegisterCallback<MouseEnterEvent>(_=>e.style.opacity=.74f);
+                e.RegisterCallback<MouseLeaveEvent>(_=>e.style.opacity=1);
             }
-
-            var tabs = Row(page);
-            var panel = new VisualElement();
-            page.Add(panel);
-            void Select(Action draw) { panel.Clear(); draw(); page.scrollOffset = Vector2.zero; }
-            Click(tabs, "Scores", () => Select(Scores));
-            Click(tabs, "National path", () => Select(Paths));
-            Click(tabs, "Standings", () => Select(Standings));
-            Click(tabs, "Risks", () => Select(Risks));
+            VisualElement Strip(VisualElement parent,string title,string icon){
+                var r=Row(parent);r.style.backgroundImage=CampaignScreen.Lacquer();
+                r.style.marginTop=5;r.style.paddingLeft=9;r.style.paddingRight=7;
+                r.style.borderBottomWidth=.9f;r.style.borderBottomColor=Gold;
+                r.style.minHeight=31;
+                CampaignScreen.Art(r,icon,18,18).style.marginRight=5;
+                Text(r,title,15,true).style.flexGrow=1;
+                return r;
+            }
+            string Trend(int i){
+                if(!(v["trends"]?[i] is JObject t))return "—";
+                double d=(double)t["d"];
+                return (d>.5?"▲ ":d<-.5?"▼ ":"■ ")+$"{Math.Abs(d):0.0} since {t["from"]}";
+            }
+            if(mine!=null){
+                var total=Strip(page,"Total","ui-ic-laurel");
+                var points=Text(total,$"{(double)mine["total"]:N1} / 100   ·   {Grade(mine)}   ·   {Trend(0)}",17,true);
+                Explain(points,"verdict:"+nation+":total","Explain total score");
+                Text(total,(int)mine["rank"]>0?$"      Rank {mine["rank"]} of {v["ranked"]}      ":"   Unranked   ",15);
+                var prestige=Text(total,$"Prestige {(double)mine["standing"]:N0}",15,true);
+                Explain(prestige,"standing:"+nation,"Explain prestige");
+            }
+            var tabs=Row(page);
+            var panel=new VisualElement();page.Add(panel);
+            void Select(Action draw){
+                panel.Clear();
+                int index=0;
+                foreach(var b in tabs.Children().OfType<Button>()){
+                    bool selected=new Action[]{Scores,Paths,Standings,Risks}[index++]==draw;
+                    b.style.backgroundImage=CampaignScreen.Lacquer(selected);
+                    b.style.color=selected?Gold:Cream;
+                    b.style.flexGrow=1;
+                    b.style.borderBottomColor=selected?Gold:Ink;
+                }
+                draw();page.scrollOffset=Vector2.zero;
+            }
+            Click(tabs,"Scores",()=>Select(Scores));
+            Click(tabs,"National path",()=>Select(Paths));
+            Click(tabs,"Standings",()=>Select(Standings));
+            Click(tabs,"Risks",()=>Select(Risks));
             Select(Scores);
 
-            void Scores()
-            {
-                foreach (var m in v["measures"])
-                {
-                    var (title, detail) = (string)m["key"] switch
-                    {
-                        "weight" => ("Weight", "Your share of continental real output and its growth."),
-                        "pros" => ("Prosperity", "Real income per person compared with the median nation."),
-                        "welfare" => ("Welfare", "The level and growth of workers’ real income."),
-                        "knowledge" => ("Knowledge", "Technologies owned and literacy."),
-                        "stability" => ("Stability", $"Defaults, famines and upheaval cost stability. Marks lost so far · {v["marks"]:N1}"),
-                        "destiny" => ("Destiny", "Three national goals and completed great works."),
-                        _ => ((string)m["key"], "")
-                    };
-                    Text(panel, $"{title} · {m["weight"]:P0} of the total", 20, true);
-                    Text(panel, detail);
-                    if ((double?)m["score"] is double score)
-                    {
-                        var bar = new ProgressBar { lowValue = 0, highValue = 100, value = (float)score, title = $"{score:N1} / 100" };
-                        panel.Add(bar);
-                        string place = (int?)m["rank"] is int rank ? $"Rank {rank} of {v["ranked"]}" : "Unranked";
-                        if ((int?)m["tied"] > 0) place += $" · Tied with {m["tied"]}";
-                        Text(panel, $"{place} · Continental median {m["median"]:N1} · Weighted points {score * (double)m["weight"]:N2}", 15);
+            void Radar(VisualElement host){
+                var chart=new VisualElement();host.Add(chart);
+                chart.style.width=290;chart.style.height=223;
+                chart.style.backgroundColor=new Color(0,0,0,.14f);
+                CampaignScreen.Edge(chart,new Color(.76f,.6f,.3f,.3f),.6f,4);
+                Vector2 Point(int j,double value){
+                    float angle=j*Mathf.PI/3-Mathf.PI/2;
+                    return new Vector2(145,110)+new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*(float)value*.78f;
+                }
+                for(int i=0;i<6;i++){
+                    var label=Text(chart,measures[i],11,true);
+                    var pt=Point(i,i%3==0?118:141);
+                    label.style.position=Position.Absolute;label.style.width=94;
+                    label.style.left=pt.x-47;label.style.top=pt.y-11;
+                    label.style.unityTextAlign=TextAnchor.MiddleCenter;
+                }
+                chart.generateVisualContent+=ctx=>{
+                    var p=ctx.painter2D;
+                    void Shape(Func<int,double> value,Color color,bool fill=false,bool dashed=false){
+                        Vector2 At(int i)=>Point(i%6,Math.Max(0,Math.Min(100,value(i%6))));
+                        p.BeginPath();p.MoveTo(At(0));
+                        for(int j=1;j<6;j++)p.LineTo(At(j));
+                        p.ClosePath();
+                        if(fill){p.fillColor=new Color(color.r,color.g,color.b,.2f);p.Fill();}
+                        if(dashed){
+                            p.BeginPath();
+                            for(int j=0;j<6;j++){
+                                var a=At(j);var b=At(j+1);
+                                float length=(a-b).magnitude;
+                                for(float x=0;x<length;x+=6){
+                                    p.MoveTo(Vector2.Lerp(a,b,x/length));p.LineTo(Vector2.Lerp(a,b,(x+3)/length));
+                                }
+                            }
+                        }
+                        p.strokeColor=color;p.lineWidth=fill?1.7f:.8f;p.Stroke();
+                    }
+                    var rule=new Color(1,1,1,.16f);
+                    foreach(int ring in new[]{25,50,75,100})Shape(_=>ring,rule);
+                    p.BeginPath();
+                    for(int i=0;i<6;i++){p.MoveTo(Point(i,0));p.LineTo(Point(i,100));}
+                    p.Stroke();
+                    Shape(j=>(double?)v["measures"][j]["median"]??0,blue,true,true);
+                    Shape(j=>(double)mine["scores"][j],Gold,true);
+                };
+            }
+
+            void Scores(){
+                Risks();
+                if(mine==null){
+                    var waiting=Strip(panel,"Verdict scores","ui-ic-lock");
+                    Text(waiting,(bool?)v["present"]==false?"Scores are not running in this game yet.":"The first scores come at the end of the first year.",14);
+                    Text(panel,string.Join("     ·     ",measures),14).style.color=Cream;
+                }else{
+                    Strip(panel,"Your scores in gold   ·   Continental median dashed","ui-ic-scales");
+                    var comparison=Row(panel);comparison.style.flexWrap=Wrap.NoWrap;
+                    Radar(comparison);
+                    var list=new VisualElement();comparison.Add(list);list.style.flexGrow=1;
+                    for(int j=0;j<6;j++){
+                        int i=j;
+                        var m=v["measures"][i];
+                        double score=(double)m["score"];
+                        var row=Row(list);row.style.minHeight=36;row.style.marginBottom=1;
+                        row.style.backgroundColor=new Color(0,0,0,.2f);
+                        row.style.paddingLeft=6;
+                        row.style.flexWrap=Wrap.NoWrap;
+                        CampaignScreen.Art(row,icons[i],17,17);
+                        var label=Text(row,$" {measures[i]}  {(double)m["weight"]:P0}",13,true);
+                        label.style.width=147;
+                        var rivals=rows.Where(x=>x!=mine&&(int)x["rank"]>0).OrderByDescending(x=>(double)x["scores"][i])
+                            .ThenBy(x=>tables["nations"].IndexOf((string)x["id"])).Take(3);
+                        row.tooltip=notes[i]+"\nBest rivals · "+string.Join(", ",rivals.Select(x=>$"{Name("nations",x["id"])} {(double)x["scores"][i]:0}"))+
+                            $"\nMedian {(double?)m["median"]:0.0} · Weighted points {score*(double)m["weight"]:0.00}";
+                        var scoreLabel=Text(row,$"{score:N1}",14,true);scoreLabel.style.width=43;
+                        Explain(scoreLabel,"verdict:"+nation+":"+m["key"],"Explain "+measures[i]);
+                        var track=new VisualElement();row.Add(track);
+                        track.style.height=7;track.style.flexGrow=1;track.style.backgroundColor=Ink;
+                        var fill=new VisualElement();track.Add(fill);fill.style.height=7;fill.style.backgroundColor=Gold;
+                        fill.style.width=Length.Percent(Mathf.Clamp((float)score,0,100));
+                        var tick=new VisualElement();track.Add(tick);tick.style.position=Position.Absolute;
+                        tick.style.left=Length.Percent(50);tick.style.height=7;tick.style.width=1;tick.style.backgroundColor=Cream;
+                        var rank=Text(row,(int?)m["rank"] is int r?$"   {r} of {v["ranked"]}":"   —",12);
+                        rank.style.width=73;
+                        if((int?)m["tied"]>0)rank.tooltip="Tied with "+m["tied"];
+                        Text(row,Trend(i+1),12).style.width=117;
+                        if(go!=null)Click(row,links[i],()=>go(targets[i])).style.width=126;
+                    }
+                    Text(panel,(double)v["marks"]>0?$"{(double)v["marks"]:0.0} Stability points lost":"No Stability marks",14);
+                    Standings();
+                    Strip(panel,"Your century’s causes","ui-ic-scroll");
+                    if(v["events"]?.HasValues!=true)Text(panel,"No panics or defaults so far.",14);
+                    else foreach(var ev in v["events"]){
+                        var row=Row(panel);
+                        Text(row,$"{ev["year"]}   {ev["text"]}",14);
+                        string why=(string)ev["why"];
+                        if(string.IsNullOrEmpty(why))continue;
+                        var more=Text(panel,why,13);more.style.display=DisplayStyle.None;
+                        Click(row,"Why?",()=>more.style.display=more.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None);
                     }
                 }
-                Click(panel, "View national goals", () => Select(Paths));
+                Click(panel,"View national goals",()=>Select(Paths));
             }
 
             string Goal(JToken g)
@@ -280,48 +399,115 @@ namespace Ledger.Player
 
             void Standings()
             {
-                if (mine == null) { Text(panel, "Ranks appear after the first assessment."); return; }
-                Text(panel, "Find a nation", 16);
-                var filter = new TextField();
-                filter.style.color = Ink;
-                filter.style.fontSize = 16;
-
-                panel.Add(filter);
-                var list = new VisualElement();
-                panel.Add(list);
-                void Draw(string term)
-                {
-                    list.Clear();
-                    foreach (var r in rows)
-                    {
-                        string name = Name("nations", r["id"]);
-                        if (name.IndexOf(term, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                        string rank = (int)r["rank"] > 0 ? "#" + r["rank"] : "Unranked";
-                        Text(list, $"{rank} · {name} · {r["total"]:N1} · {Grade(r)}", 18, (string)r["id"] == nation);
-                        Text(list, $"Weight {r["scores"][0]:N0} · Prosperity {r["scores"][1]:N0} · Welfare {r["scores"][2]:N0} · Knowledge {r["scores"][3]:N0} · Stability {r["scores"][4]:N0} · Destiny {r["scores"][5]:N0}", 15);
+                if(mine==null){Text(panel,"Ranks appear after the first assessment.");return;}
+                var band=Strip(panel,"All nations","ui-ic-flag");
+                Text(band,"Find a nation  ",13);
+                var filter=new TextField();
+                filter.style.width=225;filter.style.fontSize=14;
+                band.Add(filter);
+                string sort="rank";bool descending=false;
+                var headingRow=Row(panel);
+                var list=new VisualElement();panel.Add(list);
+                void Draw(string term){
+                    list.Clear();headingRow.Clear();
+                    foreach(var (field,title,width) in new[]{("rank","Rank",10),("id","Nation",38),("total","Total",16),("grade","Grade",35)}){
+                        var button=Click(headingRow,title+(field==sort?(descending?" ↓":" ↑"):""),()=>{
+                            descending=field==sort?!descending:field=="total";sort=field;Draw(filter.value??"");
+                        });
+                        button.style.width=Length.Percent(width);button.style.marginLeft=button.style.marginRight=0;
                     }
-                    if (list.childCount == 0) Text(list, "No matching nation.");
+                    var visible=rows.Where(x=>Name("nations",x["id"]).IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0);
+                    if(sort=="id")visible=descending?visible.OrderByDescending(x=>Name("nations",x["id"])):visible.OrderBy(x=>Name("nations",x["id"]));
+                    else visible=descending?visible.OrderByDescending(x=>(double)x[sort]):visible.OrderBy(x=>(double)x[sort]);
+                    foreach(var r in visible){
+                        var row=Row(list);
+                        row.style.backgroundImage=CampaignScreen.Lacquer(r==mine);
+                        row.style.marginBottom=1;row.style.minHeight=32;
+                        Text(row,(int)r["rank"]>0?"   #"+r["rank"]:"   —",14,r==mine).style.width=Length.Percent(10);
+                        Text(row,Name("nations",r["id"])+(r==mine?" (you)":""),14,r==mine).style.width=Length.Percent(38);
+                        var points=Text(row,$"{(double)r["total"]:N1}",14,true);points.style.width=Length.Percent(16);
+                        Explain(points,"verdict:"+r["id"]+":total","Explain total");
+                        Text(row,Grade(r),14).style.width=Length.Percent(35);
+                        row.tooltip=string.Join("   ·   ",measures.Select((title,i)=>title+" "+((double)r["scores"][i]).ToString("0")));
+                    }
+                    if(list.childCount==0)Text(list,"No matching nation.");
                 }
-                filter.RegisterValueChangedCallback(e => Draw(e.newValue));
+                filter.RegisterValueChangedCallback(e=>Draw(e.newValue??""));
                 Draw("");
             }
 
             void Risks()
             {
-                var risk = v["risk"];
-                Text(panel, "Receivership", 20, true);
-                Text(panel, $"{risk["defaults"]} of 2 defaults in the last ten years.");
-                if ((int?)risk["untilYear"] is int until) Text(panel, $"Last default in {risk["lastYear"]}. It leaves the count in {until}.");
-                Text(panel, "Collapse", 20, true);
-                if ((double?)risk["treasuryWeeks"] is double weeks)
-                    Text(panel, $"Treasury covers {weeks:N1} weeks of spending. Danger below {risk["collapseWeeks"]} weeks.");
-                else Text(panel, "No spending baseline yet.");
-                if ((double?)risk["unrest"] is double unrest)
-                    Text(panel, $"Unrest {unrest:N1} · Danger threshold {risk["dangerUnrest"]}");
-                Text(panel, "Gap to expected standard of living", 20, true);
-                if (!risk["gap"].HasValues) Text(panel, "No expectations recorded yet.");
-                foreach (var item in risk["gap"])
-                    Text(panel, $"{Name("professions", item["prof"])} · Actual {item["wl"]:N1} · Expected {item["expect"]:N1} · Gap {item["gap"]:+0.0;-0.0;0.0}");
+                var risk=v["risk"];
+                if(!(risk is JObject))return;
+                var defaults=Strip(panel,"Receivership","ui-ic-scroll");
+                int count=(int)risk["defaults"];
+                for(int i=0;i<2;i++){
+                    var segment=new VisualElement();defaults.Add(segment);
+                    segment.style.width=23;segment.style.height=10;segment.style.marginRight=3;
+                    segment.style.backgroundColor=i<count?red:Ink;
+                    CampaignScreen.Edge(segment,red,1,2);
+                }
+                var record=Text(defaults,$"  {count} of 2 defaults in ten years    ",14);
+                record.style.color=count>0?red:blue;
+                Explain(record,"debt:"+nation,"Explain debt and defaults");
+                if((int?)risk["untilYear"] is int until)Text(defaults,$"Last in {risk["lastYear"]} · leaves the count in {until}    ",13);
+                if(go!=null)Click(defaults,"Open Assets",()=>go("assets"));
+                var danger=Strip(panel,"Collapse","ui-ic-warning");
+                double? weeks=(double?)risk["treasuryWeeks"],unrest=(double?)risk["unrest"];
+                var cash=Text(danger,(weeks==null?"Not yet":weeks<0?"Treasury overdrawn":$"{weeks:0.0} weeks of spending")+$"  (line {risk["collapseWeeks"]} weeks)   ",13);
+                cash.style.color=weeks<(double)risk["collapseWeeks"]?red:weeks<8?Gold:blue;
+                Explain(cash,"balance:"+nation,"A regime fall with less than "+risk["collapseWeeks"]+" weeks of spending causes collapse.");
+                var unrestLabel=Text(danger,"Turmoil "+(unrest?.ToString("0")??"—")+"  (danger "+risk["dangerUnrest"]+")   ",13);
+                unrestLabel.style.color=unrest>=(double)risk["dangerUnrest"]?red:unrest>=30?Gold:blue;
+                Explain(unrestLabel,"unrest:"+nation,"Explain turmoil");
+                if(go!=null){
+                    Click(danger,"Open Budget",()=>go("budget"));
+                    Click(danger,"Open Interest Groups",()=>go("interests"));
+                }
+                var gap=Strip(panel,"Gap to Expected Standard of Living","ui-ic-worker");
+                Text(gap,"Actual     Expected     Difference",12);
+                var entries=risk["gap"].ToArray();
+                if(entries.Length==0)Text(panel,"No expectations recorded yet.",14);
+                double left=Math.Max(0,entries.Select(x=>-(double)x["gap"]).DefaultIfEmpty().Max());
+                double right=Math.Max(0,entries.Select(x=>(double)x["gap"]).DefaultIfEmpty().Max());
+                double span=Math.Max(1,left+right);
+                foreach(var x in entries){
+                    double d=(double)x["gap"];
+                    var row=Row(panel);row.style.minHeight=22;row.style.flexWrap=Wrap.NoWrap;
+                    row.style.backgroundColor=new Color(0,0,0,.14f);
+                    row.style.marginBottom=.7f;
+                    CampaignScreen.Art(row,"pf-"+x["prof"],20,20).style.marginRight=5;
+                    Text(row,Name("professions",x["prof"]),13).style.width=138;
+                    var track=new VisualElement();row.Add(track);
+                    track.style.flexGrow=1;track.style.height=8;
+                    track.style.backgroundColor=new Color(1,1,1,.09f);
+                    var fill=new VisualElement();track.Add(fill);
+                    fill.style.height=8;fill.style.backgroundColor=d<0?red:green;
+                    fill.style.marginLeft=Length.Percent((float)(100*(left+Math.Min(d,0))/span));
+                    fill.style.width=Length.Percent((float)(100*Math.Abs(d)/span));
+                    var zero=new VisualElement();track.Add(zero);
+                    zero.style.position=Position.Absolute;zero.style.left=Length.Percent((float)(100*left/span));
+                    zero.style.top=-2;zero.style.width=1;zero.style.height=12;zero.style.backgroundColor=Cream;
+                    foreach(string field in new[]{"wl","expect"}){
+                        var value=Text(row,((double)x[field]).ToString("0.0"),12);
+                        value.style.width=59;value.style.unityTextAlign=TextAnchor.MiddleRight;
+                    }
+                    var delta=Text(row,(d<0?"▼ −":"▲ +")+Math.Abs(d).ToString("0.0"),13);
+                    delta.style.width=84;delta.style.unityTextAlign=TextAnchor.MiddleRight;
+                    delta.style.marginRight=7;delta.style.color=d<0?red:green;
+                    Explain(row,"egap:"+nation+":"+x["prof"],"Explain "+Name("professions",x["prof"])+" living standards");
+                }
+                if(v["counterweight"] is JObject cw){
+                    var outer=Strip(panel,"Counterweight","ui-ic-scales");
+                    string tone=(string)cw["tone"];
+                    var warning=Text(outer,tone=="neg"?"Over the line":tone=="warn"?"Close to the line":"Well below the line",13,true);
+                    warning.style.color=tone=="neg"?red:tone=="warn"?Gold:green;
+                    string other=Name("nations",cw["next"])??"the next nation";
+                    string lead=(double?)cw["lead"] is double l?$"{l:0.00}×":"far ahead of";
+                    Text(outer,$"    Output {lead} {other} (line {(double)cw["line"]:0.0}×)   ·   {(double)cw["share"]:P1} of the continent (line {(double)cw["limit"]:P0})",13);
+                    outer.tooltip=$"Above either line, other nations gain +{cw["bonus"]} relations with each other.";
+                }
             }
         }
 
@@ -330,7 +516,9 @@ namespace Ledger.Player
             var label = new Label(value) { enableRichText = false };
             label.style.whiteSpace = WhiteSpace.Normal;
             label.style.fontSize = size;
-            label.style.marginTop = label.style.marginBottom = 6;
+            label.style.marginTop = label.style.marginBottom = 3;
+            if(gold)label.style.unityFontStyleAndWeight=FontStyle.Bold;
+            label.style.textShadow=new TextShadow{offset=new Vector2(0,1),blurRadius=1,color=Color.black};
             label.style.color = gold ? Gold : Cream;
             parent.Add(label);
             return label;
@@ -346,13 +534,14 @@ namespace Ledger.Player
             return row;
         }
 
-        static void Click(VisualElement parent, string text, Action click)
+        static Button Click(VisualElement parent, string text, Action click)
         {
             var button = new Button(click) { text = text, enableRichText = false };
-            button.style.color = Ink;
-            button.style.minHeight = 34;
-            button.style.fontSize = 16;
+            CampaignScreen.Enamel(button);
+            button.style.minHeight = 29;
+            button.style.fontSize = 14;
             parent.Add(button);
+            return button;
         }
     }
 }

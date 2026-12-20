@@ -115,7 +115,7 @@ namespace Ledger.Simulation
             return new SaveEnvelope(data);
         }
 
-        SaveEnvelope(JObject data)
+        internal SaveEnvelope(JObject data)
         {
             root = data;
             if ((string)root["format"] != "lon-save" || root["saveVersion"]?.Type != JTokenType.Integer ||
@@ -146,6 +146,14 @@ namespace Ledger.Simulation
                     dims[dim]?.Type != JTokenType.Integer || (int)dims[dim] != list.Count)
                     throw new InvalidDataException("Invalid axis " + key);
             }
+        }
+
+        internal JObject Snapshot()
+        {
+            var copy = (JObject)root.DeepClone();
+            copy["rng"]["streams"] = JObject.FromObject(Random.Capture());
+            copy["week"] = copy["state"]["week"];
+            return copy;
         }
 
         public string Serialize()

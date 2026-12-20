@@ -1,3 +1,4 @@
+import { PHASE_IDS } from '../core/finance/banks.js';
 import { answerDetail } from '../worker/detail.js';
 
 // Match the two actor forms in the browser's Moves tab. Keep only display
@@ -43,7 +44,8 @@ export function diplomacy(sim,n) {
     if (i === n || playable === false) return [];
     const rel = answerDetail(env,{what:'explain',id:'relations:'+me+':'+id});
     const debts = answerDetail(env,{what:'debtsWith',args:{other:id}});
-    return [{id, name:name ?? id, i, debts, buy:top(flows[i].buy),sell:top(flows[i].sell),moves:history.get(sim)?.get(id) ?? [],
+    const phase=w.banks?.phase?.[i];
+    return [{id, name:name ?? id, i, debts, phase:PHASE_IDS[phase]??null,phaseOrder:phase??-1,confidence:w.banks?.conf?.[i]??null, buy:top(flows[i].buy),sell:top(flows[i].sell),moves:history.get(sim)?.get(id) ?? [],
       relations:w.diplo.rel[n*rows.length+i], target:rel.lines.find(l=>l.key==='target')?.value,
       lines:rel.lines.filter(l=>!['gap','target','target_month'].includes(l.key) && l.sign && l.value)
         .map(l=>({label:l.label,value:l.sign*l.value}))}];
