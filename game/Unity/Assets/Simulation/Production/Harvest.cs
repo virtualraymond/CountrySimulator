@@ -149,7 +149,7 @@ namespace Ledger.Simulation
                 h["runYears"] = years;
                 h["year"] = date.Year;
                 double cont = (regime == 0 ? 0 : -.10) + .06 * r.Normal();
-                h["cont"] = cont;
+                NativeWorld.Put(h, "cont", cont);
                 var shocks = new double[Variance.Length];
                 for (int z = 0; z < shocks.Length; z++)
                     shocks[z] = (regime != 0 && Exposure[z] == regime ? -.05 : 0) + .08 * Variance[z] * r.Normal();
@@ -273,7 +273,7 @@ namespace Ledger.Simulation
                     if (q[s] < .80) Card("H02",nation[s],s);
                 }
                 double mean = weight > 0 ? sum / weight : 1;
-                h["contQ"] = mean;
+                NativeWorld.Put(h, "contQ", mean);
                 if (mean >= .88 || !(w["fin"] is JObject) || !(w["banks"] is JObject banks) || !(banks["conf"] is JContainer)) return;
                 var confidence = Read<double>(banks["conf"]);
                 var r = random["harvest"];
