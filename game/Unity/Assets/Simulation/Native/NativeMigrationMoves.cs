@@ -91,13 +91,23 @@ namespace Ledger.Simulation
             internal sealed class Row
             {
                 internal int Count;
-                internal int[] Keys=new int[2];
-                internal double[] Values=new double[2];
-                internal void Add(int key,double amount)
+                internal int[] Keys;
+                internal double[] Values;
+                internal Row()
                 {
-                    int at=0;
+                    Keys=new int[2];
+                    Values=new double[2];
+                }
+                Row(Row source)
+                {
+                    Count=source.Count;
+                    Keys=(int[])source.Keys.Clone();
+                    Values=(double[])source.Values.Clone();
+                }
+                internal int Add(int key,double amount,int at=0)
+                {
                     while(at<Count && Keys[at]<key)at++;
-                    if(at<Count && Keys[at]==key){Values[at]+=amount;return;}
+                    if(at<Count && Keys[at]==key){Values[at]+=amount;return at+1;}
                     if(Count==Keys.Length)
                     {
                         Array.Resize(ref Keys,Count*2);
@@ -109,8 +119,9 @@ namespace Ledger.Simulation
                         Array.Copy(Values,at,Values,at+1,Count-at);
                     }
                     Keys[at]=key;Values[at]=amount;Count++;
+                    return at+1;
                 }
-                internal Row Copy()=>new Row { Count=Count,Keys=(int[])Keys.Clone(),Values=(double[])Values.Clone() };
+                internal Row Copy()=>new Row(this);
             }
             internal readonly Row[] Rows;
             internal OriginBook(int groups){Rows=new Row[groups];}
@@ -196,10 +207,12 @@ namespace Ledger.Simulation
             {
                 var outgoing=w.Origins.Get(from,prev[from]>0?source:0);
                 var incoming=w.Origins.Get(to,prev[to]>0?dest:0);
+                // Each key occurs once and both lists are sorted.
+                int cursor=0;
                 for(int i=0;i<outgoing.Count;i++)
                 {
                     double amount=outgoing.Values[i]*f;
-                    incoming.Add(outgoing.Keys[i],amount);
+                    cursor=incoming.Add(outgoing.Keys[i],amount,cursor);
                     outgoing.Values[i]-=amount;
                 }
             }
