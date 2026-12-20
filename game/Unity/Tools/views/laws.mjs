@@ -4,7 +4,7 @@ import { lawEffects, effectCount } from './laweffects.js';
 import { seatsOf } from './seats.js';
 import { LAW_COLUMNS } from './law-columns.js';
 import { answerDetail } from '../worker/detail.js';
-import { legitimacyLevel } from '../core/politics/elections.js';
+import { legitimacyLevel, legitimacyBreakdown, blocMask } from '../core/politics/elections.js';
 import * as people from '../core/people.js';
 import { G, NLG, L, CAMPAIGN, IMPOSE } from '../core/politics/consts.js';
 import { lawInfo, lawRow, retryWeek, campaignOpen, movementRequired } from '../core/politics/laws.js';
@@ -59,13 +59,26 @@ export function laws(sim, n) {
       const sides=G.flatMap((id,g)=>p.cabinet[n]&(1<<g)
         ? [{id,stance:votes?.[g]??row.stances?.[id]??0,voice:p.clout[n*G.length+g]}] : [])
         .sort((a,b)=>b.voice-a.voice||Math.abs(b.stance)-Math.abs(a.stance));
-      return { id: row.id, name: row.name, active, running, effects, effectCount:effectCount(effects), sides,
+      return { id: row.id, name: row.name, active, running, effects, stances:row.stances??{}, votes:votes?Array.from(votes):null,
+        needsTech:(row.needs??[]).some(id=>t.techs?.index.has(id)&&!knows(w,t,n,id))||(lg===L.INTERNAL_SECURITY&&k===3&&w.nations.press[n]<2),
+        effectCount:effectCount(effects), sides,
         blocked: active || running ? [] : blockers(lg, k, row),
         forecast: active || running ? null : outlook(lg, k) };
     });
     return [{ id: first.group, name: first.groupName ?? first.group, current: law(lg,now)?.name, steps }];
   });
   const government=society(sim,n,'interests').society;
+  if(government){
+    for(const [g,group] of government.groups.entries()){
+      group.bloc=blocMask(p,n,g);
+      group.blocked=!!(group.bloc & ~p.cabinet[n] & p.insurrection?.[n]);
+      group.momentum=p.momentum?.[n*G.length+g];
+    }
+    for(const option of [government.current,...government.options]){
+      const {level,total,head,power,votes,allowed,bonus,gain,next,conflicts,entities}=legitimacyBreakdown(p,n,option.mask);
+      option.detail={level,total,head,power,votes,allowed,bonus,gain,next,conflicts,entities};
+    }
+  }
   const seats=seatsOf((government?.groups??[]).map(g=>({...g,voice:g.clout})));
   const allegiance=society(sim,n,'radicals').society;
   // Institution readers may initialise their own storage. Keep that work off the live world.
