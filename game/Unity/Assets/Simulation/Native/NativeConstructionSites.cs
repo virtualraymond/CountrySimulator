@@ -101,22 +101,22 @@ namespace Ledger.Simulation
                 if((double?)r["topup"]>0&&At(w,w.State["nations"]["ownersCash"],n)*HostRate(w,n,(int)a["nation"])>(double)r["cover"])
                     OwnersToSite(w,reasons,scratch,n,i,(double)r["topup"]);
                 a["cpWk"]=0;
-                if(r["sector"]!=null){a["workDone"]=r["work"];a["cpSector"]=r["sector"];}
-                a["cpLast"]=r["bought"];a["ownLast"]=0;a["payLast"]=r["pay"];a["payWk"]=0;a["payLastG"]=a["payWkG"];a["payWkG"]=null;
+                if(r["sector"]!=null){NativeWorld.Put(a,"workDone",(double)r["work"]);NativeWorld.Put(a,"cpSector",(double)r["sector"]);}
+                NativeWorld.Put(a,"cpLast",(double)r["bought"]);a["ownLast"]=0;NativeWorld.Put(a,"payLast",(double)r["pay"]);a["payWk"]=0;a["payLastG"]=a["payWkG"];a["payWkG"]=null;
                 if(Yes(r["receipt"])){
                     var receipt=new JObject();
                     foreach(var k in new[]{"state","ownerType","purpose","payLast","payLastG"})if(a[k]!=null)receipt[k]=a[k];
                     receipts.Add(receipt);
                 }
                 foreach(var prop in ((JObject)a["gotWeek"]).Properties())prop.Value=0;
-                if(r["fill"]!=null)a["matFill"]=r["fill"];
+                if(r["fill"]!=null)NativeWorld.Put(a,"matFill",(double)r["fill"]);
                 if(r["skip"] is JObject skip){a["skip"]??=new JObject();foreach(var p in skip.Properties())a["skip"][p.Name]=p.Value;}
                 if(r["stall"]!=null){a["stall"]=r["stall"];Emit(w,reasons,Reason(Yes(a["stall"])?"stall":"resume",(double)r["fraction"]));}
-                a["cpPostLast"]=r["post"];a["cpAsk"]=0;a["cpPost"]=0;a["stuck"]=r["stuck"];
+                NativeWorld.Put(a,"cpPostLast",(double)r["post"]);a["cpAsk"]=0;a["cpPost"]=0;a["stuck"]=r["stuck"];
                 if(r["foreclose"] is JObject fc)NativeFirms.Foreclose(w,reasons,scratch,i,new JArray(fc));
                 if(Yes(a["foreclosed"])){
                     double need=(double)r["bill"]-(double)a["cash"]-(double)a["credit"];
-                    if(need>0)a["credit"]=(double)a["credit"]+need;
+                    if(need>0)NativeWorld.Put(a,"credit",(double)a["credit"]+need);
                 }
                 void Finish(double amount,bool last){
                     int b=OpenLevels(w,reasons,scratch,i,amount,last);

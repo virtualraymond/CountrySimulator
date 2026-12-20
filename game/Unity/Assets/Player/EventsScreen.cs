@@ -15,6 +15,31 @@ namespace Ledger.Player
         {
             void Visit(string route, string key) => Navigate(route,key);
             int? Source(int id) => (int?)feed.LastOrDefault(a => (string)a["kind"]=="event-card" && (int?)a["card"]==id)?["journalIndex"];
+            if (JournalPreview("events-populated"))
+            {
+                // Present both enabled and locked choices without issuing orders or retaining card IDs.
+                var sample = JObject.FromObject(new
+                {
+                    result="Layout preview · Sample decision",
+                    events=new
+                    {
+                        pending=1,crisis=false,crisisQueued=false,pause=false,
+                        cards=new[]{new
+                        {
+                            id=-1,title="Trade League invitation",remaining=2,enactment=false,
+                            replies=new[]{
+                                new {id="A",label="Accept",open=true,@default=true,
+                                    text="Join the Trade League for tariff-free trade with its members.",chips=new string[0],chipTones=new string[0]},
+                                new {id="B",label="Decline",open=false,@default=false,
+                                    text="Relations −50 with the leader, no new invitation for two years.",chips=new[]{"−50"},chipTones=new[]{"neg"}}
+                            }
+                        }},
+                        notices=new[]{new {week=1,act="default",@event="Request to join your Trade League",choice="Decline",@ref="sample"}}
+                    }
+                });
+                EventsScreen.Show(Panel(),setup.Tables,sample,_=>{},Desk);
+                return;
+            }
             EventsScreen.Show(Panel(), setup.Tables, view, issue, Desk, Visit, Source, closedEvents);
         }
     }
@@ -136,13 +161,13 @@ namespace Ledger.Player
             root.Add(page);
             var header = Panel(page);
             header.style.backgroundColor = Ink;
-            var band = Heading(header, "Decisions and events", "ui-ic-cards");
+            var band = Heading(header, "Decisions", "ui-ic-cards");
             var backButton = Button(band, "Back", back);
             backButton.style.width = 84;
             backButton.style.marginTop = 0;
             var scene = CampaignScreen.Art(header, "bn-parliament", 640, 124);
             scene.scaleMode = ScaleMode.ScaleAndCrop;
-            scene.style.height = 124;
+            scene.style.height = (int?)view["events"]?["pending"] > 0 ? 76 : 124;
             scene.style.width = Length.Percent(100);
             scene.style.opacity = .78f;
             scene.style.marginBottom = 8;
@@ -164,7 +189,7 @@ namespace Ledger.Player
                 CampaignScreen.Art(quiet, "ui-ic-check", 22, 22).style.marginRight = 7;
                 Text(quiet, "No decisions need your attention.", 17);
             }
-            else Text(header, "Orders are applied when the week settles. Event deadlines continue while the game is running.");
+            else Text(header, "Orders take effect at weekly settlement. Deadlines run while time advances.",14);
             if ((bool)events["pause"]) Text(header, "Technology learned · " + events["tech"], 18, true);
 
             void Send(VisualElement panel, string caption, string kind, object args)

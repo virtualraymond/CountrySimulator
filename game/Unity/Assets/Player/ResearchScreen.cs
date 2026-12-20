@@ -787,10 +787,12 @@ namespace Ledger.Player
                 if(route=="research-hover")card.Focus();
                 else {
                     Submit(card);
-                    if(route=="research-licence")detail.schedule.Execute(()=>{
+                    if(route=="research-licence"){
                         var heading=infoPanel.Q<Label>("licence-heading");
-                        if(heading!=null)detail.scrollOffset=new Vector2(0,heading.layout.y);
-                    });
+                        heading?.RegisterCallback<GeometryChangedEvent>(_=>{
+                            detail.schedule.Execute(()=>detail.scrollOffset=new Vector2(0,heading.layout.y));
+                        });
+                    }
                 }
             }
         }

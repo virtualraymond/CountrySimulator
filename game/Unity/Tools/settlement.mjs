@@ -206,7 +206,7 @@ function describe(panel) {
       }
       const mine = a.nation != null ? a.nation === nation || a.nation === n :
         s != null && s >= 0 ? w.states.nation[s] === n : null;
-      if (mine !== false) v.alerts.push({...a});
+      v.alerts.push({...a,mine});
     }
     presentAlerts(sim,n,v);
     recordNotes(sim,v.alerts);

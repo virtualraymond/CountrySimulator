@@ -18,7 +18,7 @@ namespace Ledger.Simulation
             public IEnumerable<JObject> Rows => rows;
             public JObject this[int i] => rows[i];
             public JObject this[string id] => rows[index[id]];
-            public int IndexOf(string id) => index.TryGetValue(id, out var i) ? i : -1;
+            public int IndexOf(string id) => id != null && index.TryGetValue(id, out var i) ? i : -1;
 
             internal Table(string name, JObject source)
             {

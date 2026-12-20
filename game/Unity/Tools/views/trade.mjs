@@ -5,6 +5,9 @@ import { OVERRIDE_WEEKS, lawCap, levelAt, levelLock, LEVEL_FRACTION } from '../c
 import { answerDetail } from '../worker/detail.js';
 import { methodOpen, stepOpen } from '../core/research/gates.js';
 import { check } from '../core/fiscal/statebuild.js';
+import { projectCost, projectRate, buildWeeks, crewPerUnit } from '../core/finance/investment.js';
+import { RAIL_TYPE, linesOn, bestLegAt } from '../core/trade/rail.js';
+import { buildMult } from '../core/politics/principles.js';
 import { listServices } from '../core/state.js';
 import { isShortage } from '../core/market/shortage.js';
 import { embargoBarred } from '../core/politics/principles.js';
@@ -62,11 +65,23 @@ export function trade(sim, n) {
   const ask=[...ranked(importList),...ranked(exportList)];
   const detail=(what,args={})=>answerDetail({sim,me:n},{what,args});
   const ctx={tables:t,world:{...w,fiscal:{...w.fiscal}}};
-  const build=(state,type,leg)=>{
-    const args={state,type,size:1,...(leg==null?{}:{leg})};
-    return {kind:'state_build',args,reason:w.fiscal?check(ctx,n,args):'no_fiscal'};
+  const builds=new Map();
+  // Only the named state is needed here. Use the same one-level quotation as buildPlan.
+  const build=(state,type)=>{
+    const key=state+'|'+type;
+    if(builds.has(key))return builds.get(key);
+    const args={state,type,size:1}, s=t.states.index.get(state);
+    const row=t.buildings.rows[t.buildings.index.get(type)];
+    const crew=row?crewPerUnit(row):0;
+    const rail=type===RAIL_TYPE && linesOn(w,t);
+    const link=rail?bestLegAt(w,t,s):null;
+    const duration=crew>0?buildWeeks(crew*buildMult(w,type,s),projectRate(w,t,s)):null;
+    const cost=duration&&(!rail||link)?projectCost(ctx,type,s,link?.size??1):null;
+    const quote={kind:'state_build',args,duration,cost,reason:w.fiscal?check(ctx,n,args):'no_fiscal'};
+    builds.set(key,quote);
+    return quote;
   };
-  const savings=detail('savings').map(x=>({...x,order:build(x.from,'railway',x.leg)}));
+  const savings=detail('savings');
   const wanted=ask.map(r=>goods[r.g].good);
   const quotes=new Map(wanted.length ? detail('tradeDesk',{goods:wanted}).map(r=>[r.good,r]):[]);
   const place=id=>t.states.rows[t.states.index.get(id)]?.name??regions.find(x=>x.id===id)?.name??id;
