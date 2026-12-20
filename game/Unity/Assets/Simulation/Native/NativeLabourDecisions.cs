@@ -56,7 +56,7 @@ namespace Ledger.Simulation
                 {
                     var x=lines[j];int g=s*np+(int)x["p"];
                     if(!lookup.ContainsKey(g)) {lookup[g]=groups.Count;groups.Add(g);}
-                    writer.Write((double)x["lad"]);writer.Write((double)x["perCap"]);writer.Write((double)b["emp"][j]);writer.Write(lookup[g]);
+                    writer.Write((double)x["lad"]);writer.Write((double)x["perCap"]);writer.Write(At(w,b["emp"],j));writer.Write(lookup[g]);
                 }
             }
             long offset=buffer.Position;
@@ -85,7 +85,7 @@ namespace Ledger.Simulation
                 var x=Price(w,b,lines,wage,false,!under && !(bool)row["pm"],out double sold);
                 row["rev"]=x["rev"];row["cost"]=x["cost"];row["sold"]=sold;
                 double payroll=0;
-                for(int i=0;i<lines.Count;i++) payroll+=(under?(double)lines[i]["perCap"]:(double)b["emp"][i])*wage*(double)lines[i]["lad"];
+                for(int i=0;i<lines.Count;i++) payroll+=(under?(double)lines[i]["perCap"]:At(w,b["emp"],i))*wage*(double)lines[i]["lad"];
                 double basis=(double?)b["revE"]??0;
                 var dm=new JObject {["under"]=under,["m"]=row["m"]};
                 if(under)
