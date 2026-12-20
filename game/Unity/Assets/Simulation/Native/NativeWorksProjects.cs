@@ -21,7 +21,7 @@ namespace Ledger.Simulation
                 var scale=new JArray();
                 for(int s=0;s<heads.Length;s++)
                 {
-                    double pop=(double?)tables["states"][s]["pop"]??0;
+                    double pop=Scalar.OptionalReal(tables["states"][s]["pop"])??0;
                     scale.Add(pop>0 && heads[s]>0 ? pop/heads[s] : 1);
                 }
                 JArray Values(int v) => new JArray(Enumerable.Repeat(v,nations));
@@ -30,7 +30,7 @@ namespace Ledger.Simulation
             double made=100+Read(w,state["progress"]?["svc"]?["adminCap"],n), used=0, people=0;
             foreach(int s in states)
             {
-                double p=heads[s]*1000*((double?)state["bureau"]?["k"]?[s]??1);
+                double p=heads[s]*1000*(Scalar.OptionalReal(state["bureau"]?["k"]?[s])??1);
                 people+=p;
                 used+=10+p*(1.0/25000);
             }
@@ -48,7 +48,7 @@ namespace Ledger.Simulation
             Add(state["security"]?["home_affairs"]);
             double levels=0;
             foreach(var b in firms ?? state["buildings"].OfType<JObject>())
-                if(Read(w,state["states"]["nation"],(int)b["state"])==n) levels+=TreasuryLevels(b);
+                if(Read(w,state["states"]["nation"],Scalar.Integer(b["state"]))==n) levels+=TreasuryLevels(b);
             return (made,used+levels);
         }
     }
@@ -60,7 +60,7 @@ namespace Ledger.Simulation
             var h=w.State["households"];
             var labour=w.State["labour"] as JObject;
             var lp=NativeLabour.Parameters(w);
-            int p=(int)lp["ha"], co=(int)lp["co"], i=s*(int)lp["nP"]+p;
+            int p=Scalar.Integer(lp["ha"]), co=Scalar.Integer(lp["co"]), i=s*Scalar.Integer(lp["nP"])+p;
             if (p<0 || h?["employed"]==null || labour==null) return double.PositiveInfinity;
             double plot=At(w,h["onPlot"],i);
             double free=Math.Max(0,NativeLabour.Workers(w,s,p)-At(w,h["employed"],i)-plot)+plot;
@@ -77,14 +77,14 @@ namespace Ledger.Simulation
             var buildings=new JArray();
             if(k>=0) foreach(var b in firms ?? Items(x["buildings"]))
             {
-                if((string)b["type"]!="construction" || Flag(b["closed"]) || Owner(w,(int)b["state"])!=n) continue;
+                if(Scalar.Text(b["type"])!="construction" || Flag(b["closed"]) || Owner(w,Scalar.Integer(b["state"]))!=n) continue;
                 buildings.Add(new JObject { ["method"]=b["method"],
-                    ["open"]=Flag(b["mothballed"])?0:Math.Max(0,(double)b["capacity"]-Math.Max(0,(double?)b["moth"]??0)),
-                    ["run"]=(double?)b["run"]??1, ["input"]=(double?)b["inFactor"]??1 });
+                    ["open"]=Flag(b["mothballed"])?0:Math.Max(0,Scalar.Real(b["capacity"])-Math.Max(0,Scalar.OptionalReal(b["moth"])??0)),
+                    ["run"]=Scalar.OptionalReal(b["run"])??1, ["input"]=Scalar.OptionalReal(b["inFactor"])??1 });
             }
             var packet=new JObject { ["n"]=n,["buildings"]=buildings,
                 ["queue"]=new JArray(Items(x["fiscal"]?["queue"]).Select(q=>q["nation"])),
-                ["sites"]=new JArray(Items(x["sites"]).Where(Government).Select(site=>Owner(w,(int)site["state"]))) };
+                ["sites"]=new JArray(Items(x["sites"]).Where(Government).Select(site=>Owner(w,Scalar.Integer(site["state"])))) };
             if(!roomOnly && states.Length>0 && k>=0 && x["services"] is JObject svc)
             {
                 int first=states[0], G=t["goods"].Count;
@@ -107,7 +107,7 @@ namespace Ledger.Simulation
             var diplo=w.State["diplo"] as JObject;
             int leader=(int)At(w,diplo?["union"],n,-1);
             if(leader<0) return 1;
-            var bloc=Items(diplo["blocs"]).FirstOrDefault(b=>(int)b["leader"]==leader);
+            var bloc=Items(diplo["blocs"]).FirstOrDefault(b=>Scalar.Integer(b["leader"])==leader);
             if (bloc?["principles"] is not JObject principles) return 1;
             string key=type=="port"?"port":type is "railway" or "wagonyard"?"infra":null;
             if(key==null) return 1;
@@ -115,9 +115,9 @@ namespace Ledger.Simulation
             var groups=w.Data["politicsConstants"]["PRINCIPLES"]["GROUPS"];
             foreach(var p in principles.Properties())
             {
-                int level=(int)p.Value;
+                int level=Scalar.Integer(p.Value);
                 if(level>0 && groups[p.Name]?["levels"] is JArray list)
-                    sum+=(double?)list[Math.Min(level,list.Count)-1][key]??0;
+                    sum+=Scalar.OptionalReal(list[Math.Min(level,list.Count)-1][key])??0;
             }
             return 1+sum;
         }
@@ -131,12 +131,12 @@ namespace Ledger.Simulation
             var firms=new JArray();
             foreach(var b in NativeAi.Hosts(w,scratch).Firms[n])
             {
-                int s=(int)b["state"];
-                if(Flag(b["closed"]) || !((double?)b["capacity"]>0) || Owner(w,s)!=n) continue;
+                int s=Scalar.Integer(b["state"]);
+                if(Flag(b["closed"]) || !(Scalar.OptionalReal(b["capacity"])>0) || Owner(w,s)!=n) continue;
                 if(!recipes.ForBuilding(b).Outputs.Any(o=>o.IsService && services.Contains(o.Index))) continue;
                 firms.Add(new JObject { ["s"]=s, ["type"]=b["type"], ["method"]=b["method"],
-                    ["capacity"]=b["capacity"],["moth"]=(double?)b["moth"]??0,
-                    ["bloc"]=Bloc(w,n,(string)b["type"]),["scale"]=input.EconomyOfScale(b) });
+                    ["capacity"]=b["capacity"],["moth"]=Scalar.OptionalReal(b["moth"])??0,
+                    ["bloc"]=Bloc(w,n,Scalar.Text(b["type"])),["scale"]=input.EconomyOfScale(b) });
             }
             var ports=NativeRoutes.Ports(w);
             var rows=new JArray();
@@ -160,29 +160,29 @@ namespace Ledger.Simulation
         static void Project(NativeWorld w,JArray reasons,JObject scratch,int n,string mode)
         {
             var x=w.State;
-            if(x["fiscal"] is not JObject f || (int)x["week"]<1 || Band(w,n) is -1 or -2) return;
+            if(x["fiscal"] is not JObject f || Scalar.Integer(x["week"])<1 || Band(w,n) is -1 or -2) return;
             var t=NativeData.Tables(w.Data);
-            var own=Items(f["queue"]).Where(q=>(int)q["nation"]==n).ToList();
+            var own=Items(f["queue"]).Where(q=>Scalar.Integer(q["nation"])==n).ToList();
             if(own.Count>=(mode=="construction"?8:4)) return;
             var live=Items(x["sites"]).Where(Active).ToList();
-            bool Busy(int s,string type) => own.Concat(live).Any(q=>(int)q["state"]==s && (string)q["type"]==type);
+            bool Busy(int s,string type) => own.Concat(live).Any(q=>Scalar.Integer(q["state"])==s && Scalar.Text(q["type"])==type);
             var hosts=NativeAi.Hosts(w,scratch);
             var states=hosts.States[n].ToArray();
             var recipes=w.State.Annotation<NativeInvestment.BuildingIndex>()?.Recipes ?? new Recipes(t);
             var need=Need(w,n,states,recipes,mode!="construction",hosts.Firms[n]);
-            if(!(bool)need["room"]) return;
+            if(!Scalar.Flag(need["room"])) return;
             var rows=new JArray();
             var packet=new JObject { ["mode"]=mode, ["rows"]=rows };
             JArray because=null;
             if(mode=="construction")
             {
                 if(need["need"] is not JObject target) return;
-                int cap=t["states"].IndexOf((string)t["nations"][n]["capital"]??"");
+                int cap=t["states"].IndexOf(Scalar.Text(t["nations"][n]["capital"])??"");
                 if(!states.Contains(cap)) cap=states.FirstOrDefault();
-                var has=new HashSet<int>(hosts.Firms[n].Where(b=>!Flag(b["closed"]) && (double?)b["capacity"]>0)
-                    .Concat(Items(f["queue"])).Concat(live).Where(b=>(string)b["type"]=="construction").Select(b=>(int)b["state"]));
+                var has=new HashSet<int>(hosts.Firms[n].Where(b=>!Flag(b["closed"]) && Scalar.OptionalReal(b["capacity"])>0)
+                    .Concat(Items(f["queue"])).Concat(live).Where(b=>Scalar.Text(b["type"])=="construction").Select(b=>Scalar.Integer(b["state"])));
                 foreach(int s in states) rows.Add(new JObject { ["s"]=s, ["capital"]=s==cap,
-                    ["hands"]=Hands(w,s),["has"]=has.Contains(s),["people"]=At(w,x["households"]?["pop"],s)*(double)need["person"] });
+                    ["hands"]=Hands(w,s),["has"]=has.Contains(s),["people"]=At(w,x["households"]?["pop"],s)*Scalar.Real(need["person"]) });
                 packet["type"]="construction"; packet["want"]=target["want"]; packet["made"]=target["made"];
                 packet["staff"]=need["staff"];
                 packet["sector"]=new JObject { ["EXCESSIVE"]=1.05,["CRITICAL"]=.75,["PLACE_BASE"]=1000,
@@ -208,7 +208,7 @@ namespace Ledger.Simulation
                 if(x["legs"]?["held"] is not JObject) return;
                 foreach(JObject item in Freight(w,scratch,n,states,recipes))
                 {
-                    int s=(int)item["s"]; string type=(string)item["type"];
+                    int s=Scalar.Integer(item["s"]); string type=Scalar.Text(item["type"]);
                     if(Busy(s,type)) continue;
                     if(type!="railway") item["room"]=NativeConstruction.LimitRoom(w,s,type)-NativeInvestment.QueuedLevels(w,s,type);
                     rows.Add(item);
@@ -218,7 +218,7 @@ namespace Ledger.Simulation
             if(rows.Count==0) return;
             foreach(JObject order in PublicWorks.Run(packet)["orders"])
             {
-                var args=new JObject { ["state"]=t["states"][(int)order["s"]]["id"] };
+                var args=new JObject { ["state"]=t["states"][Scalar.Integer(order["s"])]["id"] };
                 foreach(var p in order.Properties()) if(p.Name!="s" && p.Name!="ratio") args[p.Name]=p.Value;
                 if(NativeConstruction.Check(w,n,args)!=null || !NativeAi.Issue(w,n,"state_build",args)) continue;
                 BuildReason(w,reasons,n,args,because??new JArray(Factor("freight_capacity_ratio",order["ratio"]),
@@ -228,7 +228,7 @@ namespace Ledger.Simulation
         }
 
         static void BuildReason(NativeWorld w,JArray reasons,int n,JObject args,JArray because) =>
-            NativeAi.Reason(w,reasons,n,"works","build",new JObject { ["target"]=Target((string)args["type"],args["state"]),
+            NativeAi.Reason(w,reasons,n,"works","build",new JObject { ["target"]=Target(Scalar.Text(args["type"]),args["state"]),
                 ["amount"]=args["size"], ["because"]=because });
 
         public static void Auto(NativeWorld w,JArray reasons,JObject scratch,int n,JObject d)

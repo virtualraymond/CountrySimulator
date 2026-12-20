@@ -8,28 +8,28 @@ namespace Ledger.Simulation
 {
     public static partial class NativeBlocs
     {
-        static JObject RoundParts(JObject parts) => new JObject(parts.Properties().Select(p=>new JProperty(p.Name,Hundredth((double)p.Value))));
+        static JObject RoundParts(JObject parts) => new JObject(parts.Properties().Select(p=>new JProperty(p.Name,Hundredth(Scalar.Real(p.Value)))));
         static JObject League(NativeWorld w,JObject b)
         {
-            int leader=(int)b["leader"];
+            int leader=Scalar.Integer(b["leader"]);
             var members=b["members"].Values<int>().ToArray();
             var parts=new JObject();
             double target=Cohesion(w,b,-1,parts);
             var tiers=w.Data["politicsConstants"]["BLOC"]["COHESION_LEVELS"];
-            var tier=tiers.Last(x=>(double)x[0]<=(double)b["cohesion"]);
+            var tier=tiers.Last(x=>Scalar.Real(x[0])<=Scalar.Real(b["cohesion"]));
             double Output(JToken bloc)=>bloc["members"].Values<int>().Sum(n=>GdpGold(w,n));
             double output=Output(b);
             int rank=1+w.State["diplo"]["blocs"].Count(other=>other!=b&&other["members"].Count()>=2&&Output(other)>output);
             var ranks=members.Where(n=>n!=leader).Select(n=>RankOf(w,n)).ToArray();
             int great=ranks.Count(x=>x==7),major=ranks.Count(x=>x==6),minor=ranks.Count(x=>x==4);
             int raw=Math.Max(1,6-rank)+10*great+5*major+2*minor;
-            double mult=1+(double)tier[2];
+            double mult=1+Scalar.Real(tier[2]);
             var joined=new JObject();
             foreach(var p in ((JObject)b["joined"]).Properties().OrderBy(p=>int.Parse(p.Name))) joined[Id(w,int.Parse(p.Name))]=p.Value;
             return new JObject{["leader"]=Id(w,leader),["members"]=new JArray(members.Select(n=>Id(w,n))),["active"]=members.Length>=2,
-                ["cohesion"]=Hundredth((double)b["cohesion"]),["target"]=Hundredth(target),["targetParts"]=parts,
+                ["cohesion"]=Hundredth(Scalar.Real(b["cohesion"])),["target"]=Hundredth(target),["targetParts"]=parts,
                 ["level"]=tier[0],["levelLeverage"]=tier[1],["levelMandate"]=tier[2],["mandates"]=b["mandates"],
-                ["progress"]=Hundredth((double)b["mandateProgress"]),["need"]=2000,["maxMandates"]=3,
+                ["progress"]=Hundredth(Scalar.Real(b["mandateProgress"])),["need"]=2000,["maxMandates"]=3,
                 ["rate"]=new JObject{["weekly"]=members.Length>=2?Hundredth(raw*mult):0,["raw"]=raw,["mult"]=Hundredth(mult),
                     ["rank"]=rank,["great"]=great,["major"]=major,["minor"]=minor},
                 ["principles"]=b["principles"]??new JObject(),["free"]=b["free"]??0,["principleWeek"]=b["principleWeek"],
@@ -43,7 +43,7 @@ namespace Ledger.Simulation
             double Prestige(int n)=>3*GdpGold(w,n)/1e6;
             double avg=nations.Length>0?nations.Average(Prestige):0,top=nations.Length>0?nations.Max(Prestige):0;
             string F(double value)=>Hundredth(value).ToString("F2",CultureInfo.InvariantCulture);
-            string Name(int i)=>(string)w.Data["nations"]["rows"][i]["name"]??Id(w,i);
+            string Name(int i)=>Scalar.Text(w.Data["nations"]["rows"][i]["name"])??Id(w,i);
             foreach(int n in nations)
             {
                 int rank=RankOf(w,n);
@@ -67,7 +67,7 @@ namespace Ledger.Simulation
 
         static JObject Offer(NativeWorld w,int l,int n)
         {
-            JToken LawName(int s)=>w.Data["laws"]["rows"].First(r=>(string)r["group"]=="education"&&(int)r["order"]==s+1);
+            JToken LawName(int s)=>w.Data["laws"]["rows"].First(r=>Scalar.Text(r["group"])=="education"&&Scalar.Integer(r["order"])==s+1);
             int step=Law(w,l,9);
             var law=LawName(step);
             var lines=new JArray();
@@ -94,7 +94,7 @@ namespace Ledger.Simulation
                 if(!Organized(w,n)) continue;
                 string id=Id(w,n);
                 var b=Member(w,n);
-                map[id]=b==null?null:Id(w,(int)b["leader"]);
+                map[id]=b==null?null:Id(w,Scalar.Integer(b["leader"]));
                 if(n==me) continue;
                 if(led!=null)
                 {
@@ -103,7 +103,7 @@ namespace Ledger.Simulation
                     leverage[id]=detail;
                     var score=Invite(w,me,n);
                     invite[id]=new JObject{["reason"]=Check(w,"inviteToBloc",me,n,new JObject{["target"]=id},tables),
-                        ["score"]=Hundredth((double)score["score"]),["parts"]=RoundParts((JObject)score["parts"]),["accept"]=10};
+                        ["score"]=Hundredth(Scalar.Real(score["score"])),["parts"]=RoundParts((JObject)score["parts"]),["accept"]=10};
                     if(led["members"].Values<int>().Contains(n)) impose[id]=Offer(w,me,n);
                 }
                 if(Led(w,n)!=null)
@@ -112,12 +112,12 @@ namespace Ledger.Simulation
                     double score=Ask(w,n,me,parts);
                     ask[id]=new JObject{["reason"]=Check(w,"askToJoin",me,n,new JObject{["leader"]=id},tables),
                         ["score"]=Hundredth(score),["parts"]=RoundParts(parts),["advantage"]=Hundredth(Advantage(w,n,me)),
-                        ["leverage"]=Hundredth(values[n*Size(w)+me]),["mine"]=Hundredth((double)Invite(w,n,me)["score"]),["accept"]=10};
+                        ["leverage"]=Hundredth(values[n*Size(w)+me]),["mine"]=Hundredth(Scalar.Real(Invite(w,n,me)["score"])),["accept"]=10};
                 }
             }
             JObject leave=null;
             if(mine!=null) leave=new JObject{["reason"]=Check(w,"leaveBloc",me,-1,new JObject(),tables),
-                ["advantage"]=led!=null?(double?)null:Hundredth(Advantage(w,(int)mine["leader"],me)),["limit"]=30,["weeks"]=26,
+                ["advantage"]=led!=null?(double?)null:Hundredth(Advantage(w,Scalar.Integer(mine["leader"]),me)),["limit"]=30,["weeks"]=26,
                 ["joined"]=mine["joined"][me.ToString()]};
             return new JObject{["principles"]=PrinciplesView(w,me,led,tables),["me"]=new JObject{["bloc"]=mine==null?null:League(w,mine),
                 ["leads"]=led!=null,["form"]=mine!=null?null:Check(w,"formBloc",me,-1,new JObject(),tables),

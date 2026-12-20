@@ -37,8 +37,8 @@ namespace Ledger.Simulation
             if (s["diplo"] is JObject diplo) packet["diplo"] = Diplomacy(ctx, diplo);
             var result = YearDesk.Run(packet);
             foreach (var cmd in result["commands"])
-                ctx.Queue((string)cmd["kind"], (JObject)cmd["args"], (string)cmd["act"], (JObject)cmd["reason"]);
-            return (int)result["units"];
+                ctx.Queue(Scalar.Text(cmd["kind"]), (JObject)cmd["args"], Scalar.Text(cmd["act"]), (JObject)cmd["reason"]);
+            return Scalar.Integer(result["units"]);
         }
 
         static JArray Slice(NativeWorld w, JObject p, int n, string key) =>
@@ -48,7 +48,7 @@ namespace Ledger.Simulation
         {
             int n = ctx.N;
             var w = ctx.W;
-            int week = (int)w.State["week"];
+            int week = Scalar.Integer(w.State["week"]);
             var options = new JArray();
             var laws = w.Data["laws"]["rows"];
             for (int lg = 0; lg < Groups.Length; lg++)
@@ -58,9 +58,9 @@ namespace Ledger.Simulation
                 {
                     if (cur == step) continue;
                     int row = rows[lg][step];
-                    string id = (string)laws[row]["id"];
+                    string id = Scalar.Text(laws[row]["id"]);
                     if (NativePolitics.RetryWeek(w, n, lg, step) > week + 1 ||
-                        p["promises"].Any(x => (int)x["nation"] == n && (int)x["lg"] == lg && (int)x["step"] != step && (int)x["by"] > week) ||
+                        p["promises"].Any(x => Scalar.Integer(x["nation"]) == n && Scalar.Integer(x["lg"]) == lg && Scalar.Integer(x["step"]) != step && Scalar.Integer(x["by"]) > week) ||
                         !string.IsNullOrEmpty(NativePolitics.CampaignOpen(w, n, lg, step)) ||
                         (Read(w, w.State["nations"], "standard", n) == 3 && id.StartsWith("monetary_standard.", StringComparison.Ordinal)
                         && !NativePolitics.ReservesOk(w, n)))
@@ -79,7 +79,7 @@ namespace Ledger.Simulation
                         ["votes"] = o["st"],
                         ["win"] = o["win"],
                         ["support"] = o["S"],
-                        ["weeks"] = double.IsInfinity((double?)o["W"] ?? 0) ? null : o["W"]
+                        ["weeks"] = double.IsInfinity(Scalar.OptionalReal(o["W"]) ?? 0) ? null : o["W"]
                     });
                 }
             }
@@ -87,9 +87,9 @@ namespace Ledger.Simulation
             return new JObject
             {
                 ["options"] = options,
-                ["lean"] = Lean.TryGetValue((string)d["arch"] ?? "", out var lean) ? new JArray(lean) : new JArray(),
+                ["lean"] = Lean.TryGetValue(Scalar.Text(d["arch"]) ?? "", out var lean) ? new JArray(lean) : new JArray(),
                 ["horizon"] = d["H"],
-                ["hf"] = (double?)d["Hf"] ?? 1,
+                ["hf"] = Scalar.OptionalReal(d["Hf"]) ?? 1,
                 ["low"] = Read(w, w.State["ai"], "bandLo", n),
                 ["output"] = Read(w, p, "weekOutput", n),
                 ["mult"] = Read(w, p, "campaignCostMult", n),
@@ -103,17 +103,17 @@ namespace Ledger.Simulation
         static JObject Concede(Desk ctx, JObject p, int[][] rows, JObject c)
         {
             if (c["lg"]?.Type != JTokenType.Integer || (c["conceded"] as JArray)?.Count > 0) return new JObject();
-            int n = ctx.N, lg = (int)c["lg"], target = (int)c["target"];
+            int n = ctx.N, lg = Scalar.Integer(c["lg"]), target = Scalar.Integer(c["target"]);
             var w = ctx.W;
             var o = NativePolitics.Odds(w, n, lg, target, c);
-            int g = (int)YearDesk.Run(new JObject
+            int g = Scalar.Integer(YearDesk.Run(new JObject
             {
                 ["opponent"] = true,
                 ["win"] = o["win"],
                 ["votes"] = o["st"],
                 ["patrons"] = c["patron"] as JArray ?? new JArray(),
                 ["clout"] = Slice(w, p, n, "clout")
-            })["opponent"];
+            })["opponent"]);
             if (g < 0) return new JObject();
             var copy = (JObject)c.DeepClone();
             copy["conceded"] = new JArray(g);
@@ -124,7 +124,7 @@ namespace Ledger.Simulation
                     int step = (int)Read(w, p, "law", n * Groups.Length + l);
                     if (step < 0 || step >= rows[l].Length) continue;
                     var law = w.Data["laws"]["rows"][rows[l][step]];
-                    promises.Add(new JArray(Groups[l], law["id"], (int?)law["stances"]?[Parties[g]] ?? 0));
+                    promises.Add(new JArray(Groups[l], law["id"], Scalar.OptionalInteger(law["stances"]?[Parties[g]]) ?? 0));
                 }
             return new JObject { ["promises"] = promises, ["group"] = Parties[g], ["before"] = o["win"], ["after"] = next["win"] };
         }
@@ -134,8 +134,8 @@ namespace Ledger.Simulation
             int n = ctx.N;
             var w = ctx.W;
             var s = w.State;
-            int count = (int)s["dims"]["nNations"], goods = (int)s["dims"]["nGoods"];
-            int player = (int?)s["ai"]["difficulty"] == 2 ? (int?)(s["setup"] as JObject)?["player"] ?? -1 : -1;
+            int count = Scalar.Integer(s["dims"]["nNations"]), goods = Scalar.Integer(s["dims"]["nGoods"]);
+            int player = Scalar.OptionalInteger(s["ai"]["difficulty"]) == 2 ? Scalar.OptionalInteger((s["setup"] as JObject)?["player"]) ?? -1 : -1;
             var book = (s["trade"] as JObject)?["book"] as JObject;
             var flows = new List<double>();
             var partners = new JArray();
@@ -150,7 +150,7 @@ namespace Ledger.Simulation
                 int i = n * count + m;
                 bool embassy = Read(w, d, "embassy", i) != 0, open = false;
                 string proposal = null;
-                if (m != n && m != (int?)d["hegemon"])
+                if (m != n && m != Scalar.OptionalInteger(d["hegemon"]))
                 {
                     double rel = Read(w, d, "rel", i);
                     string kind = rel >= 40 ? "pact" : rel >= 20 ? "treaty" : null;

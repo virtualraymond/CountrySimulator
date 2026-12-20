@@ -26,7 +26,7 @@ namespace Ledger.Simulation
             w = world; state = w.State; r = (JObject)state["research"];
             reasons = log; scratch = work;
             tables = NativeData.Tables(w.Data);
-            date = new GameDate((int)state["week"]);
+            date = new GameDate(Scalar.Integer(state["week"]));
             nn = tables["nations"].Count; nt = tables["techs"].Count; ns = tables["states"].Count;
             known = w.Column<byte>(state["nations"]["tech"]);
             queue = w.Column<short>(r["queue"]);
@@ -39,8 +39,8 @@ namespace Ledger.Simulation
                 {
                     int leader = NativeWorld.IntegerAt(leaders, n);
                     if (leader < 0) continue;
-                    principles[n] = (JObject)blocs.FirstOrDefault(b => (int)b["leader"] == leader)?["principles"];
-                    advanced[n] = (int?)principles[n]?["advanced_research"] ?? 0;
+                    principles[n] = (JObject)blocs.FirstOrDefault(b => Scalar.Integer(b["leader"]) == leader)?["principles"];
+                    advanced[n] = Scalar.OptionalInteger(principles[n]?["advanced_research"]) ?? 0;
                 }
             }
         }
@@ -50,7 +50,7 @@ namespace Ledger.Simulation
         {
             if (!(state[section] is JObject obj)) return other;
             if (obj[key] is JObject marker) return NativeWorld.NumberAt(w.Column(marker), i);
-            return obj[key] is JArray list && i<list.Count ? (double?)list[i] ?? other : other;
+            return obj[key] is JArray list && i<list.Count ? Scalar.OptionalReal(list[i]) ?? other : other;
         }
         static byte[] Encode(Array values)
         {
@@ -60,7 +60,7 @@ namespace Ledger.Simulation
         }
         void Apply(JObject result, string key)
         {
-            if ((string)result[key] == null) return;
+            if (Scalar.Text(result[key]) == null) return;
             var bytes = (byte[])result[key];
             if (bytes.Length != Buffer.ByteLength(D(key))) throw new InvalidDataException(key);
             Buffer.BlockCopy(bytes, 0, D(key), 0, bytes.Length);
@@ -69,16 +69,16 @@ namespace Ledger.Simulation
         {
             if (id == null || !tables.Has("methods")) return -1;
             var alias = tables.Find("methodsteps", id);
-            return tables["methods"].IndexOf((string)alias?["group"] == "alias" ? (string)alias["parts"][0] : id.Split('+')[0]);
+            return tables["methods"].IndexOf(Scalar.Text(alias?["group"]) == "alias" ? Scalar.Text(alias["parts"][0]) : id.Split('+')[0]);
         }
         IEnumerable<double> Fill(JToken token)
         {
             if (token is JObject) return w.Column(token).Cast<object>().Select(Convert.ToDouble);
-            return (token as JArray ?? new JArray()).Where(x => x.Type == JTokenType.Float || x.Type == JTokenType.Integer).Select(x => (double)x);
+            return (token as JArray ?? new JArray()).Where(x => x.Type == JTokenType.Float || x.Type == JTokenType.Integer).Select(x => Scalar.Real(x));
         }
         public static void Weekly(NativeWorld w, JArray reasons, JObject scratch)
         {
-            if (w.State["research"] is JObject && !new GameDate((int)w.State["week"]).MonthEnd)
+            if (w.State["research"] is JObject && !new GameDate(Scalar.Integer(w.State["week"])).MonthEnd)
                 new NativeResearch(w, reasons, scratch).Sources(false);
         }
         public static void Run(NativeWorld w, JArray reasons, JObject scratch)
@@ -102,16 +102,16 @@ namespace Ledger.Simulation
             }
             foreach (var bd in state["buildings"])
             {
-                string type = (string)bd["type"];
+                string type = Scalar.Text(bd["type"]);
                 if ((type != "university" && type != "research_laboratory") || tables.Find("buildings",type) == null) continue;
-                write.Write(owners[(int)bd["state"]]); write.Write(type == "university" ? Method((string)bd["method"]) : -2);
-                write.Write((double)bd["capacity"]); write.Write((double?)bd["staffFill"] ?? 1);
+                write.Write(owners[Scalar.Integer(bd["state"])]); write.Write(type == "university" ? Method(Scalar.Text(bd["method"])) : -2);
+                write.Write(Scalar.Real(bd["capacity"])); write.Write(Scalar.OptionalReal(bd["staffFill"]) ?? 1);
                 var fills = Fill(bd["inFill"]).Concat(Fill(bd["runFill"])).ToArray();
                 write.Write(fills.Length);
                 foreach (double value in fills) write.Write(value);
             }
             var packet = new JObject { ["data"]=stream.ToArray(), ["tech"]=Encode(known),
-                ["week"]=Week, ["statWeek"]=(int?)r["statWeek"] ?? -1, ["weekOfMonth"]=date.WeekOfMonth, ["sourcesOnly"]=monthly };
+                ["week"]=Week, ["statWeek"]=Scalar.OptionalInteger(r["statWeek"]) ?? -1, ["weekOfMonth"]=date.WeekOfMonth, ["sourcesOnly"]=monthly };
             using var read = new BinaryReader(new MemoryStream((byte[])Innovation.Run(packet,tables)["data"]));
             if (!monthly) ResetPoints();
             for (int n = 0; n < nn; n++)
@@ -134,7 +134,7 @@ namespace Ledger.Simulation
             var packet = new JObject { ["states"]=ns, ["nations"]=nn, ["owners"]=new JArray(owners),
                 ["exp"]=Encode(D("exp")), ["tech"]=Encode(known), ["principles"]=new JArray(principles) };
             if (state["fin"] is JObject && state["banks"]?["loans"] is JObject loans) packet["loans"]=Encode(w.Column(loans));
-            if (state["pop"] is JObject pop && (bool?)pop["on"] == true)
+            if (state["pop"] is JObject pop && Scalar.OptionalFlag(pop["on"]) == true)
             {
                 var h = state["households"];
                 var heads = w.Column(h["heads"]);
@@ -147,11 +147,11 @@ namespace Ledger.Simulation
             using var write = new BinaryWriter(stream);
             foreach (var bd in state["buildings"])
             {
-                int type = tables["buildings"].IndexOf((string)bd["type"]);
+                int type = tables["buildings"].IndexOf(Scalar.Text(bd["type"]));
                 if (type < 0) continue;
-                string method = (string)bd["method"];
-                write.Write((int)bd["state"]); write.Write(type); write.Write(Method(method));
-                write.Write((double)bd["capacity"]); write.Write(method?.Contains("steam") == true);
+                string method = Scalar.Text(bd["method"]);
+                write.Write(Scalar.Integer(bd["state"])); write.Write(type); write.Write(Method(method));
+                write.Write(Scalar.Real(bd["capacity"])); write.Write(method?.Contains("steam") == true);
             }
             packet["buildings"]=stream.ToArray();
             var result = Experience.Run(packet,tables);
@@ -163,7 +163,7 @@ namespace Ledger.Simulation
             if (state["trade"] is JObject tr && tr["book"] is JObject book)
             {
                 var year = w.Column<double>(book["year"]);
-                int ng = (int)state["dims"]["nGoods"];
+                int ng = Scalar.Integer(state["dims"]["nGoods"]);
                 for (int n=0; n<nn; n++) for (int m=0; m<n; m++) for (int g=0; g<ng; g++)
                     trade[n*(n-1)/2+m] += year[(n*nn+m)*ng+g] + year[(m*nn+n)*ng+g];
             }
@@ -179,8 +179,8 @@ namespace Ledger.Simulation
             Apply(result,"cost"); Apply(result,"spread");
         }
 
-        string Nation(int n) => (string)tables["nations"][n]["id"];
-        string Tech(int t) => (string)tables["techs"][t]["id"];
+        string Nation(int n) => Scalar.Text(tables["nations"][n]["id"]);
+        string Tech(int t) => Scalar.Text(tables["techs"][t]["id"]);
         void Alert(object a)
         {
             var row = new JObject { ["week"]=Week }; row.Merge(JObject.FromObject(a));
@@ -204,13 +204,13 @@ namespace Ledger.Simulation
             if (because != null) row["because"]=because;
             reasons.Add(row);
         }
-        static int Era(JToken row) => (string)row["tier"] switch {
+        static int Era(JToken row) => Scalar.Text(row["tier"]) switch {
             "I" or "II" or "III" => 2, "IV" or "V" => 3, "VI" => 4, _ => 0 };
         double Ahead(int n, int t)
         {
             var techs = tables["techs"];
             int e = Era(techs[t]), sum = 0;
-            int Branch(int i) => (string)techs[i]["branch"] switch { "T"=>1, "S"=>2, _=>0 };
+            int Branch(int i) => Scalar.Text(techs[i]["branch"]) switch { "T"=>1, "S"=>2, _=>0 };
             for (int u=0; u<nt; u++)
             {
                 int era = Era(techs[u]);
@@ -272,15 +272,15 @@ namespace Ledger.Simulation
                     packet[key=="treasury"?"cash":key]=new JArray(Enumerable.Range(0,nn).Select(n=>Value(key=="sells"?"research":"nations",key,n,1)));
                 foreach (var decision in Licences.Orders(packet,tables)["decisions"])
                 {
-                    var order = orders[(int)decision["i"]];
-                    int n=(int)order["nation"], m=(int)order["seller"], t=(int)order["tech"];
-                    string mode = (string)order["mode"];
+                    var order = orders[Scalar.Integer(decision["i"])];
+                    int n=Scalar.Integer(order["nation"]), m=Scalar.Integer(order["seller"]), t=Scalar.Integer(order["tech"]);
+                    string mode = Scalar.Text(order["mode"]);
                     if (decision["error"] != null)
                     {
-                        Alert(new { kind="command-rejected",command="buyLicence",nation=Nation(n),code=(string)decision["error"] });
+                        Alert(new { kind="command-rejected",command="buyLicence",nation=Nation(n),code=Scalar.Text(decision["error"]) });
                         continue;
                     }
-                    double amount=(double)decision["amount"];
+                    double amount=Scalar.Real(decision["amount"]);
                     if (mode=="sum")
                     {
                         NativeTrade.PayAcross(w,reasons,scratch,4,n,4,m,amount);
@@ -294,34 +294,34 @@ namespace Ledger.Simulation
                     }
                     D("sunk")[n]+=D("prog")[n*nt+t]; D("prog")[n*nt+t]=0;
                     Learn(n,t,"licence");
-                    licences.Add(JObject.FromObject(new {tech=t,buyer=n,seller=m,mode,week=Week,until=(int)decision["until"]}));
+                    licences.Add(JObject.FromObject(new {tech=t,buyer=n,seller=m,mode,week=Week,until=Scalar.Integer(decision["until"])}));
                     Reason(n,t,"licence",amount,new JArray(JObject.FromObject(new {factor="seller",value=m}),JObject.FromObject(new {factor="mode",value=mode})));
                 }
             }
             Array.Clear(D("royaltyMonth"),0,nn);
-            if (!tables.Has("methods") || !licences.Any(l=>(string)l["mode"]=="royalty" && (int)l["until"]>Week)) return;
+            if (!tables.Has("methods") || !licences.Any(l=>Scalar.Text(l["mode"])=="royalty" && Scalar.Integer(l["until"])>Week)) return;
             var buildings = new JArray();
             int b = -1;
             foreach (var bd in state["buildings"])
             {
                 b++;
-                int index = Method((string)bd["method"]);
+                int index = Method(Scalar.Text(bd["method"]));
                 if (index < 0 || !(tables["methods"][index]["needs"] is JArray needs)) continue;
-                var ids = new JArray(needs.Select(id=>tables["techs"].IndexOf((string)id)).Where(t=>t>=0));
-                if (ids.Count > 0) buildings.Add(new JArray(b,owners[(int)bd["state"]],bd["acct"]["revenue"],bd["cash"],ids));
+                var ids = new JArray(needs.Select(id=>tables["techs"].IndexOf(Scalar.Text(id))).Where(t=>t>=0));
+                if (ids.Count > 0) buildings.Add(new JArray(b,owners[Scalar.Integer(bd["state"])],bd["acct"]["revenue"],bd["cash"],ids));
             }
             var royalties = Licences.Royalties(new JObject { ["weeks"]=date.Month%3==2 ? 5 : 4,
                 ["week"]=Week, ["licences"]=licences, ["buildings"]=buildings });
             foreach (var p in royalties["payments"])
             {
-                NativeTrade.PayAcross(w,reasons,scratch,1,(int)p[0],4,(int)p[2],(double)p[3]);
-                D("royaltyMonth")[(int)p[1]]+=(double)p[3];
+                NativeTrade.PayAcross(w,reasons,scratch,1,Scalar.Integer(p[0]),4,Scalar.Integer(p[2]),Scalar.Real(p[3]));
+                D("royaltyMonth")[Scalar.Integer(p[1])]+=Scalar.Real(p[3]);
             }
         }
         void Month()
         {
             var old = (byte[])known.Clone();
-            int credit = (int)ResearchPoints.Begin(new JObject { ["week"]=Week, ["statWeek"]=r["statWeek"], ["weekOfMonth"]=date.WeekOfMonth })["credit"];
+            int credit = Scalar.Integer(ResearchPoints.Begin(new JObject { ["week"]=Week, ["statWeek"]=r["statWeek"], ["weekOfMonth"]=date.WeekOfMonth })["credit"]);
             ResetPoints();
             SettleLicences();
             ExperienceAndSources();

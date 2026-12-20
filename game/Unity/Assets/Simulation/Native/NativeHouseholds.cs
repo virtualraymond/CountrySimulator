@@ -116,7 +116,7 @@ namespace Ledger.Simulation
             var tables=columns.Tables;
             columns.Budget[id] -= cost;
             columns.Spent[id] += cost;
-            if ((bool?)hh["services"] == true)
+            if (Scalar.OptionalFlag(hh["services"]) == true)
             {
                 columns.BuyK[id * needs.NK + good] += cost;
                 return;
@@ -135,8 +135,8 @@ namespace Ledger.Simulation
                 if (!(qty > 0)) continue;
                 if (need == needs.Staple || need == needs.LuxuryFood)
                 {
-                    double ratio = needs.Packages == null ? 1 : (double)tables["goods"][good]["basePrice"] /
-                        (double)tables["goods"][needs.List[needs.Staple].Items[0].Index]["basePrice"];
+                    double ratio = needs.Packages == null ? 1 : Scalar.Real(tables["goods"][good]["basePrice"]) /
+                        Scalar.Real(tables["goods"][needs.List[needs.Staple].Items[0].Index]["basePrice"]);
                     columns.StapleGot[id] += qty * ratio;
                 }
                 columns.NeedSpend[s * needs.NN + need] += cost * (qty / got);

@@ -18,7 +18,7 @@ namespace Ledger.Simulation
             var f=s["fiscal"];
             var ai=s["ai"];
             var p=OrderPacket(cmd);
-            int n=OrderNation(tables,cmd), count=(int)s["dims"]["nNations"], states=(int)s["dims"]["nStates"];
+            int n=OrderNation(tables,cmd), count=Scalar.Integer(s["dims"]["nNations"]), states=Scalar.Integer(s["dims"]["nStates"]);
             foreach (var key in new[]{"on","paused"}) p[key]=Truthy(p["args"][key]);
             foreach (var key in new[]{"level","pace","keep"}) if (p["args"][key]!=null) p[key]=p["args"][key];
             foreach (var key in new[]{"fiscal","invest","ai"}) p[key]=Truthy(s[key]);
@@ -58,7 +58,7 @@ namespace Ledger.Simulation
         {
             var s=w.State;
             var f=s["fiscal"];
-            int count=(int)s["dims"]["nNations"];
+            int count=Scalar.Integer(s["dims"]["nNations"]);
             EnsureOrderColumn(w,f,"stamp",count*2,()=>Enumerable.Range(0,count*2).Select(i=>i%2==0?.01:0).ToArray());
             EnsureOrderColumn(w,f,"stampQ",count*2,()=>Enumerable.Repeat(-1,count*2).ToArray());
             EnsureOrderColumn(w,f,"levyTotal",count*3,()=>new double[count*3]);
@@ -69,9 +69,9 @@ namespace Ledger.Simulation
             if (Truthy(f["invited"]))
             {
                 ((JObject)f).Remove("invited");
-                f["nudges"]=new JArray(f["nudges"].Where(x=>(string)x["kind"]!="invite"));
+                f["nudges"]=new JArray(f["nudges"].Where(x=>Scalar.Text(x["kind"])!="invite"));
                 if (s["politics"]?["mods"] is JArray mods)
-                    s["politics"]["mods"]=new JArray(mods.Where(x=>(string)x["code"]!="invite"));
+                    s["politics"]["mods"]=new JArray(mods.Where(x=>Scalar.Text(x["code"])!="invite"));
             }
         }
 
@@ -86,12 +86,12 @@ namespace Ledger.Simulation
             p["rate"]=a["rate"];
             bool Open(int i) => tables.Has("techs")
                 ? Known(w,tables,n,new[]{"S-AD1","S-AD1","T-28","T-36","T-42"}[i])==1
-                : f["testTech"]!=null ? (int?)At(w,f["testTech"],5*n+i)==1 : i<3;
+                : f["testTech"]!=null ? Scalar.OptionalInteger(At(w,f["testTech"],5*n+i))==1 : i<3;
             if (Truthy(f) && n>=0)
             {
-                var date=new GameDate((int)s["week"],(int)s["startYear"]);
+                var date=new GameDate(Scalar.Integer(s["week"]),Scalar.Integer(s["startYear"]));
                 p["quarter"]=date.Year*4+date.Month/3;
-                switch ((string)cmd["kind"])
+                switch (Scalar.Text(cmd["kind"]))
                 {
                     case "set_tax":
                     case "set_tax_on":
@@ -139,13 +139,13 @@ namespace Ledger.Simulation
             if (r["alert"]!=null) { OrderAlert(w,r["alert"]); return; }
             if (r["stamp"]!=null)
             {
-                int j=2*n+(int)r["stamp"];
+                int j=2*n+Scalar.Integer(r["stamp"]);
                 Put(w,f["stampQ"],j,r["quarter"]);
                 Put(w,f["stamp"],j,r["rate"]);
             }
-            if (r["line"]!=null && (double)r["line"]%1==0) Put(w,f["level"],18*n+(int)r["line"],r["level"]);
+            if (r["line"]!=null && Scalar.Real(r["line"])%1==0) Put(w,f["level"],18*n+Scalar.Integer(r["line"]),r["level"]);
             if (r["tax"]==null) return;
-            int t=(int)r["tax"], index=n*5+t;
+            int t=Scalar.Integer(r["tax"]), index=n*5+t;
             Put(w,f["lastQ"],index,r["quarter"]);
             if (r["on"]!=null)
             {
@@ -161,10 +161,10 @@ namespace Ledger.Simulation
                     Put(w,f["onWeek"],index,s["week"]);
                 }
             }
-            else if (r["good"]!=null) Put(w,f["duty"],n*(int)s["dims"]["nGoods"]+(int)r["good"],r["rate"]);
+            else if (r["good"]!=null) Put(w,f["duty"],n*Scalar.Integer(s["dims"]["nGoods"])+Scalar.Integer(r["good"]),r["rate"]);
             else if (r["band"]!=null)
             {
-                if ((double)r["band"]%1==0) Put(w,f["band"],n*3+(int)r["band"],r["rate"]);
+                if (Scalar.Real(r["band"])%1==0) Put(w,f["band"],n*3+Scalar.Integer(r["band"]),r["rate"]);
             }
             else Put(w,f["rate"],index,r["rate"]);
         }

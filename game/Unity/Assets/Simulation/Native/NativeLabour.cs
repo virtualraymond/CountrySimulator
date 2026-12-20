@@ -14,18 +14,18 @@ namespace Ledger.Simulation
         public static JObject Parameters(NativeWorld w) => (JObject)w.Data["labourParams"];
         static double At(NativeWorld w,JToken a,int i,double fallback=0)
         {
-            if (a is JArray list) return i<list.Count ? (double?)list[i]??fallback : fallback;
+            if (a is JArray list) return i<list.Count ? Scalar.OptionalReal(list[i])??fallback : fallback;
             if (!(a is JObject)) return fallback;
             var col=w.Column(a);
             return i<col.Length ? NativeWorld.NumberAt(col, i) : fallback;
         }
         static int Nation(NativeWorld w,int s) => (int)At(w,w.State["states"]["nation"],s);
-        static bool Flag(JToken t) => t!=null && t.Type!=JTokenType.Null && (bool)t;
-        public static bool IsActive(JObject b) => !Flag(b["plot"]) && !Flag(b["mothballed"]) && !Flag(b["closed"]) && (double?)b["capacity"]>0;
-        static bool Public(NativeWorld w,JObject b) => (int?)b["ownerType"]==4 ||
-            (bool?)NativeData.Tables(w.Data).Find("buildings",(string)b["type"])?["public"]==true;
-        public static bool IsCoOwned(NativeWorld w,JObject b) => (int)Parameters(w)["co"]>=0 &&
-            (int?)b["ownerGroup"]==(int)Parameters(w)["co"];
+        static bool Flag(JToken t) => t!=null && t.Type!=JTokenType.Null && Scalar.Flag(t);
+        public static bool IsActive(JObject b) => !Flag(b["plot"]) && !Flag(b["mothballed"]) && !Flag(b["closed"]) && Scalar.OptionalReal(b["capacity"])>0;
+        static bool Public(NativeWorld w,JObject b) => Scalar.OptionalInteger(b["ownerType"])==4 ||
+            Scalar.OptionalFlag(NativeData.Tables(w.Data).Find("buildings",Scalar.Text(b["type"]))?["public"])==true;
+        public static bool IsCoOwned(NativeWorld w,JObject b) => Scalar.Integer(Parameters(w)["co"])>=0 &&
+            Scalar.OptionalInteger(b["ownerGroup"])==Scalar.Integer(Parameters(w)["co"]);
         internal readonly struct JobLine
         {
             internal readonly int Profession;
@@ -46,10 +46,10 @@ namespace Ledger.Simulation
                 for (int i=0;i<Standard.Length;i++)
                 {
                     var job=recipe.Staff[i];
-                    int q=job.Profession<0 ? (int)lp["generic"] : job.Profession;
-                    double scale=(double)lp["LADDER"][q];
+                    int q=job.Profession<0 ? Scalar.Integer(lp["generic"]) : job.Profession;
+                    double scale=Scalar.Real(lp["LADDER"][q]);
                     Standard[i]=new JobLine(q,scale,job.PerCapacity);
-                    Cooperative[i]=q==(int)lp["ha"] ? new JobLine((int)lp["co"],scale,job.PerCapacity) : Standard[i];
+                    Cooperative[i]=q==Scalar.Integer(lp["ha"]) ? new JobLine(Scalar.Integer(lp["co"]),scale,job.PerCapacity) : Standard[i];
                 }
             }
         }
@@ -75,40 +75,40 @@ namespace Ledger.Simulation
         public static double Workers(NativeWorld w,int s,int p)
         {
             var lp=Parameters(w);var h=w.State["households"];var pop=w.State["pop"] as JObject;
-            int g=s*(int)lp["nP"]+p,i=g*3;
+            int g=s*Scalar.Integer(lp["nP"])+p,i=g*3;
             if(Flag(pop?["on"]) && pop["n"] is JObject n && w.Column(n).Length==w.Column(h["heads"]).Length*3)
-                return At(w,n,i+1)*(double)lp["PW"][p];
+                return At(w,n,i+1)*Scalar.Real(lp["PW"][p]);
             double heads=At(w,h["heads"],g);
             var a=h["startAges"];
-            if(At(w,a,i)+At(w,a,i+1)+At(w,a,i+2)>0) return heads*At(w,a,i+1)*(double)lp["PW"][p];
-            return heads*(double)lp["PART"][p]/(double)lp["HPS"];
+            if(At(w,a,i)+At(w,a,i+1)+At(w,a,i+2)>0) return heads*At(w,a,i+1)*Scalar.Real(lp["PW"][p]);
+            return heads*Scalar.Real(lp["PART"][p])/Scalar.Real(lp["HPS"]);
         }
         static int Reform(NativeWorld w,int n)
         {
             var col=w.State["nations"]["landReform"];
             if(w.State["politics"] is JObject && col is JObject && w.Column(col).Length>n) return (int)At(w,col,n);
             var law=w.Data["nations"]["rows"][n]["laws"] as JObject;
-            string id=(string)law?["land_reform"]??(string)law?["land_tenure"];
+            string id=Scalar.Text(law?["land_reform"])??Scalar.Text(law?["land_tenure"]);
             return id?.Split('.').Last() switch { "serfdom"=>0,"tenant_farmers"=>1,"homesteading"=>3,_=>2 };
         }
         public static double QuotaWeek(NativeWorld w,int s) => Reform(w,Nation(w,s))==0 ? .002 : 1;
         static JObject Pin(NativeWorld w,JObject b)
         {
-            int week=(int)w.State["week"];
+            int week=Scalar.Integer(w.State["week"]);
             if(w.State["labour"]["pins"] is JArray pins)
                 foreach(JObject pin in pins)
                 {
-                    int start=(int?)pin["from"]??0;
+                    int start=Scalar.OptionalInteger(pin["from"])??0;
                     if(JToken.DeepEquals(pin["building"],b["id"]) && week>=start &&
-                       (!((int?)pin["weeks"]).HasValue || week<start+(int)pin["weeks"])) return pin;
+                       (!(Scalar.OptionalInteger(pin["weeks"])).HasValue || week<start+Scalar.Integer(pin["weeks"]))) return pin;
                 }
             return null;
         }
         public static double Reserve(NativeWorld w,int index)
         {
             var b=(JObject)w.State["buildings"][index];
-            double amount=4*Math.Max(0,(double?)b["costE"]??0);
-            return (double?)Pin(w,b)?["reserve"]??(amount>0 ? (double)b["cash"]/amount : 0);
+            double amount=4*Math.Max(0,Scalar.OptionalReal(b["costE"])??0);
+            return Scalar.OptionalReal(Pin(w,b)?["reserve"])??(amount>0 ? Scalar.Real(b["cash"])/amount : 0);
         }
         static JArray Zero(int count) => new JArray(new double[count]);
         static void Default(JObject b,string key,JToken value)
@@ -116,25 +116,25 @@ namespace Ledger.Simulation
             if(b[key]==null || b[key].Type==JTokenType.Null) b[key]=value;
         }
         static double OpenCap(JObject b) => Flag(b["mothballed"]) ? 0 :
-            Math.Max(0,(double)b["capacity"]-Math.Max(0,(double?)b["moth"]??0));
+            Math.Max(0,Scalar.Real(b["capacity"])-Math.Max(0,Scalar.OptionalReal(b["moth"])??0));
         public static void EnsureStaff(NativeWorld w,JObject bd,int? opened=null,bool methodChanged=false)
         {
             if(Flag(bd["plot"])) return;
-            var lines=Staff(w,bd);var lp=Parameters(w);int s=(int)bd["state"], np=(int)lp["nP"];
+            var lines=Staff(w,bd);var lp=Parameters(w);int s=Scalar.Integer(bd["state"]), np=Scalar.Integer(lp["nP"]);
             bool SameOccupations(JArray old)
             {
                 if (old.Count!=lines.Length) return false;
-                for (int j=0;j<lines.Length;j++) if ((int)old[j]!=lines[j].Profession) return false;
+                for (int j=0;j<lines.Length;j++) if (Scalar.Integer(old[j])!=lines[j].Profession) return false;
                 return true;
             }
             if(!(bd["emp"] is JArray emp))
             {
-                if(!((double?)bd["wage"]>0))
+                if(!(Scalar.OptionalReal(bd["wage"])>0))
                 {
                     double sum=0,weight=0;
                     foreach(var x in lines)
                     {
-                        int p=x.Profession;if(p==(int)lp["co"])p=(int)lp["ha"];
+                        int p=x.Profession;if(p==Scalar.Integer(lp["co"]))p=Scalar.Integer(lp["ha"]);
                         double pay=At(w,w.State["labour"]["wage"],s*np+p);
                         if(pay>0 && x.Ladder>0)
                         {
@@ -147,7 +147,7 @@ namespace Ledger.Simulation
                 bd["emp"]=Zero(lines.Length);
                 Default(bd,"hireRate",.05);
                 foreach(string key in new[]{"hireWait","cool","hireFail","firedMonth","excessMonth","poachedMonth","quitMonth","poachFrom"}) Default(bd,key,0);
-                if((double?)bd["revE"]==null || (double?)bd["costE"]==null)
+                if(Scalar.OptionalReal(bd["revE"])==null || Scalar.OptionalReal(bd["costE"])==null)
                 {
                     var price=ExpectedWeek(w,bd);
                     bd["revE"]=price["rev"];bd["costE"]=price["cost"];
@@ -161,11 +161,11 @@ namespace Ledger.Simulation
             else if(methodChanged || !SameOccupations(old))
             {
                 var pool=new Dictionary<int,double>();
-                for(int i=0;i<old.Count;i++) if((double)emp[i]>0)
+                for(int i=0;i<old.Count;i++) if(Scalar.Real(emp[i])>0)
                 {
-                    int p=(int)old[i];pool.TryGetValue(p,out double left);pool[p]=left+(double)emp[i];
+                    int p=Scalar.Integer(old[i]);pool.TryGetValue(p,out double left);pool[p]=left+Scalar.Real(emp[i]);
                 }
-                double cap=(double?)bd["moth"]>0 ? OpenCap(bd) : Math.Max(0,(double)bd["capacity"]);
+                double cap=Scalar.OptionalReal(bd["moth"])>0 ? OpenCap(bd) : Math.Max(0,Scalar.Real(bd["capacity"]));
                 var next=Zero(lines.Length);
                 for(int i=0;i<lines.Length;i++)
                 {
@@ -177,19 +177,19 @@ namespace Ledger.Simulation
                 foreach(var pair in pool) if(pair.Value>0)
                 {
                     if((w.State["politics"] as JObject)?["fired"] is JObject fired) w.Column<double>(fired)[s*np+pair.Key]+=pair.Value;
-                    NativeWorld.Put(bd,"firedMonth",((double?)bd["firedMonth"]??0)+pair.Value);
+                    NativeWorld.Put(bd,"firedMonth",(Scalar.OptionalReal(bd["firedMonth"])??0)+pair.Value);
                 }
                 NativeWorld.Put(bd,"capStaff",cap);bd["emp"]=next;
             }
             else
             {
-                Default(bd,"opened",opened??(int)w.State["week"]);
+                Default(bd,"opened",opened??Scalar.Integer(w.State["week"]));
                 return;
             }
             var occupations=new JArray();
             foreach (var line in lines) occupations.Add(line.Profession);
             bd["empP"]=occupations;
-            Default(bd,"opened",opened??(int)w.State["week"]);
+            Default(bd,"opened",opened??Scalar.Integer(w.State["week"]));
         }
         internal sealed class Staffing
         {
@@ -216,11 +216,11 @@ namespace Ledger.Simulation
         static Staffing PrepareNeeds(NativeWorld w,JObject scratch)
         {
             var bld=(JArray)w.State["buildings"];var l=w.State["labour"];
-            int ns=(int)w.State["dims"]["nStates"],nn=(int)w.State["dims"]["nNations"];
+            int ns=Scalar.Integer(w.State["dims"]["nStates"]),nn=Scalar.Integer(w.State["dims"]["nNations"]);
             if(!(l["emancWeek"] is JObject) || w.Column(l["emancWeek"]).Length!=nn) l["emancWeek"]=w.AddColumn(Enumerable.Repeat(-1,nn).ToArray());
             var steps=Enumerable.Range(0,nn).Select(n=>(sbyte)Reform(w,n)).ToArray();
             if(l["lrPrev"] is JObject prev && w.Column(prev).Length==nn)
-                for(int n=0;n<nn;n++) if(At(w,prev,n)==0 && steps[n]!=0) w.Column<int>(l["emancWeek"])[n]=(int)w.State["week"];
+                for(int n=0;n<nn;n++) if(At(w,prev,n)==0 && steps[n]!=0) w.Column<int>(l["emancWeek"])[n]=Scalar.Integer(w.State["week"]);
             l["lrPrev"]=w.AddColumn(steps);
             var e=new JObject {["nB"]=bld.Count,["lay"]=Zero(bld.Count),["J"]=Zero(w.Column(w.State["households"]["cash"]).Length)};
             foreach(string k in new[]{"crewNeed","crewGot","svNeed","svGot"}) e[k]=Zero(ns);
@@ -228,12 +228,12 @@ namespace Ledger.Simulation
             e.AddAnnotation(plan);
             for(int i=0;i<bld.Count;i++)
             {
-                var b=(JObject)bld[i]; NativeWorld.Put(b,"runPlan",(double)b["run"]);
+                var b=(JObject)bld[i]; NativeWorld.Put(b,"runPlan",Scalar.Real(b["run"]));
                 if(Flag(b["plot"])) continue;
                 EnsureStaff(w,b);
-                double cap=Math.Max(0,(double)b["capacity"]),run=(double)b["run"];
+                double cap=Math.Max(0,Scalar.Real(b["capacity"])),run=Scalar.Real(b["run"]);
                 bool active=IsActive(b);
-                if((double?)b["moth"]>0 && active)
+                if(Scalar.OptionalReal(b["moth"])>0 && active)
                 {
                     double total=cap;cap=OpenCap(b);run=cap>0?Math.Min(1,run*total/cap):0;
                 }

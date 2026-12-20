@@ -21,9 +21,9 @@ namespace Ledger.Simulation
             {
                 Recipes=new Recipes(NativeData.Tables(world.Data));
                 var rows=(JArray)world.State["buildings"];
-                Buildings=rows.ToLookup(b=>(int)b["state"]);
+                Buildings=rows.ToLookup(b=>Scalar.Integer(b["state"]));
                 var nation=world.Column<int>(world.State["states"]["nation"]);
-                ByHost=Enumerable.Range(0,rows.Count).ToLookup(i=>nation[(int)rows[i]["state"]]);
+                ByHost=Enumerable.Range(0,rows.Count).ToLookup(i=>nation[Scalar.Integer(rows[i]["state"])]);
             }
         }
 
@@ -41,7 +41,7 @@ namespace Ledger.Simulation
         {
             var rows=(JArray)w.State["buildings"];
             return w.State.Annotation<BuildingIndex>()?.ByHost[host] ??
-                Enumerable.Range(0,rows.Count).Where(i=>Nation(w,(int)rows[i]["state"])==host);
+                Enumerable.Range(0,rows.Count).Where(i=>Nation(w,Scalar.Integer(rows[i]["state"]))==host);
         }
 
         static IEnumerable<JObject> HostBuildings(NativeWorld w,int host)
@@ -57,7 +57,7 @@ namespace Ledger.Simulation
         {
             var d=w.State["diplo"] as JObject;
             int leader=At(w,d?["union"],n,-1);
-            return leader<0 ? null : d["blocs"].OfType<JObject>().FirstOrDefault(z=>(int)z["leader"]==leader);
+            return leader<0 ? null : d["blocs"].OfType<JObject>().FirstOrDefault(z=>Scalar.Integer(z["leader"])==leader);
         }
         public static double CPPrice(NativeWorld w,int s)
         {
@@ -70,13 +70,13 @@ namespace Ledger.Simulation
             if(row["output"]?.Type==JTokenType.String)
             {
                 int iron=t["goods"].IndexOf("iron");
-                if(iron>=0 && (double?)row["buildIron"]>0) yield return (iron,(double)row["buildIron"]);
+                if(iron>=0 && Scalar.OptionalReal(row["buildIron"])>0) yield return (iron,Scalar.Real(row["buildIron"]));
                 yield break;
             }
             foreach(var m in row["build"]?["materials"] as JArray ?? new JArray())
             {
-                int g=t["goods"].IndexOf((string)m["good"]);
-                if(g>=0 && (double?)m["qty"]>0) yield return (g,(double)m["qty"]);
+                int g=t["goods"].IndexOf(Scalar.Text(m["good"]));
+                if(g>=0 && Scalar.OptionalReal(m["qty"])>0) yield return (g,Scalar.Real(m["qty"]));
             }
         }
         static IEnumerable<(int g,double q)> PointQty(NativeWorld w,int s)
@@ -86,11 +86,11 @@ namespace Ledger.Simulation
             double total=0; var qty=new Dictionary<int,double>();
             foreach(JObject b in LocalBuildings(w,s))
             {
-                if((int)b["state"]!=s || (string)b["type"]!="construction" || !((double?)b["built"]>0)) continue;
+                if(Scalar.Integer(b["state"])!=s || Scalar.Text(b["type"])!="construction" || !(Scalar.OptionalReal(b["built"])>0)) continue;
                 var r=recipes.ForBuilding(b);
                 var o=r.Outputs.FirstOrDefault(x=>x.IsService && x.Index==k);
                 if(o==null || o.PerCapacity<=0) continue;
-                double weight=o.PerCapacity*(double)b["built"]; total+=weight;
+                double weight=o.PerCapacity*Scalar.Real(b["built"]); total+=weight;
                 foreach(var i in r.Inputs) if(!i.IsService && i.PerCapacity>0)
                 {
                     qty.TryGetValue(i.Index,out double prior);
@@ -103,11 +103,11 @@ namespace Ledger.Simulation
                 yield break;
             }
             var method=t.Find("methods","construction.timber_and_brick");
-            double units=(double?)method?["outputs"].FirstOrDefault(o=>(string)o["good"]=="construction")?["qty"]??0;
+            double units=Scalar.OptionalReal(method?["outputs"].FirstOrDefault(o=>Scalar.Text(o["good"])=="construction")?["qty"])??0;
             if(units>0) foreach(var x in method["inputs"])
             {
-                int g=t["goods"].IndexOf((string)x["good"]);
-                if(g>=0) yield return (g,(double)x["qty"]/units);
+                int g=t["goods"].IndexOf(Scalar.Text(x["good"]));
+                if(g>=0) yield return (g,Scalar.Real(x["qty"])/units);
             }
         }
         public static double CpCost(NativeWorld w,int s) => CpCost(w,s,null);
@@ -133,7 +133,7 @@ namespace Ledger.Simulation
             }
             return cost;
         }
-        static double Crew(JObject row) => (double?)row["buildLabourWeeks"]??(double?)row["build"]?["crewWeeks"]??0;
+        static double Crew(JObject row) => Scalar.OptionalReal(row["buildLabourWeeks"])??Scalar.OptionalReal(row["build"]?["crewWeeks"])??0;
         public static double ProjectCost(NativeWorld w,string type,int s,double size) =>
             ProjectCost(w,type,s,size,CpCost(w,s));
         static double ProjectCost(NativeWorld w,string type,int s,double size,double cpCost)
@@ -143,8 +143,8 @@ namespace Ledger.Simulation
             var prices=Col(w,w.State["invest"]?["avgPrice"])??Col(w,w.State["markets"]["pe"]);
             foreach(var m in Materials(t,row)) cost+=m.q*prices[s*t["goods"].Count+m.g];
             var principles=Bloc(w,Nation(w,s))?["principles"] as JObject;
-            bool discount=type=="port" ? (int?)principles?["internal_trade"]>=3 :
-                (type=="wagonyard" || type=="railway") && (int?)principles?["construction"]>=1;
+            bool discount=type=="port" ? Scalar.OptionalInteger(principles?["internal_trade"])>=3 :
+                (type=="wagonyard" || type=="railway") && Scalar.OptionalInteger(principles?["construction"])>=1;
             return cost*1.1*size*(discount?.75:1);
         }
         public static int ProjectRate(NativeWorld w,int s)
@@ -166,17 +166,17 @@ namespace Ledger.Simulation
         {
             var recipes=CostRecipes(w); int k=recipes.ServiceIndex("construction");
             int open=0;
-            foreach(var site in w.State["sites"]) if(Live(site) && !(site["retool"] is JObject) && !((int?)site["leg"]>=0)
-                && (string)site["type"]!="railway" && (string)site["type"]!="construction" &&
-                ((int?)site["ownerType"]??3)==3 && Nation(w,(int)site["state"])==n) open++;
+            foreach(var site in w.State["sites"]) if(Live(site) && !(site["retool"] is JObject) && !(Scalar.OptionalInteger(site["leg"])>=0)
+                && Scalar.Text(site["type"])!="railway" && Scalar.Text(site["type"])!="construction" &&
+                (Scalar.OptionalInteger(site["ownerType"])??3)==3 && Nation(w,Scalar.Integer(site["state"]))==n) open++;
             double cp=0,cap=0,staffed=0;
             if(k>=0) foreach(var b in HostBuildings(w,n))
             {
-                if((string)b["type"]!="construction" || Yes(b["closed"]) || Nation(w,(int)b["state"])!=n) continue;
+                if(Scalar.Text(b["type"])!="construction" || Yes(b["closed"]) || Nation(w,Scalar.Integer(b["state"]))!=n) continue;
                 var o=recipes.ForBuilding(b).Outputs.FirstOrDefault(x=>x.IsService && x.Index==k);
                 if(o==null) continue;
-                double full=o.PerCapacity*Open(b), running=full*((double?)b["run"]??1);
-                cap+=full; staffed+=running; cp+=running*((double?)b["inFactor"]??1);
+                double full=o.PerCapacity*Open(b), running=full*(Scalar.OptionalReal(b["run"])??1);
+                cap+=full; staffed+=running; cp+=running*(Scalar.OptionalReal(b["inFactor"])??1);
             }
             return new JObject { ["cp"]=cp, ["cap"]=cap, ["staffed"]=staffed,
                 ["limit"]=k<0 ? double.PositiveInfinity : 1+.05*cp, ["open"]=open };
@@ -188,7 +188,7 @@ namespace Ledger.Simulation
                 "silkp" or "vineyard" or "stock" => "slot:arable", _=>id };
             double levels=0;
             foreach(var q in w.State["fiscal"]?["queue"] as JArray ?? new JArray())
-                if((int)q["state"]==s && !((int?)q["leg"]>=0) && Key(type)==Key((string)q["type"])) levels+=(double)q["size"];
+                if(Scalar.Integer(q["state"])==s && !(Scalar.OptionalInteger(q["leg"])>=0) && Key(type)==Key(Scalar.Text(q["type"]))) levels+=Scalar.Real(q["size"]);
             return levels;
         }
     }

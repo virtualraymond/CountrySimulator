@@ -10,11 +10,11 @@ namespace Ledger.Simulation
         static int Nation(NativeWorld w, int s) => w.Column<int>(w.State["states"]["nation"])[s];
         static int Economy(NativeWorld w, int n) => w.State["nations"]["econ"] is JObject a
             ? NativeWorld.IntegerAt(w.Column(a), n) : 1;
-        static int Nations(NativeWorld w) => (int)w.State["dims"]["nNations"];
+        static int Nations(NativeWorld w) => Scalar.Integer(w.State["dims"]["nNations"]);
         static bool Free(JToken share) => share["heldBy"] == null || share["heldBy"].Type == JTokenType.Null;
 
         public static (int type, int id) OwnerOf(NativeWorld w, JObject bd) =>
-            ((int?)bd["ownerType"] ?? Owners, (int?)bd["ownerNation"] ?? Nation(w, (int)bd["state"]));
+            (Scalar.OptionalInteger(bd["ownerType"]) ?? Owners, Scalar.OptionalInteger(bd["ownerNation"]) ?? Nation(w, Scalar.Integer(bd["state"])));
 
         public static double Cover(NativeWorld w, JArray reasons, JObject scratch, int b, double amount, JObject share = null)
         {
@@ -22,8 +22,8 @@ namespace Ledger.Simulation
             var bd = (JObject)w.State["buildings"][b];
             var sub = bd["shares"] is JArray shares && shares.Count > 1 ? share : null;
             var mark = sub ?? bd;
-            (int type, int id) own = sub == null ? OwnerOf(w, bd) : ((int)sub["type"], (int)sub["id"]);
-            int s = (int)bd["state"], home = Nation(w, s), week = (int)w.State["week"];
+            (int type, int id) own = sub == null ? OwnerOf(w, bd) : (Scalar.Integer(sub["type"]), Scalar.Integer(sub["id"]));
+            int s = Scalar.Integer(bd["state"]), home = Nation(w, s), week = Scalar.Integer(w.State["week"]);
             bool abroad = own.type == Owners && own.id != home;
             double k = abroad ? NativeTrade.Convert(w, 1, own.id, home) * (1 - Tariffs.ExchangeFee) : 1;
             double paid = amount;
@@ -37,19 +37,19 @@ namespace Ledger.Simulation
             {
                 if (abroad) NativeTrade.PayAcross(w, reasons, scratch, own.type, own.id, Building, b, paid / k);
                 else Pay(w, own.type, own.id, Building, b, paid);
-                if (sub != null) NativeWorld.Put(sub, "cash", (double)sub["cash"] + paid);
+                if (sub != null) NativeWorld.Put(sub, "cash", Scalar.Real(sub["cash"]) + paid);
                 if (government) NativePublicFinance.BookSpend(w, own.id, NativePublicFinance.LineOf(w, bd), paid, s);
             }
             if (capped)
             {
                 // The whole unpaid balance recurs each week. Charge only growth since the last consecutive claim.
-                double unpaid = amount - paid, prior = (int?)mark["unpaidWk"] >= week - 1 ? (double?)mark["unpaid"] ?? 0 : 0;
+                double unpaid = amount - paid, prior = Scalar.OptionalInteger(mark["unpaidWk"]) >= week - 1 ? Scalar.OptionalReal(mark["unpaid"]) ?? 0 : 0;
                 if (unpaid > prior) NativePublicFinance.BookUnpaid(w, own.id, NativePublicFinance.LineOf(w, bd), unpaid - prior);
                 NativeWorld.Put(mark, "unpaid", unpaid);
                 mark["unpaidWk"] = week;
-                if ((bool?)NativeData.Tables(w.Data).Find("buildings", (string)bd["type"])?["public"] == true) return paid;
+                if (Scalar.OptionalFlag(NativeData.Tables(w.Data).Find("buildings", Scalar.Text(bd["type"]))?["public"]) == true) return paid;
             }
-            if (paid < amount && (bool?)bd["plot"] != true && (bool?)bd["closed"] != true && (bool?)bd["mothballed"] != true)
+            if (paid < amount && Scalar.OptionalFlag(bd["plot"]) != true && Scalar.OptionalFlag(bd["closed"]) != true && Scalar.OptionalFlag(bd["mothballed"]) != true)
                 bd["coverShortWk"] = week;
             return paid;
         }
@@ -74,15 +74,15 @@ namespace Ledger.Simulation
 
         public static double FoundingShare(NativeWorld w, JObject bd, int n)
         {
-            double founding = (double?)bd?["foundingLevels"] ?? 0;
-            if (founding == 0 || Nation(w, (int)bd["state"]) != n) return 0;
+            double founding = Scalar.OptionalReal(bd?["foundingLevels"]) ?? 0;
+            if (founding == 0 || Nation(w, Scalar.Integer(bd["state"])) != n) return 0;
             double levels = 0;
             if (bd["shares"] is JArray shares && shares.Count > 1)
             {
                 foreach (var sh in shares)
-                    if ((int)sh["type"] == Owners && (int)sh["id"] == n && Free(sh)) levels += (double)sh["lv"];
+                    if (Scalar.Integer(sh["type"]) == Owners && Scalar.Integer(sh["id"]) == n && Free(sh)) levels += Scalar.Real(sh["lv"]);
             }
-            else levels = (double?)bd["levels"] ?? 0;
+            else levels = Scalar.OptionalReal(bd["levels"]) ?? 0;
             return levels != 0 ? Math.Min(1, founding / levels) : 0;
         }
 
@@ -113,8 +113,8 @@ namespace Ledger.Simulation
             if (bd["emp"] is JArray emp && bd["empP"] is JArray professions)
                 for (int i = 0; i < Math.Min(emp.Count, professions.Count); i++)
                 {
-                    double x = (double)emp[i];
-                    int p = (int?)professions[i] ?? -1;
+                    double x = Scalar.Real(emp[i]);
+                    int p = Scalar.OptionalInteger(professions[i]) ?? -1;
                     if (!(x > 0) || p < 0) continue;
                     if (!counts.TryGetValue(p, out double count)) order.Add(p);
                     counts[p] = count + x;
@@ -138,10 +138,10 @@ namespace Ledger.Simulation
         {
             var nations=w.Column<int>(w.State["states"]["nation"]);
             var lp = w.Data["labourParams"];
-            int nP = (int)lp["nP"], econ = Economy(w, n);
+            int nP = Scalar.Integer(lp["nP"]), econ = Economy(w, n);
             var owners = OwnerWeights(w, bd, n, type, econ);
             var heads = w.Column<double>(w.State["households"]["heads"]);
-            int[] professions = { (int)lp["pr"], (int)lp["ge"] };
+            int[] professions = { Scalar.Integer(lp["pr"]), Scalar.Integer(lp["ge"]) };
             var spare = new List<double>();
             var parts = new List<(int,double)>(4);
             double pool = owners.Vacant, lost = 0, made = 0;
@@ -150,7 +150,7 @@ namespace Ledger.Simulation
                 {
                     int p = row.Id;
                     double f = row.Share;
-                    double rate = (string)w.Data["professions"]["rows"][p]["id"] switch
+                    double rate = Scalar.Text(w.Data["professions"]["rows"][p]["id"]) switch
                     {
                         "operatives" or "farmers" => .1, "mechanics" or "bureaucrats" => .15,
                         "merchants" or "clergymen" => .2, _ => 0
@@ -216,12 +216,12 @@ namespace Ledger.Simulation
         {
             if (!(div > 0)) return 0;
             var bd = (JObject)w.State["buildings"][b];
-            int s = (int)bd["state"], groups = w.Column(w.State["households"]["cash"]).Length;
-            int nP = groups / (int)w.State["dims"]["nStates"];
+            int s = Scalar.Integer(bd["state"]), groups = w.Column(w.State["households"]["cash"]).Length;
+            int nP = groups / Scalar.Integer(w.State["dims"]["nStates"]);
             var income = Flow(w, "divHH", Nations(w));
             var pool = Flow(w, "divPool", Nations(w));
             var group = Flow(w, "divG", groups);
-            var split = DividendWeights(w, (string)bd["type"], s, n, bd);
+            var split = DividendWeights(w, Scalar.Text(bd["type"]), s, n, bd);
             int from = Building, id = b;
             if (Nation(w, s) != n)
             {

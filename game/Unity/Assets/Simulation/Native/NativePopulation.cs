@@ -29,14 +29,14 @@ namespace Ledger.Simulation
             ids = meta["ids"].ToObject<string[]>();
             P = ids.Length;
             G = S * P;
-            R = (int)meta["nR"];
+            R = Scalar.Integer(meta["nR"]);
             pw = meta["pw"].ToObject<double[]>();
-            K = (int)meta["nK"];
-            lodging = (int)meta["lodging"];
+            K = Scalar.Integer(meta["nK"]);
+            lodging = Scalar.Integer(meta["lodging"]);
             nation = Values(world["states"]["nation"]).Select(x => (int)x).ToArray();
         }
 
-        static bool IsOn(JToken v) => v != null && v.Type != JTokenType.Null && (bool)v;
+        static bool IsOn(JToken v) => v != null && v.Type != JTokenType.Null && Scalar.Flag(v);
         double[] Values(JToken a)
         {
             if (a == null || a.Type == JTokenType.Null) return null;
@@ -50,7 +50,7 @@ namespace Ledger.Simulation
             var source = Values(world["services"][key]);
             return Enumerable.Range(0,S).Select(i => source[i*K+lodging]).ToArray();
         }
-        string Id(int s) => (string)t["states"][s]["id"];
+        string Id(int s) => Scalar.Text(t["states"][s]["id"]);
         JObject Actor(int s) => new JObject { ["type"]="state", ["id"]=Id(s) };
         static JObject Factor(string name, JToken value) => new JObject { ["factor"]=name, ["value"]=value };
         void Alert(JObject item)

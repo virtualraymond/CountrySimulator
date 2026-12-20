@@ -16,7 +16,7 @@ namespace Ledger.Simulation
         static void ChangeMirror(NativeWorld w,int n,int lg,int step)
         {
             var state=w.State;var nat=state["nations"];string key=MirrorFields[lg];
-            int count=(int)state["dims"]["nNations"];
+            int count=Scalar.Integer(state["dims"]["nNations"]);
             if(lg>=4)
             {
                 if(!(nat[key] is JObject)||w.Column(nat[key]).Length!=count)nat[key]=w.AddColumn(new byte[count]);
@@ -30,7 +30,7 @@ namespace Ledger.Simulation
             {
                 if(!(nat[key] is JObject)||!((state["continent"] as JObject)?["bullion"] is JObject b))return;
                 double par=w.Column<double>(nat["par"])[n];
-                if(step!=3)w.Column<double>(nat["metalPar"])[n]=step==0?par/(double)b["silverPrice"]:par;
+                if(step!=3)w.Column<double>(nat["metalPar"])[n]=step==0?par/Scalar.Real(b["silverPrice"]):par;
                 w.Column<double>(b["parNoted"])[n]=par;
             }
             if(lg==3 && state["central"] is JObject central && central["on"] is JObject on)PutNumber(w,on,n,step==3?1:0);
@@ -38,7 +38,7 @@ namespace Ledger.Simulation
             PutNumber(w,nat[key],n,step);
             if(lg==1 && step==0)
             {
-                int goods=(int)state["dims"]["nGoods"];
+                int goods=Scalar.Integer(state["dims"]["nGoods"]);
                 foreach(string side in new[]{"tariffImp","tariffExp"})if(nat[side] is JObject)
                 {
                     var values=w.Column<sbyte>(nat[side]);
@@ -47,8 +47,8 @@ namespace Ledger.Simulation
                         values[i]=0;w.Column<int>(nat[side+"Wk"])[i]=-1000000;
                     }
                 }
-                if(state["ai"] is JObject ai && ai["aimed"] is JArray aims)ai["aimed"]=new JArray(aims.Where(x=>(int?)x["n"]!=n));
-                if(state["diplo"] is JObject d && d["warPts"] is JArray pts)d["warPts"]=new JArray(pts.Where(x=>(int?)x["importer"]!=n));
+                if(state["ai"] is JObject ai && ai["aimed"] is JArray aims)ai["aimed"]=new JArray(aims.Where(x=>Scalar.OptionalInteger(x["n"])!=n));
+                if(state["diplo"] is JObject d && d["warPts"] is JArray pts)d["warPts"]=new JArray(pts.Where(x=>Scalar.OptionalInteger(x["importer"])!=n));
             }
             if(lg==19||lg==20)
             {
@@ -60,13 +60,13 @@ namespace Ledger.Simulation
                 int cap=lg==19&&step>=2?2:0;
                 foreach(string tech in lg==19?new[]{"S-SEC1","S-SEC2"}:new[]{"S-AD7","S-AD8","S-SEC3","S-ST6","S-SEC4"})
                     if(w.Data["techs"]==null||!(nat["tech"] is JObject)||HasTech(w,n,tech))cap+=tech=="S-SEC1"?2:1;
-                s["level"][n]=step==0?0:Math.Max(1,Math.Min(Math.Min(5,cap),(int)s["level"][n]));
+                s["level"][n]=step==0?0:Math.Max(1,Math.Min(Math.Min(5,cap),Scalar.Integer(s["level"][n])));
                 if(step==0)s["size"][n]=0;
             }
         }
         public static void Enact(NativeWorld w,JArray reasons,JObject scratch,int n,int lg,int step,string how,JArray because=null)
         {
-            int week=(int)w.State["week"],i=n*21+lg;var p=w.State["politics"];
+            int week=Scalar.Integer(w.State["week"]),i=n*21+lg;var p=w.State["politics"];
             var laws=w.Column<byte>(p["law"]);int old=laws[i];laws[i]=(byte)step;
             if(lg==13 && old!=step)
             {
@@ -76,12 +76,12 @@ namespace Ledger.Simulation
                     if(week>0&&step!=0)
                     {
                         var pin=scratch["politicsPin"] as JObject??Gather(w);
-                        double heads=0,city=0,lit=0;int np=(int)pin["nP"];
+                        double heads=0,city=0,lit=0;int np=Scalar.Integer(pin["nP"]);
                         var owner=w.Column(w.State["states"]["nation"]);
                         for(int s=0;s<owner.Length;s++)if(NativeWorld.IntegerAt(owner, s)==n)
                             for(int j=s*np;j<(s+1)*np;j++)
                             {
-                                double h=(double)pin["heads"][j];heads+=h;city+=(double)pin["city"][s]*h;lit+=(double)pin["lit"][j]*h;
+                                double h=Scalar.Real(pin["heads"][j]);heads+=h;city+=Scalar.Real(pin["city"][s])*h;lit+=Scalar.Real(pin["lit"][j])*h;
                             }
                         double Factor(double x)=>Math.Min(1,Math.Max(.05,x));
                         if(heads>0)value=Math.Min(1,Factor(city/heads/.25)*Factor(lit/heads/.5)*(laws[n*21+17]==3?1.1:1));
@@ -95,7 +95,7 @@ namespace Ledger.Simulation
             RefreshGovernment(w,true,n);
             ChangeMirror(w,n,lg,step);w.Column<int>(p["since"])[i]=week;
             if(old!=step)LawMethods(w,reasons,scratch,n);
-            string nation=(string)w.Data["nations"]["rows"][n]["id"],law=(string)LawRows(w)[LawRow(w,lg,step)]["id"];
+            string nation=Scalar.Text(w.Data["nations"]["rows"][n]["id"]),law=Scalar.Text(LawRows(w)[LawRow(w,lg,step)]["id"]);
             var factors=new JArray(new JObject{["factor"]="how",["value"]=how});
             if(because!=null)foreach(var x in because)factors.Add(x);
             reasons.Add(JObject.FromObject(new{week,kind="law",actor=new{type="nation",id=nation},act="enact",
@@ -104,10 +104,10 @@ namespace Ledger.Simulation
             var keep=new JArray();
             foreach(var pr in p["promises"])
             {
-                if((int)pr["nation"]!=n||(int)pr["lg"]!=lg){keep.Add(pr);continue;}
-                if((int)pr["step"]==step)continue;
+                if(Scalar.Integer(pr["nation"])!=n||Scalar.Integer(pr["lg"])!=lg){keep.Add(pr);continue;}
+                if(Scalar.Integer(pr["step"])==step)continue;
                 if(how=="campaign"||how=="decree")((JArray)p["memory"]).Add(JObject.FromObject(new{
-                    nation=n,group=(int)pr["group"],value=-4,until=week+260,code="promise_broken"}));
+                    nation=n,group=Scalar.Integer(pr["group"]),value=-4,until=week+260,code="promise_broken"}));
                 else keep.Add(pr);
             }
             p["promises"]=keep;
@@ -118,7 +118,7 @@ namespace Ledger.Simulation
             int mask=w.Column<byte>(p["cabinet"])[n];double opp=0;
             for(int g=0;g<8;g++)if((mask&(1<<g))!=0 && TaxPositions[tax*8+g]<0)opp+=w.Column<double>(p["clout"])[n*8+g];
             if(opp<=.5)return "pass";
-            int week=(int)w.State["week"];string nation=(string)w.Data["nations"]["rows"][n]["id"];
+            int week=Scalar.Integer(w.State["week"]);string nation=Scalar.Text(w.Data["nations"]["rows"][n]["id"]);
             if(p["campaign"][n] is JObject)
                 ((JArray)w.State["alerts"]).Add(JObject.FromObject(new{week,kind="command-rejected",command="budgetAct",code="busy",nation}));
             else

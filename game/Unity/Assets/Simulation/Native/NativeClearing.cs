@@ -20,7 +20,7 @@ namespace Ledger.Simulation
 
             internal int Country(NativeWorld w,Holder type,int id)
             {
-                if (type==Holder.Building) return nations[(int)buildings[id]["state"]];
+                if (type==Holder.Building) return nations[Scalar.Integer(buildings[id]["state"])];
                 if (type==Holder.Households) return nations[id/professions];
                 return NativeTrade.HolderNation(w,(int)type,id);
             }
@@ -34,8 +34,8 @@ namespace Ledger.Simulation
                     return;
                 }
                 if (from==Holder.Households) cash[buyer]-=amount;
-                else NativeWorld.Put(buildings[buyer],"cash",(double)buildings[buyer]["cash"]-amount);
-                NativeWorld.Put(buildings[seller],"cash",(double)buildings[seller]["cash"]+amount);
+                else NativeWorld.Put(buildings[buyer],"cash",Scalar.Real(buildings[buyer]["cash"])-amount);
+                NativeWorld.Put(buildings[seller],"cash",Scalar.Real(buildings[seller]["cash"])+amount);
             }
 
             public Context(NativeWorld w)
@@ -67,10 +67,10 @@ namespace Ledger.Simulation
         {
             using var routeScope = TradeRows.Open(w);
             var state = w.State;
-            int week = (int)state["week"], states = (int)state["dims"]["nStates"];
+            int week = Scalar.Integer(state["week"]), states = Scalar.Integer(state["dims"]["nStates"]);
             bool end = new GameDate(week).MonthEnd;
             if (state["fin"] is JObject && state["fiscal"]?["queue"] is JArray queue &&
-                queue.Any(q => (bool?)q["front"] == true))
+                queue.Any(q => Scalar.OptionalFlag(q["front"]) == true))
                 NativeConstruction.StartFront(w, reasons, scratch);
             NativeHouseholds.SetBudgets(w, reasons, scratch);
             var c = Get(w, scratch);
@@ -81,7 +81,7 @@ namespace Ledger.Simulation
             var grid = new MarketState(states, c.Goods.Id.Length, arrays);
             grid.OnPriceChange = p =>
             {
-                new ReportEvent { Kind="price", Actor=(string)c.Tables["states"][p.State]["id"],
+                new ReportEvent { Kind="price", Actor=Scalar.Text(c.Tables["states"][p.State]["id"]),
                     Act=p.Action, Target="good", Item=c.Goods.Id[p.Item], Amount=p.Price,
                     A=p.Buy, B=p.Sell, C=p.BuyFirst?1:0 }.Emit(reasons,week);
             };
@@ -90,9 +90,9 @@ namespace Ledger.Simulation
             if(state["politics"]?["priceCap"] is JArray active)
                 foreach(var r in active)
                 {
-                    if((int)r["until"]<=week) continue;
-                    var key=((int)r["state"],(int)r["good"]);
-                    double value=(double)r["price"];
+                    if(Scalar.Integer(r["until"])<=week) continue;
+                    var key=(Scalar.Integer(r["state"]),Scalar.Integer(r["good"]));
+                    double value=Scalar.Real(r["price"]);
                     caps[key]=caps.TryGetValue(key,out double prior)?Math.Min(prior,value):value;
                 }
             bool finance=state["fin"] is JObject, defaultBases=markets["base"]==null;
@@ -115,7 +115,7 @@ namespace Ledger.Simulation
                 if (!end && o == order.Length / 2) yield return "first markets";
                 int g = order[o];
                 var curve = curves[g];
-                double basis=defaultBases ? (double?)c.Tables["goods"][g]["basePrice"]??1 : 0;
+                double basis=defaultBases ? Scalar.OptionalReal(c.Tables["goods"][g]["basePrice"])??1 : 0;
                 for (int s = 0; s < states; s++)
                 {
                     int i = s * c.Goods.Id.Length + g;
@@ -159,7 +159,7 @@ namespace Ledger.Simulation
             for (int n = 0; n < cash.Length; n++)
                 if (cash[n] < 0)
                     ((JArray)state["alerts"]).Add(JObject.FromObject(new { week, kind = "treasury-overdrawn",
-                        nation = (string)c.Tables["nations"][n]["id"], amount = cash[n] }));
+                        nation = Scalar.Text(c.Tables["nations"][n]["id"]), amount = cash[n] }));
         }
 
         static void RecordSales(NativeWorld w, OrderBook book, string good)
@@ -173,14 +173,14 @@ namespace Ledger.Simulation
         static void Stores(NativeWorld w, Context c, OrderBook book, double cover, bool buying)
         {
             if (!(w.State["nations"]["storeOrders"] is JArray orders) || orders.Count == 0) return;
-            string sid = (string)c.Tables["states"][book.State]["id"], gid = c.Goods.Id[book.Item];
+            string sid = Scalar.Text(c.Tables["states"][book.State]["id"]), gid = c.Goods.Id[book.Item];
             double left = c.Stocks.Store[book.State * c.Goods.Id.Length + book.Item];
             foreach (var o in orders)
             {
-                if ((string)o["state"] != sid || (string)o["good"] != gid) continue;
-                int n = c.Tables["nations"].IndexOf((string)o["nation"]);
+                if (Scalar.Text(o["state"]) != sid || Scalar.Text(o["good"]) != gid) continue;
+                int n = c.Tables["nations"].IndexOf(Scalar.Text(o["nation"]));
                 if (n < 0) continue;
-                double qty = (double)o["qtyWeek"];
+                double qty = Scalar.Real(o["qtyWeek"]);
                 if (buying && qty > 0) book.AddBuy(Holder.Treasury, n, qty, 1e300, BuyerClass.Store);
                 if (!buying && qty < 0 && left > 0)
                 {
@@ -200,9 +200,9 @@ namespace Ledger.Simulation
             bool owned = n >= 0 && n < laws.Length;
             var law = owned ? (EconomicSystem)laws[n] : EconomicSystem.Market;
             string item = !book.IsService ? c.Goods.Id[book.Item] :
-                (string)(c.Tables.Has("services") ? c.Tables["services"][book.Item] :
-                    c.Tables.Rows("goods").Where(r => (string)r["kind"] == "service" || (string)r["kind"] == "freight")
-                        .ElementAt(book.Item))["id"];
+                Scalar.Text((c.Tables.Has("services") ? c.Tables["services"][book.Item] :
+                    c.Tables.Rows("goods").Where(r => Scalar.Text(r["kind"]) == "service" || Scalar.Text(r["kind"]) == "freight")
+                        .ElementAt(book.Item))["id"]);
             var p = new RationPolicy { Law = law, Staple = !book.IsService && c.Goods.StapleOrFuel[book.Item] };
             if (law == EconomicSystem.Planned && nations["planOrder"]?[n] is JArray plan)
                 p.PlanOrder = plan.Values<string>().ToArray();
@@ -210,19 +210,19 @@ namespace Ledger.Simulation
             {
                 p.BlockedBuildings = new HashSet<int>();
                 foreach (var d in decrees)
-                    if ((string)d["nation"] == (string)c.Tables["nations"][n]["id"] && (string)d["good"] == item)
+                    if (Scalar.Text(d["nation"]) == Scalar.Text(c.Tables["nations"][n]["id"]) && Scalar.Text(d["good"]) == item)
                     {
-                        int b = c.Tables["buildings"].IndexOf((string)d["buildingType"]);
+                        int b = c.Tables["buildings"].IndexOf(Scalar.Text(d["buildingType"]));
                         if (b >= 0) p.BlockedBuildings.Add(b);
                     }
             }
             p.OnRation = (b, code, amount, min, max) =>
             {
                 new ReportEvent {
-                    Kind="ration", Actor=(string)c.Tables["states"][b.State]["id"], Act="ration",
+                    Kind="ration", Actor=Scalar.Text(c.Tables["states"][b.State]["id"]), Act="ration",
                     Target=b.IsService ? "service" : "good", Item=item, Amount=amount,
                     Law=owned ? (int?)code : null, A=min, B=max
-                }.Emit(reasons,(int)w.State["week"]);
+                }.Emit(reasons,Scalar.Integer(w.State["week"]));
             };
             return p;
         }

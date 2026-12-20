@@ -23,7 +23,7 @@ namespace Ledger.Simulation
         {
             var p=w.State["pop"];
             if (p["qualifications"]==null || adults<=0) return;
-            int count=(int)p["nP"];
+            int count=Scalar.Integer(p["nP"]);
             var stock=w.Column<double>(p["qualifications"]);
             double f=adults/D(w,"pop","n")[from*3+1];
             for(int j=0;j<count;j++)
@@ -111,7 +111,7 @@ namespace Ledger.Simulation
                     foreach(var pair in entries.Properties())
                     {
                         if(!int.TryParse(pair.Name,out int key) || (uint)key>=(uint)book.Rows.Length)return;
-                        row.Add(key,(double)pair.Value);
+                        row.Add(key,Scalar.Real(pair.Value));
                     }
                 }
                 p["origins"]=new JObject();
@@ -161,9 +161,9 @@ namespace Ledger.Simulation
                 var incoming=Origin(p,to,prev[to]>0?dest:0);
                 foreach(var prop in outgoing.Properties().ToArray())
                 {
-                    double amount=(double)prop.Value*f;
-                    NativeWorld.Put(incoming,prop.Name,((double?)incoming[prop.Name]??0)+amount);
-                    NativeWorld.Put(outgoing,prop.Name,(double)prop.Value-amount);
+                    double amount=Scalar.Real(prop.Value)*f;
+                    NativeWorld.Put(incoming,prop.Name,(Scalar.OptionalReal(incoming[prop.Name])??0)+amount);
+                    NativeWorld.Put(outgoing,prop.Name,Scalar.Real(prop.Value)-amount);
                 }
             }
             foreach(string key in new[]{"rad","loy"})
@@ -195,7 +195,7 @@ namespace Ledger.Simulation
             else
             {
                 var origins=Origin(p,g,before);
-                foreach(var prop in origins.Properties().ToArray()) NativeWorld.Put(origins,prop.Name,(double)prop.Value*f);
+                foreach(var prop in origins.Properties().ToArray()) NativeWorld.Put(origins,prop.Name,Scalar.Real(prop.Value)*f);
             }
             w.Column<double>(p["fired"])[g]*=f;
             foreach(string key in new[]{"rad","loy"}) w.Column<double>(p[key])[g]*=after>0?remaining/after:0;
@@ -208,7 +208,7 @@ namespace Ledger.Simulation
         {
             if(from==to) return 0;
             var n=D(w,"pop","n");
-            int a=from*3,b=to*3,P=(int)w.State["pop"]["nP"];
+            int a=from*3,b=to*3,P=Scalar.Integer(w.State["pop"]["nP"]);
             var t=new double[3];
             for(int i=0;i<3;i++) t[i]=Math.Max(0,Math.Min(take[i],n[a+i]));
             double m=t[0]+t[1]+t[2];

@@ -19,8 +19,8 @@ namespace Ledger.Simulation
         readonly byte[] wp;
         readonly bool population;
 
-        static double D(JToken x,double fallback=0) => (double?)x ?? fallback;
-        static bool Flag(JToken x) => (bool?)x ?? false;
+        static double D(JToken x,double fallback=0) => Scalar.OptionalReal(x) ?? fallback;
+        static bool Flag(JToken x) => Scalar.OptionalFlag(x) ?? false;
         static bool Active(JToken b) => !Flag(b["plot"]) && !Flag(b["closed"]) && !Flag(b["mothballed"]) && D(b["capacity"])>0;
         static void Plus(JToken o,string name,double x) => NativeWorld.Put(o,name,D(o[name])+x);
         double[] Stock(JToken x) => x==null || x.Type==JTokenType.Null ? null : w.Column<double>(x);
@@ -35,7 +35,7 @@ namespace Ledger.Simulation
             plan=emp?.Annotation<NativeLabour.Staffing>();
             lp=NativeLabour.Parameters(w); h=(JObject)w.State["households"]; l=(JObject)w.State["labour"];
             buildings=(JArray)w.State["buildings"];
-            S=(int)w.State["dims"]["nStates"]; P=(int)lp["nP"]; co=(int)lp["co"]; ha=(int)lp["ha"];
+            S=Scalar.Integer(w.State["dims"]["nStates"]); P=Scalar.Integer(lp["nP"]); co=Scalar.Integer(lp["co"]); ha=Scalar.Integer(lp["ha"]);
             test=Flag(lp["test"]); wp=lp["WP"].Select(x=>(byte)(Flag(x)?1:0)).ToArray();
             heads=Stock(h["heads"]); plots=Stock(h["onPlot"]);
             population=Flag(w.State["pop"]?["on"]);
@@ -61,7 +61,7 @@ namespace Ledger.Simulation
         public static double MoveFamilies(NativeWorld w,int s,int from,int to,double wk)
         {
             if(!(wk>0)||from==to)return 0;
-            var lp=NativeLabour.Parameters(w); int p=(int)lp["nP"], f=s*p+from,t=s*p+to;
+            var lp=NativeLabour.Parameters(w); int p=Scalar.Integer(lp["nP"]), f=s*p+from,t=s*p+to;
             var h=w.State["households"]; var heads=w.Column<double>(h["heads"]);
             var pop=w.State["pop"];
             if(Flag(pop?["on"]) && w.Column(pop["n"]).Length==heads.Length*3)
@@ -87,7 +87,7 @@ namespace Ledger.Simulation
         public static double Settle(NativeWorld w,JArray reasons,JObject scratch)
         {
             var lp=NativeLabour.Parameters(w);
-            int co=(int)lp["co"], count=(int)lp["nP"];
+            int co=Scalar.Integer(lp["co"]), count=Scalar.Integer(lp["nP"]);
             var marker=w.State["households"]["onPlot"];
             if(co<0||Flag(lp["test"])||marker==null)return 0;
             var plots=w.Column<double>(marker);
@@ -115,7 +115,7 @@ namespace Ledger.Simulation
             {
                 var b=(JObject)buildings[i];
                 if(Flag(b["plot"])||!(b["emp"] is JArray staff)||!staff.Any(x=>D(x)>0))continue;
-                int s=(int)b["state"];
+                int s=Scalar.Integer(b["state"]);
                 if(!Active(b))
                 {
                     double total=0;
@@ -161,7 +161,7 @@ namespace Ledger.Simulation
             void Note(int s,int p,double a){if(fired!=null&&a>0)fired[s*P+p]+=a;}
             void Change(Separation.Action code,int i,double x,in Separation.Line line)
             {
-                var b=buildings[i];int s=(int)b["state"],p=line.Profession;
+                var b=buildings[i];int s=Scalar.Integer(b["state"]),p=line.Profession;
                 NativeWorld.Put(b["emp"],(int)line.Slot,line.Staff);
                 switch(code)
                 {
@@ -174,7 +174,7 @@ namespace Ledger.Simulation
             Separation.Change apply=Change;
             foreach(var change in changes)
             {
-                var b=(JObject)buildings[change.Index];int s=(int)b["state"];
+                var b=(JObject)buildings[change.Index];int s=Scalar.Integer(b["state"]);
                 if(change.Closed>0)
                 {
                     double x=change.Closed;
@@ -206,11 +206,11 @@ namespace Ledger.Simulation
                 {
                     if(Flag(site["done"])||Flag(site["abandoned"]))continue;
                     double weeks=D(site["crewWeeks"]);
-                    if(weeks>0)crews[(int)site["state"]]+=Math.Max(0,Math.Min(weeks/Math.Max(1,D(site["weeks"])),weeks-D(site["workDone"]))-D(site["cpLast"]))*D(lp["CREW"]);
+                    if(weeks>0)crews[Scalar.Integer(site["state"])]+=Math.Max(0,Math.Min(weeks/Math.Max(1,D(site["weeks"])),weeks-D(site["workDone"]))-D(site["cpLast"]))*D(lp["CREW"]);
                 }
             var wages=new double[P]; var rates=new double[P];
             for(int p=0;p<P;p++) { wages[p]=D(lp["PW"][p]); rates[p]=D(lp["PART"][p])/D(lp["HPS"]); }
-            int sv=(int)lp["sv"];
+            int sv=Scalar.Integer(lp["sv"]);
             var solver=new LabourMatching(S,P,co,ha,sv,skilled,adults!=null,test,wp,wages,rates,
                 lp["donors"].ToObject<int[][]>(),lp[population?"donors":"openingDonors"].ToObject<int[][]>());
             var plotWage=Stock(l["plotWage"]); var coOwn=Stock(l["coOwnS"]); var svc=Stock(h["svcWant"]);
@@ -240,13 +240,13 @@ namespace Ledger.Simulation
             {
                 var b=(JObject)buildings[i]; if(!Active(b))continue;
                 var lines=NativeLabour.Staff(w,b);
-                int? row=(int?)table?["index"]?[(string)b["type"]];
+                int? row=Scalar.OptionalInteger(table?["index"]?[Scalar.Text(b["type"])]);
                 var plant=new LabourMatching.Building {
-                    Id=i, State=(int)b["state"],
-                    Public=(int?)b["ownerType"]==4 || row.HasValue && Flag(table["rows"][row.Value]["public"]),
+                    Id=i, State=Scalar.Integer(b["state"]),
+                    Public=Scalar.OptionalInteger(b["ownerType"])==4 || row.HasValue && Flag(table["rows"][row.Value]["public"]),
                     Wage=D(b["wage"],double.NaN), Quit=D(b["quitMonth"],double.NaN),
                     Poached=D(b["poachedMonth"],double.NaN), From=D(b["poachFrom"],double.NaN),
-                    Rate=D(b["hireRate"],double.NaN), Failed=(int?)b["hireFail"]??0, Vacancies=(int?)b["vacWk"]??-1
+                    Rate=D(b["hireRate"],double.NaN), Failed=Scalar.OptionalInteger(b["hireFail"])??0, Vacancies=Scalar.OptionalInteger(b["vacWk"])??-1
                 };
                 solver.buildings.Add(plant);
                 for(int j=0;j<lines.Length;j++)
@@ -331,7 +331,7 @@ namespace Ledger.Simulation
             {
                 if(!Active(b)||!NativeLabour.IsCoOwned(w,b)||!(b["emp"] is JArray staff))continue;
                 var lines=NativeLabour.Staff(w,b);
-                for(int j=0;j<lines.Length;j++)if(lines[j].Profession==co)owners[(int)b["state"]]+=D(staff[j]);
+                for(int j=0;j<lines.Length;j++)if(lines[j].Profession==co)owners[Scalar.Integer(b["state"])]+=D(staff[j]);
             }
             if(!(scratch["lab"] is JObject))scratch["lab"]=new JObject {["svcPaid"]=new JArray(new double[S*P])};
             scratch["lab"]["coOwn"]=new JArray(owners);
@@ -415,7 +415,7 @@ namespace Ledger.Simulation
             {
                 var b=(JObject)buildings[i];
                 if(!Active(b))continue;
-                int s=(int)b["state"];
+                int s=Scalar.Integer(b["state"]);
                 var lines=NativeLabour.Staff(w,b);
                 double run=D(b["runPlan"],D(b["run"])),prev=D(b["staffFill"],1);
                 bool owned=NativeLabour.IsCoOwned(w,b);
@@ -454,7 +454,7 @@ namespace Ledger.Simulation
                 for(int s=0;s<S;s++)column[s]=D(values[s]);
                 return column;
             }
-            LabourGroups.Finish(S,P,ha,(int)lp["sv"],co,openings,occupied,vacant,
+            LabourGroups.Finish(S,P,ha,Scalar.Integer(lp["sv"]),co,openings,occupied,vacant,
                 StateValues("crewNeed"),StateValues("crewGot"),Stock(l["crewPeas"])??new double[S],
                 StateValues("svNeed"),StateValues("svGot"),workers,owners,plots,capacity);
             for(int i=0;i<buildings.Count;i++)
@@ -462,14 +462,14 @@ namespace Ledger.Simulation
                 var b=(JObject)buildings[i];
                 if(Flag(b["plot"]))
                 {
-                    double cap=capacity[(int)b["state"]];
+                    double cap=capacity[Scalar.Integer(b["state"])];
                     NativeWorld.Put(b,"capacity",cap);
                     NativeWorld.Put(b,"built",Math.Max(D(b["built"]),cap));
                     b["run"]=(byte)(cap>0?1:0);b["staffFill"]=1;
                 }
                 else if(notes[i]>0)
                 {
-                    int p=notes[i]-1,g=(int)b["state"]*P+p;
+                    int p=notes[i]-1,g=Scalar.Integer(b["state"])*P+p;
                     double fill=D(b["staffFill"]);
                     Reason(b,"hire",fill<LabourGroups.HireNote?"short":"staffed",fill,p,
                         ("openings",openings[g]),("jobseekers",workers[g]));
@@ -482,9 +482,9 @@ namespace Ledger.Simulation
             if(!Flag(w.State["labour"]?["p10"])||w.State["households"]?["onPlot"]==null)return;
             // Population can run without a preceding labour phase. Construction
             // can also change the building axis between hiring and month end.
-            int count=((JArray)w.State["buildings"]).Count, states=(int)w.State["dims"]["nStates"];
+            int count=((JArray)w.State["buildings"]).Count, states=Scalar.Integer(w.State["dims"]["nStates"]);
             int groups=w.Column(w.State["households"]["cash"]).Length;
-            if(!(scratch["emp"] is JObject e)||(int?)e["nB"]!=count||(e["J"] as JArray)?.Count!=groups)
+            if(!(scratch["emp"] is JObject e)||Scalar.OptionalInteger(e["nB"])!=count||(e["J"] as JArray)?.Count!=groups)
             {
                 var fresh=new JObject {["nB"]=count,["lay"]=new JArray(new int[count]),["J"]=new JArray(new double[groups])};
                 foreach(string key in new[]{"crewNeed","crewGot","svNeed","svGot"})fresh[key]=new JArray(new double[states]);
@@ -501,7 +501,7 @@ namespace Ledger.Simulation
             foreach(JObject b in buildings)
             {
                 if(Flag(b["plot"])||!(b["emp"] is JArray staff))continue;
-                int s=(int)b["state"];
+                int s=Scalar.Integer(b["state"]);
                 if(!Active(b))
                 {
                     double total=0;foreach(var amount in staff)total+=D(amount);
@@ -518,7 +518,7 @@ namespace Ledger.Simulation
                 var lines=NativeLabour.Staff(w,b);
                 for(int j=0;j<Math.Min(lines.Length,staff.Count);j++)byState[s].Add((b,j,lines[j].Profession));
             }
-            int sv=(int)lp["sv"];
+            int sv=Scalar.Integer(lp["sv"]);
             var from=Stock(l["from"]);Array.Clear(from,0,from.Length);
             for(int s=0;s<S;s++)
             {

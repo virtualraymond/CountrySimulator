@@ -9,29 +9,29 @@ namespace Ledger.Simulation
         static double Free(JObject c,double reserved=0)
         {
             var staff=c["place"]?["staff"] as JObject;
-            return (int?)staff?["prof"]>=0 && (double?)staff["perCap"]>0 ?
-                Math.Max(0,(double)staff["free"]-reserved)/(double)staff["perCap"] : double.PositiveInfinity;
+            return Scalar.OptionalInteger(staff?["prof"])>=0 && Scalar.OptionalReal(staff["perCap"])>0 ?
+                Math.Max(0,Scalar.Real(staff["free"])-reserved)/Scalar.Real(staff["perCap"]) : double.PositiveInfinity;
         }
         static string PlaceHold(JObject c)
         {
             var u=c["perUnit"]; var p=c["place"] as JObject;
-            if(!((double)u["ret"]>(double)u["hurdle"])) return "below_hurdle";
-            if((double?)p?["room"]<Minimum(c)) return "limit";
+            if(!(Scalar.Real(u["ret"])>Scalar.Real(u["hurdle"]))) return "below_hurdle";
+            if(Scalar.OptionalReal(p?["room"])<Minimum(c)) return "limit";
             if(p?["own"] is JObject own && (Yes(own["ring"]) || Yes(p["newLine"])) &&
-                !((double)own["ret"]>=(double)u["hurdle"])) return "state_return";
+                !(Scalar.Real(own["ret"])>=Scalar.Real(u["hurdle"]))) return "state_return";
             if(Yes(p?["moth"])) return "mothballed";
-            if(p?["employ"] is JObject e && (double?)e["share"]<.8 && !Yes(e["hired"])) return "low_employment";
+            if(p?["employ"] is JObject e && Scalar.OptionalReal(e["share"])<.8 && !Yes(e["hired"])) return "low_employment";
             return null;
         }
         public static string InvestorHold(JObject c) => PlaceHold(c) ?? (Free(c)<Minimum(c) ? "no_staff" : null);
         static double SizeOf(JObject c)
         {
-            double ret=(double)c["perUnit"]["ret"], hurdle=(double)c["perUnit"]["hurdle"];
+            double ret=Scalar.Real(c["perUnit"]["ret"]), hurdle=Scalar.Real(c["perUnit"]["hurdle"]);
             if(!(ret>hurdle)) return 0;
-            double room=(double?)c["place"]?["room"]??double.PositiveInfinity;
+            double room=Scalar.OptionalReal(c["place"]?["room"])??double.PositiveInfinity;
             if(Yes(c["whole"])) return room<1?0:1;
-            double size=(double)c["scale"]*.02*Math.Min(5,(ret-hurdle)/.05);
-            return (double?)c["maxSize"] is double max ? Math.Min(size,max) : Math.Min(room,Math.Max(.5,size));
+            double size=Scalar.Real(c["scale"])*.02*Math.Min(5,(ret-hurdle)/.05);
+            return Scalar.OptionalReal(c["maxSize"]) is double max ? Math.Min(size,max) : Math.Min(room,Math.Max(.5,size));
         }
         static double Budget(NativeWorld w,int n) =>
             Math.Min(1,Col(w,w.State["politics"]?["investMult"])?[n]??1)*Math.Max(0,Col(w,w.State["nations"]["ownersCash"])[n]);
@@ -40,12 +40,12 @@ namespace Ledger.Simulation
         {
             var u=c["perUnit"]; var p=c["place"] as JObject; var own=p?["own"] as JObject;
             var employment=p?["employ"] as JObject;
-            var row=new PrivateQuotes.Project { Whole=Yes(c["whole"]),Cost=(double)u["cost"],Exp=(double)u["exp"],
-                Time=(double?)u["T"]??0,Own=(double?)own?["exp"]??0,
-                Local=own!=null && (Yes(own["ring"])||Yes(p["newLine"])),Room=(double?)p?["room"],
-                Scale=(double?)c["scale"]??0,Max=(double?)c["maxSize"],Moth=Yes(p?["moth"]),
-                Employment=(double?)employment?["share"]??1,Hired=Yes(employment?["hired"]),Free=Free(c,reserved) };
-            var quote=PrivateQuote(w,n,(int?)c["host"]??n,row,budget,room,null);
+            var row=new PrivateQuotes.Project { Whole=Yes(c["whole"]),Cost=Scalar.Real(u["cost"]),Exp=Scalar.Real(u["exp"]),
+                Time=Scalar.OptionalReal(u["T"])??0,Own=Scalar.OptionalReal(own?["exp"])??0,
+                Local=own!=null && (Yes(own["ring"])||Yes(p["newLine"])),Room=Scalar.OptionalReal(p?["room"]),
+                Scale=Scalar.OptionalReal(c["scale"])??0,Max=Scalar.OptionalReal(c["maxSize"]),Moth=Yes(p?["moth"]),
+                Employment=Scalar.OptionalReal(employment?["share"])??1,Hired=Yes(employment?["hired"]),Free=Free(c,reserved) };
+            var quote=PrivateQuote(w,n,Scalar.OptionalInteger(c["host"])??n,row,budget,room,null);
             Funding(c,quote);
             return quote.Report();
         }
@@ -61,9 +61,9 @@ namespace Ledger.Simulation
             int[] Lenders()
             {
                 var ids=new System.Collections.Generic.List<int>();
-                for(int m=0;m<(int)x["dims"]["nNations"];m++)
+                for(int m=0;m<Scalar.Integer(x["dims"]["nNations"]);m++)
                 {
-                    if(At(w,x["nations"]["banking"],m,2)==0 || At(w,b?["freezeUntil"],m,-1)>(int)x["week"] ||
+                    if(At(w,x["nations"]["banking"],m,2)==0 || At(w,b?["freezeUntil"],m,-1)>Scalar.Integer(x["week"]) ||
                         (m!=host && !ForeignOk(w,m,host))) continue;
                     ids.Add(m);
                 }

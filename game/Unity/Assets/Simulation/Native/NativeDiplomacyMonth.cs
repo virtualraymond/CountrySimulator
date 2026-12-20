@@ -32,8 +32,8 @@ namespace Ledger.Simulation
             var owner=w.Column(w.State["states"]["nation"]);
             foreach(var leg in t.Rows("legs"))
             {
-                if(!(leg["modes"] is JArray modes) || !modes.Any(v=>(string)v=="road" || (string)v=="rail")) continue;
-                int s=t["states"].IndexOf((string)leg["from"]),u=t["states"].IndexOf((string)leg["to"]);
+                if(!(leg["modes"] is JArray modes) || !modes.Any(v=>Scalar.Text(v)=="road" || Scalar.Text(v)=="rail")) continue;
+                int s=t["states"].IndexOf(Scalar.Text(leg["from"])),u=t["states"].IndexOf(Scalar.Text(leg["to"]));
                 if(s<0 || u<0) continue;
                 int a=NativeWorld.IntegerAt(owner, s),b=NativeWorld.IntegerAt(owner, u);
                 if(a>=0 && b>=0 && a!=b) borders[a*n+b]=borders[b*n+a]=1;
@@ -42,10 +42,10 @@ namespace Ledger.Simulation
         }
         int Capital(int n)
         {
-            string id=(string)tables["nations"][n]["capital"];
+            string id=Scalar.Text(tables["nations"][n]["capital"]);
             int cap=id==null?-1:tables["states"].IndexOf(id);
             if(cap>=0) return cap;
-            for(int s=0;s<(int)state["dims"]["nStates"];s++) if(Read(state["states"]["nation"],s)==n) return s;
+            for(int s=0;s<Scalar.Integer(state["dims"]["nStates"]);s++) if(Read(state["states"]["nation"],s)==n) return s;
             return -1;
         }
         void Missions(int weeks)
@@ -53,7 +53,7 @@ namespace Ledger.Simulation
             if(!(d["embassy"] is JObject)) return;
             var senders=new JArray(); var missions=new JArray();
             var h=state["households"];
-            int np=w.Column(h["cash"]).Length/(int)state["dims"]["nStates"];
+            int np=w.Column(h["cash"]).Length/Scalar.Integer(state["dims"]["nStates"]);
             int prof=Array.IndexOf(state["labour"]?["profIds"]?.Values<string>().ToArray() ?? Array.Empty<string>(),"professionals");
             for(int a=0;a<N;a++)
             {
@@ -80,9 +80,9 @@ namespace Ledger.Simulation
                 ["wars"]=new JArray(d["wars"].Select(x=>new JArray(x["a"],x["b"])))};
             foreach(var order in Embassies.Run(packet,tables)["orders"])
             {
-                int a=(int)order["a"],b=(int)order["b"],cap=(int)order["cap"],i=a*N+b;
-                double cost=(double)order["cost"];
-                for(int k=0;k<(int)order["payments"] && cost>0;k++)
+                int a=Scalar.Integer(order["a"]),b=Scalar.Integer(order["b"]),cap=Scalar.Integer(order["cap"]),i=a*N+b;
+                double cost=Scalar.Real(order["cost"]);
+                for(int k=0;k<Scalar.Integer(order["payments"]) && cost>0;k++)
                 {
                     var weights=new double[np];
                     if(prof>=0 && prof<np) weights[prof]=1;
@@ -105,11 +105,11 @@ namespace Ledger.Simulation
                         w.Column<double>(f["spendMonth"])[a]+=cost;
                     }
                 }
-                Set("goodwill",i,(double)order["earned"]);
-                if(order["rel"]!=null){Set("rel",i,(double)order["rel"]);Set("rel",b*N+a,(double)order["rel"]);}
-                Set("embassyStall",i,(int)order["stall"]);
-                if((bool)order["notify"]) Reason(a,"embassy_stall",b,cost);
-                if(!string.IsNullOrEmpty((string)order["why"])){Set("embassyStall",i,0);EndEmbassy(a,b,(string)order["why"]);}
+                Set("goodwill",i,Scalar.Real(order["earned"]));
+                if(order["rel"]!=null){Set("rel",i,Scalar.Real(order["rel"]));Set("rel",b*N+a,Scalar.Real(order["rel"]));}
+                Set("embassyStall",i,Scalar.Integer(order["stall"]));
+                if(Scalar.Flag(order["notify"])) Reason(a,"embassy_stall",b,cost);
+                if(!string.IsNullOrEmpty(Scalar.Text(order["why"]))){Set("embassyStall",i,0);EndEmbassy(a,b,Scalar.Text(order["why"]));}
             }
         }
         byte[] TradeBook()
@@ -127,20 +127,20 @@ namespace Ledger.Simulation
             Missions(weeks);
             var embargoes=new JArray();
             foreach(var o in state["trade"]?["overrides"] as JArray ?? new JArray())
-                if((string)o["kind"]=="embargo" && (int)o["until"]>week)
+                if(Scalar.Text(o["kind"])=="embargo" && Scalar.Integer(o["until"])>week)
                 {
-                    int a=tables["nations"].IndexOf((string)o["nation"]),b=tables["nations"].IndexOf((string)o["target"]);
+                    int a=tables["nations"].IndexOf(Scalar.Text(o["nation"])),b=tables["nations"].IndexOf(Scalar.Text(o["target"]));
                     if(a>=0 && b>=0) embargoes.Add(new JArray(a,b));
                 }
             var credit=state["credit"];
             var defaults=credit?["defaults"] as JArray ?? new JArray();
-            var pending=new JArray(defaults.Skip((int)d["defaultsSeen"]).Select(x=>x["nation"]));
+            var pending=new JArray(defaults.Skip(Scalar.Integer(d["defaultsSeen"])).Select(x=>x["nation"]));
             var bonds=new JArray(); var loans=new JArray();
             foreach(var b in credit?["bonds"] as JArray ?? new JArray())
-                if((string)b["holderType"]=="bank" && (int)b["holder"]!=(int)b["issuer"])
-                    bonds.Add(new JArray(b["holder"],b["issuer"],(double)b["face"]>0));
+                if(Scalar.Text(b["holderType"])=="bank" && Scalar.Integer(b["holder"])!=Scalar.Integer(b["issuer"]))
+                    bonds.Add(new JArray(b["holder"],b["issuer"],Scalar.Real(b["face"])>0));
             if(pending.Count>0) foreach(var l in credit["loans"] as JArray ?? new JArray())
-                if((int)l["bType"]==4 && (int)l["bank"]!=(int)l["bId"]) loans.Add(new JArray(l["bank"],l["bId"]));
+                if(Scalar.Integer(l["bType"])==4 && Scalar.Integer(l["bank"])!=Scalar.Integer(l["bId"])) loans.Add(new JArray(l["bank"],l["bId"]));
             var input=new JObject{["stage"]="relations",["weeks"]=weeks,["week"]=week,["player"]=player,
                 ["hegemon"]=d["hegemon"],["rel"]=Enc("rel"),["target"]=Enc("relTarget"),["ally"]=Enc("ally"),
                 ["agree"]=Enc("agree"),["strained"]=Enc("strained"),["border"]=Pack(Borders(w)),["goodwill"]=Enc("goodwill"),
@@ -154,7 +154,7 @@ namespace Ledger.Simulation
             Apply("rel",r["rel"]); Apply("relTarget",r["target"]);
             foreach(var x in r["lapses"])
             {
-                int a=(int)x[0],b=(int)x[1]; string kind=(string)x[2],act=(string)x[3];
+                int a=Scalar.Integer(x[0]),b=Scalar.Integer(x[1]); string kind=Scalar.Text(x[2]),act=Scalar.Text(x[3]);
                 if(act=="lapse") Agreement(a,b,kind,act);
                 else
                 {
@@ -164,24 +164,24 @@ namespace Ledger.Simulation
             }
             foreach(var p in r["policy"])
             {
-                int a=(int)p["a"];
-                Set("prevTariff",a,(int)p["level"]); d["prevProtect"][a]=p["protect"];
+                int a=Scalar.Integer(p["a"]);
+                Set("prevTariff",a,Scalar.Integer(p["level"])); d["prevProtect"][a]=p["protect"];
                 foreach(var x in p["starts"])
                 {
-                    int b=(int)x[0];
+                    int b=Scalar.Integer(x[0]);
                     ((JArray)d["wars"]).Add(new JObject{["a"]=a,["b"]=b,["good"]=x[1],["since"]=week,
                         ["rounds"]=0,["lastMove"]=week,["lastA"]=-999,["lastB"]=-999});
                     foreach(int n in new[]{a,b}) Alert(new JObject{["kind"]="tariff-war",["nation"]=Id(n),["with"]=Id(n==a?b:a)});
-                    Reason(a,"war_start",b,(double)x[2],Factor("trade_share",x[2]));
-                    if(player==b && (politics==null || (int?)politics["eventsOff"]==0))
+                    Reason(a,"war_start",b,Scalar.Real(x[2]),Factor("trade_share",x[2]));
+                    if(player==b && (politics==null || Scalar.OptionalInteger(politics["eventsOff"])==0))
                         Card("T03",b,new JObject{["with"]=a},"situation");
                 }
             }
-            foreach(var x in r["moves"]) Retaliate((int)x[0],(int)x[1],(int)x[2]);
+            foreach(var x in r["moves"]) Retaliate(Scalar.Integer(x[0]),Scalar.Integer(x[1]),Scalar.Integer(x[2]));
             foreach(var x in r["defaults"])
             {
-                Memory((int)x[0],(int)x[1],-30,520,"default");
-                Card("P5_DEFAULT",(int)x[0],new JObject{["debtor"]=x[1]});
+                Memory(Scalar.Integer(x[0]),Scalar.Integer(x[1]),-30,520,"default");
+                Card("P5_DEFAULT",Scalar.Integer(x[0]),new JObject{["debtor"]=x[1]});
             }
             if(credit?["defaults"]!=null) d["defaultsSeen"]=defaults.Count;
             Claims();
@@ -192,7 +192,7 @@ namespace Ledger.Simulation
             foreach(string key in new[]{"commissions","memory"}) d[key]=new JArray(close[key].Values<int>().Select(i=>d[key][i]));
             foreach(var x in close["flips"])
             {
-                int a=(int)x[0],b=(int)x[1],open=(int)x[2],i=a*N+b;
+                int a=Scalar.Integer(x[0]),b=Scalar.Integer(x[1]),open=Scalar.Integer(x[2]),i=a*N+b;
                 Set("lendPrev",i,open);
                 Reason(a,open!=0?"lend_open":"lend_closed",b,D("rel",i),Factor("relations",D("rel",i)));
             }

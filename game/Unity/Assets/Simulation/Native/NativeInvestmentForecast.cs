@@ -18,7 +18,7 @@ namespace Ledger.Simulation
         static MarketPaths Markets(NativeWorld w)
         {
             var p = w.State.Annotation<MarketPaths>();
-            int week = (int)w.State["week"];
+            int week = Scalar.Integer(w.State["week"]);
             if (p != null && p.Week == week) return p;
             w.State.RemoveAnnotations<MarketPaths>();
             p = new MarketPaths { Week = week };
@@ -32,12 +32,12 @@ namespace Ledger.Simulation
         }
 
         static double BaseOf(NativeWorld w, int s, int g) =>
-            Col(w,w.State["markets"]["base"])?[s*(int)w.State["dims"]["nGoods"]+g] ??
-            (double?)NativeData.Tables(w.Data)["goods"][g]["basePrice"] ?? 1;
+            Col(w,w.State["markets"]["base"])?[s*Scalar.Integer(w.State["dims"]["nGoods"])+g] ??
+            Scalar.OptionalReal(NativeData.Tables(w.Data)["goods"][g]["basePrice"]) ?? 1;
 
         static double[] ForeignNeed(NativeWorld w, int n)
         {
-            int ns=(int)w.State["dims"]["nStates"], ng=(int)w.State["dims"]["nGoods"];
+            int ns=Scalar.Integer(w.State["dims"]["nStates"]), ng=Scalar.Integer(w.State["dims"]["nGoods"]);
             var cache=Markets(w);
             if (cache.Foreign.TryGetValue(n,out var result)) return result;
             result=cache.Foreign[n]=new double[ng];
@@ -81,10 +81,10 @@ namespace Ledger.Simulation
 
         static double ItemPrice(NativeWorld w,int s,Recipe.Flow item)
         {
-            int ng=(int)w.State["dims"]["nGoods"];
+            int ng=Scalar.Integer(w.State["dims"]["nGoods"]);
             if(!item.IsService) return Col(w,w.State["markets"]["pe"])[s*ng+item.Index];
             var prices=Col(w,(w.State["services"] as JObject)?["pe"]);
-            return prices?[s*(prices.Length/(int)w.State["dims"]["nStates"])+item.Index]??1;
+            return prices?[s*(prices.Length/Scalar.Integer(w.State["dims"]["nStates"]))+item.Index]??1;
         }
 
         // Match the browser's planning scan. During this pass prices, FX and
@@ -108,7 +108,7 @@ namespace Ledger.Simulation
             public PriceScan(NativeWorld w)
             {
                 var state=w.State;
-                width=(int)state["dims"]["nGoods"];
+                width=Scalar.Integer(state["dims"]["nGoods"]);
                 nations=w.Column<int>(state["states"]["nation"]);
                 par=Col(w,state["nations"]["par"]);
                 var m=state["markets"];
@@ -213,7 +213,7 @@ namespace Ledger.Simulation
                 if(recipe.YieldApplies)
                 {
                     var row=states[state];
-                    q*=(double?)row["farmYield"] ?? (double?)row["fertility"] ?? 1;
+                    q*=Scalar.OptionalReal(row["farmYield"]) ?? Scalar.OptionalReal(row["fertility"]) ?? 1;
                 }
                 return q;
             }
@@ -233,10 +233,10 @@ namespace Ledger.Simulation
                 scaleLimit=ScaleLimit(w,n);
                 foreach(var def in t.Rows("buildings"))
                 {
-                    string type=(string)def["id"];
-                    if(Scales(type,(string)def["group"])) scalable.Add(type);
+                    string type=Scalar.Text(def["id"]);
+                    if(Scales(type,Scalar.Text(def["group"]))) scalable.Add(type);
                 }
-                ng=(int)x["dims"]["nGoods"];
+                ng=Scalar.Integer(x["dims"]["nGoods"]);
                 int nk=r.ServiceCount, count=ng+nk;
                 Buy=new double[count]; Sell=new double[count]; Qb=new double[count]; Qs=new double[count];
                 Imp=new double[count]; Use=new double[ng]; Industry=new double[ng];
@@ -275,27 +275,27 @@ namespace Ledger.Simulation
                     double both=Math.Min(shipped[g],Imp[g]);
                     Buy[g]-=both; Sell[g]-=both; Imp[g]-=both; Buy[g]+=Foreign[g];
                 }
-                int staple=(int?)x["households"]?["staple"]??t["goods"].IndexOf("grain");
+                int staple=Scalar.OptionalInteger(x["households"]?["staple"])??t["goods"].IndexOf("grain");
                 foreach(var b in HostBuildings(w,n))
                 {
-                    int s=(int)b["state"];
-                    string type=(string)b["type"];
-                    if(!Yes(b["closed"]) && (int?)b["into"]==null && !Yes(b["plot"]))
-                        levels[(s,type)]=Levels(s,type)+((double?)b["levels"]??(double?)b["capacity"]??0);
-                    if(Yes(b["plot"]) && staple>=0 && (double?)(b["acct"] as JObject)?["eaten"]>0)
-                        Sell[staple]=Math.Max(0,Sell[staple]-(double)b["acct"]["eaten"]);
+                    int s=Scalar.Integer(b["state"]);
+                    string type=Scalar.Text(b["type"]);
+                    if(!Yes(b["closed"]) && Scalar.OptionalInteger(b["into"])==null && !Yes(b["plot"]))
+                        levels[(s,type)]=Levels(s,type)+(Scalar.OptionalReal(b["levels"])??Scalar.OptionalReal(b["capacity"])??0);
+                    if(Yes(b["plot"]) && staple>=0 && Scalar.OptionalReal((b["acct"] as JObject)?["eaten"])>0)
+                        Sell[staple]=Math.Max(0,Sell[staple]-Scalar.Real(b["acct"]["eaten"]));
                 }
                 void Include(JToken q)
                 {
-                    int s=(int)q["state"]; string type=(string)q["type"];
+                    int s=Scalar.Integer(q["state"]); string type=Scalar.Text(q["type"]);
                     var row=t.Find("buildings",type);
-                    if(nations[s]==n && (double?)q["size"]>0 && row!=null && row["output"]?.Type!=JTokenType.String && type!="railway")
-                        Add(s,type,(double)q["size"]);
+                    if(nations[s]==n && Scalar.OptionalReal(q["size"])>0 && row!=null && row["output"]?.Type!=JTokenType.String && type!="railway")
+                        Add(s,type,Scalar.Real(q["size"]));
                 }
                 foreach(var q in x["sites"] as JArray??new JArray())
-                    if(Live(q) && !(q["retool"] is JObject) && !Yes(q["retool"]) && !((int?)q["leg"]>=0)) Include(q);
+                    if(Live(q) && !(q["retool"] is JObject) && !Yes(q["retool"]) && !(Scalar.OptionalInteger(q["leg"])>=0)) Include(q);
                 foreach(var q in (x["fiscal"] as JObject)?["queue"] as JArray??new JArray())
-                    if(!((int?)q["leg"]>=0)) Include(q);
+                    if(!(Scalar.OptionalInteger(q["leg"])>=0)) Include(q);
                 if(pending!=null) foreach(var q in pending) Include(q);
             }
 

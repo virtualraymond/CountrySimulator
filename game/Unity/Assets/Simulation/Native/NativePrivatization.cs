@@ -13,7 +13,7 @@ namespace Ledger.Simulation
         };
 
         static JObject Share(JArray shares, int type, int n) => shares.OfType<JObject>().FirstOrDefault(s =>
-            (int)s["type"] == type && (int)s["id"] == n && (s["heldBy"] == null || s["heldBy"].Type == JTokenType.Null));
+            Scalar.Integer(s["type"]) == type && Scalar.Integer(s["id"]) == n && (s["heldBy"] == null || s["heldBy"].Type == JTokenType.Null));
 
         public static void Run(NativeWorld w, JArray reasons, JObject scratch, int n)
         {
@@ -28,16 +28,16 @@ namespace Ledger.Simulation
             var candidates = new List<(JObject building, double profit)>();
             foreach (JObject b in state["buildings"])
             {
-                if (!forced && ((int?)b["saleNation"] != n || NativeWorld.IntegerAt(nation, (int)b["state"]) != n)) continue;
-                string type = (string)b["type"];
-                if ((bool?)b["closed"] == true || (bool?)b["plot"] == true || !((double?)b["capacity"] > 0) ||
-                    Infrastructure.Contains(type) || (bool?)t.Find("buildings", type)?["public"] == true ||
-                    !((double?)b["revE"] > (double?)b["costE"])) continue;
-                if ((int?)b["ownerType"] != 4 && !((b["shares"] as JArray)?.Count > 1)) continue;
+                if (!forced && (Scalar.OptionalInteger(b["saleNation"]) != n || NativeWorld.IntegerAt(nation, Scalar.Integer(b["state"])) != n)) continue;
+                string type = Scalar.Text(b["type"]);
+                if (Scalar.OptionalFlag(b["closed"]) == true || Scalar.OptionalFlag(b["plot"]) == true || !(Scalar.OptionalReal(b["capacity"]) > 0) ||
+                    Infrastructure.Contains(type) || Scalar.OptionalFlag(t.Find("buildings", type)?["public"]) == true ||
+                    !(Scalar.OptionalReal(b["revE"]) > Scalar.OptionalReal(b["costE"]))) continue;
+                if (Scalar.OptionalInteger(b["ownerType"]) != 4 && !((b["shares"] as JArray)?.Count > 1)) continue;
                 if (Share(NativeFirms.NormShares(w, b), 4, n) == null) continue;
-                double levels = (double?)b["levels"] ?? 0;
-                if (!(levels > 0)) levels = Math.Ceiling(Math.Max((double?)b["built"] ?? 0, (double)b["capacity"]) - 1e-6);
-                candidates.Add((b, ((double)b["revE"] - (double)b["costE"]) / Math.Max(1, levels)));
+                double levels = Scalar.OptionalReal(b["levels"]) ?? 0;
+                if (!(levels > 0)) levels = Math.Ceiling(Math.Max(Scalar.OptionalReal(b["built"]) ?? 0, Scalar.Real(b["capacity"])) - 1e-6);
+                candidates.Add((b, (Scalar.Real(b["revE"]) - Scalar.Real(b["costE"])) / Math.Max(1, levels)));
             }
             foreach (var (b, profit) in candidates.OrderByDescending(x => x.profit))
             {
@@ -45,24 +45,24 @@ namespace Ledger.Simulation
                 var treasury = Share(shares, 4, n);
                 double price = NativeFirms.PrivatizationPrice(w, b);
                 if (treasury == null || !(price > 0)) continue;
-                double levels = (double)treasury["lv"];
+                double levels = Scalar.Real(treasury["lv"]);
                 double k = Math.Min(levels - (treasury["loanIds"].HasValues ? 1 : 0), Math.Floor(Math.Max(0, pool[n]) / price));
                 if (!(k > 0)) continue;
                 NativeMoney.Pay(w, 3, n, 4, n, k * price);
                 var owners = Share(shares, 3, n);
                 if (owners == null) shares.Add(owners = NativeFirms.NewShare(3, n, 0));
-                double fraction = k / levels, cash = (double)treasury["cash"] * fraction;
+                double fraction = k / levels, cash = Scalar.Real(treasury["cash"]) * fraction;
                 NativeWorld.Put(treasury, "lv", levels - k);
-                NativeWorld.Put(treasury, "cash", (double)treasury["cash"] - cash);
-                NativeWorld.Put(treasury, "book", (double)treasury["book"] - (double)treasury["book"] * fraction);
-                NativeWorld.Put(owners, "lv", (double)owners["lv"] + k);
-                NativeWorld.Put(owners, "cash", (double)owners["cash"] + cash);
-                NativeWorld.Put(owners, "book", (double)owners["book"] + k * price);
+                NativeWorld.Put(treasury, "cash", Scalar.Real(treasury["cash"]) - cash);
+                NativeWorld.Put(treasury, "book", Scalar.Real(treasury["book"]) - Scalar.Real(treasury["book"]) * fraction);
+                NativeWorld.Put(owners, "lv", Scalar.Real(owners["lv"]) + k);
+                NativeWorld.Put(owners, "cash", Scalar.Real(owners["cash"]) + cash);
+                NativeWorld.Put(owners, "book", Scalar.Real(owners["book"]) + k * price);
                 if (levels == k) treasury.Remove();
-                NativeFirms.SyncOwner(b, (int)state["week"]);
-                reasons.Add(JObject.FromObject(new { week = (int)state["week"], kind = "invest", actor = new { type = "nation", id = (string)t["nations"][n]["id"] },
-                    act = "privatized", target = new { type = "building", id = (string)b["type"] },
-                    where = new { state = (int)b["state"] }, amount = k * price,
+                NativeFirms.SyncOwner(b, Scalar.Integer(state["week"]));
+                reasons.Add(JObject.FromObject(new { week = Scalar.Integer(state["week"]), kind = "invest", actor = new { type = "nation", id = Scalar.Text(t["nations"][n]["id"]) },
+                    act = "privatized", target = new { type = "building", id = Scalar.Text(b["type"]) },
+                    where = new { state = Scalar.Integer(b["state"]) }, amount = k * price,
                     because = new[] { new { factor = "levels", value = k }, new { factor = "price_level", value = price },
                         new { factor = "return", value = profit } } }));
             }

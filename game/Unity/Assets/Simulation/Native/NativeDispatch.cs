@@ -102,11 +102,11 @@ namespace Ledger.Simulation
             var graph = new RouteUnits(tables);
             var carriers = new Lazy<RouteCosts.Book>(() => NativeRoutes.Book(w));
             var services = (tables.Has("services") ? tables.Rows("services") :
-                tables.Rows("goods").Where(g => (string)g["kind"] is "freight" or "service"))
-                .Select(s => (string)s["id"]).ToArray();
+                tables.Rows("goods").Where(g => Scalar.Text(g["kind"]) is "freight" or "service"))
+                .Select(s => Scalar.Text(s["id"])).ToArray();
             int shipping = Array.IndexOf(services, "shipping");
-            int goods = (int)world["dims"]["nGoods"], states = (int)world["dims"]["nStates"];
-            var spent = Ensure(w, scratch, "tradeSpent", (int)world["dims"]["nNations"]);
+            int goods = Scalar.Integer(world["dims"]["nGoods"]), states = Scalar.Integer(world["dims"]["nStates"]);
+            var spent = Ensure(w, scratch, "tradeSpent", Scalar.Integer(world["dims"]["nNations"]));
             var legs = world["legs"] as JObject;
             var held = legs == null ? null : Ensure(w, legs, "heldWk", states * 4);
             var owner = w.Column<int>(world["states"]["nation"]);
@@ -216,7 +216,7 @@ namespace Ledger.Simulation
                 }
                 r.Shipped = q;
                 lots.Add(new JObject { ["route"] = r.Key, ["nation"] = n, ["good"] = g, ["src"] = src,
-                    ["dst"] = dst, ["qty"] = q, ["arrive"] = (int)world["week"] + graph.LagOf(path), ["unitCost"] = r.CostUnit });
+                    ["dst"] = dst, ["qty"] = q, ["arrive"] = Scalar.Integer(world["week"]) + graph.LagOf(path), ["unitCost"] = r.CostUnit });
             }
             if (held != null) FoldHeld(w, legs, held, states, services);
         }

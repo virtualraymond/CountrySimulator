@@ -18,14 +18,14 @@ namespace Ledger.Simulation
             {
                 world=w; state=w.State; data=w.Data; p=(JObject)state["politics"];
                 c=(JObject)data["politicsConstants"]; info=data["lawInfo"] as JObject;
-                N=(int)state["dims"]["nNations"]; S=(int)state["dims"]["nStates"];
-                P=Math.Max(1,data["professions"]["rows"].Count()); K=(int)state["dims"]["nGoods"];
-                owner=state["states"]["nation"]; week=(int)state["week"];
+                N=Scalar.Integer(state["dims"]["nNations"]); S=Scalar.Integer(state["dims"]["nStates"]);
+                P=Math.Max(1,data["professions"]["rows"].Count()); K=Scalar.Integer(state["dims"]["nGoods"]);
+                owner=state["states"]["nation"]; week=Scalar.Integer(state["week"]);
             }
             double At(JToken t,int i,double fallback=0)
             {
                 if(t==null || t.Type==JTokenType.Null || i<0) return fallback;
-                if(t is JArray a) return i<a.Count ? (double?)a[i]??fallback : fallback;
+                if(t is JArray a) return i<a.Count ? Scalar.OptionalReal(a[i])??fallback : fallback;
                 var b=world.Column(t);
                 return i<b.Length ? NativeWorld.NumberAt(b, i) : fallback;
             }
@@ -64,8 +64,8 @@ namespace Ledger.Simulation
             public JObject Inputs()
             {
                 var h=state["households"]; var pop=state["pop"]; var f=state["fiscal"]; var flows=state["flows"];
-                bool on=pop?["on"]!=null && (bool)pop["on"]; var ages=on?pop["n"]:null;
-                var lp=data["labourParams"]; var ids=data["professions"]["rows"].Select(r=>(string)r["id"]).ToArray();
+                bool on=pop?["on"]!=null && Scalar.Flag(pop["on"]); var ages=on?pop["n"]:null;
+                var lp=data["labourParams"]; var ids=data["professions"]["rows"].Select(r=>Scalar.Text(r["id"])).ToArray();
                 var q=new JObject { ["nS"]=S,["nN"]=N,["nP"]=P };
                 var a=new System.Collections.Generic.Dictionary<string,double[]>();
                 foreach(string key in "heads inc lit expected lsr rw savings".Split(' ')) a[key]=new double[S*P];
@@ -102,11 +102,11 @@ namespace Ledger.Simulation
                         double lit=a["lit"][i]=on?At(pop["lit"],i,At(h["lit0"],s,.3)):At(h["lit0"],s,.3);
                         double sol=Math.Max(0,Math.Min(99,At(h["wl"],i)+At(state["health"]?["solAdd"],i)));
                         var start=h["startAges"];
-                        double count=ages!=null?At(ages,i*3+1)*(double)lp["PW"][j]:
-                            At(start,i*3)+At(start,i*3+1)+At(start,i*3+2)>0?raw*At(start,i*3+1)*(double)lp["PW"][j]:
-                            raw*(double)lp["PART"][j]/(double)lp["HPS"];
-                        double plots=j==(int)lp["co"]?count-At(state["labour"]?["coOwnS"],s):At(h["onPlot"],i);
-                        int stratum=(string)lp["strata"][j] switch {"upper"=>3,"middle"=>2,_=>1};
+                        double count=ages!=null?At(ages,i*3+1)*Scalar.Real(lp["PW"][j]):
+                            At(start,i*3)+At(start,i*3+1)+At(start,i*3+2)>0?raw*At(start,i*3+1)*Scalar.Real(lp["PW"][j]):
+                            raw*Scalar.Real(lp["PART"][j])/Scalar.Real(lp["HPS"]);
+                        double plots=j==Scalar.Integer(lp["co"])?count-At(state["labour"]?["coOwnS"],s):At(h["onPlot"],i);
+                        int stratum=Scalar.Text(lp["strata"][j]) switch {"upper"=>3,"middle"=>2,_=>1};
                         double shift=(n<0?2:tier[n]) switch {0=>-stratum,1=>-.5*stratum,3=>stratum+.5,4=>2*stratum+1,_=>0};
                         double Unit(double v)=>Math.Max(0,Math.Min(1,v));
                         double target=Math.Min(99,5*stratum+5*Unit(lit)*(1-.75*Unit(count>0?plots/count:0)))+shift;

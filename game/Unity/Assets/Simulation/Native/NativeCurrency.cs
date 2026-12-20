@@ -23,9 +23,9 @@ namespace Ledger.Simulation
             return new GameTables(json, GameTables.HashText(json));
         });
 
-        static GameDate Date(NativeWorld w) => new GameDate((int)w.State["week"],(int?)w.State["startYear"] ?? 1836);
-        static int Count(NativeWorld w) => (int)w.State["dims"]["nNations"];
-        static string Id(NativeWorld w,int n) => (string)w.Data["nations"]["rows"][n]["id"];
+        static GameDate Date(NativeWorld w) => new GameDate(Scalar.Integer(w.State["week"]),Scalar.OptionalInteger(w.State["startYear"]) ?? 1836);
+        static int Count(NativeWorld w) => Scalar.Integer(w.State["dims"]["nNations"]);
+        static string Id(NativeWorld w,int n) => Scalar.Text(w.Data["nations"]["rows"][n]["id"]);
         static double Get(NativeWorld w,JToken field,int i,double fallback=0) =>
             field == null || field.Type==JTokenType.Null ? fallback : NativeWorld.NumberAt(w.Column(field), i);
         static void Set(NativeWorld w,JToken field,int i,double x)
@@ -41,7 +41,7 @@ namespace Ledger.Simulation
         }
         static void Alert(NativeWorld w,object alert) => Emit(w,(JArray)w.State["alerts"],JObject.FromObject(alert));
         static double BankRate(NativeWorld w,int n) => Get(w,w.State["central"]?["on"],n)!=0
-            ? Get(w,w.State["central"]["rate"],n) : (double?)w.State["continent"]["rate"] ?? .05;
+            ? Get(w,w.State["central"]["rate"],n) : Scalar.OptionalReal(w.State["continent"]["rate"]) ?? .05;
 
         public static double MintMoney(NativeWorld w,JArray reasons,JObject scratch,int n,double value,int holderType,int holderId)
         {
@@ -60,7 +60,7 @@ namespace Ledger.Simulation
             var b=w.State["banks"]; var nat=w.State["nations"]; var bu=w.State["continent"]["bullion"];
             var vault=w.Column<double>(b["gold"]);
             if (from==-1) { vault[to]+=gold; return gold; }
-            double need=gold, price=(double)bu["silverPrice"], standard=Get(w,nat["standard"],from);
+            double need=gold, price=Scalar.Real(bu["silverPrice"]), standard=Get(w,nat["standard"],from);
             bool silverFirst=to!=-1 && (standard==0 || standard==1 && price>1/15.5);
             for (int k=0;k<(to==-1?1:2) && need>1e-12;k++)
             {
@@ -120,15 +120,15 @@ namespace Ledger.Simulation
                 var seen=new HashSet<int>();
                 for(int m=0;m<2;m++)
                 {
-                    int? good=(int?)w.Data["goods"]?["index"]?[metals[m]];
+                    int? good=Scalar.OptionalInteger(w.Data["goods"]?["index"]?[metals[m]]);
                     if(!good.HasValue) continue;
                     var buildings=(JArray)s["buildings"];
                     for(int i=0;i<buildings.Count;i++)
                     {
                         var bd=buildings[i];
-                        double qty=(double?)(bd["held"] as JObject)?[metals[m]]??0;
+                        double qty=Scalar.OptionalReal((bd["held"] as JObject)?[metals[m]])??0;
                         if(qty<=0) continue;
-                        int state=(int)bd["state"],cell=state*(int)s["dims"]["nGoods"]+good.Value;
+                        int state=Scalar.Integer(bd["state"]),cell=state*Scalar.Integer(s["dims"]["nGoods"])+good.Value;
                         if(seen.Add(cell)) cells.Add(new JArray(cell,Get(w,s["stocks"]["qty"],cell),Get(w,s["flows"]["used"],cell)));
                         lots.Add(new JArray(i,Get(w,s["states"]["nation"],state),cell,m,qty));
                     }
@@ -136,19 +136,19 @@ namespace Ledger.Simulation
             }
             var result=Bullion.Run(p,Tables(w));
             if(result["reason"] is JObject reason) Emit(w,reasons,reason);
-            bu["era"]=result["era"]; foreach(var key in new[]{"timelineWeek","minedWeek","outputWeek","goldStock","silverStock"}) NativeWorld.Put(bu,key,(double)result[key]);
+            bu["era"]=result["era"]; foreach(var key in new[]{"timelineWeek","minedWeek","outputWeek","goldStock","silverStock"}) NativeWorld.Put(bu,key,Scalar.Real(result[key]));
             void Copy(string key,JToken field) => result[key].ToObject<double[]>().CopyTo(w.Column(field),0);
             Copy("gold",b["gold"]); Copy("silver",b["silver"]); Copy("made",s["flows"]["metalMade"]);
             foreach(var row in result["cells"])
             {
-                Set(w,s["stocks"]["qty"],(int)row[0],(double)row[1]);
-                Set(w,s["flows"]["used"],(int)row[0],(double)row[2]);
+                Set(w,s["stocks"]["qty"],Scalar.Integer(row[0]),Scalar.Real(row[1]));
+                Set(w,s["flows"]["used"],Scalar.Integer(row[0]),Scalar.Real(row[2]));
             }
-            foreach(var row in result["consumed"]) s["buildings"][(int)row[0]]["held"][metals[(int)row[1]]]=0;
+            foreach(var row in result["consumed"]) s["buildings"][Scalar.Integer(row[0])]["held"][metals[Scalar.Integer(row[1])]]=0;
             foreach(var row in result["payments"])
             {
-                int n=(int)row[0], building=(int)row[1];
-                NativeFinance.BankOp(w,reasons,scratch,n,8,building<0?3:1,building<0?n:building,(double)row[2]);
+                int n=Scalar.Integer(row[0]), building=Scalar.Integer(row[1]);
+                NativeFinance.BankOp(w,reasons,scratch,n,8,building<0?3:1,building<0?n:building,Scalar.Real(row[2]));
             }
             if(result["purse"]!=null) Copy("purse",o["purse"]);
         }
@@ -166,7 +166,7 @@ namespace Ledger.Simulation
             using var stream=new MemoryStream();
             using var writer=new BinaryWriter(stream);
             void Write(JToken field) { foreach(var x in w.Column(field)) writer.Write(Convert.ToDouble(x)); }
-            writer.Write((double)bu["silverStock"]); writer.Write((double)bu["silverPrice"]);
+            writer.Write(Scalar.Real(bu["silverStock"])); writer.Write(Scalar.Real(bu["silverPrice"]));
             foreach(var field in fields) Write(field);
             for(int i=0;i<count;i++) writer.Write(Get(w,bu["drainRing"],i*13+slot));
             if(o!=null) { Write(o["purse"]); Write(o["normalPurse"]); }
@@ -174,17 +174,17 @@ namespace Ledger.Simulation
             int loans=0;
             foreach(var loan in (s["credit"]?["loans"] as JArray)??new JArray())
             {
-                int cur=(int)loan["cur"],bank=(int)loan["bank"],borrower=(int)loan["bId"];
-                bool foreign=bank>=0 && cur!=bank, inter=(string)loan["kind"]=="interbank" && borrower>=0 && cur!=borrower;
+                int cur=Scalar.Integer(loan["cur"]),bank=Scalar.Integer(loan["bank"]),borrower=Scalar.Integer(loan["bId"]);
+                bool foreign=bank>=0 && cur!=bank, inter=Scalar.Text(loan["kind"])=="interbank" && borrower>=0 && cur!=borrower;
                 if(!foreign && !inter) continue;
                 loans++;
                 writer.Write((double)cur); writer.Write((double)(foreign?bank:-1)); writer.Write((double)(inter?borrower:-1));
-                writer.Write((double)loan["principal"]); writer.Write((double?)loan["arrears"]??0);
+                writer.Write(Scalar.Real(loan["principal"])); writer.Write(Scalar.OptionalReal(loan["arrears"])??0);
             }
             foreach(var bond in (s["credit"]?["bonds"] as JArray)??new JArray())
             {
-                if((string)bond["holderType"]!="foreign" || (int)bond["issuer"]==(int)bond["holder"] || (double)bond["face"]<=0) continue;
-                writer.Write((double)bond["issuer"]); writer.Write((double)bond["holder"]); writer.Write((double)bond["face"]);
+                if(Scalar.Text(bond["holderType"])!="foreign" || Scalar.Integer(bond["issuer"])==Scalar.Integer(bond["holder"]) || Scalar.Real(bond["face"])<=0) continue;
+                writer.Write(Scalar.Real(bond["issuer"])); writer.Write(Scalar.Real(bond["holder"])); writer.Write(Scalar.Real(bond["face"]));
             }
             var result=Currency.Close(new JObject {
                 ["count"]=count,["year"]=Date(w).Year,["regions"]=o==null?-1:w.Column(o["purse"]).Length,
@@ -199,12 +199,12 @@ namespace Ledger.Simulation
             if(input.BaseStream.Position!=input.BaseStream.Length) throw new InvalidDataException("Currency packet dimensions");
             foreach(var row in result["floats"])
             {
-                int n=(int)row[0]; double amount=Get(w,nat["par"],n);
+                int n=Scalar.Integer(row[0]); double amount=Get(w,nat["par"],n);
                 Emit(w,reasons,JObject.FromObject(new {kind="fx",actor=new {type="nation",id=Id(w,n)},act="float",amount,
-                    because=new[]{new {factor="par_change",value=(double)row[1]},new {factor="target",value=amount}}}));
+                    because=new[]{new {factor="par_change",value=Scalar.Real(row[1])},new {factor="target",value=amount}}}));
             }
-            foreach(var row in result["revalue"]) NativeFinance.BankOp(w,reasons,scratch,(int)row[0],13,0,(int)row[0],(double)row[1]);
-            foreach(var row in result["drain"]) Alert(w,new {kind="gold-drain",nation=Id(w,(int)row[0]),lost=(double)row[1]});
+            foreach(var row in result["revalue"]) NativeFinance.BankOp(w,reasons,scratch,Scalar.Integer(row[0]),13,0,Scalar.Integer(row[0]),Scalar.Real(row[1]));
+            foreach(var row in result["drain"]) Alert(w,new {kind="gold-drain",nation=Id(w,Scalar.Integer(row[0])),lost=Scalar.Real(row[1])});
         }
     }
 }

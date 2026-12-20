@@ -29,7 +29,7 @@ namespace Ledger.Simulation
                 Nations = w.Column<int>(w.State["states"]["nation"]);
                 G = T["goods"].Count;
                 K = recipes.ServiceCount;
-                Grain = T["goods"].IndexOf((string)T.Find("needs","staple_food")?["goods"]?.First?["good"] ?? "grain");
+                Grain = T["goods"].IndexOf(Scalar.Text(T.Find("needs","staple_food")?["goods"]?.First?["good"]) ?? "grain");
                 if (Grain < 0) Grain = T["goods"].IndexOf("grain");
                 Sector = recipes.ServiceIndex("construction");
                 Cart = recipes.ServiceIndex("haulage");
@@ -51,7 +51,7 @@ namespace Ledger.Simulation
             return p;
         }
 
-        static void Add(JToken obj,string key,double value) => NativeWorld.Put(obj,key,((double?)obj[key] ?? 0) + value);
+        static void Add(JToken obj,string key,double value) => NativeWorld.Put(obj,key,(Scalar.OptionalReal(obj[key]) ?? 0) + value);
         static JObject Object(JToken bd,string name)
         {
             if (!(bd[name] is JObject)) bd[name] = new JObject();
@@ -82,12 +82,12 @@ namespace Ledger.Simulation
                 var bd = p.Building(b);
                 var recipe = p.Plan.Methods[b];
                 if (tag != -2 && p.Inputs.Stopped(b)) { Fill(bd,tag,tag >= 0 ? 1 : 0); continue; }
-                double running = (double)bd["capacity"] * (double)bd["run"] * p.Inputs.EconomyOfScale(bd);
+                double running = Scalar.Real(bd["capacity"]) * Scalar.Real(bd["run"]) * p.Inputs.EconomyOfScale(bd);
                 double qty = tag == -2 ? p.Plan.Carting[b] : order.Quantity * running;
-                bool sector = tag >= 0 && (string)bd["type"] == "construction" && p.Sector >= 0;
+                bool sector = tag >= 0 && Scalar.Text(bd["type"]) == "construction" && p.Sector >= 0;
                 if (sector) qty *= p.Inputs.ConstructionUse(s);
                 double current = qty;
-                if (tag >= 0 && !service && qty > 0 && (string)p.T["goods"][idx]["spoil"] != "Never stored")
+                if (tag >= 0 && !service && qty > 0 && Scalar.Text(p.T["goods"][idx]["spoil"]) != "Never stored")
                     qty = Math.Max(0,qty + (4 * qty - p.Inputs.Stocks.InOf(bd,idx)) / 4);
                 if (!(qty > 0)) { Fill(bd,tag,1); continue; }
                 double revenue = 0, cost = 0;
@@ -95,7 +95,7 @@ namespace Ledger.Simulation
                 foreach (var f in recipe.Inputs) cost += f.PerCapacity * p.Price(s,f);
                 double bid = tag >= 0 ? (revenue - (cost - order.Quantity * p.Price(s,recipe.Inputs[tag]))) / order.Quantity
                                       : (revenue - cost) * running / qty;
-                if ((sector && !service) || (bool?)p.T.Find("buildings",(string)bd["type"])?["public"] == true)
+                if ((sector && !service) || Scalar.OptionalFlag(p.T.Find("buildings",Scalar.Text(bd["type"]))?["public"]) == true)
                 {
                     var f = new Recipe.Flow { Index = idx, IsService = service };
                     double basis = p.Price(s,f,"base");
@@ -116,7 +116,7 @@ namespace Ledger.Simulation
                     var bids = w.State["scratchSectorBid"];
                     var prices = w.Column<double>(bids["bid"]);
                     var weeks = w.Column<int>(bids["week"]);
-                    int k = p.Nations[s] * p.G + idx, week = (int)w.State["week"];
+                    int k = p.Nations[s] * p.G + idx, week = Scalar.Integer(w.State["week"]);
                     if (weeks[k] != week || prices[k] < bid) prices[k] = bid;
                     weeks[k] = week;
                 }
@@ -134,18 +134,18 @@ namespace Ledger.Simulation
         }
 
         static double At(NativeWorld w,JToken field,int i)
-            => field is JArray a ? (double?)a.ElementAtOrDefault(i) ?? 0 : field is JObject ? w.Column<double>(field)[i] : 0;
+            => field is JArray a ? Scalar.OptionalReal(a.ElementAtOrDefault(i)) ?? 0 : field is JObject ? w.Column<double>(field)[i] : 0;
 
         public static void NoteSale(NativeWorld w,JArray reasons,JObject scratch,int b,int idx,bool service,double got,double revenue)
         {
             var p = Active(w,reasons,scratch);
             var bd = p.Building(b);
-            int s = (int)bd["state"];
+            int s = Scalar.Integer(bd["state"]);
             var a = bd["acct"];
             Add(a,"sold",got);
             Add(a,"revenue",revenue);
             if (service) return;
-            if ((bool?)bd["plot"] == true)
+            if (Scalar.OptionalFlag(bd["plot"]) == true)
             {
                 if (idx == p.Grain)
                 {
@@ -158,14 +158,14 @@ namespace Ledger.Simulation
             }
             if (p.Plan.Methods[b].MainGood?.Index == idx) Add(a,"mainSold",got);
             var bulk = p.T["goods"][idx]["bulk"];
-            if (p.Cart >= 0 && (bulk?.Type == JTokenType.Float || bulk?.Type == JTokenType.Integer) && (double)bulk > 0)
-                p.Plan.Carting[b] += .01 * (double)bulk * got * (p.Plan.Rail[s] ? .5 : 1);
+            if (p.Cart >= 0 && (bulk?.Type == JTokenType.Float || bulk?.Type == JTokenType.Integer) && Scalar.Real(bulk) > 0)
+                p.Plan.Carting[b] += .01 * Scalar.Real(bulk) * got * (p.Plan.Rail[s] ? .5 : 1);
         }
 
         public static void NoteSold(NativeWorld w,int b,string id,double got)
         {
             var avg = Object(w.State["buildings"][b],"soldAvg");
-            double previous = (double?)avg[id] ?? got;
+            double previous = Scalar.OptionalReal(avg[id]) ?? got;
             NativeWorld.Put(avg,id,previous + (got - previous) / 13);
         }
     }

@@ -16,20 +16,20 @@ namespace Ledger.Simulation
             var modes = new[] {"road","river","canal","rail","coast","sea"};
             foreach (var item in quotes)
             {
-                item["good"] = t["goods"][(int)item["good"]]["id"];
+                item["good"] = t["goods"][Scalar.Integer(item["good"])]["id"];
                 foreach (var dir in new[] {"imp","exp"})
                 {
                     var side = item[dir];
-                    side["at"] = End(t,(int)side["at"]);
+                    side["at"] = End(t,Scalar.Integer(side["at"]));
                     foreach (var q in side["quotes"])
                     {
-                        q["src"] = End(t,(int)q["src"]); q["dst"] = End(t,(int)q["dst"]);
-                        bool region = (int)q["region"] >= 0;
+                        q["src"] = End(t,Scalar.Integer(q["src"])); q["dst"] = End(t,Scalar.Integer(q["dst"]));
+                        bool region = Scalar.Integer(q["region"]) >= 0;
                         q["region"] = region;
-                        q["partner"] = region ? null : t["nations"][(int)q["partner"]]["id"];
-                        int s = (int)q["dear"]["state"];
+                        q["partner"] = region ? null : t["nations"][Scalar.Integer(q["partner"])]["id"];
+                        int s = Scalar.Integer(q["dear"]["state"]);
                         q["dear"] = s < 0 ? null : new JObject { ["state"] = End(t,s), ["mine"] = nations[s] == n,
-                            ["mode"] = modes[(int)q["dear"]["mode"]] };
+                            ["mode"] = modes[Scalar.Integer(q["dear"]["mode"])] };
                     }
                 }
             }
@@ -73,8 +73,8 @@ namespace Ledger.Simulation
                     int partner = importing ? sn : dn, region = sea?.Region ?? -1;
                     var c = costs.Quote(trader,src,dst,route);
                     double k = Convert(dn), x = c.SrcPrice*c.Fx;
-                    int at = side.FindIndex(q => (int)q["partner"] == partner && (int)q["region"] == region);
-                    if (at >= 0 && (double)side[at]["landed"] <= c.Landed*k) return;
+                    int at = side.FindIndex(q => Scalar.Integer(q["partner"]) == partner && Scalar.Integer(q["region"]) == region);
+                    if (at >= 0 && Scalar.Real(side[at]["landed"]) <= c.Landed*k) return;
                     const double fee = 1 / (1-Tariffs.ExchangeFee);
                     var parts = new JObject { ["src"] = x*k,
                         ["freight"] = (sn == dn ? c.Before + c.After : c.Before*c.Fx*fee + c.After)*k,
@@ -109,7 +109,7 @@ namespace Ledger.Simulation
                         if (costs.SourcePrice(~r,g) < double.PositiveInfinity) Offer(true,~r,into,port);
                         if (Bid(w,r,g) > 0) Offer(false,from,~r,port);
                     }
-                JArray Sort(List<JObject> list) => new JArray(list.OrderByDescending(q => (double)q["pay"]));
+                JArray Sort(List<JObject> list) => new JArray(list.OrderByDescending(q => Scalar.Real(q["pay"])));
                 result.Add(new JObject { ["good"]=g,
                     ["imp"]=new JObject { ["at"]=into, ["need"]=Math.Max(0,gap[Cell(into)]), ["quotes"]=Sort(imports) },
                     ["exp"]=new JObject { ["at"]=from, ["spare"]=spare[Cell(from)], ["quotes"]=Sort(exports) } });

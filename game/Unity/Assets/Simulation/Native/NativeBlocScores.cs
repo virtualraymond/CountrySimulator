@@ -10,10 +10,10 @@ namespace Ledger.Simulation
         static bool Organized(NativeWorld w,int n)
         {
             var row=w.Data["nations"]["rows"][n];
-            return (bool?)row["playable"]!=false && (string)row["id"]!="unclaimed";
+            return Scalar.OptionalFlag(row["playable"])!=false && Scalar.Text(row["id"])!="unclaimed";
         }
-        static int Week(NativeWorld w)=>(int)w.State["week"];
-        static string Id(NativeWorld w,int n)=>(string)w.Data["nations"]["rows"][n]["id"];
+        static int Week(NativeWorld w)=>Scalar.Integer(w.State["week"]);
+        static string Id(NativeWorld w,int n)=>Scalar.Text(w.Data["nations"]["rows"][n]["id"]);
         static JObject Actor(NativeWorld w,int n)=>n<0?null:new JObject{["type"]="nation",["id"]=Id(w,n)};
         static double Resistance(NativeWorld w,int t,int leader=-1,JObject details=null)
         {
@@ -23,9 +23,9 @@ namespace Ledger.Simulation
             var border=Borders(w);
             foreach(JObject b in d["blocs"])
             {
-                int l=(int)b["leader"];
+                int l=Scalar.Integer(b["leader"]);
                 if(t==l || !Organized(w,l)) continue;
-                double c=(double)b["cohesion"],mult=c>=80?1.2:c>=60?1.1:c>=40?1:c>=20?.8:.5;
+                double c=Scalar.Real(b["cohesion"]),mult=c>=80?1.2:c>=60?1.1:c>=40?1:c>=20?.8:.5;
                 int i=t*count+l;
                 double depValue=Dependency(w)[i],dep=200*depValue*(1+DepMult(b));
                 int member=b["members"].Values<int>().Contains(t)?300:0,edge=border[i]!=0?150:0,agreement=At(w,d["agree"],i)>=1?300:0;
@@ -45,7 +45,7 @@ namespace Ledger.Simulation
             double res=(25+25*Math.Min(100,pop*1000/1e6))*Math.Max(0,1+ResistanceLaws(w,t));
             if(details!=null)
             {
-                details["target"]=Hundredth(1000*((double?)details["target"]??0)/(res+sum));
+                details["target"]=Hundredth(1000*(Scalar.OptionalReal(details["target"])??0)/(res+sum));
                 details["resistance"]=Hundredth(res);
                 details["own"]=Hundredth(1000*res/(res+sum));
             }
@@ -56,20 +56,20 @@ namespace Ledger.Simulation
             var d=w.State["diplo"];
             var leverage=w.Column<double>(d["leverage"]);
             double top=Resistance(w,t);
-            foreach(int rival in d["blocs"].Select(b=>(int)b["leader"]))
+            foreach(int rival in d["blocs"].Select(b=>Scalar.Integer(b["leader"])))
                 if(rival!=l) top=Math.Max(top,leverage[rival*Size(w)+t]);
             return leverage[l*Size(w)+t]-top;
         }
         static double Cohesion(NativeWorld w,JObject bloc,int extra=-1,JObject parts=null)
         {
-            int l=(int)bloc["leader"],count=Size(w),goods=(int)w.State["dims"]["nGoods"];
+            int l=Scalar.Integer(bloc["leader"]),count=Size(w),goods=Scalar.Integer(w.State["dims"]["nGoods"]);
             var members=bloc["members"].Values<int>().ToList();
             if(extra>=0&&!members.Contains(extra)) members.Add(extra);
-            string capital=(string)w.Data["nations"]["rows"][l]["capital"];
-            int cap=capital==null?-1:(int?)w.Data["states"]["index"][capital]??-1;
+            string capital=Scalar.Text(w.Data["nations"]["rows"][l]["capital"]);
+            int cap=capital==null?-1:Scalar.OptionalInteger(w.Data["states"]["index"][capital])??-1;
             var made=new double[count*goods];
             var output=w.Column<double>(w.State["flows"]["made"]);
-            for(int s=0;s<(int)w.State["dims"]["nStates"];s++)
+            for(int s=0;s<Scalar.Integer(w.State["dims"]["nStates"]);s++)
             {
                 int n=At(w,w.State["states"]["nation"],s);
                 if(cap<0&&n==l) cap=s;
@@ -112,10 +112,10 @@ namespace Ledger.Simulation
         static JObject Invite(NativeWorld w,int l,int t)
         {
             var mine=Member(w,t);
-            bool member=(int?)mine?["leader"]==l;
+            bool member=Scalar.OptionalInteger(mine?["leader"])==l;
             double adv=Advantage(w,l,t)+(member?200:0);
             double leverage=Math.Min(200,Math.Max(member?-200:0,.5*adv));
-            double ownC=(double?)mine?["cohesion"]??50,c=(double)Led(w,l)["cohesion"];
+            double ownC=Scalar.OptionalReal(mine?["cohesion"])??50,c=Scalar.Real(Led(w,l)["cohesion"]);
             double own=mine==null?0:-(ownC-50)*(ownC<20?2:ownC<40?1.5:1);
             double term=(c-50)*(c<20?4:c<40?2:1)*(member?2:1);
             return new JObject{["score"]=-100+leverage+own+term,["adv"]=adv-(member?200:0),
@@ -124,10 +124,10 @@ namespace Ledger.Simulation
         static double Ask(NativeWorld w,int l,int t,JObject parts=null)
         {
             var bloc=Led(w,l);
-            double c=(double)bloc["cohesion"];
+            double c=Scalar.Real(bloc["cohesion"]);
             double loss=Math.Min(0,(Cohesion(w,bloc,t)-c)*2*(c<=20?5:c<=40?2:1));
             double min=Math.Max(30000,Math.Min(GdpGold(w,l),GdpGold(w,t)));
-            int count=Size(w),goods=(int)w.State["dims"]["nGoods"];
+            int count=Size(w),goods=Scalar.Integer(w.State["dims"]["nGoods"]);
             double trade=0;
             if(w.State["trade"]?["book"]?["year"] is JObject y)
             {

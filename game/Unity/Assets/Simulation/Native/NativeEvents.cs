@@ -33,8 +33,8 @@ namespace Ledger.Simulation
         static void RollYear(NativeWorld w)
         {
             var e=w.State["events"];
-            int year=(int)w.State["startYear"]+(int)w.State["week"]/52;
-            if((int?)e["capYear"]==year) return;
+            int year=Scalar.Integer(w.State["startYear"])+Scalar.Integer(w.State["week"])/52;
+            if(Scalar.OptionalInteger(e["capYear"])==year) return;
             var counts=w.Column<short>(e["cardsYear"]);
             Array.Clear(counts,0,counts.Length);
             e["capYear"]=year;
@@ -43,20 +43,20 @@ namespace Ledger.Simulation
         public static JObject Open(NativeWorld w,JArray reasons,JObject scratch,JObject spec)
         {
             var s=w.State; var e=s["events"];
-            int n=(int)spec["nation"], week=(int)s["week"], id=(int)e["nextId"];
-            string name=(string)spec["event"],kind=(string)spec["kind"]??"event";
+            int n=Scalar.Integer(spec["nation"]), week=Scalar.Integer(s["week"]), id=Scalar.Integer(e["nextId"]);
+            string name=Scalar.Text(spec["event"]),kind=Scalar.Text(spec["kind"])??"event";
             var card=new JObject {
                 ["id"]=id, ["event"]=name, ["kind"]=kind, ["unit"]=spec["unit"]??n, ["nation"]=n,
-                ["week"]=week, ["due"]=(int?)spec["due"]??week+4, ["stage"]=spec["stage"]??1, ["choice"]=-1
+                ["week"]=week, ["due"]=Scalar.OptionalInteger(spec["due"])??week+4, ["stage"]=spec["stage"]??1, ["choice"]=-1
             };
             var choices=OfferedChoices(w,card)??throw new InvalidOperationException("Unregistered event "+name);
             RollYear(w);
             e["nextId"]=id+1;
             bool capped=kind=="event" && w.Column<short>(e["cardsYear"])[n]++>=6;
-            if(capped || (n!=(int?)s["setup"]?["player"] && !(s["ai"] is JObject)))
+            if(capped || (n!=Scalar.OptionalInteger(s["setup"]?["player"]) && !(s["ai"] is JObject)))
             {
                 if(capped) Alert(w,new JObject { ["kind"]="gazette",["event"]=name,["nation"]=NationId(w,n),["card"]=id });
-                Apply(w,reasons,scratch,card,(string)choices.First,"auto");
+                Apply(w,reasons,scratch,card,Scalar.Text(choices.First),"auto");
                 return null;
             }
             ((JArray)e["cards"]).Add(card);
@@ -73,17 +73,17 @@ namespace Ledger.Simulation
         static void Cards(NativeWorld w,JArray reasons,JObject scratch)
         {
             var e=w.State["events"];
-            int week=(int)w.State["week"];
+            int week=Scalar.Integer(w.State["week"]);
             if(!(e?["cards"] is JArray cards)) return;
             RollYear(w);
             var timers=(JArray)e["timers"];
             if(timers.Count!=0)
             {
-                e["timers"]=new JArray(timers.Where(t=>(int)t["week"]>week));
-                foreach(var t in timers.Where(t=>(int)t["week"]<=week))
+                e["timers"]=new JArray(timers.Where(t=>Scalar.Integer(t["week"])>week));
+                foreach(var t in timers.Where(t=>Scalar.Integer(t["week"])<=week))
                 {
                     var n=t["nation"];
-                    Dispatch(w,reasons,scratch,(string)t["kind"],n.Type==JTokenType.Integer?NationId(w,(int)n):n,t["args"],"timer");
+                    Dispatch(w,reasons,scratch,Scalar.Text(t["kind"]),n.Type==JTokenType.Integer?NationId(w,Scalar.Integer(n)):n,t["args"],"timer");
                 }
             }
             if(cards.Count==0) return;
@@ -94,8 +94,8 @@ namespace Ledger.Simulation
                 var choices=Choices(w,card,out bool stale);
                 if(stale) continue;
                 var choice=card["choice"];
-                if(choices!=null && choices.Any(c=>JToken.DeepEquals(c,choice))) Apply(w,reasons,scratch,card,(string)choice,"choose");
-                else if(week>=(int)card["due"]) Apply(w,reasons,scratch,card,(string)choices?.First,"default");
+                if(choices!=null && choices.Any(c=>JToken.DeepEquals(c,choice))) Apply(w,reasons,scratch,card,Scalar.Text(choice),"choose");
+                else if(week>=Scalar.Integer(card["due"])) Apply(w,reasons,scratch,card,Scalar.Text(choices?.First),"default");
                 else keep.Add(card);
             }
             e["cards"]=keep;

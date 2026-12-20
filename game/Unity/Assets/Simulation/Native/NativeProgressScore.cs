@@ -19,7 +19,7 @@ namespace Ledger.Simulation
                 if (action["alert"] is JObject alert) Log((JArray)state["alerts"],alert);
                 else
                 {
-                    int n=(int)action["n"];
+                    int n=Scalar.Integer(action["n"]);
                     fork[n]=(sbyte)action["reason"]["amount"];
                     w.Column<int>(p["forkWeek"])[n]=date.Week;
                     Log(reasons,(JObject)action["reason"]);
@@ -47,9 +47,9 @@ namespace Ledger.Simulation
             }
             foreach (JObject reason in scores) Log(reasons,reason);
             if (early) p["scored"]=1;
-            else if ((int)p["scored"] == 0 && date.Year >= 1900)
+            else if (Scalar.Integer(p["scored"]) == 0 && date.Year >= 1900)
             {
-                int n=(int)state["setup"]["player"];
+                int n=Scalar.Integer(state["setup"]["player"]);
                 v["final"]=1;
                 if (!(p["over"] is JObject)) p["over"]=new JObject { ["week"]=date.Week, ["nation"]=n, ["kind"]="verdict" };
                 p["scored"]=1;

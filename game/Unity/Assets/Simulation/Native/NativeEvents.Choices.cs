@@ -37,16 +37,16 @@ namespace Ledger.Simulation
         {
             stale=false;
             var s=w.State; var f=s["fiscal"]; var banks=s["banks"];
-            int n=(int)card["nation"];
+            int n=Scalar.Integer(card["nation"]);
             var choices=new JArray("A");
             double banking=Value(w,s["nations"],"banking",n);
             bool rate=banks is JObject && s["central"] is JObject && banking==3;
-            switch((string)card["event"])
+            switch(Scalar.Text(card["event"]))
             {
                 case "M01": if(rate) choices.Add("B"); break;
                 case "M03":
                     if(rate && w.Data["techs"]?["index"]?["T-38"] is JToken t &&
-                        Value(w,s["nations"],"tech",n*((JArray)w.Data["techs"]["rows"]).Count+(int)t)==1 &&
+                        Value(w,s["nations"],"tech",n*((JArray)w.Data["techs"]["rows"]).Count+Scalar.Integer(t))==1 &&
                         Value(w,banks,"capital",n)>0) choices.Add("B");
                     if(banking>=2) choices.Add("C");
                     break;
@@ -62,7 +62,7 @@ namespace Ledger.Simulation
                     }
                     break;
                 case "M07": return rate?new JArray("A","B","C"):new JArray("B","C");
-                case "M09": return (string)card["stage"]=="default"?new JArray("reschedule","partial","full"):new JArray();
+                case "M09": return Scalar.Text(card["stage"])=="default"?new JArray("reschedule","partial","full"):new JArray();
                 case "H01": case "H03": break;
                 case "H02": choices.Add("B"); if(s["politics"] is JObject) choices.Add("C"); break;
                 case "H07": if(w.Data["goods"]?["index"]?["grain"]!=null) choices.Add("B"); break;
@@ -75,9 +75,9 @@ namespace Ledger.Simulation
 
         static void Apply(NativeWorld w,JArray reasons,JObject scratch,JObject card,string choice,string action)
         {
-            int n=(int)card["nation"];
-            string id=(string)card["event"];
-            var s=w.State; var nation=NationId(w,n); int week=(int)s["week"];
+            int n=Scalar.Integer(card["nation"]);
+            string id=Scalar.Text(card["event"]);
+            var s=w.State; var nation=NationId(w,n); int week=Scalar.Integer(s["week"]);
             void Issue(string kind,JObject args) => Dispatch(w,reasons,scratch,kind,nation,args,"event");
             void Queue(string kind,JObject args) => w.Inbox.Add(new JObject { ["kind"]=kind,["nation"]=nation,["src"]="event",["args"]=args });
             void Timer(int delay,string kind,JObject args) => ((JArray)s["events"]["timers"]).Add(new JObject {
@@ -115,14 +115,14 @@ namespace Ledger.Simulation
                     if(choice=="C") goto case "H08";
                     if(choice=="B" && w.Data["goods"]?["index"]?["grain"]!=null)
                         Queue("override",new JObject { ["kind"]="export_ban",["good"]="grain",
-                            ["state"]=w.Data["states"]["rows"][(int)card["unit"]]["id"],["weeks"]=26 });
+                            ["state"]=w.Data["states"]["rows"][Scalar.Integer(card["unit"])]["id"],["weeks"]=26 });
                     break;
                 case "H07":
                     if(choice!="B") break;
-                    for(int state=0;state<(int)s["dims"]["nStates"];state++)
+                    for(int state=0;state<Scalar.Integer(s["dims"]["nStates"]);state++)
                     {
                         if(Value(w,s["states"],"nation",state)!=n) continue;
-                        int i=state*(int)s["dims"]["nGoods"]+(int)w.Data["goods"]["index"]["grain"];
+                        int i=state*Scalar.Integer(s["dims"]["nGoods"])+Scalar.Integer(w.Data["goods"]["index"]["grain"]);
                         double want=13*Math.Max(0,Value(w,s["markets"],"demand",i))-Value(w,s["stocks"],"store",i);
                         if(!(want>0)) continue;
                         var args=new JObject { ["state"]=w.Data["states"]["rows"][state]["id"],["good"]="grain",["qtyWeek"]=want/13 };
@@ -141,7 +141,7 @@ namespace Ledger.Simulation
                         throw new InvalidOperationException("Missing event "+id);
                     break;
             }
-            Reason(w,reasons,n,id,action,(int)card["id"],Factor("choice",choice));
+            Reason(w,reasons,n,id,action,Scalar.Integer(card["id"]),Factor("choice",choice));
         }
     }
 }

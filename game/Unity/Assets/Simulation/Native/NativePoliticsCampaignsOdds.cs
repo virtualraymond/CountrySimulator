@@ -16,7 +16,7 @@ namespace Ledger.Simulation
         }
         internal static double PVal(NativeWorld w,string key,int i,double fallback=0) =>
             Read(w,w.State["politics"][key],i,fallback);
-        internal static string Country(NativeWorld w,int n) => (string)w.Data["nations"]["rows"][n]["id"];
+        internal static string Country(NativeWorld w,int n) => Scalar.Text(w.Data["nations"]["rows"][n]["id"]);
         internal static void Notice(NativeWorld w,JObject alert)
         {
             alert["week"]=w.State["week"];
@@ -27,12 +27,12 @@ namespace Ledger.Simulation
 
     public static partial class NativePolitics
     {
-        public static bool WindowOpen(NativeWorld w,int n,int lg) => PVal(w,"window",21*n+lg)>(int)w.State["week"];
+        public static bool WindowOpen(NativeWorld w,int n,int lg) => PVal(w,"window",21*n+lg)>Scalar.Integer(w.State["week"]);
         public static bool ReservesOk(NativeWorld w,int n)
         {
             var s=w.State; var b=s["banks"]; var c=s["central"]; var nat=s["nations"];
             if(!(b is JObject)||!(nat["par"] is JObject))return true;
-            double price=(double)s["continent"]["bullion"]["silverPrice"];
+            double price=Scalar.Real(s["continent"]["bullion"]["silverPrice"]);
             double vault(JToken x)=>Read(w,x["gold"],n)+Read(w,x["silver"],n)*price;
             return vault(b)+(c is JObject&&c["gold"] is JObject?vault(c):0)>=
                 (1d/3)*((Read(w,b["deposits"],n)+Read(w,b["hoard"],n))*Read(w,nat["par"],n));
@@ -41,10 +41,10 @@ namespace Ledger.Simulation
         {
             if(lg.Type==JTokenType.String)
             {
-                int t=Array.IndexOf(Taxes,((string)lg).Substring(4));
+                int t=Array.IndexOf(Taxes,(Scalar.Text(lg)).Substring(4));
                 return t<0?new double[8]:w.Data["politicsConstants"]["TAX_STANCE"][t].Values<double>().ToArray();
             }
-            int dest=LawRow(w,(int)lg,step),src=LawRow(w,(int)lg,(int)PVal(w,"law",n*21+(int)lg));
+            int dest=LawRow(w,Scalar.Integer(lg),step),src=LawRow(w,Scalar.Integer(lg),(int)PVal(w,"law",n*21+Scalar.Integer(lg)));
             return Enumerable.Range(0,8).Select(g=>(double)Stance(w,n,g,dest)-Stance(w,n,g,src)).ToArray();
         }
         public static double[] CabinetVotes(NativeWorld w,int n,JToken lg,int step)
@@ -58,15 +58,15 @@ namespace Ledger.Simulation
         {
             var pass=new JArray(); var stall=new JArray();
             if(lg.Type!=JTokenType.Integer||!(w.State["politics"]["mov"] is JObject mov))return(pass,stall);
-            int group=(int)lg,cur=(int)PVal(w,"law",21*n+group);
-            string name=(string)w.Data["politicsConstants"]["LG_IDS"][group];
+            int group=Scalar.Integer(lg),cur=(int)PVal(w,"law",21*n+group);
+            string name=Scalar.Text(w.Data["politicsConstants"]["LG_IDS"][group]);
             foreach(var m in mov["list"])
             {
-                if((int)m["nation"]!=n||(double)m["activism"]<.25)continue;
-                var row=w.Data["movements"]["rows"][(int)m["type"]];
-                int Value(int k)=>(int?)row["stances"]?[name]?[((string)w.Data["laws"]["rows"][LawRow(w,group,k)]["id"]).Substring(name.Length+1)]??0;
+                if(Scalar.Integer(m["nation"])!=n||Scalar.Real(m["activism"])<.25)continue;
+                var row=w.Data["movements"]["rows"][Scalar.Integer(m["type"])];
+                int Value(int k)=>Scalar.OptionalInteger(row["stances"]?[name]?[(Scalar.Text(w.Data["laws"]["rows"][LawRow(w,group,k)]["id"])).Substring(name.Length+1)])??0;
                 int d=Value(step)-Value(cur);
-                if(d!=0)(d>0?pass:stall).Add(new JObject{["id"]=m["typeId"],["name"]=row["name"],["value"]=(double)m["support"]*Math.Min(1,Math.Abs(d)/2d)});
+                if(d!=0)(d>0?pass:stall).Add(new JObject{["id"]=m["typeId"],["name"]=row["name"],["value"]=Scalar.Real(m["support"])*Math.Min(1,Math.Abs(d)/2d)});
             }
             return(pass,stall);
         }
@@ -79,13 +79,13 @@ namespace Ledger.Simulation
         {
             int row=LawRow(w,lg,step);
             if(row<0)return "unknown_law";
-            if(!LawOpen(w,n,(string)w.Data["laws"]["rows"][row]["id"])||
+            if(!LawOpen(w,n,Scalar.Text(w.Data["laws"]["rows"][row]["id"]))||
                 (lg==20&&step==3&&Read(w,w.State["nations"]["press"],n)<2))return "gate";
             return lg==9&&step==0&&NativeBlocs.Fx(w,n,"noSchools")>0?"bloc_schools":null;
         }
         public static bool MovementRequired(NativeWorld w,int n,JToken lg,int step) =>
             PVal(w,"cabinet",n)!=0&&PVal(w,"legitimacy",n,50)<25&&lg.Type==JTokenType.Integer&&
-            !CampaignMovements(w,n,lg,step).pass.Any(x=>(double)x["value"]>0);
+            !CampaignMovements(w,n,lg,step).pass.Any(x=>Scalar.Real(x["value"])>0);
 
         public static (double win,double checks) Outlook(double pass,double adv,double stall,int phase=0,int setbacks=0)
         {
@@ -121,21 +121,21 @@ namespace Ledger.Simulation
                 }
             }
             var mv=CampaignMovements(w,n,lg,step);
-            foreach(var x in mv.pass)sup+=(double)x["value"];
-            foreach(var x in mv.stall)stall+=(double)x["value"];
+            foreach(var x in mv.pass)sup+=Scalar.Real(x["value"]);
+            foreach(var x in mv.stall)stall+=Scalar.Real(x["value"]);
             int lead=(int)PVal(w,"lead",n,-1);
             bool boost=lead>=0&&st[lead]>0&&PVal(w,"mood",n*8+lead)==1;
-            bool half=lg.Type==JTokenType.String||WindowOpen(w,n,(int)lg);
+            bool half=lg.Type==JTokenType.String||WindowOpen(w,n,Scalar.Integer(lg));
             var mods=campaign?["mods"] as JArray??new JArray();
             double legit=PVal(w,"legitimacy",n,50),speed=legit>=90?.25:legit>=25&&legit<50?-.25:0,success=0;
-            foreach(var m in mods){success+=(double?)m["success"]??0;speed+=(double?)m["speed"]??0;}
+            foreach(var m in mods){success+=Scalar.OptionalReal(m["success"])??0;speed+=Scalar.OptionalReal(m["speed"])??0;}
             double duration=14*(half?.5:1)*(boost?.8:1)/Math.Max(.1,1+speed);
             int interval=Math.Max(1,(int)Math.Floor(duration)+(duration-Math.Floor(duration)>=.5?1:0));
             stall=Math.Max(0,Math.Min(.75,stall));
             double pass=.05+.25*Math.Max(0,Math.Min(1,sup)),adv=2*pass,f=1;
             if(success!=0){pass=Math.Max(0,pass+success/3);adv=Math.Max(0,adv+2*success/3);}
             if(pass+adv>1-stall){f=(1-stall)/(pass+adv);pass*=f;adv*=f;}
-            var o=Outlook(pass,adv,stall,(int?)campaign?["phase"]??0,(int?)campaign?["setbacks"]??0);
+            var o=Outlook(pass,adv,stall,Scalar.OptionalInteger(campaign?["phase"])??0,Scalar.OptionalInteger(campaign?["setbacks"])??0);
             return JObject.FromObject(new {S=Math.Max(-1,Math.Min(1,S)),interval,pass,adv,stall,debate=Math.Max(0,1-pass-adv-stall),
                 o.win,W=o.checks*interval,st,supG,stallG,stallM,conc,pat,sup,f,mods,mSucc=success,mSpeed=speed,movP=mv.pass,movS=mv.stall});
         }

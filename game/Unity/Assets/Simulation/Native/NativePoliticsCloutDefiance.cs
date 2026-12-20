@@ -26,31 +26,31 @@ namespace Ledger.Simulation
                         states.Add(row);
                     }
                     packet["states"]=states;
-                    packet["strikes"]=new JArray(p["strikes"].Where(x=>Country((int)x["state"])==n).Select(x=>new JArray(x["state"],x["until"])));
-                    packet["general"]=new JArray(p["cool"].Where(x=>(string)x["code"]=="L03"&&(int)x["nation"]==n).Select(x=>new JArray(x["state"],x["until"])));
+                    packet["strikes"]=new JArray(p["strikes"].Where(x=>Country(Scalar.Integer(x["state"]))==n).Select(x=>new JArray(x["state"],x["until"])));
+                    packet["general"]=new JArray(p["cool"].Where(x=>Scalar.Text(x["code"])=="L03"&&Scalar.Integer(x["nation"])==n).Select(x=>new JArray(x["state"],x["until"])));
                 }
                 if(g==4)
                 {
                     var values=new JArray();
                     foreach(var b in state["buildings"])
                     {
-                        int s=(int)b["state"];string id=(string)b["type"];
-                        if(Country(s)!=n||!((double?)(b["acct"] as JObject)?["made"]>0))continue;
-                        int? index=(int?)data["buildings"]["index"][id];if(index==null)continue;
-                        string output=(string)data["buildings"]["rows"][index.Value]["output"];
-                        int? good=output==null?null:(int?)data["goods"]["index"][output];if(good==null)continue;
-                        values.Add(s);values.Add((int?)data["classMap"][id]??3);values.Add(b["acct"]["made"]);
+                        int s=Scalar.Integer(b["state"]);string id=Scalar.Text(b["type"]);
+                        if(Country(s)!=n||!(Scalar.OptionalReal((b["acct"] as JObject)?["made"])>0))continue;
+                        int? index=Scalar.OptionalInteger(data["buildings"]["index"][id]);if(index==null)continue;
+                        string output=Scalar.Text(data["buildings"]["rows"][index.Value]["output"]);
+                        int? good=output==null?null:Scalar.OptionalInteger(data["goods"]["index"][output]);if(good==null)continue;
+                        values.Add(s);values.Add(Scalar.OptionalInteger(data["classMap"][id])??3);values.Add(b["acct"]["made"]);
                         values.Add(At(state["markets"]["price"],s*K+good.Value));
                     }
                     packet["output"]=Pack(values);
                 }
                 var result=Defiance.Run(packet,NativeData.Tables(data));
-                Put("defiantCool",k,(int)result["cool"]);
+                Put("defiantCool",k,Scalar.Integer(result["cool"]));
                 void Reason(string act,int amount,JArray because)=>reasons.Add(new JObject{["week"]=week,["kind"]="event",
                     ["actor"]=new JObject{["type"]="nation",["id"]=Nation(n)},["act"]=act,["amount"]=amount,["because"]=because});
                 Reason("defiant",g,new JArray(new JObject{["factor"]="group",["value"]=c["G"][g]}));
-                if((bool?)result["boycott"]==true)Put("boycott",n,1);
-                if(result["refuse"]!=null)Put("bondRefuseUntil",n,(int)result["refuse"]);
+                if(Scalar.OptionalFlag(result["boycott"])==true)Put("boycott",n,1);
+                if(result["refuse"]!=null)Put("bondRefuseUntil",n,Scalar.Integer(result["refuse"]));
                 foreach(var mod in result["mods"])((JArray)p["mods"]).Add(mod);
                 if(result["rng"]!=null)
                 {
@@ -63,15 +63,15 @@ namespace Ledger.Simulation
                         ((JArray)p["cool"]).Add(result["general"]);
                         foreach(string key in new[]{"COMBINATION","WORKING_HOURS"})
                         {
-                            int i=n*21+Law(key);Put("window",i,System.Math.Max(Get("window",i),week+(int)c["LAW"]["WINDOW_WEEKS"]));
+                            int i=n*21+Law(key);Put("window",i,System.Math.Max(Get("window",i),week+Scalar.Integer(c["LAW"]["WINDOW_WEEKS"])));
                         }
                         ((JArray)state["alerts"]).Add(new JObject{["week"]=week,["kind"]="general-strike",["nation"]=Nation(n)});
-                        Reason("L03",(int)result["count"],new JArray());
+                        Reason("L03",Scalar.Integer(result["count"]),new JArray());
                         NativeEvents.Open(world,reasons,scratch,new JObject{["event"]="L03",["nation"]=n,["unit"]=n,["kind"]="situation"});
                     }
                 }
-                if(result["farms"]!=null)foreach(int s in result["farms"].Values<int>())NativeMovements.AddUnrest(world,s,(int)result["unrest"],null);
-                if((bool?)result["petition"]==true)NativeEvents.Open(world,reasons,scratch,new JObject{["event"]="P5_PETITION",["nation"]=n,["unit"]=n});
+                if(result["farms"]!=null)foreach(int s in result["farms"].Values<int>())NativeMovements.AddUnrest(world,s,Scalar.Integer(result["unrest"]),null);
+                if(Scalar.OptionalFlag(result["petition"])==true)NativeEvents.Open(world,reasons,scratch,new JObject{["event"]="P5_PETITION",["nation"]=n,["unit"]=n});
             }
         }
     }

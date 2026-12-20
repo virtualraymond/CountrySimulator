@@ -10,12 +10,12 @@ namespace Ledger.Simulation
         int CityType(int j)
         {
             var row=w.Data["populationMeta"]["prof"][j];
-            return (string)row["city"]=="sv" ? 2 : (int)row["city"];
+            return Scalar.Text(row["city"])=="sv" ? 2 : Scalar.Integer(row["city"]);
         }
 
         void Epidemics(JObject city,int weeks)
         {
-            int week=(int)world["week"], goods=(int)world["dims"]["nGoods"];
+            int week=Scalar.Integer(world["week"]), goods=Scalar.Integer(world["dims"]["nGoods"]);
             var chol=w.Column<short>(p["cholera"]);
             var immune=w.Column<int>(p["immune"]);
             var region=Values(p["regionChol"]);
@@ -26,17 +26,17 @@ namespace Ledger.Simulation
             var shipped=Values(overseas?["shipped"]);
             var bought=Values(overseas?["bought"]);
             var ports=new bool[S];
-            if (t.Has("methods") || ((double?)t.Find("buildings","port")?["outPerJobWeek"]??40)>0)
+            if (t.Has("methods") || (Scalar.OptionalReal(t.Find("buildings","port")?["outPerJobWeek"])??40)>0)
                 foreach (var bd in world["buildings"])
-                    if ((string)bd["type"]=="port" && !IsOn(bd["closed"]) && !IsOn(bd["mothballed"]) &&
-                        (double)bd["capacity"]>Math.Max(0,(double?)bd["moth"]??0)) ports[(int)bd["state"]]=true;
+                    if (Scalar.Text(bd["type"])=="port" && !IsOn(bd["closed"]) && !IsOn(bd["mothballed"]) &&
+                        Scalar.Real(bd["capacity"])>Math.Max(0,Scalar.OptionalReal(bd["moth"])??0)) ports[Scalar.Integer(bd["state"])]=true;
             using var stream=new MemoryStream();
             using var b=new BinaryWriter(stream);
             for (int i=0;i<R;i++)
             {
                 b.Write(region[i]);
                 var profile=w.Data["populationMeta"]["regions"][i]["prof"] as JObject;
-                b.Write((double?)profile?["chol"]??0);
+                b.Write(Scalar.OptionalReal(profile?["chol"])??0);
                 if (shipped!=null)
                     for (int g=0;g<goods;g++) for (int k=0;k<4;k++)
                     {
@@ -51,12 +51,12 @@ namespace Ledger.Simulation
                 b.Write(Values(city["Pr"])[s]); b.Write(Values(city["Ps"])[s]);
                 b.Write((int)chol[s]); b.Write(immune[s]);
                 var zone=t["states"][s]["seaZone"];
-                b.Write(ports[s] && (zone?.Type==JTokenType.String ? !string.IsNullOrEmpty((string)zone) : (int?)zone>=0));
+                b.Write(ports[s] && (zone?.Type==JTokenType.String ? !string.IsNullOrEmpty(Scalar.Text(zone)) : Scalar.OptionalInteger(zone)>=0));
                 if (chol[s]<=0) continue;
                 b.Write(Values(city["svCity"])[s]);
                 for (int j=s*P*3;j<(s+1)*P*3;j++) b.Write(ages[j]);
                 var adjacent=t.Rows("legs").SelectMany(row=>{
-                    int a=t["states"].IndexOf((string)row["from"]), to=t["states"].IndexOf((string)row["to"]);
+                    int a=t["states"].IndexOf(Scalar.Text(row["from"])), to=t["states"].IndexOf(Scalar.Text(row["to"]));
                     return new[]{a==s?to:-1,to==s?a:-1};
                 }).Where(j=>j>=0).ToArray();
                 b.Write(adjacent.Length);
@@ -82,7 +82,7 @@ namespace Ledger.Simulation
             }
             var deaths=Values(p["cholDead"]);
             var source=w.Column<sbyte>(p["cholSrc"]);
-            for (int i=0;i<(int)output["active"];i++)
+            for (int i=0;i<Scalar.Integer(output["active"]);i++)
             {
                 int s=r.ReadInt32();
                 immune[s]=r.ReadInt32();

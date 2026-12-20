@@ -9,15 +9,15 @@ namespace Ledger.Simulation
     public static partial class NativeServices
     {
         static bool Flag(JToken v) => v != null && v.Type != JTokenType.Null &&
-            (v is JContainer || (v.Type == JTokenType.String ? (string)v != "" : (bool)v));
+            (v is JContainer || (v.Type == JTokenType.String ? Scalar.Text(v) != "" : Scalar.Flag(v)));
         static bool Live(JObject site) => !Flag(site["done"]) && !Flag(site["abandoned"]);
-        static bool PublicSite(JObject site) => Live(site) && (int?)site["ownerType"] == (int)Holder.Treasury &&
-            (string)site["purpose"] == "state";
+        static bool PublicSite(JObject site) => Live(site) && Scalar.OptionalInteger(site["ownerType"]) == (int)Holder.Treasury &&
+            Scalar.Text(site["purpose"]) == "state";
 
         public static bool StateFunded(NativeWorld w, JObject site)
         {
             if (site == null || !PublicSite(site) || Flag(site["retool"]) || Flag(site["foreclosed"])) return false;
-            int n = (int)site["owner"];
+            int n = Scalar.Integer(site["owner"]);
             var fiscal = w.State["fiscal"];
             return Read(w,fiscal?["worksPaused"],n) != 1 &&
                 (Read(w,fiscal?["worksAutoPause"],n) == 0 || Read(w,w.State["nations"]["treasury"],n) > 0);
@@ -31,7 +31,7 @@ namespace Ledger.Simulation
             if (techs == null || known == null) return rate;
             int n = w.Column<int>(w.State["states"]["nation"])[s];
             foreach (var id in new[]{"S-AD8","S-HE5","P-14","T-12"})
-                if (techs["index"][id] is JToken idx && Read(w,known,n*((JArray)techs["rows"]).Count+(int)idx) == 1) rate += 5;
+                if (techs["index"][id] is JToken idx && Read(w,known,n*((JArray)techs["rows"]).Count+Scalar.Integer(idx)) == 1) rate += 5;
             return rate;
         }
 
@@ -40,25 +40,25 @@ namespace Ledger.Simulation
             int n = w.Column<int>(w.State["states"]["nation"])[s];
             var d = w.State["diplo"];
             int leader = (int)Read(w,d?["union"],n,-1);
-            var bloc = leader >= 0 ? d?["blocs"]?.FirstOrDefault(x => (int)x["leader"] == leader) : null;
-            double bonus = (int?)bloc?["principles"]?["construction"] >= 2 ? .1 : 0;
+            var bloc = leader >= 0 ? d?["blocs"]?.FirstOrDefault(x => Scalar.Integer(x["leader"]) == leader) : null;
+            double bonus = Scalar.OptionalInteger(bloc?["principles"]?["construction"]) >= 2 ? .1 : 0;
             return Read(w,w.State["politics"]?["buildMult"],s,1)*(1+bonus)*(1+.1*Read(w,w.State["bureau"]?["s"],n));
         }
 
         public static double SitePlan(NativeWorld w, JObject site)
         {
-            double total = (double?)site["crewWeeks"] ?? 0;
+            double total = Scalar.OptionalReal(site["crewWeeks"]) ?? 0;
             if (total <= 0 || Flag(site["retool"])) return 0;
-            int s = (int)site["state"];
-            double speed = SiteSpeed(w,s), left = Math.Max(0,total-(double)site["workDone"]);
-            double pace = .5+.5*Math.Min(1,Math.Max(0,(double?)site["matFill"] ?? 1));
+            int s = Scalar.Integer(site["state"]);
+            double speed = SiteSpeed(w,s), left = Math.Max(0,total-Scalar.Real(site["workDone"]));
+            double pace = .5+.5*Math.Min(1,Math.Max(0,Scalar.OptionalReal(site["matFill"]) ?? 1));
             return Math.Min(ProjectRate(w,s)*pace,speed > 0 ? left/speed : left);
         }
 
         public static void NoteSiteService(NativeWorld w, JArray reasons, JObject scratch, int id, double got)
         {
             var site = w.State["sites"][id];
-            NativeWorld.Put(site,"cpWk",((double?)site["cpWk"] ?? 0)+got);
+            NativeWorld.Put(site,"cpWk",(Scalar.OptionalReal(site["cpWk"]) ?? 0)+got);
         }
 
         static void PostSites(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, int[] states, double price)
@@ -66,22 +66,22 @@ namespace Ledger.Simulation
             if (!(price >= 0) || !(w.State["sites"] is JArray sites)) return;
             var reserve = new Dictionary<int,double>();
             var ordered = sites.Cast<JObject>().Select((site,i) => (site,i))
-                .Where(x => Live(x.site) && states.Contains((int)x.site["state"]))
-                .OrderByDescending(x => (double?)x.site["front"] ?? 0).ThenByDescending(x => Flag(x.site["priority"]));
+                .Where(x => Live(x.site) && states.Contains(Scalar.Integer(x.site["state"])))
+                .OrderByDescending(x => Scalar.OptionalReal(x.site["front"]) ?? 0).ThenByDescending(x => Flag(x.site["priority"]));
             foreach (var (site,i) in ordered)
             {
-                int rate = ProjectRate(w,(int)site["state"]);
+                int rate = ProjectRate(w,Scalar.Integer(site["state"]));
                 site["rate"] = rate;
-                site["weeks"] = Math.Max(1,Math.Ceiling((double)site["crewWeeks"]/rate));
+                site["weeks"] = Math.Max(1,Math.Ceiling(Scalar.Real(site["crewWeeks"])/rate));
                 double want = SitePlan(w,site);
                 NativeWorld.Put(site,"cpAsk",want);
                 site["cpPost"] = 0;
                 if (want <= 1e-9) continue;
                 bool government = StateFunded(w,site);
-                double cash = (double)site["cash"], qty = want;
+                double cash = Scalar.Real(site["cash"]), qty = want;
                 if (price > 0 && government)
                 {
-                    int n = (int)site["owner"];
+                    int n = Scalar.Integer(site["owner"]);
                     if (Read(w,w.State["fiscal"]?["worksAutoPause"],n) != 0)
                     {
                         reserve.TryGetValue(n,out double used);
@@ -89,11 +89,11 @@ namespace Ledger.Simulation
                         reserve[n] = used+Math.Max(0,qty*price-cash);
                     }
                 }
-                else if (price > 0) qty = Math.Min(want,Math.Max(0,cash+(double)site["credit"])/price);
+                else if (price > 0) qty = Math.Min(want,Math.Max(0,cash+Scalar.Real(site["credit"]))/price);
                 NativeWorld.Put(site,"cpPost",qty);
                 if (qty <= 1e-9) continue;
                 if (!government && qty*price > cash) NativeFinance.Draw(w,reasons,scratch,i,qty*price-cash);
-                if (!government && price > 0) qty = Math.Min(qty,Math.Max(0,(double)site["cash"])/price);
+                if (!government && price > 0) qty = Math.Min(qty,Math.Max(0,Scalar.Real(site["cash"]))/price);
                 if (qty > 1e-9) book.AddBuy(Holder.Site,i,qty,price*(Flag(site["priority"]) ? 1.2 : 1),BuyerClass.Site);
             }
         }
@@ -157,14 +157,14 @@ namespace Ledger.Simulation
             var cache = Bills.GetValue(w,_ => new BillCache());
             var buildings = (JArray)w.State["buildings"];
             var t = NativeData.Tables(w.Data);
-            int week = (int)w.State["week"];
+            int week = Scalar.Integer(w.State["week"]);
             if (cache.Week != week || cache.Count != buildings.Count)
             {
                 cache.Rows.Clear();
                 cache.Week = week;
                 cache.Count = buildings.Count;
-                cache.Sectors = buildings.Cast<JObject>().Where(b => (string)b["type"] == "construction")
-                    .ToLookup(b => (int)b["state"]);
+                cache.Sectors = buildings.Cast<JObject>().Where(b => Scalar.Text(b["type"]) == "construction")
+                    .ToLookup(b => Scalar.Integer(b["state"]));
                 cache.Recipes ??= new Recipes(t);
             }
             if (!cache.Rows.TryGetValue(s,out var row))
@@ -178,11 +178,11 @@ namespace Ledger.Simulation
             double total = 0;
             foreach (var b in sectors)
             {
-                if (!((double?)b["built"] > 0)) continue;
+                if (!(Scalar.OptionalReal(b["built"]) > 0)) continue;
                 var r = recipes.ForBuilding(b);
                 var o = Array.Find(r.Outputs,x => x.IsService && x.Index == k);
                 if (o == null || o.PerCapacity <= 0) continue;
-                double weight = o.PerCapacity*(double)b["built"];
+                double weight = o.PerCapacity*Scalar.Real(b["built"]);
                 total += weight;
                 foreach (var x in r.Inputs)
                 {
@@ -197,12 +197,12 @@ namespace Ledger.Simulation
                 yield break;
             }
             var row = t.Find("methods","construction.timber_and_brick");
-            double output = (double?)row?["outputs"]?.FirstOrDefault(x => (string)x["good"] == "construction")?["qty"] ?? 0;
+            double output = Scalar.OptionalReal(row?["outputs"]?.FirstOrDefault(x => Scalar.Text(x["good"]) == "construction")?["qty"]) ?? 0;
             if (output <= 0) yield break;
             foreach (var x in row["inputs"] ?? new JArray())
             {
-                int g = t["goods"].IndexOf((string)x["good"]);
-                if (g >= 0) yield return (g,(double)x["qty"]/output);
+                int g = t["goods"].IndexOf(Scalar.Text(x["good"]));
+                if (g >= 0) yield return (g,Scalar.Real(x["qty"])/output);
             }
         }
 
@@ -254,8 +254,8 @@ namespace Ledger.Simulation
                     double f = total > 0 ? offer[j]/total : 1.0/states.Length;
                     foreach (var item in qty[j])
                     {
-                        string id = (string)t["goods"][item.g]["id"];
-                        NativeWorld.Put(bill,id,((double?)bill[id] ?? 0)+f*item.qty*prices[states[j]*goods+item.g]);
+                        string id = Scalar.Text(t["goods"][item.g]["id"]);
+                        NativeWorld.Put(bill,id,(Scalar.OptionalReal(bill[id]) ?? 0)+f*item.qty*prices[states[j]*goods+item.g]);
                     }
                 }
                 if (scratch["cpBill"] == null) scratch["cpBill"] = new JObject();

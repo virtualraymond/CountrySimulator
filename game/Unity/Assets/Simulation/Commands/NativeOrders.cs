@@ -46,7 +46,7 @@ namespace Ledger.Simulation
 
         public static void Dispatch(NativeWorld w, JArray reasons, JObject scratch, JObject cmd)
         {
-            string kind = cmd["kind"]?.Type == JTokenType.String ? (string)cmd["kind"] : null;
+            string kind = cmd["kind"]?.Type == JTokenType.String ? Scalar.Text(cmd["kind"]) : null;
             if (kind == null || !Actions.TryGetValue(kind, out var action))
             {
                 var unknown = new JObject { ["kind"]="command-unknown" };
@@ -57,10 +57,10 @@ namespace Ledger.Simulation
             var alerts = (JArray)w.State["alerts"];
             int first = alerts.Count;
             action(w, cmd, reasons, scratch, NativeData.Tables(w.Data));
-            if ((string)cmd["src"] == "ai" || !Truthy((cmd["args"] as JObject)?["receiptId"])) return;
+            if (Scalar.Text(cmd["src"]) == "ai" || !Truthy((cmd["args"] as JObject)?["receiptId"])) return;
             string code = null;
             for (int i=first; i<alerts.Count; ++i)
-                if ((string)alerts[i]["kind"] == "command-rejected") code = (string)alerts[i]["code"];
+                if (Scalar.Text(alerts[i]["kind"]) == "command-rejected") code = Scalar.Text(alerts[i]["code"]);
             scratch["receipts"] ??= new JArray();
             ((JArray)scratch["receipts"]).Add(kind.Replace('_',' ') +
                 (string.IsNullOrEmpty(code) ? " accepted" : " declined · " + code.Replace('_',' ')));
@@ -69,9 +69,9 @@ namespace Ledger.Simulation
         static bool Truthy(JToken v) => v?.Type switch
         {
             null or JTokenType.Null or JTokenType.Undefined => false,
-            JTokenType.Boolean => (bool)v,
-            JTokenType.String => ((string)v).Length > 0,
-            JTokenType.Integer or JTokenType.Float => (double)v != 0,
+            JTokenType.Boolean => Scalar.Flag(v),
+            JTokenType.String => (Scalar.Text(v)).Length > 0,
+            JTokenType.Integer or JTokenType.Float => Scalar.Real(v) != 0,
             _ => true
         };
 
@@ -87,7 +87,7 @@ namespace Ledger.Simulation
             OrderAlert(w, new JObject { ["kind"]="command-rejected", ["command"]=cmd["kind"], ["code"]=code });
 
         static int OrderNation(GameTables tables, JObject cmd) => cmd["nation"]?.Type == JTokenType.String
-            ? tables["nations"].IndexOf((string)cmd["nation"]) : -1;
+            ? tables["nations"].IndexOf(Scalar.Text(cmd["nation"])) : -1;
 
         static JToken At(NativeWorld w, JToken col, int i)
         {
@@ -114,7 +114,7 @@ namespace Ledger.Simulation
 
         static void Policy(NativeWorld w, JObject cmd, JArray reasons, JObject scratch, GameTables tables)
         {
-            string kind = (string)cmd["kind"];
+            string kind = Scalar.Text(cmd["kind"]);
             var state = w.State;
             var view = new JObject { ["week"]=state["week"], ["startYear"]=state["startYear"],
                 ["alerts"]=new JArray(), ["dims"]=state["dims"], ["nations"]=new JObject() };

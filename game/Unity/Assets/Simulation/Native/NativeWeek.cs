@@ -90,7 +90,7 @@ namespace Ledger.Simulation
             internal Entry(JObject row,int index)
             {
                 Record=row;
-                Kind=(string)row["kind"];Week=(int?)row["week"]??0;Index=index;
+                Kind=Scalar.Text(row["kind"]);Week=Scalar.OptionalInteger(row["week"])??0;Index=index;
                 if(Kind=="trade" && row["where"] is JObject where && row["target"] is JObject target)
                     TradeKey=target["id"]+"|"+where["from"]+"|"+where["to"];
             }
@@ -183,7 +183,7 @@ namespace Ledger.Simulation
             Action<string> boundary = null, JObject scratch = null,bool journalOnly=false)
         {
             using var routeScope = TradeRows.Open(w);
-            int week = (int)w.State["week"], seen = reasons.Count;
+            int week = Scalar.Integer(w.State["week"]), seen = reasons.Count;
             var alerts = (JArray)w.State["alerts"];
             int previous = alerts.Count;
             void Stamp()

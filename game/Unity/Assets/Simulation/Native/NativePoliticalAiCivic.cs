@@ -12,7 +12,7 @@ namespace Ledger.Simulation
             var w = ctx.W;
             int n = ctx.N;
             if (!(w.State["politics"] is JObject p) || !(p["mov"] is JObject mov)) return 1;
-            var list = mov["list"].Where(m => (int)m["nation"] == n).ToArray();
+            var list = mov["list"].Where(m => Scalar.Integer(m["nation"]) == n).ToArray();
             if (list.Length == 0) return 1;
             int g = (int)Read(w, p, "ruling", n);
             double free = NativeMovements.Capacity(w, n) - 200 * list.Count(m => m["action"] is JObject);
@@ -27,13 +27,13 @@ namespace Ledger.Simulation
             {
                 var action = m["action"] as JObject;
                 bool ok = permitted && action == null;
-                moves.Add(new JArray(m["id"], m["activism"], (string)action?["kind"] == "suppress", action != null, ok, ok));
-                var stances = w.Data["movements"]["rows"][(int)m["type"]]["stances"];
+                moves.Add(new JArray(m["id"], m["activism"], Scalar.Text(action?["kind"]) == "suppress", action != null, ok, ok));
+                var stances = w.Data["movements"]["rows"][Scalar.Integer(m["type"])]["stances"];
                 foreach (int row in flat)
                 {
                     var law = w.Data["laws"]["rows"][row];
-                    string id = (string)law["id"];
-                    data.Add(rank ? ((int?)stances?[(string)law["group"]]?[id.Substring(id.IndexOf('.') + 1)] ?? 0) : 0);
+                    string id = Scalar.Text(law["id"]);
+                    data.Add(rank ? (Scalar.OptionalInteger(stances?[Scalar.Text(law["group"])]?[id.Substring(id.IndexOf('.') + 1)]) ?? 0) : 0);
                 }
             }
             var result = CivicDesk.Run(new JObject
@@ -47,8 +47,8 @@ namespace Ledger.Simulation
             });
             foreach (var action in result["actions"])
             {
-                var m = list[(int)action[0]];
-                string act = (string)action[1];
+                var m = list[Scalar.Integer(action[0])];
+                string act = Scalar.Text(action[1]);
                 var activism = Factor("activism", m["activism"]);
                 var support = Factor("support", m["support"]);
                 var reason = act == "cancel_suppress" ? Details("movement", m["typeId"], null, activism) :
@@ -63,30 +63,30 @@ namespace Ledger.Simulation
         // Read-only quote. A sole share mirrors the building, including stale saves.
         public static JObject[] OwnerShares(NativeWorld w, JObject bd, int n)
         {
-            string type = (string)bd["type"];
+            string type = Scalar.Text(bd["type"]);
             var buildings = w.Data["buildings"];
-            int? row = (int?)buildings["index"][type];
-            if ((bool?)bd["plot"] == true || (bool?)bd["closed"] == true || bd["into"]?.Type != null && bd["into"].Type != JTokenType.Null ||
-                Read(w, w.State["states"], "nation", (int)bd["state"]) != n || type == "school" || type == "trade_centre" ||
-                row.HasValue && (bool?)buildings["rows"][row.Value]["public"] == true) return Array.Empty<JObject>();
+            int? row = Scalar.OptionalInteger(buildings["index"][type]);
+            if (Scalar.OptionalFlag(bd["plot"]) == true || Scalar.OptionalFlag(bd["closed"]) == true || bd["into"]?.Type != null && bd["into"].Type != JTokenType.Null ||
+                Read(w, w.State["states"], "nation", Scalar.Integer(bd["state"])) != n || type == "school" || type == "trade_centre" ||
+                row.HasValue && Scalar.OptionalFlag(buildings["rows"][row.Value]["public"]) == true) return Array.Empty<JObject>();
             var shares = bd["shares"] as JArray;
             if (shares == null || shares.Count <= 1)
             {
-                double levels = (double?)bd["levels"] ?? 0;
-                if (!(levels > 0)) levels = Math.Max(1, Math.Ceiling(Math.Max((double?)bd["built"] ?? 0, (double?)bd["capacity"] ?? 0) - 1e-6));
+                double levels = Scalar.OptionalReal(bd["levels"]) ?? 0;
+                if (!(levels > 0)) levels = Math.Max(1, Math.Ceiling(Math.Max(Scalar.OptionalReal(bd["built"]) ?? 0, Scalar.OptionalReal(bd["capacity"]) ?? 0) - 1e-6));
                 shares = new JArray(new JObject
                 {
-                    ["type"] = (int?)bd["ownerType"] ?? 3,
-                    ["id"] = (int?)bd["ownerNation"] ?? n,
+                    ["type"] = Scalar.OptionalInteger(bd["ownerType"]) ?? 3,
+                    ["id"] = Scalar.OptionalInteger(bd["ownerNation"]) ?? n,
                     ["lv"] = levels,
-                    ["book"] = (double?)bd["book"] ?? 0,
-                    ["cash"] = (double?)bd["cash"] ?? 0,
+                    ["book"] = Scalar.OptionalReal(bd["book"]) ?? 0,
+                    ["cash"] = Scalar.OptionalReal(bd["cash"]) ?? 0,
                     ["loanIds"] = bd["loanIds"] as JArray ?? new JArray(),
-                    ["heldBy"] = (bool?)bd["bankHeld"] == true ? bd["heldBy"] : null
+                    ["heldBy"] = Scalar.OptionalFlag(bd["bankHeld"]) == true ? bd["heldBy"] : null
                 });
             }
-            return shares.OfType<JObject>().Where(x => (int)x["type"] == 3 && (x["heldBy"] == null || x["heldBy"].Type == JTokenType.Null) && (double)x["lv"] > 0)
-                .OrderBy(x => x["loanIds"].Any()).ThenByDescending(x => (double)x["lv"]).ThenBy(x => (int)x["id"]).ToArray();
+            return shares.OfType<JObject>().Where(x => Scalar.Integer(x["type"]) == 3 && (x["heldBy"] == null || x["heldBy"].Type == JTokenType.Null) && Scalar.Real(x["lv"]) > 0)
+                .OrderBy(x => x["loanIds"].Any()).ThenByDescending(x => Scalar.Real(x["lv"])).ThenBy(x => Scalar.Integer(x["id"])).ToArray();
         }
 
         static int Nationalize(Desk ctx)
@@ -97,7 +97,7 @@ namespace Ledger.Simulation
             if (Read(w, s["nations"], "econ", n) != 3) return 0;
             if (!(s["politics"] is JObject p)) return 2;
             var pieces = new List<double>();
-            int count = (int)s["dims"]["nStates"];
+            int count = Scalar.Integer(s["dims"]["nStates"]);
             if (p["rad"] is JObject rad && s["households"]["heads"] is JObject)
             {
                 int groups = w.Column(rad).Length / count;
@@ -118,12 +118,12 @@ namespace Ledger.Simulation
                 var parts = new JArray();
                 foreach (var sh in shares)
                 {
-                    int owner = (int)sh["id"];
+                    int owner = Scalar.Integer(sh["id"]);
                     var loans = new JArray();
                     foreach (var id in sh["loanIds"])
                     {
                         var l = NativeFirms.LoanById(w, id);
-                        loans.Add(new JArray((double?)l?["principal"] ?? 0, (double?)l?["arrears"] ?? 0));
+                        loans.Add(new JArray(Scalar.OptionalReal(l?["principal"]) ?? 0, Scalar.OptionalReal(l?["arrears"]) ?? 0));
                     }
                     parts.Add(new JArray(owner, sh["lv"], owner != n && !NativeBlocs.SameBloc(w, n, owner), loans));
                 }
@@ -139,9 +139,9 @@ namespace Ledger.Simulation
             });
             foreach (var plan in result["plan"])
             {
-                var id = all[(int)plan[0]]["id"];
+                var id = all[Scalar.Integer(plan[0])]["id"];
                 ctx.Queue("nationalize", new JObject { ["building"] = id, ["levels"] = plan[1], ["paid"] = plan[2] },
-                    (bool)plan[2] ? "nationalize" : "nationalize_unpaid",
+                    Scalar.Flag(plan[2]) ? "nationalize" : "nationalize_unpaid",
                     Details("building", id, plan[1], Factor("command_economy", 1), Factor("levels", plan[1])));
             }
             return 2;

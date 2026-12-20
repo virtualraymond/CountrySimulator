@@ -13,10 +13,10 @@ namespace Ledger.Simulation
             var s=w.State;
             var a=s["ai"];
             var c=s["central"] as JObject;
-            var date=new GameDate((int)s["week"],(int)s["startYear"]);
+            var date=new GameDate(Scalar.Integer(s["week"]),Scalar.Integer(s["startYear"]));
             var tables=NativeData.Tables(w.Data);
             int nn=tables["nations"].Count, ng=tables["goods"].Count, ns=tables["states"].Count;
-            a["spendWeeks"]=Math.Min(13,((int?)a["spendWeeks"] ?? 12)+1);
+            a["spendWeeks"]=Math.Min(13,(Scalar.OptionalInteger(a["spendWeeks"]) ?? 12)+1);
             var stuckWeeks=w.Column<short>(a["stuckWeeks"]);
             for(int n=0;n<nn;n++)
             {
@@ -41,7 +41,7 @@ namespace Ledger.Simulation
             var services=new bool[ng];
             for(int g=0;g<ng;g++)
             {
-                bases[g]=(double?)tables["goods"][g]["basePrice"] ?? 1;
+                bases[g]=Scalar.OptionalReal(tables["goods"][g]["basePrice"]) ?? 1;
                 services[g]=MarketOrder.ServiceSlot(tables,g);
             }
             for(int i=0;i<ns;i++)
@@ -67,12 +67,12 @@ namespace Ledger.Simulation
                 double price=pr[n*16+m%16]=cells[n]>0?sums[n]/cells[n]:1;
                 double gold=gr[n*4+m%4]=Value(w,s["banks"]?["gold"],n)+Value(w,c?["gold"],n);
                 if(date.Month%3!=2) continue;
-                int head=(int?)c?["ringHead"] ?? 0;
+                int head=Scalar.OptionalInteger(c?["ringHead"]) ?? 0;
                 double prev=pr[n*16+(m+4)%16], oldGold=gr[n*4+(m+1)%4];
                 q[n*4]=prev>0?price/prev-1:0;
                 q[n*4+1]=CentralBank.LendGrowth(Value(w,c?["loansRing"],n*13+head),
                     Value(w,c?["loansRing"],n*13+(head+1)%13));
-                q[n*4+2]=(double?)Override(a,n)?["jobless"] ?? (!labour?.06:workforce[n]>0?jobs[n]/workforce[n]:0);
+                q[n*4+2]=Scalar.OptionalReal(Override(a,n)?["jobless"]) ?? (!labour?.06:workforce[n]>0?jobs[n]/workforce[n]:0);
                 q[n*4+3]=oldGold>0?Math.Max(0,1-gold/oldGold):0;
             }
         }
@@ -82,9 +82,9 @@ namespace Ledger.Simulation
             var s=w.State;
             var a=s["ai"];
             var c=s["central"] as JObject;
-            var date=new GameDate((int)s["week"],(int)s["startYear"]);
+            var date=new GameDate(Scalar.Integer(s["week"]),Scalar.Integer(s["startYear"]));
             var techs=w.Data["techs"];
-            int tech=(int?)techs?["index"]?["T-44"] ?? -1;
+            int tech=Scalar.OptionalInteger(techs?["index"]?["T-44"]) ?? -1;
             var p=new JObject { ["enabled"]=c!=null && Value(w,s["nations"]["banking"],n)==3,
                 ["limit"]=tech>=0 && Value(w,s["nations"]["tech"],n*((JArray)techs["rows"]).Count+tech)==1,
                 ["week"]=date.Week, ["month"]=date.Month, ["year"]=date.Year, ["monthEnd"]=date.MonthEnd,
@@ -97,12 +97,12 @@ namespace Ledger.Simulation
             var result=CentralDesk.Run(p);
             foreach(JObject effect in result["effects"])
             {
-                if(effect["month"]!=null) { w.Column<int>(a["limMonth"])[n]=(int)effect["month"]; continue; }
-                if(effect["command"]!=null) Issue(w,n,(string)effect["command"],(JObject)effect["args"]);
-                if((string)effect["act"]=="rate_stuck") w.Column<byte>(a["stuck"])[n]=1;
-                Reason(w,reasons,n,"central",(string)effect["act"],effect);
+                if(effect["month"]!=null) { w.Column<int>(a["limMonth"])[n]=Scalar.Integer(effect["month"]); continue; }
+                if(effect["command"]!=null) Issue(w,n,Scalar.Text(effect["command"]),(JObject)effect["args"]);
+                if(Scalar.Text(effect["act"])=="rate_stuck") w.Column<byte>(a["stuck"])[n]=1;
+                Reason(w,reasons,n,"central",Scalar.Text(effect["act"]),effect);
             }
-            return (int)result["units"];
+            return Scalar.Integer(result["units"]);
         }
     }
 }

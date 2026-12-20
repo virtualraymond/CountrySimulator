@@ -10,15 +10,15 @@ namespace Ledger.Simulation
         public static string Interference(NativeWorld w,int n)
         {
             var x=NativeImposition.Pending(w,n);
-            return (string)x?["stage"]!="open"?null:(int)x["enacted"]!=0?"cancel":"start";
+            return Scalar.Text(x?["stage"])!="open"?null:Scalar.Integer(x["enacted"])!=0?"cancel":"start";
         }
         internal static void CampaignRetry(NativeWorld w,int n,JObject c)
         {
             if(c["lg"].Type!=JTokenType.Integer)return;
             var p=w.State["politics"];
-            int width=w.Data["laws"]["rows"].Count(), size=width*(int)w.State["dims"]["nNations"];
+            int width=w.Data["laws"]["rows"].Count(), size=width*Scalar.Integer(w.State["dims"]["nNations"]);
             if(!(p["lockUntil"] is JObject)||w.Column(p["lockUntil"]).Length!=size)p["lockUntil"]=w.AddColumn(new int[size]);
-            Put(w,p["lockUntil"],n*width+LawRow(w,(int)c["lg"],(int)c["target"]),(int)w.State["week"]+104);
+            Put(w,p["lockUntil"],n*width+LawRow(w,Scalar.Integer(c["lg"]),Scalar.Integer(c["target"])),Scalar.Integer(w.State["week"])+104);
         }
         static void CampaignFail(NativeWorld w,JArray reasons,int n,JObject c)
         {
@@ -28,27 +28,27 @@ namespace Ledger.Simulation
                 because=new[]{new{factor="setbacks",value=c["setbacks"]},new{factor="checks",value=c["checks"]}}}));
             Notice(w,new JObject{["kind"]="campaign-failed",["nation"]=Country(w,n),["code"]="setbacks"});
         }
-        public static double WeeklyCost(NativeWorld w,JObject pin,int n)=>.006*(double)pin["weekOutput"][n]*PVal(w,"campaignCostMult",n);
+        public static double WeeklyCost(NativeWorld w,JObject pin,int n)=>.006*Scalar.Real(pin["weekOutput"][n])*PVal(w,"campaignCostMult",n);
         static int CampaignCapital(NativeWorld w,int n)
         {
-            string id=(string)w.Data["nations"]["rows"][n]["capital"];
-            if(id!=null&&w.Data["states"]["index"][id]!=null)return(int)w.Data["states"]["index"][id];
-            for(int s=0;s<(int)w.State["dims"]["nStates"];s++)if(Read(w,w.State["states"]["nation"],s)==n)return s;
+            string id=Scalar.Text(w.Data["nations"]["rows"][n]["capital"]);
+            if(id!=null&&w.Data["states"]["index"][id]!=null)return Scalar.Integer(w.Data["states"]["index"][id]);
+            for(int s=0;s<Scalar.Integer(w.State["dims"]["nStates"]);s++)if(Read(w,w.State["states"]["nation"],s)==n)return s;
             return -1;
         }
         static void CampaignFinish(NativeWorld w,JArray reasons,JObject scratch,int n,JObject c,JObject odds)
         {
-            int week=(int)w.State["week"];
+            int week=Scalar.Integer(w.State["week"]);
             w.State["politics"]["campaign"][n]=null;
             var because=new JArray();
             void Add(string factor,JToken value)=>because.Add(new JObject{["factor"]=factor,["value"]=value});
-            Add("support",odds["S"]);Add("weeks",week+1-(int)c["start"]);Add("checks",c["checks"]);Add("cost",c["spent"]);
+            Add("support",odds["S"]);Add("weeks",week+1-Scalar.Integer(c["start"]));Add("checks",c["checks"]);Add("cost",c["spent"]);
             if(c["lg"].Type==JTokenType.Integer)
             {
-                Enact(w,reasons,scratch,n,(int)c["lg"],(int)c["target"],"campaign",because);
+                Enact(w,reasons,scratch,n,Scalar.Integer(c["lg"]),Scalar.Integer(c["target"]),"campaign",because);
                 return;
             }
-            string tax=((string)c["lg"]).Substring(4);
+            string tax=(Scalar.Text(c["lg"])).Substring(4);
             int t=Array.IndexOf(Taxes,tax);
             if(w.State["fiscal"] is JObject f&&t>=0)
             {
@@ -61,23 +61,23 @@ namespace Ledger.Simulation
         }
         public static void Campaigns(NativeWorld w,JArray reasons,JObject scratch)
         {
-            var p=w.State["politics"];int week=(int)w.State["week"];
+            var p=w.State["politics"];int week=Scalar.Integer(w.State["week"]);
             var rng=w.Random["politics"];
             var pin=scratch["politicsPin"] as JObject??Gather(w);
-            for(int n=0;n<(int)w.State["dims"]["nNations"];n++)
+            for(int n=0;n<Scalar.Integer(w.State["dims"]["nNations"]);n++)
             {
                 if(!(p["campaign"][n] is JObject c))continue;
-                var lg=c["lg"];int target=(int)c["target"];
+                var lg=c["lg"];int target=Scalar.Integer(c["target"]);
                 if(!Convert.ToBoolean((object)(c["imposed"] as JValue)?.Value)&&MovementRequired(w,n,lg,target))continue;
                 foreach(var key in new[]{"phase","setbacks","checks"})if(c[key]==null||c[key].Type==JTokenType.Null)c[key]=0;
                 foreach(var key in new[]{"mods","fired"})if(!(c[key] is JArray))c[key]=new JArray();
                 double cost=WeeklyCost(w,pin,n);
-                int cap=CampaignCapital(w,n),steps=Math.Min(new GameDate(week).WeekOfMonth+1,week+1-(int)c["start"]);
+                int cap=CampaignCapital(w,n),steps=Math.Min(new GameDate(week).WeekOfMonth+1,week+1-Scalar.Integer(c["start"]));
                 var actor=new{type="nation",id=Country(w,n)};
                 for(int j=0;j<steps;j++)
                 {
                     var o=Odds(w,n,lg,target,c);
-                    if(!((int?)c["next"]>0))c["next"]=o["interval"];
+                    if(!(Scalar.OptionalInteger(c["next"])>0))c["next"]=o["interval"];
                     if(Read(w,w.State["nations"]["treasury"],n)>=cost)
                     {
                         if(cost>0&&cap>=0)
@@ -85,56 +85,56 @@ namespace Ledger.Simulation
                             double paid=NativeMoney.HhPayIn(w,4,n,cap,cost,new JObject{["prof"]="professionals"});
                             if(w.State["fiscal"] is JObject)NativePublicFinance.BookSpend(w,n,13,paid);
                         }
-                        c["paidWeeks"]=(int)c["paidWeeks"]+1;c["spent"]=(double)c["spent"]+cost;
+                        c["paidWeeks"]=Scalar.Integer(c["paidWeeks"])+1;c["spent"]=Scalar.Real(c["spent"])+cost;
                         Put(w,p["spent"],n,PVal(w,"spent",n)+cost);
-                        if((int)c["stalled"]!=0)
+                        if(Scalar.Integer(c["stalled"])!=0)
                         {
                             c["stalled"]=0;
                             reasons.Add(JObject.FromObject(new{week,kind="law",actor,act="resume",amount=cost}));
                         }
-                        if((double)c["progress"]<1)c["next"]=(int)c["next"]-1;
-                        if((double)c["progress"]<1&&(int)c["next"]<=0)
+                        if(Scalar.Real(c["progress"])<1)c["next"]=Scalar.Integer(c["next"])-1;
+                        if(Scalar.Real(c["progress"])<1&&Scalar.Integer(c["next"])<=0)
                         {
-                            double x=rng.Next(),pass=(double)o["pass"],adv=(double)o["adv"],stall=(double)o["stall"];
-                            c["checks"]=(int)c["checks"]+1;c["next"]=o["interval"];
+                            double x=rng.Next(),pass=Scalar.Real(o["pass"]),adv=Scalar.Real(o["adv"]),stall=Scalar.Real(o["stall"]);
+                            c["checks"]=Scalar.Integer(c["checks"])+1;c["next"]=o["interval"];
                             string last;
                             if(x<pass){c["progress"]=1;last="pass";}
-                            else if(x<pass+adv){c["phase"]=(int)c["phase"]+1;last="advance";c["progress"]=Math.Min(1,(int)c["phase"]/3d);}
-                            else if(x<pass+adv+stall){c["setbacks"]=(int)c["setbacks"]+1;last="stall";}
+                            else if(x<pass+adv){c["phase"]=Scalar.Integer(c["phase"])+1;last="advance";c["progress"]=Math.Min(1,Scalar.Integer(c["phase"])/3d);}
+                            else if(x<pass+adv+stall){c["setbacks"]=Scalar.Integer(c["setbacks"])+1;last="stall";}
                             else last="debate";
-                            c["last"]=last;c["hist"]=(string)c["hist"]+char.ToUpperInvariant(last[0]);
+                            c["last"]=last;c["hist"]=Scalar.Text(c["hist"])+char.ToUpperInvariant(last[0]);
                             reasons.Add(JObject.FromObject(new{week,kind="law",actor,act="checkpoint",amount=c["phase"],
                                 because=new object[]{new{factor=last,value=1},new{factor="pass",value=pass},new{factor="advance",value=adv},
                                     new{factor="stall",value=stall},new{factor="setbacks",value=c["setbacks"]}}}));
-                            if((int)c["setbacks"]>=3){CampaignFail(w,reasons,n,c);break;}
-                            if((double)c["progress"]<1&&last!="pass")
+                            if(Scalar.Integer(c["setbacks"])>=3){CampaignFail(w,reasons,n,c);break;}
+                            if(Scalar.Real(c["progress"])<1&&last!="pass")
                             {
                                 DrawCampaignEvent(w,reasons,scratch,pin,n,c,last);
                                 if(!ReferenceEquals(p["campaign"][n],c))break;
                             }
                         }
-                        else if((double)c["progress"]>=1)c["hist"]=(string)c["hist"]+"h";
+                        else if(Scalar.Real(c["progress"])>=1)c["hist"]=Scalar.Text(c["hist"])+"h";
                     }
                     else
                     {
-                        c["unpaid"]=(int)c["unpaid"]+1;c["hist"]=(string)c["hist"]+"u";
-                        if((int)c["stalled"]==0)
+                        c["unpaid"]=Scalar.Integer(c["unpaid"])+1;c["hist"]=Scalar.Text(c["hist"])+"u";
+                        if(Scalar.Integer(c["stalled"])==0)
                         {
                             c["stalled"]=1;
                             reasons.Add(JObject.FromObject(new{week,kind="law",actor,act="stall",amount=cost}));
                             Notice(w,new JObject{["kind"]="campaign-stalled",["nation"]=actor.id});
                         }
                     }
-                    if((double)c["progress"]<1)continue;
+                    if(Scalar.Real(c["progress"])<1)continue;
                     c["progress"]=1;
                     if(lg.Type==JTokenType.Integer)
                     {
-                        if((int)lg==2&&Read(w,w.State["nations"]["standard"],n)==3&&target!=3&&!ReservesOk(w,n))
+                        if(Scalar.Integer(lg)==2&&Read(w,w.State["nations"]["standard"],n)==3&&target!=3&&!ReservesOk(w,n))
                         {
-                            if((int)c["held"]==0){c["held"]=1;Notice(w,new JObject{["kind"]="reserves-short",["nation"]=actor.id});}
+                            if(Scalar.Integer(c["held"])==0){c["held"]=1;Notice(w,new JObject{["kind"]="reserves-short",["nation"]=actor.id});}
                             continue;
                         }
-                        if(CampaignGate(w,n,(int)lg,target)!=null)
+                        if(CampaignGate(w,n,Scalar.Integer(lg),target)!=null)
                         {
                             p["campaign"][n]=null;
                             Notice(w,new JObject{["kind"]="campaign-failed",["nation"]=actor.id,["code"]="gate"});
@@ -149,8 +149,8 @@ namespace Ledger.Simulation
             var keep=new JArray();
             foreach(var pr in p["promises"])
             {
-                if(PVal(w,"law",21*(int)pr["nation"]+(int)pr["lg"])==(int)pr["step"])continue;
-                if(week>(int)pr["by"])((JArray)p["memory"]).Add(new JObject{["nation"]=pr["nation"],["group"]=pr["group"],
+                if(PVal(w,"law",21*Scalar.Integer(pr["nation"])+Scalar.Integer(pr["lg"]))==Scalar.Integer(pr["step"]))continue;
+                if(week>Scalar.Integer(pr["by"]))((JArray)p["memory"]).Add(new JObject{["nation"]=pr["nation"],["group"]=pr["group"],
                     ["value"]=-4,["until"]=week+260,["code"]="promise_broken"});
                 else keep.Add(pr);
             }

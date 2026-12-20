@@ -8,21 +8,21 @@ namespace Ledger.Simulation
     public static class NativeWages
     {
         const int Treasury = 4;
-        static bool Active(JObject b) => (bool?)b["plot"] != true && (bool?)b["mothballed"] != true &&
-            (bool?)b["closed"] != true && (double)b["capacity"] > 0;
+        static bool Active(JObject b) => Scalar.OptionalFlag(b["plot"]) != true && Scalar.OptionalFlag(b["mothballed"]) != true &&
+            Scalar.OptionalFlag(b["closed"]) != true && Scalar.Real(b["capacity"]) > 0;
 
         public static bool Stopped(NativeWorld w, int building)
         {
             if (!(w.State["politics"] is JObject politics)) return false;
             var b = w.State["buildings"][building];
-            int cls = (int?)politics["typeCls"][(string)b["type"]] ?? 3;
-            return w.Column<double>(politics["outMult"])[4 * (int)b["state"] + cls] == 0;
+            int cls = Scalar.OptionalInteger(politics["typeCls"][Scalar.Text(b["type"])]) ?? 3;
+            return w.Column<double>(politics["outMult"])[4 * Scalar.Integer(b["state"]) + cls] == 0;
         }
 
         static JObject Employment(NativeWorld w, JObject scratch, int groups, int states)
         {
             int buildings = ((JArray)w.State["buildings"]).Count;
-            if (scratch["emp"] is JObject emp && (int?)emp["nB"] == buildings &&
+            if (scratch["emp"] is JObject emp && Scalar.OptionalInteger(emp["nB"]) == buildings &&
                 emp["J"] is JArray jobs && jobs.Count == groups) return emp;
             var fresh = new JObject { ["nB"] = buildings, ["J"] = new JArray(new double[groups]) };
             foreach (string key in new[] { "svNeed", "svGot", "crewNeed", "crewGot" })
@@ -43,20 +43,20 @@ namespace Ledger.Simulation
             var income = w.Column<double>(h["incomeAcc"]);
             var hired = w.Column<double>(l["hired"]);
             var from = w.Column<double>(l["from"]);
-            int states = (int)state["dims"]["nStates"], n = cash.Length / states;
+            int states = Scalar.Integer(state["dims"]["nStates"]), n = cash.Length / states;
             var emp = Employment(w, scratch, cash.Length, states);
             var buildings = (JArray)state["buildings"];
             for (int i = 0; i < buildings.Count; i++)
             {
                 var b = (JObject)buildings[i];
                 if (!Active(b) || Stopped(w, i)) continue;
-                int s = (int)b["state"];
+                int s = Scalar.Integer(b["state"]);
                 var lines = NativeLabour.Staff(w, b);
                 double total = 0;
                 void Transfer(int recipient, double value) => NativeMoney.PayToGroup(w, NativeMoney.Building, i, s, recipient, value);
                 for (int k = 0; k < lines.Length; k++)
                 {
-                    double amount = (double)b["emp"][k] * (double)b["wage"] * lines[k].Ladder;
+                    double amount = Scalar.Real(b["emp"][k]) * Scalar.Real(b["wage"]) * lines[k].Ladder;
                     if (!(amount > 0)) continue;
                     int g = s * n + lines[k].Profession;
                     bool allocated = false;
@@ -71,7 +71,7 @@ namespace Ledger.Simulation
                     if (!allocated) Transfer(g % n, amount);
                     total += amount;
                 }
-                NativeWorld.Put(b["acct"], "wages", (double)b["acct"]["wages"] + total);
+                NativeWorld.Put(b["acct"], "wages", Scalar.Real(b["acct"]["wages"]) + total);
                 NativeMoney.NoteIncome(w, 0, s, total);
             }
 
@@ -90,7 +90,7 @@ namespace Ledger.Simulation
             for (int s = 0; s < states; s++)
             {
                 int g = s * n + sv;
-                double need = (double)emp["svNeed"][s], fill = need > 0 ? (double)emp["svGot"][s] / need : 1;
+                double need = Scalar.Real(emp["svNeed"][s]), fill = need > 0 ? Scalar.Real(emp["svGot"][s]) / need : 1;
                 for (int ge = s * n; ge < (s + 1) * n; ge++)
                 {
                     if (!(want[ge] > 0)) continue;
@@ -142,17 +142,17 @@ namespace Ledger.Simulation
             // Strikes suspend pay but leave the employer in the private wage index.
             foreach (JObject b in w.State["buildings"])
             {
-                if (!Active(b) || (int?)b["ownerType"] == Treasury) continue;
-                int? index = (int?)types?["index"]?[(string)b["type"]];
-                if (index.HasValue && (bool?)types["rows"][index.Value]["public"] == true) continue;
+                if (!Active(b) || Scalar.OptionalInteger(b["ownerType"]) == Treasury) continue;
+                int? index = Scalar.OptionalInteger(types?["index"]?[Scalar.Text(b["type"])]);
+                if (index.HasValue && Scalar.OptionalFlag(types["rows"][index.Value]["public"]) == true) continue;
                 var lines = NativeLabour.Staff(w, b);
                 for (int k = 0; k < lines.Length; k++)
                 {
                     int p = lines[k].Profession;
-                    double staff = (double)b["emp"][k];
-                    if (!(staff > 0) || (int)wp[p] == 0 || p == sv) continue;
-                    int g = (int)b["state"] * n + p;
-                    num[g] += staff * (double)b["wage"] * lines[k].Ladder;
+                    double staff = Scalar.Real(b["emp"][k]);
+                    if (!(staff > 0) || Scalar.Integer(wp[p]) == 0 || p == sv) continue;
+                    int g = Scalar.Integer(b["state"]) * n + p;
+                    num[g] += staff * Scalar.Real(b["wage"]) * lines[k].Ladder;
                     den[g] += staff;
                 }
             }
@@ -165,7 +165,7 @@ namespace Ledger.Simulation
             for (int s = 0; s < wage.Length / n; s++)
             {
                 int g = s * n + sv;
-                double old = wage[g], need = (double)emp["svNeed"][s], workers = NativeLabour.Workers(w, s, sv);
+                double old = wage[g], need = Scalar.Real(emp["svNeed"][s]), workers = NativeLabour.Workers(w, s, sv);
                 double target = LabourWages.TargetWage(old, need, workers);
                 double value = target > old ? old + .25 * (target - old) : target;
                 if (cap >= 0 && wage[s * n + cap] > 0) value = Math.Min(value, Math.Max(1.5 * wage[s * n + cap], old));
@@ -181,13 +181,13 @@ namespace Ledger.Simulation
 
         static double PrivateFraction(JObject b)
         {
-            if (!(b["shares"] is JArray shares) || shares.Count <= 1) return (int?)b["ownerType"] == Treasury ? 0 : 1;
+            if (!(b["shares"] is JArray shares) || shares.Count <= 1) return Scalar.OptionalInteger(b["ownerType"]) == Treasury ? 0 : 1;
             double owned = 0, all = 0;
             foreach (var share in shares)
             {
-                all += (double)share["lv"];
-                if ((int)share["type"] == Treasury && (share["heldBy"] == null || share["heldBy"].Type == JTokenType.Null))
-                    owned += (double)share["lv"];
+                all += Scalar.Real(share["lv"]);
+                if (Scalar.Integer(share["type"]) == Treasury && (share["heldBy"] == null || share["heldBy"].Type == JTokenType.Null))
+                    owned += Scalar.Real(share["lv"]);
             }
             return 1 - (all > 0 ? owned / all : 0);
         }
@@ -200,26 +200,26 @@ namespace Ledger.Simulation
             var wb = w.Column<double>(l["wbMonth"]);
             foreach (JObject b in state["buildings"])
             {
-                if ((bool?)b["plot"] == true) continue;
-                if ((bool?)b["closed"] != true)
+                if (Scalar.OptionalFlag(b["plot"]) == true) continue;
+                if (Scalar.OptionalFlag(b["closed"]) != true)
                 {
                     double fraction = PrivateFraction(b);
                     if (fraction > 0)
                     {
-                        int s = (int)b["state"];
-                        double wages = (double)b["acct"]["wages"];
-                        va[s] += ((double)b["acct"]["profit"] + wages) * fraction;
+                        int s = Scalar.Integer(b["state"]);
+                        double wages = Scalar.Real(b["acct"]["wages"]);
+                        va[s] += (Scalar.Real(b["acct"]["profit"]) + wages) * fraction;
                         wb[s] += wages * fraction;
                     }
                 }
                 if (!monthEnd || !(b["emp"] is JArray staff)) continue;
-                double employed = staff.Sum(x => (double)x);
+                double employed = staff.Sum(x => Scalar.Real(x));
                 foreach (string act in new[] { "excess", "quit" })
-                    if ((double?)b[act + "Month"] > 1e-9)
-                        reasons.Add(Note(w, "fire", "building", b["id"], act, (double)b[act + "Month"], Factor("employed", employed)));
-                if ((double?)b["poachedMonth"] > 1e-9)
-                    reasons.Add(Note(w, "poach", "building", b["id"], "poach", (double)b["poachedMonth"],
-                        Factor("wage", (double)b["wage"]), Factor("from_wage", (double)b["poachFrom"])));
+                    if (Scalar.OptionalReal(b[act + "Month"]) > 1e-9)
+                        reasons.Add(Note(w, "fire", "building", b["id"], act, Scalar.Real(b[act + "Month"]), Factor("employed", employed)));
+                if (Scalar.OptionalReal(b["poachedMonth"]) > 1e-9)
+                    reasons.Add(Note(w, "poach", "building", b["id"], "poach", Scalar.Real(b["poachedMonth"]),
+                        Factor("wage", Scalar.Real(b["wage"])), Factor("from_wage", Scalar.Real(b["poachFrom"]))));
                 foreach (string key in new[] { "excessMonth", "quitMonth", "poachedMonth", "firedMonth", "poachFrom" }) b[key] = 0;
             }
             if (!monthEnd) return;
@@ -241,7 +241,7 @@ namespace Ledger.Simulation
                 }
             }
             var ids = l["profIds"].ToObject<string[]>();
-            int sv = Array.IndexOf(ids, "servants"), months = (int)l["months"];
+            int sv = Array.IndexOf(ids, "servants"), months = Scalar.Integer(l["months"]);
             var va12 = w.Column<double>(l["va12"]);
             var wb12 = w.Column<double>(l["wb12"]);
             var hired = w.Column<double>(l["hired"]);

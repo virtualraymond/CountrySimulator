@@ -22,8 +22,8 @@ namespace Ledger.Simulation
                 {
                     int k=change.Route;
                     new ReportEvent {
-                        Kind="trade",Freight=true,Actor=(string)tables["nations"][nations[k]]["id"],
-                        Target="good",Item=(string)tables["goods"][goods[k]]["id"],
+                        Kind="trade",Freight=true,Actor=Scalar.Text(tables["nations"][nations[k]]["id"]),
+                        Target="good",Item=Scalar.Text(tables["goods"][goods[k]]["id"]),
                         From=NativeRoutes.End(tables,sources[k]),To=NativeRoutes.End(tables,destinations[k]),
                         Act=change.Action,Amount=change.Amount,Block=change.Block,
                         A=rows[k].Margin,B=rows[k].Target,C=change.Paid
@@ -83,7 +83,7 @@ namespace Ledger.Simulation
                 {
                     A(legs["portUsed"])[s]=allocation.PortUsage[s];
                     double amount=weekly[4*s+3]=allocation.PortExcess[s];
-                    Record(B(legs["portFull"]),s,"state",(string)tables["states"][s]["id"],4,amount);
+                    Record(B(legs["portFull"]),s,"state",Scalar.Text(tables["states"][s]["id"]),4,amount);
                 }
                 for (int l=0;l<L;l++)
                 {
@@ -100,7 +100,7 @@ namespace Ledger.Simulation
                         int j=4*l+m;
                         used[i]=allocation.Used[j];
                         over[i]=allocation.Request[j]>cap[j]?allocation.Request[j]-cap[j]:0;
-                        Record(B(legs["full"]),i,"leg",(string)tables["legs"][l]["id"],m,over[i]);
+                        Record(B(legs["full"]),i,"leg",Scalar.Text(tables["legs"][l]["id"]),m,over[i]);
                     }
                 }
                 for (int k=0;k<rows.Length;k++)
@@ -173,7 +173,7 @@ namespace Ledger.Simulation
                     if (no!=noCash[n])
                     {
                         noCash[n]=no;
-                        new ReportEvent { Kind="trade",Freight=true,Actor=(string)tables["nations"][n]["id"],
+                        new ReportEvent { Kind="trade",Freight=true,Actor=Scalar.Text(tables["nations"][n]["id"]),
                             Act=no!=0?"no_cash":"cash_ok",Amount=cash[n],A=needed[n] }.Emit(reasons);
                     }
                     if (scale>=1 || countryRows[n]==null) continue;
@@ -197,7 +197,7 @@ namespace Ledger.Simulation
                 var paid=Pay();
                 var services=tables.Has("services") ? tables.Rows("services") :
                     tables.Rows("goods").Where((_,i)=>MarketOrder.ServiceSlot(tables,i));
-                var ids=services.Select(s=>(string)s["id"]).ToArray();
+                var ids=services.Select(s=>Scalar.Text(s["id"])).ToArray();
                 int road=Array.IndexOf(ids,"haulage"), ship=Array.IndexOf(ids,"shipping");
                 int[] svc={road,road,road,Array.IndexOf(ids,"railfreight"),ship,ship};
                 var freight=new NativeTraders.FreightOrders { Seeds=new double[rows.Length] };

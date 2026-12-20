@@ -26,7 +26,7 @@ namespace Ledger.Simulation
         }
         public static NativeInvestmentAudit Begin(NativeWorld w,JObject scratch,int n,string source)
         {
-            if (source!="preview" && (source!="owners" || (int?)w.State["setup"]?["player"]!=n)) return null;
+            if (source!="preview" && (source!="owners" || Scalar.OptionalInteger(w.State["setup"]?["player"])!=n)) return null;
             var audit=new NativeInvestmentAudit(w,scratch,n,source=="preview");
             scratch.RemoveAnnotations<NativeInvestmentAudit>();
             scratch.AddAnnotation(audit);
@@ -43,10 +43,10 @@ namespace Ledger.Simulation
                 for (int g=0;g<t["goods"].Count;g++)
                 {
                     int i=s*t["goods"].Count+g;
-                    double b=bases?[i]??(double?)t["goods"][g]["basePrice"]??1;
+                    double b=bases?[i]??Scalar.OptionalReal(t["goods"][g]["basePrice"])??1;
                     if (!(b>0 && prices[i]>=1.75*b*(1-1e-9))) continue;
                     if (!caps.TryGetValue(s,out var ids)) caps[s]=ids=new Dictionary<int,string>();
-                    ids[g]=(string)t["goods"][g]["id"];
+                    ids[g]=Scalar.Text(t["goods"][g]["id"]);
                 }
             }
         }
@@ -58,8 +58,8 @@ namespace Ledger.Simulation
             if (!possible.TryGetValue(type,out var list))
             {
                 var outputs=Outputs(recipes.ForType(type));
-                foreach (var row in t.Rows("methods").Where(m=>(string)m["building"]==type))
-                    outputs=outputs.Concat(Outputs(recipes.Find((string)row["id"])));
+                foreach (var row in t.Rows("methods").Where(m=>Scalar.Text(m["building"])==type))
+                    outputs=outputs.Concat(Outputs(recipes.Find(Scalar.Text(row["id"]))));
                 possible[type]=list=outputs.Distinct().ToArray();
             }
             var active=Outputs(recipe).Distinct().ToArray();
@@ -75,14 +75,14 @@ namespace Ledger.Simulation
         public void Changed(JObject c,double ret)
         {
             var hit=c.Annotation<Match>();
-            if (hit!=null && !hit.Prior.HasValue && ret!=(double)c["perUnit"]["ret"]) hit.Prior=ret;
+            if (hit!=null && !hit.Prior.HasValue && ret!=Scalar.Real(c["perUnit"]["ret"])) hit.Prior=ret;
         }
         // Method switches affect the optional disk diagnostic, never the campaign's ranking.
         public void Switch(JObject it,string outcome) { }
         public void Record(JObject c,string reason,JObject details=null,bool started=false)
         {
             var hit=c.Annotation<Match>();
-            var row=new JObject {["state"]=t["states"][(int)c["state"]]["id"],["type"]=c["type"],
+            var row=new JObject {["state"]=t["states"][Scalar.Integer(c["state"])]["id"],["type"]=c["type"],
                 ["goods"]=hit?.Goods??new JArray(),["why"]=reason,["selected"]=started};
             foreach (string key in new[]{"funding","priority","leg"}) if (c[key]!=null) row[key]=c[key];
             foreach (string key in new[]{"exp","cost","ret","T","hurdle"}) if (c["perUnit"][key]!=null) row[key]=c["perUnit"][key];

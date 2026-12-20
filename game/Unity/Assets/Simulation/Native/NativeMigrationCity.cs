@@ -38,8 +38,8 @@ namespace Ledger.Simulation
                 using var writer=new BinaryWriter(bytes);
                 foreach(var b in w.State["buildings"])
                 {
-                    if(!((double)b["capacity"]>0)) continue;
-                    writer.Write(types.Count);writer.Write((int)b["state"]);writer.Write((double)b["capacity"]);
+                    if(!(Scalar.Real(b["capacity"])>0)) continue;
+                    writer.Write(types.Count);writer.Write(Scalar.Integer(b["state"]));writer.Write(Scalar.Real(b["capacity"]));
                     types.Add(new JObject{["type"]=b["type"],["method"]=b["method"]});
                 }
                 packet["types"]=types;

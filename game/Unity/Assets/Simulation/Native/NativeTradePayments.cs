@@ -8,17 +8,17 @@ namespace Ledger.Simulation
     {
         static double[] D(NativeWorld w,JToken obj,string key) => w.Column<double>(obj[key]);
         static int At(NativeWorld w,JToken marker,int i) => NativeWorld.IntegerAt(w.Column(marker), i);
-        static int Goods(NativeWorld w) => (int)w.State["dims"]["nGoods"];
+        static int Goods(NativeWorld w) => Scalar.Integer(w.State["dims"]["nGoods"]);
         static int Nation(NativeWorld w,int state) => At(w,w.State["states"]["nation"],state);
         public static int HolderNation(NativeWorld w,int type,int id)
         {
             var s=w.State;
             switch(type)
             {
-                case 1:return Nation(w,(int)s["buildings"][id]["state"]);
-                case 2:return Nation(w,id/(D(w,s["households"],"cash").Length/(int)s["dims"]["nStates"]));
+                case 1:return Nation(w,Scalar.Integer(s["buildings"][id]["state"]));
+                case 2:return Nation(w,id/(D(w,s["households"],"cash").Length/Scalar.Integer(s["dims"]["nStates"])));
                 case 3:case 4:case 5:return id;
-                case 6:return (int)s["sites"][id]["nation"];
+                case 6:return Scalar.Integer(s["sites"][id]["nation"]);
                 default:return -1;
             }
         }
@@ -30,7 +30,7 @@ namespace Ledger.Simulation
             {
                 case 1:case 6:
                     var item=s[type==1?"buildings":"sites"][id];
-                    NativeWorld.Put(item,"cash",(double)item["cash"]+delta);
+                    NativeWorld.Put(item,"cash",Scalar.Real(item["cash"])+delta);
                     break;
                 case 2:D(w,s["households"],"cash")[id]+=delta;break;
                 case 3:case 5:
@@ -89,7 +89,7 @@ namespace Ledger.Simulation
                     var deposits=D(w,s["banks"],"deposits");
                     var cross=D(w,flows,"bankCross");
                     deposits[a]-=amountFrom-fee;
-                    cross[(int)s["dims"]["nNations"]+a]+=amountFrom-fee;
+                    cross[Scalar.Integer(s["dims"]["nNations"])+a]+=amountFrom-fee;
                     if(b>=0) { deposits[b]+=got;cross[b]+=got; }
                     NativeCurrency.ShipMetal(w,reasons,scratch,a,b,value,b<0?toId:-1);
                 }
@@ -143,7 +143,7 @@ namespace Ledger.Simulation
         public static void NoteTrade(NativeWorld w,int importer,int exporter,int g,double gold)
         {
             if(!(w.State["trade"]?["book"] is JObject b) || !(gold>0) || importer<0 || exporter<0 || importer==exporter) return;
-            w.TradeValues(b["month"])[(importer*(int)w.State["dims"]["nNations"]+exporter)*Goods(w)+g]+=gold;
+            w.TradeValues(b["month"])[(importer*Scalar.Integer(w.State["dims"]["nNations"])+exporter)*Goods(w)+g]+=gold;
         }
     }
 }

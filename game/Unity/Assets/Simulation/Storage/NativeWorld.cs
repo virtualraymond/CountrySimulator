@@ -341,4 +341,31 @@ namespace Ledger.Simulation
             return new SaveEnvelope(copy);
         }
     }
+
+    // Bypass general-purpose conversion when a live numeric field already
+    // holds the requested CLR type. Retain conversion, null and overflow
+    // behavior for older saves and inputs using a different representation.
+    internal static class Scalar
+    {
+        internal static double Real(JToken token) =>
+            token is JValue v && v.Value is double d ? d : (double)token;
+        internal static double? OptionalReal(JToken token) =>
+            token == null ? null : token is JValue v && v.Value is double d ? d : (double?)token;
+
+        internal static int Integer(JToken token) =>
+            token is JValue v && v.Value is int i ? i :
+            token is JValue row && row.Value is long n ? checked((int)n) : (int)token;
+        internal static int? OptionalInteger(JToken token) =>
+            token == null ? null : token is JValue v && v.Value is int i ? i :
+            token is JValue row && row.Value is long n ? checked((int)n) : (int?)token;
+
+        internal static bool Flag(JToken token) =>
+            token is JValue v && v.Value is bool b ? b : (bool)token;
+        internal static bool? OptionalFlag(JToken token) =>
+            token == null ? null : token is JValue v && v.Value is bool b ? b : (bool?)token;
+        internal static string Text(JToken token) =>
+            token is JValue v && v.Value is string s ? s : (string)token;
+        internal static long Long(JToken token) =>
+            token is JValue v && v.Value is long n ? n : (long)token;
+    }
 }

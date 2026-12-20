@@ -11,14 +11,14 @@ namespace Ledger.Simulation
         static void ApplyLimits(NativeWorld w,GameTables t,JArray reasons,JArray exits,double mf,
             Action<int,int,double> across,Func<JObject,double[],double> emigrate)
         {
-            int S=t["states"].Count,R=t.Rows("overseas_regions").Count(),P=(int)w.State["pop"]["nP"];
+            int S=t["states"].Count,R=t.Rows("overseas_regions").Count(),P=Scalar.Integer(w.State["pop"]["nP"]);
             int co=t.Has("professions")?t["professions"].IndexOf("cottagers"):-1;
             var ties=D(w,"pop","ties");
             var noted=D(w,"pop","migNoted");
             var capped=D(w,"pop","outNoted");
             using var stream=new MemoryStream();
             using var writer=new BinaryWriter(stream);
-            writer.Write(mf);writer.Write(co>=0?(double)w.Data["populationMeta"]["pw"][co]:0);
+            writer.Write(mf);writer.Write(co>=0?Scalar.Real(w.Data["populationMeta"]["pw"][co]):0);
             for(int s=0;s<S;s++)
             {
                 int n=(int)At(w,w.State["states"]["nation"],s);
@@ -28,10 +28,10 @@ namespace Ledger.Simulation
             }
             foreach(var e in exits)
             {
-                writer.Write((int)e["s"]); writer.Write((int)e["p"]); writer.Write((int)e["g"]);
-                writer.Write((string)e["kind"]=="move"?(int)e["t"]:S+(int)e["r"]);
-                writer.Write((int?)e["q"]??0); writer.Write((double?)e["room"]??0);
-                foreach(var age in e["take"]) writer.Write((double)age);
+                writer.Write(Scalar.Integer(e["s"])); writer.Write(Scalar.Integer(e["p"])); writer.Write(Scalar.Integer(e["g"]));
+                writer.Write(Scalar.Text(e["kind"])=="move"?Scalar.Integer(e["t"]):S+Scalar.Integer(e["r"]));
+                writer.Write(Scalar.OptionalInteger(e["q"])??0); writer.Write(Scalar.OptionalReal(e["room"])??0);
+                foreach(var age in e["take"]) writer.Write(Scalar.Real(age));
             }
             Sparse(writer,ties); writer.Write(-1);
             Sparse(writer,noted); writer.Write(-1);
@@ -57,10 +57,10 @@ namespace Ledger.Simulation
                 var take=new[]{Num(),Num(),Num()};
                 Num();
                 double expected=Num(),moved;
-                if((string)e["kind"]=="move")
+                if(Scalar.Text(e["kind"])=="move")
                 {
-                    moved=MoveGroup(w,(int)e["g"],(int)e["t"]*P+(int)e["q"],take,false,across);
-                    ties[(int)e["s"]*S+(int)e["t"]]+=moved;
+                    moved=MoveGroup(w,Scalar.Integer(e["g"]),Scalar.Integer(e["t"])*P+Scalar.Integer(e["q"]),take,false,across);
+                    ties[Scalar.Integer(e["s"])*S+Scalar.Integer(e["t"])]+=moved;
                 }
                 else moved=emigrate(e,take);
                 if(moved!=expected) throw new InvalidDataException("Migration accounting mismatch at exit "+i);
@@ -74,12 +74,12 @@ namespace Ledger.Simulation
                 if(i>=0)
                 {
                     var e=exits[i];
-                    because.Add(Factor("gap",(double)e["gap"]));
-                    because.Add(Factor("p_home",(double)e["pHome"]));
-                    because.Add(Factor("p_dest",(double)e["pDest"]));
-                    because.Add(Factor("cost_weeks",(double)e["cost"]));
-                    because.Add(Factor("chain",(double)e["chain"]));
-                    because.Add(Factor("land",(double?)e["land"]??0));
+                    because.Add(Factor("gap",Scalar.Real(e["gap"])));
+                    because.Add(Factor("p_home",Scalar.Real(e["pHome"])));
+                    because.Add(Factor("p_dest",Scalar.Real(e["pDest"])));
+                    because.Add(Factor("cost_weeks",Scalar.Real(e["cost"])));
+                    because.Add(Factor("chain",Scalar.Real(e["chain"])));
+                    because.Add(Factor("land",Scalar.OptionalReal(e["land"])??0));
                 }
                 reasons.Add(new JObject{
                     ["kind"]="migrate",["actor"]=State(s),["act"]=d<S?"move":"emigrate",

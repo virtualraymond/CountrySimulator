@@ -6,10 +6,10 @@ namespace Ledger.Simulation
 {
     public static partial class NativeFirms
     {
-        static int Week(NativeWorld w) => (int)w.State["week"];
+        static int Week(NativeWorld w) => Scalar.Integer(w.State["week"]);
         static double Col(NativeWorld w,JToken marker,int n,double fallback=0) =>
-            !Has(marker)?fallback:marker is JArray ? (double)marker[n] : NativeWorld.NumberAt(w.Column(marker), n);
-        static JObject Row(NativeWorld w,string table,string key) => (int?)w.Data[table]?["index"]?[key] is int i ?
+            !Has(marker)?fallback:marker is JArray ? Scalar.Real(marker[n]) : NativeWorld.NumberAt(w.Column(marker), n);
+        static JObject Row(NativeWorld w,string table,string key) => Scalar.OptionalInteger(w.Data[table]?["index"]?[key]) is int i ?
             (JObject)w.Data[table]["rows"][i] : null;
         static JObject Actor(NativeWorld w,string type,int n) => new JObject {["type"]=type,["id"]=w.Data["nations"]["rows"][n]["id"]};
         static JObject Factor(string name,double value) => new JObject {["factor"]=name,["value"]=value};
@@ -21,10 +21,10 @@ namespace Ledger.Simulation
             return rec;
         }
         static void OwnerNote(NativeWorld w,JArray reasons,JObject b,string act,double amount,JArray why,int? n=null) =>
-            Note(w,reasons,(int?)b["ownerType"]==4?"nation":"owners",n??(int?)b["ownerNation"]??Host(w,b),act,b,amount,why);
+            Note(w,reasons,Scalar.OptionalInteger(b["ownerType"])==4?"nation":"owners",n??Scalar.OptionalInteger(b["ownerNation"])??Host(w,b),act,b,amount,why);
         static double Level(NativeWorld w,JObject b)
         {
-            var row=Row(w,"buildings",(string)b["type"]);
+            var row=Row(w,"buildings",Scalar.Text(b["type"]));
             if (D(row,"levelSize")>0) return D(row,"levelSize");
             return row?["output"]?.Type==JTokenType.String ? .1*Math.Max(0,D(b,"built",D(b,"capacity"))) : 1;
         }
@@ -53,7 +53,7 @@ namespace Ledger.Simulation
             if (left>1e-9*cap) bd["moth"]=left; else bd.Remove("moth");
             if (!Flag(bd,"plot") && bd["emp"] is JArray && cap>0 && Has(w.State["labour"]?["wage"]))
             {
-                var e=NativeLabour.ExpectedWeek(w,bd,(double?)bd["wage"]);
+                var e=NativeLabour.ExpectedWeek(w,bd,Scalar.OptionalReal(bd["wage"]));
                 double share=(cap-Moth(bd))/cap;
                 bd["revE"]=D(e,"rev")*share; bd["costE"]=D(e,"cost")*share;
                 bd["opened"]=Week(w);
@@ -83,7 +83,7 @@ namespace Ledger.Simulation
             foreach (JObject b in buildings)
             {
                 if (Flag(b,"plot")) continue;
-                bool lost=!Flag(Row(w,"buildings",(string)b["type"]),"public") && !Flag(b,"closed") &&
+                bool lost=!Flag(Row(w,"buildings",Scalar.Text(b["type"])),"public") && !Flag(b,"closed") &&
                     !Flag(b,"mothballed") && D(b,"capacity")>0 && D(b,"revE",double.NaN)<D(b,"costE",double.NaN);
                 b["lossWeeks"]=lost?D(b,"lossWeeks")+1:0;
             }
@@ -114,7 +114,7 @@ namespace Ledger.Simulation
                     }
                     double count=missed?D(s,"missedMonths")+1:0;
                     s["missedMonths"]=count;
-                    if (missed) Note(w,reasons,(int)s["type"]==4?"nation":"owners",(int)s["id"],"missed",b,count,
+                    if (missed) Note(w,reasons,Scalar.Integer(s["type"])==4?"nation":"owners",Scalar.Integer(s["id"]),"missed",b,count,
                         new JArray(Factor("missed_months",count),Factor("debt",debt-Math.Min(0,D(shares.Count>1?s:b,"cash")))));
                     if (count>=3) defaults.Add(s);
                 }
@@ -123,9 +123,9 @@ namespace Ledger.Simulation
             }
             for (int i=0;i<buildings.Count;i++)
             {
-                var b=(JObject)buildings[i]; var row=Row(w,"buildings",(string)b["type"]);
-                if (Flag(b,"closed") || Flag(b,"plot") || (int?)b["ownerType"]==4 || Flag(row,"public") ||
-                    (string)b["type"]=="construction" || D(b,"levels")<=0 || row?["output"]?.Type==JTokenType.String) continue;
+                var b=(JObject)buildings[i]; var row=Row(w,"buildings",Scalar.Text(b["type"]));
+                if (Flag(b,"closed") || Flag(b,"plot") || Scalar.OptionalInteger(b["ownerType"])==4 || Flag(row,"public") ||
+                    Scalar.Text(b["type"])=="construction" || D(b,"levels")<=0 || row?["output"]?.Type==JTokenType.String) continue;
                 double empty=Empty(b), lv=D(b,"levels");
                 double count=empty>=1-1e-9 && empty>=.1*lv-1e-9?D(b,"emptyMonths")+1:0;
                 b["emptyMonths"]=count>=6?0:count;
@@ -139,7 +139,7 @@ namespace Ledger.Simulation
                 if (loan==null) continue;
                 double count=D(loan,"arrears")>0?D(loan,"missedMonths")+1:0;
                 loan["missedMonths"]=count;
-                if (count>0) Note(w,reasons,"owners",(int)site["owner"],"missed",site,count,
+                if (count>0) Note(w,reasons,"owners",Scalar.Integer(site["owner"]),"missed",site,count,
                     new JArray(Factor("missed_months",count),Factor("debt",Owed(loan))),"site");
             }
         }

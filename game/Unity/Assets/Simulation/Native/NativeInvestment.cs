@@ -9,10 +9,10 @@ namespace Ledger.Simulation
     {
         public static void Prepare(NativeWorld w,JArray reasons,JObject scratch)
         {
-            if(!Yes(w.State["fin"]) || new GameDate((int)w.State["week"]).WeekOfMonth>=3) return;
+            if(!Yes(w.State["fin"]) || new GameDate(Scalar.Integer(w.State["week"])).WeekOfMonth>=3) return;
             var t=NativeData.Tables(w.Data);
             if(!t.Has("methods")) return;
-            foreach(var row in t.Rows("buildings")) Mixes(t,(string)row["id"]);
+            foreach(var row in t.Rows("buildings")) Mixes(t,Scalar.Text(row["id"]));
         }
 
         public static void Run(NativeWorld w,JArray reasons,JObject scratch)
@@ -21,14 +21,14 @@ namespace Ledger.Simulation
         }
         public static IEnumerable<string> Days(NativeWorld w,JArray reasons,JObject scratch)
         {
-            var x=w.State; var date=new GameDate((int)x["week"]);
+            var x=w.State; var date=new GameDate(Scalar.Integer(x["week"]));
             if(Yes(x["fin"]))
             {
                 RecordProfits(w,scratch);
                 NotePoolIn(w);
                 NativeConstruction.Run(w,reasons,scratch);
                 if(date.MonthEnd) foreach(string label in Plan(w,reasons,scratch)) yield return label;
-                if((int?)x["setup"]?["player"] is int player && player>=0 && At(w,x["ai"]?["autoBuild"],player)!=0)
+                if(Scalar.OptionalInteger(x["setup"]?["player"]) is int player && player>=0 && At(w,x["ai"]?["autoBuild"],player)!=0)
                     NativeWorks.FillGovernment(w,reasons,scratch,player);
                 UpdatePipeline(w);
                 if(date.MonthEnd && date.Month==11) CompactSites(w,scratch);
@@ -40,21 +40,21 @@ namespace Ledger.Simulation
 
         public static JObject QueuedCheck(NativeWorld w,JArray reasons,JObject scratch,int n,JObject q)
         {
-            string type=(string)q["type"];
-            if((int?)q["leg"]>=0 || type=="railway" || type=="construction" || Yes(q["freight"]))
+            string type=Scalar.Text(q["type"]);
+            if(Scalar.OptionalInteger(q["leg"])>=0 || type=="railway" || type=="construction" || Yes(q["freight"]))
                 return new JObject { ["size"]=q["size"] };
             var c=Candidates(w,reasons,scratch,n,n,false,q).OfType<JObject>().FirstOrDefault(z=>
-                (int)z["state"]==(int)q["state"] && (string)z["type"]==type && z["leg"]==null);
+                Scalar.Integer(z["state"])==Scalar.Integer(q["state"]) && Scalar.Text(z["type"])==type && z["leg"]==null);
             string why=c==null ? "not_buildable" : PlaceHold(c);
             if(why!=null) return new JObject { ["drop"]=why };
-            double size=Math.Min(Free(c),Math.Min((double)q["size"],SizeOf(c)));
+            double size=Math.Min(Free(c),Math.Min(Scalar.Real(q["size"]),SizeOf(c)));
             return size<Minimum(c) ? new JObject { ["drop"]="no_staff" } :
                 new JObject { ["size"]=Yes(c["whole"]) ? 1 : size };
         }
         static int Rank(NativeWorld w,int n)
         {
             var t=NativeData.Tables(w.Data); var x=w.State;
-            bool Active(int i)=> (bool?)t["nations"][i]["playable"]!=false && (string)t["nations"][i]["id"]!="unclaimed";
+            bool Active(int i)=> Scalar.OptionalFlag(t["nations"][i]["playable"])!=false && Scalar.Text(t["nations"][i]["id"])!="unclaimed";
             if(!Active(n)) return 0;
             int rank=At(w,x["diplo"]?["rank"],n);
             if(rank>0) return rank;
@@ -87,7 +87,7 @@ namespace Ledger.Simulation
         {
             var held=w.State["invest"]["held"];
             string key=c==null ? null : $"{c.State}|{c.Type}|{why}";
-            if((string)(held[n] as JObject)?["key"]==key) return;
+            if(Scalar.Text((held[n] as JObject)?["key"])==key) return;
             if(key==null) { held[n]=JValue.CreateNull(); return; }
             held[n]=new JObject { ["key"]=key, ["state"]=c.State, ["type"]=c.Type, ["why"]=why };
             var item=Reason(w,n,c,"hold");
@@ -112,7 +112,7 @@ namespace Ledger.Simulation
 
         static IEnumerable<string> PlanOwners(NativeWorld w,JArray reasons,JObject scratch)
         {
-            var x=w.State; var inv=x["invest"]; int N=(int)x["dims"]["nNations"];
+            var x=w.State; var inv=x["invest"]; int N=Scalar.Integer(x["dims"]["nNations"]);
             if(Col(w,inv["unfunded"])?.Length!=N)
             {
                 inv["unfunded"]=w.AddColumn(new double[N]);
@@ -126,7 +126,7 @@ namespace Ledger.Simulation
             // Keep the original order and read mutable building data through the live rows.
             var buildings=(JArray)x["buildings"];
             var byOwner=Enumerable.Range(0,buildings.Count).ToLookup(i=>
-                (int?)buildings[i]["ownerNation"]??Nation(w,(int)buildings[i]["state"]));
+                Scalar.OptionalInteger(buildings[i]["ownerNation"])??Nation(w,Scalar.Integer(buildings[i]["state"])));
             var eligible=new int[N][];
             bool Allowed(int n)=>At(w,x["politics"]?["law"],n*21)!=3;
             if(N==0) { yield return "early investment"; yield return "investment"; }
@@ -144,7 +144,7 @@ namespace Ledger.Simulation
                 if(moth) ReopenBids(w,reasons,scratch,n,candidates);
                 if(!priv) continue;
                 var bloc=Bloc(w,n);
-                if((int?)(bloc?["principles"] as JObject)?["foreign_investment"]>=3)
+                if(Scalar.OptionalInteger((bloc?["principles"] as JObject)?["foreign_investment"])>=3)
                     for(int h=0;h<N;h++) if(n!=h && bloc["members"].Values<int>().Contains(h) && Rank(w,n)>Rank(w,h) && Allowed(h))
                         { audit?.Scan(h); candidates.AddRange(Options(h)); }
                 foreach(var c in candidates)
@@ -169,7 +169,7 @@ namespace Ledger.Simulation
                         Draw(types,c.Type,.20)*Draw(states,c.State,.0075) : 1 };
                     p.Value(); queue.Add(p);
                 }
-                foreach(JObject change in switches) queue.Add(new Proposal { Switch=change, Score=double.PositiveInfinity, Return=(double)change["ret"] });
+                foreach(JObject change in switches) queue.Add(new Proposal { Switch=change, Score=double.PositiveInfinity, Return=Scalar.Real(change["ret"]) });
                 int head=0;
                 void Sort()
                 {
@@ -199,7 +199,7 @@ namespace Ledger.Simulation
                     if(audit!=null) Funding(c.Report,quote);
                     if(!limits.TryGetValue(host,out var lim)) limits[host]=lim=SiteLimit(w,host);
                     bool counts=!c.Leg.HasValue && c.Type!="railway";
-                    bool full=counts && !((double)lim["open"]<(double)lim["limit"]);
+                    bool full=counts && !(Scalar.Real(lim["open"])<Scalar.Real(lim["limit"]));
                     string why=quote.Why;
                     double planned=quote.Planned, k=quote.K;
                     if(why!=null || full)
@@ -240,7 +240,7 @@ namespace Ledger.Simulation
                     var item=Reason(w,n,c,"build"); item["amount"]=size; item["because"]=because; item["site"]=site;
                     reasons.Add(item);
                     audit?.Record(c.Report,"highest_priority",null,true);
-                    if(counts) lim["open"]=(int)lim["open"]+1;
+                    if(counts) lim["open"]=Scalar.Integer(lim["open"])+1;
                     var update=c.Revision;
                     if(update?.Book!=null)
                     {

@@ -13,7 +13,7 @@ namespace Ledger.Simulation
             var travel=Plans(w,tables,inputs,mf,exits);
             var used=new double[tables["states"].Count];
             scratch["popBerthUsed"]=w.AddColumn(used);
-            bool overseas=(bool)w.State["pop"]["switch"]["overseas"];
+            bool overseas=Scalar.Flag(w.State["pop"]["switch"]["overseas"]);
             var berth=overseas?PlanOverseas(w,reasons,scratch,inputs,mf,travel,exits):null;
             ApplyLimits(w,tables,reasons,exits,mf,
                 (a,b,amount)=>NativeTrade.PayAcross(w,reasons,scratch,2,a,2,b,amount),

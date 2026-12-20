@@ -22,7 +22,7 @@ namespace Ledger.Simulation
                 w=world; reasons=log; scratch=work;
                 state=w.State; f=state["fiscal"]; fl=state["flows"]; h=state["households"];
                 nat=state["nations"]; labour=state["labour"]; pol=state["politics"];
-                week=(int)state["week"]; date=new GameDate(week);
+                week=Scalar.Integer(state["week"]); date=new GameDate(week);
                 buildings=(JArray)state["buildings"];
                 tables=NativeData.Tables(w.Data);
                 nn=tables["nations"].Count; ns=tables["states"].Count;
@@ -33,7 +33,7 @@ namespace Ledger.Simulation
             }
             double V(JToken obj,string key,int index,double fallback=0)
             {
-                if(obj?[key] is JArray list) return index<list.Count?(double?)list[index]??fallback:fallback;
+                if(obj?[key] is JArray list) return index<list.Count?Scalar.OptionalReal(list[index])??fallback:fallback;
                 if(!(obj?[key] is JObject col)) return fallback;
                 return NativeWorld.NumberAt(w.Column(col), index);
             }
@@ -44,7 +44,7 @@ namespace Ledger.Simulation
                 return values;
             }
             int Nation(int s)=>(int)V(state["states"],"nation",s);
-            static bool On(JToken token)=>token!=null && token.Type!=JTokenType.Null && (bool)token;
+            static bool On(JToken token)=>token!=null && token.Type!=JTokenType.Null && Scalar.Flag(token);
             static BinaryReader Reader(JObject result)=>new BinaryReader(new MemoryStream((byte[])result["data"]));
 
             double Free(int s)
@@ -101,11 +101,11 @@ namespace Ledger.Simulation
                 }
                 if(!(svc?["collectCap"] is JObject) && tables.Find("buildings","tax_offices") is JObject office)
                 {
-                    double jobs=(double?)office["jobsPerLevel"]??0;
+                    double jobs=Scalar.OptionalReal(office["jobsPerLevel"])??0;
                     double per=!full && jobs>0?jobs:1;
                     foreach(var b in buildings)
-                        if((string)b["type"]=="tax_offices" && !On(b["closed"]) && !On(b["mothballed"]))
-                            states[(int)b["state"]].Cap+=(double)b["capacity"]/per*(double)b["run"];
+                        if(Scalar.Text(b["type"])=="tax_offices" && !On(b["closed"]) && !On(b["mothballed"]))
+                            states[Scalar.Integer(b["state"])].Cap+=Scalar.Real(b["capacity"])/per*Scalar.Real(b["run"]);
                 }
                 bool mint=On(state["fin"]?["on"]) && state["continent"]?["bullion"] is JObject;
                 return TaxCollection.Calculate(nations,states,adults,dividends,np,co,fm,full,mint);

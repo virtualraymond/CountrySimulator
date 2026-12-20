@@ -23,7 +23,7 @@ namespace Ledger.Simulation
                 case Building:
                 case Site:
                     var row = state[type == Site ? "sites" : "buildings"][id];
-                    NativeWorld.Put(row, "cash", (double)row["cash"] + delta);
+                    NativeWorld.Put(row, "cash", Scalar.Real(row["cash"]) + delta);
                     break;
                 case Households:
                     w.Column<double>(state["households"]["cash"])[id] += delta;
@@ -77,9 +77,9 @@ namespace Ledger.Simulation
             if (!(amount > 0)) return;
             AddCash(w, toType, toId, amount);
             var state = w.State;
-            int length = (int)state["dims"]["nNations"];
+            int length = Scalar.Integer(state["dims"]["nNations"]);
             ColumnOfSize(w, state["flows"], "subsist", length)[n] += amount;
-            if ((state["fin"] is JObject || (bool?)state["fin"] == true) &&
+            if ((state["fin"] is JObject || Scalar.OptionalFlag(state["fin"]) == true) &&
                 state["banks"] is JObject banks && banks["deposits"] is JObject deposits)
             {
                 w.Column<double>(deposits)[n] += amount;
@@ -95,7 +95,7 @@ namespace Ledger.Simulation
         }
 
         static int Professions(NativeWorld w) =>
-            w.Column<double>(w.State["households"]["cash"]).Length / (int)w.State["dims"]["nStates"];
+            w.Column<double>(w.State["households"]["cash"]).Length / Scalar.Integer(w.State["dims"]["nStates"]);
 
         public static void PayToGroup(NativeWorld w, int fromType, int fromId, int s, int p,
             double amount, bool note = false)
@@ -118,8 +118,8 @@ namespace Ledger.Simulation
             if (basis is JObject || basis is int)
             {
                 var prof = (basis as JObject)?["prof"];
-                int p = basis is int i ? i : prof?.Type == JTokenType.Integer ? (int)prof :
-                    Array.IndexOf(l["profIds"].ToObject<string[]>(), (string)prof);
+                int p = basis is int i ? i : prof?.Type == JTokenType.Integer ? Scalar.Integer(prof) :
+                    Array.IndexOf(l["profIds"].ToObject<string[]>(), Scalar.Text(prof));
                 if (p >= 0 && p < count) weights[p] = 1;
             }
             else

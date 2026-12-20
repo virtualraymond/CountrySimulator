@@ -27,10 +27,10 @@ namespace Ledger.Simulation
             f=w.State["fiscal"] as JObject;
             nations=(JObject)w.State["nations"];
             politics=w.State["politics"] as JObject;
-            week=(int)w.State["week"];
-            count=(int)w.State["dims"]["nNations"];
-            goods=(int)w.State["dims"]["nGoods"];
-            date=new GameDate(week,(int)w.State["startYear"]);
+            week=Scalar.Integer(w.State["week"]);
+            count=Scalar.Integer(w.State["dims"]["nNations"]);
+            goods=Scalar.Integer(w.State["dims"]["nGoods"]);
+            date=new GameDate(week,Scalar.Integer(w.State["startYear"]));
             cap=f==null ? 0 : Get(nations,"publicSpending") switch { 1=>1.25, 2=>1.5, _=>1 };
         }
 
@@ -43,7 +43,7 @@ namespace Ledger.Simulation
             return i<values.Length ? new JValue(values.GetValue(i)) : null;
         }
         double Get(JToken obj,string key,int? i=null,double fallback=0)
-            => (double?)At((obj as JObject)?[key], i??n) ?? fallback;
+            => Scalar.OptionalReal(At((obj as JObject)?[key], i??n)) ?? fallback;
         bool Flag(JToken obj,string key) => Get(obj,key)!=0;
         JArray Row(JToken obj,string key,int width) =>
             new JArray(Enumerable.Range(n*width,width).Select(i=>At(obj[key],i)));
@@ -58,11 +58,11 @@ namespace Ledger.Simulation
         double? Jobless()
         {
             var forced=(At((a["override"] as JObject)?["q"],n) as JObject)?["jobless"];
-            if(forced?.Type==JTokenType.Integer || forced?.Type==JTokenType.Float) return (double)forced;
+            if(forced?.Type==JTokenType.Integer || forced?.Type==JTokenType.Float) return Scalar.Real(forced);
             if(!(w.State["labour"] is JObject)) return null;
             double jobs=0, labour=0;
             var h=w.State["households"];
-            for(int s=0;s<(int)w.State["dims"]["nStates"];s++)
+            for(int s=0;s<Scalar.Integer(w.State["dims"]["nStates"]);s++)
                 if(Get(w.State["states"],"nation",s)==n)
                 {
                     jobs+=Get(h,"jobless",s);
@@ -80,7 +80,7 @@ namespace Ledger.Simulation
             var spend=At((a["override"] as JObject)?["spend"],n);
             var packet=new JObject {
                 ["preview"]=preview, ["revenue"]=Get(nations,"revenueYear"), ["cash"]=Get(nations,"treasury"),
-                ["factor"]=d["B"], ["ring"]=Row(a,"spendRing",13), ["weeks"]=(int?)a["spendWeeks"]??13,
+                ["factor"]=d["B"], ["ring"]=Row(a,"spendRing",13), ["weeks"]=Scalar.OptionalInteger(a["spendWeeks"])??13,
                 ["override"]=spend?.Type==JTokenType.Float || spend?.Type==JTokenType.Integer ? spend : null,
                 ["phase"]=At((w.State["banks"] as JObject)?["phase"],n), ["jobless"]=Jobless(), ["on"]=on,
                 ["enabled"]=Flag(f,"works"), ["forced"]=Flag(f,"forced"), ["repay"]=d["repay"],
@@ -90,11 +90,11 @@ namespace Ledger.Simulation
                 ["duration"]=Get(a,"worksWeeks"), ["threshold"]=d["worksOn"], ["lag"]=d["lag"],
                 ["k"]=d["k"], ["cap"]=cap };
             var r=TreasuryDesk.Run(packet);
-            int status=(int)r["st"], was=(int)Get(a,"band");
+            int status=Scalar.Integer(r["st"]), was=(int)Get(a,"band");
             if(preview) { Set("band",status); return status; }
-            Set("bandLo",(double)r["lo"]);
-            Set("bandHi",(double)r["hi"]);
-            Set("bandS",(double)r["S"]);
+            Set("bandLo",Scalar.Real(r["lo"]));
+            Set("bandHi",Scalar.Real(r["hi"]));
+            Set("bandS",Scalar.Real(r["S"]));
             if(status!=was)
             {
                 Set("band",status);
@@ -103,10 +103,10 @@ namespace Ledger.Simulation
                     ["because"]=new JArray(Factor("cash",r["cash"]),Factor("band_low",r["lo"]),
                         Factor("band_high",r["hi"]),Factor("spend_week",r["S"]),Factor("was",was>=-2 && was<=2?Bands[was+2]:null)) });
             }
-            Set("surplusWeeks",(int)r["surplus"]);
-            Set("shortWeeks",(int)r["short"]);
+            Set("surplusWeeks",Scalar.Integer(r["surplus"]));
+            Set("shortWeeks",Scalar.Integer(r["short"]));
             if(f==null) return 1;
-            double pace=(double)r["pace"], keep=pace>0?(double)r["keep"]:0;
+            double pace=Scalar.Real(r["pace"]), keep=pace>0?Scalar.Real(r["keep"]):0;
             if(pace!=Get(a,"repayPace") || pace>0 && keep!=Get(a,"repayKeep"))
             {
                 var args=new JObject { ["pace"]=pace };
@@ -115,20 +115,20 @@ namespace Ledger.Simulation
                 {
                     Set("repayPace",pace); Set("repayKeep",keep);
                     Reason("repay_pace",new JObject { ["amount"]=pace, ["because"]=new JArray(
-                        Factor("good_year",(bool)r["good"]?1:0), Factor("phase",packet["phase"]),
+                        Factor("good_year",Scalar.Flag(r["good"])?1:0), Factor("phase",packet["phase"]),
                         Factor("keep_weeks",keep), Factor("jobless",packet["jobless"])) });
                 }
             }
 
             Track();
-            if((bool?)r["stop"]==true) Issue("set_works",new JObject { ["on"]=false });
+            if(Scalar.OptionalFlag(r["stop"])==true) Issue("set_works",new JObject { ["on"]=false });
             if(r["duration"]!=null)
             {
                 var enable=new JObject { ["on"]=true,["level"]=r["level"] };
-                if((bool)r["restart"]) Issue("set_works",enable);
-                if(a["worksHold"]!=null) Set("worksHold",(bool)r["hold"]?1:0);
-                Set("worksWeeks",(int)r["duration"]);
-                if((bool)r["change"] && Issue("set_works",on?new JObject { ["on"]=false }:enable))
+                if(Scalar.Flag(r["restart"])) Issue("set_works",enable);
+                if(a["worksHold"]!=null) Set("worksHold",Scalar.Flag(r["hold"])?1:0);
+                Set("worksWeeks",Scalar.Integer(r["duration"]));
+                if(Scalar.Flag(r["change"]) && Issue("set_works",on?new JObject { ["on"]=false }:enable))
                 {
                     Set("worksOn",on?0:1); Set("worksWeeks",0);
                     if(on && status==-2 && a["worksHold"]!=null) Set("worksHold",1);

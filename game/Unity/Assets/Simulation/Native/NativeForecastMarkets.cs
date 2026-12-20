@@ -19,7 +19,7 @@ namespace Ledger.Simulation
 
         internal static JObject[] Services(GameTables tables) =>
             (tables.Has("services") ? tables.Rows("services") :
-                tables.Rows("goods").Where(x=>(string)x["kind"] is "freight" or "service")).ToArray();
+                tables.Rows("goods").Where(x=>Scalar.Text(x["kind"]) is "freight" or "service")).ToArray();
 
         public void Read(NativeWorld w,int n,string panel,JObject view)
         {
@@ -46,7 +46,7 @@ namespace Ledger.Simulation
                 }
                 else { view["commodities"]=items; view["sites"]=new JArray(); }
                 if (states.Length==0) return;
-                string capital=(string)t["nations"][n]["capital"];
+                string capital=Scalar.Text(t["nations"][n]["capital"]);
                 int cap=capital==null ? -1 : t["states"].IndexOf(capital);
                 if (!states.Contains(cap)) cap=states[0];
                 if (!string.IsNullOrEmpty(panel)) view["capital"]=t["states"][cap]["id"];
@@ -57,7 +57,7 @@ namespace Ledger.Simulation
                 for (int g=0;g<width;g++)
                 {
                     var good=t["goods"][g];
-                    if (!t.Has("services") && (string)good["kind"] is "service" or "freight") continue;
+                    if (!t.Has("services") && Scalar.Text(good["kind"]) is "service" or "freight") continue;
                     int idx=cap*width+g;
                     double sold=0,bought=0,stock=0;
                     foreach (int state in states)
@@ -65,7 +65,7 @@ namespace Ledger.Simulation
                         int i=state*width+g;
                         sold+=supply[i]; bought+=demand[i]; stock+=shelf[i]+(inputs?[i]??0)+store[i];
                     }
-                    items.Add(new JObject { ["id"]=good["id"], ["name"]=string.IsNullOrEmpty((string)good["name"])?good["id"]:good["name"],
+                    items.Add(new JObject { ["id"]=good["id"], ["name"]=string.IsNullOrEmpty(Scalar.Text(good["name"]))?good["id"]:good["name"],
                         ["price"]=price[idx], ["base"]=bases[idx], ["supply"]=sold, ["demand"]=bought, ["stock"]=stock });
                 }
                 return;
@@ -132,15 +132,15 @@ namespace Ledger.Simulation
             var output=new double[owners.Length];
             foreach (var b in s["buildings"])
             {
-                int state=(int)b["state"];
-                if (owners[state]==n) output[state]+=((double?)b["acct"]?["revenue"]??0)-((double?)b["acct"]?["inputs"]??0);
+                int state=Scalar.Integer(b["state"]);
+                if (owners[state]==n) output[state]+=(Scalar.OptionalReal(b["acct"]?["revenue"])??0)-(Scalar.OptionalReal(b["acct"]?["inputs"])??0);
             }
             var rows=Services(t);
             var service=new JObject();
             foreach (var key in keys)
                 if (s["services"]?[key]!=null) service[key]=Local(w.Column(s["services"][key]),rows.Length);
             service["rows"]=new JArray(rows.Select(row=>new JObject { ["id"]=row["id"],
-                ["name"]=row["name"]??t.Find("goods",(string)row["id"])?["name"]??row["id"] }));
+                ["name"]=row["name"]??t.Find("goods",Scalar.Text(row["id"]))?["name"]??row["id"] }));
             var rank=new JArray();
             var made=flows["made"]==null?supply:w.Column<double>(flows["made"]);
             for (int g=0;g<width;g++)
@@ -162,8 +162,8 @@ namespace Ledger.Simulation
 
         static JArray Makers(NativeWorld w, int n, GameTables t, int[] owners)
         {
-            var sites = ((JArray)w.State["buildings"]).Where(b => owners[(int)b["state"]] == n)
-                .GroupBy(b => (string)b["type"]).ToDictionary(g => g.Key, g => g.Count());
+            var sites = ((JArray)w.State["buildings"]).Where(b => owners[Scalar.Integer(b["state"])] == n)
+                .GroupBy(b => Scalar.Text(b["type"])).ToDictionary(g => g.Key, g => g.Count());
             var goods = t["goods"];
             var rows = Enumerable.Range(0, goods.Count).Select(_ => new List<JObject>()).ToArray();
             foreach (var name in new[] { "methods", "methodsteps" })
@@ -171,30 +171,30 @@ namespace Ledger.Simulation
                 if (!t.Has(name)) continue;
                 foreach (var method in t.Rows(name))
                 {
-                    string type = (string)method["building"];
+                    string type = Scalar.Text(method["building"]);
                     var products = name == "methods" ? method["outputs"] : (method["delta"] as JObject)?["outputs"];
                     if (string.IsNullOrEmpty(type) || !(products is JArray items)) continue;
                     foreach (var item in items)
                     {
-                        int g = goods.IndexOf((string)item["good"]);
-                        if (g < 0 || !((double?)item["qty"] > 0)) continue;
-                        var row = rows[g].FirstOrDefault(r => (string)r["type"] == type);
+                        int g = goods.IndexOf(Scalar.Text(item["good"]));
+                        if (g < 0 || !(Scalar.OptionalReal(item["qty"]) > 0)) continue;
+                        var row = rows[g].FirstOrDefault(r => Scalar.Text(r["type"]) == type);
                         if (row == null)
                         {
                             row = new JObject { ["type"] = type, ["open"] = false, ["sites"] = sites.GetValueOrDefault(type) };
                             rows[g].Add(row);
                         }
-                        if (!(bool)row["open"]) row["open"] = !t.Has("techs") || NativeMethodGates.StepOpen(w,t,n,method);
+                        if (!Scalar.Flag(row["open"])) row["open"] = !t.Has("techs") || NativeMethodGates.StepOpen(w,t,n,method);
                     }
                 }
             }
-            return new JArray(rows.Select(group => new JArray(group.OrderByDescending(r => (int)r["sites"]))));
+            return new JArray(rows.Select(group => new JArray(group.OrderByDescending(r => Scalar.Integer(r["sites"])))));
         }
 
         static double At(NativeWorld w,JToken col,int i,double fallback=0)
         {
             if (col==null || col.Type==JTokenType.Null) return fallback;
-            if (col is JArray list) return (double?)list[i]??fallback;
+            if (col is JArray list) return Scalar.OptionalReal(list[i])??fallback;
             return NativeWorld.NumberAt(w.Column(col), i);
         }
 
@@ -207,13 +207,13 @@ namespace Ledger.Simulation
             int staple=t["goods"].IndexOf("grain");
             foreach (var item in t.Find("needs","staple_food")?["goods"] as JArray ?? new JArray())
             {
-                string id=(string)item["good"];
+                string id=Scalar.Text(item["good"]);
                 if (id!="service" && t.Find("services",id)!=null) break;
                 int g=t["goods"].IndexOf(id);
                 if (g>=0) { staple=g; break; }
             }
             var people=w.Column<double>(h["heads"]);
-            int width=people.Length/(int)s["dims"]["nStates"];
+            int width=people.Length/Scalar.Integer(s["dims"]["nStates"]);
             double law=Math.Max(0,Math.Min(3,At(w,s["nations"]["poorRelief"],n)));
             double size=At(w,s["socsec"]?["size"],n,2);
             double level=size<=0 ? 0 : Math.Max(1,Math.Min(5,size));
@@ -254,7 +254,7 @@ namespace Ledger.Simulation
                 for (int g=0;g<width;g++)
                 {
                     int i=n*width+g;
-                    int week=(int)At(w,nat[field+"Wk"],i,-1000000), age=(int)s["week"]-week;
+                    int week=(int)At(w,nat[field+"Wk"],i,-1000000), age=Scalar.Integer(s["week"])-week;
                     bool recent=week>-1000000 && age<13;
                     levels.Add(new JObject { ["level"]=At(w,nat[field],i,tax>0?1:0), ["locked"]=recent && age>1,
                         ["until"]=recent ? (int?)(week+13) : null, ["undoUntil"]=recent && age<=1 ? (int?)(week+1) : null });
@@ -264,9 +264,9 @@ namespace Ledger.Simulation
             }
             foreach (var cmd in w.Inbox)
             {
-                if ((string)cmd["nation"]!=(string)t["nations"][n]["id"] || (string)cmd["kind"]!="setTariffLevel") continue;
+                if (Scalar.Text(cmd["nation"])!=Scalar.Text(t["nations"][n]["id"]) || Scalar.Text(cmd["kind"])!="setTariffLevel") continue;
                 var a=cmd["args"];
-                string dir=(string)a?["dir"], good=(string)a?["good"];
+                string dir=Scalar.Text(a?["dir"]), good=Scalar.Text(a?["good"]);
                 if (dir==null || good==null) continue;
                 int g=t["goods"].IndexOf(good);
                 if (g>=0 && terms[dir]!=null) terms[dir]["levels"][g]["pending"]=a["level"];

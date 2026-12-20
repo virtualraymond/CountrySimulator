@@ -8,7 +8,7 @@ namespace Ledger.Simulation
     public sealed partial class NativeDiplomacy
     {
         int Owner(int s)=>(int)Read(state["states"]["nation"],s);
-        int S=>(int)state["dims"]["nStates"];
+        int S=>Scalar.Integer(state["dims"]["nStates"]);
         double Fx(int a,int b)=>a==b?1:Read(nations["par"],a,1)/Read(nations["par"],b,1);
         bool CanMove(int s,int m)
         {
@@ -18,12 +18,12 @@ namespace Ledger.Simulation
         }
         int[] Neighbours(int s)
         {
-            string id=(string)tables["states"][s]["id"];
+            string id=Scalar.Text(tables["states"][s]["id"]);
             var found=new System.Collections.Generic.SortedSet<int>();
             foreach(var r in tables.Rows("legs"))
             {
-                if(r["modes"] is JArray modes && !modes.Any(x=>(string)x=="road" || (string)x=="rail")) continue;
-                string other=(string)r["from"]==id?(string)r["to"]:(string)r["to"]==id?(string)r["from"]:null;
+                if(r["modes"] is JArray modes && !modes.Any(x=>Scalar.Text(x)=="road" || Scalar.Text(x)=="rail")) continue;
+                string other=Scalar.Text(r["from"])==id?Scalar.Text(r["to"]):Scalar.Text(r["to"])==id?Scalar.Text(r["from"]):null;
                 if(other==null) continue;
                 int i=tables["states"].IndexOf(other);
                 if(i>=0 && Owner(i)>=0 && Owner(i)!=Owner(s)) found.Add(Owner(i));
@@ -66,15 +66,15 @@ namespace Ledger.Simulation
             {
                 foreach(JObject b in bonds)
                 {
-                    if((int)b["issuer"]!=n || (string)b["holderType"]!="bank" || (int)b["holder"]!=m || (double)b["face"]<=0) continue;
-                    NativeFinance.WriteOff(w,reasons,scratch,b,(double)b["face"],"land_for_debt");
-                    debt[n]-=(double)b["face"]; gone+=(double)b["face"]; b["face"]=0;
+                    if(Scalar.Integer(b["issuer"])!=n || Scalar.Text(b["holderType"])!="bank" || Scalar.Integer(b["holder"])!=m || Scalar.Real(b["face"])<=0) continue;
+                    NativeFinance.WriteOff(w,reasons,scratch,b,Scalar.Real(b["face"]),"land_for_debt");
+                    debt[n]-=Scalar.Real(b["face"]); gone+=Scalar.Real(b["face"]); b["face"]=0;
                 }
-                credit["bonds"]=new JArray(bonds.Where(b=>(double)b["face"]>0));
+                credit["bonds"]=new JArray(bonds.Where(b=>Scalar.Real(b["face"])>0));
             }
             foreach(JObject loan in credit?["loans"] as JArray ?? new JArray())
-                if((int)loan["bank"]==m && (int)loan["bType"]==4 && (int)loan["bId"]==n)
-                    gone+=NativeFinance.WriteOff(w,reasons,scratch,loan,(double)loan["principal"]+(double)loan["arrears"],"land_for_debt");
+                if(Scalar.Integer(loan["bank"])==m && Scalar.Integer(loan["bType"])==4 && Scalar.Integer(loan["bId"])==n)
+                    gone+=NativeFinance.WriteOff(w,reasons,scratch,loan,Scalar.Real(loan["principal"])+Scalar.Real(loan["arrears"]),"land_for_debt");
             Reason(m,"land_for_debt",n,gone,Factor("state",tables["states"][s]["id"]),Factor("debt",debt[n]));
             Move(s,m,"land_for_debt");
         }
@@ -97,7 +97,7 @@ namespace Ledger.Simulation
             d["claims"]=new JArray();
             foreach(var claim in claims)
             {
-                int a=(int)claim["claimant"],s=(int)claim["state"],b=Owner(s);
+                int a=Scalar.Integer(claim["claimant"]),s=Scalar.Integer(claim["state"]),b=Owner(s);
                 if(a==b) continue;
                 Memory(a,b,-25,260,"claim");
                 double power=Power(a,false),holder=Power(b,true);
@@ -117,10 +117,10 @@ namespace Ledger.Simulation
             var cash=w.Column<double>(state["households"]["cash"]);
             int np=cash.Length/S;
             var amounts=cash.Skip(s*np).Take(np).ToList();
-            var buildings=state["buildings"].OfType<JObject>().Where(x=>(int)x["state"]==s).ToArray();
-            var sites=(state["sites"] as JArray ?? new JArray()).OfType<JObject>().Where(x=>(int)x["state"]==s).ToArray();
+            var buildings=state["buildings"].OfType<JObject>().Where(x=>Scalar.Integer(x["state"])==s).ToArray();
+            var sites=(state["sites"] as JArray ?? new JArray()).OfType<JObject>().Where(x=>Scalar.Integer(x["state"])==s).ToArray();
             var holders=buildings.Concat(sites).ToArray();
-            amounts.AddRange(holders.Select(x=>(double)x["cash"]));
+            amounts.AddRange(holders.Select(x=>Scalar.Real(x["cash"])));
             double total=0;
             for(int i=0;i<amounts.Count;i++)
             {
@@ -139,15 +139,15 @@ namespace Ledger.Simulation
             else k=Fx(n,m);
             var owner=w.Column(state["states"]["nation"]);
             owner.SetValue(Convert.ChangeType(m,owner.GetType().GetElementType()),s);
-            foreach(var x in sites){x["nation"]=m;if((int?)x["owner"]==n)x["owner"]=m;}
+            foreach(var x in sites){x["nation"]=m;if(Scalar.OptionalInteger(x["owner"])==n)x["owner"]=m;}
             foreach(var b in buildings)
             {
                 if(b["shares"] is JArray shares && shares.Count>1)
                 {
-                    foreach(var sh in shares) if((int)sh["id"]==n) sh["id"]=m;
+                    foreach(var sh in shares) if(Scalar.Integer(sh["id"])==n) sh["id"]=m;
                     NativeFirms.SyncOwner(b,week);
                 }
-                if(b["ownerNation"]==null || (int?)b["ownerNation"]==n) b["ownerNation"]=m;
+                if(b["ownerNation"]==null || Scalar.OptionalInteger(b["ownerNation"])==n) b["ownerNation"]=m;
             }
             for(int i=0;i<amounts.Count;i++)
             {
@@ -158,26 +158,26 @@ namespace Ledger.Simulation
             if(state["banks"] is JObject banks && state["credit"]?["loans"] is JArray loans)
             foreach(var l in loans)
             {
-                if((int)l["cur"]!=n) continue;
-                int type=(int)l["bType"],id=(int)l["bId"];
+                if(Scalar.Integer(l["cur"])!=n) continue;
+                int type=Scalar.Integer(l["bType"]),id=Scalar.Integer(l["bId"]);
                 var rows=type==1?state["buildings"] as JArray:type==6?state["sites"] as JArray:null;
-                if(rows==null || id<0 || id>=rows.Count || (int)rows[id]["state"]!=s) continue;
-                int lender=(int)l["bank"];
-                double value=((double)l["principal"]+(double)l["arrears"])*Fx(n,lender);
+                if(rows==null || id<0 || id>=rows.Count || Scalar.Integer(rows[id]["state"])!=s) continue;
+                int lender=Scalar.Integer(l["bank"]);
+                double value=(Scalar.Real(l["principal"])+Scalar.Real(l["arrears"]))*Fx(n,lender);
                 if(lender==n || lender==m)
                 {
                     double delta=lender==n?-value:value;
                     w.Column<double>(banks["loans"])[lender]+=delta;w.Column<double>(banks["foreign"])[lender]-=delta;
                 }
                 double rate=Fx(n,m);
-                l["principal"]=(double)l["principal"]*rate;l["arrears"]=(double)l["arrears"]*rate;
-                if(((double?)l["weekly"]??0)!=0) l["weekly"]=(double)l["weekly"]*rate;
+                l["principal"]=Scalar.Real(l["principal"])*rate;l["arrears"]=Scalar.Real(l["arrears"])*rate;
+                if((Scalar.OptionalReal(l["weekly"])??0)!=0) l["weekly"]=Scalar.Real(l["weekly"])*rate;
                 l["cur"]=m;l["foreign"]=lender!=m;
             }
             if(state["fiscal"]?["queue"] is JArray q)
-                state["fiscal"]["queue"]=new JArray(q.Where(x=>(int?)x["state"]!=s || (int?)x["nation"]==m));
+                state["fiscal"]["queue"]=new JArray(q.Where(x=>Scalar.OptionalInteger(x["state"])!=s || Scalar.OptionalInteger(x["nation"])==m));
             foreach(string key in new[]{"mods","queue"}) if(politics?[key] is JArray list)
-                politics[key]=new JArray(list.Where(x=>(int?)x["state"]!=s || (int?)x["nation"]!=n));
+                politics[key]=new JArray(list.Where(x=>Scalar.OptionalInteger(x["state"])!=s || Scalar.OptionalInteger(x["nation"])!=n));
             Territory(m,"transfer",s,total,Factor("why",why),Factor("from",Id(n)),Factor("fx",k));
             return true;
         }

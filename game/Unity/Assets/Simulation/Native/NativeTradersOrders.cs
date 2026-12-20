@@ -144,7 +144,7 @@ namespace Ledger.Simulation
             var continent = w.State["continent"];
             if (!(continent["overseas"] is JObject o) || w.Column<sbyte>(o["side"])[i] != 1) return 0;
             var bullion = continent["bullion"] as JObject;
-            double initial = (double?)bullion?["goldStock0"] ?? 0, current = (double?)bullion?["goldStock"] ?? 0;
+            double initial = Scalar.OptionalReal(bullion?["goldStock0"]) ?? 0, current = Scalar.OptionalReal(bullion?["goldStock"]) ?? 0;
             double normal = Values(w, o["normalPurse"])[region] * (initial > 0 && current > 0 ? current / initial : 1);
             if (normal > 0 && Values(w, o["purse"])[region] / normal < .2) return 0;
             return Values(w, o["price"])[i];
@@ -192,12 +192,12 @@ namespace Ledger.Simulation
         public static void PostFreightBuys(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, int s, int k)
         {
             var prices = Values(w, w.State["services"]["price"]);
-            int key = s * (prices.Length / (int)w.State["dims"]["nStates"]) + k;
+            int key = s * (prices.Length / Scalar.Integer(w.State["dims"]["nStates"])) + k;
             var freight=scratch.Annotation<FreightOrders>();
             if (freight==null || !freight.Cells.TryGetValue(key,out var list)) return;
             var trade = w.State["trade"];
             double bid = prices[key] * 1.75;
-            bool pool = (bool?)trade["network"] == true && list.Count > 1;
+            bool pool = Scalar.OptionalFlag(trade["network"]) == true && list.Count > 1;
             var groups = pool ? new List<Group>() : null;
             var activeRows=TradeRows.Get(w);
             var index = pool ? new Dictionary<(int, int?, int?, int?), Group>() : null;
@@ -271,7 +271,7 @@ namespace Ledger.Simulation
             }
             int from = w.Column<int>(w.State["states"]["nation"])[state];
             var par = Values(w, w.State["nations"]["par"]);
-            var spent = scratch["tradeSpent"] ??= w.AddColumn(new double[(int)w.State["dims"]["nNations"]]);
+            var spent = scratch["tradeSpent"] ??= w.AddColumn(new double[Scalar.Integer(w.State["dims"]["nNations"])]);
             Values(w, spent)[id] += cost * (from == id || par == null ? 1 : par[from] / par[id]);
         }
     }

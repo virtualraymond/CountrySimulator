@@ -10,23 +10,23 @@ namespace Ledger.Simulation
         static double Read(NativeWorld w, JToken marker, int i)
         {
             if (marker == null || marker.Type == JTokenType.Null) return 0;
-            if (marker is JArray list) return (double)list[i];
+            if (marker is JArray list) return Scalar.Real(list[i]);
             return NativeWorld.NumberAt(w.Column(marker), i);
         }
 
         static double TreasuryLevels(JToken b)
         {
-            if ((bool?)b["closed"] == true || (bool?)b["plot"] == true) return 0;
+            if (Scalar.OptionalFlag(b["closed"]) == true || Scalar.OptionalFlag(b["plot"]) == true) return 0;
             if (b["shares"] is JArray shares && shares.Count > 1)
             {
                 double levels = 0;
                 foreach (var share in shares)
-                    if ((int?)share["type"] == 4 && (int?)share["heldBy"] == null) levels += (double)share["lv"];
+                    if (Scalar.OptionalInteger(share["type"]) == 4 && Scalar.OptionalInteger(share["heldBy"]) == null) levels += Scalar.Real(share["lv"]);
                 return levels;
             }
-            if ((int?)b["ownerType"] != 4) return 0;
-            if ((double?)b["levels"] > 0) return (double)b["levels"];
-            return Math.Max(1, Math.Ceiling(Math.Max((double?)b["built"] ?? 0, (double?)b["capacity"] ?? 0) - 1e-6));
+            if (Scalar.OptionalInteger(b["ownerType"]) != 4) return 0;
+            if (Scalar.OptionalReal(b["levels"]) > 0) return Scalar.Real(b["levels"]);
+            return Math.Max(1, Math.Ceiling(Math.Max(Scalar.OptionalReal(b["built"]) ?? 0, Scalar.OptionalReal(b["capacity"]) ?? 0) - 1e-6));
         }
 
         public static double Discount(int step) => step == 1 ? -.2 : step == 2 ? -.4 : 0;
@@ -38,9 +38,9 @@ namespace Ledger.Simulation
             int leader = (int)Read(w, d["union"], n);
             if (leader < 0) return 0;
             foreach (var b in blocs)
-                if ((int?)b["leader"] == leader)
+                if (Scalar.OptionalInteger(b["leader"]) == leader)
                 {
-                    int level = (int?)b["principles"]?["advanced_research"] ?? 0;
+                    int level = Scalar.OptionalInteger(b["principles"]?["advanced_research"]) ?? 0;
                     return level >= 3 ? -.5 : level == 2 ? -.25 : level == 1 ? -.1 : 0;
                 }
             return 0;
@@ -58,46 +58,46 @@ namespace Ledger.Simulation
             var state = w.State;
             var tables = NativeData.Tables(w.Data);
             var svc = state["progress"]["svc"];
-            int S = (int)state["dims"]["nStates"], N = (int)state["dims"]["nNations"];
+            int S = Scalar.Integer(state["dims"]["nStates"]), N = Scalar.Integer(state["dims"]["nNations"]);
             int Owner(int s) => (int)Read(w, state["states"]["nation"], s);
             var buildings = (JArray)state["buildings"];
             var admin = w.Column<double>(svc["adminCap"]);
             Array.Clear(admin, 0, N);
             for (int i = 0; i < buildings.Count; i++)
-                if ((string)buildings[i]["type"] is "school" or "hospital" or "sanitation_works" &&
-                    (bool?)buildings[i]["closed"] != true) NativeFirms.Scrap(w, reasons, scratch, i);
+                if (Scalar.Text(buildings[i]["type"]) is "school" or "hospital" or "sanitation_works" &&
+                    Scalar.OptionalFlag(buildings[i]["closed"]) != true) NativeFirms.Scrap(w, reasons, scratch, i);
 
             var offices = new List<JToken>();
             var input = new List<double>();
             for (int s = 0; s < S; s++) input.Add(Owner(s));
             foreach (var b in buildings)
             {
-                string type = (string)b["type"];
+                string type = Scalar.Text(b["type"]);
                 int kind = type switch { "trade_school" => 2, "tax_offices" => 6, "government_offices" => 7, _ => 0 };
                 if (kind == 0) continue;
                 var row = tables.Find("buildings", type);
-                if ((bool?)row?["public"] != true) continue;
+                if (Scalar.OptionalFlag(row?["public"]) != true) continue;
                 double rate = 0;
                 if (kind == 7)
                 {
                     offices.Add(b);
-                    string id = (string)b["method"];
+                    string id = Scalar.Text(b["method"]);
                     var alias = tables.Find("methodsteps", id);
-                    string technique = (string)alias?["group"] == "alias" ? (string)alias["parts"][0] : id?.Split('+')[0];
-                    rate = (double?)tables.Find("methods", technique)?["bureaucracy"] ?? 0;
+                    string technique = Scalar.Text(alias?["group"]) == "alias" ? Scalar.Text(alias["parts"][0]) : id?.Split('+')[0];
+                    rate = Scalar.OptionalReal(tables.Find("methods", technique)?["bureaucracy"]) ?? 0;
                     if (rate == 0) rate = 10;
                 }
-                double unit = !tables.Has("methods") && (double?)row["jobsPerLevel"] > 0 ? (double)row["jobsPerLevel"] : 1;
-                input.AddRange(new double[] { kind, (int)b["state"], unit,
-                    (bool?)b["closed"] == true || (bool?)b["mothballed"] == true ? 0 : 1,
-                    (double)b["capacity"], (double)b["run"], (double?)b["runPlan"] ?? (double)b["run"],
-                    (double?)b["staffFill"] ?? 1, rate });
+                double unit = !tables.Has("methods") && Scalar.OptionalReal(row["jobsPerLevel"]) > 0 ? Scalar.Real(row["jobsPerLevel"]) : 1;
+                input.AddRange(new double[] { kind, Scalar.Integer(b["state"]), unit,
+                    Scalar.OptionalFlag(b["closed"]) == true || Scalar.OptionalFlag(b["mothballed"]) == true ? 0 : 1,
+                    Scalar.Real(b["capacity"]), Scalar.Real(b["run"]), Scalar.OptionalReal(b["runPlan"]) ?? Scalar.Real(b["run"]),
+                    Scalar.OptionalReal(b["staffFill"]) ?? 1, rate });
                 int index = input.Count;
                 input.Add(0);
                 foreach (var fill in new[] { b["inFill"], b["runFill"] })
                     if (fill is JArray list)
                     {
-                        foreach (var x in list) if (x.Type is JTokenType.Integer or JTokenType.Float) input.Add((double)x);
+                        foreach (var x in list) if (x.Type is JTokenType.Integer or JTokenType.Float) input.Add(Scalar.Real(x));
                     }
                     else if (fill is JObject) foreach (var x in w.Column(fill)) input.Add(Convert.ToDouble(x));
                 input[index] = input.Count - index - 1;
@@ -117,9 +117,9 @@ namespace Ledger.Simulation
             foreach (var b in offices)
                 b["admin"] = new JObject { ["effective"] = output[offset++], ["rate"] = output[offset++],
                     ["points"] = output[offset++], ["staff"] = output[offset++], ["inputs"] = output[offset++],
-                    ["run"] = (double?)b["runPlan"] ?? (double)b["run"] };
+                    ["run"] = Scalar.OptionalReal(b["runPlan"]) ?? Scalar.Real(b["run"]) };
 
-            Transactions.AdvanceServices(w, 7 - ((int?)state["institutionDays"] ?? 0), false);
+            Transactions.AdvanceServices(w, 7 - (Scalar.OptionalInteger(state["institutionDays"]) ?? 0), false);
             Array.Clear(w.Column(svc["places"]), 0, S);
             Array.Copy(output, offset, w.Column(svc["tradeSchool"]), 0, S);
             Array.Copy(output, offset + S, w.Column(svc["collectCap"]), 0, S);
@@ -134,7 +134,7 @@ namespace Ledger.Simulation
                 {
                     double total = 0;
                     for (int p = 0; p < P; ++p) total += heads[s * P + p];
-                    double pop = (double?)tables["states"][s]["pop"] ?? 0;
+                    double pop = Scalar.OptionalReal(tables["states"][s]["pop"]) ?? 0;
                     scale.Add(pop > 0 && total > 0 ? pop / total : 1);
                 }
                 state["bureau"] = bureau = new JObject { ["k"] = scale };
@@ -150,11 +150,11 @@ namespace Ledger.Simulation
             {
                 int edu = (int)Read(w, laws["education"] ?? state["progress"]["eduLaw"], n);
                 input.Add(edu);
-                input.Add((double)state["schools"]["size"][n]);
+                input.Add(Scalar.Real(state["schools"]["size"][n]));
                 input.Add(Read(w, laws["bureaucracy"], n) == 3 ? 1 : 0);
                 void Institution(JToken service, double discount = 0)
                 {
-                    input.Add((double?)service?["level"]?[n] ?? 0);
+                    input.Add(Scalar.OptionalReal(service?["level"]?[n]) ?? 0);
                     input.Add(discount);
                 }
                 Institution(state["schools"], Discount(edu) + ResearchDiscount(w,n));
@@ -168,7 +168,7 @@ namespace Ledger.Simulation
             {
                 double levels = TreasuryLevels(b);
                 if (levels == 0) continue;
-                input.Add(Owner((int)b["state"]));
+                input.Add(Owner(Scalar.Integer(b["state"])));
                 input.Add(levels);
             }
             packet["P"] = P;

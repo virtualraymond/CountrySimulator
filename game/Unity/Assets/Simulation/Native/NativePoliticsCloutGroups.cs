@@ -13,7 +13,7 @@ namespace Ledger.Simulation
         sealed partial class GroupContext
         {
             JArray ShiftRows() => new JArray(c["LEADER_SHIFT"].Select(group=>new JArray(group.Select(list=>
-                new JArray(list.Select(pair=>Row((int)pair[0],(int)pair[1])))))));
+                new JArray(list.Select(pair=>Row(Scalar.Integer(pair[0]),Scalar.Integer(pair[1]))))))));
             JObject ApprovalPacket(JObject pin,JObject scratch)
             {
                 var law=new JArray(Enumerable.Range(0,N*21).Select(i=>Row(i%21,(int)Get("law",i))));
@@ -52,7 +52,7 @@ namespace Ledger.Simulation
                 for (int lg=0;lg<21;lg++)
                 {
                     int cur=(int)Get("law",n*21+lg),current=Row(lg,cur);
-                    int steps=(int)info["nSteps"][lg];
+                    int steps=Scalar.Integer(info["nSteps"][lg]);
                     for (int j=0;j<steps;j++)
                     {
                         if (cur==j) continue;
@@ -63,7 +63,7 @@ namespace Ledger.Simulation
                 for(int g=0;g<8;g++)
                 {
                     int best=-1,gain=0;
-                    if(g==3&&jobs>=.08&&next<(int)info["nSteps"][relief]&&LawOpen(world,n,relief,next))best=Row(relief,next);
+                    if(g==3&&jobs>=.08&&next<Scalar.Integer(info["nSteps"][relief])&&LawOpen(world,n,relief,next))best=Row(relief,next);
                     else
                     {
                         int previous=-1,basis=0;
@@ -114,7 +114,7 @@ namespace Ledger.Simulation
                         if(m<0)((JArray)state["alerts"]).Add(new JObject{["week"]=week,["kind"]=m==-2?"defiant":"group-angry",
                             ["nation"]=Nation(n),["group"]=c["G"][g]});
                     }
-                    if(((int?)p["eventsOff"]??1)!=1)foreach(int g in entering)Defiant(world,reasons,scratch,n,g);
+                    if((Scalar.OptionalInteger(p["eventsOff"])??1)!=1)foreach(int g in entering)Defiant(world,reasons,scratch,n,g);
                     DemandsFor(pin,n);
                 }
                 Effects(pin,reasons);
@@ -130,13 +130,13 @@ namespace Ledger.Simulation
                 for(int n=0;n<N;n++)
                 {
                     var row=rows[n];
-                    for(int j=0;j<keys.Length;j++)Put(keys[j],n,(double)row[j]);
+                    for(int j=0;j<keys.Length;j++)Put(keys[j],n,Scalar.Real(row[j]));
                     for(int j=0;j<4;j++)
                     {
-                        Put("moodOut",4*n+j,j==3?1:(double)row[j==0?6:7]);
-                        Put("moodOffer",4*n+j,j==0?(double)row[8]:1);
+                        Put("moodOut",4*n+j,j==3?1:Scalar.Real(row[j==0?6:7]));
+                        Put("moodOffer",4*n+j,j==0?Scalar.Real(row[8]):1);
                     }
-                    int lead=(int)row[9],ruling=(int)row[10],temper=(int)row[11];
+                    int lead=Scalar.Integer(row[9]),ruling=Scalar.Integer(row[10]),temper=Scalar.Integer(row[11]);
                     double amount=Get("clout",n*8+lead);
                     void Reason(string act,int g,double value)=>reasons.Add(new JObject{["week"]=week,["kind"]="politics",
                         ["actor"]=new JObject{["type"]="nation",["id"]=Nation(n)},["act"]=act,["target"]=new JObject{["type"]="group",["id"]=c["G"][g]},

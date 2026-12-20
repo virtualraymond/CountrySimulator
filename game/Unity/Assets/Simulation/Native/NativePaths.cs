@@ -75,7 +75,7 @@ namespace Ledger.Simulation
                 var built = w.Column<byte>(marker);
                 for (int i = 0; i < built.Length; i++)
                 {
-                    if (built[i] == 0 || (bool?)tables["legs"][i]["needsPass"] != true) continue;
+                    if (built[i] == 0 || Scalar.OptionalFlag(tables["legs"][i]["needsPass"]) != true) continue;
                     var edge = units.GetLeg(i);
                     if (edge.Road < 2.5 || edge.Rail < 3.5) unsafeFloor = true;
                 }

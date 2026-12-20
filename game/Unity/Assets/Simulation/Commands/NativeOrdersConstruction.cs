@@ -34,9 +34,9 @@ namespace Ledger.Simulation
             a["railOwn"]=w.AddColumn(own);
             foreach(var key in new[]{"want","railBulk"})
                 if(!(a[key] is JObject marker)||w.Column(marker).Length!=count)a[key]=w.AddColumn(new double[count]);
-            var has=new bool[(int)w.State["dims"]["nStates"]];
+            var has=new bool[Scalar.Integer(w.State["dims"]["nStates"])];
             foreach(var b in w.State["buildings"])
-                if((string)b["type"]=="railway"&&!Yes(b["closed"])&&(double)b["capacity"]>0)has[(int)b["state"]]=true;
+                if(Scalar.Text(b["type"])=="railway"&&!Yes(b["closed"])&&Scalar.Real(b["capacity"])>0)has[Scalar.Integer(b["state"])]=true;
             for(int i=0;i<count;i++){
                 double lv=At(w,a["railLevels"],i);
                 var edge=graph.GetLeg(i);
@@ -44,7 +44,7 @@ namespace Ledger.Simulation
                 if(has[edge.From])own[2*i]=lv;
                 else if(has[edge.To])own[2*i+1]=lv;
             }
-            a["railVer"]=((int?)a["railVer"]??0)+1;
+            a["railVer"]=(Scalar.OptionalInteger(a["railVer"])??0)+1;
         }
         public static JArray LegsAt(NativeWorld w,GameTables t,int state) {
             var graph=new RouteUnits(t);
@@ -61,7 +61,7 @@ namespace Ledger.Simulation
                 caps??=NativeRoutes.Book(w).RailCapacity;
                 double want=At(w,a["want"],l),pipeline=0;
                 foreach(var site in w.State["sites"]??new JArray())
-                    if(Live(site)&&(string)site["type"]=="railway"&&(int?)site["leg"]==l)pipeline+=(double)site["size"]/size*bulk;
+                    if(Live(site)&&Scalar.Text(site["type"])=="railway"&&Scalar.OptionalInteger(site["leg"])==l)pipeline+=Scalar.Real(site["size"])/size*bulk;
                 legs.Add(new JObject{["leg"]=l,["end"]=e.From==state?0:1,["size"]=size,["want"]=want,["gap"]=Math.Max(0,want-caps[l]-pipeline)});
             }
             return legs;
@@ -72,8 +72,8 @@ namespace Ledger.Simulation
             var f=w.State["fiscal"] as JObject;
             var args=cmd["args"] as JObject??new JObject();
             var sites=w.State["sites"] as JArray??new JArray();
-            string kind=(string)cmd["kind"],type=(string)args["type"];
-            int n=Id(w,"nations",(string)cmd["nation"]);
+            string kind=Scalar.Text(cmd["kind"]),type=Scalar.Text(args["type"]);
+            int n=Id(w,"nations",Scalar.Text(cmd["nation"]));
             var p=new JObject{["kind"]=kind,["nation"]=cmd["nation"],["week"]=w.State["week"],["fiscal"]=f!=null};
             foreach(string key in new[]{"state","type","site","started","size","leg","index","dir"})
                 if(args[key]!=null)p[key]=args[key];
@@ -82,36 +82,36 @@ namespace Ledger.Simulation
                 if(kind=="state_site_cancel"){
                     JObject Site(int i){
                         var x=(JObject)sites[i].DeepClone();
-                        x["i"]=i;x["nation"]=Host(w,(int)x["state"]);x["treasury"]=(int?)x["ownerType"]==4;
+                        x["i"]=i;x["nation"]=Host(w,Scalar.Integer(x["state"]));x["treasury"]=Scalar.OptionalInteger(x["ownerType"])==4;
                         x["gone"]=!Live(x);x["retool"]=Yes(x["retool"]);
                         return x;
                     }
                     p["all"]=Yes(args["all"]);
-                    if(args["site"]?.Type is JTokenType.Integer or JTokenType.Float && (double)args["site"]%1==0 && (double)args["site"]>=0 && (double)args["site"]<sites.Count){
-                        var selected=Site((int)args["site"]);
+                    if(args["site"]?.Type is JTokenType.Integer or JTokenType.Float && Scalar.Real(args["site"])%1==0 && Scalar.Real(args["site"])>=0 && Scalar.Real(args["site"])<sites.Count){
+                        var selected=Site(Scalar.Integer(args["site"]));
                         p["selected"]=selected;
-                        if((bool)p["all"])p["related"]=new JArray(Enumerable.Range(0,sites.Count)
-                            .Where(i=>(int)sites[i]["state"]==(int)selected["state"]&&(string)sites[i]["type"]==(string)selected["type"]).Select(Site));
+                        if(Scalar.Flag(p["all"]))p["related"]=new JArray(Enumerable.Range(0,sites.Count)
+                            .Where(i=>Scalar.Integer(sites[i]["state"])==Scalar.Integer(selected["state"])&&Scalar.Text(sites[i]["type"])==Scalar.Text(selected["type"])).Select(Site));
                     }
                 } else {
                     var queue=f["queue"] as JArray??new JArray();
                     for(int i=0;i<queue.Count;i++){
                         var q=queue[i];
-                        if((int)q["nation"]==n)own.Add(new JObject{["i"]=i,["state"]=q["state"],["type"]=q["type"],["size"]=q["size"],["front"]=Yes(q["front"])});
+                        if(Scalar.Integer(q["nation"])==n)own.Add(new JObject{["i"]=i,["state"]=q["state"],["type"]=q["type"],["size"]=q["size"],["front"]=Yes(q["front"])});
                     }
                     p["own"]=own;
                     if(kind=="state_build"){
                         var id=args["state"];
-                        double index=id?.Type is JTokenType.Integer or JTokenType.Float?(double)id:Id(w,"states",(string)id);
-                        int s=(int)index,count=(int)w.State["dims"]["nStates"];
-                        p["states"]=count;p["ai"]=(string)cmd["src"]=="ai";p["serial"]=(double?)f["frontSerial"]??0;p["defaultSize"]=1;
+                        double index=id?.Type is JTokenType.Integer or JTokenType.Float?Scalar.Real(id):Id(w,"states",Scalar.Text(id));
+                        int s=(int)index,count=Scalar.Integer(w.State["dims"]["nStates"]);
+                        p["states"]=count;p["ai"]=Scalar.Text(cmd["src"])=="ai";p["serial"]=Scalar.OptionalReal(f["frontSerial"])??0;p["defaultSize"]=1;
                         foreach(string k in new[]{"front","priority","freight"})p[k]=Yes(args[k]);
                         if(index==s&&s>=0&&s<count)p["owner"]=Host(w,s);
-                        if((int?)p["owner"]==n&&tables.Find("buildings",type)!=null){
+                        if(Scalar.OptionalInteger(p["owner"])==n&&tables.Find("buildings",type)!=null){
                             p["fixed"]=type=="trade_centre"||type=="school";
                             p["open"]=BuildingOpen(w,n,type);
                             p["rail"]=type=="railway"&&w.State["legs"] is JObject&&Bulk(tables)>0;
-                            if(!(bool)p["rail"]&&(bool)p["open"]&&!(bool)p["fixed"]){
+                            if(!Scalar.Flag(p["rail"])&&Scalar.Flag(p["open"])&&!Scalar.Flag(p["fixed"])){
                                 double room=LimitRoom(w,s,type);
                                 if(!double.IsInfinity(room)){
                                     p["room"]=room;p["private"]=PrivateLevels(w,s,type);
@@ -123,24 +123,24 @@ namespace Ledger.Simulation
                 }
             }
             var r=ConstructionOrders.Run(p,tables);
-            if(r["observeRail"]!=null){ p["legs"]=LegsAt(reasons==null && !(w.State["legs"]["railOwn"] is JObject)?w.Fork():w,tables,(int)r["observeRail"]);r=ConstructionOrders.Run(p,tables); }
-            if(reasons==null)return (string)r["alert"]?["code"];
+            if(r["observeRail"]!=null){ p["legs"]=LegsAt(reasons==null && !(w.State["legs"]["railOwn"] is JObject)?w.Fork():w,tables,Scalar.Integer(r["observeRail"]));r=ConstructionOrders.Run(p,tables); }
+            if(reasons==null)return Scalar.Text(r["alert"]?["code"]);
             if(Yes(r["ensure"]))EnsureState(w);
-            if(r["alert"] is JObject alert){ Emit(w,(JArray)w.State["alerts"],alert);return (string)alert["code"]; }
+            if(r["alert"] is JObject alert){ Emit(w,(JArray)w.State["alerts"],alert);return Scalar.Text(alert["code"]); }
             var list=(JArray)f["queue"];
-            if(r["remove"]!=null)list.RemoveAt((int)r["remove"]);
+            if(r["remove"]!=null)list.RemoveAt(Scalar.Integer(r["remove"]));
             if(r["reorder"] is JArray order){
-                var entries=order.Select(i=>list[(int)i]).ToArray();
-                for(int i=0;i<own.Count;i++)list[(int)own[i]["i"]]=entries[i];
+                var entries=order.Select(i=>list[Scalar.Integer(i)]).ToArray();
+                for(int i=0;i<own.Count;i++)list[Scalar.Integer(own[i]["i"])]=entries[i];
             }
             if(r["item"] is JObject item){
                 if(item["front"]!=null)f["frontSerial"]=item["front"];
-                list.Insert((int?)r["before"]??list.Count,item);
+                list.Insert(Scalar.OptionalInteger(r["before"])??list.Count,item);
             }
             foreach(var refund in r["cancel"]??new JArray()){
-                var site=sites[(int)refund[0]];
-                double back=(double)refund[1];
-                if(back>0)NativeMoney.Pay(w,6,(int)refund[0],4,n,back);
+                var site=sites[Scalar.Integer(refund[0])];
+                double back=Scalar.Real(refund[1]);
+                if(back>0)NativeMoney.Pay(w,6,Scalar.Integer(refund[0]),4,n,back);
                 site["cancelled"]=true;site["abandoned"]=true;site["done"]=true;
             }
             if(r["reason"] is JObject reason)Emit(w,reasons,reason);

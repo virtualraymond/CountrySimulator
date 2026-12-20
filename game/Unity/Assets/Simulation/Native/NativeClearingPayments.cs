@@ -105,17 +105,17 @@ namespace Ledger.Simulation
             }
         }
 
-        static void Add(JToken row, string key, double value) => NativeWorld.Put(row, key, ((double?)row[key] ?? 0) + value);
+        static void Add(JToken row, string key, double value) => NativeWorld.Put(row, key, (Scalar.OptionalReal(row[key]) ?? 0) + value);
 
         static bool Flag(NativeWorld w, string field, int n) =>
             w.State["fiscal"]?[field] is JObject col && w.Column<byte>(col)[n] != 0;
 
         static bool StateFunded(NativeWorld w, JToken site)
         {
-            if ((bool?)site["done"] == true || (bool?)site["abandoned"] == true ||
-                site["retool"] is JObject || (bool?)site["retool"] == true || (bool?)site["foreclosed"] == true ||
-                (int?)site["ownerType"] != (int)Holder.Treasury || (string)site["purpose"] != "state") return false;
-            int n = (int)site["owner"];
+            if (Scalar.OptionalFlag(site["done"]) == true || Scalar.OptionalFlag(site["abandoned"]) == true ||
+                site["retool"] is JObject || Scalar.OptionalFlag(site["retool"]) == true || Scalar.OptionalFlag(site["foreclosed"]) == true ||
+                Scalar.OptionalInteger(site["ownerType"]) != (int)Holder.Treasury || Scalar.Text(site["purpose"]) != "state") return false;
+            int n = Scalar.Integer(site["owner"]);
             if (w.State["fiscal"]?["worksPaused"] is JObject pause && w.Column<byte>(pause)[n] == 1) return false;
             return !Flag(w, "worksAutoPause", n) || w.Column<double>(w.State["nations"]["treasury"])[n] > 0;
         }
@@ -136,16 +136,16 @@ namespace Ledger.Simulation
             for (int i = 0; i < sites.Count; i++)
             {
                 var site = sites[i];
-                if ((int)site["state"] != book.State || (bool?)site["done"] == true || (bool?)site["abandoned"] == true) continue;
-                double q = (double?)site["want"]?[id] ?? 0;
+                if (Scalar.Integer(site["state"]) != book.State || Scalar.OptionalFlag(site["done"]) == true || Scalar.OptionalFlag(site["abandoned"]) == true) continue;
+                double q = Scalar.OptionalReal(site["want"]?[id]) ?? 0;
                 if (!(q > 1e-9)) continue;
-                double bid = price * ((bool?)site["priority"] == true ? 1.2 : 1);
-                double cash = (double)site["cash"];
+                double bid = price * (Scalar.OptionalFlag(site["priority"]) == true ? 1.2 : 1);
+                double cash = Scalar.Real(site["cash"]);
                 bool gov = StateFunded(w, site);
-                if (!gov) q = Math.Min(q, Math.Max(0, cash + (double)site["credit"]) / bid);
+                if (!gov) q = Math.Min(q, Math.Max(0, cash + Scalar.Real(site["credit"])) / bid);
                 else
                 {
-                    int n = (int)site["owner"];
+                    int n = Scalar.Integer(site["owner"]);
                     if (Flag(w, "worksAutoPause", n))
                     {
                         reserved.TryGetValue(n, out double used);
@@ -155,7 +155,7 @@ namespace Ledger.Simulation
                 }
                 if (!(q > 1e-9)) continue;
                 if (!gov && q * bid > cash) NativeFinance.Draw(w, reasons, scratch, i, q * bid - cash);
-                if (!gov) q = Math.Min(q, Math.Max(0, (double)site["cash"]) / bid);
+                if (!gov) q = Math.Min(q, Math.Max(0, Scalar.Real(site["cash"])) / bid);
                 book.AddBuy(Holder.Site, i, q, bid, BuyerClass.Site);
             }
         }
@@ -163,9 +163,9 @@ namespace Ledger.Simulation
         static void Fund(NativeWorld w, JArray reasons, JObject scratch, int i, double cost)
         {
             var site = w.State["sites"][i];
-            double amount = cost - (double)site["cash"];
+            double amount = cost - Scalar.Real(site["cash"]);
             if (!(amount > 1e-9) || !StateFunded(w, site)) return;
-            int n = (int)site["owner"], state = (int)site["state"];
+            int n = Scalar.Integer(site["owner"]), state = Scalar.Integer(site["state"]);
             var cash = w.Column<double>(w.State["nations"]["treasury"]);
             var f = w.State["fiscal"];
             bool auto = Flag(w, "worksAutoPause", n);
@@ -177,7 +177,7 @@ namespace Ledger.Simulation
                 int line = n * 18 + 6;
                 w.Column<double>(f["statePaid"])[n] += amount;
                 w.Column<double>(flows["spendWeek"])[line] += amount;
-                flows["spendState"] ??= w.AddColumn(new double[(int)w.State["dims"]["nStates"]]);
+                flows["spendState"] ??= w.AddColumn(new double[Scalar.Integer(w.State["dims"]["nStates"])]);
                 w.Column<double>(flows["spendState"])[state] += amount;
                 w.Column<double>(f["spendTotal"])[line] += amount;
                 foreach (string key in new[] { "spendMonth", "lineMonth", "siteMonth" })
@@ -191,8 +191,8 @@ namespace Ledger.Simulation
             else if (paused[n] != 2)
             {
                 paused[n] = 2;
-                reasons.Add(JObject.FromObject(new { week = (int)w.State["week"], kind = "budget",
-                    actor = new { type = "nation", id = (string)w.Data["nations"]["rows"][n]["id"] },
+                reasons.Add(JObject.FromObject(new { week = Scalar.Integer(w.State["week"]), kind = "budget",
+                    actor = new { type = "nation", id = Scalar.Text(w.Data["nations"]["rows"][n]["id"]) },
                     act = "works_autopause", amount = cash[n] }));
             }
         }

@@ -7,7 +7,7 @@ namespace Ledger.Simulation
 {
     public sealed partial class NativeDiplomacy
     {
-        bool Organized(int n)=>n>=0 && n<N && (bool?)tables["nations"][n]["playable"]!=false && Id(n)!="unclaimed";
+        bool Organized(int n)=>n>=0 && n<N && Scalar.OptionalFlag(tables["nations"][n]["playable"])!=false && Id(n)!="unclaimed";
         (double avg,double top) Field()
         {
             double sum=0,top=0;

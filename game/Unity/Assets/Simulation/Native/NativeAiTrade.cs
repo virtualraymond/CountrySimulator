@@ -26,16 +26,16 @@ namespace Ledger.Simulation
                 for(int s=0;s<Owner.Length;s++) if((uint)Owner[s]<(uint)count) States[Owner[s]].Add(s);
                 foreach(JObject b in w.State["buildings"])
                 {
-                    int n=Owner[(int)b["state"]];
+                    int n=Owner[Scalar.Integer(b["state"])];
                     if((uint)n<(uint)count) Firms[n].Add(b);
                 }
                 Food=new int[goods]; Services=new int[goods]; Expensive=new double[goods];
                 for(int g=0;g<goods;g++)
                 {
                     var row=t["goods"][g];
-                    Food[g]=(string)row["category"]=="staple" ? 1 : 0;
+                    Food[g]=Scalar.Text(row["category"])=="staple" ? 1 : 0;
                     Services[g]=MarketOrder.ServiceSlot(t,g) ? 1 : 0;
-                    Expensive[g]=1.3*((double?)row["basePrice"] ?? 1);
+                    Expensive[g]=1.3*(Scalar.OptionalReal(row["basePrice"]) ?? 1);
                 }
             }
         }
@@ -57,19 +57,19 @@ namespace Ledger.Simulation
             var a=s["ai"];
             var nations=s["nations"];
             var goods=(JArray)w.Data["goods"]["rows"];
-            string id=(string)w.Data["nations"]["rows"][n]["id"];
+            string id=Scalar.Text(w.Data["nations"]["rows"][n]["id"]);
             int count=0;
             var except=(s["trade"]?["exceptions"] as JArray ?? new JArray())
-                .Where(e=>(string)e["nation"]==id).Select(e=>(string)e["good"]).ToHashSet();
+                .Where(e=>Scalar.Text(e["nation"])==id).Select(e=>Scalar.Text(e["good"])).ToHashSet();
             for(int g=0;g<goods.Count;g++)
             {
                 int i=n*goods.Count+g;
                 var imp=Value(w,nations["tariffImp"],i);
                 var exp=Value(w,nations["tariffExp"],i);
-                if(imp>1 || imp<0 || exp>1 || exp<0 || except.Contains((string)goods[g]["id"]) ||
+                if(imp>1 || imp<0 || exp>1 || exp<0 || except.Contains(Scalar.Text(goods[g]["id"])) ||
                     Value(w,a["tw"]["loss"],i)>=13 || Value(w,a["tw"]["floor"],i)>=8) count++;
             }
-            return Math.Max(1,Math.Min(count,(int)d["K"]))+(s["diplo"] is JObject?(int)s["dims"]["nNations"]:0)+7;
+            return Math.Max(1,Math.Min(count,Scalar.Integer(d["K"])))+(s["diplo"] is JObject?Scalar.Integer(s["dims"]["nNations"]):0)+7;
         }
 
         static int Trade(NativeWorld w,JArray reasons,JObject scratch,int n,JObject d,bool watch)
@@ -81,18 +81,18 @@ namespace Ledger.Simulation
             var dip=s["diplo"] as JObject;
             var markets=s["markets"];
             int ng=tables["goods"].Count, nn=tables["nations"].Count, ns=tables["states"].Count;
-            string id=(string)tables["nations"][n]["id"];
+            string id=Scalar.Text(tables["nations"][n]["id"]);
             var p=new JObject { ["watch"]=watch, ["n"]=n, ["week"]=s["week"],
                 ["cancels"]=scratch["aiCancels"] ?? new JArray(), ["overrides"]=new JArray(),
                 ["override"]=true, ["tariff"]=true, ["truce"]=true };
             if(s["trade"]?["overrides"] is JArray overrides)
-                for(int i=0;i<overrides.Count;i++) if((string)overrides[i]["nation"]==id)
+                for(int i=0;i<overrides.Count;i++) if(Scalar.Text(overrides[i]["nation"])==id)
                 {
                     var o=(JObject)overrides[i].DeepClone();
                     o["index"]=i;
                     ((JArray)p["overrides"]).Add(o);
                 }
-            var weights=w.Data["aiTuning"]["weights"][(string)d["arch"]];
+            var weights=w.Data["aiTuning"]["weights"][Scalar.Text(d["arch"])];
             var index=Hosts(w,scratch);
             var input=new TradeDesk.Inputs { Losses=new double[ng], Home=new bool[ng], Expensive=index.Expensive };
             p.AddAnnotation(input);
@@ -100,19 +100,19 @@ namespace Ledger.Simulation
             if(recipes==null) { recipes=new Recipes(tables); scratch.AddAnnotation(recipes); }
             foreach(var b in index.Firms[n])
             {
-                string type=(string)b["type"];
+                string type=Scalar.Text(b["type"]);
                 string alias=type switch { "mill"=>"garment","plantation"=>"cottonp","ironworks"=>"steelworks","wagons"=>"wagonyard",_=>type };
-                double profit=(double?)(b["acct"] as JObject)?["profit"] ?? 0;
-                bool weighted=profit<0 && ((double?)weights?[type] ?? (double?)weights?[alias] ?? 1)>1;
-                bool closed=(bool?)b["closed"] ?? false;
+                double profit=Scalar.OptionalReal((b["acct"] as JObject)?["profit"]) ?? 0;
+                bool weighted=profit<0 && (Scalar.OptionalReal(weights?[type]) ?? Scalar.OptionalReal(weights?[alias]) ?? 1)>1;
+                bool closed=Scalar.OptionalFlag(b["closed"]) ?? false;
                 if(!weighted && (watch || closed)) continue;
-                string output=(string)tables.Find("buildings",type)?["output"];
+                string output=Scalar.Text(tables.Find("buildings",type)?["output"]);
                 int g=-1;
                 if(output!=null) g=tables["goods"].IndexOf(output);
                 else if(b["method"]?.Type==JTokenType.Integer)
                 {
-                    var outputs=tables["methods"][(int)b["method"]]["outputs"] as JArray;
-                    if(outputs?.Count>0 && outputs[0]["good"]!=null) g=tables["goods"].IndexOf((string)outputs[0]["good"]);
+                    var outputs=tables["methods"][Scalar.Integer(b["method"])]["outputs"] as JArray;
+                    if(outputs?.Count>0 && outputs[0]["good"]!=null) g=tables["goods"].IndexOf(Scalar.Text(outputs[0]["good"]));
                 }
                 else
                 {
@@ -128,7 +128,7 @@ namespace Ledger.Simulation
             if(watch)
             {
                 var food=index.Food;
-                int staple=(int?)s["households"]?["staple"] ?? -1;
+                int staple=Scalar.OptionalInteger(s["households"]?["staple"]) ?? -1;
                 if(!food.Contains(1))
                 {
                     int g=staple>=0?staple:tables["goods"].IndexOf("grain");
@@ -139,7 +139,7 @@ namespace Ledger.Simulation
                 p["services"]=new JArray(index.Services);
                 p["lag"]=d["lag"];
                 p["staple"]=staple;
-                int cap=tables["states"].IndexOf((string)tables["nations"][n]["capital"] ?? "");
+                int cap=tables["states"].IndexOf(Scalar.Text(tables["nations"][n]["capital"]) ?? "");
                 if(cap<0 || index.Owner[cap]!=n) cap=-1;
                 var states=new JArray();
                 foreach(int i in index.States[n])
@@ -164,12 +164,12 @@ namespace Ledger.Simulation
             else
             {
                 p["limit"]=d["K"];
-                p["reacts"]=(bool?)d["reacts"] ?? false;
+                p["reacts"]=Scalar.OptionalFlag(d["reacts"]) ?? false;
                 int law=(int)Value(w,nat["tariffLevel"],n);
                 p["law"]=law;
                 p["imp"]=p["exp"]=law==0?0:1;
                 p["exceptions"]=new JArray((s["trade"]?["exceptions"] as JArray ?? new JArray())
-                    .Where(e=>(string)e["nation"]==id).Select(e=>e["good"]));
+                    .Where(e=>Scalar.Text(e["nation"])==id).Select(e=>e["good"]));
                 p["aimed"]=a["aimed"];
                 p["embargoes"]=a["embargoes"];
                 p["output"]=new JArray(Enumerable.Range(0,nn).Select(i=>Value(w,nat["outputYear"],i)));
@@ -193,7 +193,7 @@ namespace Ledger.Simulation
                     bool Locked(string field)
                     {
                         if(nat[field]==null) return false;
-                        int age=(int)s["week"]-(int)Value(w,nat[field],i);
+                        int age=Scalar.Integer(s["week"])-(int)Value(w,nat[field],i);
                         return age>1 && age<13;
                     }
                     levels.Add(new JArray(Level("tariffImp"),Level("tariffExp"),Locked("tariffImpWk"),
@@ -203,18 +203,18 @@ namespace Ledger.Simulation
                 if(dip!=null)
                 {
                     var famine=new bool[nn];
-                    if((bool?)s["pop"]?["on"]==true) for(int i=0;i<ns;i++)
+                    if(Scalar.OptionalFlag(s["pop"]?["on"])==true) for(int i=0;i<ns;i++)
                         if(Value(w,s["pop"]["famState"],i)>0) famine[index.Owner[i]]=true;
                     p["famine"]=new JArray(famine);
                     p["relations"]=new JArray(Enumerable.Range(0,nn).Select(m=>Value(w,dip["rel"],n*nn+m)));
                     int leader=dip["union"]==null?-1:(int)Value(w,dip["union"],n);
-                    var bloc=leader<0?null:dip["blocs"].FirstOrDefault(b=>(int)b["leader"]==leader);
-                    bool Blocked(int m)=>m==n || (bool?)tables["nations"][m]["playable"]==false ||
-                        (string)tables["nations"][m]["id"]=="unclaimed" ||
-                        ((int?)bloc?["principles"]?["market_unification"]>0 && bloc["members"].Values<int>().Contains(m));
+                    var bloc=leader<0?null:dip["blocs"].FirstOrDefault(b=>Scalar.Integer(b["leader"])==leader);
+                    bool Blocked(int m)=>m==n || Scalar.OptionalFlag(tables["nations"][m]["playable"])==false ||
+                        Scalar.Text(tables["nations"][m]["id"])=="unclaimed" ||
+                        (Scalar.OptionalInteger(bloc?["principles"]?["market_unification"])>0 && bloc["members"].Values<int>().Contains(m));
                     p["blocked"]=new JArray(Enumerable.Range(0,nn).Select(Blocked));
-                    p["wars"]=new JArray(dip["wars"].Where(x=>(int)x["a"]==n || (int)x["b"]==n));
-                    p["points"]=new JArray(dip["warPts"].Where(x=>(int)x["importer"]==n || (int)x["exporter"]==n));
+                    p["wars"]=new JArray(dip["wars"].Where(x=>Scalar.Integer(x["a"])==n || Scalar.Integer(x["b"])==n));
+                    p["points"]=new JArray(dip["warPts"].Where(x=>Scalar.Integer(x["importer"])==n || Scalar.Integer(x["exporter"])==n));
                 }
             }
             var result=TradeDesk.Run(p,tables);
@@ -227,16 +227,16 @@ namespace Ledger.Simulation
                 }
                 foreach(var row in result["states"])
                 {
-                    w.Column<short>(a["gw"]["low"])[(int)row[0]]=(short)row[1];
-                    w.Column<short>(a["gw"]["ok"])[(int)row[0]]=(short)row[2];
+                    w.Column<short>(a["gw"]["low"])[Scalar.Integer(row[0])]=(short)row[1];
+                    w.Column<short>(a["gw"]["ok"])[Scalar.Integer(row[0])]=(short)row[2];
                 }
             }
             else { a["aimed"]=result["aimed"]; a["embargoes"]=result["embargoes"]; }
             if(result["cancels"].HasValues) scratch["aiCancels"]=result["cancels"];
             foreach(var cmd in result["commands"])
-                if(Issue(w,n,(string)cmd["kind"],(JObject)cmd["args"]) && (string)cmd["act"]!=null)
-                    Reason(w,reasons,n,"trade",(string)cmd["act"],(JObject)cmd["reason"]);
-            return (int)result["units"];
+                if(Issue(w,n,Scalar.Text(cmd["kind"]),(JObject)cmd["args"]) && Scalar.Text(cmd["act"])!=null)
+                    Reason(w,reasons,n,"trade",Scalar.Text(cmd["act"]),(JObject)cmd["reason"]);
+            return Scalar.Integer(result["units"]);
         }
     }
 }

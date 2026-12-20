@@ -23,27 +23,27 @@ namespace Ledger.Simulation
             JArray Flags(string key)=>Values(w,a[key]) ?? new JArray(new int[flags.Length]);
             var plan=DeskCalendar.Run(new JObject { ["week"]=s["week"], ["ai"]=Flags("isAI"),
                 ["budget"]=Flags("autoBudget"), ["build"]=Flags("autoBuild"),
-                ["unclaimed"]=new JArray(w.Data["nations"]["rows"].Select(row=>(bool?)row["playable"]==false)) });
+                ["unclaimed"]=new JArray(w.Data["nations"]["rows"].Select(row=>Scalar.OptionalFlag(row["playable"])==false)) });
             foreach(var change in lead["changes"])
             {
-                int n=(int)change["n"];
+                int n=Scalar.Integer(change["n"]);
                 w.Column<sbyte>(a["leadPrev"])[n]=w.Column<sbyte>(a["lead"])[n];
-                w.Column<sbyte>(a["lead"])[n]=unchecked((sbyte)(int)change["group"]);
-                w.Column<int>(a["leadSince"])[n]=(int)s["week"];
+                w.Column<sbyte>(a["lead"])[n]=unchecked((sbyte)Scalar.Integer(change["group"]));
+                w.Column<int>(a["leadSince"])[n]=Scalar.Integer(s["week"]);
                 var alert=new JObject { ["week"]=s["week"] };
                 foreach(var field in ((JObject)change["alert"]).Properties()) alert.Add(field.Name,field.Value);
                 ((JArray)s["alerts"]).Add(alert);
             }
             var cache=new JObject[flags.Length];
-            JObject D(int n)=>cache[n] ??= (JObject)lead["dials"][(int)lead["index"][n]].DeepClone();
+            JObject D(int n)=>cache[n] ??= (JObject)lead["dials"][Scalar.Integer(lead["index"][n])].DeepClone();
             int units=0;
             var later=new JArray();
             void Job(JToken job,bool queued)
             {
-                int n=(int)job["n"];
-                string key=(string)job["desk"];
+                int n=Scalar.Integer(job["n"]);
+                string key=Scalar.Text(job["desk"]);
                 if(n<0 || n>=flags.Length || flags[n]==0) return;
-                if(!queued && later.Any(j=>(int)j["n"]==n && (string)j["desk"]==key)) return;
+                if(!queued && later.Any(j=>Scalar.Integer(j["n"])==n && Scalar.Text(j["desk"])==key)) return;
                 var d=D(n);
                 int cost=key switch
                 {
@@ -54,7 +54,7 @@ namespace Ledger.Simulation
                     _=>-1
                 };
                 if(cost<0) return;
-                if((queued && later.Count>0) || units+cost>(int)plan["limit"]) { later.Add(job); return; }
+                if((queued && later.Count>0) || units+cost>Scalar.Integer(plan["limit"])) { later.Add(job); return; }
                 units+=key switch
                 {
                     "treasury"=>treasury(w,reasons,scratch,n,d,"normal"),

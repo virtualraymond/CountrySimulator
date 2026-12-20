@@ -31,12 +31,12 @@ namespace Ledger.Simulation
             var r=BudgetDesk.Run(p);
             for(int i=0;i<5;i++)
             {
-                Set("taxBaseE",(double)r["base"][i],5*n+i);
-                Set("taxBaseOk",(int)r["ok"][i],5*n+i);
+                Set("taxBaseE",Scalar.Real(r["base"][i]),5*n+i);
+                Set("taxBaseOk",Scalar.Integer(r["ok"][i]),5*n+i);
             }
-            Set("otherE",(double)r["other"]);
-            Set("otherOk",(int)r["otherOk"]);
-            for(int i=0;i<6;i++) Set("taxSeen",(double)p["total"][i],6*n+i);
+            Set("otherE",Scalar.Real(r["other"]));
+            Set("otherOk",Scalar.Integer(r["otherOk"]));
+            for(int i=0;i<6;i++) Set("taxSeen",Scalar.Real(p["total"][i]),6*n+i);
             Set("taxSeenWeek",week);
         }
 
@@ -59,7 +59,7 @@ namespace Ledger.Simulation
             p["upperMin"]=.05; p["upperMax"]=.2; p["dutyMin"]=0;
             p["taxIds"]=new JArray("head","land","duty","profit","income");
             p["lastQ"]=Row(f,"lastQ",5);
-            var next=new GameDate(week+1,(int)w.State["startYear"]);
+            var next=new GameDate(week+1,Scalar.Integer(w.State["startYear"]));
             p["quarter"]=4*next.Year+next.Month/3;
             p["lastStep"]=Get(a,"lastStep"); p["lastTax"]=Get(a,"lastTax");
             p["lastNote"]=Get(a,"lastGuaranteeNote");
@@ -85,18 +85,18 @@ namespace Ledger.Simulation
                 var r=BudgetDesk.Run(p);
                 if(r["need"]!=null)
                 {
-                    string key=(string)r["need"];
+                    string key=Scalar.Text(r["need"]);
                     p[key]=Lookup(key);
                     continue;
                 }
                 foreach(var e in r["effects"])
                 {
-                    if((string)e["cmd"] is string cmd) Issue(cmd,(JObject)e["args"]);
-                    if((bool?)e["tax"]==true) Set("lastTax",week);
-                    if((bool?)e["note"]==true) Set("lastGuaranteeNote",week);
-                    if((string)e["act"] is string act) Reason(act,(JObject)e);
-                    if((bool?)e["step"]==true) Set("lastStep",week);
-                    if((bool?)e["reset"]==true) Set("surplusWeeks",0);
+                    if(Scalar.Text(e["cmd"]) is string cmd) Issue(cmd,(JObject)e["args"]);
+                    if(Scalar.OptionalFlag(e["tax"])==true) Set("lastTax",week);
+                    if(Scalar.OptionalFlag(e["note"])==true) Set("lastGuaranteeNote",week);
+                    if(Scalar.Text(e["act"]) is string act) Reason(act,(JObject)e);
+                    if(Scalar.OptionalFlag(e["step"])==true) Set("lastStep",week);
+                    if(Scalar.OptionalFlag(e["reset"])==true) Set("surplusWeeks",0);
                 }
                 return;
             }
@@ -105,7 +105,7 @@ namespace Ledger.Simulation
         bool Knows(string id)
         {
             var techs=w.Data["techs"];
-            int index=(int?)techs?["index"]?[id]??-1;
+            int index=Scalar.OptionalInteger(techs?["index"]?[id])??-1;
             return index>=0 && Get(nations,"tech",n*((JArray)techs["rows"]).Count+index)==1;
         }
         bool Open(int tax) => w.Data["techs"]!=null
@@ -121,16 +121,16 @@ namespace Ledger.Simulation
                 case "duties":
                     if(Get(f,"on",n*5+2)!=0 && Open(2))
                         foreach(var id in new[]{"sugar","tea","coffee","tobacco","liquor","wine"})
-                            if((int?)w.Data["goods"]["index"][id] is int g)
+                            if(Scalar.OptionalInteger(w.Data["goods"]["index"][id]) is int g)
                                 rows.Add(new JObject { ["id"]=id,["g"]=g,["rate"]=Get(f,"duty",n*goods+g) });
                     return rows;
                 case "adopt":
-                    for(int s=0;s<(int)w.State["dims"]["nStates"];s++)
+                    for(int s=0;s<Scalar.Integer(w.State["dims"]["nStates"]);s++)
                         if(Get(w.State["states"],"nation",s)==n) rows.Add(Get(f,"collect",s));
                     return new JObject { ["collect"]=rows,["profit"]=Open(3),["income"]=Open(4) };
                 case "licences":
                     EnsureLevies();
-                    return new JArray(f["nudges"].Where(x=>(int)x["nation"]==n && (string)x["kind"]=="licence").Select(x=>x["id"]));
+                    return new JArray(f["nudges"].Where(x=>Scalar.Integer(x["nation"])==n && Scalar.Text(x["kind"])=="licence").Select(x=>x["id"]));
                 case "campaignGate":
                     int step=(int)Get(politics,"law",21*n+1)-1;
                     return step>=0 && NativePolitics.RetryWeek(w,n,1,step)<=week+1 &&
@@ -156,9 +156,9 @@ namespace Ledger.Simulation
             f["nudgeId"]??=1;
             if(f.Remove("invited"))
             {
-                f["nudges"]=new JArray(f["nudges"].Where(x=>(string)x["kind"]!="invite"));
+                f["nudges"]=new JArray(f["nudges"].Where(x=>Scalar.Text(x["kind"])!="invite"));
                 if(politics?["mods"] is JArray mods)
-                    politics["mods"]=new JArray(mods.Where(m=>(string)m["code"]!="invite"));
+                    politics["mods"]=new JArray(mods.Where(m=>Scalar.Text(m["code"])!="invite"));
             }
             if(Missing(w.State["flows"],"levyWeek",count)) w.State["flows"]["levyWeek"]=w.AddColumn(new double[count]);
         }

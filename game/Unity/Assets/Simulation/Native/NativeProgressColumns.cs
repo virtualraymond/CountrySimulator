@@ -16,15 +16,15 @@ namespace Ledger.Simulation
             var types=buildings["rows"];
             foreach(var b in state["buildings"])
             {
-                int n=owners[(int)b["state"]];
+                int n=owners[Scalar.Integer(b["state"])];
                 if(n<0 || !(b["acct"] is JObject a))continue;
-                int? type=(int?)index[(string)b["type"]];
-                double wage=(double?)a["wages"]??double.NaN;
-                if(type.HasValue && (bool?)types[type.Value]["public"]==true)income[n]+=wage;
+                int? type=Scalar.OptionalInteger(index[Scalar.Text(b["type"])]);
+                double wage=Scalar.OptionalReal(a["wages"])??double.NaN;
+                if(type.HasValue && Scalar.OptionalFlag(types[type.Value]["public"])==true)income[n]+=wage;
                 else
                 {
                     if(wages!=null)wages[n]+=wage;
-                    income[n]+=((double?)a["revenue"]??double.NaN)-((double?)a["inputs"]??double.NaN);
+                    income[n]+=(Scalar.OptionalReal(a["revenue"])??double.NaN)-(Scalar.OptionalReal(a["inputs"])??double.NaN);
                 }
             }
         }
@@ -87,28 +87,28 @@ namespace Ledger.Simulation
             var result = WeeklyProgress.Run(new JObject {
                 ["N"]=N, ["S"]=S, ["P"]=P, ["U"]=unrest?.Length ?? 0, ["week"]=date.Week,
                 ["weeks"]=p["spendWeeks"], ["hasLit"]=hasLit, ["out"]=spending!=null, ["works"]=works!=null,
-                ["defaults"]=defaults?.Count > (int)p["defSeen"] ? defaults : null, ["seen"]=p["defSeen"],
-                ["player"]=(int?)setup?["player"] ?? -1, ["difficulty"]=(int?)setup?["difficulty"] ?? 0
+                ["defaults"]=defaults?.Count > Scalar.Integer(p["defSeen"]) ? defaults : null, ["seen"]=p["defSeen"],
+                ["player"]=Scalar.OptionalInteger(setup?["player"]) ?? -1, ["difficulty"]=Scalar.OptionalInteger(setup?["difficulty"]) ?? 0
             },data);
             Install(data,Feeds.Select(k => f[k]).Concat(new[]{p["spendRing"],p["spend13"]}));
             p["spendWeeks"]=result["weeks"];
             foreach (var d in result["defaults"])
             {
-                int n=(int)d["n"];
-                Mark(n,(string)d["kind"]);
+                int n=Scalar.Integer(d["n"]);
+                Mark(n,Scalar.Text(d["kind"]));
                 if (d["count"] == null) continue;
-                int count=(int)d["count"];
+                int count=Scalar.Integer(d["count"]);
                 if (count == 1)
                 {
-                    w.Column<int>(p["restlessUntil"])[n]=(int)d["until"];
+                    w.Column<int>(p["restlessUntil"])[n]=Scalar.Integer(d["until"]);
                     Alert(n,"creditors-restless","weeksLeft",520);
                     continue;
                 }
                 Loss(n,"receivership",count,Factor("defaults_10y",count));
-                if ((bool)d["end"]) End(n,"receivership");
+                if (Scalar.Flag(d["end"])) End(n,"receivership");
                 else
                 {
-                    StartCommission(w,n,(int)d["until"]);
+                    StartCommission(w,n,Scalar.Integer(d["until"]));
                     Alert(n,"receivership","until",w.Column<int>(p["commissionUntil"])[n]);
                 }
             }
@@ -142,11 +142,11 @@ namespace Ledger.Simulation
             var data=new WeeklyProgress.Columns(Accounts);
             data.Add(owners);
             data.Add(Values(state["nations"]["par"]) ?? Enumerable.Repeat(1.0,N).ToArray());
-            var goods=new double[(int)state["dims"]["nGoods"]];
+            var goods=new double[Scalar.Integer(state["dims"]["nGoods"])];
             int next=0;
             foreach (var row in w.Data["goods"]["rows"])
             {
-                string kind=(string)row["kind"];
+                string kind=Scalar.Text(row["kind"]);
                 goods[next++]=kind=="freight" || kind=="service" ? 0 : 1;
             }
             data.Add(goods);
@@ -164,7 +164,7 @@ namespace Ledger.Simulation
             Install(data,columns);
             acc["weeks"]=result["weeks"];
             year["weeks"]=result["yearWeeks"];
-            foreach (var mark in result["marks"]) Mark((int)mark[0],(string)mark[1]);
+            foreach (var mark in result["marks"]) Mark(Scalar.Integer(mark[0]),Scalar.Text(mark[1]));
         }
     }
 }

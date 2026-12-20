@@ -19,22 +19,22 @@ namespace Ledger.Simulation
             w=world; state=w.State; reasons=log; scratch=context;
             tables=data ?? Tables(w);
             d=(JObject)state["diplo"]; nations=(JObject)state["nations"]; politics=state["politics"] as JObject;
-            N=(int)state["dims"]["nNations"]; G=(int)state["dims"]["nGoods"];
-            week=(int)state["week"]; player=(int?)state["setup"]?["player"] ?? -1;
+            N=Scalar.Integer(state["dims"]["nNations"]); G=Scalar.Integer(state["dims"]["nGoods"]);
+            week=Scalar.Integer(state["week"]); player=Scalar.OptionalInteger(state["setup"]?["player"]) ?? -1;
             if(state["trade"]?["book"]?["year"] is JObject y) year=w.Column<double>(y);
         }
 
         static GameTables Tables(NativeWorld w) => NativeData.Tables(w.Data);
 
         double Read(JToken marker,int i,double fallback=0) => marker is JObject ?
-            NativeWorld.NumberAt(w.Column(marker), i) : marker is JArray a ? (double)a[i] : fallback;
+            NativeWorld.NumberAt(w.Column(marker), i) : marker is JArray a ? Scalar.Real(a[i]) : fallback;
         double D(string key,int i) => Read(d[key],i);
         void Set(string key,int i,double value)
         {
             var a=w.Column(d[key]);
             a.SetValue(Convert.ChangeType(value,a.GetType().GetElementType()),i);
         }
-        string Id(int n) => (string)tables["nations"][n]["id"];
+        string Id(int n) => Scalar.Text(tables["nations"][n]["id"]);
         JObject Nation(int n) => new JObject{["type"]="nation",["id"]=Id(n)};
         static JObject Factor(string key,JToken value) => new JObject{["factor"]=key,["value"]=value};
         void Alert(JObject alert)
@@ -54,11 +54,11 @@ namespace Ledger.Simulation
             ((JArray)d["memory"]).Add(new JObject{["a"]=a,["b"]=b,["value"]=value,["start"]=week,["fade"]=fade,["code"]=code});
 
         static bool Pair(JToken x,int a,int b,string left="a",string right="b") =>
-            ((int)x[left]==a && (int)x[right]==b) || ((int)x[left]==b && (int)x[right]==a);
+            (Scalar.Integer(x[left])==a && Scalar.Integer(x[right])==b) || (Scalar.Integer(x[left])==b && Scalar.Integer(x[right])==a);
         bool Embargo(int a,int b) => (state["trade"]?["overrides"] as JArray ?? new JArray()).Any(o=>
-            (string)o["kind"]=="embargo" && (int)o["until"]>week &&
-            ((string)o["nation"]==Id(a) && (string)o["target"]==Id(b) ||
-             (string)o["nation"]==Id(b) && (string)o["target"]==Id(a)));
+            Scalar.Text(o["kind"])=="embargo" && Scalar.Integer(o["until"])>week &&
+            (Scalar.Text(o["nation"])==Id(a) && Scalar.Text(o["target"])==Id(b) ||
+             Scalar.Text(o["nation"])==Id(b) && Scalar.Text(o["target"])==Id(a)));
         double Book(int a,int b,int g) => year?[(a*N+b)*G+g] ?? 0;
         double Mutual(int a,int b)
         {
@@ -80,7 +80,7 @@ namespace Ledger.Simulation
 
         public static double GoodwillOf(NativeWorld w,int a,int b)
         {
-            int n=(int)w.State["dims"]["nNations"];
+            int n=Scalar.Integer(w.State["dims"]["nNations"]);
             if(!(w.State["diplo"]?["goodwill"] is JObject col)) return 0;
             var v=w.Column<double>(col);
             return v[a*n+b]+v[b*n+a];
@@ -120,30 +120,30 @@ namespace Ledger.Simulation
             return DiplomaticOrders.Run(p,tables);
         }
         public static string CheckPropose(NativeWorld w,int a,int b,string kind) =>
-            (string)new NativeDiplomacy(w).Validate("proposeAgreement",a,b,kind)["alert"]?["code"];
+            Scalar.Text(new NativeDiplomacy(w).Validate("proposeAgreement",a,b,kind)["alert"]?["code"]);
         public static string CheckEmbassy(NativeWorld w,int a,int b) =>
-            (string)new NativeDiplomacy(w).Validate("improveRelations",a,b)["alert"]?["code"];
+            Scalar.Text(new NativeDiplomacy(w).Validate("improveRelations",a,b)["alert"]?["code"]);
 
         internal void Order(JObject cmd)
         {
-            string kind=(string)cmd["kind"];
+            string kind=Scalar.Text(cmd["kind"]);
             var args=cmd["args"] as JObject ?? new JObject();
-            int Index(JToken v)=>v?.Type==JTokenType.String?tables["nations"].IndexOf((string)v):-1;
+            int Index(JToken v)=>v?.Type==JTokenType.String?tables["nations"].IndexOf(Scalar.Text(v)):-1;
             int a=Index(cmd["nation"]),b=Index(args[kind=="truce"||kind=="retaliate"?"with":"to"]);
             var r=Validate(kind,a,b,args["kind"],args["good"]);
             if(r["alert"] is JObject alert){Alert(alert);return;}
-            a=(int)r["a"]; b=(int)r["b"];
+            a=Scalar.Integer(r["a"]); b=Scalar.Integer(r["b"]);
             int i=a*N+b;
-            switch((string)r["act"])
+            switch(Scalar.Text(r["act"]))
             {
                 case "open":
                     Set("embassy",i,1); Set("embassyFrom",i,week);
                     Reason(a,"embassy",b,EmbassyCost(w,a),Factor("relations",D("rel",i)),Factor("goodwill",GoodwillOf(w,a,b)));
                     break;
                 case "recall": EndEmbassy(a,b,"recalled"); break;
-                case "propose": Propose(a,b,(string)args["kind"]); break;
-                case "cancel": Agreement(a,b,(string)args["kind"],"cancel"); break;
-                case "retaliate": Retaliate(a,b,(int)r["good"]); break;
+                case "propose": Propose(a,b,Scalar.Text(args["kind"])); break;
+                case "cancel": Agreement(a,b,Scalar.Text(args["kind"]),"cancel"); break;
+                case "retaliate": Retaliate(a,b,Scalar.Integer(r["good"])); break;
                 case "truce":
                     d["warPts"]=new JArray(d["warPts"].Where(x=>!Pair(x,a,b,"importer","exporter")));
                     d["wars"]=new JArray(d["wars"].Where(x=>!Pair(x,a,b)));
@@ -183,7 +183,7 @@ namespace Ledger.Simulation
             }
             if(g<0) return;
             var hits=(JArray)d["warPts"];
-            if(!hits.Any(x=>(int)x["importer"]==b && (int)x["exporter"]==a && (int)x["good"]==g))
+            if(!hits.Any(x=>Scalar.Integer(x["importer"])==b && Scalar.Integer(x["exporter"])==a && Scalar.Integer(x["good"])==g))
                 hits.Add(new JObject{["importer"]=b,["exporter"]=a,["good"]=g});
             int i=b*G+g;
             if(Read(nations["tariffLevel"],b)>0 && Read(nations["tariffImp"],i)<2)
@@ -198,7 +198,7 @@ namespace Ledger.Simulation
             }
             Memory(a,b,-10,104,"war_round");
             var war=d["wars"].FirstOrDefault(x=>Pair(x,a,b));
-            if(war!=null){war["rounds"]=(int)war["rounds"]+1;war[(int)war["a"]==b?"lastA":"lastB"]=week;}
+            if(war!=null){war["rounds"]=Scalar.Integer(war["rounds"])+1;war[Scalar.Integer(war["a"])==b?"lastA":"lastB"]=week;}
             Reason(b,"war_round",a,g,Factor("good",tables["goods"][g]["id"]));
         }
     }

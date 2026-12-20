@@ -6,10 +6,10 @@ namespace Ledger.Simulation
 {
     public static partial class NativeInvestment
     {
-        static bool Yes(JToken value) => value is JContainer || (bool?)value == true;
+        static bool Yes(JToken value) => value is JContainer || Scalar.OptionalFlag(value) == true;
         static bool Live(JToken site) => !Yes(site["done"]) && !Yes(site["abandoned"]);
         static double Open(JToken b) => Yes(b["mothballed"]) ? 0 :
-            Math.Max(0, ((double?)b["capacity"] ?? 0) - Math.Max(0,(double?)b["moth"] ?? 0));
+            Math.Max(0, (Scalar.OptionalReal(b["capacity"]) ?? 0) - Math.Max(0,Scalar.OptionalReal(b["moth"]) ?? 0));
         static double[] Col(NativeWorld w, JToken token) => token is JObject ? w.Column<double>(token) : null;
 
         // Cell, nation and sell-through histories have different treatment of subsistence plots.
@@ -19,9 +19,9 @@ namespace Ledger.Simulation
             var inv = x["invest"];
             var tables = NativeData.Tables(w.Data);
             var recipes = new Recipes(tables);
-            int S = (int)x["dims"]["nStates"], N = (int)x["dims"]["nNations"], G = (int)x["dims"]["nGoods"];
+            int S = Scalar.Integer(x["dims"]["nStates"]), N = Scalar.Integer(x["dims"]["nNations"]), G = Scalar.Integer(x["dims"]["nGoods"]);
             int T = tables["buildings"].Count, K = recipes.ServiceCount, I = G+K;
-            int cp = recipes.ServiceIndex("construction"), grain = (int?)x["households"]?["staple"] ?? tables["goods"].IndexOf("grain");
+            int cp = recipes.ServiceIndex("construction"), grain = Scalar.OptionalInteger(x["households"]?["staple"]) ?? tables["goods"].IndexOf("grain");
             var nation = w.Column<int>(x["states"]["nation"]);
             double[] Field(string key) => w.Column<double>(inv[key]);
             bool Missing(string key,int length) => !(inv[key] is JObject) || w.Column(inv[key]).Length != length;
@@ -37,16 +37,16 @@ namespace Ledger.Simulation
             foreach (var b in x["buildings"])
             {
                 if (Yes(b["closed"])) continue;
-                int s=(int)b["state"], t=tables["buildings"].IndexOf((string)b["type"]);
+                int s=Scalar.Integer(b["state"]), t=tables["buildings"].IndexOf(Scalar.Text(b["type"]));
                 var acct=b["acct"] as JObject;
-                double p=(double?)acct?["profit"] ?? 0;
+                double p=Scalar.OptionalReal(acct?["profit"]) ?? 0;
                 if (t>=0) { profit[s*T+t]+=p; cap[s*T+t]+=Open(b); }
                 if (Yes(b["plot"])) continue;
                 natProfit[nation[s]]+=p;
                 if (t<0) continue;
                 int j=nation[s]*T+t;
-                wr[j]+=(double?)acct?["revenue"] ?? 0;
-                wm[j]+=(double?)acct?["madeVal"] ?? 0;
+                wr[j]+=Scalar.OptionalReal(acct?["revenue"]) ?? 0;
+                wm[j]+=Scalar.OptionalReal(acct?["madeVal"]) ?? 0;
             }
             for (int j=0;j<N*T;j++) if (wm[j]>0)
             {
@@ -89,14 +89,14 @@ namespace Ledger.Simulation
                 }
             }
             if(grain>=0) foreach(var b in x["buildings"])
-                if(Yes(b["plot"]) && (double?)b["acct"]?["eaten"]>0)
+                if(Yes(b["plot"]) && Scalar.OptionalReal(b["acct"]?["eaten"])>0)
                 {
-                    int j=(int)b["state"]*I+grain;
-                    make[j]=Math.Max(0,make[j]-(double)b["acct"]["eaten"]);
+                    int j=Scalar.Integer(b["state"])*I+grain;
+                    make[j]=Math.Max(0,make[j]-Scalar.Real(b["acct"]["eaten"]));
                 }
-            int weeks=(int)inv["weeks"]+1;
+            int weeks=Scalar.Integer(inv["weeks"])+1;
             inv["weeks"]=weeks;
-            if(!new GameDate((int)x["week"]).MonthEnd) return;
+            if(!new GameDate(Scalar.Integer(x["week"])).MonthEnd) return;
             void Clear(double[] a) => Array.Clear(a,0,a.Length);
             buy.CopyTo(Field("buyLast"),0); make.CopyTo(Field("makeLast"),0);
             Clear(buy); Clear(make);
@@ -126,7 +126,7 @@ namespace Ledger.Simulation
                     if(weight>0) for(int i=0;i<35;i++) ring[c*36+i]/=weight;
                     else
                     {
-                        var recipe=LevelRecipe(w,recipes,s,(string)tables["buildings"][t]["id"]);
+                        var recipe=LevelRecipe(w,recipes,s,Scalar.Text(tables["buildings"][t]["id"]));
                         double margin=Margin(w,recipes,s,recipe,1)*52/12;
                         for(int i=0;i<35;i++) ring[c*36+i]=margin;
                     }
@@ -166,18 +166,18 @@ namespace Ledger.Simulation
             var sites=(JArray)w.State["sites"];
             var loans=w.State["credit"]?["loans"] as JArray ?? new JArray();
             var hasLoan=new bool[sites.Count]; var map=new int[sites.Count];
-            foreach(var loan in loans) if((int)loan["bType"]==6 && (uint)(int)loan["bId"]<(uint)sites.Count)
-                hasLoan[(int)loan["bId"]]=true;
+            foreach(var loan in loans) if(Scalar.Integer(loan["bType"])==6 && (uint)Scalar.Integer(loan["bId"])<(uint)sites.Count)
+                hasLoan[Scalar.Integer(loan["bId"])]=true;
             int count=0;
             for(int i=0;i<sites.Count;i++)
             {
                 var site=sites[i];
-                if(!Live(site) && !hasLoan[i] && Math.Abs((double)site["cash"])<=1e-9) { map[i]=-1; continue; }
+                if(!Live(site) && !hasLoan[i] && Math.Abs(Scalar.Real(site["cash"]))<=1e-9) { map[i]=-1; continue; }
                 site["id"]=map[i]=count++;
             }
             if(count==sites.Count) return;
             for(int i=sites.Count-1;i>=0;i--) if(map[i]<0) sites.RemoveAt(i);
-            foreach(var loan in loans) if((int)loan["bType"]==6) loan["bId"]=map[(int)loan["bId"]];
+            foreach(var loan in loans) if(Scalar.Integer(loan["bType"])==6) loan["bId"]=map[Scalar.Integer(loan["bId"])];
             scratch.Remove("invLoans");
         }
     }

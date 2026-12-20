@@ -97,7 +97,7 @@ namespace Ledger.Simulation
                         A(markets["demand"])[i]*(1-A(markets["fill"])[i]));
                 }
                 var bullion=w.State["continent"]?["bullion"];
-                double gold=(double?)bullion?["goldStock"]??0,start=(double?)bullion?["goldStock0"]??0;
+                double gold=Scalar.OptionalReal(bullion?["goldStock"])??0,start=Scalar.OptionalReal(bullion?["goldStock0"])??0;
                 double growth=gold>0 && start>0 ? gold/start : 1;
                 var o=w.State["continent"]?["overseas"];
                 var data=new FlowPlanning.Cell[cells.Keys.Count];

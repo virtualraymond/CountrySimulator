@@ -11,13 +11,13 @@ namespace Ledger.Simulation
         public static void Clout(NativeWorld w,JArray reasons,JObject scratch) => new GroupContext(w).Count(reasons,scratch);
         sealed partial class GroupContext
         {
-            int Law(string name)=>(int)c["L"][name];
+            int Law(string name)=>Scalar.Integer(c["L"][name]);
             int LawAt(int n,string name)=>(int)Get("law",n*21+Law(name));
             int Row(int lg,int step)=>(int)At(info["rowOf"][lg],step,-1);
             bool Knows(int n,string id)
             {
                 var tech=data["techs"];
-                return tech?["index"]?[id]!=null && At(state["nations"]["tech"],n*tech["rows"].Count()+(int)tech["index"][id])==1;
+                return tech?["index"]?[id]!=null && At(state["nations"]["tech"],n*tech["rows"].Count()+Scalar.Integer(tech["index"][id]))==1;
             }
             static bool Exists(JToken token)=>token!=null && token.Type!=JTokenType.Null;
             byte[] Pack(params JToken[] arrays)
@@ -26,7 +26,7 @@ namespace Ledger.Simulation
                 using var writer=new BinaryWriter(bytes);
                 foreach(var token in arrays.Where(Exists))
                 {
-                    if(token is JArray a) foreach(var x in a) writer.Write((double)x);
+                    if(token is JArray a) foreach(var x in a) writer.Write(Scalar.Real(x));
                     else foreach(var x in world.Column(token)) writer.Write(Convert.ToDouble(x));
                 }
                 return bytes.ToArray();
@@ -53,8 +53,8 @@ namespace Ledger.Simulation
                 var jobs=new JArray();
                 foreach(var prof in data["professions"]["rows"])
                 {
-                    string id=(string)prof["id"],type=(string)c["V3TYPE"][id]??"";
-                    jobs.Add(new JArray(id,type,(string)c["V3STRATA"][type]??"lower",(double?)c["V3_FARM"][id]??0));
+                    string id=Scalar.Text(prof["id"]),type=Scalar.Text(c["V3TYPE"][id])??"";
+                    jobs.Add(new JArray(id,type,Scalar.Text(c["V3STRATA"][type])??"lower",Scalar.OptionalReal(c["V3_FARM"][id])??0));
                 }
                 var fix=p["fix"] as JObject;
                 var h=state["households"];
@@ -75,7 +75,7 @@ namespace Ledger.Simulation
                 if(scratch!=null)
                 {
                     p["leanNow"]=0;
-                    if((int)p["started"]==0)
+                    if(Scalar.Integer(p["started"])==0)
                     {
                         pin["lit"].Values<double>().ToArray().CopyTo(world.Column(p["lit0"]),0);
                         pin["city"].Values<double>().ToArray().CopyTo(world.Column(p["city0"]),0);

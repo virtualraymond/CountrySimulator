@@ -25,8 +25,8 @@ namespace Ledger.Simulation
             p = (JObject)state["progress"];
             scratch = context;
             reasons = log;
-            date = new GameDate((int)state["week"], (int)state["startYear"]);
-            N = (int)state["dims"]["nNations"];
+            date = new GameDate(Scalar.Integer(state["week"]), Scalar.Integer(state["startYear"]));
+            N = Scalar.Integer(state["dims"]["nNations"]);
             owners = w.Column<int>(state["states"]["nation"]);
             S = owners.Length;
             heads = w.Column<double>(state["households"]["heads"]);
@@ -57,10 +57,10 @@ namespace Ledger.Simulation
                 Paths(true);
                 Score(false);
             }
-            if (p["over"] is JObject && (int)p["scored"] == 0) Score(true);
+            if (p["over"] is JObject && Scalar.Integer(p["scored"]) == 0) Score(true);
         }
 
-        static bool On(JToken value) => value != null && value.Type != JTokenType.Null && (bool)value;
+        static bool On(JToken value) => value != null && value.Type != JTokenType.Null && Scalar.Flag(value);
         JToken Id(int n) => n >= 0 && n < N ? w.Data["nations"]["rows"][n]["id"] : new JValue(n);
         static JObject Factor(string factor, JToken value) => new JObject { ["factor"]=factor, ["value"]=value };
         void Log(JArray list, JObject record)
@@ -108,7 +108,7 @@ namespace Ledger.Simulation
             bool collapse = treasury < 2 * spend;
             Loss(n,collapse ? "collapse" : "regime_fall",treasury,
                 Factor("treasury_weeks",spend > 0 ? new JValue(treasury / spend) : null), Factor("how",how));
-            if (collapse && (int?)state["setup"]?["player"] == n && (int?)state["setup"]?["difficulty"] >= 1)
+            if (collapse && Scalar.OptionalInteger(state["setup"]?["player"]) == n && Scalar.OptionalInteger(state["setup"]?["difficulty"]) >= 1)
             {
                 Log((JArray)state["alerts"],new JObject { ["kind"]="collapse", ["nation"]=Id(n) });
                 End(n,"collapse");
@@ -140,9 +140,9 @@ namespace Ledger.Simulation
                 double done = 0;
                 if (paid > 0 && (state["credit"] as JObject)?["bonds"] is JArray bonds)
                 {
-                    var mine = bonds.OfType<JObject>().Where(b => (int)b["issuer"] == n && (double)b["face"] > 0).ToList();
-                    double face = mine.Sum(b => (double)b["face"]);
-                    foreach (var b in mine) done += NativeCurrency.RedeemBond(w,b,paid*(double)b["face"]/face,reasons,scratch);
+                    var mine = bonds.OfType<JObject>().Where(b => Scalar.Integer(b["issuer"]) == n && Scalar.Real(b["face"]) > 0).ToList();
+                    double face = mine.Sum(b => Scalar.Real(b["face"]));
+                    foreach (var b in mine) done += NativeCurrency.RedeemBond(w,b,paid*Scalar.Real(b["face"])/face,reasons,scratch);
                 }
                 month[n] += done;
                 w.Column<double>(p["commissionPaid"])[n] += done;

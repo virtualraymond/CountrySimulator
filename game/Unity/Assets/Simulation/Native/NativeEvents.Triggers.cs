@@ -9,7 +9,7 @@ namespace Ledger.Simulation
         {
             Cards(w,reasons,scratch);
             var s=w.State; var e=s["events"]; var banks=s["banks"];
-            int week=(int)s["week"], count=(int)s["dims"]["nNations"];
+            int week=Scalar.Integer(s["week"]), count=Scalar.Integer(s["dims"]["nNations"]);
             if(e?["goldRing"] is JObject ring && banks?["gold"] is JObject gold)
             {
                 var values=w.Column<double>(ring); var current=w.Column<double>(gold);
@@ -24,7 +24,7 @@ namespace Ledger.Simulation
                 }
             }
             if(!enabled || !(e?["ids"] is JArray ids)) return;
-            int stride=Math.Max(count,(int)s["dims"]["nStates"]);
+            int stride=Math.Max(count,Scalar.Integer(s["dims"]["nStates"]));
             var stage=w.Column<sbyte>(e["stage"]); var last=w.Column<int>(e["last"]);
             for(int pass=0;pass<2;pass++)
             {
@@ -32,7 +32,7 @@ namespace Ledger.Simulation
                 var counters=w.Column<short>(e[closing?"endHold":"hold"]);
                 for(int j=0;j<ids.Count;j++)
                 {
-                    string id=(string)ids[j];
+                    string id=Scalar.Text(ids[j]);
                     bool situation=id=="M04"||id=="M06";
                     if(!situation && (closing || (id!="M01"&&id!="M03"&&id!="M07"))) continue;
                     int offset=j*stride;
@@ -57,7 +57,7 @@ namespace Ledger.Simulation
                             Reason(w,reasons,n,id,"end",n,Factor("end_weeks",threshold));
                             continue;
                         }
-                        if(s["politics"] is JObject p && ((int?)p["eventsOff"]??1)==1) continue;
+                        if(s["politics"] is JObject p && (Scalar.OptionalInteger(p["eventsOff"])??1)==1) continue;
                         last[offset+n]=week;
                         if(situation) stage[offset+n]=1;
                         Fire(w,reasons,scratch,n,id,situation);
@@ -87,7 +87,7 @@ namespace Ledger.Simulation
                 return;
             }
             if((id=="M03"||id=="M04") && s["ai"] is JObject ai &&
-                (ai["override"]?["nations"] is JArray ? Value(w,ai,"isAI",n)==1 : (int?)s["setup"]?["player"]!=n)) return;
+                (ai["override"]?["nations"] is JArray ? Value(w,ai,"isAI",n)==1 : Scalar.OptionalInteger(s["setup"]?["player"])!=n)) return;
             Open(w,reasons,scratch,spec);
         }
     }

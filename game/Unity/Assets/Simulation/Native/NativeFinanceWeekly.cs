@@ -7,33 +7,33 @@ namespace Ledger.Simulation
     public static partial class NativeFinance
     {
         public static JObject LoanById(NativeWorld w,int id) => id<0 ? null :
-            w.State["credit"]?["loans"]?.OfType<JObject>().LastOrDefault(l=>(int)l["id"]==id);
+            w.State["credit"]?["loans"]?.OfType<JObject>().LastOrDefault(l=>Scalar.Integer(l["id"])==id);
         public static double Draw(NativeWorld w,JArray reasons,JObject scratch,int siteId,double amount)
         {
             var site=w.State["sites"][siteId];
-            double want=Math.Min(amount,(double)site["credit"]);
+            double want=Math.Min(amount,Scalar.Real(site["credit"]));
             if (!(want>1e-9)) return 0;
-            var loan=LoanById(w,(int?)site["loanId"]??-1);
+            var loan=LoanById(w,Scalar.OptionalInteger(site["loanId"])??-1);
             if (loan==null) return 0;
-            double got=BankOp(w,reasons,scratch,(int)loan["bank"],0,6,siteId,want,loan);
-            Book.Exact(site,"credit",(double)site["credit"]-got);
+            double got=BankOp(w,reasons,scratch,Scalar.Integer(loan["bank"]),0,6,siteId,want,loan);
+            Book.Exact(site,"credit",Scalar.Real(site["credit"])-got);
             return got;
         }
         public static double ServiceDue(NativeWorld w,JObject loan) => new Book(w,null,null).Due(loan);
         public static double RoomOf(NativeWorld w,int n) => new Book(w,null,null).Room(n);
         sealed partial class Book
         {
-            static double Owed(JObject l) => (double)l["principal"]+(double)l["arrears"];
-            static double Costs(JToken b) => b?["acct"] is JObject a ? (double)a["wages"]+(double)a["inputs"] : 0;
+            static double Owed(JObject l) => Scalar.Real(l["principal"])+Scalar.Real(l["arrears"]);
+            static double Costs(JToken b) => b?["acct"] is JObject a ? Scalar.Real(a["wages"])+Scalar.Real(a["inputs"]) : 0;
             double Instal(JObject l,bool inter=false)
             {
-                if (!inter && (string)l["kind"]!="term") return 0;
-                int n=(int)l["bank"];
-                return LoanService.Instalment((double)l["principal"],(int)l["start"],Week,
+                if (!inter && Scalar.Text(l["kind"])!="term") return 0;
+                int n=Scalar.Integer(l["bank"]);
+                return LoanService.Instalment(Scalar.Real(l["principal"]),Scalar.Integer(l["start"]),Week,
                     !inter && Bank("conf")[n]<30 && !Backed(n),inter);
             }
-            public double Due(JObject l) => !(Owed(l)>Eps) || (int)l["bType"]==8 ? 0 :
-                (double)l["rate"]/52*Owed(l)+(double)l["arrears"]+Instal(l);
+            public double Due(JObject l) => !(Owed(l)>Eps) || Scalar.Integer(l["bType"])==8 ? 0 :
+                Scalar.Real(l["rate"])/52*Owed(l)+Scalar.Real(l["arrears"])+Instal(l);
             public void Service()
             {
                 for (int i=0;i<Loans.Count;i++)
@@ -41,22 +41,22 @@ namespace Ledger.Simulation
                     var l=(JObject)Loans[i];
                     double owed=Owed(l);
                     if (!(owed>Eps)) continue;
-                    int n=(int)l["bank"],type=(int)l["bType"],id=(int)l["bId"];
-                    double interest=(double)l["rate"]/52*owed;
+                    int n=Scalar.Integer(l["bank"]),type=Scalar.Integer(l["bType"]),id=Scalar.Integer(l["bId"]);
+                    double interest=Scalar.Real(l["rate"])/52*owed;
                     if (type==8) { Interbank(l,id,n,interest); continue; }
                     var br=Borrower(type,id);
-                    if ((string)l["kind"]=="site" && type==6 && Cash(type,id)<interest)
+                    if (Scalar.Text(l["kind"])=="site" && type==6 && Cash(type,id)<interest)
                         Draw(w,reasons,scratch,id,interest-Math.Max(0,Cash(type,id)));
                     double cash=Math.Max(0,Cash(type,id)),instal=Instal(l);
                     Exact(l,"weekly",instal);
                     double pi=Math.Min(interest,cash);
                     Post(n,1,type,id,pi,l);
                     cash-=pi;
-                    double pa=Math.Min((double)l["arrears"],cash);
+                    double pa=Math.Min(Scalar.Real(l["arrears"]),cash);
                     Post(n,2,type,id,pa,l);
                     cash-=pa;
-                    if ((string)l["kind"]=="overdraft")
-                        Post(n,2,type,id,Math.Min((double)l["principal"],Math.Max(0,cash-Costs(br))),l);
+                    if (Scalar.Text(l["kind"])=="overdraft")
+                        Post(n,2,type,id,Math.Min(Scalar.Real(l["principal"]),Math.Max(0,cash-Costs(br))),l);
                     else if (instal>0)
                     {
                         double pp=Math.Min(instal,cash);
@@ -64,11 +64,11 @@ namespace Ledger.Simulation
                         double unpaid=instal-pp;
                         if (unpaid>Eps)
                         {
-                            Exact(l,"principal",(double)l["principal"]-unpaid);
-                            Exact(l,"arrears",(double)l["arrears"]+unpaid);
+                            Exact(l,"principal",Scalar.Real(l["principal"])-unpaid);
+                            Exact(l,"arrears",Scalar.Real(l["arrears"])+unpaid);
                         }
                     }
-                    if (pi<interest-Eps || (double)l["arrears"]>Eps)
+                    if (pi<interest-Eps || Scalar.Real(l["arrears"])>Eps)
                     {
                         l["arrWeek"]=Week;
                         if (br!=null) br["arrearsWeek"]=Week;
@@ -77,9 +77,9 @@ namespace Ledger.Simulation
             }
             void Interbank(JObject l,int n,int m,double interest)
             {
-                int cur=(int)l["cur"];
+                int cur=Scalar.Integer(l["cur"]);
                 double kn=Fx(cur,n),km=Fx(cur,m),instal=Instal(l,true);
-                double due=Math.Min(interest+(double)l["arrears"]+instal,Math.Max(0,Reserves(n))/kn);
+                double due=Math.Min(interest+Scalar.Real(l["arrears"])+instal,Math.Max(0,Reserves(n))/kn);
                 double paid=due>0?Ship(n,m,due*Par(cur))/Par(cur):0;
                 double pi=Math.Min(interest,paid);
                 Bank("capital")[n]-=pi*kn;
@@ -87,11 +87,11 @@ namespace Ledger.Simulation
                 double pr=paid-pi;
                 Bank("foreign")[n]+=pr*kn;
                 Bank("foreign")[m]-=pr*km;
-                double a=Math.Min((double)l["arrears"],pr);
-                Exact(l,"arrears",(double)l["arrears"]-a);
+                double a=Math.Min(Scalar.Real(l["arrears"]),pr);
+                Exact(l,"arrears",Scalar.Real(l["arrears"])-a);
                 pr-=a;
-                Exact(l,"principal",(double)l["principal"]-instal);
-                Exact(l,"arrears",(double)l["arrears"]+(instal-Math.Min(instal,pr)));
+                Exact(l,"principal",Scalar.Real(l["principal"])-instal);
+                Exact(l,"arrears",Scalar.Real(l["arrears"])+(instal-Math.Min(instal,pr)));
             }
             double Lending(int n) => Bank("loans")[n]+Bank("foreign")[n]+Bank("bondsHeld")[n]+Bank("foreignBonds")[n];
             public double Room(int n)
@@ -164,8 +164,8 @@ namespace Ledger.Simulation
                         foreach (JObject l in Loans)
                         {
                             if (!(want>Eps)) break;
-                            if ((int)l["bank"]!=n || (int)l["cur"]!=n || (string)l["kind"]!="term" || !(Owed(l)>Eps)) continue;
-                            int type=(int)l["bType"],id=(int)l["bId"];
+                            if (Scalar.Integer(l["bank"])!=n || Scalar.Integer(l["cur"])!=n || Scalar.Text(l["kind"])!="term" || !(Owed(l)>Eps)) continue;
+                            int type=Scalar.Integer(l["bType"]),id=Scalar.Integer(l["bId"]);
                             double free=Math.Max(0,Cash(type,id)-Costs(Borrower(type,id)));
                             want-=Post(n,2,type,id,Math.Min(Owed(l),Math.Min(free,want)),l);
                         }

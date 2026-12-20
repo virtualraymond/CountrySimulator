@@ -19,28 +19,28 @@ namespace Ledger.Simulation
         }
         static double Reserves(JToken bd)
         {
-            double cash=(double?)bd["cash"]??0;
-            if(cash<=0 || (bool?)bd["plot"]==true || (bool?)bd["closed"]==true) return 0;
-            if(!(bd["shares"] is JArray shares) || shares.Count<=1) return (int?)bd["ownerType"]==4?0:cash;
+            double cash=Scalar.OptionalReal(bd["cash"])??0;
+            if(cash<=0 || Scalar.OptionalFlag(bd["plot"])==true || Scalar.OptionalFlag(bd["closed"])==true) return 0;
+            if(!(bd["shares"] is JArray shares) || shares.Count<=1) return Scalar.OptionalInteger(bd["ownerType"])==4?0:cash;
             double all=0,treasury=0;
             foreach(var share in shares)
             {
-                all+=(double)share["lv"];
-                if((int)share["type"]==4 && (int?)share["heldBy"]==null) treasury+=(double)share["lv"];
+                all+=Scalar.Real(share["lv"]);
+                if(Scalar.Integer(share["type"])==4 && Scalar.OptionalInteger(share["heldBy"])==null) treasury+=Scalar.Real(share["lv"]);
             }
             return cash*(1-(all>0?treasury/all:0));
         }
         static double Mean(NativeWorld w,int n)
         {
-            int weeks=(int?)w.State["nations"]["resWeeks"]??0;
+            int weeks=Scalar.OptionalInteger(w.State["nations"]["resWeeks"])??0;
             if(weeks>0) return Num(w,"resSum",n)/weeks;
             double total=0;
             foreach(var bd in w.State["buildings"])
-                if(Get(w,w.State["states"]["nation"],(int)bd["state"])==n) total+=Reserves(bd);
+                if(Get(w,w.State["states"]["nation"],Scalar.Integer(bd["state"]))==n) total+=Reserves(bd);
             return total;
         }
         public static double LimitOf(NativeWorld w,int n) =>
-            !((int?)w.State["nations"]["ringWeeks"]>0) && Num(w,"avgSet",n)==0 ? double.PositiveInfinity :
+            !(Scalar.OptionalInteger(w.State["nations"]["ringWeeks"])>0) && Num(w,"avgSet",n)==0 ? double.PositiveInfinity :
             Bonds.CreditLimit(Num(w,"outputYear",n),Mean(w,n));
 
         static double Premium(NativeWorld w,int n,double extra,JObject parts)
@@ -49,8 +49,8 @@ namespace Ledger.Simulation
             double debt=Num(w,"debt",n)+extra, revenue=fiscal?0:Num(w,"revenueYear",n), output=Num(w,"outputYear",n);
             double defaults=0, limit=Bonds.CreditLimit(output,Mean(w,n));
             foreach(var d in w.State["credit"]["defaults"])
-                if((int)d["nation"]==n && (int)d["week"]>Date(w).Week-1560)
-                    defaults+=fiscal && ((string)d["kind"]=="partial" || (string)d["kind"]=="full")?2:1;
+                if(Scalar.Integer(d["nation"])==n && Scalar.Integer(d["week"])>Date(w).Week-1560)
+                    defaults+=fiscal && (Scalar.Text(d["kind"])=="partial" || Scalar.Text(d["kind"])=="full")?2:1;
             double conf=Get(w,w.State["banks"]?["conf"],n,60), standard=Num(w,"standard",n,2);
             double politics=Get(w,(w.State["politics"] as JObject)?["premiumAdd"],n);
             if(parts!=null)
@@ -82,17 +82,17 @@ namespace Ledger.Simulation
         static double ForeignRoom(NativeWorld w,int m,int n)
         {
             var s=w.State; var cr=s["credit"]; var b=s["banks"]; var techs=w.Data["techs"];
-            int? tech=(int?)techs?["index"]?["T-39"];
+            int? tech=Scalar.OptionalInteger(techs?["index"]?["T-39"]);
             if(!tech.HasValue || Num(w,"tech",m*((JArray)techs["rows"]).Count+tech.Value)!=1 ||
                Get(w,cr["controls"],m)!=0 || Get(w,cr["controls"],n)!=0 || Num(w,"bondBanUntil",n)>Date(w).Week) return 0;
             if(s["diplo"] is JObject dip)
             {
                 if(Get(w,dip["rel"],m*Count(w)+n)<-25) return 0;
-                string a=(string)dip["ids"][m],z=(string)dip["ids"][n];
+                string a=Scalar.Text(dip["ids"][m]),z=Scalar.Text(dip["ids"][n]);
                 foreach(var o in (s["trade"]?["overrides"] as JArray)??new JArray())
                 {
-                    if((string)o["kind"]!="embargo" || (int)o["until"]<=Date(w).Week) continue;
-                    string from=(string)o["nation"],to=(string)o["target"];
+                    if(Scalar.Text(o["kind"])!="embargo" || Scalar.Integer(o["until"])<=Date(w).Week) continue;
+                    string from=Scalar.Text(o["nation"]),to=Scalar.Text(o["target"]);
                     if((from==a && to==z)||(from==z && to==a)) return 0;
                 }
             }
@@ -129,7 +129,7 @@ namespace Ledger.Simulation
             double barred=Math.Max(0,face-(spell?0:Math.Max(0,limit-Num(w,"debt",n)))),left=face-barred;
             void Sell(double amount,string holderType,int holder)
             {
-                int id=(int)cr["nextId"]; cr["nextId"]=id+1;
+                int id=Scalar.Integer(cr["nextId"]); cr["nextId"]=id+1;
                 var bond=JObject.FromObject(new {id,issuer=n,kind,face=amount,rate,start=date.Week,term,holderType,holder,purpose});
                 ((JArray)cr["bonds"]).Add(bond);
                 Values(w,"debt")[n]+=amount;
@@ -174,25 +174,25 @@ namespace Ledger.Simulation
         static void PayHolder(NativeWorld w,JObject bond,double amount,int op,JArray reasons,JObject scratch)
         {
             if(!(amount>0)) return;
-            int n=(int)bond["issuer"], holder=(int)bond["holder"];
-            if((string)bond["holderType"]=="owners")
+            int n=Scalar.Integer(bond["issuer"]), holder=Scalar.Integer(bond["holder"]);
+            if(Scalar.Text(bond["holderType"])=="owners")
             {
                 Values(w,"treasury")[n]-=amount;
                 Values(w,"ownersCash")[holder]+=amount;
                 if(op!=7 && w.State["flows"]?["treasuryOut"] is JObject field) w.Column<double>(field)[n]+=amount;
                 return;
             }
-            if((string)bond["holderType"]=="foreign") ShipMetal(w,reasons,scratch,n,holder,amount*Par(w,n));
+            if(Scalar.Text(bond["holderType"])=="foreign") ShipMetal(w,reasons,scratch,n,holder,amount*Par(w,n));
             else holder=n;
             NativeFinance.BankOp(w,reasons,scratch,holder,op,4,n,amount,bond);
         }
         public static double RedeemBond(NativeWorld w,JObject bond,double amount,JArray reasons,JObject scratch)
         {
-            double x=Math.Min(Math.Max(0,amount),Math.Max(0,(double)bond["face"]));
+            double x=Math.Min(Math.Max(0,amount),Math.Max(0,Scalar.Real(bond["face"])));
             if(!(x>0)) return 0;
             PayHolder(w,bond,x,7,reasons,scratch);
-            NativeWorld.Put(bond,"face",(double)bond["face"]-x);
-            Values(w,"debt")[(int)bond["issuer"]]-=x;
+            NativeWorld.Put(bond,"face",Scalar.Real(bond["face"])-x);
+            Values(w,"debt")[Scalar.Integer(bond["issuer"])]-=x;
             return x;
         }
         public static double RedeemEarly(NativeWorld w,JArray reasons,JObject scratch,int n,double amount)
@@ -200,8 +200,8 @@ namespace Ledger.Simulation
             double left=Math.Max(0,amount);
             if(!(left>0)) return 0;
             var bonds=(w.State["credit"]?["bonds"] as JArray)??new JArray();
-            foreach(var bond in bonds.OfType<JObject>().Where(b=>(int)b["issuer"]==n && (double)b["face"]>0)
-                .OrderByDescending(b=>(double)b["rate"]).ThenBy(b=>(int)b["id"]))
+            foreach(var bond in bonds.OfType<JObject>().Where(b=>Scalar.Integer(b["issuer"])==n && Scalar.Real(b["face"])>0)
+                .OrderByDescending(b=>Scalar.Real(b["rate"])).ThenBy(b=>Scalar.Integer(b["id"])))
             {
                 if(!(left>0)) break;
                 left-=RedeemBond(w,bond,left,reasons,scratch);
@@ -211,7 +211,7 @@ namespace Ledger.Simulation
 
         static void Prune(JArray bonds)
         {
-            for(int i=bonds.Count-1;i>=0;i--) if(!((double)bonds[i]["face"]>0)) bonds.RemoveAt(i);
+            for(int i=bonds.Count-1;i>=0;i--) if(!(Scalar.Real(bonds[i]["face"])>0)) bonds.RemoveAt(i);
         }
         public static double DefaultOn(NativeWorld w,JArray reasons,JObject scratch,int n,string level)
         {
@@ -220,10 +220,10 @@ namespace Ledger.Simulation
             var nat=w.State["nations"]; var cr=w.State["credit"]; var bonds=(JArray)cr["bonds"]; double lost=0;
             foreach(JObject bond in bonds)
             {
-                if((int)bond["issuer"]!=n || !((double)bond["face"]>0)) continue;
-                double amount=(double)bond["face"]*share;
-                if((string)bond["holderType"]!="owners") NativeFinance.WriteOff(w,reasons,scratch,bond,amount,"bond_default");
-                NativeWorld.Put(bond,"face",(double)bond["face"]-amount); lost+=amount;
+                if(Scalar.Integer(bond["issuer"])!=n || !(Scalar.Real(bond["face"])>0)) continue;
+                double amount=Scalar.Real(bond["face"])*share;
+                if(Scalar.Text(bond["holderType"])!="owners") NativeFinance.WriteOff(w,reasons,scratch,bond,amount,"bond_default");
+                NativeWorld.Put(bond,"face",Scalar.Real(bond["face"])-amount); lost+=amount;
             }
             Values(w,"debt")[n]-=lost;
             if(share==1) Prune(bonds);
@@ -239,8 +239,8 @@ namespace Ledger.Simulation
 
         internal static void BondCard(NativeWorld w,JObject card,JArray reasons,JObject scratch,string choice)
         {
-            int n=(int)card["nation"];
-            if((string)card["event"]=="M07")
+            int n=Scalar.Integer(card["nation"]);
+            if(Scalar.Text(card["event"])=="M07")
             {
                 if(choice=="B") Issue(w,reasons,scratch,n,.1*Get(w,w.State["banks"]["deposits"],n),"10y","gold");
                 return;

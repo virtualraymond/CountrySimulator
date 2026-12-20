@@ -13,7 +13,7 @@ namespace Ledger.Simulation
             var p = w.State["politics"];
             var pin = (JObject)scratch["politicsPin"];
             PayQueue(w, pin);
-            if (((int?)p["eventsOff"] ?? 1) == 1) return;
+            if ((Scalar.OptionalInteger(p["eventsOff"]) ?? 1) == 1) return;
             // An immediate response to a card can change the next stage's inputs.
             for (int stage = 0; stage < 3; stage++)
             {
@@ -21,13 +21,13 @@ namespace Ledger.Simulation
                 if (result["clear"].HasValues)
                 {
                     var clear = result["clear"].Values<int>().ToArray();
-                    p["mods"] = new JArray(p["mods"].Where(x => (string)x["code"] != "L03" || !clear.Contains((int)x["nation"])));
+                    p["mods"] = new JArray(p["mods"].Where(x => Scalar.Text(x["code"]) != "L03" || !clear.Contains(Scalar.Integer(x["nation"]))));
                 }
                 foreach (var group in result["groups"])
                 {
                     var bits = (group["bits"]?.Type is null or JTokenType.Null ? null : (byte[])group["bits"]);
                     var values = bits;
-                    var flags = bits == null ? null : w.Column<byte>(p["trig"][(string)group["code"]]);
+                    var flags = bits == null ? null : w.Column<byte>(p["trig"][Scalar.Text(group["code"])]);
                     int pos = 0;
                     void CopyUntil(int end)
                     {
@@ -36,7 +36,7 @@ namespace Ledger.Simulation
                     }
                     foreach (var action in group["actions"])
                     {
-                        CopyUntil((int)action["index"] + 1);
+                        CopyUntil(Scalar.Integer(action["index"]) + 1);
                         FirePoliticalEvent(w, reasons, scratch, action);
                     }
                     if (values != null) CopyUntil(values.Length);
@@ -49,18 +49,18 @@ namespace Ledger.Simulation
             var state = w.State;
             var p = state["politics"];
             var law = w.Column<byte>(p["law"]);
-            int weeks = new GameDate((int)state["week"]).Month % 3 == 2 ? 5 : 4;
+            int weeks = new GameDate(Scalar.Integer(state["week"])).Month % 3 == 2 ? 5 : 4;
             var press = new JArray();
-            for (int n = 0; n < (int)state["dims"]["nNations"]; n++)
+            for (int n = 0; n < Scalar.Integer(state["dims"]["nNations"]); n++)
                 press.Add(new JArray(law[n * LawKeys.Length + 10], CampaignCapital(w, n), pin["weekOutput"][n]));
             var result = LawCampaigns.Run(new JObject {
                 ["queue"] = p["queue"], ["press"] = press, ["weeks"] = weeks, ["upkeep"] = .0002
             });
             foreach (var payment in result["payments"])
             {
-                int n = (int)payment[1], s = (int)payment[2];
-                double amount = (double)payment[3];
-                string kind = (string)payment[0];
+                int n = Scalar.Integer(payment[1]), s = Scalar.Integer(payment[2]);
+                double amount = Scalar.Real(payment[3]);
+                string kind = Scalar.Text(payment[0]);
                 if (kind == "seedRepay")
                 {
                     NativeMoney.HhPayOut(w, s, NativeMoney.Treasury, n, amount, new JObject { ["prof"] = "cottagers" });
@@ -73,14 +73,14 @@ namespace Ledger.Simulation
             }
             var queue = (JArray)p["queue"];
             for (int i = 0; i < queue.Count; i++) queue[i]["weeks"] = result["left"][i];
-            p["queue"] = new JArray(queue.Where(q => (int?)q["weeks"] > 0));
+            p["queue"] = new JArray(queue.Where(q => Scalar.OptionalInteger(q["weeks"]) > 0));
         }
 
         static JObject EventInputs(NativeWorld w, JObject pin, JToken bread, int stage)
         {
             var state = w.State;
             var p = state["politics"];
-            int count = (int)state["dims"]["nNations"];
+            int count = Scalar.Integer(state["dims"]["nNations"]);
             var packet = new JObject {
                 ["stage"] = stage, ["N"] = count, ["S"] = state["dims"]["nStates"],
                 ["NG"] = GroupKeys.Length, ["week"] = state["week"], ["cool"] = p["cool"]
@@ -92,13 +92,13 @@ namespace Ledger.Simulation
                 foreach (var column in columns)
                     if (column is JObject)
                         foreach (var value in w.Column(column)) writer.Write(Convert.ToDouble(value));
-                    else foreach (var value in column) writer.Write((double)value);
+                    else foreach (var value in column) writer.Write(Scalar.Real(value));
             }
             Pack(state["states"]["nation"], p["unrest"]);
             if (stage < 2)
             {
                 packet["strikes"] = new JArray(p["strikes"].Select(s => new JArray(s["state"], s["until"])));
-                packet["hold"] = new JArray(p["mods"].Where(m => (string)m["code"] == "L03").Select(m => m["nation"]));
+                packet["hold"] = new JArray(p["mods"].Where(m => Scalar.Text(m["code"]) == "L03").Select(m => m["nation"]));
             }
             var t = p["trig"];
             if (stage == 0)
@@ -112,12 +112,12 @@ namespace Ledger.Simulation
                 Pack(pin["heads"], pin["rw"]);
                 foreach (var b in state["buildings"])
                 {
-                    int cls = (int?)p["typeCls"][(string)b["type"]] ?? 3;
+                    int cls = Scalar.OptionalInteger(p["typeCls"][Scalar.Text(b["type"])]) ?? 3;
                     if (cls != 1 && cls != 2) continue;
-                    writer.Write((double)b["state"]);
+                    writer.Write(Scalar.Real(b["state"]));
                     writer.Write(cls == 2 ? 1d : 0d);
-                    writer.Write((bool?)b["closed"] == true ? 1d : 0d);
-                    writer.Write((double?)(b["acct"] as JObject)?["wages"] ?? 0);
+                    writer.Write(Scalar.OptionalFlag(b["closed"]) == true ? 1d : 0d);
+                    writer.Write(Scalar.OptionalReal((b["acct"] as JObject)?["wages"]) ?? 0);
                 }
             }
             else if (stage == 1)
@@ -137,8 +137,8 @@ namespace Ledger.Simulation
         static void FirePoliticalEvent(NativeWorld w, JArray reasons, JObject scratch, JToken action)
         {
             var p = w.State["politics"];
-            int n = (int)action["n"], s = (int)action["s"], unit = (int)action["unit"];
-            string code = (string)action["code"];
+            int n = Scalar.Integer(action["n"]), s = Scalar.Integer(action["s"]), unit = Scalar.Integer(action["unit"]);
+            string code = Scalar.Text(action["code"]);
             var nation = w.Data["nations"]["rows"][n]["id"];
             void Reason(string factor = null, JToken value = null) => reasons.Add(new JObject {
                 ["week"] = w.State["week"], ["kind"] = "event", ["actor"] = new JObject { ["type"] = "nation", ["id"] = nation },
@@ -151,13 +151,13 @@ namespace Ledger.Simulation
             {
                 NativeEvents.Alert(w, new JObject { ["kind"] = code == "L01" ? "strike" : "bread-riot",
                     ["nation"] = nation, ["state"] = w.Data["states"]["rows"][s]["id"] });
-                if ((int)action["law"] == 0)
+                if (Scalar.Integer(action["law"]) == 0)
                 {
                     NativeMovements.AddUnrest(w, s, 10);
                     Reason("riot", 10);
                     return;
                 }
-                if ((int)action["law"] == 2)
+                if (Scalar.Integer(action["law"]) == 2)
                 {
                     if (w.Random["politics"].Next() < .5)
                     {
@@ -173,7 +173,7 @@ namespace Ledger.Simulation
                 foreach (int lg in new[] { 5, 4 })
                 {
                     int i = n * LawKeys.Length + lg;
-                    windows[i] = Math.Max(windows[i], (int)w.State["week"] + 52);
+                    windows[i] = Math.Max(windows[i], Scalar.Integer(w.State["week"]) + 52);
                 }
                 NativeEvents.Alert(w, new JObject { ["kind"] = "general-strike", ["nation"] = nation });
                 spec["kind"] = "situation";
@@ -181,7 +181,7 @@ namespace Ledger.Simulation
             }
             if (code == "L07")
             {
-                Reason("group", GroupKeys[(int)action["group"]]);
+                Reason("group", GroupKeys[Scalar.Integer(action["group"])]);
                 spec["unit"] = new JObject { ["g"] = action["group"], ["row"] = unit };
             }
             else Reason();

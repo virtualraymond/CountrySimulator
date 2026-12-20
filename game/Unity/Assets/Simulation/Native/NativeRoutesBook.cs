@@ -64,48 +64,48 @@ namespace Ledger.Simulation
         internal static TradeRow Read(NativeWorld w, JObject r)
         {
             double[] Fills(JToken a) => a is JObject ? w.Column<double>(a) :
-                (a as JArray)?.Select(x => (double?)x ?? 0).ToArray();
+                (a as JArray)?.Select(x => Scalar.OptionalReal(x) ?? 0).ToArray();
             var row = new TradeRow {
-                Key=(string)r["key"], Blocked=(string)r["blocked"], Carry=r["carry"]?.DeepClone(),
+                Key=Scalar.Text(r["key"]), Blocked=Scalar.Text(r["blocked"]), Carry=r["carry"]?.DeepClone(),
                 Path=NativeRoutes.Path(w,r), Fill=Fills(r["fill"]), FillRoad=Fills(r["fillRoad"]), FillRail2=Fills(r["fillRail2"]),
-                Nation=(int?)r["nation"] ?? 0,
-                Good=(int?)r["good"] ?? 0,
-                Src=(int?)r["src"] ?? 0,
-                Dst=(int?)r["dst"] ?? 0,
-                Age=(int?)r["age"] ?? 0,
-                Guaranteed=(int?)r["guaranteed"] ?? -1,
-                Kept=(int?)r["kept"] ?? 0,
-                Landed=(double?)r["landed"] ?? 0,
-                Margin=(double?)r["margin"] ?? 0,
-                Flow=(double?)r["flow"] ?? 0,
-                Target=(double?)r["target"] ?? 0,
-                Order=(double?)r["order"] ?? 0,
-                Bought=(double?)r["bought"] ?? 0,
-                Waiting=(double?)r["waiting"] ?? 0,
-                Unpaid=(double?)r["unpaid"] ?? 0,
-                Arrived=(double?)r["arrived"] ?? 0,
-                FirstOrder=(double?)r["firstOrder"] ?? 0,
-                Anchor=(double?)r["anchor"] ?? 0,
-                Avg=(double?)r["avg"],
-                Avg52=(double?)r["avg52"],
-                Shipped=(double?)r["shipped"],
-                Seed=(double?)r["seed"],
-                storedSeedFlow=(double?)r["seedFlow"],
-                storedSeedAnchor=(double?)r["seedAnchor"],
-                storedCostUnit=(double?)r["costUnit"],
-                storedCostN=(double?)r["costN"],
-                storedBorder=(double?)r["border"],
-                storedSrcPrice=(double?)r["srcPrice"],
-                storedTariff=(double?)r["tariff"],
-                storedSubsidy=(double?)r["subsidy"],
-                storedExpTariff=(double?)r["expTariff"],
-                storedImpSub=(double?)r["impSub"],
-                storedSeaUnits=(double?)r["seaUnits"],
-                storedFreightUnit=(double?)r["freightUnit"],
-                storedConv=(double?)r["conv"],
-                storedFreightWait=(double?)r["freightWait"],
-                Noted=(double?)r["noted"],
-                storedSeedWeeks=(int?)r["seedWeeks"],
+                Nation=Scalar.OptionalInteger(r["nation"]) ?? 0,
+                Good=Scalar.OptionalInteger(r["good"]) ?? 0,
+                Src=Scalar.OptionalInteger(r["src"]) ?? 0,
+                Dst=Scalar.OptionalInteger(r["dst"]) ?? 0,
+                Age=Scalar.OptionalInteger(r["age"]) ?? 0,
+                Guaranteed=Scalar.OptionalInteger(r["guaranteed"]) ?? -1,
+                Kept=Scalar.OptionalInteger(r["kept"]) ?? 0,
+                Landed=Scalar.OptionalReal(r["landed"]) ?? 0,
+                Margin=Scalar.OptionalReal(r["margin"]) ?? 0,
+                Flow=Scalar.OptionalReal(r["flow"]) ?? 0,
+                Target=Scalar.OptionalReal(r["target"]) ?? 0,
+                Order=Scalar.OptionalReal(r["order"]) ?? 0,
+                Bought=Scalar.OptionalReal(r["bought"]) ?? 0,
+                Waiting=Scalar.OptionalReal(r["waiting"]) ?? 0,
+                Unpaid=Scalar.OptionalReal(r["unpaid"]) ?? 0,
+                Arrived=Scalar.OptionalReal(r["arrived"]) ?? 0,
+                FirstOrder=Scalar.OptionalReal(r["firstOrder"]) ?? 0,
+                Anchor=Scalar.OptionalReal(r["anchor"]) ?? 0,
+                Avg=Scalar.OptionalReal(r["avg"]),
+                Avg52=Scalar.OptionalReal(r["avg52"]),
+                Shipped=Scalar.OptionalReal(r["shipped"]),
+                Seed=Scalar.OptionalReal(r["seed"]),
+                storedSeedFlow=Scalar.OptionalReal(r["seedFlow"]),
+                storedSeedAnchor=Scalar.OptionalReal(r["seedAnchor"]),
+                storedCostUnit=Scalar.OptionalReal(r["costUnit"]),
+                storedCostN=Scalar.OptionalReal(r["costN"]),
+                storedBorder=Scalar.OptionalReal(r["border"]),
+                storedSrcPrice=Scalar.OptionalReal(r["srcPrice"]),
+                storedTariff=Scalar.OptionalReal(r["tariff"]),
+                storedSubsidy=Scalar.OptionalReal(r["subsidy"]),
+                storedExpTariff=Scalar.OptionalReal(r["expTariff"]),
+                storedImpSub=Scalar.OptionalReal(r["impSub"]),
+                storedSeaUnits=Scalar.OptionalReal(r["seaUnits"]),
+                storedFreightUnit=Scalar.OptionalReal(r["freightUnit"]),
+                storedConv=Scalar.OptionalReal(r["conv"]),
+                storedFreightWait=Scalar.OptionalReal(r["freightWait"]),
+                Noted=Scalar.OptionalReal(r["noted"]),
+                storedSeedWeeks=Scalar.OptionalInteger(r["seedWeeks"]),
             };
             foreach (var prop in r.Properties())
                 if (!Known.Contains(prop.Name)) (row.extensions ??= new JObject())[prop.Name]=prop.Value;
@@ -279,7 +279,7 @@ namespace Ledger.Simulation
                 if (field is JArray items)
                 {
                     var result = new int[items.Count];
-                    for (int i = 0; i < result.Length; i++) result[i] = (int)items[i];
+                    for (int i = 0; i < result.Length; i++) result[i] = Scalar.Integer(items[i]);
                     return result;
                 }
                 if (!(field is JObject column)) return null;
@@ -299,18 +299,18 @@ namespace Ledger.Simulation
             }
             var sea = route["sea"] as JObject;
             return new RouteUnits.Route {
-                Good = (int)route["good"], Legs = Ints("legs"), Dir = Ints("dir"), Modes = Ints("modes"),
+                Good = Scalar.Integer(route["good"]), Legs = Ints("legs"), Dir = Ints("dir"), Modes = Ints("modes"),
                 LegMode = Ints("legMode"), LegShare = Values<double>(w, route["legShare"]),
-                Sea = sea == null ? null : new RouteUnits.Voyage { Port = (int)sea["port"], Region = (int?)sea["region"],
-                    SailWeeks = (double)sea["sailWeeks"], Steam = (bool?)sea["steam"] == true }
+                Sea = sea == null ? null : new RouteUnits.Voyage { Port = Scalar.Integer(sea["port"]), Region = Scalar.OptionalInteger(sea["region"]),
+                    SailWeeks = Scalar.Real(sea["sailWeeks"]), Steam = Scalar.OptionalFlag(sea["steam"]) == true }
             };
         }
 
-        public static string End(GameTables t, int x) => x >= 0 ? (string)t["states"][x]["id"] :
-            t.Has("overseas_regions") && ~x < t["overseas_regions"].Count ? (string)t["overseas_regions"][~x]["id"] : "region" + ~x;
+        public static string End(GameTables t, int x) => x >= 0 ? Scalar.Text(t["states"][x]["id"]) :
+            t.Has("overseas_regions") && ~x < t["overseas_regions"].Count ? Scalar.Text(t["overseas_regions"][~x]["id"]) : "region" + ~x;
 
         public static string Key(GameTables t, int n, int src, int dst, int g) =>
-            (string)t["nations"][n]["id"] + ":" + End(t, src) + ">" + End(t, dst) + ":" + (string)t["goods"][g]["id"];
+            Scalar.Text(t["nations"][n]["id"]) + ":" + End(t, src) + ">" + End(t, dst) + ":" + Scalar.Text(t["goods"][g]["id"]);
 
         public static void StoreCosts(JObject r, RouteCosts.Breakdown c, double destinationPrice)
         {
@@ -327,10 +327,10 @@ namespace Ledger.Simulation
         static double RegionPrice(NativeWorld w, int region, int good, bool plan)
         {
             var o = (w.State["continent"] as JObject)?["overseas"] as JObject;
-            int i = region * (int)w.State["dims"]["nGoods"] + good;
+            int i = region * Scalar.Integer(w.State["dims"]["nGoods"]) + good;
             if (o == null || w.Column<sbyte>(o["side"])[i] != 1) return 0;
             var bullion = w.State["continent"]["bullion"] as JObject;
-            double start = (double?)bullion?["goldStock0"] ?? 0, gold = (double?)bullion?["goldStock"] ?? 0;
+            double start = Scalar.OptionalReal(bullion?["goldStock0"]) ?? 0, gold = Scalar.OptionalReal(bullion?["goldStock"]) ?? 0;
             double[] Field(string name) => w.Column<double>(o[name]);
             double yard = Field("normalPurse")[region] * (start > 0 && gold > 0 ? gold / start : 1);
             double factor = Overseas.PurseFactor(Field("purse")[region], yard);
@@ -342,13 +342,13 @@ namespace Ledger.Simulation
             return Field("ref")[i] * Field("cycle")[i] * Overseas.DepthFactor(sum + Math.Max(0, Field("inbound")[i]), Field("normal")[i]) * factor;
         }
 
-        static double Open(JToken b) => (bool?)b["closed"] == true || (bool?)b["mothballed"] == true ?
-            0 : Math.Max(0, (double)b["capacity"] - Math.Max(0, (double?)b["moth"] ?? 0));
+        static double Open(JToken b) => Scalar.OptionalFlag(b["closed"]) == true || Scalar.OptionalFlag(b["mothballed"]) == true ?
+            0 : Math.Max(0, Scalar.Real(b["capacity"]) - Math.Max(0, Scalar.OptionalReal(b["moth"]) ?? 0));
 
         public static double[] Ports(NativeWorld w)
         {
-            var levels = new double[(int)w.State["dims"]["nStates"]];
-            foreach (var b in w.State["buildings"]) if ((string)b["type"] == "port") levels[(int)b["state"]] += Open(b);
+            var levels = new double[Scalar.Integer(w.State["dims"]["nStates"])];
+            foreach (var b in w.State["buildings"]) if (Scalar.Text(b["type"]) == "port") levels[Scalar.Integer(b["state"])] += Open(b);
             return levels;
         }
 
@@ -362,7 +362,7 @@ namespace Ledger.Simulation
             var book = new RouteCosts.Book {
                 Nation = Values<int>(w, state["states"]["nation"]), Expected = Values<double>(w, state["markets"]["pe"]),
                 ServicePrice = Values<double>(w, state["services"]["price"]), Par = Values<double>(w, nations["par"]),
-                Steam = new byte[t["states"].Count], Free = (bool?)state["trade"]["freeFreight"] == true,
+                Steam = new byte[t["states"].Count], Free = Scalar.OptionalFlag(state["trade"]["freeFreight"]) == true,
                 OverseasSide = Values<sbyte>(w, ocean?["side"]), OverseasPrice = Values<double>(w, ocean?["price"]),
                 Law = Values<sbyte>(w, nations["tariffLevel"]), ImportLevel = Values<sbyte>(w, nations["tariffImp"]),
                 ExportLevel = Values<sbyte>(w, nations["tariffExp"]), Union = Values<sbyte>(w, diplo?["union"]),
@@ -370,30 +370,30 @@ namespace Ledger.Simulation
             };
             if (state["trade"]["exceptions"] is JArray exceptions)
                 foreach (var e in exceptions)
-                    if ((string)e["kind"] == "embargo")
-                        book.Embargoes.Add((t["nations"].IndexOf((string)e["nation"]), t["goods"].IndexOf((string)e["good"])));
+                    if (Scalar.Text(e["kind"]) == "embargo")
+                        book.Embargoes.Add((t["nations"].IndexOf(Scalar.Text(e["nation"])), t["goods"].IndexOf(Scalar.Text(e["good"]))));
             if (diplo?["warPts"] is JArray points)
-                foreach (var e in points) book.WarPoints.Add(((int)e["importer"], (int)e["exporter"], (int)e["good"]));
+                foreach (var e in points) book.WarPoints.Add((Scalar.Integer(e["importer"]), Scalar.Integer(e["exporter"]), Scalar.Integer(e["good"])));
 
             var infra = new double[book.TradeAdvantage.Length];
             if (diplo?["blocs"] is JArray blocs && book.Union != null)
                 for (int n = 0; n < infra.Length; n++)
                 {
                     if (book.Union[n] < 0) continue;
-                    var active = blocs.FirstOrDefault(b => (int)b["leader"] == book.Union[n]);
+                    var active = blocs.FirstOrDefault(b => Scalar.Integer(b["leader"]) == book.Union[n]);
                     if (!(active?["principles"] is JObject principles)) continue;
-                    if ((int?)principles["external_trade"] > 0) book.TradeAdvantage[n] = .25;
+                    if (Scalar.OptionalInteger(principles["external_trade"]) > 0) book.TradeAdvantage[n] = .25;
                     foreach (var group in new[] { "internal_trade", "market_unification", "transport" })
-                        if ((int?)principles[group] > 0) infra[n] += .1;
+                        if (Scalar.OptionalInteger(principles[group]) > 0) infra[n] += .1;
                 }
             var output = new double[book.Nation.Length];
             Recipes recipes = null;
             foreach (JObject b in state["buildings"])
             {
-                int s = (int)b["state"];
-                if ((string)b["type"] == "port" && Open(b) > 0 && b["method"]?.Type == JTokenType.String &&
-                    ((string)b["method"]).IndexOf("sail", StringComparison.OrdinalIgnoreCase) < 0) book.Steam[s] = 1;
-                if ((string)b["type"] != "railway" || Open(b) <= 0) continue;
+                int s = Scalar.Integer(b["state"]);
+                if (Scalar.Text(b["type"]) == "port" && Open(b) > 0 && b["method"]?.Type == JTokenType.String &&
+                    (Scalar.Text(b["method"])).IndexOf("sail", StringComparison.OrdinalIgnoreCase) < 0) book.Steam[s] = 1;
+                if (Scalar.Text(b["type"]) != "railway" || Open(b) <= 0) continue;
                 recipes ??= new Recipes(t);
                 var flow = recipes.ForBuilding(b).Outputs.FirstOrDefault(x => x.IsService && x.Index == recipes.ServiceIndex("railfreight"));
                 output[s] += Open(b) * (flow?.PerCapacity ?? 0) * (1 + infra[book.Nation[s]]);
@@ -409,7 +409,7 @@ namespace Ledger.Simulation
             for (int l = 0; l < count; l++)
             {
                 var edge = graph.GetLeg(l);
-                double terrain = pass?[l] > 0 && (bool?)t["legs"][l]["needsPass"] == true ? 3.5 : edge.Rail;
+                double terrain = pass?[l] > 0 && Scalar.OptionalFlag(t["legs"][l]["needsPass"]) == true ? 3.5 : edge.Rail;
                 double size = terrain > 0 ? edge.Length * terrain : 0;
                 total[edge.From] += own[2*l] * size; total[edge.To] += own[2*l+1] * size;
             }

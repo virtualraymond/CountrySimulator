@@ -31,18 +31,18 @@ namespace Ledger.Simulation
             foreach (JObject bd in world["buildings"])
             {
                 if (IsOn(bd["closed"]) || IsOn(bd["plot"]) || bd["emp"] is not JArray emp) continue;
-                var selected=methods.Parts((string)bd["method"]);
+                var selected=methods.Parts(Scalar.Text(bd["method"]));
                 if (selected==null) continue;
-                double extra=selected.Properties().Skip(2).Sum(field=>(double?)t.Find("methodsteps",(string)field.Value)?["mortality"]??0);
+                double extra=selected.Properties().Skip(2).Sum(field=>Scalar.OptionalReal(t.Find("methodsteps",Scalar.Text(field.Value))?["mortality"])??0);
                 var staff=recipes.ForBuilding(bd).Staff;
                 for (int i=0;i<staff.Length && i<emp.Count;i++)
                 {
                     int q=staff[i].Profession;
-                    if (q<0 || !((double?)emp[i]>0)) continue;
-                    double risk=Risk((string)bd["type"],ids[q]);
+                    if (q<0 || !(Scalar.OptionalReal(emp[i])>0)) continue;
+                    double risk=Risk(Scalar.Text(bd["type"]),ids[q]);
                     if (extra==0 && risk==0) continue;
-                    b.Write((int)bd["state"]*P+q);
-                    b.Write(extra); b.Write(risk); b.Write((double)emp[i]);
+                    b.Write(Scalar.Integer(bd["state"])*P+q);
+                    b.Write(extra); b.Write(risk); b.Write(Scalar.Real(emp[i]));
                 }
             }
         }
@@ -63,7 +63,7 @@ namespace Ledger.Simulation
             double At(JToken col,int index,double fallback=0)
             {
                 if (col==null || index<0) return fallback;
-                if (col is JArray list) return index<list.Count ? (double?)list[index]??fallback : fallback;
+                if (col is JArray list) return index<list.Count ? Scalar.OptionalReal(list[index])??fallback : fallback;
                 var a=w.Column(col);
                 return index<a.Length ? NativeWorld.NumberAt(a, index) : fallback;
             }
@@ -97,7 +97,7 @@ namespace Ledger.Simulation
             int hands=Array.IndexOf(ids,"hands");
             using var r=Read(Vital.Run(new JObject {
                 ["states"]=S,["pw"]=new JArray(pw),["city"]=new JArray(Enumerable.Range(0,P).Select(CityType)),
-                ["births"]=new JArray(w.Data["populationMeta"]["prof"].Select(row=>(double)row["births"])),["to"]=new JArray(w.Data["populationMeta"]["prof"].Select((row,j)=>(string)row["birthsTo"]=="hands" && hands>=0 ? hands : j)),
+                ["births"]=new JArray(w.Data["populationMeta"]["prof"].Select(row=>Scalar.Real(row["births"]))),["to"]=new JArray(w.Data["populationMeta"]["prof"].Select((row,j)=>Scalar.Text(row["birthsTo"])=="hands" && hands>=0 ? hands : j)),
                 ["data"]=stream.ToArray()
             }));
             var survivors=new double[P];

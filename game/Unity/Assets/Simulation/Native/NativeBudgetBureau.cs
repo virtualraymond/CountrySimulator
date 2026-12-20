@@ -16,7 +16,7 @@ namespace Ledger.Simulation
         JObject Bureau()
         {
             var state=w.State;
-            int states=(int)state["dims"]["nStates"];
+            int states=Scalar.Integer(state["dims"]["nStates"]);
             var heads=w.Column<double>(state["households"]["heads"]);
             int professions=heads.Length/states;
             var totals=new double[states];
@@ -28,7 +28,7 @@ namespace Ledger.Simulation
                 var scales=new JArray();
                 for(int s=0;s<states;s++)
                 {
-                    double pop=(double?)w.Data["states"]["rows"][s]["pop"]??0;
+                    double pop=Scalar.OptionalReal(w.Data["states"]["rows"][s]["pop"])??0;
                     scales.Add(pop>0 && totals[s]>0 ? pop/totals[s] : 1);
                 }
                 state["bureau"]=bureau=new JObject { ["k"]=scales, ["produced"]=new JArray(Enumerable.Repeat(100,count)),
@@ -38,7 +38,7 @@ namespace Ledger.Simulation
             for(int s=0;s<states;s++)
             {
                 if(Get(state["states"],"nation",s)!=n) continue;
-                double population=totals[s]*1000*(double)bureau["k"][s];
+                double population=totals[s]*1000*Scalar.Real(bureau["k"][s]);
                 people+=population;
                 used+=10+population*(1.0/25000);
             }
@@ -69,7 +69,7 @@ namespace Ledger.Simulation
             Add("home_affairs",security?["home_affairs"],Limit("internalSecurity",0,"S-AD7","S-AD8","S-SEC3","S-ST6","S-SEC4"));
             double held=0;
             foreach(var b in state["buildings"])
-                if(Get(state["states"],"nation",(int)b["state"])==n) held+=NativePublicServices.GovernmentLevels(b);
+                if(Get(state["states"],"nation",Scalar.Integer(b["state"]))==n) held+=NativePublicServices.GovernmentLevels(b);
             double offices=Get((state["progress"] as JObject)?["svc"],"adminCap");
             return new JObject { ["used"]=used+held, ["produced"]=100+offices, ["rows"]=rows };
         }

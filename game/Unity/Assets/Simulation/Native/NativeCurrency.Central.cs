@@ -11,11 +11,11 @@ namespace Ledger.Simulation
             var s=w.State; var c=s["central"] as JObject;
             if(c==null) return;
             var b=s["banks"] as JObject; var nat=s["nations"];
-            int head=(int)c["ringHead"], count=Count(w);
+            int head=Scalar.Integer(c["ringHead"]), count=Count(w);
             bool labour=s["labour"] is JObject;
             using var stream=new MemoryStream();
             using var writer=new BinaryWriter(stream);
-            writer.Write((double?)s["continent"]["bullion"]?["silverPrice"]??1/15.5);
+            writer.Write(Scalar.OptionalReal(s["continent"]["bullion"]?["silverPrice"])??1/15.5);
             for(int i=0;i<count;i++)
             {
                 writer.Write(Get(w,nat["banking"],i));
@@ -27,7 +27,7 @@ namespace Ledger.Simulation
                 writer.Write(Get(w,b?["conf"],i,60));
                 foreach(string k in new[]{"panic","gold","silver","cbDebt","deposits","capital","loans"}) writer.Write(Get(w,b?[k],i));
             }
-            if(labour) for(int i=0;i<(int)s["dims"]["nStates"];i++)
+            if(labour) for(int i=0;i<Scalar.Integer(s["dims"]["nStates"]);i++)
             {
                 writer.Write(Get(w,s["states"]["nation"],i));
                 writer.Write(Get(w,s["households"]["jobless"],i)); writer.Write(Get(w,s["households"]["labour"],i));
@@ -38,7 +38,7 @@ namespace Ledger.Simulation
                 ["week"]=s["week"],["monthEnd"]=Date(w).MonthEnd,["banks"]=b!=null,["labour"]=labour,["ringHead"]=head
             },Tables(w));
             using var input=new BinaryReader(new MemoryStream((byte[])result["data"]));
-            int? next=(int?)result["ringHead"];
+            int? next=Scalar.OptionalInteger(result["ringHead"]);
             for(int i=0;i<count;i++)
             {
                 foreach(string k in new[]{"on","rate","rateTarget","rateMovedWeek","limitFactor","gold","silver","lent","card"})

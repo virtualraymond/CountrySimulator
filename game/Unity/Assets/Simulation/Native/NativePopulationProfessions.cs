@@ -23,18 +23,18 @@ namespace Ledger.Simulation
             var econ=Values(w,w.State["nations"]["econ"]);
             foreach (var bd in w.State["buildings"])
             {
-                if ((bool?)bd["plot"]==true || (bool?)bd["closed"]==true || (bool?)bd["bankHeld"]==true ||
-                    !((double?)bd["levels"]>0) || bd["shares"] is not JArray shares) continue;
-                int state=(int)bd["state"], home=(int)nation[state];
-                bool Owner(JToken h) => (int)h["type"]==3 && (h["heldBy"]==null || h["heldBy"].Type==JTokenType.Null);
+                if (Scalar.OptionalFlag(bd["plot"])==true || Scalar.OptionalFlag(bd["closed"])==true || Scalar.OptionalFlag(bd["bankHeld"])==true ||
+                    !(Scalar.OptionalReal(bd["levels"])>0) || bd["shares"] is not JArray shares) continue;
+                int state=Scalar.Integer(bd["state"]), home=(int)nation[state];
+                bool Owner(JToken h) => Scalar.Integer(h["type"])==3 && (h["heldBy"]==null || h["heldBy"].Type==JTokenType.Null);
                 foreach (var share in shares.Where(Owner))
                 {
-                    int n=(int)share["id"];
-                    int s=home==n ? state : t["states"].IndexOf((string)t["nations"][n]["capital"]);
+                    int n=Scalar.Integer(share["id"]);
+                    int s=home==n ? state : t["states"].IndexOf(Scalar.Text(t["nations"][n]["capital"]));
                     if (s<0) continue;
-                    double levels=shares.Count>1 ? shares.Where(x=>Owner(x) && (int)x["id"]==n).Sum(x=>(double)x["lv"]) : (double)bd["levels"];
-                    double old=n==home && levels>0 ? Math.Min(1,((double?)bd["foundingLevels"]??0)/levels) : 0;
-                    owners.Add(new JArray(s,share["lv"],old,Gentry((string)bd["type"],econ[n]==0)));
+                    double levels=shares.Count>1 ? shares.Where(x=>Owner(x) && Scalar.Integer(x["id"])==n).Sum(x=>Scalar.Real(x["lv"])) : Scalar.Real(bd["levels"]);
+                    double old=n==home && levels>0 ? Math.Min(1,(Scalar.OptionalReal(bd["foundingLevels"])??0)/levels) : 0;
+                    owners.Add(new JArray(s,share["lv"],old,Gentry(Scalar.Text(bd["type"]),econ[n]==0)));
                 }
             }
         }
@@ -56,7 +56,7 @@ namespace Ledger.Simulation
             packet["land"]=Encode(w.Column(p["freeLand"]));
             packet["prior"]=Encode(w.Column(p["profNoted"]));
             foreach (var key in new[]{"wage","wfh","plotIncome","spendWeek","u","openings","level"}) packet[key]=Encode(w.Column(inputs[key]));
-            if ((int)meta["pr"]>=0 || (int)meta["ge"]>=0) Owners(w,t,(JArray)packet["owners"]);
+            if (Scalar.Integer(meta["pr"])>=0 || Scalar.Integer(meta["ge"])>=0) Owners(w,t,(JArray)packet["owners"]);
             var output=Professions.Run(packet,t);
             void Copy(string key,Array a)
             {
@@ -73,8 +73,8 @@ namespace Ledger.Simulation
             {
                 int k=r.ReadInt32(), s=k/64, flags=r.ReadByte();
                 var slot=slots[k%64];
-                int from=(int)slot["from"], to=(int)slot["to"];
-                if ((flags&1)!=0) NativeMigration.MoveGroup(w,s*P+from,s*P+to,new[]{r.ReadDouble(),r.ReadDouble(),r.ReadDouble()},(bool?)slot["litOne"]==true);
+                int from=Scalar.Integer(slot["from"]), to=Scalar.Integer(slot["to"]);
+                if ((flags&1)!=0) NativeMigration.MoveGroup(w,s*P+from,s*P+to,new[]{r.ReadDouble(),r.ReadDouble(),r.ReadDouble()},Scalar.OptionalFlag(slot["litOne"])==true);
                 if ((flags&2)==0) continue;
                 double amount=r.ReadDouble(),gap=r.ReadDouble(),open=r.ReadDouble();
                 w.Column<double>(p["profNoted"])[k]=amount>0?amount:0;
@@ -86,8 +86,8 @@ namespace Ledger.Simulation
             }
             foreach (var job in scratch["lowerJobs"] as JArray ?? new JArray())
             {
-                int s=(int)job["s"], q=(int)job["p"], g=s*P+q;
-                NativeMigration.MoveGroup(w,g,s*P+(int)job["q"],NativeMigration.FamilyTake(w,g,(double)job["workers"]/pw[q]));
+                int s=Scalar.Integer(job["s"]), q=Scalar.Integer(job["p"]), g=s*P+q;
+                NativeMigration.MoveGroup(w,g,s*P+Scalar.Integer(job["q"]),NativeMigration.FamilyTake(w,g,Scalar.Real(job["workers"])/pw[q]));
             }
         }
     }

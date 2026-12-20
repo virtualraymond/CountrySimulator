@@ -35,7 +35,7 @@ namespace Ledger.Simulation
             double Heads(JObject pin,int s)
             {
                 double total=0;
-                for(int j=0;j<P;j++)total+=(double)pin["heads"][s*P+j];
+                for(int j=0;j<P;j++)total+=Scalar.Real(pin["heads"][s*P+j]);
                 return total;
             }
             double Jobless(JObject pin,int n)
@@ -43,7 +43,7 @@ namespace Ledger.Simulation
                 double jobs=0,heads=0;
                 for(int s=0;s<S;s++)if(Country(s)==n)
                 {
-                    double h=Heads(pin,s);jobs+=h*(double)pin["jobless"][s];heads+=h;
+                    double h=Heads(pin,s);jobs+=h*Scalar.Real(pin["jobless"][s]);heads+=h;
                 }
                 return heads>0?jobs/heads:0;
             }
@@ -67,31 +67,31 @@ namespace Ledger.Simulation
                 for(int g=0;g<K;g++)imports+=Total(g,false);
                 for(int s=0;s<S;s++)if(Country(s)==n)
                 {
-                    double h=Heads(pin,s);heads+=h;deaths+=h*(double)pin["deathRate"][s];
-                    arable|=(int)pin["arable"][s]!=0;
+                    double h=Heads(pin,s);heads+=h;deaths+=h*Scalar.Real(pin["deathRate"][s]);
+                    arable|=Scalar.Integer(pin["arable"][s])!=0;
                     double a=0,b=0;
                     for(int j=0;j<60;j++)
                     {
-                        double x=Get("grainRing",s*60+((int)p["grainPos"]+599-j)%60);
+                        double x=Get("grainRing",s*60+(Scalar.Integer(p["grainPos"])+599-j)%60);
                         if(j<12)a+=x;b+=x;
                     }
                     if(h==0)h=1;shortRing+=h*a/12;longRing+=h*b/60;
                 }
                 foreach(var b in state["credit"]?["bonds"] as JArray??new JArray())
                 {
-                    double face=(double)b["face"];bool issued=(int)b["issuer"]==n;
-                    if(issued)service+=face*((double?)b["rate"]??0);
-                    if((string)b["holderType"]!="bank")continue;
-                    if(issued && (int)b["holder"]!=n)owe+=face;
-                    if(!issued && (int)b["holder"]==n)own+=face;
+                    double face=Scalar.Real(b["face"]);bool issued=Scalar.Integer(b["issuer"])==n;
+                    if(issued)service+=face*(Scalar.OptionalReal(b["rate"])??0);
+                    if(Scalar.Text(b["holderType"])!="bank")continue;
+                    if(issued && Scalar.Integer(b["holder"])!=n)owe+=face;
+                    if(!issued && Scalar.Integer(b["holder"])==n)own+=face;
                 }
                 int tech=0,size=data["techs"]?["rows"].Count()??0;
                 for(int i=0;i<size;i++)tech+=(int)At(state["nations"]["tech"],n*size+i);
-                int grain=(int?)data["goods"]["index"]["grain"]??-1;
+                int grain=Scalar.OptionalInteger(data["goods"]["index"]["grain"])??-1;
                 row["tech"]=tech;row["imports"]=imports;row["worksIn"]=incoming;row["worksOut"]=outgoing;
                 row["arable"]=arable;row["owe"]=owe;row["own"]=own;row["service"]=service;
                 row["clout"]=Get("clout",n*8+3);
-                row["open"]=(double)row["clout"]>=.4&&LawOpen(world,n,Law("ECONOMIC_SYSTEM"),3);
+                row["open"]=Scalar.Real(row["clout"])>=.4&&LawOpen(world,n,Law("ECONOMIC_SYSTEM"),3);
                 row["grainIn"]=Total(grain,false);row["grainOut"]=Total(grain,true);row["jobless"]=Jobless(pin,n);
                 row["mortality"]=heads>0?deaths/heads:0;row["revenue"]=At(state["nations"]["revenueYear"],n);
                 row["land"]=LawAt(n,"LAND_REFORM");row["press"]=LawAt(n,"PRESS");row["combination"]=LawAt(n,"COMBINATION");
@@ -102,8 +102,8 @@ namespace Ledger.Simulation
             {
                 var rng=world.Random["politics"];
                 var works=first?Array.Empty<int>():data["buildings"]["rows"]
-                    .Where(b=>(int?)data["classMap"][(string)b["id"]]==2 && b["output"]!=null)
-                    .Select(b=>(int?)data["goods"]["index"][(string)b["output"]]??-1).Where(i=>i>=0).Distinct().ToArray();
+                    .Where(b=>Scalar.OptionalInteger(data["classMap"][Scalar.Text(b["id"])])==2 && b["output"]!=null)
+                    .Select(b=>Scalar.OptionalInteger(data["goods"]["index"][Scalar.Text(b["output"])])??-1).Where(i=>i>=0).Distinct().ToArray();
                 JObject Single()
                 {
                     var row=LeaderInputs(pin,only,first,works);
@@ -112,7 +112,7 @@ namespace Ledger.Simulation
                         foreach(int step in new[]{0,2})
                         {
                             int law=Row(Law("TARIFF"),step);
-                            double value=Get("calc",only*8*(int)info["nL"]+law);
+                            double value=Get("calc",only*8*Scalar.Integer(info["nL"])+law);
                             if(value!=127)row[step==0?"low":"high"]=value;
                         }
                         row["worksOut"]=0;
@@ -128,23 +128,23 @@ namespace Ledger.Simulation
                 for(int n=0;n<N;n++)
                 {
                     if(only>=0 && only!=n)continue;
-                    while(only<0 && ri<rules.Count && (int)rules[ri][0]==n)
+                    while(only<0 && ri<rules.Count && Scalar.Integer(rules[ri][0])==n)
                     {
-                        var r=rules[ri++];int g=(int)r[1],lg=(int)r[2];bool changed=false;
-                        for(int j=0;j<(int)info["nSteps"][lg];j++)
+                        var r=rules[ri++];int g=Scalar.Integer(r[1]),lg=Scalar.Integer(r[2]);bool changed=false;
+                        for(int j=0;j<Scalar.Integer(info["nSteps"][lg]);j++)
                         {
-                            int i=(n*8+g)*(int)info["nL"]+Row(lg,j);double v=At(r[4],j,127);
+                            int i=(n*8+g)*Scalar.Integer(info["nL"])+Row(lg,j);double v=At(r[4],j,127);
                             if(Get("calc",i)!=v){Put("calc",i,v);changed=true;}
                         }
                         if(changed)reasons.Add(new JObject{["week"]=week,["kind"]="politics",["actor"]=Actor(n,g),["act"]="want",
-                            ["target"]=new JObject{["type"]="lawGroup",["id"]=c["LG_IDS"][lg]},["amount"]=(bool)r[3]?1:0,
+                            ["target"]=new JObject{["type"]="lawGroup",["id"]=c["LG_IDS"][lg]},["amount"]=Scalar.Flag(r[3])?1:0,
                             ["because"]=new JArray(new JObject{["factor"]="test",["value"]=r[3]})});
                     }
-                    while(si<seats.Count && (only>=0||(int)seats[si][0]==n))
+                    while(si<seats.Count && (only>=0||Scalar.Integer(seats[si][0])==n))
                     {
-                        var seat=seats[si++];int g=(int)seat[1],next=(int)seat[2],i=n*8+g;
+                        var seat=seats[si++];int g=Scalar.Integer(seat[1]),next=Scalar.Integer(seat[2]),i=n*8+g;
                         // One fit draw and one retirement draw per occupied seat.
-                        rng.NextU32();rng.NextU32();Put("retire",i,(int)seat[3]);
+                        rng.NextU32();rng.NextU32();Put("retire",i,Scalar.Integer(seat[3]));
                         var name=c["LEADER_NAMES"][g][next];
                         if(!first && Get("governance",n)==1 && Get("headGroup",n)==g && Exists(p["rulers"]))
                         {

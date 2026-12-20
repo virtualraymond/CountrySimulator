@@ -8,13 +8,13 @@ namespace Ledger.Simulation
 {
     public static partial class NativePublicFinance
     {
-        static bool Direct(JToken x)=>(int?)x["type"]==4 && x["heldBy"]?.Type is null or JTokenType.Null;
+        static bool Direct(JToken x)=>Scalar.OptionalInteger(x["type"])==4 && x["heldBy"]?.Type is null or JTokenType.Null;
         public static int LineOf(NativeWorld w,JObject b)
         {
             bool owned=b["shares"] is JArray shares && shares.Count>1?
-                shares.Any(x=>Direct(x) && (double)x["lv"]>0):(int?)b["ownerType"]==4;
+                shares.Any(x=>Direct(x) && Scalar.Real(x["lv"])>0):Scalar.OptionalInteger(b["ownerType"])==4;
             if(!owned) return -1;
-            var type=(string)b["type"];
+            var type=Scalar.Text(b["type"]);
             var rows=w.Data["buildings"];
             var row=rows?["index"]?[type] is JValue idx?rows["rows"][(int)idx]:null;
             return type switch {
@@ -22,7 +22,7 @@ namespace Ledger.Simulation
                 "school" or "trade_school" or "university"=>1,
                 "hospital" or "sanitation_works"=>2,
                 "telegraph_office" or "cable_station" or "telephone_exchange" or "tramway"=>5,
-                _ when (bool?)row?["public"]==true=>(string)row["line"] switch {
+                _ when Scalar.OptionalFlag(row?["public"])==true=>Scalar.Text(row["line"]) switch {
                     "education"=>1,"health"=>2,"infra" or "infrastructure"=>5,_=>0},
                 "railway" or "port" or "wagons" or "wagonyard"=>5,_=>6
             };
@@ -37,7 +37,7 @@ namespace Ledger.Simulation
         }
         static void EnsureMonth(NativeWorld w)
         {
-            int size=(int)w.State["dims"]["nNations"];
+            int size=Scalar.Integer(w.State["dims"]["nNations"]);
             Ensure(w,w.State["fiscal"],"lineMonth",size);
             Ensure(w,w.State["fiscal"],"siteMonth",size);
         }
@@ -63,7 +63,7 @@ namespace Ledger.Simulation
         {
             if(!(amount>0)) return;
             BookPaid(w,n,line,amount);
-            if(s>=0) Ensure(w,w.State["flows"],"spendState",(int)w.State["dims"]["nStates"])[s]+=amount;
+            if(s>=0) Ensure(w,w.State["flows"],"spendState",Scalar.Integer(w.State["dims"]["nStates"]))[s]+=amount;
             BookUnpaid(w,n,line,amount);
         }
 
@@ -76,23 +76,23 @@ namespace Ledger.Simulation
             public void ProfitTax(int i)
             {
                 var b=buildings[i];
-                double profit=(double?)b["profitMonth"]??0;
+                double profit=Scalar.OptionalReal(b["profitMonth"])??0;
                 b["profitMonth"]=0;
-                double fraction=(int?)b["ownerType"]==4?0:1;
+                double fraction=Scalar.OptionalInteger(b["ownerType"])==4?0:1;
                 if(b["shares"] is JArray shares && shares.Count>1)
                 {
                     double total=0,gov=0;
-                    foreach(var x in shares) { total+=(double)x["lv"]; if(Direct(x)) gov+=(double)x["lv"]; }
+                    foreach(var x in shares) { total+=Scalar.Real(x["lv"]); if(Direct(x)) gov+=Scalar.Real(x["lv"]); }
                     fraction=total>0?1-gov/total:1;
                 }
-                int s=(int)b["state"],n=Nation(s),idx=n*5+3;
+                int s=Scalar.Integer(b["state"]),n=Nation(s),idx=n*5+3;
                 if(fraction<=0 || V(f,"on",idx)==0) return;
                 double due=V(f,"rate",idx)*Math.Max(0,profit)*fraction;
                 if(!(due>0)) return;
                 double start=V(f,"onWeek",idx);
                 double ramp=start<0?1:Math.Min(1,.6+(1-.6)*(week-start)/52);
                 double asked=Math.Min(V(f,"collect",s)*V(pol,"stateTaxMult",s,1),ramp)*(1-V(state["bureau"],"d",n))*due;
-                double paid=Math.Min(asked,Math.Max(0,(double)b["cash"]));
+                double paid=Math.Min(asked,Math.Max(0,Scalar.Real(b["cash"])));
                 if(paid>0) NativeMoney.Pay(w,1,i,4,n,paid);
                 Book(n,3,due,Math.Max(0,paid));
                 D(fl,"taxState",ns)[s]+=Math.Max(0,paid);
@@ -131,30 +131,30 @@ namespace Ledger.Simulation
                     }
                 }
                 var bonds=state["credit"]?["bonds"] as JArray??new JArray();
-                foreach(var b in bonds) { Short((int)b["issuer"]); Num((double)b["rate"]); Num((double)b["face"]); }
+                foreach(var b in bonds) { Short(Scalar.Integer(b["issuer"])); Num(Scalar.Real(b["rate"])); Num(Scalar.Real(b["face"])); }
                 int projects=0;
                 foreach(var site in state["sites"] as JArray??new JArray())
                 {
-                    if(On(site["done"])||On(site["abandoned"])||On(site["retool"])||(int?)site["ownerType"]!=4) continue;
-                    Short((int)site["owner"]); writer.Write((string)site["purpose"]=="state");
-                    Num((double?)site["cost"]??0); Num((double?)site["weeks"]??double.NaN); projects++;
+                    if(On(site["done"])||On(site["abandoned"])||On(site["retool"])||Scalar.OptionalInteger(site["ownerType"])!=4) continue;
+                    Short(Scalar.Integer(site["owner"])); writer.Write(Scalar.Text(site["purpose"])=="state");
+                    Num(Scalar.OptionalReal(site["cost"])??0); Num(Scalar.OptionalReal(site["weeks"])??double.NaN); projects++;
                 }
                 for(int i=0;i<buildings.Count;i++)
                 {
                     var b=(JObject)buildings[i];
-                    int s=(int)b["state"];
+                    int s=Scalar.Integer(b["state"]);
                     var shares=b["shares"] as JArray;
-                    bool mixed=shares?.Count>1,missing=b["ownerType"]==null,gov=(int?)b["ownerType"]==4;
+                    bool mixed=shares?.Count>1,missing=b["ownerType"]==null,gov=Scalar.OptionalInteger(b["ownerType"])==4;
                     bool owner=missing||gov||mixed;
                     var staff=new List<(int p,double ladder,double count)>();
                     if(V(nat,"poorRelief",Nation(s))>0 && !On(b["plot"]) && !On(b["closed"]) && !On(b["mothballed"]) &&
-                        (double)b["capacity"]>0 && b["emp"] is JArray employees)
+                        Scalar.Real(b["capacity"])>0 && b["emp"] is JArray employees)
                     {
                         var lines=NativeLabour.Staff(w,b);
                         for(int j=0;j<Math.Min(lines.Length,employees.Count);j++)
                         {
                             int p=lines[j].Profession;
-                            if((double)employees[j]>0 && Eligible(p)) staff.Add((p,lines[j].Ladder,(double)employees[j]));
+                            if(Scalar.Real(employees[j])>0 && Eligible(p)) staff.Add((p,lines[j].Ladder,Scalar.Real(employees[j])));
                         }
                     }
                     if(!owner && staff.Count==0) continue;
@@ -162,18 +162,18 @@ namespace Ledger.Simulation
                     writer.Write((byte)((owner?1:0)|(missing?2:0)|(gov?4:0)|(mixed?8:0)));
                     if(owner)
                     {
-                        string type=(string)b["type"];
+                        string type=Scalar.Text(b["type"]);
                         if(!types.Contains(type)) types.Add(type);
-                        Short(types.IndexOf(type)); Short((int?)b["ownerNation"]??Nation(s)); Num((double?)b["run"]??double.NaN);
-                        foreach(string key in new[]{"wages","inputs","revenue"}) Num((double?)b["acct"]?[key]??double.NaN);
+                        Short(types.IndexOf(type)); Short(Scalar.OptionalInteger(b["ownerNation"])??Nation(s)); Num(Scalar.OptionalReal(b["run"])??double.NaN);
+                        foreach(string key in new[]{"wages","inputs","revenue"}) Num(Scalar.OptionalReal(b["acct"]?[key])??double.NaN);
                         if(mixed)
                         {
                             Short(shares.Count);
-                            foreach(var share in shares) { writer.Write(Direct(share)); Num((double)share["lv"]); }
+                            foreach(var share in shares) { writer.Write(Direct(share)); Num(Scalar.Real(share["lv"])); }
                         }
                     }
                     Short(staff.Count);
-                    if(staff.Count>0) Num((double?)b["wage"]??0);
+                    if(staff.Count>0) Num(Scalar.OptionalReal(b["wage"])??0);
                     foreach(var job in staff) { Short(job.p); Num(job.ladder); Num(job.count); }
                 }
                 return new JObject { ["nations"]=nn,["states"]=ns,["professions"]=np,["records"]=valid,["bonds"]=bonds.Count,
@@ -206,7 +206,7 @@ namespace Ledger.Simulation
                 }
                 for(int i=Int();i>=0;i=Int())
                 {
-                    int line=input.ReadByte(),s=(int)buildings[i]["state"],n=(int?)buildings[i]["ownerNation"]??Nation(s);
+                    int line=input.ReadByte(),s=Scalar.Integer(buildings[i]["state"]),n=Scalar.OptionalInteger(buildings[i]["ownerNation"])??Nation(s);
                     double paid=NativeMoney.HhPayIn(w,4,n,s,Num(),"wages");
                     BookSpend(w,n,line,paid,s);
                     if(paid>0) D(fl,"wageBase")[s]+=paid;

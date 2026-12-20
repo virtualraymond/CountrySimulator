@@ -8,7 +8,7 @@ namespace Ledger.Simulation
     {
         static void ApplyLawEffects(NativeWorld w)
         {
-            var state=w.State;var p=state["politics"];int count=(int)state["dims"]["nNations"];
+            var state=w.State;var p=state["politics"];int count=Scalar.Integer(state["dims"]["nNations"]);
             if(!(state["lawFx"] is JObject))state["lawFx"]=new JObject();
             var fx=state["lawFx"];var laws=w.Column<byte>(p["law"]);
             void Apply(string key,int lg,params double[] factors)
@@ -25,19 +25,19 @@ namespace Ledger.Simulation
             Apply("loanRate",0,1,.75,1,1);
             Apply("emigMult",-1);
             foreach(var m in p["mods"])
-                if((string)m["field"]=="emigMult"&&(int)m["until"]>(int)state["week"])
-                    w.Column<double>(fx["emigMult"])[(int)m["nation"]]*=(double)m["mult"];
+                if(Scalar.Text(m["field"])=="emigMult"&&Scalar.Integer(m["until"])>Scalar.Integer(state["week"]))
+                    w.Column<double>(fx["emigMult"])[Scalar.Integer(m["nation"])]*=Scalar.Real(m["mult"]);
         }
 
         public static void Run(NativeWorld w,JArray reasons,JObject scratch)
         {
             if(!(w.State["politics"] is JObject p))return;
-            int week=(int)w.State["week"],count=(int)w.State["dims"]["nNations"];
+            int week=Scalar.Integer(w.State["week"]),count=Scalar.Integer(w.State["dims"]["nNations"]);
             int month=new GameDate(week).Month,weeks=month%3==2?5:4;
             var pin=Gather(w);
             scratch["politicsPin"]=pin;
             var output=w.Column<double>(p["weekOutput"]);
-            for(int n=0;n<count;n++)output[n]=(double)pin["weekOutput"][n];
+            for(int n=0;n<count;n++)output[n]=Scalar.Real(pin["weekOutput"][n]);
             NativeDiplomacy.Run(w,reasons,scratch,weeks);
             NativeDiplomacy.BlocMonth(w,reasons,scratch,weeks);
             NativeDiplomacy.UpdateRanks(w);
@@ -55,7 +55,7 @@ namespace Ledger.Simulation
             }
             p["syncWeek"]=week;
             Clout(w,reasons,scratch);
-            if(((int?)p["lawPM"]??0)==0)
+            if((Scalar.OptionalInteger(p["lawPM"])??0)==0)
             {
                 ApplyMethods(w,reasons,scratch,0,count);
                 p["lawPM"]=1;
@@ -75,12 +75,12 @@ namespace Ledger.Simulation
             ApplyLawEffects(w);
             NativeMovements.Unrest(w,reasons,scratch);
             Events(w,reasons,scratch);
-            if(((int?)p["eventsOff"]??1)!=1)NativeMovements.Revolutions(w,reasons,scratch);
+            if((Scalar.OptionalInteger(p["eventsOff"])??1)!=1)NativeMovements.Revolutions(w,reasons,scratch);
             Campaigns(w,reasons,scratch);
             ApplyLawEffects(w);
             NativeMovements.ComposeOut(w);
             foreach(string key in new[]{"memory","stanceMods","orgMods","orgMult","mods","unrestAdds","priceCap","cool","strikes"})
-                p[key]=new JArray((p[key] as JArray??new JArray()).Where(x=>(int?)x["until"]>week));
+                p[key]=new JArray((p[key] as JArray??new JArray()).Where(x=>Scalar.OptionalInteger(x["until"])>week));
             History(w,reasons,scratch);
         }
     }

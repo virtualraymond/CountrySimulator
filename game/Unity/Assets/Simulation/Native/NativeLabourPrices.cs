@@ -9,15 +9,15 @@ namespace Ledger.Simulation
     {
         static double Scale(NativeWorld w,JObject b)
         {
-            double levels=(double?)b["levels"]??0;
-            string type=(string)b["type"];
+            double levels=Scalar.OptionalReal(b["levels"])??0;
+            string type=Scalar.Text(b["type"]);
             if(levels<=1 || type=="construction" || Flag(b["plot"])) return 1;
             var t=NativeData.Tables(w.Data);
-            string group=(string)t.Find("buildings",type)?["group"]??"";
+            string group=Scalar.Text(t.Find("buildings",type)?["group"])??"";
             if(type!="tenements" && type!="university" && type!="government_offices" &&
                 !group.StartsWith("Mines",StringComparison.Ordinal) && !group.StartsWith("Land",StringComparison.Ordinal) &&
                 !group.StartsWith("Works",StringComparison.Ordinal)) return 1;
-            int n=Nation(w,(int)b["state"]),cap=20;
+            int n=Nation(w,Scalar.Integer(b["state"])),cap=20;
             if(n>=0)
             {
                 bool Has(string tech)
@@ -31,8 +31,8 @@ namespace Ledger.Simulation
                 int leader=(int)At(w,diplo?["union"],n,-1);
                 if(leader>=0)
                 {
-                    var bloc=diplo["blocs"].FirstOrDefault(x=>(int)x["leader"]==leader);
-                    if((int?)(bloc?["principles"] as JObject)?["transport"]>=3) cap+=10;
+                    var bloc=diplo["blocs"].FirstOrDefault(x=>Scalar.Integer(x["leader"])==leader);
+                    if(Scalar.OptionalInteger((bloc?["principles"] as JObject)?["transport"])>=3) cap+=10;
                 }
             }
             return 1+.01*(Math.Min(levels,cap)-1);
@@ -40,13 +40,13 @@ namespace Ledger.Simulation
 
         public static double SalesShare(NativeWorld w,JObject bd)
         {
-            Price(w,bd,Staff(w,bd),(double?)bd["wage"]??0,false,true,out double sold);
+            Price(w,bd,Staff(w,bd),Scalar.OptionalReal(bd["wage"])??0,false,true,out double sold);
             return sold;
         }
 
         public static JObject ExpectedWeek(NativeWorld w,JObject bd,double? wage=null)
         {
-            var x=Price(w,bd,Staff(w,bd),wage??(double)bd["wage"],false,false,out _);
+            var x=Price(w,bd,Staff(w,bd),wage??Scalar.Real(bd["wage"]),false,false,out _);
 
             return new JObject { ["rev"]=x.Revenue, ["cost"]=x.Cost };
         }
@@ -59,9 +59,9 @@ namespace Ledger.Simulation
             internal WagePrices(NativeWorld w)
             {
                 var state=w.State;
-                NG=(int)state["dims"]["nGoods"];
+                NG=Scalar.Integer(state["dims"]["nGoods"]);
                 var services=state["services"] as JObject;
-                NK=services?["pe"] is JObject pe ? w.Column(pe).Length/(int)state["dims"]["nStates"] : 0;
+                NK=services?["pe"] is JObject pe ? w.Column(pe).Length/Scalar.Integer(state["dims"]["nStates"]) : 0;
                 Goods=new NativeWorld.NumericColumn(w,state["markets"]?["pe"]);
                 Services=new NativeWorld.NumericColumn(w,services?["pe"]);
                 Output=new NativeWorld.NumericColumn(w,state["mods"]?["output"]);
@@ -75,13 +75,13 @@ namespace Ledger.Simulation
         static (double Revenue,double Cost) Price(NativeWorld w,JObject b,JobLine[] lines,double wage,bool shortage,bool sales,out double sold,WagePrices prices=null)
         {
             prices??=new WagePrices(w);
-            var r=Method(w,b);int s=(int)b["state"];
-            double cap=(double)b["capacity"],scale=Scale(w,b);
+            var r=Method(w,b);int s=Scalar.Integer(b["state"]);
+            double cap=Scalar.Real(b["capacity"]),scale=Scale(w,b);
             double fertility=1;
             if(r.YieldApplies)
             {
                 var row=prices.States[s];
-                fertility=prices.Fertility.At(s,(double?)row["farmYield"]??(double?)row["fertility"]??1);
+                fertility=prices.Fertility.At(s,Scalar.OptionalReal(row["farmYield"])??Scalar.OptionalReal(row["fertility"])??1);
             }
             double rev=0,cost=0,low=1;
             int Index(Recipe.Flow f) => s*(f.IsService?prices.NK:prices.NG)+f.Index;
@@ -98,10 +98,10 @@ namespace Ledger.Simulation
                 if(r.YieldApplies) full*=fertility;
                 if(!(full>0))continue;
                 any=true;
-                var g=prices.Items[f.Index];string id=(string)g["id"];
+                var g=prices.Items[f.Index];string id=Scalar.Text(g["id"]);
                 if(!((b["soldAvg"] as JObject)?[id] is JValue sale) || sale.Type==JTokenType.Null) { sold=1;continue; }
-                double cover=PriceCurve.ForGood(id,(string)g["spoil"],(double?)g["spoilWeek"]??0,(double?)g["cover"]??0).Cover;
-                double held=(double?)(b["held"] as JObject)?[id]??0;
+                double cover=PriceCurve.ForGood(id,Scalar.Text(g["spoil"]),Scalar.OptionalReal(g["spoilWeek"])??0,Scalar.OptionalReal(g["cover"])??0).Cover;
+                double held=Scalar.OptionalReal((b["held"] as JObject)?[id])??0;
                 double plan=Math.Max(0,Math.Min(full,(double)sale+(cover*(double)sale-held)/4));
                 sold=Math.Max(sold,plan/full);
             }

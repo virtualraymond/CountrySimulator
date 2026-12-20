@@ -8,7 +8,7 @@ namespace Ledger.Simulation
         {
             var tables = NativeData.Tables(w.Data);
             var state = w.State;
-            if ((int)state["week"] == 0) ServiceBases.Initialize(state, tables, w.Column);
+            if (Scalar.Integer(state["week"]) == 0) ServiceBases.Initialize(state, tables, w.Column);
             Harvest.Run(state, w.Random, tables, reasons, w);
             ProductionPlan.ResetAccounts(state);
             var plan = new ProductionPlan(tables, state, new Recipes(tables));

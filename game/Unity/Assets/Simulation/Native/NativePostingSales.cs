@@ -13,7 +13,7 @@ namespace Ledger.Simulation
             if (!(dip?["blocs"] is JArray blocs) || blocs.Count == 0 || p.Nations[s] < 0) return 1;
             int leader = p.W.Column<sbyte>(dip["union"])[p.Nations[s]];
             if (leader < 0) return 1;
-            var principles = blocs.FirstOrDefault(x => (int)x["leader"] == leader)?["principles"] as JObject;
+            var principles = blocs.FirstOrDefault(x => Scalar.Integer(x["leader"]) == leader)?["principles"] as JObject;
             if (principles == null) return 1;
             double Effect(string key)
             {
@@ -21,24 +21,24 @@ namespace Ledger.Simulation
                 double effect = 0;
                 foreach (var item in principles.Properties())
                 {
-                    int level = Math.Min((int)item.Value,(int)rules["TOP"]);
+                    int level = Math.Min(Scalar.Integer(item.Value),Scalar.Integer(rules["TOP"]));
                     if (level > 0 && rules["GROUPS"][item.Name]?["levels"] is JArray levels)
-                        effect += (double?)levels[level-1][key] ?? 0;
+                        effect += Scalar.OptionalReal(levels[level-1][key]) ?? 0;
                 }
                 return 1 + effect;
             }
-            string type = (string)bd["type"];
+            string type = Scalar.Text(bd["type"]);
             if (type == "port") return Effect("port");
             if (type == "wagonyard" || type == "railway") return Effect("infra");
             var row = p.T.Find("buildings",type);
-            string group = (string)row?["group"] ?? "";
+            string group = Scalar.Text(row?["group"]) ?? "";
             if (group.StartsWith("Land",StringComparison.Ordinal) && type != "timbercamp" && type != "fishery" && type != "rubberp")
                 return Effect("agri");
-            if (!group.StartsWith("Works",StringComparison.Ordinal) || (bool?)bd["closed"] == true || (bool?)row?["public"] == true)
+            if (!group.StartsWith("Works",StringComparison.Ordinal) || Scalar.OptionalFlag(bd["closed"]) == true || Scalar.OptionalFlag(row?["public"]) == true)
                 return 1;
             bool priv = bd["shares"] is JArray shares && shares.Count > 1 ?
-                shares.Any(x => (int)x["type"] != NativeMoney.Treasury && (int?)x["heldBy"] == null && (double)x["lv"] > 0) :
-                (int?)bd["ownerType"] != NativeMoney.Treasury;
+                shares.Any(x => Scalar.Integer(x["type"]) != NativeMoney.Treasury && Scalar.OptionalInteger(x["heldBy"]) == null && Scalar.Real(x["lv"]) > 0) :
+                Scalar.OptionalInteger(bd["ownerType"]) != NativeMoney.Treasury;
             return priv ? Effect("company") : 1;
         }
 
@@ -53,10 +53,10 @@ namespace Ledger.Simulation
                 for (int t = 0; t < p.Nations.Length; ++t)
                     foreach (var d in p.T["states"][t]["deposits"] as JArray ?? new JArray())
                     {
-                        int k = p.T["goods"].IndexOf((string)d["good"]);
-                        if (!((double?)d["reserve"] > 0)) continue;
+                        int k = p.T["goods"].IndexOf(Scalar.Text(d["good"]));
+                        if (!(Scalar.OptionalReal(d["reserve"]) > 0)) continue;
                         found = true;
-                        if (k >= 0) full[t * p.G + k] += (double)d["reserve"];
+                        if (k >= 0) full[t * p.G + k] += Scalar.Real(d["reserve"]);
                     }
                 if (!found) { p.NoReserves = true; return planned; }
                 states["reserve0"] = p.W.AddColumn(full);
@@ -66,8 +66,8 @@ namespace Ledger.Simulation
             int i = s*p.G+g;
             double initial = p.W.Column<double>(states["reserve0"])[i];
             if (!(initial > 0)) return planned;
-            var row = p.T.Find("buildings",(string)bd["type"]);
-            if (row == null || (((string)row["limit"] ?? "").IndexOf("reserve",StringComparison.OrdinalIgnoreCase) < 0 &&
+            var row = p.T.Find("buildings",Scalar.Text(bd["type"]));
+            if (row == null || ((Scalar.Text(row["limit"]) ?? "").IndexOf("reserve",StringComparison.OrdinalIgnoreCase) < 0 &&
                 (p.T.Has("methods") || row["output"]?.Type != JTokenType.String))) return planned;
             var remaining = p.W.Column<double>(states["reserve"]);
             double available = remaining[i];
@@ -77,7 +77,7 @@ namespace Ledger.Simulation
             double made = Math.Min(planned*factor,available);
             if (available-made < .01*initial) made = available;
             var note = p.W.Column<byte>(states["reserveNote"]);
-            string good = (string)p.T["goods"][g]["id"];
+            string good = Scalar.Text(p.T["goods"][g]["id"]);
             void Report(string act,double amount) => p.Reason(JObject.FromObject(new {
                 kind="produce",actor=new {type="building",id=bd["id"]},act,target=new {type="good",id=good},
                 amount,because=new [] {new {factor="reserve_share",value=amount/initial}}
@@ -98,13 +98,13 @@ namespace Ledger.Simulation
             var p = Active(w,reasons,scratch);
             int s = book.State, g = book.Item, i = s*p.G+g;
             if (p.Plan.GoodSellers[i] == null) return;
-            string id = (string)p.T["goods"][g]["id"];
+            string id = Scalar.Text(p.T["goods"][g]["id"]);
             var politics = w.State["politics"] as JObject;
             foreach (int b in p.Plan.GoodSellers[i])
             {
                 var bd = p.Building(b);
-                bool plot = (bool?)bd["plot"] == true;
-                int cls = s*4 + ((int?)politics?["typeCls"]?[(string)bd["type"]] ?? 3);
+                bool plot = Scalar.OptionalFlag(bd["plot"]) == true;
+                int cls = s*4 + (Scalar.OptionalInteger(politics?["typeCls"]?[Scalar.Text(bd["type"])]) ?? 3);
                 double made;
                 if (plot)
                     made = g == p.Grain ? Math.Max(0,NativeHouseholds.PlotMade(w,bd)) :
@@ -114,18 +114,18 @@ namespace Ledger.Simulation
                     var recipe = p.Plan.Methods[b];
                     var o = Array.Find(recipe.Outputs,x => !x.IsService && x.Index == g);
                     double factor = p.Inputs.PostingFactor(b);
-                    made = o.PerCapacity * (double)bd["capacity"] * (double)bd["run"] * factor *
+                    made = o.PerCapacity * Scalar.Real(bd["capacity"]) * Scalar.Real(bd["run"]) * factor *
                         w.Column<double>(w.State["mods"]["output"])[i] * p.Inputs.EconomyOfScale(bd);
                     if (recipe.YieldApplies)
                     {
                         var state = p.T["states"][s];
                         made *= w.State["states"]["fertility"] is JObject f ? w.Column<double>(f)[s] :
-                            (double?)state["farmYield"] ?? (double?)state["fertility"] ?? 1;
+                            Scalar.OptionalReal(state["farmYield"]) ?? Scalar.OptionalReal(state["fertility"]) ?? 1;
                     }
                     if (politics != null) made *= w.Column<double>(politics["outMult"])[cls];
                     made *= Bloc(p,bd,s);
                     if (bd["ramp"] is JObject ramp)
-                        made *= .5 + .5 * Math.Min(1,Math.Max(0,((double)w.State["week"] - (double)ramp["w0"]) / Math.Max(1,(double)ramp["len"])));
+                        made *= .5 + .5 * Math.Min(1,Math.Max(0,(Scalar.Real(w.State["week"]) - Scalar.Real(ramp["w0"])) / Math.Max(1,Scalar.Real(ramp["len"]))));
                     made = Dig(p,bd,s,g,made);
                     if (made > 0) Add(bd["acct"],"madeVal",made*p.Price(s,o));
                     else made = 0;
@@ -137,16 +137,16 @@ namespace Ledger.Simulation
                     Add(bd["acct"],plot && g != p.Grain ? "madeF" : "made",made);
                 }
                 var average = Object(bd,"outAvg");
-                double output = (double?)average[id] ?? made;
+                double output = Scalar.OptionalReal(average[id]) ?? made;
                 NativeWorld.Put(average,id,output + (made-output)/13);
                 double qty = p.Inputs.Stocks.HeldOf(bd,g);
                 if (plot && !(qty > 0)) continue;
                 var sold = Object(bd,"soldAvg");
-                double sales = (double?)sold[id] ?? output;
-                if ((double?)sold[id] == null) sold[id] = sales;
+                double sales = Scalar.OptionalReal(sold[id]) ?? output;
+                if (Scalar.OptionalReal(sold[id]) == null) sold[id] = sales;
                 if (!plot && politics != null) qty *= w.Column<double>(politics["offerMult"])[cls];
-                book.AddSell(Holder.Building,b,qty,-1,sales,plot ? 0 : (double?)(bd["anchor"] as JObject)?[id] ?? 0,
-                    plot ? 0 : (double?)(bd["trend"] as JObject)?[id] ?? 0,output);
+                book.AddSell(Holder.Building,b,qty,-1,sales,plot ? 0 : Scalar.OptionalReal((bd["anchor"] as JObject)?[id]) ?? 0,
+                    plot ? 0 : Scalar.OptionalReal((bd["trend"] as JObject)?[id]) ?? 0,output);
             }
         }
 
@@ -158,8 +158,8 @@ namespace Ledger.Simulation
                 var bd = p.Building(b);
                 var o = Array.Find(p.Plan.Methods[b].Outputs,x => x.IsService && x.Index == k);
                 double factor = p.Inputs.PostingFactor(b);
-                double use = p.Sector >= 0 && (string)bd["type"] == "construction" ? p.Inputs.ConstructionUse(s) : 1;
-                double q = o.PerCapacity * (double)bd["capacity"] * (double)bd["run"] * factor *
+                double use = p.Sector >= 0 && Scalar.Text(bd["type"]) == "construction" ? p.Inputs.ConstructionUse(s) : 1;
+                double q = o.PerCapacity * Scalar.Real(bd["capacity"]) * Scalar.Real(bd["run"]) * factor *
                     p.Inputs.EconomyOfScale(bd) * use * Bloc(p,bd,s);
                 if (q > 0) Add(bd["acct"],"madeVal",q * p.Price(s,o));
                 book.AddSell(Holder.Building,b,q,-1,q);

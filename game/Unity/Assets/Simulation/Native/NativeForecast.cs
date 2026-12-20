@@ -35,7 +35,7 @@ namespace Ledger.Simulation
             var output = new JArray();
             if (n < 0) { Record(w); return output; }
             var s=w.State;
-            int week=(int)s["week"];
+            int week=Scalar.Integer(s["week"]);
             var tables=NativeData.Tables(w.Data);
             var owners=w.Column<int>(s["states"]["nation"]);
             var states=Enumerable.Range(0,owners.Length).Where(i=>owners[i]==n).ToArray();
@@ -45,7 +45,7 @@ namespace Ledger.Simulation
             var m=s["markets"];
             var current=w.Column<double>(m["price"]);
             var bases=m["base"]==null ? null : w.Column<double>(m["base"]);
-            double Base(int i) => bases?[i] ?? (double?)goods[i%count]["basePrice"] ?? 1;
+            double Base(int i) => bases?[i] ?? Scalar.OptionalReal(goods[i%count]["basePrice"]) ?? 1;
             void Edge(string key,bool present,JObject entry)
             {
                 if (!present) { active.Remove(key); return; }
@@ -84,8 +84,8 @@ namespace Ledger.Simulation
                 if (++rank>3) { active.Remove(key); continue; }
                 if (active.Contains(key)) continue;
                 last[i]=week;
-                string id=(string)goods[i%count]["id"];
-                var maker=tables.Rows("methods").FirstOrDefault(r=>r["outputs"]?.Any(o=>(string)o["good"]==id)==true);
+                string id=Scalar.Text(goods[i%count]["id"]);
+                var maker=tables.Rows("methods").FirstOrDefault(r=>r["outputs"]?.Any(o=>Scalar.Text(o["good"])==id)==true);
                 Edge(key,true,new JObject { ["kind"]="shortage-forecast",["state"]=tables["states"][i/count]["id"],
                     ["good"]=id,["weeks"]=Math.Max(1,Math.Ceiling(weeks-1e-9)),["maker"]=maker?["building"] });
             }
@@ -99,18 +99,18 @@ namespace Ledger.Simulation
                 double revenue=Val(nat["revenueYear"],n), share=revenue>0 ? Val(nat["serviceYear"],n)/revenue : 0;
                 Edge("service",debt>0 && share>=.3 && share<=.4,new JObject { ["kind"]="service-nearing",["nation"]=nation,["service_share"]=share });
             }
-            int staple=(int?)s["households"]?["staple"]??-1;
-            if (staple<0) staple=Array.FindIndex(goods.Rows.ToArray(),g=>(string)g["category"]=="staple");
+            int staple=Scalar.OptionalInteger(s["households"]?["staple"])??-1;
+            if (staple<0) staple=Array.FindIndex(goods.Rows.ToArray(),g=>Scalar.Text(g["category"])=="staple");
             if (staple<0) staple=goods.IndexOf("grain");
             if (staple>=0)
             {
                 int dear=states.Select(x=>x*count+staple).Count(i=>Base(i)>0 && current[i]>=1.4*Base(i));
                 Edge("bread",dear>=2,new JObject { ["kind"]="bread-dear",["nation"]=nation,["count"]=dear,["good"]=goods[staple]["id"] });
             }
-            if (rent && (bool?)s["pop"]?["on"]==true && s["pop"]["rentAvg"]!=null && s["services"]?["price"]!=null)
+            if (rent && Scalar.OptionalFlag(s["pop"]?["on"])==true && s["pop"]["rentAvg"]!=null && s["services"]?["price"]!=null)
             {
                 var services=MarketViews.Services(tables);
-                int k=Array.FindIndex(services,x=>(string)x["id"]=="lodging");
+                int k=Array.FindIndex(services,x=>Scalar.Text(x["id"])=="lodging");
                 if (k>=0)
                 {
                     int high=0;
@@ -143,7 +143,7 @@ namespace Ledger.Simulation
         {
             var result=new JArray();
             var tables=NativeData.Tables(w.Data);
-            string nation=(string)tables["nations"][n]["id"];
+            string nation=Scalar.Text(tables["nations"][n]["id"]);
             var owners=w.Column<int>(w.State["states"]["nation"]);
             var alerts=(JArray)w.State["alerts"];
             Dictionary<string,int> buildings=null;
@@ -154,19 +154,19 @@ namespace Ledger.Simulation
                 var country=a["nation"];
                 if (country!=null && country.Type!=JTokenType.Null)
                 {
-                    mine = Number(country) ? (double)country==n : (string)country==nation;
+                    mine = Number(country) ? Scalar.Real(country)==n : Scalar.Text(country)==nation;
                 }
                 else
                 {
                     int state=-1;
-                    if (Number(a["state"])) state=(int)a["state"];
-                    else if (a["state"]?.Type==JTokenType.String) state=tables["states"].IndexOf((string)a["state"]);
+                    if (Number(a["state"])) state=Scalar.Integer(a["state"]);
+                    else if (a["state"]?.Type==JTokenType.String) state=tables["states"].IndexOf(Scalar.Text(a["state"]));
                     else if (a["building"]!=null && a["building"].Type!=JTokenType.Null)
                     {
                         if (buildings==null)
                         {
                             buildings=new Dictionary<string,int>();
-                            foreach (var b in w.State["buildings"]) buildings[b["id"].ToString(Newtonsoft.Json.Formatting.None)]=(int)b["state"];
+                            foreach (var b in w.State["buildings"]) buildings[b["id"].ToString(Newtonsoft.Json.Formatting.None)]=Scalar.Integer(b["state"]);
                         }
                         if (!buildings.TryGetValue(a["building"].ToString(Newtonsoft.Json.Formatting.None),out state)) state=-1;
                     }

@@ -6,11 +6,11 @@ namespace Ledger.Simulation
 {
     public static partial class NativeTrade
     {
-        static string Id(NativeWorld w,string table,int i) => (string)w.Data[table]["rows"][i]["id"];
+        static string Id(NativeWorld w,string table,int i) => Scalar.Text(w.Data[table]["rows"][i]["id"]);
         static double Growth(NativeWorld w)
         {
             var bu=w.State["continent"]["bullion"];
-            double now=(double?)bu?["goldStock"]??0,start=(double?)bu?["goldStock0"]??0;
+            double now=Scalar.OptionalReal(bu?["goldStock"])??0,start=Scalar.OptionalReal(bu?["goldStock0"])??0;
             return now>0 && start>0?now/start:1;
         }
 
@@ -51,7 +51,7 @@ namespace Ledger.Simulation
         static void Record(NativeWorld w,JArray reasons,int r,int g,double amount,int n,bool sale)
         {
             var o=w.State["continent"]["overseas"];
-            int week=(int)w.State["week"],head=week%52,start=(r*Goods(w)+g)*52;
+            int week=Scalar.Integer(w.State["week"]),head=week%52,start=(r*Goods(w)+g)*52;
             var ring=D(w,o,sale?"shipped":"bought");
             if(ring[start+head]==0 && ring[start+(head+51)%52]==0)
                 reasons.Add(JObject.FromObject(new {week,kind="trade",actor=new {type="trader",id=Id(w,"nations",n)},
@@ -99,7 +99,7 @@ namespace Ledger.Simulation
         public static void Overseas(NativeWorld w,JArray reasons,JObject scratch)
         {
             if(!(w.State["continent"]?["overseas"] is JObject o)) return;
-            int week=(int)w.State["week"],goods=Goods(w);
+            int week=Scalar.Integer(w.State["week"]),goods=Goods(w);
             var side=w.Column<sbyte>(o["side"]);
             var status=w.Column<sbyte>(o["status"]);
             var bought=D(w,o,"bought");
@@ -116,7 +116,7 @@ namespace Ledger.Simulation
                 o["normal0"]=w.AddColumn((double[])normal.Clone());
             var initial=D(w,o,"normal0");
             double phi=DMath.Pow(2,-1.0/156),sd=.15*Math.Sqrt(1-phi*phi);
-            var stream=(bool)o["cycleOn"]?w.Random["overseas"]:null;
+            var stream=Scalar.Flag(o["cycleOn"])?w.Random["overseas"]:null;
             for(int i=0;i<side.Length;i++)
             {
                 shipped[i*52+week%52]=bought[i*52+week%52]=0;

@@ -9,12 +9,12 @@ namespace Ledger.Simulation
         static double At(NativeWorld w,string group,string key,int i,double missing=0)=>
             w.State[group]?[key] switch
             {
-                JArray list when i>=0 && i<list.Count => (double?)list[i]??missing,
+                JArray list when i>=0 && i<list.Count => Scalar.OptionalReal(list[i])??missing,
                 JObject column => NativeWorld.NumberAt(w.Column(column), i),
                 _ => missing
             };
         public static bool Capped(NativeWorld w,int n)=>
-            (bool?)w.Data["nations"]["rows"][n]["playable"]==false ||
+            Scalar.OptionalFlag(w.Data["nations"]["rows"][n]["playable"])==false ||
             At(w,"nations","spell",n)==1 || At(w,"nations","carry",n)==1;
         public static double WasteOf(NativeWorld w,int n)=>At(w,"bureau","d",n);
         public static double LevelOf(NativeWorld w,int n,int line)=>At(w,"fiscal","level",n*18+line);
@@ -42,12 +42,12 @@ namespace Ledger.Simulation
         {
             double t=0;
             foreach(var b in w.State["credit"]?["bonds"] as JArray??new JArray())
-                if((int)b["issuer"]==n && (double)b["face"]>0) t+=(double)b["rate"]/52*(double)b["face"];
+                if(Scalar.Integer(b["issuer"])==n && Scalar.Real(b["face"])>0) t+=Scalar.Real(b["rate"])/52*Scalar.Real(b["face"]);
             return t;
         }
         static double Month(NativeWorld w,int n,int weeks,string key,double current,int start)
         {
-            int week=(int)w.State["week"];
+            int week=Scalar.Integer(w.State["week"]);
             for(int j=start;j<weeks;j++) current+=At(w,"fiscal",key,n*52+(week-j+52)%52);
             return current;
         }
@@ -133,13 +133,13 @@ namespace Ledger.Simulation
                 {
                     double from=V(nat,"spellWeek",n,-1),debt=V(nat,"debt",n);
                     if(V(nat,"spell",n)!=1 || debt<=0 || from<0 || from>week-weeks+1 || !(q>r+1e-9)) return;
-                    if((state["credit"]?["defaults"] as JArray)?.Any(d=>(int)d["nation"]==n && (string)d["kind"]=="partial" && (int)d["week"]>=from)==true) return;
+                    if((state["credit"]?["defaults"] as JArray)?.Any(d=>Scalar.Integer(d["nation"])==n && Scalar.Text(d["kind"])=="partial" && Scalar.Integer(d["week"])>=from)==true) return;
                     Reason(n,"spell_over_revenue",q-r,("revenue",r),("paid_first",q),("debt",debt));
                     NativeCurrency.DefaultOn(w,reasons,scratch,n,"partial");
                     return;
                 }
                 if(!Capped(w,n)) return;
-                bool nb=(bool?)tables["nations"][n]["playable"]==false;
+                bool nb=Scalar.OptionalFlag(tables["nations"][n]["playable"])==false;
                 double t=V(nat,"treasury",n),low=nb && t>0?V(state["ai"],"bandLo",n,Buffer(n)):0;
                 double available=r+(t<0?t:nb?Math.Max(0,t-low):0);
                 if(s<=available || s<=0 || p<=0) return;

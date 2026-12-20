@@ -12,9 +12,9 @@ namespace Ledger.Simulation
             var row=Row(w,"buildings",type);
             if (row==null) return 0;
             double Price(int g) => atBase ? D(w.Data["goods"]["rows"][g],"basePrice",1) :
-                Col(w,w.State["markets"]["pe"],s*(int)w.State["dims"]["nGoods"]+g);
-            double PriceOf(string good) => (int?)w.Data["goods"]["index"][good] is int g ? Price(g) : 0;
-            int hands=(int?)w.Data["professions"]?["index"]?["hands"]??0;
+                Col(w,w.State["markets"]["pe"],s*Scalar.Integer(w.State["dims"]["nGoods"])+g);
+            double PriceOf(string good) => Scalar.OptionalInteger(w.Data["goods"]["index"][good]) is int g ? Price(g) : 0;
+            int hands=Scalar.OptionalInteger(w.Data["professions"]?["index"]?["hands"])??0;
             double cp=(Has(w.Data["methods"])?13:1)*Col(w,w.State["labour"]["wage"],s*Professions(w)+hands);
             if (!(row["build"] is JObject build))
                 return D(row,"buildLabourWeeks")*cp+(D(row,"buildIron")!=0?D(row,"buildIron")*PriceOf("iron"):0);
@@ -28,21 +28,21 @@ namespace Ledger.Simulation
                 }
             }
             double cost=D(build,"crewWeeks")*cp;
-            if (build["materials"] is JArray mats) foreach (var m in mats) cost+=D(m,"qty")*PriceOf((string)m["good"]);
+            if (build["materials"] is JArray mats) foreach (var m in mats) cost+=D(m,"qty")*PriceOf(Scalar.Text(m["good"]));
             return cost;
         }
         public static double PrivatizationPrice(NativeWorld w,JObject bd)
         {
-            string type=(string)bd["type"];
+            string type=Scalar.Text(bd["type"]);
             double pts=D(Row(w,"buildings",type)?["build"],"crewWeeks");
-            double per=UnitBuildCost(w,type,(int)bd["state"],true)*D(bd,"capacity")/Levels(bd);
+            double per=UnitBuildCost(w,type,Scalar.Integer(bd["state"]),true)*D(bd,"capacity")/Levels(bd);
             return .25*per*(pts>0 && pts<100?100/pts:1);
         }
         public static double BasePrice(NativeWorld w,JObject bd) => PrivatizationPrice(w,bd)*500/250;
         static (double debt,double price) PriceOf(NativeWorld w,JObject bd,JObject h)
         {
             double debt=Debts(w,h).Sum(Owed);
-            double replacement=D(bd,"capacity")*(D(h,"lv")/Levels(bd))*UnitBuildCost(w,(string)bd["type"],(int)bd["state"]);
+            double replacement=D(bd,"capacity")*(D(h,"lv")/Levels(bd))*UnitBuildCost(w,Scalar.Text(bd["type"]),Scalar.Integer(bd["state"]));
             return (debt,Math.Max(0,Math.Min(debt,replacement)));
         }
         public static double HeldPrice(NativeWorld w,int b)
@@ -90,7 +90,7 @@ namespace Ledger.Simulation
                     double owed=Owed(loan), back=debt>0?Math.Min(owed,part*owed/debt):0;
                     if (back>0)
                     {
-                        NativeFinance.BankOp(w,reasons,scratch,(int)loan["bank"],2,1,b,back,loan);
+                        NativeFinance.BankOp(w,reasons,scratch,Scalar.Integer(loan["bank"]),2,1,b,back,loan);
                         if (Multi(bd)) h["cash"]=D(h,"cash")-back;
                     }
                     if (owed-back>1e-9)
@@ -99,7 +99,7 @@ namespace Ledger.Simulation
                         lost+=owed-back;
                     }
                 }
-                var note=Note(w,reasons,"bank",(int?)h["heldBy"]??Host(w,bd),"sold",bd,part,
+                var note=Note(w,reasons,"bank",Scalar.OptionalInteger(h["heldBy"])??Host(w,bd),"sold",bd,part,
                     new JArray(Factor("book",D(h,"book")),Factor("price",part),Factor("debt",debt),Factor("written_off",lost)));
                 note.Property("because").AddBeforeSelf(new JProperty("to",Actor(w,type==3?"owners":"nation",id)));
                 h["loanIds"]=new JArray(); h.Remove("heldBy"); h.Remove("heldSince");

@@ -9,7 +9,7 @@ namespace Ledger.Simulation
         static void RecordGdp(NativeWorld w)
         {
             var s=w.State; var nat=s["nations"]; var markets=s["markets"];
-            int week=Date(w).Week,count=Count(w),goods=(int)s["dims"]["nGoods"],states=(int)s["dims"]["nStates"];
+            int week=Date(w).Week,count=Count(w),goods=Scalar.Integer(s["dims"]["nGoods"]),states=Scalar.Integer(s["dims"]["nStates"]);
             if(!(nat["gdpQ"] is JObject) || w.Column(nat["gdpQ"]).Length!=count*5)
             {
                 nat["gdpQ"]=w.AddColumn(new double[count*5]); nat["pxQ"]=w.AddColumn(new double[count*5]);
@@ -35,14 +35,14 @@ namespace Ledger.Simulation
                 weeks[slot]=week;
                 Values(w,"gdpQ")[slot]=Num(w,"outputYear",n);
                 Values(w,"pxQ")[slot]=0;
-                var capital=(string)w.Data["nations"]["rows"][n]["capital"];
+                var capital=Scalar.Text(w.Data["nations"]["rows"][n]["capital"]);
                 if(capital==null || !(markets?["base"] is JObject)) continue;
-                int? state=(int?)w.Data["states"]["index"][capital];
+                int? state=Scalar.OptionalInteger(w.Data["states"]["index"][capital]);
                 if(!state.HasValue) continue;
                 double a=0,b=0;
                 for(int g=0;g<goods;g++)
                 {
-                    string kind=(string)w.Data["goods"]["rows"][g]["kind"];
+                    string kind=Scalar.Text(w.Data["goods"]["rows"][g]["kind"]);
                     if(totals[n*goods+g]<=0 || (w.Data["services"]==null && (kind=="freight" || kind=="service"))) continue;
                     int cell=state.Value*goods+g;
                     double basis=Get(w,markets["base"],cell),price=Get(w,markets["price"],cell);
@@ -60,12 +60,12 @@ namespace Ledger.Simulation
             var output=new double[count]; var reserves=new double[count];
             foreach(var bd in s["buildings"])
             {
-                int n=(int)Get(w,s["states"]["nation"],(int)bd["state"]);
-                if(bd["acct"] is JObject acct) output[n]+=(double)acct["revenue"]-(double)acct["inputs"];
+                int n=(int)Get(w,s["states"]["nation"],Scalar.Integer(bd["state"]));
+                if(bd["acct"] is JObject acct) output[n]+=Scalar.Real(acct["revenue"])-Scalar.Real(acct["inputs"]);
                 reserves[n]+=Reserves(bd);
             }
-            nat["ringWeeks"]=Math.Min(52,(int)nat["ringWeeks"]+1);
-            nat["resWeeks"]=Math.Min(52,(int)nat["resWeeks"]+1);
+            nat["ringWeeks"]=Math.Min(52,Scalar.Integer(nat["ringWeeks"])+1);
+            nat["resWeeks"]=Math.Min(52,Scalar.Integer(nat["resWeeks"])+1);
             for(int n=0;n<count;n++)
             {
                 int i=n*52+slot;
@@ -152,9 +152,9 @@ namespace Ledger.Simulation
             Array.Clear(Values(w,"serviceYear"),0,Count(w));
             foreach(JObject bond in bonds)
             {
-                double face=(double)bond["face"], rate=(double)bond["rate"];
+                double face=Scalar.Real(bond["face"]), rate=Scalar.Real(bond["rate"]);
                 if(!(face>0)) continue;
-                int n=(int)bond["issuer"],start=(int)bond["start"],term=(int)bond["term"];
+                int n=Scalar.Integer(bond["issuer"]),start=Scalar.Integer(bond["start"]),term=Scalar.Integer(bond["term"]);
                 if(start!=date.Week) PayHolder(w,bond,rate/52*face,6,reasons,scratch);
                 if(term>0 && date.Week>=start+term) RedeemBond(w,bond,face,reasons,scratch);
                 else Values(w,"serviceYear")[n]+=face*(rate+(term>0 && !(s["fiscal"] is JObject)?52d/term:0));
@@ -163,7 +163,7 @@ namespace Ledger.Simulation
             // Issuers share the same credit market. Each sale uses the balances left by its predecessors.
             for(int n=0;n<Count(w);n++)
             {
-                if((bool?)w.Data["nations"]["rows"][n]["playable"]==false) continue;
+                if(Scalar.OptionalFlag(w.Data["nations"]["rows"][n]["playable"])==false) continue;
                 double gap=-Num(w,"treasury",n);
                 if(gap>1e-9 && !InSpell(w,n))
                 {

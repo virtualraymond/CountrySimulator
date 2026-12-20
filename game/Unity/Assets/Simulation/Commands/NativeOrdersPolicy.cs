@@ -11,14 +11,14 @@ namespace Ledger.Simulation
         {
             var s=w.State;
             var nat=s["nations"];
-            int n=cmd["nation"]?.Type is JTokenType.Integer or JTokenType.Float ? (int)cmd["nation"] : OrderNation(tables,cmd);
+            int n=cmd["nation"]?.Type is JTokenType.Integer or JTokenType.Float ? Scalar.Integer(cmd["nation"]) : OrderNation(tables,cmd);
             var arg=(cmd["args"] as JObject)?["standard"];
-            var p=new JObject { ["valid"]=n>=0 && n<(int)s["dims"]["nNations"],
-                ["suspend"]=(string)cmd["kind"]=="suspendGold",
+            var p=new JObject { ["valid"]=n>=0 && n<Scalar.Integer(s["dims"]["nNations"]),
+                ["suspend"]=Scalar.Text(cmd["kind"])=="suspendGold",
                 ["requested"]=arg?.Type==JTokenType.Null ? cmd["standard"] : arg ?? cmd["standard"],
                 ["ids"]=new JArray("monetary_standard.silver","monetary_standard.bimetallic",
                     "monetary_standard.gold_standard","monetary_standard.paper_money") };
-            if ((bool)p["valid"])
+            if (Scalar.Flag(p["valid"]))
             {
                 p["current"]=At(w,nat["standard"],n);
                 p["par"]=At(w,nat["par"],n);
@@ -76,7 +76,7 @@ namespace Ledger.Simulation
             p["research"]=Truthy(research);
             if (Truthy(research))
             {
-                if (n>=0 && (string)cmd["kind"]=="researchQueue" && tables.Has("techs") && s["nations"]["tech"]!=null)
+                if (n>=0 && Scalar.Text(cmd["kind"])=="researchQueue" && tables.Has("techs") && s["nations"]["tech"]!=null)
                 {
                     int width=tables["techs"].Count;
                     p["known"]=w.Column<byte>(s["nations"]["tech"]).AsSpan(n*width,width).ToArray();
@@ -94,7 +94,7 @@ namespace Ledger.Simulation
             if (r["auto"]!=null) Put(w,research["auto"],n,r["auto"]);
             if (r["autoPM"]!=null)
             {
-                research["autoPM"] ??= w.AddColumn(new byte[(int)s["dims"]["nNations"]]);
+                research["autoPM"] ??= w.AddColumn(new byte[Scalar.Integer(s["dims"]["nNations"])]);
                 Put(w,research["autoPM"],n,r["autoPM"]);
             }
             if (r["order"]!=null)
@@ -108,8 +108,8 @@ namespace Ledger.Simulation
         {
             var s=w.State;
             var p=OrderPacket(cmd);
-            int count=(int)s["dims"]["nNations"];
-            var (key,mirror,ids)=(string)cmd["kind"] switch
+            int count=Scalar.Integer(s["dims"]["nNations"]);
+            var (key,mirror,ids)=Scalar.Text(cmd["kind"]) switch
             {
                 "set_schools"=>("schools","education",Array.Empty<string>()),
                 "set_workplace_safety"=>("workplace",null,Array.Empty<string>()),
@@ -144,8 +144,8 @@ namespace Ledger.Simulation
                 }
                 foreach (var item in changes)
                 {
-                    Put(w,prior["level"],(int)item[0],item[1]);
-                    if ((bool)item[2]) Put(w,prior["size"],(int)item[0],0);
+                    Put(w,prior["level"],Scalar.Integer(item[0]),item[1]);
+                    if (Scalar.Flag(item[2])) Put(w,prior["size"],Scalar.Integer(item[0]),0);
                 }
             }
             OrderAlert(w,r["alert"]);

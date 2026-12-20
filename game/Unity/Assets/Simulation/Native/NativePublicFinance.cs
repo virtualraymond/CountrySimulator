@@ -16,7 +16,7 @@ namespace Ledger.Simulation
             public void Run()
             {
                 for(int s=0;s<ns;s++) D(f,"wf")[s]=V(labour,"wage",s*np+hands);
-                Transactions.AdvanceServices(w,7-((int?)state["institutionDays"]??0),true);
+                Transactions.AdvanceServices(w,7-(Scalar.OptionalInteger(state["institutionDays"])??0),true);
                 Taxes();
                 Budget();
                 Levies();
@@ -40,7 +40,7 @@ namespace Ledger.Simulation
                     var pending=orders.ToArray();
                     orders.Clear();
                     foreach(var x in pending)
-                        NativeCurrency.Issue(w,reasons,scratch,(int)x["nation"],(double)x["face"],(string)x["kind"],"named");
+                        NativeCurrency.Issue(w,reasons,scratch,Scalar.Integer(x["nation"]),Scalar.Real(x["face"]),Scalar.Text(x["kind"]),"named");
                 }
                 Close(interest);
             }
@@ -80,10 +80,10 @@ namespace Ledger.Simulation
                 for(int n=0;n<nn;n++) AutoPause(n);
                 foreach(var p in f["projects"].ToArray())
                 {
-                    int n=(int)p["nation"],s=(int)p["state"];
+                    int n=Scalar.Integer(p["nation"]),s=Scalar.Integer(p["state"]);
                     if(Nation(s)!=n) { p.Remove(); continue; }
                     if(Paused(n)) continue;
-                    double cash=treasury[n],perWeek=(double)p["perWeek"],weeks=(double)p["weeks"];
+                    double cash=treasury[n],perWeek=Scalar.Real(p["perWeek"]),weeks=Scalar.Real(p["weeks"]);
                     double speed=V(pol,"buildMult",s,1)*(1+NativeBlocs.Fx(w,n,"buildSpeed"))*(1+.10*V(state["bureau"],"s",n));
                     double bill=On(p["splitPay"]) && speed>weeks?perWeek*(weeks/speed):perWeek;
                     double due=auto[n]!=0?Math.Min(cash,bill):bill;
@@ -97,9 +97,9 @@ namespace Ledger.Simulation
                     weeks=paid>=bill && weeks<=speed?0:weeks-speed*(paid/perWeek);
                     NativeWorld.Put(p,"weeks",weeks);
                     if(weeks>0) continue;
-                    if((string)p["kind"]=="levee") levee[s]=1;
+                    if(Scalar.Text(p["kind"])=="levee") levee[s]=1;
                     else irrigation[s]=(byte)Math.Min(255,irrigation[s]+1);
-                    Notice(n,(string)p["kind"]+"_done",(double)p["cost"])["where"]=new JObject{["state"]=s};
+                    Notice(n,Scalar.Text(p["kind"])+"_done",Scalar.Real(p["cost"]))["where"]=new JObject{["state"]=s};
                     p.Remove();
                 }
             }
@@ -108,13 +108,13 @@ namespace Ledger.Simulation
                 if(!(f["govLoans"] is JArray loans)) return;
                 foreach(var loan in loans)
                 {
-                    double pending=(double?)loan["pending"]??0;
+                    double pending=Scalar.OptionalReal(loan["pending"])??0;
                     if(pending<=0) continue;
-                    int n=(int)loan["lender"],d=(int)loan["borrower"];
+                    int n=Scalar.Integer(loan["lender"]),d=Scalar.Integer(loan["borrower"]);
                     double rate=NativeCurrency.BorrowRate(w,d);
                     NativeWorld.Put(loan,"rate",rate);
                     double got=NativeTrade.PayAcross(w,reasons,scratch,4,n,4,d,pending,"redeem");
-                    var reason=Reason(n,"lend_abroad",pending,("rate",rate),("years",(double)loan["months"]/12));
+                    var reason=Reason(n,"lend_abroad",pending,("rate",rate),("years",Scalar.Real(loan["months"])/12));
                     reason["kind"]="lend";
                     reason["target"]=new JObject{["type"]="nation",["id"]=tables["nations"][d]["id"]};
                     loan["pending"]=0; NativeWorld.Put(loan,"owed",got); NativeWorld.Put(loan,"orig",got); loan["start"]=week;
@@ -122,10 +122,10 @@ namespace Ledger.Simulation
                 if(!date.MonthEnd) return;
                 foreach(var loan in loans.ToArray())
                 {
-                    int n=(int)loan["lender"],d=(int)loan["borrower"];
-                    double owed=(double)loan["owed"],interest=owed*(double)loan["rate"]/12;
+                    int n=Scalar.Integer(loan["lender"]),d=Scalar.Integer(loan["borrower"]);
+                    double owed=Scalar.Real(loan["owed"]),interest=owed*Scalar.Real(loan["rate"])/12;
                     owed+=interest;
-                    double due=interest+(double)loan["orig"]/(double)loan["months"];
+                    double due=interest+Scalar.Real(loan["orig"])/Scalar.Real(loan["months"]);
                     double paid=Math.Min(due,Math.Min(owed,Math.Max(0,V(nat,"treasury",d))));
                     if(paid>0)
                     {
@@ -136,7 +136,7 @@ namespace Ledger.Simulation
                         owed-=paid;
                     }
                     NativeWorld.Put(loan,"owed",owed);
-                    loan["missed"]=paid+1e-9<due?(int)loan["missed"]+1:0;
+                    loan["missed"]=paid+1e-9<due?Scalar.Integer(loan["missed"])+1:0;
                     if(owed<=1e-9) loan.Remove();
                 }
             }

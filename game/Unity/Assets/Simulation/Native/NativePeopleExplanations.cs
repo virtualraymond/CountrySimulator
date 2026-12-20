@@ -31,10 +31,10 @@ namespace Ledger.Simulation
             return e;
         }
         static JObject PeopleSpark(string field,int s)=>new JObject{["field"]=field,["axis"]="S",["index"]=s};
-        string PeopleId(string table,int i)=>(string)Row(table,i)?["id"]??i.ToString();
-        string PeopleName(string table,int i)=>(string)Row(table,i)?["name"]??PeopleId(table,i);
+        string PeopleId(string table,int i)=>Scalar.Text(Row(table,i)?["id"])??i.ToString();
+        string PeopleName(string table,int i)=>Scalar.Text(Row(table,i)?["name"])??PeopleId(table,i);
         double PeopleSol(int g)=>Math.Max(0,Math.Min(99,Get(w["households"],"wl",g)+Get(w["health"],"solAdd",g)));
-        double PeopleLit(int s,int g)=>(bool?)w["pop"]?["on"]==true?
+        double PeopleLit(int s,int g)=>Scalar.OptionalFlag(w["pop"]?["on"])==true?
             Get(w["pop"],"lit",g):Get(w["households"],"lit0",s,.3);
 
         partial void People(string kind,string[] args,string id,ref JObject entry)
@@ -42,7 +42,7 @@ namespace Ledger.Simulation
             if(!(kind is "pop" or "wage" or "realwage" or "jobless" or "moves" or "needs" or "literacy" or
                 "fed" or "disease" or "rent" or "deaths" or "migration" or "mix" or "egap" or "vital")) return;
             var H=w["households"]; var P=w["pop"];var L=w["labour"];var lp=t["labourParams"];
-            if((kind is "vital" or "deaths" or "migration" or "disease") && (bool?)P?["on"]!=true)
+            if((kind is "vital" or "deaths" or "migration" or "disease") && Scalar.OptionalFlag(P?["on"])!=true)
                 throw new ArgumentException("explain: population (P4) is off in this game");
             if(kind=="pop" && H?["heads"]==null)
                 throw new ArgumentException("explain pop: people are not tracked in this game");
@@ -50,7 +50,7 @@ namespace Ledger.Simulation
                 throw new ArgumentException("explain: living levels (P10) are off in this game");
             if(kind=="needs" && (H?["heads"]==null || H["wl"]==null && H["level"]==null))
                 throw new ArgumentException("explain needs: standard of living is not tracked in this game");
-            int np=(int)lp["nP"],ns=(int)w["dims"]["nStates"];
+            int np=Scalar.Integer(lp["nP"]),ns=Scalar.Integer(w["dims"]["nStates"]);
             bool national=kind is "vital" or "egap" || ((kind is "pop" or "literacy" or "jobless") &&
                 t["states"]["index"][args[0]]==null && t["nations"]["index"][args[0]]!=null);
             int s=national?-1:Idx("states",args[0]);
@@ -158,11 +158,11 @@ namespace Ledger.Simulation
                 double lab=states.Sum(i=>Get(H,"labour",i)),tot=states.Sum(i=>Get(H,"jobless",i));
                 foreach(int i in professions)
                 {
-                    if(!(bool)lp["WP"][i])continue;
+                    if(!Scalar.Flag(lp["WP"][i]))continue;
                     double v=states.Sum(j=>Math.Max(0,Get(L,"supply",j*np+i)-Get(H,"employed",j*np+i)-Get(H,"onPlot",j*np+i)));
                     if(national?v>=.005:v>0)parts.Add(Line("p_"+Pid(i),Pname(i),"worker",v));
                 }
-                if(national)parts=new JArray(parts.OrderByDescending(a=>(double)a["value"]));
+                if(national)parts=new JArray(parts.OrderByDescending(a=>Scalar.Real(a["value"])));
                 extra.Add(Info("labour","Workers (thousands of workers)","people",lab,PeopleOptions("qty")));
                 extra.Add(Info("rate","Unemployed share","worker",lab>0?tot/lab:0,PeopleOptions("pct")));
                 string plots=H["onPlotS"]!=null?"plots:"+(national?nid:sid):null;
@@ -180,19 +180,19 @@ namespace Ledger.Simulation
                 entry=PeopleEntry("Unemployed in "+(national?nn:sn),"worker","qty",tot,true,Ledger(tot,parts,PeopleResidual()),
                     national?"Thousands of workers of a wage profession with no job and no place in subsistence farming this week, by profession; each state below opens its own.":
                     "Workers of a wage profession with no job and no place in subsistence farming this week.",
-                    national?new JArray(fiscal!=null?"works:"+nid:null,plots):new JArray($"wage:{sid}:{Pid((int)lp["generic"])}",plots,"unrest:"+sid),extra);
+                    national?new JArray(fiscal!=null?"works:"+nid:null,plots):new JArray($"wage:{sid}:{Pid(Scalar.Integer(lp["generic"]))}",plots,"unrest:"+sid),extra);
                 if(!national)entry["spark"]=PeopleSpark("jobless",s);
                 return;
             }
             if(kind=="rent")
             {
                 var meta=t["populationMeta"];
-                int k=(int)meta["lodging"];
+                int k=Scalar.Integer(meta["lodging"]);
                 if(k<0){entry=PeopleEntry("Rent in "+sn,"coin","money",null,false,parts,"This map has no Lodging service: no rent is paid.");return;}
-                double price=Get(w["services"],"price",s*(int)meta["nK"]+k);
+                double price=Get(w["services"],"price",s*Scalar.Integer(meta["nK"])+k);
                 string link=$"sprice:{sid}:lodging";
                 parts.Add(Info("price","Lodging price (a place a month)","coin",price,PeopleOptions("money",link)));
-                if((bool?)P?["on"]==true)
+                if(Scalar.OptionalFlag(P?["on"])==true)
                 {
                     parts.Add(Info("places","Places in lodging houses","state",Get(P,"places",s),PeopleOptions("qty")));
                     parts.Add(Info("city","City people (thousands)","people",professions.Sum(i=>Get(P,"city",s*np+i)),PeopleOptions("qty")));
@@ -225,7 +225,7 @@ namespace Ledger.Simulation
             double size=Get(w["socsec"],"size",n,2),level=size<=0?0:Math.Max(1,Math.Min(5,size));
             if(kind=="fed")
             {
-                int good=(int)t["stapleGood"];
+                int good=Scalar.Integer(t["stapleGood"]);
                 string gid=good>=0?PeopleId("goods",good):null;
                 double h=0,f=0,severe=0,starve=0,food=Get(w["health"],"food",n)+(step>0?level*(step==3?.03:.02):0);
                 foreach(int i in professions)
@@ -239,7 +239,7 @@ namespace Ledger.Simulation
                     if(security<.2) severe+=x;
                     parts.Add(Info("p_"+Pid(i),Pname(i)+": staple (own plot + bought) ÷ needed","grain",fill,PeopleOptions("pct")));
                 }
-                if((bool?)P?["on"]==true)
+                if(Scalar.OptionalFlag(P?["on"])==true)
                 {
                     if(h>0)
                     {
@@ -248,7 +248,7 @@ namespace Ledger.Simulation
                     }
                     parts.Add(Info("famine","State in famine","warning",Get(P,"famState",s)>0?1:0,PeopleOptions("qty")));
                 }
-                entry=PeopleEntry("Fed in "+sn,"grain","pct",h>0?f/h:good>=0?Get(w["markets"],"hhFill",s*(int)w["dims"]["nGoods"]+good):1,
+                entry=PeopleEntry("Fed in "+sn,"grain","pct",h>0?f/h:good>=0?Get(w["markets"],"hhFill",s*Scalar.Integer(w["dims"]["nGoods"])+good):1,
                     false,new JArray(parts.Take(12)),gid!=null?$"Pops' {gid}: share of their staple they ate this week, from their own plots or bought.":null,
                     gid!=null?new JArray($"price:{sid}:{gid}",$"ration:{sid}:{gid}"):null);
                 entry["spark"]=PeopleSpark("fed",s);
@@ -263,20 +263,20 @@ namespace Ledger.Simulation
                 {
                     var items=(JArray)need["items"];
                     if(items.Count<2) continue;
-                    string key=(string)need["id"];
-                    string name=(string)t["needs"]?["rows"]?.FirstOrDefault(r=>(string)r["id"]==key)?["name"]??key.Replace('_',' ');
-                    var shares=items.Select(it=>Get(H,"mix",s*(int)needs["nSlots"]+(int)it["slot"])).ToArray();
+                    string key=Scalar.Text(need["id"]);
+                    string name=Scalar.Text(t["needs"]?["rows"]?.FirstOrDefault(r=>Scalar.Text(r["id"])==key)?["name"])??key.Replace('_',' ');
+                    var shares=items.Select(it=>Get(H,"mix",s*Scalar.Integer(needs["nSlots"])+Scalar.Integer(it["slot"]))).ToArray();
                     double total=shares.Sum(); if(total==0)total=1;
                     for(int i=0;i<items.Count;i++)
                     {
                         var item=items[i];double share=shares[i]/total;
                         if(share<.005)continue;
-                        bool good=(string)item["kind"]=="good";
-                        int j=(int)item["idx"],index=s*(int)w["dims"]["nGoods"]+j;
-                        string key2=(string)item["id"];
+                        bool good=Scalar.Text(item["kind"])=="good";
+                        int j=Scalar.Integer(item["idx"]),index=s*Scalar.Integer(w["dims"]["nGoods"])+j;
+                        string key2=Scalar.Text(item["id"]);
                         var row=Row(good?"goods":"services",j);
-                        string label=(string)row?["name"]??key2;
-                        double basis=good?Get(w["markets"],"base",index,(double?)row?["basePrice"]??0):0;
+                        string label=Scalar.Text(row?["name"])??key2;
+                        double basis=good?Get(w["markets"],"base",index,Scalar.OptionalReal(row?["basePrice"])??0):0;
                         double rel=basis>0?Get(w["markets"],"price",index)/basis:0;
                         parts.Add(Info(key+":"+key2,name+": "+label+(basis>0?$" at {Fixed(rel,2)}× normal":""),
                             good?"g-"+key2:"coin",share,PeopleOptions("pct",good?$"price:{sid}:{key2}":null)));
@@ -289,14 +289,14 @@ namespace Ledger.Simulation
             }
             if(kind is "moves" or "disease" or "migration")
             {
-                int week=(int)w["week"];
+                int week=Scalar.Integer(w["week"]);
                 var actor=new JObject{["id"]=sid};
                 if(kind=="moves")
                 {
                     var records=Journal?.Reasons(new[]{"profession"},week-13,20,actor)??new JArray();
                     foreach(var rec in records.Take(8))
-                        parts.Add(Info("r"+parts.Count,$"wk {rec["week"]}: {rec["act"]} to {(string)rec["target"]?["id"]??"?"}",
-                            (string)rec["act"]=="promote"?"up":"down",rec["amount"],PeopleOptions("qty")));
+                        parts.Add(Info("r"+parts.Count,$"wk {rec["week"]}: {rec["act"]} to {Scalar.Text(rec["target"]?["id"])??"?"}",
+                            Scalar.Text(rec["act"])=="promote"?"up":"down",rec["amount"],PeopleOptions("qty")));
                     entry=PeopleEntry("Job moves in "+sn,"worker","qty",records.Count,false,parts,
                         records.Count>0?"People change profession at month ends when wages or openings differ.":"No profession moves recorded in the last 13 weeks.",
                         new JArray("jobless:"+sid));
@@ -311,7 +311,7 @@ namespace Ledger.Simulation
                     parts.Add(Info("epi","Died of epidemics last month","cross",Month(s,2),PeopleOptions("qty")));
                     var rec=Journal?.Reasons(new[]{"disease"},0,1,actor).FirstOrDefault();
                     foreach(var b in rec?["because"] as JArray??new JArray())
-                        parts.Add(Info("b_"+b["factor"],$"Last outbreak (wk {rec["week"]}): {((string)b["factor"]).Replace('_',' ')}","info",b["value"],PeopleOptions("qty")));
+                        parts.Add(Info("b_"+b["factor"],$"Last outbreak (wk {rec["week"]}): {(Scalar.Text(b["factor"])).Replace('_',' ')}","info",b["value"],PeopleOptions("qty")));
                     entry=PeopleEntry("Disease in "+sn,"warning","weeks",remaining,false,new JArray(parts.Take(12)),
                         remaining>0?"Cholera is running here.":"No outbreak now.",new JArray("deaths:"+sid,"rent:"+sid));
                     return;
@@ -323,11 +323,11 @@ namespace Ledger.Simulation
                 double net=Month(s,3)-Month(s,4)-Month(s,5)+Month(s,6)+Month(s,7);
                 var recs=Journal?.Reasons(new[]{"migrate"},week-5,200,actor)??new JArray();
                 var arrivals=Journal?.Reasons(new[]{"migrate"},week-5,200,null,new JObject{["type"]="state",["id"]=sid},new[]{"move"})??new JArray();
-                string Place(string table,string key)=>(string)t[table]?["rows"]?.FirstOrDefault(x=>(string)x["id"]==key)?["name"]??key;
+                string Place(string table,string key)=>Scalar.Text(t[table]?["rows"]?.FirstOrDefault(x=>Scalar.Text(x["id"])==key)?["name"])??key;
                 void AddRoutes(IEnumerable<JToken> records,string field,string prefix,string word)
                 {
-                    var routes=records.Where(x=>(double?)x["amount"]>0 && (string)x[field]?["id"]!=null)
-                        .GroupBy(x=>(string)x[field]["id"]).Select(a=>(key:a.Key,v:a.Sum(x=>(double)x["amount"]))).OrderByDescending(a=>a.v).ToArray();
+                    var routes=records.Where(x=>Scalar.OptionalReal(x["amount"])>0 && Scalar.Text(x[field]?["id"])!=null)
+                        .GroupBy(x=>Scalar.Text(x[field]["id"])).Select(a=>(key:a.Key,v:a.Sum(x=>Scalar.Real(x["amount"])))).OrderByDescending(a=>a.v).ToArray();
                     int count=0;
                     foreach(var (key,v) in routes.Take(4).Where(a=>a.v>=.005))
                     {
@@ -339,7 +339,7 @@ namespace Ledger.Simulation
                     if(rest>=.005)extra.Add(Info(prefix+"_rest",$"{word} {left} other state"+(left==1?"":"s"),"migration",rest,PeopleOptions("heads")));
                 }
                 AddRoutes(arrivals,"actor","from","From");
-                AddRoutes(recs.Where(r=>(string)r["act"]=="move" && (string)r["target"]?["type"]=="state"),"target","to","To");
+                AddRoutes(recs.Where(r=>Scalar.Text(r["act"])=="move" && Scalar.Text(r["target"]?["type"])=="state"),"target","to","To");
                 foreach(var line in BlocInfo(n,"quota","attract","wide"))extra.Add(line);
                 double count=Enumerable.Range(s*np*3,np*3).Sum(i=>Get(P,"n",i));
                 if(count>0)
@@ -352,13 +352,13 @@ namespace Ledger.Simulation
                 if(recs.FirstOrDefault() is JObject last)
                 {
                     var target=last["target"];
-                    string to=(string)target?["type"] switch{
-                        "region"=>Place("overseas_regions",(string)target["id"]),"state"=>Place("states",(string)target["id"]),_=>null
+                    string to=Scalar.Text(target?["type"]) switch{
+                        "region"=>Place("overseas_regions",Scalar.Text(target["id"])),"state"=>Place("states",Scalar.Text(target["id"])),_=>null
                     };
                     int k=0;
                     foreach(var factor in last["because"] as JArray??new JArray())
                     {
-                        string key=(string)factor["factor"];
+                        string key=Scalar.Text(factor["factor"]);
                         string label=key switch{"gap"=>"how much better the move looked","p_home"=>"prospects at home",
                             "p_dest"=>"prospects there","cost_weeks"=>"cost of the move (weeks of pay)",_=>null};
                         if(label==null)continue;
@@ -384,7 +384,7 @@ namespace Ledger.Simulation
                     if(x<=.0005)continue;
                     double v=H["wl"]!=null?PeopleSol(k):Get(H,"level",k);
                     h+=x;a+=x*v;
-                    string name=(string)Row("professions",j)?["name"]??"profession "+j;
+                    string name=Scalar.Text(Row("professions",j)?["name"])??"profession "+j;
                     rows.Add((x,Info("p:"+Pid(j),$"{name}: {Fixed(JsRound(x*1000),0)} people","level",v,PeopleOptions("qty",$"needs:{sid}:{Pid(j)}"))));
                 }
                 entry=PeopleEntry("Standard of Living: "+sn,"level","qty",h>0?new JValue(a/h):null,false,
@@ -403,13 +403,13 @@ namespace Ledger.Simulation
                     "In base-price money: what the wage buys.",new JArray("wage:"+suffix,"needs:"+suffix));
                 return;
             }
-            int sv=(int)lp["sv"],co=(int)lp["co"];
+            int sv=Scalar.Integer(lp["sv"]),co=Scalar.Integer(lp["co"]);
             if(kind=="wage")
             {
-                bool wp=(bool)lp["WP"][p],privateRate=(bool?)L["p10"]==true && wp && p!=sv && p!=co;
+                bool wp=Scalar.Flag(lp["WP"][p]),privateRate=Scalar.OptionalFlag(L["p10"])==true && wp && p!=sv && p!=co;
                 double relief=step>0 && Get(L,"wp",p)>0?(.2+(step==3?.1:0))*level*Get(w["fiscal"],"wf",s):0;
                 double floor=NativeLabour.LawWageFloor(world,s,p);
-                int staple=(int)t["stapleGood"],idx=s*(int)w["dims"]["nGoods"]+staple;
+                int staple=Scalar.Integer(t["stapleGood"]),idx=s*Scalar.Integer(w["dims"]["nGoods"])+staple;
                 double plot=staple<0?0:Get(L,"plotYield",s)*Get(w["states"],"fertility",s,1)*Get(w["mods"],"output",idx)*
                     Get(w["markets"],w["markets"]["pe"]!=null?"pe":"price",idx)*(1-NativeHouseholds.Dues(world,s));
                 JArray lines,links;
@@ -420,22 +420,22 @@ namespace Ledger.Simulation
                     double den=0;
                     foreach(var bd in w["buildings"].OfType<JObject>())
                     {
-                        string type=(string)bd["type"];
-                        if((int)bd["state"]!=s || !NativeLabour.IsActive(bd) || !(bd["emp"] is JArray emp) ||
-                            (int?)bd["ownerType"]==4 || (bool?)NativeData.Tables(t).Find("buildings",type)?["public"]==true) continue;
+                        string type=Scalar.Text(bd["type"]);
+                        if(Scalar.Integer(bd["state"])!=s || !NativeLabour.IsActive(bd) || !(bd["emp"] is JArray emp) ||
+                            Scalar.OptionalInteger(bd["ownerType"])==4 || Scalar.OptionalFlag(NativeData.Tables(t).Find("buildings",type)?["public"])==true) continue;
                         var jobs=NativeLabour.Lines(world,bd);
                         for(int k=0;k<jobs.Count && k<emp.Count;k++)
                         {
-                            double x=(double)emp[k];
-                            if(x<=0 || (int)jobs[k]["p"]!=p)continue;
+                            double x=Scalar.Real(emp[k]);
+                            if(x<=0 || Scalar.Integer(jobs[k]["p"])!=p)continue;
                             num.TryGetValue(type,out double value);
-                            num[type]=value+x*(double)bd["wage"]*(double)jobs[k]["lad"];
+                            num[type]=value+x*Scalar.Real(bd["wage"])*Scalar.Real(jobs[k]["lad"]);
                             den+=x;
                         }
                     }
                     var ordered=num.OrderByDescending(x=>x.Value).ToArray();
                     foreach(var pair in ordered.Take(8)) parts.Add(Line("t_"+pair.Key,
-                        ((string)NativeData.Tables(t).Find("buildings",pair.Key)?["name"]??pair.Key)+" (share of the mean)","building",pair.Value/den));
+                        (Scalar.Text(NativeData.Tables(t).Find("buildings",pair.Key)?["name"])??pair.Key)+" (share of the mean)","building",pair.Value/den));
                     if(ordered.Length>8)parts.Add(Line("t_rest","Other building types","building",ordered.Skip(8).Sum(x=>x.Value/den)));
                     lines=Ledger(wage,parts,PeopleResidual("since",den>0?"Changed since the labour stage (closures, mothballs)":"Unchanged: no one of this profession employed"));
                     extra.Add(Info("employed","Employed in private buildings (thousands of workers)","worker",den,PeopleOptions("qty")));
@@ -455,7 +455,7 @@ namespace Ledger.Simulation
                     extra.Add(Info("rise","Rises close 25% of the gap a week; falls at once","info",null,new JObject{["word"]=true}));
                     double va=Get(L,"va12",s);
                     extra.Add(Info("share12","Wages ÷ value added, 12 months (no raise at 90% or more)","coin",
-                        (int?)L["months"]>=1 && va>0?new JValue(Get(L,"wb12",s)/va):null,PeopleOptions("pct")));
+                        Scalar.OptionalInteger(L["months"])>=1 && va>0?new JValue(Get(L,"wb12",s)/va):null,PeopleOptions("pct")));
                     double share=.75+((int)Get(w["nations"],"combination",n) switch{0=>-.05,2=>.05,_=>0})+(Get(w["nations"],"hours",n)==2?.03:0);
                     extra.Add(Info("share_target","Share the month-end drift steers to (laws)","scales",share,PeopleOptions("pct")));
                     extra.Add(Info("sticky","Sticky floor: 99% of the month-start wage","lock",.99*start,PeopleOptions("money")));
@@ -490,7 +490,7 @@ namespace Ledger.Simulation
             {
                 double supply=sv>=0?NativeLabour.Workers(world,s,sv):0;
                 double eSv=supply>0?Math.Min(1,Get(H,"employed",s*np+sv)/supply):0;
-                var q=householdGroups.GroupQ(p,(int)Get(H,"tier",s),heads,work,eSv,(bool?)P?["on"]==true?Get(P,"city",g):(double?)null);
+                var q=householdGroups.GroupQ(p,(int)Get(H,"tier",s),heads,work,eSv,Scalar.OptionalFlag(P?["on"])==true?Get(P,"city",g):(double?)null);
                 var c=NativeHouseholds.PeoplePrices(world,tables,prices,s).Costs(q,heads);
                 if(c.Curve!=null && wealth)
                 {
@@ -526,7 +526,7 @@ namespace Ledger.Simulation
     {
         internal static double PeopleTax(NativeWorld w,int n,string stratum)
         {
-            int i=Pressure(w,n,(int)w.State["dims"]["nGoods"]);
+            int i=Pressure(w,n,Scalar.Integer(w.State["dims"]["nGoods"]));
             var amounts=stratum=="upper"?new[]{-3,-1.5,0,3.5,7}:stratum=="middle"?new[]{-2,-1d,0,2.5,5}:new[]{-1,-.5,0,1.5,3};
             return i>=0 && i<5?amounts[i]:0;
         }

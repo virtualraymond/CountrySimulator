@@ -28,7 +28,7 @@ namespace Ledger.Simulation
             var tables=NativeData.Tables(w.Data);
             int nation=tables["nations"].IndexOf(w.Nation??"");
             if (nation<0 || w.Column<int>(w.State["states"]["nation"])[book.State]!=nation) return;
-            int now=(int)w.State["week"], g=book.IsService ? ~book.Item : book.Item;
+            int now=Scalar.Integer(w.State["week"]), g=book.IsService ? ~book.Item : book.Item;
             var week=Books.GetValue(w,_=>new Week());
             if (now!=week.Number || nation!=week.Nation)
             {
@@ -39,10 +39,10 @@ namespace Ledger.Simulation
             int professions=tables.Has("professions")?Math.Max(1,tables["professions"].Count):1;
             void Add(JObject obj,string key,double quantity)
             {
-                if (quantity>0) NativeWorld.Put(obj,key,((double?)obj[key]??0)+quantity);
+                if (quantity>0) NativeWorld.Put(obj,key,(Scalar.OptionalReal(obj[key])??0)+quantity);
             }
             string Type(string table,int id) => w.State[table] is JArray a && (uint)id<a.Count ?
-                (string)a[id]["type"]??"undefined" : "undefined";
+                Scalar.Text(a[id]["type"])??"undefined" : "undefined";
             foreach (var b in book.Buyers)
             {
                 string key=b.Type switch {
@@ -63,7 +63,7 @@ namespace Ledger.Simulation
         public static JObject Rows(NativeWorld w,int n,int g)
         {
             var result=new JObject { ["week"]=null,["buy"]=new JArray(),["sell"]=new JArray(),["buyTotal"]=0,["sellTotal"]=0 };
-            if (!Books.TryGetValue(w,out var week) || week.Number!=(int)w.State["week"]-1 || week.Nation!=n) return result;
+            if (!Books.TryGetValue(w,out var week) || week.Number!=Scalar.Integer(w.State["week"])-1 || week.Nation!=n) return result;
             result["week"]=week.Number;
             week.Items.TryGetValue(g,out var e);
             result["normalTotal"]=e?.Normal??0;
@@ -72,7 +72,7 @@ namespace Ledger.Simulation
             var orders=TradeRows.Get(w);
             var owners=w.Column(w.State["states"]["nation"]);
             string Id(string table,int i,string fallback=null) => tables.Has(table) && i>=0 && i<tables[table].Count ?
-                (string)tables[table][i]["id"] : fallback;
+                Scalar.Text(tables[table][i]["id"]) : fallback;
             JObject Place(int x)
             {
                 if (x<0) return new JObject { ["region"]=Id("overseas_regions",~x,(~x).ToString()),["nation"]=null,["own"]=false };
@@ -85,14 +85,14 @@ namespace Ledger.Simulation
             {
                 if (map[key]==null) map[key]=row;
                 var r=map[key];
-                NativeWorld.Put(r,"amount",((double?)r["amount"]??0)+qty);
+                NativeWorld.Put(r,"amount",(Scalar.OptionalReal(r["amount"])??0)+qty);
             }
             foreach (var side in new[]{e.Buy,e.Sell})
             foreach (var entry in side.Properties())
             {
                 var fields=entry.Name.Split('|');
                 string kind=fields[0], a=fields[1];
-                double q=(double)entry.Value;
+                double q=Scalar.Real(entry.Value);
                 if (kind=="pop") Into(pops,a,new JObject { ["prof"]=Id("professions",int.Parse(a),a) },q);
                 else if (kind=="site") Into(sites,a,new JObject { ["type"]=a },q);
                 else if (kind=="route")
@@ -120,14 +120,14 @@ namespace Ledger.Simulation
             void Group(List<JObject> rows,string kind,JObject map)
             {
                 if (!map.HasValues) return;
-                var parts=new JArray(map.Properties().Select(p=>p.Value).OrderByDescending(x=>(double)x["amount"]));
-                rows.Add(new JObject { ["kind"]=kind,["amount"]=parts.Sum(x=>(double)x["amount"]),["parts"]=parts });
+                var parts=new JArray(map.Properties().Select(p=>p.Value).OrderByDescending(x=>Scalar.Real(x["amount"])));
+                rows.Add(new JObject { ["kind"]=kind,["amount"]=parts.Sum(x=>Scalar.Real(x["amount"])),["parts"]=parts });
             }
             Group(buy,"pops",pops); Group(buy,"sites",sites); Group(buy,"exports",exports); Group(sell,"imports",imports);
             void Write(string name,List<JObject> rows)
             {
-                var sorted=new JArray(rows.OrderByDescending(x=>(double)x["amount"]));
-                result[name]=sorted; result[name+"Total"]=sorted.Sum(x=>(double)x["amount"]);
+                var sorted=new JArray(rows.OrderByDescending(x=>Scalar.Real(x["amount"])));
+                result[name]=sorted; result[name+"Total"]=sorted.Sum(x=>Scalar.Real(x["amount"]));
             }
             Write("buy",buy); Write("sell",sell);
             return result;

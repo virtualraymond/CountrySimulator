@@ -37,8 +37,8 @@ namespace Ledger.Simulation
             if (!(w.State["diplo"] is JObject d) || !(d["union"] is JObject union)) return false;
             int leader = w.Column<sbyte>(union)[n];
             if (leader < 0) return false;
-            var bloc = d["blocs"].FirstOrDefault(b => (int)b["leader"] == leader);
-            return (int?)bloc?["principles"]?[(string)rule["group"]] >= (int)rule["level"];
+            var bloc = d["blocs"].FirstOrDefault(b => Scalar.Integer(b["leader"]) == leader);
+            return Scalar.OptionalInteger(bloc?["principles"]?[Scalar.Text(rule["group"])]) >= Scalar.Integer(rule["level"]);
         }
 
         internal static bool StepOpen(NativeWorld w, GameTables tables, int n, JObject row)
@@ -50,8 +50,8 @@ namespace Ledger.Simulation
         static bool TechOpen(NativeWorld w, GameTables tables, int n, JObject row)
         {
             if (!tables.Has("techs")) return true;
-            if ((bool?)row["openTech"] == true) return false;
-            if ((bool?)row["start"] == true || !(row["needs"] is JArray needs)) return true;
+            if (Scalar.OptionalFlag(row["openTech"]) == true) return false;
+            if (Scalar.OptionalFlag(row["start"]) == true || !(row["needs"] is JArray needs)) return true;
             var techs = tables["techs"];
             var known = w.State["nations"]["tech"] is JObject marker ? w.Column<byte>(marker) : null;
             foreach (string tech in needs)
@@ -74,7 +74,7 @@ namespace Ledger.Simulation
                 var parts=ReadParts(tables,id);
                 if(parts==null) return ("unknown",null,null);
                 rows=parts.Properties().Skip(1).ToDictionary(p=>p.Name,p=>
-                    tables.Find(p.Name=="technique" ? "methods":"methodsteps",(string)p.Value));
+                    tables.Find(p.Name=="technique" ? "methods":"methodsteps",Scalar.Text(p.Value)));
                 rows=cache.GetOrAdd(id,rows);
             }
             foreach (var pair in rows)
@@ -88,8 +88,8 @@ namespace Ledger.Simulation
                     foreach (string ban in bans)
                     {
                         var law = tables.Find("laws", ban);
-                        int group = Array.IndexOf(Groups, (string)law?["group"]);
-                        if (group >= 0 && NativeWorld.IntegerAt(w.Column(politics["law"]), n * Groups.Length + group) == (int)law["order"] - 1)
+                        int group = Array.IndexOf(Groups, Scalar.Text(law?["group"]));
+                        if (group >= 0 && NativeWorld.IntegerAt(w.Column(politics["law"]), n * Groups.Length + group) == Scalar.Integer(law["order"]) - 1)
                             return ("law",pair.Key,law);
                     }
                 }
@@ -97,13 +97,13 @@ namespace Ledger.Simulation
                 if (row["gates"] is JArray gates)
                     foreach (var gate in gates)
                     {
-                        string group = (string)gate["group"];
+                        string group = Scalar.Text(gate["group"]);
                         rows.TryGetValue(group, out var other);
-                        if (((int?)other?[group == "technique" ? "order" : "step"] ?? 0) < (int)gate["min"])
+                        if ((Scalar.OptionalInteger(other?[group == "technique" ? "order" : "step"]) ?? 0) < Scalar.Integer(gate["min"]))
                             return ("gate",group,gate);
                     }
-            if (state.HasValue && rows.Values.Any(r => (bool?)r["river"] == true)
-                && (bool?)tables["states"][state.Value]["river"] != true) return ("river","technique",null);
+            if (state.HasValue && rows.Values.Any(r => Scalar.OptionalFlag(r["river"]) == true)
+                && Scalar.OptionalFlag(tables["states"][state.Value]["river"]) != true) return ("river","technique",null);
             return default;
         }
     }

@@ -59,8 +59,8 @@ namespace Ledger.Simulation
                 tables=NativeData.Tables(w.Data);
                 var x=w.State;
                 lp=NativeLabour.Parameters(w);
-                ns=(int)x["dims"]["nStates"]; ng=(int)x["dims"]["nGoods"]; nt=tables["buildings"].Count;
-                np=(int)lp["nP"]; co=(int)lp["co"]; sv=(int)lp["sv"]; ha=(int)lp["ha"];
+                ns=Scalar.Integer(x["dims"]["nStates"]); ng=Scalar.Integer(x["dims"]["nGoods"]); nt=tables["buildings"].Count;
+                np=Scalar.Integer(lp["nP"]); co=Scalar.Integer(lp["co"]); sv=Scalar.Integer(lp["sv"]); ha=Scalar.Integer(lp["ha"]);
                 test=Yes(lp["test"]);
                 labour=x["labour"] is JObject && (x["households"] as JObject)?["employed"] is JObject;
                 this.cells=cells??new HostCells(w,host,ns,nt);
@@ -77,17 +77,17 @@ namespace Ledger.Simulation
                 price=Col(w,x["markets"]["pe"]);
                 foreach(JObject site in x["sites"])
                 {
-                    int s=(int)site["state"];
+                    int s=Scalar.Integer(site["state"]);
                     if(Nation(w,s)!=host || !NativeInvestment.Live(site) || site["retool"] is JObject) continue;
-                    string type=(string)site["type"];
+                    string type=Scalar.Text(site["type"]);
                     int t=tables["buildings"].IndexOf(type);
                     if(t>=0) live[this.cells.Offset[s]+t]++;
                     if(np==0) continue;
-                    var r=LevelRecipe(w,recipes,s,type,(int?)site["bOpen"]??-1);
+                    var r=LevelRecipe(w,recipes,s,type,Scalar.OptionalInteger(site["bOpen"])??-1);
                     foreach(var line in r.Staff)
                     {
                         int p=Profession(line);
-                        if(p>=0) reserved[s*np+p]+=(double)site["size"]*line.PerCapacity;
+                        if(p>=0) reserved[s*np+p]+=Scalar.Real(site["size"])*line.PerCapacity;
                     }
                 }
                 if(labour) ReserveJobs(scratch?["emp"] as JObject);
@@ -97,8 +97,8 @@ namespace Ledger.Simulation
                 bullion=miners==null || !w.Column(miners).Cast<object>().Any(m=>Convert.ToDouble(m)>0);
                 foreach(var b in HostBuildings(w,host))
                 {
-                    int s=(int)b["state"];
-                    if(Nation(w,s)!=host || Yes(b["plot"]) || Yes(b["closed"]) || (int?)b["into"]!=null || !(Open(b)>0)) continue;
+                    int s=Scalar.Integer(b["state"]);
+                    if(Nation(w,s)!=host || Yes(b["plot"]) || Yes(b["closed"]) || Scalar.OptionalInteger(b["into"])!=null || !(Open(b)>0)) continue;
                     var r=recipes.ForBuilding(b);
                     if(r.Outputs.Length==0 || r.Outputs[0].IsService) continue;
                     double planned=NativeLabour.SalesShare(w,b);
@@ -106,13 +106,13 @@ namespace Ledger.Simulation
                     var staff=Staff(s,r);
                     double per=staff.PerCap;
                     double available=per>0 ? staff.Free/per : double.PositiveInfinity;
-                    double idle=Math.Min(available,Open(b)*Math.Max(0,1-Math.Max(planned,(double?)b["run"]??0)));
-                    double scale=idle*Scale(w,b)*((double?)b["inFactor"]??1);
+                    double idle=Math.Min(available,Open(b)*Math.Max(0,1-Math.Max(planned,Scalar.OptionalReal(b["run"])??0)));
+                    double scale=idle*Scale(w,b)*(Scalar.OptionalReal(b["inFactor"])??1);
                     foreach(var o in r.Outputs) if(!o.IsService) spare[o.Index]+=scale*Output(w,s,r,o);
                 }
             }
 
-            int Profession(Recipe.Job job) => job.Profession<0 ? (int)lp["generic"] : job.Profession;
+            int Profession(Recipe.Job job) => job.Profession<0 ? Scalar.Integer(lp["generic"]) : job.Profession;
             double Jobless(int s,int p)
             {
                 int key=cells.Row[s]*np+p;
@@ -122,13 +122,13 @@ namespace Ledger.Simulation
                 joblessKnown[key]=true;
                 return jobless[key]=Math.Max(0,NativeLabour.Workers(w,s,p)-Col(w,h["employed"])[i]-(Col(w,h["onPlot"])?[i]??0));
             }
-            bool Worker(int p) => (int)lp["WP"][p]!=0;
+            bool Worker(int p) => Scalar.Integer(lp["WP"][p])!=0;
             double Qualified(int s,int q,int p)
             {
                 if(q==p || !Worker(p) || p==sv) return 0;
                 if(p==ha) return double.PositiveInfinity;
                 var stock=Col(w,(w.State["pop"] as JObject)?["qualifications"]);
-                return stock==null ? 0 : stock[(s*np+q)*np+p]*(double)lp["PW"][p];
+                return stock==null ? 0 : stock[(s*np+q)*np+p]*Scalar.Real(lp["PW"][p]);
             }
             double Local(int s,int p)
             {
@@ -136,12 +136,12 @@ namespace Ledger.Simulation
                 if(localKnown[key]) return local[key];
                 double free=Jobless(s,p)+(Col(w,w.State["households"]["onPlot"])?[s*np+p]??0);
                 if(!test) for(int q=0;q<np;q++) if(Worker(q) && q!=p)
-                    free+=Math.Min(Qualified(s,q,p),Jobless(s,q)*(double)lp["PW"][p]/(double)lp["PW"][q]);
+                    free+=Math.Min(Qualified(s,q,p),Jobless(s,q)*Scalar.Real(lp["PW"][p])/Scalar.Real(lp["PW"][q]));
                 foreach(int q in (JArray)lp["donors"][p]) free+=Jobless(s,q);
                 localKnown[key]=true;
                 return local[key]=free;
             }
-            static double Line(JArray values,int i) => values!=null && i<values.Count ? (double?)values[i]??0 : 0;
+            static double Line(JArray values,int i) => values!=null && i<values.Count ? Scalar.OptionalReal(values[i])??0 : 0;
             static JArray Request(JArray rows,int i) => rows!=null && i<rows.Count ? rows[i] as JArray : null;
             void ReserveJobs(JObject emp)
             {
@@ -149,11 +149,11 @@ namespace Ledger.Simulation
                 var asked=emp?["req"] as JArray; var got=emp?["got"] as JArray;
                 foreach(int i in HostIndices(w,host))
                 {
-                    var b=(JObject)bld[i]; int s=(int)b["state"];
+                    var b=(JObject)bld[i]; int s=Scalar.Integer(b["state"]);
                     if(Nation(w,s)!=host || !NativeLabour.IsActive(b)) continue;
-                    int t=tables["buildings"].IndexOf((string)b["type"]), cell=cells.Offset[s]+t;
-                    double cap=(double)b["capacity"], open=Open(b), share=open/cap;
-                    double run=Math.Min(share,(double?)b["runPlan"]??share);
+                    int t=tables["buildings"].IndexOf(Scalar.Text(b["type"])), cell=cells.Offset[s]+t;
+                    double cap=Scalar.Real(b["capacity"]), open=Open(b), share=open/cap;
+                    double run=Math.Min(share,Scalar.OptionalReal(b["runPlan"])??share);
                     var lines=NativeLabour.Staff(w,b); var staff=b["emp"] as JArray;
                     for(int l=0;l<lines.Length;l++)
                     {
@@ -164,7 +164,7 @@ namespace Ledger.Simulation
                         double v=asked!=null ? Line(Request(asked,i),l)-Line(Request(got,i),l) : per*cap*run-actual;
                         if(v>0) reserved[s*np+p]+=v;
                     }
-                    if(t>=0 && (staff==null || ((int?)b["hiredWk"]??-9)>=(int)x["week"]-1)) hired[cell]=true;
+                    if(t>=0 && (staff==null || (Scalar.OptionalInteger(b["hiredWk"])??-9)>=Scalar.Integer(x["week"])-1)) hired[cell]=true;
                 }
                 if(test || co<0) return;
                 var lab=x["labour"];

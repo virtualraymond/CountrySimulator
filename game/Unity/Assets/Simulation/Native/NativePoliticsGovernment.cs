@@ -18,8 +18,8 @@ namespace Ledger.Simulation
         internal static int[][] OrderedLaws(NativeWorld w) => LawOrder.GetValue(LawRows(w), BuildLawOrder);
         static int[][] BuildLawOrder(JArray rows)
         {
-            var groups=Enumerable.Range(0,rows.Count).ToLookup(i=>(string)rows[i]["group"]);
-            return LawKeys.Select(key=>groups[key].OrderBy(i=>(int?)rows[i]["order"]??0).ToArray()).ToArray();
+            var groups=Enumerable.Range(0,rows.Count).ToLookup(i=>Scalar.Text(rows[i]["group"]));
+            return LawKeys.Select(key=>groups[key].OrderBy(i=>Scalar.OptionalInteger(rows[i]["order"])??0).ToArray()).ToArray();
         }
         internal static int[] Ordered(NativeWorld w,int lg) => OrderedLaws(w)[lg];
         public static int LawRow(NativeWorld w,int lg,int step)
@@ -32,13 +32,13 @@ namespace Ledger.Simulation
         {
             var a=w.State["politics"]["lockUntil"];
             int count=LawRows(w).Count,row=LawRow(w,lg,step);
-            return a is JObject && row>=0 && w.Column(a).Length==count*(int)w.State["dims"]["nNations"]
+            return a is JObject && row>=0 && w.Column(a).Length==count*Scalar.Integer(w.State["dims"]["nNations"])
                 ?w.Column<int>(a)[n*count+row]:0;
         }
         static bool HasTech(NativeWorld w,int n,string id)
         {
             var t=w.Data["techs"];
-            int? i=(int?)t?["index"]?[id];
+            int? i=Scalar.OptionalInteger(t?["index"]?[id]);
             return i.HasValue && w.State["nations"]["tech"] is JObject a &&
                 w.Column<byte>(a)[n*((JArray)t["rows"]).Count+i.Value]==1;
         }
@@ -46,7 +46,7 @@ namespace Ledger.Simulation
         {
             var t=w.Data["techs"];
             if(t==null)return true;
-            int? i=(int?)w.Data["laws"]["index"][id];
+            int? i=Scalar.OptionalInteger(w.Data["laws"]["index"][id]);
             if(i==null)return false;
             foreach(string need in LawRows(w)[i.Value]["needs"] as JArray ?? new JArray())
                 if(t["index"][need]!=null && !HasTech(w,n,need))return false;
@@ -56,15 +56,15 @@ namespace Ledger.Simulation
         {
             var p=w.State["politics"];var rows=LawRows(w);var r=rows[row];
             int s=w.Column<sbyte>(p["calc"])[(n*8+g)*rows.Count+row];
-            if(s==127)s=(int?)r["stances"]?[GroupKeys[g]]??0;
+            if(s==127)s=Scalar.OptionalInteger(r["stances"]?[GroupKeys[g]])??0;
             int lt=w.Column<byte>(p["leader"])[n*8+g];
             if(lt<2)for(int i=0;i<2;i++)
             {
                 int code=Shifts[g*4+lt*2+i];
-                if((string)r["group"]==LawKeys[code/10] && LawRow(w,code/10,code%10)==row)s++;
+                if(Scalar.Text(r["group"])==LawKeys[code/10] && LawRow(w,code/10,code%10)==row)s++;
             }
             foreach(var m in p["stanceMods"])
-                if((int)m["nation"]==n && (int)m["group"]==g && (int)m["step"]==row && (int)m["until"]>(int)w.State["week"])s+=(int)m["add"];
+                if(Scalar.Integer(m["nation"])==n && Scalar.Integer(m["group"])==g && Scalar.Integer(m["step"])==row && Scalar.Integer(m["until"])>Scalar.Integer(w.State["week"]))s+=Scalar.Integer(m["add"]);
             if(g==0 && w.State["banks"] is JObject bank && bank["phase"] is JObject phase &&
                 NativeWorld.IntegerAt(w.Column(phase), n)==4 && (row==LawRow(w,1,2)||row==LawRow(w,11,0)))s++;
             return Math.Max(-2,Math.Min(2,s));
@@ -73,7 +73,7 @@ namespace Ledger.Simulation
         {
             var p=w.State["politics"];
             var rows=(JArray)w.Data["nations"]["rows"];int count=rows.Count;
-            p["governance"]=w.AddColumn(rows.Select(r=>(byte)((string)r["governance"] switch {
+            p["governance"]=w.AddColumn(rows.Select(r=>(byte)(Scalar.Text(r["governance"]) switch {
                 "presidential_republic"=>2,"parliamentary_republic"=>3,"none"=>4,_=>1})).ToArray());
             void Set(string key,Func<JToken> value){if(p[key]==null||p[key].Type==JTokenType.Null)p[key]=value();}
             Set("headGroup",()=>w.AddColumn(w.Column<sbyte>(p["ruling"]).ToArray()));
@@ -91,7 +91,7 @@ namespace Ledger.Simulation
         {
             var p=w.State["politics"];var old=p["rulers"][n] as JObject;
             w.Column<sbyte>(p["headGroup"])[n]=(sbyte)g;
-            var ruler=new JObject{["serial"]=((int?)old?["serial"]??0)+1,["group"]=g,["since"]=w.State["week"]};
+            var ruler=new JObject{["serial"]=(Scalar.OptionalInteger(old?["serial"])??0)+1,["group"]=g,["since"]=w.State["week"]};
             if(g>=0)ruler["ideology"]=LeaderNames[g*2+(w.Column<byte>(p["leader"])[n*8+g]==1?1:0)];
             p["rulers"][n]=ruler;
         }
@@ -100,7 +100,7 @@ namespace Ledger.Simulation
             if(!(w.State["fiscal"] is JObject f) || !(f["on"] is JObject))return null;
             bool On(int k)=>NativeWorld.IntegerAt(w.Column(f["on"]), 5*n+k)!=0;
             double Rate(int k)=>On(k)?w.Column<double>(f["rate"])[n*5+k]:0;
-            int goods=(int)w.State["dims"]["nGoods"];
+            int goods=Scalar.Integer(w.State["dims"]["nGoods"]);
             JArray Slice(string k,int size)=>new JArray(w.Column<double>(f[k]).Skip(n*size).Take(size));
             return new JObject{["head"]=Rate(0),["land"]=Rate(1),["profit"]=Rate(3),
                 ["income"]=On(4)?Slice("band",3):new JArray(),["duty"]=On(2)?Slice("duty",goods):new JArray()};
@@ -113,7 +113,7 @@ namespace Ledger.Simulation
             if(!(w.State["politics"] is JObject p) || !(p["cabinet"] is JObject))return packet;
             if(w.State["events"] is JObject ev)
                 foreach(var card in ev["cards"] as JArray ?? new JArray())
-                    if((string)card["event"]=="L11")cards.Add(new JArray(card["nation"],(card["unit"] as JObject)?["rebels"]??new JArray()));
+                    if(Scalar.Text(card["event"])=="L11")cards.Add(new JArray(card["nation"],(card["unit"] as JObject)?["rebels"]??new JArray()));
             var cabinet=w.Column<byte>(p["cabinet"]);
             for(int n=0;n<cabinet.Length;n++)
             {
@@ -131,7 +131,7 @@ namespace Ledger.Simulation
                     var rows=new JArray();
                     foreach(int i in Ordered(w,lg))
                     {
-                        var r=LawRows(w)[i];if(!LawOpen(w,n,(string)r["id"]))continue;
+                        var r=LawRows(w)[i];if(!LawOpen(w,n,Scalar.Text(r["id"])))continue;
                         rows.Add(new JObject{["weight"]=1,["group"]=r["groupName"]??r["group"],["name"]=r["name"]??r["id"],
                             ["values"]=new JArray(Enumerable.Range(0,8).Select(g=>Stance(w,n,g,i)))});
                     }
@@ -158,16 +158,16 @@ namespace Ledger.Simulation
             var p=w.State["politics"];int index=0;
             foreach(var r in result["rows"])
             {
-                var nation=packet["nations"][index++];int n=(int)nation["n"];
+                var nation=packet["nations"][index++];int n=Scalar.Integer(nation["n"]);
                 w.Column<byte>(p["insurrection"])[n]=(byte)r["rebels"];
-                if(r["appoint"].Type!=JTokenType.Null)Appoint(w,n,(int)r["appoint"]);
+                if(r["appoint"].Type!=JTokenType.Null)Appoint(w,n,Scalar.Integer(r["appoint"]));
                 if(p["taxPressure"] is JObject)w.Column<byte>(p["taxPressure"])[n]=(byte)r["tax"];
-                w.Column<double>(p["reliefNow"])[n]=(double)r["relief"];
-                w.Column<double>(p["impositionBonus"])[n]=(double)r["bonus"];
+                w.Column<double>(p["reliefNow"])[n]=Scalar.Real(r["relief"]);
+                w.Column<double>(p["impositionBonus"])[n]=Scalar.Real(r["bonus"]);
                 if(nation.Annotation<JArray>() is JArray positions)
                 {
                     for(int i=0;i<positions.Count;i++)
-                        foreach(var row in positions[i])row["weight"]=result["weights"][(int)nation["groups"][i]["lg"]];
+                        foreach(var row in positions[i])row["weight"]=result["weights"][Scalar.Integer(nation["groups"][i]["lg"])];
                     p["ideology"][n]=positions;
                 }
                 w.Column<byte>(p["legitimacy"])[n]=(byte)r["score"];

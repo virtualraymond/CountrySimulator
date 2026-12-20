@@ -17,7 +17,7 @@ namespace Ledger.Simulation
         public static IEnumerable<string> Days(NativeWorld w, JArray reasons, JObject scratch)
         {
             using var routeScope = TradeRows.Open(w);
-            bool end = new GameDate((int)w.State["week"]).MonthEnd;
+            bool end = new GameDate(Scalar.Integer(w.State["week"])).MonthEnd;
             NativeTrade.Expire(w,reasons,scratch);
             if (w.State["continent"]?["overseas"] is JObject) NativeTrade.Overseas(w,reasons,scratch);
             Land(w,reasons,scratch,new MarketGoods(NativeData.Tables(w.Data)).SpoilRates);
@@ -41,15 +41,15 @@ namespace Ledger.Simulation
             var s=w.State;
             var trade=s["trade"];
             var lots=(JArray)trade["lots"];
-            int G=(int)s["dims"]["nGoods"], S=(int)s["dims"]["nStates"];
+            int G=Scalar.Integer(s["dims"]["nGoods"]), S=Scalar.Integer(s["dims"]["nStates"]);
             var o=s["continent"]?["overseas"];
             double[] A(JToken marker) => w.Column<double>(marker);
             var transit=A(s["stocks"]["inTransit"]);
             // Every lot spoils before the first overseas sale changes the purse.
             foreach (var lot in lots)
             {
-                int g=(int)lot["good"], dst=(int)lot["dst"];
-                double q=(double)lot["qty"];
+                int g=Scalar.Integer(lot["good"]), dst=Scalar.Integer(lot["dst"]);
+                double q=Scalar.Real(lot["qty"]);
                 if (!(rates[g]>0 && q>0)) continue;
                 double loss=q*rates[g];
                 NativeWorld.Put(lot,"qty",q-loss);
@@ -77,10 +77,10 @@ namespace Ledger.Simulation
             var remaining=new List<JToken>(lots.Count);
             foreach (var lot in lots)
             {
-                if ((int)lot["arrive"]>(int)s["week"]) { remaining.Add(lot); continue; }
-                int g=(int)lot["good"], dst=(int)lot["dst"], n=(int)lot["nation"];
-                double q=(double)lot["qty"];
-                if (q>0 && lot["route"]?.Type==JTokenType.String && routes.TryGetValue((string)lot["route"],out var route))
+                if (Scalar.Integer(lot["arrive"])>Scalar.Integer(s["week"])) { remaining.Add(lot); continue; }
+                int g=Scalar.Integer(lot["good"]), dst=Scalar.Integer(lot["dst"]), n=Scalar.Integer(lot["nation"]);
+                double q=Scalar.Real(lot["qty"]);
+                if (q>0 && lot["route"]?.Type==JTokenType.String && routes.TryGetValue(Scalar.Text(lot["route"]),out var route))
                     route.Arrived = route.Arrived+q;
                 if (dst<0)
                 {
@@ -124,8 +124,8 @@ namespace Ledger.Simulation
             int[] order;
             double[] A(JToken marker) => w.Column<double>(marker);
             byte[] B(JToken marker) => w.Column<byte>(marker);
-            static double D(JToken r,string key) => (double?)r[key]??0;
-            static int I(JToken r,string key) => (int)r[key];
+            static double D(JToken r,string key) => Scalar.OptionalReal(r[key])??0;
+            static int I(JToken r,string key) => Scalar.Integer(r[key]);
             static bool Kept(TradeRow r) => r.Kept!=0;
             static bool Blocked(TradeRow r) => r.Blocked!=null;
             int Guarantee(TradeRow r) => r.Dst<0 ? -1 :
@@ -176,7 +176,7 @@ namespace Ledger.Simulation
                 foreach (var lot in trade["lots"])
                     if (I(lot,"dst")>=0 && lot["route"]?.Type==JTokenType.String)
                     {
-                        string key=(string)lot["route"];
+                        string key=Scalar.Text(lot["route"]);
                         queued.TryGetValue(key,out double value);
                         queued[key]=value+D(lot,"qty");
                     }

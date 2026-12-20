@@ -17,9 +17,9 @@ namespace Ledger.Simulation
             if(!(p is JObject)) return;
             var m=Ensure(w);
             if(!(w.Data["movements"]?["rows"] is JArray types) || types.Count==0) return;
-            var byId=m["list"].ToDictionary(x=>(int)x["id"]);
+            var byId=m["list"].ToDictionary(x=>Scalar.Integer(x["id"]));
             var nations=new JArray();
-            for(int i=0;i<(int)w.State["dims"]["nNations"];i++)
+            for(int i=0;i<Scalar.Integer(w.State["dims"]["nNations"]);i++)
             {
                 var rev=m["rev"][i] as JObject;
                 nations.Add(new JArray(rev?["id"]??JValue.CreateNull(),rev?["last"]??0,rev?["progress"]??0,
@@ -30,32 +30,32 @@ namespace Ledger.Simulation
                 ["movements"]=new JArray(m["list"].Select(x=>new JArray(x["nation"],x["id"],x["activism"])))});
             foreach(var row in result["rows"])
             {
-                int n=(int)row["n"];
+                int n=Scalar.Integer(row["n"]);
                 var nation=w.Data["nations"]["rows"][n]["id"];
                 var rev=m["rev"];
                 var percent=w.Column<sbyte>(p["rev"]);
-                if((bool)row["stop"])
+                if(Scalar.Flag(row["stop"]))
                 {
                     var prior=rev[n];
-                    byId.TryGetValue((int)prior["id"],out var old);
+                    byId.TryGetValue(Scalar.Integer(prior["id"]),out var old);
                     ReasonRev(w,reasons,n,"organising_stopped",prior["progress"],new JArray(
-                        old==null?Line("disbanded",1):Line("activism",(double)old["activism"])));
+                        old==null?Line("disbanded",1):Line("activism",Scalar.Real(old["activism"]))));
                     rev[n]=null;percent[n]=0;
                 }
                 if(row["id"]==null) continue;
-                var x=byId[(int)row["id"]];
+                var x=byId[Scalar.Integer(row["id"])];
                 void Alert(string kind)=>Record(w,(JArray)w.State["alerts"],new JObject {["kind"]=kind,["nation"]=nation,["movement"]=x["typeId"]});
-                JArray Terms()=>new JArray(Line("activism",(double)x["activism"]),Line("support",(double)x["support"]));
-                if((bool)row["start"])
+                JArray Terms()=>new JArray(Line("activism",Scalar.Real(x["activism"])),Line("support",Scalar.Real(x["support"])));
+                if(Scalar.Flag(row["start"]))
                 {
                     rev[n]=new JObject {["id"]=x["id"],["typeId"]=x["typeId"],["progress"]=0,["last"]=week};
                     Alert("revolution-brewing");
                     ReasonRev(w,reasons,n,"brewing",x["activism"],Terms());
                 }
                 rev[n]["last"]=row["last"];
-                NativeWorld.Put(rev[n],"progress",(double)row["progress"]);
-                percent[n]=(sbyte)(int)row["percent"];
-                if(!(bool)row["trigger"]) continue;
+                NativeWorld.Put(rev[n],"progress",Scalar.Real(row["progress"]));
+                percent[n]=(sbyte)Scalar.Integer(row["percent"]);
+                if(!Scalar.Flag(row["trigger"])) continue;
                 var rise=Rise(w,n,x);
                 m["uprising"]??=new JArray();
                 Set(m["uprising"],n,new JObject {["movement"]=x["typeId"],["states"]=rise["states"],["week"]=week});
@@ -78,7 +78,7 @@ namespace Ledger.Simulation
             var index=w.Data["states"]["index"];
             foreach(var leg in w.Data["legs"]?["rows"]??new JArray())
             {
-                int a=(int?)index[(string)leg["from"]]??-1,b=(int?)index[(string)leg["to"]]??-1;
+                int a=Scalar.OptionalInteger(index[Scalar.Text(leg["from"])])??-1,b=Scalar.OptionalInteger(index[Scalar.Text(leg["to"])])??-1;
                 if(states.Contains(a)&&states.Contains(b)) edges.Add(new JArray(a,b));
             }
             var values=new List<double>();
@@ -96,7 +96,7 @@ namespace Ledger.Simulation
             var result=Ledger.Simulation.Revolutions.Run(new JObject {["states"]=new JArray(states),["edges"]=edges,
                 ["P"]=np,["NG"]=8,["support"]=x["support"],["influences"]=x["influences"],["supports"]=x["supports"],
                 ["igSupport"]=new JArray(Numbers(w,x["igSupport"])),["data"]=Encode(values)});
-            w.Column<int>(p["revCool"])[n]=(int)w.State["week"]+(int)result["cooldown"];
+            w.Column<int>(p["revCool"])[n]=Scalar.Integer(w.State["week"])+Scalar.Integer(result["cooldown"]);
             var data=Decode(result["data"]);
             int i=0;
             foreach(int s in states)

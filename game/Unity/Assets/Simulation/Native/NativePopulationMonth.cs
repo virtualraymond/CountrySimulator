@@ -14,7 +14,7 @@ namespace Ledger.Simulation
 
         void Month(JObject scratch)
         {
-            var date = new GameDate((int)world["week"]);
+            var date = new GameDate(Scalar.Integer(world["week"]));
             var switches = p["switch"];
             int weeks = date.Month % 3 == 2 ? 5 : 4;
             double mf = weeks * 12.0 / 52;
@@ -62,8 +62,8 @@ namespace Ledger.Simulation
             foreach (var key in new[]{"plotP0","coOwnS","crewPeas"}) Push(plots ? Values(l[key]) : null);
             Push(plots && Values(p["n"]).Length!=G*3 ? Values(h["startAges"]) : null);
             var lp=w.Data["labourParams"];
-            int co=(int)lp["co"];
-            Push(plots ? new[]{(double)lp["PW"][co],(double)lp["PART"][co],(double)lp["HPS"]} : null);
+            int co=Scalar.Integer(lp["co"]);
+            Push(plots ? new[]{Scalar.Real(lp["PW"][co]),Scalar.Real(lp["PART"][co]),Scalar.Real(lp["HPS"])} : null);
             var packet = new JObject { ["first"]=first, ["weeks"]=p["weeksAcc"], ["hasLabour"]=labour, ["ownIncome"]=Own(h["incomeLast"]),
                 ["pin"]=p["pin"], ["population"]=true, ["data"]=stream.ToArray() };
             using var r = Read(PopulationInputs.Run(packet,t));
@@ -110,7 +110,7 @@ namespace Ledger.Simulation
                     if (step>=3 && progress["eduLaw"]!=null) growth[s]=12*.0001;
                     if (step==2 && (size==null || size.Length!=law.Length))
                     {
-                        size=law.Select((a,i)=>a>0 ? Math.Max(1,Math.Min(5,(double?)t.Find("startNations",(string)t["nations"][i]["id"])?["schools"]??1)) : 0).ToArray();
+                        size=law.Select((a,i)=>a>0 ? Math.Max(1,Math.Min(5,Scalar.OptionalReal(t.Find("startNations",Scalar.Text(t["nations"][i]["id"]))?["schools"])??1)) : 0).ToArray();
                         world["schools"]=new JObject { ["size"]=new JArray(size),["level"]=new JArray(size) };
                     }
                     for (int j=0;j<P;j++) b.Write(step==2 ? Math.Min(1,.005*(wealth?[s*P+j]??0)*size[n]) : rate[s]);

@@ -9,9 +9,9 @@ namespace Ledger.Simulation
     {
         static void SpecialCard(NativeWorld w,JObject card,ref JArray choices,JArray reasons,JObject scratch,string choice)
         {
-            string id=(string)card["event"];
+            string id=Scalar.Text(card["event"]);
             var s=w.State; var p=s["politics"];
-            int n=(int)card["nation"],week=(int)s["week"];
+            int n=Scalar.Integer(card["nation"]),week=Scalar.Integer(s["week"]);
             var laws=w.Column<byte>(p["law"]);
             bool TryCampaign(int lg,int step)
             {
@@ -36,7 +36,7 @@ namespace Ledger.Simulation
                 }
                 else
                 {
-                    p["strikes"]=new JArray(p["strikes"].Where(x=>Value(w,s["states"],"nation",(int)x["state"])!=n));
+                    p["strikes"]=new JArray(p["strikes"].Where(x=>Value(w,s["states"],"nation",Scalar.Integer(x["state"]))!=n));
                     int press=laws[n*21+10];
                     if(press>0) NativePolitics.Enact(w,reasons,scratch,n,10,press-1,"decree");
                     Memory(5,-5,104);
@@ -46,13 +46,13 @@ namespace Ledger.Simulation
             if(id=="L07")
             {
                 choices=new JArray("A","B");
-                int row=(int?)card["unit"]?["row"]??-1;
+                int row=Scalar.OptionalInteger(card["unit"]?["row"])??-1;
                 if(row<0) return;
-                int lg=Array.IndexOf(NativePolitics.LawKeys,(string)w.Data["laws"]["rows"][row]["group"]);
+                int lg=Array.IndexOf(NativePolitics.LawKeys,Scalar.Text(w.Data["laws"]["rows"][row]["group"]));
                 int step=Array.IndexOf(NativePolitics.Ordered(w,lg),row);
                 if(lg!=0 && lg!=2 && lg!=3 && lg!=13 && NativePolitics.LawOpen(w,n,lg,step)) choices.Add("C");
                 if(choice==null) return;
-                int g=(int)card["unit"]["g"];
+                int g=Scalar.Integer(card["unit"]["g"]);
                 if(choice=="A") Memory(g,-2,52);
                 else if(choice=="B")
                 {
@@ -72,14 +72,14 @@ namespace Ledger.Simulation
             }
             if(id=="L10")
             {
-                int state=(int)card["unit"],m=NativeDiplomacy.DefectTarget(w,state);
+                int state=Scalar.Integer(card["unit"]),m=NativeDiplomacy.DefectTarget(w,state);
                 bool moved=m>=0 && NativeDiplomacy.TransferState(w,reasons,scratch,state,m,"secession");
                 if(!moved) NativeMovements.AddUnrest(w,state,-20);
                 Alert(w,new JObject { ["kind"]="secession-vote",["nation"]=NationId(w,n),
                     ["state"]=w.Data["states"]["rows"][state]["id"],["to"]=moved?NationId(w,m):null });
                 return;
             }
-            bool human=(int?)s["setup"]?["player"]==n;
+            bool human=Scalar.OptionalInteger(s["setup"]?["player"])==n;
             choices=human?new JArray("A","B","C"):Value(w,p,"ruling",n)==1?new JArray("B"):new JArray("A","B");
             if(choice!=null) Revolution(w,card,reasons,scratch,choice);
         }
@@ -93,21 +93,21 @@ namespace Ledger.Simulation
         static void Revolution(NativeWorld w,JObject card,JArray reasons,JObject scratch,string choice)
         {
             var s=w.State; var p=s["politics"];
-            int n=(int)card["nation"], week=(int)s["week"];
+            int n=Scalar.Integer(card["nation"]), week=Scalar.Integer(s["week"]);
             var names=NativePolitics.GroupKeys;
             var unit=card["unit"] as JObject;
             int[] rebels=unit?["rebels"]?.Values<int>().ToArray()??Array.Empty<int>();
-            int? movement=(int?)unit?["movement"];
+            int? movement=Scalar.OptionalInteger(unit?["movement"]);
             var laws=w.Column<byte>(p["law"]);
             var clout=w.Column<double>(p["clout"]);
             int[] first=null;
             if(choice=="A")
             {
                 var moved=new HashSet<int>();
-                var mv=movement.HasValue?p["mov"]?["list"]?.OfType<JObject>().FirstOrDefault(x=>(int)x["id"]==movement):null;
+                var mv=movement.HasValue?p["mov"]?["list"]?.OfType<JObject>().FirstOrDefault(x=>Scalar.Integer(x["id"])==movement):null;
                 if(mv!=null && NativeMovements.MovementStep(w,n,mv) is JObject aim)
                 {
-                    first=new[]{(int)aim["lg"],(int)aim["step"]};
+                    first=new[]{Scalar.Integer(aim["lg"]),Scalar.Integer(aim["step"])};
                     NativePolitics.Enact(w,reasons,scratch,n,first[0],first[1],"charter",new JArray(Factor("movement",mv["typeId"])));
                     moved.Add(first[0]);
                 }
@@ -144,7 +144,7 @@ namespace Ledger.Simulation
             {
                 foreach(var f in NativeMovements.Favourites(w,n,rebels))
                 {
-                    int lg=(int)f["lg"],fav=(int)f["fav"];
+                    int lg=Scalar.Integer(f["lg"]),fav=Scalar.Integer(f["fav"]);
                     if(laws[n*21+lg]!=fav) NativePolitics.Enact(w,reasons,scratch,n,lg,fav,"regime");
                 }
                 int top=rebels[0];

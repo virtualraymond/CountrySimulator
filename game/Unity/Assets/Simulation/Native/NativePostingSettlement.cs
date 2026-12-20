@@ -23,7 +23,7 @@ namespace Ledger.Simulation
         public static void Settle(NativeWorld w,JArray reasons,JObject scratch)
         {
             var p = Active(w,reasons,scratch);
-            int week = (int)w.State["week"];
+            int week = Scalar.Integer(w.State["week"]);
             bool monthEnd = new GameDate(week).MonthEnd;
             int nations = p.T["nations"].Count;
             var dividends = new double[nations];
@@ -36,22 +36,22 @@ namespace Ledger.Simulation
             {
                 var bd = p.Building(b);
                 var a = bd["acct"];
-                int n = p.Nations[(int)bd["state"]];
-                if ((bool?)bd["plot"] == true) { SettlePlot(p,scratch,b); continue; }
+                int n = p.Nations[Scalar.Integer(bd["state"])];
+                if (Scalar.OptionalFlag(bd["plot"]) == true) { SettlePlot(p,scratch,b); continue; }
                 var r = p.Plan.Methods[b];
-                if (r.Inputs.Length > 0 && r.Outputs.Length == 0 && (bool?)bd["closed"] != true &&
-                    (bool?)bd["mothballed"] != true && (double)bd["capacity"] > 0) p.Inputs.PostingFactor(b);
-                double cost = (double)a["wages"] + (double)a["inputs"], revenue = (double)a["revenue"];
-                double profit = revenue-cost, sold = (double?)a["mainSold"] ?? 0;
+                if (r.Inputs.Length > 0 && r.Outputs.Length == 0 && Scalar.OptionalFlag(bd["closed"]) != true &&
+                    Scalar.OptionalFlag(bd["mothballed"]) != true && Scalar.Real(bd["capacity"]) > 0) p.Inputs.PostingFactor(b);
+                double cost = Scalar.Real(a["wages"]) + Scalar.Real(a["inputs"]), revenue = Scalar.Real(a["revenue"]);
+                double profit = revenue-cost, sold = Scalar.OptionalReal(a["mainSold"]) ?? 0;
                 NativeWorld.Put(a,"profit",profit);
-                NativeWorld.Put(bd,"sales",(double?)bd["sales"] is double lastSold ? lastSold + .25*(sold-lastSold) : sold);
-                if ((double?)bd["revE"] is double oldRevenue && (double?)bd["costE"] is double oldCost)
+                NativeWorld.Put(bd,"sales",Scalar.OptionalReal(bd["sales"]) is double lastSold ? lastSold + .25*(sold-lastSold) : sold);
+                if (Scalar.OptionalReal(bd["revE"]) is double oldRevenue && Scalar.OptionalReal(bd["costE"]) is double oldCost)
                 {
                     NativeWorld.Put(bd,"revE",oldRevenue + .25*(revenue-oldRevenue));
                     NativeWorld.Put(bd,"costE",oldCost + .25*(cost-oldCost));
                 }
                 else { NativeWorld.Put(bd,"revE",revenue); NativeWorld.Put(bd,"costE",cost); }
-                double costE = (double)bd["costE"], revE = (double)bd["revE"];
+                double costE = Scalar.Real(bd["costE"]), revE = Scalar.Real(bd["revE"]);
                 double target = 4*Math.Max(0,costE), tax = 0, service = 0, paid = 0;
                 var shares = owned ? NativeFirms.NormShares(w,bd) : null;
                 bool multiple = shares?.Count > 1;
@@ -59,9 +59,9 @@ namespace Ledger.Simulation
                 double[] taxes = null;
                 if (multiple)
                 {
-                    levels = shares.Sum(sh => (double)sh["lv"]);
+                    levels = shares.Sum(sh => Scalar.Real(sh["lv"]));
                     if (levels == 0) levels = 1;
-                    privateLevels = shares.Where(sh => (int)sh["type"] != Treasury).Sum(sh => (double)sh["lv"]);
+                    privateLevels = shares.Where(sh => Scalar.Integer(sh["type"]) != Treasury).Sum(sh => Scalar.Real(sh["lv"]));
                     taxes = new double[shares.Count];
                 }
                 if (fiscal)
@@ -69,15 +69,15 @@ namespace Ledger.Simulation
                     Add(bd,"profitMonth",profit);
                     if (monthEnd)
                     {
-                        double before = (double)bd["cash"];
+                        double before = Scalar.Real(bd["cash"]);
                         NativePublicFinance.BuildingTax(w,reasons,scratch,b);
-                        tax = before - (double)bd["cash"];
+                        tax = before - Scalar.Real(bd["cash"]);
                         if (multiple)
                             for (int j = 0; j < shares.Count; j++)
                             {
                                 var part = shares[j];
-                                if ((int)part["type"] == Treasury) continue;
-                                taxes[j] = privateLevels > 0 ? tax * (double)part["lv"] / privateLevels : 0;
+                                if (Scalar.Integer(part["type"]) == Treasury) continue;
+                                taxes[j] = privateLevels > 0 ? tax * Scalar.Real(part["lv"]) / privateLevels : 0;
                                 Add(part,"cash",-taxes[j]);
                             }
                     }
@@ -88,7 +88,7 @@ namespace Ledger.Simulation
                 {
                     var sh = multiple ? (JObject)shares[j] : null;
                     var slice = sh ?? bd;
-                    double f = multiple ? (double)sh["lv"]/levels : 1;
+                    double f = multiple ? Scalar.Real(sh["lv"])/levels : 1;
                     double svc = 0;
                     if (credit && slice["loanIds"] is JArray loans)
                         foreach (var id in loans)
@@ -98,11 +98,11 @@ namespace Ledger.Simulation
                         }
                     service += svc;
                     double net = f*profit - svc - (multiple ? taxes[j] : tax);
-                    double reserve = f*target, available = (double)slice["cash"] - svc;
-                    (int type,int id) owner = multiple ? ((int)sh["type"],(int)sh["id"]) :
+                    double reserve = f*target, available = Scalar.Real(slice["cash"]) - svc;
+                    (int type,int id) owner = multiple ? (Scalar.Integer(sh["type"]),Scalar.Integer(sh["id"])) :
                         owned ? NativeDividends.OwnerOf(w,bd) : (Owners,n);
                     double div;
-                    if (credit && (multiple ? (int?)sh["heldBy"] != null : (bool?)bd["bankHeld"] == true))
+                    if (credit && (multiple ? Scalar.OptionalInteger(sh["heldBy"]) != null : Scalar.OptionalFlag(bd["bankHeld"]) == true))
                         div = NativeFirms.HeldSettle(w,reasons,scratch,b,available,reserve,sh);
                     else if (available < 0)
                     {
@@ -127,7 +127,7 @@ namespace Ledger.Simulation
                         checkCap = true;
                         double roi = costE > 0 ? (revE-costE)/costE : 0;
                         div = Payout(reserve,net,roi,available);
-                        double before = (double)bd["cash"];
+                        double before = Scalar.Real(bd["cash"]);
                         if (div > 0)
                         {
                             if (owner.type == Owners)
@@ -138,24 +138,24 @@ namespace Ledger.Simulation
                             if (multiple) Add(sh,"cash",-div);
                         }
                         if (!multiple && records != null)
-                            NativeWorld.Put(records,"splitErr",Math.Max((double?)records["splitErr"] ?? 0,Math.Abs((before-(double)bd["cash"])-div)));
+                            NativeWorld.Put(records,"splitErr",Math.Max(Scalar.OptionalReal(records["splitErr"]) ?? 0,Math.Abs((before-Scalar.Real(bd["cash"]))-div)));
                     }
                     if (multiple) NativeWorld.Put(sh,"div",div);
                     paid += div;
                 }
-                if (checkCap && records != null && week-((double?)bd["opened"] ?? -52) >= 1 &&
-                    (double)bd["cash"] > target+service+1e-9*Math.Max(1,target)) Add(records,"overCap",1);
+                if (checkCap && records != null && week-(Scalar.OptionalReal(bd["opened"]) ?? -52) >= 1 &&
+                    Scalar.Real(bd["cash"]) > target+service+1e-9*Math.Max(1,target)) Add(records,"overCap",1);
                 NativeWorld.Put(a,"dividend",paid);
                 NativeWorld.Put(a,"retained",profit - service - tax - paid);
                 NativeWorld.Put(a,"svc",service);
-                double res = target > 0 ? (double)bd["cash"]/target : 0, last = (double?)bd["resNote"] ?? res;
+                double res = target > 0 ? Scalar.Real(bd["cash"])/target : 0, last = Scalar.OptionalReal(bd["resNote"]) ?? res;
                 if ((last >= .5 && res < .5) || (last < 1 && res >= 1))
                     p.Reason(JObject.FromObject(new {kind="finance",actor=new {type="building",id=bd["id"]},
                         act=res < .5 ? "reserve_low" : "reserve_full",amount=res,because=new [] {
                             new {factor="margin",value=revE > 0 ? (revE-costE)/revE : -1},new {factor="costs_week",value=costE}
                         }}));
                 NativeWorld.Put(bd,"resNote",res);
-                if (monthEnd && (double?)bd["coverMonth"] > 0)
+                if (monthEnd && Scalar.OptionalReal(bd["coverMonth"]) > 0)
                 {
                     p.Reason(JObject.FromObject(new {kind="finance",actor=new {type="owners",id=p.T["nations"][n]["id"]},
                         act="cover",target=new {type="building",id=bd["id"]},amount=bd["coverMonth"],
@@ -177,26 +177,26 @@ namespace Ledger.Simulation
             var w = p.W;
             var bd = p.Building(b);
             var a = bd["acct"];
-            NativeWorld.Put(a,"profit",(double)a["revenue"]);
+            NativeWorld.Put(a,"profit",Scalar.Real(a["revenue"]));
             var lp = w.Data["labourParams"];
-            int s = (int)bd["state"], co = (int)lp["co"], ge = (int)lp["ge"];
+            int s = Scalar.Integer(bd["state"]), co = Scalar.Integer(lp["co"]), ge = Scalar.Integer(lp["ge"]);
             if (co < 0) return;
             var income = w.Column<double>(w.State["households"]["incomeAcc"]);
             int count = income.Length / p.Nations.Length;
-            if ((double?)a["revDues"] > 0 && ge >= 0 && (double)bd["cash"] > 0)
-                Pay(w,Building,b,Households,s*count+ge,Math.Min((double)a["revDues"],(double)bd["cash"]));
+            if (Scalar.OptionalReal(a["revDues"]) > 0 && ge >= 0 && Scalar.Real(bd["cash"]) > 0)
+                Pay(w,Building,b,Households,s*count+ge,Math.Min(Scalar.Real(a["revDues"]),Scalar.Real(bd["cash"])));
             double own = At(w,scratch["lab"]?["coOwn"],s);
             var shares = NativeHouseholds.PlotShares(w,s,own);
             double workers = NativeHouseholds.PlotWorkers(w,s,own);
             int last = -1;
             double total = 0;
             for (int i=0;i<count;i++) if (shares[i] > 0) { last = i; total += shares[i]; }
-            double family = Math.Min(Math.Max(0,(double)bd["cash"]),Math.Max(0,((double?)a["revFood"] ?? 0)+((double?)a["revFab"] ?? 0)));
+            double family = Math.Min(Math.Max(0,Scalar.Real(bd["cash"])),Math.Max(0,(Scalar.OptionalReal(a["revFood"]) ?? 0)+(Scalar.OptionalReal(a["revFab"]) ?? 0)));
             double subsistence = workers > 0 ? NativeHouseholds.SubsistOf(w,s) : 0, left = family;
             void Distribute(int i,double part)
             {
                 int g = s*count+i;
-                double x = Math.Max(0,Math.Min(Math.Min(i == last || last < 0 ? left : family*part,left),(double)bd["cash"]));
+                double x = Math.Max(0,Math.Min(Math.Min(i == last || last < 0 ? left : family*part,left),Scalar.Real(bd["cash"])));
                 left -= x;
                 if (x > 0) { Pay(w,Building,b,Households,g,x); income[g] += x; NoteIncome(w,0,s,x); }
                 double y = subsistence*workers*part;
@@ -210,13 +210,13 @@ namespace Ledger.Simulation
             else for (int i=0;i<count;i++) if (shares[i] > 0) Distribute(i,shares[i]/total);
             if (workers > 0 && (w.State["labour"] as JObject)?["plotRev"] is JObject rev)
                 w.Column<double>(rev)[s] = family/workers;
-            double balance = (double)bd["cash"];
+            double balance = Scalar.Real(bd["cash"]);
             if (!(balance > 0)) return;
             if (last < 0) { Pay(w,Building,b,Households,s*count+co,balance); return; }
             for (int i=0;i<count;i++)
             {
                 if (!(shares[i] > 0)) continue;
-                double x = i == last ? (double)bd["cash"] : Math.Min(balance*shares[i]/total,(double)bd["cash"]);
+                double x = i == last ? Scalar.Real(bd["cash"]) : Math.Min(balance*shares[i]/total,Scalar.Real(bd["cash"]));
                 if (x > 0) Pay(w,Building,b,Households,s*count+i,x);
             }
         }

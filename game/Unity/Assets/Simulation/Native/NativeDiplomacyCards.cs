@@ -19,9 +19,9 @@ namespace Ledger.Simulation
         static readonly string[] Groups={"millmasters","squires","devout","leagues","grange","reform_clubs","petty_bourgeoisie","armed_forces"};
         bool Accepts(int b,int a,string kind)
         {
-            if(D("rel",b*N+a)<(int)Thresholds[kind]) return false;
+            if(D("rel",b*N+a)<Scalar.Integer(Thresholds[kind])) return false;
             if((kind!="treaty" && kind!="pact") || !tables.Rows("laws").Any()) return true;
-            return (double)Answer(b,a)["score"]>=0;
+            return Scalar.Real(Answer(b,a)["score"])>=0;
         }
         JObject Answer(int b,int a)
         {
@@ -31,18 +31,18 @@ namespace Ledger.Simulation
             var laws=tables.Has("laws")?tables["laws"]:null;
             var economy=laws==null ? Array.Empty<int>() : NativePolitics.Ordered(w,0);
             var tariffs=laws==null ? Array.Empty<int>() : NativePolitics.Ordered(w,1);
-            bool Planned(int n)=>(string)laws[economy[(int)Read(politics["law"],n*21)]]["id"]=="economic_system.planned_economy";
+            bool Planned(int n)=>Scalar.Text(laws[economy[(int)Read(politics["law"],n*21)]]["id"])=="economic_system.planned_economy";
             int own=(int)Read(politics?["law"],b*21+1);
             double Stance(int group,int step)
             {
                 int row=tariffs[step],i=b*8+group;
                 double s=Read(politics["calc"],i*laws.Count+row);
-                if(s==127) s=(int?)laws[row]["stances"]?[Groups[group]] ?? 0;
+                if(s==127) s=Scalar.OptionalInteger(laws[row]["stances"]?[Groups[group]]) ?? 0;
                 double leader=Read(politics["leader"],i);
                 if((group==0 || group==6) && leader==0 && step==2 || group==0 && leader==1 && step==0) s++;
                 foreach(var mod in politics["stanceMods"])
-                    if((int)mod["nation"]==b && (int)mod["group"]==group && (int)mod["step"]==row &&
-                        (int)mod["until"]>week) s+=(double)mod["add"];
+                    if(Scalar.Integer(mod["nation"])==b && Scalar.Integer(mod["group"])==group && Scalar.Integer(mod["step"])==row &&
+                        Scalar.Integer(mod["until"])>week) s+=Scalar.Real(mod["add"]);
                 if(group==0 && step==2 && Read(state["banks"]?["phase"],b)==4) s++;
                 return Math.Max(-2,Math.Min(2,s));
             }
@@ -54,39 +54,39 @@ namespace Ledger.Simulation
                 double v=politics!=null && tariffs.Length>0 ?
                     12.5*Read(politics["clout"],b*8+g)*(Stance(g,0)-Stance(g,own)):0;
                 groups+=v;
-                parts.Add(new JObject{["id"]=g<ids.Length?(string)ids[g]["id"]:g.ToString(),["v"]=v});
+                parts.Add(new JObject{["id"]=g<ids.Length?Scalar.Text(ids[g]["id"]):g.ToString(),["v"]=v});
             }
             double econ=politics!=null && economy.Length>0 && Planned(a)!=Planned(b)?-50:0;
             JObject Side(double basis,double mult,double scale,double max) => new JObject{
                 ["base"]=basis,["gdp"]=Math.Max(-10,Math.Min(10,mult*cmp)),
                 ["trade"]=Math.Max(1,Math.Min(max,scale*trade/min))};
             var give=Side(-25,2,50000,10); var receive=Side(-5,4,100000,25);
-            double score=(double)give["base"]+(double)give["gdp"]+(double)give["trade"]
-                +(double)receive["base"]+(double)receive["gdp"]+(double)receive["trade"]+econ+groups;
+            double score=Scalar.Real(give["base"])+Scalar.Real(give["gdp"])+Scalar.Real(give["trade"])
+                +Scalar.Real(receive["base"])+Scalar.Real(receive["gdp"])+Scalar.Real(receive["trade"])+econ+groups;
             return new JObject{["score"]=score,["freeTrade"]=own==0 || tariffs.Length==0,
                 ["give"]=give,["receive"]=receive,["econ"]=econ,["groups"]=groups,["parts"]=parts};
         }
         internal JArray ResolveCard(JObject card,string choice)
         {
-            int n=(int)card["nation"];
+            int n=Scalar.Integer(card["nation"]);
             var unit=card["unit"];var options=new JArray();
-            switch((string)card["event"])
+            switch(Scalar.Text(card["event"]))
             {
                 case "P5_AGREE":
-                    int from=(int)unit["from"];string kind=(string)unit["kind"];
+                    int from=Scalar.Integer(unit["from"]);string kind=Scalar.Text(unit["kind"]);
                     if(player==n || Accepts(n,from,kind)) options.Add("A");
                     options.Add("B");
                     if(choice=="A" && CheckPropose(w,from,n,kind)==null) Agreement(from,n,kind,"sign");
                     else if(choice!=null) Reason(n,"refuse",from,0);
                     break;
                 case "T03":
-                    int other=(int)unit["with"];
+                    int other=Scalar.Integer(unit["with"]);
                     options=new JArray("A","B","C");
                     if(choice=="B") Retaliate(n,other);
                     if(choice=="C" && CheckPropose(w,n,other,"treaty")==null) Propose(n,other,"treaty");
                     break;
                 case "P5_DEFAULT":
-                    int debtor=(int)unit["debtor"];
+                    int debtor=Scalar.Integer(unit["debtor"]);
                     if(player==n || Read(politics["ruling"],n)==0) options.Add("C");
                     options.Add("B");
                     if(player==n) options.Add("A");
@@ -104,8 +104,8 @@ namespace Ledger.Simulation
             else if(choice=="B")
             {
                 foreach(var b in state["credit"]?["bonds"] as JArray ?? new JArray())
-                    if((int)b["issuer"]==n && (string)b["holderType"]=="bank" && (int)b["holder"]==m)
-                    {b["term"]=(double)b["term"]*2;b["rate"]=(double)b["rate"]*.5;}
+                    if(Scalar.Integer(b["issuer"])==n && Scalar.Text(b["holderType"])=="bank" && Scalar.Integer(b["holder"])==m)
+                    {b["term"]=Scalar.Real(b["term"])*2;b["rate"]=Scalar.Real(b["rate"])*.5;}
             }
             else if(choice=="D") LandForDebt(m,n);
             else
@@ -125,7 +125,7 @@ namespace Ledger.Simulation
     {
         static partial void DiplomaticCards(NativeWorld w,JObject card,ref JArray choices,ref bool stale,JArray reasons,JObject scratch,string choice)
         {
-            string id=(string)card["event"];
+            string id=Scalar.Text(card["event"]);
             if(id=="P5_AGREE" || id=="T03" || id=="P5_DEFAULT")
                 choices=new NativeDiplomacy(w,reasons,scratch).ResolveCard(card,choice);
             else if(id=="BLOC_INVITE" || id=="BLOC_ASK" || id=="BLOC_IMPOSE")

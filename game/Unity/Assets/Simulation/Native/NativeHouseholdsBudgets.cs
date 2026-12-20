@@ -25,7 +25,7 @@ namespace Ledger.Simulation
         {
             var seen=new HashSet<(string,string)>();
             foreach(JObject b in w.State["buildings"])
-                if((double?)b["capacity"]>0 && seen.Add(((string)b["type"],(string)b["method"])))
+                if(Scalar.OptionalReal(b["capacity"])>0 && seen.Add((Scalar.Text(b["type"]),Scalar.Text(b["method"]))))
                     yield return b;
         }
 
@@ -36,10 +36,10 @@ namespace Ledger.Simulation
             var d = w.State["diplo"] as JObject;
             var union = Values(w,d?["union"]);
             var result = new JArray();
-            for (int n=0;n<(int)w.State["dims"]["nNations"];n++)
+            for (int n=0;n<Scalar.Integer(w.State["dims"]["nNations"]);n++)
             {
                 int leader = (int)(union?[n] ?? -1);
-                var bloc = leader < 0 ? null : d["blocs"].FirstOrDefault(b => (int)b["leader"] == leader);
+                var bloc = leader < 0 ? null : d["blocs"].FirstOrDefault(b => Scalar.Integer(b["leader"]) == leader);
                 result.Add(bloc?["principles"] ?? JValue.CreateNull());
             }
             return result;
@@ -65,7 +65,7 @@ namespace Ledger.Simulation
                 unlocked=Prices.Makeable(Tech(w),Principles(w),null);
                 producers=new int[unlocked.Length];
                 foreach(JObject b in w.State["buildings"])
-                    if((double?)b["capacity"]>0) Change(recipes.ForBuilding(b),1);
+                    if(Scalar.OptionalReal(b["capacity"])>0) Change(recipes.ForBuilding(b),1);
             }
 
             public void Change(Recipe recipe,int delta)
@@ -98,7 +98,7 @@ namespace Ledger.Simulation
             var h = state["households"];
             var l = state["labour"];
             var pop = state["pop"] as JObject;
-            if ((bool?)pop?["on"] != true) pop = null;
+            if (Scalar.OptionalFlag(pop?["on"]) != true) pop = null;
             int ns = t["states"].Count, ng = t["goods"].Count, np = needs.NP, count = ns*np;
             var heads = Values(w,h["heads"]);
             var ages = Values(w,h["startAges"]);
@@ -117,7 +117,7 @@ namespace Ledger.Simulation
             for (int i=0;i<buildings.Count;i++)
             {
                 var b = buildings[i];
-                if ((bool?)b["plot"] == true && plots[(int)b["state"]] < 0) plots[(int)b["state"]] = i;
+                if (Scalar.OptionalFlag(b["plot"]) == true && plots[Scalar.Integer(b["state"])] < 0) plots[Scalar.Integer(b["state"])] = i;
             }
             var dues = new double[ns]; var tax = new double[ns]; var fear = new double[ns];
             var sold = new double[ns]; var subsist = new double[ns]; var cottage = new double[ns];
@@ -128,14 +128,14 @@ namespace Ledger.Simulation
                 var row = t["states"][s];
                 tax[s] = Pressure(w,nation,ng);
                 fear[s] = state["fin"] is JObject && (phases?[nation] == 3 || phases?[nation] == 4) ? 1.5 : 1;
-                sold[s] = plots[s] >= 0 && (double)buildings[plots[s]]["capacity"] > 0 && revenue?[s] >= 0 ? revenue[s] : -1;
+                sold[s] = plots[s] >= 0 && Scalar.Real(buildings[plots[s]]["capacity"]) > 0 && revenue?[s] >= 0 ? revenue[s] : -1;
                 if (needs.Co >= 0)
                 {
                     dues[s] = Dues(w,s);
                     subsist[s] = SubsistOf(w,s);
                     cottage[s] = CottageOf(w,s,plots[s]).cash;
-                    if (needs.StapleGood >= 0) grain[s] = yields[s] * (fertility?[s] ?? (double?)row["farmYield"] ??
-                        (double?)row["fertility"] ?? 1) * output[s*ng+needs.StapleGood];
+                    if (needs.StapleGood >= 0) grain[s] = yields[s] * (fertility?[s] ?? Scalar.OptionalReal(row["farmYield"]) ??
+                        Scalar.OptionalReal(row["fertility"]) ?? 1) * output[s*ng+needs.StapleGood];
                 }
                 for (int p=0;p<np;p++)
                 {
@@ -144,9 +144,9 @@ namespace Ledger.Simulation
                     if (!(l["pins"] is JArray active) || active.Count == 0) continue;
                     foreach (var pin in active)
                     {
-                        if ((string)pin["group"] != (string)row["id"]+":"+groups.Ids[p]) continue;
-                        int elapsed = (int)state["week"] - ((int?)pin["from"] ?? 0);
-                        if (elapsed >= 0 && !(elapsed >= (int?)pin["weeks"])) { pins[g.ToString()] = pin; break; }
+                        if (Scalar.Text(pin["group"]) != Scalar.Text(row["id"])+":"+groups.Ids[p]) continue;
+                        int elapsed = Scalar.Integer(state["week"]) - (Scalar.OptionalInteger(pin["from"]) ?? 0);
+                        if (elapsed >= 0 && !(elapsed >= Scalar.OptionalInteger(pin["weeks"]))) { pins[g.ToString()] = pin; break; }
                     }
                 }
             }
@@ -154,8 +154,8 @@ namespace Ledger.Simulation
             var lab = scratch["lab"] as JObject;
             var inputs=new HouseholdBudget.Inputs {
                 Tech=Tech(w), Types=ActiveTypes(w), Pins=pins, Principles=Principles(w),
-                Package=PackageValues.Value, Rate=dv?.Type==JTokenType.Boolean && !(bool)dv ? 0 : (double?)(dv as JObject)?["rate"]??.05,
-                Weeks=(double?)(dv as JObject)?["weeks"]??8,
+                Package=PackageValues.Value, Rate=dv?.Type==JTokenType.Boolean && !Scalar.Flag(dv) ? 0 : Scalar.OptionalReal((dv as JObject)?["rate"])??.05,
+                Weeks=Scalar.OptionalReal((dv as JObject)?["weeks"])??8,
                 Legacy=needs.Packages==null ? needs.List.Select(x=>(Legacy[x.Id]??new JArray()).ToObject<double[][]>()).ToArray() : null
             };
             var columns=inputs.Columns;

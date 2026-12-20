@@ -31,7 +31,7 @@ namespace Ledger.Simulation
         }
         static JObject Ensure(NativeWorld w)
         {
-            int nn=(int)w.State["dims"]["nNations"];
+            int nn=Scalar.Integer(w.State["dims"]["nNations"]);
             var p=w.State["politics"];
             if(!(p["mov"] is JObject)) p["mov"]=new JObject {["list"]=new JArray(),["nextId"]=1};
             var m=(JObject)p["mov"];
@@ -74,22 +74,22 @@ namespace Ledger.Simulation
             var heads=Numbers(w,pin["heads"]);
             var owner=Numbers(w,w.State["states"]["nation"]);
             var seen=w.Column<sbyte>(m["lawSeen"]);
-            var professions=w.Data["professions"]["rows"].Select(x=>(string)x["id"]).ToArray();
-            int np=professions.Length,week=(int)w.State["week"],months=(int?)p["months"]??0;
+            var professions=w.Data["professions"]["rows"].Select(x=>Scalar.Text(x["id"])).ToArray();
+            int np=professions.Length,week=Scalar.Integer(w.State["week"]),months=Scalar.OptionalInteger(p["months"])??0;
             var laws=new JArray();
             foreach(var group in LawGroups)
-                laws.Add(new JArray(w.Data["laws"]["rows"].Where(x=>(string)x["group"]==group).OrderBy(x=>(int?)x["order"]??0).Select(x=>x["id"])));
+                laws.Add(new JArray(w.Data["laws"]["rows"].Where(x=>Scalar.Text(x["group"])==group).OrderBy(x=>Scalar.OptionalInteger(x["order"])??0).Select(x=>x["id"])));
             var types=(JArray)rows.DeepClone();
             foreach(var type in types)
             {
                 var stances=new JArray();
                 for(int i=0;i<21;i++)
-                    stances.Add(new JArray(laws[i].Select(id=>(int?)type["stances"]?[LawGroups[i]]?[((string)id).Substring(LawGroups[i].Length+1)]??0)));
+                    stances.Add(new JArray(laws[i].Select(id=>Scalar.OptionalInteger(type["stances"]?[LawGroups[i]]?[(Scalar.Text(id)).Substring(LawGroups[i].Length+1)])??0)));
                 type["stances"]=stances;
             }
-            var techs=rows.Descendants().OfType<JProperty>().Where(x=>x.Name=="tech" && x.Value.Type==JTokenType.String).Select(x=>(string)x.Value).Distinct().ToArray();
+            var techs=rows.Descendants().OfType<JProperty>().Where(x=>x.Name=="tech" && x.Value.Type==JTokenType.String).Select(x=>Scalar.Text(x.Value)).Distinct().ToArray();
             var nations=new JArray();
-            for(int n=0;n<(int)w.State["dims"]["nNations"];n++)
+            for(int n=0;n<Scalar.Integer(w.State["dims"]["nNations"]);n++)
             {
                 var states=Enumerable.Range(0,owner.Length).Where(s=>owner[s]==n).ToArray();
                 if(states.Length==0) continue;
@@ -102,12 +102,12 @@ namespace Ledger.Simulation
                 }
                 bool Known(string id)
                 {
-                    if(m["techFix"][n+":"+id] is JToken fix) return (bool)fix;
-                    int t=(int?)w.Data["techs"]?["index"]?[id]??-1;
+                    if(m["techFix"][n+":"+id] is JToken fix) return Scalar.Flag(fix);
+                    int t=Scalar.OptionalInteger(w.Data["techs"]?["index"]?[id])??-1;
                     return t>=0 && At(w,w.State["nations"]["tech"],n*w.Data["techs"]["rows"].Count()+t)==1;
                 }
                 var list=new JArray();
-                foreach(var x in m["list"].Where(x=>(int)x["nation"]==n))
+                foreach(var x in m["list"].Where(x=>Scalar.Integer(x["nation"])==n))
                 {
                     var record=(JObject)x.DeepClone();
                     var share=Numbers(w,x["share"]);
@@ -150,60 +150,60 @@ namespace Ledger.Simulation
         {
             var p=w.State["politics"];
             var all=(JArray)m["list"];
-            var byId=all.ToDictionary(x=>(int)x["id"]);
+            var byId=all.ToDictionary(x=>Scalar.Integer(x["id"]));
             foreach(var batch in r["batches"])
             {
-                int n=(int)batch["n"];
+                int n=Scalar.Integer(batch["n"]);
                 var nation=w.Data["nations"]["rows"][n]["id"];
                 void Reason(JToken x,string act,JToken amount,JToken because)=>Record(w,reasons,new JObject {
                     ["kind"]="politics",["actor"]=new JObject {["type"]="nation",["id"]=nation},["act"]=act,
                     ["target"]=new JObject {["type"]="movement",["id"]=x["typeId"]},["amount"]=amount,["because"]=because});
                 foreach(var c in batch["changes"])
                 {
-                    var x=byId[(int)c[0]];
-                    NativeWorld.Put(x,"activism",(double)c[1]);
+                    var x=byId[Scalar.Integer(c[0])];
+                    NativeWorld.Put(x,"activism",Scalar.Real(c[1]));
                     if(w.Column(x["share"]).Length!=count) x["share"]=w.AddColumn(new double[count]);
                 }
                 for(int i=0;i<21;i++) w.Column<sbyte>(m["lawSeen"])[n*21+i]=(sbyte)Law(w,n,i);
                 m["campSeen"][n]=batch["campaign"];
                 foreach(var c in batch["cuts"])
                 {
-                    var x=byId[(int)c[0]];
+                    var x=byId[Scalar.Integer(c[0])];
                     Reason(x,x["action"]["kind"]+"_cancelled",200,c[1]);
                     x["action"]=null;
                 }
                 foreach(var c in batch["created"])
                 {
-                    int id=(int)c[0];
-                    var x=new JObject {["id"]=id,["nation"]=n,["type"]=c[1],["typeId"]=w.Data["movements"]["rows"][(int)c[1]]["id"],
+                    int id=Scalar.Integer(c[0]);
+                    var x=new JObject {["id"]=id,["nation"]=n,["type"]=c[1],["typeId"]=w.Data["movements"]["rows"][Scalar.Integer(c[1])]["id"],
                         ["born"]=w.State["week"],["bornMonth"]=months,["share"]=w.AddColumn(new double[count]),["support"]=0,["popular"]=0,
                         ["strength"]=0,["activism"]=0,["target"]=0,["targetLines"]=new JArray(),["action"]=null,
                         ["igSupport"]=w.AddColumn(new double[8]),["influences"]=new JArray(),["supports"]=new JArray(),["revProgress"]=0};
                     m["nextId"]=id+1;
                     all.Add(x);byId[id]=x;
-                    Reason(x,"movement_formed",c[2],new JArray(Line("popular_support",(double)c[3]),Line("political_strength",(double)c[4])));
+                    Reason(x,"movement_formed",c[2],new JArray(Line("popular_support",Scalar.Real(c[3])),Line("political_strength",Scalar.Real(c[4]))));
                     Record(w,(JArray)w.State["alerts"],new JObject {["kind"]="movement-formed",["nation"]=nation,["movement"]=x["typeId"]});
                 }
                 _=w.Random["movements"];
                 foreach(var u in batch["updated"])
                 {
-                    var x=byId[(int)u["id"]];
+                    var x=byId[Scalar.Integer(u["id"])];
                     var share=w.Column<double>(x["share"]);
                     Array.Clear(share,0,count);
                     var pairs=Decode(u["share"]);
                     for(int i=0;i<pairs.Length;i+=2) share[(int)pairs[i]]=pairs[i+1];
-                    NativeWorld.Put(x,"prevSupport",(double)x["support"]);
-                    foreach(string key in new[]{"support","popular","strength"}) NativeWorld.Put(x,key,(double)u[key]);
+                    NativeWorld.Put(x,"prevSupport",Scalar.Real(x["support"]));
+                    foreach(string key in new[]{"support","popular","strength"}) NativeWorld.Put(x,key,Scalar.Real(u[key]));
                     if(u["gone"]!=null)
                     {
-                        Reason(x,"movement_disbanded",u["support"],new JArray(Line((string)u["gone"],1),Line("support",(double)u["support"])));
+                        Reason(x,"movement_disbanded",u["support"],new JArray(Line(Scalar.Text(u["gone"]),1),Line("support",Scalar.Real(u["support"]))));
                         x.Remove();
                     }
                     if(u["detail"] is JObject detail)
                     {
                         foreach(var field in detail.Properties())
                         {
-                            if(field.Value.Type==JTokenType.Float) NativeWorld.Put(x,field.Name,(double)field.Value);
+                            if(field.Value.Type==JTokenType.Float) NativeWorld.Put(x,field.Name,Scalar.Real(field.Value));
                             else x[field.Name]=field.Value;
                         }
                         u["weights"].Values<double>().ToArray().CopyTo(w.Column(x["igSupport"]),0);

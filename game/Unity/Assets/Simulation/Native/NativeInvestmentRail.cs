@@ -27,8 +27,8 @@ namespace Ledger.Simulation
                 if(!(size>0)) continue;
                 double pipeline=0;
                 foreach(var site in w.State["sites"] as JArray??new JArray())
-                    if(Live(site) && (string)site["type"]=="railway" && (int?)site["leg"]==l)
-                        pipeline+=(double)site["size"]/size*capacity;
+                    if(Live(site) && Scalar.Text(site["type"])=="railway" && Scalar.OptionalInteger(site["leg"])==l)
+                        pipeline+=Scalar.Real(site["size"])/size*capacity;
                 double gap=Col(w,legs["want"])[l]-current[l]-pipeline;
                 if(!(gap>0)) continue;
                 double f=Math.Min(1,gap/capacity);

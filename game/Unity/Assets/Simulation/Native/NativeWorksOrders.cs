@@ -14,24 +14,24 @@ namespace Ledger.Simulation
             var u=c["perUnit"];
             var place=c["place"] as JObject;
             var staff=place?["staff"] as JObject;
-            int? rail=(int?)c["leg"];
+            int? rail=Scalar.OptionalInteger(c["leg"]);
             double size=1;
             if(rail is int l)
             {
                 var leg=new RouteUnits(t).GetLeg(l);
-                bool built=(bool?)t["legs"][l]["needsPass"]==true && At(w,w.State["legs"]["passBuilt"],l)>0;
+                bool built=Scalar.OptionalFlag(t["legs"][l]["needsPass"])==true && At(w,w.State["legs"]["passBuilt"],l)>0;
                 double factor=built?3.5:leg.Rail;
                 if(factor>0 && leg.Length>0) size=leg.Length*factor;
             }
-            var order=WorksOrders.Build(Band(w,n),Items(f["queue"]).Any(q=>(int)q["nation"]==n),
-                Items(w.State["sites"]).Count(x=>Government(x) && Owner(w,(int)x["state"])==n),
-                (double)NativeInvestment.SiteLimit(w,n)["cp"],rail.HasValue,Flag(c["whole"]),
-                (double?)c["maxSize"]!=null,(int?)staff?["prof"]>=0,
-                (double)result["score"],(double)result["bar"],(double)c["scale"],
-                (double)u["ret"],(double)u["hurdle"],(double?)c["maxSize"]??double.PositiveInfinity,
-                (double?)place?["room"]??double.PositiveInfinity,(double?)staff?["perCap"]??0,(double?)staff?["free"]??0,size);
+            var order=WorksOrders.Build(Band(w,n),Items(f["queue"]).Any(q=>Scalar.Integer(q["nation"])==n),
+                Items(w.State["sites"]).Count(x=>Government(x) && Owner(w,Scalar.Integer(x["state"]))==n),
+                Scalar.Real(NativeInvestment.SiteLimit(w,n)["cp"]),rail.HasValue,Flag(c["whole"]),
+                Scalar.OptionalReal(c["maxSize"])!=null,Scalar.OptionalInteger(staff?["prof"])>=0,
+                Scalar.Real(result["score"]),Scalar.Real(result["bar"]),Scalar.Real(c["scale"]),
+                Scalar.Real(u["ret"]),Scalar.Real(u["hurdle"]),Scalar.OptionalReal(c["maxSize"])??double.PositiveInfinity,
+                Scalar.OptionalReal(place?["room"])??double.PositiveInfinity,Scalar.OptionalReal(staff?["perCap"])??0,Scalar.OptionalReal(staff?["free"])??0,size);
             if(!order.Size.HasValue) return;
-            var args=new JObject { ["state"]=t["states"][(int)c["state"]]["id"],["type"]=c["type"],["size"]=order.Size.Value };
+            var args=new JObject { ["state"]=t["states"][Scalar.Integer(c["state"])]["id"],["type"]=c["type"],["size"]=order.Size.Value };
             if(rail.HasValue) args["leg"]=t["legs"][rail.Value]["id"];
             if(NativeConstruction.Check(w,n,args)!=null || !NativeAi.Issue(w,n,"state_build",args)) return;
             BuildReason(w,reasons,n,args,new JArray(Factor("benefit_ratio",result["score"]),Factor("bar",result["bar"]),
@@ -44,7 +44,7 @@ namespace Ledger.Simulation
             var t=NativeData.Tables(w.Data);
             var types=new List<WorksOrders.Industry>();
             var ids=new Dictionary<string,int>();
-            var mine=new HashSet<string>(Items(f["nudges"]).Where(x=>(int)x["nation"]==n).Select(x=>(string)x["type"]));
+            var mine=new HashSet<string>(Items(f["nudges"]).Where(x=>Scalar.Integer(x["nation"])==n).Select(x=>Scalar.Text(x["type"])));
             var full=new HashSet<string>((f["fullSubsidy"]?[n] as JArray)?.Values<string>()??new[]{"wagonyard","railway","port"});
             int Id(string type)
             {
@@ -58,15 +58,15 @@ namespace Ledger.Simulation
             foreach(var c in all)
             {
                 var u=c["perUnit"];
-                candidates[next++]=new WorksOrders.Candidate { Type=Id((string)c["type"]),Hurdle=(double)u["hurdle"],
-                    Return=(double)u["ret"],Signal=(double?)u["signal"]??double.NaN };
+                candidates[next++]=new WorksOrders.Candidate { Type=Id(Scalar.Text(c["type"])),Hurdle=Scalar.Real(u["hurdle"]),
+                    Return=Scalar.Real(u["ret"]),Signal=Scalar.OptionalReal(u["signal"])??double.NaN };
             }
             foreach(var b in NativeAi.Hosts(w,scratch).Firms[n])
             {
-                if(!ids.TryGetValue((string)b["type"],out int id) || Flag(b["closed"]) ||
-                    Owner(w,(int)b["state"])!=n || ((int?)b["ownerType"]??3)!=3) continue;
+                if(!ids.TryGetValue(Scalar.Text(b["type"]),out int id) || Flag(b["closed"]) ||
+                    Owner(w,Scalar.Integer(b["state"]))!=n || (Scalar.OptionalInteger(b["ownerType"])??3)!=3) continue;
                 var type=types[id];
-                type.Revenue+=Math.Max(0,(double?)(b["acct"] as JObject)?["revenue"]??0);
+                type.Revenue+=Math.Max(0,Scalar.OptionalReal((b["acct"] as JObject)?["revenue"])??0);
                 types[id]=type;
             }
             var licences=new List<(int,double)>();
@@ -74,16 +74,16 @@ namespace Ledger.Simulation
             if((w.State["ai"]["tw"] as JObject)?["floor"] is JObject floor)
                 foreach(var x in Items(w.State["sites"]))
                 {
-                    if(!Active(x) || x["retool"] is JObject || (int?)x["owner"]!=n || ((int?)x["ownerType"]??3)!=3) continue;
-                    string type=(string)x["type"];
+                    if(!Active(x) || x["retool"] is JObject || Scalar.OptionalInteger(x["owner"])!=n || (Scalar.OptionalInteger(x["ownerType"])??3)!=3) continue;
+                    string type=Scalar.Text(x["type"]);
                     if(!seen.Add(type)) continue;
-                    int g=t["goods"].IndexOf((string)t.Find("buildings",type)?["output"]??"");
+                    int g=t["goods"].IndexOf(Scalar.Text(t.Find("buildings",type)?["output"])??"");
                     if(g>=0) licences.Add((Id(type),At(w,floor,n*t["goods"].Count+g)));
                 }
             foreach(var proposal in WorksOrders.Nudge(Band(w,n),Spend(w,n),types,candidates,licences))
             {
                 var args=WorksOrderWire.Arguments(proposal);
-                if((string)NativeOrders.CheckNudge(w,n,args)["code"]!=null || !NativeAi.Issue(w,n,"nudge",args)) continue;
+                if(Scalar.Text(NativeOrders.CheckNudge(w,n,args)["code"])!=null || !NativeAi.Issue(w,n,"nudge",args)) continue;
                 NativeAi.Reason(w,reasons,n,"works","nudge",new JObject {
                     ["target"]=new JObject { ["type"]="building",["id"]=args["type"] },
                     ["amount"]=proposal.Subsidy ? .05 : -.05, ["because"]=WorksOrderWire.Factors(proposal) });
@@ -97,36 +97,36 @@ namespace Ledger.Simulation
             var all=NativeInvestment.Candidates(w,reasons,scratch,n,n);
             var result=Score(w,n,d,all,NativeInvestment.InvestorHold,NativeAi.Hosts(w,scratch).States[n].ToArray());
             Project(w,reasons,scratch,n,"construction");
-            int index=(int)result["index"];
+            int index=Scalar.Integer(result["index"]);
             if(index>=0) Build(w,reasons,n,(JObject)all[index],result);
             Project(w,reasons,scratch,n,"bureaucracy");
             Project(w,reasons,scratch,n,"freight");
             Nudge(w,reasons,n,d,all,scratch);
-            return (int)result["units"];
+            return Scalar.Integer(result["units"]);
         }
 
         public static void FillGovernment(NativeWorld w,JArray reasons,JObject scratch,int n)
         {
             var x=w.State;
             var t=NativeData.Tables(w.Data);
-            if(x["fiscal"] is not JObject || x["invest"] is not JObject || (int?)x["setup"]?["player"]!=n ||
-                At(w,x["ai"]?["autoBuild"],n)==0 || (bool?)t["nations"][n]["playable"]==false || Paused(w,n)) return;
+            if(x["fiscal"] is not JObject || x["invest"] is not JObject || Scalar.OptionalInteger(x["setup"]?["player"])!=n ||
+                At(w,x["ai"]?["autoBuild"],n)==0 || Scalar.OptionalFlag(t["nations"][n]["playable"])==false || Paused(w,n)) return;
             double cash=At(w,x["nations"]["treasury"],n), spend=Spend(w,n);
-            if(cash<13*spend*(double)NativeAi.Dials(w,n)["B"] || cash< -1e-9) return;
+            if(cash<13*spend*Scalar.Real(NativeAi.Dials(w,n)["B"]) || cash< -1e-9) return;
             double gap=NativePublicServices.GovernmentGap(w,n);
             if(!(gap>1e-9)) return;
             var all=NativeInvestment.Candidates(w,reasons,scratch,n,n);
-            var choices=all.OfType<JObject>().Where(c=>Flag(c["whole"]) && (int?)c["leg"]==null &&
-                (double)c["place"]["room"]>=1).ToList();
+            var choices=all.OfType<JObject>().Where(c=>Flag(c["whole"]) && Scalar.OptionalInteger(c["leg"])==null &&
+                Scalar.Real(c["place"]["room"])>=1).ToList();
             while(gap>1e-9)
             {
                 JObject best=null;
                 foreach(var c in choices)
-                    if(NativeInvestment.InvestorHold(c)==null && (best==null || (double)c["perUnit"]["ret"]>(double)best["perUnit"]["ret"]))
+                    if(NativeInvestment.InvestorHold(c)==null && (best==null || Scalar.Real(c["perUnit"]["ret"])>Scalar.Real(best["perUnit"]["ret"])))
                         best=c;
                 if(best==null) break;
-                int state=(int)best["state"];
-                string type=(string)best["type"];
+                int state=Scalar.Integer(best["state"]);
+                string type=Scalar.Text(best["type"]);
                 var place=best["place"];
                 var args=new JObject { ["state"]=t["states"][state]["id"],["type"]=type,["size"]=1 };
                 if(NativeConstruction.Check(w,n,args)!=null) { place["room"]=0; continue; }
@@ -136,18 +136,18 @@ namespace Ledger.Simulation
                 BuildReason(w,reasons,n,args,new JArray(Factor("expected_return",best["perUnit"]["ret"]),
                     Factor("hurdle",best["perUnit"]["hurdle"])));
                 var st=place["staff"];
-                double per=(double)st["perCap"], shared=Math.Max(0,per-((double)st["free"]-((double?)st["pool"]??0)));
+                double per=Scalar.Real(st["perCap"]), shared=Math.Max(0,per-(Scalar.Real(st["free"])-(Scalar.OptionalReal(st["pool"])??0)));
                 foreach(var c in choices)
                 {
-                    if((int)c["state"]!=state || (int)st["prof"]<0) continue;
+                    if(Scalar.Integer(c["state"])!=state || Scalar.Integer(st["prof"])<0) continue;
                     var staff=c["place"]["staff"];
-                    double pool=(double?)staff["pool"]??0;
-                    if((int)staff["prof"]==(int)st["prof"]) staff["free"]=(double)staff["free"]-per;
-                    else if(pool!=0) staff["free"]=(double)staff["free"]-shared;
+                    double pool=Scalar.OptionalReal(staff["pool"])??0;
+                    if(Scalar.Integer(staff["prof"])==Scalar.Integer(st["prof"])) staff["free"]=Scalar.Real(staff["free"])-per;
+                    else if(pool!=0) staff["free"]=Scalar.Real(staff["free"])-shared;
                     if(pool!=0) staff["pool"]=pool-shared;
                 }
                 NativeInvestment.Reprice(best,choices,1);
-                place["room"]=(double)place["room"]-1;
+                place["room"]=Scalar.Real(place["room"])-1;
             }
         }
     }

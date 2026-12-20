@@ -15,7 +15,7 @@ namespace Ledger.Simulation
         public static JObject Load(string directory, string map)
         {
             var catalog = JArray.Parse(File.ReadAllText(Path.Combine(directory, "catalog.json")));
-            var entry = catalog.OfType<JObject>().SingleOrDefault(e => (string)e["id"] == map);
+            var entry = catalog.OfType<JObject>().SingleOrDefault(e => Scalar.Text(e["id"]) == map);
             if (entry == null) throw new InvalidDataException("Unknown map");
             return Load(directory, new CampaignSetup(directory, entry));
         }
@@ -28,17 +28,17 @@ namespace Ledger.Simulation
             {
                 string name = property.Name;
                 if (!setup.Tables.Has(name) || !(property.Value is JObject table) ||
-                    (string)table["table"] != name || !(table["rows"] is JArray rows))
+                    Scalar.Text(table["table"]) != name || !(table["rows"] is JArray rows))
                     throw new InvalidDataException("Invalid ordered table " + name);
                 var canonical = setup.Tables[name];
-                if (rows.Count != canonical.Count || (int?)table["schemaVersion"] != canonical.Version)
+                if (rows.Count != canonical.Count || Scalar.OptionalInteger(table["schemaVersion"]) != canonical.Version)
                     throw new InvalidDataException("Unexpected table version or size for " + name);
                 var index = new JObject();
                 for (int i = 0; i < rows.Count; i++)
                 {
                     if (!JToken.DeepEquals(rows[i], canonical[i]))
                         throw new InvalidDataException($"Mismatched row {i} in {name}");
-                    index.Add((string)canonical[i]["id"], i);
+                    index.Add(Scalar.Text(canonical[i]["id"]), i);
                 }
                 table.Remove("rows");
                 property.Value = new JObject {
@@ -47,7 +47,7 @@ namespace Ledger.Simulation
                 };
             }
             var parameters = GameTables.ReadJson(File.ReadAllText(Path.Combine(directory, setup.Map + ".native.json")));
-            if ((string)parameters["hash"] != setup.Tables.Hash || !(parameters["labourParams"] is JObject))
+            if (Scalar.Text(parameters["hash"]) != setup.Tables.Hash || !(parameters["labourParams"] is JObject))
                 throw new InvalidDataException("Static parameters do not match campaign");
             parameters.Remove("hash");
             foreach (var field in parameters.Properties()) data.Add(field.Name, field.Value);

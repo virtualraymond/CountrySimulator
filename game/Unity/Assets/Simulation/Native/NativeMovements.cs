@@ -16,13 +16,13 @@ namespace Ledger.Simulation
         static double At(NativeWorld w,JToken t,int i,double fallback=0)
         {
             // Social security and health are plain lists in campaign saves.
-            if(t is JArray list) return i>=0 && i<list.Count ? (double?)list[i]??fallback : fallback;
+            if(t is JArray list) return i>=0 && i<list.Count ? Scalar.OptionalReal(list[i])??fallback : fallback;
             if(!(t is JObject)) return fallback;
             var a=w.Column(t);
             return i>=0 && i<a.Length ? NativeWorld.NumberAt(a, i) : fallback;
         }
         static int Law(NativeWorld w,int n,int lg)=>(int)At(w,w.State["politics"]["law"],21*n+lg);
-        static string Governance(NativeWorld w,int n)=>(string)w.Data["nations"]["rows"][n]["governance"]??"monarchy";
+        static string Governance(NativeWorld w,int n)=>Scalar.Text(w.Data["nations"]["rows"][n]["governance"])??"monarchy";
         public static double Press(NativeWorld w,int n)=>new[]{.5,.4,.3,0}[Law(w,n,10)];
         public static double Capacity(NativeWorld w,int n)
         {
@@ -53,7 +53,7 @@ namespace Ledger.Simulation
             var owners=Numbers(w,w.State["states"]["nation"]);
             var output=w.Column<double>(p["outMult"]);
             var offers=w.Column<double>(p["offerMult"]);
-            int week=(int)w.State["week"];
+            int week=Scalar.Integer(w.State["week"]);
             for(int s=0;s<owners.Length;s++)
             for(int c=0;c<4;c++)
             {
@@ -67,20 +67,20 @@ namespace Ledger.Simulation
                 }
                 foreach(var m in p["mods"])
                 {
-                    if((int)m["until"]<=week || (int)m["nation"]!=n || ((int)m["state"]!=-1 && (int)m["state"]!=s)
-                        || ((int)m["cls"]!=-1 && (int)m["cls"]!=c)) continue;
-                    if((string)m["field"]=="outMult") o*=(double)m["mult"];
-                    if((string)m["field"]=="offerMult") f*=(double)m["mult"];
+                    if(Scalar.Integer(m["until"])<=week || Scalar.Integer(m["nation"])!=n || (Scalar.Integer(m["state"])!=-1 && Scalar.Integer(m["state"])!=s)
+                        || (Scalar.Integer(m["cls"])!=-1 && Scalar.Integer(m["cls"])!=c)) continue;
+                    if(Scalar.Text(m["field"])=="outMult") o*=Scalar.Real(m["mult"]);
+                    if(Scalar.Text(m["field"])=="offerMult") f*=Scalar.Real(m["mult"]);
                 }
                 output[s*4+c]=Math.Max(0,Math.Min(1.2,o));
                 offers[s*4+c]=Math.Max(0,Math.Min(1.2,f));
             }
             foreach(var strike in p["strikes"])
-                if((int)strike["until"]>week) output[(int)strike["state"]*4+2]=output[(int)strike["state"]*4+1]=0;
+                if(Scalar.Integer(strike["until"])>week) output[Scalar.Integer(strike["state"])*4+2]=output[Scalar.Integer(strike["state"])*4+1]=0;
         }
         public static void Bread(NativeWorld w,JArray reasons,JObject scratch)
         {
-            int gi=(int?)w.Data["goods"]["index"]["grain"]??-1;
+            int gi=Scalar.OptionalInteger(w.Data["goods"]["index"]["grain"])??-1;
             var ring=Numbers(w,w.State["politics"]["grainRing"]);
             var price=Numbers(w,w.State["markets"]["price"]);
             var flags=new JArray();
@@ -88,12 +88,12 @@ namespace Ledger.Simulation
             foreach(var x in scratch["politicsPin"]["bread"])
             {
                 double sum=0;
-                if((double)x>=0) flags.Add((int)x);
+                if(Scalar.Real(x)>=0) flags.Add(Scalar.Integer(x));
                 else if(gi<0) flags.Add(0);
                 else
                 {
                     for(int k=0;k<60;k++) sum+=ring[s*60+k];
-                    flags.Add(price[s*(int)w.State["dims"]["nGoods"]+gi]>1.4*(sum/60)?1:0);
+                    flags.Add(price[s*Scalar.Integer(w.State["dims"]["nGoods"])+gi]>1.4*(sum/60)?1:0);
                 }
                 s++;
             }
@@ -117,12 +117,12 @@ namespace Ledger.Simulation
             {
                 var shape=new JObject();
                 foreach(var x in p.Properties())
-                    if(x.Value is JObject a && (string)a["$ta"]=="Float64Array") shape[x.Name]=w.Column(a).Length;
+                    if(x.Value is JObject a && Scalar.Text(a["$ta"])=="Float64Array") shape[x.Name]=w.Column(a).Length;
                 packet["shape"]=shape;
             }
             var result=WeeklyMood.Run(packet,columns);
             foreach(var x in ((JObject)result["allocate"]).Properties())
-                p[x.Name]=w.AddColumn(Enumerable.Repeat((double)x.Value[1],(int)x.Value[0]).ToArray());
+                p[x.Name]=w.AddColumn(Enumerable.Repeat(Scalar.Real(x.Value[1]),Scalar.Integer(x.Value[0])).ToArray());
             var pairs=columns["pairs"];
             if(result["historyStart"]!=null)
             {
@@ -131,7 +131,7 @@ namespace Ledger.Simulation
                 pairs.CopyTo(w.Column(p["previousMood"]),0);
             }
             var history=w.Column<double>(p["moodHistory"]);
-            for(int i=0,j=(int)result["offset"];i<pairs.Length;i+=2,j+=(int)result["stride"])
+            for(int i=0,j=Scalar.Integer(result["offset"]);i<pairs.Length;i+=2,j+=Scalar.Integer(result["stride"]))
             {
                 history[j]=pairs[i];
                 history[j+1]=pairs[i+1];

@@ -9,14 +9,14 @@ namespace Ledger.Simulation
     public static partial class NativeServices
     {
         static string[] Names(GameTables t) => (t.Has("services") ? t.Rows("services") :
-            t.Rows("goods").Where((row,i) => MarketOrder.ServiceSlot(t,i))).Select(x => (string)x["id"]).ToArray();
+            t.Rows("goods").Where((row,i) => MarketOrder.ServiceSlot(t,i))).Select(x => Scalar.Text(x["id"])).ToArray();
 
         static bool Running(string id) => id == "haulage" || id == "railfreight" || id == "shipping" || id == "construction";
 
         static double Read(NativeWorld w, JToken marker, int index, double fallback = 0)
         {
             if (marker == null || marker.Type == JTokenType.Null || index < 0) return fallback;
-            if (marker is JArray a) return index < a.Count ? (double?)a[index] ?? fallback : fallback;
+            if (marker is JArray a) return index < a.Count ? Scalar.OptionalReal(a[index]) ?? fallback : fallback;
             var values = w.Column(marker);
             return index < values.Length ? NativeWorld.NumberAt(values, index) : fallback;
         }
@@ -30,14 +30,14 @@ namespace Ledger.Simulation
             var price = w.Column<double>(w.State["markets"]["price"]);
             var local = w.Column<double>(sv["price"]);
             var basis = w.Column<double>(sv["base"]);
-            int count = (int)w.State["dims"]["nStates"];
+            int count = Scalar.Integer(w.State["dims"]["nStates"]);
             if (sv["floor"] == null)
                 sv["floor"] = w.AddColumn(Enumerable.Repeat(names,count).SelectMany(row => row.Select(id => Running(id) ? .7 : .25)).ToArray());
             var floor = w.Column<double>(sv["floor"]);
             var wages = w.Column<double>(w.State["labour"]["wage"]);
             int goods = price.Length / count, professions = wages.Length / count;
-            var buildings = w.State["buildings"].Cast<JObject>().Where(b => (double)b["capacity"] > 0)
-                .ToLookup(b => (int)b["state"]);
+            var buildings = w.State["buildings"].Cast<JObject>().Where(b => Scalar.Real(b["capacity"]) > 0)
+                .ToLookup(b => Scalar.Integer(b["state"]));
             for (int k = 0; k < names.Length; k++)
             {
                 if (!Running(names[k])) continue;
@@ -51,7 +51,7 @@ namespace Ledger.Simulation
                         var r = recipes.ForBuilding(b);
                         var o = Array.Find(r.Outputs,x => x.IsService && x.Index == k);
                         if (o == null || !(o.PerCapacity > 0)) continue;
-                        double c = 0, capacity = (double)b["capacity"];
+                        double c = 0, capacity = Scalar.Real(b["capacity"]);
                         foreach (var job in r.Staff) c += wages[s*professions+job.Profession]*job.PerCapacity;
                         foreach (var x in r.Inputs) c += Price(x)*x.PerCapacity;
                         foreach (var x in r.Running) c += Price(x)*x.PerCapacity;
@@ -73,7 +73,7 @@ namespace Ledger.Simulation
             var book = new OrderBook();
             var columns=new ServiceColumns(w,sv);
             var floors=new NativeWorld.NumericColumn(w,sv["floor"]);
-            bool rent=(bool?)w.State["pop"]?["on"]??false;
+            bool rent=Scalar.OptionalFlag(w.State["pop"]?["on"])??false;
             var rents=new NativeWorld.NumericColumn(w,rent?w.State["pop"]["rentCap"]:null);
             var laws=w.Column<sbyte>(w.State["nations"]["econ"]);
             var policies=new RationPolicy[laws.Length+1];
@@ -158,7 +158,7 @@ namespace Ledger.Simulation
                 book.SellTotal > 0 && book.SoldTotal <= 0 ? -1 : 0;
             if (bands[i] == band) return;
             bands[i] = (sbyte)band;
-            new ReportEvent { Kind="price",Actor=(string)w.Data["states"]["rows"][book.State]["id"],
+            new ReportEvent { Kind="price",Actor=Scalar.Text(w.Data["states"]["rows"][book.State]["id"]),
                 Act=band>0 ? "ceiling" : band<0 ? "floor" : "normal",Target="service",Item=id,
                 Amount=price,A=buy,B=sell,C=buy>=sell?1:0 }.Emit(reasons);
         }

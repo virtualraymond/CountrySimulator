@@ -10,12 +10,12 @@ namespace Ledger.Simulation
         public static bool LawOpen(NativeWorld w,int n,int lg,int step)
         {
             int row=LawRow(w,lg,step);
-            if(row<0||!LawOpen(w,n,(string)LawRows(w)[row]["id"]))return false;
+            if(row<0||!LawOpen(w,n,Scalar.Text(LawRows(w)[row]["id"])))return false;
             if(lg==20 && step==3 && NativeWorld.IntegerAt(w.Column(w.State["nations"]["press"]), n)<2)return false;
             if(lg==9 && step==0 && w.State["diplo"] is JObject d && d["union"] is JObject union)
             {
                 int leader=NativeWorld.IntegerAt(w.Column(union), n);
-                if(leader>=0 && d["blocs"].Any(b=>(int)b["leader"]==leader && (int?)b["principles"]?["advanced_research"]>0))return false;
+                if(leader>=0 && d["blocs"].Any(b=>Scalar.Integer(b["leader"])==leader && Scalar.OptionalInteger(b["principles"]?["advanced_research"])>0))return false;
             }
             return true;
         }
@@ -38,12 +38,12 @@ namespace Ledger.Simulation
             }
             foreach(var m in (p["mov"] as JObject)?["list"] as JArray ?? new JArray())
             {
-                if((int)m["nation"]!=n || !m["influences"].Values<int>().Contains(g))continue;
-                int a=(string)m["typeId"] switch {
+                if(Scalar.Integer(m["nation"])!=n || !m["influences"].Values<int>().Contains(g))continue;
+                int a=Scalar.Text(m["typeId"]) switch {
                     "royalist_absolutist"=>0,"royalist_constitutional"=>0,"liberal"=>1,"land_reform"=>2,
                     "corporatist"=>4,"socialist"=>6,"radical"=>7,"communist"=>8,"fascist"=>9,"anarchist"=>10,"nihilist"=>10,_=>-1};
-                if(a>=0)scores[a]+=10*(double)m["igSupport"][g]+10*(double)m["activism"];
-                if((double?)m["revProgress"]>=1)scores[11]=10000;
+                if(a>=0)scores[a]+=10*Scalar.Real(m["igSupport"][g])+10*Scalar.Real(m["activism"]);
+                if(Scalar.OptionalReal(m["revProgress"])>=1)scores[11]=10000;
             }
             string[] needs={null,"S-PT1",null,"T-31",null,null,"S-PT8","S-PT4","S-PT8","S-PT12","S-PT9",null};
             int best=-1;
@@ -68,7 +68,7 @@ namespace Ledger.Simulation
         }
         public static bool ElectionStep(NativeWorld w,JArray reasons,JObject scratch,int n,double[] ballots)
         {
-            var p=w.State["politics"];int week=(int)w.State["week"],start=n*8;
+            var p=w.State["politics"];int week=Scalar.Integer(w.State["week"]),start=n*8;
             if(w.Column<byte>(p["law"])[21*n+13]==0)
             {
                 if(p["confidence"] is JObject)w.Column<double>(p["confidence"])[n]=1;
@@ -116,7 +116,7 @@ namespace Ledger.Simulation
         internal static int CabinetScore(NativeWorld w,int n,JToken nation,int mask,out double incoherence)
         {
             var p=w.State["politics"];nation["mask"]=mask;
-            return GovernmentRefresh.Score(nation,null,(int)nation["head"],p["taxPressure"] is JObject?w.Column<byte>(p["taxPressure"])[n]:2,
+            return GovernmentRefresh.Score(nation,null,Scalar.Integer(nation["head"]),p["taxPressure"] is JObject?w.Column<byte>(p["taxPressure"])[n]:2,
                 w.Column<double>(p["reliefNow"])[n],w.Column<double>(p["impositionBonus"])[n],out incoherence);
         }
         public static void UpdateGovernment(NativeWorld w,JArray reasons,JObject scratch,int n,bool elected)
@@ -150,13 +150,13 @@ namespace Ledger.Simulation
                 if(winner>=0)
                 {
                     int lt=w.Column<byte>(p["leader"])[8*n+winner];
-                    if(head[n]!=winner||lt>1||(string)p["rulers"][n]["ideology"]!=LeaderNames[2*winner+lt])Appoint(w,n,winner);
+                    if(head[n]!=winner||lt>1||Scalar.Text(p["rulers"][n]["ideology"])!=LeaderNames[2*winner+lt])Appoint(w,n,winner);
                 }
             }
             if(kind==3 && head[n]!=Strongest(cabinet[n]))Appoint(w,n,Strongest(cabinet[n]));
             RefreshGovernment(w,true,n);
-            int week=(int)w.State["week"];
-            if((int?)w.State["setup"]?["player"]!=n && (elected || (w.Column<byte>(p["legitimacy"])[n]<50 &&
+            int week=Scalar.Integer(w.State["week"]);
+            if(Scalar.OptionalInteger(w.State["setup"]?["player"])!=n && (elected || (w.Column<byte>(p["legitimacy"])[n]<50 &&
                 week-w.Column<int>(p["rulingSince"])[n]>=130 && (!(p["nextReview"] is JObject)||week>=w.Column<int>(p["nextReview"])[n]))))
             {
                 if(!(p["nextReview"] is JObject))p["nextReview"]=w.AddColumn(new int[cabinet.Length]);
@@ -181,11 +181,11 @@ namespace Ledger.Simulation
                     else if((current&bit)!=0)removed+=w.Column<double>(p["supporters"])[n*8+g];
                 }
                 if(valid)options.Add((mask,CabinetScore(w,n,nation,mask,out _),
-                    (int)w.State["week"]<w.Column<int>(p["freeReform"])[n]?0:removed*.25));
+                    Scalar.Integer(w.State["week"])<w.Column<int>(p["freeReform"])[n]?0:removed*.25));
             }
             var c=p["campaign"][n] as JObject;
-            int lg=c?["lg"]?.Type==JTokenType.Integer?(int)c["lg"]:-1;
-            int row=lg<0?-1:LawRow(w,lg,(int)c["target"]);
+            int lg=c?["lg"]?.Type==JTokenType.Integer?Scalar.Integer(c["lg"]):-1;
+            int row=lg<0?-1:LawRow(w,lg,Scalar.Integer(c["target"]));
             int best=current;double high=-1;
             foreach(var x in options.OrderByDescending(x=>x.points).ThenBy(x=>x.cost).ThenBy(x=>x.mask).Take(5)
                 .Concat(options.Where(x=>x.mask==current)))
@@ -204,7 +204,7 @@ namespace Ledger.Simulation
         }
         internal static void Reform(NativeWorld w,JArray reasons,int n,int mask)
         {
-            var p=w.State["politics"];int old=w.Column<byte>(p["cabinet"])[n],leader=-1,week=(int)w.State["week"];
+            var p=w.State["politics"];int old=w.Column<byte>(p["cabinet"])[n],leader=-1,week=Scalar.Integer(w.State["week"]);
             double exposure=0;var clout=w.Column<double>(p["clout"]);
             bool charge=week>=w.Column<int>(p["freeReform"])[n]&&(old&~mask)!=0;
             for(int g=0;g<8;g++)
@@ -230,7 +230,7 @@ namespace Ledger.Simulation
             w.Column<sbyte>(p["ruling"])[n]=(sbyte)leader;w.Column<int>(p["rulingSince"])[n]=week;
             int score=CabinetScore(w,n,GovernmentPacket(w,false,n)["nations"][0],mask,out double clash);
             w.Column<byte>(p["legitimacy"])[n]=(byte)score;
-            reasons.Add(JObject.FromObject(new{week,kind="politics",actor=new{type="nation",id=(string)w.Data["nations"]["rows"][n]["id"]},
+            reasons.Add(JObject.FromObject(new{week,kind="politics",actor=new{type="nation",id=Scalar.Text(w.Data["nations"]["rows"][n]["id"])},
                 act="reform_government",target=new{type="group",id=GroupKeys[leader]},amount=mask,
                 because=new[]{new{factor="legitimacy",value=(double)score},new{factor="population_exposed",value=exposure},new{factor="incoherence",value=clash}}}));
         }

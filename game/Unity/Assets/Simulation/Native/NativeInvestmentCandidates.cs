@@ -44,7 +44,7 @@ namespace Ledger.Simulation
         {
             var update=c.Annotation<Revision>();
             if(update?.Book==null) return;
-            update.Book.Add((int)c["state"],(string)c["type"],size);
+            update.Book.Add(Scalar.Integer(c["state"]),Scalar.Text(c["type"]),size);
             foreach(var entry in remaining)
             {
                 var x=candidate(entry);
@@ -83,11 +83,11 @@ namespace Ledger.Simulation
                 }
                 if(!(q>0)) continue;
                 var good=t["goods"][g];
-                double b=BaseOf(w,s,g), value=q*((double?)good["basePrice"]??b)/.035;
+                double b=BaseOf(w,s,g), value=q*(Scalar.OptionalReal(good["basePrice"])??b)/.035;
                 output+=.25*1.25*value;
                 double ratio=b>0?Col(w,m["pe"])[i]*book.Factor(g)/b:1;
                 price+=value*(ratio>1.25?.25:ratio<.75?-.5:0);
-                double mult=IndustrialGoods.Contains((string)good["id"])?4:(string)good["category"]=="military"?1.5:0;
+                double mult=IndustrialGoods.Contains(Scalar.Text(good["id"]))?4:Scalar.Text(good["category"])=="military"?1.5:0;
                 if(mult==0 || !(book.Industry[g]+book.Qb[g]>1e-9)) continue;
                 double deficit=book.Use[g]+book.Qb[g]-(book.Sell[g]-book.Imp[g]+book.Qs[g]);
                 if(deficit>= -1e-9) industry+=value*mult*(deficit>1e-9?.5:.25);
@@ -145,12 +145,12 @@ namespace Ledger.Simulation
             foreach(int id in HostIndices(w,host))
             {
                 var b=(JObject)buildings[id];
-                int s=(int)b["state"],j=t["buildings"].IndexOf((string)b["type"]);
+                int s=Scalar.Integer(b["state"]),j=t["buildings"].IndexOf(Scalar.Text(b["type"]));
                 if(j<0 || Yes(b["closed"])) continue;
                 int i=cells.Offset[s]+j;
-                if(!Yes(b["plot"]) && (int?)b["into"]==null && live[i]==0) live[i]=id+1;
-                cap[i]+=Open(b); all[i]+=(double)b["capacity"];
-                if(!Yes(b["plot"]) && !Yes(b["hold"])) moth[i]+=Math.Max(0,(double)b["capacity"]-Open(b));
+                if(!Yes(b["plot"]) && Scalar.OptionalInteger(b["into"])==null && live[i]==0) live[i]=id+1;
+                cap[i]+=Open(b); all[i]+=Scalar.Real(b["capacity"]);
+                if(!Yes(b["plot"]) && !Yes(b["hold"])) moth[i]+=Math.Max(0,Scalar.Real(b["capacity"])-Open(b));
             }
             var natCap=new double[nt]; var ring=new double[nt*36]; var profit=Col(w,inv["profitRing"]);
             foreach(int s in cells.States)
@@ -188,12 +188,12 @@ namespace Ledger.Simulation
             for(int j=0;j<nt;j++)
             {
                 var row=t["buildings"][j];
-                string id=(string)row["id"],denied=null;
+                string id=Scalar.Text(row["id"]),denied=null;
                 bool test=row["output"]?.Type==JTokenType.String;
                 if(Yes(row["public"]) || id=="construction") denied="government_only";
                 else if(test)
                 {
-                    if((int?)row["fromYear"]>((int?)x["startYear"]??1836)+(int)x["week"]/52) denied="year";
+                    if(Scalar.OptionalInteger(row["fromYear"])>(Scalar.OptionalInteger(x["startYear"])??1836)+Scalar.Integer(x["week"])/52) denied="year";
                 }
                 else if(!(row["build"] is JObject)) denied="not_buildable";
                 else if(row["unlockTechs"] is JArray unlock)
@@ -203,18 +203,18 @@ namespace Ledger.Simulation
             foreach(int state in cells.States)
             {
                 int s=state;
-                if(only!=null && (int)only["state"]!=s) continue;
+                if(only!=null && Scalar.Integer(only["state"])!=s) continue;
                 (int g,double q)[] points=null;
                 double cpCost=0;
                 bool? pointShortage=null;
-                double pop=Col(w,x["households"]?["pop"])?[s]??(double?)t["states"][s]["pop"]??0;
+                double pop=Col(w,x["households"]?["pop"])?[s]??Scalar.OptionalReal(t["states"][s]["pop"])??0;
                 for(int index=0;index<nt;index++)
                 {
                     int j=index,i=cells.Offset[s]+j;
                     var (type,test,restricted,denied)=gates[j];
                     if(reportType!=null && reportType!=type) continue;
-                    if(only!=null && (string)only["type"]!=type) continue;
-                    if(denied==null && restricted && t["states"][s]["allowed"]?.Any(a=>(string)a==type)!=true) denied="restricted";
+                    if(only!=null && Scalar.Text(only["type"])!=type) continue;
+                    if(denied==null && restricted && t["states"][s]["allowed"]?.Any(a=>Scalar.Text(a)==type)!=true) denied="restricted";
                     if(denied!=null) { audit?.Inspect(s,type,null,null,denied); continue; }
                     var row=t["buildings"][j];
                     // live holds the first eligible building in the same order as LevelRecipe.
@@ -277,7 +277,7 @@ namespace Ledger.Simulation
                         double scale=book?.Marginal(s,type)??1,sold=1;
                         if(book==null && current!=null)
                         {
-                            double levels=(double?)current["levels"]??0;
+                            double levels=Scalar.OptionalReal(current["levels"])??0;
                             double before=levels*Scale(w,current,levels);
                             scale=(levels+1)*Scale(w,current,levels+1)-before;
                         }
@@ -316,8 +316,8 @@ namespace Ledger.Simulation
                         {
                             double levels=book.Levels(s,type);
                             var b=current;
-                            double active=Math.Max(0,levels-((double?)b?["levels"]??(double?)b?["capacity"]??0));
-                            if(b!=null) active+=Open(b)*((double?)b["run"]??1)*((double?)b["inFactor"]??1);
+                            double active=Math.Max(0,levels-(Scalar.OptionalReal(b?["levels"])??Scalar.OptionalReal(b?["capacity"])??0));
+                            if(b!=null) active+=Open(b)*(Scalar.OptionalReal(b["run"])??1)*(Scalar.OptionalReal(b["inFactor"])??1);
                             double units=active*book.Mult(s,type,levels);
                             double Delta(Recipe.Flow a)=>PriceOf(a)-PriceOf(a,false,false);
                             foreach(var a in r.Outputs) impact+=units*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*Delta(a);

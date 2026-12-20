@@ -9,7 +9,7 @@ namespace Ledger.Simulation
     {
         public static void Run(NativeWorld w, JArray reasons, JObject scratch)
         {
-            bool monthEnd = new GameDate((int)w.State["week"]).MonthEnd;
+            bool monthEnd = new GameDate(Scalar.Integer(w.State["week"])).MonthEnd;
             AfterMarket(w, scratch, monthEnd);
             NativeWages.Records(w, reasons, scratch, monthEnd);
             NativePopulation.Weekly(w, reasons, scratch);

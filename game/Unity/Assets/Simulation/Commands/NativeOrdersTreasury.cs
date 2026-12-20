@@ -24,17 +24,17 @@ namespace Ledger.Simulation
             p["fiscal"]=Truthy(f);
             p["repay"]=At(w,f?["repayOrder"],n);
             JObject Find(JToken id) => s["buildings"].OfType<JObject>().FirstOrDefault(b=>JToken.DeepEquals(b["id"],id));
-            int Host(JToken building) => (int)At(w,s["states"]["nation"],(int)building["state"]);
+            int Host(JToken building) => Scalar.Integer(At(w,s["states"]["nation"],Scalar.Integer(building["state"])));
             b=null;
-            if (Truthy(f) && n>=0 && (string)cmd["kind"]=="nudge")
+            if (Truthy(f) && n>=0 && Scalar.Text(cmd["kind"])=="nudge")
             {
                 OrderLevies(w);
                 var mine=new JArray();
                 foreach (JObject item in f["nudges"])
                 {
-                    if ((int)item["nation"]!=n) continue;
+                    if (Scalar.Integer(item["nation"])!=n) continue;
                     var copy=(JObject)item.DeepClone();
-                    copy["book"]=(string)item["kind"]=="guarantee"?Find(item["building"])?["book"]??0:0;
+                    copy["book"]=Scalar.Text(item["kind"])=="guarantee"?Find(item["building"])?["book"]??0:0;
                     mine.Add(copy);
                 }
                 p["nudges"]=mine;
@@ -45,17 +45,17 @@ namespace Ledger.Simulation
                 b=Find(a["building"]);
                 if (b!=null)
                 {
-                    string type=(string)b["type"];
+                    string type=Scalar.Text(b["type"]);
                     p["building"]=new JObject { ["host"]=Host(b),["type"]=type,["plot"]=Truthy(b["plot"]),
-                        ["closed"]=Truthy(b["closed"]),["private"]=((int?)b["ownerType"]??3)==3,["book"]=b["book"]??0 };
+                        ["closed"]=Truthy(b["closed"]),["private"]=(Scalar.OptionalInteger(b["ownerType"])??3)==3,["book"]=b["book"]??0 };
                     // saleOffer excludes fixed and infrastructure buildings before
                     // calculating price. Zero levels still permit a standing order.
                     p["offer"]=!Truthy(b["closed"]) && !Truthy(b["plot"]) && (b["into"]==null || b["into"].Type==JTokenType.Null)
-                        && (double?)b["capacity"]>0 && type is not ("trade_centre" or "school" or "construction" or "railway"
+                        && Scalar.OptionalReal(b["capacity"])>0 && type is not ("trade_centre" or "school" or "construction" or "railway"
                             or "port" or "wagons" or "wagonyard" or "canal" or "levee" or "harbour")
-                        && (bool?)tables.Find("buildings",type)?["public"]!=true;
-                    p["forced"]=(double?)At(w,s["lawFx"]?["privatize"],n)>0;
-                    p["blocked"]=!Truthy(s["politics"]) || (double?)At(w,s["lawFx"]?["privateInvest"],n)==0;
+                        && Scalar.OptionalFlag(tables.Find("buildings",type)?["public"])!=true;
+                    p["forced"]=Scalar.OptionalReal(At(w,s["lawFx"]?["privatize"],n))>0;
+                    p["blocked"]=!Truthy(s["politics"]) || Scalar.OptionalReal(At(w,s["lawFx"]?["privateInvest"],n))==0;
                 }
             }
             return TreasuryOrders.Run(p,tables);
@@ -67,46 +67,46 @@ namespace Ledger.Simulation
             var f=s["fiscal"];
             var a=cmd["args"] as JObject ?? new JObject();
             int n=OrderNation(tables,cmd);
-            int Host(JToken building) => (int)At(w,s["states"]["nation"],(int)building["state"]);
+            int Host(JToken building) => Scalar.Integer(At(w,s["states"]["nation"],Scalar.Integer(building["state"])));
             var r=ValidateTreasury(w,cmd,tables,out var b);
             if (r["code"]!=null) OrderReject(w,cmd,r["code"]);
             else if (r["issue"]!=null) ((JArray)f["issueOrders"]).Add(r["issue"]);
             else if (r["repay"]!=null) Put(w,f["repayOrder"],n,r["repay"]);
             else if (a["cancel"]!=null)
-                f["nudges"]=new JArray(f["nudges"].Where(x=>(int)x["nation"]!=n || !JToken.DeepEquals(x["id"],a["cancel"])));
-            else if ((string)a["kind"]=="privatize")
+                f["nudges"]=new JArray(f["nudges"].Where(x=>Scalar.Integer(x["nation"])!=n || !JToken.DeepEquals(x["id"],a["cancel"])));
+            else if (Scalar.Text(a["kind"])=="privatize")
             {
-                if ((bool)a["on"]) b["saleNation"]=n;
+                if (Scalar.Flag(a["on"])) b["saleNation"]=n;
                 else b.Remove("saleNation");
             }
-            else if ((string)a["kind"]=="subsidy")
+            else if (Scalar.Text(a["kind"])=="subsidy")
             {
                 JArray Carriers() => new JArray("wagonyard","railway","port");
                 var current=f["fullSubsidy"]?[n] as JArray ?? Carriers();
                 if (a["building"]!=null)
                 {
-                    bool previous=(bool?)b["subsidyOrder"]??current.Any(x=>(string)x==(string)b["type"]);
-                    b["subsidyOrder"]=(bool?)a["on"]??!previous;
+                    bool previous=Scalar.OptionalFlag(b["subsidyOrder"])??current.Any(x=>Scalar.Text(x)==Scalar.Text(b["type"]));
+                    b["subsidyOrder"]=Scalar.OptionalFlag(a["on"])??!previous;
                 }
                 else
                 {
-                    var old=current.FirstOrDefault(x=>(string)x==(string)a["type"]);
-                    bool on=(bool?)a["on"]??(old==null);
+                    var old=current.FirstOrDefault(x=>Scalar.Text(x)==Scalar.Text(a["type"]));
+                    bool on=Scalar.OptionalFlag(a["on"])??(old==null);
                     if (on && old==null) current.Add(a["type"]);
                     else if (!on) old?.Remove();
-                    f["fullSubsidy"] ??= new JArray(Enumerable.Range(0,(int)s["dims"]["nNations"]).Select(_=>Carriers()));
+                    f["fullSubsidy"] ??= new JArray(Enumerable.Range(0,Scalar.Integer(s["dims"]["nNations"])).Select(_=>Carriers()));
                     f["fullSubsidy"][n]=current;
                     foreach (JObject row in s["buildings"])
-                        if ((string)row["type"]==(string)a["type"] && Host(row)==n) row["subsidyOrder"]=on;
+                        if (Scalar.Text(row["type"])==Scalar.Text(a["type"]) && Host(row)==n) row["subsidyOrder"]=on;
                 }
             }
             else
             {
-                int id=(int)f["nudgeId"];
+                int id=Scalar.Integer(f["nudgeId"]);
                 f["nudgeId"]=id+1;
-                double duration=(string)a["kind"]=="guarantee"?1040:(double?)a["weeks"]>0?(double)a["weeks"]:1e9;
+                double duration=Scalar.Text(a["kind"])=="guarantee"?1040:Scalar.OptionalReal(a["weeks"])>0?Scalar.Real(a["weeks"]):1e9;
                 ((JArray)f["nudges"]).Add(new JObject { ["id"]=id,["nation"]=n,["kind"]=a["kind"],["type"]=a["type"],
-                    ["state"]=-1,["building"]=a["building"],["rate"]=a["rate"]??0,["until"]=(int)s["week"]+duration });
+                    ["state"]=-1,["building"]=a["building"],["rate"]=a["rate"]??0,["until"]=Scalar.Integer(s["week"])+duration });
             }
         }
     }

@@ -38,20 +38,20 @@ namespace Ledger.Simulation
         public static JObject MovementStep(NativeWorld w,int n,JObject mv)
         {
             JObject best=null;
-            var stances=w.Data["movements"]["rows"][(int)mv["type"]]["stances"];
+            var stances=w.Data["movements"]["rows"][Scalar.Integer(mv["type"])]["stances"];
             for(int lg=0;lg<LawGroups.Length;lg++)
             {
                 int[] rows=NativePolitics.Ordered(w,lg);
                 int current=Law(w,n,lg);
                 int Stance(int step)
                 {
-                    string id=(string)w.Data["laws"]["rows"][rows[step]]["id"];
-                    return (int?)stances?[LawGroups[lg]]?[id.Substring(LawGroups[lg].Length+1)]??0;
+                    string id=Scalar.Text(w.Data["laws"]["rows"][rows[step]]["id"]);
+                    return Scalar.OptionalInteger(stances?[LawGroups[lg]]?[id.Substring(LawGroups[lg].Length+1)])??0;
                 }
                 for(int step=0;step<rows.Length;step++)
                 {
                     int gain=Stance(step)-Stance(current);
-                    if(gain>((int?)best?["gain"]??0) && NativePolitics.LawOpen(w,n,lg,step))
+                    if(gain>(Scalar.OptionalInteger(best?["gain"])??0) && NativePolitics.LawOpen(w,n,lg,step))
                         best=new JObject {["lg"]=lg,["step"]=step,["gain"]=gain};
                 }
             }
@@ -62,7 +62,7 @@ namespace Ledger.Simulation
         {
             var p=w.State["politics"];
             var m=Ensure(w);
-            int week=(int)w.State["week"],np=w.Data["professions"]["rows"].Count();
+            int week=Scalar.Integer(w.State["week"]),np=w.Data["professions"]["rows"].Count();
             var loyal=Enumerable.Range(0,8).Except(rebels).ToArray();
             int[] losers=Array.Empty<int>();
             if(winner=="rulers") losers=rebels;
@@ -73,7 +73,7 @@ namespace Ledger.Simulation
             }
             var winners=winner=="rebels"?rebels:loyal;
             var rad=w.Column<double>(p["rad"]);
-            for(int s=0;s<(int)w.State["dims"]["nStates"];s++)
+            for(int s=0;s<Scalar.Integer(w.State["dims"]["nStates"]);s++)
             {
                 if(At(w,w.State["states"]["nation"],s)!=n) continue;
                 for(int i=0;i<np;i++)
@@ -96,7 +96,7 @@ namespace Ledger.Simulation
                 ((JArray)p["orgMult"]).Add(new JObject {["nation"]=n,["group"]=g,["mult"]=-1,["until"]=week+1040,["code"]="civil_war_loser"});
                 because.Add(new JObject {["factor"]="loser",["value"]=Groups[g]});
             }
-            var mv=m["list"].FirstOrDefault(x=>(int)x["id"]==movementId);
+            var mv=m["list"].FirstOrDefault(x=>Scalar.Integer(x["id"])==movementId);
             if(mv!=null)
             {
                 mv.Remove();

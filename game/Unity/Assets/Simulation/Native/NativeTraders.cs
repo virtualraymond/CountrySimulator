@@ -11,8 +11,8 @@ namespace Ledger.Simulation
         static GameTables Tables(NativeWorld w) => NativeData.Tables(w.Data);
 
         static double[] Values(NativeWorld w, JToken t) => t == null || t.Type == JTokenType.Null ? null : w.Column<double>(t);
-        static int Width(NativeWorld w) => (int)w.State["dims"]["nGoods"];
-        static int Area(NativeWorld w) => Width(w) * (int)w.State["dims"]["nStates"];
+        static int Width(NativeWorld w) => Scalar.Integer(w.State["dims"]["nGoods"]);
+        static int Area(NativeWorld w) => Width(w) * Scalar.Integer(w.State["dims"]["nStates"]);
 
         // core/map/land.js level limits used by the inventory maker catalog.
         static readonly JObject Limits = JObject.Parse(@"{
@@ -40,7 +40,7 @@ namespace Ledger.Simulation
                 foreach (var leader in w.Column(unions))
                 {
                     int id = Convert.ToInt32(leader);
-                    var bloc = id < 0 ? null : state["diplo"]["blocs"].FirstOrDefault(b => (int)b["leader"] == id);
+                    var bloc = id < 0 ? null : state["diplo"]["blocs"].FirstOrDefault(b => Scalar.Integer(b["leader"]) == id);
                     principles.Add(bloc?["principles"]);
                 }
             var makers = c.MakerStates(nations, tech, principles).Select(x => x ? (byte)1 : (byte)0).ToArray();
@@ -50,30 +50,30 @@ namespace Ledger.Simulation
             var idle = new double[cells];
             foreach (JObject b in state["buildings"])
             {
-                int s = (int)b["state"];
+                int s = Scalar.Integer(b["state"]);
                 void Accumulate(JToken lots, double[] totals)
                 {
                     if (!(lots is JObject items)) return;
                     foreach (var lot in items.Properties())
                     {
                         int g = t["goods"].IndexOf(lot.Name);
-                        if (g >= 0) totals[s * width + g] += (double)lot.Value;
+                        if (g >= 0) totals[s * width + g] += Scalar.Real(lot.Value);
                     }
                 }
                 Accumulate(b["held"], shelf);
                 Accumulate(b["outAvg"], own);
-                if ((bool?)b["plot"] == true || (bool?)b["closed"] == true || (bool?)b["mothballed"] == true ||
-                    !((double?)b["capacity"] > 0 && (double?)b["idleSales"] > 0)) continue;
+                if (Scalar.OptionalFlag(b["plot"]) == true || Scalar.OptionalFlag(b["closed"]) == true || Scalar.OptionalFlag(b["mothballed"]) == true ||
+                    !(Scalar.OptionalReal(b["capacity"]) > 0 && Scalar.OptionalReal(b["idleSales"]) > 0)) continue;
                 var recipe = c.Recipes.ForBuilding(b);
-                double capacity = (double)b["capacity"];
-                if ((double?)b["moth"] > 0) capacity -= (double)b["moth"];
+                double capacity = Scalar.Real(b["capacity"]);
+                if (Scalar.OptionalReal(b["moth"]) > 0) capacity -= Scalar.Real(b["moth"]);
                 foreach (var output in recipe.Outputs)
                 {
                     if (output.IsService) continue;
                     int i = s * width + output.Index;
                     double full = output.PerCapacity * capacity * mods[i];
                     if (recipe.YieldApplies) full *= fertility[s];
-                    idle[i] += full * (double)b["idleSales"];
+                    idle[i] += full * Scalar.Real(b["idleSales"]);
                 }
             }
             var held = w.TradeValues(state["trade"]["held"]);
@@ -141,9 +141,9 @@ namespace Ledger.Simulation
                         string id=property.Name;
                         int g=goodsTable.IndexOf(id);
                         if (g<0) continue;
-                        double q = (double?)property.Value ?? 0, loss = q * goods.SpoilRates[g];
+                        double q = Scalar.OptionalReal(property.Value) ?? 0, loss = q * goods.SpoilRates[g];
                         if (!(loss > 0)) continue;
-                        int i = (int)b["state"] * width + g;
+                        int i = Scalar.Integer(b["state"]) * width + g;
                         double left = q - loss;
                         if (left <= 1e-12) lots.Remove(id); else NativeWorld.Put(lots, id, left);
                         if (incoming) input[i] -= left <= 1e-12 ? q : loss;
@@ -203,7 +203,7 @@ namespace Ledger.Simulation
                     amounts.CopyTo(Values(w, trade["week" + direction]), 0);
                     Array.Clear(amounts, 0, amounts.Length);
                 }
-            if ((int)state["week"] != 0 || state["continent"]["overseas"] is JObject) return;
+            if (Scalar.Integer(state["week"]) != 0 || state["continent"]["overseas"] is JObject) return;
             var yearly = new double[Width(w)];
             var made = Values(w, state["flows"]["made"]);
             for (int i = 0; i < made.Length; i++) yearly[i % yearly.Length] += 52 * made[i];

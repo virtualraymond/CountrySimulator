@@ -11,7 +11,7 @@ namespace Ledger.Simulation
         {
             if(marker==null || marker.Type==JTokenType.Null) return fallback;
             if (marker is JArray values)
-                return i >= 0 && i < values.Count ? (double?)values[i] ?? fallback : fallback;
+                return i >= 0 && i < values.Count ? Scalar.OptionalReal(values[i]) ?? fallback : fallback;
             var a=w.Column(marker);
             return i<a.Length?NativeWorld.NumberAt(a, i):fallback;
         }
@@ -21,7 +21,7 @@ namespace Ledger.Simulation
             int step=(int)At(w,w.State["nations"]["landReform"],n,-1);
             if(w.State["politics"] is JObject && step>=0) return step;
             var laws=tables["nations"][n]["laws"] as JObject;
-            string id=(string)(laws?["land_reform"]??laws?["land_tenure"]);
+            string id=Scalar.Text((laws?["land_reform"]??laws?["land_tenure"]));
             return id?.Split('.').Last() switch {
                 "serfdom" or "bonded_tenancy"=>0,
                 "tenant_farmers" or "estates_enclosure" or "common_land"=>1,
@@ -34,9 +34,9 @@ namespace Ledger.Simulation
         {
             var d=w.State["diplo"] as JObject;
             int leader=(int)At(w,d?["union"],n,-1);
-            var bloc=leader<0?null:(d?["blocs"] as JArray)?.FirstOrDefault(b=>(int)b["leader"]==leader);
+            var bloc=leader<0?null:(d?["blocs"] as JArray)?.FirstOrDefault(b=>Scalar.Integer(b["leader"])==leader);
             members=bloc?["members"] as JArray??new JArray();
-            return (int?)(bloc?["principles"] as JObject)?["freedom_of_movement"]??0;
+            return Scalar.OptionalInteger((bloc?["principles"] as JObject)?["freedom_of_movement"])??0;
         }
 
         static byte[] Edges(NativeWorld w,GameTables t)
@@ -47,15 +47,15 @@ namespace Ledger.Simulation
             int i=0;
             foreach(var row in t.Rows("legs"))
             {
-                int a=t["states"].IndexOf((string)row["from"]),b=t["states"].IndexOf((string)row["to"]);
+                int a=t["states"].IndexOf(Scalar.Text(row["from"])),b=t["states"].IndexOf(Scalar.Text(row["to"]));
                 if(a<0 || b<0) throw new InvalidDataException("Unknown migration route state");
-                string terrain=(string)row["terrain"]??"";
+                string terrain=Scalar.Text(row["terrain"])??"";
                 var modes=row["modes"] as JArray;
                 bool river=modes!=null?modes.Values<string>().Contains("river"):
-                    (bool?)row["navigable"]??(((string)row["river"]??"").IndexOf("(navigable)",StringComparison.OrdinalIgnoreCase)>=0);
+                    Scalar.OptionalFlag(row["navigable"])??((Scalar.Text(row["river"])??"").IndexOf("(navigable)",StringComparison.OrdinalIgnoreCase)>=0);
                 bool terrainAllowsRail=row["roadFactor"]?.Type is JTokenType.Integer or JTokenType.Float
                     ? row["railFactor"]?.Type is JTokenType.Float or JTokenType.Integer &&
-                      !(terrain.IndexOf("mountain",StringComparison.OrdinalIgnoreCase)>=0 && (bool?)row["pass"]==false)
+                      !(terrain.IndexOf("mountain",StringComparison.OrdinalIgnoreCase)>=0 && Scalar.OptionalFlag(row["pass"])==false)
                     : terrain!="MountainNoPass";
                 bool tracks=At(w,l?["railOwn"],2*i)+At(w,l?["railOwn"],2*i+1)>0 || At(w,l?["railLevels"],i)>0;
                 bool rail=terrainAllowsRail && tracks && (modes==null || modes.Values<string>().Contains("rail"));
@@ -75,7 +75,7 @@ namespace Ledger.Simulation
         {
             var packet=new JObject{["edges"]=Edges(w,t)};
             var p=w.State["pop"];
-            if((bool)p["switch"]["migration"])
+            if(Scalar.Flag(p["switch"]["migration"]))
             {
                 var nations=new JArray();
                 var nat=w.State["nations"];
@@ -87,9 +87,9 @@ namespace Ledger.Simulation
                 }
                 var prof=new JArray();
                 var meta=w.Data["populationMeta"];
-                for(int j=0;j<(int)meta["nP"];j++)
+                for(int j=0;j<Scalar.Integer(meta["nP"]);j++)
                 {
-                    string id=(string)meta["ids"][j];
+                    string id=Scalar.Text(meta["ids"][j]);
                     var rule=meta["prof"][j];
                     bool low=id is "cottagers" or "farmers" or "servants" or "hands" or "operatives";
                     bool rent=meta["rentPayers"].Values<string>().Contains(id);

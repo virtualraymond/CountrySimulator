@@ -9,7 +9,7 @@ namespace Ledger.Simulation
     {
         static double MigrationYear(NativeWorld w)
         {
-            var date=new GameDate((int)w.State["week"],(int?)w.State["startYear"]??1836);
+            var date=new GameDate(Scalar.Integer(w.State["week"]),Scalar.OptionalInteger(w.State["startYear"])??1836);
             return date.Year+date.WeekOfYear/52.0;
         }
 
@@ -20,25 +20,25 @@ namespace Ledger.Simulation
             var steam=new bool[S];
             foreach(var b in w.State["buildings"])
             {
-                if((string)b["type"]!="port" || (bool?)b["closed"]==true || (bool?)b["mothballed"]==true) continue;
-                double open=(double)b["capacity"]-Math.Max(0,(double?)b["moth"]??0);
+                if(Scalar.Text(b["type"])!="port" || Scalar.OptionalFlag(b["closed"])==true || Scalar.OptionalFlag(b["mothballed"])==true) continue;
+                double open=Scalar.Real(b["capacity"])-Math.Max(0,Scalar.OptionalReal(b["moth"])??0);
                 if(!(open>0)) continue;
-                int t=(int)b["state"];
+                int t=Scalar.Integer(b["state"]);
                 level[t]+=open;
-                if(b["method"]?.Type==JTokenType.String && ((string)b["method"]).IndexOf("sail",StringComparison.OrdinalIgnoreCase)<0)
+                if(b["method"]?.Type==JTokenType.String && (Scalar.Text(b["method"])).IndexOf("sail",StringComparison.OrdinalIgnoreCase)<0)
                     steam[t]=true;
             }
-            double scale=tables.Has("methods")?1:((double?)tables.Find("buildings","port")?["outPerJobWeek"]??40)/40;
+            double scale=tables.Has("methods")?1:(Scalar.OptionalReal(tables.Find("buildings","port")?["outPerJobWeek"])??40)/40;
             var routes=new JArray();
             for(int t=0;t<S;t++)
             {
-                string zone=(string)tables["states"][t]["seaZone"];
+                string zone=Scalar.Text(tables["states"][t]["seaZone"]);
                 if(!(level[t]>0) || string.IsNullOrEmpty(zone)) continue;
                 var sail=new JArray();
                 foreach(var region in meta["regions"])
                 {
                     var weeks=(region["row"]["sailWeeks"] as JObject)?[zone];
-                    sail.Add(weeks?.Type is JTokenType.Integer or JTokenType.Float?(double)weeks*(steam[t]?.5:1):-1);
+                    sail.Add(weeks?.Type is JTokenType.Integer or JTokenType.Float?Scalar.Real(weeks)*(steam[t]?.5:1):-1);
                 }
                 routes.Add(new JObject{["t"]=t,["steam"]=steam[t],["level"]=level[t]*scale,["sail"]=sail});
             }
@@ -50,10 +50,10 @@ namespace Ledger.Simulation
             var tables=NativeData.Tables(w.Data);
             var m=w.Data["populationMeta"];
             var pop=w.State["pop"];
-            int S=tables["states"].Count,P=(int)m["nP"],R=(int)m["nR"],co=(int)m["co"];
-            double hand=(double)pop["ref"]["handWage"];
+            int S=tables["states"].Count,P=Scalar.Integer(m["nP"]),R=Scalar.Integer(m["nR"]),co=Scalar.Integer(m["co"]);
+            double hand=Scalar.Real(pop["ref"]["handWage"]);
             var routes=SeaRoutes(w,tables,m);
-            bool active=(bool)pop["switch"]["overseas"],plan=active && routes.Count>0 && R>0 && hand>0;
+            bool active=Scalar.Flag(pop["switch"]["overseas"]),plan=active && routes.Count>0 && R>0 && hand>0;
             var memories=active?new[]{"abroad","abroad5","abroad10","arrived"}.Select(k=>D(w,"pop",k)).ToArray():Array.Empty<double[]>();
             using var stream=new MemoryStream();
             using var writer=new BinaryWriter(stream);
@@ -77,7 +77,7 @@ namespace Ledger.Simulation
                     {
                         int g=s*P+j;
                         if(n[3*g+1]<=0 || (j==co && Reform(w,tables,owner)<1)) continue;
-                        string id=(string)m["ids"][j],state=(string)tables["states"][s]["id"];
+                        string id=Scalar.Text(m["ids"][j]),state=Scalar.Text(tables["states"][s]["id"]);
                         double plot=0;
                         if(j!=co)
                         {
@@ -85,24 +85,24 @@ namespace Ledger.Simulation
                             if(pin.HasValue) plot=pin.Value;
                             else if(h["onPlot"] is JObject && plotWage is JObject)
                             {
-                                double workers=n[g*3+1]*(double)m["pw"][j];
+                                double workers=n[g*3+1]*Scalar.Real(m["pw"][j]);
                                 double share=PopulationInputs.Pin(pins,"plotShare",state,id)??(workers>0?Math.Min(1,At(w,h["onPlot"],g)/workers):0);
                                 if(share>0) plot=At(w,plotWage,s)*(52.0/12)*share;
                             }
                         }
                         double rent=m["rentPayers"].Values<string>().Contains(id)?Field("rent",s)*.5/.45:0;
-                        double board=j==(int)m["sv"]?.3*wfh:0;
+                        double board=j==Scalar.Integer(m["sv"])?.3*wfh:0;
                         double prospect=par*Math.Max((wage[g]+board)*(1-u[g])+plot-rent+.02*wfh*Field("ls",g),land);
                         home[g]=Math.Max(prospect,.1*par*wfh);
-                        double mobility=(double)m["prof"][j]["m"],y=Field("yeomanShare",s);
-                        move[g]=j==co?(1-y)*mobility+y*((double?)m["prof"][j]["mYeoman"]??mobility):mobility;
+                        double mobility=Scalar.Real(m["prof"][j]["m"]),y=Field("yeomanShare",s);
+                        move[g]=j==co?(1-y)*mobility+y*(Scalar.OptionalReal(m["prof"][j]["mYeoman"])??mobility):mobility;
                     }
                 }
                 Write(n); Write(u); Write(home); Write(move); Write(wage); Write(D(w,"households","cash")); Write(nation);
                 Write(m["wageMult"].ToObject<double[]>());
                 foreach(var port in routes) for(int s=0;s<S;s++)
                 {
-                    byte b=travel[s*S+(int)port["t"]];
+                    byte b=travel[s*S+Scalar.Integer(port["t"])];
                     writer.Write(b==255?1e18:b*.25);
                 }
             }
@@ -120,13 +120,13 @@ namespace Ledger.Simulation
         static void RememberDeparture(NativeWorld w,int s,int r,double count)
         {
             D(w,"flows","pop")[s*8+5]+=count;
-            int k=s*(int)w.Data["populationMeta"]["nR"]+r;
+            int k=s*Scalar.Integer(w.Data["populationMeta"]["nR"])+r;
             foreach(var name in new[]{"abroad","abroad5","abroad10"}) D(w,"pop",name)[k]+=count;
         }
 
         static double Emigrate(NativeWorld w,JArray reasons,JObject scratch,JObject e,double[] take)
         {
-            int g=(int)e["g"],t=(int)e["t"],r=(int)e["r"];
+            int g=Scalar.Integer(e["g"]),t=Scalar.Integer(e["t"]),r=Scalar.Integer(e["r"]);
             var cash=D(w,"households","cash");
             double total=Total(D(w,"pop","n"),g),left=Math.Max(0,cash[g]),perHead=total>0?left/total:0;
             var removed=TakeOut(w,g,take);
@@ -137,25 +137,25 @@ namespace Ledger.Simulation
                 if(amount>0 && (w.State["continent"] as JObject)?["overseas"] is JObject)
                     NativeTrade.PayAcross(w,reasons,scratch,2,g,7,r,amount);
             }
-            double fare=Math.Min(left,moved*(double)e["fare"]);
+            double fare=Math.Min(left,moved*Scalar.Real(e["fare"]));
             if(fare>0)
             {
-                double carrier=(bool)e["steam"]?0:.5*fare,home=fare-carrier,paid=0;
-                var ports=w.State["buildings"].Where(b=>(int)b["state"]==t && (string)b["type"]=="port" && (double)b["capacity"]>0).ToArray();
-                double cap=ports.Sum(b=>(double)b["capacity"]);
+                double carrier=Scalar.Flag(e["steam"])?0:.5*fare,home=fare-carrier,paid=0;
+                var ports=w.State["buildings"].Where(b=>Scalar.Integer(b["state"])==t && Scalar.Text(b["type"])=="port" && Scalar.Real(b["capacity"])>0).ToArray();
+                double cap=ports.Sum(b=>Scalar.Real(b["capacity"]));
                 for(int i=0;i<ports.Length;i++)
                 {
-                    double amount=i==ports.Length-1?home-paid:home*(double)ports[i]["capacity"]/cap;
+                    double amount=i==ports.Length-1?home-paid:home*Scalar.Real(ports[i]["capacity"])/cap;
                     if(!(amount>0)) continue;
                     cash[g]-=amount;
-                    NativeWorld.Put(ports[i],"cash",(double)ports[i]["cash"]+amount);
+                    NativeWorld.Put(ports[i],"cash",Scalar.Real(ports[i]["cash"])+amount);
                     paid+=amount;
                 }
                 Transfer(carrier);
                 left-=fare;
             }
-            Transfer(Math.Min(left,Math.Max(0,moved*(perHead-(double)e["fare"]))));
-            RememberDeparture(w,(int)e["s"],r,moved);
+            Transfer(Math.Min(left,Math.Max(0,moved*(perHead-Scalar.Real(e["fare"])))));
+            RememberDeparture(w,Scalar.Integer(e["s"]),r,moved);
             if(scratch["popBerthUsed"] is JObject used) w.Column<double>(used)[t]+=moved;
             return moved;
         }
@@ -175,21 +175,21 @@ namespace Ledger.Simulation
             var p=w.State["pop"]; var h=w.State["households"]; var m=w.Data["populationMeta"];
             if(!(h["wl"] is JObject) || !((w.State["continent"] as JObject)?["overseas"] is JObject)) return;
             var tables=NativeData.Tables(w.Data);
-            int S=tables["states"].Count,P=(int)m["nP"],R=(int)m["nR"];
+            int S=tables["states"].Count,P=Scalar.Integer(m["nP"]),R=Scalar.Integer(m["nR"]);
             if(!(p["subWeeks"] is JObject sub) || w.Column(sub).Length!=S*P) p["subWeeks"]=w.AddColumn(new byte[S*P]);
             if(!(p["distress"] is JObject counter) || w.Column(counter).Length!=S*R)
             {
                 p["distress"]=w.AddColumn(new double[S*R]);
                 p["distressCash"]=w.AddColumn(new double[S*R]);
             }
-            double hand=(double?)p["ref"]?["handWage"]??0;
-            if(R==0 || (int)m["ha"]<0 || !(hand>0)) return;
+            double hand=Scalar.OptionalReal(p["ref"]?["handWage"])??0;
+            if(R==0 || Scalar.Integer(m["ha"])<0 || !(hand>0)) return;
             using var stream=new MemoryStream();
             using var writer=new BinaryWriter(stream);
             writer.Write(MigrationYear(w)); writer.Write(hand); writer.Write(mf);
             var n=D(w,"pop","n"); var cash=D(w,"households","cash");
             var weeks=w.Column<byte>(p["subWeeks"]);
-            var jobs=new[]{(int)m["co"],(int)m["ha"],(int)m["fm"]};
+            var jobs=new[]{Scalar.Integer(m["co"]),Scalar.Integer(m["ha"]),Scalar.Integer(m["fm"])};
             for(int s=0;s<S;s++) foreach(int j in jobs)
             {
                 if(j<0) continue;
@@ -204,7 +204,7 @@ namespace Ledger.Simulation
             });
             if(result["data"]?.Type is null or JTokenType.Null || ((byte[])result["data"]).Length==0) return;
             using var reader=new BinaryReader(new MemoryStream((byte[])result["data"]));
-            int r=(int)result["region"];
+            int r=Scalar.Integer(result["region"]);
             while(reader.BaseStream.Position<reader.BaseStream.Length)
             {
                 int g=reader.ReadInt32(),s=g/P,k=s*R+r;
@@ -225,14 +225,14 @@ namespace Ledger.Simulation
             DistressMonth(w,reasons,scratch,mf);
             var tables=NativeData.Tables(w.Data);
             var m=w.Data["populationMeta"]; var p=w.State["pop"]; var nat=w.State["nations"];
-            int hands=(int)m["ha"],P=(int)m["nP"];
-            double hand=(double)p["ref"]["handWage"];
-            if((int)m["nR"]==0 || hands<0 || !(hand>0)) return;
+            int hands=Scalar.Integer(m["ha"]),P=Scalar.Integer(m["nP"]);
+            double hand=Scalar.Real(p["ref"]["handWage"]);
+            if(Scalar.Integer(m["nR"])==0 || hands<0 || !(hand>0)) return;
             var routes=SeaRoutes(w,tables,m);
             var owners=w.State["states"]["nation"];
             foreach(var port in routes)
             {
-                int t=(int)port["t"],n=(int)At(w,owners,t),g=t*P+hands;
+                int t=Scalar.Integer(port["t"]),n=(int)At(w,owners,t),g=t*P+hands;
                 foreach(string key in new[]{"wage","u","ls"}) NativeWorld.Put(port,key,At(w,inputs[key],g));
                 NativeWorld.Put(port,"rent",At(w,inputs["rent"],t)); NativeWorld.Put(port,"wfh",At(w,inputs["wfh"],t));
                 NativeWorld.Put(port,"par",At(w,nat["par"],n,1)); NativeWorld.Put(port,"tenure",At(w,nat["landReform"],n,3));
@@ -244,7 +244,7 @@ namespace Ledger.Simulation
             var result=Immigration.Run(new JObject{
                 ["active"]=true,["mf"]=mf,["year"]=MigrationYear(w),["hand"]=hand,["hands"]=hands,["routes"]=routes,
                 ["profiles"]=new JArray(m["regions"].Select(x=>x["prof"])),
-                ["hungry"]=new JArray(m["regions"].Select(x=>(p["hungry"] as JObject)?[(string)x["id"]]??JValue.CreateNull())),
+                ["hungry"]=new JArray(m["regions"].Select(x=>(p["hungry"] as JObject)?[Scalar.Text(x["id"])]??JValue.CreateNull())),
                 ["people"]=Pack("n"),["nation"]=List(owners),["relative"]=m["wageMult"],["law"]=List(nat["immigration"]),
                 ["left"]=Encode(left),["arrived"]=Pack("arrived"),["noted"]=Pack("immNoted"),["five"]=Pack("abroad5"),
                 ["ten"]=Pack("abroad10"),["purse"]=purse is JObject?List(purse):null
@@ -255,16 +255,16 @@ namespace Ledger.Simulation
             }
             foreach(var entry in result["entries"])
             {
-                int t=(int)entry["t"],r=(int)entry["r"],k=(int)entry["k"];
-                double amount=(double)entry["amount"];
+                int t=Scalar.Integer(entry["t"]),r=Scalar.Integer(entry["r"]),k=Scalar.Integer(entry["k"]);
+                double amount=Scalar.Real(entry["amount"]);
                 if(amount>0)
                 {
                     left[t]-=amount;
                     foreach(var group in entry["groups"])
                     {
-                        int g=(int)group[0];
-                        AddIn(w,g,new[]{(double)group[1],(double)group[2],(double)group[3]},(double?)m["regions"][r]["prof"]["lit"]);
-                        Pay(r,g,(double)group[4]);
+                        int g=Scalar.Integer(group[0]);
+                        AddIn(w,g,new[]{Scalar.Real(group[1]),Scalar.Real(group[2]),Scalar.Real(group[3])},Scalar.OptionalReal(m["regions"][r]["prof"]["lit"]));
+                        Pay(r,g,Scalar.Real(group[4]));
                     }
                     D(w,"flows","pop")[t*8+6]+=amount;
                     D(w,"pop","arrived")[k]+=amount;
@@ -272,20 +272,20 @@ namespace Ledger.Simulation
                 if(entry["note"] is JArray note)
                 {
                     D(w,"pop","immNoted")[k]=amount>0?amount:0;
-                    MigrationNote(w,reasons,t,r,"immigrate",amount,("p_home",(double)note[0]),("p_dest",(double)note[1]),("push",(double)note[2]));
+                    MigrationNote(w,reasons,t,r,"immigrate",amount,("p_home",Scalar.Real(note[0])),("p_dest",Scalar.Real(note[1])),("push",Scalar.Real(note[2])));
                 }
             }
             foreach(var item in result["returns"])
             {
-                int s=(int)item[0],r=(int)item[1],g=s*P+hands;
-                double back=(double)item[2];
+                int s=Scalar.Integer(item[0]),r=Scalar.Integer(item[1]),g=s*P+hands;
+                double back=Scalar.Real(item[2]);
                 if(back>0)
                 {
                     AddIn(w,g,new[]{0.0,back,0.0});
                     D(w,"flows","pop")[s*8+7]+=back;
-                    Pay(r,g,(double)item[3]);
+                    Pay(r,g,Scalar.Real(item[3]));
                 }
-                Pay(r,g,(double)item[4]);
+                Pay(r,g,Scalar.Real(item[4]));
             }
         }
     }

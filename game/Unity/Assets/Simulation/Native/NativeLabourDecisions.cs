@@ -12,7 +12,7 @@ namespace Ledger.Simulation
         {
             int n=Nation(w,s);
             if(n<0 || !(w.State["politics"] is JObject politics)) return 0;
-            string id=(string)w.State["labour"]["profIds"]?[p];
+            string id=Scalar.Text(w.State["labour"]["profIds"]?[p]);
             if(id=="servants" || id=="cottagers") return 0;
             return WageFloor(w,s,n,politics);
         }
@@ -20,9 +20,9 @@ namespace Ledger.Simulation
         static double WageFloor(NativeWorld w,int s,int n,JObject politics)
         {
             var c=w.Data["politicsConstants"];
-            int offset=n*(int)c["NLG"];
-            double rights=At(w,politics["law"],offset+(int)c["L"]["WORKING_HOURS"]);
-            int step=(int)At(w,politics["law"],offset+(int)c["L"]["POOR_RELIEF"]);
+            int offset=n*Scalar.Integer(c["NLG"]);
+            double rights=At(w,politics["law"],offset+Scalar.Integer(c["L"]["WORKING_HOURS"]));
+            int step=(int)At(w,politics["law"],offset+Scalar.Integer(c["L"]["POOR_RELIEF"]));
             double size=At(w,(w.State["workplace"] as JObject)?["size"],n);
             double soc=At(w,(w.State["socsec"] as JObject)?["size"],n,2);
             double extra=rights>=2 ? .1*Math.Max(1,Math.Min(5,size)) : 0;
@@ -36,7 +36,7 @@ namespace Ledger.Simulation
             var inputs=new List<Input>(preview.Count);
             foreach (JObject row in preview)
             {
-                int i=(int)row["b"];
+                int i=Scalar.Integer(row["b"]);
                 inputs.Add(new Input { Index=i, Building=(JObject)w.State["buildings"][i],
                     Need=row["need"].ToObject<double[]>(), PreviewEmployment=(JArray)row["emp"] });
             }
@@ -56,11 +56,11 @@ namespace Ledger.Simulation
 
         static void Signals(NativeWorld w,List<Input> rows)
         {
-            var lp=Parameters(w);int np=(int)lp["nP"];
+            var lp=Parameters(w);int np=Scalar.Integer(lp["nP"]);
             var h=w.State["households"];bool packages=h["payPackages"] is JObject;
             var pay=packages?w.Column<double>(h["payPackages"]):null;
             var baskets=packages ? null : new LabourSignals.Baskets(lp["V3_PKG"],lp["BASKET_WL"]);
-            var groups=new LabourSignals.Group[(int)w.State["dims"]["nStates"]*np];
+            var groups=new LabourSignals.Group[Scalar.Integer(w.State["dims"]["nStates"])*np];
             NativeWorld.NumericColumn Read(string key)=>new NativeWorld.NumericColumn(w,h[key]);
             var wl=Read("wlE");var payC=Read("payC");var payS=Read("payS");var payB=Read("payB");var rho=Read("rho");
             var prices=new WagePrices(w);
@@ -69,7 +69,7 @@ namespace Ledger.Simulation
             var professions=w.State["labour"]["profIds"];
             for(int p=0;p<np;p++)
             {
-                string id=(string)professions?[p];
+                string id=Scalar.Text(professions?[p]);
                 exempt[p]=id=="servants" || id=="cottagers";
             }
             double Floor(int g)
@@ -101,22 +101,22 @@ namespace Ledger.Simulation
                 return groups[g]=new LabourSignals.Group(Floor(g),
                     rho.At(g,1),expected,saving,basic,baskets,costs,offset);
             }
-            static double? Numeric(JToken t) => t?.Type==JTokenType.Integer || t?.Type==JTokenType.Float ? (double?)t : null;
+            static double? Numeric(JToken t) => t?.Type==JTokenType.Integer || t?.Type==JTokenType.Float ? Scalar.OptionalReal(t) : null;
             foreach(var row in rows)
             {
                 if(row.Ladder!=null) continue;
                 var b=row.Building;
-                int state=(int)b["state"];
+                int state=Scalar.Integer(b["state"]);
                 var pin=Pin(w,b);
                 var employment=b["emp"];
                 var lines=Staff(w,b);
-                double rev=(double?)b["revE"]??0, cost=(double?)b["costE"]??0;
-                double reserve=4*Math.Max(0,cost), basePay=(double?)b["wage"]??0;
+                double rev=Scalar.OptionalReal(b["revE"])??0, cost=Scalar.OptionalReal(b["costE"])??0;
+                double reserve=4*Math.Max(0,cost), basePay=Scalar.OptionalReal(b["wage"])??0;
                 var margin=Numeric(pin?["margin"]);
                 var pressure=Numeric(pin?["rho"]);
                 row.Pinned=margin.HasValue;
                 row.Margin=margin ?? (rev>0 ? (rev-cost)/rev : -1);
-                row.Reserve=Numeric(pin?["reserve"]) ?? (reserve>0 ? ((double?)b["cash"]??0)/reserve : 0);
+                row.Reserve=Numeric(pin?["reserve"]) ?? (reserve>0 ? (Scalar.OptionalReal(b["cash"])??0)/reserve : 0);
                 double floor=.5*At(w,w.State["labour"]["w0Fa"],state);
                 double staff=0, weighted=0, largest=-1, fallbackPay=0;
                 LabourSignals.Group fallback=null;
@@ -139,25 +139,25 @@ namespace Ledger.Simulation
                 }
                 row.Rho=pressure ?? (staff>0 ? weighted/staff : fallback?.PayRho(fallbackPay) ?? 1);
                 row.Floor=floor;
-                double wage=(double)b["wage"];
+                double wage=Scalar.Real(b["wage"]);
                 if(wage<(double)row.Floor-1e-12)wage=(double)row.Floor;
                 double required=0,held=0;
                 if(!row.Pinned)
                 {
                     foreach(double amount in row.Need)required+=amount;
-                    if(required>0)foreach(var amount in row.PreviewEmployment??employment)held+=(double)amount;
+                    if(required>0)foreach(var amount in row.PreviewEmployment??employment)held+=Scalar.Real(amount);
                 }
                 bool under=required>0 && held<=1e-12;
                 var x=Price(w,b,lines,wage,false,!under && !(bool)row.Pinned,out double sold,prices);
                 row.Revenue=x.Revenue;row.Cost=x.Cost;row.Sold=sold;
                 double payroll=0;
                 for(int i=0;i<lines.Length;i++) payroll+=(under?lines[i].PerCap:At(w,employment,i))*wage*lines[i].Ladder;
-                double basis=(double?)b["revE"]??0;
+                double basis=Scalar.OptionalReal(b["revE"])??0;
                 row.Under=under; row.DecisionMargin=row.Margin;
                 if(under)
                 {
                     var shortage=Price(w,b,lines,wage,true,false,out _,prices);
-                    basis=shortage.Revenue;payroll*=(double)b["capacity"];
+                    basis=shortage.Revenue;payroll*=Scalar.Real(b["capacity"]);
                     row.DecisionMargin=basis>0?(basis-(double)shortage.Cost)/basis:-1;
                     row.DecisionRevenue=basis;row.DecisionCost=shortage.Cost;
                 }
@@ -167,19 +167,19 @@ namespace Ledger.Simulation
 
         static double[] NationMean(NativeWorld w,List<Input> rows,JArray patches)
         {
-            var lp=Parameters(w);int np=(int)lp["nP"];
-            var num=new double[(int)w.State["dims"]["nNations"]*np];var den=new double[num.Length];
+            var lp=Parameters(w);int np=Scalar.Integer(lp["nP"]);
+            var num=new double[Scalar.Integer(w.State["dims"]["nNations"])*np];var den=new double[num.Length];
             // Earlier decisions have already updated the live wage.
             foreach(var row in rows)
             {
                 if(row.Ladder!=null) continue;
                 int i=row.Index;var b=row.Building;
-                var lines=Staff(w,b);int start=Nation(w,(int)b["state"])*np;
-                double wage=(double)b["wage"];
+                var lines=Staff(w,b);int start=Nation(w,Scalar.Integer(b["state"]))*np;
+                double wage=Scalar.Real(b["wage"]);
                 for(int j=0;j<lines.Length;j++)
                 {
-                    int p=lines[j].Profession;double employed=(double)b["emp"][j];
-                    if(employed<=0 || !Flag(lp["WP"][p]) || p==(int)lp["sv"])continue;
+                    int p=lines[j].Profession;double employed=Scalar.Real(b["emp"][j]);
+                    if(employed<=0 || !Flag(lp["WP"][p]) || p==Scalar.Integer(lp["sv"]))continue;
                     num[start+p]+=employed*wage*lines[j].Ladder;den[start+p]+=employed;
                 }
             }
@@ -189,7 +189,7 @@ namespace Ledger.Simulation
 
         public static void Decide(NativeWorld w,JArray reasons,JObject scratch)
         {
-            var rows=new List<Input>(w.State["buildings"].Count());var e=scratch["emp"];var plan=e.Annotation<Staffing>();var lp=Parameters(w);int np=(int)lp["nP"];
+            var rows=new List<Input>(w.State["buildings"].Count());var e=scratch["emp"];var plan=e.Annotation<Staffing>();var lp=Parameters(w);int np=Scalar.Integer(lp["nP"]);
             var buildings=(JArray)w.State["buildings"];
             for(int i=0;i<buildings.Count;i++)
             {
@@ -197,18 +197,18 @@ namespace Ledger.Simulation
                 var row=new Input { Index=i, Building=b, Full=plan?.Full[i] ?? e["full"][i].ToObject<double[]>(), Need=plan?.Need[i] ?? e["need"][i].ToObject<double[]>() };
                 if(Public(w,b))
                 {
-                    var staff=Staff(w,b); int s=(int)b["state"];
-                    int p=staff.Length==0?(int)lp["generic"]:staff[0].Profession;
-                    if(p==(int)lp["co"])p=(int)lp["ha"];
+                    var staff=Staff(w,b); int s=Scalar.Integer(b["state"]);
+                    int p=staff.Length==0?Scalar.Integer(lp["generic"]):staff[0].Profession;
+                    if(p==Scalar.Integer(lp["co"]))p=Scalar.Integer(lp["ha"]);
                     row.Ladder=staff.Length==0?1:staff[0].Ladder;
                     row.StateWage=At(w,w.State["labour"]["wage"],s*np+p);
-                    if((string)b["type"]=="construction")row.MeanIndex=Nation(w,s)*np+p;
+                    if(Scalar.Text(b["type"])=="construction")row.MeanIndex=Nation(w,s)*np+p;
                 }
                 else {row.Subsidised=Flag(b["subsidised"]);row.Tau=Pin(w,b)?["tau"];}
                 rows.Add(row);
             }
             Signals(w,rows);
-            var result=LabourDecisions.Decide((int)w.State["week"],(bool)lp["test"],true,rows,
+            var result=LabourDecisions.Decide(Scalar.Integer(w.State["week"]),Scalar.Flag(lp["test"]),true,rows,
                 prior=>NationMean(w,rows,prior),apply:true);
             foreach(var row in rows)
             {
@@ -246,7 +246,7 @@ namespace Ledger.Simulation
 
         static void BeginOpenings(NativeWorld w,JArray reasons,JObject scratch)
         {
-            if(new GameDate((int)w.State["week"]).WeekOfMonth==0)
+            if(new GameDate(Scalar.Integer(w.State["week"])).WeekOfMonth==0)
             {
                 var l=w.State["labour"];
                 w.Column(l["wage"]).CopyTo(w.Column(l["wageMonth"]),0);

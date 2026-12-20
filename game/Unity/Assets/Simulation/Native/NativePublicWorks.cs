@@ -10,28 +10,28 @@ namespace Ledger.Simulation
         public static double GovernmentGap(NativeWorld w, int n)
         {
             var state = w.State;
-            double staffed = (double)NativeInvestment.SiteLimit(w, n)["staffed"];
+            double staffed = Scalar.Real(NativeInvestment.SiteLimit(w, n)["staffed"]);
             double share = state["politics"] is JObject ? Read(w, state["lawFx"]?["stateBuild"], n) : 0;
             double government = 0, other = 0;
             foreach (JObject site in state["sites"])
             {
-                int s = (int)site["state"];
-                if ((bool?)site["done"] == true || (bool?)site["abandoned"] == true ||
+                int s = Scalar.Integer(site["state"]);
+                if (Scalar.OptionalFlag(site["done"]) == true || Scalar.OptionalFlag(site["abandoned"]) == true ||
                     Read(w, state["states"]["nation"], s) != n) continue;
                 double plan = NativeServices.SitePlan(w, site);
-                if ((int?)site["ownerType"] == 4 && (string)site["purpose"] == "state") government += plan;
+                if (Scalar.OptionalInteger(site["ownerType"]) == 4 && Scalar.Text(site["purpose"]) == "state") government += plan;
                 else
                 {
                     double price = NativeInvestment.CPPrice(w, s);
-                    double cash = ((double?)site["cash"] ?? 0) + ((double?)site["credit"] ?? 0);
+                    double cash = (Scalar.OptionalReal(site["cash"]) ?? 0) + (Scalar.OptionalReal(site["credit"]) ?? 0);
                     other += price > 0 ? Math.Min(plan, Math.Max(0, cash) / price) : plan;
                 }
             }
             return Math.Max(0, Math.Max(staffed * share, staffed - other) - government);
         }
 
-        static bool Live(JToken site) => (bool?)site["done"] != true && (bool?)site["abandoned"] != true &&
-            (int?)site["ownerType"] == 4 && (string)site["purpose"] == "works";
+        static bool Live(JToken site) => Scalar.OptionalFlag(site["done"]) != true && Scalar.OptionalFlag(site["abandoned"]) != true &&
+            Scalar.OptionalInteger(site["ownerType"]) == 4 && Scalar.Text(site["purpose"]) == "works";
 
         static string ChooseWorks(NativeWorld w, GameTables tables, int n, int s, out JToken line, out double bulk)
         {
@@ -47,15 +47,15 @@ namespace Ledger.Simulation
                 if (w.State["legs"] is JObject && bulk > 0)
                 {
                     line = NativeConstruction.LegsAt(w, tables, s)
-                        .OrderByDescending(x => (double)x["gap"]).ThenByDescending(x => (double)x["want"])
-                        .ThenBy(x => (int)x["leg"]).FirstOrDefault();
-                    if ((double?)line?["gap"] > 0) return "railway";
+                        .OrderByDescending(x => Scalar.Real(x["gap"])).ThenByDescending(x => Scalar.Real(x["want"]))
+                        .ThenBy(x => Scalar.Integer(x["leg"])).FirstOrDefault();
+                    if (Scalar.OptionalReal(line?["gap"]) > 0) return "railway";
                     line = null;
                 }
                 else
                 {
-                    string id = (string)tables["states"][s]["id"];
-                    if (tables.Rows("legs").Any(l => ((string)l["from"] == id || (string)l["to"] == id) &&
+                    string id = Scalar.Text(tables["states"][s]["id"]);
+                    if (tables.Rows("legs").Any(l => (Scalar.Text(l["from"]) == id || Scalar.Text(l["to"]) == id) &&
                         l["modes"] is JArray modes && modes.Values<string>().Contains("rail"))) return "railway";
                 }
             }
@@ -68,11 +68,11 @@ namespace Ledger.Simulation
             var state = w.State;
             var f = state["fiscal"];
             var tables = NativeData.Tables(w.Data);
-            string id = (string)tables["nations"][n]["id"];
+            string id = Scalar.Text(tables["nations"][n]["id"]);
             var actor = new JObject { ["type"] = "nation", ["id"] = id };
             var works = w.Column<byte>(f["works"]);
             var prev = w.Column<double>(f["avg3Prev"]);
-            int week = (int)state["week"];
+            int week = Scalar.Integer(state["week"]);
             double avg = NativePublicFinance.AvgU(w,n,3), previous = prev[n];
             prev[n] = avg;
             if (Read(w,f["forced"],n) != 0) works[n] = 0;
@@ -103,17 +103,17 @@ namespace Ledger.Simulation
                 if (works[n] != 1) continue;
                 double live = 0;
                 foreach (var site in state["sites"])
-                    if ((int)site["state"] == s && Live(site))
-                        live += Math.Min((double?)site["rate"] ?? 20, Math.Max(0, (double)site["crewWeeks"] - (double)site["workDone"]));
+                    if (Scalar.Integer(site["state"]) == s && Live(site))
+                        live += Math.Min(Scalar.OptionalReal(site["rate"]) ?? 20, Math.Max(0, Scalar.Real(site["crewWeeks"]) - Scalar.Real(site["workDone"])));
                 double gap = jobs[s] - live;
                 if (!(gap >= Math.Max(1, .05 * jobs[s]))) continue;
                 string type = ChooseWorks(w, tables, n, s, out var line, out var bulk);
                 if (type == null) continue;
                 var row = tables["buildings"][type];
-                double cpu = (double?)(row["output"]?.Type == JTokenType.String ? row["buildLabourWeeks"] : row["build"]?["crewWeeks"]) ?? 0;
+                double cpu = Scalar.OptionalReal((row["output"]?.Type == JTokenType.String ? row["buildLabourWeeks"] : row["build"]?["crewWeeks"])) ?? 0;
                 if (!(cpu > 0)) continue;
                 double size = gap * Math.Max(1, Math.Ceiling(cpu / 20)) / cpu;
-                if (line != null) size = Math.Min(size, (double)line["size"] * (double)line["gap"] / bulk);
+                if (line != null) size = Math.Min(size, Scalar.Real(line["size"]) * Scalar.Real(line["gap"]) / bulk);
                 if (!(size > 0)) continue;
                 var spec = JObject.FromObject(new { state = s, type, owner = n, ownerType = 4, purpose = "works", size,
                     cost = NativeInvestment.ProjectCost(w,type,s,size), equity = 0, loan = 0, bank = -1, priority = false });
@@ -138,8 +138,8 @@ namespace Ledger.Simulation
             for (int i = 0; i < sites.Count; ++i)
             {
                 var site = sites[i];
-                if ((int?)site["owner"] != n || !Live(site)) continue;
-                double want = Math.Max(0, 1.2 * weeks * ((double?)site["cost"] ?? 0) / Math.Max(1, (double)site["weeks"]) - (double)site["cash"]);
+                if (Scalar.OptionalInteger(site["owner"]) != n || !Live(site)) continue;
+                double want = Math.Max(0, 1.2 * weeks * (Scalar.OptionalReal(site["cost"]) ?? 0) / Math.Max(1, Scalar.Real(site["weeks"])) - Scalar.Real(site["cash"]));
                 if (!(want > 0)) continue;
                 payments.Add((i, want));
                 total += want;
@@ -168,7 +168,7 @@ namespace Ledger.Simulation
                 double amount = want * fraction;
                 if (!(amount > 0)) continue;
                 NativeMoney.Pay(w,4,n,6,index,amount);
-                NativePublicFinance.BookSpend(w,n,8,amount,(int?)sites[index]["state"] ?? -1);
+                NativePublicFinance.BookSpend(w,n,8,amount,Scalar.OptionalInteger(sites[index]["state"]) ?? -1);
                 paid += amount;
             }
             w.Column<double>(fiscal["worksPaid"])[n] += paid;

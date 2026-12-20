@@ -19,8 +19,8 @@ namespace Ledger.Simulation
             Array.Clear(closed,0,closed.Length);
             foreach(var item in w.State["trade"]["overrides"])
             {
-                if((string)item["kind"]!="close_leg") continue;
-                int i=(int?)w.Data["legs"]?["index"]?[(string)item["leg"]]??-1;
+                if(Scalar.Text(item["kind"])!="close_leg") continue;
+                int i=Scalar.OptionalInteger(w.Data["legs"]?["index"]?[Scalar.Text(item["leg"])])??-1;
                 if(i>=0 && i<closed.Length) closed[i]=1;
             }
         }
@@ -28,18 +28,18 @@ namespace Ledger.Simulation
         public static void Expire(NativeWorld w,JArray reasons,JObject scratch)
         {
             if(!(w.State["trade"]?["overrides"] is JArray list)) return;
-            int week=(int)w.State["week"];
+            int week=Scalar.Integer(w.State["week"]);
             bool rebuild=false;
             foreach(var item in list.ToList())
             {
-                double left=((double?)item["until"]??double.NaN)-week;
+                double left=(Scalar.OptionalReal(item["until"])??double.NaN)-week;
                 if(!(left<=0 || left==2)) continue;
                 ((JArray)w.State["alerts"]).Add(new JObject {
                     ["week"]=week,["kind"]=left<=0?"override-expired":"override-expiring",
                     ["nation"]=item["nation"],["override"]=item["kind"],["good"]=item["good"]
                 });
                 if(left>0) continue;
-                if((string)item["kind"]=="close_leg") rebuild=true;
+                if(Scalar.Text(item["kind"])=="close_leg") rebuild=true;
                 item.Remove();
             }
             if(rebuild) SyncClosed(w);
@@ -72,22 +72,22 @@ namespace Ledger.Simulation
             var args=cmd["args"] as JObject??new JObject();
             var p=new JObject {["kind"]=cmd["kind"],["nation"]=cmd["nation"],["args"]=args,
                 ["week"]=s["week"],["trade"]=tr is JObject};
-            int n=tables["nations"].IndexOf((string)cmd["nation"]??"");
+            int n=tables["nations"].IndexOf(Scalar.Text(cmd["nation"])??"");
             int Owner(JToken key)
             {
-                int state=tables["states"].IndexOf((string)key??"");
+                int state=tables["states"].IndexOf(Scalar.Text(key)??"");
                 return state<0?-1:Nation(w,state);
             }
-            string kind=(string)cmd["kind"];
+            string kind=Scalar.Text(cmd["kind"]);
             if(n>=0 && (kind=="setTariff" || kind=="setTariffLevel"))
             {
                 p["law"]=nat["tariffLevel"] is JObject law?At(w,law,n):0;
-                p["playerLaw"]=s["politics"] is JObject && (int?)s["setup"]?["player"]==n;
-                int g=tables["goods"].IndexOf((string)args["good"]??"");
+                p["playerLaw"]=s["politics"] is JObject && Scalar.OptionalInteger(s["setup"]?["player"])==n;
+                int g=tables["goods"].IndexOf(Scalar.Text(args["good"])??"");
                 if(kind=="setTariffLevel" && g>=0)
                 {
                     int i=n*Goods(w)+g;
-                    string key=(string)args["dir"]=="import"?"tariffImp":"tariffExp";
+                    string key=Scalar.Text(args["dir"])=="import"?"tariffImp":"tariffExp";
                     p["current"]=At(w,nat[key],i);
                     p["start"]=nat[key+"Wk"] is JObject start?At(w,start,i):-1000000;
                     p["never"]=-1000000;
@@ -99,10 +99,10 @@ namespace Ledger.Simulation
             {
                 p["overrides"]=tr["overrides"];
                 p["duration"]=26;
-                int target=tables["nations"].IndexOf((string)args["target"]??"");
+                int target=tables["nations"].IndexOf(Scalar.Text(args["target"])??"");
                 int leader=Leader(w,n);
                 p["barred"]=target>=0 && target!=n && leader==Leader(w,target) && HasPrinciple(w,leader,"market_unification");
-                var leg=tables.Find("legs",(string)args["leg"]);
+                var leg=tables.Find("legs",Scalar.Text(args["leg"]));
                 if(leg!=null) { p["from"]=Owner(leg["from"]);p["to"]=Owner(leg["to"]); }
                 p["owner"]=Owner(args["state"]);
             }
@@ -115,24 +115,24 @@ namespace Ledger.Simulation
                 return;
             }
             if(result["freeFreight"]!=null) tr["freeFreight"]=result["freeFreight"];
-            if(result["law"]!=null) ApplyTradeLaw(w,n,(int)result["law"]);
+            if(result["law"]!=null) ApplyTradeLaw(w,n,Scalar.Integer(result["law"]));
             if(result["exception"] is JObject ex)
             {
                 var exceptions=(JArray)tr["exceptions"];
                 foreach(var item in exceptions.ToList())
-                    if((string)item["nation"]==(string)ex["nation"] && (string)item["good"]==(string)ex["good"]) item.Remove();
+                    if(Scalar.Text(item["nation"])==Scalar.Text(ex["nation"]) && Scalar.Text(item["good"])==Scalar.Text(ex["good"])) item.Remove();
                 if(ex["kind"].Type!=JTokenType.Null) exceptions.Add(ex);
             }
             if(result["level"]!=null)
             {
-                int i=n*Goods(w)+(int)result["good"];
-                string key=(bool)result["import"]?"tariffImp":"tariffExp";
-                if(result["start"]!=null) w.Column<int>(nat[key+"Wk"])[i]=(int)result["start"];
-                w.Column<sbyte>(nat[key])[i]=(sbyte)(int)result["level"];
+                int i=n*Goods(w)+Scalar.Integer(result["good"]);
+                string key=Scalar.Flag(result["import"])?"tariffImp":"tariffExp";
+                if(result["start"]!=null) w.Column<int>(nat[key+"Wk"])[i]=Scalar.Integer(result["start"]);
+                w.Column<sbyte>(nat[key])[i]=(sbyte)Scalar.Integer(result["level"]);
             }
             if(result["cancel"]!=null)
             {
-                ((JArray)tr["overrides"]).RemoveAt((int)result["cancel"]);
+                ((JArray)tr["overrides"]).RemoveAt(Scalar.Integer(result["cancel"]));
                 SyncClosed(w);
             }
             else if(result["order"] is JObject order)
@@ -140,7 +140,7 @@ namespace Ledger.Simulation
                 var list=(JArray)tr["overrides"];
                 foreach(int i in result["drop"].Values<int>().Reverse()) list.RemoveAt(i);
                 list.Add(order);
-                if((string)order["kind"]=="close_leg") SyncClosed(w);
+                if(Scalar.Text(order["kind"])=="close_leg") SyncClosed(w);
             }
         }
     }

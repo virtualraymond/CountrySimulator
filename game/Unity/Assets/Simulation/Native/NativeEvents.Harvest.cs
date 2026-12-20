@@ -10,9 +10,9 @@ namespace Ledger.Simulation
         static double HarvestIncome(NativeWorld w,int state,string profession,int weeks)
         {
             var h=w.State["households"];
-            int count=w.Column(h["cash"]).Length/(int)w.State["dims"]["nStates"];
+            int count=w.Column(h["cash"]).Length/Scalar.Integer(w.State["dims"]["nStates"]);
             if(!(w.Data["professions"]?["index"]?[profession] is JToken p)) return 0;
-            int i=state*count+(int)p;
+            int i=state*count+Scalar.Integer(p);
             double heads=Value(w,h,"heads",i);
             return heads>0?weeks*heads*(Value(w,h,"incomeLast",i)/heads):0;
         }
@@ -23,7 +23,7 @@ namespace Ledger.Simulation
         {
             var s=w.State; var h=s["households"];
             var cash=w.Column<double>(h["cash"]);
-            int count=cash.Length/(int)s["dims"]["nStates"],offset=state*count;
+            int count=cash.Length/Scalar.Integer(s["dims"]["nStates"]),offset=state*count;
             var income=w.Column<double>(h["incomeAcc"]);
             var treasury=w.Column<double>(s["nations"]["treasury"]);
             var flow=s["flows"]?["treasuryOut"] is JObject marker?w.Column<double>(marker):null;
@@ -61,18 +61,18 @@ namespace Ledger.Simulation
                     ["perWeek"]=amount/156,["weeks"]=156 });
             }
             ((JArray)p["mods"]).Add(new JObject { ["nation"]=n,["state"]=modState,["field"]="outMult",
-                ["cls"]=0,["mult"]=1.05,["until"]=(int)w.State["week"]+52,["code"]=code });
+                ["cls"]=0,["mult"]=1.05,["until"]=Scalar.Integer(w.State["week"])+52,["code"]=code });
             return lent;
         }
 
         static partial void HarvestChoice(NativeWorld w,JObject card,JArray reasons,JObject scratch,string choice,ref bool applied)
         {
-            int state=(int)card["unit"],n=(int)card["nation"];
-            string id=(string)card["event"];
+            int state=Scalar.Integer(card["unit"]),n=Scalar.Integer(card["nation"]);
+            string id=Scalar.Text(card["event"]);
             applied=true;
             if(id=="H02") { SeedLoans(w,n,new[]{state},state,id); return; }
             var s=w.State; var f=s["fiscal"];
-            int nations=(int)s["dims"]["nNations"],states=(int)s["dims"]["nStates"];
+            int nations=Scalar.Integer(s["dims"]["nNations"]),states=Scalar.Integer(s["dims"]["nStates"]);
             bool Missing(JToken root,string key,int count) => !(root[key] is JObject marker)||w.Column(marker).Length!=count;
             void Budget(string act,double amount,params JObject[] factors) => reasons.Add(new JObject {
                 ["week"]=s["week"],["kind"]="budget",["actor"]=new JObject { ["type"]="nation",["id"]=NationId(w,n) },

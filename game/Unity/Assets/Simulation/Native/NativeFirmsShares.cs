@@ -6,12 +6,12 @@ namespace Ledger.Simulation
 {
     public static partial class NativeFirms
     {
-        static double D(JToken t, string k, double fallback = 0) => (double?)t?[k] ?? fallback;
+        static double D(JToken t, string k, double fallback = 0) => Scalar.OptionalReal(t?[k]) ?? fallback;
         static bool Has(JToken t) => t != null && t.Type != JTokenType.Null;
-        static bool Flag(JToken t,string k) => (bool?)t?[k] ?? false;
+        static bool Flag(JToken t,string k) => Scalar.OptionalFlag(t?[k]) ?? false;
         static JObject Building(NativeWorld w,int i) => (JObject)w.State["buildings"][i];
-        static int Host(NativeWorld w,JToken b) => w.Column<int>(w.State["states"]["nation"])[(int)b["state"]];
-        static int Levels(JToken b) => D(b,"levels") > 0 ? (int)b["levels"] :
+        static int Host(NativeWorld w,JToken b) => w.Column<int>(w.State["states"]["nation"])[Scalar.Integer(b["state"])];
+        static int Levels(JToken b) => D(b,"levels") > 0 ? Scalar.Integer(b["levels"]) :
             Math.Max(1,(int)Math.Ceiling(Math.Max(D(b,"built"),D(b,"capacity"))-1e-6));
         static JArray Loans(JToken b) => b["loanIds"] as JArray ?? new JArray();
         public static JObject LoanById(NativeWorld w,JToken id)
@@ -21,11 +21,11 @@ namespace Ledger.Simulation
             while (lo<=hi)
             {
                 int m=(lo+hi)>>1;
-                long v=(long)loans[m]["id"];
-                if (v==(long)id) return (JObject)loans[m];
-                if (v<(long)id) lo=m+1; else hi=m-1;
+                long v=Scalar.Long(loans[m]["id"]);
+                if (v==Scalar.Long(id)) return (JObject)loans[m];
+                if (v<Scalar.Long(id)) lo=m+1; else hi=m-1;
             }
-            return loans.OfType<JObject>().FirstOrDefault(l=>(long)l["id"]==(long)id);
+            return loans.OfType<JObject>().FirstOrDefault(l=>Scalar.Long(l["id"])==Scalar.Long(id));
         }
         public static JObject NewShare(int type,int id,double lv) => new JObject {
             ["type"]=type,["id"]=id,["lv"]=lv,["book"]=0,["cash"]=0,["loanIds"]=new JArray(),
@@ -44,8 +44,8 @@ namespace Ledger.Simulation
             if (shares.Count==1)
             {
                 var s=(JObject)shares[0];
-                s["type"]=(int?)b["ownerType"]??3;
-                s["id"]=(int?)b["ownerNation"]??Host(w,b);
+                s["type"]=Scalar.OptionalInteger(b["ownerType"])??3;
+                s["id"]=Scalar.OptionalInteger(b["ownerNation"])??Host(w,b);
                 s["lv"]=levels;
                 foreach (string key in MirrorFields)
                     NativeWorld.Put(s,key,D(b,key,key=="arrearsWeek"?-1:0));
@@ -57,9 +57,9 @@ namespace Ledger.Simulation
                 return shares;
             }
             var have=shares.SelectMany(s=>Loans(s).Values<long>()).ToHashSet();
-            var primary=shares.FirstOrDefault(s=>!Has(s["heldBy"]) && (int)s["type"]==((int?)b["ownerType"]??3)
-                && (int)s["id"]==(int?)b["ownerNation"]) ?? shares.FirstOrDefault(s=>!Has(s["heldBy"])) ?? shares[0];
-            foreach (var id in Loans(b)) if (!have.Contains((long)id)) Loans(primary).Add(id);
+            var primary=shares.FirstOrDefault(s=>!Has(s["heldBy"]) && Scalar.Integer(s["type"])==(Scalar.OptionalInteger(b["ownerType"])??3)
+                && Scalar.Integer(s["id"])==Scalar.OptionalInteger(b["ownerNation"])) ?? shares.FirstOrDefault(s=>!Has(s["heldBy"])) ?? shares[0];
+            foreach (var id in Loans(b)) if (!have.Contains(Scalar.Long(id))) Loans(primary).Add(id);
             var big=shares.OrderByDescending(s=>D(s,"lv")).First();
             double total=shares.Sum(s=>D(s,"lv"));
             if (total!=levels) big["lv"]=Math.Max(0,D(big,"lv")+levels-total);
@@ -73,16 +73,16 @@ namespace Ledger.Simulation
             for (int j=shares.Count-1;j>i;j--)
             {
                 var a=shares[i]; var c=shares[j];
-                if ((int)a["id"]!=(int)c["id"] || (int)a["type"]!=(int)c["type"] || (int?)a["heldBy"]!=(int?)c["heldBy"]) continue;
+                if (Scalar.Integer(a["id"])!=Scalar.Integer(c["id"]) || Scalar.Integer(a["type"])!=Scalar.Integer(c["type"]) || Scalar.OptionalInteger(a["heldBy"])!=Scalar.OptionalInteger(c["heldBy"])) continue;
                 foreach (var k in new[]{"lv","book","cash"}) NativeWorld.Put(a,k,D(a,k)+D(c,k));
-                foreach (var id in Loans(c)) if (!Loans(a).Values<long>().Contains((long)id)) Loans(a).Add(id);
+                foreach (var id in Loans(c)) if (!Loans(a).Values<long>().Contains(Scalar.Long(id))) Loans(a).Add(id);
                 a["missedMonths"]=Math.Max(D(a,"missedMonths"),D(c,"missedMonths"));
                 a["arrearsWeek"]=Math.Max(D(a,"arrearsWeek",-1),D(c,"arrearsWeek",-1));
                 if (c["div"]!=null) NativeWorld.Put(a,"div",D(a,"div")+D(c,"div"));
                 shares.RemoveAt(j);
             }
             for (int i=shares.Count-1;i>=0 && shares.Count>1;i--) if (D(shares[i],"lv")<=0) shares.RemoveAt(i);
-            var big=shares.OrderBy(s=>Has(s["heldBy"])).ThenByDescending(s=>D(s,"lv")).ThenByDescending(s=>(int)s["type"]==4).First();
+            var big=shares.OrderBy(s=>Has(s["heldBy"])).ThenByDescending(s=>D(s,"lv")).ThenByDescending(s=>Scalar.Integer(s["type"])==4).First();
             b["ownerType"]=big["type"]; b["ownerNation"]=big["id"];
             NativeWorld.Put(b,"book",shares.Sum(s=>D(s,"book")));
             b["loanIds"]=new JArray(shares.SelectMany(s=>Loans(s).Values<long>()).Distinct());
@@ -123,7 +123,7 @@ namespace Ledger.Simulation
             if (a+c>0 && D(k,"wage")>0 && D(g,"wage")>0) NativeWorld.Put(k,"wage",(D(k,"wage")*a+D(g,"wage")*c)/(a+c));
             else if (D(k,"wage")<=0 && g["wage"]!=null) k["wage"]=g["wage"];
             if (ek!=null && eg!=null && ek.Count==eg.Count)
-                for (int j=0;j<ek.Count;j++) ek[j]=(double)ek[j]+(double)eg[j];
+                for (int j=0;j<ek.Count;j++) ek[j]=Scalar.Real(ek[j])+Scalar.Real(eg[j]);
             k["capacity"]=D(k,"capacity")+D(g,"capacity");
             k["built"]=D(k,"built",D(k,"capacity"))+D(g,"built");
             k["levels"]=Levels(k)+Levels(g);
@@ -133,7 +133,7 @@ namespace Ledger.Simulation
                 if (key=="acct" && (!(k[key] is JObject) || !(g[key] is JObject))) continue;
                 if (!(k[key] is JObject)) k[key]=new JObject();
                 if (g[key] is JObject map) foreach (var p in map.Properties())
-                    if (p.Value.Type==JTokenType.Float || p.Value.Type==JTokenType.Integer) NativeWorld.Put(k[key],p.Name,D(k[key],p.Name)+(double)p.Value);
+                    if (p.Value.Type==JTokenType.Float || p.Value.Type==JTokenType.Integer) NativeWorld.Put(k[key],p.Name,D(k[key],p.Name)+Scalar.Real(p.Value));
             }
             foreach (var f in new[]{"revE","costE","sales","profitMonth","coverMonth","lossMonth","cash"})
                 if (g[f]?.Type==JTokenType.Float || g[f]?.Type==JTokenType.Integer) NativeWorld.Put(k,f,D(k,f)+D(g,f));
@@ -141,11 +141,11 @@ namespace Ledger.Simulation
             if (double.IsInfinity(opened)) k.Remove("opened"); else k["opened"]=opened;
             foreach (var id in Loans(g)) { var l=LoanById(w,id); if (l!=null) l["bId"]=keep; }
             foreach (var sh in sg) sk.Add(sh);
-            SyncOwner(k,(int)w.State["week"]);
+            SyncOwner(k,Scalar.Integer(w.State["week"]));
             if (w.State["sites"] is JArray sites) foreach (var site in sites)
             {
-                if ((int?)site["bOpen"]==gone) site["bOpen"]=keep;
-                if (site["retool"] is JObject r && (int?)r["b"]==gone) r["b"]=keep;
+                if (Scalar.OptionalInteger(site["bOpen"])==gone) site["bOpen"]=keep;
+                if (site["retool"] is JObject r && Scalar.OptionalInteger(r["b"])==gone) r["b"]=keep;
             }
             g["closed"]=true; g["into"]=keep;
             foreach (var key in new[]{"capacity","levels","cash","run","book"}) g[key]=0;
@@ -159,7 +159,7 @@ namespace Ledger.Simulation
         {
             var buildings=(JArray)w.State["buildings"];
             var groups=Enumerable.Range(0,buildings.Count).Where(i=>!Flag(buildings[i],"plot") && !Flag(buildings[i],"closed") && !Has(buildings[i]["into"]))
-                .GroupBy(i=>((string)buildings[i]["type"],(int)buildings[i]["state"]));
+                .GroupBy(i=>(Scalar.Text(buildings[i]["type"]),Scalar.Integer(buildings[i]["state"])));
             int count=0;
             foreach (var group in groups)
             {

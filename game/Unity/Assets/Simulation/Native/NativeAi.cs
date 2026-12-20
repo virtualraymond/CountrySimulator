@@ -15,14 +15,14 @@ namespace Ledger.Simulation
         }
 
         static JToken Finite(JToken v) => v?.Type == JTokenType.Float &&
-            (double.IsInfinity((double)v) || double.IsNaN((double)v)) ? null : v;
+            (double.IsInfinity(Scalar.Real(v)) || double.IsNaN(Scalar.Real(v))) ? null : v;
 
         public static JObject Reason(NativeWorld w,JArray reasons,int n,string desk,string act,JObject details=null)
         {
             var factors=(details?["because"] as JArray ?? new JArray())
                 .Select(b=>new JObject { ["factor"]=b["factor"], ["value"]=Finite(b["value"]) })
                 .OrderByDescending(b=>b["value"].Type == JTokenType.Float || b["value"].Type == JTokenType.Integer
-                    ? Math.Abs((double)b["value"]) : 0).Take(3);
+                    ? Math.Abs(Scalar.Real(b["value"])) : 0).Take(3);
             var rec=new JObject { ["kind"]="ai", ["actor"]=new JObject { ["type"]="nation",
                 ["id"]=w.Data["nations"]["rows"][n]["id"] }, ["desk"]=desk, ["act"]=act,
                 ["target"]=details?["target"], ["amount"]=Finite(details?["amount"]), ["because"]=new JArray(factors),
@@ -43,7 +43,7 @@ namespace Ledger.Simulation
         public static JObject Dials(NativeWorld w,int n)
         {
             var result=Setup(w,false);
-            return (JObject)result["dials"][(int)result["index"][n]];
+            return (JObject)result["dials"][Scalar.Integer(result["index"][n])];
         }
 
         static JObject Setup(NativeWorld w,bool apply=true)

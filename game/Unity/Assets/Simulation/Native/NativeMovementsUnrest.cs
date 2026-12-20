@@ -72,7 +72,7 @@ namespace Ledger.Simulation
             int np=rad.Length/ns;
             double h=0;
             for(int i=0;i<np;i++) h+=heads[state*np+i];
-            bool toRad=amount>0,byHead=(int?)p["historyStart"]!=null && p["eventsByHead"] is JObject;
+            bool toRad=amount>0,byHead=Scalar.OptionalInteger(p["historyStart"])!=null && p["eventsByHead"] is JObject;
             var acc=w.Column<double>(p[byHead?"eventsByHead":"evAcc"]);
             for(int i=0;i<np;i++)
             {
@@ -90,18 +90,18 @@ namespace Ledger.Simulation
             var pin=scratch["politicsPin"];
             var heads=Numbers(w,pin["heads"]);
             var owners=Numbers(w,w.State["states"]["nation"]);
-            int ns=owners.Length,np=heads.Length/ns,peasant=(int?)w.Data["professions"]["index"]["cottagers"]??-1;
+            int ns=owners.Length,np=heads.Length/ns,peasant=Scalar.OptionalInteger(w.Data["professions"]["index"]["cottagers"])??-1;
             EnsureTurmoil(w,ns,np);
             double[] Col(string key)=>w.Column<double>(p[key]);
             var tax=Col("stateTaxMult");
             for(int s=0;s<ns;s++)
             {
-                Col("policeRelief")[s]=(double)Security(w,(int)owners[s])["turmoil"];
+                Col("policeRelief")[s]=Scalar.Real(Security(w,(int)owners[s])["turmoil"]);
                 tax[s]=1;
             }
             foreach(var mod in p["mods"])
-                if((string)mod["field"]=="stateTaxMult" && (int)mod["until"]>(int)w.State["week"] && (int)mod["state"]>=0)
-                    tax[(int)mod["state"]]*=(double)mod["mult"];
+                if(Scalar.Text(mod["field"])=="stateTaxMult" && Scalar.Integer(mod["until"])>Scalar.Integer(w.State["week"]) && Scalar.Integer(mod["state"])>=0)
+                    tax[Scalar.Integer(mod["state"])]*=Scalar.Real(mod["mult"]);
             var rad=Col("rad");var loy=Col("loy");var prior=Col("solPrev").ToArray();
             var expected=Numbers(w,pin["expected"]);expected.CopyTo(Col("expected"),0);
             var members=Numbers(w,scratch["localSupport"]);
@@ -167,7 +167,7 @@ namespace Ledger.Simulation
                             for(int kOrigin=0;kOrigin<row.Count;kOrigin++)Compare(row.Keys[kOrigin],row.Values[kOrigin]/h);
                         }
                         else if(w.Origins==null && p["origins"]?[g.ToString()] is JObject origins)
-                            foreach(var pair in origins.Properties().OrderBy(x=>int.Parse(x.Name))) Compare(int.Parse(pair.Name),(double)pair.Value/h);
+                            foreach(var pair in origins.Properties().OrderBy(x=>int.Parse(x.Name))) Compare(int.Parse(pair.Name),Scalar.Real(pair.Value)/h);
                         else Compare(g,Math.Min(hp/h,1));
                     }
                     Col("solPrev")[g]=sol;
@@ -191,7 +191,7 @@ namespace Ledger.Simulation
                     if(Col("fired")[g]>0){Move(3,.1*Col("fired")[g]/h*relief);Col("fired")[g]=0;}
                 }
                 StateShares(w,s,np,heads);
-                if((int?)p["historyStart"]!=null)
+                if(Scalar.OptionalInteger(p["historyStart"])!=null)
                 {
                     gr[6]=gl[3]=0;
                     double r=Col("unrest")[s]*total/100,l=Col("loyal")[s]*total/100;
@@ -201,7 +201,7 @@ namespace Ledger.Simulation
                     prev[2*s]=r;prev[2*s+1]=l;
                 }
                 gr.CopyTo(Col("gainR"),s*11);gl.CopyTo(Col("gainL"),s*7);
-                double fix=(double?)pin["unrestFix"]?[s]??double.NaN;
+                double fix=Scalar.OptionalReal(pin["unrestFix"]?[s])??double.NaN;
                 if(!double.IsNaN(fix))
                 {
                     for(int i=0;i<np;i++){rad[s*np+i]=Math.Max(0,Math.Min(100,fix))/100;loy[s*np+i]=0;}

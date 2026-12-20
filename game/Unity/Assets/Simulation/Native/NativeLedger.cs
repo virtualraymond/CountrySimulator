@@ -27,7 +27,7 @@ namespace Ledger.Simulation
         readonly NativeWorld world;
         readonly WeeklyLedger ledger;
         JObject State => world.State;
-        int Week => (int)State["week"];
+        int Week => Scalar.Integer(State["week"]);
         NativeLedger(NativeWorld w)
         {
             world = w;
@@ -122,7 +122,7 @@ namespace Ledger.Simulation
         void Ownership(double[] owned,double[] inside)
         {
             var goods=NativeData.Tables(world.Data)["goods"];
-            int width=(int)State["dims"]["nGoods"];
+            int width=Scalar.Integer(State["dims"]["nGoods"]);
             void Inventory(JToken record,int state,double[] target)
             {
                 if (!(record is JObject held)) return;
@@ -130,12 +130,12 @@ namespace Ledger.Simulation
                 {
                     int good=goods.IndexOf(p.Name);
                     int i=state*width+good;
-                    if (good>=0 && (uint)i<(uint)target.Length) target[i]+=(double)p.Value;
+                    if (good>=0 && (uint)i<(uint)target.Length) target[i]+=Scalar.Real(p.Value);
                 }
             }
             foreach (var b in Rows(State["buildings"]))
             {
-                int state=(int?)b["state"] ?? -1;
+                int state=Scalar.OptionalInteger(b["state"]) ?? -1;
                 Inventory(b["held"],state,owned);
                 if (inside!=null) Inventory(b["inStock"],state,inside);
             }
@@ -188,7 +188,7 @@ namespace Ledger.Simulation
                     live.Debt=Values(banks["cbDebt"]); live.Capital=Values(banks["capital"]);
                     var bullion=continent?["bullion"] as JObject;
                     live.Owed=Values(bullion?["owed"]);
-                    live.SilverPrice=(double?)bullion?["silverPrice"] ?? 1/15.5;
+                    live.SilverPrice=Scalar.OptionalReal(bullion?["silverPrice"]) ?? 1/15.5;
                     live.Loans=State["credit"]["loans"] as JArray;
                     live.Bonds=State["credit"]["bonds"] as JArray;
                 }

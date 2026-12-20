@@ -9,7 +9,7 @@ namespace Ledger.Simulation
     {
         public static int NextSwitchWeek(JToken bd, int b)
         {
-            int? last = (int?)bd["methodWeek"];
+            int? last = Scalar.OptionalInteger(bd["methodWeek"]);
             unchecked
             {
                 uint x = (uint)(b * 2654435761L + (last ?? -1) * 40503L);
@@ -25,9 +25,9 @@ namespace Ledger.Simulation
         static bool OwnersRetool(NativeWorld w, int n, JObject b)
         {
             if (Yes(b["closed"]) || Yes(b["plot"]) || Yes(b["hold"]) || b["ramp"] is JObject ||
-                Yes(b["bankHeld"]) || !((double?)b["capacity"] > 0) || Yes(b["playerMethod"])) return false;
-            if (((int?)b["ownerNation"] ?? Nation(w, (int)b["state"])) != n || ((int?)b["ownerType"] ?? 3) != 3) return false;
-            var row = NativeData.Tables(w.Data).Find("buildings", (string)b["type"]);
+                Yes(b["bankHeld"]) || !(Scalar.OptionalReal(b["capacity"]) > 0) || Yes(b["playerMethod"])) return false;
+            if ((Scalar.OptionalInteger(b["ownerNation"]) ?? Nation(w, Scalar.Integer(b["state"]))) != n || (Scalar.OptionalInteger(b["ownerType"]) ?? 3) != 3) return false;
+            var row = NativeData.Tables(w.Data).Find("buildings", Scalar.Text(b["type"]));
             return row != null && !Yes(row["public"]);
         }
 
@@ -36,21 +36,21 @@ namespace Ledger.Simulation
             if (from == null) return false;
             var p = NativeMethodGates.ReadParts(tables, from);
             var q = NativeMethodGates.ReadParts(tables, to);
-            if (p == null || q == null || (string)p["type"] != (string)q["type"]) return false;
+            if (p == null || q == null || Scalar.Text(p["type"]) != Scalar.Text(q["type"])) return false;
             bool any = false;
             foreach (var group in p.Properties().Skip(1))
             {
-                if ((string)group.Value == (string)q[group.Name]) continue;
+                if (Scalar.Text(group.Value) == Scalar.Text(q[group.Name])) continue;
                 if (group.Name == "power") return false;
-                if (group.Name == "technique" && (!Yes(tables.Find("methods", (string)group.Value)?["fuel"]) ||
-                    !Yes(tables.Find("methods", (string)q[group.Name])?["fuel"]))) return false;
+                if (group.Name == "technique" && (!Yes(tables.Find("methods", Scalar.Text(group.Value))?["fuel"]) ||
+                    !Yes(tables.Find("methods", Scalar.Text(q[group.Name]))?["fuel"]))) return false;
                 any = true;
             }
             return any;
         }
 
         static IEnumerable<int> Retooling(NativeWorld w) =>
-            (w.State["sites"] as JArray ?? new JArray()).Where(x => x["retool"] is JObject && Live(x)).Select(x => (int)x["retool"]["b"]);
+            (w.State["sites"] as JArray ?? new JArray()).Where(x => x["retool"] is JObject && Live(x)).Select(x => Scalar.Integer(x["retool"]["b"]));
 
         public static JArray SwitchCandidates(NativeWorld w, JArray reasons, JObject scratch, int n, double need)
             => SwitchCandidates(w, reasons, scratch, n, need, null, null);
@@ -74,9 +74,9 @@ namespace Ledger.Simulation
             foreach (int i in owned ?? Enumerable.Range(0, buildings.Count))
             {
                 var b = (JObject)buildings[i];
-                if (!OwnersRetool(w, n, b) || (int)w.State["week"] < NextSwitchWeek(b, i) || busy.Contains(i)) continue;
-                string type = (string)b["type"];
-                int s = (int)b["state"];
+                if (!OwnersRetool(w, n, b) || Scalar.Integer(w.State["week"]) < NextSwitchWeek(b, i) || busy.Contains(i)) continue;
+                string type = Scalar.Text(b["type"]);
+                int s = Scalar.Integer(b["state"]);
                 if (!open.TryGetValue(type, out var ids))
                     open[type] = ids = Mixes(t, type).Where(id => NativeMethodGates.MixLock(w, t, n, id) == null).ToArray();
                 if (ids.Length < 2) continue;
@@ -85,7 +85,7 @@ namespace Ledger.Simulation
                 string best = null;
                 foreach (string id in ids)
                 {
-                    if (!PriceSwitch(t, (string)b["method"], id) || NativeMethodGates.MixLock(w, t, n, id, s) != null) continue;
+                    if (!PriceSwitch(t, Scalar.Text(b["method"]), id) || NativeMethodGates.MixLock(w, t, n, id, s) != null) continue;
                     var alt = recipes.Find(id);
                     if (alt == null || alt == current) continue;
                     double delta = (Value(s, alt) - margin) * 52;
@@ -95,10 +95,10 @@ namespace Ledger.Simulation
                 double total = 0, on = 0;
                 foreach (JObject other in local ?? buildings.Cast<JObject>())
                 {
-                    if (Yes(other["closed"]) || Yes(other["plot"]) || !((double?)other["capacity"] > 0) ||
-                        (string)other["type"] != type || Nation(w, (int)other["state"]) != n) continue;
-                    total += (double)other["capacity"];
-                    if (recipes.ForBuilding(other) == recipes.Find(best)) on += (double)other["capacity"];
+                    if (Yes(other["closed"]) || Yes(other["plot"]) || !(Scalar.OptionalReal(other["capacity"]) > 0) ||
+                        Scalar.Text(other["type"]) != type || Nation(w, Scalar.Integer(other["state"])) != n) continue;
+                    total += Scalar.Real(other["capacity"]);
+                    if (recipes.ForBuilding(other) == recipes.Find(best)) on += Scalar.Real(other["capacity"]);
                 }
                 result.Add(new JObject { ["sw"] = true, ["ret"] = double.PositiveInfinity, ["b"] = i,
                     ["alt"] = new JObject { ["id"] = best }, ["gain"] = gain, ["lost"] = 0, ["k"] = total > 0 ? on / total : 0,
@@ -114,7 +114,7 @@ namespace Ledger.Simulation
             var b = w.State["buildings"][i];
             var index=w.State.Annotation<BuildingIndex>();
             var supply=index?.Supply;
-            var before=supply!=null && (double?)b["capacity"]>0 ? index.Recipes.ForBuilding((JObject)b) : null;
+            var before=supply!=null && Scalar.OptionalReal(b["capacity"])>0 ? index.Recipes.ForBuilding((JObject)b) : null;
             NativeFirms.SwitchNow(w, reasons, scratch, i, method);
             if(before!=null)
             {
@@ -128,9 +128,9 @@ namespace Ledger.Simulation
 
         public static string FundSwitch(NativeWorld w, JArray reasons, JObject scratch, int n, JObject it, double conf)
         {
-            if ((double?)it["equipVal"] > 0) throw new InvalidOperationException("Expected a free method switch");
-            ChangeMethod(w, reasons, scratch, n, (int)it["b"], (string)it["alt"]["id"],
-                new JArray(SwitchFactor("gain_year_per_level", (double)it["gain"]), SwitchFactor("know_how", (double)it["k"]),
+            if (Scalar.OptionalReal(it["equipVal"]) > 0) throw new InvalidOperationException("Expected a free method switch");
+            ChangeMethod(w, reasons, scratch, n, Scalar.Integer(it["b"]), Scalar.Text(it["alt"]["id"]),
+                new JArray(SwitchFactor("gain_year_per_level", Scalar.Real(it["gain"])), SwitchFactor("know_how", Scalar.Real(it["k"])),
                     SwitchFactor("conf", conf)));
             return "free_switch";
         }
@@ -141,7 +141,7 @@ namespace Ledger.Simulation
             if (ids.Count == 0 || !SwitchAllowed(w, n) || !OwnersRetool(w, n, bd) || Retooling(w).Contains(b)) return null;
             var recipes = new Recipes(NativeData.Tables(w.Data));
             var current = recipes.ForBuilding(bd);
-            int s = (int)bd["state"];
+            int s = Scalar.Integer(bd["state"]);
             double scale = Scale(w, bd), initial = Margin(w, recipes, s, current, scale), margin = initial;
             string best = null;
             foreach (string id in ids)
@@ -157,8 +157,8 @@ namespace Ledger.Simulation
         }
 
         static bool CanReopen(NativeWorld w, int n, JToken b) =>
-            !Yes(b["closed"]) && !Yes(b["plot"]) && Nation(w, (int)b["state"]) == n && !Yes(b["hold"]) &&
-            (double?)b["capacity"] > 0 && (Yes(b["mothballed"]) || (double?)b["moth"] > 0);
+            !Yes(b["closed"]) && !Yes(b["plot"]) && Nation(w, Scalar.Integer(b["state"])) == n && !Yes(b["hold"]) &&
+            Scalar.OptionalReal(b["capacity"]) > 0 && (Yes(b["mothballed"]) || Scalar.OptionalReal(b["moth"]) > 0);
 
         public static bool HasMoth(NativeWorld w, int n) => HostBuildings(w,n).Any(b => CanReopen(w, n, b));
 
@@ -171,7 +171,7 @@ namespace Ledger.Simulation
             {
                 var b=buildings[i];
                 if(!CanReopen(w,n,b)) continue;
-                first.TryGetValue(((int)b["state"],(string)b["type"]),out var bid);
+                first.TryGetValue((Scalar.Integer(b["state"]),Scalar.Text(b["type"])),out var bid);
                 var because=bid==null ? new JArray() : new JArray(SwitchFactor("expected_return",bid.Return),
                     SwitchFactor("hurdle",bid.Hurdle));
                 NativeFirms.ReopenLevel(w,reasons,scratch,i,because);
@@ -185,9 +185,9 @@ namespace Ledger.Simulation
             {
                 var b = buildings[i];
                 if (!CanReopen(w, n, b)) continue;
-                var c = cands?.FirstOrDefault(x => (int?)x["state"] == (int)b["state"] && (string)x["type"] == (string)b["type"]);
-                var because = c == null ? new JArray() : new JArray(SwitchFactor("expected_return", (double)c["perUnit"]["ret"]),
-                    SwitchFactor("hurdle", (double)c["perUnit"]["hurdle"]));
+                var c = cands?.FirstOrDefault(x => Scalar.OptionalInteger(x["state"]) == Scalar.Integer(b["state"]) && Scalar.Text(x["type"]) == Scalar.Text(b["type"]));
+                var because = c == null ? new JArray() : new JArray(SwitchFactor("expected_return", Scalar.Real(c["perUnit"]["ret"])),
+                    SwitchFactor("hurdle", Scalar.Real(c["perUnit"]["hurdle"])));
                 NativeFirms.ReopenLevel(w, reasons, scratch, i, because);
             }
         }

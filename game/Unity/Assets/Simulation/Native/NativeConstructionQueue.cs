@@ -10,15 +10,15 @@ namespace Ledger.Simulation
         public static bool ShareAllows(NativeWorld w,int n,string type) {
             double limit=At(w,w.State["lawFx"]?["stateBuild"],n,1);
             if(limit>=1||!(w.State["politics"] is JObject)||Infra(w,type))return true;
-            if((int?)w.State["setup"]?["player"]==n&&At(w,w.State["ai"]?["autoBuild"],n)>0)return true;
+            if(Scalar.OptionalInteger(w.State["setup"]?["player"])==n&&At(w,w.State["ai"]?["autoBuild"],n)>0)return true;
             double all=0,state=0;
             bool priv=At(w,w.State["invest"]?["unfunded"],n)>0;
             foreach(var a in w.State["sites"]){
-                if(!Live(a)||(int)a["owner"]!=n)continue;
-                double c=(double?)a["cost"]??0;
+                if(!Live(a)||Scalar.Integer(a["owner"])!=n)continue;
+                double c=Scalar.OptionalReal(a["cost"])??0;
                 all+=c;
-                if((int?)a["ownerType"]==4&&(string)a["purpose"]=="state"){
-                    if(!Infra(w,(string)a["type"]))state+=c;
+                if(Scalar.OptionalInteger(a["ownerType"])==4&&Scalar.Text(a["purpose"])=="state"){
+                    if(!Infra(w,Scalar.Text(a["type"])))state+=c;
                 }else priv=true;
             }
             return !priv||state<limit*all-1e-9||NativePublicServices.GovernmentGap(w,n)>1e-9;
@@ -30,9 +30,9 @@ namespace Ledger.Simulation
         };
         public static int StartOrder(NativeWorld w,JArray reasons,JObject scratch,int n,JObject q,double size) {
             int count=Math.Max(1,(int)Math.Floor(size+.5)),first=-1;
-            double each=(int?)q["leg"]>=0?size/count:1,total=0;
+            double each=Scalar.OptionalInteger(q["leg"])>=0?size/count:1,total=0;
             for(int j=0;j<count;j++){
-                double cost=NativeInvestment.ProjectCost(w,(string)q["type"],(int)q["state"],each);
+                double cost=NativeInvestment.ProjectCost(w,Scalar.Text(q["type"]),Scalar.Integer(q["state"]),each);
                 var spec=new JObject{["state"]=q["state"],["type"]=q["type"],["owner"]=n,["ownerType"]=4,["purpose"]="state",
                     ["size"]=each,["cost"]=cost,["priority"]=Yes(q["priority"]),["leg"]=q["leg"],["end"]=q["end"]};
                 int i=StartSite(w,reasons,scratch,spec);
@@ -51,10 +51,10 @@ namespace Ledger.Simulation
             var queue=(JArray)f["queue"];
             for(int i=0;i<queue.Count;){
                 var q=(JObject)queue[i];
-                if((int)q["nation"]!=n||(frontOnly&&!Yes(q["front"]))){i++;continue;}
-                string type=(string)q["type"];
-                int s=(int)q["state"];
-                bool ai=(int?)q["ai"]==1,rail=(int?)q["leg"]>=0;
+                if(Scalar.Integer(q["nation"])!=n||(frontOnly&&!Yes(q["front"]))){i++;continue;}
+                string type=Scalar.Text(q["type"]);
+                int s=Scalar.Integer(q["state"]);
+                bool ai=Scalar.OptionalInteger(q["ai"])==1,rail=Scalar.OptionalInteger(q["leg"])>=0;
                 void Drop(string factor=null){
                     queue.RemoveAt(i);
                     var reason=OrderReason(w,n,q,"state_build_dropped");
@@ -69,18 +69,18 @@ namespace Ledger.Simulation
                 if(ai&&w.State["invest"] is JObject){
                     var check=NativeInvestment.QueuedCheck(w,reasons,scratch,n,q);
                     if(Yes(check["wait"])){i++;continue;}
-                    if((string)check["drop"]!=null){Drop((string)check["drop"]);continue;}
+                    if(Scalar.Text(check["drop"])!=null){Drop(Scalar.Text(check["drop"]));continue;}
                     q["size"]=check["size"];
                 }
                 if(!ai&&!rail){
                     double fit=Math.Floor(LimitRoom(w,s,type)+1e-9);
                     if(fit<1){Drop("no_room");continue;}
-                    if(fit<(double)q["size"])q["size"]=fit;
+                    if(fit<Scalar.Real(q["size"]))q["size"]=fit;
                 }
-                double size=(double)q["size"];
+                double size=Scalar.Real(q["size"]);
                 if(rail){
                     var t=NativeData.Tables(w.Data);
-                    size*=LegSize(w,t,new RouteUnits(t),(int)q["leg"]);
+                    size*=LegSize(w,t,new RouteUnits(t),Scalar.Integer(q["leg"]));
                 }
                 queue.RemoveAt(i);
                 if(size>0)StartOrder(w,reasons,scratch,n,q,size);
@@ -89,7 +89,7 @@ namespace Ledger.Simulation
         public static void StartFront(NativeWorld w,JArray reasons,JObject scratch) => Drain(w,reasons,scratch,true);
         static void Drain(NativeWorld w,JArray reasons,JObject scratch,bool front){
             if(w.State["fiscal"]?["queue"] is JArray queue && queue.Count>0)
-                for(int n=0;n<(int)w.State["dims"]["nNations"];n++)StartQueued(w,reasons,scratch,n,front);
+                for(int n=0;n<Scalar.Integer(w.State["dims"]["nNations"]);n++)StartQueued(w,reasons,scratch,n,front);
         }
     }
 }

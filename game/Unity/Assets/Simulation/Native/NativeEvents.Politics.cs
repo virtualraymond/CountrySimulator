@@ -9,9 +9,9 @@ namespace Ledger.Simulation
     {
         static int BuildingClass(NativeWorld w,JToken b)
         {
-            string type=(string)b["type"];
+            string type=Scalar.Text(b["type"]);
             if(!(w.Data["buildings"]?["index"]?[type] is JToken i)) return 3;
-            var group=(string)w.Data["buildings"]["rows"][(int)i]["group"];
+            var group=Scalar.Text(w.Data["buildings"]["rows"][Scalar.Integer(i)]["group"]);
             if(group==null) return type=="farm"||type=="plantation"?0:type=="mill"||type=="ironworks"?2:3;
             return group.StartsWith("Land",StringComparison.Ordinal)?0:group.StartsWith("Mines",StringComparison.Ordinal)?1:
                 group.StartsWith("Works",StringComparison.Ordinal)?2:3;
@@ -20,16 +20,16 @@ namespace Ledger.Simulation
         static IEnumerable<int> FarmStates(NativeWorld w,int n)
         {
             var s=w.State;
-            int count=(int)s["dims"]["nStates"];
+            int count=Scalar.Integer(s["dims"]["nStates"]);
             var output=new double[count,4];
             foreach(var b in s["buildings"])
             {
-                double made=(double?)b["acct"]?["made"]??0;
-                if(!(made>0) || !(w.Data["buildings"]?["index"]?[(string)b["type"]] is JToken i)) continue;
-                string good=(string)w.Data["buildings"]["rows"][(int)i]["output"];
+                double made=Scalar.OptionalReal(b["acct"]?["made"])??0;
+                if(!(made>0) || !(w.Data["buildings"]?["index"]?[Scalar.Text(b["type"])] is JToken i)) continue;
+                string good=Scalar.Text(w.Data["buildings"]["rows"][Scalar.Integer(i)]["output"]);
                 if(good==null || !(w.Data["goods"]["index"][good] is JToken g)) continue;
-                int state=(int)b["state"];
-                output[state,BuildingClass(w,b)]+=made*Value(w,s["markets"],"price",state*(int)s["dims"]["nGoods"]+(int)g);
+                int state=Scalar.Integer(b["state"]);
+                output[state,BuildingClass(w,b)]+=made*Value(w,s["markets"],"price",state*Scalar.Integer(s["dims"]["nGoods"])+Scalar.Integer(g));
             }
             for(int i=0;i<count;i++)
             {
@@ -42,10 +42,10 @@ namespace Ledger.Simulation
         public static void WageShock(NativeWorld w,int state,double mult)
         {
             var s=w.State; var labour=s["labour"];
-            int count=w.Column(s["households"]["cash"]).Length/(int)s["dims"]["nStates"];
+            int count=w.Column(s["households"]["cash"]).Length/Scalar.Integer(s["dims"]["nStates"]);
             foreach(var b in s["buildings"])
-                if((bool?)b["plot"]!=true && (int)b["state"]==state && (int?)b["ownerType"]!=4 && (double?)b["wage"]>0)
-                    b["wage"]=(double)b["wage"]*mult;
+                if(Scalar.OptionalFlag(b["plot"])!=true && Scalar.Integer(b["state"])==state && Scalar.OptionalInteger(b["ownerType"])!=4 && Scalar.OptionalReal(b["wage"])>0)
+                    b["wage"]=Scalar.Real(b["wage"])*mult;
             for(int p=0;p<count;p++) if(Value(w,labour,"wp",p)!=0)
             {
                 w.Column<double>(labour["wage"])[state*count+p]*=mult;
@@ -56,7 +56,7 @@ namespace Ledger.Simulation
         static double CityShare(NativeWorld w,int state)
         {
             var pop=w.State["pop"];
-            if((bool?)pop?["on"]!=true || !(pop["n"] is JObject)) return 0;
+            if(Scalar.OptionalFlag(pop?["on"])!=true || !(pop["n"] is JObject)) return 0;
             var rows=(JArray)w.Data["professions"]["rows"];
             var people=w.Column<double>(pop["n"]);
             var city=new int[rows.Count];
@@ -67,7 +67,7 @@ namespace Ledger.Simulation
                 int i=(state*rows.Count+p)*3;
                 double size=sizes[p]=people[i]+people[i+1]+people[i+2];
                 all+=size;
-                string id=(string)rows[p]["id"];
+                string id=Scalar.Text(rows[p]["id"]);
                 city[p]=id switch {
                     "servants"=>-1,
                     "hands" or "operatives" or "mechanics" or "bookkeepers" or "bureaucrats" or "clergymen"
@@ -84,10 +84,10 @@ namespace Ledger.Simulation
 
         static partial void PoliticalCards(NativeWorld w,JObject card,ref JArray choices,ref bool stale,JArray reasons,JObject scratch,string choice)
         {
-            string id=(string)card["event"];
+            string id=Scalar.Text(card["event"]);
             var s=w.State; var p=s["politics"];
-            int n=(int)card["nation"], week=(int)s["week"];
-            int state=card["unit"]?.Type==JTokenType.Integer?(int)card["unit"]:-1;
+            int n=Scalar.Integer(card["nation"]), week=Scalar.Integer(s["week"]);
+            int state=card["unit"]?.Type==JTokenType.Integer?Scalar.Integer(card["unit"]):-1;
             switch(id)
             {
                 case "L01": case "L02": case "L03": case "L06": case "L10": case "H05": choices=new JArray("A","B","C"); break;
@@ -128,8 +128,8 @@ namespace Ledger.Simulation
                     else if(choice=="B")
                     {
                         double wages=0;
-                        foreach(var b in s["buildings"]) if((int)b["state"]==state && BuildingClass(w,b)==2)
-                            wages+=(double?)b["acct"]?["wages"]??0;
+                        foreach(var b in s["buildings"]) if(Scalar.Integer(b["state"])==state && BuildingClass(w,b)==2)
+                            wages+=Scalar.OptionalReal(b["acct"]?["wages"])??0;
                         Add("queue",new JObject { ["kind"]="mediate",["nation"]=n,["state"]=state,["perWeek"]=.025*wages,["weeks"]=13 });
                     }
                     else { Memory(0,-3); Modifier("investMult",.8,52); }
@@ -140,7 +140,7 @@ namespace Ledger.Simulation
                     else if(grain!=null)
                     {
                         if(choice=="B") Add("priceCap",new JObject { ["state"]=state,["good"]=grain,["cap"]=1.25,
-                            ["price"]=1.25*((double?)w.Data["goods"]["rows"][(int)grain]["basePrice"]??1),["until"]=week+26 });
+                            ["price"]=1.25*(Scalar.OptionalReal(w.Data["goods"]["rows"][Scalar.Integer(grain)]["basePrice"])??1),["until"]=week+26 });
                         else Dispatch(w,reasons,scratch,"override",NationId(w,n),new JObject { ["kind"]="guarantee",
                             ["state"]=w.Data["states"]["rows"][state]["id"],["good"]="grain",["weeks"]=13 },"politics");
                     }
@@ -152,9 +152,9 @@ namespace Ledger.Simulation
                     {
                         foreach(var loan in s["credit"]?["loans"] as JArray??new JArray())
                         {
-                            if((int)loan["bType"]!=1) continue;
-                            var b=s["buildings"][(int)loan["bId"]];
-                            if(Value(w,s["states"],"nation",(int)b["state"])==n && BuildingClass(w,b)==0)
+                            if(Scalar.Integer(loan["bType"])!=1) continue;
+                            var b=s["buildings"][Scalar.Integer(loan["bId"])];
+                            if(Value(w,s["states"],"nation",Scalar.Integer(b["state"]))==n && BuildingClass(w,b)==0)
                                 loan["pausedUntil"]=week+104;
                         }
                         Memory(0,-3);
@@ -172,7 +172,7 @@ namespace Ledger.Simulation
                     {
                         NativeMovements.AddUnrest(w,state,-20);
                         if(!(scratch["politicsPin"] is JObject pin)) break;
-                        double output=pin["weekOutput"] is JArray arr?(double)arr[n]:Value(w,pin,"weekOutput",n);
+                        double output=pin["weekOutput"] is JArray arr?Scalar.Real(arr[n]):Value(w,pin,"weekOutput",n);
                         double paid=13*(.006*output*Value(w,p,"campaignCostMult",n));
                         if(!(paid>0)) break;
                         PayHouseholds(w,n,state,paid,false);
@@ -188,11 +188,11 @@ namespace Ledger.Simulation
                     if(choice=="A")
                     {
                         int demand=(int)Value(w,p,"demand",n*8+5,-1);
-                        Window(demand>=0 && (string)w.Data["laws"]["rows"][demand]["group"]=="franchise"?13:10);
+                        Window(demand>=0 && Scalar.Text(w.Data["laws"]["rows"][demand]["group"])=="franchise"?13:10);
                     }
                     else { Memory(5,-2); Memory(3,-1); }
                     bool found=false; int first=-1;
-                    for(int i=0;i<(int)s["dims"]["nStates"];i++)
+                    for(int i=0;i<Scalar.Integer(s["dims"]["nStates"]);i++)
                     {
                         if(Value(w,s["states"],"nation",i)!=n) continue;
                         if(first<0) first=i;
@@ -202,8 +202,8 @@ namespace Ledger.Simulation
                     }
                     if(!found)
                     {
-                        string capital=(string)w.Data["nations"]["rows"][n]["capital"];
-                        int where=capital==null?first:(int?)w.Data["states"]["index"][capital]??first;
+                        string capital=Scalar.Text(w.Data["nations"]["rows"][n]["capital"]);
+                        int where=capital==null?first:Scalar.OptionalInteger(w.Data["states"]["index"][capital])??first;
                         if(where>=0) NativeMovements.AddUnrest(w,where,10);
                     }
                     break;

@@ -92,7 +92,7 @@ namespace Ledger.Simulation
             var t = NativeData.Tables(w.Data);
             var trade = (JObject)w.State["trade"];
             int states = t["states"].Count, goods = t["goods"].Count;
-            int week = (int)w.State["week"], slice = ((week % 4) + 4) % 4;
+            int week = Scalar.Integer(w.State["week"]), slice = ((week % 4) + 4) % 4;
             int stride = Math.Max(1, Math.Min(4, (states + 15) / 16));
             if (slice >= stride) return;
             var prior = TradeRows.Get(w);
@@ -147,7 +147,7 @@ namespace Ledger.Simulation
             }
 
             var ports = SeaPorts(w,t,book);
-            if ((bool?)trade["network"] == true && !ports.Any(p => p.Count != 0))
+            if (Scalar.OptionalFlag(trade["network"]) == true && !ports.Any(p => p.Count != 0))
             {
                 NativeRelay.Run(w,scratch,byKey.Values.ToDictionary(r=>r.Key),Keep);
                 scratch.Remove("offers");
@@ -329,8 +329,8 @@ namespace Ledger.Simulation
                 double fx = Tariffs.FxRate(book.Par,costs.NationOfEnd(src),costs.NationOfEnd(dst));
                 double price=row.SrcPrice;
                 new ReportEvent {
-                    Kind="trade", Actor=(string)t["nations"][n]["id"], Act=row.Kept!=0 ? "route" : "drop",
-                    Target="good", Item=(string)t["goods"][g]["id"], From=End(t,src), To=End(t,dst),
+                    Kind="trade", Actor=Scalar.Text(t["nations"][n]["id"]), Act=row.Kept!=0 ? "route" : "drop",
+                    Target="good", Item=Scalar.Text(t["goods"][g]["id"]), From=End(t,src), To=End(t,dst),
                     Amount=row.Landed, A=price, B=row.CostUnit-price*fx,
                     C=row.Tariff, D=fx, E=row.Margin
                 }.Emit(reasons);
@@ -349,13 +349,13 @@ namespace Ledger.Simulation
             var levels = new double[book.Nation.Length];
             foreach (JObject building in w.State["buildings"])
                 if (recipes.ForBuilding(building).Outputs.Any(o => o.IsService && o.Index == shipping))
-                    levels[(int)building["state"]] += (double)building["capacity"];
+                    levels[Scalar.Integer(building["state"])] += Scalar.Real(building["capacity"]);
             for (int s = 0; s < levels.Length; s++)
             {
-                string zone = (string)t["states"][s]["seaZone"];
+                string zone = Scalar.Text(t["states"][s]["seaZone"]);
                 if (levels[s] <= 0 || string.IsNullOrEmpty(zone)) continue;
                 for (int r = 0; r < count; r++)
-                    if ((double?)t["overseas_regions"][r]["sailWeeks"]?[zone] is double weeks)
+                    if (Scalar.OptionalReal(t["overseas_regions"][r]["sailWeeks"]?[zone]) is double weeks)
                         ports[r].Add(new Voyage { Port = s, Region = r, SailWeeks = weeks, Steam = book.Steam[s] != 0 });
             }
             return ports;

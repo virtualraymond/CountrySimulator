@@ -9,7 +9,7 @@ namespace Ledger.Simulation
         const string Centre="trade_centre";
         static int Leader(NativeWorld w,int n) => n>=0 && w.State["diplo"]?["union"] is JObject u?At(w,u,n):-1;
         static bool HasPrinciple(NativeWorld w,int leader,string principle) => leader>=0 &&
-            ((JArray)w.State["diplo"]["blocs"]).Any(b=>(int)b["leader"]==leader && (int?)b["principles"]?[principle]>0);
+            ((JArray)w.State["diplo"]["blocs"]).Any(b=>Scalar.Integer(b["leader"])==leader && Scalar.OptionalInteger(b["principles"]?[principle])>0);
 
         public static double PerLevel(NativeWorld w,int n)
         {
@@ -19,7 +19,7 @@ namespace Ledger.Simulation
 
         static double[] Carried(NativeWorld w)
         {
-            var units=new double[(int)w.State["dims"]["nStates"]];
+            var units=new double[Scalar.Integer(w.State["dims"]["nStates"])];
             foreach(var route in TradeRows.Get(w))
             {
                 double q=route.Avg??route.Flow;
@@ -32,7 +32,7 @@ namespace Ledger.Simulation
         }
 
         static int Levels(double size) => Math.Max(1,(int)Math.Ceiling(size-1e-6));
-        static bool Open(JToken b) => (string)b["type"]==Centre && (bool?)b["closed"]!=true;
+        static bool Open(JToken b) => Scalar.Text(b["type"])==Centre && Scalar.OptionalFlag(b["closed"])!=true;
         static bool Enabled(NativeWorld w) => w.Data["buildings"]?["index"]?[Centre]!=null;
 
         // Trade centres always have a single share held by local owners.
@@ -41,23 +41,23 @@ namespace Ledger.Simulation
             var share=(b["shares"] as JArray)?.First as JObject ?? new JObject();
             share["type"]=b["ownerType"];
             share["id"]=b["ownerNation"];
-            share["lv"]=((int?)b["levels"]??0)>0?(int)b["levels"]:Levels(Math.Max((double?)b["built"]??0,(double)b["capacity"]));
-            NativeWorld.Put(share,"book",(double?)b["book"]??0);
-            NativeWorld.Put(share,"cash",(double?)b["cash"]??0);
+            share["lv"]=(Scalar.OptionalInteger(b["levels"])??0)>0?Scalar.Integer(b["levels"]):Levels(Math.Max(Scalar.OptionalReal(b["built"])??0,Scalar.Real(b["capacity"])));
+            NativeWorld.Put(share,"book",Scalar.OptionalReal(b["book"])??0);
+            NativeWorld.Put(share,"cash",Scalar.OptionalReal(b["cash"])??0);
             share["loanIds"]=b["loanIds"]??new JArray();
             share["missedMonths"]=b["missedMonths"]??0;
             share["arrearsWeek"]=b["arrearsWeek"]??-1;
-            if((bool?)b["bankHeld"]==true) share["heldBy"]=b["heldBy"]; else share.Remove("heldBy");
+            if(Scalar.OptionalFlag(b["bankHeld"])==true) share["heldBy"]=b["heldBy"]; else share.Remove("heldBy");
             b["shares"]=new JArray(share);
         }
 
         static JObject NewCentre(NativeWorld w,int state,double capacity)
         {
-            var method=(w.Data["methods"]?["rows"] as JArray ?? new JArray()).Where(m=>(string)m["building"]==Centre)
-                .OrderByDescending(m=>(bool?)m["start"]??false).ThenBy(m=>(int?)m["order"]??0).FirstOrDefault();
+            var method=(w.Data["methods"]?["rows"] as JArray ?? new JArray()).Where(m=>Scalar.Text(m["building"])==Centre)
+                .OrderByDescending(m=>Scalar.OptionalFlag(m["start"])??false).ThenBy(m=>Scalar.OptionalInteger(m["order"])??0).FirstOrDefault();
             // Fixed centres have no construction crew or construction materials.
             return JObject.FromObject(new {
-                id=Id(w,"states",state)+":"+Centre,type=Centre,method=(string)method?["id"],state,
+                id=Id(w,"states",state)+":"+Centre,type=Centre,method=Scalar.Text(method?["id"]),state,
                 capacity,built=capacity,levels=Levels(capacity),run=1,cash=0,held=new JObject(),outAvg=new JObject(),
                 soldAvg=new JObject(),inStock=new JObject(),inFill=new JArray(),@short=false,emptyMonths=0,
                 sales=(double?)null,runNoted=1,coverMonth=0,lossMonth=0,
@@ -73,7 +73,7 @@ namespace Ledger.Simulation
             var buildings=(JArray)w.State["buildings"];
             var units=Carried(w);
             var byState=new JObject[units.Length];
-            foreach(JObject b in buildings) if(Open(b)) byState[(int)b["state"]]??=b;
+            foreach(JObject b in buildings) if(Open(b)) byState[Scalar.Integer(b["state"])]??=b;
             int added=0;
             for(int i=0;i<units.Length;i++)
             {
@@ -91,7 +91,7 @@ namespace Ledger.Simulation
                 b.Remove("purpose");
                 b["mothballed"]=false;
                 b["hold"]=false;
-                if(((double?)b["moth"]??0)!=0) b["moth"]=0;
+                if((Scalar.OptionalReal(b["moth"])??0)!=0) b["moth"]=0;
                 if(w.State["fiscal"] is JObject) b["runCap"]=1;
                 Share(b);
                 if(byState[i]==null && w.State["labour"]?["wage"] is JObject) NativeLabour.EnsureStaff(w,b);
@@ -107,8 +107,8 @@ namespace Ledger.Simulation
                 foreach(JObject b in w.State["buildings"])
                 {
                     if(!Open(b)) continue;
-                    int s=(int)b["state"];
-                    double cap=(double)b["capacity"],need=units[s]/PerLevel(w,Nation(w,s));
+                    int s=Scalar.Integer(b["state"]);
+                    double cap=Scalar.Real(b["capacity"]),need=units[s]/PerLevel(w,Nation(w,s));
                     double next=need>cap?need:need<cap*.9?need/.9:cap;
                     if(next==cap) continue;
                     NativeWorld.Put(b,"capacity",next);
@@ -120,7 +120,7 @@ namespace Ledger.Simulation
             if(!(w.State["trade"]?["book"] is JObject book)) return;
             var ring=w.TradeValues(book["ring"]);
             var month=w.TradeValues(book["month"]);
-            ring.RollMonth(month,new GameDate((int)w.State["week"]).Month,D(w,book,"year"));
+            ring.RollMonth(month,new GameDate(Scalar.Integer(w.State["week"])).Month,D(w,book,"year"));
         }
     }
 }

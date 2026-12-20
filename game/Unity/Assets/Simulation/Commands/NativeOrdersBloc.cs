@@ -17,7 +17,7 @@ namespace Ledger.Simulation
             if(n<0) return "unknown_nation";
             if(!(w.State["politics"] is JObject)) return "politics";
             var d=w.State["diplo"];
-            if(kind=="imposeAnswer") return NativeImposition.CheckAnswer(w,n,(string)args["choice"]);
+            if(kind=="imposeAnswer") return NativeImposition.CheckAnswer(w,n,Scalar.Text(args["choice"]));
             if(kind=="imposeLaw") return t<0?"bad_args":NativeImposition.Check(w,n,t);
             var packet=new JObject{["kind"]=kind,["nation"]=Id(w,n),["week"]=Week(w),["args"]=args,["politics"]=true,["blocs"]=d["blocs"]};
             if(kind=="formBloc")
@@ -46,15 +46,15 @@ namespace Ledger.Simulation
                 packet["other"]=NativeDiplomacy.GdpGold(w,t);
             }
             var r=BlocOrders.Run(packet,tables);
-            if((string)r["observe"]=="leverage")
+            if(Scalar.Text(r["observe"])=="leverage")
             {
-                int leader=(int)r["leader"],member=(int)r["member"];
+                int leader=Scalar.Integer(r["leader"]),member=Scalar.Integer(r["member"]);
                 double adv=Advantage(w,leader,member);
                 if(kind=="leaveBloc"?adv>30:adv<200) return "leverage";
-                if(kind=="inviteToBloc"&&d["declined"].Any(x=>(int)x["leader"]==leader&&(int)x["target"]==member&&Week(w)-(int)x["week"]<104))
+                if(kind=="inviteToBloc"&&d["declined"].Any(x=>Scalar.Integer(x["leader"])==leader&&Scalar.Integer(x["target"])==member&&Week(w)-Scalar.Integer(x["week"])<104))
                     return "declined";
             }
-            return (string)r["alert"]?["code"];
+            return Scalar.Text(r["alert"]?["code"]);
         }
         static JObject Factor(string name,double value)=>new JObject{["factor"]=name,["value"]=value};
         static void Alert(NativeWorld w,int a,int b,string act) =>
@@ -77,7 +77,7 @@ namespace Ledger.Simulation
         {
             var b=Member(w,n);
             if(b==null) return;
-            int leader=(int)b["leader"];
+            int leader=Scalar.Integer(b["leader"]);
             if(n==leader)
             {
                 b.Remove();
@@ -86,7 +86,7 @@ namespace Ledger.Simulation
             }
             else
             {
-                b["members"].First(x=>(int)x==n).Remove();
+                b["members"].First(x=>Scalar.Integer(x)==n).Remove();
                 ((JObject)b["joined"]).Remove(n.ToString());
             }
             Sync(w);
@@ -122,9 +122,9 @@ namespace Ledger.Simulation
         }
         internal static void Execute(NativeWorld w,JObject cmd,JArray reasons,JObject scratch,GameTables tables)
         {
-            string kind=(string)cmd["kind"];
+            string kind=Scalar.Text(cmd["kind"]);
             var args=cmd["args"] as JObject??new JObject();
-            int Index(JToken id)=>id?.Type==JTokenType.String?tables["nations"].IndexOf((string)id):-1;
+            int Index(JToken id)=>id?.Type==JTokenType.String?tables["nations"].IndexOf(Scalar.Text(id)):-1;
             int n=Index(cmd["nation"]),t=Index(args[kind=="askToJoin"?"leader":"target"]);
             string error=Check(w,kind,n,t,args,tables);
             if(error!=null)
@@ -143,27 +143,27 @@ namespace Ledger.Simulation
                     b["cohesion"]=Cohesion(w,b);
                     ((JArray)d["blocs"]).Add(b);
                     Sync(w);
-                    Note(w,reasons,n,-1,"bloc_form",Factor("cohesion",(double)b["cohesion"]));
+                    Note(w,reasons,n,-1,"bloc_form",Factor("cohesion",Scalar.Real(b["cohesion"])));
                     break;
                 case "leaveBloc": Drop(w,reasons,n); break;
                 case "imposeLaw": NativeImposition.Impose(w,n,t,reasons,scratch); break;
-                case "imposeAnswer": NativeImposition.Answer(w,n,(string)args["choice"],reasons,scratch); break;
+                case "imposeAnswer": NativeImposition.Answer(w,n,Scalar.Text(args["choice"]),reasons,scratch); break;
                 case "adoptPrinciple": case "changePrinciple":
-                    Change(w,reasons,n,kind=="adoptPrinciple",(string)args["group"],(string)args["into"]);
+                    Change(w,reasons,n,kind=="adoptPrinciple",Scalar.Text(args["group"]),Scalar.Text(args["into"]));
                     PrincipleMethods(w,reasons,scratch);
                     break;
                 default:
                     bool invite=kind=="inviteToBloc";
                     int leader=invite?n:t,member=invite?t:n;
-                    if((int?)w.State["setup"]?["player"]==t)
+                    if(Scalar.OptionalInteger(w.State["setup"]?["player"])==t)
                     {
                         string ev=invite?"BLOC_INVITE":"BLOC_ASK";
-                        if(w.State["events"]?["cards"]?.Any(c=>(string)c["event"]==ev&&(int)c["nation"]==t&&(int?)c["unit"]?["from"]==n)!=true)
+                        if(w.State["events"]?["cards"]?.Any(c=>Scalar.Text(c["event"])==ev&&Scalar.Integer(c["nation"])==t&&Scalar.OptionalInteger(c["unit"]?["from"])==n)!=true)
                             NativeEvents.Open(w,reasons,scratch,new JObject{["event"]=ev,["nation"]=t,["unit"]=new JObject{["from"]=n},["kind"]="diplo"});
                     }
                     else
                     {
-                        double score=invite?(double)Invite(w,leader,member)["score"]:Ask(w,leader,member);
+                        double score=invite?Scalar.Real(Invite(w,leader,member)["score"]):Ask(w,leader,member);
                         Resolve(w,reasons,leader,member,invite,score>=10?"A":"B",score);
                     }
                     break;
@@ -173,10 +173,10 @@ namespace Ledger.Simulation
         {
             var b=Led(w,n);
             var levels=(JObject)(b["principles"]??=new JObject());
-            int held=(int?)levels[group]??0;
-            int cost=adopt&&held==0&&(int?)b["free"]>0?0:1;
+            int held=Scalar.OptionalInteger(levels[group])??0;
+            int cost=adopt&&held==0&&Scalar.OptionalInteger(b["free"])>0?0:1;
             string pay=cost==0?"free":"mandates";
-            b[pay]=(int)b[pay]-1;
+            b[pay]=Scalar.Integer(b[pay])-1;
             if(!adopt)
             {
                 levels.Remove(group);

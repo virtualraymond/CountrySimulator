@@ -11,7 +11,7 @@ namespace Ledger.Simulation
         {
             var a = (t as JObject)?[field];
             if (a == null || a.Type == JTokenType.Null) return 0;
-            return a is JArray ? (double)a[i] : NativeWorld.NumberAt(w.Column(a), i);
+            return a is JArray ? Scalar.Real(a[i]) : NativeWorld.NumberAt(w.Column(a), i);
         }
 
         static byte[] Pack(List<double> data)
@@ -48,7 +48,7 @@ namespace Ledger.Simulation
 
         static IEnumerable<JObject> Cards(NativeWorld w, int n) =>
             (((w.State["events"] as JObject)?["cards"] as JArray) ?? new JArray())
-            .OfType<JObject>().Where(c => (int)c["nation"] == n && c["choice"]?.Type == JTokenType.Integer && (int)c["choice"] == -1);
+            .OfType<JObject>().Where(c => Scalar.Integer(c["nation"]) == n && c["choice"]?.Type == JTokenType.Integer && Scalar.Integer(c["choice"]) == -1);
 
         public static int Cost(NativeWorld w, JArray reasons, JObject scratch, int n, string desk, JObject dials)
         {
@@ -57,7 +57,7 @@ namespace Ledger.Simulation
                 case "crisis": return (Panic(w, n) ? 3 : 0) + Cards(w, n).Count();
                 case "cabinet":
                     return 1 + (w.State["politics"] is JObject ? w.Data["laws"]["rows"].Count() - Groups.Length : 0)
-                    + (w.State["diplo"] is JObject ? (int)w.State["dims"]["nNations"] - 1 : 0);
+                    + (w.State["diplo"] is JObject ? Scalar.Integer(w.State["dims"]["nNations"]) - 1 : 0);
                 case "blocs": return NativeBloc.BlocCost(w, n);
                 case "movements": return 1;
                 case "nationalize": return Read(w, w.State["nations"], "econ", n) == 3 ? 2 : 0;
@@ -96,7 +96,7 @@ namespace Ledger.Simulation
             if (Panic(w, n))
             {
                 var techs = w.Data["techs"];
-                int? t = (int?)techs?["index"]?["T-38"];
+                int? t = Scalar.OptionalInteger(techs?["index"]?["T-38"]);
                 packet["panic"] = new JObject
                 {
                     ["crisis"] = d["crisis"],
@@ -109,9 +109,9 @@ namespace Ledger.Simulation
                     ["lolr"] = N("banking") == 3 && t.HasValue && Read(w, nat, "tech", n * techs["rows"].Count() + t.Value) == 1
                 };
             }
-            if ((string)d["crisis"] == "lend_then_suspend" && banks != null && N("standard") == 2)
+            if (Scalar.Text(d["crisis"]) == "lend_then_suspend" && banks != null && N("standard") == 2)
             {
-                var date = new GameDate((int)s["week"]);
+                var date = new GameDate(Scalar.Integer(s["week"]));
                 packet["gold"] = new JObject
                 {
                     ["year"] = date.Year,
@@ -123,8 +123,8 @@ namespace Ledger.Simulation
                 };
             }
             var result = CrisisDesk.Run(packet);
-            int units = (int)result["units"];
-            if (result["panic"] is JObject b && (string)b["card"] != null && ctx.Queue("crisisCard", new JObject { ["card"] = b["card"] },
+            int units = Scalar.Integer(result["units"]);
+            if (result["panic"] is JObject b && Scalar.Text(b["card"]) != null && ctx.Queue("crisisCard", new JObject { ["card"] = b["card"] },
                 "card", Details("card", b["card"], b["amount"], Factor("cost_fail", b["fail"]), Factor("cost_bailout", b["bailout"]),
                 Factor("cost_lend", b["lend"]), Factor("hole", b["hole"]), Factor("default", b["preferred"]))))
                 w.Column<byte>(ai["cardDone"])[n] = 1;
@@ -136,12 +136,12 @@ namespace Ledger.Simulation
                 string choice = Choice(ctx, card, out var scores);
                 if (choice == null) continue;
                 var reason = Details("event", card["event"], card["id"], Factor("choice", choice));
-                var score = scores?.FirstOrDefault(x => (string)x["id"] == choice);
+                var score = scores?.FirstOrDefault(x => Scalar.Text(x["id"]) == choice);
                 if (score != null)
                 {
                     var factors = (JArray)reason["because"];
                     factors.Add(Factor("win", score["win"]));
-                    factors.Add(Factor("ruling_loss", (bool)score["loss"] ? 1 : 0));
+                    factors.Add(Factor("ruling_loss", Scalar.Flag(score["loss"]) ? 1 : 0));
                 }
                 ctx.Queue("event_choose", new JObject { ["card"] = card["id"], ["choice"] = choice }, "event", reason);
             }
@@ -153,20 +153,20 @@ namespace Ledger.Simulation
             var w = ctx.W;
             int n = ctx.N;
             var s = w.State;
-            string ev = (string)card["event"];
+            string ev = Scalar.Text(card["event"]);
             var p = new JObject { ["event"] = ev };
             var offered = NativeEvents.OfferedChoices(w, card);
-            string first = (string)offered?.First;
+            string first = Scalar.Text(offered?.First);
             bool Open(string id) => offered?.Values<string>().Contains(id) == true;
             JArray Defaults(int? debtor) => new JArray((((s["credit"] as JObject)?["defaults"] as JArray) ?? new JArray())
-                .Where(x => (int?)x["nation"] == debtor));
+                .Where(x => Scalar.OptionalInteger(x["nation"]) == debtor));
             scores = null;
-            if ((string)card["kind"] == "enactment") p["options"] = scores = NativePolitics.ScoreOptions(w, card);
+            if (Scalar.Text(card["kind"]) == "enactment") p["options"] = scores = NativePolitics.ScoreOptions(w, card);
             else if (ev == "P5_DEFAULT")
             {
                 p["arch"] = ctx.Dials["arch"];
-                p["week"] = (int?)card["week"] ?? (int)s["week"];
-                p["defaults"] = Defaults((int?)(card["unit"] as JObject)?["debtor"]);
+                p["week"] = Scalar.OptionalInteger(card["week"]) ?? Scalar.Integer(s["week"]);
+                p["defaults"] = Defaults(Scalar.OptionalInteger((card["unit"] as JObject)?["debtor"]));
             }
             else if (ev == "M07" || ev == "M09")
             {
@@ -187,13 +187,13 @@ namespace Ledger.Simulation
                     p["rateTool"] = false;
                     p["deposits"] = Read(w, s["banks"], "deposits", n);
                     p["bankRate"] = Read(w, s["central"], "on", n) != 0 ? Read(w, s["central"], "rate", n)
-                        : (double?)(s["continent"] as JObject)?["rate"] ?? .05;
+                        : Scalar.OptionalReal((s["continent"] as JObject)?["rate"]) ?? .05;
                     p["premium"] = NativeCurrency.PremiumOf(w, n);
                     p["mult"] = NativeCurrency.LoanRateMult(w, n);
                 }
             }
             else return first;
-            string choice = (string)CrisisDesk.Run(p)["choice"];
+            string choice = Scalar.Text(CrisisDesk.Run(p)["choice"]);
             if (scores != null && choice != null) return choice;
             if (ev == "P5_DEFAULT" && choice == "C" && !Open("C")) choice = "B";
             return Open(choice) ? choice : first;
