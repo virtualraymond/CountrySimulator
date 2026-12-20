@@ -80,10 +80,11 @@ export function sectorsHtml(tables, e, isOpen, q = null) {
 /** barTitle(tables, s, e) -> a project bar's hover text: points this week against its full pace, why, and what would help. */
 function barTitle(tables, s, e) {
   const c = s.cp;
-  if (!c) return s.work == null ? '' : pct(s.work) + ' built';
-  const L = [`${s.to == null && s.size > 1 ? 'The level at the front is ' : ''}${pct(s.work ?? 0)} built. This week: ${p1(c.got)} of ${p1(c.rate)} construction points (full pace).`];
+  if (!c) return '';
+  const L = [`This week: ${p1(c.got)} of ${p1(c.rate)} construction points (full pace).`];
+  if (s.paceWeeks) L.push(`${p1(s.left)} points left. Estimated from ${p1(s.pace)} points per week over ${s.paceWeeks === 1 ? 'one week' : 'the last ' + s.paceWeeks + ' weeks'}.`);
   if (s.to == null && s.size > 1) L.push(`${num(s.size)} levels to build, each on its own: ${num(s.active ?? 0)} got points this week (${p1(s.got ?? 0)} in all), the rest wait their turn. `
-    + (s.allWeeks != null ? `All of them: about ${num(s.allWeeks)} weeks at this week's points.` : 'None got points this week.'));
+    + (s.allWeeks != null ? `All of them: about ${num(s.allWeeks)} weeks at the recent pace.` : 'None got points this week.'));
   const shorts = (s.shortages ?? []).map((g) => goodName(tables, g));
   if (s.waiting) {
     L.push(s.public ? `Waiting: the government's share of the nation's points went to the projects above it (${p1(c.ahead)} this week).`
@@ -96,7 +97,7 @@ function barTitle(tables, s, e) {
   if (shorts.length || needs.length) L.push(`Waiting for its own materials: ${(shorts.length ? shorts : needs).join(', ')}. Work runs at most one week ahead of what has arrived; its points go to the next project meanwhile.`);
   else if (s.stalled) L.push(s.public ? 'This project could not fund all its construction points this week.' : 'Its owners cannot pay for this week\'s points.');
   else if (c.got >= c.rate - 0.05) L.push('Building at full pace.');
-  else if (c.got > 0) L.push(`Slowed: the projects above it took ${p1(c.ahead)} points and it got what was left.`);
+  else if (c.got > 0) L.push(c.ahead > 0 ? `Earlier projects used ${p1(c.ahead)} points this week.` : 'Building below full pace.');
   else L.push('It took no points this week although some were left; it starts again next week.');
   if (!shorts.length && !needs.length && c.got < c.rate - 0.05 && !s.stalled) {
     if (e && e.shorts.length) L.push(`The construction sector is short of ${e.shorts.slice(0, 3).map((x) => goodName(tables, x.good)).join(', ')}, so it makes ${pct(e.full > 0 ? e.made / e.full : 1)} of its points.`);
@@ -220,7 +221,7 @@ function siteRow(tables, s, n, busy, e = null, paused = false) {
   const right = held ? '<span class="wk-bad">Paused</span>'
     : stall ? `<span class="wk-bad">${icon('warning', { size: 13 })}${m.length ? 'Materials' : 'Stalled'}</span>`
     : s.waiting ? '<span class="wk-dim">Queued</span>'
-    : `<span class="wk-al">${icon('crane', { size: 13 })}${p1(s.cp?.got ?? 0)}</span><span class="wk-wl">${s.weeksLeft != null ? `${num(s.weeksLeft)}w` : '—'}</span>`;
+    : `<span class="wk-al">${icon('crane', { size: 13 })}${p1(s.cp?.got ?? 0)}</span><span class="wk-wl">${s.weeksLeft != null ? `~${num(s.weeksLeft)}w` : '—'}</span>`;
   const tip = (s.to != null ? `${typeName(tables, s.type)} from ${stateName(tables, s.state)} to ${stateName(tables, s.to)}, one stretch of the line (${num(s.track ?? 0, 2)} of a track level, its own construction): ${pct(f)} built\n`
     : `${typeName(tables, s.type)} in ${stateName(tables, s.state)}: ${s.work == null ? '' : pct(f) + (s.size > 1 ? ' of the next level built' : ' built')}\n`)
     + (stall ? (m.length ? `Waiting for materials: ${m.join(', ')}.\n` : 'Work has stopped.\n') : '')

@@ -6,7 +6,7 @@ import { levelOf } from '../core/fiscal/budget.js';
 import { LINE } from '../core/fiscal/consts.js';
 import { dateOf, MONTH_WEEKS } from '../core/state.js';
 import { ownerPlan, buildAudit } from '../core/finance/buildAudit.js';
-import { buildWeeks, crewPerUnit, siteShortages, siteOrder, INVEST, candidates, privateQuote, queuedLevels, limitRoom, limitUse } from '../core/finance/investment.js';
+import { crewPerUnit, siteShortages, siteOrder, INVEST, candidates, privateQuote, queuedLevels, limitRoom, limitUse } from '../core/finance/investment.js';
 import { serviceOf, cpBillOf } from '../core/finance/construction.js';
 import { legSize } from '../core/trade/rail.js';
 import { legGraph } from '../core/trade/legs.js';
@@ -141,9 +141,6 @@ export function worksQueue(sim, me, hist = null, returns = false) {
   const ahead2 = { gov: 0, priv: 0 };
   for (const [site] of mine) {
     const side = works.isStateSite(site) ? 'gov' : 'priv', ahead = ahead2[side];
-    const row = tables.buildings?.rows[tables.buildings.index.get(site.type)];
-    const crew = row ? crewPerUnit(row) : 0;
-    const weeks = crew > 0 ? buildWeeks(crew, site.rate) : null;
     const work = site.crewWeeks ? site.workDone / site.crewWeeks : null;
     const cost = { paid: site.paid ?? 0, week: site.payLast ?? 0, left: site.retool ? 0 : leftOf(site),
       payer: works.isStateSite(site) ? 'treasury' : site.foreclosed ? 'bank' : 'owners' };
@@ -153,9 +150,7 @@ export function worksQueue(sim, me, hist = null, returns = false) {
     const rail = leg ? { levels: 1, track: leg.n > 0 ? site.size / leg.n : 0, to: stateId(site.end === 1 ? leg.G.from[site.leg] : leg.G.to[site.leg]) } : {};
     sites.push({ ...rail, cost, left: site.retool ? 0 : Math.max(0, (site.crewWeeks ?? 0) - (site.workDone ?? 0)), 
       type: site.type, state: stateId(site.state), size: site.size, all: site.sizeAll ?? site.size, public: works.isStateSite(site), cancel: siteCancellation(sim, me, site),
-      // weeks left at this week's pace (construction points are national and fill the queue top down); a site the
-      // pool did not reach this week is waiting for points (no estimate)
-      work, weeksLeft: work == null || !weeks ? null : pace(site, weeks),
+      work, ...projectForecast(site, hist),
       // waiting for points: it got none and the projects above it used every point the nation made (its own materials,
       // if short, are named in the hover, not as the cause)
       waiting: work != null && work < 1 && !site.retool && !((site.cpLast ?? 0) > 0) && (site.cpPostLast ?? 0) > 0 && eff.dry,
@@ -242,10 +237,12 @@ function perLevel(rows) {
   });
 }
 
-/** pace(site, weeks) -> weeks left at this week's construction points (cpLast), null when none came. */
-function pace(site, weeks) {
-  const left = Math.max(0, site.crewWeeks - site.workDone), cp = site.cpLast ?? 0;
-  if (!(left > 0)) return Math.max(1, Math.ceil((site.weeks ?? weeks) - (site.age ?? 0)));
-  if (!(cp > 0)) return null;
-  return Math.max(1, Math.ceil(left / cp));
+/** Project only the remaining work. A stopped site or one awaiting equipment has no finish date.
+ * Loaded games start with their last known week until new settlements supply history. */
+export function projectForecast(site, hist) {
+  const left = site.crewWeeks - site.workDone;
+  if (!(left > 0 && site.cpLast > 0)) return { weeksLeft: null };
+  const samples = hist?.projectWork?.(site) ?? [site.cpLast];
+  const pace = samples.reduce((sum, points) => sum + points, 0) / samples.length;
+  return { weeksLeft: Math.ceil(left / pace), pace, paceWeeks: samples.length };
 }

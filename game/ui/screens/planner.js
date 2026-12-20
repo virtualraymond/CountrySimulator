@@ -459,7 +459,7 @@ function unfoldHtml(ctx, q, r, view) {
   const alt = s.reason === 'locked' ? link('Open Technology', 'techtree', {}) : (s.reason === 'law' || s.reason === 'law_share') ? link('Open Laws (Economic System)', 'laws', { tab: 'laws' }) : '';
   const mats = (s.materials ?? []).length ? `<div class="pn-line"><span class="pn-dim">Materials for ${num(q.size)} level${q.size === 1 ? '' : 's'}</span> ${s.materials.map(m => link(goodName(tables, m.good) + ' × ' + num(m.qty), 'market', { good: m.good })).join(' ')}</div>` : '';
   const short = (s.materials ?? []).filter(m => m.shortage).map(m => goodName(tables, m.good));
-  const fund = s.reason ? '' : `<div class="pn-line pn-facts"><span title="${esc(`Paid week by week from the treasury, at that week's prices.${blocTip(q)}`)}">${icon('coin', { size: 14 })}Cost today <b>${esc(money(s.cost))}</b>, paid week by week from the treasury</span>${s.weeks ? `<span>${icon('timer', { size: 14 })}Takes <b>${num(s.weeks)} weeks</b></span>` : ''}${s.end ? `<span>${icon('rail', { size: 14 })}Rail to ${esc(stateName(tables, s.end))}</span>` : ''}</div>`;
+  const fund = s.reason ? '' : `<div class="pn-line pn-facts"><span title="${esc(`Paid week by week from the treasury, at that week's prices.${blocTip(q)}`)}">${icon('coin', { size: 14 })}Cost today <b>${esc(money(s.cost))}</b>, paid week by week from the treasury</span>${s.weeks ? `<span>${icon('timer', { size: 14 })}At full pace <b>${num(s.weeks)} weeks</b></span>` : ''}${s.end ? `<span>${icon('rail', { size: 14 })}Rail to ${esc(stateName(tables, s.end))}</span>` : ''}</div>`;
   const shortage = short.length ? `<div class="pn-line pn-warn">${icon('warning', { size: 14 })}${esc(short.join(', '))} rationed (every stock in the state is empty): building runs at half speed.</div>` : '';
   const projects = (s.projects ?? []).map(p => `<div class="pn-line">${icon('crane', { size: 14 })}${p.public ? 'Government' : 'Private'} project${p.levels > 1 ? ` × ${num(p.levels)} levels, the next` : ''} ${p.stalled ? 'stalled, short of money' : 'under construction'}${p.work == null ? '' : ': ' + pct(p.work) + ' done'}${p.cp && (p.cp.bought > 0 || p.cp.own > 0) ? `<span class="pn-dim" title="Construction points this week: bought from construction sectors in the state, and done by the project's own crews (dearer)"> · this week ${num(p.cp.bought, 1)} points from the sector, ${num(p.cp.own, 1)} by own crews</span>` : ''}${siteCancelButton(p, view.queueBusy)}</div>`).join('');
   const out = s.outcome ? `<div class="pn-line pn-dim">Last government project here (week ${s.outcome.week}): ${s.outcome.cancelled ? 'cancelled' : s.outcome.abandoned ? 'abandoned after ' + s.outcome.stuck + ' weeks without progress' : 'completed'}</div>` : '';
@@ -553,12 +553,12 @@ function statesHtml(ctx, q, view) {
 /** queueHtml(ctx, q, view) -> the works queue: projects under way in your states, then state projects waiting for money. */
 export function queueHtml(ctx, q, view) {
   const { tables } = ctx, all = !!view.queueAll;
-  const under = (q.states ?? []).flatMap(s => (s.projects ?? []).map(p => ({ type: q.type, state: s.state, weeks: s.weeks, p })));
+  const under = (q.states ?? []).flatMap(s => (s.projects ?? []).map(p => ({ type: q.type, state: s.state, p })));
   const items = under.map(x => {
-    const left = x.p.work == null || !x.weeks ? null : Math.max(1, Math.ceil(x.weeks * (1 - x.p.work)));
+    const left = x.p.weeksLeft;
     return `<li class="pn-q">${icon(buildingIcon(x.type), { size: 24 })}<span class="pn-qs">${esc(stateName(tables, x.state))}${x.p.levels > 1 ? ` × ${num(x.p.levels)}` : ''}</span>
       <span class="pn-prog" title="${x.p.work == null ? '' : pct(x.p.work) + ' built'}"><i style="width:${((x.p.work ?? 0) * 100).toFixed(0)}%"></i></span>
-      <span class="pn-qw">${x.p.stalled ? `${icon('warning', { size: 13 })}stalled` : left != null ? `${icon('timer', { size: 13 })}${num(left)} wk left` : '—'}</span>${siteCancelButton(x.p, view.queueBusy)}</li>`;
+      <span class="pn-qw">${x.p.stalled ? `${icon('warning', { size: 13 })}stalled` : left != null ? `${icon('timer', { size: 13 })}~${num(left)} wk left` : '—'}</span>${siteCancelButton(x.p, view.queueBusy)}</li>`;
   });
   const waiting = q.queue ?? [], busy = !!view.queueBusy, off = (no) => (busy || no ? ' disabled' : '');
   waiting.forEach((x, k) => {
