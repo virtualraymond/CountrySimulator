@@ -97,20 +97,23 @@ namespace Ledger.Simulation
             var prior = (JArray)trade["routes"];
             bool all = stride == 1 || (week == 0 && prior.Count == 0);
             bool InSlice(int dst) => all || (dst < 0 ? ~dst : dst) % stride == slice;
-            var byKey = new Dictionary<string,JObject>();
-            var changed = new List<(JObject Route, int WasKept)>();
-            var routes = new JArray();
-            trade["routes"] = routes;
-            foreach (JObject old in prior)
+            int expected = all ? prior.Count : prior.Count / stride;
+            var byKey = new Dictionary<string,JObject>(expected);
+            var changed = new List<(JObject Route, int WasKept)>(expected);
+            // The working world already owns these rows. Detach them in bulk so
+            // Newtonsoft does not deep-clone every retained route on insertion.
+            var previous = prior.ToArray();
+            prior.Clear();
+            var routes = prior;
+            foreach (JObject old in previous)
             {
                 bool active = InSlice((int)old["dst"]);
                 if (active && (int)old["kept"] == 0 && !(old.Value<double>("flow") > 0 || old.Value<double>("waiting") > 0)) continue;
                 routes.Add(old);
                 if (!active) continue;
-                var row = (JObject)routes.Last;
-                byKey[(string)row["key"]] = row;
-                changed.Add((row, (int)row["kept"]));
-                row["kept"] = 0;
+                byKey[(string)old["key"]] = old;
+                changed.Add((old, (int)old["kept"]));
+                old["kept"] = 0;
             }
 
             var graph = new RouteUnits(t);
@@ -122,8 +125,6 @@ namespace Ledger.Simulation
                     costs.NationOfEnd(src), costs.NationOfEnd(dst), src, path.Good,
                     closed == null ? null : path.Legs.Where((_, i) => path.Modes[i] <= RouteUnits.Rail).ToArray()) != null;
             double Price(int dst, int g) => dst >= 0 ? book.Expected[dst * goods + g] : Bid(w, ~dst, g);
-            bool Flowing(int n, int src, int dst, int g) =>
-                byKey.TryGetValue(Key(t,n,src,dst,g), out var old) && (double)old["flow"] > 0;
 
             void Keep(int n, int src, int dst, Route path, Quote cost)
             {
@@ -157,6 +158,13 @@ namespace Ledger.Simulation
             }
             else
             {
+                // Only pre-existing flow affects the margin exception. Preserve signed
+                // overseas endpoints and the original string keys for orders and saves.
+                var flowing = new HashSet<(int Nation,int Src,int Dst,int Good)>();
+                foreach (var row in byKey.Values)
+                    if ((double?)row["flow"] > 0)
+                        flowing.Add(((int)row["nation"],(int)row["src"],(int)row["dst"],(int)row["good"]));
+                bool Flowing(int n,int src,int dst,int g) => flowing.Contains((n,src,dst,g));
                 var paths = new NativePaths(w,book);
                 var bounds = new OfferHeap(states);
                 // A path class shares the same frozen graph across goods. Include
