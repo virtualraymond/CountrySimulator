@@ -39,16 +39,21 @@ namespace Ledger.Player
             if(route=="interests"){Open("laws","government");return;}
             var panel = Panel();
             Text(panel, "Reading the ledger…");
+            var version=++navigationVersion;
             var active = session;
             try
             {
                 var view = await Task.Run(() => active.Inspect("ui/" + route + "|" + selection));
-                if (this == null || active != session) return;
+                if (this == null || active != session || version!=navigationVersion) return;
                 if (selection != null) view["selection"] = selection;
                 view["initialTab"]=initialTab;
+                if(route=="state" && selection!=null) LessonEvent("select",new {type="state",id=selection});
+                if(route=="why") LessonEvent("why");
+                if(route=="drawer") LessonEvent("whyLink");
+                LessonEvent("open",new {screen=route});
                 ShowInterface(route, view);
             }
-            catch (Exception e) { if (this != null) Failed(Panel(), e); }
+            catch (Exception e) { if (this != null && version==navigationVersion) Failed(Panel(), e); }
         }
 
         void ShowInterface(string route, JObject view)
@@ -60,11 +65,14 @@ namespace Ledger.Player
                 case "freight": case "overseas": Transport(route, view); break;
                 case "interests": case "radicals": case "oligs": Society(route, view); break;
                 case "watch": Outliner(view); break;
-                case "why": case "drawer": ExplainEntry(view); break;
+                case "why": WhyProblems(view); break;
+                case "drawer": ExplainEntry(view); break;
                 case "log": case "gazette": Journal(route, view); break;
                 default: throw new ArgumentException(route);
             }
-            Frame(route);
+            string selection=(string)view["selection"];
+            int tab=(int?)view["initialTab"]??0;
+            Frame(route,route=="radicals"?AllegianceReopen():()=>Navigate(route,selection,tab));
         }
 
         async Task CheckInterface()
@@ -101,7 +109,7 @@ namespace Ledger.Player
             }
             try{
                 foreach(var route in batch.Split(',')){
-                    if(route.Length==0||route.Any(c=>!char.IsLetterOrDigit(c)&&c!='-'))throw new InvalidDataException("Unexpected capture route");
+                    if(route.Length==0||route.Any(c=>!char.IsLetterOrDigit(c)&&c!='-'&&c!='_'&&c!='.'))throw new InvalidDataException("Unexpected capture route");
                     Environment.SetEnvironmentVariable("LEDGER_UI_ROUTE",route);
                     await CapturePage(route,Path.Combine(Path.GetDirectoryName(path),route+".png"),population);
                     Debug.Log("Captured native interface "+route);
@@ -111,13 +119,55 @@ namespace Ledger.Player
 
         async Task CapturePage(string capture,string path,JObject population)
         {
-            if(capture=="planner"){
+            if(capture=="front") FrontPage();
+            else if(capture=="setup") Draw();
+            else if(capture=="settings") { FrontPage(); ShowWelcomeSettings(); }
+            else if(capture=="saves")
+            {
+                Saves(null);
+                for(int i=0; i<600 && page.Q("save-list-ready")==null; i++) await Task.Yield();
+                if(page.Q("save-list-ready")==null) throw new TimeoutException("Save list");
+            }
+            else if(capture.StartsWith("buildings-")) Render("buildings",await Task.Run(()=>session.Inspect("buildings")));
+            else if(capture.StartsWith("registry-")) ShowInterface("registry",await Task.Run(()=>session.Inspect("ui/registry")));
+            else if(capture.StartsWith("workforce-"))
+            {
+                var jobs=await Task.Run(()=>session.Inspect("workforce"));
+                if(capture=="workforce-profession") jobs["selectedProfession"]="cottagers";
+                jobs["workforceTab"]=capture=="workforce-1"?1:0;
+                Render("workforce",jobs);
+            }
+            else if(capture.StartsWith("freight-") || capture.StartsWith("overseas-") || capture.StartsWith("radicals-"))
+            {
+                var parts=capture.Split('-');
+                var details=await Task.Run(()=>session.Inspect("ui/"+parts[0]));
+                details["initialTab"]=int.Parse(parts[1]);
+                ShowInterface(parts[0],details);
+            }
+            else if(capture=="planner" || capture.StartsWith("planner-")){
                 ConstructionPicker(await Task.Run(()=>session.Inspect("construction")));
                 Frame("planner");
             }
-            else if(capture=="site"){
+            else if(capture=="site-project")
+            {
+                var project=await Task.Run(()=>session.Inspect("construction"));
+                var site=project["construction"]["sites"].First();
+                ProjectSheet(Panel(),project,(string)site["type"],(string)site["state"],true);
+                Frame("site");
+            }
+            else if(capture.StartsWith("state-") || capture.StartsWith("good-"))
+            {
+                string route=capture.Split('-')[0];
+                ShowInterface(route,await Task.Run(()=>session.Inspect("ui/"+route)));
+            }
+            else if(capture=="site" || capture.StartsWith("site-")){
                 var detail=await Task.Run(()=>session.Inspect("buildings"));
                 OpenSite(detail,(string)detail["buildings"].First()["id"]);
+            }
+            else if(new[]{"construction-","research-","history-","paths-","verdict-","events-","alerts-","debt-"}.Any(prefix=>capture.StartsWith(prefix)))
+            {
+                string route=capture.Split('-')[0];
+                Render(route,await Task.Run(()=>session.Inspect(PanelSource(route))));
             }
             else if(capture.StartsWith("diplomacy-"))Render("diplomacy",await Task.Run(()=>session.Inspect("diplomacy")));
             else if(capture.StartsWith("trade-"))Render("trade",await Task.Run(()=>session.Inspect("trade")));

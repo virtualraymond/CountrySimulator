@@ -1,0 +1,24 @@
+using System;
+using Ledger.Simulation;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+Console.InputEncoding=Console.OutputEncoding=new System.Text.UTF8Encoding(false);
+var input=JsonConvert.DeserializeObject<JObject>(Console.In.ReadToEnd(),new JsonSerializerSettings{DateParseHandling=DateParseHandling.None});
+var data=(JObject)input["data"];
+string raw=data.ToString(Formatting.None);
+var tables=new GameTables(raw,GameTables.HashText(raw));
+data.AddAnnotation(tables);
+data.Merge(input["parameters"]);
+var w=new NativeWorld(new SaveEnvelope(input["save"].ToString(Formatting.None)),data);
+var views=new DiplomacyViews();
+var scratch=new JObject();
+var snapshot=w.Capture().Serialize();
+views.Record(w,0,scratch,new JArray());
+views.Record(w,0,scratch,(JArray)input["reasons"]);
+var view=new JObject();
+views.Read(w,0,null,view);
+if(view.Count!=0)throw new Exception("Unexpected diplomacy response on null panel");
+views.Read(w,0,"diplomacy",view);
+if(snapshot!=w.Capture().Serialize())throw new Exception("Diplomacy reader changed save");
+Console.WriteLine(view["diplomacy"].ToString(Formatting.None));

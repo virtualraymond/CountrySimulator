@@ -19,16 +19,7 @@ namespace Ledger.Simulation
             "timbercamp"=>"forest","fishery"=>"fish",_=>null
         };
 
-        public static double Room(NativeWorld w,int s,string type)
-        {
-            string Key(string t)=>Slot(t)??"type:"+t;
-            double pending=0;
-            foreach(var site in w.State["sites"] as JArray ?? new JArray())
-                if(!Flag(site,"done") && !Flag(site,"abandoned") && (int)site["state"]==s &&
-                   (string)site["purpose"]!="state" && Key((string)site["type"])==Key(type))
-                    pending+=(double?)site["size"]??0;
-            return NativeConstruction.LimitRoom(w,s,type)+pending-NativeInvestment.QueuedLevels(w,s,type);
-        }
+        public static double Room(NativeWorld w,int s,string type) => NativeConstruction.OrderRoom(w,s,type);
 
         static JObject Funding(NativeWorld w,int n)
         {
@@ -53,7 +44,5 @@ namespace Ledger.Simulation
             if(type!=null) CompletePlan(w,n,type,size,result,null);
             return result;
         }
-
-        static partial void CompletePlan(NativeWorld w,int n,string type,int size,JObject plan,BuildingViews reader);
     }
 }

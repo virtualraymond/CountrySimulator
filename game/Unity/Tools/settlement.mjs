@@ -1,17 +1,20 @@
+import { industryObserver, directoryFacts } from './views/industry-ui.mjs';
+import { contextMenu } from './views/context-menu.mjs';
+import { tutorialView } from './views/tutorial-view.mjs';
+import { hudDetails } from './views/hud-details.mjs';
 import { populationReport } from './views/population.mjs';
 import { statusUI } from './views/status-ui.mjs';
-import { isStateSite } from './core/fiscal/statebuild.js';
-import { interfaceView, recordJournal } from './views/interface.mjs';
+import { interfaceView, recordJournal, recordNotes } from './views/interface.mjs';
 import { institutionPacket, applyGrowth } from './views/institutions.mjs';
 import { methodInputs } from './views/buildings.mjs';
 import { diplomacy, recordMoves } from './views/diplomacy.mjs';
 import { budgetUI, recordBudget } from './views/budget-ui.mjs';
-import { debt } from './views/debt.mjs';
+import { debt, recordBankEvents } from './views/debt.mjs';
 import { workforce, recordWorkforce } from './views/workforce.mjs';
 import { earthActivity } from './worker/snapshot.js';
 import { summariseHouseholds } from './worker/host.js';
 import { trade } from './views/trade.mjs';
-import { events, eventStatus, recordEvents } from './views/events.mjs';
+import { events, presentAlerts, eventStatus, recordEvents } from './views/events.mjs';
 import { verdict, recordVerdict } from './views/verdict.mjs';
 import * as people from './core/people.js';
 import { research } from './views/research.mjs';
@@ -118,10 +121,13 @@ function describe(panel) {
   const {world:w, tables:t} = sim;
   const nation = t.nations.rows[n].id;
   const states = t.states.rows.map((_,i) => i).filter(i => w.states.nation[i] === n);
-  const v = {nation, week:w.week, states:states.map(i=>t.states.rows[i].id),
+  const v = {nation, startYear:w.startYear, week:w.week, states:states.map(i=>t.states.rows[i].id),
     population:states.map(i=>w.households.pop[i]), treasury:w.nations.treasury[n],
     debt:w.nations.debt?.[n] ?? 0, econ:w.nations.econ[n], result,
     ended:w.progress?.over?.kind, alerts:[]};
+  if (panel?.startsWith('ui/context/')) return Object.assign(v,contextMenu(sim,n,JSON.parse(panel.slice(11))));
+  if (panel?.startsWith('ui/tutorial/')) return Object.assign(v,tutorialView(sim,n,panel.slice(12)));
+  if (panel?.startsWith('ui/')) return Object.assign(v, interfaceView(sim,n,panel.slice(3),purchases));
   // Include graphics only with completed campaign views. Map reads never
   // send a command, flush orders, or ask for state during settlement.
   if (showEarth && !panel) {
@@ -129,7 +135,6 @@ function describe(panel) {
     const encode = values => Buffer.from(Float32Array.from(values).buffer).toString('base64');
     v.earth = { version: 2, landscape: encode(landscape), rails: encode(atlasRails), ports: encode(atlasPorts) };
   }
-  if (panel?.startsWith('ui/')) return Object.assign(v, interfaceView(sim,n,panel.slice(3)));
   if (panel?.startsWith('plan/')) {
     const type=panel.slice(5);
     const plan=buildPlan({sim,me:n,hist:trends(sim)},type,{size:1});
@@ -157,6 +162,7 @@ function describe(panel) {
       v.markets[key] = states.flatMap(s=>Array.from(w.markets[key].subarray(s*count,(s+1)*count)));
   }
   if (panel === 'buildings') {
+    v.directory=directoryFacts(w,t,n);
     v.methodInputs = methodInputs(sim,n);
     v.buildings = w.buildings.filter(b=>w.states.nation[b.state]===n)
       .map(b=>({...b,sale:saleOffer(w,t,b,n),subsidised:subsidisedOf(w,n,b),nat:natOffer(w,t,b,n)}));
@@ -180,7 +186,7 @@ function describe(panel) {
   }
   if (panel === "research") v.research = research(sim,n);
   if (panel === "laws") v.laws = laws(sim,n);
-  if (panel === "construction") v.construction = construction(sim,n);
+  if (panel === "construction") v.construction = construction(sim,n,true);
   v.eventStatus = eventStatus(sim,n);
   if (!panel) {
     v.institutions = institutionPacket(sim);
@@ -188,9 +194,7 @@ function describe(panel) {
     v.outliner = {
       groups:interfaceView(sim,n,'oligs').society?.groups ?? [],
       goods:interfaceView(sim,n,'olmarket').commodities ?? [],
-      paused:!!w.fiscal?.worksPaused?.[n],
-      projects:(w.sites??[]).filter(x=>!x.done&&!x.abandoned&&w.states.nation[x.state]===n)
-        .map(x=>({type:x.type,state:t.states.rows[x.state].name,public:isStateSite(x),work:x.crewWeeks>0?x.workDone/x.crewWeeks:0}))
+      ...hudDetails(sim,n)
     };
     v.watch = interfaceView(sim,n,'watch');
     const byBuilding = new Map();
@@ -202,13 +206,16 @@ function describe(panel) {
       }
       const mine = a.nation != null ? a.nation === nation || a.nation === n :
         s != null && s >= 0 ? w.states.nation[s] === n : null;
-      if (mine !== false) v.alerts.push(a);
+      if (mine !== false) v.alerts.push({...a});
     }
+    presentAlerts(sim,n,v);
+    recordNotes(sim,v.alerts);
   }
   if (panel === 'events') v.events = events(sim,n);
   if (panel === 'history') v.history = Object.fromEntries(['treasury','debt','ownersCash','conGov','conPriv'].map(field=>
     [field,trends(sim).series({field,index:n}).values[0]]));
   if (panel === 'diplomacy') v.diplomacy = diplomacy(sim,n);
+  if (panel?.startsWith('debt|')) v.quote = debt(sim,n,Number(panel.slice(5)));
   if (panel === 'debt') v.debt = debt(sim,n);
   if (panel === 'workforce') v.workforce = workforce(sim,n,purchases);
   if (panel === 'trade') v.trade = trade(sim,n);
@@ -235,6 +242,7 @@ function advanceOrders(iterator,reply) {
   }
   const {ledger,...pending}=step.value;
   activeWeek=pending;
+  activeWeek.ctx.observe=industryObserver(sim,n);
   return {week:sim.world.week,ledger,relay:activeWeek.relay,buildings:packBuildings(sim.world),production:productionInputs(activeWeek.ctx)};
 }
 
@@ -289,7 +297,7 @@ async function handle(msg) {
     opening = null;
     purchases = summariseHouseholds(sim,scratch?.hh);
     if (sim.world.setup?.player >= 0) n = sim.world.setup.player;
-    recordJournal(sim,reasons); recordVerdict(sim,reasons);
+    recordJournal(sim,reasons,purchases); recordBankEvents(sim,reasons); recordVerdict(sim,reasons);
     recordEvents(sim,n,reasons);
     recordMoves(sim,reasons);
     warnings = forecast.next(sim,trends(sim),n);

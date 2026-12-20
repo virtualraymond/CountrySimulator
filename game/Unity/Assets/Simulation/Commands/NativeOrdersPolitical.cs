@@ -31,11 +31,12 @@ namespace Ledger.Simulation
             var c=p["campaign"][n] as JObject;
             if(kind=="reform_government")
             {
-                int mask=args["mask"]?.Type==JTokenType.Integer?(int)args["mask"]:0;
+                double raw=args["mask"]?.Type==JTokenType.Integer || args["mask"]?.Type==JTokenType.Float?(double)args["mask"]:0;
+                int mask=(int)(Math.Truncate(raw)%256);
                 int old=w.Column<byte>(p["cabinet"])[n];
-                if(mask!=0&&(bool?)args["confirmed"]!=true && CabinetScore(w,n,GovernmentPacket(w,false,n)["nations"][0],mask,out _)<25)
+                if(raw!=0&&(bool?)args["confirmed"]!=true && CabinetScore(w,n,GovernmentPacket(w,false,n)["nations"][0],mask,out _)<25)
                 {RejectOrder("confirm_illegitimate");return;}
-                if(mask<=0||mask>=256||mask==old||(mask&~old&w.Column<byte>(p["insurrection"])[n])!=0||
+                if(raw!=mask||mask<=0||mask==old||(mask&~old&w.Column<byte>(p["insurrection"])[n])!=0||
                     Enumerable.Range(0,8).Any(g=>(mask&(1<<g))!=0&&((Coalition(w,n,g)&~mask)!=0||!RelevantGroup(w,n,g))))
                 {RejectOrder("invalid_coalition");return;}
                 Reform(w,reasons,n,mask);return;
@@ -48,7 +49,7 @@ namespace Ledger.Simulation
             int lg=-1,step=-1;
             if(kind=="concede"||kind=="startCampaign"||kind=="set_law")
             {
-                var target=args["step"];var key=args["lawGroup"]??target;
+                var target=args["step"];var key=args["lawGroup"]?.Type==JTokenType.Null?target:args["lawGroup"]??target;
                 lg=key?.Type==JTokenType.Integer?(int)key:Array.IndexOf(LawKeys,((string)key??"").Split('.')[0]);
                 if(lg<0||lg>=LawKeys.Length)lg=-1;
                 else

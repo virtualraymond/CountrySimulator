@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Newtonsoft.Json.Linq;
 using Ledger.Simulation;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -17,14 +18,14 @@ namespace Ledger.Player
             bar.style.marginTop = 10;
             var latest = slots.List().OrderByDescending(s => s.SavedAt).FirstOrDefault();
             string resume = latest == null ? "no save yet" :
-                $"{setup.Tables.Find("nations",latest.Nation)?["name"] ?? latest.Nation}, {latest.Date.Year} · Week {latest.Date.WeekOfYear+1}";
+                $"{setup.Tables.Find("nations",latest.Nation)?["name"] ?? latest.Nation}, {SaveScreen.DateCaption(latest.Date)}";
             var play = WelcomeAction(bar,latest == null ? "ui-ic-lock" : "ui-ic-play","Continue   " + resume,() =>
             {
                 if (latest != null) ResumeWelcome(panel,()=>slots.Load(latest.Slot,null),latest.Map);
             });
             play.SetEnabled(latest != null);
             WelcomeAction(bar,"ui-rail-setup","New game",Draw);
-            WelcomeAction(bar,"ui-rail-saves","Saves",()=>Saves(null));
+            WelcomeAction(bar,"ui-rail-saves","Saves",()=>{if(session==null) Saves(null); else SaveMenu();});
             if (session != null) WelcomeAction(bar,"ui-rail-map","Back to the game",Desk);
 
             var body = Row(panel);
@@ -34,20 +35,23 @@ namespace Ledger.Player
             tutorial.style.flexGrow = 1;
             tutorial.style.minWidth = 410;
             WelcomeCopy(tutorial,"ui-literacy","Tutorial",16);
-            Text(tutorial,"Union of Cascoren, on the Aurelith map. Your own saves are untouched.",13);
+            Text(tutorial,"Union of Cascoren on Aurelith. Tutorial play uses your rolling autosave slots.",13);
             for (int i = 0; i < Lessons.Length; i++)
             {
                 int chapter = i+1;
                 var line = WelcomeLine(tutorial,null);
                 Text(line,chapter + ".",13).style.width = 24;
-                WelcomeAction(line,"ui-literacy",Lessons[i].title,() =>
+                var start = WelcomeAction(line,"ui-literacy",Lessons[i].title,() =>
                     ResumeWelcome(panel,()=>new SaveEnvelope(System.IO.File.ReadAllText(System.IO.Path.Combine(directory,"ch"+chapter+".json"))),"aurelith",chapter));
+                start.style.width = 370;
+                start.style.unityTextAlign = TextAnchor.MiddleLeft;
+                start.tooltip = Lessons[i].goal;
             }
             var cover = Art(body,"title",544,306);
             if (cover != null)
             {
                 cover.style.marginTop = 18;
-                cover.style.maxWidth = Length.Percent(98);
+                cover.style.maxWidth = Length.Percent(50);
                 cover.scaleMode = ScaleMode.ScaleToFit;
                 WelcomeBorder(cover,2,new Color32(125,97,40,255));
             }
@@ -66,18 +70,160 @@ namespace Ledger.Player
             ("Weathering a panic","Check credit conditions and bank warnings. Review urgent decisions in Events before advancing.","debt")
         };
         int lesson;
+        CampaignSession lessonSession;
+        readonly JArray lessonEvents = new JArray();
+        VisualElement lessonHost;
+        bool foldedLesson;
+        bool skippingLesson;
+
+        void LessonEvent(string kind, object payload = null)
+        {
+            if (lesson == 0 || session == null) return;
+            if (lessonSession != session)
+            {
+                lessonSession = session;
+                lessonEvents.Clear();
+                foldedLesson = false;
+            }
+            lessonEvents.Add(JObject.FromObject(new {type=kind,payload}));
+        }
+
+        void RefreshLesson()
+        {
+            LessonEvent("snapshot");
+            ReadLesson();
+        }
+
         void LessonCard(VisualElement parent)
         {
             if (lesson == 0) return;
-            var item = Lessons[lesson-1];
-            Text(parent,$"Chapter {lesson}    ·    {item.title}",20,true);
-            Text(parent,item.goal);
-            var bar = Row(parent);
-            Control(bar,"Open "+item.route,() => {
-                if (ExtraPages.Contains(item.route)) Navigate(item.route);
-                else Open(item.route);
-            });
-            Control(bar,"Dismiss guide",()=>{ lesson=0; Desk(); });
+            lessonHost = new VisualElement();
+            lessonHost.style.minHeight = 0;
+            lessonHost.style.flexShrink = 1;
+            parent.Add(lessonHost);
+            if (lessonSession != session) LessonEvent("start");
+            ReadLesson();
+        }
+
+        void ReadLesson()
+        {
+            if (lesson == 0 || busy || lessonHost?.panel == null || session != lessonSession) return;
+            try
+            {
+                var request = new JObject { ["chapter"]=lesson, ["events"]=lessonEvents };
+                var card = (JObject)session.Inspect("ui/tutorial/"+request.ToString(Newtonsoft.Json.Formatting.None))["tutorial"];
+                lessonEvents.Clear();
+                DrawLesson(card);
+                if ((int)card["skip"] > 0) StartCoroutine(SkipLesson((int)card["skip"]));
+            }
+            catch (Exception error)
+            {
+                lessonHost.Clear();
+                Text(lessonHost,error.Message,14);
+                Control(lessonHost,"Retry",ReadLesson);
+                Control(lessonHost,"Leave",LeaveLesson);
+                Decorate(lessonHost);
+            }
+        }
+
+        System.Collections.IEnumerator SkipLesson(int weeks)
+        {
+            var active = session;
+            Pause();
+            skippingLesson = true;
+            for (int i=0; i<weeks && active==session && lesson!=0 && !active.Ended; i++)
+            {
+                int before = active.Clock.Next.Week;
+                Step(true);
+                while (busy) yield return null;
+                if (active!=session || active.Clock.Next.Week==before) break;
+            }
+            skippingLesson = false;
+            ReadLesson();
+        }
+
+        void LeaveLesson()
+        {
+            lesson = 0;
+            lessonEvents.Clear();
+            lessonSession = null;
+            lessonHost.RemoveFromHierarchy();
+            lessonHost = null;
+        }
+
+        void DrawLesson(JObject card)
+        {
+            var host = lessonHost;
+            host.Clear();
+            var head = WelcomeLine(host,"ui-literacy");
+            Text(head,$"Chapter {lesson} · {card["title"]}",15,true).style.flexGrow = 1;
+            Control(head,foldedLesson ? "+" : "−",()=>{foldedLesson=!foldedLesson;DrawLesson(card);});
+            if (foldedLesson) { Decorate(host); return; }
+            var body = new ScrollView();
+            body.style.maxHeight = 320;
+            body.style.minHeight = 0;
+            body.style.paddingLeft = body.style.paddingRight = 9;
+            body.style.paddingBottom = 6;
+            host.Add(body);
+            void Send(string kind, object payload = null)
+            {
+                if (busy || skippingLesson) return;
+                LessonEvent(kind,payload);
+                ReadLesson();
+            }
+            if ((bool)card["done"])
+            {
+                Text(body,(bool)card["success"] ? "Chapter complete" : "Chapter finished, goal not reached",15,true);
+                void Metric(string caption,string then,string now)
+                {
+                    var row = WelcomeLine(body,null);
+                    Text(row,caption,13).style.width = Length.Percent(48);
+                    Text(row,then,13).style.width = Length.Percent(25);
+                    Text(row,now,13).style.width = Length.Percent(25);
+                }
+                if (card["table"].HasValues) Metric("","At step 1","Now");
+                foreach (var row in card["table"]) Metric((string)row["label"],(string)row["before"],(string)row["now"]);
+                Text(body,"What you learned",15,true);
+                foreach (var point in card["learned"] ?? new JArray()) Text(body,"• "+point,13);
+                Control(body,"Close the tutorial",LeaveLesson);
+            }
+            else
+            {
+                Text(body,$"Step {card["step"]} of {card["count"]}",14,true);
+                Text(body,(string)card["text"],14);
+                if ((bool)card["world"]) Text(body,"This step requires a map mode unavailable on Aurelith.",13,true);
+                if (card["owed"] != null) Text(body,"Not yet available · "+card["owed"]+". Press Next.",13,true);
+                foreach (var action in card["actions"])
+                {
+                    var button = Control(body,(string)action["label"],()=>{
+                        if (busy || skippingLesson) return;
+                        var order = (JObject)action["cmd"].DeepClone();
+                        order["nation"] = nation;
+                        session.Issue(order);
+                        Send("command",order);
+                    });
+                    button.style.height = StyleKeyword.Auto;
+                    button.style.minHeight = 34;
+                    button.style.whiteSpace = WhiteSpace.Normal;
+                }
+                var bar = Row(body);
+                if (card["show"] != null)
+                {
+                    var show = Control(bar,"Show me",()=>{
+                        if (barWarnings?.panel == null) return;
+                        Edge(barWarnings,Brass,2);
+                        barWarnings.schedule.Execute(()=>Edge(barWarnings,Color.clear,0)).StartingIn(2000);
+                    });
+                    show.SetEnabled(!(bool)card["world"] && barWarnings?.panel != null);
+                }
+                if ((bool)card["next"]) Control(bar,"Next",()=>Send("next"));
+                var skip = Control(bar,$"Skip {card["weeks"]} weeks ({card["skips"]} left)",()=>Send("skip"));
+                skip.SetEnabled(false);
+                skip.tooltip = "Unavailable while the tutorial shares campaign autosave slots.";
+                Text(body,"Skipping 13 weeks would write a campaign autosave.",12,true);
+                Control(bar,"Leave",LeaveLesson);
+            }
+            Decorate(host);
         }
 
         void NotifyDesk()

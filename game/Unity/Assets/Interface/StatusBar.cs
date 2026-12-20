@@ -15,6 +15,7 @@ namespace Ledger.Player
         static readonly double[] WheelRates = {1,2,5,20,double.PositiveInfinity};
         VisualElement barMetrics, barDayFill, barWheel, barWarnings;
         Label barMonth, barDay, barRun;
+        Image dayIcon;
         int barGear = 2;
         JObject barView;
 
@@ -63,7 +64,7 @@ namespace Ledger.Player
         void BarAction(VisualElement e, string tip, Action click)
         {
             e.tooltip = tip;
-            e.RegisterCallback<ClickEvent>(ev=>{ if (!busy) click(); ev.StopPropagation(); });
+            e.RegisterCallback<ClickEvent>(ev=>{ if (ev.button==0 && !busy) click(); ev.StopPropagation(); });
             e.RegisterCallback<MouseEnterEvent>(_=>e.style.opacity=.80f);
             e.RegisterCallback<MouseLeaveEvent>(_=>e.style.opacity=1);
         }
@@ -185,7 +186,7 @@ namespace Ledger.Player
             barDay=BarText(rail,"",12,BarIvory);
             barDay.style.marginLeft=7;
             barDay.style.flexGrow=1;
-            Art(rail,"ui-ic-sun",14,14).style.marginRight=7;
+            dayIcon=Art(rail,"ui-ic-sun",14,14);dayIcon.style.marginRight=7;
             barRun=BarText(calendar,"",12,new Color32(185,174,146,255));
             var pause=BarBox(clock,33,30);
             var play=BarBox(clock,33,30);
@@ -263,7 +264,7 @@ namespace Ledger.Player
                 DialArc(p,70,66,63,62,0,1,shine);
                 for(int i=0;i<5;i++){
                     float a=i*.2f+.004f,b=(i+1)*.2f-.004f;
-                    Color red=i==barGear?new Color32(147,66,48,255):new Color32(76,37,34,255);
+                    Color red=i==barGear?new Color32(158,66,48,255):i<barGear?new Color32(116,51,41,255):new Color32(76,37,34,255);
                     DialArc(p,70,66,61,29,a,b,bronze);
                     DialArc(p,70,66,59,31,a+.003f,b-.003f,red);
                     DialArc(p,70,66,58,56,a+.003f,b-.003f,Color.Lerp(red,shine,.18f));
@@ -300,6 +301,10 @@ namespace Ledger.Player
             var d=new GameDate(day.Week);
             barMonth.text=System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(d.Month+1)+" "+d.Year;
             barDay.text=$"Wk {d.WeekOfMonth+1} · Day {day.DayOfWeek+1}/7";
+            barDay.parent.tooltip=day.DayOfWeek==0
+                ?"Orders enter when the week starts. Results post at the end of day 7."
+                :"This week is in progress. New orders enter next week. Construction results post at the end of day 7.";
+            dayIcon.image=Painting(day.DayOfWeek==6?"ui-ic-moon":"ui-ic-sun");
             barDayFill.style.width=Length.Percent((day.DayOfWeek+1)*100f/7);
             barRun.text=speed==0?"(Paused)":double.IsInfinity(speed)?"Maximum":$"{speed} weeks per second";
             barWheel.MarkDirtyRepaint();
@@ -323,11 +328,13 @@ namespace Ledger.Player
             {
                 var cell=BarBox(upper,0,43);
                 cell.style.marginRight=23;
+                string prefix=key switch {"ui-treasury"=>"balance","ui-gdp"=>"gdp","ui-research"=>"rp",_=>"standing"};
                 BarAction(cell,title,()=>Open(pageName));
                 Art(cell,key,30,30).style.marginRight=5;
                 var stack=BarBox(cell,0,35,false);
                 var line=BarBox(stack,0,25);
                 BarText(line,value,19,key=="ui-research"?BarBlue:BarIvory);
+                ContextLink(line,"drawer",null,null,prefix+":"+nation);
                 var track=BarBox(stack,77,9);
                 BarRim(track,new Color32(145,120,77,255),4);
                 track.style.backgroundColor=(Color)new Color32(17,24,30,255);
@@ -342,8 +349,8 @@ namespace Ledger.Player
             var t=m["treasury"];var e=m["econ"];var r=m["research"];var cr=m["credit"];
             var money=Meter("ui-treasury","Treasury and weekly balance · Cash against annual revenue","budget",F("cash"),t["cash"],e["rev"],(double)t["cash"]<0?BarRed:BarGold);
             BarText(money," ("+F("week"),16,Sign(t["week"]));
-            BarText(money,"/wk )",11,BarIvory);
-            var gdp=Meter("ui-gdp","Gross domestic product against the largest economy","budget",F("gdp"),e["gdp"],e["gdpBest"],BarGreen);
+            BarText(money,"/wk)",11,BarIvory);
+            var gdp=Meter("ui-gdp","Annual GDP against the largest economy · "+(Has(e["gReal"])?"Real annual growth "+F("growth"):"Growth appears after a quarter"),"budget",F("gdp"),e["gdp"],e["gdpBest"],BarGreen);
             BarText(gdp,"/yr",11,BarIvory);
             if(Has(e["gReal"]))BarText(gdp," "+F("growth"),12,Sign(e["gReal"]));
             var research=Meter("ui-research","Weekly innovation · "+((string)r["studying"]??"Nothing being researched"),
@@ -356,25 +363,48 @@ namespace Ledger.Player
             gauge.generateVisualContent+=ctx=>{
                 var p=ctx.painter2D;
                 DialArc(p,20,21,18,13,0,1,new Color32(90,107,104,255));
-                DialArc(p,20,21,18,13,0,Mathf.Clamp01(((float?)cr["conf"]??0)/100f),BarGreen);
+                var phase=(string)cr["phase"];
+                Color tint=phase=="panic"||phase=="depression"?BarRed:phase=="overheating"?BarGold:phase=="recovery"?BarBlue:BarGreen;
+                float f=Mathf.Clamp01(((float?)cr["conf"]??0)/100f);
+                if(Has(cr["conf"]))
+                {
+                    DialArc(p,20,21,18,13,0,f,tint);
+                    p.strokeColor=BarIvory;p.lineWidth=1.5f;
+                    p.BeginPath();p.MoveTo(new Vector2(20,21));p.LineTo(DialPoint(20,21,16,f));p.Stroke();
+                }
+                p.strokeColor=(int?)cr["panic"]>0?Color.gray:BarIvory;p.lineWidth=2;
+                p.BeginPath();p.MoveTo(DialPoint(20,21,11,.2f));p.LineTo(DialPoint(20,21,19,.2f));p.Stroke();
             };
-            BarText(creditCell,F("bank"),19,BarIvory);
-            BarAction(creditCell,$"Bank rate · {cr["phase"]} · Confidence {cr["conf"]}",()=>Open("debt"));
+            var bankRate=BarText(creditCell,F("bank"),19,BarIvory);
+            if((int?)cr["strain"]>0)Art(creditCell,"ui-ic-warning",14,14);
+            string credit=Has(cr["conf"])?$"Confidence {(double)cr["conf"]:0} of 100 · {cr["phase"]} · Bank rate {F("bank")}":"Credit";
+            if((int?)cr["panic"]>0)credit+=" · Bank panic";
+            if((int?)cr["strain"]>0)credit+=$" · Strain for {cr["strain"]} weeks";
+            ContextLink(bankRate,"drawer",null,null,"conf:"+nation);
+            BarAction(creditCell,credit+" · Open credit and central bank",()=>Open("debt"));
             VisualElement Minor(string icon,string value,string tip,Action click,Color tint)
             {
                 var cell=BarBox(lower,0,33);
+                string explanation=icon switch {
+                    "ui-ic-scroll"=>"debt:"+nation,"ui-population"=>"pop:"+nation,
+                    "ui-rail-workforce"=>"jobless:"+nation,"ui-unrest"=>"unrest:"+nation,
+                    "ui-food" when Has(m["food"]?["state"])=>"fed:"+m["food"]["state"],_=>null};
                 BarAction(cell,tip,click);
                 Art(cell,icon,20,20).style.marginRight=3;
-                BarText(cell,value,13,tint);
+                var figure=BarText(cell,value,13,tint);
+                if(explanation!=null)ContextLink(figure,"drawer",null,null,explanation);
                 cell.style.marginRight=7;
                 return cell;
             }
             if((double?)e["debt"]>0)Minor("ui-ic-scroll",F("debt"),"National debt",()=>Open("debt"),BarGold);
             Minor("ui-population",F("people"),"Population · Literacy "+F("literacy"),()=>Open("population"),BarIvory);
             var job=m["jobless"];
-            Minor("ui-rail-workforce",F("jobless")+" "+F("rate"),"Unemployment",()=>Open("workforce"),(double?)job["rate"]>.07?BarGold:BarIvory);
+            double unemployment=(double?)job["rate"]??0;
+            string jobsTip="Unemployed · "+F("rate")+" of the labour force";
+            if(Has(job["onPlot"]))jobsTip+=$" · {(double)job["onPlot"]*1000:N0} in Subsistence Farming";
+            Minor("ui-rail-workforce",F("jobless")+" "+F("rate"),jobsTip,()=>Open("workforce"),unemployment>.15?BarRed:unemployment>.05?BarGold:BarIvory);
             var food=m["food"];
-            Minor("ui-food",F("starving")+" starving",$"Food security · {food["famines"]} states in famine",()=>FoodScope("own"),
+            Minor("ui-food",F("starving")+" starving"+((int?)food["famines"]>0?$" · {food["famines"]} famine":""),$"Share below 40% food security · {food["famines"]} states in famine · Open Food Security",()=>FoodScope("own"),
                 (int?)food["famines"]>0?BarRed:(double?)food["starving"]>0?BarGold:BarIvory);
             var people=m["people"];
             if(Has(people["rad"]))
@@ -382,7 +412,8 @@ namespace Ledger.Player
                 var radicals=Minor("ui-unrest",F("rad")+" radical","Radicals and Loyalists",()=>Navigate("radicals"),
                     (double)people["rad"]>=.25?BarRed:(double)people["rad"]>=.1?BarGold:BarIvory);
                 Art(radicals,"ui-ic-crown",12,12).style.marginLeft=5;
-                BarText(radicals,F("loy")+" loyal",13,BarGreen);
+                var loyal=BarText(radicals,F("loy")+" loyal",13,BarGreen);
+                ContextLink(loyal,"drawer",null,null,"unrest:"+nation);
                 var ratio=BarBox(radicals,43,6);
                 ratio.style.marginLeft=5;
                 ratio.style.backgroundColor=(Color)new Color32(78,88,91,255);
@@ -392,10 +423,33 @@ namespace Ledger.Player
                 ratio[0].style.backgroundColor=BarRed;ratio[1].style.backgroundColor=BarGreen;
             }
             Minor("ui-ic-crane",$"{m["works"]["underway"]} under way · {m["works"]["waiting"]} waiting","Construction queue",()=>Open("construction"),BarIvory);
+            var hud=barView["outliner"];
+            if(hud?["binding"] is JObject binding)
+            {
+                var cap=binding["capital"];var labour=binding["labour"];var resource=binding["resources"];
+                string kind=(string)binding["kind"];
+                string label=kind=="capital"?"Capital":kind=="labour"?"Labour":"Resources and markets";
+                var factor=BarBox(lower,36,25);
+                Art(factor,kind=="capital"?"ui-ic-coin":kind=="labour"?"ui-rail-workforce":"ui-ic-crate",18,18);
+                BarText(factor,"▲",11,kind=="resources"?BarIvory:BarGold);
+                factor.tooltip=$"Binding factor now · {label}\nCapital · {cap["count"]} unfunded projects costing £{(double)cap["cost"]:N2}"+
+                    $"\nLabour · {labour["count"]} buildings with vacancies for at least four weeks and no candidate at the going wage. {labour["quotaStates"]} quota states excluded."+
+                    $"\nResources and markets · {resource["short"]} short of inputs, {resource["loss"]} selling below cost.";
+            }
             var ring=BarBox(lower,20,20);
             BarAction(ring,"Interest groups and clout",()=>Navigate("interests"));
             if(m["voice"] is JArray groups)
             {
+                if(hud?["groups"] is JArray entries)
+                    ring.tooltip="Clout and approval\n"+string.Join("\n",entries.Select(x=>$"{x["name"]} · {(double)x["clout"]:P1} · {x["mood"]}"));
+                var strongest=groups.OrderByDescending(g=>(double?)g["voice"]??0).FirstOrDefault();
+                if(strongest!=null)
+                {
+                    var core=BarBox(ring,12,12);
+                    BarPlace(core,4,4);
+                    string id="voice:"+nation+":"+strongest["id"];
+                    ContextLink(core,"drawer",null,null,id);
+                }
                 ring.generateVisualContent+=ctx=>{
                     var p=ctx.painter2D;
                     float angle=0;
@@ -413,20 +467,24 @@ namespace Ledger.Player
                     }
                 };
             }
-            void Warning(string tip,Action go)
+            void Warning(string tip,Action go,string art="ui-ic-warning")
             {
                 var button=BarBox(barWarnings,28,28);
                 button.style.marginRight=5;
                 button.style.backgroundColor=(Color)new Color32(32,21,15,255);
                 BarRim(button,BarGold,14);
                 button.style.justifyContent=Justify.Center;
-                Art(button,"ui-ic-warning",17,17);
+                Art(button,art,17,17);
                 BarAction(button,tip,go);
             }
             if(r["studying"]?.Type==JTokenType.Null)Warning("Innovation unused · Choose a technology",()=>Open("research"));
             if((double?)job["rate"]>.07 && (int?)job["works"]==0)Warning("Unemployment above 7% · Review public works",()=>Open("budget"));
+            if((int?)job["works"]>0)Warning("Public works running · Open Budget",()=>Open("budget"),"ui-ic-crane");
             foreach(var alert in ActiveAlerts().Take(4-barWarnings.childCount))
-                Warning(alert.Key.Replace('-',' '),()=>Go("alerts"));
+            {
+                string severity=(string)labels["alerts"][alert.Key]?["sev"];
+                Warning(alert.Key.Replace('-',' '),()=>ToggleSituation(barWarnings,severity));
+            }
         }
     }
 }

@@ -4,6 +4,21 @@ using Ledger.Simulation;
 using Newtonsoft.Json.Linq;
 
 var data=NativeData.Load(args[0],args[1]);
+if (args[2]=="alerts")
+{
+    var t=NativeData.Tables(data);
+    var input=JObject.Parse(File.ReadAllText(args[3]));
+    string nation=(string)input["nation"];
+    var result=new JObject();
+    var presenter=new AlertViews();
+    var rows=new JArray();
+    foreach (JObject alert in input["alerts"]) rows.Add(AlertViews.Info(t,nation,alert));
+    result["rows"]=rows;
+    foreach (JObject step in input["steps"])
+        presenter.Standing(t,nation,result,(int)step["week"],(JArray)step["triage"]);
+    File.WriteAllText(args[4],result.ToString(Newtonsoft.Json.Formatting.None));
+    return;
+}
 var w=new NativeWorld(new SaveEnvelope(File.ReadAllText(args[2])),data);
 int n=NativeData.Tables(data)["nations"].IndexOf(w.Nation);
 var forecast=new NativeForecast();

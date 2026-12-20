@@ -8,124 +8,292 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
+        Button OutlineHeader(VisualElement parent,string title,string art,Action act,string value="")
+        {
+            var b=new Button(act);
+            parent.Add(b);
+            Enamel(b);
+            b.style.flexDirection=FlexDirection.Row;
+            b.style.alignItems=Align.Center;
+            b.style.justifyContent=Justify.FlexStart;
+            b.style.marginLeft=b.style.marginRight=b.style.marginTop=b.style.marginBottom=0;
+            b.style.flexShrink=0;
+            b.style.height=25;
+            b.style.backgroundImage=Binding("row");
+            Edge(b,Color.clear,0,1);
+            b.style.borderTopWidth=.8f;b.style.borderTopColor=FineRule;
+            b.style.borderBottomWidth=1;b.style.borderBottomColor=Color.black;
+            b.style.marginTop=2;
+            b.style.paddingLeft=7;
+            Art(b,art,18,18);
+            var label=Inscription(b,title,13,true);
+            label.style.flexGrow=1;
+            label.style.minWidth=0;
+            label.style.whiteSpace=WhiteSpace.NoWrap;
+            label.style.overflow=Overflow.Hidden;
+            label.style.textOverflow=TextOverflow.Ellipsis;
+            if(value.Length>0)Inscription(b,value,13).style.color=Brass;
+            return b;
+        }
+        string editingPrice;
+        CampaignSession pauseSession;
+        int pauseWeek;
+        bool? pendingPause;
+
+        void RedrawOutline()
+        {
+            lastOutline=null;
+            UpdateOutline();
+        }
+
         void UpdateOutline()
         {
             if(outline==null || outline.panel==null || lastOutline==session.View)return;
+            if(lastOutline!=null && outline.panel.focusController.focusedElement is VisualElement focus && outline.Contains(focus)
+                && (focus is TextField || focus is DoubleField || focus.GetFirstAncestorOfType<TextField>()!=null || focus.GetFirstAncestorOfType<DoubleField>()!=null))
+            {
+                focus.RegisterCallbackOnce<FocusOutEvent>(_=>outline.schedule.Execute(UpdateOutline));
+                return;
+            }
             var v=lastOutline=session.View;
             var data=v["outliner"];
             if(data==null)return;
             outline.Clear();
             outline.style.backgroundImage=Binding("inset");
-            Button Header(string title,string art,Action act,string value="")
+            Button Header(string title,string art,Action act,string value="")=>OutlineHeader(outline,title,art,act,value);
+            bool Expanded(string key,string title,string art,int count)
             {
-                var b=new Button(act);
-                outline.Add(b);
-                Enamel(b);
-                b.style.flexDirection=FlexDirection.Row;
-                b.style.alignItems=Align.Center;
-                b.style.justifyContent=Justify.FlexStart;
-                b.style.marginLeft=b.style.marginRight=b.style.marginTop=b.style.marginBottom=0;
-                b.style.flexShrink=0;
-                b.style.height=28;
-                b.style.backgroundImage=Binding("row");
-                Edge(b,Color.clear,0,1);
-                b.style.borderTopWidth=.8f;b.style.borderTopColor=FineRule;
-                b.style.borderBottomWidth=1;b.style.borderBottomColor=Color.black;
-                b.style.marginTop=2;
-                b.style.paddingLeft=7;
-                Art(b,art,18,18);
-                Inscription(b,title,14,true).style.flexGrow=1;
-                Inscription(b,value,13).style.color=Brass;
-                return b;
+                string pref="ledger.outliner.fold."+key;
+                bool open=PlayerPrefs.GetInt(pref)==0;
+                var b=Header(title,art,()=>{
+                    PlayerPrefs.SetInt(pref,open?1:0);
+                    RedrawOutline();
+                },count.ToString());
+                var arrow=BarBox(b,15,19);
+                b.Insert(0,arrow);
+                arrow.generateVisualContent+=ctx=>{
+                    var p=ctx.painter2D;
+                    p.lineWidth=2;p.strokeColor=BarGold;p.BeginPath();
+                    p.MoveTo(open?new Vector2(1,7):new Vector2(4,4));
+                    p.LineTo(open?new Vector2(6,12):new Vector2(9,9));
+                    p.LineTo(open?new Vector2(11,7):new Vector2(4,14));p.Stroke();
+                };
+                b.tooltip=(open?"Collapse ":"Expand ")+title;
+                return open;
             }
-            Header("Construction","ui-ic-crane",()=>Open("construction"),data["projects"].Count().ToString());
-            bool paused=(bool)data["paused"];
-            var toggle=Header(paused?"Resume public works":"Pause public works","ui-ic-"+(paused?"play":"pause"),()=>{
-                if(busy || session.Ended)return;
-                try
-                {
-                    session.Issue(JObject.FromObject(new {kind="set_works_pause",nation,args=new{paused=!paused}}));
-                    pending="Construction order queued.";
-                    Refresh();
-                }
-                catch(Exception e){feedback.text=e.Message;}
-            });
-            toggle.SetEnabled(!session.Ended);
-            foreach(bool government in new[]{true,false})
-            {
-                var sites=data["projects"].Where(x=>(bool)x["public"]==government).ToList();
-                var row=Band(outline,36);
-                row.style.backgroundColor=(Color)new Color32(32,40,47,235);
-                row.style.paddingLeft=6;
-                Art(row,government?"ui-ic-crown":"ui-ic-coin",18,18);
-                Inscription(row,sites.Count.ToString(),14,true).style.width=21;
-                foreach(var site in sites.Take(6))
-                {
-                    var tile=Art(row,"bi-"+site["type"],29,29);
-                    if(tile.image==null) tile.image=Painting("ui-ic-crane");
-                    tile.tooltip=$"{site["state"]}   {(double?)site["work"]:P0}";
-                    tile.pickingMode=PickingMode.Position;
-                    Edge(tile,Brass,.6f);
-                }
-                row.RegisterCallback<ClickEvent>(_=>Open("construction"));
-            }
-            int alerts=ActiveAlerts().Count();
-            if(alerts>0)Header("Current situation","ui-ic-alert",()=>Go("alerts"),alerts.ToString());
-            Header("Markets","ui-nav-market",()=>Go("markets"),"1");
-            var name=Band(outline,25);
-            Art(name,"fl-"+nation,27,18);
-            Inscription(name,(string)setup.Tables["nations"][nation]["name"]+" Market",12,true);
-            var goods=data["goods"].Where(g=>(double)g["base"]>0);
+            OutlineConstruction(data);
+            WatchDetails(outline,v,true);
+            var goods=data["goods"].Where(g=>(double?)g["base"]>0 && (double?)g["price"]!=null).ToList();
             double Delta(JToken g)=>(double)g["price"]/(double)g["base"]-1;
-            foreach(int direction in new[]{1,-1})
+            if(Expanded("market","Markets","ui-nav-market",1))
             {
-                var row=Band(outline,23);
-                foreach(var item in goods.Where(g=>Delta(g)*direction>.005).OrderByDescending(g=>direction*Delta(g)).Take(4))
+                var market=new VisualElement();
+                market.style.backgroundImage=Lacquer();market.style.flexShrink=0;
+                outline.Add(market);
+                var name=Band(market,25);
+                Art(name,"fl-"+nation,27,18);
+                var title=(string)setup.Tables["nations"][nation]["name"]+" Market";
+                OutlineName(name,title,true);
+                BarAction(name,title,()=>Go("markets"));
+                foreach(int direction in new[]{1,-1})
                 {
-                    string id=(string)item["id"];
-                    var cell=Band(row,23);cell.style.width=58;
-                    Art(cell,"g-"+id,19,19);
-                    var price=Inscription(cell,Delta(item).ToString("+0%;-0%;0%"),11,true);
-                    price.style.color=direction>0?(Color)new Color32(255,171,98,255):(Color)new Color32(120,204,229,255);
-                    cell.tooltip=(string)item["name"];
-                    cell.RegisterCallback<ClickEvent>(_=>Navigate("good",id));
+                    var movers=goods.Where(g=>Delta(g)*direction>.005).OrderByDescending(g=>direction*Delta(g)).Take(4).ToList();
+                    if(movers.Count==0)continue;
+                    var row=Band(market,23);
+                    foreach(var item in movers)
+                    {
+                        string id=(string)item["id"];
+                        var cell=Band(row,23);cell.style.width=Length.Percent(25);
+                        Art(cell,"g-"+id,19,19);
+                        BarText(cell,Delta(item).ToString("+0%;-0%;0%"),11,direction>0?(Color)new Color32(255,171,98,255):BarBlue);
+                        ContextLink(cell,"good",id,(string)v["watch"]?["stateId"]);
+                        BarAction(cell,$"{item["name"]} · {Delta(item):+0.0%;-0.0%;0%} against base price",()=>Navigate("good",id));
+                    }
                 }
+                if(market.childCount==1)Inscription(market,goods.Count==0?"No market yet.":"Every price sits near its base.",12);
             }
-            Header("Goods","ui-ic-crate",()=>Navigate("olgoods"));
             var pins=Pins;
-            if(pins.Count==0)
+            var watched=pins.OfType<JObject>().Where(x=>(string)x["route"]=="good").ToList();
+            if(Expanded("goods","Goods","ui-ic-crate",watched.Count))
             {
-                var help=Inscription(outline,"Pin a good or state to follow it here.",12);
-                help.style.marginTop=help.style.marginBottom=7;help.style.color=Brass;
+                if(watched.Count==0)
+                {
+                    var help=Inscription(outline,"Pin a good to follow its price here.",12);
+                    help.style.marginTop=help.style.marginBottom=7;help.style.color=Brass;
+                }
+                foreach(var pin in watched)
+                    OutlineGood(pins,pin,goods.FirstOrDefault(g=>(string)g["id"]==(string)pin["id"]));
             }
-            foreach(var pin in pins)
+            WatchDetails(outline,v,false);
+            var groups=data["groups"].Where(x=>(double?)x["clout"]>0).OrderByDescending(x=>(double)x["clout"]).ToList();
+            if(Expanded("interests","Interest Groups","ui-nav-laws",groups.Count))
             {
-                var row=Band(outline,23);
-                string id=(string)pin["id"],route=(string)pin["route"];
-                Art(row,route=="good"?"g-"+id:"ui-nav-state",20,20);
-                Inscription(row,(string)pin["label"],12).style.flexGrow=1;
-                if(route=="good" && v["watch"]["prices"][id]!=null)Inscription(row,$"£{(double)v["watch"]["prices"][id]:N2}",12,true);
-                row.RegisterCallback<ClickEvent>(_=>Navigate(route,id));
-            }
-            Header("Outliner","ui-ic-pin",()=>Navigate("watch"),"+");
-            Header("Interest Groups","ui-nav-laws",()=>Navigate("interests"),data["groups"].Count().ToString());
-            foreach(var g in data["groups"].OrderByDescending(x=>(double)x["clout"]))
-            {
-                var row=Band(outline,25);
-                row.style.borderBottomWidth=1;row.style.borderBottomColor=(Color)new Color32(111,102,88,100);
-                row.style.paddingLeft=5;
-                Art(row,"ig-"+g["id"],19,19);
-                Inscription(row,(string)g["name"],12).style.flexGrow=1;
-                var mood=Inscription(row,(string)g["mood"],11);
-                mood.style.backgroundColor=(Color)new Color32(27,26,24,178);
-                var share=Inscription(row,((double)g["clout"]).ToString("P0"),12,true);
-                share.style.width=41;share.style.unityTextAlign=TextAnchor.MiddleRight;
-                row.RegisterCallback<ClickEvent>(_=>Navigate("interests"));
+                if(groups.Count==0)Inscription(outline,"No interest groups yet.",12);
+                foreach(var g in groups)
+                {
+                    var row=Band(outline,25);
+                    row.style.borderBottomWidth=1;row.style.borderBottomColor=(Color)new Color32(111,102,88,100);
+                    row.style.paddingLeft=3;
+                    Art(row,"ig-"+g["id"],19,19);
+                    OutlineName(row,(string)g["name"]);
+                    bool ruling=(string)g["role"]=="Ruling";
+                    if(ruling)Art(row,"ui-ic-crown",13,13);
+                    string state=(string)g["mood"];
+                    var mood=Inscription(row,state,11);
+                    mood.style.color=state=="Angry"||state=="Unhappy"?BarRed:state=="Happy"||state=="Loyal"?BarGreen:BarIvory;
+                    mood.style.backgroundColor=(Color)new Color32(27,26,24,178);
+                    var share=BarText(row,((double)g["clout"]).ToString("0%"),12,BarIvory);
+                    share.style.width=34;share.style.unityTextAlign=TextAnchor.MiddleRight;
+                    BarAction(row,$"{g["name"]} · {g["clout"]:P1} clout · {state}"+(ruling?" · In government":""),()=>Navigate("interests"));
+                }
             }
             Header("Events","ui-ic-cards",()=>Open("events"));
             Header("National accounts","ui-gdp",()=>Open("history"));
             Header("Debt and credit","ui-ic-bank",()=>Open("debt"));
             Decorate(outline);
+        }
+
+        static void OutlineName(VisualElement row,string name,bool bold=false)
+        {
+            var label=Inscription(row,name,12,bold);
+            label.style.flexGrow=1;label.style.minWidth=0;
+            label.style.whiteSpace=WhiteSpace.NoWrap;label.style.overflow=Overflow.Hidden;
+            label.style.textOverflow=TextOverflow.Ellipsis;
+        }
+
+        void OutlineGood(JArray pins,JObject pin,JToken item)
+        {
+            string id=(string)pin["id"],name=(string)pin["label"];
+            string state=(string)pin["state"],key=state+"|"+id;
+            if(state!=null)name+=" · "+((string)setup.Tables.Find("states",state)?["name"]??state);
+            var row=Band(outline,40);
+            var line=BarBox(row,0,40,false);line.style.flexGrow=1;line.style.minWidth=0;
+            var head=Band(line,20);head.style.width=Length.Percent(100);
+            Art(head,"g-"+id,20,20); OutlineName(head,name,true);
+            double? limit=(double?)pin["limit"],price=WatchValue(session.View,pin);
+            bool above=(bool?)pin["above"]==true;
+            string tip=name;
+            if(price.HasValue && item!=null)
+            {
+                double vs=price.Value/(double)item["base"]-1;
+                double supply=(double)item["supply"],demand=(double)item["demand"];
+                var bottom=Band(line,19);bottom.style.width=Length.Percent(100);
+                var quote=Inscription(bottom,MarketMoney(price.Value),12,true);
+                string place=state??(string)session.View["watch"]?["stateId"];
+                if(place!=null)ExplainHint(quote,"price:"+place+":"+id);
+                BarText(bottom,vs.ToString("+0%;-0%;0%"),11,vs>.005?(Color)new Color32(255,171,98,255):vs<-.005?BarBlue:BarIvory);
+                Indicator(bottom,44,(supply-demand)/Math.Max(1e-9,Math.Max(supply,demand)),supply>=demand?BarGreen:BarRed,8);
+                tip+=$" · £{price:N2} · {vs:+0.0%;-0.0%;0%} against base\nSupply {supply:N2} · Demand {demand:N2}";
+            }
+            else Inscription(line,"No price yet",11);
+            ContextLink(line,"good",id,state??(string)session.View["watch"]?["stateId"]);
+            BarAction(line,tip,()=>Navigate("good",id));
+            bool hit=limit.HasValue && (above?price>limit:price<limit);
+            if(hit)row.style.backgroundColor=(Color)new Color32(93,46,41,220);
+            var bell=BarBox(row,24,24);
+            Art(bell,"ui-ic-alert",18,18);
+            if(limit.HasValue)Edge(bell,hit?BarRed:BarGold,1,4);
+            BarAction(bell,limit.HasValue?$"{(hit?"Alert":"Watching")} {(above?"above":"below")} £{limit:N2} · Edit":"Set price alert",()=>{
+                editingPrice=editingPrice==key?null:key; RedrawOutline();
+            });
+            var unpin=BarBox(row,22,24);Art(unpin,"ui-ic-pin",18,18);
+            BarAction(unpin,"Unpin "+name,()=>{pin.Remove();StorePins(pins);RedrawOutline();});
+            if(editingPrice!=key)return;
+            var form=Band(outline,29);
+            var op=new DropdownField(new System.Collections.Generic.List<string>{"Above £","Below £"},above?0:1);
+            var field=new DoubleField{value=limit??price??0};
+            op.style.width=field.style.width=107;
+            op.style.fontSize=field.style.fontSize=12;
+            form.Add(op);form.Add(field);
+            var actions=Band(outline,28);
+            void Save(){StorePins(pins);editingPrice=null;RedrawOutline();}
+            var set=new Button(()=>{
+                if(!(field.value>=0)||double.IsInfinity(field.value)){Edge(field,BarRed);return;}
+                pin["limit"]=field.value;pin["above"]=op.index==0;Save();
+            }){text="Set alert"};
+            var clear=new Button(()=>{pin.Remove("limit");Save();}){text="Clear"};
+            foreach(var button in new[]{set,clear}){actions.Add(button);Enamel(button);button.style.width=102;button.style.height=25;}
+            clear.SetEnabled(limit.HasValue);
+        }
+
+        void OutlineConstruction(JToken data)
+        {
+            if(pauseSession!=session||pauseWeek!=session.Clock.Next.Week)
+            {
+                pendingPause=null;pauseSession=session;pauseWeek=session.Clock.Next.Week;
+            }
+            bool manual=(bool)data["paused"],paused=pendingPause??manual,held=(bool?)data["cashHold"]==true;
+            var toggle=OutlineHeader(outline,(paused?"Resume":"Pause")+" government construction","ui-ic-"+(paused?"play":"pause"),()=>{
+                if(busy || session.Ended)return;
+                try
+                {
+                    session.Issue(JObject.FromObject(new {kind="set_works_pause",nation,args=new{paused=!paused}}));
+                    pendingPause=!paused;
+                    pending="Construction order queued.";
+                    lastOutline=null;
+                    Refresh();
+                }
+                catch(Exception e){feedback.text=e.Message;}
+            });
+            toggle.Q<Label>().style.fontSize=12;
+            toggle.tooltip=paused?"Resume government starts and payments next week. Payments need positive treasury cash.":
+                "Stop government starts and payments next week. Progress is kept and private construction continues.";
+            toggle.SetEnabled(!session.Ended);
+            if(paused!=manual||held)
+                Inscription(outline,paused!=manual?(paused?"Pauses next week":held?"Manual pause ends · Awaiting funds":"Resumes next week"):
+                    "Awaiting funds · Resumes when cash returns",11).style.color=BarGold;
+            foreach(bool government in new[]{true,false})
+            {
+                var sites=data["projects"].Where(x=>(bool)x["public"]==government).ToList();
+                if(!government)sites=sites.OrderByDescending(x=>(double?)x["work"]??0).ToList();
+                int active=sites.Count;
+                if(government)
+                {
+                    sites.AddRange(data["waiting"].Children());
+                    if(pickerSession==session && pickerWeek==pauseWeek)
+                        foreach(var order in submittedLevels)
+                            sites.Add(new JObject{["state"]=order.Key.state,["type"]=order.Key.type,["size"]=order.Value,["queued"]=true,["sent"]=true});
+                }
+                var row=Band(outline,33);
+                row.style.backgroundImage=Lacquer();
+                var badge=BarBox(row,42,31);
+                badge.style.backgroundColor=new Color(0,0,0,.22f);
+                bool stopped=government&&(paused||held);
+                Art(badge,government?(stopped?"ui-ic-pause":"ui-ic-crown"):"ui-ic-coin",17,17);
+                BarText(badge,active.ToString(),12,BarIvory);
+                if(sites.Count==0)Inscription(row,government?"Nothing queued":"Investors are building nothing",11);
+                foreach(var site in sites.Take(7))
+                {
+                    var cell=BarBox(row,23,27);
+                    var tile=Art(cell,"bi-"+site["type"],22,22);
+                    if(tile.image==null) tile.image=Painting("ui-ic-crane");
+                    bool queued=(bool?)site["queued"]==true;
+                    string Name(string table,string id)=>(string)setup.Tables.Find(table,id)?["name"]??id;
+                    string title=$"{Name("buildings",(string)site["type"])} · {Name("states",(string)site["state"])} × {site["size"]}";
+                    if(queued)
+                    {
+                        tile.style.opacity=.52f;
+                        cell.tooltip=title+((bool?)site["sent"]==true?" · Just ordered":" · Waiting for the construction budget");
+                        Edge(tile,BarGold,1);
+                        continue;
+                    }
+                    var shorts=site["shortages"].Select(x=>Name("goods",(string)x)).ToList();
+                    bool stalled=(bool?)site["stalled"]==true||shorts.Count>0;
+                    float work=Mathf.Clamp01((float?)site["work"]??0);
+                    cell.tooltip=$"{title} · {work:P0} built"+(stalled?" · Stalled"+(shorts.Count>0?" · Waiting for "+string.Join(", ",shorts):""):
+                        (double?)site["weeksLeft"]!=null?$" · About {site["weeksLeft"]} weeks left":"");
+                    var track=BarBox(cell,22,4);BarPlace(track,0,23);
+                    track.style.backgroundColor=Color.black;
+                    BarBox(track,0,4).style.width=Length.Percent(work*100);
+                    track[0].style.backgroundColor=stalled?BarGold:BarGreen;
+                    Edge(tile,stalled?BarGold:Brass,stalled?1.5f:.6f);
+                    if(stalled)BarPlace(BarText(cell,"!",12,BarGold),13,0);
+                }
+                int more=government?sites.Count-active:Math.Max(0,sites.Count-7);
+                if(more>0)BarText(row,"+"+more,11,BarGold);
+                BarAction(row,(government?$"Government construction · {active} under way · {more} queued"+(stopped?" · Paused":""):
+                    $"Private construction · {active} under way")+" · Open queue",()=>Open("construction"));
+            }
         }
     }
 }

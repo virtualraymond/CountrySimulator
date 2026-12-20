@@ -69,9 +69,8 @@ namespace Ledger.Simulation
             foreach(var prop in outgoing.Properties().ToArray())
             {
                 double amount=(double)prop.Value*f;
-                if(incoming[prop.Name] is JValue previous) previous.Value=(double)previous+amount;
-                else incoming[prop.Name]=amount;
-                ((JValue)prop.Value).Value=(double)prop.Value-amount;
+                NativeWorld.Put(incoming,prop.Name,((double?)incoming[prop.Name]??0)+amount);
+                NativeWorld.Put(outgoing,prop.Name,(double)prop.Value-amount);
             }
             foreach(string key in new[]{"rad","loy"})
             {
@@ -94,7 +93,8 @@ namespace Ledger.Simulation
             var prev=w.Column<double>(p["headsPrev"]);
             if(prev[g]<=0) return;
             double remaining=Math.Max(0,after-added), f=before>0?remaining/before:0;
-            foreach(var prop in Origin(p,g,before).Properties().ToArray()) ((JValue)prop.Value).Value=(double)prop.Value*f;
+            var origins=Origin(p,g,before);
+            foreach(var prop in origins.Properties().ToArray()) NativeWorld.Put(origins,prop.Name,(double)prop.Value*f);
             w.Column<double>(p["fired"])[g]*=f;
             foreach(string key in new[]{"rad","loy"}) w.Column<double>(p[key])[g]*=after>0?remaining/after:0;
             prev[g]=after;

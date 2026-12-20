@@ -30,12 +30,12 @@ namespace Ledger.Simulation
 
         public static void StoreCosts(JObject r, RouteCosts.Breakdown c, double destinationPrice)
         {
-            r["landed"] = c.Landed; r["costUnit"] = c.CostUnit; r["costN"] = c.CostN;
-            r["border"] = c.Border; r["srcPrice"] = c.SrcPrice; r["tariff"] = c.Tariff; r["subsidy"] = c.Subsidy;
-            if (c.ExpTariff != 0) r["expTariff"] = c.ExpTariff; else r.Remove("expTariff");
-            if (c.ImpSub != 0) r["impSub"] = c.ImpSub; else r.Remove("impSub");
-            r["seaUnits"] = c.SeaUnits; r["freightUnit"] = c.Before * c.Fx + c.After;
-            r["margin"] = destinationPrice - c.Landed;
+            NativeWorld.Put(r,"landed",c.Landed); NativeWorld.Put(r,"costUnit",c.CostUnit); NativeWorld.Put(r,"costN",c.CostN);
+            NativeWorld.Put(r,"border",c.Border); NativeWorld.Put(r,"srcPrice",c.SrcPrice); NativeWorld.Put(r,"tariff",c.Tariff); NativeWorld.Put(r,"subsidy",c.Subsidy);
+            if (c.ExpTariff != 0) NativeWorld.Put(r,"expTariff",c.ExpTariff); else r.Remove("expTariff");
+            if (c.ImpSub != 0) NativeWorld.Put(r,"impSub",c.ImpSub); else r.Remove("impSub");
+            NativeWorld.Put(r,"seaUnits",c.SeaUnits); NativeWorld.Put(r,"freightUnit",c.Before * c.Fx + c.After);
+            NativeWorld.Put(r,"margin",destinationPrice - c.Landed);
         }
 
         public static double Bid(NativeWorld w, int region, int good) => RegionPrice(w, region, good, false);

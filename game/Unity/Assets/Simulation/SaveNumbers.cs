@@ -110,7 +110,8 @@ namespace Ledger.Simulation
             if (double.IsInfinity(value) || double.IsNaN(value)) throw new InvalidDataException("Non-finite save number");
             // Mono's R format can round-trip through its own parser and still
             // change a bit in browsers. Use 17 significant digits instead.
-            WriteRawValue(value.ToString("G17", CultureInfo.InvariantCulture));
+            // JSON.stringify writes either zero as 0. Binary save columns retain the sign.
+            WriteRawValue(value == 0 ? "0" : value.ToString("G17", CultureInfo.InvariantCulture));
         }
     }
 }

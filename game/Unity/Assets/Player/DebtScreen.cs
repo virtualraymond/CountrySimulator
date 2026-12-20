@@ -8,34 +8,109 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
-        void Debt(JObject view,VisualElement host=null,int section=-1)
+        void Debt(JObject view,VisualElement host=null,int section=-1,Action<int> changeTab=null)
         {
             var panel = host??Panel();
-            if(host==null){
-                var header = Row(panel);
-                Text(header, "Debt and credit", 28, true).style.flexGrow = 1;
-                Control(header, "Budget", () => Open("budget"));
-                Control(header, "Back", Desk);
-            }
             var finance=host==null?view["debt"]:view["books"]["finance"];
             if (!(finance is JObject d))
             {
-                Text(panel, "This map does not run the banking system.");
+                Copy(panel, "This map does not run the banking system.");
                 return;
             }
             var c = d["credit"];
             var orders = d["pending"].Values<string>().ToList();
-            var feedback = Text(panel, orders.Count == 0 ? "Orders are processed at weekly settlement." :
+            var feedback = Copy(panel, orders.Count == 0 ? "Orders are processed at weekly settlement." :
                 $"{orders.Count} financial orders await settlement.", 15, true);
             if(host!=null&&orders.Count==0)feedback.style.display=DisplayStyle.None;
-            var tabs = Row(panel);
-            var content = new VisualElement();
-            panel.Add(content);
+            var tabs = host==null?Line(panel):null;
+            var content = new VisualElement {style={flexShrink=0}};
+            var scrollHost = panel as ScrollView ?? panel.GetFirstAncestorOfType<ScrollView>();
+            void Reveal(VisualElement element) => element.schedule.Execute(()=> {
+                if(element.panel!=null)scrollHost?.ScrollTo(element);
+            });
+            Label Copy(VisualElement parent,string caption,int size=14,bool gold=false)
+            {
+                var label=ReportCopy(parent,caption,Math.Min(size,15),gold);
+                label.style.marginTop=label.style.marginBottom=3;
+                label.style.unityTextAlign=TextAnchor.MiddleLeft;
+                label.style.flexShrink=1;
+                if(gold)label.style.color=BarGold;
+                return label;
+            }
+            VisualElement Line(VisualElement parent)
+            {
+                var line=ReportLine(parent);
+                line.style.flexWrap=Wrap.Wrap;
+                line.style.marginTop=line.style.marginBottom=3;
+                return line;
+            }
+            void Entry(string title,string amount,string explain=null,string tip=null)
+            {
+                var line=ReportLine(content);
+                line.style.backgroundImage=Binding("inset");
+                line.style.minHeight=29;
+                line.style.paddingLeft=line.style.paddingRight=7;
+                Copy(line,title).style.flexGrow=1;
+                var value=Copy(line,amount,14,true);
+                value.style.unityTextAlign=TextAnchor.MiddleRight;
+                if(explain!=null) BarAction(line,tip??("Explain "+title),()=>Navigate("drawer",explain));
+                else line.tooltip=tip??title;
+            }
+            string nation=(string)view["nation"];
+            void Book(JToken[] rows,string[] keys,string[] titles,Action<VisualElement,JToken> draw)
+            {
+                if(rows.Length==0)return;
+                var bar=Line(content);
+                var table=new VisualElement();content.Add(table);
+                table.style.flexShrink=0;
+                int column=-1;
+                bool reverse=false;
+                void Sort(int i)
+                {
+                    reverse=i==column&&!reverse;
+                    column=i;
+                    table.Clear();
+                    var sorted=reverse?rows.OrderByDescending(x=>(JValue)x[keys[i]]):rows.OrderBy(x=>(JValue)x[keys[i]]);
+                    foreach(var r in sorted)draw(table,r);
+                    for(int k=0;k<keys.Length;k++)
+                        ((Button)bar[k]).text=titles[k]+(k==column?(reverse?" ▼":" ▲"):"");
+                }
+                foreach(int i in Enumerable.Range(0,keys.Length))
+                    ReportLink(bar,titles[i],()=>Sort(i)).tooltip="Sort by "+titles[i];
+                foreach(var r in rows)draw(table,r);
+            }
+            var stack=content;
+            panel.Add(stack);
+            var expand=new System.Collections.Generic.Dictionary<VisualElement,Action>();
+            void Section(string title,string icon,bool folded=false)
+            {
+                var strip=ReportStrip(stack,title,icon);
+                var box=new VisualElement {style={flexShrink=0}};
+                stack.Add(box);
+                content=box;
+                var label=strip.Q<Label>();
+                void Paint(){
+                    if(label!=null)label.text=(folded?"▸  ":"▾  ")+title;
+                    box.style.display=folded?DisplayStyle.None:DisplayStyle.Flex;
+                }
+                Paint();
+                expand[box]=()=>{folded=false;Paint();};
+                BarAction(strip,"Expand or collapse "+title,()=>{folded=!folded;Paint();});
+            }
+            void ShowTools(string target)
+            {
+                var control=stack.Q<VisualElement>(target);
+                if(control==null)return;
+                var box=control;
+                while(box.parent!=stack&&box.parent!=null)box=box.parent;
+                if(expand.TryGetValue(box,out var show))show();
+                Reveal(control);
+            }
             void StartTab()
             {
                 if(host!=null)return;
-                content.Clear();
-                if(panel is ScrollView scroll)scroll.scrollOffset = Vector2.zero;
+                expand.Clear();stack.Clear();content=stack;
+                Reveal(feedback);
             }
             bool Send(string kind, object args, string label)
             {
@@ -46,24 +121,24 @@ namespace Ledger.Player
                     feedback.style.display=DisplayStyle.Flex;
                     feedback.text = $"Submitted · {label}. Awaiting settlement.";
                     pending = feedback.text;
-                    if(panel is ScrollView scroll)scroll.scrollOffset = Vector2.zero;
+                    Reveal(feedback);
                     return true;
                 }
                 catch (Exception error)
                 {
                     feedback.style.display=DisplayStyle.Flex;
                     feedback.text = "Submission failed. " + error.Message;
-                    if(panel is ScrollView scroll)scroll.scrollOffset = Vector2.zero;
+                    Reveal(feedback);
                     return false;
                 }
             }
             DoubleField Number(VisualElement parent, double initial)
             {
                 var field = new DoubleField { value = initial };
-                field.style.width = 140;
+                field.style.width = 103;
                 field.style.height = 32;
                 field.style.fontSize = 16;
-                field.style.color = (Color)new Color32(17, 30, 39, 255);
+                field.style.color = (Color)new Color32(245, 237, 209, 255);
                 field.style.marginRight = 8;
                 parent.Add(field);
                 return field;
@@ -73,7 +148,7 @@ namespace Ledger.Player
                 if (v >= lo && v <= hi && !double.IsInfinity(v)) return true;
                 feedback.style.display=DisplayStyle.Flex;
                 feedback.text = double.IsInfinity(hi) ? $"Enter an amount of at least £{lo:N0}." : $"Choose a value from {lo:0.##} to {hi:0.##}.";
-                if(panel is ScrollView scroll)scroll.scrollOffset = Vector2.zero;
+                Reveal(feedback);
                 return false;
             }
             double balance = (double)d["debt"], revenue = (double)d["revenue"], service = (double)d["service"];
@@ -84,104 +159,295 @@ namespace Ledger.Player
             void Assets()
             {
                 StartTab();
-                Text(content, $"Treasury £{(double)view["treasury"]:N0}    ·    Debt £{balance:N0}    ·    {Ratio(balance,(double)d["output"])} of yearly output", 21, true);
-                if ((bool)d["spell"]) Text(content, $"In default since week {d["spellWeek"]}. New bond sales are suspended.");
-                else if (limit.HasValue)
-                {
-                    Text(content, $"Credit limit £{limit:N0}    ·    Available borrowing £{room:N0}");
-                    if (limit > 0) content.Add(new ProgressBar { lowValue = 0, highValue = 100,
-                        value = (float)Math.Min(100, balance / limit.Value * 100), title = Ratio(balance, limit.Value) + " of limit" });
+                double output=(double)d["output"];
+                double share=revenue>0?service/revenue:0;
+                double ratio=output>0?balance/output:0;
+                Section("Debt against yearly output","coin");
+                if ((bool)d["spell"]){
+                    Copy(content,$"In default since week {d["spellWeek"]}. No bonds sell. Spending is capped at revenue.",15,true);
+                    Copy(content,"Default ends at a month end with no treasury overdraft and debt at most "+(limit.HasValue?$"£{limit.Value*.9:N0}":"90% of the credit limit")+".");
                 }
-                else Text(content, "The credit limit is pending the first output figures.");
-                Text(content, $"Yearly service £{service:N0}    ·    Revenue £{revenue:N0}    ·    Service share {Ratio(service,revenue)}");
-                Text(content, $"Default threshold {(double)d["serviceThreshold"]:P0} of revenue. Unpaid weekly service can also trigger default.", 15, (bool)d["breach"]);
-                Text(content, $"New bond rate {(double)d["rate"]:P2}    ·    Risk premium {(double)d["premium"]["total"]:P2}", 19, true);
+                if(host==null){
+                    Entry("Treasury",$"£{(double)view["treasury"]:N0}");
+                    Entry("Principal",$"£{balance:N0}","debt:"+nation);
+                    Entry("Available borrowing",limit.HasValue?$"£{room:N0} of £{limit:N0}":"Awaiting output");
+                }
+                if(output>0||revenue>0){
+                    bool danger=ratio>=.8||share>.4,heavy=danger||ratio>=.5||share>.25;
+                    Copy(content,danger?"Debt is dangerous":heavy?"Debt is getting heavy":"Debt is light",15,true).style.color=danger?BarRed:heavy?BarGold:BarGreen;
+                    Copy(content,heavy?"Cut debt or raise revenue. Above 0.5 × output new bonds cost more. At 0.8 × output there is a risk of tax crisis.":"Borrowing pays when the investment earns more than the annual bond rate.");
+                    var links=Line(content);
+                    if(heavy)ReportLink(links,"Open Budget",()=>{if(changeTab!=null)changeTab(0);else Open("budget");});
+                    ReportLink(links,heavy?"Repay early":"Issue bonds",()=>ShowTools(heavy?"debt-repay":"debt-issue"));
+                    ReportLink(links,"Investment",()=>{if(changeTab!=null)changeTab(3);else Open("budget","capital");});
+                    if(!heavy)ReportLink(links,"Build a railway",()=>Plan("railway"));
+                }
+                Entry("Yearly output",output>0?$"£{output:N0}":"Awaiting output","gdp:"+nation);
+                Entry("Debt ÷ yearly output",output>0?$"{ratio:N2} ×":"—","debt:"+nation);
+                void Gauge(double value,Color color,string tip){
+                    var track=ReportLine(content,8);track.style.backgroundColor=Color.black;track.tooltip=tip;
+                    var fill=new VisualElement();track.Add(fill);fill.style.height=6;
+                    fill.style.width=Length.Percent(100*Mathf.Clamp01((float)value));fill.style.backgroundColor=color;
+                }
+                if(output>0){
+                    Gauge(ratio/1.2,ratio>=.8?BarRed:BarGold,"Debt ÷ yearly output from 0 to 1.2 ×.");
+                    var track=content[content.childCount-1];
+                    foreach(float mark in new[]{.5f,.8f}){
+                        var tick=new VisualElement();track.Add(tick);tick.style.position=Position.Absolute;
+                        tick.style.left=Length.Percent(100*mark/1.2f);tick.style.height=8;tick.style.width=2;
+                        tick.style.backgroundColor=mark>.5f?BarRed:BarIvory;
+                    }
+                    if((double?)d["oldRatio"] is double old)
+                        Copy(content,$"{ratio-old:+0.00;-0.00;0.00} × over {d["cycle"].Count()} weeks",13);
+                }
+                Entry("Bonds outstanding",$"£{balance:N0}","debt:"+nation);
+                Copy(content,"Above 0.5 × output bonds cost more. At 0.8 × a tax crisis can come.",13);
+                Section("Paying for the debt","coin");
+                double scale=Math.Max(1,Math.Max(service,revenue));
+                Entry("Interest a year",$"£{service:N0}");
+                Gauge(service/scale,BarRed,"Annual interest");
+                Entry("Revenue a year",$"£{revenue:N0}");
+                Gauge(revenue/scale,BarGreen,"Annual revenue");
+                if((double?)d["taxGrowth"] is double tax&&(double?)d["interestGrowth"] is double interest){
+                    bool faster=interest>.005&&interest>tax+.005;
+                    Copy(content,(faster?"Interest grows faster than tax":"Tax keeps pace with interest")+$" · Interest {interest:+0%;-0%;0%} · Tax {tax:+0%;-0%;0%}",13,true).style.color=faster?BarRed:BarGreen;
+                }
+                Entry("Share of revenue",revenue>0?Ratio(service,revenue):"No revenue yet");
+                Copy(content,$"Default threshold {(double)d["serviceThreshold"]:P0} of revenue. Unpaid weekly service can also trigger default.",13,(bool)d["breach"]);
+                Entry("Rate of a new bond",$"{(double)d["displayRate"]:P2}","bond:"+nation);
+                Entry("Risk premium",$"{(double)d["premium"]["total"]:P2}","bond:"+nation);
                 var parts = ((JObject)d["premium"]["parts"]).Properties().Where(p => (double)p.Value != 0)
                     .Select(p => p.Name.Replace('_',' ') + " " + ((double)p.Value).ToString("+0.00%;-0.00%;0%"));
-                Text(content, "Premium components  ·  " + string.Join("  ·  ", parts), 15);
-                Text(content, $"Outstanding issues from the last year £{(double)d["raised"]:N0}. Owners put £{(double)d["diverted"]:N0} into bonds instead of construction.", 15);
-                if (!(d["fiscal"] is JObject f)) { Text(content, "Budget orders unavailable."); return; }
-                Text(content, "Issue bonds", 19, true);
-                var loan = Row(content);
-                Text(loan, "Face value £");
+                Copy(content, "Premium components  ·  " + string.Join("  ·  ", parts), 15);
+                Copy(content, $"Outstanding issues from the last year £{(double)d["raised"]:N0}. Owners put £{(double)d["diverted"]:N0} into bonds instead of construction.", 15);
+                if (!(d["fiscal"] is JObject f)) { Copy(content, "Budget orders unavailable."); return; }
+                Section("Borrow and repay","coin");
+                content.name="debt-issue";
+                var loan = Line(content);
+                Copy(loan, "Face value £");
                 var face = Number(loan, 1000);
                 var kinds = f["kinds"].Values<string>().ToList();
                 var term = new DropdownField(kinds.Select(x => x == "perpetual" ? "Perpetual" : x.Replace("y"," years")).ToList(),
                     Math.Max(0,kinds.IndexOf("20y")));
-                term.style.width = 155;
+                term.style.width = 115;
                 term.style.height = 32;
-                term.style.color = (Color)new Color32(17, 30, 39, 255);
+                term.style.color = (Color)new Color32(245, 237, 209, 255);
                 loan.Add(term);
-                Control(loan, "Issue bonds", () =>
+                ReportLink(loan, "Issue bonds", () =>
                 {
                     if (Check(face.value,1,double.PositiveInfinity))
                         Send("issue_bond", new { face = face.value, kind = kinds[term.index] }, $"Issue £{face.value:N0} · {term.value}");
-                }).SetEnabled(room > 0);
-                var effect = Text(content, "", 15);
-                void Quote()
+                });
+                var effect = Copy(content, "", 13);
+                int request=0;
+                async void Quote()
                 {
-                    double sales = Math.Min(room, face.value);
-                    effect.text = sales >= 1 && !double.IsInfinity(sales)
-                        ? $"At most £{sales:N2} can sell at today's credit limit. Annual coupon at today's rate £{sales*(double)d["rate"]:N2} if sold. Buyers may take less."
-                        : "No sale at this amount or credit limit.";
+                    double ask=face.value;
+                    if(!Check(ask,1,double.PositiveInfinity))return;
+                    int current=++request;
+                    var active=session;
+                    effect.text="Reading the bond quote…";
+                    try{
+                        var panelName="debt|"+ask.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
+                        var response=await System.Threading.Tasks.Task.Run(()=>active.Inspect(panelName));
+                        if(this==null||session!=active||effect.panel==null||current!=request)return;
+                        var quote=response["quote"];
+                        var lines=quote["lines"];
+                        double rate=(double)lines[0]["value"],sales=(double)lines[1]["value"];
+                        string after=lines[2]["value"].Type==JTokenType.Null?"—":$"{(double)lines[2]["value"]:N2} ×";
+                        effect.text=$"New rate {rate:P2}   ·   Can sell £{sales:N2}, buyers permitting.\nAnnual coupon if sold £{sales*rate:N2}   ·   Debt ÷ output after {after}\n"+lines[3]["label"]+" "+quote["hint"];
+                    }catch(Exception e){if(current==request)effect.text="Quote unavailable. "+e.Message;}
                 }
-                face.RegisterValueChangedCallback(_ => Quote());
-                Quote();
-                Text(content, "Repayment", 19, true);
-                var payment = Row(content);
-                Text(payment, "Amount £");
+                face.RegisterValueChangedCallback(_=>{request++;effect.text="";});
+                var preview=ReportLink(loan,"Show effect",Quote);
+                preview.PlaceBehind(loan.Children().OfType<Button>().First());
+                Copy(content, "Repay early", 15, true).name="debt-repay";
+                var payment = Line(content);
+                Copy(payment, "Amount £");
                 var amount = Number(payment, 1000);
-                Control(payment, "Repay at month end", () =>
+                ReportLink(payment, "Repay at month end", () =>
                 {
                     if (Check(amount.value,1,double.PositiveInfinity))
                         Send("repay_now", new { amount = amount.value }, $"Repay £{amount.value:N0} at month end");
-                }).SetEnabled(balance > 0);
-                Text(content, $"Repayment orders £{(double)f["repay"]:N0}    ·    Pending issues £{(double)f["issues"]:N0}    ·    Treasury buffer {(double)f["keep"]:N1} weeks", 15);
-                var paceRow = Row(content);
-                Text(paceRow, $"Monthly pace (% of remaining debt, up to {(double)f["maximum"]:P0})");
+                });
+                Copy(content, $"Repayment orders £{(double)f["repay"]:N0}    ·    Pending issues £{(double)f["issues"]:N0}    ·    Treasury buffer {(double)f["keep"]:N1} weeks", 15);
+                var paceRow = Line(content);
+                Copy(paceRow, $"Monthly pace (% of remaining debt, up to {(double)f["maximum"]:P0})");
                 var pace = Number(paceRow, Math.Round((double)f["pace"]*100, 2));
-                Control(paceRow, "Set pace", () =>
+                ReportLink(paceRow, "Set pace", () =>
                 {
                     if (Check(pace.value, 0, (double)f["maximum"]*100))
                         Send("set_repay", new { pace = pace.value / 100 }, $"Repay {pace.value:0.##}% monthly");
                 });
-                var time = Text(content, "", 15);
+                var time = Copy(content, "", 15);
                 void Forecast()
                 {
                     double fraction = pace.value / 100;
-                    time.text = fraction > 0 && fraction <= (double)f["maximum"] && balance > 0
-                        ? $"About {Math.Log(.01)/Math.Log(1-fraction)/12:N1} years to repay 99% with sufficient cash and no new debt."
-                        : "Repayment uses available cash above the treasury buffer.";
+                    string end="n/a";
+                    if(balance>0&&fraction>=0&&fraction<=(double)f["maximum"])
+                        end=fraction==0?"never (no repayment)":$"about {Math.Floor((double)d["date"]["year"]+(double)d["date"]["month"]/12+Math.Log(.01)/Math.Log(1-fraction)/12+.5):0} (99% repaid without new bonds)";
+                    time.text=$"Current pace {(double)f["pace"]:P1} monthly. At the selected pace debt clears {end}. Paid in good years after retaining {(double)f["keep"]:0.#} weeks of spending.";
                 }
                 pace.RegisterValueChangedCallback(_ => Forecast());
                 Forecast();
+                Copy(content,"Print money  ·  Not available yet.",13);
             }
 
             void Holdings()
             {
                 StartTab();
+                Section("Bonds","coin",true);
                 var bonds = (JArray)d["bonds"];
                 foreach (bool issued in new[] { true, false })
                 {
-                    Text(content, issued ? "Government bonds outstanding" : "Foreign bonds held by domestic banks", 20, true);
-                    var rows = bonds.Where(x => (bool)x["own"] == issued).OrderByDescending(x => (double)x["face"]);
-                    if (!rows.Any()) Text(content, "None outstanding.");
-                    foreach (var b in rows)
+                    var rows=bonds.Where(x=>(bool)x["own"]==issued).OrderByDescending(x=>(double)x["face"]).ThenBy(x=>(int?)x["id"]).ToArray();
+                    if(!issued&&rows.Length==0)continue;
+                    ReportStrip(content,issued?"Government bonds outstanding":"Other nations’ bonds held by our banks","coin");
+                    if(rows.Length==0){Copy(content,"No bonds out");continue;}
+                    int count=issued?40:20;
+                    if(rows.Length>count)Copy(content,$"{count} largest of {rows.Length}");
+                    Book(rows.Take(count).ToArray(),new[]{"kind","face","rate","start","term","holder"},
+                        new[]{"Bond","Face","Rate","Issued","Term","Held by"},(parent,b)=>{
+                        var row=new VisualElement();parent.Add(row);row.style.backgroundImage=Binding("inset");
+                        row.style.paddingLeft=6;row.style.marginTop=2;
+                        string kind=(string)b["kind"]=="perpetual"?"Perpetual":((string)b["kind"])?.Replace("y"," years");
+                        string term=(double?)b["term"] is double weeks&&kind!="Perpetual"?$"{weeks/52:0.#} years":"no end";
+                        Copy(row,$"{kind}  ·  {b["issuer"]}  ·  £{(double)b["face"]:N2}  ·  {(double)b["rate"]:P2}",14,true);
+                        Copy(row,$"Issued week {b["start"]}   ·   Term {term}   ·   Held by {b["holder"]}",13);
+                        row.tooltip=(string)b["purpose"]+((int?)b["remaining"] is int n?$" · {n} weeks left":"");
+                    });
+                }
+                foreach(string buyer in new[]{"bank","owners","foreign"}){
+                    double total=bonds.Where(x=>(bool)x["own"]&&(string)x["purpose"]!="start"&&(int)view["week"]-(int)x["start"]<52&&(string)x["holderType"]==buyer).Sum(x=>(double)x["face"]);
+                    if(total>0)Entry(buyer=="bank"?"Banks":buyer=="owners"?"Investment pool":"Foreign holders",$"£{total:N0} this year");
+                }
+                Copy(content,"Bond list as of the last month end.",13);
+            }
+
+            void Crisis()
+            {
+                var policy=c["policy"];
+                if (!(bool)c["panic"]) return;
+                Section("Bank panic","bank");
+                if ((int)c["card"] != 0 || orders.Contains("crisisCard")) { Copy(content, "A crisis response has already been chosen."); return; }
+                Copy(content,"Choose one response. Without action, banks are allowed to fail. Costs can change before failure.",13,true);
+                void Card(string card, string title, string effect, bool available)
+                {
+                    var row = Line(content);
+                    ReportLink(row, title, () =>
                     {
-                        string name = (string)b[issued ? "holder" : "issuer"];
-                        string term = b["remaining"].Type == JTokenType.Null ? "Perpetual" : $"{b["remaining"]} weeks left";
-                        Text(content, $"{name}  ·  £{(double)b["face"]:N1}  ·  {(double)b["rate"]:P2}  ·  {term}  ·  {b["purpose"]}");
+                        if (Send("crisisCard", new { card }, title)) Refresh(Credit);
+                    }).SetEnabled(available);
+                    Copy(row, effect, 14);
+                    foreach(var item in d["cards"][card]){
+                        var number=item["value"];
+                        Entry((string)item["label"],(string)item["unit"] switch{
+                            "money"=>ReportMoney(number),"pct"=>ReportRate(number),_=>number.ToString()
+                        },"crisis:"+nation+":"+card);
                     }
                 }
+                Card("lend", "Lend as last resort", "Supply emergency metal. Requires T-38 and a central bank.", (bool)policy["lolr"]);
+                Card("bailout", "Bail out banks", "Owners pay first, then the treasury, then depositors. Requires chartered banks.", (bool)c["canBail"]);
+                Card("fail", "Allow failures", "Owners pay first, then depositors including the treasury.", true);
+                Card("suspend_gold", "Suspend gold", "Switch to paper currency and retain gold.", (bool)c["canSuspend"]);
+            }
+
+            void Dial(VisualElement parent,JToken data,int size,string id)
+            {
+                var dial=new VisualElement();
+                parent.Add(dial);
+                dial.style.width=size;dial.style.height=size*.6f;dial.style.flexShrink=0;
+                float fraction=Mathf.Clamp01((float)data["conf"]/100);
+                bool panic=(bool)data["panic"],strain=(int)data["strain"]>0;
+                dial.generateVisualContent+=ctx=>{
+                    var pen=ctx.painter2D;
+                    float radius=size*.43f;
+                    var center=new Vector2(size*.5f,size*.54f);
+                    Vector2 Point(float f,float r)=>center+new Vector2(-Mathf.Cos(Mathf.PI*f),-Mathf.Sin(Mathf.PI*f))*r;
+                    void Arc(float f,Color color,float width){
+                        pen.lineWidth=width;pen.strokeColor=color;pen.BeginPath();pen.MoveTo(Point(0,radius));
+                        for(int k=1;k<=48;k++)pen.LineTo(Point(k*f/48,radius));
+                        pen.Stroke();
+                    }
+                    Arc(1,Color.black,size*.102f);
+                    Arc(1,FineRule,size*.067f);
+                    Arc(fraction,panic?BarRed:strain?BarGold:BarGreen,size*.06f);
+                    pen.lineWidth=2;pen.strokeColor=panic?Color.gray:BarIvory;
+                    pen.BeginPath();pen.MoveTo(Point(.2f,radius*.84f));pen.LineTo(Point(.2f,radius*1.12f));pen.Stroke();
+                    pen.strokeColor=BarGold;pen.BeginPath();pen.MoveTo(center);pen.LineTo(Point(fraction,radius*.92f));pen.Stroke();
+                    if(strain){
+                        pen.fillColor=BarGold;pen.BeginPath();pen.MoveTo(new Vector2(0,0));
+                        pen.LineTo(new Vector2(9,0));pen.LineTo(new Vector2(4,9));pen.ClosePath();pen.Fill();
+                    }
+                };
+                BarAction(dial,$"Confidence {(double)data["conf"]:N1} / 100 · {data["phase"]} · Floor 20",()=>Navigate("drawer","conf:"+id));
             }
 
             void Credit()
             {
                 StartTab();
-                Text(content, $"Credit cycle · {c["phase"]}    ·    Confidence {(double)c["conf"]:N1}/100", 21, true);
-                Text(content, $"Deposits £{(double)c["deposits"]:N0}    ·    Reserves £{(double)c["reserves"]:N0}    ·    Capital £{(double)c["capital"]:N0}");
-                Text(content, $"Lending book £{(double)c["loans"]:N0}    ·    Lending room £{(double)c["room"]:N0}    ·    New loan rate {(double)c["loan"]:P2}");
-                if ((double)c["room"] < 0) Text(content, "Negative room means banks are calling in loans.", 15, true);
+                Crisis();
+                Section("Credit confidence","bank");
+                bool scarce=(string)c["phase"]=="depression"||(double)c["conf"]<40;
+                bool hot=(string)c["phase"]=="overheating";
+                bool falling=(double)c["target"]<(double)c["conf"]-10;
+                Copy(content,(bool)c["panic"]?"Depositors run and banks call in loans. Choose a response above.":
+                    scarce?"Credit is scarce. Banks lend less and charge more. Bad loans age out over 12 months.":
+                    hot?"Credit is overheating. Lending grows over 15% a year, pushing up wages and prices.":
+                    falling?"Credit confidence is sliding. Below 40 investment stalls.":"Credit is healthy. Investors can borrow for new buildings.",14,true);
+                var levers=Line(content);
+                if((bool)c["policy"]["rate"])ReportLink(levers,scarce||falling?"Lower bank rate":hot?"Raise bank rate":"Set bank rate",()=>ShowTools("bank-tools"));
+                else{
+                    ReportLink(levers,"Central bank law",()=>Open("laws","laws"));
+                    ReportLink(levers,"Research T-29",()=>Open("research","T-29"));
+                }
+                ReportLink(levers,"Banks",()=>ShowTools("bank-list"));
+                ReportLink(levers,"Investment",()=>{if(changeTab!=null)changeTab(3);else Open("budget","capital");});
+                ReportLink(levers,"Works programme",()=>Open("budget"));
+                var gauge=Line(content);
+                Dial(gauge,c,122,nation);
+                Copy(gauge,$"{(double)c["conf"]:N1} / 100 · Target {(double)c["target"]:N1}\n{c["phase"]}",15,true);
+                if((string)c["phase"]=="expansion"&&(double?)c["growth"]<.05)
+                    Copy(content,"Expansion kept from before. Lending is shrinking or growing below 5%.",13);
+                Entry("Credit cycle",(string)c["phase"],"phase:"+nation);
+                Entry("Confidence",$"{(double)c["conf"]:N1} / 100","conf:"+nation);
+                Entry("Lending growth, 12 months",ReportRate(c["growth"]),"phase:"+nation);
+                Entry("Strain",$"{c["strain"]} weeks");
+                Entry("Panic",(bool)c["panic"]?"In a panic":"No panic");
+                Entry("Continent rate",ReportRate(c["continent"]));
+                Entry("Deposits",ReportMoney(c["deposits"]));
+                Entry("Reserves",ReportMoney(c["reserves"]));
+                Entry("Capital",ReportMoney(c["capital"]),"health:"+nation);
+                Entry("Lending book",ReportMoney(c["loans"]));
+                Entry("Lending room",ReportMoney(c["room"]));
+                Entry("New loan rate",$"{(double)c["loan"]:P2}");
+                if ((double)c["room"] < 0) Copy(content, "Negative room means banks are calling in loans.", 15, true);
+                Section("Credit cycle","bank",true);
+                var cycle=d["cycle"].Values<double>().Select(x=>x/100).ToArray();
+                if(cycle.Length<2)Copy(content,"Too few weeks held for the chart yet.",13);
+                if(cycle.Length>1){
+                    int chartIndex=content.childCount;
+                    ReportTrend(content,cycle,0,1,"Confidence · 0 to 100",true);
+                    var chart=content[chartIndex];
+                    int start=(int)view["week"]-cycle.Length+1;
+                    var pins=d["pins"].Where(p=>(int)p["week"]>=start).ToArray();
+                    chart.tooltip+="\n"+string.Join("\n",pins.Select(p=>p["kind"]+" · week "+p["week"]));
+                    chart.generateVisualContent+=ctx=>{
+                        float w=chart.contentRect.width-12,h=chart.contentRect.height-12;
+                        if(w<=0||h<=0)return;
+                        var pen=ctx.painter2D;pen.lineWidth=1;pen.strokeColor=MutedInk;
+                        foreach(float mark in new[]{.4f,.2f}){
+                            float y=6+h*(1-mark);
+                            for(float x=6;x<w;x+=7){pen.BeginPath();pen.MoveTo(new Vector2(x,y));pen.LineTo(new Vector2(x+4,y));pen.Stroke();}
+                        }
+                        foreach(var pin in pins){
+                            pen.strokeColor=(string)pin["kind"]=="panic"?BarRed:BarGold;
+                            float x=6+w*((int)pin["week"]-start)/(cycle.Length-1);
+                            pen.BeginPath();pen.MoveTo(new Vector2(x,5));pen.LineTo(new Vector2(x,h+6));pen.Stroke();
+                        }
+                    };
+                }
+                Copy(content,$"{cycle.Length} weekly readings   ·   {c["crises"]} continent crises   ·   Depression line 40, floor 20",12);
                 var policy = c["policy"];
                 void Tool(bool rate)
                 {
@@ -191,98 +457,200 @@ namespace Ledger.Player
                     bool manual = (bool)c[rate ? "manualRate" : "manualLimit"];
                     double now = (double)c[key];
                     string value = rate ? now.ToString("P2") : now.ToString("N2")+"×";
-                    Text(content, (rate ? "Bank rate" : "Lending limit") + "  ·  " + value, 19, true);
+                    Copy(content, (rate ? "Bank rate" : "Lending limit") + "  ·  " + value, 19, true);
                     if (!(bool)policy[rate ? "rate" : "limit"])
                     {
-                        Text(content, rate ? "Requires the Central Bank law." : "Requires the Central Bank law and Bank inspection (T-44).");
+                        Copy(content, rate ? "Requires the Central Bank law." : "Requires the Central Bank law and Bank inspection (T-44).");
                         return;
                     }
-                    Text(content, (manual ? "Manual" : "Bank desk") + (rate ? $"  ·  Target {(double)c["rateTarget"]:P2}" : "  ·  Multiple of the capital rule"));
+                    Copy(content, (manual ? "Manual" : "Bank desk") + (rate ? $"  ·  Target {(double)c["rateTarget"]:P2}" : "  ·  Multiple of the capital rule"));
+                    if(rate)Entry("Rule of thumb",ReportRate(c["rule"]));
                     double initial = rate ? (double)c["rateTarget"] : now;
                     int pos = Enumerable.Range(0, options.Count).OrderBy(i => Math.Abs((double)options[i][key]-initial)).First();
-                    var row = Row(content);
+                    var row = Line(content);
                     var picker = new DropdownField(options.Select(x => rate ? ((double)x[key]).ToString("P2") : ((double)x[key]).ToString("N2")+"×").ToList(), pos);
                     picker.style.width = 148;
                     picker.style.height = 32;
-                    picker.style.color = (Color)new Color32(17, 30, 39, 255);
+                    picker.style.color = (Color)new Color32(245, 237, 209, 255);
                     row.Add(picker);
-                    Control(row, "Set manually", () => Send(cmd, new JObject { [key] = options[picker.index][key] }, "Set " + key + " to " + picker.value));
-                    Control(row, "Return to bank desk", () => Send(cmd, new { auto = true }, "Automatic " + key));
-                    var preview = Text(content, "", 15);
+                    var preview = Copy(content, "", 13);
+                    ReportLink(row,"Show effect",()=>{Explain();Reveal(preview);});
+                    ReportLink(row, "Set manually", () => Send(cmd, new JObject { [key] = options[picker.index][key] }, "Set " + key + " to " + picker.value));
+                    ReportLink(row, "Return to bank desk", () => Send(cmd, new { auto = true }, "Automatic " + key));
+
                     void Explain()
                     {
                         var opt = options[picker.index];
-                        preview.text = rate ? $"New loan rate {(double)opt["loan"]:P2} at current confidence. Target reached in about {opt["weeks"]} weeks."
-                            : $"Lending room at this limit £{(double)opt["room"]:N1} at current capital and reserves.";
+                        preview.text = rate ? $"Loan rate now {(double)c["loan"]:P2}, then {(double)opt["loan"]:P2}. Target in {opt["weeks"]} weeks at 0.5 point every 4 weeks. Steers prices and currency, with little effect on the slump and no clear change in jobs."
+                            : $"Room now £{(double)c["room"]:N1}, then £{(double)opt["room"]:N1} at current capital and reserves. Fewer bank failures when the boom ends.";
                     }
                     picker.RegisterValueChangedCallback(_ => Explain());
                     Explain();
                 }
+                Section("Central bank tools","bank");
+                content.name="bank-tools";
                 Tool(true);
+                var extra=ReportLink(content,"More tools ▸",()=>{});
+                int first=content.childCount;
                 Tool(false);
-                Text(content, (bool)policy["lolr"] ? $"Last-resort lending £{(double)c["lent"]:N0} · Central bank gold £{(double)c["gold"]:N0}"
-                    : "Last-resort lending requires the Central Bank law and T-38.");
-                if (!(bool)c["panic"]) return;
-                Text(content, "Bank panic", 20, true);
-                if ((int)c["card"] != 0 || orders.Contains("crisisCard")) { Text(content, "A crisis response has already been chosen."); return; }
-                void Card(string card, string title, string effect, bool available)
-                {
-                    var row = Row(content);
-                    Control(row, title, () =>
-                    {
-                        if (Send("crisisCard", new { card }, title)) Credit();
-                    }).SetEnabled(available);
-                    Text(row, effect, 15);
+                var group=content.Children().Skip(first).ToArray();
+                bool shown=false;
+                void Toggle(){
+                    extra.text=shown?"Fewer tools ▾":"More tools ▸";
+                    foreach(var item in group)item.style.display=shown?DisplayStyle.Flex:DisplayStyle.None;
                 }
-                Card("lend", "Lend as last resort", "Supply emergency metal. Requires T-38 and a central bank.", (bool)policy["lolr"]);
-                Card("bailout", "Bail out banks", "Owners pay first, then the treasury, then depositors. Requires chartered banks.", (bool)c["canBail"]);
-                Card("fail", "Allow failures", "Owners pay first, then depositors including the treasury.", true);
-                Card("suspend_gold", "Suspend gold", "Switch to paper currency and retain gold.", (bool)c["canSuspend"]);
+                extra.clicked+=()=>{shown=!shown;Toggle();};
+                Toggle();
+                Copy(content, (bool)policy["lolr"] ? $"Last-resort lending £{(double)c["lent"]:N0} · Central bank gold £{(double)c["gold"]:N0}"
+                    : "Last-resort lending requires the Central Bank law and T-38.");
+                if(d["neighbours"].Any()){
+                    Section("Neighbours","bank",true);
+                    Copy(content,"The largest other economies by output.",13);
+                    foreach(var peer in d["neighbours"]){
+                        var row=Line(content);
+                        Dial(row,peer,58,(string)peer["id"]);
+                        Copy(row,$"{peer["name"]}  ·  {(double)peer["conf"]:N1}  ·  {peer["phase"]}\nBank rate {(double)peer["rate"]:P2}",13);
+                    }
+                }
+                Section("Banks by nation","bank");
+                content.name="bank-list";
+                var own=d["banks"].FirstOrDefault(b=>(string)b["id"]==nation);
+                if(own!=null){
+                    string health=(string)own["health"];
+                    string advice=health switch {
+                        "sound"=>"Banks can keep lending. Investors can borrow for new buildings.",
+                        "stretched"=>"Banks are near the lending limit, so fewer buildings expand.",
+                        "weak"=>"Thin capital leaves banks vulnerable to a panic.",
+                        "failing"=>"Owners pay first. Depositors share losses remaining after a bailout.",
+                        "rebuilding"=>"Banks rebuild capital before returning to normal lending.",
+                        _=>""
+                    };
+                    Copy(content,$"Our banks · {health}   {advice}",14,true);
+                    var actions=Line(content);
+                    if(health=="sound")ReportLink(actions,"Investment",()=>{if(changeTab!=null)changeTab(3);else Open("budget","capital");});
+                    else{
+                        ReportLink(actions,"Credit tools",()=>ShowTools("bank-tools"));
+                        ReportLink(actions,"Works programme",()=>Open("budget"));
+                        ReportLink(actions,"Bailout room",()=>Open("budget","assets"));
+                    }
+                }
+                Copy(content,"Health is assessed monthly. The other figures are weekly.",13);
+                Book(d["banks"].ToArray(),new[]{"nation","health","deposits","loans","capital","ratio","conf","phase","failures","timers"},
+                    new[]{"Nation","Health","Deposits","Loans","Capital","Capital ÷ loans","Confidence","Cycle","Failures","Weeks left"},(parent,b)=>{
+                    var block=new VisualElement();parent.Add(block);
+                    block.style.backgroundImage=Binding("inset");block.style.marginTop=3;block.style.paddingLeft=6;
+                    string id=(string)b["id"];
+                    var header=Line(block);
+                    Copy(header,(string)b["nation"]+(id==nation?" (us)":"")+"   ",14,true);
+                    ReportLink(header,(string)b["health"],()=>Navigate("drawer","health:"+id)).tooltip=$"{b["cracks"]} cracks · Health and capital";
+                    ReportLink(header,$"{b["phase"]}",()=>Navigate("drawer","phase:"+id));
+                    ReportLink(header,$"Confidence {(double)b["conf"]:0.#}",()=>Navigate("drawer","conf:"+id));
+                    var funds=Copy(block,$"Deposits {ReportMoney(b["deposits"])}    Loans {ReportMoney(b["loans"])}    Capital {ReportMoney(b["capital"])}",13);
+                    funds.pickingMode=PickingMode.Position;
+                    BarAction(funds,$"Deposits £{(double)b["deposits"]:N2} · Loans £{(double)b["loans"]:N2} · Capital £{(double)b["capital"]:N2}",()=>Navigate("drawer","health:"+id));
+                    string ratio=(double?)b["ratio"] is double r?r.ToString("P1"):"no loans";
+                    string timers=((int)b["strain"]>0?$" · Strain {b["strain"]} wk":"")+((int)b["freeze"]>0?$" · Rebuilding {b["freeze"]} wk":"");
+                    if(b["last"] is JObject last){
+                        var month=new DateTime((int)d["date"]["year"]-(int)view["week"]/52,1,1)
+                            .AddMonths((int)last["week"]*12/52);
+                        Copy(block,$"Failed {month:MMM yyyy}"+((double?)last["cut"] is double cut?$" · Depositors lost {cut:P0}":""),13,true);
+                    }
+                    Copy(block,$"Capital ÷ loans {ratio}   ·   Failures {b["failures"]}"+timers,13);
+                });
+                Copy(content,"Failing below zero capital. Rebuilding lasts 26 weeks. Weak below 1.6% of deposits. Stretched below 8% of loans or when calling in loans. Otherwise sound.",12);
+
             }
 
             void Currency()
             {
                 StartTab();
-                Text(content, $"{c["standard"]} standard    ·    Gold per unit {(double)c["par"]:N4}", 20, true);
+                Section("Our currency","coin");
+                double flow=(double?)c["goldNet"]??0,vault=(double)c["reserves"];
+                double lasts=flow<0&&vault>0?vault/-flow:0;
+                bool drain=flow<0&&lasts<520;
+                Copy(content,flow>0?"Gold is flowing in":drain?"Gold is flowing out":flow<0?"Gold is trickling out":"Currency steady",15,true).style.color=drain?(lasts<52?BarRed:BarGold):BarGreen;
+                if(flow<0)Copy(content,"A trade deficit is paid in metal. Less backing tightens credit."+(lasts>0?$" Vaults at this pace last {lasts:N0} weeks.":""));
+                if((double?)c["claims"]>0)Copy(content,"Money lent abroad is unavailable for domestic loans.",13);
+                var links=Line(content);
+                ReportLink(links,"Imports and exports",()=>Open("trade"));
+                if(drain){
+                    ReportLink(links,"Markets",()=>Open("markets"));
+                    ReportLink(links,"Bank rate",()=>{if(host==null)Credit();ShowTools("bank-tools");});
+                }
+                Entry("Price level",(double?)c["price"] is double price?$"{price:N2} ×   ·   1836 = 1.00":"Not yet available",(double?)c["price"]!=null?"plevel:"+nation:null);
+                var prices=d["prices"].Where(x=>x.Type!=JTokenType.Null).Values<double>().ToArray();
+                if(prices.Length>3){
+                    double max=Math.Max(1,prices.Max());
+                    ReportTrend(content,prices.Select(p=>p/max).ToArray(),0,1,$"Price level · {prices.First():N2} to {prices.Last():N2}",true);
+                }
+                Entry("Standard",(string)c["standard"]);
+                Entry("Par against gold",$"{(double)c["par"]:N4}");
+                var metal=d["metal"].Values<double>().ToArray();
+                string delta=metal.Length>=2&&metal[0]>0?$"  {(metal.Last()/metal[0]-1):+0.0%;-0.0%;0%} in {metal.Length-1} wk":"";
+                Entry("Metal in the vaults",ReportMoney(c["reserves"])+delta);
+                Entry("Gold from trade this week",ReportMoney(c["goldNet"]),"gold:"+nation);
+                Entry("Coin hoarded",ReportMoney(c["hoard"]));
+                Entry("Our banks’ claims abroad",ReportMoney(c["claims"]));
+                Section("Exchange","coin",true);
+                Copy(content,"One of ours buys the amount shown after fees. Select a rate for its parts.",13);
+                if(!d["exchange"].Any())Copy(content,"No other nations");
+                Book(d["exchange"].ToArray(),new[]{"nation","standard","rate"},new[]{"Nation","Standard","One of ours buys"},(parent,x)=>{
+                    var row=ReportLine(parent);
+                    Copy(row,$"{x["nation"]} · {x["standard"]}").style.flexGrow=1;
+                    var rate=ReportLink(row,$"{(double)x["rate"]:N4}",()=>Navigate("drawer",(string)x["id"]));
+                    rate.tooltip=string.Join("\n",x["parts"].Select(p=>p["label"]+"  "+((double)p["value"]).ToString((string)p["unit"]=="pct"?"P2":"N4")));
+                });
+                Section("Money abroad","coin");
                 if ((bool)c["canSuspend"])
                 {
-                    Text(content, "Suspending gold payments keeps gold in the vaults and switches the nation to paper currency.");
-                    var confirm = Row(content);
-                    var suspend = Control(confirm, "Suspend gold payments", () => {});
+                    Copy(content, "Suspending gold payments keeps gold in the vaults and switches the nation to paper currency.");
+                    var confirm = Line(content);
+                    var suspend = ReportLink(confirm, "Suspend gold payments", () => {});
                     suspend.SetEnabled(!orders.Contains("suspendGold"));
                     suspend.clicked += () =>
                     {
                         confirm.Clear();
-                        Control(confirm, "Confirm switch to paper", () =>
+                        ReportLink(confirm, "Confirm switch to paper", () =>
                         {
-                            if (Send("suspendGold", new { }, "Switch to paper")) Currency();
+                            if (Send("suspendGold", new { }, "Switch to paper")) Refresh(Currency);
                         });
-                        Control(confirm, "Cancel", Currency);
+                        ReportLink(confirm, "Cancel", ()=>Refresh(Currency));
                     };
                 }
-                Text(content, $"Foreign lending limit {(double)c["foreignLimit"]:P1}", 19, true);
-                var row = Row(content);
-                Text(row, "Share (%) · 0 to 40");
+                else Copy(content,"Suspend gold payments · Requires the gold standard.",13);
+                Copy(content, $"Foreign lending limit {(double)c["foreignLimit"]:P1}", 19, true);
+                var row = Line(content);
+                Copy(row, "Share (%) · 0 to 40");
                 var amount = Number(row, (double)c["foreignLimit"]*100);
-                Control(row, "Set foreign limit", () =>
+                ReportLink(row, "Set foreign limit", () =>
                 {
                     if (Check(amount.value,0,40)) Send("setForeignLimit", new { share = amount.value/100 }, $"Foreign limit {amount.value:0.##}%");
                 });
-                Text(content, (bool)c["controls"] ? "Capital controls are in force." : "Capital controls are off.");
-                var actions = Row(content);
-                Control(actions, "Impose controls", () => Send("capitalControls", new { on = true }, "Impose capital controls"));
-                Control(actions, "Lift controls", () => Send("capitalControls", new { on = false }, "Lift capital controls"));
+                Copy(content, (bool)c["controls"] ? "Capital controls are in force." : "Capital controls are off.");
+                var actions = Line(content);
+                ReportLink(actions, "Impose controls", () => Send("capitalControls", new { on = true }, "Impose capital controls"));
+                ReportLink(actions, "Lift controls", () => Send("capitalControls", new { on = false }, "Lift capital controls"));
+            }
+            void Refresh(Action standalone){
+                if(host==null){standalone();return;}
+                expand.Clear();stack.Clear();content=stack;Credit();Currency();Reveal(feedback);
             }
             if(host!=null){
                 if(section==2){Assets();Holdings();}
                 else{Credit();Currency();}
                 return;
             }
-            Control(tabs, "Assets and repayment", Assets);
-            Control(tabs, "Bond holders", Holdings);
-            Control(tabs, "Credit and banks", Credit);
-            Control(tabs, "Currency", Currency);
-            if ((bool)c["panic"]) Credit(); else Assets();
+            ReportLink(tabs, "Budget", ()=>Open("budget"));
+            ReportLink(tabs, "Assets and repayment", Assets);
+            ReportLink(tabs, "Bond holders", Holdings);
+            ReportLink(tabs, "Credit and banks", Credit);
+            ReportLink(tabs, "Currency", Currency);
+            switch((string)view["selectedState"]){
+                case "credit": case "central": case "banks": Credit();break;
+                case "currency": Currency();break;
+                case "debt": Assets();break;
+                default: if((bool)c["panic"])Credit();else Assets();break;
+            }
         }
     }
 }

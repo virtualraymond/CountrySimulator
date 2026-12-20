@@ -2,7 +2,7 @@
 // price functions without rerunning the investor forecast for every building.
 import { worksQueue } from '../worker/works-queue.js';
 import { buildPlan } from '../worker/build-plan.js';
-import { check, orderRoom } from '../core/fiscal/statebuild.js';
+import { check, orderRoom, isInfra } from '../core/fiscal/statebuild.js';
 import { projectCost, projectRate, buildWeeks, crewPerUnit, matPerUnit } from '../core/finance/investment.js';
 import { RAIL_TYPE, linesOn, bestLegAt } from '../core/trade/rail.js';
 import { legGraph } from '../core/trade/legs.js';
@@ -45,7 +45,7 @@ export function recordWork(sim) {
   }
 }
 
-export function construction(sim, n) {
+export function construction(sim, n, returns = false) {
   const { tables, world: w } = sim;
   const ctx = { tables, world: { ...w, fiscal: w.fiscal ? { ...w.fiscal } : null } };
   const hist = trends(sim);
@@ -53,7 +53,7 @@ export function construction(sim, n) {
   // Keep its identity even for identical levels of one building. Give the
   // browser reader no rolling history, leaving the average to the player.
   const moving = [];
-  const q = worksQueue(sim, n, { ...hist, projectWork(site) { moving.push(site); } });
+  const q = worksQueue(sim, n, { ...hist, projectWork(site) { moving.push(site); } }, returns);
   let i = 0;
   q.sites = q.sites.map(({ weeksLeft, pace, paceWeeks, allWeeks, ...row }) => {
     // Stopped or complete projects have no recent-pace estimate.
@@ -64,6 +64,27 @@ export function construction(sim, n) {
   });
   const { cap, room: budgetRoom, forced } = buildPlan({ sim, me: n, hist }, null);
   const types = tables.buildings.rows.filter(b => !isFixedType(b.id) && crewPerUnit(b) > 0);
+  // Same state totals as snapshot.sOutput, smodel.gdpYear and smodel.popOf.
+  const output = new Float64Array(w.dims.nStates), builtByType = {};
+  for (const b of w.buildings) {
+    output[b.state] += (b.acct?.revenue ?? 0) - (b.acct?.inputs ?? 0);
+    if (w.states.nation[b.state] === n)
+      builtByType[b.type] = (builtByType[b.type] ?? 0) + ((b.plot ? b.built : b.levels) ?? 0);
+  }
+  const heads = w.households?.heads, professions = tables.professions?.rows.length ?? 0;
+  const later = {}, sold = [], missing = {};
+  const count = tables.techs?.rows.length ?? 0;
+  const unknown = id => count && w.nations.tech && w.nations.tech[n * count + tables.techs.index.get(id)] !== 1;
+  for (const b of types) {
+    missing[b.id] = (b.unlockTechs ?? []).filter(unknown);
+    if (w.nations.econ?.[n] === 1 && !isInfra(tables, b.id)) sold.push(b.id);
+  }
+  for (const method of tables.methods?.rows ?? []) {
+    for (const id of method.needs ?? []) if (unknown(id)) {
+      const ids = later[method.building] ??= [];
+      if (!ids.includes(id)) ids.push(id);
+    }
+  }
   const states = [];
   for (let s = 0; s < w.dims.nStates; s++) {
     if (w.states.nation[s] !== n) continue;
@@ -85,7 +106,9 @@ export function construction(sim, n) {
       }));
       return { type, reason, leg, end, cost, weeks, room: Number.isFinite(room) ? room : null, materials };
     });
-    states.push({ state, choices });
+    const population = professions && heads?.length >= (s + 1) * professions
+      ? heads.slice(s * professions, (s + 1) * professions).reduce((a, b) => a + (b || 0), 0) : null;
+    states.push({ state, choices, population, gdp: output[s] * 52 });
   }
-  return { states, cap, budgetRoom, forced, ...q };
+  return { states, later, sold, missing, builtByType, cap, budgetRoom, forced, ...q };
 }

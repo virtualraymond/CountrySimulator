@@ -32,6 +32,19 @@ while((line=Console.ReadLine())!=null)
         Console.WriteLine(fill.ToString(Formatting.None));
         continue;
     }
+    if ((bool?)test["auto"]==true)
+    {
+        w.State["week"]=10;
+        w.Column<sbyte>(a["band"])[n]=0;
+        int nn=(int)w.State["dims"]["nNations"];
+        w.State["fiscal"]["worksPaused"]=w.AddColumn(Enumerable.Repeat((byte)((bool)test["paused"]?1:0),nn).ToArray());
+        w.State["legs"]["held"]=w.AddColumn(new double[(int)w.State["dims"]["nStates"]*4]);
+        Array.Fill(w.Column<double>(w.State["services"]["demand"]),1e6);
+        foreach(var b in w.State["buildings"]) if((string)b["type"]=="construction") b["mothballed"]=true;
+        NativeWorks.Auto(w,reasons,scratch,n,d);
+        Console.WriteLine(new JObject { ["reasons"]=reasons,["inbox"]=w.Inbox }.ToString(Formatting.None));
+        continue;
+    }
     int week=(int)test["week"];
     if(week>0)
     {

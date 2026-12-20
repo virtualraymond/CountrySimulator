@@ -7,7 +7,7 @@ import {isDeepStrictEqual} from 'node:util';
 import {makeEnvelope,openEnvelope} from '../../saves/envelope.js';
 import {createWorld} from '../../core/state.js';
 import {createSim,runWeek} from '../../core/tick.js';
-import {encodeTyped} from '../../saves/codec.js';
+import {decodeTyped,encodeTyped} from '../../saves/codec.js';
 
 const root=process.argv[2];
 const read=name=>readFileSync(join(root,name));
@@ -23,6 +23,25 @@ for (const {id,saveShape,hash} of JSON.parse(read('catalog.json'))) {
     const {sim}=openEnvelope(opening,options);
     runWeek(sim);
     cases.week=makeEnvelope(sim,{gameVersion:opening.gameVersion});
+    const interim=cases.interim=structuredClone(cases.week);
+    interim.state.dayOfWeek=4;
+    interim.state.institutionDays=4;
+    interim.inbox=[{kind:'tax',seq:2},{kind:'build',seq:3}];
+    interim.openingCount=1;
+    if(opening.ids.goods.length===64) {
+      const expanded=cases.expanded=structuredClone(opening);
+      expanded.ids.goods.length=expanded.state.dims.nGoods=56;
+      for (const [section,key,width] of [['markets','price',1],['stocks','qty',1],['continent','overseas',52]]) {
+        const parent=width===1?expanded.state[section]:expanded.state[section][key];
+        const field=width===1?key:'shipped';
+        if(!parent?.[field]) continue;
+        const values=decodeTyped(parent[field]);
+        const reduced=new values.constructor(values.length/64*56);
+        for(let i=0;i<values.length/(64*width);i++)
+          reduced.set(values.subarray(i*64*width,(i*64+56)*width),i*56*width);
+        parent[field]=encodeTyped(reduced);
+      }
+    }
     const legacy=cases.legacy=structuredClone(cases.week);
     legacy.tablesHash='older';
     delete legacy.state.flows.treasuryDepositLoss;
@@ -65,7 +84,11 @@ for (const {id,saveShape,hash} of JSON.parse(read('catalog.json'))) {
     const reply=output.shift();
     let result;
     try { result=openEnvelope(input,options); }
-    catch(e) { assert.ok(reply.error,id+' '+name+' expected rejection '+e.message); continue; }
+    catch(e) {
+      assert.ok(['reordered','damaged','incompatible','missing'].includes(name),id+' unexpected rejection '+name+' '+e.message);
+      assert.equal(reply.error,e.message,id+' '+name);
+      continue;
+    }
     assert.ok(reply.save,id+' '+name+' '+reply.error);
     const expected=JSON.parse(JSON.stringify(makeEnvelope(result.sim,{gameVersion:input.gameVersion,nation:input.nation})));
     for(const section of Object.keys(expected.state)) {
