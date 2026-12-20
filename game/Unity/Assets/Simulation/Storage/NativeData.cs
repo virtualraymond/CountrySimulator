@@ -40,11 +40,17 @@ namespace Ledger.Simulation
                         throw new InvalidDataException($"Mismatched row {i} in {name}");
                     index.Add((string)canonical[i]["id"], i);
                 }
-                foreach (var field in table.Properties().ToArray())
-                    if (field.Name != "table" && field.Name != "schemaVersion" && field.Name != "rows")
-                        field.Remove();
-                table.Add("index", index);
+                table.Remove("rows");
+                property.Value = new JObject {
+                    ["table"] = name, ["schemaVersion"] = canonical.Version,
+                    ["rows"] = rows, ["index"] = index
+                };
             }
+            var parameters = GameTables.ReadJson(File.ReadAllText(Path.Combine(directory, setup.Map + ".native.json")));
+            if ((string)parameters["hash"] != setup.Tables.Hash || !(parameters["labourParams"] is JObject))
+                throw new InvalidDataException("Static parameters do not match campaign");
+            parameters.Remove("hash");
+            foreach (var field in parameters.Properties()) data.Add(field.Name, field.Value);
             data.AddAnnotation(setup.Tables);
             return data;
         }
