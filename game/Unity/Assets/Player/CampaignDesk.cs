@@ -629,7 +629,7 @@ namespace Ledger.Player
             var panel=Panel();
             Action back=fromTitle ? FrontPage : Previous;
             SaveScreen.Show(panel, slots, save, setup.Map, (save, id) => Restore(save, id), back,
-                id => (string)setup.Tables.Find("nations",id)?["name"] ?? id);
+                id => (string)setup.Tables.Find("nations",id)?["name"] ?? id, save == null ? null : session);
         }
 
         // Menus have no report frame. Rebuild them on return so their clock
