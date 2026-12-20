@@ -15,6 +15,7 @@ namespace Ledger.Player
             var data=v["outliner"];
             if(data==null)return;
             outline.Clear();
+            outline.style.backgroundImage=Binding("inset");
             Button Header(string title,string art,Action act,string value="")
             {
                 var b=new Button(act);
@@ -26,6 +27,12 @@ namespace Ledger.Player
                 b.style.marginLeft=b.style.marginRight=b.style.marginTop=b.style.marginBottom=0;
                 b.style.flexShrink=0;
                 b.style.height=28;
+                b.style.backgroundImage=Binding("row");
+                Edge(b,Color.clear,0,1);
+                b.style.borderTopWidth=.8f;b.style.borderTopColor=FineRule;
+                b.style.borderBottomWidth=1;b.style.borderBottomColor=Color.black;
+                b.style.marginTop=2;
+                b.style.paddingLeft=7;
                 Art(b,art,18,18);
                 Inscription(b,title,14,true).style.flexGrow=1;
                 Inscription(b,value,13).style.color=Brass;

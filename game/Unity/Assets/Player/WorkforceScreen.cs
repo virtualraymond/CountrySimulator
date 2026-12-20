@@ -25,11 +25,12 @@ namespace Ledger.Player
             var sort=new string[2];
             var descending=new bool[2];
             var hero=ReportLine(panel,48);
-            hero.style.backgroundImage=Lacquer();
+            hero.style.backgroundImage=Binding("summary");
             hero.style.paddingLeft=9;
             Art(hero,"ui-ic-worker",30,30);
             ReportCopy(hero,ReportHeads(rows.Sum(x=>(double?)x["jobless"])),25,true).style.color=BarGold;
-            ReportCopy(hero,"   jobless").style.color=BarGold;
+            var jobLabel=ReportCopy(hero,"jobless",15);
+            jobLabel.style.color=MutedInk;jobLabel.style.marginLeft=9;
             var metrics=ReportLine(panel,62);
             void Metric(string icon,string number,string title)
             {
@@ -38,13 +39,13 @@ namespace Ledger.Player
                 tile.style.width=Length.Percent(32);
                 tile.style.height=52;
                 tile.style.justifyContent=Justify.Center;
-                tile.style.backgroundColor=Slate;
-                tile.style.borderLeftWidth=2;tile.style.borderLeftColor=BarGold;
+                tile.style.backgroundImage=Binding("inset");
+                Edge(tile,FineRule,.6f,2);
                 var top=ReportLine(tile,22);
                 top.style.justifyContent=Justify.Center;
                 Art(top,icon,16,16);
                 ReportCopy(top,number,15,true);
-                ReportCopy(tile,title,12);
+                ReportCopy(tile,title,12).style.color=MutedInk;
             }
             metrics.style.justifyContent=Justify.SpaceBetween;
             Metric("ui-rail-building",ReportHeads(rows.Sum(x=>(double?)x["open"])),"vacancies");
@@ -87,12 +88,19 @@ namespace Ledger.Player
             {
                 var line=ReportLine(body,32);
                 line.style.marginBottom=2;
-                line.style.backgroundImage=Lacquer();
-                line.style.borderLeftWidth=3;line.style.borderLeftColor=BarGold;
+                line.style.backgroundImage=Binding(expanded.Contains(key)?"tab":"row");
+                line.style.borderBottomWidth=.7f;line.style.borderBottomColor=FineRule;
+                line.style.borderTopWidth=.45f;line.style.borderTopColor=FineRule;
                 var cell=Cell(line,width,null,true);
                 ReportCopy(cell,expanded.Contains(key)?" ⌄ ":" › ",15,true).style.color=BarGold;
-                Art(cell,icon,size,size).style.marginRight=3;
-                var name=ReportCopy(cell,title,12,true);
+                var medal=ReportLine(cell,size+3);
+                medal.style.width=size+3;medal.style.marginRight=4;
+                medal.style.justifyContent=Justify.Center;
+                medal.style.backgroundImage=Medallion(false);
+                medal.style.overflow=Overflow.Hidden;
+                Edge(medal,Brass,.6f,size);
+                Art(medal,icon,size,size);
+                var name=ReportCopy(cell,title,13,true);
                 name.style.flexShrink=1;
                 BarAction(line,title,()=>Toggle(expanded,key));
                 return line;
@@ -117,7 +125,7 @@ namespace Ledger.Player
                 foreach(int i in new[]{0,1})
                 {
                     var button=ReportLink(tabs,i==0?"Professions":"Peasant pool",()=>{tab=i;Draw();});
-                    if(tab==i)button.style.color=BarGold;
+                    button.style.width=Length.Percent(49);ReportTab(button,tab==i);
                 }
                 if(tab==1){Pool();return;}
                 if((data["short"].HasValues||data["covered"].HasValues)&&Fold("Short of workers","ui-ic-warning"))
@@ -137,8 +145,13 @@ namespace Ledger.Player
                     for(int i=0;i<states.Length;i++){
                         int here=i;
                         var button=ReportLink(picker,(string)states[i]["name"],()=>{at=here;Draw();});
-                        button.style.paddingLeft=button.style.paddingRight=9;
-                        if(i==at)button.style.color=BarGold;
+                        button.style.paddingLeft=button.style.paddingRight=7;
+                        button.style.height=26;
+                        if(i==at){
+                            button.style.color=Paper;
+                            button.style.backgroundImage=Binding("tab");
+                            Edge(button,Brass,1,3);
+                        }
                     }
                     var head=ReportLine(body,28);
                     Heading(head,32,"ui-ic-worker","name","Profession");

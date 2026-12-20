@@ -20,8 +20,10 @@ namespace Ledger.Player
             double expenses=f["spendWeek"].Values<double>().Sum();
             var balance=ReportLine(panel,94);
             balance.style.justifyContent=Justify.Center;
-            balance.style.backgroundImage=Lacquer(true);
-            balance.style.unityBackgroundImageTintColor=new Color(.62f,.7f,.73f,1);
+            balance.style.backgroundImage=Painting("bg-market",true);
+            balance.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
+            balance.style.unityBackgroundImageTintColor=new Color(.42f,.45f,.5f,1);
+            Edge(balance,FineRule,1,4);
             BarAction(balance,"Weekly balance",()=>Navigate("drawer","balance:"+nation));
             var tabs=ReportLine(panel,56);
             var feedback=ReportCopy(panel,"",13,true);
@@ -45,7 +47,7 @@ namespace Ledger.Player
                     sign=="−"?(Color)new Color32(251,146,123,255):sign=="+"?(Color)new Color32(152,219,152,255):BarIvory;
                 return label;
             }
-            Amount(balance,tax-expenses,1,39);
+            Amount(balance,tax-expenses,1,39).style.color=Paper;
             void Heading(string name,double? value=null,int dir=0)
             {
                 var line=ReportLine(body,39);
@@ -100,11 +102,13 @@ namespace Ledger.Player
                     coin.style.width=coin.style.height=27;
                     coin.style.marginTop=coin.style.marginBottom=coin.style.marginLeft=coin.style.marginRight=1;
                     coin.style.paddingLeft=coin.style.paddingRight=coin.style.paddingTop=coin.style.paddingBottom=0;
+                    coin.RegisterCallback<PointerEnterEvent>(_=>coin.style.backgroundColor=new Color(1,.82f,.47f,.2f));
+                    coin.RegisterCallback<PointerLeaveEvent>(_=>coin.style.backgroundColor=Color.clear);
                     coin.style.backgroundImage=StyleKeyword.None;coin.style.backgroundColor=Color.clear;
                     coin.style.alignItems=Align.Center;coin.style.justifyContent=Justify.Center;
                     Edge(coin,!locked&&i==nearest?BarGold:Color.clear,2,4);
-                    var image=Art(coin,"ui-ic-coin",17+i,17+i);
-                    image.tintColor=i==0?new Color(.88f,.51f,.37f):i<3?new Color(.7f,.88f,1):Color.white;
+                    var image=new Image{image=RateCoin(i),pickingMode=PickingMode.Ignore};
+                    image.style.width=image.style.height=24;coin.Add(image);
                     coin.tooltip=locked?"Locked":spending?ReportRate(value)+" of need":max>=1?ReportMoney(value):ReportRate(value);
                     if(locked||value>max){coin.SetEnabled(false);coin.style.opacity=.26f;}
                 }
@@ -377,7 +381,7 @@ namespace Ledger.Player
                     var button=ReportLink(tabs,new[]{"Overview","States","Assets","Capital"}[i],()=>{tab=i;Draw();});
                     button.style.width=Length.Percent(24.4f);button.style.height=39;
                     button.style.fontSize=16;
-                    if(tab==i){button.style.color=BarGold;Edge(button,BarGold,1,5);}
+                    ReportTab(button,tab==i);
                 }
                 if(tab==0){
                     if(books["pressure"]!=null){

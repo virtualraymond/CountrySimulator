@@ -14,7 +14,7 @@ namespace Ledger.Player
     {
         static JObject paintings;
         static readonly Dictionary<string,Texture2D> textures=new Dictionary<string,Texture2D>();
-        static Font face;
+        static Font face,displayFace;
         static Color Brass => new Color32(195,156,88,255);
         static Color Paper => new Color32(245,237,209,255);
         static Color Slate => new Color32(35,46,60,255);
@@ -27,6 +27,7 @@ namespace Ledger.Player
             settings.match=0;
             paintings=JObject.Parse(File.ReadAllText(Path.Combine(directory,"interface.json")));
             face=Font.CreateDynamicFontFromOSFont(new[]{"Palatino Linotype","Georgia"},42);
+            displayFace=Font.CreateDynamicFontFromOSFont(new[]{"Baskerville Old Face","Georgia","Times New Roman"},64);
             page.style.unityFontDefinition=FontDefinition.FromFont(face);
             page.style.color=Paper;
         }
@@ -96,29 +97,52 @@ namespace Ledger.Player
             s.borderTopWidth=s.borderBottomWidth=s.borderLeftWidth=s.borderRightWidth=width;
             s.borderTopLeftRadius=s.borderTopRightRadius=s.borderBottomLeftRadius=s.borderBottomRightRadius=radius;
         }
+        // A quiet, fine-grained field for long reports. Short control plates catch
+        // light along the top edge and fall into shadow at the bottom bevel.
         internal static Texture2D Lacquer(bool warm=false)
         {
             string key=warm?"patina":"enamel";
-            if(textures.TryGetValue(key,out var old)) return old;
-            var t=new Texture2D(256,128,TextureFormat.RGBA32,false);
-            var pixels=new Color32[256*128];
-            var rng=new System.Random(171);
-            for(int y=0;y<128;y++)
-            for(int x=0;x<256;x++)
+            if(textures.TryGetValue(key,out var old))return old;
+            int w=warm?832:512,h=warm?1024:128;
+            var t=new Texture2D(w,h,TextureFormat.RGBA32,true);
+            var pixels=new Color32[w*h];
+            uint seed=171;
+            float Noise(){
+                seed=unchecked(seed*1664525u+1013904223u);
+                return ((seed>>16)/65535f-.5f);
+            }
+            Color top=warm?new Color32(57,53,46,255):new Color32(62,80,101,255);
+            Color bottom=warm?new Color32(29,29,27,255):new Color32(18,27,39,255);
+            for(int y=0;y<h;y++)
             {
-                float a=y/127f;
-                var col=Color.Lerp(warm?new Color32(31,30,27,255):new Color32(20,29,41,255),
-                    warm?new Color32(68,61,54,255):new Color32(69,88,106,255),a);
-                float grain=(float)(rng.NextDouble()-.5)*.048f+Mathf.PerlinNoise(x/31f,y/4f)*.042f-.022f;
-                if(y==125 || y==126) grain+=.15f;
-                if(y<5) grain-=.04f;
-                pixels[y*256+x]=col+new Color(grain,grain,grain,0);
+                float v=(float)y/(h-1);
+                float streak=Noise()*.02f;
+                Color baseTone=Color.Lerp(bottom,top,warm?v:.2f+.78f*v);
+                for(int x=0;x<w;x++)
+                {
+                    float u=(float)x/(w-1),side=Mathf.Abs(2*u-1);
+                    float dust=Noise()*.028f;
+                    if(warm)
+                    {
+                        dust+=(Mathf.PerlinNoise(x*.012f,y*.012f)-.5f)*.022f;
+                        dust-=Mathf.Pow(side,10)*.042f+Mathf.Pow(v,35)*.036f;
+                    }
+                    else
+                    {
+                        dust+=streak+(Mathf.PerlinNoise(x*.008f,y*.15f)-.5f)*.04f;
+                        dust+=.055f*(1-side*side)-.09f*Mathf.Pow(side,7);
+                        if(y>=h-4)dust+=.15f;
+                        else if(y<7)dust-=.06f;
+                    }
+                    pixels[y*w+x]=baseTone+new Color(dust,dust,dust,0);
+                }
             }
             t.SetPixels32(pixels);
             t.wrapMode=TextureWrapMode.Clamp;
-            t.Apply(false,true);
+            t.Apply(true,true);
             return textures[key]=t;
         }
+
         static Texture2D Medallion(bool active)
         {
             var key=active?"lit-rim":"dark-rim";
@@ -130,18 +154,22 @@ namespace Ledger.Player
             {
                 float x=(i%size+.5f)/80-1, y=(i/size+.5f)/80-1;
                 float r=Mathf.Sqrt(x*x+y*y);
-                float light=Mathf.Clamp01(.5f+.36f*(y-x));
-                float grain=(Mathf.PerlinNoise(x*7,y*32)-.5f)*.08f;
-                Color c=Color.Lerp(new Color32(15,24,37,255),active?new Color32(77,149,161,255):new Color32(80,99,115,255),light);
-                c*=1-.42f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.64f,.84f,r));
-                if(r>.82f)c=Color.Lerp(Color.black,Slate,light);
-                if(r>.86f)
-                {
-                    float bevel=r<.9f?1-light:light;
-                    var low=new Color32(59,42,26,255);
-                    var high=new Color32(244,211,146,255);
-                    c=Color.Lerp(low,high,bevel);
-                    if(r>.96f)c*=.58f;
+                float angle=Mathf.Atan2(y,x);
+                float light=.5f+.5f*Mathf.Cos(angle-2.12f);
+                float grain=(Mathf.PerlinNoise(x*8,y*37)-.5f)*.08f;
+                float sheen=Mathf.Clamp01(.55f+.43f*y-.14f*x);
+                Color c=Color.Lerp(new Color32(11,20,31,255),active?new Color32(84,160,169,255):new Color32(78,100,123,255),sheen);
+                c*=1-.42f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.63f,.81f,r));
+                if(r>.78f)c=Color.Lerp(Color.black,Slate,light);
+                if(r>.82f){
+                    float cut=r<.86f||r>.946f?1-light:light;
+                    float shine=.33f*Mathf.Pow(.5f+.5f*Mathf.Cos(angle*3+1.7f),6);
+                    Color low=active?new Color32(128,64,21,255):new Color32(49,35,24,255);
+                    Color high=active?new Color32(255,252,179,255):new Color32(223,190,128,255);
+                    c=Color.Lerp(low,high,cut+shine);
+                    if(r>.86f&&r<.89f)c*=.46f;
+                    if(r>.89f&&r<.92f)c*=.92f+.08f*Mathf.Sin(angle*84);
+                    if(r>.98f)c*=.36f;
                 }
                 c.a=1;
                 pixels[i]=c+new Color(grain,grain,grain,0);
@@ -160,7 +188,11 @@ namespace Ledger.Player
             b.style.backgroundImage=Lacquer();
             b.style.color=Paper;
             b.style.unityTextAlign=TextAnchor.MiddleCenter;
-            Edge(b,new Color32(125,107,78,255),1,3);
+            Edge(b,new Color32(33,29,25,255),1,3);
+            b.style.borderTopColor=(Color)new Color32(158,144,111,255);
+            b.style.borderLeftColor=(Color)new Color32(101,91,71,255);
+            b.style.borderBottomColor=(Color)new Color32(12,15,17,255);
+            b.style.textShadow=new TextShadow{offset=new Vector2(0,1),blurRadius=1.5f,color=Color.black};
             b.RegisterCallback<PointerEnterEvent>(_=>b.style.unityBackgroundImageTintColor=new Color(1.35f,1.3f,1.15f));
             b.RegisterCallback<PointerLeaveEvent>(_=>b.style.unityBackgroundImageTintColor=Color.white);
         }
@@ -185,7 +217,7 @@ namespace Ledger.Player
                 });
                 bar.lowButton.style.display=bar.highButton.style.display=DisplayStyle.None;
                 var handle=bar.Q("unity-dragger");
-                if(handle!=null){handle.style.backgroundColor=(Color)new Color32(45,80,84,255);Edge(handle,Brass,1,4);}
+                if(handle!=null){handle.style.backgroundColor=(Color)new Color32(45,80,84,255);Edge(handle,new Color32(141,120,87,255),1,4);}
                 var track=bar.Q("unity-tracker");
                 if(track!=null) track.style.backgroundColor=Dark;
             });
@@ -203,6 +235,8 @@ namespace Ledger.Player
             textures.Clear();
             if(face!=null) Destroy(face);
             face=null;
+            if(displayFace!=null) Destroy(displayFace);
+            displayFace=null;
             paintings=null;
         }
     }
