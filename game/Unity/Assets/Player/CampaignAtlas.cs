@@ -12,6 +12,10 @@ namespace Ledger.Player
         EarthTerrain terrain;
         EarthActivity activity;
         CampaignSession activitySource;
+        int[] atlasOwners;
+
+        string AtlasCountry(int owner) => owner < 0 ? "Unclaimed" : (string)setup.Tables["nations"][owner]["name"];
+
         Newtonsoft.Json.Linq.JObject publishedView;
 
         EarthActivity CurrentActivity()
@@ -35,7 +39,11 @@ namespace Ledger.Player
             }
             activity.Publish((int)view["week"], Decode((string)frame["landscape"]),
                 Decode((string)frame["rails"]), Decode((string)frame["ports"]));
+            var owners = frame.Annotation<int[]>() ?? throw new InvalidDataException("Missing Earth ownership");
+            bool changed = atlasSelection >= 0 && atlasOwners[atlasSelection] != owners[atlasSelection];
+            atlasOwners = owners;
             publishedView = view;
+            if (changed) selectAtlasState(atlasSelection);
             return activity;
         }
         EarthInput earthInput;
@@ -43,7 +51,7 @@ namespace Ledger.Player
         bool toolsVisible;
         VisualElement hoverCard;
         Label hoverTitle, hoverCountry, hoverPeople;
-        int cardState = -1;
+        int cardState = -1, cardOwner;
         float cardPopulation;
         bool deskVisible;
 
@@ -87,12 +95,13 @@ namespace Ledger.Player
                 return;
             }
             float people = activity[index].PopulationThousands;
-            if (cardState != index || people != cardPopulation)
+            int owner = atlasOwners[index];
+            if (cardState != index || people != cardPopulation || owner != cardOwner)
             {
                 var state = setup.Tables["states"][index];
-                string owner = (string)state["nation"];
+                cardOwner = owner;
                 hoverTitle.text = (string)state["name"];
-                hoverCountry.text = (string)setup.Tables["nations"][owner]["name"];
+                hoverCountry.text = AtlasCountry(owner);
                 hoverPeople.text = $"Population   {people * 1000d:N0}";
                 cardState = index;
                 cardPopulation = people;
@@ -134,6 +143,7 @@ namespace Ledger.Player
             terrain?.Dispose();
             terrain = null;
             activity = null;
+            atlasOwners = null;
             publishedView = null;
             activitySource = null;
             if (atlasCamera != null) Destroy(atlasCamera);
@@ -242,7 +252,8 @@ namespace Ledger.Player
                 lastFrame = default;
                 var ids = tables["states"].Rows.Select(s => (string)s["name"] + " · " + (string)s["id"]).ToList();
                 int start = tables["states"].IndexOf((string)tables["nations"][nation]["capital"] ?? "");
-                if (start < 0) start = geography.Owners.IndexOf(nation);
+                int player = tables["nations"].IndexOf(nation);
+                if (start < 0 || atlasOwners[start] != player) start = Array.IndexOf(atlasOwners, player);
                 var chooser = new DropdownField(ids, Math.Max(start, 0));
                 chooser.name = "atlas-state";
                 void Pick(int index)
@@ -257,12 +268,13 @@ namespace Ledger.Player
                         return;
                     }
                     var state = tables["states"][index];
-                    string id = (string)state["id"], owner = (string)state["nation"];
+                    string id = (string)state["id"];
+                    int owner = atlasOwners[index];
                     Text(info, (string)state["name"], 22, true);
-                    Text(info, (string)tables["nations"][owner]["name"], 17);
+                    Text(info, AtlasCountry(owner), 17);
                     Text(info, (string)state["terrain"], 15);
                     Control(info, "Focus", () => terrain.Camera.Focus(geography.Centers[index], 32, .7));
-                    if (owner == nation)
+                    if (owner == player)
                     {
                         Control(info, "Local markets", () => { Open("markets", id); });
                         Control(info, "Local buildings", () => { Open("buildings", id); });

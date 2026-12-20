@@ -11,11 +11,11 @@ namespace Ledger.Simulation
             var state = w.State;
             var states = new JArray();
             var population = new JArray();
-            var owner = w.Column(state["states"]["nation"]);
+            var owner = w.Column<int>(state["states"]["nation"]);
             var pop = w.Column(state["households"]["pop"]);
             for (int s = 0; s < owner.Length; s++)
             {
-                if (Convert.ToInt32(owner.GetValue(s)) != n) continue;
+                if (owner[s] != n) continue;
                 states.Add(w.Data["states"]["rows"][s]["id"]);
                 population.Add(pop.GetValue(s));
             }
@@ -28,7 +28,14 @@ namespace Ledger.Simulation
                 ["econ"] = new JValue(National("econ")), ["result"] = result, ["alerts"] = new JArray()
             };
             if (state["progress"]?["over"] is JObject over) view["ended"] = over["kind"];
-            if (earth) view["earth"] = Activity(w);
+            if (earth)
+            {
+                var frame = Activity(w);
+                // Freeze ownership alongside the settled activity. This local annotation
+                // keeps the version 2 wire format identical to the browser snapshot.
+                frame.AddAnnotation(owner.Clone());
+                view["earth"] = frame;
+            }
             return view;
         }
 
