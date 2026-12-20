@@ -44,11 +44,28 @@ namespace Ledger.Simulation
             return best;
         }
 
+        // An existing ideology already holds values and weights together.
+        // A live refresh borrows those rows for this call only.
+        internal sealed class CachedGroups
+        {
+            internal readonly JArray Positions;
+            internal readonly double[] Clout=new double[8],Votes=new double[8];
+            internal readonly int[] Party=new int[8];
+            internal CachedGroups(JArray positions,int n,double[] clout,double[] votes,sbyte[] party)
+            {
+                Positions=positions;
+                Array.Copy(clout,n*8,Clout,0,8);
+                Array.Copy(votes,n*8,Votes,0,8);
+                for(int i=0;i<8;i++)Party[i]=party[n*8+i];
+            }
+        }
+
         internal static int Score(JToken nation, double[] weights, int head, int tax, double relief, double bonus, out double incoherence)
         {
             int mask = (int)nation["mask"], kind = (int)nation["kind"], fr = (int)nation["franchise"];
-            double[] clout = nation["clout"].Values<double>().ToArray();
-            int[] party = nation["party"].Values<int>().ToArray();
+            var live=nation.Annotation<CachedGroups>();
+            double[] clout = live?.Clout ?? nation["clout"].Values<double>().ToArray();
+            int[] party = live?.Party ?? nation["party"].Values<int>().ToArray();
             int[] whip = new int[party.Length];
             int seen = 0, entities = 0, members = 0;
             double power = 0, votes = 0;
@@ -65,21 +82,23 @@ namespace Ledger.Simulation
                 if ((seen & bit) == 0) { entities++; seen |= bloc; }
                 members++;
                 power += clout[g];
-                votes += (double)nation["votes"][g];
+                votes += live==null ? (double)nation["votes"][g] : live.Votes[g];
             }
             int allowed = 1 + (fr == 0 ? 0 : 1) + (kind == 3 ? 1 : 0);
             if (kind == 3) head = Strongest(mask, clout);
             int headBonus = (fr == 0 ? 30 : 0) + (kind == 1 ? 20 : kind == 2 ? 10 : 0);
             double mult = 1 + (fr == 0 ? .5 : fr == 1 ? .2 : 0) + (kind == 1 ? .1 : kind == 2 ? .2 : 0);
             incoherence = 0;
+            var stored=live?.Positions;
             if (members > 1)
-            foreach (JToken group in nation["groups"])
+            foreach (JToken group in stored ?? nation["groups"])
             {
                 double worst = 0;
                 int row = 0;
-                JToken cached = group["weights"];
-                foreach (JToken values in group["values"])
+                JToken cached = stored==null ? group["weights"] : null;
+                foreach (JToken item in stored==null ? group["values"] : group)
                 {
+                    var values=stored==null ? item : item["values"];
                     double high = double.NegativeInfinity, low = double.PositiveInfinity;
                     for (int g = 0; g < party.Length; g++)
                     {
@@ -88,7 +107,7 @@ namespace Ledger.Simulation
                         high = Math.Max(high, value);
                         low = Math.Min(low, value);
                     }
-                    double weight = cached == null ? weights[(int)group["lg"]] : (double)cached[row++];
+                    double weight = stored!=null ? (double)item["weight"] : cached == null ? weights[(int)group["lg"]] : (double)cached[row++];
                     worst = Math.Max(worst, (high - low) * weight);
                 }
                 incoherence -= worst * 2.5 * mult;

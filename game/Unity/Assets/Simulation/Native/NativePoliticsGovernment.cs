@@ -105,7 +105,10 @@ namespace Ledger.Simulation
             return new JObject{["head"]=Rate(0),["land"]=Rate(1),["profit"]=Rate(3),
                 ["income"]=On(4)?Slice("band",3):new JArray(),["duty"]=On(2)?Slice("duty",goods):new JArray()};
         }
-        public static JObject GovernmentPacket(NativeWorld w,bool rebuild=false,int only=-1)
+        public static JObject GovernmentPacket(NativeWorld w,bool rebuild=false,int only=-1) =>
+            GovernmentInputs(w,rebuild,only,false);
+
+        static JObject GovernmentInputs(NativeWorld w,bool rebuild,int only,bool direct=true)
         {
             var nations=new JArray();var cards=new JArray();
             var packet=new JObject{["week"]=w.State["week"],["nations"]=nations,["cards"]=cards,
@@ -123,7 +126,7 @@ namespace Ledger.Simulation
                 bool cached=!rebuild && p["ideology"][n] is JArray;
                 if(cached)
                 {
-                    foreach(var list in p["ideology"][n])
+                    if(!direct)foreach(var list in p["ideology"][n])
                         groups.Add(new JObject{["weights"]=new JArray(list.Select(r=>r["weight"])),["values"]=new JArray(list.Select(r=>r["values"]))});
                 }
                 else for(int lg=0;lg<LawKeys.Length;lg++)
@@ -139,22 +142,32 @@ namespace Ledger.Simulation
                     positions.Add(rows);
                     groups.Add(new JObject{["lg"]=lg,["values"]=new JArray(rows.Select(r=>r["values"]))});
                 }
-                JArray Slice(string key)=>new JArray(w.Column(p[key]).Cast<object>().Skip(n*8).Take(8));
+                JArray Slice(string key)
+                {
+                    var source=w.Column(p[key]);
+                    var result=new JArray();
+                    for(int i=n*8;i<n*8+8;i++)
+                        if(key=="party")result.Add(NativeWorld.IntegerAt(source,i));
+                        else result.Add(NativeWorld.NumberAt(source,i));
+                    return result;
+                }
                 var nation=new JObject{["n"]=n,["mask"]=cabinet[n],["head"]=w.Column<sbyte>(p["headGroup"])[n],
                     ["ruling"]=w.Column<sbyte>(p["ruling"])[n],["appoint"]=!(p["rulers"][n] is JObject),
                     ["franchise"]=w.Column<byte>(p["law"])[n*21+13],["kind"]=w.Column<byte>(p["governance"])[n],
-                    ["clout"]=Slice("clout"),["party"]=Slice("party"),["votes"]=Slice("votes"),["groups"]=groups,
+                    ["clout"]=direct?null:Slice("clout"),["party"]=direct?null:Slice("party"),["votes"]=direct?null:Slice("votes"),["groups"]=groups,
                     ["confidence"]=w.Column<double>(p["confidence"])[n],["relief"]=w.Column<double>(p["confidenceRelief"])[n],
                     ["end"]=w.Column<int>(p["reliefEnd"])[n],["until"]=w.Column<int>(p["impositionUntil"])[n],
                     ["tax"]=p["taxPressure"] is JObject?FiscalInputs(w,n):null};
                 if(!cached)nation.AddAnnotation(positions);
+                if(direct)nation.AddAnnotation(new GovernmentRefresh.CachedGroups(cached?(JArray)p["ideology"][n]:null,
+                    n,w.Column<double>(p["clout"]),w.Column<double>(p["votes"]),w.Column<sbyte>(p["party"])));
                 nations.Add(nation);
             }
             return packet;
         }
         public static void RefreshGovernment(NativeWorld w,bool rebuild=true,int only=-1)
         {
-            var packet=GovernmentPacket(w,rebuild,only);var result=GovernmentRefresh.Run(packet);
+            var packet=GovernmentInputs(w,rebuild,only);var result=GovernmentRefresh.Run(packet);
             var p=w.State["politics"];int index=0;
             foreach(var r in result["rows"])
             {

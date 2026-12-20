@@ -168,7 +168,7 @@ namespace Ledger.Simulation
         {
             var p=w.State["politics"];int current=w.Column<byte>(p["cabinet"])[n];
             int rebels=w.Column<byte>(p["insurrection"])[n];
-            var nation=GovernmentPacket(w,false,n)["nations"][0];
+            var nation=GovernmentInputs(w,false,n)["nations"][0];
             var options=new List<(int mask,int points,double cost)>();
             for(int mask=1;mask<256;mask++)
             {
@@ -228,7 +228,7 @@ namespace Ledger.Simulation
             if(w.Column<byte>(p["governance"])[n]==3 && w.Column<sbyte>(p["headGroup"])[n]!=leader)Appoint(w,n,leader);
             w.Column<int>(p["freeReform"])[n]=-1;w.Column<byte>(p["cabinet"])[n]=(byte)mask;
             w.Column<sbyte>(p["ruling"])[n]=(sbyte)leader;w.Column<int>(p["rulingSince"])[n]=week;
-            int score=CabinetScore(w,n,GovernmentPacket(w,false,n)["nations"][0],mask,out double clash);
+            int score=CabinetScore(w,n,GovernmentInputs(w,false,n)["nations"][0],mask,out double clash);
             w.Column<byte>(p["legitimacy"])[n]=(byte)score;
             reasons.Add(JObject.FromObject(new{week,kind="politics",actor=new{type="nation",id=Scalar.Text(w.Data["nations"]["rows"][n]["id"])},
                 act="reform_government",target=new{type="group",id=GroupKeys[leader]},amount=mask,

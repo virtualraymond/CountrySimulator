@@ -22,7 +22,7 @@ namespace Ledger.Simulation
                 int mask=Coalition(world,n,g);
                 Put("cabinet",n,mask);Put("ruling",n,g);Put("rulingSince",n,week);
                 if(Exists(p["rulers"]))Appoint(world,n,g);
-                Put("legitimacy",n,CabinetScore(world,n,GovernmentPacket(world,false,n)["nations"][0],mask,out _));
+                Put("legitimacy",n,CabinetScore(world,n,GovernmentInputs(world,false,n)["nations"][0],mask,out _));
                 double amount=Get("clout",n*8+g);
                 reasons.Add(new JObject{["week"]=week,["kind"]="politics",["actor"]=new JObject{["type"]="nation",["id"]=Nation(n)},
                     ["act"]="ruling",["target"]=new JObject{["type"]="group",["id"]=c["G"][g]},["amount"]=amount,
