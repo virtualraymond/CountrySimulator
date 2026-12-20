@@ -61,7 +61,7 @@ namespace Ledger.Simulation
             => Run(w,scratch,byKey.ToDictionary(x=>x.Key,x=>TradeRow.Read(w,x.Value)),keep);
 
         internal static void Run(NativeWorld w, JObject scratch, Dictionary<string, TradeRow> byKey,
-            Action<int, int, int, RouteUnits.Route, RouteCosts.Breakdown> keep)
+            Action<int, int, int, RouteUnits.Route, RouteCosts.Breakdown> keep, RouteCosts.Book pricing=null)
         {
             if (scratch["openingPacket"] is JObject opening)
             {
@@ -74,7 +74,7 @@ namespace Ledger.Simulation
             if (bytes.Length == 0) return;
             var trade = w.State["trade"];
             var tables = NativeData.Tables(w.Data);
-            var book = NativeRoutes.Book(w);
+            var book = pricing ?? NativeRoutes.Book(w);
             var levels = NativeRoutes.Ports(w);
             var open = new TransportEdges(w, book, levels).OpenModes();
             var inventory = scratch["inventory"];

@@ -98,7 +98,9 @@ namespace Ledger.Simulation
             return null;
         }
 
-        public static void Run(NativeWorld w, JArray reasons, JObject scratch)
+        public static void Run(NativeWorld w, JArray reasons, JObject scratch) => Run(w,reasons,scratch,null);
+
+        internal static void Run(NativeWorld w,JArray reasons,JObject scratch,RouteCosts.Book pricing)
         {
             using var routeScope = TradeRows.Open(w);
             var t = NativeData.Tables(w.Data);
@@ -134,7 +136,7 @@ namespace Ledger.Simulation
 
             if(write<routes.Count)routes.RemoveRange(write,routes.Count-write);
             var graph = RouteUnits.For(t);
-            var book = Book(w);
+            var book = pricing ?? Book(w);
             var costs = new RouteCosts(t, graph, book);
             var closed = Values<byte>(w, (w.State["legs"] as JObject)?["closed"]);
             var policy=new Tariffs.Policy(t,trade["overrides"],trade["exceptions"]);
@@ -182,7 +184,7 @@ namespace Ledger.Simulation
             var ports = SeaPorts(w,t,book);
             if (Scalar.OptionalFlag(trade["network"]) == true && !ports.Any(p => p.Count != 0))
             {
-                NativeRelay.Run(w,scratch,byKey.Values.ToDictionary(r=>r.Key),(n,s,d,p,q)=>Keep(n,s,d,p,q));
+                NativeRelay.Run(w,scratch,byKey.Values.ToDictionary(r=>r.Key),(n,s,d,p,q)=>Keep(n,s,d,p,q),book);
                 scratch.Remove("offers");
             }
             else

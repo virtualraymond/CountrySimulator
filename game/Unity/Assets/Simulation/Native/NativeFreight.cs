@@ -22,9 +22,11 @@ namespace Ledger.Simulation
             if (w.State["continent"]?["overseas"] is JObject) NativeTrade.Overseas(w,reasons,scratch);
             Land(w,reasons,scratch);
             scratch["inventory"] = NativeTraders.Inventory(w,true);
-            NativeRoutes.Run(w,reasons,scratch);
+            var pricing=NativeRoutes.Book(w);
+            NativeRoutes.Run(w,reasons,scratch,pricing);
+            scratch.Remove("openingPacket");
             if (!end) yield return "routes";
-            var p = new Planner(w,reasons,scratch);
+            var p = new Planner(w,reasons,scratch,pricing);
             if (end) yield return "shipments";
             p.Prepare();
             if (!end) yield return "needs";
@@ -131,12 +133,12 @@ namespace Ledger.Simulation
             int Guarantee(TradeRow r) => policy.Guarantee(r.Dst,r.Good);
             double Rate(int k) => landed[k]>0 ? margin[k]/landed[k] : margin[k];
 
-            public Planner(NativeWorld world,JArray log,JObject context)
+            public Planner(NativeWorld world,JArray log,JObject context,RouteCosts.Book pricing=null)
             {
                 w=world; scratch=context; reasons=log;
                 tables=NativeData.Tables(w.Data);
                 graph=RouteUnits.For(tables);
-                book=NativeRoutes.Book(w);
+                book=pricing??NativeRoutes.Book(w);
                 costs=new RouteCosts(tables,graph,book);
                 var s=w.State;
                 G=I(s["dims"],"nGoods"); S=I(s["dims"],"nStates"); N=I(s["dims"],"nNations");
