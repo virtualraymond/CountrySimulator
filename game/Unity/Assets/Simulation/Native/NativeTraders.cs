@@ -1,0 +1,198 @@
+using System;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using Ledger.Simulation.Markets;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Catalog = Ledger.Simulation.Inventory.Catalog;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeTraders
+    {
+        static readonly ConditionalWeakTable<JObject, GameTables> Cache = new ConditionalWeakTable<JObject, GameTables>();
+        static GameTables Tables(NativeWorld w) => Cache.GetValue(w.Data, data =>
+        {
+            var text = new JObject(data.Properties().Where(p => p.Value is JObject table && table["rows"] is JArray))
+                .ToString(Formatting.None);
+            return new GameTables(text, GameTables.HashText(text));
+        });
+
+        static double[] Values(NativeWorld w, JToken t) => t == null || t.Type == JTokenType.Null ? null : w.Column<double>(t);
+        static int Width(NativeWorld w) => (int)w.State["dims"]["nGoods"];
+        static int Area(NativeWorld w) => Width(w) * (int)w.State["dims"]["nStates"];
+
+        // core/map/land.js level limits used by the inventory maker catalog.
+        static readonly JObject Limits = JObject.Parse(@"{
+            'farm':['slot','arable'],'opiump':['slot','arable'],'orchard':['slot','arable'],
+            'cottonp':['slot','arable','cotton'],'sugarp':['slot','arable','sugar'],
+            'tobaccop':['slot','arable','tobacco'],'teap':['slot','arable','tea'],
+            'coffeep':['slot','arable','coffee'],'silkp':['slot','arable','silk'],
+            'vineyard':['slot','arable','vine'],'stock':['slot','arable','pasture'],
+            'timbercamp':['slot','forest'],'fishery':['slot','fish'],
+            'rubberp':['dep','rubber'],'coalmine':['dep','coal'],'ironmine':['dep','iron'],
+            'goldmine':['dep','gold'],'silvermine':['dep','silver'],'sulfurpit':['dep','sulphur'],
+            'derrick':['dep','oil'],'coppermine':['dep','copper']}");
+
+        public static JObject Inventory(NativeWorld w, bool includeIdle = false)
+        {
+            var t = Tables(w);
+            var c = Simulation.Inventory.Catalogs.GetValue(t, x => new Catalog(x, Limits));
+            var state = w.State;
+            int width = Width(w), cells = Area(w);
+            var nations = w.Column(state["states"]["nation"]).Cast<object>().Select(Convert.ToInt32).ToArray();
+            var fertility = Values(w, state["states"]["fertility"]) ?? c.Fertility;
+            var tech = state["nations"]["tech"] is JObject marker ? w.Column<byte>(marker) : Array.Empty<byte>();
+            var principles = new JArray();
+            if (state["diplo"]?["union"] is JObject unions)
+                foreach (var leader in w.Column(unions))
+                {
+                    int id = Convert.ToInt32(leader);
+                    var bloc = id < 0 ? null : state["diplo"]["blocs"].FirstOrDefault(b => (int)b["leader"] == id);
+                    principles.Add(bloc?["principles"]);
+                }
+            var makers = c.MakerStates(nations, tech, principles).Select(x => x ? (byte)1 : (byte)0).ToArray();
+            var mods = Values(w, state["mods"]["output"]);
+            var shelf = new double[cells];
+            var own = new double[cells];
+            var idle = new double[cells];
+            foreach (JObject b in state["buildings"])
+            {
+                int s = (int)b["state"];
+                void Accumulate(JToken lots, double[] totals)
+                {
+                    if (!(lots is JObject items)) return;
+                    foreach (var lot in items.Properties())
+                    {
+                        int g = t["goods"].IndexOf(lot.Name);
+                        if (g >= 0) totals[s * width + g] += (double)lot.Value;
+                    }
+                }
+                Accumulate(b["held"], shelf);
+                Accumulate(b["outAvg"], own);
+                if ((bool?)b["plot"] == true || (bool?)b["closed"] == true || (bool?)b["mothballed"] == true ||
+                    !((double?)b["capacity"] > 0 && (double?)b["idleSales"] > 0)) continue;
+                var recipe = c.Recipes.ForBuilding(b);
+                double capacity = (double)b["capacity"];
+                if ((double?)b["moth"] > 0) capacity -= (double)b["moth"];
+                foreach (var output in recipe.Outputs)
+                {
+                    if (output.IsService) continue;
+                    int i = s * width + output.Index;
+                    double full = output.PerCapacity * capacity * mods[i];
+                    if (recipe.YieldApplies) full *= fertility[s];
+                    idle[i] += full * (double)b["idleSales"];
+                }
+            }
+            var held = Values(w, state["trade"]["held"]);
+            for (int j = 0; j < held.Length; j++) if (held[j] > 0) shelf[j % cells] += held[j];
+            var markets = state["markets"];
+            var flow = Values(w, markets["flowAvg"]);
+            var exports = Values(w, markets["exportAvg"]);
+            var wait = Values(w, markets["seedWaitAvg"]);
+            var gap = new double[cells];
+            var spare = new double[cells];
+            for (int i = 0; i < cells; i++)
+            {
+                gap[i] = flow[i] - (wait?[i] ?? 0) - own[i];
+                double excess = Math.Max(0, shelf[i] - c.Cover[i % width] * flow[i]) / 8;
+                spare[i] = excess + Math.Max(0, own[i] - Math.Max(0, flow[i] - (exports?[i] ?? 0))) + idle[i];
+            }
+            var result = new JObject { ["makers"] = w.AddColumn(makers), ["shelf"] = w.AddColumn(shelf),
+                ["own"] = w.AddColumn(own), ["gap"] = w.AddColumn(gap), ["spare"] = w.AddColumn(spare) };
+            if (includeIdle) result["idle"] = w.AddColumn(idle);
+            return result;
+        }
+
+        public static void Spoil(NativeWorld w, JArray reasons, JObject scratch)
+        {
+            var goods = new MarketGoods(Tables(w));
+            int width = Width(w), cells = Area(w);
+            var state = w.State;
+            var trade = state["trade"];
+            var used = Values(w, state["flows"]["used"]);
+            var spoiled = Values(w, state["flows"]["spoiled"]);
+            var stock = Values(w, state["stocks"]["qty"]);
+            var input = Values(w, state["stocks"]["inQty"]);
+            var store = Values(w, state["stocks"]["store"]);
+            void Record(int i, double loss)
+            {
+                used[i] += loss;
+                spoiled[i] += loss;
+            }
+            foreach (var b in state["buildings"])
+            {
+                void Lose(JToken items, bool incoming)
+                {
+                    if (!(items is JObject lots)) return;
+                    for (int g = 0; g < width; g++)
+                    {
+                        string id = goods.Id[g];
+                        double q = (double?)lots[id] ?? 0, loss = q * goods.SpoilRates[g];
+                        if (!(loss > 0)) continue;
+                        int i = (int)b["state"] * width + g;
+                        double left = q - loss;
+                        if (left <= 1e-12) lots.Remove(id); else lots[id] = left;
+                        if (incoming) input[i] -= left <= 1e-12 ? q : loss;
+                        else stock[i] -= loss;
+                        Record(i, loss);
+                    }
+                }
+                Lose(b["held"], false);
+                Lose(b["inStock"], true);
+            }
+            for (int i = 0; i < store.Length; i++)
+            {
+                double loss = store[i] * goods.SpoilRates[i % width];
+                if (!(loss > 0)) continue;
+                store[i] -= loss;
+                stock[i] -= loss;
+                Record(i, loss);
+            }
+            var held = Values(w, trade["held"]);
+            scratch.Remove("stockedTraders");
+            for (int j = 0; j < held.Length; j++)
+            {
+                double loss = held[j] * goods.SpoilRates[j % width];
+                if (!(loss > 0)) continue;
+                held[j] -= loss;
+                stock[j % cells] -= loss;
+                Record(j % cells, loss);
+            }
+            foreach (var r in trade["routes"])
+            {
+                int src = (int)r["src"], g = (int)r["good"];
+                double rate = goods.SpoilRates[g], q = (double?)r["waiting"] ?? 0;
+                if (src < 0 || !(rate > 0 && q > 0)) continue;
+                int i = src * width + g;
+                double loss = q * rate;
+                r["waiting"] = q - loss;
+                if (((double?)r["unpaid"] ?? 0) != 0) r["unpaid"] = (double)r["unpaid"] * (1 - rate);
+                stock[i] -= loss;
+                Record(i, loss);
+            }
+        }
+
+        public static void Settle(NativeWorld w, JArray reasons, JObject scratch)
+        {
+            var state = w.State;
+            var trade = state["trade"];
+            if (trade["moneyIn"] is JObject)
+                foreach (var direction in new[] { "In", "Out" })
+                {
+                    var amounts = Values(w, trade["money" + direction]);
+                    amounts.CopyTo(Values(w, trade["week" + direction]), 0);
+                    Array.Clear(amounts, 0, amounts.Length);
+                }
+            if ((int)state["week"] != 0 || state["continent"]["overseas"] is JObject) return;
+            var yearly = new double[Width(w)];
+            var made = Values(w, state["flows"]["made"]);
+            for (int i = 0; i < made.Length; i++) yearly[i % yearly.Length] += 52 * made[i];
+            var overseas = TraderSettlement.Initialize(yearly, Tables(w));
+            foreach (var p in overseas.Properties())
+                if (p.Value is JObject marker && marker["$ta"] != null)
+                    p.Value = w.AddColumn(SaveArrays.Decode(marker), (string)marker["$ta"]);
+            state["continent"]["overseas"] = overseas;
+        }
+    }
+}
