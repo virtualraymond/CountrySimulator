@@ -117,7 +117,7 @@ namespace Ledger.Player
                     Art(chip,"ui-ic-"+icon,18,18).pickingMode=PickingMode.Ignore;
                     int total=sites.Where(b=>label=="All"||get(b)==label).Select(Type).Distinct().Count();
                     chip.tooltip=label+" · "+total+" building types";
-                    chip.SetEnabled(total>0);
+
                     refresh.Add(()=>Edge(chip,choices[title]==label?Brass:(Color)new Color32(87,78,62,255),choices[title]==label?2:1));
                 }
             }
@@ -251,6 +251,19 @@ namespace Ledger.Player
                         text.style.width=widths[at];
                         text.style.marginLeft=text.style.marginRight=1;
                         text.tooltip=string.IsNullOrEmpty(tip)?value:tip;
+                        if(at==4||at==5)
+                        {
+                            double ratio=at==4?Fill(set):Reserve(set);
+                            text.style.backgroundColor=(Color)new Color32(26,24,21,255);
+                            text.style.height=25;
+                            var meter=new VisualElement{pickingMode=PickingMode.Ignore};
+                            meter.style.position=Position.Absolute;
+                            meter.style.left=meter.style.bottom=0;
+                            meter.style.height=3;
+                            meter.style.width=Length.Percent((float)Math.Max(0,ratio)*100);
+                            meter.style.backgroundColor=at==4?(Color)new Color32(81,171,183,255):Brass;
+                            text.Add(meter);
+                        }
                         text.style.whiteSpace=WhiteSpace.Normal;
                         text.style.unityTextAlign=TextAnchor.MiddleCenter;
                     }
@@ -270,12 +283,13 @@ namespace Ledger.Player
                     Cell(Sum(set,"levels").ToString("N0")+(queued>0?" +"+queued:""),2,"Built levels + levels under construction");
                     var plates=Line(entry);
                     plates.style.width=widths[3]+2;
-                    foreach(var id in ((string)first["method"]??"").Split('+').Take(4))
+                    foreach(var id in (first["plates"]?.Values<string>()??((string)first["method"]??"").Split('+')).Take(4))
                     {
                         var icon=Art(plates,"pm-"+id,21,25);
                         if(icon.image==null)icon.image=Painting("ui-ic-gear-run")??Painting("ui-ic-grid");
                         Edge(icon,new Color32(101,88,62,255));
-                        icon.tooltip=Methods(first);
+                        icon.tooltip=(string)(t.Find("methods",id)??t.Find("methodsteps",id))?["name"]??Methods(first);
+                        icon.RegisterCallback<ClickEvent>(_=>OpenBuildingType(type));
                         icon.pickingMode=PickingMode.Position;
                     }
                     Cell(Fill(set)>=0?$"{Fill(set):P0}":"—",4,$"{Sum(set,"staff")*1000:N0} employed / {Sum(set,"need")*1000:N0} needed");

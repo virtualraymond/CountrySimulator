@@ -41,7 +41,7 @@ namespace Ledger.Player
             var tables=setup.Tables;
             int owner=tables["nations"].IndexOf((string)view["nation"]);
             var visit=DirectoryState();
-            string area=visit.area;
+            string area=visit.area=(string)view["selectedState"]??visit.area;
             JToken Facts(JObject b)=>view["directory"]?["byId"]?[(string)b["id"]]??b;
             double Staff(JObject b)=>(double?)Facts(b)["staff"]??(b["emp"] as JArray)?.Values<double>().Sum()??0;
             int Queued(JObject b)=>(int?)Facts(b)["queued"]??0;
@@ -188,7 +188,7 @@ namespace Ledger.Player
                         Highlight();
                         Draw();
                     });
-                    chip.SetEnabled(count>0 || value=="All");
+
                     chips[value]=chip;
                 }
                 Highlight();
@@ -319,7 +319,7 @@ namespace Ledger.Player
                     toggle.tooltip=Caption(type);
                     ContextLink(toggle,"type",type);
                     var prod=group.Select(Productivity).Where(x=>x.HasValue).Select(x=>x.Value).ToArray();
-                    var range=Text(top,prod.Length==0 ? "—" : prod.Min()==prod.Max() ? $"£{prod.Min():N1}" : $"£{prod.Min():N1} – {prod.Max():N1}",13);
+                    var range=Text(top,prod.Length==0 ? "—" : prod.Min()==prod.Max() ? $"£{prod.Min():N2}" : $"£{prod.Min():N2} – {prod.Max():N2}",13);
                     range.style.color=(Color)(prod.Length>0 && prod.Min()<0 ? new Color32(230,135,110,255) : new Color32(158,201,124,255));
                     range.style.marginRight=5;
                     range.tooltip="Productivity · (weekly revenue − inputs) × 52 ÷ staff in thousands";
@@ -359,6 +359,17 @@ namespace Ledger.Player
                             plate.style.height=aggregate?34:42;
                             plate.style.maxWidth=aggregate?35:45;
                             Edge(plate,active?Brass:(Color)bronze,active?2:1);
+                            var fresh=choices.SelectMany(x=>x["fresh"]?.Values<string>()??Enumerable.Empty<string>()).Distinct().ToList();
+                            if(fresh.Count>0)
+                            {
+                                plate.tooltip+=" · Available: "+string.Join(", ",fresh);
+                                var dot=Text(plate,"●",11,true);
+                                dot.style.position=Position.Absolute;
+                                dot.style.left=dot.style.top=0;
+                                dot.style.marginTop=0;
+                                dot.style.color=(Color)new Color32(144,214,114,255);
+                                dot.pickingMode=PickingMode.Ignore;
+                            }
                             if(!aggregate)continue;
                             var number=Text(plate,common.Count().ToString(),11,true);
                             number.style.position=Position.Absolute;
@@ -416,12 +427,22 @@ namespace Ledger.Player
                             int active=offers.Count(x=>x.same);
                             string reason=offers.Where(x=>!x.same).Select(x=>(string)x.offer["lock"]).FirstOrDefault(x=>x!=null);
                             string note=eligibleOffers.Count>0?"Switch "+eligibleOffers.Count+" sites":active==offers.Count?"In use":reason??"Switching";
-                            choose.tooltip=note+" · "+string.Join(", ",required);
+                            var deliveries=offers.Where(x=>!x.same&&(double?)x.offer["delivery"]!=null).ToList();
+                            if(deliveries.Count>0)
+                                note+=$" · {deliveries.Count} switching · {deliveries.Average(x=>(double)x.offer["delivery"]):P0} equipment delivered";
+                            if(required.Any())note+=" · Includes "+string.Join(", ",required);
+                            choose.tooltip=note;
                             var delta=offers.Average(x=>(double)x.offer["delta"]);
                             var price=Text(line,$"{delta:+£0.00;-£0.00;±0}/wk",12,true);
                             price.tooltip="Change per level at current local prices and wages, averaged across sites";
-                            var effects=option["effects"].OfType<JObject>().Select(x=>x["name"]+" "+((double)x["qty"]).ToString("+0.###;-0.###;0"));
-                            Text(picker,$"{active}/{offers.Count} active · {note} · "+string.Join(" · ",effects),12).style.whiteSpace=WhiteSpace.Normal;
+                            var lines=new List<string>{$"{active}/{offers.Count} active",note};
+                            if((double?)option["bureaucracy"]>0)lines.Add("Bureaucracy +"+option["bureaucracy"]);
+                            foreach(var groupEffects in option["effects"].OfType<JObject>().GroupBy(x=>(string)x["field"]))
+                            {
+                                string label=groupEffects.Key switch {"staff"=>"Jobs (thousands)","inputs"=>"Inputs",_=>"Outputs"};
+                                lines.Add(label+" "+string.Join(", ",groupEffects.Select(x=>x["name"]+" "+((double)x["qty"]).ToString("0.###"))));
+                            }
+                            Text(picker,string.Join(" · ",lines),12).style.whiteSpace=WhiteSpace.Normal;
                         }
                     }
                     Plates(tools,first,true);
@@ -505,13 +526,13 @@ namespace Ledger.Player
                         ContextLink(button,"site",(string)site["id"]);
                         string statusIcon=Status(site) switch {
                             "Short of inputs"=>"st-short-inputs","Short of staff"=>"st-short-staff",
-                            "Losing money"=>"st-losing","Mothballed"=>"st-mothballed",_=>"st-running"};
+                            "Losing money"=>"st-losing","Mothballed"=>"st-mothballed","Closed" or "On strike"=>"warning",_=>"st-running"};
                         var indicators=Line(entry);
                         indicators.tooltip=Status(site)+" · "+Ownership(site);
                         Art(indicators,"ui-ic-"+statusIcon,20,20);
                         Art(indicators,"ui-ic-own-"+(Ownership(site)=="Government"?"state":Ownership(site).ToLowerInvariant()),20,20);
                         double? productivity=Productivity(site);
-                        var metric=Text(entry,productivity.HasValue?$"£{productivity:N1}":"—",12,true);
+                        var metric=Text(entry,productivity.HasValue?$"£{productivity:N2}":"—",12,true);
                         metric.style.width=60;
                         metric.style.unityTextAlign=TextAnchor.MiddleCenter;
                         metric.tooltip=range.tooltip;

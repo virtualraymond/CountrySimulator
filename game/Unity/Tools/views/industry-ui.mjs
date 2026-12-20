@@ -1,5 +1,6 @@
 import { HOOKS } from '../core/hooks.js';
 import { explain } from '../worker/explain/index.js';
+import { switchesOf } from '../worker/snapshot.js';
 import { answerDetail } from '../worker/detail.js';
 import { buildSnapshot } from '../worker/snapshot.js';
 import { LIMIT, isArable, hasArable, arableUsed } from '../core/map/land.js';
@@ -17,7 +18,7 @@ import { canonical, groupsOf, stepsOf, partsOf, groupName, idOf, methodRow, stap
 // Per-level effects in the building-list picker use current prices and wages.
 // Unlike the site forecast, a step is compared against the base of its group.
 function directoryMethods(w,t,n) {
-  const cache=new Map(),busy=liveRetools(w),techniques=new Map();
+  const cache=new Map(),busy=liveRetools(w),switching=switchesOf(w),techniques=new Map();
   for(const m of t.methods?.rows??[]){
     if(!techniques.has(m.building))techniques.set(m.building,[]);
     techniques.get(m.building).push(m);
@@ -48,7 +49,8 @@ function directoryMethods(w,t,n) {
     return result;
   }
   return (b,i)=>{
-    const parts=partsOf(t,b.method);
+    const parts=partsOf(t,b.method),change=switching.get(i);
+    const pending=change?partsOf(t,change.to):null;
     if(!parts)return [];
     const plates=[];
     for(const group of groupsOf(t,b.type)){
@@ -67,9 +69,11 @@ function directoryMethods(w,t,n) {
         const method=idOf(t,result.parts);
         const lock=busy.has(i)?'Retooling is underway':b.bankHeld?'Bank controlled':mixLock(w,t,n,method,b.state)?.text;
         const info=effect(parts,group,row);
-        return {id:row.id,name:row.name,method,lock,requires:result.with,...info,delta:value(info)-current};
+        return {id:row.id,name:row.name,method,lock,delivery:pending?.[group]===row.id?change.got:null,requires:result.with,...info,delta:value(info)-current};
       });
-      plates.push({group,label:groupName(t,b.type,group),id:active.id,name:active.name,options});
+      const rank=row=>tech?row.order??0:row.step??0;
+      const fresh=options.filter((o,j)=>!o.lock&&!rows[j].start&&rank(rows[j])>rank(active)).map(o=>o.name);
+      plates.push({group,label:groupName(t,b.type,group),id:active.id,name:active.name,options,fresh});
     }
     return plates;
   };
@@ -131,8 +135,9 @@ function registry(w,t,n,own) {
       options.push({id:m.id,name:m.name,method:target,requires:result.with});
     }
     const owner=b.ownerType===HOLDER.TREASURY?'Government':b.ownerNation!=null&&b.ownerNation!==n?'Foreign':'Private';
-    const recipe=methodRow(t,type,method);
-    sites.push({id,type,method,capacity,levels:b.levels,...byId[id],worldAverage,typeAverage:typeAverages[type],run,state:t.states.rows[b.state].id,
+    const recipe=methodRow(t,type,method),parts=partsOf(t,method);
+    const plates=parts?groupsOf(t,type).filter(g=>g==='technique'||stepsOf(t,type,g).length>1).map(g=>parts[g]):[];
+    sites.push({id,type,method,capacity,levels:b.levels,...byId[id],plates,worldAverage,typeAverage:typeAverages[type],run,state:t.states.rows[b.state].id,
       owner,cash:b.cash,
       profit:b.acct?.profit,inputs:b.acct?.inputs,wages:b.acct?.wages,
       consumes:recipe?.inputs?.map(x=>x.good)??[],makes:recipe?.outputs?.map(x=>x.good)??[],
