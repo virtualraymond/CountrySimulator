@@ -227,6 +227,7 @@ namespace Ledger.Player
                 if(catalog.Any(x=>x.Id==id)){open.Add(id);search.SetValueWithoutNotify(id);}
             }
             var all=ButtonAt(tabs,"Goods",61,()=>Switch(goodsMode));
+            all.name="market-goods-tab";
             ButtonAt(tabs,"Trade",58,()=>Open("trade"));
             var food=ButtonAt(tabs,"Food",53,()=>Switch(1));
             var unmet=ButtonAt(tabs,"Unfilled",73,()=>Switch(2));
@@ -642,7 +643,10 @@ namespace Ledger.Player
                 var tint=MarketTone(x.Category);tint.a=.17f;
                 wash.style.backgroundColor=tint;
                 wash.pickingMode=PickingMode.Ignore;
-                BarText(identity,details?"  ▼ ":"  ▶ ",10,BarGold);
+                var expand=Cell(identity,details?"▼":"▶",18,11,BarGold,TextAnchor.MiddleCenter);
+                expand.name="market-expand-"+x.Id;
+                expand.style.height=28;
+                expand.tooltip=(details?"Collapse ":"Expand ")+x.Name;
                 MarketIcon(identity,x,23);
                 var name=BarBox(identity,105,25);name.style.marginLeft=3;
                 var caption=Cell(name,x.Name,105,x.Name.Length>15?11:13,Paper,TextAnchor.MiddleLeft);
