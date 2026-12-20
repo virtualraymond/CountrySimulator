@@ -250,11 +250,11 @@ namespace Ledger.Simulation
                 grades[n] = (sbyte)(total >= 80 ? 0 : total >= 65 ? 1 : total >= 50 ? 2 : total >= 35 ? 3 : 4);
                 var parts = new[] { ("weight", weight), ("prosperity", prosperity), ("welfare", welfare),
                     ("knowledge", knowledge), ("stability", stability), ("destiny", destiny) };
-                reasons?.Add(JObject.FromObject(new {
-                    week = (int)world["week"], kind = "verdict", actor = new { type = "nation", id = (string)tables["nations"][n]["id"] },
-                    act = early ? "early" : "year", amount = total,
-                    because = parts.OrderByDescending(pair => pair.Item2).Select(pair => new { factor = pair.Item1, value = pair.Item2 })
-                }));
+                reasons?.Add(new JObject { ["week"]=(int)world["week"], ["kind"]="verdict",
+                    ["actor"]=new JObject { ["type"]="nation", ["id"]=(string)tables["nations"][n]["id"] },
+                    ["act"]=early ? "early" : "year", ["amount"]=total,
+                    ["because"]=new JArray(parts.OrderByDescending(pair => pair.Item2).Select(pair => new JObject { ["factor"]=pair.Item1,
+                    ["value"]=pair.Item2 })) });
             }
             foreach (var pair in values) columns.Write(v,pair.Key,"Float64Array", pair.Value);
             var rank = new sbyte[nations];

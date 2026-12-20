@@ -17,7 +17,7 @@ namespace Ledger.Simulation
                 int group=(int)column[1];
                 var row=new double[count];
                 for (int n=0;n<count;n++) row[n]=values[laws[n*stride+group]];
-                result[(string)column[0]]=JArray.FromObject(row);
+                result[(string)column[0]]=new JArray(row);
             }
             var emigration=new double[count];
             Array.Fill(emigration,1.0);
@@ -27,7 +27,7 @@ namespace Ledger.Simulation
                 int n=(int?)mod["nation"]??-1;
                 if (n>=0 && n<count) emigration[n]*=(double)mod["mult"];
             }
-            result["emigMult"]=JArray.FromObject(emigration);
+            result["emigMult"]=new JArray(emigration);
             return result;
         }
     }

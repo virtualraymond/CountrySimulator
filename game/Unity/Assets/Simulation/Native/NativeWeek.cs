@@ -74,13 +74,14 @@ namespace Ledger.Simulation
                     if(marker?.Annotation<WeeklyAccount>()!=null)
                         copy["state"]["buildings"][i]["acct"]=WeeklyAccount.View(marker);
                 }
-            if(LiveAccounts && State["politics"]?["ideology"] is JArray positions)
+            var politics=State["politics"] as JObject;
+            if(LiveAccounts && politics?["ideology"] is JArray positions)
                 for(int i=0;i<positions.Count;i++)
                     if(positions[i].Annotation<GovernmentRefresh.Positions>() is GovernmentRefresh.Positions rows)
                         copy["state"]["politics"]["ideology"][i]=rows.Export(Data["laws"]["rows"]);
-            if(State["ai"]?["deferred"]?.Annotation<NativeAi.JobQueue>() is NativeAi.JobQueue queue)
+            if((State["ai"] as JObject)?["deferred"]?.Annotation<NativeAi.JobQueue>() is NativeAi.JobQueue queue)
                 copy["state"]["ai"]["deferred"]=queue.Export();
-            if(State["politics"]?["cloutDetail"]?.Annotation<Clout.Breakdown>() is Clout.Breakdown breakdown)
+            if(politics?["cloutDetail"]?.Annotation<Clout.Breakdown>() is Clout.Breakdown breakdown)
                 copy["state"]["politics"]["cloutDetail"]=breakdown.Export();
             if(Dispatched!=null)
             {
@@ -89,7 +90,7 @@ namespace Ledger.Simulation
             }
             // A typed workspace exists at opening even before the first move.
             // Preserve the distinction between absent and cleared monthly data.
-            if(Origins!=null && (State["politics"]?["origins"]!=null ||
+            if(Origins!=null && (politics?["origins"]!=null ||
                 Array.Exists(Origins.Rows,row=>row!=null)))
                 copy["state"]["politics"]["origins"]=Origins.Export();
         }

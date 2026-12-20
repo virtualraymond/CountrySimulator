@@ -102,7 +102,7 @@ namespace Ledger.Simulation
                         }
                         else if (native)
                             throw new InvalidOperationException("Construction wages require national means");
-                        else patch["reference"] = JObject.FromObject(new { index, ladder });
+                        else patch["reference"] = new JObject { ["index"]=index, ["ladder"]=ladder };
                     }
                     if (pay > 0 && ladder > 0) Number("wage",pay / ladder);
                     if(apply)BuildingMetrics.ClearFloor(fields);
@@ -218,7 +218,7 @@ namespace Ledger.Simulation
                 }
             }
             return new JObject { ["rows"]=patches, ["reasons"]=reasons,
-                ["wk"]=JObject.FromObject(new { maxStep, coolBreaks, overCap=0, splitErr=0 }) };
+                ["wk"]=new JObject { ["maxStep"]=maxStep, ["coolBreaks"]=coolBreaks, ["overCap"]=0, ["splitErr"]=0 } };
         }
 
         static JObject Factor(string factor, double value) => new JObject { ["factor"]=factor, ["value"]=value };
