@@ -172,7 +172,7 @@ export function trade(sim, n) {
     const from = own(r.src), to = own(r.dst);
     if(r.flow>0 && !r.blocked){
       const landed=r.landed??(r.dst>=0?w.markets.price[r.dst*goods.length+r.good]:0);
-      live.push({g:r.good,from:end(r.src),to:end(r.dst),src:endpoint(r.src),dst:endpoint(r.dst),
+      live.push({key:r.key,g:r.good,from:end(r.src),to:end(r.dst),src:endpoint(r.src),dst:endpoint(r.dst),
         fromSea:r.src<0,toSea:r.dst<0,mine:from||to||r.nation===n,nation:t.nations.rows[r.nation]?.id,
         shipped:r.avg??0,asked:r.flow,landed,value:(r.avg??0)*landed,margin:r.margin,
         freight:r.freightUnit??0,tariff:r.tariff>0&&r.border>0?r.tariff*r.border:0,
