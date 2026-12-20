@@ -91,8 +91,8 @@ namespace Ledger.Simulation
                     double planned=NativeLabour.SalesShare(w,b);
                     if(!(planned<1)) continue;
                     var staff=Staff(s,r);
-                    double per=(double)staff["perCap"];
-                    double available=per>0 ? (double)staff["free"]/per : double.PositiveInfinity;
+                    double per=staff.PerCap;
+                    double available=per>0 ? staff.Free/per : double.PositiveInfinity;
                     double idle=Math.Min(available,Open(b)*Math.Max(0,1-Math.Max(planned,(double?)b["run"]??0)));
                     double scale=idle*Scale(w,b)*((double?)b["inFactor"]??1);
                     foreach(var o in r.Outputs) if(!o.IsService) spare[o.Index]+=scale*Output(w,s,r,o);
@@ -163,22 +163,22 @@ namespace Ledger.Simulation
                 }
             }
             public double Live(int s,int t) => cells.Offset[s]<0 ? 0 : live[cells.Offset[s]+t];
-            public JObject Employ(int s,int t)
+            internal (double Share,bool Hired)? Employ(int s,int t)
             {
                 if(cells.Offset[s]<0) return null;
                 int i=cells.Offset[s]+t;
-                return full[i]>0 ? new JObject { ["share"]=employed[i]/full[i], ["hired"]=hired[i] } : null;
+                return full[i]>0 ? (employed[i]/full[i],hired[i]) : null;
             }
-            public JObject Staff(int s,Recipe r)
+            internal (int Profession,double PerCap,double Free,double Pool) Staff(int s,Recipe r)
             {
                 var main=r.Staff.FirstOrDefault();
                 foreach(var line in r.Staff) if(line.PerCapacity>main.PerCapacity) main=line;
                 int p=Profession(main);
                 if(!labour || p<0 || !(main.PerCapacity>0))
-                    return new JObject { ["prof"]=-1, ["perCap"]=0, ["free"]=double.PositiveInfinity };
+                    return (-1,0,double.PositiveInfinity,0);
                 double available=Local(s,p)-reserved[s*np+p];
                 double pool=co>=0 ? Math.Min(peasants[s],Math.Max(0,Qualified(s,co,p)-Math.Max(0,-available))) : 0;
-                return new JObject { ["prof"]=p, ["perCap"]=main.PerCapacity, ["free"]=Math.Max(0,available)+pool, ["pool"]=pool };
+                return (p,main.PerCapacity,Math.Max(0,available)+pool,pool);
             }
             public double? SellThrough(int t)
             {

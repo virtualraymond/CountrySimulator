@@ -46,17 +46,35 @@ namespace Ledger.Simulation
             if (cache.Paths==null || !(m["expWait"] is JObject) || !(m["buyLocal"] is JObject)) return result;
             var wait=Col(w,m["localWait"]); var buy=Col(w,m["buyLocal"]); var fill=Col(w,m["fill"]);
             var nat=w.Column<int>(w.State["states"]["nation"]);
+            // Goods of one path kind share a solver. Visit each origin once
+            // per kind and sum reachable destinations in ascending state order.
+            var groups=new Dictionary<int,List<int>>();
             for(int g=0;g<ng;g++)
             {
                 if(cache.Units.ClassAt(g)>2) continue;
+                int kind=cache.Paths.Kind(g);
+                if(!groups.TryGetValue(kind,out var goods)) groups.Add(kind,goods=new List<int>());
+                goods.Add(g);
+            }
+            var reachable=new bool[ns];
+            foreach(var goods in groups.Values)
+            {
+                Array.Clear(reachable,0,ns);
+                for(int s=0;s<ns;s++)
+                {
+                    if(nat[s]!=n) continue;
+                    var costs=cache.Paths.CostsFrom(goods[0],s);
+                    for(int d=0;d<ns;d++)
+                        if(nat[d]!=n && costs[d]<double.PositiveInfinity) reachable[d]=true;
+                }
                 for(int d=0;d<ns;d++)
                 {
-                    if(nat[d]==n) continue;
-                    int i=d*ng+g;
-                    double q=wait?[i]??buy[i]*Math.Max(0,1-fill[i]);
-                    if(q==0) continue;
-                    for(int s=0;s<ns;s++) if(nat[s]==n && cache.Paths.Cost(g,s,d)<double.PositiveInfinity)
-                    { result[g]+=q; break; }
+                    if(!reachable[d]) continue;
+                    foreach(int g in goods)
+                    {
+                        int i=d*ng+g;
+                        result[g]+=wait?[i]??buy[i]*Math.Max(0,1-fill[i]);
+                    }
                 }
             }
             return result;
@@ -70,25 +88,64 @@ namespace Ledger.Simulation
             return prices?[s*(prices.Length/(int)w.State["dims"]["nStates"])+item.Index]??1;
         }
 
-        static double BestItemPrice(NativeWorld w,int s,Recipe.Flow item)
+        // Match the browser's planning scan. During this pass prices, FX and
+        // buyers are fixed. Queued output affects the separate forecast book.
+        sealed class PriceScan
         {
-            double best=ItemPrice(w,s,item);
-            if(item.IsService || !(w.State["legs"] is JObject)) return best;
-            var c=Markets(w);
-            int g=item.Index, ng=(int)w.State["dims"]["nGoods"];
-            if(c.Units.ClassAt(g)>2) return best;
-            var m=w.State["markets"];
-            var pe=Col(w,m["pe"]); var wanted=Col(w,m["localWanted"])??Col(w,m["buyLocal"])??Col(w,m["demand"]);
-            var par=Col(w,w.State["nations"]["par"]); var nat=w.Column<int>(w.State["states"]["nation"]);
-            for(int d=0;d<nat.Length;d++)
+            readonly int width;
+            readonly int[] nations;
+            readonly double[] par,prices,wanted,best;
+            readonly bool[] known;
+            readonly int[][] buyers;
+            readonly MarketPaths graph;
+
+            public PriceScan(NativeWorld w)
             {
-                if(d==s || !(wanted[d*ng+g]>0)) continue;
-                double cost=c.Paths.Cost(g,s,d);
-                if(!(cost<double.PositiveInfinity)) continue;
-                double net=(pe[d*ng+g]-c.Units.BulkAt(g)*cost)*(par==null?1:par[nat[d]]/par[nat[s]]);
-                if(net>best) best=net;
+                var state=w.State;
+                width=(int)state["dims"]["nGoods"];
+                nations=w.Column<int>(state["states"]["nation"]);
+                par=Col(w,state["nations"]["par"]);
+                var m=state["markets"];
+                prices=Col(w,m["pe"]);
+                wanted=Col(w,m["localWanted"])??Col(w,m["buyLocal"])??Col(w,m["demand"]);
+                best=new double[nations.Length*width]; known=new bool[best.Length];
+                buyers=new int[width][];
+                graph=Markets(w);
             }
-            return best;
+
+            int[] Buyers(int g)
+            {
+                var states=new List<int>();
+                for(int d=0;d<nations.Length;d++) if(wanted[d*width+g]>0) states.Add(d);
+                return states.ToArray();
+            }
+
+            public double Price(int s,int g)
+            {
+                int key=s*width+g;
+                if(known[key]) return best[key];
+                double value=prices[key];
+                if(graph.Units.ClassAt(g)<=2)
+                {
+                    var active=buyers[g]??=Buyers(g);
+                    double bulk=graph.Units.BulkAt(g);
+                    var costs=graph.Paths.CostsFrom(g,s);
+                    foreach(int d in active)
+                    {
+                        if(d==s || !(costs[d]<double.PositiveInfinity)) continue;
+                        double net=(prices[d*width+g]-bulk*costs[d])*(par==null?1:par[nations[d]]/par[nations[s]]);
+                        if(net>value) value=net;
+                    }
+                }
+                known[key]=true;
+                return best[key]=value;
+            }
+        }
+
+        static double BestItemPrice(NativeWorld w,int s,Recipe.Flow item,PriceScan scan)
+        {
+            if(item.IsService || scan==null) return ItemPrice(w,s,item);
+            return scan.Price(s,item.Index);
         }
 
         public sealed class ForecastBook

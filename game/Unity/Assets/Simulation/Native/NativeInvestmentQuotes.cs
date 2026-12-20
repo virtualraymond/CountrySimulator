@@ -37,12 +37,23 @@ namespace Ledger.Simulation
             Math.Min(1,Col(w,w.State["politics"]?["investMult"])?[n]??1)*Math.Max(0,Col(w,w.State["nations"]["ownersCash"])[n]);
 
         public static JObject PrivateQuote(NativeWorld w,int n,JObject c,double? budget=null,double[] room=null,double reserved=0)
-            => PrivateQuote(w,n,c,budget,room,reserved,null,true).Report();
+        {
+            var u=c["perUnit"]; var p=c["place"] as JObject; var own=p?["own"] as JObject;
+            var employment=p?["employ"] as JObject;
+            var row=new PrivateQuotes.Project { Whole=Yes(c["whole"]),Cost=(double)u["cost"],Exp=(double)u["exp"],
+                Time=(double?)u["T"]??0,Own=(double?)own?["exp"]??0,
+                Local=own!=null && (Yes(own["ring"])||Yes(p["newLine"])),Room=(double?)p?["room"],
+                Scale=(double?)c["scale"]??0,Max=(double?)c["maxSize"],Moth=Yes(p?["moth"]),
+                Employment=(double?)employment?["share"]??1,Hired=Yes(employment?["hired"]),Free=Free(c,reserved) };
+            var quote=PrivateQuote(w,n,(int?)c["host"]??n,row,budget,room,null);
+            Funding(c,quote);
+            return quote.Report();
+        }
 
-        static PrivateQuotes.Quote PrivateQuote(NativeWorld w,int n,JObject c,double? budget,double[] room,double reserved,int[][] eligible,bool report)
+        static PrivateQuotes.Quote PrivateQuote(NativeWorld w,int n,int host,PrivateQuotes.Project row,
+            double? budget,double[] room,int[][] eligible)
         {
             var x=w.State; var b=x["banks"] as JObject;
-            int host=(int?)c["host"]??n;
             var par=Col(w,x["nations"]["par"]);
             double Fx(int from,int to)=>from==to || par==null ? 1 : par[from]/par[to];
             room??=Col(w,b?["room"]);
@@ -68,14 +79,12 @@ namespace Ledger.Simulation
                 banks[i]=new PrivateQuotes.Bank { Id=m,Foreign=m!=host,Room=room?[m]??0,Fx=Fx(host,m),
                     Abroad=abroad?[m]??0,Home=home?[m]??0,Limit=limits?[m]??.2,Rate=Rate(w,m,m!=host) };
             }
-            var u=c["perUnit"]; var p=c["place"] as JObject; var own=p?["own"] as JObject;
-            var employment=p?["employ"] as JObject;
-            var row=new PrivateQuotes.Project { Whole=Yes(c["whole"]),Cost=(double)u["cost"],Exp=(double)u["exp"],
-                Time=(double?)u["T"]??0,Own=(double?)own?["exp"]??0,
-                Local=own!=null && (Yes(own["ring"])||Yes(p["newLine"])),Room=(double?)p?["room"],
-                Scale=(double?)c["scale"]??0,Max=(double?)c["maxSize"],Moth=Yes(p?["moth"]),
-                Employment=(double?)employment?["share"]??1,Hired=Yes(employment?["hired"]),Free=Free(c,reserved) };
-            var quote=PrivateQuotes.Calculate(row,banks,budget??Budget(w,n),n==host?1:Fx(n,host)*.995);
+            return PrivateQuotes.Calculate(row,banks,budget??Budget(w,n),n==host?1:Fx(n,host)*.995);
+        }
+
+        static void Funding(JObject c,PrivateQuotes.Quote quote)
+        {
+            var u=c["perUnit"]; var own=c["place"]?["own"] as JObject;
             // Newtonsoft treats close floating values as equal on assignment. The financed
             // return must replace even a sub-epsilon pre-quote value in the reason.
             void Replace(JToken obj,string key,JToken value)
@@ -85,9 +94,8 @@ namespace Ledger.Simulation
             }
             Replace(u,"hurdle",quote.Hurdle); Replace(u,"ret",quote.Return);
             if(own!=null) Replace(own,"ret",quote.Own);
-            if(report) c["funding"]=new JObject { ["available"]=quote.Available, ["equity"]=quote.Equity, ["loan"]=quote.Debt,
+            c["funding"]=new JObject { ["available"]=quote.Available, ["equity"]=quote.Equity, ["loan"]=quote.Debt,
                 ["rate"]=quote.Lender?.Rate, ["missing"]=quote.Missing, ["size"]=quote.Size };
-            return quote;
         }
     }
 }

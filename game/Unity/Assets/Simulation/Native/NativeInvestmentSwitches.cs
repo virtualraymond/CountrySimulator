@@ -162,6 +162,22 @@ namespace Ledger.Simulation
 
         public static bool HasMoth(NativeWorld w, int n) => HostBuildings(w,n).Any(b => CanReopen(w, n, b));
 
+        static void ReopenBids(NativeWorld w,JArray reasons,JObject scratch,int n,List<Bid> bids)
+        {
+            var first=new Dictionary<(int,string),Bid>();
+            foreach(var bid in bids) first.TryAdd((bid.State,bid.Type),bid);
+            var buildings=(JArray)w.State["buildings"];
+            foreach(int i in HostIndices(w,n))
+            {
+                var b=buildings[i];
+                if(!CanReopen(w,n,b)) continue;
+                first.TryGetValue(((int)b["state"],(string)b["type"]),out var bid);
+                var because=bid==null ? new JArray() : new JArray(SwitchFactor("expected_return",bid.Return),
+                    SwitchFactor("hurdle",bid.Hurdle));
+                NativeFirms.ReopenLevel(w,reasons,scratch,i,because);
+            }
+        }
+
         public static void Reopen(NativeWorld w, JArray reasons, JObject scratch, int n, JArray cands)
         {
             var buildings = (JArray)w.State["buildings"];
