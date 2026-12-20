@@ -7,13 +7,6 @@ namespace Ledger.Simulation
 {
     public static partial class NativeWorks
     {
-        static string Pack(params double[] data)
-        {
-            var bytes=new byte[data.Length*8];
-            Buffer.BlockCopy(data,0,bytes,0,bytes.Length);
-            return Convert.ToBase64String(bytes);
-        }
-
         static void Build(NativeWorld w,JArray reasons,int n,JObject c,JObject result)
         {
             if(w.State["fiscal"] is not JObject f) return;
@@ -30,18 +23,15 @@ namespace Ledger.Simulation
                 double factor=built?3.5:leg.Rail;
                 if(factor>0 && leg.Length>0) size=leg.Length*factor;
             }
-            var packet=new JObject {
-                ["mode"]="build",["band"]=Band(w,n),["queued"]=Items(f["queue"]).Any(q=>(int)q["nation"]==n),
-                ["sites"]=Items(w.State["sites"]).Count(x=>Government(x) && Owner(w,(int)x["state"])==n),
-                ["cp"]=NativeInvestment.SiteLimit(w,n)["cp"],["rail"]=rail.HasValue,["whole"]=Flag(c["whole"]),
-                ["capped"]=(double?)c["maxSize"]!=null,["staffed"]=(int?)staff?["prof"]>=0,
-                ["data"]=Pack((double)result["score"],(double)result["bar"],(double)c["scale"],
-                    (double)u["ret"],(double)u["hurdle"],(double?)c["maxSize"]??double.PositiveInfinity,
-                    (double?)place?["room"]??double.PositiveInfinity,(double?)staff?["perCap"]??0,(double?)staff?["free"]??0,size)
-            };
-            var order=WorksOrders.Run(packet);
-            if(order["size"]==null) return;
-            var args=new JObject { ["state"]=t["states"][(int)c["state"]]["id"],["type"]=c["type"],["size"]=order["size"] };
+            var order=WorksOrders.Build(Band(w,n),Items(f["queue"]).Any(q=>(int)q["nation"]==n),
+                Items(w.State["sites"]).Count(x=>Government(x) && Owner(w,(int)x["state"])==n),
+                (double)NativeInvestment.SiteLimit(w,n)["cp"],rail.HasValue,Flag(c["whole"]),
+                (double?)c["maxSize"]!=null,(int?)staff?["prof"]>=0,
+                (double)result["score"],(double)result["bar"],(double)c["scale"],
+                (double)u["ret"],(double)u["hurdle"],(double?)c["maxSize"]??double.PositiveInfinity,
+                (double?)place?["room"]??double.PositiveInfinity,(double?)staff?["perCap"]??0,(double?)staff?["free"]??0,size);
+            if(!order.Size.HasValue) return;
+            var args=new JObject { ["state"]=t["states"][(int)c["state"]]["id"],["type"]=c["type"],["size"]=order.Size.Value };
             if(rail.HasValue) args["leg"]=t["legs"][rail.Value]["id"];
             if(NativeConstruction.Check(w,n,args)!=null || !NativeAi.Issue(w,n,"state_build",args)) return;
             BuildReason(w,reasons,n,args,new JArray(Factor("benefit_ratio",result["score"]),Factor("bar",result["bar"]),
@@ -52,7 +42,7 @@ namespace Ledger.Simulation
         {
             if(w.State["fiscal"] is not JObject f) return;
             var t=NativeData.Tables(w.Data);
-            var types=new JArray();
+            var types=new List<WorksOrders.Industry>();
             var ids=new Dictionary<string,int>();
             var mine=new HashSet<string>(Items(f["nudges"]).Where(x=>(int)x["nation"]==n).Select(x=>(string)x["type"]));
             var full=new HashSet<string>((f["fullSubsidy"]?[n] as JArray)?.Values<string>()??new[]{"wagonyard","railway","port"});
@@ -60,23 +50,26 @@ namespace Ledger.Simulation
             {
                 if(ids.TryGetValue(type,out int i)) return i;
                 ids[type]=i=types.Count;
-                types.Add(new JArray(type,Weight(w,d,type),mine.Contains(type),full.Contains(type)));
+                types.Add(new WorksOrders.Industry { Name=type,Weight=Weight(w,d,type),Active=mine.Contains(type),Full=full.Contains(type) });
                 return i;
             }
-            var values=new List<double>();
+            var candidates=new WorksOrders.Candidate[all.Count];
+            int next=0;
             foreach(var c in all)
             {
                 var u=c["perUnit"];
-                values.Add(Id((string)c["type"]));
-                values.Add((double)u["hurdle"]); values.Add((double)u["ret"]); values.Add((double?)u["signal"]??double.NaN);
+                candidates[next++]=new WorksOrders.Candidate { Type=Id((string)c["type"]),Hurdle=(double)u["hurdle"],
+                    Return=(double)u["ret"],Signal=(double?)u["signal"]??double.NaN };
             }
             foreach(var b in w.State["buildings"])
             {
                 if(!ids.TryGetValue((string)b["type"],out int id) || Flag(b["closed"]) ||
                     Owner(w,(int)b["state"])!=n || ((int?)b["ownerType"]??3)!=3) continue;
-                values.Add(id); values.Add((double?)(b["acct"] as JObject)?["revenue"]??0);
+                var type=types[id];
+                type.Revenue+=Math.Max(0,(double?)(b["acct"] as JObject)?["revenue"]??0);
+                types[id]=type;
             }
-            var licences=new JArray();
+            var licences=new List<(int,double)>();
             var seen=new HashSet<string>();
             if((w.State["ai"]["tw"] as JObject)?["floor"] is JObject floor)
                 foreach(var x in Items(w.State["sites"]))
@@ -85,17 +78,15 @@ namespace Ledger.Simulation
                     string type=(string)x["type"];
                     if(!seen.Add(type)) continue;
                     int g=t["goods"].IndexOf((string)t.Find("buildings",type)?["output"]??"");
-                    if(g>=0) licences.Add(new JArray(Id(type),At(w,floor,n*t["goods"].Count+g)));
+                    if(g>=0) licences.Add((Id(type),At(w,floor,n*t["goods"].Count+g)));
                 }
-            var packet=new JObject { ["mode"]="nudge",["band"]=Band(w,n),["types"]=types,
-                ["licences"]=licences,["spend"]=Spend(w,n),["count"]=all.Count,["data"]=Pack(values.ToArray()) };
-            foreach(var proposal in WorksOrders.Run(packet)["proposals"])
+            foreach(var proposal in WorksOrders.Nudge(Band(w,n),Spend(w,n),types,candidates,licences))
             {
-                var args=(JObject)proposal["args"];
+                var args=WorksOrderWire.Arguments(proposal);
                 if((string)NativeOrders.CheckNudge(w,n,args)["code"]!=null || !NativeAi.Issue(w,n,"nudge",args)) continue;
                 NativeAi.Reason(w,reasons,n,"works","nudge",new JObject {
                     ["target"]=new JObject { ["type"]="building",["id"]=args["type"] },
-                    ["amount"]=proposal["amount"], ["because"]=proposal["because"] });
+                    ["amount"]=proposal.Subsidy ? .05 : -.05, ["because"]=WorksOrderWire.Factors(proposal) });
                 break;
             }
         }

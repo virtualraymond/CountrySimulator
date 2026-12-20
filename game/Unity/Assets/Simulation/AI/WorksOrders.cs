@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
 {
@@ -11,106 +9,98 @@ namespace Ledger.Simulation
         static double ProjectSize(double scale, double rate, double need) =>
             rate > need ? scale * .02 * Math.Min(5, (rate - need) / .05) : 0;
 
-        public static JObject Run(JObject packet)
+        public static (double? Size,string Why) Build(int band,bool queued,int sites,double cp,
+            bool rail,bool whole,bool capped,bool staffed,double ratio,double bar,double scale,
+            double rate,double hurdle,double maximum,double room,double staff,double free,double legSize)
         {
-            var data = Convert.FromBase64String((string)packet["data"]);
-            var input = new double[data.Length / 8];
-            Buffer.BlockCopy(data, 0, input, 0, data.Length);
-            return (string)packet["mode"] switch
-            {
-                "build" => Build(packet, input),
-                "nudge" => Nudge(packet, input),
-                _ => throw new InvalidDataException("Unknown works order")
-            };
-        }
-
-        static JObject Build(JObject packet, double[] a)
-        {
-            double ratio = a[0], bar = a[1], scale = a[2], rate = a[3], hurdle = a[4];
-            double maximum = a[5], room = a[6], staff = a[7], free = a[8], legSize = a[9];
-            if (!(ratio >= bar)) return new JObject();
-            if (Short((int)packet["band"])) return new JObject { ["why"] = "budget_band" };
-            if ((bool)packet["queued"]) return new JObject { ["why"] = "waiting_queue" };
-            if (!((int)packet["sites"] < 1 + .05 * (double)packet["cp"]))
-                return new JObject { ["why"] = "government_capacity" };
+            if (!(ratio >= bar)) return default;
+            if (Short(band)) return (null,"budget_band");
+            if (queued) return (null,"waiting_queue");
+            if (!(sites < 1 + .05 * cp))
+                return (null,"government_capacity");
 
             double size;
-            if ((bool)packet["rail"])
+            if (rail)
             {
                 double capacity = Math.Max(.5, ProjectSize(scale, ratio * hurdle, hurdle));
                 size = Math.Max(.1, Math.Min(capacity, maximum) / legSize);
             }
             else
             {
-                bool whole = (bool)packet["whole"];
                 if (!(rate > hurdle)) size = 0;
                 else if (whole) size = room >= 1 ? 1 : 0;
                 else
                 {
                     double project = ProjectSize(scale, rate, hurdle);
-                    size = (bool)packet["capped"] ? Math.Min(project, maximum) : Math.Min(Math.Max(.5, project), room);
+                    size = capped ? Math.Min(project, maximum) : Math.Min(Math.Max(.5, project), room);
                 }
-                if ((bool)packet["staffed"] && staff > 0) size = Math.Min(size, Math.Max(0, free) / staff);
-                if (size < (whole ? 1 : .5)) return new JObject { ["why"] = "minimum_size" };
+                if (staffed && staff > 0) size = Math.Min(size, Math.Max(0, free) / staff);
+                if (size < (whole ? 1 : .5)) return (null,"minimum_size");
             }
-            return new JObject { ["size"] = size };
+            return (size,null);
         }
 
-        static JObject Factor(string name, double value) => new JObject { ["factor"] = name, ["value"] = value };
-
-        static JObject Nudge(JObject packet, double[] input)
+        public struct Industry
         {
-            int band = (int)packet["band"], boundary = 4 * (int)packet["count"];
-            var types = (JArray)packet["types"];
-            var proposals = new JArray();
+            public string Name;
+            public double Weight, Revenue;
+            public bool Active, Full;
+        }
+
+        public struct Candidate
+        {
+            public int Type;
+            public double Hurdle, Return, Signal;
+        }
+
+        public readonly struct Proposal
+        {
+            public readonly string Type;
+            public readonly bool Subsidy;
+            public readonly double Gap, Signal, Cost, Weeks;
+            internal Proposal(string type,double weeks)
+            {
+                Type=type; Weeks=weeks; Subsidy=false; Gap=Signal=Cost=0;
+            }
+            internal Proposal(string type,double gap,double signal,double cost)
+            {
+                Type=type; Gap=gap; Signal=signal; Cost=cost; Subsidy=true; Weeks=0;
+            }
+        }
+
+        public static IEnumerable<Proposal> Nudge(int band,double spend,IReadOnlyList<Industry> types,
+            Candidate[] candidates,List<(int Type,double Weeks)> licences)
+        {
             if (!Short(band))
             {
-                int best = -1;
-                double gap = 0, signal = 0;
-                for (int i = 0; i < boundary; i += 4)
+                int best=-1;
+                double gap=0, signal=0;
+                foreach(var c in candidates)
                 {
-                    int type = (int)input[i];
-                    double distance = input[i + 1] - input[i + 2];
-                    var t = types[type];
-                    if (!(distance > 0 && distance <= .03 && input[i + 3] > 0 && (double)t[1] > 1)) continue;
-                    if ((bool)t[2] || (bool)t[3] || (best >= 0 && distance >= gap)) continue;
-                    best = type;
-                    gap = distance;
-                    signal = input[i + 3];
+                    double distance=c.Hurdle-c.Return;
+                    var t=types[c.Type];
+                    if (!(distance>0 && distance<=.03 && c.Signal>0 && t.Weight>1)) continue;
+                    if (t.Active || t.Full || (best>=0 && distance>=gap)) continue;
+                    best=c.Type;
+                    gap=distance;
+                    signal=c.Signal;
                 }
-                // Cost is tested only on the closest project. An expensive
-                // winner falls through to licence fees, never another subsidy.
-                if (best >= 0)
+                // Only the closest project competes with the licence alternatives.
+                if (best>=0)
                 {
-                    double revenue = 0;
-                    for (int i = boundary; i < input.Length; i += 2)
-                        if ((int)input[i] == best) revenue += Math.Max(0, input[i + 1]);
-                    double cost = .05 * revenue;
-                    if (cost <= .05 * (double)packet["spend"])
-                        proposals.Add(new JObject {
-                            ["args"] = new JObject { ["kind"] = "subsidy", ["type"] = (string)types[best][0], ["on"] = true },
-                            ["amount"] = .05,
-                            ["because"] = new JArray(Factor("below_hurdle", gap), Factor("shortage", signal), Factor("cost_week", cost))
-                        });
+                    var t=types[best];
+                    double cost=.05*t.Revenue;
+                    if(cost<=.05*spend) yield return new Proposal(t.Name,gap,signal,cost);
                 }
             }
-            if (band != 2)
+            if (band==2 || licences.Count==0) yield break;
+            var eligible=new SortedDictionary<string,double>(StringComparer.Ordinal);
+            foreach (var site in licences)
             {
-                var eligible = new SortedDictionary<string, double>(StringComparer.Ordinal);
-                foreach (var site in packet["licences"])
-                {
-                    var type = types[(int)site[0]];
-                    double weeks = (double)site[1];
-                    if (weeks >= 26 && !(bool)type[2]) eligible[(string)type[0]] = weeks;
-                }
-                foreach (var entry in eligible)
-                    proposals.Add(new JObject {
-                        ["args"] = new JObject { ["kind"] = "licence", ["type"] = entry.Key, ["rate"] = .05, ["weeks"] = 52 },
-                        ["amount"] = -.05,
-                        ["because"] = new JArray(Factor("floor_weeks", entry.Value))
-                    });
+                var t=types[site.Type];
+                if (site.Weeks>=26 && !t.Active) eligible[t.Name]=site.Weeks;
             }
-            return new JObject { ["proposals"] = proposals };
+            foreach (var entry in eligible) yield return new Proposal(entry.Key,entry.Value);
         }
     }
 }

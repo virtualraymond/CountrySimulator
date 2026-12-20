@@ -368,7 +368,7 @@ namespace Ledger.Simulation
                         "crisisDesk" => CrisisDesk.Run(packet),
                         "worksDesk" => WorksDesk.Run(packet),
                         "yearDesk" => YearDesk.Run(packet),
-                        "worksOrders" => WorksOrders.Run(packet),
+                        "worksOrders" => WorksOrderWire.Run(packet),
                         "constructionNeed" => ConstructionNeed.Run(packet,tables),
                         "carrierNeeds" => CarrierNeeds.Run(packet,tables),
                         "budgetDesk" => BudgetDesk.Run(packet),

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.IO;
 using Ledger.Simulation.Markets;
 using Newtonsoft.Json.Linq;
 
@@ -56,31 +55,30 @@ namespace Ledger.Simulation
             void Capacity()
             {
                 int L=tables["legs"].Count;
-                using var bytes=new MemoryStream();
-                using var b=new BinaryWriter(bytes);
-                foreach (var level in NativeRoutes.Ports(w)) b.Write(level>0);
+                var levels=NativeRoutes.Ports(w);
+                var open=new byte[S];
+                for(int i=0;i<S;i++) if(levels[i]>0) open[i]=1;
+                var closed=new bool[L]; var legacy=new bool[L]; var cap=new double[L*4];
+                var closures=B(legs["closed"]); var canals=B(legs["canal"]);
+                var passes=legs["passBuilt"] is JObject built ? B(built) : null;
                 double Cap(double q) => book.Free && q>0 ? double.PositiveInfinity : q;
                 for (int l=0;l<L;l++)
                 {
                     var edge=graph.GetLeg(l);
-                    bool closed=B(legs["closed"])[l]!=0;
-                    b.Write(closed); b.Write(book.LegacyRail[l]!=0);
-                    b.Write(legs["want"] is JObject want ? A(want)[l] : 0);
-                    b.Write(Cap(!closed && edge.River!=0 ? 400 : 0));
-                    b.Write(Cap(!closed && B(legs["canal"])[l]!=0 ? 600 : 0));
-                    bool pass=legs["passBuilt"] is JObject built && B(built)[l]!=0;
-                    b.Write(Cap(closed || (double.IsNaN(edge.Rail) && !pass) ? 0 : book.RailCapacity[l]));
+                    closed[l]=closures[l]!=0; legacy[l]=book.LegacyRail[l]!=0;
+                    cap[4*l+1]=Cap(!closed[l] && edge.River!=0 ? 400 : 0);
+                    cap[4*l+2]=Cap(!closed[l] && canals[l]!=0 ? 600 : 0);
+                    bool pass=passes!=null && passes[l]!=0;
+                    cap[4*l+3]=Cap(closed[l] || (double.IsNaN(edge.Rail) && !pass) ? 0 : book.RailCapacity[l]);
                 }
+                var routes=new FreightCapacity.Route[rows.Length];
                 for (int k=0;k<rows.Length;k++)
                 {
                     var path=paths[k];
-                    b.Write(orders[k]); b.Write(Math.Max(0,waitingQty[k]));
-                    b.Write(graph.BulkAt(path.Good)); b.Write(path.Sea?.Port??-1);
-                    b.Write(path.Modes.Length);
-                    for (int j=0;j<path.Modes.Length;j++) { b.Write(path.Legs[j]); b.Write((byte)path.Modes[j]); }
+                    routes[k]=new FreightCapacity.Route { Order=orders[k],Waiting=Math.Max(0,waitingQty[k]),
+                        Bulk=graph.BulkAt(path.Good), Port=path.Sea?.Port??-1, Path=path.Legs, Modes=path.Modes };
                 }
-                using var input=Decode(FreightCapacity.Allocate(new JObject {
-                    ["states"]=S,["legs"]=L,["routes"]=rows.Length,["data"]=Encode(bytes) }));
+                var allocation=new FreightCapacity.Book(open,closed,legacy,cap,routes);
                 var used=A(legs["used"]);
                 var over=Ensure("over",used.Length);
                 var weekly=Ensure("heldWk",4*S);
@@ -88,34 +86,41 @@ namespace Ledger.Simulation
                 Array.Clear(weekly,0,weekly.Length);
                 for (int s=0;s<S;s++)
                 {
-                    A(legs["portUsed"])[s]=input.ReadDouble();
-                    double amount=weekly[4*s+3]=input.ReadDouble();
+                    A(legs["portUsed"])[s]=allocation.PortUsage[s];
+                    double amount=weekly[4*s+3]=allocation.PortExcess[s];
                     Record(B(legs["portFull"]),s,"state",(string)tables["states"][s]["id"],4,amount);
                 }
                 for (int l=0;l<L;l++)
                 {
-                    double next=input.ReadDouble(), rail=input.ReadDouble();
-                    if (legs["want"] is JObject want) A(want)[l]=next;
-                    if (legs["railBulk"] is JObject bulk) A(bulk)[l]=rail;
-                    used[6*l]=input.ReadDouble();
+                    if (legs["want"] is JObject want)
+                    {
+                        var values=A(want);
+                        values[l]+=.25*(allocation.Traffic[l]-values[l]);
+                    }
+                    if (legs["railBulk"] is JObject bulk) A(bulk)[l]=Math.Min(allocation.Request[4*l+3],cap[4*l+3]);
+                    used[6*l]=allocation.Used[4*l];
                     for (int m=1;m<=3;m++)
                     {
                         int i=l*6+m;
-                        used[i]=input.ReadDouble(); over[i]=input.ReadDouble();
+                        int j=4*l+m;
+                        used[i]=allocation.Used[j];
+                        over[i]=allocation.Request[j]>cap[j]?allocation.Request[j]-cap[j]:0;
                         Record(B(legs["full"]),i,"leg",(string)tables["legs"][l]["id"],m,over[i]);
                     }
                 }
                 for (int k=0;k<rows.Length;k++)
                 {
                     var r=rows[k]; var path=paths[k];
-                    NativeWorld.Put(r,"order",orders[k]=input.ReadDouble());
+                    NativeWorld.Put(r,"order",orders[k]=routes[k].Order);
                     int count=path.Modes.Length;
                     var modes=new sbyte[count];
                     path.LegMode=new int[count]; path.LegShare=new double[count];
                     for (int i=0;i<count;i++)
                     {
-                        int mode=path.LegMode[i]=modes[i]=input.ReadSByte();
-                        path.LegShare[i]=mode>0 && mode<=3 ? input.ReadDouble() : 1;
+                        int mode=path.Modes[i];
+                        double fraction=mode>0 && mode<=3 ? allocation.Share[4*path.Legs[i]+mode] : 1;
+                        path.LegMode[i]=modes[i]=(sbyte)(fraction>0 ? mode : 0);
+                        path.LegShare[i]=fraction>0 ? fraction : 1;
                     }
                     r["legMode"]=w.AddColumn(modes); r["legShare"]=w.AddColumn(path.LegShare);
                     Quote(k);

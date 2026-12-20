@@ -38,11 +38,25 @@ namespace Ledger.Simulation
             return all;
         }
 
-        struct Cell
+        internal struct Cell
         {
             internal int Good;
             internal bool Region, In, Out;
             internal double Base, Avg, Shelf, Price, Net, BuySlope, SellSlope;
+
+            internal void Offer(double normal,double price)
+            {
+                SellSlope=normal>0 ? price*.3*52/normal : 0;
+            }
+
+            internal void Bid(double normal,double price,double purse,double yard,double reference,
+                double cycle,double inbound,double shipped)
+            {
+                double pf=Overseas.PurseFactor(purse,yard);
+                Price=pf==0 ? 0 : price;
+                double bid=pf==0 ? 0 : reference*cycle*Overseas.DepthFactor(shipped+Math.Max(0,inbound),normal)*pf;
+                BuySlope=normal>0 ? bid*.3*52/normal : 0;
+            }
 
             internal static Cell Read(BinaryReader input,double growth)
             {
@@ -59,23 +73,20 @@ namespace Ledger.Simulation
                     return c;
                 }
                 double normal=input.ReadDouble(), price=input.ReadDouble();
-                c.SellSlope=normal>0 ? price*.3*52/normal : 0;
-                if (side==1)
+                c.Offer(normal,price);
+                if(side==1)
                 {
                     double purse=input.ReadDouble(), yard=input.ReadDouble()*growth;
                     double reference=input.ReadDouble(), cycle=input.ReadDouble(), inbound=input.ReadDouble();
                     double shipped=0;
                     for (int i=0;i<52;i++) shipped+=input.ReadDouble();
-                    double pf=Overseas.PurseFactor(purse,yard);
-                    c.Price=pf==0 ? 0 : price;
-                    double bid=pf==0 ? 0 : reference*cycle*Overseas.DepthFactor(shipped+Math.Max(0,inbound),normal)*pf;
-                    c.BuySlope=normal>0 ? bid*.3*52/normal : 0;
+                    c.Bid(normal,price,purse,yard,reference,cycle,inbound,shipped);
                 }
                 return c;
             }
         }
 
-        struct Route
+        internal struct Route
         {
             internal int Src, Dst;
             internal bool Kept, Blocked, Guaranteed, New;
@@ -105,7 +116,7 @@ namespace Ledger.Simulation
                 return r;
             }
 
-            internal void Write(BinaryWriter output,Cell[] cells)
+            internal (double Seed,double Flow,double Order,bool Unship,double Average) Result(Cell[] cells)
             {
                 bool source=cells[Src].Region, destination=cells[Dst].Region;
                 bool domestic=!source && !destination;
@@ -120,17 +131,20 @@ namespace Ledger.Simulation
                 else flow=StepFlow(Flow,Target,New,losing && Kept,Blocked);
                 bool unship=Blocked && !source && Waiting>0;
                 double order=source || unship ? flow : Math.Max(0,flow-Waiting);
+                double basis=Average??flow;
+                return (seed,flow,order,unship,basis+(flow-basis)/52);
+            }
+
+            internal void Write(BinaryWriter output,Cell[] cells)
+            {
+                var (seed,flow,order,unship,average)=Result(cells);
                 int flags=(seed!=0?1:0)|(Anchor!=0?2:0)|(Target!=0?4:0)|(flow!=0?8:0)|(unship?16:0)|(order!=flow?32:0);
                 output.Write((byte)flags);
                 if (seed!=0) output.Write(seed);
                 if (Anchor!=0) output.Write(Anchor);
                 if (Target!=0) output.Write(Target);
                 if (flow!=0) output.Write(flow);
-                if (destination)
-                {
-                    double basis=Average??flow;
-                    output.Write(basis+(flow-basis)/52);
-                }
+                if (cells[Dst].Region) output.Write(average);
                 if (order!=flow) output.Write(order);
             }
         }
@@ -227,9 +241,22 @@ namespace Ledger.Simulation
             for (int i=0;i<routes.Length;i++) routes[i]=Route.Read(input,cells);
             if (buffer.Position!=offset) throw new InvalidDataException("Flow route packet length mismatch");
             buffer.Position=0;
-            for (int i=0;i<count;i++)
+            var order=new int[count];
+            for(int i=0;i<count;i++) order[i]=input.ReadInt32();
+            Allocate(curves,cells,routes,order,solo);
+            using var answer=new MemoryStream();
+            using var output=new BinaryWriter(answer);
+            foreach (var r in routes) r.Write(output,cells);
+            return new JObject { ["data"]=Convert.ToBase64String(answer.GetBuffer(),0,(int)answer.Length) };
+        }
+
+        internal static PriceCurve[] Prices(GameTables tables) => Curves.GetValue(tables,BuildCurves);
+
+        internal static void Allocate(PriceCurve[] curves,Cell[] cells,Route[] routes,int[] order,int solo)
+        {
+            for (int i=0;i<order.Length;i++)
             {
-                ref Route r=ref routes[input.ReadInt32()];
+                ref Route r=ref routes[order[i]];
                 ref Cell src=ref cells[r.Src];
                 ref Cell dst=ref cells[r.Dst];
                 bool opposed=i>=solo && (dst.Out || src.In);
@@ -251,10 +278,6 @@ namespace Ledger.Simulation
                     src.Net-=change*Horizon;
                 }
             }
-            using var answer=new MemoryStream();
-            using var output=new BinaryWriter(answer);
-            foreach (var r in routes) r.Write(output,cells);
-            return new JObject { ["data"]=Convert.ToBase64String(answer.GetBuffer(),0,(int)answer.Length) };
         }
     }
 }
