@@ -19,14 +19,14 @@ namespace Ledger.Simulation
 
         // Each distinct staple has one column of orders, in first-item order.
         public static double[] UnmetStaple(GameTables tables, HouseholdPrices needs,
-            double[] ordered, double[] bought, double[][] ordersByGood)
+            double[] ordered, double[] bought, double[][] ordersByGood, double[] flatOrders=null)
         {
             if (needs.Staple < 0) return null;
             var items = needs.List[needs.Staple].Items;
             var indices = new List<int>();
             foreach (var item in items)
                 if (!item.IsService && !indices.Contains(item.Index)) indices.Add(item.Index);
-            if (indices.Count != ordersByGood.Length) throw new InvalidDataException("Staple order columns");
+            if (flatOrders==null && indices.Count != ordersByGood.Length) throw new InvalidDataException("Staple order columns");
             int np = needs.NP, ns = ordered.Length / np, ng = tables["goods"].Count;
             double[] unmet = null;
             for (int s = 0; s < ns; s++)
@@ -39,9 +39,13 @@ namespace Ledger.Simulation
                 for (int j = 0; j < indices.Count; j++)
                 {
                     double amount = 0;
-                    for (int g = start; g < start + np; g++) amount += ordersByGood[j][g];
-                    if (amount > 0) continue;
                     int k = indices[j];
+                    if(flatOrders!=null)
+                    {
+                        for(int g=start;g<start+np;g++) amount+=flatOrders[g*ng+k];
+                    }
+                    else for (int g = start; g < start + np; g++) amount += ordersByGood[j][g];
+                    if (amount > 0) continue;
                     unmet ??= new double[ns * ng];
                     unmet[s * ng + k] = needs.Packages == null ? u :
                         u / ((double)tables["goods"][k]["basePrice"] / (double)tables["goods"][items[0].Index]["basePrice"]);

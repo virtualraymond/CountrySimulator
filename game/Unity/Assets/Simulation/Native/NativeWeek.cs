@@ -59,7 +59,7 @@ namespace Ledger.Simulation
 
     public sealed partial class Transactions
     {
-        HouseholdBudget.Workspace spareBudget;
+        HouseholdBudget.Workspace budget;
         LabourMatching.Workspace matching;
         ReportEvent.Buffer reports;
         NativePaths.RouteStorage routeBuffers,forecastBuffers;
@@ -68,14 +68,16 @@ namespace Ledger.Simulation
         {
             world.RouteBuffers=routeBuffers??=new NativePaths.RouteStorage();
             world.ForecastBuffers=forecastBuffers??=new NativePaths.RouteStorage();
-            world.BudgetBuffers=spareBudget;
+            // Only hh scratch references these arrays. PopulationViews.Record
+            // reduces purchases into its own arrays before the next Begin,
+            // and payPackages is copied into the state column. No published
+            // state marker, save, or rollback needs the dense scratch grids.
+            world.BudgetBuffers=budget??=new HouseholdBudget.Workspace();
             world.Matching=matching??=new LabourMatching.Workspace();
             world.Reports=reports??=new ReportEvent.Buffer();
-            spareBudget=null;
         }
         partial void RetireBuffers(NativeWorld previous)
         {
-            spareBudget=previous.BudgetBuffers;
             if(!previous.LiveAccounts || !(previous.State["buildings"] is JArray spare))return;
             // Detach the array itself. Removing its property leaves the array
             // parented, which causes Newtonsoft to clone it on insertion.
@@ -217,10 +219,11 @@ namespace Ledger.Simulation
             world.RouteBuffers=world.ForecastBuffers=null;
             world.Reports=null;
             world.Matching=null;
+            world.BudgetBuffers=null;
         }
         partial void ReleaseBuffers()
         {
-            spareBudget=null;
+            budget=null;
             routeBuffers=forecastBuffers=null;
             matching=null;
             reports=null;

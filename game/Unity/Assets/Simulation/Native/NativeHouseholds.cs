@@ -214,11 +214,7 @@ namespace Ledger.Simulation
             var heads = Values(w,h["heads"]);
             Servants.PlanServants(needs, heads, Values(w,hh["ds"])).CopyTo(w.Column<double>(h["svcWant"]), 0);
             var q = Values(w,hh["qG"]);
-            int ng = tables["goods"].Count;
-            var columns = needs.Staple < 0 ? Array.Empty<double[]>() :
-                needs.List[needs.Staple].Items.Where(x => !x.IsService).Select(x => x.Index).Distinct()
-                    .Select(k => Enumerable.Range(0, heads.Length).Select(g => q[g * ng + k]).ToArray()).ToArray();
-            var unmet = Servants.UnmetStaple(tables, needs, Values(w,hh["stapleQ"]), Values(w,hh["stapleGot"]), columns);
+            var unmet = Servants.UnmetStaple(tables, needs, Values(w,hh["stapleQ"]), Values(w,hh["stapleGot"]), null, q);
             if (unmet != null) scratch["unmetStaple"] = w.AddColumn(unmet);
             else scratch.Remove("unmetStaple");
         }
