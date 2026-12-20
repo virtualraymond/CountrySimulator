@@ -62,28 +62,53 @@ namespace Ledger.Simulation
             // Monthly planning visits the whole map. Resolve disjoint source
             // blocks in parallel, leaving one-off previews lazy.
             bool fullPlan=w.State.Annotation<BuildingIndex>()?.AllOwners==true;
-            var reachable=new bool[ns];
-            foreach(var goods in groups.Values)
+            void Sum(int nation,double[] amounts)
             {
-                if(fullPlan)cache.Paths.PrepareGood(goods[0]);
-                Array.Clear(reachable,0,ns);
-                for(int s=0;s<ns;s++)
+                var reachable=new bool[ns];
+                foreach(var goods in groups.Values)
                 {
-                    if(nat[s]!=n) continue;
-                    var costs=cache.Paths.CostsFrom(goods[0],s);
-                    for(int d=0;d<ns;d++)
-                        if(nat[d]!=n && costs[d]<double.PositiveInfinity) reachable[d]=true;
-                }
-                for(int d=0;d<ns;d++)
-                {
-                    if(!reachable[d]) continue;
-                    foreach(int g in goods)
+                    Array.Clear(reachable,0,ns);
+                    for(int s=0;s<ns;s++)
                     {
-                        int i=d*ng+g;
-                        result[g]+=wait?[i]??buy[i]*Math.Max(0,1-fill[i]);
+                        if(nat[s]!=nation)continue;
+                        var costs=cache.Paths.CostsFrom(goods[0],s);
+                        for(int d=0;d<ns;d++)
+                            if(nat[d]!=nation && costs[d]<double.PositiveInfinity)reachable[d]=true;
+                    }
+                    for(int d=0;d<ns;d++)
+                    {
+                        if(!reachable[d])continue;
+                        int start=d*ng;
+                        foreach(int g in goods)
+                        {
+                            int i=start+g;
+                            amounts[g]+=wait?[i]??buy[i]*Math.Max(0,1-fill[i]);
+                        }
                     }
                 }
             }
+            // Read-only cost rows can be shared only after the solver has
+            // prepared every source. Small maps keep their lazy serial solver.
+            if(fullPlan && groups.Count!=0 && groups.Values.All(items=>cache.Paths.PrepareGood(items[0])))
+            {
+                int count=Scalar.Integer(w.State["dims"]["nNations"]);
+                var outputs=new double[count][];
+                for(int nation=0;nation<count;nation++)
+                {
+                    if(nation==n)outputs[nation]=result;
+                    else if(!cache.Foreign.ContainsKey(nation))outputs[nation]=new double[ng];
+                }
+                System.Threading.Tasks.Parallel.For(0,count,new System.Threading.Tasks.ParallelOptions {
+                    MaxDegreeOfParallelism=Math.Min(6,Math.Max(1,Environment.ProcessorCount/2))
+                },nation=>
+                {
+                    if(outputs[nation]!=null)Sum(nation,outputs[nation]);
+                });
+                for(int nation=0;nation<count;nation++)
+                    if(outputs[nation]!=null)cache.Foreign[nation]=outputs[nation];
+                if((uint)n>=(uint)count)Sum(n,result);
+            }
+            else Sum(n,result);
             return result;
         }
 
@@ -105,6 +130,15 @@ namespace Ledger.Simulation
             // Queued projects may ask for a single state. Allocate a row
             // on first use instead of a world-sized table per such request.
             readonly (bool Known,double Price)[][] best;
+            readonly double[][] conversion;
+            double[] Rates(int host)
+            {
+                if(par==null)return null;
+                if(conversion[host]!=null)return conversion[host];
+                var row=conversion[host]=new double[par.Length];
+                for(int n=0;n<row.Length;n++)row[n]=par[n]/par[host];
+                return row;
+            }
             readonly struct Destination
             {
                 internal readonly int State,Nation;
@@ -121,6 +155,7 @@ namespace Ledger.Simulation
                 width=Scalar.Integer(state["dims"]["nGoods"]);
                 nations=w.Column<int>(state["states"]["nation"]);
                 par=Col(w,state["nations"]["par"]);
+                if(par!=null)conversion=new double[par.Length][];
                 var m=state["markets"];
                 prices=Col(w,m["pe"]);
                 wanted=Col(w,m["localWanted"])??Col(w,m["buyLocal"])??Col(w,m["demand"]);
@@ -151,14 +186,14 @@ namespace Ledger.Simulation
                 if(destinations.Length==0) return 0;
                 var costs=graph.Paths.CostsFrom(g,s);
                 double bulk=graph.Units.BulkAt(g),local=prices[s*width+g],abroad=0;
-                double localPar=par==null?1:par[host];
+                var rates=Rates(host);
                 for(int i=0;i<destinations.Length;i++)
                 {
                     ref readonly var buyer=ref destinations[i];
                     if(buyer.Nation==host)continue;
                     double cost=costs[buyer.State];
                     if(double.IsInfinity(cost)||double.IsNaN(cost))continue;
-                    double net=(buyer.Price-bulk*cost)*(par==null?1:par[buyer.Nation]/localPar);
+                    double net=(buyer.Price-bulk*cost)*(rates==null?1:rates[buyer.Nation]);
                     if(net>=local)abroad+=buyer.Orders;
                 }
                 return abroad;
@@ -175,14 +210,14 @@ namespace Ledger.Simulation
                     var active=buyers[g]??=OrderingStates(wanted,g);
                     double bulk=graph.Units.BulkAt(g);
                     var costs=graph.Paths.CostsFrom(g,s);
-                    double localPar=par==null?1:par[nations[s]];
+                    var rates=Rates(nations[s]);
                     for(int i=0;i<active.Length;i++)
                     {
                         ref readonly var buyer=ref active[i];
                         if(buyer.State==s)continue;
                         double cost=costs[buyer.State];
                         if(!(cost<double.PositiveInfinity))continue;
-                        double net=(buyer.Price-bulk*cost)*(par==null?1:par[buyer.Nation]/localPar);
+                        double net=(buyer.Price-bulk*cost)*(rates==null?1:rates[buyer.Nation]);
                         if(net>value)value=net;
                     }
                 }

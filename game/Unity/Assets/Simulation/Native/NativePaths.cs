@@ -164,7 +164,12 @@ namespace Ledger.Simulation
             return result;
         }
 
-        internal void PrepareGood(int good)=>PrepareSources(graphs[Kind(good)]);
+        internal bool PrepareGood(int good)
+        {
+            var graph=graphs[Kind(good)];
+            PrepareSources(graph);
+            return graph.Prepared;
+        }
 
         void PrepareSources(Graph graph)
         {
