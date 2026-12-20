@@ -191,15 +191,17 @@ export function recordIndustry(sim) {
 function stateBooks(sim,states) {
   const {world:w,tables:t}=sim, history=outputHistory.get(sim) ?? [];
   const rows = new Map(states.map(s=>{
-    const professions = (t.professions?.rows ?? []).flatMap(({id,name},p)=>{
+    const workforce = (t.professions?.rows ?? []).flatMap(({id,name},p)=>{
       const k=people.groupOf(w,s,p), heads=w.households.heads[k];
-      if (!(heads>0)&&!(w.labour?.wage?.[k]>0)) return [];
       return [{id,name:name||id,heads,living:people.solOf(w,k),food:people.fed(w,s,p),
         wage:w.labour?.wage?.[k],vacant:w.labour?.vacant?.[k],real:w.households.cpi?.[s]>0?w.labour?.wage?.[k]/w.households.cpi[s]:null,
         literacy:w.pop?.lit?.[k],plots:w.households.onPlot?.[k],employed:w.households.employed[k],jobless:people.joblessGroup(w,s,p)}];
     });
+    // Chrome's census table includes every profession (e.g. officers at
+    // zero heads with a posted wage). The composition legend excludes them.
+    const professions=workforce.filter(row=>row.heads>0);
     const heads=professions.reduce((a,r)=>a+r.heads,0);
-    return [s,{id:t.states.rows[s].id,professions,heads,output:0,history:history.map(x=>x.output[s]),taxes:w.flows.taxState?.[s],
+    return [s,{id:t.states.rows[s].id,professions,workforce,heads,output:0,history:history.map(x=>x.output[s]),taxes:w.flows.taxState?.[s],
       crowd:w.labour?.plotP0?.[s]>0 ? (w.households.rural?.[s] ? plotWorkers(w,t,s,w.labour.coOwnS?.[s]??0) : 0)/w.labour.plotP0[s] : null,jobless:people.jobless(w,s),fed:people.fedState(w,s),
       living:heads>0 ? professions.reduce((a,r)=>a+r.heads*r.living,0)/heads : null,
       transport:0,used:0}];

@@ -854,7 +854,7 @@ namespace Ledger.Player
                         string delta=output.Length<2?"":"   ·   "+(output.Last()/output.First()-1).ToString("+0.#%;-0.#%;0%")+" over "+book["history"].Count()+" weeks";
                         Text(body,"GDP per week"+delta,14,true);
                         Trend(body,book["history"]);
-                        var peopleRows=book["professions"].Where(x=>(double)x["heads"]>0).OrderByDescending(x=>(double)x["heads"]).ToList();
+                        var peopleRows=book["professions"].OrderByDescending(x=>(double)x["heads"]).ToList();
                         double total=(double)book["heads"];
                         if(total>0 && peopleRows.Count>0) {
                             var section=new VisualElement();
@@ -1097,7 +1097,7 @@ namespace Ledger.Player
                         Metric(row,"ui-population","Population",Qty((double)view["population"][index]*1000));
                         Metric(row,"ui-nav-workforce","Unemployed",Qty((double)book["jobless"]*1000),"jobless:"+sid);
                         Metric(row,"ui-food","Food needs met",((double)book["fed"]).ToString("P0"));
-                        foreach(var job in book["professions"].OrderByDescending(x=>(double)x["heads"]))
+                        foreach(var job in book["workforce"])
                         {
                             var line=Strip(body);
                             var portrait=Art(line,"pf-"+job["id"],46,55);
