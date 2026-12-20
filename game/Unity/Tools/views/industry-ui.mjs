@@ -413,7 +413,8 @@ export function industry(sim, n, route, selected, hhBuy) {
       gainL:p?.gainL,monthHeads:p?.monthHeads},s,t.professions?.rows?.length??0);
     extra.land={
       farmed:hasArable(t,s)?arableUsed(w,s):null,
-      jobs:w.labour?.plotP0?.[s],
+      jobs:snapshot.plotJobs?.[s],worked:snapshot.plotWork?.[s],works:snapshot.works?.[w.states.nation[s]],
+      relations:foreign?snapshot.relations?.[n*w.dims.nNations+w.states.nation[s]]:undefined,
       harvest:hv?{year:hv.year,q:hv.q[s],outlook:hv.outlook[s],disaster:hv.disaster[s]}:null,
       projects:detail.sites,waiting:detail.queued
     };

@@ -374,6 +374,10 @@ namespace Ledger.Player
 
         void Industry(string route, JObject view)
         {
+            string Units(double value){
+                if(value>=.0005&&value<.005)return "<0.01";
+                return value.ToString(Math.Abs(value)<10&&value!=Math.Truncate(value)?"N2":"N0",System.Globalization.CultureInfo.InvariantCulture);
+            }
             var panel = Panel();
             var t = setup.Tables;
             string layoutRoute=Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck")?
@@ -679,7 +683,7 @@ namespace Ledger.Player
                 var caption=Text(tile,title,12);
                 caption.style.marginTop=1;
                 caption.style.unityTextAlign=TextAnchor.MiddleCenter;
-                if(why!=null) tile.RegisterCallback<ClickEvent>(_=>Navigate("drawer",why));
+                if(why!=null)BarAction(tile,"Explain "+title,()=>Navigate("drawer",why));
             }
             string Qty(double v) => Math.Abs(v)>=1e6 ? $"{v/1e6:0.#}m" :
                 Math.Abs(v)>=1000 ? $"{v/1000:0.#}k" : $"{v:0.##}";
@@ -836,6 +840,7 @@ namespace Ledger.Player
                         Metric(a,"ui-ic-people","Population",Qty((double)view["population"][index]*1000),"pop:"+sid);
                         Metric(a,"ui-ic-level","Standard of living",((double?)book["living"])?.ToString("N1")??"—","needs:"+sid);
                         var b=Strip(body);
+                        b.style.alignItems=Align.Stretch;
                         double? crowd=foreign?null:(double?)book["crowd"];
                         Metric(b,"pool","Peasants vs plot places",crowd.HasValue?Math.Round(100*crowd.Value)+"%":"—",fraction:crowd);
                         Metric(b,"ui-ic-rail","Infrastructure used",(double)book["transport"]>0 ? ((double)book["used"]/(double)book["transport"]).ToString("P0") : "—");
@@ -921,6 +926,13 @@ namespace Ledger.Player
                         }
                         if(foreign)
                         {
+                            if((double?)view["land"]["relations"] is double relations)
+                                {
+                                    string tone=relations< -40?"Hostile":relations< -10?"Cool":relations<30?"Neutral":relations<60?"Cordial":"Friendly";
+                                    var line=Strip(body);
+                                    Cell(line,"Relations (−100 to 100)");
+                                    Small(line,tone+" · "+Math.Floor(relations+.5).ToString("+0;-0;±0"),()=>Navigate("drawer","relations:"+nation+":"+view["foreign"]));
+                                }
                             Small(body,country+" · Diplomacy",()=>Open("diplomacy"));
                             return;
                         }
@@ -1156,7 +1168,10 @@ namespace Ledger.Player
                             double arable=(double)slots["arable"];
                             Text(body,"Arable land",16,true);
                             Small(body,$"{used:N1} of {arable:N1} levels farmed · {Math.Max(0,arable-used):N1} free",()=>Navigate("drawer","plots:"+sid));
-                            if((double?)land["jobs"] is double jobs)Cell(Strip(body),"Peasant plot jobs   "+Qty(jobs*1000));
+                            if((double?)land["jobs"] is double jobs){
+                                string share=jobs>0&&(double?)land["worked"] is double worked?"  ·  "+Math.Min(1,worked/jobs).ToString("P0")+" worked":"";
+                                Small(body,Qty(jobs*1000)+" peasant plot jobs"+share,()=>Navigate("drawer","plots:"+sid));
+                            }
                             var crops=new[]{"grain"}.Concat((state["crops"] as JArray??new JArray()).Values<string>()).Distinct();
                             Cell(Strip(body),"Crops   "+string.Join(", ",crops.Select(id=>Name("goods",id))));
                         }
@@ -1171,10 +1186,24 @@ namespace Ledger.Player
                             Small(row,Name("goods",id),()=>Navigate("good",id)).style.flexGrow=1;
                             Cell(row,$"{deposit["known"]} levels",88);
                         }
-                        Text(body,"Radicals and Loyalists",16,true);
+                        var allowed=(state["allowed"] as JArray??new JArray()).Values<string>().Select(id=>Name("buildings",id)).ToArray();
+                        Stat(body,"Can only be built here",allowed.Length==0?"None":string.Join(", ",allowed));
+                        Stat(body,"Government construction",(int?)land["works"] is int works?(works>0?"On":"Off"):"—");
+                        var transport=here.Where(x=>(string)t.Find("buildings",(string)x["type"])?["group"]=="Transport"&&(double?)x["levels"]>0).ToList();
+                        Text(body,"Transport",16,true);
+                        if(transport.Count==0)Text(body,"None built.",13);
+                        foreach(var site in transport){
+                            string type=(string)site["type"];
+                            var row=Strip(body);
+                            Art(row,BuildingPaintingKey(type),29,29);
+                            Cell(row,Name("buildings",type));
+                            double run=(double?)site["run"]??1;
+                            Cell(row,$"{(double)site["levels"]:N1}"+(run<.995?$" · {1-run:P0} idle":""),135,true);
+                        }
+                        var moodBody=Fold(body,"Radicals and Loyalists");
                         var mood=view["mood"];
                         if((bool?)mood?["ready"]==true){
-                            var scale=Strip(body);
+                            var scale=Strip(moodBody);
                             scale.style.height=16;
                             double people=(double)mood["people"];
                             foreach(string key in new[]{"rad","neutral","loy"}){
@@ -1184,7 +1213,7 @@ namespace Ledger.Player
                                 slice.style.flexGrow=(float)share;
                                 slice.style.backgroundColor=color;
                                 scale.Add(slice);
-                                var line=Strip(body);
+                                var line=Strip(moodBody);
                                 string title=key=="rad"?"Radicals":key=="loy"?"Loyalists":"Neutral";
                                 slice.tooltip=title+" "+share.ToString("P1");
                                 Cell(line,title).style.color=color;
@@ -1196,34 +1225,35 @@ namespace Ledger.Player
                             foreach(bool red in new[]{true,false}){
                                 var changes=(JObject)mood[red?"srcR":"srcL"];
                                 foreach(var source in changes.Properties().Where(v=>Math.Abs((double)v.Value)>=.0005).OrderByDescending(v=>(double)v.Value)){
-                                    if(!heading)Text(body,"What moved them last month",14,true);
+                                    if(!heading)Text(moodBody,"What moved them last month",14,true);
                                     heading=true;
                                     var (icon,title,help,links)=ChangeDescription(source.Name,red);
-                                    var line=Strip(body);
+                                    var line=Strip(moodBody);
                                     line.tooltip=help;
                                     Art(line,icon,19,19);
                                     Cell(line,title);
                                     double change=(double)source.Value;
                                     Cell(line,(change>0?"+":"")+Qty(change*1000)+(red?" radicals":" loyalists"),136).style.color=(change>0)==red?BarRed:BarGreen;
-                                    if(red&&change>0)AllegianceActions(body,links);
+                                    if(red&&change>0)AllegianceActions(moodBody,links);
                                 }
                             }
-                            var more=Strip(body);
+                            if(!heading)Text(moodBody,"No one changed side here last month.",13);
+                            var more=Strip(moodBody);
                             Small(more,"All states",()=>Navigate("radicals",null,3));
                             Small(more,"Why?",()=>Navigate("drawer","unrest:"+sid));
-                        }else Text(body,"Radicals and loyalists are not tracked in this game.",13);
-                        Text(body,"Being built",16,true);
+                        }else Text(moodBody,"Radicals and loyalists are not tracked in this game.",13);
+                        var projectBody=Fold(body,"Being built");
                         foreach(var project in land["projects"].Concat(land["waiting"]))
                         {
                             string type=(string)project["type"];
-                            var row=Strip(body);
+                            var row=Strip(projectBody);
                             Art(row,BuildingPaintingKey(type),28,28);
                             Cell(row,$"{Name("buildings",type)} × {project["size"]}");
                             if(project["weeks"]?.Type==JTokenType.Integer)Cell(row,project["weeks"]+" wk",58);
                             Cell(row,project["place"]!=null?$"Queue #{project["place"]}":(double?)project["stall"]>0?"Stalled":$"{(double)project["frac"]:P0} done",116,true);
                         }
-                        if(!land["projects"].HasValues&&!land["waiting"].HasValues)Text(body,"Nothing being built here.",13);
-                        if(!foreign)Small(body,"Construction queue",()=>Open("construction"));
+                        if(!land["projects"].HasValues&&!land["waiting"].HasValues)Text(projectBody,"Nothing being built here.",13);
+                        if(!foreign)Small(projectBody,"Construction queue",()=>Open("construction"));
                         Small(body,country+" · Diplomacy",()=>Open("diplomacy"));
                     }
                 });
@@ -1233,7 +1263,7 @@ namespace Ledger.Player
             var good=goods.FirstOrDefault(g=>Id(g)==parts[0])??goods[0];
             string localState=layoutRoute=="good-context"?cap:parts.Length>1&&states.Contains(parts[1])?parts[1]:null;
             var products=good["uses"].Where(u=>(string)u["side"]=="outputs").ToList();
-            var primary=products.FirstOrDefault();
+            var primary=products.GroupBy(p=>(string)p["type"]).OrderByDescending(group=>group.Sum(p=>(int)p["sites"])).Select(group=>group.First()).FirstOrDefault();
             if(primary!=null)panel.RegisterCallback<PointerDownEvent>(evt=>{
                 if(evt.button!=1)return;
                 evt.StopPropagation();
@@ -1377,9 +1407,9 @@ namespace Ledger.Player
                 var figures=tab==0 ? world : good;
                 var info=Strip(body);
                 double demand=(double)figures["demand"], supply=(double)figures["supply"];
-                Metric(info,"ui-nav-building","Sell orders",Qty(supply),tab==1?"marketorders:sell:"+Id(good):null);
-                Metric(info,"ui-nav-market","Buy orders",Qty(demand),tab==1?"marketorders:buy:"+Id(good):null);
-                Metric(info,"ui-nav-trade","Balance",Qty(supply-demand));
+                Metric(info,"ui-nav-building","Sell orders",Units(supply),tab==1?"marketorders:sell:"+Id(good):null);
+                Metric(info,"ui-nav-market","Buy orders",Units(demand),tab==1?"marketorders:buy:"+Id(good):null);
+                Metric(info,"ui-nav-trade","Balance",Units(supply-demand));
                 void ShowPrices(string key,string title,bool compare,VisualElement root=null)
                 {
                     var values=world[key].OfType<JObject>().ToList();
@@ -1406,7 +1436,7 @@ namespace Ledger.Player
                     if((double?)world["spread"] is double spread) Cell(prices,$"High / low {spread:N1}×");
                     ShowPrices("dear","Most expensive states",false);
                     ShowPrices("cheap","Cheapest states",false);
-                    Small(body,"Trade partners",()=>Open("trade"));
+                    Small(body,"Trade partners",()=>Open("trade","routes:"+Id(good)));
                     var overseas=Fold(body,"Overseas");
                     foreach(var quoteRow in good["overseas"]){
                         double value=(double)quoteRow["price"],reference=(double)quoteRow["ref"];
@@ -1473,7 +1503,7 @@ namespace Ledger.Player
                     string side=sold?"sell":"buy";
                     var tally=good["orders"];
                     double amount=tally==null?(sold?supply:demand):(double)tally[side+"Total"];
-                    var header=Small(column,(sold?"Sold by":"Bought by")+"   "+Qty(amount),()=>Navigate("drawer","marketorders:"+side+":"+Id(good)));
+                    var header=Small(column,(sold?"Sold by":"Bought by")+"   "+Units(amount),()=>Navigate("drawer","marketorders:"+side+":"+Id(good)));
                     header.tooltip="Open "+side+" order breakdown";
                     if(tally!=null){
                         if(!tally[side].HasValues)Text(column,(sold?"Nothing of yours sells ":"No one of yours buys ")+Good(good)+".",13);
