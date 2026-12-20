@@ -80,7 +80,12 @@ if (args.Length == 1 && args[0] == "demand")
     }
     return;
 }
-if ((args.Length == 2 || args.Length == 3) && args[1] == "campaign-week") { CampaignWeekChecks.Run(args[0],args.Length == 3 ? int.Parse(args[2]) : 4); return; }
+if (args.Length >= 2 && args[1] == "campaign-week")
+{
+    if (args.Length > 4 || (args.Length == 4 && args[3] != "reload")) throw new ArgumentException("Unexpected campaign mode");
+    CampaignWeekChecks.Run(args[0],args.Length >= 3 ? int.Parse(args[2]) : 4,args.Length == 4);
+    return;
+}
 if (args.Length == 2 && args[1] == "weekly") { WeeklyChecks.Run(args[0]); return; }
 if (args.Length == 2 && args[1] == "production") { ProductionChecks.Run(args[0]); return; }
 if (args.Length > 0) { ContentChecks.Run(args[0]); return; }
