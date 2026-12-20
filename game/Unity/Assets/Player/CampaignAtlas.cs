@@ -158,6 +158,29 @@ namespace Ledger.Player
             if (page != null) page.style.backgroundColor = (Color)new Color32(17, 30, 39, 255);
         }
 
+        void FocusState(string id)
+        {
+            if(terrain==null)return;
+            int index=setup.Tables["states"].IndexOf(id);
+            if(index<0)return;
+            var geography=terrain.Geography;
+            // A state seat can lie on its boundary. Frame the largest contiguous
+            // part while leaving the side report and the outliner clear.
+            EarthGeography.Ring main=null;
+            double largest=0;
+            foreach(var ring in geography.Rings){
+                if(ring.State!=index)continue;
+                double area=(ring.Right-ring.Left)*(ring.Bottom-ring.Top);
+                if(area<=largest)continue;
+                largest=area;main=ring;
+            }
+            if(main==null){terrain.Camera.Focus(geography.Centers[index],32,.55);return;}
+            double span=Math.Max(main.Right-main.Left,1.5*(main.Bottom-main.Top));
+            double zoom=Math.Clamp(154/span,2,55);
+            var target=new EarthCamera.Point((main.Left+main.Right)*.5-22/zoom,(main.Top+main.Bottom)*.5);
+            terrain.Camera.Focus(target,zoom,.55);
+        }
+
         void DrawAtlas()
         {
             if (terrain == null) return;
@@ -325,6 +348,9 @@ namespace Ledger.Player
                 controls.Add(chooser);
                 selectAtlasState=Pick;
                 Pick(start);
+                // Frame the capital only on initial creation. Reopening a report
+                // or choosing another state keeps the player's pan and zoom.
+                if(start>=0)terrain.Camera.Focus(geography.Centers[start],5,0);
                 DrawAtlas();
             }
             catch

@@ -43,7 +43,8 @@ namespace Ledger.Player
                 return false;
             // Do not detach a captured pointer, an editor or a modal mid-interaction.
             var focus=page.focusController?.focusedElement as VisualElement;
-            return earthInput?.Dragging!=true && page.Q("campaign-help")==null &&
+            return earthInput?.Dragging!=true && page.panel.GetCapturingElement(PointerId.mousePointerId)==null &&
+                page.Q("campaign-help")==null &&
                 page.Q("context-menu")==null && !(focus is TextField) &&
                 focus?.GetFirstAncestorOfType<TextField>()==null;
         }
@@ -513,6 +514,8 @@ namespace Ledger.Player
                     "site"=>"Building","watch"=>"Outliner","marketorders"=>"Market orders",
                     "history"=>"National accounts","drawer"=>"Explain","debt"=>"Debt and credit",
                     _=>char.ToUpper(route[0])+route.Substring(1)};
+                if(route=="state"&&keyboardState!=null)
+                    title=(string)setup.Tables.Find("states",keyboardState)?["name"]??title;
                 var center=new VisualElement();
                 heading.Add(center);
                 center.style.flexGrow=1;center.style.alignItems=Align.Center;
@@ -537,6 +540,16 @@ namespace Ledger.Player
                 caption.style.letterSpacing=.55f;
                 if(route=="buildings")
                 {
+                    var construct=new Button(()=>Plan(null,DirectoryState().area)){
+                        name="directory-build",text="+  Build",tooltip="Choose a building and construction site"
+                    };
+                    heading.Add(construct);
+                    Enamel(construct);
+                    construct.style.width=77;
+                    construct.style.height=32;
+                    construct.style.marginRight=6;
+                    construct.style.fontSize=15;
+                    construct.style.color=BarGold;
                     var waiting=directoryUnfunded>0?$"   ·   {directoryUnfunded} unfunded":"";
                     var link=Inscription(center,$"{directoryQueuedLevels} levels under construction{waiting}   ›",13,true);
                     link.style.color=(Color)new Color32(245,175,107,255);
