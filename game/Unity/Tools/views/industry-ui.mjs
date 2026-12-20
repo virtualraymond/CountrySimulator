@@ -2,6 +2,8 @@ import { HOOKS } from '../core/hooks.js';
 import { explain } from '../worker/explain/index.js';
 import { switchesOf } from '../worker/snapshot.js';
 import { answerDetail } from '../worker/detail.js';
+import { listServices } from '../core/state.js';
+import { band } from '../ui/kit/fmt.js';
 import { buildSnapshot } from '../worker/snapshot.js';
 import { LIMIT, isArable, hasArable, arableUsed } from '../core/map/land.js';
 import { HOLDER } from '../core/money.js';
@@ -386,6 +388,13 @@ export function industry(sim, n, route, selected, hhBuy) {
     extra.census=Object.fromEntries(['hhCash','onPlot','literacy','disease','births','deaths','migIn','migOut','cityShare','rent','housing','jobless','fed'].map(k=>[k,snapshot[k]?.[s]]));
     extra.top=detail.topGoods.map(x=>x.good);
     extra.short=detail.short;
+    const services=listServices(t), sv=w.services;
+    extra.services=services.map(({id},k)=>{
+      const i=s*services.length+k;
+      const name=t.services?.rows[t.services.index.get(id)]?.name??t.goods.rows[t.goods.index.get(id)]?.name??id;
+      return {id,name,service:true,price:sv.price[i],base:sv.base[i],supply:sv.supply[i],demand:sv.demand[i],
+        band:sv.band[i]>0?'At ceiling':sv.band[i]<0?'Below cost':''};
+    });
     extra.staple=(t.goods.rows.find(x=>x.category==='staple')??t.goods.rows[0]).id;
     extra.buildingCount=w.buildings.filter(b=>b.state===s&&b.into==null).length;
     const byId=new Map(sites.map(b=>[b.id,b]));
@@ -428,6 +437,7 @@ export function industry(sim, n, route, selected, hhBuy) {
       item.stock += shelf+inputs+store;
       if (item.local) item.local[t.states.rows[s].id] = {
         price:m.price[i],base:m.base[i],supply:m.supply[i],demand:m.demand[i],fill:m.fill[i],
+        band:m.band[i]>0?'Short':m.band[i]<0?'Glut':band(m.base[i]>0?m.price[i]/m.base[i]:null).word,
         last:m.lastPrice?.[i],made:w.flows.made?.[i]??m.supply[i],used:w.flows.used?.[i]??m.demand[i],
         imp:w.flows.shippedIn?.[i]??0,exp:w.flows.shippedOut?.[i]??0,balance:m.supply[i]-m.demand[i],
         stock:shelf+inputs+store,shelf,inputs,store,spoiled:w.flows.spoiled[i]
@@ -475,7 +485,11 @@ export function industry(sim, n, route, selected, hhBuy) {
         spread:cleared && cheap[0]?.price>0?dear[0].price/cheap[0].price:null,
         supply,demand,made,total:amounts.reduce((a,b)=>a+b,0),
         rank:1+amounts.filter(q=>q>made).length, producers:amounts.filter(q=>q>0).length};
-      item.needs = (t.needs?.rows ?? []).filter(row=>row.goods?.some(x=>x.good===id)).map(row=>row.name ?? row.id);
+      item.needs=(t.needs?.rows??[]).filter(row=>row.goods?.some(x=>x.good===id)).map(row=>{
+        const on=['subsistence','basic','comfortable','prosperous'].filter(k=>row.basket?.[k]>0);
+        return {name:row.name??row.id,from:row.values?row.values.findIndex(v=>v>0)+1:on[0],
+          to:row.values?row.values.findLastIndex(v=>v>0)+1:on.at(-1),wealth:!!row.values};
+      });
     }
     return [item];
   });
