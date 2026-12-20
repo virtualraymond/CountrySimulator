@@ -195,7 +195,7 @@ namespace Ledger.Simulation
 
         // Only the retired campaign is writable here. No container from the
         // current publication can become a child of the working copy.
-        static bool UpdateValue(JToken before,JToken slot)
+        static bool UpdateValue(JToken before,JToken slot,List<JObject> markers=null)
         {
             if(before is JValue scalar && slot is JValue existing)
             {
@@ -217,18 +217,44 @@ namespace Ledger.Simulation
                     other.RemoveAll();
                     return true;
                 }
+                int start=markers?.Count??0;
                 var a=row.First;var b=other.First;
                 while(b!=null)
                 {
                     var src=(JProperty)a;var dst=(JProperty)b;
-                    if(src.Name!=dst.Name)return false;
-                    if(!UpdateValue(src.Value,dst.Value))dst.Value=src.Value.DeepClone();
+                    if(src.Name!=dst.Name)
+                    {
+                        if(markers!=null && markers.Count>start)markers.RemoveRange(start,markers.Count-start);
+                        return false;
+                    }
+                    if(markers!=null && src.Name=="$ta")markers.Add(other);
+                    var input=src.Value;
+                    var target=dst.Value;
+                    // Most immutable fields still point at the same boxed value.
+                    // Mutable byte arrays must always go through the clone path.
+                    if(input is JValue x && target is JValue y && x.Type==y.Type &&
+                        ReferenceEquals(x.Value,y.Value) && !(x.Value is byte[]))
+                    {
+                        a=a.Next; b=b.Next;
+                        continue;
+                    }
+                    if(!UpdateValue(input,target,markers))
+                    {
+                        dst.Value=src.Value.DeepClone();
+                        if(markers!=null)NativeWorld.FindColumns(dst.Value,markers);
+                    }
                     a=a.Next;b=b.Next;
                 }
                 while(a!=null)
                 {
                     var p=(JProperty)a;
-                    other.Add(p.Name,p.Value.DeepClone());
+                    var added=p.Value.DeepClone();
+                    other.Add(p.Name,added);
+                    if(markers!=null)
+                    {
+                        if(p.Name=="$ta")markers.Add(other);
+                        NativeWorld.FindColumns(added,markers);
+                    }
                     a=a.Next;
                 }
                 return true;
@@ -239,9 +265,17 @@ namespace Ledger.Simulation
                 // Retain the common prefix and copy newly appended rows once.
                 int common=Math.Min(array.Count,buffer.Count);
                 for(int j=0;j<common;j++)
-                    if(!UpdateValue(array[j],buffer[j]))buffer[j]=array[j].DeepClone();
+                    if(!UpdateValue(array[j],buffer[j],markers))
+                    {
+                        buffer[j]=array[j].DeepClone();
+                        if(markers!=null)NativeWorld.FindColumns(buffer[j],markers);
+                    }
                 while(buffer.Count>common)buffer.RemoveAt(buffer.Count-1);
-                for(int j=common;j<array.Count;j++)buffer.Add(array[j].DeepClone());
+                for(int j=common;j<array.Count;j++)
+                {
+                    buffer.Add(array[j].DeepClone());
+                    if(markers!=null)NativeWorld.FindColumns(buffer[j],markers);
+                }
                 return true;
             }
             return false;
@@ -253,25 +287,31 @@ namespace Ledger.Simulation
             int count=Math.Min(buildings.Count,spare.Count);
             var replace=new bool[count];
             int workers=Math.Max(1,Math.Min(6,Environment.ProcessorCount/2));
+            var columns=new NativeWorld.RowColumns[workers];
             System.Threading.Tasks.Parallel.For(0,workers,block=>
             {
+                var markers=columns[block]=new NativeWorld.RowColumns();
                 int end=count*(block+1)/workers;
                 for(int i=count*block/workers;i<end;i++)
                 {
                     var row=spare[i];
-                    replace[i]=!UpdateValue(buildings[i],row);
+                    replace[i]=!UpdateValue(buildings[i],row,markers);
                     if(!replace[i])WeeklyAccount.ForkRow(buildings[i],row);
                 }
             });
+            var index=columns[0];
+            for(int i=1;i<workers;i++)index.AddRange(columns[i]);
             while(spare.Count>count)spare.RemoveAt(spare.Count-1);
             for(int i=0;i<buildings.Count;i++)
             {
                 if(i<count && !replace[i])continue;
                 var row=buildings[i].DeepClone();
                 WeeklyAccount.ForkRow(buildings[i],row);
+                NativeWorld.FindColumns(row,index);
                 if(i<count)spare[i]=row;
                 else spare.Add(row);
             }
+            spare.AddAnnotation(index);
             spare.AddAnnotation(new WeeklyAccount.PreparedRows());
             return spare;
         }

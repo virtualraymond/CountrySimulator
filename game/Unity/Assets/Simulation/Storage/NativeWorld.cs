@@ -340,35 +340,42 @@ namespace Ledger.Simulation
 
         // Follow sibling links without allocating a descendant iterator for
         // each property. Capture replaces markers, so collect before writing.
+        // Forked building rows register their markers while refreshing fields.
+        // A full save or import still discovers every marker independently.
+        internal sealed class RowColumns : List<JObject> { }
+
+        internal static void FindColumns(JToken value,List<JObject> found)
+        {
+            if(value is JObject row && row["$ta"]!=null)found.Add(row);
+            if(!(value is JContainer child))return;
+            for(var node=child.First;node!=null;node=node.Next)
+            {
+                var item=node is JProperty property ? property.Value : node;
+                if(item is JContainer)FindColumns(item,found);
+            }
+        }
+
         static List<JObject> Markers(JObject tree, JArray parallelRows=null)
         {
-            var result = new List<JObject>();
-            void Visit(JToken value,List<JObject> found)
+            var result=new List<JObject>(768);
+            var indexed=parallelRows?.Annotation<RowColumns>();
+            if(indexed!=null)parallelRows.RemoveAnnotations<RowColumns>();
+            void Visit(JToken value)
             {
-                if(value is JObject row && row["$ta"]!=null)found.Add(row);
-                if(!(value is JContainer child))return;
-                if(ReferenceEquals(child,parallelRows) && parallelRows.Count>=1024)
+                if(ReferenceEquals(value,parallelRows) && indexed!=null)
                 {
-                    // Rows are detached and read-only for the duration of the scan.
-                    // Concatenate contiguous ranges to preserve handle order.
-                    int blocks=Math.Min(6,Math.Max(1,Environment.ProcessorCount/2));
-                    var lists=new List<JObject>[blocks];
-                    System.Threading.Tasks.Parallel.For(0,blocks,block=>
-                    {
-                        var local=lists[block]=new List<JObject>();
-                        int end=parallelRows.Count*(block+1)/blocks;
-                        for(int i=parallelRows.Count*block/blocks;i<end;i++)Visit(parallelRows[i],local);
-                    });
-                    foreach(var list in lists)found.AddRange(list);
+                    result.AddRange(indexed);
                     return;
                 }
+                if(value is JObject row && row["$ta"]!=null)result.Add(row);
+                if(!(value is JContainer child))return;
                 for(var node=child.First;node!=null;node=node.Next)
                 {
                     var item=node is JProperty property ? property.Value : node;
-                    if(item is JContainer)Visit(item,found);
+                    if(item is JContainer)Visit(item);
                 }
             }
-            foreach(var field in tree.Properties())Visit(field.Value,result);
+            foreach(var field in tree.Properties())Visit(field.Value);
             return result;
         }
 
@@ -597,7 +604,7 @@ namespace Ledger.Simulation
             return buffers;
         }
 
-        NativeWorld(JObject snapshot, JObject data, NativeWorld source,Dictionary<long,Array> buffers=null,ITradeRows spareRoutes=null,bool copied=false)
+        NativeWorld(JObject snapshot, JObject data, NativeWorld source,Dictionary<long,Array> buffers=null,ITradeRows spareRoutes=null,bool copied=false,ITradeRows tradeCopy=null)
         {
             Data = data;
             root = snapshot;
@@ -608,7 +615,7 @@ namespace Ledger.Simulation
             {
                 var marker = State["trade"]["routes"];
                 marker.RemoveAnnotations<ITradeRows>();
-                marker.AddAnnotation(routes.Fork(spareRoutes));
+                marker.AddAnnotation(tradeCopy??routes.Fork(spareRoutes));
             }
             // Empty page lists represent positive zero throughout. Keep these
             // grids sparse until a consumer actually needs a writable array.
@@ -720,8 +727,14 @@ namespace Ledger.Simulation
                         Array.Copy(original,spare,original.Length);
                 }
             }
-            System.Threading.Tasks.Parallel.Invoke(()=>snapshot=envelope.Snapshot(copyState),CopyColumns);
-            return new NativeWorld(snapshot,Data,this,buffers,spareRoutes,copied:true);
+            // The route table is attached to an empty marker. Its retired
+            // rows and fill buffers are disjoint from the numeric columns and
+            // building rows. Join all three before exposing the working world.
+            var routes=State["trade"]?["routes"]?.Annotation<ITradeRows>();
+            ITradeRows tradeCopy=null;
+            System.Threading.Tasks.Parallel.Invoke(()=>snapshot=envelope.Snapshot(copyState),
+                CopyColumns,()=>tradeCopy=routes?.Fork(spareRoutes));
+            return new NativeWorld(snapshot,Data,this,buffers,spareRoutes,copied:true,tradeCopy:tradeCopy);
         }
 
         public SaveEnvelope Capture()

@@ -74,9 +74,9 @@ namespace Ledger.Simulation
             c.Path.Good=Good; c.Path.Legs=Path.Legs; c.Path.Modes=Path.Modes; c.Path.Dir=Path.Dir;
             c.Path.Sea=Path.Sea; c.Path.LegMode=Path.LegMode;
             c.Path.LegShare=Path.LegShare; c.Path.Cached=Path.Cached;
-            c.Fill=buffers.Copy(Fill);
-            c.FillRoad=buffers.Copy(FillRoad);
-            c.FillRail2=buffers.Copy(FillRail2);
+            c.Fill=buffers.Copy(Fill,c.Fill);
+            c.FillRoad=buffers.Copy(FillRoad,c.FillRoad);
+            c.FillRail2=buffers.Copy(FillRail2,c.FillRail2);
             return c;
         }
 
@@ -215,8 +215,17 @@ namespace Ledger.Simulation
                 if(values==null || values.Length>=byLength.Length)return;
                 (byLength[values.Length]??=new Stack<double[]>()).Push(values);
             }
-            internal double[] Copy(double[] source)
+            internal double[] Copy(double[] source,double[] retired)
             {
+                if(retired!=null && !ReferenceEquals(source,retired))
+                {
+                    if(source!=null && retired.Length==source.Length)
+                    {
+                        Array.Copy(source,retired,source.Length);
+                        return retired;
+                    }
+                    Return(retired);
+                }
                 if(source==null)return null;
                 var bucket=source.Length<byLength.Length ? byLength[source.Length] : null;
                 if(bucket==null || bucket.Count==0)return (double[])source.Clone();
@@ -268,8 +277,11 @@ namespace Ledger.Simulation
         {
             var copy=spare as TradeRows;
             if(copy==null || ReferenceEquals(this,copy) || copy.original!=null)copy=new TradeRows(Count);
-            foreach(var row in copy)
+            // Only surplus rows surrender all their arrays. Rows that carry
+            // over can copy directly into matching retired slots.
+            for(int i=Count;i<copy.Count;i++)
             {
+                var row=copy[i];
                 copy.buffers.Return(row.Fill);
                 copy.buffers.Return(row.FillRoad);
                 copy.buffers.Return(row.FillRail2);
