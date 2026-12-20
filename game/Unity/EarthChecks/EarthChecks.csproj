@@ -5,6 +5,7 @@
     <LangVersion>9.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="Replay/**/*.cs" />
     <Compile Include="../Assets/RealEarth/EarthCamera.cs" />
   </ItemGroup>
 </Project>
