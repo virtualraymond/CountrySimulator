@@ -18,6 +18,7 @@ namespace Ledger.Player
         double speed, credit;
         bool busy, autoPlaying;
         volatile bool stopPlayback;
+        Task activeStep = Task.CompletedTask;
         string pending;
 
         static VisualElement Row(VisualElement root)
@@ -74,7 +75,20 @@ namespace Ledger.Player
             if (autoPlaying) barRun.text = "Pausing…";
             else if (!busy) Refresh();
         }
-        void OnDestroy() { FlushArt(); CloseAtlas(); session?.Dispose(); session = null; }
+        void OnDestroy()
+        {
+            Pause();
+            // Join only the worker, never the continuation on Unity's main thread.
+            // The last day may enqueue an autosave, which Dispose then drains.
+            try { activeStep.GetAwaiter().GetResult(); }
+            catch (Exception error) { Debug.LogException(error); }
+            try { FlushArt(); CloseAtlas(); }
+            finally
+            {
+                session?.Dispose();
+                session = null;
+            }
+        }
 
         async Task Connect(SaveEnvelope save, CampaignSetup selected, bool fresh)
         {
@@ -332,7 +346,9 @@ namespace Ledger.Player
                     Debug.Log("Desktop interim days checked");
                     if (Environment.GetCommandLineArgs().Contains("-ledgerSettlementCheck"))
                     {
-                        await Task.Run(() => next.Advance(false));
+                        activeStep = Task.Run(() => next.Advance(false));
+                        await activeStep;
+                        if (this == null || next != session) return;
                         ReceiveAlerts(false);
                         var weekly = await Task.Run(next.Snapshot);
                         File.WriteAllText(Path.Combine(output, "LedgerWeekly.json"), weekly.Serialize());
@@ -601,11 +617,12 @@ namespace Ledger.Player
                 actions.SetEnabled(false);
                 var active = session;
                 int openingWeek = active.Clock.Next.Week;
-                await Task.Run(() =>
+                activeStep = Task.Run(() =>
                 {
                     if (automaticDays == 0) active.Advance(week);
                     else active.PlayDays(automaticDays, () => stopPlayback);
                 });
+                await activeStep;
                 if (this == null || active != session) return;
                 if (active.Clock.Next.Week != openingWeek)
                 {
@@ -629,6 +646,7 @@ namespace Ledger.Player
             }
             finally
             {
+                activeStep = Task.CompletedTask;
                 busy = autoPlaying = false;
                 if (this != null) actions.SetEnabled(true);
                 if (this != null && settled) RefreshLesson();
