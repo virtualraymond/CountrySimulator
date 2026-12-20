@@ -88,6 +88,49 @@ namespace Ledger.Simulation
                 }
                 var made=new NativeWorld.NumericColumn(world,flows["made"]);
                 var prices=new NativeWorld.NumericColumn(world,state["markets"]["price"]);
+                // Bind the immutable inputs once for the state-by-profession pass.
+                NativeWorld.NumericColumn Bind(JToken source)=>new NativeWorld.NumericColumn(world,source);
+                var overrides=p?["fix"] as JObject;
+                double Fixed(NativeWorld.NumericColumn column,int i,double fallback)
+                {
+                    double value=column.At(i,double.NaN);
+                    return double.IsNaN(value)?fallback:value;
+                }
+                var headsIn=Bind(h["heads"]);
+                var incomeIn=Bind(h["incomeLast"]);
+                var baseLit=Bind(h["lit0"]);
+                var literacy=Bind(pop?["lit"]);
+                var wealthIn=Bind(h["wl"]);
+                var healthIn=Bind(state["health"]?["solAdd"]);
+                var ageIn=Bind(ages);
+                var startIn=Bind(h["startAges"]);
+                var cottages=Bind(state["labour"]?["coOwnS"]);
+                var plotIn=Bind(h["onPlot"]);
+                var expects=Bind(pop?["E"]);
+                var realIn=Bind(h["realSpend"]);
+                var forceIn=Bind(h["labour"]);
+                var joblessIn=Bind(h["jobless"]);
+                var fam=Bind(pop?["famState"]);
+                var annual=Bind(state["nations"]["outputYear"]);
+                var headsFix=Bind(overrides?["heads"]);
+                var incomeFix=Bind(overrides?["income"]);
+                var lsrFix=Bind(overrides?["lsr"]);
+                var headsOut=a["heads"];
+                var incOut=a["inc"];
+                var litOut=a["lit"];
+                var savingsOut=a["savings"];
+                var expectedOut=a["expected"];
+                var lsrOut=a["lsr"];
+                var rwOut=a["rw"];
+                var weekOutputOut=a["weekOutput"];
+                int co=Scalar.Integer(lp["co"]);
+                var strata=new int[P];
+                var bedWeights=new double[P];
+                for(int j=0;j<P;j++)
+                {
+                    strata[j]=Scalar.Text(lp["strata"][j]) switch {"upper"=>3,"middle"=>2,_=>1};
+                    bedWeights[j]=ids[j] switch {"merchants"=>.04,"professionals"=>.04,"proprietors"=>1d/6,"gentry"=>.25,_=>0};
+                }
                 double[] persons=new double[P];
                 int hands=Array.IndexOf(ids,"hands");
                 for(int s=0;s<S;s++)
@@ -95,45 +138,44 @@ namespace Ledger.Simulation
                     int n=Country(s); double beds=0,urbanBeds=0,total=0;
                     for(int j=0;j<P;j++)
                     {
-                        int i=s*P+j; var id=ids[j]; var raw=At(h["heads"],i);
-                        a["heads"][i]=Fix("heads",i,raw);
-                        double income=raw>0?At(h["incomeLast"],i)/raw:0;
+                        int i=s*P+j; var id=ids[j]; var raw=headsIn.At(i);
+                        headsOut[i]=Fixed(headsFix,i,raw);
+                        double income=raw>0?incomeIn.At(i)/raw:0;
                         if(hands<0 && j==0) a["wFarm"][s]=income;
-                        a["inc"][i]=Fix("income",i,income);
-                        a["savings"][i]=4*a["inc"][i];
-                        double lit=a["lit"][i]=on?At(pop["lit"],i,At(h["lit0"],s,.3)):At(h["lit0"],s,.3);
-                        double sol=Math.Max(0,Math.Min(99,At(h["wl"],i)+At(state["health"]?["solAdd"],i)));
-                        var start=h["startAges"];
-                        double count=ages!=null?At(ages,i*3+1)*weights.Weight[j]:
-                            At(start,i*3)+At(start,i*3+1)+At(start,i*3+2)>0?raw*At(start,i*3+1)*weights.Weight[j]:
+                        incOut[i]=Fixed(incomeFix,i,income);
+                        savingsOut[i]=4*incOut[i];
+                        double lit=litOut[i]=on?literacy.At(i,baseLit.At(s,.3)):baseLit.At(s,.3);
+                        double sol=Math.Max(0,Math.Min(99,wealthIn.At(i)+healthIn.At(i)));
+                        double count=ages!=null?ageIn.At(i*3+1)*weights.Weight[j]:
+                            startIn.At(i*3)+startIn.At(i*3+1)+startIn.At(i*3+2)>0?raw*startIn.At(i*3+1)*weights.Weight[j]:
                             raw*weights.Participation[j]/weights.HouseholdSize;
-                        double plots=j==Scalar.Integer(lp["co"])?count-At(state["labour"]?["coOwnS"],s):At(h["onPlot"],i);
-                        int stratum=Scalar.Text(lp["strata"][j]) switch {"upper"=>3,"middle"=>2,_=>1};
+                        double plots=j==co?count-cottages.At(s):plotIn.At(i);
+                        int stratum=strata[j];
                         double shift=(n<0?2:tier[n]) switch {0=>-stratum,1=>-.5*stratum,3=>stratum+.5,4=>2*stratum+1,_=>0};
                         double Unit(double v)=>Math.Max(0,Math.Min(1,v));
                         double target=Math.Min(99,5*stratum+5*Unit(lit)*(1-.75*Unit(count>0?plots/count:0)))+shift;
-                        var ratio=Fix("lsr",i); var expected=on?At(pop["E"],i):0;
-                        a["expected"][i]=ratio>0?sol/ratio:target;
-                        a["lsr"][i]=double.IsNaN(ratio)?sol/target:ratio;
-                        a["rw"][i]=double.IsNaN(ratio)?(expected>0?At(h["realSpend"],i)/expected:1):ratio;
-                        double people=persons[j]=At(ages,i*3)+At(ages,i*3+1)+At(ages,i*3+2);
+                        var ratio=lsrFix.At(i,double.NaN); var expected=on?expects.At(i):0;
+                        expectedOut[i]=ratio>0?sol/ratio:target;
+                        lsrOut[i]=double.IsNaN(ratio)?sol/target:ratio;
+                        rwOut[i]=double.IsNaN(ratio)?(expected>0?realIn.At(i)/expected:1):ratio;
+                        double people=persons[j]=ageIn.At(i*3)+ageIn.At(i*3+1)+ageIn.At(i*3+2);
                         total+=people;
-                        double weight=id switch {"merchants"=>.04,"professionals"=>.04,"proprietors"=>1d/6,"gentry"=>.25,_=>0};
+                        double weight=bedWeights[j];
                         beds+=people*weight;if(id!="gentry")urbanBeds+=people*weight;
                     }
                     double town=0;
                     for(int j=0;j<P;j++) town+=ids[j] switch {
                         "cottagers"=>0,"farmers"=>0,"gentry"=>0,"servants"=>(beds>0?urbanBeds/beds:0)*persons[j],_=>persons[j]};
                     a["city"][s]=total>0?town/total:0;
-                    if(hands>=0) a["wFarm"][s]=a["inc"][s*P+hands];
-                    double force=At(h["labour"],s);
-                    a["jobless"][s]=Fix("jobless",s,force>0?At(h["jobless"],s)/force:0);
-                    a["famine"][s]=on&&At(pop["famState"],s)>0?1:0;
+                    if(hands>=0) a["wFarm"][s]=incOut[s*P+hands];
+                    double force=forceIn.At(s);
+                    a["jobless"][s]=Fix("jobless",s,force>0?joblessIn.At(s)/force:0);
+                    a["famine"][s]=on&&fam.At(s)>0?1:0;
                     a["bread"][s]=Fix("bread",s,-1);
                     a["unrestFix"][s]=Fix("unrest",s);
-                    if(n>=0) for(int g=0;g<K;g++) a["weekOutput"][n]+=made.At(s*K+g)*prices.At(s*K+g);
+                    if(n>=0 && !(annual.At(n)>0)) for(int g=0;g<K;g++) weekOutputOut[n]+=made.At(s*K+g)*prices.At(s*K+g);
                 }
-                for(int n=0;n<N;n++){var y=At(state["nations"]["outputYear"],n);if(y>0)a["weekOutput"][n]=y/52;}
+                for(int n=0;n<N;n++){var y=annual.At(n);if(y>0)weekOutputOut[n]=y/52;}
                 foreach(var pair in a)
                     q[pair.Key]=typed && pair.Key is ("heads" or "inc" or "lit" or "expected" or "lsr" or "rw" or "savings")
                         ?world.AddColumn(pair.Value):new JArray(pair.Value);

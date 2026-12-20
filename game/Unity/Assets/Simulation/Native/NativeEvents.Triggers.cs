@@ -26,6 +26,9 @@ namespace Ledger.Simulation
             if(!enabled || !(e?["ids"] is JArray ids)) return;
             int stride=Math.Max(count,Scalar.Integer(s["dims"]["nStates"]));
             var stage=w.Column<sbyte>(e["stage"]); var last=w.Column<int>(e["last"]);
+            var actions=new int[count];
+            NativeWorld.NumericColumn Column(JToken root,string field) =>
+                new NativeWorld.NumericColumn(w,(root as JObject)?[field] as JObject);
             for(int pass=0;pass<2;pass++)
             {
                 bool closing=pass==1;
@@ -37,20 +40,28 @@ namespace Ledger.Simulation
                     if(!situation && (closing || (id!="M01"&&id!="M03"&&id!="M07"))) continue;
                     int offset=j*stride;
                     int threshold=closing?13:id switch { "M01"=>8,"M06"=>13,"M07"=>4,_=>1 };
-                    var rows=new JArray();
-                    for(int n=0;n<count;n++) rows.Add(new JArray(
-                        counters[offset+n],stage[offset+n],last[offset+n],
-                        Value(w,banks,"phase",n,-1),Value(w,banks,"panic",n,-1),Value(w,banks,"conf",n),
-                        Value(w,s["progress"]?["feed"],"unemp",n),Value(w,banks,"loss12",n),
-                        Value(w,banks,"capital",n),Value(w,s["central"],"card",n,-1),
-                        Value(w,s["nations"],"standard",n,-1),Value(w,e,"drain",n)));
-                    var result=EventTriggers.Run(new JObject {
-                        ["id"]=id,["week"]=week,["finance"]=banks is JObject && s["central"] is JObject,
-                        ["closing"]=closing,["rows"]=rows,["threshold"]=threshold,["cooldown"]=id=="M03"?52:id=="M04"?0:156
-                    });
-                    for(int n=0;n<count;n++) counters[offset+n]=(short)result["counts"][n];
-                    foreach(int n in result["actions"].Values<int>())
+                    // Fire can modify a later event's inputs. Bind for one event,
+                    // advance all nations, then dispatch actions in nation order.
+                    bool finance=banks is JObject && s["central"] is JObject;
+                    int cooldown=id=="M03"?52:id=="M04"?0:156;
+                    var phase=Column(banks,"phase"); var panic=Column(banks,"panic");
+                    var confidence=Column(banks,"conf"); var loss=Column(banks,"loss12");
+                    var capital=Column(banks,"capital"); var unemp=Column(s["progress"]?["feed"],"unemp");
+                    var card=Column(s["central"],"card"); var standard=Column(s["nations"],"standard");
+                    var drains=Column(e,"drain");
+                    int pending=0;
+                    for(int n=0;n<count;n++)
                     {
+                        int i=offset+n, held=counters[i];
+                        if(EventTriggers.Advance(id,closing,finance,threshold,week,cooldown,
+                            ref held,stage[i]!=0,last[i],Convert.ToInt32(phase.At(n,-1)),Convert.ToInt32(panic.At(n,-1)),
+                            confidence.At(n),unemp.At(n),loss.At(n),capital.At(n),Convert.ToInt32(card.At(n,-1)),
+                            Convert.ToInt32(standard.At(n,-1)),Convert.ToInt32(drains.At(n)))) actions[pending++]=n;
+                        counters[i]=(short)held;
+                    }
+                    for(int k=0;k<pending;k++)
+                    {
+                        int n=actions[k];
                         if(closing)
                         {
                             stage[offset+n]=0;

@@ -5,6 +5,37 @@ namespace Ledger.Simulation
 {
     public static class EventTriggers
     {
+        internal static bool Advance(string id, bool closing, bool finance, int threshold, int week, int cooldown,
+            ref int count, bool active, int last, int phase, int panic, double confidence,
+            double unemployment, double loss, double capital, int card, int standard, int drain)
+        {
+            bool held;
+            if(closing)
+            {
+                if(!active)return false;
+                held=id switch {
+                    "M04" => finance&&panic==0&&confidence>20,
+                    "M06" => !(finance&&phase==4)&&unemployment<.055,
+                    _ => throw new ArgumentException(id)
+                };
+            }
+            else held=id switch {
+                "M01" => finance&&phase==2,
+                "M03" => finance&&panic==1&&loss>.5*capital&&confidence<40&&card==0,
+                "M04" => finance&&panic==1,
+                "M06" => finance&&phase==4||unemployment>.07,
+                "M07" => finance&&standard==2&&drain==1,
+                _ => throw new ArgumentException(id)
+            };
+            count=held?Math.Min(32767,count+1):0;
+            if(closing?count>=threshold:count==threshold&&!active&&week-last>=cooldown)
+            {
+                if(closing)count=0;
+                return true;
+            }
+            return false;
+        }
+
         public static JObject Run(JObject p)
         {
             string id=(string)p["id"];
@@ -42,31 +73,11 @@ namespace Ledger.Simulation
             bool closing=(bool)p["closing"], finance=(bool)p["finance"];
             foreach(var row in p["rows"])
             {
-                bool active=(int)row[1]!=0;
-                bool held;
-                if(closing)
-                {
-                    if(!active){counts.Add(row[0]); n++; continue;}
-                    held=id switch {
-                        "M04" => finance&&(int)row[4]==0&&(double)row[5]>20,
-                        "M06" => !(finance&&(int)row[3]==4)&&(double)row[6]<.055,
-                        _ => throw new ArgumentException(id)
-                    };
-                }
-                else held=id switch {
-                    "M01" => finance&&(int)row[3]==2,
-                    "M03" => finance&&(int)row[4]==1&&(double)row[7]>.5*(double)row[8]&&(double)row[5]<40&&(int)row[9]==0,
-                    "M04" => finance&&(int)row[4]==1,
-                    "M06" => finance&&(int)row[3]==4||(double)row[6]>.07,
-                    "M07" => finance&&(int)row[10]==2&&(int)row[11]==1,
-                    _ => throw new ArgumentException(id)
-                };
-                int count=held?Math.Min(32767,(int)row[0]+1):0;
-                if(closing?count>=threshold:count==threshold&&!active&&(int)p["week"]-(int)row[2]>=(int)p["cooldown"])
-                {
-                    actions.Add(n);
-                    if(closing)count=0;
-                }
+                int count=(int)row[0];
+                if (Advance(id, closing, finance, threshold, (int)p["week"], (int)p["cooldown"],
+                    ref count, (int)row[1]!=0, (int)row[2], (int)row[3], (int)row[4],
+                    (double)row[5], (double)row[6], (double)row[7], (double)row[8],
+                    (int)row[9], (int)row[10], (int)row[11])) actions.Add(n);
                 counts.Add(count);
                 n++;
             }
