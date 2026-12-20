@@ -68,6 +68,13 @@ await copyFile(new URL('../../data/load.js',import.meta.url),join(runtime,'data'
 for (const folder of ['core','saves','worker'])
   await cp(new URL('../../' + folder, import.meta.url),join(runtime,folder),
     {recursive:true,filter: src => !src.includes('.') || src.endsWith('.js') || !/\.[a-z]+$/i.test(src)});
+// Expose the route-only part of runFreight in the private desktop package.
+const traders=join(runtime,'core/trade/traders.js');
+await writeFile(traders,await readFile(traders,'utf8')+`
+export function desktopRoutes(ctx) {
+  withRates(ctx.world,()=>stepFlows(ctx,searchRoutes(ctx)));
+}
+`);
 for (const name of ['settlement.mjs','week.mjs'])
   await copyFile(new URL('./'+name,import.meta.url),join(runtime,name));
 await writeFile(join(runtime,'package.json'), JSON.stringify({type:'module', private:true}));

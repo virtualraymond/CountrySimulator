@@ -105,6 +105,10 @@ namespace Ledger.Simulation
             Resume("groups",LabourGroups.Settle(Packet("groups")));
             Resume("payments",LabourPayments.Pay(Packet("payments")));
             Resume("wages",LabourWages.Derive(Packet("wages")));
+            if ((string)result["phase"] == "tariffs") Resume("tariffs",Tariffs.Expire(Packet("tariffs"),tables));
+            if ((string)result["phase"] == "overseas") Resume("overseas",Overseas.Weekly(Packet("overseas"),tables));
+            Resume("transit",Transit.Run(Packet("transit"),tables));
+            if (new GameDate(week).MonthEnd) Resume("floors",FreightFloors.Compute(Packet("floors"),tables));
             if ((int)result["week"] != week + 1) throw new InvalidDataException("Clock and settlement diverged");
             return result;
         }

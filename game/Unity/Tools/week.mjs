@@ -14,7 +14,12 @@ import { STAGES } from './core/tick.js';
 import { dateOf } from './core/state.js';
 import { recordMood } from './core/politics/unrest.js';
 import { refreshGovernment } from './core/politics/elections.js';
-import { offerPacket } from './core/trade/traders.js';
+import { tariffInputs, applyTariffs } from './views/tariffs.mjs';
+import { overseasInputs, applyOverseas } from './views/overseas.mjs';
+import { transitInputs, applyTransit } from './views/transit.mjs';
+import { floorInputs, applyFloors } from './views/floors.mjs';
+import { pinPorts } from './core/trade/legs.js';
+import { offerPacket, desktopRoutes } from './core/trade/traders.js';
 import { relayOffers } from './core/trade/legs.js';
 import { LedgerError } from './core/ledger.js';
 import { encodeValue, decodeValue } from './saves/codec.js';
@@ -131,7 +136,7 @@ export function installProduction(ctx,text) {
 export function* settle({ctx,reasons,ledger},runs,stages,production) {
   const {world,tables,date,scratch}=ctx;
   const expected=STAGES.slice(1).filter(s=>s.cadence!=='monthly'||date.monthEnd);
-  if (stages[0]!=='labour'||stages.length!==expected.length||expected.some((s,i)=>s.id!==stages[i]))
+  if (stages[0]!=='labour'||stages[1]!=='freight'||stages.length!==expected.length||expected.some((s,i)=>s.id!==stages[i]))
     throw Error('Unity and browser stage schedules differ');
   installProduction(ctx,production);
   beginWeek(ctx);
@@ -146,7 +151,19 @@ export function* settle({ctx,reasons,ledger},runs,stages,production) {
   applyGroups(ctx,yield {phase:'groups',packet:groupInputs(ctx)});
   applyPayments(ctx,yield {phase:'payments',packet:paymentInputs(ctx)});
   applyWages(ctx,yield {phase:'wages',packet:wageInputs(ctx)});
-  for (let i=1;i<stages.length;i++) expected[i].run(ctx);
+  pinPorts(world,tables,true);
+  try {
+    if (world.trade?.overrides?.length)
+      applyTariffs(ctx,yield {phase:'tariffs',packet:tariffInputs(ctx)});
+    if (world.continent?.overseas!=null)
+      applyOverseas(ctx,yield {phase:'overseas',packet:overseasInputs(ctx)});
+    applyTransit(ctx,yield {phase:'transit',packet:transitInputs(ctx)});
+    desktopRoutes(ctx);
+    if (date.monthEnd) applyFloors(ctx,yield {phase:'floors',packet:floorInputs(ctx)});
+  } finally {
+    pinPorts(world,tables,false);
+  }
+  for (let i=2;i<stages.length;i++) expected[i].run(ctx);
   const breaks=ledger.end(world,tables);
   if (breaks.length) throw new LedgerError(breaks);
   delete world.dayOfWeek;

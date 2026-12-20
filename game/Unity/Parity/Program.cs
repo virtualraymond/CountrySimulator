@@ -1,6 +1,17 @@
 using System;
 using Ledger.Simulation;
 
+if (args.Length == 2 && args[1] == "floors")
+{
+    var entries = Newtonsoft.Json.Linq.JArray.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(args[0],"catalog.json")));
+    foreach (Newtonsoft.Json.Linq.JObject entry in entries)
+    {
+        var setup = new CampaignSetup(args[0],entry);
+        for (int i = 0; i < 2; i++)
+            Console.WriteLine(FreightFloors.Compute(GameTables.ReadJson(Console.ReadLine()),setup.Tables));
+    }
+    return;
+}
 if (args.Length == 1 && args[0] == "demand")
 {
     string line;
