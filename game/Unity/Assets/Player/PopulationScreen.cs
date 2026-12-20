@@ -191,19 +191,12 @@ namespace Ledger.Player
             public readonly System.Collections.Generic.HashSet<string> folded=new();
         }
 
-        async void FoodScope(string country,string state=null,PopulationVisit visit=null)
+        void FoodScope(string country,string state=null,PopulationVisit visit=null)
         {
-            var active=session;
-            var loading=Panel();
-            Text(loading,"Reading household purchases…");
-            try
-            {
-                var view=await Task.Run(()=>active.Inspect("population|"+country+"|"+state));
-                if(this==null||active!=session||loading.parent==null)return;
+            ReadReport("population|"+country+"|"+state,view=>{
                 Population(view,3,visit);
-                Frame("population");
-            }
-            catch(Exception e){if(this!=null)Failed(loading,e);}
+                Frame("population",()=>FoodScope(country,state,visit));
+            });
         }
 
         void Population(JObject view,int tab=0,PopulationVisit visit=null)
