@@ -309,6 +309,13 @@ namespace Ledger.Simulation
 
             if (costsOnly) { row.Ready[src-first]=true; return row; }
 
+            if (unsafeFloor)
+            {
+                Array.Clear(row.Floor,offset,n);
+                row.Ready[src-first]=true;
+                return row;
+            }
+
             // Unlimited costs screen candidates only. Keep the bounded
             // predecessor tree unchanged when cheaper long walks exist.
             // Reuse the frontier as a ring. At most one pending entry per state.
@@ -346,7 +353,7 @@ namespace Ledger.Simulation
                     }
                 }
             }
-            for (int v = 0; v < n; v++) row.Floor[offset+v] = unsafeFloor ? 0 : cur[v] / gold[v];
+            for (int v = 0; v < n; v++) row.Floor[offset+v] = cur[v] / gold[v];
             row.Ready[src-first]=true;
             return row;
         }
