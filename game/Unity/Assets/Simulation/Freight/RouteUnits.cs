@@ -137,6 +137,8 @@ namespace Ledger.Simulation
         }
 
         readonly Leg[] legs;
+        readonly int[][] connected;
+        internal int[] Connected(int state) => connected[state];
         readonly int[] classes, zones;
         readonly double[] bulk;
         readonly double[,] sailing;
@@ -153,12 +155,28 @@ namespace Ledger.Simulation
         public RouteUnits(GameTables tables)
         {
             var map=For(tables);
-            legs=map.legs; classes=map.classes; bulk=map.bulk; zones=map.zones; sailing=map.sailing;
+            legs=map.legs; connected=map.connected; classes=map.classes; bulk=map.bulk; zones=map.zones; sailing=map.sailing;
         }
 
         RouteUnits(GameTables tables,bool build)
         {
             legs = tables.Rows("legs").Select(r => new Leg(tables, r)).ToArray();
+            // Incident legs in table order. A self-loop is a single option.
+            connected=new int[tables.Has("states")?tables["states"].Count:0][];
+            var counts=new int[connected.Length];
+            for(int i=0;i<legs.Length;i++)
+            {
+                int a=legs[i].From,b=legs[i].To;
+                if((uint)a<(uint)counts.Length)counts[a]++;
+                if(b!=a && (uint)b<(uint)counts.Length)counts[b]++;
+            }
+            for(int s=0;s<counts.Length;s++)connected[s]=new int[counts[s]];
+            for(int i=legs.Length-1;i>=0;i--)
+            {
+                int a=legs[i].From,b=legs[i].To;
+                if((uint)a<(uint)counts.Length)connected[a][--counts[a]]=i;
+                if(b!=a && (uint)b<(uint)counts.Length)connected[b][--counts[b]]=i;
+            }
             classes = tables.Rows("goods").Select(BulkClassOf).ToArray();
             bulk = tables.Rows("goods").Select((r, i) => classes[i] >= Local ? 0 : (double)r["bulk"]).ToArray();
             if (!tables.Has("sea_zones") || !tables.Has("sea_legs")) return;

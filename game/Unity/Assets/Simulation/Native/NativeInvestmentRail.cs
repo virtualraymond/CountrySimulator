@@ -18,10 +18,10 @@ namespace Ledger.Simulation
             var current=railCapacity??=NativeRoutes.Book(w).RailCapacity;
             double margin=Margin(w,recipes,s,r,1),revenue=0;
             foreach(var a in r.Outputs) revenue+=Output(w,s,r,a)*ItemPrice(w,s,a);
-            for(int l=0;l<t["legs"].Count;l++)
+            foreach(int l in graph.Connected(s))
             {
                 var edge=graph.GetLeg(l);
-                if((edge.From!=s && edge.To!=s) || At(w,legs["closed"],l)!=0) continue;
+                if(At(w,legs["closed"],l)!=0) continue;
                 double terrain=At(w,legs["passBuilt"],l)>0 && Yes(t["legs"][l]["needsPass"])?3.5:edge.Rail;
                 double size=edge.Length*terrain;
                 if(!(size>0)) continue;
@@ -33,7 +33,7 @@ namespace Ledger.Simulation
                 if(!(gap>0)) continue;
                 double f=Math.Min(1,gap/capacity);
                 double exp=52*f*margin*conf;
-                var bid=new Bid {
+                var bid=new Bid { ScanOrder=output.Count,
                     Display=deferred?new NativeInvestmentAudit.Entry():null,
                     State=s,Type="railway",Signal=signal,Leg=l,End=edge.From==s?0:1,
                     Staff=(-1,0,double.PositiveInfinity,0),Hurdle=need,Return=exp/(cost*(1+need*duration)),

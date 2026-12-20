@@ -269,6 +269,19 @@ namespace Ledger.Simulation
                     foreach(string tech in unlock) if(!Knows(w,n,tech)) { denied="locked:"+tech; break; }
                 gates[j]=(id,test,test && Yes(row["restricted"]),denied);
             }
+            // Keep the full table for exclusion reports. Other hosts need
+            // only eligible types, in table order, for each of their states.
+            var types=new int[nt];
+            int typeCount=0;
+            string requested=only==null?null:Scalar.Text(only["type"]);
+            for(int j=0;j<nt;j++)
+            {
+                var gate=gates[j];
+                if(audit==null && gate.Denied!=null)continue;
+                if(reportType!=null && reportType!=gate.Id)continue;
+                if(only!=null && requested!=gate.Id)continue;
+                types[typeCount++]=j;
+            }
             int rate=ProjectRateForNation(w,host);
             foreach(int state in cells.States)
             {
@@ -278,12 +291,10 @@ namespace Ledger.Simulation
                 double cpCost=0;
                 bool? pointShortage=null;
                 double pop=population?[s]??Scalar.OptionalReal(t["states"][s]["pop"])??0;
-                for(int index=0;index<nt;index++)
+                for(int index=0;index<typeCount;index++)
                 {
-                    int j=index,i=cells.Offset[s]+j;
+                    int j=types[index],i=cells.Offset[s]+j;
                     var (type,test,restricted,denied)=gates[j];
-                    if(reportType!=null && reportType!=type) continue;
-                    if(only!=null && Scalar.Text(only["type"])!=type) continue;
                     if(denied==null && restricted && t["states"][s]["allowed"]?.Any(a=>Scalar.Text(a)==type)!=true) denied="restricted";
                     if(denied!=null) { audit?.Inspect(s,type,null,null,denied); continue; }
                     var row=t["buildings"][j];
@@ -353,6 +364,9 @@ namespace Ledger.Simulation
                             double before=levels*Scale(w,current,levels);
                             scale=(levels+1)*Scale(w,current,levels+1)-before;
                         }
+                        // Most projects have only one additional output order.
+                        int firstKey=-1;
+                        double firstExtra=0;
                         Dictionary<int,double> extra=null;
                         bool remaining=hasLocal;
                         if(!test && sellOrders)
@@ -371,7 +385,11 @@ namespace Ledger.Simulation
                                 if(st.HasValue) { if(k==main) sold=st.Value; continue; }
                                 var orders=demand.NewOrders(s,r,a,book,withOwn,scale);
                                 if(k==main) sold=orders.st;
-                                if(orders.add>0) (extra??=new Dictionary<int,double>())[k]=orders.add;
+                                if(orders.add>0)
+                                {
+                                    if(firstKey<0 || firstKey==k){firstKey=k;firstExtra=orders.add;}
+                                    else (extra??=new Dictionary<int,double>())[k]=orders.add;
+                                }
                             }
                         }
                         double run=Math.Min(1,Math.Max(0,sold));
@@ -379,9 +397,11 @@ namespace Ledger.Simulation
                         {
                             double price=best && !a.IsService && priceScan!=null ? priceScan.Price(s,a.Index) :
                                 book?.LocalPrice(s,a) ?? ItemPrice(w,s,a);
+                            int key=Key(a);
                             double add=0;
-                            extra?.TryGetValue(Key(a),out add);
-                            return book?.Quote(r,s,Key(a),own && withOwn,run*scale,add,price)??price;
+                            if(key==firstKey)add=firstExtra;
+                            else extra?.TryGetValue(key,out add);
+                            return book?.Quote(r,s,key,own && withOwn,run*scale,add,price)??price;
                         }
                         double impact=0;
                         if(book!=null && withOwn && run>0 && remaining && book.Levels(s,type)>0)
