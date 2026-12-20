@@ -23,7 +23,7 @@ namespace Ledger.Simulation
             }
         }
 
-        public static JObject Run(JObject packet)
+        public static JObject Run(JObject packet, RandomStreams.Stream stream = null)
         {
             int goods = (int)packet["G"];
             var states = packet["states"].Values<int>().ToArray();
@@ -84,7 +84,7 @@ namespace Ledger.Simulation
                 if (cmp == 0) cmp = string.CompareOrdinal(types[a.Type].Id, types[b.Type].Id);
                 return cmp == 0 ? a.Index.CompareTo(b.Index) : cmp;
             });
-            var rng = new RandomStreams.Stream(packet["rng"].Values<uint>().ToArray());
+            var rng = stream ?? new RandomStreams.Stream(packet["rng"].Values<uint>().ToArray());
             int count = Math.Min(pre.Count, (int)packet["K"]);
             double amplitude = (double)packet["noise"];
             Option best = null;
