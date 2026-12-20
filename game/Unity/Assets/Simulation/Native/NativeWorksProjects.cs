@@ -13,6 +13,20 @@ namespace Ledger.Simulation
         {
             var state=w.State;
             var laws=state["nations"];
+            var tables=NativeData.Tables(w.Data);
+            int nations=tables["nations"].Count;
+            var bureau=state["bureau"] as JObject;
+            if(bureau?["k"] is not JArray k || k.Count!=heads.Length || bureau["produced"] is not JArray produced || produced.Count!=nations)
+            {
+                var scale=new JArray();
+                for(int s=0;s<heads.Length;s++)
+                {
+                    double pop=(double?)tables["states"][s]["pop"]??0;
+                    scale.Add(pop>0 && heads[s]>0 ? pop/heads[s] : 1);
+                }
+                JArray Values(int v) => new JArray(Enumerable.Repeat(v,nations));
+                state["bureau"]=new JObject { ["k"]=scale,["produced"]=Values(100),["used"]=Values(0),["d"]=Values(0),["s"]=Values(0) };
+            }
             double made=100+Read(w,state["progress"]?["svc"]?["adminCap"],n), used=0, people=0;
             foreach(int s in states)
             {
@@ -181,7 +195,7 @@ namespace Ledger.Simulation
                 var h=w.Column<double>(x["households"]["heads"]);
                 var heads=new double[t["states"].Count];
                 int P=h.Length/heads.Length;
-                foreach(int s in states) for(int p=0;p<P;p++) heads[s]+=h[s*P+p];
+                for(int s=0;s<heads.Length;s++) for(int p=0;p<P;p++) heads[s]+=h[s*P+p];
                 var (made,used)=NativePublicServices.OfficeBalance(w,n,states,heads);
                 if(!(made<used)) return;
                 foreach(int s in states) if(!Busy(s,type)) rows.Add(new JObject { ["s"]=s,["heads"]=heads[s] });
