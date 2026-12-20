@@ -273,15 +273,101 @@ namespace Ledger.Player
                 Copy(content,"Bond list as of the last month end.",13);
             }
 
+            void Crisis()
+            {
+                var policy=c["policy"];
+                if (!(bool)c["panic"]) return;
+                ReportStrip(content,"Bank panic","bank");
+                if ((int)c["card"] != 0 || orders.Contains("crisisCard")) { Copy(content, "A crisis response has already been chosen."); return; }
+                Copy(content,"Choose one response. Without action, banks are allowed to fail. Costs can change before failure.",13,true);
+                void Card(string card, string title, string effect, bool available)
+                {
+                    var row = Line(content);
+                    ReportLink(row, title, () =>
+                    {
+                        if (Send("crisisCard", new { card }, title)) Refresh(Credit);
+                    }).SetEnabled(available);
+                    Copy(row, effect, 14);
+                    foreach(var item in d["cards"][card]){
+                        var number=item["value"];
+                        Entry((string)item["label"],(string)item["unit"] switch{
+                            "money"=>ReportMoney(number),"pct"=>ReportRate(number),_=>number.ToString()
+                        },"crisis:"+nation+":"+card);
+                    }
+                }
+                Card("lend", "Lend as last resort", "Supply emergency metal. Requires T-38 and a central bank.", (bool)policy["lolr"]);
+                Card("bailout", "Bail out banks", "Owners pay first, then the treasury, then depositors. Requires chartered banks.", (bool)c["canBail"]);
+                Card("fail", "Allow failures", "Owners pay first, then depositors including the treasury.", true);
+                Card("suspend_gold", "Suspend gold", "Switch to paper currency and retain gold.", (bool)c["canSuspend"]);
+            }
+
+            void Dial(VisualElement parent,JToken data,int size,string id)
+            {
+                var dial=new VisualElement();
+                parent.Add(dial);
+                dial.style.width=size;dial.style.height=size*.6f;dial.style.flexShrink=0;
+                float fraction=Mathf.Clamp01((float)data["conf"]/100);
+                bool panic=(bool)data["panic"],strain=(int)data["strain"]>0;
+                dial.generateVisualContent+=ctx=>{
+                    var pen=ctx.painter2D;
+                    float radius=size*.43f;
+                    var center=new Vector2(size*.5f,size*.54f);
+                    Vector2 Point(float f,float r)=>center+new Vector2(-Mathf.Cos(Mathf.PI*f),-Mathf.Sin(Mathf.PI*f))*r;
+                    void Arc(float f,Color color,float width){
+                        pen.lineWidth=width;pen.strokeColor=color;pen.BeginPath();pen.MoveTo(Point(0,radius));
+                        for(int k=1;k<=48;k++)pen.LineTo(Point(k*f/48,radius));
+                        pen.Stroke();
+                    }
+                    Arc(1,Color.black,size*.102f);
+                    Arc(1,FineRule,size*.067f);
+                    Arc(fraction,panic?BarRed:strain?BarGold:BarGreen,size*.06f);
+                    pen.lineWidth=2;pen.strokeColor=panic?Color.gray:BarIvory;
+                    pen.BeginPath();pen.MoveTo(Point(.2f,radius*.84f));pen.LineTo(Point(.2f,radius*1.12f));pen.Stroke();
+                    pen.strokeColor=BarGold;pen.BeginPath();pen.MoveTo(center);pen.LineTo(Point(fraction,radius*.92f));pen.Stroke();
+                    if(strain){
+                        pen.fillColor=BarGold;pen.BeginPath();pen.MoveTo(new Vector2(0,0));
+                        pen.LineTo(new Vector2(9,0));pen.LineTo(new Vector2(4,9));pen.ClosePath();pen.Fill();
+                    }
+                };
+                BarAction(dial,$"Confidence {(double)data["conf"]:N1} / 100 · {data["phase"]} · Floor 20",()=>Navigate("drawer","conf:"+id));
+            }
+
             void Credit()
             {
                 StartTab();
+                Crisis();
                 ReportStrip(content,"Credit confidence","bank");
+                var gauge=Line(content);
+                Dial(gauge,c,122,nation);
+                Copy(gauge,$"{(double)c["conf"]:N1} / 100 · Target {(double)c["target"]:N1}\n{c["phase"]}",15,true);
+                if((string)c["phase"]=="expansion"&&(double?)c["growth"]<.05)
+                    Copy(content,"Expansion kept from before. Lending is shrinking or growing below 5%.",13);
                 Entry("Credit cycle",(string)c["phase"],"phase:"+nation);
                 Entry("Confidence",$"{(double)c["conf"]:N1} / 100","conf:"+nation);
                 var cycle=d["cycle"].Values<double>().Select(x=>x/100).ToArray();
                 if(cycle.Length<2)Copy(content,"Too few weeks held for the chart yet.",13);
-                ReportTrend(content,cycle,0,1,"Confidence · 0 to 100",true);
+                if(cycle.Length>1){
+                    int chartIndex=content.childCount;
+                    ReportTrend(content,cycle,0,1,"Confidence · 0 to 100",true);
+                    var chart=content[chartIndex];
+                    int start=(int)view["week"]-cycle.Length+1;
+                    var pins=d["pins"].Where(p=>(int)p["week"]>=start).ToArray();
+                    chart.tooltip+="\n"+string.Join("\n",pins.Select(p=>p["kind"]+" · week "+p["week"]));
+                    chart.generateVisualContent+=ctx=>{
+                        float w=chart.contentRect.width-12,h=chart.contentRect.height-12;
+                        if(w<=0||h<=0)return;
+                        var pen=ctx.painter2D;pen.lineWidth=1;pen.strokeColor=MutedInk;
+                        foreach(float mark in new[]{.4f,.2f}){
+                            float y=6+h*(1-mark);
+                            for(float x=6;x<w;x+=7){pen.BeginPath();pen.MoveTo(new Vector2(x,y));pen.LineTo(new Vector2(x+4,y));pen.Stroke();}
+                        }
+                        foreach(var pin in pins){
+                            pen.strokeColor=(string)pin["kind"]=="panic"?BarRed:BarGold;
+                            float x=6+w*((int)pin["week"]-start)/(cycle.Length-1);
+                            pen.BeginPath();pen.MoveTo(new Vector2(x,5));pen.LineTo(new Vector2(x,h+6));pen.Stroke();
+                        }
+                    };
+                }
                 Copy(content,$"{cycle.Length} weekly readings   ·   {c["crises"]} continent crises   ·   Depression line 40, floor 20",12);
                 Entry("Lending growth, 12 months",ReportRate(c["growth"]),"phase:"+nation);
                 Entry("Strain",$"{c["strain"]} weeks");
@@ -310,6 +396,7 @@ namespace Ledger.Player
                         return;
                     }
                     Copy(content, (manual ? "Manual" : "Bank desk") + (rate ? $"  ·  Target {(double)c["rateTarget"]:P2}" : "  ·  Multiple of the capital rule"));
+                    if(rate)Entry("Rule of thumb",ReportRate(c["rule"]));
                     double initial = rate ? (double)c["rateTarget"] : now;
                     int pos = Enumerable.Range(0, options.Count).OrderBy(i => Math.Abs((double)options[i][key]-initial)).First();
                     var row = Line(content);
@@ -318,14 +405,16 @@ namespace Ledger.Player
                     picker.style.height = 32;
                     picker.style.color = (Color)new Color32(245, 237, 209, 255);
                     row.Add(picker);
+                    var preview = Copy(content, "", 13);
+                    ReportLink(row,"Show effect",()=>{Explain();Reveal(preview);});
                     ReportLink(row, "Set manually", () => Send(cmd, new JObject { [key] = options[picker.index][key] }, "Set " + key + " to " + picker.value));
                     ReportLink(row, "Return to bank desk", () => Send(cmd, new { auto = true }, "Automatic " + key));
-                    var preview = Copy(content, "", 15);
+
                     void Explain()
                     {
                         var opt = options[picker.index];
-                        preview.text = rate ? $"New loan rate {(double)opt["loan"]:P2} at current confidence. Target reached in about {opt["weeks"]} weeks."
-                            : $"Lending room at this limit £{(double)opt["room"]:N1} at current capital and reserves.";
+                        preview.text = rate ? $"Loan rate now {(double)c["loan"]:P2}, then {(double)opt["loan"]:P2}. Target in {opt["weeks"]} weeks at 0.5 point every 4 weeks. Steers prices and currency, with little effect on the slump and no clear change in jobs."
+                            : $"Room now £{(double)c["room"]:N1}, then £{(double)opt["room"]:N1} at current capital and reserves. Fewer bank failures when the boom ends.";
                     }
                     picker.RegisterValueChangedCallback(_ => Explain());
                     Explain();
@@ -345,6 +434,14 @@ namespace Ledger.Player
                 Toggle();
                 Copy(content, (bool)policy["lolr"] ? $"Last-resort lending £{(double)c["lent"]:N0} · Central bank gold £{(double)c["gold"]:N0}"
                     : "Last-resort lending requires the Central Bank law and T-38.");
+                if(d["neighbours"].Any()){
+                    ReportStrip(content,"Largest other economies by output","bank");
+                    foreach(var peer in d["neighbours"]){
+                        var row=Line(content);
+                        Dial(row,peer,58,(string)peer["id"]);
+                        Copy(row,$"{peer["name"]}  ·  {(double)peer["conf"]:N1}  ·  {peer["phase"]}\nBank rate {(double)peer["rate"]:P2}",13);
+                    }
+                }
                 ReportStrip(content,"Banks by nation","bank");
                 Copy(content,"Health is assessed monthly. The other figures are weekly.",13);
                 Book(d["banks"].ToArray(),new[]{"nation","health","deposits","loans","capital","ratio","conf","phase","failures","timers"},
@@ -362,25 +459,15 @@ namespace Ledger.Player
                     BarAction(funds,$"Deposits £{(double)b["deposits"]:N2} · Loans £{(double)b["loans"]:N2} · Capital £{(double)b["capital"]:N2}",()=>Navigate("drawer","health:"+id));
                     string ratio=(double?)b["ratio"] is double r?r.ToString("P1"):"no loans";
                     string timers=((int)b["strain"]>0?$" · Strain {b["strain"]} wk":"")+((int)b["freeze"]>0?$" · Rebuilding {b["freeze"]} wk":"");
+                    if(b["last"] is JObject last){
+                        var month=new DateTime((int)d["date"]["year"]-(int)view["week"]/52,1,1)
+                            .AddMonths((int)last["week"]*12/52);
+                        Copy(block,$"Failed {month:MMM yyyy}"+((double?)last["cut"] is double cut?$" · Depositors lost {cut:P0}":""),13,true);
+                    }
                     Copy(block,$"Capital ÷ loans {ratio}   ·   Failures {b["failures"]}"+timers,13);
                 });
                 Copy(content,"Failing below zero capital. Rebuilding lasts 26 weeks. Weak below 1.6% of deposits. Stretched below 8% of loans or when calling in loans. Otherwise sound.",12);
-                if (!(bool)c["panic"]) return;
-                Copy(content, "Bank panic", 20, true);
-                if ((int)c["card"] != 0 || orders.Contains("crisisCard")) { Copy(content, "A crisis response has already been chosen."); return; }
-                void Card(string card, string title, string effect, bool available)
-                {
-                    var row = Line(content);
-                    ReportLink(row, title, () =>
-                    {
-                        if (Send("crisisCard", new { card }, title)) Refresh(Credit);
-                    }).SetEnabled(available);
-                    Copy(row, effect, 15);
-                }
-                Card("lend", "Lend as last resort", "Supply emergency metal. Requires T-38 and a central bank.", (bool)policy["lolr"]);
-                Card("bailout", "Bail out banks", "Owners pay first, then the treasury, then depositors. Requires chartered banks.", (bool)c["canBail"]);
-                Card("fail", "Allow failures", "Owners pay first, then depositors including the treasury.", true);
-                Card("suspend_gold", "Suspend gold", "Switch to paper currency and retain gold.", (bool)c["canSuspend"]);
+
             }
 
             void Currency()

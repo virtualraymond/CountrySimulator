@@ -9,12 +9,27 @@ import { dateOf } from '../core/state.js';
 import { priceLevel, serviceGoods } from '../core/stats/gdp.js';
 import { lendGrowth } from '../core/finance/centralbank.js';
 import { healthOf } from '../worker/snapshot.js';
-import { PREVIEWS } from '../worker/explain/money.js';
+import { PREVIEWS, EXPLAIN as MONEY } from '../worker/explain/money.js';
 import { EXPLAIN } from '../worker/explain/trade.js';
 
 // Chrome refreshes the bond book and bank health monthly, the cycle weekly.
 // These observations only live as long as the open campaign.
 const records = new WeakMap();
+const bankEvents = new WeakMap();
+export function recordBankEvents(sim,reasons) {
+  const prior=bankEvents.get(sim)??{pins:[],failures:[]};
+  for(const r of reasons??[]) {
+    if(r.kind!=='bank') continue;
+    const actor=r.actor?.id;
+    const index=typeof actor==='number'?actor:sim.tables.nations.index.get(actor);
+    if(r.act==='panic'||r.act==='crisis')prior.pins.push({index,week:r.week,kind:r.act});
+    if(r.act==='fail')prior.failures.push({index,week:r.week,
+      cut:r.because?.find(x=>x.factor==='cut_share')?.value});
+  }
+  prior.pins=prior.pins.filter(x=>x.week>=sim.world.week-52);
+  prior.failures=prior.failures.slice(-200);
+  bankEvents.set(sim,prior);
+}
 export function recordCredit(sim) {
   const {world:w,tables:t} = sim;
   if (!w.fin || !w.banks || !w.credit) return;
@@ -44,15 +59,23 @@ export function debt(sim, n, amount) {
   const record = records.get(sim);
   const observations = record?.weeks ?? [];
   const standard = i=>['Silver','Bimetallic','Gold','Paper'][N.standard[i]];
-  const banks = [], exchange = [];
+  const banks = [], exchange = [], neighbours = [];
+  const events = bankEvents.get(sim);
+  const failures = new Map(events?.failures.map(x=>[x.index,x]));
+  const cards={};
+  if(b.panic[n] && !c.card[n])for(const card of ['lend','bailout','fail','suspend_gold'])
+    cards[card]=MONEY.crisis({sim},[nation,card],'crisis:'+nation+':'+card).lines;
   t.nations.rows.forEach(({id,name,playable},i)=>{
     if (playable===false) return;
     const strain=Math.max(0,b.strainUntil[i]-w.week),freeze=Math.max(0,b.freezeUntil[i]-w.week);
     const health = record?.banks[i] ?? healthOf(w,i);
-    banks.push({id,nation:name??id,health:health.health,cracks:health.cracks,ratio:health.capitalRatio,
+    banks.push({id,last:failures.get(i),nation:name??id,health:health.health,cracks:health.cracks,ratio:health.capitalRatio,
       deposits:b.deposits[i],loans:b.loans[i],capital:b.capital[i],conf:b.conf[i],phase:PHASE_IDS[b.phase[i]],
       failures:b.failures[i],strain,freeze,timers:Math.max(strain,freeze)});
     if(i!==n){
+      if(t.nations.rows[i].capital!=null && N.outputYear[i]>0)neighbours.push({id,name:name??id,
+        size:N.outputYear[i]*(N.par[i]>0?N.par[i]:1),phase:PHASE_IDS[b.phase[i]],conf:b.conf[i],
+        panic:!!b.panic[i],rate:bankRateOf(w,i),strain});
       const fx=EXPLAIN.fx({sim},[nation,id],'fx:'+nation+':'+id);
       exchange.push({nation:name??id,standard:standard(i),rate:fx.value,parts:fx.lines,id:fx.id});
     }
@@ -93,6 +116,8 @@ export function debt(sim, n, amount) {
     'setForeignLimit','capitalControls','suspendGold'];
   return {
     date:dateOf(w.week,w.startYear),banks,exchange,
+    cards,neighbours:neighbours.sort((a,b)=>b.size-a.size).slice(0,5),
+    pins:events?.pins.filter(p=>p.kind==='crisis'||p.index===n)??[],
     cycle:observations.slice(-52).map(x=>x.conf[n]),
     prices:observations.map(x=>x.prices[n]),metal:observations.slice(-14).map(x=>x.metal[n]),
     debt:N.debt[n], output:N.outputYear[n], revenue:N.revenueYear[n], service:N.serviceYear[n],
@@ -101,7 +126,7 @@ export function debt(sim, n, amount) {
     rate:bondRate(bank,premium.total,loanRateMult(w,n)),premium, raised,diverted,bonds,
     fiscal:f ? {pace:f.pace[n],maximum:FISCAL.PACE_MAX,kinds:FISCAL.BOND_KINDS,keep:f.keep[n],
       repay:f.repayOrder[n],issues:f.issueOrders.filter(x=>x.nation===n).reduce((v,x)=>v+x.face,0)} : null,
-    credit:{...book,growth:lendGrowth(w,n),strain:Math.max(0,b.strainUntil[n]-w.week),continent:w.continent?.rate,crises:w.continent?.crisis?.count??0,price:priceLevel(w,t,n),goldNet:N.goldNet?.[n],hoard:b.hoard[n],claims:b.foreign[n],room:room(capitalRatio(w,t,n)), phase:PHASE_IDS[b.phase[n]], panic:!!b.panic[n],
+    credit:{...book,rule:c.rateRule?.[n],target:b.confTarget[n],growth:lendGrowth(w,n),strain:Math.max(0,b.strainUntil[n]-w.week),continent:w.continent?.rate,crises:w.continent?.crisis?.count??0,price:priceLevel(w,t,n),goldNet:N.goldNet?.[n],hoard:b.hoard[n],claims:b.foreign[n],room:room(capitalRatio(w,t,n)), phase:PHASE_IDS[b.phase[n]], panic:!!b.panic[n],
       rate:bank,loan:loanRate(bank,book.conf), rateTarget:c.rateTarget[n],factor:c.limitFactor[n],gold:c.gold[n],
       lent:c.lent[n],manualRate:!!(c.manual[n]&MANUAL.RATE),manualLimit:!!(c.manual[n]&MANUAL.LIMIT),
       policy,rates,limits,card:c.card[n],canBail:N.banking[n]>=BANKING.CHARTERED,
