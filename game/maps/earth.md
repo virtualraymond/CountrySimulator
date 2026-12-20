@@ -55,6 +55,10 @@ From game, run `python Unity/EarthChecks/climate.py ARCHIVE SCRATCH_DIR` with Pi
 
 Set LEDGER_CLIMATE to the output folder in the private test process. LEDGER_REQUIRE_CLIMATE=1 makes MapCheck and EarthReplay reject fallback. Missing or corrupt packages ordinarily retain the bundled colors. Set LEDGER_WATER_PREVIEW=1 to vary physical river strokes by map rank, join bends and soften shelf colors with ETOPO depth. Widths are illustrative. Both previews default off and neither package belongs in campaign data.
 
+With the worldwide elevation dependency already installed, run `python Unity/EarthChecks/private_package.py --install BIOMES COASTLINES` using Python 3.12 or newer and the elevation verifier dependencies. Pass the two compiler output directories. The installer checks the versioned terrain dependency, scenario water digest, data, notices, attribution and combined storage before publishing a private directory by rename. Repeating the same command resumes an interrupted copy. It refuses to replace an existing version with different inputs. Run without arguments for validation only. Use `--root PATH` for a separate graphics root containing etopo2022-v1.
+
+The private package lives under `%LOCALAPPDATA%/Ledger of Nations/Graphics/Earth/private-hydro-v1`. Point LEDGER_COAST at its coastlines directory and LEDGER_CLIMATE at its biomes directory for a private Unity run. This reuses the sibling etopo2022-v1 package without copying its height rows. Leave both variables unset for campaign play. No private file is included in the game build.
+
 ### Unity standalone replay
 
 In PowerShell from game, run `Unity/EarthChecks/Replay/build.ps1 -Output NEW_SCRATCH_DIRECTORY` with Unity 6000.7.1f1. This builds a separate map-only Windows player. The builder writes a scene only in the new scratch project. The campaign needs no replay components. Indianapolis geometry and materials are prepared during Real Earth initialization to keep the first approach free of synchronous model construction.
