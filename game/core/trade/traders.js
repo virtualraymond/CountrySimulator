@@ -859,6 +859,7 @@ export function initTraderStocks(world, tables) {
  * Goods only: traders paid for waiting goods and lots in stage A, so no money moves. No rows (test maps, old starts) = no-op.
  */
 export function seedPipeline(world, tables) {
+  sellerIndex.delete(world.trade);
   const flowRows = tables.startFlows?.rows ?? [], lotRows = tables.startLots?.rows ?? [];
   if (!flowRows.some((r) => r.waiting > 0) && !lotRows.length) return;
   const nS = world.dims.nStates, nG = world.dims.nGoods;
@@ -1134,6 +1135,21 @@ export function offerPacket({ world, tables }) {
     }
   } finally { legs.pinPorts(world, tables, false); }
   return { n, graphs, goods, stride, first, margin: TRADE.MIN_MARGIN, keep: TRADE.KEEP, maxLand: TRADE.MAX_LEGS };
+}
+
+// Partition before posting. Each ask, bid and discount buffer is made
+// solely for this search and has one consumer. Graphs alias live world
+// data, so only clone the classes used by this worker, never transfer them.
+export function splitOffers(packet, parts) {
+  const jobs = Array.from({ length: Math.min(parts, packet.goods.length) }, () =>
+    ({ packet: { ...packet, graphs: [], goods: [] }, transfer: [] }));
+  for (let i = 0; i < packet.goods.length; i++) {
+    const item = packet.goods[i], job = jobs[i % jobs.length];
+    job.packet.goods.push(item);
+    job.packet.graphs[item.graph] = packet.graphs[item.graph];
+    job.transfer.push(item.ask.buffer, item.bid.buffer, item.discount.buffer);
+  }
+  return jobs;
 }
 
 // Decode in good order regardless of which worker completed first. Retain
@@ -1728,8 +1744,21 @@ function stepFlows(ctx, inventory) {
   // Both passes book by the same margin. Keep the original dense order for
   // importNeeds' sums and use the sorted copy for its tiers and joint planning.
   const rates = new Float64Array(routes.length);
-  for (const k of plan) rates[k] = rateOf(routes[k], margins[k]);
-  const order = plan.slice().sort((a, b) => rates[b] - rates[a] || a - b);
+  // These two passes only share stock by (endpoint, good). Sort within
+  // each good. Capacity and cash still compete across goods later.
+  const groups = Array.from({ length: nGd }, () => []);
+  for (const k of plan) {
+    rates[k] = rateOf(routes[k], margins[k]);
+    groups[routes[k].good].push(k);
+  }
+  const order = new Int32Array(plan.length);
+  let offset = 0;
+  const priority = (a, b) => rates[b] - rates[a] || a - b;
+  for (const group of groups) {
+    group.sort(priority);
+    order.set(group, offset);
+    offset += group.length;
+  }
   const { anchors, extras } = importNeeds(world, tables, routes, plan, solo, bases, margins, pipe, graph, shelf, inventory, order);
   const targets = planJointly(world, tables, routes, order, solo, margins, anchors, extras, shelf);
 
@@ -1764,7 +1793,7 @@ function stepFlows(ctx, inventory) {
     // Review P2 fix 2: goods already bought on a route that is now blocked do not ship; they go back to the trader's
     // held stock in the source state (same stocks.qty cell) and are offered there this week at the local price.
     if (route.blocked != null && !isRegionEnd(route.src) && route.waiting > 0) {
-      world.trade.held[heldIndex(world, route.nation, route.src, g)] += route.waiting;
+      creditShelf(world, route.nation, route.src, g, route.waiting);
       ctx.reason({ kind: 'trade', actor: { type: 'trader', id: nationId(tables, route.nation) }, act: 'unship',
         target: { type: 'good', id: tables.goods.rows[g].id },
         where: { from: endId(tables, route.src), to: endId(tables, route.dst) }, amount: route.waiting,
@@ -1808,14 +1837,21 @@ function stepFlows(ctx, inventory) {
     }
   }
   if (short.length) {
-    const byNation = new Map(short.map((n) => [n, []]));
+    const byNation = new Array(nN), guaranteed = new Uint8Array(routes.length);
+    for (const n of short) byNation[n] = [];
     for (let k = 0; k < routes.length; k++) {
-      const a = byNation.get(routes[k].nation);
-      if (a) { if (need[k] > 0) a.push(k); else share[k] = scale[routes[k].nation]; }
+      const r = routes[k], a = byNation[r.nation];
+      if (!a) continue;
+      if (need[k] > 0) {
+        // Capacity can change landed cost. Refresh the sort keys once.
+        rates[k] = rateOf(r, r.kept ? margins[k] : r.margin);
+        guaranteed[k] = r.guaranteed >= 0 ? 1 : 0;
+        a.push(k);
+      } else share[k] = scale[r.nation];
     }
-    const rank = (k) => rateOf(routes[k], routes[k].kept ? margins[k] : routes[k].margin);
-    for (const [n, ks] of byNation) {
-      ks.sort((a, b) => (routes[b].guaranteed >= 0) - (routes[a].guaranteed >= 0) || rank(b) - rank(a) || a - b);
+    for (const n of short) {
+      const ks = byNation[n];
+      ks.sort((a, b) => guaranteed[b] - guaranteed[a] || priority(a, b));
       let left = Math.max(0, own[n]);
       for (const k of ks) { share[k] = left >= need[k] ? 1 : left / need[k]; left = Math.max(0, left - need[k]); }
     }
@@ -1936,6 +1972,17 @@ function plannedInflow(ctx) {
   return (sc.plannedInflow = a);
 }
 
+// Derived only. A new world (including a loaded save) starts with a full scan.
+// Arrivals and returned cargo are the only new shelves during play. Inflow
+// histories start at arrival and survive until they decay to zero.
+const sellerIndex = new WeakMap();
+function creditShelf(world, n, s, g, qty) {
+  const k = heldIndex(world, n, s, g);
+  world.trade.held[k] += qty;
+  const cached = sellerIndex.get(world.trade);
+  if (cached) cached.flags[k >>> 5] |= 1 << (k & 31);
+}
+
 // Between arrival and dispatch each state/good clears once. No other market
 // changes its trader shelves. Scan in storage order, keeping zero-stock cells
 // that still update their inflow or initialise their sales history.
@@ -1950,15 +1997,27 @@ export function indexSellers(ctx) {
   // Merge planned-only cells without probing the route map for every empty
   // cell. Enumerating low bits first preserves nation order and spoilage order.
   const count = nNations * cells;
-  const flags = new Uint32Array(Math.ceil(count / 32));
-  if (inAvg) for (const k of plan.keys()) flags[k >>> 5] |= 1 << (k & 31);
-  for (let k = 0; k < count; k++) {
-    if (held[k] > 0 || (inAvg && (inAvg[k] !== 0 || landed[k] > 0))) flags[k >>> 5] |= 1 << (k & 31);
+  const trade = ctx.world.trade, week = ctx.world.week;
+  const prev = sellerIndex.get(trade);
+  let flags;
+  if (prev && prev.week + 1 === week && prev.held === held && prev.inAvg === inAvg && prev.landed === landed) {
+    flags = prev.flags;
+  } else {
+    flags = new Uint32Array(Math.ceil(count / 32));
+    for (let k = 0; k < count; k++) {
+      if (held[k] > 0 || (inAvg && (inAvg[k] !== 0 || landed[k] > 0))) flags[k >>> 5] |= 1 << (k & 31);
+    }
   }
+  sellerIndex.set(trade, { week, flags, held, inAvg, landed });
+  if (inAvg) for (const k of plan.keys()) flags[k >>> 5] |= 1 << (k & 31);
   for (let j = 0; j < flags.length; j++) {
     for (let bits = flags[j]; bits; bits &= bits - 1) {
       const k = j * 32 + 31 - Math.clz32(bits & -bits);
       if (held[k] > 0) stocked.push(k);
+      else if (!inAvg || (inAvg[k] === 0 && !(landed[k] > 0) && !plan.has(k))) {
+        flags[j] &= ~(1 << (k & 31));
+        continue;
+      }
       (sellers[k % cells] ??= []).push(Math.floor(k / cells));
     }
   }
@@ -2205,7 +2264,7 @@ export function takeTraderHeld(world, n, s, g, qty) {
 }
 export function addTraderHeld(world, n, s, g, qty) {
   if (!(qty > 0)) return;
-  world.trade.held[heldIndex(world, n, s, g)] += qty;
+  creditShelf(world, n, s, g, qty);
   world.stocks.qty[at(world, s, g)] += qty;
 }
 

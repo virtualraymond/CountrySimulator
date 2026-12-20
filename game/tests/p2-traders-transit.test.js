@@ -45,6 +45,23 @@ test('seller index preserves nation order across 32-bit boundaries and planned-o
   assert.equal(trade.soldAvg[63], 5);
 });
 
+test('weekly seller index follows new arrivals, empty shelves and restored saves', () => {
+  const dims = { nStates: 1, nGoods: 1, nNations: 65 };
+  const trade = { held: new Float64Array(65), inAvg: new Float64Array(65), landed: new Float64Array(65), routes: [] };
+  const world = { trade, dims, week: 1, stocks: { qty: new Float64Array(1) } };
+  const index = () => traders.indexSellers({ world, scratch: {} })[0];
+  trade.held[0] = 3;
+  assert.deepEqual(index(), [0]);
+  world.week++;
+  traders.addTraderHeld(world, 64, 0, 0, 5);
+  trade.held[0] = 0;
+  assert.deepEqual(index(), [64]);
+  world.week++;
+  world.trade = structuredClone(trade);
+  world.trade.inAvg[31] = 1;
+  assert.deepEqual(index(), [31, 64]);
+});
+
 test('indexed spoilage uses remaining stock after sales and drops its index', () => {
   const run = indexed => {
     const tables = makeTables(), world = bareWorld(tables), ctx = ctxOf(tables, world);

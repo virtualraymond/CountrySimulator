@@ -10,7 +10,32 @@ import { treeOf, treeTotals, TIER } from '../core/research/tree.js';
 import { costOf, aheadOf, AHEAD, rateOf, litPctOf, innovationCap, spreadMult, PRESS_SPREAD, RESEARCH_CHECK } from '../core/research/research.js';
 import { NLG, L as LG } from '../core/politics/consts.js';
 import { methodOpen, bestMethod, buildingOpen, lawOpen } from '../core/research/gates.js';
-import { bookIndex } from '../core/trade/book.js';
+import { bookIndex, initBook, noteTrade, prepareRoll, roll } from '../core/trade/book.js';
+
+test('daily trade history matches full roll with late shipments and midweek reload', () => {
+  for (const month of [0, 5, 11]) {
+    const w = { dims: { nGoods: 5, nNations: 3 } };
+    initBook(w);
+    const b = w.trade.book;
+    for (let i = 0; i < b.ring.length; i++) b.ring[i] = (i % 17) / 11;
+    noteTrade(w, 0, 1, 0, 0.31);
+    const original = structuredClone(w);
+    let restored;
+    for (let day = 0; day < 6; day++) {
+      prepareRoll(w, month, day);
+      if (day === 2) restored = structuredClone(w);
+      else if (day > 2) prepareRoll(restored, month, day);
+    }
+    assert.deepEqual(w, original);
+    for (const world of [w, restored, original]) {
+      noteTrade(world, 0, 1, 0, 0.7);
+      noteTrade(world, 2, 1, 4, 31);
+      roll(world, month);
+    }
+    assert.deepEqual(w, original);
+    assert.deepEqual(restored, original);
+  }
+});
 import { makeEnvelope, serialiseSave, parseSave, openEnvelope } from '../saves/envelope.js';
 
 const MAPS = new URL('../maps/', import.meta.url);

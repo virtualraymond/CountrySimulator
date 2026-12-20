@@ -369,6 +369,15 @@ async function boot() {
     rs.textContent = v === 0 ? '(Paused)' : v === 'max' ? '(Top speed)' : `(${v} weeks a second)`;
   }
 
+  const stages = { production: 'Output', labour: 'Jobs', freight: 'Freight', clearing: 'Markets',
+    households: 'Families', finance: 'Finance', investment: 'Building', population: 'Population',
+    politics: 'Politics', ai: 'AI orders' };
+  sim.on('settling', (m) => {
+    if (m.week !== store.week || !stages[m.stage]) return;
+    const label = stages[m.stage];
+    $('#daytext').textContent = (m.monthEnd ? 'Month' : 'Week') + ' · ' + label;
+    $('.clock-day').title = 'Day 7 · Settling ' + label + '. New orders apply next week.';
+  });
   sim.on('day', (m) => {
     if (m.week !== store.week) return;
     store.day(m);
@@ -378,6 +387,7 @@ async function boot() {
   sim.on('snapshot', (s) => store.snapshot(s));
   sim.on('error', (e) => {
     if (e.where === 'detail') return;            // answered through the detail promise
+    clockText(store.date);
     setSpeed(0);
     const box = $('#toasts');
     const t = document.createElement('div');
