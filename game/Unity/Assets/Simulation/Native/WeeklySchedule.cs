@@ -10,6 +10,7 @@ namespace Ledger.Simulation
     {
         internal delegate void Stage(NativeWorld world, JArray reasons, JObject scratch);
         internal delegate IEnumerable<string> Days(NativeWorld world, JArray reasons, JObject scratch);
+        static readonly Stage Production = NativeProduction.Run;
         readonly Stage orders, labour, households, finance, population, trade, research, politics, ai;
         readonly Days freight, clearing, investment;
         readonly Action<NativeWorld,int> mood;
@@ -45,22 +46,24 @@ namespace Ledger.Simulation
 
             // Direct replay may include late player commands. The interactive
             // transaction also accepts new commands while the iterator is paused.
-            var late = new JArray();
+            List<JToken> late = null;
             if (w.OpeningCount is int count)
             {
-                if (count < 0 || count > w.Inbox.Count) throw new InvalidOperationException("Invalid opening count");
-                while (w.Inbox.Count > count)
+                var inbox = w.Inbox;
+                int total = inbox.Count;
+                if (count < 0 || count > total) throw new InvalidOperationException("Invalid opening count");
+                if (total > count)
                 {
-                    var cmd = w.Inbox[count];
-                    w.Inbox.RemoveAt(count);
-                    late.Add(cmd);
+                    late = new List<JToken>(total - count);
+                    for (int i = count; i < total; i++) late.Add(inbox[i]);
+                    for (int i = total - 1; i >= count; i--) inbox.RemoveAt(i);
                 }
                 w.OpeningCount = null;
             }
             orders(w, reasons, scratch);
-            foreach (var item in ((JObject)state["flows"]).Properties())
+            for (var token = ((JObject)state["flows"]).First; token != null; token = token.Next)
             {
-                if (!(item.Value is JObject marker) || marker["$ta"] == null) continue;
+                if (!(((JProperty)token).Value is JObject marker) || marker["$ta"] == null) continue;
                 var column = w.Column(marker);
                 Array.Clear(column, 0, column.Length);
             }
@@ -71,7 +74,7 @@ namespace Ledger.Simulation
                 stage(w, reasons, scratch);
             }
 
-            Invoke("production", NativeProduction.Run);
+            Invoke("production", Production);
             Invoke("labour", labour);
             boundary?.Invoke("freight");
             foreach (var label in freight(w, reasons, scratch)) yield return label;
@@ -96,7 +99,11 @@ namespace Ledger.Simulation
                 politics(w, reasons, scratch);
             }
             Invoke("ai", ai);
-            foreach (var command in late) w.Inbox.Add(command);
+            if (late != null)
+            {
+                var inbox = w.Inbox;
+                for (int i = 0; i < late.Count; i++) inbox.Add(late[i]);
+            }
             ledger.End(w);
             state.Remove("dayOfWeek");
             state.Remove("institutionDays");
