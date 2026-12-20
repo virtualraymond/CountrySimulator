@@ -257,14 +257,30 @@ namespace Ledger.Simulation
 
         static bool ForeignOk(NativeWorld w,int m,int n)
         {
+            var plan=w.State.Annotation<BuildingIndex>();
+            if(plan?.AllOwners!=true)return ForeignPolicy(w,m,n);
+            int count=Scalar.Integer(w.State["dims"]["nNations"]);
+            var flags=plan.ForeignEligibility??=new sbyte[count*count];
+            int i=m*count+n;
+            if(flags[i]==0)flags[i]=ForeignPolicy(w,m,n)?(sbyte)1:(sbyte)-1;
+            return flags[i]>0;
+        }
+        static bool ForeignPolicy(NativeWorld w,int m,int n)
+        {
             var x=w.State; var control=x["credit"]?["controls"];
             if(At(w,x["nations"]["banking"],m,2)==0 || At(w,control,m)!=0 || At(w,control,n)!=0 || !Knows(w,m,"T-43")) return false;
             if(!(x["diplo"] is JObject d)) return true;
             if(NativeWorld.NumberAt(w.Column(d["rel"]), m*Scalar.Integer(x["dims"]["nNations"])+n) < -25) return false;
             string a=Scalar.Text(d["ids"][m]), b=Scalar.Text(d["ids"][n]);
-            return !(x["trade"]?["overrides"] as JArray ?? new JArray()).Any(o=>Scalar.Text(o["kind"])=="embargo" &&
-                Scalar.Integer(o["until"])>Scalar.Integer(x["week"]) && (Scalar.Text(o["nation"])==a && Scalar.Text(o["target"])==b ||
-                Scalar.Text(o["nation"])==b && Scalar.Text(o["target"])==a));
+            if(x["trade"]?["overrides"] is JArray overrides)
+                for(int i=0;i<overrides.Count;i++)
+                {
+                    var o=overrides[i];
+                    if(Scalar.Text(o["kind"])=="embargo" && Scalar.Integer(o["until"])>Scalar.Integer(x["week"]) &&
+                        (Scalar.Text(o["nation"])==a && Scalar.Text(o["target"])==b ||
+                         Scalar.Text(o["nation"])==b && Scalar.Text(o["target"])==a))return false;
+                }
+            return true;
         }
         static double Rate(NativeWorld w,int n,bool foreign)
         {
@@ -276,7 +292,7 @@ namespace Ledger.Simulation
         static double Cheapest(NativeWorld w,int n)
         {
             double r=Rate(w,n,false);
-            for(int m=0;m<Scalar.Integer(w.State["dims"]["nNations"]);m++)
+            for(int m=0,count=Scalar.Integer(w.State["dims"]["nNations"]);m<count;m++)
                 if(m!=n && ForeignOk(w,m,n)) r=Math.Min(r,Rate(w,m,true));
             return r;
         }

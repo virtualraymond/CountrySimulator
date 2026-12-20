@@ -18,6 +18,11 @@ namespace Ledger.Simulation
             internal Dictionary<int,(string Id,bool Test,bool Restricted,string Denied)[]> OwnerGates;
             internal Recipe[] OpeningRecipes;
             internal int[] ScaleLimits;
+            internal Dictionary<int,HostCells> HostRows;
+            internal ProjectBill[] Bills;
+            internal double[] ProfitScratch;
+            internal sbyte[] ForeignEligibility;
+            internal Dictionary<Recipe,Dependencies> RecipeKeys;
             public bool Planning,AllOwners;
             readonly List<int>[] byHost;
             readonly List<JToken>[] buildings;
@@ -154,7 +159,7 @@ namespace Ledger.Simulation
             return cost;
         }
         static double Crew(JObject row) => Scalar.OptionalReal(row["buildLabourWeeks"])??Scalar.OptionalReal(row["build"]?["crewWeeks"])??0;
-        readonly struct ProjectBill
+        internal readonly struct ProjectBill
         {
             internal readonly (int g,double q)[] Goods;
             internal readonly double CrewWeeks;

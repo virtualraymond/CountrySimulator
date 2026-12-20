@@ -175,21 +175,25 @@ namespace Ledger.Simulation
         }
 
         static List<Bid> ScanCandidates(NativeWorld w,JArray reasons,JObject scratch,int n,int host,
-            bool privateRank,JObject only,string reportType,bool report,bool worksOnly=false)
+            bool privateRank,JObject only,string reportType,bool report,bool worksOnly=false,double? ownerRate=null)
         {
             var t=NativeData.Tables(w.Data);
             var x=w.State; var inv=x["invest"];
             var recipes=CostRecipes(w);
             int ng=t["goods"].Count,ns=t["states"].Count,nt=t["buildings"].Count,ni=ng+recipes.ServiceCount;
             double conf=.7+.6*Math.Min(100,Math.Max(0,Col(w,x["banks"]?["conf"])?[n]??60))/100;
-            double need=Cheapest(w,n);
+            double need=ownerRate??Cheapest(w,n);
             // Keep national scratch data dense. Historical profit still uses global state ids.
-            var cells=new HostCells(w,host,ns,nt);
             var buildingsIndex=x.Annotation<BuildingIndex>();
+            var plan=buildingsIndex?.AllOwners==true ? buildingsIndex : null;
+            HostCells cells;
+            if(plan==null) cells=new HostCells(w,host,ns,nt);
+            else if(!(plan.HostRows??=new Dictionary<int,HostCells>()).TryGetValue(host,out cells))
+                plan.HostRows.Add(host,cells=new HostCells(w,host,ns,nt));
             PriceScan priceScan=null;
             if(x["legs"] is JObject)
                 priceScan=buildingsIndex?.Planning==true ? (buildingsIndex.Prices??=new PriceScan(w)) : new PriceScan(w);
-            var revisionKeys=new Dictionary<Recipe,Dependencies>();
+            var revisionKeys=plan==null ? new Dictionary<Recipe,Dependencies>() : plan.RecipeKeys??=new Dictionary<Recipe,Dependencies>();
             Dependencies Keys(Recipe recipe)
             {
                 if(revisionKeys.TryGetValue(recipe,out var keys)) return keys;
@@ -217,7 +221,10 @@ namespace Ledger.Simulation
                 cap[i]+=open; all[i]+=capacity;
                 if(!plot && !Yes(b["hold"])) moth[i]+=Math.Max(0,capacity-open);
             }
-            var natCap=new double[nt]; var ring=new double[nt*36]; var profit=Col(w,inv["profitRing"]);
+            var natCap=new double[nt]; var ring=plan==null ? new double[nt*36] : plan.ProfitScratch??=new double[nt*36];
+            // Only trend and national capacity escape into the bid callbacks.
+            if(plan!=null) Array.Clear(ring,0,ring.Length);
+            var profit=Col(w,inv["profitRing"]);
             foreach(int s in cells.States)
             for(int j=0;j<nt;j++)
             {
@@ -303,13 +310,13 @@ namespace Ledger.Simulation
             // scoring this host. Only construction inputs depend on the state.
             var prices=Col(w,inv["avgPrice"])??Col(w,x["markets"]["pe"]);
             var principles=Bloc(w,host)?["principles"] as JObject;
-            var bills=new ProjectBill[nt];
+            var bills=plan==null ? new ProjectBill[nt] : plan.Bills??=new ProjectBill[nt];
             var discounts=new double[nt];
             for(int k=0;k<typeCount;k++)
             {
                 int typeId=types[k];
                 if(gates[typeId].Denied!=null)continue;
-                bills[typeId]=new ProjectBill(t,t["buildings"][typeId]);
+                if(bills[typeId].Goods==null)bills[typeId]=new ProjectBill(t,t["buildings"][typeId]);
                 discounts[typeId]=CostFactor(gates[typeId].Id,principles);
             }
             int rate=ProjectRateForNation(w,host);

@@ -142,6 +142,11 @@ namespace Ledger.Simulation
                 index.OwnerGates=null;
                 index.OpeningRecipes=null;
                 index.ScaleLimits=null;
+                index.HostRows=null;
+                index.Bills=null;
+                index.ProfitScratch=null;
+                index.ForeignEligibility=null;
+                index.RecipeKeys=null;
                 index.Planning=index.AllOwners=false;
                 if(scoped) w.State.RemoveAnnotations<BuildingIndex>();
             }
@@ -166,6 +171,8 @@ namespace Ledger.Simulation
                 Scalar.OptionalInteger(buildings[i]["ownerNation"])??Nation(w,Scalar.Integer(buildings[i]["state"])));
             var eligible=new int[N][];
             var terms=new Terms[N];
+            var queue=Array.Empty<Proposal>();
+            var work=Array.Empty<Proposal>();
             int revision=0;
             bool Allowed(int n)=>At(w,x["politics"]?["law"],n*21)!=3;
             if(N==0) { yield return "early investment"; yield return "investment"; }
@@ -178,8 +185,10 @@ namespace Ledger.Simulation
                 var audit=NativeInvestmentAudit.Begin(w,scratch,n,"owners");
                 if(!priv) audit?.Finish(Yes(inv["banPrivate"]) ? "private_disabled" : "private_banned");
                 if(!priv && !moth) continue;
+                // Reopening changes capacity, but leaves banking policy and lender rates unchanged.
+                double hurdle=Cheapest(w,n);
                 List<Bid> Options(int host) => !NativeData.Tables(w.Data).Has("buildings") ? new List<Bid>() :
-                    ScanCandidates(w,reasons,scratch,n,host,priv,null,null,audit!=null && !audit.Deferred);
+                    ScanCandidates(w,reasons,scratch,n,host,priv,null,null,audit!=null && !audit.Deferred,ownerRate:hurdle);
                 var candidates=Options(n);
                 if(moth) ReopenBids(w,reasons,scratch,n,candidates);
                 if(!priv) continue;
@@ -205,7 +214,7 @@ namespace Ledger.Simulation
                     }
                 }
                 double budget=Budget(w,n), conf=Col(w,x["banks"]?["conf"])?[n]??60;
-                var switches=SwitchCandidates(w,reasons,scratch,n,Cheapest(w,n),byOwner[n],HostBuildings(w,n));
+                var switches=SwitchCandidates(w,reasons,scratch,n,hurdle,byOwner[n],HostBuildings(w,n));
                 var rng=w.Random["private-investment"];
                 var types=new Dictionary<string,double>(); var states=new Dictionary<int,double>();
                 double Draw<T>(Dictionary<T,double> map,T key,double width)
@@ -213,7 +222,12 @@ namespace Ledger.Simulation
                     if(!map.TryGetValue(key,out double v)) map[key]=v=rng.Range(1-width,1+width);
                     return v;
                 }
-                var queue=new Proposal[candidates.Count+switches.Count];
+                int required=candidates.Count+switches.Count;
+                if(queue.Length<required)
+                {
+                    queue=new Proposal[Math.Max(required,queue.Length*2)];
+                    work=new Proposal[queue.Length/2];
+                }
                 int tail=0;
                 foreach(var c in candidates)
                 {
@@ -223,7 +237,6 @@ namespace Ledger.Simulation
                 }
                 foreach(JObject change in switches) queue[tail++]=new Proposal { Switch=change, Score=double.PositiveInfinity, Return=Scalar.Real(change["ret"]) };
                 int head=0;
-                var work=new Proposal[tail];
                 RankBids(queue,work,0,tail);
                 var limits=new Dictionary<int,SiteCapacity>();
                 var peasants=new Dictionary<int,double>();
@@ -318,6 +331,9 @@ namespace Ledger.Simulation
                         reasons.Add(item);
                     }
                 }
+                // Merge sort copies only the left half. Drop bid callbacks before the next investor.
+                Array.Clear(queue,0,tail);
+                Array.Clear(work,0,tail/2);
                 audit?.Finish();
                 Hold(w,reasons,n,blocked,problem);
             }
