@@ -512,7 +512,10 @@ namespace Ledger.Player
                         var collection=ReportLine(line);
                         collection.style.width=Length.Percent(23);collection.style.justifyContent=Justify.Center;
                         ReportCopy(collection,ReportRate(r["collect"]),13,true);
-                        if((double?)r["collect"]!=null)Art(collection,full?"ui-ic-check":"ui-ic-warning",14,14);
+                        if((double?)r["collect"]!=null){
+                            if(full)Art(collection,"ui-ic-check",14,14);
+                            else ReportCopy(collection," ×",16,true).style.color=BarRed;
+                        }
                         Amount(line,(double)r["spend"],-1,14).style.width=Length.Percent(22);
                     }
                     var sum=Amount(line,(double)r[waste?"owed":"tax"],waste?-1:1,14);
@@ -556,6 +559,8 @@ namespace Ledger.Player
             void Finance()
             {
                 var creditPanel=new VisualElement();
+                creditPanel.style.minWidth=0;
+                creditPanel.style.maxWidth=Length.Percent(100);
                 if(!(books["finance"] is JObject finance)){ReportCopy(body,"This map does not run the banking system.");return;}
                 if(tab==2){
                     if((double?)finance["limit"] is double limit)
@@ -569,10 +574,11 @@ namespace Ledger.Player
                     Edge(reserve,FineRule,.8f,3);
                     double? covered=(double?)history?["weeks"];
                     var fill=new VisualElement{pickingMode=PickingMode.Ignore};reserve.Add(fill);
-                    fill.style.position=Position.Absolute;fill.style.left=fill.style.top=fill.style.bottom=1;
+                    fill.style.position=Position.Absolute;fill.style.left=fill.style.top=fill.style.bottom=0;
+                    reserve.style.overflow=Overflow.Hidden;
                     fill.style.width=Length.Percent(covered.HasValue?100*Mathf.Clamp01((float)(covered.Value/(double)history["hi"])):treasury>0?100:0);
-                    fill.style.backgroundImage=Lacquer();
-                    fill.style.unityBackgroundImageTintColor=new Color(2.4f,1.65f,.57f,.68f);
+                    fill.style.backgroundImage=Binding("tab");
+                    fill.style.unityBackgroundImageTintColor=new Color(1,.78f,.43f,.35f);
                     fill.style.backgroundColor=new Color(.54f,.32f,.08f,.74f);
                     fill.style.borderRightWidth=1;fill.style.borderRightColor=BarGold;
                     var title=ReportCopy(reserve,"Reserves",15,true);
@@ -656,42 +662,52 @@ namespace Ledger.Player
                         .GroupBy(x=>(string)x["hold"]).OrderByDescending(group=>group.Count()).ToList();
                     int starts=types.Count(x=>string.IsNullOrEmpty((string)x["hold"]));
                     if(Flag(books["returnsKnown"])){
-                        ReportCopy(body,(starts>0?$"Investors are building {starts} types":"Investors start nothing new")+
-                            (sites.Count>0?$" · {sites.Count} sites under way":""),15,true);
+                        var stalled=sites.Where(x=>(int?)x["stall"]>0).ToList();
+                        bool warn=stalled.Count>sites.Count/3d||(starts==0&&holds.Count>0);
+                        var outlook=new VisualElement();body.Add(outlook);
+                        outlook.style.backgroundImage=Binding(warn?"tab":"summary");
+                        outlook.style.paddingTop=outlook.style.paddingBottom=5;
+                        outlook.style.paddingLeft=outlook.style.paddingRight=7;
+                        Edge(outlook,FineRule,.7f,3);
+                        outlook.style.borderLeftWidth=3;
+                        outlook.style.borderLeftColor=warn?BarGold:starts>0?BarGreen:BarBlue;
+                        var header=WelcomeLine(outlook,warn?"ui-ic-warning":"ui-ic-check",17);
+                        var headline=ReportCopy(header,(starts>0?$"Investors are building {starts} types":"Investors start nothing new")+
+                            (sites.Count>0?$" · {sites.Count} sites under way":""),14,true);
+                        headline.style.flexShrink=1;headline.style.unityTextAlign=TextAnchor.MiddleLeft;
                         int blocked=holds.Sum(g=>g.Count());
-                        ReportCopy(body,blocked==0?"Nothing profitable is being held back.":$"{blocked} profitable building types are held back.");
-                    }
-                    foreach(var group in holds){
-                        var reasonLine=ReportCopy(body,$"{group.Count()} held · {Reason(group.First())}",13,true);
-                        reasonLine.style.color=BarGold;
-                        var choices=ReportLine(body);choices.style.flexWrap=Wrap.Wrap;
-                        foreach(var x in group.Take(3)){
-                            string type=(string)x["type"];
-                            ReportLink(choices,Name(type),()=>Plan(type,StateId(x["state"])));
+                        var why=new System.Collections.Generic.List<string>{
+                            blocked==0?"Nothing profitable is being held back.":$"{blocked} profitable building types are held back."
+                        };
+                        foreach(var group in holds){
+                            string names=string.Join(", ",group.Take(3).Select(x=>Name((string)x["type"])));
+                            why.Add($"{group.Count()} held · {Reason(group.First())} ({names}"+(group.Count()>3?"…)":")"));
                         }
+                        if(stalled.Count>0){
+                            var needs=stalled.SelectMany(x=>((x["want"] as JObject)?.Properties()??Enumerable.Empty<JProperty>()))
+                                .Where(x=>(double)x.Value>0).GroupBy(x=>x.Name)
+                                .OrderByDescending(g=>g.Sum(x=>(double)x.Value)).Take(3).Select(g=>Good(g.Key));
+                            why.Add($"{stalled.Count} of {sites.Count} sites stalled · "+string.Join(", ",needs));
+                        }
+                        outlook.tooltip=string.Join("\n",why);
+                        var links=ReportLine(outlook);links.style.flexWrap=Wrap.Wrap;
+                        switch(holds.FirstOrDefault()?.Key){
+                            case "below_hurdle":
+                                ReportLink(links,"Open credit tools",()=>panel.ScrollTo(creditPanel));
+                                var first=holds[0].First();
+                                ReportLink(links,"Build "+Name((string)first["type"]),()=>Plan((string)first["type"],StateId(first["state"])));
+                                break;
+                            case "no_staff":
+                                ReportLink(links,"See workforce",()=>Open("workforce"));
+                                ReportLink(links,"See population",()=>Open("population"));break;
+                            case "no_imports":ReportLink(links,"See imports",()=>Open("trade"));break;
+                            case "low_employment":
+                                ReportLink(links,"See buildings",()=>Open("buildings"));
+                                ReportLink(links,"See workforce",()=>Open("workforce"));break;
+                            case "mothballed":ReportLink(links,"See buildings",()=>Open("buildings"));break;
+                        }
+                        if(stalled.Count>0)ReportLink(links,"Open government construction funding",()=>{tab=0;Draw();JumpTo(spendingAnchor);});
                     }
-                    var stalled=sites.Where(x=>(int?)x["stall"]>0).ToList();
-                    if(stalled.Count>0){
-                        var need=stalled.SelectMany(x=>((x["want"] as JObject)?.Properties()??Enumerable.Empty<JProperty>()))
-                            .Where(x=>(double)x.Value>0).GroupBy(x=>x.Name)
-                            .OrderByDescending(g=>g.Sum(x=>(double)x.Value)).Take(3);
-                        var waiting=ReportLine(body);waiting.style.flexWrap=Wrap.Wrap;
-                        ReportCopy(waiting,$"{stalled.Count} of {sites.Count} sites stalled   ",13,true).style.color=BarRed;
-                        foreach(var x in need)ReportLink(waiting,Good(x.Key),()=>Navigate("good",x.Key));
-                        ReportLink(body,"Open government construction funding",()=>{tab=0;Draw();JumpTo(spendingAnchor);});
-                    }
-                    var links=ReportLine(body);links.style.flexWrap=Wrap.Wrap;
-                    switch(holds.FirstOrDefault()?.Key){
-                        case "below_hurdle":
-                            ReportLink(links,"Open credit tools",()=>panel.ScrollTo(creditPanel));
-                            var first=holds[0].First();
-                            ReportLink(links,"Build "+Name((string)first["type"]),()=>Plan((string)first["type"],StateId(first["state"])));
-                            break;
-                        case "no_staff":ReportLink(links,"See population",()=>Open("population"));break;
-                        case "no_imports":ReportLink(links,"See imports",()=>Open("trade"));break;
-                    }
-                    ReportLink(links,"See buildings",()=>Open("buildings"));
-                    ReportLink(links,"See workforce",()=>Open("workforce"));
                     Heading("Investors");
                     Item("Investment pool","",(double?)books["pool"],0,null,"pool:"+nation);
                     if(books["held"] is JObject held){
@@ -700,7 +716,13 @@ namespace Ledger.Player
                         var reason=(string)types.FirstOrDefault(t=>(string)t["type"]==type)?["reason"]??((string)held["why"])?.Replace('_',' ');
                         ReportLink(body,"Held back · "+Name(type)+place+" · See why",()=>Plan(type,StateId(held["state"])));
                         if(!string.IsNullOrEmpty(reason))ReportCopy(body,reason,13).style.color=BarGold;
-                    }else ReportCopy(body,"Held back    none: investors are not holding back");
+                    }else{
+                        var clear=ReportLine(body,34);clear.style.backgroundImage=Binding("inset");
+                        clear.style.paddingLeft=clear.style.paddingRight=8;
+                        ReportCopy(clear,"Held back",14).style.flexGrow=1;
+                        Art(clear,"ui-ic-check",15,15);
+                        ReportCopy(clear,"None · Investors are not holding back",13).style.color=BarGreen;
+                    }
                     ReportCopy(body,"Owners pay a new building from the pool as far as it reaches. Only the shortfall is borrowed from the banks.");
                     body=page;
                     void Fold(string label,Action<VisualElement> draw){
