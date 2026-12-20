@@ -316,6 +316,9 @@ export function runMovements(ctx, pin) {
   const T = movTable(tables);
   if (!P || !T.rows.length || !lawInfo(tables)) return;
   const M = ensureMov(world), nN = world.dims.nNations, nP = pin.nP, weeks = MONTH_WEEKS[date.month] ?? 4, wk = world.week;
+  // Each state belongs to one nation. A single target vector per type holds all
+  // nations' disjoint groups for this month. Only read local targets below.
+  const targets = new Map();
   for (let n = 0; n < nN; n++) {
     if (!(world.states.nation.some((x) => x === n))) continue;
     const change = (s,g,x,loyal) => {
@@ -364,13 +367,15 @@ export function runMovements(ctx, pin) {
     // 4. attraction -> target shares for every existing type and every type that may form
     const strength = strengthOf(ctx, pin, n), heads = pin.heads;
     const failed = (t) => M.failed.some((f) => f.nation === n && f.type === t && f.until > wk);
-    const cand = [];
+    const cand = [], active = new Map();
+    for (const m of M.list) if (m.nation === n && !active.has(m.type)) active.set(m.type, m);
     for (let t = 0; t < T.rows.length; t++) {
-      const have = M.list.find((m) => m.nation === n && m.type === t);
+      const have = active.get(t);
       if (!have && !failed(t) && evalCond(env, T.rows[t].create)) cand.push(t);
     }
-    const types = [...new Set([...M.list.filter((m) => m.nation === n).map((m) => m.type), ...cand])];
-    const target = new Map(types.map((t) => [t, new Float64Array(pin.nS * nP)]));
+    const types = [...active.keys(), ...cand];
+    for (const t of types) if (!targets.has(t)) targets.set(t, new Float64Array(pin.nS * nP));
+    const target = targets;
     for (let s = 0; s < pin.nS; s++) {
       if (world.states.nation[s] !== n) continue;
       for (let p = 0; p < nP; p++) {
@@ -379,7 +384,7 @@ export function runMovements(ctx, pin) {
         const ge = groupEnv(env, s, p);
         let tot = 0;
         for (const t of types) {
-          const m = M.list.find((x) => x.nation === n && x.type === t);
+          const m = active.get(t);
           const v = Math.max(0, weigh(ge, T.rows[t], m?.action?.kind, press)) * MOV.ATTRACTION_CAP;   // attraction x MOVEMENT_POP_SUPPORT_ATTRACTION_CAP
           target.get(t)[g] = v; tot += v;
         }
@@ -402,10 +407,15 @@ export function runMovements(ctx, pin) {
     const rng = ctx.rng?.stream('movements');
     for (const m of M.list.filter((x) => x.nation === n)) {
       const tg = target.get(m.type);
-      for (let g = 0; g < pin.nS * nP; g++) {
-        if (!tg || !(heads[g] > 0)) continue;
-        const d = tg[g] - m.share[g];
-        m.share[g] = clamp(m.share[g] + clamp(d, -MOV.MAX_JOIN, MOV.MAX_JOIN), 0, 1);
+      for (let s = 0; s < pin.nS; s++) {
+        const local = world.states.nation[s] === n;
+        for (let g = s * nP, end = g + nP; g < end; g++) {
+          // Support left behind after a border change still decays towards zero.
+          if (!local && m.share[g] === 0) continue;
+          if (!(heads[g] > 0)) continue;
+          const d = (local ? tg[g] : 0) - m.share[g];
+          m.share[g] = clamp(m.share[g] + clamp(d, -MOV.MAX_JOIN, MOV.MAX_JOIN), 0, 1);
+        }
       }
       const sp = computeSupport(env, m, m.share, strength, heads);
       m.prevSupport = m.support;                                                    // last month's value: the screen's arrows
