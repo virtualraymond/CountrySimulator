@@ -9,8 +9,96 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
+        void NativeTitleMenu()
+        {
+            Pause();
+            CloseAtlas();
+            page.Clear();
+            var landscape=Art(page,"title",1440,810);
+            landscape.scaleMode=ScaleMode.ScaleAndCrop;
+            landscape.style.position=Position.Absolute;
+            landscape.style.width=landscape.style.height=Length.Percent(100);
+            landscape.tintColor=new Color(.81f,.82f,.85f,1);
+            var shade=new VisualElement();
+            page.Add(shade);
+            shade.style.position=Position.Absolute;
+            shade.style.left=shade.style.top=shade.style.right=shade.style.bottom=0;
+            shade.pickingMode=PickingMode.Ignore;
+            shade.generateVisualContent+=context=>{
+                var box=shade.contentRect;
+                if(box.width<=0 || box.height<=0)return;
+                var mesh=context.Allocate(6,12);
+                for(int i=0;i<3;i++)
+                {
+                    float x=i==0?0:i==1?box.width*.33f:box.width;
+                    var tint=new Color32(16,17,24,(byte)(i==0?248:i==1?212:24));
+                    mesh.SetNextVertex(new Vertex{position=new Vector3(x,0,Vertex.nearZ),tint=tint});
+                    mesh.SetNextVertex(new Vertex{position=new Vector3(x,box.height,Vertex.nearZ),tint=tint});
+                }
+                mesh.SetAllIndices(new ushort[]{0,2,1,1,2,3,2,4,3,3,4,5});
+            };
+            var inset=new VisualElement();
+            page.Add(inset);
+            inset.pickingMode=PickingMode.Ignore;
+            inset.style.position=Position.Absolute;
+            inset.style.left=inset.style.right=inset.style.top=inset.style.bottom=10;
+            WelcomeBorder(inset,1,new Color32(180,147,90,185));
+            var panel=new ScrollView();
+            page.Add(panel);
+            panel.style.position=Position.Absolute;
+            panel.style.top=panel.style.bottom=32;
+            panel.style.left=Length.Percent(5);
+            panel.style.width=480;
+            panel.contentContainer.style.minHeight=Length.Percent(100);
+            panel.contentContainer.style.justifyContent=Justify.Center;
+            panel.contentContainer.style.alignItems=Align.Center;
+            Art(panel,"ui-ic-title",70,70);
+            var title=Text(panel,"Ledger of Nations",43,true);
+            title.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
+            title.style.color=(Color)new Color32(247,222,170,255);
+            title.style.letterSpacing=1.4f;
+            title.style.textShadow=new TextShadow{offset=new Vector2(1,2),blurRadius=3,color=Color.black};
+            var rule=Band(panel,18);
+            rule.style.width=364;
+            Ornament(rule);
+            rule.style.marginBottom=28;
+            var latest=slots.List().OrderByDescending(s=>s.SavedAt).FirstOrDefault();
+            Button Option(string icon,string caption,Action open)
+            {
+                var b=WelcomeAction(panel,icon,caption,open);
+                b.style.width=348;
+                b.style.height=46;
+                b.style.marginBottom=6;
+                b.style.fontSize=18;
+                b.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
+                return b;
+            }
+            if(session!=null)
+                Option("ui-rail-map","Back to the game",Desk).style.marginBottom=20;
+            var play=Option(latest==null?"ui-ic-lock":"ui-ic-play","Continue",()=>{
+                if(latest!=null)ResumeWelcome(panel,()=>slots.Load(latest.Slot,null),latest.Map);
+            });
+            play.SetEnabled(latest!=null);
+            string nationName=latest==null?null:(string)setup.Tables.Find("nations",latest.Nation)?["name"];
+            var last=Text(panel,latest==null?"No save yet":(nationName??latest.Nation)+"   /   "+SaveScreen.DateCaption(latest.Date),14);
+            last.style.marginBottom=17;
+            last.style.color=(Color)new Color32(222,205,171,255);
+            Option("ui-rail-setup","New game",Draw);
+            Option("ui-rail-saves","Saves",()=>{if(session==null)Saves(null);else SaveMenu();});
+            var tools=WelcomeLine(panel,null);
+            tools.style.marginTop=23;
+            WelcomeSettings(tools);
+            DisplayButton(tools);
+            Decorate(page);
+        }
+
         void FrontPage()
         {
+            if(!System.IO.File.Exists(System.IO.Path.Combine(directory,"ch1.json")))
+            {
+                NativeTitleMenu();
+                return;
+            }
             var panel = WelcomeFrame(true);
             WelcomeCopy(panel,"ui-ic-title","Ledger of Nations",26,32);
             WelcomeCopy(panel,"ui-rail-map","Aurelith, 1836 to 1900: an economy to run, and a Verdict at the end.");

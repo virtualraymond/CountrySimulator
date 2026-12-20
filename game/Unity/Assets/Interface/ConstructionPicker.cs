@@ -225,6 +225,45 @@ namespace Ledger.Player
             });
         }
 
+        // Exercise the same category and state-selection controls as the player.
+        // PaintDock replaces its buttons on every selection, so query each tab anew.
+        async System.Threading.Tasks.Task CheckPlannerControls(
+            Func<Button,System.Threading.Tasks.Task> activate, Func<string,System.Threading.Tasks.Task> pass)
+        {
+            var dock=page.Q("plans") ?? throw new InvalidOperationException("Planner dock missing.");
+            Button Tile(string name)=>dock.Query<Button>().ToList()
+                .FirstOrDefault(b=>b.tooltip==name+" · Select to compare state estimates");
+            foreach(var (tab,building) in new[]{("Mines","Coal mine"),("Public","School"),("Town services","Tenements"),
+                ("Transport","Wagon yard"),("Works","Clothing works"),("Land","Grain farm")})
+            {
+                await activate(dock.Query<Button>().ToList().FirstOrDefault(b=>b.text==tab));
+                if(Tile(building)==null)
+                    throw new InvalidOperationException($"{tab} did not show {building} in the planner.");
+                if(tab!="Land")await pass("planner-"+tab.ToLowerInvariant().Replace(' ','-'));
+            }
+
+            await activate(Tile("Grain farm"));
+            if(!page.Query<Label>().ToList().Any(x=>x.text=="Select in which State to build Grain farm"))
+                throw new InvalidOperationException("Grain farm did not open state selection.");
+            var filter=page.Query<Button>().ToList().First(b=>b.tooltip=="Toggle between every state and eligible states only");
+            var list=page.Query<Button>().ToList().First(b=>b.tooltip=="Sort by state" && b.text=="State").parent.parent;
+            string[] States(bool eligible)=>list.Query<Button>().ToList()
+                .Where(b=>!string.IsNullOrEmpty(b.text) && b.tooltip?.Split('\n')[0]==b.text)
+                .Where(b=>!eligible || b.parent.Children().OfType<Button>().Any(x=>x.text=="+"))
+                .Select(b=>b.text).ToArray();
+            var states=States(false);
+            var available=States(true);
+            if(states.Length==0 || filter.text!="All states")
+                throw new InvalidOperationException("Planner did not list all states.");
+            await pass("planner-state");
+            await activate(filter);
+            if(filter.text!="Eligible only" || !States(false).SequenceEqual(available))
+                throw new InvalidOperationException("Planner eligibility filter does not match buildable rows.");
+            await activate(filter);
+            if(filter.text!="All states" || !States(false).SequenceEqual(states))
+                throw new InvalidOperationException("Planner failed to restore the state list.");
+        }
+
         void ConstructionPicker(JObject view)
         {
             var panel = Panel();
@@ -401,7 +440,9 @@ namespace Ledger.Player
             panel.Add(list);
             void LoadForecast()
             {
-                if(busy || session!=pickerSession || session.Clock.Next.Week!=pickerWeek)
+                // Plan renders a preselected type after Inspect has completed,
+                // while ReadReport still holds the user-input guard.
+                if(session!=pickerSession || session.Clock.Next.Week!=pickerWeek)
                 {
                     status.text="Refresh construction to see the current estimates.";
                     return;

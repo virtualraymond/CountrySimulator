@@ -45,6 +45,7 @@ namespace Ledger.Player
             await activate(categories[1]);
             if(TextOf(dock)==original)throw new InvalidDataException("Construction catalog unchanged");
             await pass("industry-planner-category");
+            await CheckPlannerControls(activate,pass);
 
             Navigate("registry");
             await destination("registry");

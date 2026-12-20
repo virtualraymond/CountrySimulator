@@ -61,12 +61,15 @@ async function check(id, root) {
     write('conflict.json', serialiseSave({...save, tablesHash:other.hash}));
   }
   execFileSync('dotnet', [dll, content, 'exports', root], {stdio:'inherit', windowsHide:true});
+  const metadata = await storage.list();
   for (let day = 1; day <= 6; day++) {
     const src = await importSave(readFileSync(join(root, 'day'+day+'.lonsave')));
     const {sim: replay} = openEnvelope(src, opts);
     async function match(slot, step) {
       const actual = await loadFromSlot(storage, manualSlot(slot));
       const expected = JSON.parse(serialiseSave(makeEnvelope(replay, {nation, gameVersion})));
+      const entry = metadata.find(m => m.slot === manualSlot(slot));
+      assert.deepEqual(entry.meta.date, expected.date, id+' '+step+' slot date');
       compare(actual, expected, id+' day '+day+' '+step);
     }
     await match(day+1, 'restored');
