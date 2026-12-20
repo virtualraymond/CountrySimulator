@@ -6,13 +6,17 @@ using Point=Ledger.RealEarth.EarthCamera.Point;
 
 namespace Ledger.RealEarth
 {
-    // One camera-facing mesh for type. Only the installed OS face is requested.
+    // Two font atlases share a camera-facing mesh and one collision list.
     // UI Toolkit controls remain in front, and labels never handle pointer input.
     internal sealed class EarthLabels : IDisposable
     {
         const int Em=48;
         readonly GameObject layer;
-        readonly Font font;
+        readonly Font font,display;
+        readonly Dictionary<char,CharacterInfo> displayGlyphs=new();
+        readonly Dictionary<string,float> displayWidths=new();
+        readonly string countryChars;
+        const int DisplayEm=96;
         readonly bool owns;
         readonly Mesh mesh=new Mesh{name="Atlas lettering"};
         readonly Camera target;
@@ -43,7 +47,8 @@ namespace Ledger.RealEarth
         EarthCamera camera;
         float unit;
         bool dirty=true;
-        public int Count=>occupied.Count;
+        public int Count {get; private set;}
+        readonly List<Rect> pending=new();
 
         public EarthLabels(Camera target,EarthGeography geography,List<EarthTypePaths.Path> paths)
         {
@@ -56,7 +61,7 @@ namespace Ledger.RealEarth
             var chars=new HashSet<char>("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz -");
             foreach(var s in geo.Names)chars.UnionWith(s);
             foreach(var s in geo.Towns)chars.UnionWith(s);
-            foreach(var path in paths)chars.UnionWith(path.Name);
+            countryChars=string.Concat(paths.ConvertAll(p=>p.Name));
             characters=string.Concat(chars);
             if(Array.Exists(Font.GetOSInstalledFontNames(),s=>s=="Georgia"))
             {
@@ -70,57 +75,82 @@ namespace Ledger.RealEarth
             var renderer=layer.GetComponent<MeshRenderer>();
             renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows=false;
-            renderer.sharedMaterial=font.material;
+            display=Resources.Load<Font>("PlayfairDisplay-Regular");
+            if(!display)display=font;
+            renderer.sharedMaterials=new[]{display.material,font.material};
             mesh.MarkDynamic();
             Font.textureRebuilt+=Rebuild;
         }
-        void Rebuild(Font changed){if(changed==font)dirty=true;}
+        void Rebuild(Font changed){if(changed==font || changed==display)dirty=true;}
 
-        float Width(string s)
+        float Width(string s,bool country=false)
         {
+            var widths=country?displayWidths:this.widths;
+            var alphabet=country?displayGlyphs:this.alphabet;
             if(widths.TryGetValue(s,out float w))return w;
             foreach(char ch in s)if(alphabet.TryGetValue(ch,out var glyph))w+=glyph.advance;
-            return widths[s]=w/Em;
+            return widths[s]=w/(country?DisplayEm:Em);
         }
 
-        void Write(string text,Point place,double angle,float size,float span,float bend,Color ink)
+        void Write(string text,Point place,double angle,float size,float span,float bend,Color ink,bool country=false)
         {
+            var alphabet=country?displayGlyphs:this.alphabet;
             if(size<10*unit || ink.a<.025f || string.IsNullOrEmpty(text))return;
             var p=camera.Project(place);
             if(p.X<0||p.X>camera.Width||p.Y<0||p.Y>camera.Height)return;
             float cx=(float)p.X,cy=(float)p.Y;
             float ca=(float)Math.Cos(angle),sa=(float)Math.Sin(angle);
-            float required=Width(text)*size;
+            float required=Width(text,country)*size;
             if(required>span || required<1)return;
-            float space=Mathf.Clamp((span-required)/Mathf.Max(1,text.Length-1),0,size*.14f);
+            float space=Mathf.Clamp((span-required)/Mathf.Max(1,text.Length-1),0,size*(country?.36f:.14f));
             float width=required+space*(text.Length-1);
-            float w=Mathf.Abs(width*ca)+Mathf.Abs(size*sa)+10*unit;
-            float h=Mathf.Abs(width*sa)+size*1.15f+Mathf.Abs(width*bend);
-            var box=new Rect(cx-w*.5f,cy-h*.5f,w,h);
-            if(box.xMin<2 || box.xMax>camera.Width-2 || box.yMin<2 || box.yMax>camera.Height-2)return;
-            foreach(var prev in occupied)if(prev.Overlaps(box))return;
-            occupied.Add(box);
+            int first=points.Count;
+            int start=indices.Count;
+            pending.Clear();
+            void Reject()
+            {
+                points.RemoveRange(first,points.Count-first);
+                tex.RemoveRange(first,tex.Count-first);
+                colors.RemoveRange(first,colors.Count-first);
+                indices.RemoveRange(start,indices.Count-start);
+            }
             float pen=-width*.5f;
             foreach(char ch in text)
             {
                 if(!alphabet.TryGetValue(ch,out var g))continue;
-                float scale=size/Em;
+                float scale=size/(country?DisplayEm:Em);
                 float adv=g.advance*scale;
                 if(ch!=' ')
                 {
                     float t=(pen+adv*.5f)/width;
                     float rise=bend*width*(1-4*t*t);
                     float slope=-8*bend*t;
-                    float x=cx+ca*pen-sa*rise-(float)camera.Width*.5f;
-                    float y=(float)camera.Height*.5f-cy-sa*pen-ca*rise;
+                    float x=cx+ca*(pen+adv*.5f)-sa*rise-(float)camera.Width*.5f;
+                    float y=(float)camera.Height*.5f-cy-sa*(pen+adv*.5f)-ca*rise;
+                    float norm=1/Mathf.Sqrt(1+slope*slope);
+                    float cos=(ca-sa*slope)*norm,sin=(sa+ca*slope)*norm;
                     Vector3 Corner(float u,float v)
                     {
-                        float dx=u*scale,dy=v*scale-size*.32f-slope*(dx-adv*.5f);
-                        return new Vector3(x+ca*dx+sa*dy,y-sa*dx+ca*dy,0);
+                        float dx=u*scale-adv*.5f,dy=v*scale-size*.32f;
+                        return new Vector3(x+cos*dx+sin*dy,y-sin*dx+cos*dy,0);
                     }
                     int k=points.Count;
                     points.Add(Corner(g.minX,g.minY));points.Add(Corner(g.minX,g.maxY));
                     points.Add(Corner(g.maxX,g.maxY));points.Add(Corner(g.maxX,g.minY));
+                    // Test the actual curved line, leaving the empty corners of
+                    // a diagonal caption available to neighboring countries.
+                    Vector3 lo=points[k],hi=lo;
+                    for(int j=k+1;j<k+4;j++)
+                    {
+                        lo=Vector3.Min(lo,points[j]);
+                        hi=Vector3.Max(hi,points[j]);
+                    }
+                    float pad=2*unit;
+                    Rect box=Rect.MinMaxRect(lo.x-pad,lo.y-pad,hi.x+pad,hi.y+pad);
+                    if(box.xMin<-.5*camera.Width || box.xMax>.5*camera.Width ||
+                       box.yMin<-.5*camera.Height || box.yMax>.5*camera.Height){Reject();return;}
+                    foreach(var prev in occupied)if(prev.Overlaps(box)){Reject();return;}
+                    pending.Add(box);
                     tex.Add(g.uvBottomLeft);tex.Add(g.uvTopLeft);tex.Add(g.uvTopRight);tex.Add(g.uvBottomRight);
                     for(int i=0;i<4;i++)colors.Add(ink);
                     indices.Add(k);indices.Add(k+1);indices.Add(k+2);
@@ -128,6 +158,8 @@ namespace Ledger.RealEarth
                 }
                 pen+=adv+space;
             }
+            occupied.AddRange(pending);
+            if(pending.Count>0)Count++;
         }
 
         public void Draw(EarthCamera state,int selected,int hover)
@@ -138,10 +170,14 @@ namespace Ledger.RealEarth
                 font.RequestCharactersInTexture(characters,Em);
                 foreach(char c in characters)
                     if(font.GetCharacterInfo(c,out var glyph,Em))alphabet[c]=glyph;
+                display.RequestCharactersInTexture(countryChars,DisplayEm);
+                foreach(char c in countryChars)
+                    if(display.GetCharacterInfo(c,out var letter,DisplayEm))displayGlyphs[c]=letter;
+                displayWidths.Clear();
                 widths.Clear();
                 dirty=false;
             }
-            points.Clear();colors.Clear();tex.Clear();indices.Clear();occupied.Clear();
+            points.Clear();colors.Clear();tex.Clear();indices.Clear();occupied.Clear();Count=0;
             unit=Mathf.Clamp((float)state.Height/1080,.8f,3);
             float z=(float)state.Zoom;
             float map=1-(float)state.TerrainMix;
@@ -152,11 +188,13 @@ namespace Ledger.RealEarth
             foreach(var path in nations)
             {
                 float span=(float)path.Span*k*1.03f;
-                float size=Mathf.Min(68*unit,span/(Width(path.Name)+.18f));
+                float tracking=Mathf.Lerp(.025f,.21f,Mathf.InverseLerp(60,270,span/unit));
+                float size=Mathf.Min(94*unit,span/(Width(path.Name,true)+tracking*(path.Name.Length-1)));
                 if(z>8 && span>.36f*state.Width)continue;
                 float alpha=map*Mathf.InverseLerp(7.5f,10.5f,size/unit)*Mathf.InverseLerp(.91f,.48f,span/(float)state.Width);
-                Write(path.Name,path.Center,path.Angle,size,span,(float)path.Bend,new Color(.11f,.085f,.065f,.89f*alpha));
+                Write(path.Name,path.Center,path.Angle,size,span,(float)path.Bend,new Color(.095f,.065f,.045f,.84f*alpha),true);
             }
+            int split=indices.Count;
             Write("Greenland",new Point(-43,-73),-.17,Mathf.Min(30*unit,4.2f*k),22*k,-.03f,
                 new Color(.11f,.16f,.17f,map*.74f));
             void StateName(int i,bool important)
@@ -186,7 +224,9 @@ namespace Ledger.RealEarth
             }
             mesh.Clear();
             mesh.SetVertices(points);mesh.SetColors(colors);mesh.SetUVs(0,tex);
-            mesh.SetTriangles(indices,0);
+            mesh.subMeshCount=2;
+            mesh.SetTriangles(indices,0,split,0);
+            mesh.SetTriangles(indices,split,indices.Count-split,1);
         }
 
         public void Dispose()
