@@ -767,7 +767,7 @@ namespace Ledger.Player
                         double weeks=demand>0?stock/demand:double.PositiveInfinity;
                         var cover=Cell(line,(double.IsInfinity(weeks)?"—":weeks>=99?"99+ wk":weeks.ToString("0.#")+" wk")+"\n"+Units(stock),68);
                         cover.style.fontSize=12;
-                        cover.tooltip=$"Shelf {(double)x["shelf"]:N1} · Inputs {(double)x["inputs"]:N1} · Stores {(double)x["store"]:N1}\nSpoiled {(double)x["spoiled"]:N1} · Shipped in {(double)x["imp"]:N1} · Shipped out {(double)x["exp"]:N1}";
+                        cover.tooltip=$"Shelf {(double)x["shelf"]:N1} · Inputs {(double)x["inputs"]:N1} · Stores {(double)x["store"]:N1}\nShipped in {(double)x["imp"]:N1} · Shipped out {(double)x["exp"]:N1}";
                         if(weeks<3)cover.style.color=weeks<1?BarRed:BarGold;
                         if(choice!=null&&item!=goods[choice.index])continue;
                         var links=Strip(table);

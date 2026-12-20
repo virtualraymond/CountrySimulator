@@ -24,7 +24,8 @@ function search(stockAt) {
   for (let w = 0; w < 4; w++) runWeek(sim);
   const { world, tables } = sim, nS = world.dims.nStates, g = tables.goods.index.get('grain'), m = world.markets, d = 0;
   const gid = 'grain';
-  for (const b of world.buildings) { if (b.held) b.held[gid] = 0; if (b.outAvg) b.outAvg[gid] = 0; }
+  // Empty sources must also lack idle capacity that can fill a new export order.
+  for (const b of world.buildings) { b.idleSales = 0; if (b.held) b.held[gid] = 0; if (b.outAvg) b.outAvg[gid] = 0; }
   world.trade.held.fill(0);
   world.trade.routes = []; world.trade.lots = [];
   for (let s = 0; s < nS; s++) {

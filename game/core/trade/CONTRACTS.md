@@ -1,6 +1,6 @@
 # Phase 2 contracts: legs, freight, traders, tariffs, exchange, overseas
 
-Spec: `lon\design\plans\build_plan.md` s.2 Phase 2; `lon\design\drafts\v2\markets.md` s.3-8; `world.md` s.1-4; `tables\overseas.md` s.1-5; `tables\goods.md` s.1 (bulk, classes, spoilage) and s.2.7 (freight services). Phase 1 contract (`core/market/CONTRACTS.md`) and `ARCHITECTURE.md` rules still apply: no DOM, no `Math.random`, `core/dmath.js` only, dense-index loops, typed arrays, reason records on change only, ledger checks every week in tests and the scenario tool. Change a signature here first, then the code.
+Spec: `lon\design\plans\build_plan.md` s.2 Phase 2; `lon\design\drafts\v2\markets.md` s.3-8; `world.md` s.1-4; `tables\overseas.md` s.1-5; `tables\goods.md` s.1 (bulk, classes) and s.2.7 (freight services). Phase 1 contract (`core/market/CONTRACTS.md`) and `ARCHITECTURE.md` rules still apply: no DOM, no `Math.random`, `core/dmath.js` only, dense-index loops, typed arrays, reason records on change only, ledger checks every week in tests and the scenario tool. Change a signature here first, then the code.
 
 Rule that shapes everything: **prices exist only in states.** Hub, national and continent prices are reports. Overseas regions have their own price per good (off-map, in gold). Traders move goods between state markets; nobody trades at a report price.
 
@@ -22,7 +22,7 @@ Lead (this contract): file layout, signatures, the pure helpers marked `DONE` (`
 
 1. `tariffs.expireOverrides` - overrides past 26 weeks drop (alert 2 weeks before).
 2. `overseas.weekly` - ring slot for this week zeroed, pools refill, own cycle, region prices step 1/13 toward the depth target.
-3. `traders.spoilTransit` - lots lose goods.md spoilage for the week.
+3. All cargo keeps its quantity until delivery.
 4. `traders.arrive` - lots due land in `trade.held` at their destination (for sale this week) or are sold to their region.
 5. Traders review destinations every four weeks, staggered on large maps. The default search compares all reachable sellers and keeps extra sources when the cheapest three lack volume. In the optional Earth experiment (`trade.network`), merchants relay separate home and foreign shortlists over open links using the previous week's offers. The workers only find leads. The main simulation checks current costs, restrictions and capacity, takes up to three new leads per market and retains paying live routes. A blocked or depleted offer can hide a supplier until a later review. Connected abstract regions use the full search.
 6. `traders.planFlows` - margin from this week's posted prices; target flow; quarter step; overrides (blocked -> 0 the same week); guaranteed supply; `legs.allocateCapacity` (over capacity -> road, coast leg cuts the order); cash limit (`cashScale`, no money -> no orders) -> `route.order`.
@@ -32,7 +32,6 @@ Lead (this contract): file layout, signatures, the pure helpers marked `DONE` (`
 
 - 2.ii(b) after `production.postSells`: `traders.postSells` - landed goods offered in full (seller `HOLDER.TRADER`, tag −3).
 - 2.iv(b) after `stores.postBuys`: `traders.postBuys` - route orders in the **source** state's book (`CLS.TRADER`, tag = route index, bid = landed value). Traders compete like any buyer; at the ceiling the Economic system law rations them (`CLS.TRADER` ranks as 'other' under Planned).
-- 3b. **new** after `stocks.spoil`: `traders.spoilHeld` - `trade.held` and `route.waiting` spoil at the store rate.
 - `settleBook`: TRADER sellers give up `trade.held`; TRADER buyers keep the goods in the source stock as `route.waiting` (no `used`); any buyer and seller of different nations pay through `tariffs.payAcross`.
 - 4. in `clearService`, after `households.postServiceBuys`: `traders.postFreightBuys` - freight for goods waiting, per leg, in the state where the leg starts, from that leg's service (road/river/canal -> `haulage`, rail -> `railfreight`, coast/sea -> `shipping` in the port state). Freight clears after goods. In the Earth experiment, matching bids share a purchase only within the same service book, payer, leg, direction and mode. Each route receives the same fill fraction and keeps its own cargo, duties and arrival time.
 - 4b. **new** after `services.clearServices`: `traders.dispatch` - waiting goods ship in proportion to the worst freight fill on their path; tariff, subsidy, carrier share and guarantee paid; lots created.
@@ -70,7 +69,6 @@ Every payment goes through `money.pay` (same nation) or `tariffs.payAcross` (dif
 | dispatch, land destination | `qty[src] −= q`; `inTransit[dst] += q` | `shippedOut[src] += q`, `shippedIn[dst] += q` | lot created |
 | dispatch, to a region | `qty[src] −= q` | `shippedOut[src] += q` | `overseas.inbound[r] += q`, `wkSent[r] += q` |
 | dispatch, from a region | `inTransit[dst] += q` | `shippedIn[dst] += q` | `overseas.pool[r] −= q`, `wkBought[r] += q` |
-| transit spoilage | `inTransit[dst] −= loss` (or `inbound[r]`) | `used`, `spoiled` at dst += loss (or `wkSpoil[r]`) | — |
 | arrival, land | `inTransit[dst] −= q`; `qty[dst] += q`; `trade.held[n,dst] += q` | — | — |
 | arrival, region | — | — | `inbound[r] −= q`, `wkSold[r] += q` |
 | landed goods sold | `trade.held` -> buyer, as Phase 1 | `used += ` | — |
@@ -101,7 +99,7 @@ Goods in transit are counted at their **destination** cell from dispatch. Transi
 | legs `allocateCapacity` | `full` changes | `kind 'freight'`, actor `{type:'leg', id}`, act `'full'`/`'free'`, target `{type:'mode', id}`, amount overflow to road |
 | services price | freight at its floor | existing `'price'` record act `'floor'` = the "running below cost" badge |
 
-Tariffs, fees, payouts and spoilage are rules, not choices: no records (visible as `tariffWeek`, `subsidyWeek`, `goldNet`, `flows.spoiled`).
+Tariffs, fees, and payouts are rules, not choices: no records (visible as `tariffWeek`, `subsidyWeek`, `goldNet`).
 
 ## 7. Ledger checks (`PHASE2_CHECKS`, every week in tests and the scenario tool)
 
@@ -111,7 +109,7 @@ Tariffs, fees, payouts and spoilage are rules, not choices: no records (visible 
 | `transit` | per state × good: inTransit = Σ land lots by (dst, good) (`transitTotals`) |
 | `stock-owners` (extended) | qty = Σ buildings' held + store + Σ_n trade.held[n,s,g] + Σ route.waiting at s |
 | `shipments` | per good: Σ shippedIn − Σ shippedOut = Σ_r wkBought − Σ_r wkSent |
-| `overseas-goods` | per region × good: Δpool = wkRefill − wkBought; Δinbound = wkSent − wkSold − wkSpoil (wkSold: lots sold to the region on arrival, consumed off-map) |
+| `overseas-goods` | per region × good: Δpool = wkRefill − wkBought; Δinbound = wkSent − wkSold (wkSold: lots sold to the region on arrival, consumed off-map) |
 | `money-gold` (replaces `money`) | Σ holders' cash × par of their nation + Σ purses = constant (no mint; Phase 3 adds mines and bank gold) |
 | `money-nation` | per nation: Δ(Σ cash of its holders) × par = Δ goldNet |
 | `finite` | as Phase 1 (covers the new typed arrays) |
@@ -152,6 +150,5 @@ Integration rules (decided here, Phase 2 rules unchanged):
 
 - **Freight carry** (PROVISIONAL). `route.carry` = goods a week the tightest freight leg took when freight was last short (`basis x min fill`, at least `CARRY_MIN` 5); `null` = no limit. It caps the target flow and the goods freight is bought for (the rest keeps waiting, `route.unpaid`). Full fill while held at the carry: carry x 1.25 next week only when every freight market the route bought in had spare offer (services supply > demand, `traders.freightSpare`), else the carry holds (market audit T3 of 16 Dec 2026); full and not held: `null`. Reset when the route's path changes. `traders.nextCarry(carry, basis, minFill, spare)` (pure). Owner answer J (c) (no carry while carriers plan to run under 1) is moot under the reference oversupply rule of 16 Dec 2026: carriers always plan run 1.
 - **Blocked with goods waiting.** When `blocked` is set in `planFlows`, the route's waiting goods move to `trade.held[n, src, g]` (same stock cell) and are offered in the source state that week (sold back at the local price); reason `trade` act `unship`. Lots already at sea still land.
-- **Traders' goods spoil.** `traders.spoilHeld` (clearing 3b): `trade.held` and `route.waiting` lose `spoilRates[g]` a week, booked as `used` / `spoiled` at the cell.
 - **Fee factor.** `landedCost` border = (srcPrice + freight.before) x rate / (1 - FX_FEE), the factor settleBook charges.
 - **Steam.** `traders.legUnits` (coast and sea steps, steam of the step's start port) and `overseas.seaRoute` use `legs.ports(...).steam`, the rule of `legs.legCost`. Phase 6 adds the tech gate to all three.

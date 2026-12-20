@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
-import { addStore } from '../core/market/stocks.js';
+import { addStore, takeHeld } from '../core/market/stocks.js';
 import { composeOut } from '../core/politics/unrest.js';
 import { recipeOf } from '../core/production.js';
 
@@ -19,6 +19,11 @@ test('store release: a release order sells from the state store and pays the tre
   const w = sim.world, nG = w.dims.nGoods, g = tables.goods.index.get('grain');
   runWeek(sim);
   const s = 0, n = w.states.nation[s], i = s * nG + g;
+  // At the opening glut, private grain undercuts the treasury. Remove those
+  // competing shelves so the release must find a buyer to reduce the store.
+  for (const b of w.buildings) {
+    if (b.state === s && b.held?.grain > 0) takeHeld(w, tables, b, g, b.held.grain);
+  }
   addStore(w, s, g, 5000);
   const store0 = w.stocks.store[i];
   const args = { state: tables.states.rows[s].id, good: 'grain', qtyWeek: -2000 };
@@ -30,6 +35,7 @@ test('store release: a release order sells from the state store and pays the tre
     runWeek(sim);
     const out = before - w.stocks.store[i];
     assert.ok(out <= 2000 + 1e-6, 'never more than the order a week');
+    assert.equal(w.flows.spoiled[i], 0);
     sold += out;
     if (out > 0) paid += 1;
     assert.ok(Number.isFinite(w.nations.treasury[n]) && Number.isFinite(tb));
@@ -41,7 +47,7 @@ test('store release: a release order sells from the state store and pays the tre
   sim.inbox.push({ kind: 'set_store_order', nation: tables.nations.rows[n].id, args: { ...args, qtyWeek: 100 }, src: 'player' });
   const b = w.stocks.store[i];
   runWeek(sim);
-  assert.ok(w.stocks.store[i] > b - 1e-6 - b * 0.05, 'a buy order adds to the store (less spoilage)');
+  assert.ok(w.stocks.store[i] > b, 'a buy order adds to the store');
 });
 
 test('strike: a struck works makes nothing, uses and buys no inputs, pays no wages', async () => {
@@ -68,10 +74,10 @@ test('strike: a struck works makes nothing, uses and buys no inputs, pays no wag
   assert.equal(bd.acct.made, 0, 'no output');
   assert.equal(bd.acct.wages, 0, 'no wages');
   const inStock1 = JSON.stringify(bd.inStock);
-  // input stocks neither grow (nothing bought; carting for shelf sales may still cost) nor shrink beyond spoilage (nothing used)
+  // input stocks neither grow (nothing bought; carting for shelf sales may still cost) nor shrink (nothing used)
   for (const [id, q] of Object.entries(JSON.parse(inStock0) ?? {})) {
     const q1 = JSON.parse(inStock1)[id] ?? 0;
     assert.ok(q1 <= q + 1e-9, `${id} not bought`);
-    assert.ok(q1 >= q * 0.9 - 1e-9, `${id} not used`);
+    assert.ok(q1 >= q - 1e-9, `${id} not used`);
   }
 });

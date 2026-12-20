@@ -209,7 +209,7 @@ test('rationing order: Traditional stores > elite > rest; Market highest bid fir
 });
 
 // ---------- 3. Unsold goods stay on the shelf (18 Dec 2026; replaces the 16 Dec reference rule that destroyed them) ----------
-// A building keeps what it made and did not sell; its ask falls as the shelf fills; goods are only lost to spoilage.
+// A building keeps what it made and did not sell; its ask falls as the shelf fills.
 
 /** One building with a normal output F = 100 a week and a fixed demand D that does not react to price. */
 function shelfWorld(frac, weeks = 60, H0 = 600) {

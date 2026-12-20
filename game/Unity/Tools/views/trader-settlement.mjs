@@ -35,7 +35,6 @@ export function traderSpoilInputs(ctx) {
 
 export function applyTraderSpoil(ctx,result) {
   const {trade,stocks,flows}=ctx.world;
-  if(ctx.scratch?.stockedTraders) ctx.scratch.stockedTraders=null;
   const buf=Buffer.from(result.data,'base64');
   let p=0;
   const index=()=>{p+=4; return buf.readInt32LE(p-4);};

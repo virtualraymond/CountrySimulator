@@ -206,7 +206,7 @@ test('T16 Workforce: one row per profession in table order, national sums of own
   assert.equal((html.match(/<div class="wf-r" data-prof=/g) ?? []).length, PROF.length);
   const order = [...html.matchAll(/<div class="wf-r" data-prof="([a-z_]+)"/g)].map((x) => x[1]);
   assert.deepEqual(order, PROF);
-  assert.match(html, /data-prof="cottagers"[\s\S]*?title="[^"]*Peasants work one plot of subsistence farming per state[^"]*surplus spoils/);   // batch 3: the note is a hover, not a row
+  assert.match(html, /data-prof="cottagers"[\s\S]*?title="[^"]*Peasants work one plot of subsistence farming per state[^"]*keeps unsold grain in stock/);   // batch 3: the note is a hover, not a row
   assert.match(html, /data-prof="servants"[\s\S]*?title="[^"]*Servants work for/);
   assert.doesNotMatch(html, /wf-extra|rule of/);
   assert.doesNotMatch(html, BAD);

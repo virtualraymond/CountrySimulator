@@ -84,7 +84,7 @@ test('fix 2: waiting goods on a newly blocked route return to the trader in the 
   assert.equal(book.nSell, 1); close(book.sQty[0], 30);
 });
 
-test('fix 3: goods traders own (held and waiting) spoil at the store rate', () => {
+test('fix 3: goods traders own (held and waiting) and unpaid balances are conserved', () => {
   const tables = makeTables(), world = createWorld(tables), ctx = ctxOf(tables, world);
   traders.addTraderHeld(world, 0, 2, GRAIN, 100);
   const route = roadRoute({ waiting: 50, unpaid: 10 });
@@ -92,10 +92,10 @@ test('fix 3: goods traders own (held and waiting) spoil at the store rate', () =
   world.stocks.qty[at(world, 0, GRAIN)] += 50;
   const t0 = total(world);
   traders.spoilHeld(ctx);
-  close(world.trade.held[(0 * 3 + 2) * 2 + GRAIN], 98); close(world.stocks.qty[at(world, 2, GRAIN)], 98);
-  close(route.waiting, 49); close(route.unpaid, 9.8); close(world.stocks.qty[at(world, 0, GRAIN)], 49);
-  close(world.flows.spoiled[at(world, 2, GRAIN)], 2); close(world.flows.spoiled[at(world, 0, GRAIN)], 1);
-  close(total(world), t0 - 3); close(world.flows.used[at(world, 0, GRAIN)] + world.flows.used[at(world, 2, GRAIN)], 3);
+  close(world.trade.held[(0 * 3 + 2) * 2 + GRAIN], 100); close(world.stocks.qty[at(world, 2, GRAIN)], 100);
+  close(route.waiting, 50); close(route.unpaid, 10); close(world.stocks.qty[at(world, 0, GRAIN)], 50);
+  close(world.flows.spoiled[at(world, 2, GRAIN)], 0); close(world.flows.spoiled[at(world, 0, GRAIN)], 0);
+  close(total(world), t0); close(world.flows.used[at(world, 0, GRAIN)] + world.flows.used[at(world, 2, GRAIN)], 0);
 });
 
 test('fix 4: landedCost grosses the fee up as settleBook charges it (divide by 1 - fee)', () => {

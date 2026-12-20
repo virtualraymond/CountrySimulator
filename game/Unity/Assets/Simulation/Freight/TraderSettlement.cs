@@ -2,84 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
-using Ledger.Simulation.Markets;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
 {
     public static class TraderSettlement
     {
-        static readonly ConditionalWeakTable<GameTables, MarketGoods> Goods = new ConditionalWeakTable<GameTables, MarketGoods>();
-
-        sealed class Cell
-        {
-            public double Stock, Used, Spoiled;
-            public bool Changed;
-            public void Lose(double amount)
-            {
-                Stock -= amount;
-                Used += amount;
-                Spoiled += amount;
-                Changed = true;
-            }
-        }
-
-        public static JObject Spoil(JObject packet, GameTables tables)
-        {
-            var rates = Goods.GetValue(tables, t => new MarketGoods(t)).SpoilRates;
-            int area = (int)packet["area"], nGoods = (int)packet["nGoods"];
-            using var reader = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"])));
-            var cells = new Dictionary<int, Cell>();
-            for (int k = (int)packet["cells"]; k > 0; k--)
-                cells.Add(reader.ReadInt32(), new Cell { Stock = reader.ReadDouble(), Used = reader.ReadDouble(), Spoiled = reader.ReadDouble() });
-
-            using var stream = new MemoryStream();
-            using var writer = new BinaryWriter(stream);
-            int lots = 0, queues = 0;
-            var remaining = new Dictionary<int, double>();
-            for (int k = (int)packet["lots"]; k > 0; k--)
-            {
-                int j = reader.ReadInt32();
-                double qty = reader.ReadDouble(), rate = rates[j % nGoods];
-                if (remaining.TryGetValue(j, out double left)) qty = left;
-                if (!(rate > 0 && qty > 0)) continue;
-                double loss = qty * rate;
-                if (loss > 0)
-                {
-                    left = qty - loss;
-                    if (left < -1e-9 * Math.Max(1, loss)) throw new InvalidDataException("Trader stock underflow");
-                    remaining[j] = left > 0 ? left : 0;
-                    writer.Write(j);
-                    writer.Write(remaining[j]);
-                    lots++;
-                }
-                cells[j % area].Lose(loss);
-            }
-            for (int k = (int)packet["queues"]; k > 0; k--)
-            {
-                int route = reader.ReadInt32(), i = reader.ReadInt32();
-                double qty = reader.ReadDouble(), unpaid = reader.ReadDouble(), rate = rates[i % nGoods];
-                if (!(rate > 0 && qty > 0)) continue;
-                double loss = qty * rate;
-                writer.Write(route);
-                writer.Write(qty - loss);
-                writer.Write(unpaid * (1 - rate));
-                queues++;
-                cells[i].Lose(loss);
-            }
-            foreach (var pair in cells)
-            {
-                var cell = pair.Value;
-                if (!cell.Changed) continue;
-                writer.Write(pair.Key);
-                writer.Write(cell.Stock);
-                writer.Write(cell.Used);
-                writer.Write(cell.Spoiled);
-            }
-            return new JObject { ["lots"] = lots, ["queues"] = queues, ["data"] = Convert.ToBase64String(stream.ToArray()) };
-        }
+        // Old bridge clients expect an empty delta packet.
+        public static JObject Spoil(JObject packet, GameTables tables) =>
+            new JObject { ["lots"] = 0, ["queues"] = 0, ["data"] = "" };
 
         public static JObject Settle(JObject packet, GameTables tables)
         {

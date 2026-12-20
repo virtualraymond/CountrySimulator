@@ -171,8 +171,6 @@ namespace Ledger.Simulation
                 yield return result;
                 Resume("day",null);
             }
-            Resume("spoil",StockSpoilage.Run(Packet("spoil"),tables));
-            Resume("traderSpoil",TraderSettlement.Spoil(Packet("traderSpoil"),tables));
             while ((string)result["phase"] == "serviceClearing")
                 Resume("serviceClearing",ServiceClearing.Run(Packet("serviceClearing")));
             Resume("dispatch",Dispatch.Run(Packet("dispatch"),tables));

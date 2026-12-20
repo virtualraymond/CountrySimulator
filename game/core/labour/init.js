@@ -129,7 +129,7 @@ export function initPeople(world, tables) {
     tables.states.rows.forEach((row, s) => {
       const bd = makeBuilding(tables, { id: `${row.id}:plots`, type: 'plots', state: s, capacity: workers(world, LP, s, LP.co), method: null });
       bd.plot = true; delete bd.levels; bd.ownerGroup = -1; bd.staffFill = 1;
-      bd.acct.eaten = 0; bd.acct.spoiled = 0;   // spoiled: owner rule 3 (subsistence surplus)
+      bd.acct.eaten = 0; bd.acct.spoiled = 0;   // legacy save field
       world.buildings.push(bd);
     });
   }

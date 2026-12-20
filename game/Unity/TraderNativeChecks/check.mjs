@@ -5,7 +5,6 @@ import {registerHooks} from 'node:module';
 import {resolve} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {decodeValue,encodeValue} from '../../saves/codec.js';
-import {spoil} from '../../core/market/stocks.js';
 
 const source=new URL('../../core/trade/traders.js',import.meta.url);
 const hooks=registerHooks({load(url,ctx,next){
@@ -29,7 +28,8 @@ for(const map of ['test5','mid12','aurelith','earth','earth1836']){
   for(let i=0;i<trade.held.length;i+=7)trade.held[i]=1.12+i%17;
   trade.inAvg[0]=4; trade.landed[0]=2;
   trade.routes=[0,1].map(i=>({src:0,dst:1,good:0,nation:0,avg:3,order:3,waiting:3,unpaid:1,
-    bought:0,landed:1,srcPrice:1,conv:1.03,legs:[1],modes:[0],dir:[1],fill:[0]}));
+    key:null,blocked:null,carry:null,sea:null,age:0,guaranteed:-1,kept:0,margin:0,flow:0,
+    target:0,arrived:0,firstOrder:0,anchor:0,bought:0,landed:1,srcPrice:1,conv:1.03,legs:[1],modes:[0],dir:[1],fill:[0]}));
   w.markets.pe[w.dims.nGoods]=4;
   trade.network=true;
   for(let i=0;i<area;i++){
@@ -51,9 +51,9 @@ for(const map of ['test5','mid12','aurelith','earth','earth1836']){
   tr.noteBuy(ctx,0,0,3,2,12,false,0);
   ctx.scratch.freightPools=[[0,64]];
   tr.noteBuy(ctx,0,-2,6,3,1,true,0);
-  spoil(ctx);tr.spoilHeld(ctx);tr.settle(ctx);
+  tr.settle(ctx);
   assert.deepEqual(got.spent,[...ctx.scratch.tradeSpent]);
   const actual=decodeValue(got.state);
   for(const key of ['trade','stocks','flows','buildings','continent'])assert.deepEqual(actual[key],w[key],map+' '+key);
-  console.log(map,'native trader columns, orders, pooled fills, spoilage and settlement matched');
+  console.log(map,'native trader columns, orders, pooled fills and settlement matched');
 }

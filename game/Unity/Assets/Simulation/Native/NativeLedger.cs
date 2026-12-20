@@ -221,7 +221,7 @@ namespace Ledger.Simulation
                 {
                     result["overseas"]=new JObject { ["regions"]=Values(overseas["purse"]).Length };
                     live.Refill=Values(overseas["wkRefill"]); live.Bought=Values(overseas["wkBought"]);
-                    live.Sent=Values(overseas["wkSent"]); live.Sold=Values(overseas["wkSold"]); live.Spoil=Values(overseas["wkSpoil"]);
+                    live.Sent=Values(overseas["wkSent"]); live.Sold=Values(overseas["wkSold"]);
                 }
             }
             if (!end) return result;

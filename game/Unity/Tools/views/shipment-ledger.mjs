@@ -37,5 +37,5 @@ export function shipmentEnd(world) {
   return {week:world.week,nStates,nGoods,lots:buf.toString('base64'),
     inTransit:grid(world.stocks.inTransit),shippedIn:grid(world.flows.shippedIn),shippedOut:grid(world.flows.shippedOut),
     overseas:o?{regions:o.purse.length,pool:dense(o.pool),inbound:dense(o.inbound),wkRefill:dense(o.wkRefill),
-      wkBought:dense(o.wkBought),wkSent:dense(o.wkSent),wkSold:dense(o.wkSold),wkSpoil:dense(o.wkSpoil)}:null};
+      wkBought:dense(o.wkBought),wkSent:dense(o.wkSent),wkSold:dense(o.wkSold)}:null};
 }

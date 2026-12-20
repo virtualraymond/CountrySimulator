@@ -91,13 +91,13 @@ export function createPanels(root, ready) {
       const ic = `${iconOf(GOOD_ICON, id)} ${esc(id)}`;
       goodRows.push(`<tr><td>${ic}</td><td>${n2(a.price[i])}</td><td>${n2(a.price[i] / base)}×</td><td>${move(a.price[i], a.lastPrice[i])}</td>` +
         `<td>${band(a.band[i])}</td><td>⬇ ${n2(a.supply[i])}</td><td>⬆ ${n2(a.demand[i])}</td><td>${fillMark(a.fill[i])}</td></tr>`);
-      if (a.stock[i] > 0 || a.spoiled[i] > 0 || a.made[i] > 0) {
+      if (a.stock[i] > 0 || a.made[i] > 0) {
         stockRows.push(`<tr><td>${ic}</td><td>📦 ${n2(a.stock[i])}</td><td>👑 ${n2(a.store[i])}</td>` +
-          `<td>⚙ +${n2(a.made[i])}</td><td>${a.spoiled[i] > 0 ? `<span class="warn">🥀 −${n2(a.spoiled[i])}</span>` : '· 0'}</td></tr>`);
+          `<td>⚙ +${n2(a.made[i])}</td></tr>`);
       }
     }
     $('p1-prices').innerHTML = table(['Good', 'Price', '× base', 'Move', 'Band', 'Sell', 'Buy', 'Fill'], goodRows);
-    $('p1-stocks').innerHTML = table(['Good', 'Stock (all owners)', 'Crown stores', 'Made this week', 'Spoiled this week'], stockRows);
+    $('p1-stocks').innerHTML = table(['Good', 'Stock (all owners)', 'Crown stores', 'Made this week'], stockRows);
 
     const svcRows = [];
     for (let k = 0; k < nK; k++) {
