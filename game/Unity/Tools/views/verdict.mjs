@@ -22,7 +22,10 @@ export function recordVerdict(sim,reasons=[]){
       [v.total,...Object.keys(WEIGHTS).map(k=>v[k])].map(values=>values.slice()));
     if(h.years.size>64)h.years.delete(h.years.keys().next().value);
   }
-  for(const x of reasons)if(['bank','bond','event'].includes(x.kind))h.events.push(x);
+  reasons.forEach((x,i)=>{
+    // Drawer references use the complete week's list before filtering.
+    if(['bank','bond','event'].includes(x.kind))h.events.push({...x,i:x.i??i});
+  });
   if(h.events.length>400)h.events.splice(0,h.events.length-400);
   histories.set(sim,h);
 }
@@ -41,7 +44,7 @@ function context(sim,n){
   const events=(h?.events??[]).slice().reverse().filter(x=>causes.has(x.kind+'.'+x.act)&&priority(x)<2)
     .sort((a,b)=>priority(a)-priority(b)||b.week-a.week).slice(0,5).map(x=>{
       const {icon,text}=reasonText(x,{name});
-      return {week:x.week,year:dateOf(x.week,w.startYear).year,icon,text,why:rivalWhy(x.because)};
+      return {week:x.week,year:dateOf(x.week,w.startYear).year,icon,text,ref:`reason:${x.week}:${x.i}`,why:rivalWhy(x.because)};
     });
   // As in the browser, compare in gold and count every nation in the continental total.
   const outputs=t.nations.rows.map((_,i)=>(w.nations.outputYear?.[i]??0)*fxRate(w,i,GOLD));
@@ -95,7 +98,7 @@ export function verdict(sim, n) {
       rank: mine.rank ? 1 + list.filter(x => Math.round(x) > Math.round(score)).length : null,
       tied: mine.rank ? list.filter(x => Math.round(x) === Math.round(score)).length - 1 : 0 };
   });
-  return { ...context(sim,n), present:!!v?.weight, year, scored, arch, fork, active, open, pending: pending?.args?.set ?? null,
+  return { ...context(sim,n), pathsRunning:p?.archetype!=null, present:!!v?.weight, year, scored, arch, fork, active, open, pending: pending?.args?.set ?? null,
     from: FORK_FROM, to: FORK_TO, paths, rows, measures, ranked: ranked.length,
     over: p?.over?.kind ?? null, earlyCap: EARLY_CAP, endLine: v?.endLine ?? '',
     marks: p?.marks?.[n] ?? 0, goalPts: scored ? v.goalPts[n] : null,
