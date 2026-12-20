@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.IO;
 using Ledger.Simulation.Markets;
 using Newtonsoft.Json.Linq;
 
@@ -15,13 +14,27 @@ namespace Ledger.Simulation
             static JObject Factor(string factor,double value) => new JObject { ["factor"]=factor, ["value"]=value };
             JObject Trader(int nation) => new JObject { ["type"]="trader",["id"]=tables["nations"][nation]["id"] };
 
-            void Reason(JObject r,string act,double amount,JArray because)
+            // Keep decisions in route order. Export before the next phase can append events.
+            readonly List<(int Route,string Action,double Amount,string Block,double Paid)> changes=new();
+            void Reason(int k,string act,double amount,string block=null,double paid=0) =>
+                changes.Add((k,act,amount,block,paid));
+
+            void FlushReasons()
             {
-                reasons.Add(new JObject {
-                    ["kind"]="trade",["actor"]=Trader(I(r,"nation")),
-                    ["target"]=new JObject { ["type"]="good",["id"]=tables["goods"][I(r,"good")]["id"] },
-                    ["where"]=new JObject { ["from"]=NativeRoutes.End(tables,I(r,"src")),["to"]=NativeRoutes.End(tables,I(r,"dst")) },
-                    ["act"]=act,["amount"]=amount,["because"]=because });
+                foreach(var change in changes)
+                {
+                    int k=change.Route;
+                    var because=change.Action=="blocked" || change.Action=="unship"
+                        ? new JArray(Factor(change.Block,1))
+                        : new JArray(Factor("margin",D(rows[k],"margin")),
+                            Factor("target_flow",D(rows[k],"target")),Factor("cash_scale",change.Paid));
+                    reasons.Add(new JObject {
+                        ["kind"]="trade",["actor"]=Trader(nations[k]),
+                        ["target"]=new JObject { ["type"]="good",["id"]=tables["goods"][goods[k]]["id"] },
+                        ["where"]=new JObject { ["from"]=NativeRoutes.End(tables,sources[k]),["to"]=NativeRoutes.End(tables,destinations[k]) },
+                        ["act"]=change.Action,["amount"]=change.Amount,["because"]=because });
+                }
+                changes.Clear();
             }
 
             void Record(byte[] values,int i,string type,string id,int mode,double amount)
@@ -42,31 +55,30 @@ namespace Ledger.Simulation
             void Capacity()
             {
                 int L=tables["legs"].Count;
-                using var bytes=new MemoryStream();
-                using var b=new BinaryWriter(bytes);
-                foreach (var level in NativeRoutes.Ports(w)) b.Write(level>0);
+                var levels=NativeRoutes.Ports(w);
+                var open=new byte[S];
+                for(int i=0;i<S;i++) if(levels[i]>0) open[i]=1;
+                var closed=new bool[L]; var legacy=new bool[L]; var cap=new double[L*4];
+                var closures=B(legs["closed"]); var canals=B(legs["canal"]);
+                var passes=legs["passBuilt"] is JObject built ? B(built) : null;
                 double Cap(double q) => book.Free && q>0 ? double.PositiveInfinity : q;
                 for (int l=0;l<L;l++)
                 {
                     var edge=graph.GetLeg(l);
-                    bool closed=B(legs["closed"])[l]!=0;
-                    b.Write(closed); b.Write(book.LegacyRail[l]!=0);
-                    b.Write(legs["want"] is JObject want ? A(want)[l] : 0);
-                    b.Write(Cap(!closed && edge.River!=0 ? 400 : 0));
-                    b.Write(Cap(!closed && B(legs["canal"])[l]!=0 ? 600 : 0));
-                    bool pass=legs["passBuilt"] is JObject built && B(built)[l]!=0;
-                    b.Write(Cap(closed || (double.IsNaN(edge.Rail) && !pass) ? 0 : book.RailCapacity[l]));
+                    closed[l]=closures[l]!=0; legacy[l]=book.LegacyRail[l]!=0;
+                    cap[4*l+1]=Cap(!closed[l] && edge.River!=0 ? 400 : 0);
+                    cap[4*l+2]=Cap(!closed[l] && canals[l]!=0 ? 600 : 0);
+                    bool pass=passes!=null && passes[l]!=0;
+                    cap[4*l+3]=Cap(closed[l] || (double.IsNaN(edge.Rail) && !pass) ? 0 : book.RailCapacity[l]);
                 }
+                var routes=new FreightCapacity.Route[rows.Length];
                 for (int k=0;k<rows.Length;k++)
                 {
                     var path=paths[k];
-                    b.Write(D(rows[k],"order")); b.Write(Math.Max(0,D(rows[k],"waiting")));
-                    b.Write(graph.BulkAt(path.Good)); b.Write(path.Sea?.Port??-1);
-                    b.Write(path.Modes.Length);
-                    for (int j=0;j<path.Modes.Length;j++) { b.Write(path.Legs[j]); b.Write((byte)path.Modes[j]); }
+                    routes[k]=new FreightCapacity.Route { Order=orders[k],Waiting=Math.Max(0,waitingQty[k]),
+                        Bulk=graph.BulkAt(path.Good), Port=path.Sea?.Port??-1, Path=path.Legs, Modes=path.Modes };
                 }
-                using var input=Decode(FreightCapacity.Allocate(new JObject {
-                    ["states"]=S,["legs"]=L,["routes"]=rows.Length,["data"]=Encode(bytes) }));
+                var allocation=new FreightCapacity.Book(open,closed,legacy,cap,routes);
                 var used=A(legs["used"]);
                 var over=Ensure("over",used.Length);
                 var weekly=Ensure("heldWk",4*S);
@@ -74,34 +86,41 @@ namespace Ledger.Simulation
                 Array.Clear(weekly,0,weekly.Length);
                 for (int s=0;s<S;s++)
                 {
-                    A(legs["portUsed"])[s]=input.ReadDouble();
-                    double amount=weekly[4*s+3]=input.ReadDouble();
+                    A(legs["portUsed"])[s]=allocation.PortUsage[s];
+                    double amount=weekly[4*s+3]=allocation.PortExcess[s];
                     Record(B(legs["portFull"]),s,"state",(string)tables["states"][s]["id"],4,amount);
                 }
                 for (int l=0;l<L;l++)
                 {
-                    double next=input.ReadDouble(), rail=input.ReadDouble();
-                    if (legs["want"] is JObject want) A(want)[l]=next;
-                    if (legs["railBulk"] is JObject bulk) A(bulk)[l]=rail;
-                    used[6*l]=input.ReadDouble();
+                    if (legs["want"] is JObject want)
+                    {
+                        var values=A(want);
+                        values[l]+=.25*(allocation.Traffic[l]-values[l]);
+                    }
+                    if (legs["railBulk"] is JObject bulk) A(bulk)[l]=Math.Min(allocation.Request[4*l+3],cap[4*l+3]);
+                    used[6*l]=allocation.Used[4*l];
                     for (int m=1;m<=3;m++)
                     {
                         int i=l*6+m;
-                        used[i]=input.ReadDouble(); over[i]=input.ReadDouble();
+                        int j=4*l+m;
+                        used[i]=allocation.Used[j];
+                        over[i]=allocation.Request[j]>cap[j]?allocation.Request[j]-cap[j]:0;
                         Record(B(legs["full"]),i,"leg",(string)tables["legs"][l]["id"],m,over[i]);
                     }
                 }
                 for (int k=0;k<rows.Length;k++)
                 {
                     var r=rows[k]; var path=paths[k];
-                    NativeWorld.Put(r,"order",input.ReadDouble());
+                    NativeWorld.Put(r,"order",orders[k]=routes[k].Order);
                     int count=path.Modes.Length;
                     var modes=new sbyte[count];
                     path.LegMode=new int[count]; path.LegShare=new double[count];
                     for (int i=0;i<count;i++)
                     {
-                        int mode=path.LegMode[i]=modes[i]=input.ReadSByte();
-                        path.LegShare[i]=mode>0 && mode<=3 ? input.ReadDouble() : 1;
+                        int mode=path.Modes[i];
+                        double fraction=mode>0 && mode<=3 ? allocation.Share[4*path.Legs[i]+mode] : 1;
+                        path.LegMode[i]=modes[i]=(sbyte)(fraction>0 ? mode : 0);
+                        path.LegShare[i]=fraction>0 ? fraction : 1;
                     }
                     r["legMode"]=w.AddColumn(modes); r["legShare"]=w.AddColumn(path.LegShare);
                     Quote(k);
@@ -113,15 +132,17 @@ namespace Ledger.Simulation
                 var cash=A(w.State["nations"]["ownersCash"]);
                 var noCash=B(trade["noCash"]);
                 var needed=new double[N];
+                var countryRows=new List<int>[N];
                 var need=new double[rows.Length];
                 var share=Enumerable.Repeat(1d,rows.Length).ToArray();
                 for (int k=0;k<rows.Length;k++)
                 {
                     var r=rows[k];
-                    int n=I(r,"nation");
-                    if (D(r,"order")>0) need[k]=D(r,"order")*D(r,"costN");
-                    if (I(r,"src")>=0 && D(r,"waiting")>0)
-                        need[k]+=D(r,"waiting")*(D(r,"freightUnit")*Tariffs.FxRate(book.Par,costs.NationOfEnd(I(r,"dst")),n));
+                    int n=nations[k];
+                    (countryRows[n]??=new List<int>()).Add(k);
+                    if (orders[k]>0) need[k]=orders[k]*D(r,"costN");
+                    if (sources[k]>=0 && waitingQty[k]>0)
+                        need[k]+=waitingQty[k]*(D(r,"freightUnit")*Tariffs.FxRate(book.Par,costs.NationOfEnd(destinations[k]),n));
                     needed[n]+=need[k];
                     if (!Kept(r)) margin[k]=D(r,"margin");
                 }
@@ -135,15 +156,14 @@ namespace Ledger.Simulation
                         reasons.Add(new JObject { ["kind"]="trade",["actor"]=Trader(n),["act"]=no!=0?"no_cash":"cash_ok",
                             ["amount"]=cash[n],["because"]=new JArray(Factor("needed",needed[n])) });
                     }
-                    if (scale>=1) continue;
-                    var pending=new List<int>();
-                    for (int k=0;k<rows.Length;k++)
+                    if (scale>=1 || countryRows[n]==null) continue;
+                    var pending=new List<int>(countryRows[n].Count);
+                    foreach(int k in countryRows[n])
                     {
-                        if (I(rows[k],"nation")!=n) continue;
                         if (need[k]>0) pending.Add(k); else share[k]=scale;
                     }
                     double left=Math.Max(0,cash[n]);
-                    foreach (int k in pending.OrderByDescending(i=>I(rows[i],"guaranteed")>=0).ThenByDescending(Rate))
+                    foreach (int k in pending.OrderByDescending(i=>guarantees[i]>=0).ThenByDescending(Rate))
                     {
                         share[k]=left>=need[k] ? 1 : left/need[k];
                         left=Math.Max(0,left-need[k]);
@@ -160,12 +180,13 @@ namespace Ledger.Simulation
                 var ids=services.Select(s=>(string)s["id"]).ToArray();
                 int road=Array.IndexOf(ids,"haulage"), ship=Array.IndexOf(ids,"shipping");
                 int[] svc={road,road,road,Array.IndexOf(ids,"railfreight"),ship,ship};
-                var freight=new JObject();
-                scratch["freight"]=freight;
+                var freight=new NativeTraders.FreightOrders();
+                scratch.RemoveAnnotations<NativeTraders.FreightOrders>();
+                scratch.AddAnnotation(freight);
                 for (int k=0;k<rows.Length;k++)
                 {
                     var r=rows[k]; var path=paths[k]; var u=units[k];
-                    double order=D(r,"order")*paid[k], waiting=D(r,"waiting");
+                    double order=orders[k]*paid[k], waiting=waitingQty[k];
                     NativeWorld.Put(r,"order",order); NativeWorld.Put(r,"seedFlow",Math.Min(order,D(r,"seedAnchor")));
                     NativeWorld.Put(r,"unpaid",waiting-waiting*paid[k]);
                     int count=path.Legs.Length;
@@ -173,10 +194,7 @@ namespace Ledger.Simulation
                     void Post(int state,int service,int slot,double a,double b)
                     {
                         if (service<0 || !(order>0 || waiting>0)) return;
-                        string key=(state*ids.Length+service).ToString();
-                        if (!(freight[key] is JArray)) freight[key]=new JArray();
-                        var list=(JArray)freight[key];
-                        list.Add(k); list.Add(k*64+slot); list.Add(a); list.Add(b);
+                        freight.Add(state*ids.Length+service,k,k*64+slot,a,b);
                     }
                     for (int i=0;i<count;i++)
                     {
@@ -203,15 +221,14 @@ namespace Ledger.Simulation
                         Post(path.Sea.Port,ship,count,D(r,"seaUnits"),path.Sea.Steam ? 1 : .5);
                     }
                     r["fill"]=fill; r["fillRoad"]=overflow; r["fillRail2"]=rail;
-                    double flow=D(r,"flow");
-                    if (Blocked(r) && !prior[k]) Reason(r,"blocked",flow,new JArray(Factor((string)r["blocked"],1)));
+                    double flow=flows[k];
+                    if (Blocked(r) && !prior[k]) Reason(k,"blocked",flow,(string)r["blocked"]);
                     double noted=(double?)r["noted"]??double.NaN;
                     string act=noted==0 && flow>0 ? "start" : noted>0 && flow==0 ? "stop" :
                         noted>0 && Math.Abs(flow-noted)>=.25*noted ? (flow>noted ? "raise" : "cut") : null;
                     if (act==null) continue;
                     NativeWorld.Put(r,"noted",flow);
-                    Reason(r,act,flow,new JArray(Factor("margin",D(r,"margin")),
-                        Factor("target_flow",D(r,"target")),Factor("cash_scale",paid[k])));
+                    Reason(k,act,flow,paid:paid[k]);
                 }
             }
         }

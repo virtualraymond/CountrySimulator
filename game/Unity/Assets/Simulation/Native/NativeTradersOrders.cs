@@ -119,10 +119,24 @@ namespace Ledger.Simulation
             }
         }
 
+        // One list per state/service. Posting and settlement share the same
+        // integer tags in insertion order, including negative pooled tags.
+        internal sealed class FreightOrders
+        {
+            public readonly Dictionary<int,List<(int Route,int Tag,double Share,double Units)>> Cells=new();
+            public readonly List<List<int>> Pools=new();
+            public void Add(int key,int route,int tag,double share,double units)
+            {
+                if(!Cells.TryGetValue(key,out var list))
+                    Cells.Add(key,list=new List<(int,int,double,double)>());
+                list.Add((route,tag,share,units));
+            }
+        }
+
         sealed class Group
         {
             public int Nation;
-            public readonly JArray Tags = new JArray();
+            public readonly List<int> Tags = new List<int>();
             public double Quantity;
         }
 
@@ -138,18 +152,19 @@ namespace Ledger.Simulation
         {
             var prices = Values(w, w.State["services"]["price"]);
             int key = s * (prices.Length / (int)w.State["dims"]["nStates"]) + k;
-            if (!(scratch["freight"]?[key.ToString()] is JArray list)) return;
+            var freight=scratch.Annotation<FreightOrders>();
+            if (freight==null || !freight.Cells.TryGetValue(key,out var list)) return;
             var trade = w.State["trade"];
             double bid = prices[key] * 1.75;
-            bool pool = (bool?)trade["network"] == true && list.Count > 4;
+            bool pool = (bool?)trade["network"] == true && list.Count > 1;
             var groups = new List<Group>();
             var index = new Dictionary<(int, int?, int?, int?), Group>();
-            for (int x = 0; x < list.Count; x += 4)
+            foreach(var order in list)
             {
-                var r = trade["routes"][(int)list[x]];
-                int tag = (int)list[x + 1], n = (int)r["nation"];
+                var r = trade["routes"][order.Route];
+                int tag = order.Tag, n = (int)r["nation"];
                 double basis = (int)r["src"] < 0 ? (double)r["order"] : Math.Max(0, (double)r["waiting"] - ((double?)r["unpaid"] ?? 0));
-                double qty = basis * (double)list[x + 2] * (double)list[x + 3];
+                double qty = basis * order.Share * order.Units;
                 if (!(qty > 0)) continue;
                 if (!pool)
                 {
@@ -169,10 +184,10 @@ namespace Ledger.Simulation
             }
             foreach (var group in groups)
             {
-                int tag = (int)group.Tags[0];
+                int tag = group.Tags[0];
                 if (group.Tags.Count > 1)
                 {
-                    var pools = (JArray)(scratch["freightPools"] ??= new JArray());
+                    var pools = freight.Pools;
                     pools.Add(group.Tags);
                     tag = -1 - pools.Count;
                 }
@@ -196,9 +211,9 @@ namespace Ledger.Simulation
                 }
                 if (tag < -1)
                 {
-                    var tags = (JArray)scratch["freightPools"][-tag - 2];
-                    for (int j = 1; j < tags.Count; j++) Apply((int)tags[j]);
-                    tag = (int)tags[0];
+                    var tags = scratch.Annotation<FreightOrders>().Pools[-tag - 2];
+                    for (int j = 1; j < tags.Count; j++) Apply(tags[j]);
+                    tag = tags[0];
                 }
                 Apply(tag);
             }

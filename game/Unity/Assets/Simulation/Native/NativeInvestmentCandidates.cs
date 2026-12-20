@@ -7,6 +7,22 @@ namespace Ledger.Simulation
 {
     public static partial class NativeInvestment
     {
+        // During owner planning only the player's audit needs a projection.
+        // The same numeric bid feeds the inspector and the actual funding decision.
+        sealed class Bid
+        {
+            public int State;
+            public string Type;
+            public int? Host,Leg,End;
+            public PrivateQuotes.Project Project;
+            public (int Profession,double PerCap,double Free,double Pool) Staff;
+            public double Return,Hurdle,Trend,Buys,Makes;
+            public double? Priority;
+            public bool Fresh;
+            public Revision Revision;
+            public JObject Report;
+        }
+
         sealed class Revision
         {
             public ForecastBook Book;
@@ -42,7 +58,7 @@ namespace Ledger.Simulation
         static readonly HashSet<string> IndustrialGoods=new HashSet<string>(
             "clippers steamers silk sulphur coal iron copper rubber oil steel glass fertilizer tools explosives".Split(' '));
 
-        static JObject Priority(NativeWorld w,ForecastBook book,int s,JObject row,Recipe r,double profit,double run)
+        static double Priority(NativeWorld w,ForecastBook book,int s,JObject row,Recipe r,double profit,double run,JObject report)
         {
             var m=w.State["markets"]; var t=NativeData.Tables(w.Data);
             double employees=1000*r.Staff.Sum(j=>j.PerCapacity);
@@ -79,7 +95,9 @@ namespace Ledger.Simulation
             double earnings=7500*profit/(52*.035*Math.Max(1,employees));
             double shortage=(relief?5:1)*(worsens?.01:1), divisor=1+.001*Crew(row);
             double score=Math.Max(0,1000+earnings+output+price+industry)*shortage/divisor;
-            return JObject.FromObject(new {score,earnings,output,price,industry,shortage,divisor});
+            if(report!=null) report["priority"]=new JObject { ["score"]=score,["earnings"]=earnings,["output"]=output,["price"]=price,
+                ["industry"]=industry,["shortage"]=shortage,["divisor"]=divisor };
+            return score;
         }
 
         public static JArray Candidates(NativeWorld w,JArray reasons,JObject scratch,int n,int host,
@@ -89,12 +107,12 @@ namespace Ledger.Simulation
             if(!t.Has("buildings")) return new JArray();
             bool scoped=w.State.Annotation<BuildingIndex>()==null;
             if(scoped) w.State.AddAnnotation(new BuildingIndex(w));
-            try { return ScanCandidates(w,reasons,scratch,n,host,privateRank,only,reportType); }
+            try { return new JArray(ScanCandidates(w,reasons,scratch,n,host,privateRank,only,reportType,true).Select(b=>b.Report)); }
             finally { if(scoped) w.State.RemoveAnnotations<BuildingIndex>(); }
         }
 
-        static JArray ScanCandidates(NativeWorld w,JArray reasons,JObject scratch,int n,int host,
-            bool privateRank,JObject only,string reportType)
+        static List<Bid> ScanCandidates(NativeWorld w,JArray reasons,JObject scratch,int n,int host,
+            bool privateRank,JObject only,string reportType,bool report)
         {
             var t=NativeData.Tables(w.Data);
             var x=w.State; var inv=x["invest"];
@@ -104,6 +122,11 @@ namespace Ledger.Simulation
             double need=Cheapest(w,n);
             // Keep national scratch data dense. Historical profit still uses global state ids.
             var cells=new HostCells(w,host,ns,nt);
+            var buildingsIndex=x.Annotation<BuildingIndex>();
+            PriceScan priceScan=null;
+            if(x["legs"] is JObject)
+                priceScan=buildingsIndex?.Planning==true ? (buildingsIndex.Prices??=new PriceScan(w)) : new PriceScan(w);
+            var placement=new NativeConstruction.Placement(w,cells.States,cells.Offset);
             var cap=new double[cells.Count]; var all=new double[cap.Length]; var moth=new double[cap.Length];
             var live=new int[cap.Length];
             var buildings=(JArray)x["buildings"];
@@ -143,7 +166,7 @@ namespace Ledger.Simulation
             // Laws, technology and bloc principles stay fixed for one host scan.
             // River access is the only state-dependent gate. Margins remain local.
             var allowed=new string[nt*2][];
-            var output=new List<JObject>();
+            var output=new List<Bid>();
             foreach(int state in cells.States)
             {
                 int s=state;
@@ -186,7 +209,7 @@ namespace Ledger.Simulation
                     double duration=BuildYears(w,s,row,points);
                     double signal=Materials(t,row).Any(mt=>Col(w,inv["fillLast"])[s*ng+mt.g]<.99)?1:0;
                     if(type=="railway" && x["legs"] is JObject &&
-                        RailCandidates(w,t,recipes,s,row,r,conf,need,cost,signal,duration,output,privateRank?fc:null)) continue;
+                        RailCandidates(w,t,recipes,s,row,r,conf,need,cost,signal,duration,output,privateRank?fc:null,report)) continue;
                     // Regular projects also depend on the inputs of the local
                     // construction sector. Rail lines use their own bill above.
                     pointShortage??=points.Any(mt=>Col(w,inv["fillLast"])[s*ng+mt.g]<.99);
@@ -199,25 +222,41 @@ namespace Ledger.Simulation
                     double buys=Col(w,inv["buyLast"])?[s*ni+main]??0,makes=Col(w,inv["makeLast"])?[s*ni+main]??0;
                     double q1=Output(w,s,r,o);
                     double Return(double exp)=>exp/(cost*(1+need*duration));
-                    var place=new JObject {
-                        ["newLine"]=fresh,["imports"]=buys>makes,["buys"]=buys,["makes"]=makes,
-                        ["gapUnits"]=q1>0?Math.Max(0,buys-makes)/(q1*52/12):double.PositiveInfinity,
-                        ["moth"]=moth[i]>0,["room"]=NativeConstruction.LimitRoom(w,s,type),
-                        ["staff"]=demand.Staff(s,r),["employ"]=demand.Employ(s,j)
+                    var staff=demand.Staff(s,r);
+                    var employment=demand.Employ(s,j);
+                    var bid=new Bid {
+                        State=s,Type=type,Host=host==n ? null : host,Staff=staff,Fresh=fresh,Buys=buys,Makes=makes,
+                        Trend=ringed?trend[j]:0,Hurdle=need,
+                        Project=new PrivateQuotes.Project {
+                            Cost=cost,Time=duration,Whole=!test,Local=cap[i]>0 || fresh,
+                            Scale=cap[i]>0?cap[i]:Math.Max(5,.03*pop),
+                            Room=NativeConstruction.LimitRoom(w,s,type,placement),Moth=moth[i]>0,
+                            Employment=employment?.Share??1,Hired=employment?.Hired??false
+                        }
                     };
-                    var c=new JObject {["state"]=s,["type"]=type,["whole"]=!test,
-                        ["scale"]=cap[i]>0?cap[i]:Math.Max(5,.03*pop),["place"]=place};
-                    if(host!=n) c["host"]=host;
-                    JObject Value(JObject target,ForecastBook book,bool withOwn=true,bool lines=false)
+                    if(report)
+                    {
+                        var jobs=new JObject { ["prof"]=staff.Profession,["perCap"]=staff.PerCap,["free"]=staff.Free };
+                        if(staff.Profession>=0) jobs["pool"]=staff.Pool;
+                        else jobs["perCap"]=0;
+                        var place=new JObject {
+                            ["newLine"]=fresh,["imports"]=buys>makes,["buys"]=buys,["makes"]=makes,
+                            ["gapUnits"]=q1>0?Math.Max(0,buys-makes)/(q1*52/12):double.PositiveInfinity,
+                            ["moth"]=bid.Project.Moth,["room"]=bid.Project.Room,["staff"]=jobs,
+                            ["employ"]=employment.HasValue?new JObject { ["share"]=employment.Value.Share,["hired"]=employment.Value.Hired }:null
+                        };
+                        bid.Report=new JObject {["state"]=s,["type"]=type,["whole"]=!test,
+                            ["scale"]=bid.Project.Scale,["place"]=place};
+                        if(host!=n) bid.Report["host"]=host;
+                    }
+                    JObject Value(JObject target,ForecastBook book,bool withOwn=true,bool lines=false,bool detailOnly=false)
                     {
                         double scale=book?.Marginal(s,type)??1,sold=1;
                         if(book==null && current!=null)
                         {
-                            var copy=(JObject)current.DeepClone();
-                            double levels=(double?)copy["levels"]??0;
-                            double before=levels*Scale(w,copy);
-                            copy["levels"]=levels+1;
-                            scale=(levels+1)*Scale(w,copy)-before;
+                            double levels=(double?)current["levels"]??0;
+                            double before=levels*Scale(w,current,levels);
+                            scale=(levels+1)*Scale(w,current,levels+1)-before;
                         }
                         var extra=new Dictionary<int,double>();
                         bool remaining=fc!=null && x["markets"]["localWanted"] is JObject && x["markets"]["sellOrd"] is JObject;
@@ -243,7 +282,7 @@ namespace Ledger.Simulation
                         double run=Math.Min(1,Math.Max(0,sold));
                         double PriceOf(Recipe.Flow a,bool best=false,bool own=true)
                         {
-                            double price=best?BestItemPrice(w,s,a):ItemPrice(w,s,a);
+                            double price=best?BestItemPrice(w,s,a,priceScan):ItemPrice(w,s,a);
                             extra.TryGetValue(Key(a),out double add);
                             return book?.Quote(r,s,Key(a),own && withOwn,run*scale,add,price)??price;
                         }
@@ -276,12 +315,17 @@ namespace Ledger.Simulation
                         double start=.7*52*(run*best+impact)*conf, here=52*(run*local+impact)*conf;
                         double exp=ringed?here:start, own=cap[i]>0?here:start;
                         double rev=run*Revenue(fresh), bal=run*(fresh?best:local);
-                        if(target!=null)
+                        if(!detailOnly)
                         {
-                            target["perUnit"]=JObject.FromObject(new {exp,cost,ret=Return(exp),raw=exp/cost,rev,
-                                bal,signal,T=duration,coming=0,trend=ringed?trend[j]:0,hurdle=need});
-                            target["place"]["own"]=JObject.FromObject(new {exp=own,ret=Return(own),ring=cap[i]>0});
-                            if(privateRank && book!=null) target["priority"]=Priority(w,book,s,row,r,exp,scale*run);
+                            bid.Project.Exp=exp; bid.Project.Own=own; bid.Return=Return(exp);
+                            if(target!=null)
+                            {
+                                target["perUnit"]=new JObject { ["exp"]=exp,["cost"]=cost,["ret"]=bid.Return,["raw"]=exp/cost,
+                                    ["rev"]=rev,["bal"]=bal,["signal"]=signal,["T"]=duration,["coming"]=0,
+                                    ["trend"]=bid.Trend,["hurdle"]=need };
+                                target["place"]["own"]=new JObject { ["exp"]=own,["ret"]=Return(own),["ring"]=cap[i]>0 };
+                            }
+                            if(privateRank && book!=null) bid.Priority=Priority(w,book,s,row,r,exp,scale*run,target);
                             return null;
                         }
                         var detail=JObject.FromObject(new {exp,ownExp=own,rev,bal,impact=remaining?(double?)impact:null,run,kE=scale});
@@ -298,16 +342,17 @@ namespace Ledger.Simulation
                             n=run*job.PerCapacity,wage=run*job.PerCapacity*Wage(w,s,job.Profession)})));
                         return detail;
                     }
-                    Value(c,forecast);
-                    audit?.Inspect(s,type,r,c,null);
-                    c.AddAnnotation(new Revision {Book=forecast,Update=target=>Value(target,forecast),
-                        Detail=()=>new JObject {["at"]=Value(null,forecast,true,true),
-                            ["no"]=forecast==null?null:Value(null,forecast,false),["now"]=Value(null,null,true,true)},
-                        Keys=new HashSet<int>(r.Outputs.Concat(r.Inputs).Concat(r.Running).Select(Key))});
-                    output.Add(c);
+                    Value(bid.Report,forecast);
+                    audit?.Inspect(s,type,r,bid.Report,null);
+                    bid.Revision=new Revision { Book=forecast,Update=target=>Value(target,forecast),
+                        Detail=report ? ()=>new JObject {["at"]=Value(null,forecast,true,true,true),
+                            ["no"]=forecast==null?null:Value(null,forecast,false,false,true),["now"]=Value(null,null,true,true,true)} : null,
+                        Keys=new HashSet<int>(r.Outputs.Concat(r.Inputs).Concat(r.Running).Select(Key)) };
+                    bid.Report?.AddAnnotation(bid.Revision);
+                    output.Add(bid);
                 }
             }
-            return new JArray(output.OrderByDescending(c=>(double)c["perUnit"]["ret"]));
+            return output.OrderByDescending(b=>b.Return).ToList();
         }
     }
 }

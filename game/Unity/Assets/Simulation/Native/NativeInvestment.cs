@@ -67,38 +67,47 @@ namespace Ledger.Simulation
 
         sealed class Proposal
         {
-            public JObject Candidate, Switch;
+            public Bid Candidate;
+            public JObject Switch;
             public double Variation, Score, Return;
             public void Value()
             {
-                Return=(double)Candidate["perUnit"]["ret"];
-                Score=((double?)Candidate["priority"]?["score"]??Return)*Variation;
+                Return=Candidate.Return;
+                Score=(Candidate.Priority??Return)*Variation;
             }
         }
         static JObject Factor(string key,JToken value)=>new JObject { ["factor"]=key, ["value"]=value };
-        static JObject Reason(NativeWorld w,int n,JObject c,string act)=>new JObject
+        static JObject Reason(NativeWorld w,int n,Bid c,string act)=>new JObject
         {
             ["week"]=w.State["week"], ["kind"]="invest", ["actor"]=new JObject { ["type"]="owners", ["id"]=n },
-            ["act"]=act, ["target"]=new JObject { ["type"]="building", ["id"]=c["type"] },
-            ["where"]=new JObject { ["state"]=c["state"] }
+            ["act"]=act, ["target"]=new JObject { ["type"]="building", ["id"]=c.Type },
+            ["where"]=new JObject { ["state"]=c.State }
         };
-        static void Hold(NativeWorld w,JArray reasons,int n,JObject c,string why)
+        static void Hold(NativeWorld w,JArray reasons,int n,Bid c,string why)
         {
             var held=w.State["invest"]["held"];
-            string key=c==null ? null : $"{c["state"]}|{c["type"]}|{why}";
+            string key=c==null ? null : $"{c.State}|{c.Type}|{why}";
             if((string)(held[n] as JObject)?["key"]==key) return;
             if(key==null) { held[n]=JValue.CreateNull(); return; }
-            held[n]=new JObject { ["key"]=key, ["state"]=c["state"], ["type"]=c["type"], ["why"]=why };
+            held[n]=new JObject { ["key"]=key, ["state"]=c.State, ["type"]=c.Type, ["why"]=why };
             var item=Reason(w,n,c,"hold");
-            item["because"]=new JArray(Factor(why,1),Factor("expected_return",c["perUnit"]["ret"]),Factor("hurdle",c["perUnit"]["hurdle"]));
+            item["because"]=new JArray(Factor(why,1),Factor("expected_return",c.Return),Factor("hurdle",c.Hurdle));
             reasons.Add(item);
         }
         internal static IEnumerable<string> Plan(NativeWorld w,JArray reasons,JObject scratch)
         {
             bool scoped=w.State.Annotation<BuildingIndex>()==null;
             if(scoped) w.State.AddAnnotation(new BuildingIndex(w));
+            var index=w.State.Annotation<BuildingIndex>();
+            index.Planning=true;
             try { foreach(var day in PlanOwners(w,reasons,scratch)) yield return day; }
-            finally { if(scoped) w.State.RemoveAnnotations<BuildingIndex>(); }
+            finally
+            {
+                index.Supply=null;
+                index.Prices=null;
+                index.Planning=false;
+                if(scoped) w.State.RemoveAnnotations<BuildingIndex>();
+            }
         }
 
         static IEnumerable<string> PlanOwners(NativeWorld w,JArray reasons,JObject scratch)
@@ -129,19 +138,20 @@ namespace Ledger.Simulation
                 var audit=NativeInvestmentAudit.Begin(w,scratch,n,"owners");
                 if(!priv) audit?.Finish(Yes(inv["banPrivate"]) ? "private_disabled" : "private_banned");
                 if(!priv && !moth) continue;
-                var home=Candidates(w,reasons,scratch,n,n,priv);
-                if(moth) Reopen(w,reasons,scratch,n,home);
+                List<Bid> Options(int host) => !NativeData.Tables(w.Data).Has("buildings") ? new List<Bid>() :
+                    ScanCandidates(w,reasons,scratch,n,host,priv,null,null,audit!=null);
+                var candidates=Options(n);
+                if(moth) ReopenBids(w,reasons,scratch,n,candidates);
                 if(!priv) continue;
-                var candidates=home.OfType<JObject>().ToList();
                 var bloc=Bloc(w,n);
                 if((int?)(bloc?["principles"] as JObject)?["foreign_investment"]>=3)
                     for(int h=0;h<N;h++) if(n!=h && bloc["members"].Values<int>().Contains(h) && Rank(w,n)>Rank(w,h) && Allowed(h))
-                        { audit?.Scan(h); candidates.AddRange(Candidates(w,reasons,scratch,n,h,true).OfType<JObject>()); }
+                        { audit?.Scan(h); candidates.AddRange(Options(h)); }
                 foreach(var c in candidates)
                 {
-                    if(c["leg"]!=null || c["place"]?["room"]==null) continue;
-                    double held=QueuedLevels(w,(int)c["state"],(string)c["type"]);
-                    if(held>0) c["place"]["room"]=Math.Max(0,(double)c["place"]["room"]-held);
+                    if(c.Leg.HasValue || !c.Project.Room.HasValue) continue;
+                    double held=QueuedLevels(w,c.State,c.Type);
+                    if(held>0) c.Project.Room=Math.Max(0,c.Project.Room.Value-held);
                 }
                 double budget=Budget(w,n), conf=Col(w,x["banks"]?["conf"])?[n]??60;
                 var switches=SwitchCandidates(w,reasons,scratch,n,Cheapest(w,n),byOwner[n],HostBuildings(w,n));
@@ -155,77 +165,96 @@ namespace Ledger.Simulation
                 var queue=new List<Proposal>();
                 foreach(var c in candidates)
                 {
-                    var p=new Proposal { Candidate=c, Variation=c["priority"] is JObject ?
-                        Draw(types,(string)c["type"],.20)*Draw(states,(int)c["state"],.0075) : 1 };
+                    var p=new Proposal { Candidate=c, Variation=c.Priority.HasValue ?
+                        Draw(types,c.Type,.20)*Draw(states,c.State,.0075) : 1 };
                     p.Value(); queue.Add(p);
                 }
                 foreach(JObject change in switches) queue.Add(new Proposal { Switch=change, Score=double.PositiveInfinity, Return=(double)change["ret"] });
-                void Sort()=>queue=queue.OrderByDescending(p=>p.Score).ThenByDescending(p=>p.Return).ToList();
+                int head=0;
+                void Sort()
+                {
+                    queue=queue.Skip(head).OrderByDescending(p=>p.Score).ThenByDescending(p=>p.Return).ToList();
+                    head=0;
+                }
                 Sort();
                 var limits=new Dictionary<int,JObject>();
                 var peasants=new Dictionary<int,double>();
                 var promised=new Dictionary<(int,int),double>();
-                JObject blocked=null; string problem=null;
-                while(queue.Count>0)
+                Bid blocked=null; string problem=null;
+                while(head<queue.Count)
                 {
-                    var it=queue[0]; queue.RemoveAt(0);
+                    var it=queue[head++];
                     if(it.Switch!=null) { string outcome=FundSwitch(w,reasons,scratch,n,it.Switch,conf); audit?.Switch(it.Switch,outcome); continue; }
-                    var c=it.Candidate; var u=c["perUnit"]; var pl=c["place"]; var staff=pl["staff"];
-                    int s=(int)c["state"], prof=(int)staff["prof"], host=(int?)c["host"]??n;
-                    if(c["priority"] is JObject priority) { priority["variation"]=it.Variation; priority["score"]=it.Score; }
+                    var c=it.Candidate;
+                    int s=c.State,prof=c.Staff.Profession,host=c.Host??n;
+                    if(c.Report?["priority"] is JObject priority) { priority["variation"]=it.Variation; priority["score"]=it.Score; }
                     promised.TryGetValue((s,prof),out double used);
                     peasants.TryGetValue(s,out double taken);
-                    double pool=(double?)staff["pool"]??0;
-                    var quote=PrivateQuote(w,n,c,budget,room,used+(pool!=0?taken:0),eligible);
+                    double pool=c.Staff.Pool,reserved=used+(pool!=0?taken:0);
+                    var project=c.Project;
+                    project.Free=prof>=0 && c.Staff.PerCap>0 ?
+                        Math.Max(0,c.Staff.Free-reserved)/c.Staff.PerCap : double.PositiveInfinity;
+                    var quote=PrivateQuote(w,n,host,project,budget,room,eligible);
+                    c.Return=quote.Return; c.Hurdle=quote.Hurdle;
+                    if(audit!=null) Funding(c.Report,quote);
                     if(!limits.TryGetValue(host,out var lim)) limits[host]=lim=SiteLimit(w,host);
-                    bool counts=c["leg"]==null && (string)c["type"]!="railway";
+                    bool counts=!c.Leg.HasValue && c.Type!="railway";
                     bool full=counts && !((double)lim["open"]<(double)lim["limit"]);
-                    string why=(string)quote["why"];
-                    double planned=(double)quote["planned"], k=(double)quote["k"];
+                    string why=quote.Why;
+                    double planned=quote.Planned, k=quote.K;
                     if(why!=null || full)
                     {
                         if(full && (why==null || why=="owners_cash")) why="site_limit";
-                        audit?.Record(c,why);
-                        if(why=="owners_cash") { unf[n]++; unfCost[n]+=planned*(double)u["cost"]/k; }
-                        if(why=="below_hurdle") why=(double?)u["raw"]>(double)u["hurdle"] ? "shortage" : null;
+                        audit?.Record(c.Report,why);
+                        if(why=="owners_cash") { unf[n]++; unfCost[n]+=planned*project.Cost/k; }
+                        if(why=="below_hurdle") why=project.Exp/project.Cost>c.Hurdle ? "shortage" : null;
                         if(blocked==null && why!=null) { blocked=c; problem=why; }
                         continue;
                     }
-                    double size=(double)quote["size"],equity=(double)quote["equity"];
+                    double size=quote.Size,equity=quote.Equity;
                     budget-=equity/k;
                     if(prof>=0)
                     {
-                        double total=used+size*(double)staff["perCap"],local=Math.Min(total,(double)staff["free"]-pool);
+                        double total=used+size*c.Staff.PerCap,local=Math.Min(total,c.Staff.Free-pool);
                         promised[(s,prof)]=local;
                         if(total>local) peasants[s]=taken+(total-local);
                     }
-                    var lender=quote["lender"] as JObject;
-                    if(lender!=null) room[(int)lender["bank"]]-=(double)lender["amt"];
-                    var spec=new JObject { ["state"]=s, ["type"]=c["type"], ["owner"]=n, ["size"]=size, ["cost"]=quote["cost"],
-                        ["equity"]=equity, ["loan"]=quote["loan"], ["bank"]=(int?)lender?["bank"]??-1,
-                        ["rate"]=(double?)lender?["rate"]??0, ["priority"]=false };
-                    foreach(string prop in new[]{"leg","end"}) if(c[prop]!=null) spec[prop]=c[prop];
+                    var lender=quote.Lender;
+                    if(lender.HasValue) room[lender.Value.Bank]-=lender.Value.Amount;
+                    var spec=new JObject { ["state"]=s, ["type"]=c.Type, ["owner"]=n, ["size"]=size, ["cost"]=quote.Cost,
+                        ["equity"]=equity, ["loan"]=quote.Debt, ["bank"]=lender?.Bank??-1,
+                        ["rate"]=lender?.Rate??0, ["priority"]=false };
+                    if(c.Leg.HasValue) { spec["leg"]=c.Leg.Value; spec["end"]=c.End.Value; }
                     int site=NativeConstruction.StartSite(w,reasons,scratch,spec);
-                    var because=new JArray(Factor("expected_return",u["ret"]),Factor("hurdle",u["hurdle"]),
-                        Factor("investment_priority",it.Score),Factor("profit_trend",u["trend"]),
+                    var because=new JArray(Factor("expected_return",c.Return),Factor("hurdle",c.Hurdle),
+                        Factor("investment_priority",it.Score),Factor("profit_trend",c.Leg.HasValue ? (JToken)0 : c.Trend),
                         Factor("open_sites",lim["open"]),Factor("site_limit",lim["limit"]));
-                    if(c["host"]!=null)
+                    if(c.Host.HasValue)
                     {
                         var h=NativeData.Tables(w.Data)["nations"][host];
                         because.Add(Factor("foreign_investment_in",h["name"]??h["id"]));
                     }
-                    because.Add(Factor("build_years",(double?)u["T"]??0)); because.Add(Factor("conf",conf));
-                    if(prof>=0) because.Add(Factor("free_workers",staff["free"]));
-                    if(Yes(pl["newLine"])) because.Add(Factor("imports",(double)pl["buys"]-(double)pl["makes"]));
+                    because.Add(Factor("build_years",project.Time)); because.Add(Factor("conf",conf));
+                    if(prof>=0) because.Add(Factor("free_workers",c.Staff.Free));
+                    if(c.Fresh) because.Add(Factor("imports",c.Buys-c.Makes));
                     var item=Reason(w,n,c,"build"); item["amount"]=size; item["because"]=because; item["site"]=site;
                     reasons.Add(item);
-                    audit?.Record(c,"highest_priority",null,true);
+                    audit?.Record(c.Report,"highest_priority",null,true);
                     if(counts) lim["open"]=(int)lim["open"]+1;
-                    Reprice(c,queue,size,p=>p.Candidate,p=>
+                    var update=c.Revision;
+                    if(update?.Book!=null)
                     {
-                        audit?.Changed(p.Candidate,p.Return);
-                        p.Value();
-                    });
+                        update.Book.Add(s,c.Type,size);
+                        for(int i=head;i<queue.Count;i++)
+                        {
+                            var p=queue[i]; var next=p.Candidate;
+                            var rev=next?.Revision;
+                            if(rev?.Book!=update.Book || !rev.Keys.Overlaps(update.Keys)) continue;
+                            rev.Update(next.Report);
+                            audit?.Changed(next.Report,p.Return);
+                            p.Value();
+                        }
+                    }
                     Sort();
                     if(size<planned)
                     {

@@ -151,6 +151,7 @@ namespace Ledger.Simulation
         }
 
         public double Floor(int good, int src, int dst) => Solve(good, src).Floor[dst];
+        internal ReadOnlySpan<double> CostsFrom(int good,int src) => Solve(good,src).Cost;
         public double Cost(int good, int src, int dst) => Solve(good, src).Cost[dst];
 
         public Route Path(int good, int src, int dst)

@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Assets/Simulation/AI/WorksOrders.cs" />
+    <Compile Include="../Assets/Simulation/AI/WorksOrderWire.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 </Project>

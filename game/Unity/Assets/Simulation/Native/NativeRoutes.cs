@@ -98,7 +98,7 @@ namespace Ledger.Simulation
             bool all = stride == 1 || (week == 0 && prior.Count == 0);
             bool InSlice(int dst) => all || (dst < 0 ? ~dst : dst) % stride == slice;
             int expected = all ? prior.Count : prior.Count / stride;
-            var byKey = new Dictionary<string,JObject>(expected);
+            var byKey = new Dictionary<(int,int,int,int),JObject>(expected);
             var changed = new List<(JObject Route, int WasKept)>(expected);
             // The working world already owns these rows. Detach them in bulk so
             // Newtonsoft does not deep-clone every retained route on insertion.
@@ -111,7 +111,7 @@ namespace Ledger.Simulation
                 if (active && (int)old["kept"] == 0 && !(old.Value<double>("flow") > 0 || old.Value<double>("waiting") > 0)) continue;
                 routes.Add(old);
                 if (!active) continue;
-                byKey[(string)old["key"]] = old;
+                byKey[((int)old["nation"],(int)old["src"],(int)old["dst"],(int)old["good"])] = old;
                 changed.Add((old, (int)old["kept"]));
                 old["kept"] = 0;
             }
@@ -128,10 +128,10 @@ namespace Ledger.Simulation
 
             void Keep(int n, int src, int dst, Route path, Quote cost)
             {
-                string key = Key(t,n,src,dst,path.Good);
+                var key = (n,src,dst,path.Good);
                 if (!byKey.TryGetValue(key, out var row))
                 {
-                    row = new JObject { ["key"] = key, ["nation"] = n, ["good"] = path.Good, ["src"] = src, ["dst"] = dst,
+                    row = new JObject { ["key"] = Key(t,n,src,dst,path.Good), ["nation"] = n, ["good"] = path.Good, ["src"] = src, ["dst"] = dst,
                         ["landed"] = 0, ["margin"] = 0, ["flow"] = 0, ["target"] = 0, ["order"] = 0, ["bought"] = 0,
                         ["waiting"] = 0, ["unpaid"] = 0, ["arrived"] = 0, ["firstOrder"] = 0, ["guaranteed"] = -1,
                         ["age"] = 0, ["blocked"] = null, ["noted"] = 0, ["carry"] = null, ["anchor"] = 0 };
@@ -153,7 +153,7 @@ namespace Ledger.Simulation
             var ports = SeaPorts(w,t,book);
             if ((bool?)trade["network"] == true && !ports.Any(p => p.Count != 0))
             {
-                NativeRelay.Run(w,scratch,byKey,Keep);
+                NativeRelay.Run(w,scratch,byKey.Values.ToDictionary(r=>(string)r["key"]),Keep);
                 scratch.Remove("offers");
             }
             else

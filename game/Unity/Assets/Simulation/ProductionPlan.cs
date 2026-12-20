@@ -150,12 +150,13 @@ namespace Ledger.Simulation
                 double held = good == null ? 0 : (double?)building["held"][good] ?? 0;
                 double sold = (double?)building["sales"] ?? 0;
                 double weeks = held > 0 ? (sold > 0 ? held / sold : 1e9) : 0;
-                var reason = JObject.FromObject(new {
-                    week = (int)state["week"], kind = "produce", actor = new { type = "building", id = building["id"] },
-                    act = run < noted ? "cut" : "raise", amount = run,
-                    because = new[] { new { factor = "held_weeks", value = weeks } }
-                });
-                if (good != null) reason["target"] = JObject.FromObject(new { type = "good", id = good });
+                var reason = new JObject {
+                    ["week"] = (int)state["week"], ["kind"] = "produce",
+                    ["actor"] = new JObject { ["type"] = "building", ["id"] = building["id"] },
+                    ["act"] = run < noted ? "cut" : "raise", ["amount"] = run,
+                    ["because"] = new JArray(new JObject { ["factor"] = "held_weeks", ["value"] = weeks })
+                };
+                if (good != null) reason["target"] = new JObject { ["type"] = "good", ["id"] = good };
                 reasons.Add(reason);
                 NativeWorld.Put(building, "runNoted", run);
             }

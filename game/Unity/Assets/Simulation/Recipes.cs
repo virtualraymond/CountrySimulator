@@ -82,7 +82,7 @@ namespace Ledger.Simulation
                 {
                     foreach (var m in byType[type])
                     {
-                        var mixed = t.Has("methodsteps") ? methods.Compose((string)m["id"]) : null;
+                        var mixed = t.Has("methodsteps") ? methods.ReadComposition((string)m["id"]) : null;
                         all.Add(Compile(b, (string)mixed?["id"] == (string)m["id"] ? mixed : m));
                     }
                 }
@@ -170,7 +170,7 @@ namespace Ledger.Simulation
             lock (methods)
             {
                 if (lookup.TryGetValue(id, out recipe)) return recipe;
-                var row = methods.Compose(id);
+                var row = methods.ReadComposition(id);
                 if (row == null) return null;
                 string resolved = (string)row["id"];
                 if (!lookup.TryGetValue(resolved, out recipe))

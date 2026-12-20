@@ -8,7 +8,7 @@ namespace Ledger.Simulation
     public static partial class NativeInvestment
     {
         static bool RailCandidates(NativeWorld w,GameTables t,Recipes recipes,int s,JObject row,Recipe r,
-            double conf,double need,double cost,double signal,double duration,List<JObject> output,ForecastBook book)
+            double conf,double need,double cost,double signal,double duration,List<Bid> output,ForecastBook book,bool report)
         {
             int service=recipes.ServiceIndex("railfreight");
             var basic=recipes.ForBuilding(new JObject { ["type"]="railway" });
@@ -33,15 +33,21 @@ namespace Ledger.Simulation
                 if(!(gap>0)) continue;
                 double f=Math.Min(1,gap/capacity);
                 double exp=52*f*margin*conf;
-                var c=JObject.FromObject(new {
+                var bid=new Bid {
+                    State=s,Type="railway",Leg=l,End=edge.From==s?0:1,
+                    Staff=(-1,0,double.PositiveInfinity,0),Hurdle=need,Return=exp/(cost*(1+need*duration)),
+                    Project=new PrivateQuotes.Project { Cost=cost,Exp=exp,Time=duration,Employment=1,
+                        Max=size*gap/capacity,Scale=size*Math.Max(1,gap/capacity) }
+                };
+                if(report) bid.Report=JObject.FromObject(new {
                     state=s,type="railway",leg=l,end=edge.From==s?0:1,maxSize=size*gap/capacity,
                     perUnit=new {exp,cost,ret=exp/(cost*(1+need*duration)),raw=exp/cost,rev=f*revenue,
                         bal=f*margin,signal,T=duration,coming=0,trend=0,hurdle=need},
                     scale=size*Math.Max(1,gap/capacity),
                     place=new {newLine=false,imports=true,buys=0,makes=0,staff=new {prof=-1,perCap=0,free=double.PositiveInfinity}}
                 });
-                if(book!=null) c["priority"]=Priority(w,book,s,row,r,exp,f);
-                output.Add(c);
+                if(book!=null) bid.Priority=Priority(w,book,s,row,r,exp,f,bid.Report);
+                output.Add(bid);
             }
             return true;
         }

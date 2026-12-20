@@ -144,7 +144,16 @@ namespace Ledger.Simulation
         public int ClassAt(int good) => classes[good];
         public double BulkAt(int good) => bulk[good];
 
+        // Only static geography and good definitions are shared. All per-week
+        // costs, closures, steam access and path searches stay on the caller.
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,Lazy<RouteUnits>> maps=new();
         public RouteUnits(GameTables tables)
+        {
+            var map=maps.GetValue(tables,t=>new Lazy<RouteUnits>(()=>new RouteUnits(t,true))).Value;
+            legs=map.legs; classes=map.classes; bulk=map.bulk; zones=map.zones; sailing=map.sailing;
+        }
+
+        RouteUnits(GameTables tables,bool build)
         {
             legs = tables.Rows("legs").Select(r => new Leg(tables, r)).ToArray();
             classes = tables.Rows("goods").Select(BulkClassOf).ToArray();

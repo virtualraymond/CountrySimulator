@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -53,7 +54,34 @@ namespace Ledger.Simulation
             "timbercamp"=>"forest","fishery"=>"fish",_=>null
         };
         static string Key(string type) => Slot(type)??"type:"+type;
-        public static double LimitRoom(NativeWorld w,int s,string type) {
+        // Snapshot only for a single valuation. The next owner sees newly started
+        // sites. Sum buildings before sites, in their original order, as in LimitRoom.
+        internal sealed class Placement
+        {
+            readonly Dictionary<(int,string),double> used=new Dictionary<(int,string),double>();
+            public Placement(NativeWorld w,IEnumerable<int> states,int[] offset)
+            {
+                void Add(int state,JToken row,string field)
+                {
+                    var key=(state,Key((string)row["type"]));
+                    used.TryGetValue(key,out double prior);
+                    used[key]=prior+(double)row[field];
+                }
+                foreach(int s in states)
+                    foreach(var b in NativeInvestment.LocalBuildings(w,s))
+                        if((int)b["state"]==s && !Yes(b["plot"]) && !Yes(b["closed"]) && (double)b["capacity"]>0)
+                            Add(s,b,"capacity");
+                foreach(var site in w.State["sites"]??new JArray())
+                {
+                    int state=(int)site["state"];
+                    if(offset[state]>=0 && Live(site) && !Yes(site["retool"])) Add(state,site,"size");
+                }
+            }
+            public double Used(int s,string type) => used.TryGetValue((s,Key(type)),out double value)?value:0;
+        }
+
+        public static double LimitRoom(NativeWorld w,int s,string type) => LimitRoom(w,s,type,null);
+        internal static double LimitRoom(NativeWorld w,int s,string type,Placement placement) {
             if(Row(w,"buildings",type)?["output"]?.Type==JTokenType.String)return double.PositiveInfinity;
             var row=w.Data["states"]["rows"][s];
             if(type=="port"||type=="shipyard")return (double?)row["harbour"]>0?double.PositiveInfinity:0;
@@ -70,6 +98,7 @@ namespace Ledger.Simulation
             if(slot==null&&deposit==null)return double.PositiveInfinity;
             double limit=slot!=null?(double?)row["slots"]?[slot]??0:
                 (double?)row["deposits"]?.FirstOrDefault(d=>(string)d["good"]==deposit)?["known"]??0;
+            if(placement!=null)return Math.Max(0,limit-placement.Used(s,type));
             double used=0;
             foreach(var b in NativeInvestment.LocalBuildings(w,s))
                 if((int)b["state"]==s&&!Yes(b["plot"])&&!Yes(b["closed"])&&(double)b["capacity"]>0&&Key((string)b["type"])==Key(type))

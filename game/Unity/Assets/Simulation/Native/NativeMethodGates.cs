@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using Newtonsoft.Json.Linq;
 
@@ -12,6 +14,15 @@ namespace Ledger.Simulation
 
         public static JObject Parts(GameTables tables, string id) =>
             Methods.GetValue(tables, t => new ProductionMethods(t)).Parts(id);
+
+        internal static JObject ReadParts(GameTables tables,string id) =>
+            Methods.GetValue(tables,t=>new ProductionMethods(t)).ReadParts(id);
+
+        sealed class Resolved
+        {
+            public readonly ConcurrentDictionary<string,Dictionary<string,JObject>> Rows=new();
+        }
+        static readonly ConditionalWeakTable<GameTables,Resolved> prepared=new();
 
         // Dense order in politics.law (core/politics/consts.js).
         static readonly string[] Groups = {
@@ -56,10 +67,16 @@ namespace Ledger.Simulation
 
         internal static (string code,string group,JToken cause) Inspect(NativeWorld w,GameTables tables,int n,string id,int? state)
         {
-            var parts = Parts(tables, id);
-            if (parts == null) return ("unknown",null,null);
-            var rows = parts.Properties().Skip(1).ToDictionary(p => p.Name, p =>
-                tables.Find(p.Name == "technique" ? "methods" : "methodsteps", (string)p.Value));
+            if(id==null) return ("unknown",null,null);
+            var cache=prepared.GetValue(tables,_=>new Resolved()).Rows;
+            if(!cache.TryGetValue(id,out var rows))
+            {
+                var parts=ReadParts(tables,id);
+                if(parts==null) return ("unknown",null,null);
+                rows=parts.Properties().Skip(1).ToDictionary(p=>p.Name,p=>
+                    tables.Find(p.Name=="technique" ? "methods":"methodsteps",(string)p.Value));
+                rows=cache.GetOrAdd(id,rows);
+            }
             foreach (var pair in rows)
                 if (pair.Value["principle"] is JObject rule && !Principle(w, n, rule)) return ("principle",pair.Key,rule);
             foreach (var pair in rows)

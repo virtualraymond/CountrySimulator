@@ -22,14 +22,14 @@ namespace Ledger.Simulation
             return values;
         }
 
-        struct Route
+        internal struct Route
         {
             internal int Src, Dst, Lag, Next;
             internal double Base, Previous, Landed, Weight, Share, Anchor, First;
             internal bool Done, Seed;
         }
 
-        struct Cell
+        internal struct Cell
         {
             internal int Index, Idle, Head;
             internal bool Maker;
@@ -80,6 +80,38 @@ namespace Ledger.Simulation
             if (source.Position!=source.Length) throw new InvalidDataException("Import packet length mismatch");
             if (!domestic) return new JObject { ["data"]="", ["spare"]=0 };
 
+            Allocate(routes,cells,order,dense);
+            using var bytes=new MemoryStream();
+            using var output=new BinaryWriter(bytes);
+            int changes=0;
+            foreach (var c in cells)
+            {
+                if (c.Spare==c.Original) continue;
+                output.Write(c.Index);
+                output.Write(c.Spare);
+                changes++;
+            }
+            foreach (int k in dense)
+            {
+                ref Route r=ref routes[k];
+                if (r.Dst<0) continue;
+                double extra=cells[r.Dst].Pipe-cells[r.Dst].Wanted;
+                int flags=(r.Anchor!=r.Base?1:0)|(extra!=0?2:0)|(r.Seed?4:0);
+                if (flags==0) continue;
+                output.Write(k);
+                output.Write((byte)flags);
+                if (r.Anchor!=r.Base) output.Write(r.Anchor);
+                if (extra!=0) output.Write(extra);
+                if (r.Seed) output.Write(r.First);
+            }
+            return new JObject { ["data"]=Convert.ToBase64String(bytes.GetBuffer(),0,(int)bytes.Length), ["spare"]=changes };
+        }
+
+        internal static double[] Cover(GameTables tables) => Covers.GetValue(tables,ReadCover);
+
+        internal static void Allocate(Route[] routes,Cell[] cells,int[] order,int[] dense)
+        {
+            int plan=order.Length,count=dense.Length;
             double Spare(int s) => s<0 ? double.PositiveInfinity : cells[s].Spare;
             void Take(int s,double quantity)
             {
@@ -153,31 +185,6 @@ namespace Ledger.Simulation
                 r.Anchor=i<plan ? r.Previous+.25*(r.Share-r.Previous) : r.Base;
                 c.Wanted+=r.Anchor*Math.Max(0,r.Lag-1);
             }
-
-            using var bytes=new MemoryStream();
-            using var output=new BinaryWriter(bytes);
-            int changes=0;
-            foreach (var c in cells)
-            {
-                if (c.Spare==c.Original) continue;
-                output.Write(c.Index);
-                output.Write(c.Spare);
-                changes++;
-            }
-            foreach (int k in dense)
-            {
-                ref Route r=ref routes[k];
-                if (r.Dst<0) continue;
-                double extra=cells[r.Dst].Pipe-cells[r.Dst].Wanted;
-                int flags=(r.Anchor!=r.Base?1:0)|(extra!=0?2:0)|(r.Seed?4:0);
-                if (flags==0) continue;
-                output.Write(k);
-                output.Write((byte)flags);
-                if (r.Anchor!=r.Base) output.Write(r.Anchor);
-                if (extra!=0) output.Write(extra);
-                if (r.Seed) output.Write(r.First);
-            }
-            return new JObject { ["data"]=Convert.ToBase64String(bytes.GetBuffer(),0,(int)bytes.Length), ["spare"]=changes };
         }
     }
 }

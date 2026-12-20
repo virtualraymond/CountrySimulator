@@ -15,10 +15,11 @@ namespace Ledger.Simulation
 
             public HostCells(NativeWorld w,int host,int ns,int nt)
             {
+                var nations=w.Column<int>(w.State["states"]["nation"]);
                 Offset=new int[ns];
                 for(int s=0;s<ns;s++)
                 {
-                    if(Nation(w,s)!=host) { Offset[s]=-1; continue; }
+                    if(nations[s]!=host) { Offset[s]=-1; continue; }
                     Offset[s]=States.Count*nt;
                     States.Add(s);
                 }
@@ -90,8 +91,8 @@ namespace Ledger.Simulation
                     double planned=NativeLabour.SalesShare(w,b);
                     if(!(planned<1)) continue;
                     var staff=Staff(s,r);
-                    double per=(double)staff["perCap"];
-                    double available=per>0 ? (double)staff["free"]/per : double.PositiveInfinity;
+                    double per=staff.PerCap;
+                    double available=per>0 ? staff.Free/per : double.PositiveInfinity;
                     double idle=Math.Min(available,Open(b)*Math.Max(0,1-Math.Max(planned,(double?)b["run"]??0)));
                     double scale=idle*Scale(w,b)*((double?)b["inFactor"]??1);
                     foreach(var o in r.Outputs) if(!o.IsService) spare[o.Index]+=scale*Output(w,s,r,o);
@@ -162,22 +163,22 @@ namespace Ledger.Simulation
                 }
             }
             public double Live(int s,int t) => cells.Offset[s]<0 ? 0 : live[cells.Offset[s]+t];
-            public JObject Employ(int s,int t)
+            internal (double Share,bool Hired)? Employ(int s,int t)
             {
                 if(cells.Offset[s]<0) return null;
                 int i=cells.Offset[s]+t;
-                return full[i]>0 ? new JObject { ["share"]=employed[i]/full[i], ["hired"]=hired[i] } : null;
+                return full[i]>0 ? (employed[i]/full[i],hired[i]) : null;
             }
-            public JObject Staff(int s,Recipe r)
+            internal (int Profession,double PerCap,double Free,double Pool) Staff(int s,Recipe r)
             {
                 var main=r.Staff.FirstOrDefault();
                 foreach(var line in r.Staff) if(line.PerCapacity>main.PerCapacity) main=line;
                 int p=Profession(main);
                 if(!labour || p<0 || !(main.PerCapacity>0))
-                    return new JObject { ["prof"]=-1, ["perCap"]=0, ["free"]=double.PositiveInfinity };
+                    return (-1,0,double.PositiveInfinity,0);
                 double available=Local(s,p)-reserved[s*np+p];
                 double pool=co>=0 ? Math.Min(peasants[s],Math.Max(0,Qualified(s,co,p)-Math.Max(0,-available))) : 0;
-                return new JObject { ["prof"]=p, ["perCap"]=main.PerCapacity, ["free"]=Math.Max(0,available)+pool, ["pool"]=pool };
+                return (p,main.PerCapacity,Math.Max(0,available)+pool,pool);
             }
             public double? SellThrough(int t)
             {
@@ -188,29 +189,41 @@ namespace Ledger.Simulation
 
             void Demand()
             {
-                needs=new HouseholdPrices(tables,recipes);
-                can=NativeHouseholds.Makeable(w,tables,needs);
+                var index=w.State.Annotation<BuildingIndex>();
+                if(index?.Planning!=true)
+                {
+                    needs=new HouseholdPrices(tables,recipes);
+                    can=NativeHouseholds.Makeable(w,tables,needs);
+                }
+                else
+                {
+                    var supply=index.Supply??=new NativeHouseholds.PlanningSupply(w,tables,recipes);
+                    needs=supply.Prices;
+                    can=supply.Available();
+                }
                 var x=w.State;var m=x["markets"];var h=x["households"] as JObject;
                 var svs=x["services"] as JObject;var flows=x["flows"] as JObject;
                 spend=new double[needs.NN];ord=new double[ng];wait=new double[ng];imports=new double[ng];
                 goodSpend=new double[ng];serviceWait=new double[needs.NK];
                 var byGood=Col(w,h?["buyG"]); var byNeed=Col(w,h?["needSpend"]);
-                for(int s=0;s<ns;s++)
+                var soldOrders=Col(w,m["sellOrd"]); var buildingWait=Col(w,m["bldWait"]);
+                var exportWait=Col(w,m["expWait"]); var incoming=Col(w,flows?["shippedIn"]);
+                var outgoing=Col(w,flows?["shippedOut"]); var demand=Col(w,svs?["demand"]); var sold=Col(w,svs?["sold"]);
+                foreach(int s in cells.States)
                 {
-                    if(Nation(w,s)!=host) continue;
                     for(int g=0;g<ng;g++)
                     {
                         int i=s*ng+g;
-                        ord[g]+=Col(w,m["sellOrd"])?[i]??0;
-                        wait[g]+=Math.Max(0,(Col(w,m["bldWait"])?[i]??0)-(Col(w,m["expWait"])?[i]??0));
-                        imports[g]+=(Col(w,flows?["shippedIn"])?[i]??0)-(Col(w,flows?["shippedOut"])?[i]??0);
+                        ord[g]+=soldOrders?[i]??0;
+                        wait[g]+=Math.Max(0,(buildingWait?[i]??0)-(exportWait?[i]??0));
+                        imports[g]+=(incoming?[i]??0)-(outgoing?[i]??0);
                         if(byGood!=null) for(int p=0;p<np;p++) goodSpend[g]+=byGood[(s*np+p)*ng+g];
                     }
                     if(byNeed!=null) for(int j=0;j<needs.NN;j++) spend[j]+=byNeed[s*needs.NN+j];
                     for(int k=0;k<needs.NK;k++)
                     {
                         int i=s*needs.NK+k;
-                        serviceWait[k]+=Math.Max(0,(Col(w,svs?["demand"])?[i]??0)-(Col(w,svs?["sold"])?[i]??0));
+                        serviceWait[k]+=Math.Max(0,(demand?[i]??0)-(sold?[i]??0));
                     }
                 }
                 if(byNeed==null)

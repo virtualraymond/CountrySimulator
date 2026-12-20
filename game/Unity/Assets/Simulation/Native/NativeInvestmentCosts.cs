@@ -8,10 +8,13 @@ namespace Ledger.Simulation
     public static partial class NativeInvestment
     {
         // Reports and monthly planning keep building order and location fixed.
-        // Store indices, never derived prices, methods, capacity or employment.
+        // Prices and producer counts are scoped to one planning pass and released in its finally block.
         sealed class BuildingIndex
         {
             public readonly Recipes Recipes;
+            public NativeHouseholds.PlanningSupply Supply;
+            public PriceScan Prices;
+            public bool Planning;
             public readonly ILookup<int,int> ByHost;
             public readonly ILookup<int,JToken> Buildings;
             public BuildingIndex(NativeWorld world)
@@ -19,7 +22,8 @@ namespace Ledger.Simulation
                 Recipes=new Recipes(NativeData.Tables(world.Data));
                 var rows=(JArray)world.State["buildings"];
                 Buildings=rows.ToLookup(b=>(int)b["state"]);
-                ByHost=Enumerable.Range(0,rows.Count).ToLookup(i=>Nation(world,(int)rows[i]["state"]));
+                var nation=world.Column<int>(world.State["states"]["nation"]);
+                ByHost=Enumerable.Range(0,rows.Count).ToLookup(i=>nation[(int)rows[i]["state"]]);
             }
         }
 

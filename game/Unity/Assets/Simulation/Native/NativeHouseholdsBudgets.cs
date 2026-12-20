@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -20,9 +21,21 @@ namespace Ledger.Simulation
             },TaxLimits);
         }
 
-        static JArray Types(NativeWorld w) => new JArray(w.State["buildings"].OfType<JObject>()
-            .Where(b => (double?)b["capacity"] > 0).Select(b => new {type=(string)b["type"],method=(string)b["method"]})
-            .Distinct().Select(x => JObject.FromObject(x)));
+        static IEnumerable<JObject> ActiveTypes(NativeWorld w)
+        {
+            var seen=new HashSet<(string,string)>();
+            foreach(JObject b in w.State["buildings"])
+                if((double?)b["capacity"]>0 && seen.Add(((string)b["type"],(string)b["method"])))
+                    yield return b;
+        }
+
+        static JArray Types(NativeWorld w)
+        {
+            var rows=new JArray();
+            foreach(var b in ActiveTypes(w))
+                rows.Add(new JObject { ["type"]=(string)b["type"], ["method"]=(string)b["method"] });
+            return rows;
+        }
 
         static JArray Principles(NativeWorld w)
         {
@@ -41,7 +54,46 @@ namespace Ledger.Simulation
         static byte[] Tech(NativeWorld w) => Values(w,w.State["nations"]["tech"])?.Select(x => (byte)x).ToArray() ?? Array.Empty<byte>();
 
         public static byte[] Makeable(NativeWorld w,GameTables t,HouseholdPrices needs) =>
-            needs.Makeable(Tech(w),Principles(w),Types(w).Cast<JObject>().Select(new Recipes(t).ForBuilding));
+            needs.Makeable(Tech(w),Principles(w),ActiveTypes(w).Select(new Recipes(t).ForBuilding));
+
+        // Owner decisions can switch a method between two country reviews.
+        // Keep the technology floor fixed and count the live producers separately.
+        internal sealed class PlanningSupply
+        {
+            public readonly HouseholdPrices Prices;
+            readonly byte[] unlocked;
+            readonly int[] producers;
+            byte[] snapshot;
+
+            public PlanningSupply(NativeWorld w,GameTables t,Recipes recipes)
+            {
+                Prices=new HouseholdPrices(t,recipes);
+                unlocked=Prices.Makeable(Tech(w),Principles(w),null);
+                producers=new int[unlocked.Length];
+                foreach(JObject b in w.State["buildings"])
+                    if((double?)b["capacity"]>0) Change(recipes.ForBuilding(b),1);
+            }
+
+            public void Change(Recipe recipe,int delta)
+            {
+                foreach(var output in recipe.Outputs)
+                {
+                    if(output.IsService) continue;
+                    int g=output.Index;
+                    bool present=producers[g]>0;
+                    producers[g]+=delta;
+                    if(unlocked[g]==0 && present!=(producers[g]>0)) snapshot=null;
+                }
+            }
+
+            public byte[] Available()
+            {
+                if(snapshot!=null) return snapshot;
+                snapshot=(byte[])unlocked.Clone();
+                for(int g=0;g<producers.Length;g++) if(producers[g]>0) snapshot[g]=1;
+                return snapshot;
+            }
+        }
 
         public static void SetBudgets(NativeWorld w,JArray reasons,JObject scratch)
         {

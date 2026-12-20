@@ -9,7 +9,11 @@ namespace Ledger.Simulation
     {
         static int Nation(NativeWorld w,int s) => w.Column<int>(w.State["states"]["nation"])[s];
         static int At(NativeWorld w,JToken token,int i,int fallback=0) =>
-            token is JObject ? Convert.ToInt32(w.Column(token).GetValue(i)) : fallback;
+            token is JObject ? w.Column(token) switch {
+                int[] a=>a[i], byte[] a=>a[i], sbyte[] a=>a[i], short[] a=>a[i],
+                ushort[] a=>a[i], double[] a=>Convert.ToInt32(a[i]),
+                var other=>Convert.ToInt32(other.GetValue(i))
+            } : fallback;
         static bool Knows(NativeWorld w,int n,string id)
         {
             var t=NativeData.Tables(w.Data);
@@ -17,9 +21,9 @@ namespace Ledger.Simulation
             int i=t["techs"].IndexOf(id);
             return i>=0 && At(w,w.State["nations"]["tech"],n*t["techs"].Count+i)==1;
         }
-        static double Scale(NativeWorld w,JToken b)
+        static double Scale(NativeWorld w,JToken b) => Scale(w,b,(double?)b["levels"]??0);
+        static double Scale(NativeWorld w,JToken b,double levels)
         {
-            double levels=(double?)b["levels"]??0;
             string type=(string)b["type"];
             if(levels<=1 || Yes(b["plot"]) || type=="construction") return 1;
             string group=(string)NativeData.Tables(w.Data).Find("buildings",type)?["group"]??"";
@@ -76,7 +80,7 @@ namespace Ledger.Simulation
             foreach(var m in t.Rows("methods").Where(a=>(string)a["building"]==type))
             {
                 string id=(string)m["id"];
-                var groups=NativeMethodGates.Parts(t,id).Properties().Skip(2).Select(p=>p.Name).ToArray();
+                var groups=NativeMethodGates.ReadParts(t,id).Properties().Skip(2).Select(p=>p.Name).ToArray();
                 IEnumerable<string> Enumerate(int i,string prefix)
                 {
                     if(i==groups.Length) { yield return prefix; yield break; }
@@ -133,11 +137,17 @@ namespace Ledger.Simulation
             int G=t["goods"].Count;
             var pipeline=Col(w,a["pipeline"]); var coming=Col(w,a["coming"]); var owed=Col(w,a["owed"]);
             var current=new double[pipeline.Length];
+            var live=new Dictionary<(int State,string Type),JObject>();
+            var buildings=(JArray)x["buildings"];
             Array.Clear(pipeline,0,pipeline.Length); Array.Clear(owed,0,owed.Length);
-            foreach(JObject b in x["buildings"])
+            foreach(JObject b in buildings)
             {
-                if(Yes(b["closed"]) || !((double?)b["capacity"]>0)) continue;
-                int s=(int)b["state"]; var r=recipes.ForBuilding(b); var o=r.Outputs.FirstOrDefault();
+                if(Yes(b["closed"])) continue;
+                int s=(int)b["state"];
+                if(!Yes(b["plot"]) && (int?)b["into"]==null)
+                    live.TryAdd((s,(string)b["type"]),b);
+                if(!((double?)b["capacity"]>0)) continue;
+                var r=recipes.ForBuilding(b); var o=r.Outputs.FirstOrDefault();
                 if(o!=null && !o.IsService) current[s*G+o.Index]+=Open(b)*Scale(w,b)*Output(w,s,r,o);
             }
             foreach(var site in x["sites"])
@@ -146,7 +156,13 @@ namespace Ledger.Simulation
                 if(!(site["retool"] is JObject))
                 {
                     int s=(int)site["state"];
-                    var r=LevelRecipe(w,recipes,s,(string)site["type"],(int?)site["bOpen"]??-1);
+                    string type=(string)site["type"];
+                    int pref=(int?)site["bOpen"]??-1;
+                    live.TryGetValue((s,type),out var building);
+                    if(pref>=0 && pref<buildings.Count && buildings[pref] is JObject target &&
+                        !Yes(target["closed"]) && !Yes(target["plot"]) && (int?)target["into"]==null &&
+                        (string)target["type"]==type && (int)target["state"]==s) building=target;
+                    var r=RecipeForLevel(w,recipes,s,type,building);
                     var o=r.Outputs.FirstOrDefault();
                     if(o!=null && !o.IsService) pipeline[s*G+o.Index]+=(double)site["size"]*Output(w,s,r,o);
                 }

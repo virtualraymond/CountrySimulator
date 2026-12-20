@@ -72,7 +72,7 @@ namespace Ledger.Simulation
                 if (weeks>0) r["seedWeeks"]=weeks-1;
                 routes[(string)r["key"]]=r;
             }
-            var remaining=new JArray();
+            var remaining=new List<JToken>(lots.Count);
             foreach (var lot in lots)
             {
                 if ((int)lot["arrive"]>(int)s["week"]) { remaining.Add(lot); continue; }
@@ -92,7 +92,12 @@ namespace Ledger.Simulation
                 A(s["stocks"]["qty"])[i]+=q;
                 if (trade["landed"] is JObject landed) A(landed)[t]+=q;
             }
-            trade["lots"]=remaining;
+            // Detach survivors before reinsertion so long voyages do not copy their lots each week.
+            if(remaining.Count!=lots.Count)
+            {
+                lots.Clear();
+                foreach(var lot in remaining) lots.Add(lot);
+            }
         }
 
         internal sealed partial class Planner
@@ -107,6 +112,8 @@ namespace Ledger.Simulation
             readonly JToken trade,legs,markets,inventory;
             readonly int G,S,N;
             readonly JObject[] rows;
+            readonly int[] nations,sources,destinations,goods,guarantees;
+            readonly double[] landed,flows,waitingQty,orders;
             readonly RouteUnits.Route[] paths;
             readonly RouteUnits.Steps[] units;
             readonly double[] pipe,shelf,margin,basis,anchor,extra;
@@ -121,7 +128,7 @@ namespace Ledger.Simulation
             static bool Blocked(JToken r) => (string)r["blocked"]!=null;
             int Guarantee(JToken r) => I(r,"dst")<0 ? -1 :
                 Tariffs.GuaranteeOf(tables,(JArray)trade["overrides"],I(r,"dst"),I(r,"good"));
-            double Rate(int k) => D(rows[k],"landed")>0 ? margin[k]/D(rows[k],"landed") : margin[k];
+            double Rate(int k) => landed[k]>0 ? margin[k]/landed[k] : margin[k];
 
             public Planner(NativeWorld world,JArray log,JObject context)
             {
@@ -142,13 +149,23 @@ namespace Ledger.Simulation
                 var used=A(legs["used"]);
                 Array.Clear(used,0,used.Length);
                 var routes=(JArray)trade["routes"];
-                for (int k=routes.Count-1;k>=0;k--)
+                var active=new JObject[routes.Count];
+                int count=0;
+                foreach(JObject r in routes)
                 {
-                    var r=routes[k];
-                    if (!Kept(r) && D(r,"flow")<=0 && D(r,"waiting")<=0 && Guarantee(r)<0) routes.RemoveAt(k);
+                    if (!Kept(r) && D(r,"flow")<=0 && D(r,"waiting")<=0 && Guarantee(r)<0) continue;
+                    active[count++]=r;
                 }
-                rows=routes.Cast<JObject>().ToArray();
-                int count=rows.Length;
+                if(count!=routes.Count)
+                {
+                    Array.Resize(ref active,count);
+                    routes.Clear();
+                    foreach(var r in active) routes.Add(r);
+                }
+                rows=active;
+                nations=new int[count]; sources=new int[count]; destinations=new int[count];
+                goods=new int[count]; guarantees=new int[count];
+                landed=new double[count]; flows=new double[count]; waitingQty=new double[count]; orders=new double[count];
                 paths=new RouteUnits.Route[count]; units=new RouteUnits.Steps[count];
                 margin=new double[count]; basis=new double[count]; prior=new bool[count];
                 anchor=new double[count]; extra=new double[count];
@@ -161,21 +178,28 @@ namespace Ledger.Simulation
                         queued.TryGetValue(key,out double value);
                         queued[key]=value+D(lot,"qty");
                     }
-                foreach (var r in rows)
-                    if (I(r,"dst")>=0)
+                for(int k=0;k<count;k++)
+                {
+                    var r=rows[k];
+                    nations[k]=I(r,"nation"); sources[k]=I(r,"src");
+                    destinations[k]=I(r,"dst"); goods[k]=I(r,"good");
+                    flows[k]=D(r,"flow"); waitingQty[k]=D(r,"waiting");
+                    if (destinations[k]>=0)
                     {
                         queued.TryGetValue((string)r["key"],out double value);
-                        int i=I(r,"dst")*G+I(r,"good");
-                        pipe[i]=pipe[i]+value+D(r,"waiting");
+                        int i=destinations[k]*G+goods[k];
+                        pipe[i]=pipe[i]+value+waitingQty[k];
                     }
+                }
             }
 
             void Quote(int k)
             {
                 var r=rows[k];
-                int dst=I(r,"dst"), g=I(r,"good");
-                var c=costs.Quote(I(r,"nation"),I(r,"src"),dst,paths[k],units[k]);
+                int dst=destinations[k], g=goods[k];
+                var c=costs.Quote(nations[k],sources[k],dst,paths[k],units[k]);
                 NativeRoutes.StoreCosts(r,c,dst<0 ? NativeRoutes.Bid(w,~dst,g) : book.Expected[dst*G+g]);
+                landed[k]=D(r,"landed");
             }
 
             public void Prepare()
@@ -183,7 +207,7 @@ namespace Ledger.Simulation
                 for (int k=0;k<rows.Length;k++)
                 {
                     var r=rows[k];
-                    int src=I(r,"src"), dst=I(r,"dst"), g=I(r,"good");
+                    int src=sources[k], dst=destinations[k], g=goods[k];
                     int from=costs.NationOfEnd(src), to=costs.NationOfEnd(dst);
                     r["bought"]=0;
                     paths[k]=NativeRoutes.Path(w,r);
@@ -192,7 +216,7 @@ namespace Ledger.Simulation
                     r["blocked"]=Tariffs.BlockedBy(tables,(JArray)trade["overrides"],(JArray)trade["exceptions"],
                         B(legs["closed"]),from,to,src,g,units[k].Land);
                     Quote(k);
-                    double flow=D(r,"flow"), avg=(double?)r["avg"]??flow;
+                    double flow=flows[k], avg=(double?)r["avg"]??flow;
                     NativeWorld.Put(r,"avg",avg+.25*(((double?)r["shipped"]??flow)-avg));
                     r["shipped"]=0;
                     NativeWorld.Put(r,"firstOrder",0);
@@ -200,20 +224,22 @@ namespace Ledger.Simulation
                     NativeWorld.Put(r,"conv",from==to ? 1+RouteCosts.MinimumMargin : Tariffs.FxRate(book.Par,from,to)*
                         ((1+D(r,"tariff")-D(r,"impSub"))/(1-Tariffs.ExchangeFee)+RouteCosts.MinimumMargin-D(r,"subsidy")+D(r,"expTariff")));
                     int guarantee=Guarantee(r);
-                    r["guaranteed"]=guarantee==from ? guarantee : -1;
+                    r["guaranteed"]=guarantees[k]=guarantee==from ? guarantee : -1;
                     if (!Kept(r)) continue;
-                    margin[k]=dst<0 ? NativeRoutes.PlanBid(w,~dst,g)-D(r,"landed") : D(r,"margin");
-                    (Blocked(r) || I(r,"guaranteed")>=0 ? solo : plan).Add(k);
+                    margin[k]=dst<0 ? NativeRoutes.PlanBid(w,~dst,g)-landed[k] : D(r,"margin");
+                    (Blocked(r) || guarantees[k]>=0 ? solo : plan).Add(k);
                 }
-                order=plan.OrderBy(k=>I(rows[k],"good")).ThenByDescending(Rate).ToArray();
+                order=plan.OrderBy(k=>goods[k]).ThenByDescending(Rate).ToArray();
                 Needs();
             }
 
             public void Book()
             {
                 Targets();
+                FlushReasons();
                 Capacity();
                 Orders();
+                FlushReasons();
             }
         }
     }
