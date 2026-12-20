@@ -798,7 +798,7 @@ namespace Ledger.Player
                         bool found=byState.TryGetValue(id,out var r);
                         // Follow the map in the header without jumping the player's scroll position.
                         estimate.text=found && r.allowed
-                            ? $"{place}  ·  {r.size:0} × £{r.cost:N2}  ·  £{r.size*r.cost:N2} total"
+                            ? $"{place}  ·  {r.size:0} "+(r.size==1?"level":"levels")+$"  ·  £{r.size*r.cost:N2} total"
                             : $"{place}  ·  Unavailable";
                         return found ? ExpansionCard(selected,Name(selected),place,r.quote,r.inv,
                             r.allowed?null:r.reason??(session.Ended?"Campaign ended":"No construction quote"),
@@ -864,7 +864,8 @@ namespace Ledger.Player
                     line.style.marginBottom=1;
                     line.style.minHeight=26;
                     var stateLink=ButtonAt(line,place,()=>Navigate("state",r.id));
-                    stateLink.style.flexGrow=1;stateLink.style.flexBasis=0;stateLink.style.minWidth=0;
+                    stateLink.style.flexGrow=1;stateLink.style.flexShrink=1;
+                    stateLink.style.width=116;stateLink.style.minWidth=0;
                     stateLink.style.paddingLeft=stateLink.style.paddingRight=2;
                     stateLink.style.paddingTop=stateLink.style.paddingBottom=1;
                     stateLink.style.whiteSpace=WhiteSpace.Normal;
@@ -882,10 +883,14 @@ namespace Ledger.Player
                         {
                             var resources=new VisualElement{pickingMode=PickingMode.Ignore};
                             resources.style.position=Position.Absolute;
-                            resources.style.right=1;
-                            resources.style.top=2;
+                            // A Button with children loses intrinsic text measurement.
+                            // Position the icons as a sibling so long names can wrap.
                             resources.style.flexDirection=FlexDirection.Row;
-                            stateLink.Add(resources);
+                            line.Add(resources);
+                            stateLink.RegisterCallback<GeometryChangedEvent>(ev=>{
+                                resources.style.left=ev.newRect.xMax-30;
+                                resources.style.top=ev.newRect.yMin+2;
+                            });
                             resources.style.width=28;
                             resources.style.flexWrap=Wrap.Wrap;
                             stateLink.style.paddingRight=30;
