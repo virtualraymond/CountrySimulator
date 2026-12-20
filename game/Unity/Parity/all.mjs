@@ -11,6 +11,7 @@ try {
     '../DecisionChecks/check.mjs','../SignalChecks/check.mjs','../ExpectationChecks/check.mjs','../SeparationChecks/check.mjs',
     '../MatchingChecks/check.mjs','../PlotChecks/check.mjs','../GroupChecks/check.mjs','../PaymentChecks/check.mjs','../WageChecks/check.mjs',
     '../TariffChecks/check.mjs','../OverseasChecks/check.mjs','../TransitChecks/check.mjs',
+    '../InventoryChecks/check.mjs','../FlowChecks/check.mjs','../RouteUnitChecks/check.mjs',
     '../ServiceChecks/check.mjs','../HarvestChecks/check.mjs','../InputChecks/check.mjs','../CommandChecks/check.mjs','../InstitutionChecks/check.mjs','../MarketChecks/check.mjs','../ProgressChecks/check.mjs'])
     execFileSync(process.execPath, [file, scratch], opts);
   const input = execFileSync(process.execPath,['../ForecastChecks/check.mjs'],

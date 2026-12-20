@@ -17,6 +17,7 @@ import { refreshGovernment } from './core/politics/elections.js';
 import { tariffInputs, applyTariffs } from './views/tariffs.mjs';
 import { overseasInputs, applyOverseas } from './views/overseas.mjs';
 import { transitInputs, applyTransit } from './views/transit.mjs';
+import { inventoryInputs, readInventory } from './views/inventory.mjs';
 import { floorInputs, applyFloors } from './views/floors.mjs';
 import { pinPorts } from './core/trade/legs.js';
 import { offerPacket, desktopRoutes } from './core/trade/traders.js';
@@ -158,7 +159,9 @@ export function* settle({ctx,reasons,ledger},runs,stages,production) {
     if (world.continent?.overseas!=null)
       applyOverseas(ctx,yield {phase:'overseas',packet:overseasInputs(ctx)});
     applyTransit(ctx,yield {phase:'transit',packet:transitInputs(ctx)});
-    desktopRoutes(ctx);
+    ctx.inventory=readInventory(yield {phase:'inventory',packet:inventoryInputs(ctx)});
+    try { yield* desktopRoutes(ctx); }
+    finally { delete ctx.inventory; }
     if (date.monthEnd) applyFloors(ctx,yield {phase:'floors',packet:floorInputs(ctx)});
   } finally {
     pinPorts(world,tables,false);
