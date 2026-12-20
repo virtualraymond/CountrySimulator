@@ -71,6 +71,44 @@ function bareWorld(tables) {
 const ctxOf = (tables, world) => ({ tables, world, scratch: {}, reasons: [], reason(r) { this.reasons.push(r); }, alert() {} });
 const GRAIN = 1;
 
+test('goods sharing a freight search keep independent route paths and recheck closures', () => {
+  const tables = makeTables();
+  tables.goods = tbl([...tables.goods.rows, { ...tables.goods.rows[GRAIN], id: 'rice' }]);
+  const world = bareWorld(tables), ctx = ctxOf(tables, world);
+  for (const g of [GRAIN, 2]) {
+    world.markets.pe[at(world, 0, g)] = 1;
+    world.markets.pe[at(world, 2, g)] = 100;
+  }
+  traders.findRoutes(ctx);
+  const pair = world.trade.routes.filter(r => r.src === 0 && r.dst === 2);
+  assert.equal(pair.length, 2);
+  for (const field of ['legs', 'dir', 'modes']) {
+    assert.deepEqual(pair[0][field], pair[1][field]);
+    assert.notEqual(pair[0][field], pair[1][field]);
+  }
+  world.legs.closed[0] = 1;
+  traders.findRoutes(ctx);
+  assert.ok(pair.every(r => !r.kept));
+});
+
+test('freight reuses only current quotes and reprices after the source price changes', () => {
+  const tables = makeTables(), world = bareWorld(tables), ctx = ctxOf(tables, world);
+  traders.initTrade(world, tables);
+  const src = at(world, 0, GRAIN);
+  world.markets.pe[src] = 1;
+  world.markets.pe[at(world, 2, GRAIN)] = 100;
+  traders.runFreight(ctx);
+  const r = world.trade.routes.find(r => r.src === 0 && r.dst === 2);
+  assert.equal(r.srcPrice, 1);
+  const landed = r.landed;
+  world.week++;
+  world.markets.pe[src] = 2;
+  ctx.scratch = {};
+  traders.runFreight(ctx);
+  assert.equal(r.srcPrice, 2);
+  assert.ok(r.landed > landed);
+});
+
 test('an eight-week transfer closes the landed price gap when both grain markets clear again', () => {
   const tables = makeTables(), world = bareWorld(tables), ctx = ctxOf(tables, world);
   const route = { key: 'na:a0>a2:grain', nation: 0, good: GRAIN, src: 0, dst: 2, legs: [0, 1], dir: [1, 1],

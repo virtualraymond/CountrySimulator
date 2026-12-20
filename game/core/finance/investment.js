@@ -228,9 +228,11 @@ const limitKey = (type) => (LIMIT[type]?.[0] === 'slot' ? `slot:${LIMIT[type][1]
  * levelLimit(type, s) - Σ capacity of the state's buildings counted by the same limit (mothballed levels in: they are
  * built) - Σ size of its live sites counted by it; Infinity when unlimited. used: limitUse(ctx) (per call cache).
  */
-export function limitRoom(ctx, s, type, used = limitUse(ctx)) {
+export function limitRoom(ctx, s, type, used) {
   const lim = levelLimit(ctx.tables, { type, state: s });
   if (lim === Infinity) return Infinity;
+  if (lim === 0) return 0;
+  used ??= limitUse(ctx);
   return Math.max(0, lim - (used.get(`${s}|${limitKey(type)}`) ?? 0));
 }
 
@@ -584,6 +586,7 @@ export function init(world, tables) {
   // too: its ring waits, out of K, until a level reopens); supply from the open levels, the ones that can run.
   // capLast: open capacity per (state, type) at the last month end (audit B2: a cell whose open capacity rises from 0
   // gets a ring, see recordProfits).
+  const live = firms.liveIndex(world);
   const cap = new Float64Array(nS * nT), open = new Float64Array(nS * nT);
   for (const b of world.buildings) {
     if (b.closed) continue;
@@ -594,7 +597,7 @@ export function init(world, tables) {
     const n = world.states.nation[s];
     for (let t = 0; t < nT; t++) {
       if (!(cap[s * nT + t] > 0)) continue;
-      const r = levelRecipe(world, tables, rows[t].id, s);
+      const r = levelRecipe(world, tables, rows[t].id, s, live(rows[t].id, s));
       const m = marginWeek(world, tables, s, r) * 52 / 12;
       inv.profitRing.fill(m, (s * nT + t) * INVEST.RING, (s * nT + t + 1) * INVEST.RING);
       if (!(open[s * nT + t] > 0)) continue;

@@ -69,6 +69,18 @@ let dir;
 test.before(async () => { dir = await mkdtemp(join(tmpdir(), 'lon-saves-')); });
 test.after(async () => { await rm(dir, { recursive: true, force: true }); });
 
+test('sparse saves preserve block edges, partial words and unaligned views', () => {
+  for (const offset of [0, 1]) {
+    const bytes = new Uint8Array(4 * 1024 * 1024 + 3 + offset).subarray(offset);
+    bytes[4095] = 1;
+    bytes[4096] = 2;
+    bytes[bytes.length - 1] = 3;
+    const encoded = encodeValue(bytes);
+    assert.deepEqual(encoded.blocks.map(([start]) => start), [0, 4096, 4 * 1024 * 1024]);
+    assert.deepEqual(decodeValue(encoded), bytes);
+  }
+});
+
 test('codec: typed arrays come back bit for bit', () => {
   const v = { a: Float64Array.from([0.1, -0, NaN, Infinity, 1e-310, Math.PI]), b: Int32Array.from([-1, 2 ** 31 - 1]), c: [1, 'x', null] };
   const back = decodeValue(JSON.parse(JSON.stringify(encodeValue(v))));

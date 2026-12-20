@@ -405,6 +405,9 @@ function planStock(world, tables, route, g, margin, conv, extra, shelf, flowBase
   if (lo > 0) lo = 0;
   let D;
   const g0 = gap(0);
+  // A nonpositive gap can only reduce shipments. The caller clamps
+  // the reduction to the existing flow, so a zero base stays at zero.
+  if (flowBase === 0 && g0 <= 0) return 0;
   if (g0 > 0) { const gh = gap(hi); D = gh >= 0 ? hi : solve(gap, 0, hi, g0, gh); }
   else { const gl = gap(lo); D = gl <= 0 ? lo : solve(gap, lo, 0, gl, g0); }
   return D / H;
@@ -554,6 +557,7 @@ function importNeeds(world, tables, routes, plan, solo, bases, margins, pipe, gr
     if (done[k]) continue;
     done[k] = 1;
     if (c < 0) { take(r, bases[k]); continue; }
+    if (need[c] === 0) continue;   // remaining tiers cannot book any supply
     // the tier: this route (the cheapest left into its destination: one destination price, so the booking order is the
     // landed order) and every later route into the same destination landing within the minimum margin of it
     const tier = [k], top = r.landed * (1 + TRADE.MIN_MARGIN), same = byCell[c];
@@ -640,8 +644,10 @@ function planJointly(world, tables, routes, plan, solo, margins, bases, extras, 
   const net = new Float64Array(offset + shelf.length);   // per (end, good): the booked plans' goods in less goods out, over the horizon
   for (const k of plan) {
     const r = routes[k], kIn = r.dst * nGd + r.good, kOut = r.src * nGd + r.good;
+    const opposed = (!isRegionEnd(r.dst) && goesOut[kIn]) || (!isRegionEnd(r.src) && comesIn[kOut]);
+    if (opposed && bases[k] === 0) continue;   // no increase allowed and nothing to reduce
     let x = one(k, net[offset + kIn], -net[offset + kOut]);
-    if (x > 0 && ((!isRegionEnd(r.dst) && goesOut[kIn]) || (!isRegionEnd(r.src) && comesIn[kOut]))) x = 0;
+    if (x > 0 && opposed) x = 0;
     out[k] = Math.max(0, bases[k] + x);
     note(k);
     if (x !== 0) { net[offset + kIn] += x * H; net[offset + kOut] -= x * H; }
@@ -1034,7 +1040,8 @@ function blockOf(ctx, route, land = null) {
   // The source state enters blockedBy only through an export ban that names a state (stateBan); without one the
   // answer is the same for every source state of a nation, so the key leaves it out (fewer look-ups).
   const sKey = m.stateBan ? (srcState ?? -1) + 1 : 0;
-  const key = ((srcNation + 1) * (m.nN + 1) + dstNation + 1) * (world.dims.nStates + 1) * m.nG + sKey * m.nG + route.good;
+  const pair = (srcNation + 1) * (m.nN + 1) + dstNation + 1;
+  const key = (m.stateBan ? pair * (world.dims.nStates + 1) + sKey : pair) * m.nG + route.good;
   let code = m.block.get(key);
   if (code === undefined) {
     m.block.set(key, code = tariffs.blockedBy(world, tables, { trader: route.nation, srcNation, dstNation, srcState,
@@ -1126,20 +1133,19 @@ function searchRoutes(ctx) {
 
   const keepRoute = (cand) => {
     const p = cand.route;
-    if (p.key === undefined) cand.route = makeRoute(tables, p.nation, p.good, p.src, p.dst, p, null);
-    const i = byKey.get(cand.route.key);
+    const i = byKey.get(p.key ?? routeKey(tables, p.nation, p.src, p.dst, p.good));
+    // Only materialize a state offer when it wins a new route.
     let route;
     if (i === undefined) {
-      route = cand.route;
+      route = p.key !== undefined ? p : makeRoute(tables, p.nation, p.good, p.src, p.dst, p, null);
       byKey.set(route.key, trade.routes.length);
       trade.routes.push(route);
       wasKept.push(0);
     } else {
       route = trade.routes[i];
       // (Phase 10, speed: the same path keeps its arrays, so unitsOf's cache holds; the values are the same)
-      const c = cand.route;
-      if (!(sameList(route.legs, c.legs) && sameList(route.dir, c.dir) && sameList(route.modes, c.modes) && sameSea(route.sea, c.sea))) {
-        Object.assign(route, { legs: c.legs, dir: c.dir, modes: c.modes, sea: c.sea });
+      if (!(sameList(route.legs, p.legs) && sameList(route.dir, p.dir) && sameList(route.modes, p.modes) && sameSea(route.sea, p.sea))) {
+        Object.assign(route, { legs: p.legs, dir: p.dir, modes: p.modes, sea: p.sea });
       }
       route.fill = new Array(route.legs.length + (route.sea ? 1 : 0)).fill(0);
       route.legMode = undefined;   // (was `delete`: same meaning and the same save, without slowing every route object)
@@ -1382,7 +1388,7 @@ function searchRoutes(ctx) {
   };
   for (let a = 0; a < sliceAt.length; a++) visit(trade.routes[sliceAt[a]], sliceAt[a]);
   for (let i = nOld; i < trade.routes.length; i++) visit(trade.routes[i], i);
-  return { own: ownOut, shelf, spare: spareAt };
+  return { own: ownOut, shelf, spare: spareAt, inSlice };
 }
 
 /**
@@ -1587,8 +1593,10 @@ function stepFlows(ctx, inventory) {
     route.bought = 0;
     const u = us[k] = unitsOf(tables, graph, P, route);
     route.blocked = mayBlock ? blockOf(ctx, route, u.land) : null;
-    const c = routeCosts(ctx, route, graph, u, cOut);
-    storeCosts(world, route, c);
+    // Search just priced every kept route in this slice, including incumbents.
+    // Nothing has moved yet. Capacity changes below still trigger repricing.
+    const quoted = route.kept && inventory?.inSlice(route.dst);
+    if (!quoted) storeCosts(world, route, routeCosts(ctx, route, graph, u, cOut));
     const srcN = nationOfEnd(world, route.src), dstN = nationOfEnd(world, route.dst);
     // Market audit T1 (16 Dec 2026): the target is built on the goods this route LANDED this week (route.arrived, set by
     // arrive), not on its current flow: the margin only reflects goods that have arrived, so a base of the flow still at
@@ -1604,13 +1612,14 @@ function stepFlows(ctx, inventory) {
     const base = stateState ? route.avg : toRegion ? (route.avg52 ?? route.flow) : (route.arrived ?? route.flow);
     // d landed / d source price (routeCosts / tariffs.landedInto): goods, duty and the minimum margin, less subsidy
     const conv = srcN === dstN ? 1 + TRADE.MIN_MARGIN
-      : c.fx * ((1 + c.tariff - c.impSub) / (1 - FX_FEE) + TRADE.MIN_MARGIN - c.subsidy + c.expTariff);
+      : fxRate(world, srcN, dstN) * ((1 + route.tariff - (route.impSub ?? 0)) / (1 - FX_FEE)
+        + TRADE.MIN_MARGIN - route.subsidy + (route.expTariff ?? 0));
     route.conv = conv;
     route.guaranteed = isRegionEnd(route.dst) || !mayGuarantee ? -1 : guaranteeAt(world, tables, route.dst, g);
     if (route.guaranteed >= 0 && route.guaranteed !== srcN) route.guaranteed = -1;   // home sources only
     bases[k] = base;
     if (route.kept) {   // (P10 speed-cold: the target only for a kept route, the only one it moves)
-      margins[k] = toRegion ? overseas.planBid(world, regionOf(route.dst), g) - c.landed : route.margin;
+      margins[k] = toRegion ? overseas.planBid(world, regionOf(route.dst), g) - route.landed : route.margin;
       (route.blocked == null && route.guaranteed < 0 ? plan : solo).push(k);
     }
   }
