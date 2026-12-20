@@ -106,6 +106,11 @@ namespace Ledger.Simulation
                 if (row.same) sameCount++;
                 if (row.i==index) { rank=count; sameRank=sameCount; }
             }
+            var peers=state["buildings"].OfType<JObject>().Where(x=>(string)x["type"]==type && type!="plots" &&
+                !On(x["plot"]) && x["into"]?.Type is null or JTokenType.Null).OrderByDescending(x=>D(x["acct"]?["profit"])).ToList();
+            int position=peers.FindIndex(x=>(string)x["id"]==(string)state["buildings"][index]["id"]);
+            output["balanceRank"]=position+1;
+            output["balancePeers"]=peers.Count;
             output["rankAll"]=rank; output["ofAll"]=count;
             output["rankType"]=sameRank; output["ofType"]=sameCount;
             output["typeAvg"]=typeStaff>0 ? ofType/typeStaff : (double?)null;

@@ -5,13 +5,23 @@ using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
 {
+    public sealed partial class PopulationViews
+    {
+        internal static JObject CensusRow(NativeWorld w,int nation,int state)
+        {
+            var report=new PopulationViews();
+            report.Bind(w,nation);
+            return report.Row(state);
+        }
+    }
+
     public sealed partial class IndustryViews
     {
         sealed partial class Projection
         {
             static readonly string[] Rad={"sol_fall","below_expected","hunger","fired","events","cooled","diluted","legitimacy","movements","moves","revolution"};
             static readonly string[] Loy={"sol_rise","events","turned","diluted","legitimacy","movements","moves"};
-            static readonly HashSet<string> Farms=new HashSet<string> {
+            internal static readonly HashSet<string> Farms=new HashSet<string> {
                 "farm","opiump","orchard","cottonp","sugarp","tobaccop","teap","coffeep","silkp","vineyard","stock" };
 
             JObject Mood(int state)
@@ -39,6 +49,43 @@ namespace Ledger.Simulation
                     ["srcR"]=sr,["srcL"]=sl,["dRad"]=sr.Properties().Sum(x=>(double)x.Value),["dLoy"]=sl.Properties().Sum(x=>(double)x.Value) };
             }
 
+            void StateDetails(JObject view,int i)
+            {
+                var row=PopulationViews.CensusRow(w,n,i);
+                var census=new JObject { ["hhCash"]=Enumerable.Range(0,P).Sum(p=>At(h["cash"],i*P+p)) };
+                Copy(census,row,"onPlot","literacy","disease","births","deaths","migIn","migOut","rent","housing","jobless","fed");
+                if(row["city"]!=null) census["cityShare"]=row["city"];
+                view["census"]=census;
+                var goods=Enumerable.Range(0,G).Select(g=>(id:(string)t["goods"][g]["id"],k:i*G+g)).ToArray();
+                view["top"]=new JArray(goods.Select(x=>(x.id,value:At(m["price"],x.k)*(At(m["demand"],x.k)+At(m["supply"],x.k))))
+                    .Where(x=>x.value>0).OrderByDescending(x=>x.value).ThenBy(x=>x.id,StringComparer.Ordinal).Take(5).Select(x=>x.id));
+                view["short"]=new JArray(goods.Where(x=>At(m["band"],x.k)>0).Select(x=>x.id));
+                var services=MarketViews.Services(t);
+                var sv=s["services"];
+                var rows=new JArray();
+                for(int k=0;k<services.Length;k++)
+                {
+                    int j=i*services.Length+k;
+                    var def=services[k];
+                    double band=At(sv["band"],j);
+                    rows.Add(new JObject { ["id"]=def["id"],["name"]=def["name"]??t.Find("goods",(string)def["id"])?["name"]??def["id"],
+                        ["service"]=true,["price"]=At(sv["price"],j),["base"]=At(sv["base"],j),["supply"]=At(sv["supply"],j),
+                        ["demand"]=At(sv["demand"],j),["band"]=band>0?"At ceiling":band<0?"Below cost":"" });
+                }
+                view["services"]=rows;
+                view["staple"]=(t.Rows("goods").FirstOrDefault(g=>(string)g["category"]=="staple")??t["goods"][0])["id"];
+                view["buildingCount"]=buildings.Count(b=>(int)b["state"]==i && b["into"]?.Type is null or JTokenType.Null);
+            }
+
+            double Worked(int i)
+            {
+                if(At(h["rural"],i)<=0) return 0;
+                int co=(int?)w.Data["labourParams"]?["co"]??-1;
+                double plots=co<0 ? 0 : Math.Max(0,NativeLabour.Workers(w,i,co)-At(labour?["coOwnS"],i)-At(labour?["crewPeas"],i));
+                for(int p=0;p<P;p++) plots+=At(h["onPlot"],i*P+p);
+                return plots;
+            }
+
             JObject Land(int i)
             {
                 var hv=s["harvest"] as JObject;
@@ -52,7 +99,8 @@ namespace Ledger.Simulation
                     if ((int)x["state"]!=i || Flag(x,"done") || Flag(x,"abandoned")) continue;
                     if (!(x["retool"] is JObject) && Farms.Contains((string)x["type"])) farmed+=D(x,"size");
                     var row=new JObject { ["frac"]=D(x,"crewWeeks")>0 ? D(x,"workDone")/D(x,"crewWeeks") : 1 };
-                    Copy(row,x,"type","size","stall"); projects.Add(row);
+                    row["retool"]=x["retool"] is JObject?1:0;
+                    Copy(row,x,"id","type","size","weeks","stall"); projects.Add(row);
                 }
                 int place=0;
                 foreach (var q in s["fiscal"]?["queue"] as JArray??new JArray())
@@ -60,12 +108,16 @@ namespace Ledger.Simulation
                     place++;
                     if ((int)q["state"]!=i) continue;
                     var row=new JObject { ["place"]=place };
-                    Copy(row,q,"type","size"); waiting.Add(row);
+                    row["id"]="q"+(place-1);
+                    Copy(row,q,"type","size","week"); waiting.Add(row);
                 }
                 var land=new JObject { ["farmed"]=t["states"][i]["slots"]?["arable"]?.Type is JTokenType.Integer or JTokenType.Float ? farmed : (double?)null,
                     ["projects"]=projects,["waiting"]=waiting,["harvest"]=Flag(hv,"on") ? new JObject {
                         ["year"]=hv["year"],["q"]=At(hv["q"],i),["outlook"]=At(hv["outlook"],i),["disaster"]=At(hv["disaster"],i) } : null };
-                if (labour?["plotP0"] is JObject jobs) land["jobs"]=At(jobs,i);
+                if (labour?["plotP0"] is JObject jobs) { land["jobs"]=At(jobs,i); land["worked"]=Worked(i); }
+                int country=nations[i];
+                if(country>=0 && s["fiscal"]?["works"]!=null) land["works"]=At(s["fiscal"]["works"],country);
+                if(!own.Contains(i) && s["diplo"]?["rel"] is JObject rel) land["relations"]=At(rel,n*t["nations"].Count+country);
                 return land;
             }
 
@@ -74,16 +126,14 @@ namespace Ledger.Simulation
                 var result=new JObject();
                 foreach (int i in states)
                 {
-                    var profs=new JArray();
+                    var profs=new JArray(); var workforce=new JArray();
                     double heads=0, living=0, fed=0;
-                    int co=(int?)w.Data["labourParams"]?["co"]??-1;
-                    double plots=co<0 ? 0 : Math.Max(0,NativeLabour.Workers(w,i,co)-At(labour?["coOwnS"],i)-At(labour?["crewPeas"],i));
+                    double plots=Worked(i);
                     for (int p=0;p<P;p++)
                     {
                         int k=i*P+p;
                         double count=At(h["heads"],k), plot=At(h["onPlot"],k);
-                        plots+=plot;
-                        if (count<=0) continue;
+
                         var def=t["professions"][p];
                         double sol=Math.Max(0,Math.Min(99,At(h["wl"],k)+At(s["health"]?["solAdd"],k)));
                         double food=At(h["foodFill"],k), employed=At(h["employed"],k);
@@ -92,6 +142,12 @@ namespace Ledger.Simulation
                             ["heads"]=count,["living"]=sol,["food"]=food,["employed"]=employed,["jobless"]=unemployed };
                         if (h["onPlot"] is JObject) row["plots"]=plot;
                         if (s["pop"]?["lit"] is JObject lit) row["literacy"]=At(lit,k);
+                        if(labour["wage"]!=null) row["wage"]=At(labour["wage"],k);
+                        if(labour["vacant"]!=null) row["vacant"]=At(labour["vacant"],k);
+                        double cpi=At(h["cpi"],i);
+                        row["real"]=cpi>0 && row["wage"]!=null?(double)row["wage"]/cpi:(double?)null;
+                        workforce.Add(row);
+                        if(count<=0) continue;
                         profs.Add(row); heads+=count; living+=count*sol; fed+=count*food;
                     }
                     double basePlots=At(labour?["plotP0"],i), output=0, transport=0, used=0;
@@ -100,10 +156,10 @@ namespace Ledger.Simulation
                         if ((int)b["state"]!=i) continue;
                         var acct=b["acct"] as JObject;
                         output+=(D(acct,"revenue")-D(acct,"inputs"))*52;
-                        if ((string)t.Find("buildings",(string)b["type"])?["group"]!="Transport" || D(b,"capacity")<=0) continue;
-                        transport+=D(b,"capacity"); used+=D(b,"capacity")*Math.Max(0,Math.Min(1,D(b,"run",1)));
+                        if ((string)t.Find("buildings",(string)b["type"])?["group"]!="Transport" || D(b,"levels")<=0) continue;
+                        transport+=D(b,"levels"); used+=D(b,"levels")*Math.Max(0,Math.Min(1,D(b,"run",1)));
                     }
-                    var book=new JObject { ["id"]=State(i),["professions"]=profs,["heads"]=heads,["output"]=output,
+                    var book=new JObject { ["id"]=State(i),["professions"]=profs,["workforce"]=workforce,["heads"]=heads,["output"]=output,
                         ["history"]=new JArray(owner.history.Select(x=>x.output[i])),["jobless"]=At(h["jobless"],i),
                         ["crowd"]=basePlots>0 ? (At(h["rural"],i)>0?plots:0)/basePlots : (double?)null,
                         ["fed"]=heads>0 ? fed/heads : 1,["living"]=heads>0?living/heads:(double?)null,["transport"]=transport,["used"]=used };

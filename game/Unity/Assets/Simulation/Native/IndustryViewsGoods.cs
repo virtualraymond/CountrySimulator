@@ -7,6 +7,21 @@ namespace Ledger.Simulation
 {
     public sealed partial class IndustryViews
     {
+        internal static string LevelSlot(string type)=>Projection.Farms.Contains(type)?"arable":type=="fishery"?"fish":type=="timbercamp"?"forest":null;
+        internal static double? LevelLimit(GameTables tables,JObject b,Dictionary<(int,string),double> used)
+        {
+            string type=(string)b["type"];
+            int i=(int)b["state"];
+            var state=tables["states"][i];
+            if(tables.Find("buildings",type)?["output"]?.Type==JTokenType.String) return null;
+            if(type=="port"||type=="shipyard") return (double?)state["harbour"]>0?(double?)null:0;
+            if(Projection.Crops.TryGetValue(type,out var crop) && state["crops"]?.Values<string>().Contains(crop)!=true) return 0;
+            if(Projection.Deposits.TryGetValue(type,out var mineral)) return (double?)state["deposits"]?.FirstOrDefault(x=>(string)x["good"]==mineral)?["known"]??0;
+            string slot=LevelSlot(type);
+            if(slot==null) return null;
+            return Math.Max(0,((double?)state["slots"]?[slot]??0)-(used[(i,slot)]-(double)b["capacity"]));
+        }
+
         sealed partial class Projection
         {
             readonly Dictionary<(int,string),double> levels=new Dictionary<(int,string),double>();
@@ -14,10 +29,10 @@ namespace Ledger.Simulation
             readonly Dictionary<string,List<JObject>> uses=new Dictionary<string,List<JObject>>();
             readonly Dictionary<(string,string),Dictionary<string,JObject>> amounts=new Dictionary<(string,string),Dictionary<string,JObject>>();
             readonly Dictionary<string,string> maker=new Dictionary<string,string>();
-            static readonly Dictionary<string,string> Deposits=new Dictionary<string,string> {
+            internal static readonly Dictionary<string,string> Deposits=new Dictionary<string,string> {
                 ["rubberp"]="rubber",["coalmine"]="coal",["ironmine"]="iron",["goldmine"]="gold",
                 ["silvermine"]="silver",["sulfurpit"]="sulphur",["derrick"]="oil",["coppermine"]="copper" };
-            static readonly Dictionary<string,string> Crops=new Dictionary<string,string> {
+            internal static readonly Dictionary<string,string> Crops=new Dictionary<string,string> {
                 ["cottonp"]="cotton",["sugarp"]="sugar",["tobaccop"]="tobacco",["teap"]="tea",["coffeep"]="coffee",
                 ["silkp"]="silk",["vineyard"]="vine",["stock"]="pasture" };
             static readonly string[] Sides={"outputs","inputs"};
@@ -112,7 +127,7 @@ namespace Ledger.Simulation
                 }
             }
 
-            JArray Commodities(int cap,bool detailed)
+            JArray Commodities(int cap,bool detailed,int selected)
             {
                 Index(detailed);
                 var output=new JArray(); var stock=s["stocks"];
@@ -143,6 +158,9 @@ namespace Ledger.Simulation
                             ["demand"]=buy,["fill"]=At(m["fill"],i),["made"]=At(flows["made"],i,sell),["used"]=At(flows["used"],i,buy),
                             ["imp"]=At(flows["shippedIn"],i),["exp"]=At(flows["shippedOut"],i),["balance"]=sell-buy,
                             ["stock"]=shelf+inputs+store,["shelf"]=shelf,["inputs"]=inputs,["store"]=store,["spoiled"]=At(flows["spoiled"],i) };
+                        double band=At(m["band"],i), price=At(m["price"],i), basis=At(m["base"],i), ratio=price/basis;
+                        row["band"]=band>0?"Short":band<0?"Glut":!(basis>0)?"no market":ratio<.75?"cheap":ratio<.9?"low":ratio<1.15?"normal":ratio<1.3?"high":"expensive";
+                        if(m["lastPrice"]!=null) row["last"]=At(m["lastPrice"],i);
                         if (detailed)
                         {
                             row["levels"]=levels.GetValueOrDefault((st,id)); row["queued"]=queued.GetValueOrDefault((st,id));
@@ -152,6 +170,12 @@ namespace Ledger.Simulation
                     }
                     item["supply"]=supply; item["demand"]=demand; item["stock"]=qty;
                     if (detailed) Details(item,id,g,idx,cleared);
+                    else
+                    {
+                        var samples=owner.prices.Prices(selected*G+g);
+                        var priced=samples.Values<double>().Where(x=>x>0&&!double.IsInfinity(x)).ToArray();
+                        if(priced.Length>1) { item["change"]=priced[priced.Length-1]/priced[0]-1; item["span"]=samples.Count; }
+                    }
                     output.Add(item);
                 }
                 return output;
@@ -178,6 +202,22 @@ namespace Ledger.Simulation
 
             void Details(JObject item,string id,int g,int idx,bool cleared)
             {
+                var overseas=new JArray();
+                if(s["continent"]?["overseas"] is JObject ocean)
+                {
+                    double rate=At(s["nations"]["par"],n,1);
+                    if(rate==0) rate=1;
+                    int regionIndex=0;
+                    foreach(var region in t.Rows("overseas_regions"))
+                    {
+                        int cell=regionIndex++*G+g;
+                        double direction=At(ocean["side"],cell);
+                        if(direction==0) continue;
+                        overseas.Add(new JObject { ["region"]=region["id"],["name"]=region["name"]??region["id"],
+                            ["side"]=direction>0?"buys":"sells",["price"]=At(ocean["price"],cell)/rate,["ref"]=At(ocean["ref"],cell)/rate });
+                    }
+                }
+                item["overseas"]=overseas;
                 item["history"]=owner.prices.Prices(idx);
                 var orders=NativeOrderTally.Rows(w,n,g);
                 if (orders["week"]?.Type==JTokenType.Integer)
@@ -218,7 +258,21 @@ namespace Ledger.Simulation
                     ["supply"]=supply,["demand"]=demand,["made"]=made,["total"]=production.Values.Sum(),
                     ["rank"]=1+production.Values.Count(q=>q>made),["producers"]=production.Values.Count(q=>q>0) };
                 item["needs"]=new JArray(t.Rows("needs").Where(r=>(r["goods"] as JArray)?.Any(x=>(string)x["good"]==id)==true)
-                    .Select(r=>r["name"]??r["id"]));
+                    .Select(r=>{
+                        var need=new JObject { ["name"]=r["name"]??r["id"],["wealth"]=r["values"] is JArray };
+                        if(r["values"] is JArray amounts)
+                        {
+                            var values=amounts.Values<double>().ToArray();
+                            need["from"]=Array.FindIndex(values,x=>x>0)+1;
+                            need["to"]=Array.FindLastIndex(values,x=>x>0)+1;
+                        }
+                        else
+                        {
+                            var bands=new[]{"subsistence","basic","comfortable","prosperous"}.Where(key=>D(r["basket"],key)>0).ToArray();
+                            if(bands.Length>0){ need["from"]=bands[0]; need["to"]=bands[bands.Length-1]; }
+                        }
+                        return need;
+                    }));
             }
         }
     }

@@ -249,7 +249,9 @@ function comparisons(w,t,site) {
   rows.sort((a,b)=>b.p-a.p);
   const same=rows.filter(r=>r.b.type===site.type);
   const rank=list=>list.findIndex(r=>r.b===site)+1||null;
-  return {rankAll:rank(rows),ofAll:rows.length,rankType:rank(same),ofType:same.length,
+  const peers=w.buildings.filter(b=>!b.plot&&b.type!=='plots'&&b.into==null&&b.type===site.type)
+    .sort((a,b)=>(b.acct?.profit??0)-(a.acct?.profit??0));
+  return {balanceRank:peers.findIndex(b=>b.id===site.id)+1,balancePeers:peers.length,rankAll:rank(rows),ofAll:rows.length,rankType:rank(same),ofType:same.length,
     typeAvg:staff?type/staff:null,allAvg:workers?all/workers:null};
 }
 
