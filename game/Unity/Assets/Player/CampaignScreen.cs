@@ -23,8 +23,37 @@ namespace Ledger.Player
         int level = 1;
         int map;
 
+        bool windowed;
+        const string DisplayPreference = "ledger.windowed";
+
+        void ApplyDisplay()
+        {
+            if (Application.isEditor) return;
+            var monitor = Screen.mainWindowDisplayInfo;
+            if (windowed)
+                Screen.SetResolution(Math.Min(1440, monitor.width * 9 / 10),
+                    Math.Min(900, monitor.height * 9 / 10), FullScreenMode.Windowed);
+            else Screen.SetResolution(monitor.width, monitor.height, FullScreenMode.FullScreenWindow);
+        }
+
+        void DisplayButton(VisualElement row)
+        {
+            string Caption() => windowed ? "Fullscreen" : "Windowed";
+            var button = Control(row, Caption(), () => { });
+            button.clicked += () =>
+            {
+                windowed = !windowed;
+                PlayerPrefs.SetInt(DisplayPreference, windowed ? 1 : 0);
+                PlayerPrefs.Save();
+                ApplyDisplay();
+                button.text = Caption();
+            };
+        }
+
         void Start()
         {
+            windowed = PlayerPrefs.GetInt(DisplayPreference, 0) != 0;
+            if (!Environment.GetCommandLineArgs().Contains("-screen-fullscreen")) ApplyDisplay();
             directory = Path.Combine(Application.streamingAssetsPath, "Ledger");
             page = GetComponent<UIDocument>().rootVisualElement;
             page.style.flexGrow = 1;
@@ -100,6 +129,7 @@ namespace Ledger.Player
             Text(scroll, "LEDGER OF NATIONS     /     1836", 16, true);
             var title = Row(scroll);
             Text(title, "New game", 36).style.flexGrow = 1;
+            DisplayButton(title);
             Control(title, "Saved games", () => Saves(null));
             Control(title, "Tutorials", Tutorials);
             Choice(scroll, "Map", maps.Select(m => (string)m["id"] == "earth" ? "Real Earth (legacy · 216 states)" :
@@ -156,6 +186,7 @@ namespace Ledger.Player
 
         System.Collections.IEnumerator CaptureSetup()
         {
+            Debug.Log($"Display check {Screen.fullScreenMode} {Screen.width}x{Screen.height} monitor {Screen.mainWindowDisplayInfo.width}x{Screen.mainWindowDisplayInfo.height}");
             // Render directly to a texture so minimized CI players also paint.
             var panel = GetComponent<UIDocument>().panelSettings;
             var target = new RenderTexture(1440, 900, 24, RenderTextureFormat.ARGB32);

@@ -158,6 +158,7 @@ namespace Ledger.Player
             var top = Row(panel);
             Text(top, (string)setup.Tables["nations"][nation]["name"], 30, true).style.flexGrow = 1;
             date = Text(top, "", 21);
+            DisplayButton(top);
             Text(panel, (string)maps[map]["name"] + "   ·   " + labels["difficulties"][level]["name"] +
                 "   ·   Seed " + seed + "   ·   Unity preview with local JS economy", 15);
             balance = Text(panel, "", 22);

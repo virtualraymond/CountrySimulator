@@ -20,7 +20,9 @@ namespace Ledger.Editor
                 throw new FileNotFoundException("Run node Tools/content.mjs before building.");
             PlayerSettings.companyName = "Kingdom Simulator";
             PlayerSettings.productName = "Ledger of Nations";
-            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+            PlayerSettings.defaultIsNativeResolution = true;
+            PlayerSettings.resizableWindow = true;
             PlayerSettings.defaultScreenWidth = 1440;
             PlayerSettings.defaultScreenHeight = 900;
             PlayerSettings.runInBackground = true;
