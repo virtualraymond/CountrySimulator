@@ -27,6 +27,11 @@ namespace Ledger.Simulation
             void StampRow(JObject row)
             {
                 if (row["week"] == null) row.AddFirst(new JProperty("week", week));
+                // Event data crosses a JSON boundary in the browser. Unlimited
+                // values are reported as null, never the string "Infinity".
+                foreach (var token in row.Descendants())
+                    if (token is JValue v && v.Type == JTokenType.Float &&
+                        (double.IsNaN((double)v) || double.IsInfinity((double)v))) v.Value = null;
             }
             void Start(string phase)
             {
