@@ -33,19 +33,51 @@ class Checks(unittest.TestCase):
                 g.git('add','--',path,root=root)
                 g.git('commit','-qm','example',root=root)
                 return g.sha(root=root)
+            for name in g.WORKSPACE_FILES:
+                for path,ending in [(g.DOC/name,b'\r\n'),(repo/'game/workspace'/name,b'\n')]:
+                    path.parent.mkdir(parents=True,exist_ok=True)
+                    path.write_bytes(b'original'+ending)
+            g.git('add','--','game/workspace')
             base=commit(repo,'game/price.js','one')
             g.git('worktree','add','-q','-b','v2',str(d/'play'),base)
             g.LIVE=d/'play'
             hooks=g.STATE/'hooks'
             hooks.mkdir(parents=True)
             shutil.copyfile(g.BIN/'guard-ref',hooks/'reference-transaction')
+            g.git('symbolic-ref','refs/heads/master','refs/heads/v2')
             g.git('config','core.hooksPath',hooks.as_posix())
             a=g.start('session-a','pricing')
             b=g.start('session-b','construction')
             c=g.start('session-c','conflict')
             self.assertNotEqual(a,b)
+            finished={'last_assistant_message':'This session can be archived.'}
+            def blocked(sid,data=finished):
+                result=g.stop(data,sid)
+                self.assertEqual(result.get('decision'),'block',result)
+                return result['reason']
+            blocked('')
+            blocked('missing')
+            self.assertEqual(g.stop(finished,'session-a'),{})
+            for name in g.WORKSPACE_FILES:
+                path=g.DOC/name
+                original=path.read_bytes()
+                path.write_bytes(b'pending')
+                self.assertIn(name,blocked('session-a'))
+                path.write_bytes(original)
+            pending=a/'pending.txt'
+            pending.write_text('pending')
+            blocked('session-a')
+            pending.unlink()
+            ready=g.start('session-ready','clean delivery')
             x=commit(a,'game/price.js','two')
+            self.assertIn('Undelivered',blocked('session-a'))
+            self.assertEqual(g.stop({'last_assistant_message':'Blocked by conflict'},'session-a'),{})
+            job=g.read(g.statepath('session-a'))
+            g.write(g.statepath('session-a'),dict(job,private=x))
+            blocked('session-a')
+            blocked('session-a',{})
             y=commit(b,'game/queue.js','two')
+            g.git('merge','--ff-only',y,root=ready)
             z=commit(c,'game/price.js','three')
             self.assertRaises(RuntimeError,g.git,'update-ref','refs/heads/v2',z,base)
             self.assertRaises(RuntimeError,g.candidate,x,z)
@@ -63,6 +95,9 @@ class Checks(unittest.TestCase):
                 for n,tip in enumerate([x,y,z]):
                     g.write(g.STATE/f'queue/{n}.json',dict(tip=tip))
                 g.drain()
+                self.assertEqual(g.stop(finished,'session-ready'),{})
+                blocked('session-b')
+                blocked('session-c')
                 self.assertIn('error',g.read(g.STATE/'history/2.json'))
                 self.assertEqual((g.LIVE/'game/price.js').read_text(),'two')
                 self.assertEqual((g.LIVE/'game/queue.js').read_text(),'two')

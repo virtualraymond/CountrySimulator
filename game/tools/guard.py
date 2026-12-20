@@ -151,27 +151,74 @@ def start(sid,task):
             claim(job,'isolated')
         return root
 
+WORKSPACE_FILES = (
+    'AGENTS.md', 'CLAUDE.md',
+    '.agents/skills/ledger-ui-check/SKILL.md',
+    '.claude/skills/ledger-ui-check/SKILL.md',
+    'docs/ledger/reference/ui/verification.md',
+)
+
+def verify_completion(sid):
+    # Both Stop hooks use the installed controller. Read the exact published
+    # commit, never a candidate, another session's index or a moving checkout.
+    require(sid, 'Missing session ID. Restore the guarded session before archiving.')
+    path=statepath(sid)
+    require(path.is_file(), 'Missing session record. Run guard.py start with the full session ID.')
+    job=read(path)
+    root=Path(job['root'])
+    require(root.is_dir() and job['id']==sid, 'Missing or mismatched session checkout.')
+    require(git('branch','--show-current',root=root)==job['branch'], 'Session branch changed.')
+    clean(root)
+    master=sha('refs/heads/master')
+    require(master==sha('refs/heads/v2'), 'Protected master and v2 disagree.')
+    require(not git('rev-list','--max-count=1',master+'..'+sha(root=root)),
+            f'Undelivered commits in {root}. Submit through the guard and verify inclusion on master.')
+    different=[]
+    for name in WORKSPACE_FILES:
+        source=DOC/name
+        blob=subprocess.run(['git','cat-file','blob',master+':game/workspace/'+name],
+                            cwd=LIVE,capture_output=True,timeout=3)
+        if (blob.returncode or not source.is_file() or
+                source.read_bytes().replace(b'\r\n',b'\n')!=blob.stdout.replace(b'\r\n',b'\n')):
+            different.append(name)
+    require(not different, 'Workspace files differ from master: '+', '.join(different)+
+            '. Reconcile your edits under game/workspace through the guard. Coordinate other edits with their owner.')
+    return job
+
+def stop(data,sid):
+    last=(data.get('last_assistant_message') or '').strip()
+    if not last or last.endswith('This session can be archived.'):
+        try:
+            job=verify_completion(sid)
+            if job['task']: claim(job,'')
+        except Exception as error:
+            return {'decision':'block','reason':'Cannot archive. '+str(error)}
+        return {}
+    if not sid: return {}
+    path=statepath(sid)
+    if not path.exists(): return {}
+    job=read(path)
+    root=Path(job['root'])
+    if not root.exists(): return {}
+    dirty=git('status','--porcelain',root=root)
+    if dirty or (git('rev-list','--count','v2..HEAD',root=root)!='0' and job.get('private')!=sha(root=root)):
+        if not last.lstrip('# *').startswith(('Blocked','🛑 ACTION NEEDED')):
+            return {'decision':'block','reason':f'Unintegrated work in {root}. Commit your files and run guard.py submit from there.'}
+    elif job['task']: claim(job,'')
+    return {}
+
 def hook():
     data=json.load(sys.stdin)
     sid=data.get('session_id') or os.environ.get('CODEX_THREAD_ID','')
-    if not sid: return
     if data.get('hook_event_name')=='SessionStart':
+        if not sid: return
         if data.get('cwd') and not Path(data['cwd']).resolve().is_relative_to(DOC): return
         root=start(sid,'')
         print(json.dumps({'hookSpecificOutput':{'hookEventName':'SessionStart','additionalContext':
             f'Isolated Ledger game at {root}/game for {sid}. Before editing run python "{STATE}/guard.py" start {sid} "task and files". Use only its returned game checkout. Submit from that checkout. v2 is protected.'}}))
         return
-    path=statepath(sid)
-    if not path.exists(): return
-    job=read(path)
-    root=Path(job['root'])
-    if not root.exists(): return
-    dirty=git('status','--porcelain',root=root)
-    if dirty or (git('rev-list','--count','v2..HEAD',root=root)!='0' and job.get('private')!=sha(root=root)):
-        last=data.get('last_assistant_message') or ''
-        if not last.lstrip('# *').startswith(('Blocked','🛑 ACTION NEEDED')):
-            print(json.dumps({'decision':'block','reason':f'Unintegrated work in {root}. Commit your files and run guard.py submit from there.'}))
-    elif job['task']: claim(job,'')
+    result=stop(data,sid)
+    if result: print(json.dumps(result))
 
 def report(sid,label):
     if sid:
