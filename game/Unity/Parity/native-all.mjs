@@ -65,6 +65,8 @@ suite('WhyTrailChecks',check(content),check(content,'aurelith','shock'));
 suite('DirectoryChecks',check(content),check(content,'--earth','--no-build'));
 suite('NativePoliticsChecks',build,check(content),['orders.mjs',content]);
 suite('PlayerForecastChecks',build,check(content),['alerts.mjs',content]);
+suite('NativeOrderChecks',build,check(content),
+  ...(values.campaign ? [['campaign.mjs',content,'6','aurelith','--reload','--network']] : []));
 suite('NativeSessionChecks',check(content,'test5','--slots-only'),
   ...(values.campaign ? [check(content,'test5','--network')] : []));
 suite('NativeMigrationChecks',check(content),check(content,'--overseas'));
@@ -73,7 +75,7 @@ for (const name of ['HouseholdChecks','MovementChecks','NativeBankChecks','Nativ
   'ResearchViewChecks','NativeCandidateChecks','SaveReaderChecks',
   'TransportViewChecks','IndustryViewChecks','ConstructionViewChecks','ContextViewChecks','IndustrySiteChecks','MoneyViewChecks',
   'PopulationViewChecks','ProgressViewsChecks',
-  'PopulationNativeChecks','NativeOrderChecks','NativeProgressChecks','NativeResearchChecks']) suite(name,build,check(content));
+  'PopulationNativeChecks','NativeProgressChecks','NativeResearchChecks']) suite(name,build,check(content));
 
 const maps = ['test5','mid12','aurelith','earth','earth1836'];
 suite('NativeChecks',['compare.test.mjs'],build,
