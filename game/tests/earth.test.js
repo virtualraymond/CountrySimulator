@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { check } from '../tables/check.js';
+import { candidates, privateQuote } from '../core/finance/investment.js';
+import { convertSeedMoney } from '../tools/map-convert.js';
 import { createSim } from '../core/tick.js';
 import { staticOf } from '../worker/snapshot.js';
 import { layout } from '../ui/map/geometry.js';
@@ -14,6 +16,16 @@ test('Real Earth opens independently with complete country starts and reloads', 
   assert.equal(map.name, 'Real Earth');
   const { tables, hash } = await loadTables([map.tables, map.map].map(p => new URL('../' + p, import.meta.url)), { check });
   const sim = createSim({ tables, tablesHash: hash, seed: '1836' });
+  const states = tables.states.rows.map(s => ({
+    nation: s.nation, people: Object.fromEntries(Object.entries(s.profShares).map(([p, f]) => [p, f * s.pop])),
+  }));
+  const seeds = convertSeedMoney(states, tables.nations.rows, tables.professions.rows);
+  for (const row of seeds.filter(s => s.nation)) {
+    assert.equal(sim.world.nations.ownersCash[tables.nations.index.get(row.nation)], row.ownersCash, row.nation);
+  }
+  // A mid-sized country that previously lacked financing even for its cheapest viable level.
+  const afg = tables.nations.index.get('afg');
+  assert.ok(candidates(sim, afg, afg, null, true).some(c => !privateQuote(sim, afg, c).why));
   const meta = staticOf(sim);
   const { cells } = layout(meta.geometry);
   assert.equal(cells.length, 216);

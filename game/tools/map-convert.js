@@ -466,7 +466,7 @@ function convertSeedBuildings(doc, stateByName, sink) {
  * { id: 'state.<id>', state, wageMonth: W_s, hhCash: 2.5 x W_s } and one per nation { id: 'nation.<id>', nation,
  * ownersCash: 6 x sum_s W_s }. Trader cash follows the P2 rule at createWorld (initTrade moves 10% of the owners').
  */
-function convertSeedMoney(states, nations, professions) {
+export function convertSeedMoney(states, nations, professions) {
   const mult = new Map(professions.map((p) => [p.id, typeof p.wageMultiplier === 'number' ? p.wageMultiplier : 0]));
   const fa = mult.get('hands') ?? 1;
   const rateOf = new Map(nations.map((n) => [n.id, n.rate > 0 ? n.rate : 1]));
