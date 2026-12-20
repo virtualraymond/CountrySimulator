@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -27,11 +28,23 @@ namespace Ledger.Simulation
                 for(int n=0;n<nn;n++) BookSpend(w,n,9,interest[n]=InterestWeek(w,n));
                 if(date.MonthEnd)
                 {
-                    Unemployment();
+                    // Both passes use the same ownership map. Keep source order within each nation.
+                    var districts=new List<int>[nn];
+                    var offers=new List<JObject>[nn];
+                    for(int n=0;n<nn;n++) districts[n]=new List<int>();
+                    for(int s=0;s<ns;s++)
+                    {
+                        int n=Nation(s);
+                        if((uint)n<(uint)nn) districts[n].Add(s);
+                    }
+                    foreach(JObject building in buildings)
+                        if(Scalar.OptionalInteger(building["saleNation"]) is int n && (uint)n<(uint)nn)
+                            (offers[n]??=new List<JObject>()).Add(building);
+                    Unemployment(districts);
                     for(int n=0;n<nn;n++)
                     {
-                        NativePublicServices.Works(w,reasons,scratch,n,(date.Month+1)%12);
-                        NativePrivatization.Run(w,reasons,scratch,n);
+                        NativePublicServices.Works(w,reasons,scratch,n,(date.Month+1)%12,districts[n]);
+                        NativePrivatization.Run(w,reasons,scratch,n,offers);
                     }
                     for(int n=0;n<nn;n++) Repay(n);
                 }

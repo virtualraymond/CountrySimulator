@@ -15,18 +15,22 @@ namespace Ledger.Simulation
         static JObject Share(JArray shares, int type, int n) => shares.OfType<JObject>().FirstOrDefault(s =>
             Scalar.Integer(s["type"]) == type && Scalar.Integer(s["id"]) == n && (s["heldBy"] == null || s["heldBy"].Type == JTokenType.Null));
 
-        public static void Run(NativeWorld w, JArray reasons, JObject scratch, int n)
+        public static void Run(NativeWorld w, JArray reasons, JObject scratch, int n, List<JObject>[] offers = null)
         {
             var state = w.State;
             double Law(string name) => state["lawFx"]?[name] is JObject field ?
                 NativeWorld.NumberAt(w.Column(field), n) : double.NaN;
             if (!(state["politics"] is JObject) || Law("privateInvest") == 0) return;
             bool forced = Law("privatize") > 0;
+            // Forced sales can include state-owned holdings abroad.
+            bool indexed = !forced && offers != null;
+            if (indexed && offers[n] == null) return;
             var t = NativeData.Tables(w.Data);
             var nation = w.Column(state["states"]["nation"]);
             var pool = w.Column<double>(state["nations"]["ownersCash"]);
             var candidates = new List<(JObject building, double profit)>();
-            foreach (JObject b in state["buildings"])
+            IEnumerable<JToken> rows = indexed ? (IEnumerable<JToken>)offers[n] : (JArray)state["buildings"];
+            foreach (JObject b in rows)
             {
                 if (!forced && (Scalar.OptionalInteger(b["saleNation"]) != n || NativeWorld.IntegerAt(nation, Scalar.Integer(b["state"])) != n)) continue;
                 string type = Scalar.Text(b["type"]);

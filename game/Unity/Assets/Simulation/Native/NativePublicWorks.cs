@@ -63,7 +63,7 @@ namespace Ledger.Simulation
             return tables.Find("buildings", "wagonyard") != null ? "wagonyard" : null;
         }
 
-        public static void Works(NativeWorld w, JArray reasons, JObject scratch, int n, int nextMonth)
+        public static void Works(NativeWorld w, JArray reasons, JObject scratch, int n, int nextMonth, List<int> districts = null)
         {
             var state = w.State;
             var f = state["fiscal"];
@@ -93,9 +93,11 @@ namespace Ledger.Simulation
 
             var jobs = w.Column<double>(f["jobs"]);
             double level = NativePublicFinance.LevelOf(w,n,8), crew = tables.Has("methods") ? 20 : 1;
-            for (int s = 0; s < jobs.Length; s++)
+            int count = districts?.Count ?? jobs.Length;
+            for (int i = 0; i < count; i++)
             {
-                if (Read(w,state["states"]["nation"],s) != n) continue;
+                int s = districts == null ? i : districts[i];
+                if (districts == null && Read(w,state["states"]["nation"],s) != n) continue;
                 double labour = Math.Max(0,Read(w,state["households"]["labour"],s));
                 double u = NativePublicFinance.Unemp(w,s);
                 double target = works[n] == 1 ? level * .6 * Math.Max(0, u - .03) * labour / crew : 0;

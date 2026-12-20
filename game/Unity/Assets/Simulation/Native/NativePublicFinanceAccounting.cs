@@ -67,13 +67,13 @@ namespace Ledger.Simulation
                     D(f,"need")[i]=(ring[b]+ring[b+1]+ring[b+2]+ring[b+3])/4;
                 }
             }
-            void Unemployment()
+            void Unemployment(System.Collections.Generic.List<int>[] districts)
             {
                 var count=w.Column<int>(f["uCount"]);
                 for(int n=0;n<nn;n++)
                 {
                     double weight=0,total=0;
-                    for(int s=0;s<ns;s++) if(Nation(s)==n)
+                    foreach(int s in districts[n])
                     {
                         double force=Math.Max(0,V(h,"labour",s));
                         weight+=force;
