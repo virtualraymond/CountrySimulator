@@ -112,3 +112,28 @@ test('Real Earth relief sheets cover the world and interpolate across page edges
   assert.ok(Math.abs(height(world, -180, -85 + (966.5 * 170) / 7735) - 0.25) < 1e-9);
   assert.equal(height(world, 0, 0), 0);
 });
+
+test('Indianapolis street is a self-contained glTF mesh pair with shared atlas UVs', () => {
+  const file = readFileSync(new URL('../data/earth1836/indy.glb', import.meta.url));
+  assert.equal(file.toString('ascii', 0, 4), 'glTF');
+  assert.equal(file.readUInt32LE(4), 2);
+  assert.equal(file.readUInt32LE(8), file.length);
+  const end = 20 + file.readUInt32LE(12);
+  const gltf = JSON.parse(file.toString('utf8', 20, end));
+  assert.equal(gltf.buffers.length, 1);
+  assert.equal(gltf.buffers[0].uri, undefined);
+  assert.ok(gltf.buffers[0].byteLength <= file.length - end - 8);
+  const meshes = new Map(gltf.meshes.map((m) => [m.name, m.primitives[0]]));
+  for (const name of ['Masonry', 'Joinery']) {
+    const { attributes, indices } = meshes.get(name);
+    const pos = gltf.accessors[attributes.POSITION];
+    assert.ok(pos.count > 100);
+    assert.equal(gltf.accessors[attributes.NORMAL].count, pos.count);
+    assert.equal(gltf.accessors[attributes.COLOR_0].count, pos.count);
+    if (name === 'Masonry') assert.equal(gltf.accessors[attributes.TEXCOORD_0].count, pos.count);
+    assert.ok(gltf.accessors[indices].count % 3 === 0);
+    // The hard surfaces occupy a 48 m frontage. Branches extend beyond the kerb.
+    const limit = name === 'Masonry' ? 24 : 28;
+    assert.ok(pos.min[0] >= -limit && pos.max[0] <= limit && pos.min[1] >= -1 && pos.max[1] < 20);
+  }
+});

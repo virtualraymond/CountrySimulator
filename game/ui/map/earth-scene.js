@@ -2,7 +2,7 @@ import * as T from './earth-engine.js';
 import { height, random, wrap, clamp } from './earth-paint.js';
 
 // Orthographic camera. A world unit is one projected degree, with south along +Z.
-export function sceneFor(canvas, world) {
+export function sceneFor(canvas, world, schedule, signal) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -40,6 +40,33 @@ export function sceneFor(canvas, world) {
   };
   const atlasMaterial = ground.material;
   const meadow = new T.MeshLambertMaterial({ map: texture });
+  // Sample at fixed ground positions so grass doesn't slide as tiles are replaced.
+  const noise = new T.CanvasTexture(world.grain);
+  const origin = { value: [0, 0] };
+  meadow.onBeforeCompile = (shader) => {
+    shader.uniforms.soil = { value: noise };
+    shader.uniforms.grassOrigin = origin;
+    shader.vertexShader =
+      'varying vec2 offsetXZ;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n offsetXZ=position.xz;',
+      );
+    shader.fragmentShader =
+      'varying vec2 offsetXZ; uniform vec2 grassOrigin; uniform sampler2D soil;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+      vec2 p=grassOrigin+offsetXZ;
+      float broad = texture2D(soil,fract(p*.37)).r-.5;
+      float tufts = texture2D(soil,fract(p*4.44)).r-.5;
+      float grit = texture2D(soil,fract(p*43.0)).r-.5;
+      float groundCover=smoothstep(.0,.05,diffuseColor.g-diffuseColor.r);
+      vec3 grass=diffuseColor.rgb*(1.+.32*broad+.46*tufts+.42*grit);
+      grass+=vec3(.055,.019,-.005)*smoothstep(.13,.5,broad+tufts*.42);
+      diffuseColor.rgb=mix(diffuseColor.rgb,grass,groundCover);`,
+      );
+  };
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;
   sun.shadow.mapSize.set(2048, 2048);
@@ -276,9 +303,49 @@ export function sceneFor(canvas, world) {
     ])
       oak(x, z, r, Math.floor(rand() * 10));
   }
+  // Use the small instanced block until the near-camera model is available.
+  let requesting = false,
+    street;
+  const masonryMap = atlas.clone();
+  masonryMap.flipY = false;
+  function releaseBlock(root) {
+    root?.traverse((m) => {
+      if (!m.isMesh) return;
+      m.geometry.dispose();
+      m.material.dispose();
+    });
+  }
+  async function requestBlock() {
+    requesting = true;
+    try {
+      const response = await fetch(new URL('../../data/earth1836/indy.glb', import.meta.url), { signal });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const { scene: model } = await new T.GLTFLoader().parseAsync(await response.arrayBuffer(), '');
+      if (signal.aborted) {
+        releaseBlock(model);
+        return;
+      }
+      model.traverse((m) => {
+        if (!m.isMesh) return;
+        m.castShadow = m.receiveShadow = true;
+        m.material.dispose();
+        m.material = new T.MeshLambertMaterial({
+          vertexColors: true,
+          map: m.geometry.attributes.uv ? masonryMap : null,
+        });
+      });
+      model.visible = false;
+      scene.add(model);
+      street = model;
+      region = null;
+      schedule();
+    } catch (error) {
+      if (!signal.aborted) console.warn('Indianapolis is using the distant model.', error);
+    }
+  }
   let study = false;
   // Single-town art study. The public square is the simulation's town anchor.
-  function indianapolis(a, b, count, elev, scale) {
+  function indianapolis(a, b, count, elev, scale, width, depth) {
     study = scale > 1700 && Math.hypot(a, b) < 0.21;
     const unit = 0.0048,
       rng = random(1836),
@@ -308,6 +375,10 @@ export function sceneFor(canvas, world) {
         );
     }
     function oak(x, z, r, seed) {
+      // Include crowns and projected shadows that can reach the cached sheet.
+      const east = a + (x * cos + z * sin) * unit;
+      const south = b + (z * cos - x * sin) * unit;
+      if (Math.abs(east) > width / 2 + 0.02 || Math.abs(south) > depth / 2 + 0.02) return;
       const tree = lot(x, z),
         color = leaves[seed % leaves.length];
       if (scale > 5000 && x < 0 && x > -5.6 && z > 3.4 && z < 7) {
@@ -336,6 +407,11 @@ export function sceneFor(canvas, world) {
       tree(5, -0.22 * r, -0.11 * r, 0.63 * r, 0.68 * r, 0.8 * r, 0.7 * r, leaves[(seed + 2) % 6], seed * 0.3);
     }
     function lane(x1, z1, x2, z2, width) {
+      if (street && study && world.block && z1 === 6.5 && z2 === 6.5 && x1 < 0 && x2 > 0) {
+        lane(x1, z1, -4.8, z1, width);
+        lane(0, z1, x2, z2, width);
+        return;
+      }
       const angle = Math.atan2(z2 - z1, x2 - x1);
       const road = lot((x1 + x2) / 2, (z1 + z2) / 2, yaw - angle);
       const len = Math.hypot(x2 - x1, z2 - z1);
@@ -375,10 +451,19 @@ export function sceneFor(canvas, world) {
     chapel(1, 0, 0.87, 2.4, 0.83, 1.76, 0.83, '#314357', Math.PI / 4);
     chapel(0, 0, 1.19, 0.04, 0.33, 0.67, 0.03, '#763c2d');
     for (let i = 0; i < 4; i++) chapel(0, 0.62, -0.72 + 0.42 * i, 0.3, 0.045, 0.69, 0.19, '#364558');
-    streetBlock(
-      (x, z) => lot(x, z + 3.25),
-      (x, z, r, seed) => oak(x, z + 3.25, r, seed),
-    );
+    if (study && world.block && !requesting) void requestBlock();
+    if (study && street && world.block) {
+      const u = a + (-2.4 * cos + 5.4 * sin) * unit,
+        v = b + (5.4 * cos + 2.4 * sin) * unit;
+      street.position.set(u, elev(u, v) + unit * 0.006, v);
+      street.rotation.y = yaw;
+      street.scale.setScalar(unit / 10);
+      street.visible = true;
+    } else
+      streetBlock(
+        (x, z) => lot(x, z + 3.25),
+        (x, z, r, seed) => oak(x, z + 3.25, r, seed),
+      );
     const sites = [];
     for (let j = -4; j <= 4; j++)
       for (let i = -6; i <= 6; i++) {
@@ -466,6 +551,7 @@ export function sceneFor(canvas, world) {
     cam.lookAt(dx, 0, dy);
     if (region !== cache) {
       region = cache;
+      origin.value = [cache.x + 86, cache.y + 40];
       const pos = grid.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         const a = ((i % 129) / 128 - 0.5) * cache.width,
@@ -488,6 +574,7 @@ export function sceneFor(canvas, world) {
         swatch.height = world.block.height;
         swatch.getContext('2d').drawImage(world.block, 0, 0);
         atlas.needsUpdate = true;
+        masonryMap.needsUpdate = true;
       }
       if (world.block && !groups[6].material.map)
         for (const m of groups.slice(6)) {
@@ -495,6 +582,7 @@ export function sceneFor(canvas, world) {
           m.material.needsUpdate = true;
         }
       study = false;
+      if (street) street.visible = false;
       populate(cache);
       ground.material = study ? meadow : atlasMaterial;
       ground.receiveShadow = study;
@@ -555,7 +643,7 @@ export function sceneFor(canvas, world) {
               ? ['#dfbd8f', '#ac6346']
               : ['#dbc8a5', '#535a65'];
         if (s.town === 'Indianapolis') {
-          indianapolis(a, b, count, elev, scale);
+          indianapolis(a, b, count, elev, scale, W, H);
         } else {
           // Lots grow outward in order. Existing houses stay put when a settlement expands.
           const lots = [];
@@ -763,6 +851,9 @@ export function sceneFor(canvas, world) {
       if (ground.material === meadow) atlasMaterial.dispose();
       else meadow.dispose();
       sun.shadow.dispose();
+      releaseBlock(street);
+      noise.dispose();
+      masonryMap.dispose();
       atlas.dispose();
       texture.dispose();
       terrain.dispose();
