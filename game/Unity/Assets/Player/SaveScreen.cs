@@ -15,7 +15,8 @@ namespace Ledger.Player
     {
         // The caller pauses settlement while this screen owns the active envelope.
         public static void Show(VisualElement container, SaveSlots slots, SaveEnvelope current,
-            string currentMap, Action<SaveEnvelope, string> loaded, Action back, Func<string,string> nationName = null)
+            string currentMap, Action<SaveEnvelope, string> loaded, Action back, Func<string,string> nationName = null,
+            CampaignSession session = null)
         {
             var surface = new VisualElement();
             container.Add(surface);
@@ -218,7 +219,19 @@ namespace Ledger.Player
                 if (current != null)
                     Click(actions, "Export current", () => Transfer(true, SaveSlots.ExportName(current), () => SaveSlots.Pack(current)));
                 if (entries.Count == 0) Text(controls, "No local saves yet.", 16);
-                Text(controls, $"{SaveSlots.ManualCount} slots and {SaveSlots.AutoCount} rolling autosaves (every {SaveSlots.AutosaveWeeks} weeks)", 15, true).style.unityTextAlign = TextAnchor.MiddleCenter;
+                if (session != null && current != null)
+                {
+                    string Caption() => session.AutosaveEnabled
+                        ? $"Autosave on every {SaveSlots.AutosaveWeeks} weeks (this session)"
+                        : "Autosave off (this session)";
+                    Button toggle = null;
+                    toggle = Click(controls, Caption(), () =>
+                    {
+                        session.AutosaveEnabled = !session.AutosaveEnabled;
+                        toggle.text = Caption();
+                    });
+                }
+                else Text(controls, "Autosave is off by default. Enable it in Saves during a campaign.", 15, true).style.unityTextAlign = TextAnchor.MiddleCenter;
                 var head = Row(controls);
                 head.style.flexWrap = Wrap.NoWrap;
                 void Header(string label, int width)

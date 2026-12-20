@@ -67,7 +67,11 @@ Require(args[3]=="session","Incorrect binary");
 var catalog=JArray.Parse(File.ReadAllText(Path.Combine(content,"catalog.json")));
 var setup=new CampaignSetup(content,catalog.OfType<JObject>().Single(e=>(string)e["id"]==map));
 
-CampaignSession Open(SaveEnvelope save)=>new CampaignSession(content,root,slots,setup,save,false);
+CampaignSession Open(SaveEnvelope save){
+    var opened=new CampaignSession(content,root,slots,setup,save,false);
+    Require(!opened.AutosaveEnabled,"autosave must start off even after reload");
+    return opened;
+}
 var session=Open(ReadEnvelope("start"));
 void Issue(int day){
     var cmd=(JObject)schedule[day.ToString()];
@@ -109,7 +113,15 @@ try{
         var manual=Manual(day,session.Snapshot());
         if(day==3||day==6){
             session.Dispose();
+            if(day==6){
+                using(var off=Open(slots.Load("manual-20",null))){
+                    off.Advance(true);
+                    Require(off.Clock.Next.Week==13,"default-off check missed quarter");
+                }
+                CheckRing(12);
+            }
             session=Open(manual);
+            session.AutosaveEnabled=true;
             Cursor(12,day);
             Output("resume-"+day,session.Snapshot());
         }
