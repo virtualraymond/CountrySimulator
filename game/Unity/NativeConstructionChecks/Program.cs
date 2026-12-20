@@ -37,6 +37,8 @@ void Order(string kind,string args){
 void Check(bool ok,string test){if(!ok)throw new Exception(test);}
 Check(NativeConstruction.LimitRoom(w,0,"cottonp")==1,"shared land");
 Check(NativeConstruction.LimitRoom(w,0,"sugarp")==0,"crop eligibility");
+var before=w.Capture().Serialize();
+Check(NativeConstruction.Check(w,0,JObject.Parse("{state:0,type:'cottonp'}"))==null && before==w.Capture().Serialize(),"read-only check on legacy fiscal state");
 Order("state_build","{state:'home',type:'cottonp'}");
 queue.Add(JObject.Parse("{nation:1,type:'farm',state:1,size:1}"));
 Order("state_build","{state:0,type:'farm'}");
@@ -55,4 +57,4 @@ Check(w.State["sites"][0]["done"]==null&&(bool)w.State["sites"][1]["cancelled"],
 Check((double)reasons.Last["refund"]==13.25&&(int)reasons.Last["week"]==8,"receipt");
 Check(NativeConstruction.Check(w,0,JObject.Parse("{state:0,type:'sugarp'}"))=="no_room","check crops");
 Check(NativeConstruction.Check(w,0,JObject.Parse("{state:0,type:'farm'}"))==null&&queue.Count==2,"check has no order effect");
-Console.WriteLine("12 construction checks passed");
+Console.WriteLine("13 construction checks passed");
