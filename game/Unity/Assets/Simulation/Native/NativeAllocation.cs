@@ -204,73 +204,101 @@ namespace Ledger.Simulation
                     double weeks=D(site["crewWeeks"]);
                     if(weeks>0)crews[(int)site["state"]]+=Math.Max(0,Math.Min(weeks/Math.Max(1,D(site["weeks"])),weeks-D(site["workDone"]))-D(site["cpLast"]))*D(lp["CREW"]);
                 }
-            using var o=new BinaryWriter(new MemoryStream());
-            for(int p=0;p<P;p++){o.Write(D(lp["PW"][p]));o.Write(D(lp["PART"][p])/D(lp["HPS"]));}
+            var wages=new double[P]; var rates=new double[P];
+            for(int p=0;p<P;p++) { wages[p]=D(lp["PW"][p]); rates[p]=D(lp["PART"][p])/D(lp["HPS"]); }
+            int sv=(int)lp["sv"];
+            var solver=new LabourMatching(S,P,co,ha,sv,skilled,adults!=null,test,wp,wages,rates,
+                lp["donors"].ToObject<int[][]>(),lp[population?"donors":"openingDonors"].ToObject<int[][]>());
+            var plotWage=Stock(l["plotWage"]); var coOwn=Stock(l["coOwnS"]); var svc=Stock(h["svcWant"]);
+            var qualifications=skilled ? Stock(pop["qualifications"]) : null;
             for(int s=0;s<S;s++)
             {
-                o.Write(Stock(l["plotWage"])[s]);o.Write(Stock(l["coOwnS"])?[s]??0);o.Write(NativeLabour.QuotaWeek(w,s));o.Write(crews[s]);
-                for(int g=s*P;g<(s+1)*P;g++)
+                var region=solver.states[s]=new LabourMatching.Region {
+                    PlotWage=plotWage[s],Owners=coOwn?[s]??0,Quota=NativeLabour.QuotaWeek(w,s),Crew=crews[s],
+                    People=new double[P],Shares=new double[P],Plot=new double[P]
+                };
+                for(int p=0;p<P;p++)
                 {
-                    o.Write(adults?[3*g+1]??heads[g]);
-                    o.Write(ages!=null&&ages[3*g]+ages[3*g+1]+ages[3*g+2]>0?ages[3*g+1]:-1d);
-                    o.Write(plots[g]);o.Write(Stock(h["svcWant"])[g]);
+                    int g=s*P+p;
+                    region.People[p]=adults?[3*g+1]??heads[g];
+                    region.Shares[p]=ages!=null && ages[3*g]+ages[3*g+1]+ages[3*g+2]>0 ? ages[3*g+1] : -1;
+                    region.Plot[p]=plots[g];
+                    if (sv>=0) region.Servants+=svc[g];
                 }
                 if(skilled)
                 {
-                    var qualifications=Stock(pop["qualifications"]);
-                    for(int j=s*P*P;j<(s+1)*P*P;j++)o.Write(qualifications[j]);
+                    region.Qualifications=new double[P*P];
+                    Array.Copy(qualifications,s*P*P,region.Qualifications,0,P*P);
                 }
             }
             var table=w.Data["buildings"];
             for(int i=0;i<buildings.Count;i++)
             {
-                var b=(JObject)buildings[i];if(!Active(b))continue;
+                var b=(JObject)buildings[i]; if(!Active(b))continue;
                 var lines=NativeLabour.Staff(w,b);
                 int? row=(int?)table?["index"]?[(string)b["type"]];
-                o.Write(i);o.Write((int)b["state"]);o.Write((int?)b["ownerType"]==4||(row.HasValue&&Flag(table["rows"][row.Value]["public"]))?1:0);
-                foreach(string key in new[]{"wage","quitMonth","poachedMonth","poachFrom","hireRate"})o.Write(D(b[key],double.NaN));
-                o.Write((int?)b["hireFail"]??0);o.Write((int?)b["vacWk"]??-1);
-                o.Write(lines.Length);
+                var plant=new LabourMatching.Building {
+                    Id=i, State=(int)b["state"],
+                    Public=(int?)b["ownerType"]==4 || row.HasValue && Flag(table["rows"][row.Value]["public"]),
+                    Wage=D(b["wage"],double.NaN), Quit=D(b["quitMonth"],double.NaN),
+                    Poached=D(b["poachedMonth"],double.NaN), From=D(b["poachFrom"],double.NaN),
+                    Rate=D(b["hireRate"],double.NaN), Failed=(int?)b["hireFail"]??0, Vacancies=(int?)b["vacWk"]??-1
+                };
+                solver.buildings.Add(plant);
                 for(int j=0;j<lines.Length;j++)
                 {
-                    o.Write(lines[j].Profession);o.Write(lines[j].Ladder);o.Write(D(b["emp"][j]));
-                    o.Write((plan?.Request[i][j] ?? D(emp["req"][i][j])));o.Write((plan?.Need[i][j] ?? D(emp["need"][i][j])));o.Write((plan?.Full[i][j] ?? D(emp["full"][i][j])));
+                    var line=new LabourMatching.Line {
+                        Plant=plant,Slot=j,P=lines[j].Profession,Ladder=lines[j].Ladder,Staff=D(b["emp"][j]),
+                        Request=plan?.Request[i][j] ?? D(emp["req"][i][j]),
+                        Need=plan?.Need[i][j] ?? D(emp["need"][i][j]), Full=plan?.Full[i][j] ?? D(emp["full"][i][j])
+                    };
+                    plant.Lines.Add(line);
+                    solver.states[plant.State].Lines.Add(line);
                 }
             }
-            var packet=Packet();
-            packet["S"]=S;packet["P"]=P;packet["skilled"]=skilled;packet["adults"]=adults!=null;
-            packet["wp"]=new JArray(wp.Select(x=>x!=0));packet["donors"]=lp["donors"];
-            packet["allocation"]=lp[population?"donors":"openingDonors"];
-            using var r=Invoke(o,packet,LabourMatching.Match);
-            var peas=Ensure("crewPeas",S);var lab=Ensure("crewLab",S);var fill=Ensure("crewFill",S);
+            var peas=Ensure("crewPeas",S); var lab=Ensure("crewLab",S); var fill=Ensure("crewFill",S);
             if(l["quotaHit"]==null)l["quotaHit"]=w.AddColumn(new byte[S]);
             var quota=w.Column<byte>(l["quotaHit"]);
-            var from=Stock(l["from"]);Array.Clear(from,0,from.Length);
+            var from=Stock(l["from"]); Array.Clear(from,0,from.Length);
+            var plotOut=Stock(l["plotOut"]);
+            foreach(var region in solver.states) solver.MatchState(region);
+            foreach(var plant in solver.buildings) solver.Report(plant);
             for(int s=0;s<S;s++)
             {
-                NativeWorld.Put(emp["crewNeed"],s,r.ReadDouble());NativeWorld.Put(emp["crewGot"],s,lab[s]=r.ReadDouble());peas[s]=r.ReadDouble();fill[s]=r.ReadDouble();
-                NativeWorld.Put(emp["svNeed"],s,r.ReadDouble());NativeWorld.Put(emp["svGot"],s,r.ReadDouble());quota[s]=(byte)r.ReadInt32();
-                for(int g=s*P;g<(s+1)*P;g++){plots[g]=r.ReadDouble();Stock(l["plotOut"])[s]+=r.ReadDouble();NativeWorld.Put(emp["J"],g,r.ReadDouble());}
-                for(int j=r.ReadInt32();j>0;j--)from[s*P*P+r.ReadInt32()]=r.ReadDouble();
-                for(int j=r.ReadInt32();j>0;j--)MoveFamilies(w,s,r.ReadInt32(),r.ReadInt32(),r.ReadDouble());
+                var region=solver.states[s];
+                NativeWorld.Put(emp["crewNeed"],s,region.Crew);
+                NativeWorld.Put(emp["crewGot"],s,lab[s]=region.CrewGot);
+                peas[s]=region.CrewPeas; fill[s]=region.Crew>0 ? (lab[s]+peas[s])/region.Crew : 1;
+                NativeWorld.Put(emp["svNeed"],s,region.Servants); NativeWorld.Put(emp["svGot"],s,region.ServiceGot);
+                quota[s]=(byte)(region.Limited?1:0);
+                for(int p=0;p<P;p++)
+                {
+                    int g=s*P+p;
+                    plots[g]=region.Plot[p]; plotOut[s]+=region.PlotOut[p]; NativeWorld.Put(emp["J"],g,region.Jobs[p]);
+                }
+                Array.Copy(region.From,0,from,s*P*P,P*P);
+                foreach(var move in region.Moves) MoveFamilies(w,s,move.from,move.to,move.amount);
             }
-            while(More(r))
+            foreach(var plant in solver.buildings)
             {
-                int i=r.ReadInt32();var b=buildings[i];
-                NativeWorld.Put(b,"quitMonth",r.ReadDouble());NativeWorld.Put(b,"poachedMonth",r.ReadDouble());NativeWorld.Put(b,"poachFrom",r.ReadDouble());
-                for(int j=0;j<((JArray)b["emp"]).Count;j++){NativeWorld.Put(b["emp"],j,r.ReadDouble());if(plan!=null)plan.Got[i][j]=r.ReadDouble();else NativeWorld.Put(emp["got"][i],j,r.ReadDouble());}
-                int flags=r.ReadInt32();
+                int i=plant.Id;var b=buildings[i];
+                NativeWorld.Put(b,"quitMonth",plant.Quit); NativeWorld.Put(b,"poachedMonth",plant.Poached);
+                NativeWorld.Put(b,"poachFrom",plant.From);
+                foreach(var x in plant.Lines)
+                {
+                    NativeWorld.Put(b["emp"],x.Slot,x.Staff);
+                    if(plan!=null)plan.Got[i][x.Slot]=x.Got;else NativeWorld.Put(emp["got"][i],x.Slot,x.Got);
+                }
+                int flags=plant.Flags;
                 if((flags&1)!=0)b["hiredWk"]=w.State["week"];
-                if((flags&2)!=0)b["vacWk"]=r.ReadInt32();
-                if((flags&4)!=0){NativeWorld.Put(b,"hireRate",r.ReadDouble());b["hireFail"]=r.ReadInt32();}
+                if((flags&2)!=0)b["vacWk"]=plant.Vacancies;
+                if((flags&4)!=0){NativeWorld.Put(b,"hireRate",plant.Rate);b["hireFail"]=plant.Failed;}
                 if((flags&8)!=0)b["hireWait"]=4;
                 if((flags&16)!=0)
-                {
-                    double amount=r.ReadDouble(),got=r.ReadDouble();
-                    Reason(b,"hire","fail",amount,null,("openings",amount),("jobseekers",got),("hire_rate",D(b["hireRate"])));
-                }
+                    Reason(b,"hire","fail",plant.Requested,null,("openings",plant.Requested),("jobseekers",plant.Hired),("hire_rate",D(b["hireRate"])));
             }
         }
+
         void Ages(BinaryWriter o,int g)
         {
             if(adults!=null)o.Write(adults[3*g+1]);

@@ -11,7 +11,7 @@ namespace Ledger.Simulation
     public sealed class LabourMatching
     {
         const double Eps=1e-12;
-        sealed class Line
+        internal sealed class Line
         {
             public Building Plant;
             public int Slot, P;
@@ -24,28 +24,42 @@ namespace Ledger.Simulation
                 get { if (Initial<0) Initial=Staff; return .02*Initial-Given; }
             }
         }
-        sealed class Building
+        internal sealed class Building
         {
             public int Id, State, Vacancies, Failed;
             public bool Public;
+            internal int Flags;
+            internal double Requested,Hired;
             public double Wage, Quit, Poached, From, Rate;
             public readonly List<Line> Lines=new List<Line>();
         }
-        sealed class Region
+        internal sealed class Region
         {
             public readonly List<Line> Lines=new List<Line>();
             public readonly List<(int from,int to,double amount)> Moves=new List<(int,int,double)>();
             public double[] People, Shares, Plot, Qualifications;
             public double PlotWage, Owners, Quota, Crew, Servants;
             public bool Limited;
+            internal double CrewGot,CrewPeas,ServiceGot;
+            internal double[] PlotOut,Jobs,From;
         }
         readonly int count, peasants, hands, servants;
         readonly bool skilled, adults, test;
         readonly bool[] working;
         readonly double[] pw, participation;
         readonly int[][] donors, allocation;
-        readonly Region[] states;
-        readonly List<Building> buildings=new List<Building>();
+        internal readonly Region[] states;
+        internal readonly List<Building> buildings=new List<Building>();
+
+        internal LabourMatching(int size,int professions,int co,int ha,int sv,bool skilled,bool adults,bool test,
+            byte[] active,double[] wages,double[] rates,int[][] donors,int[][] allocation)
+        {
+            count=professions; peasants=co; hands=ha; servants=sv;
+            this.skilled=skilled; this.adults=adults; this.test=test;
+            working=Array.ConvertAll(active,x=>x!=0);
+            pw=wages; participation=rates; this.donors=donors; this.allocation=allocation;
+            states=new Region[size];
+        }
 
         LabourMatching(JObject packet,MemoryStream stream)
         {
@@ -169,12 +183,17 @@ namespace Ledger.Simulation
             target.Plant.From=prior>0 ? Math.Min(prior,wage) : wage;
         }
 
-        void MatchState(Region s,BinaryWriter output)
+        List<Line>[] requests,incumbents;
+        internal void MatchState(Region s,BinaryWriter output=null)
         {
             var demand=new double[count];var free=new double[count];var unmet=new double[count];
             var from=new double[count*count];var plotOut=new double[count];
-            var requests=new List<Line>[count];var incumbents=new List<Line>[count];
-            for(int p=0;p<count;p++){requests[p]=new List<Line>(); incumbents[p]=new List<Line>();}
+            if (requests==null)
+            {
+                requests=new List<Line>[count]; incumbents=new List<Line>[count];
+                for(int p=0;p<count;p++){requests[p]=new List<Line>(); incumbents[p]=new List<Line>();}
+            }
+            else for(int p=0;p<count;p++){requests[p].Clear(); incumbents[p].Clear();}
             foreach (var line in s.Lines)
             {
                 demand[line.P]+=line.Staff;
@@ -235,6 +254,7 @@ namespace Ledger.Simulation
             }
             for(int p=0;p<count;p++)
             {
+                if (requests[p].Count==0 || incumbents[p].Count==0) continue;
                 var seeking=requests[p].Where(x=>x.Open>Eps && !x.Plant.Public)
                     .OrderByDescending(x=>x.Plant.Wage).ToList();
                 if(seeking.Count==0)continue;
@@ -282,6 +302,13 @@ namespace Ledger.Simulation
             if(hands>=0)demand[hands]+=crew;
             if(servants>=0)demand[servants]+=service;
             Allocate(s,demand,free,unmet,from);
+            if (output==null)
+            {
+                s.CrewGot=crew; s.CrewPeas=crewPeas; s.ServiceGot=service;
+                s.PlotOut=plotOut; s.Jobs=free; s.From=from;
+                for(int p=0;p<count;p++) free[p]=working[p]?Math.Max(0,free[p]):0;
+                return;
+            }
             output.Write(s.Crew);output.Write(crew);output.Write(crewPeas);output.Write(s.Crew>0?(crew+crewPeas)/s.Crew:1);
             output.Write(s.Servants);output.Write(service);output.Write(s.Limited?1:0);
             for(int p=0;p<count;p++)
@@ -294,14 +321,14 @@ namespace Ledger.Simulation
             foreach(var move in s.Moves){output.Write(move.from);output.Write(move.to);output.Write(move.amount);}
         }
 
-        void Report(Building b,BinaryWriter w)
+        internal void Report(Building b,BinaryWriter w=null)
         {
-            w.Write(b.Id);w.Write(b.Quit);w.Write(b.Poached);w.Write(b.From);
+            if (w!=null) { w.Write(b.Id);w.Write(b.Quit);w.Write(b.Poached);w.Write(b.From); }
             double req=0,got=0,need=0,staff=0,full=0;
             foreach(var x in b.Lines)
             {
                 req+=x.Request;got+=x.Got;need+=x.Need;staff+=x.Staff;full+=x.Full;
-                w.Write(x.Staff);w.Write(x.Got);
+                if (w!=null) { w.Write(x.Staff);w.Write(x.Got); }
             }
             int flags=full>0 && got>=.001*full?1:0;
             if(!b.Public)
@@ -319,6 +346,7 @@ namespace Ledger.Simulation
                     b.Rate=Math.Max(.01,b.Rate-.01);b.Failed=1;
                 }
             }
+            if (w==null) { b.Flags=flags; b.Requested=req; b.Hired=got; return; }
             w.Write(flags);
             if((flags&2)!=0)w.Write(b.Vacancies);
             if((flags&4)!=0){w.Write(b.Rate);w.Write(b.Failed);}

@@ -210,6 +210,22 @@ namespace Ledger.Simulation
         public static void AdvanceServices(NativeWorld world, int days, bool welfare) =>
             AdvanceServices(world, days, welfare, null);
 
+        // Both the checkpoint worker and the live week use the same immutable
+        // definitions. The ownership of each technology still comes from the
+        // particular world's column, including on a replayed opening.
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<JArray,Dictionary<string,int>> TechRows =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<JArray,Dictionary<string,int>>();
+        static Dictionary<string,int> IndexTechs(JArray rows)
+        {
+            var ids=new Dictionary<string,int>(rows.Count,StringComparer.Ordinal);
+            for (int i=0;i<rows.Count;i++)
+            {
+                string id=(string)rows[i]["id"];
+                if (id!=null && !ids.ContainsKey(id)) ids.Add(id,i);
+            }
+            return ids;
+        }
+
         static void AdvanceServices(NativeWorld world, int days, bool welfare, Dictionary<string,JToken> changes)
         {
             var state = world.State;
@@ -220,7 +236,7 @@ namespace Ledger.Simulation
             {
                 if (source == null || source.Type == JTokenType.Null) return missing;
                 if (source is JArray list) return (int)list[index];
-                return Convert.ToInt32(world.Column(source).GetValue(index));
+                return NativeWorld.IntegerAt(world.Column(source),index);
             }
             double Rate(int n)
             {
@@ -238,13 +254,8 @@ namespace Ledger.Simulation
             }
             var tech = state["nations"]?["tech"];
             var techs = world.Data["techs"]?["rows"] as JArray;
-            bool Knows(int n, string id)
-            {
-                if (tech == null || techs == null) return true;
-                for (int i = 0; i < techs.Count; i++)
-                    if ((string)techs[i]["id"] == id) return Read(tech, n * techs.Count + i) == 1;
-                return false;
-            }
+            var indices=tech==null || techs==null ? null : TechRows.GetValue(techs,IndexTechs);
+            var known=indices!=null && tech is JObject ? world.Column(tech) : null;
             double Initial(string field, int n, int fallback)
             {
                 if (world.Data["startNations"]?["rows"] is JArray rows)
@@ -268,12 +279,25 @@ namespace Ledger.Simulation
                 var level = (JArray)service["level"];
                 var size = (JArray)service["size"];
                 bool security = field == null;
+                var lawSource=name=="workplace" ? state["politics"]?["law"] :
+                    state["nations"]?[law] ?? (name=="schools" ? state["progress"]["eduLaw"] : null);
+                var lawColumn=lawSource is JObject ? world.Column(lawSource) : null;
+                // Duplicate IDs intentionally grant more than one cap level.
+                var requirements=new int[caps.Length];
+                if (indices!=null) for(int k=0;k<caps.Length;k++)
+                    requirements[k]=indices.TryGetValue(caps[k],out int id) ? id : -1;
                 for (int n = 0; n < nations; ++n)
                 {
-                    int active = name == "workplace" ? Read(state["politics"]?["law"], n * 21 + 4)
-                        : Read(state["nations"]?[law] ?? (name == "schools" ? state["progress"]["eduLaw"] : null), n);
+                    int position=name=="workplace" ? n*21+4 : n;
+                    int active=lawColumn==null ? Read(lawSource,position) : NativeWorld.IntegerAt(lawColumn,position);
                     int cap = caps.Length == 0 ? 5 : name == "police" && active >= 2 ? 2 : 0;
-                    foreach (string id in caps) if (Knows(n, id)) ++cap;
+                    if (indices==null) cap+=caps.Length;
+                    else if (active>0) foreach(int id in requirements)
+                    {
+                        if (id<0) continue;
+                        int at=n*techs.Count+id;
+                        if ((known==null ? Read(tech,at) : NativeWorld.IntegerAt(known,at))==1) cap++;
+                    }
                     double target = fresh && !security ? Initial(field, n, welfare ? 2 : 1) : (double)level[n];
                     target = active > 0 ? Math.Max(1, Math.Min(Math.Min(5, cap), target)) : 0;
                     level[n] = target;
