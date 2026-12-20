@@ -65,7 +65,7 @@ test('pausing an offer search cancels it before a replacement week can settle', 
   assert.equal(out.filter(m => m.type === OUT.ERROR).length, 0);
 });
 
-test('browser clock: six workdays, one settlement, matching weekly history and monthly results', async () => {
+test('browser clock: six light days, one settlement, matching weekly history and monthly results', async () => {
   const { host, out } = makeHost(), weekly = makeHost();
   const init = { type: IN.INIT, seed: '7', sources: SOURCES };
   await host.handle(init);
