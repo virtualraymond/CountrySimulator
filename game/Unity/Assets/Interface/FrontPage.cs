@@ -17,7 +17,7 @@ namespace Ledger.Player
             bar.style.marginTop = 10;
             var latest = slots.List().OrderByDescending(s => s.SavedAt).FirstOrDefault();
             string resume = latest == null ? "no save yet" :
-                $"{setup.Tables.Find("nations",latest.Nation)?["name"] ?? latest.Nation}, {latest.Date.Year} · Week {latest.Date.WeekOfYear+1}";
+                $"{setup.Tables.Find("nations",latest.Nation)?["name"] ?? latest.Nation}, {SaveScreen.DateCaption(latest.Date)}";
             var play = WelcomeAction(bar,latest == null ? "ui-ic-lock" : "ui-ic-play","Continue   " + resume,() =>
             {
                 if (latest != null) ResumeWelcome(panel,()=>slots.Load(latest.Slot,null),latest.Map);
@@ -40,14 +40,17 @@ namespace Ledger.Player
                 int chapter = i+1;
                 var line = WelcomeLine(tutorial,null);
                 Text(line,chapter + ".",13).style.width = 24;
-                WelcomeAction(line,"ui-literacy",Lessons[i].title,() =>
+                var start = WelcomeAction(line,"ui-literacy",Lessons[i].title,() =>
                     ResumeWelcome(panel,()=>new SaveEnvelope(System.IO.File.ReadAllText(System.IO.Path.Combine(directory,"ch"+chapter+".json"))),"aurelith",chapter));
+                start.style.width = 370;
+                start.style.unityTextAlign = TextAnchor.MiddleLeft;
+                start.tooltip = Lessons[i].goal;
             }
             var cover = Art(body,"title",544,306);
             if (cover != null)
             {
                 cover.style.marginTop = 18;
-                cover.style.maxWidth = Length.Percent(98);
+                cover.style.maxWidth = Length.Percent(50);
                 cover.scaleMode = ScaleMode.ScaleToFit;
                 WelcomeBorder(cover,2,new Color32(125,97,40,255));
             }
