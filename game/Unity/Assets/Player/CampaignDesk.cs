@@ -521,14 +521,24 @@ namespace Ledger.Player
             page.Add(guard);
             try
             {
-                guard.Focus();
-                var view=await Task.Run(()=>{
-                    var report=active.Inspect(source);
-                    var selected=detail?.Invoke(report);
-                    return selected==null?report:active.Inspect(selected);
-                });
-                if(this==null || session!=active || version!=navigationVersion || guard.parent==null)return;
-                guard.RemoveFromHierarchy();
+                JObject view;
+                try
+                {
+                    guard.Focus();
+                    view=await Task.Run(()=>{
+                        var report=active.Inspect(source);
+                        var selected=detail?.Invoke(report);
+                        return selected==null?report:active.Inspect(selected);
+                    });
+                    if(this==null || session!=active || version!=navigationVersion || guard.parent==null)return;
+                }
+                finally
+                {
+                    if(guard.parent!=null)guard.RemoveFromHierarchy();
+                    busy=false;
+                }
+                // Render synchronously after releasing the reader. Action buttons
+                // and preselected forecasts evaluate availability as they mount.
                 show(view);
             }
             catch(Exception error)
@@ -538,11 +548,6 @@ namespace Ledger.Player
                     goingBack=false;
                     Failed(Panel(),error);
                 }
-            }
-            finally
-            {
-                if(guard.parent!=null)guard.RemoveFromHierarchy();
-                busy=false;
             }
         }
 
