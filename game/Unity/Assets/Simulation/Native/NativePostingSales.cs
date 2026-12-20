@@ -95,7 +95,12 @@ namespace Ledger.Simulation
 
         public static void PostSells(NativeWorld w,JArray reasons,JObject scratch,OrderBook book)
         {
-            var p = Active(w,reasons,scratch);
+            PostSells(Active(w,reasons,scratch),book);
+        }
+
+        internal static void PostSells(Week p,OrderBook book)
+        {
+            var w = p.W;
             int s = book.State, g = book.Item, i = s*p.G+g;
             if (p.Plan.GoodSellers[i] == null) return;
             string id = Scalar.Text(p.T["goods"][g]["id"]);
@@ -112,7 +117,9 @@ namespace Ledger.Simulation
                 else
                 {
                     var recipe = p.Plan.Methods[b];
-                    var o = Array.Find(recipe.Outputs,x => !x.IsService && x.Index == g);
+                    Recipe.Flow o = null;
+                    foreach(var flow in recipe.Outputs)
+                        if(!flow.IsService && flow.Index==g) { o=flow; break; }
                     double factor = p.Inputs.PostingFactor(b);
                     made = o.PerCapacity * Scalar.Real(bd["capacity"]) * Scalar.Real(bd["run"]) * factor *
                         w.Column<double>(w.State["mods"]["output"])[i] * p.ScaleOf(b,bd);

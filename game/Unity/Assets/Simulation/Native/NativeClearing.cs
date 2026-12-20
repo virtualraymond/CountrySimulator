@@ -172,6 +172,8 @@ namespace Ledger.Simulation
                 }
             }
             NativeTraders.Orders traders=null;
+            NativePosting.Week production=null;
+            NativeHouseholds.Orders households=null;
             if (!end && order.Length == 0) yield return "first markets";
             using var balances=w.LiveAccounts?new Balances(w):null;
             for (int o = 0; o < order.Length; o++)
@@ -184,11 +186,12 @@ namespace Ledger.Simulation
                 {
                     int i = s * c.Goods.Id.Length + g;
                     book.Reset(s, g, false);
-                    NativePosting.PostSells(w, reasons, scratch, book);
+                    production??=NativePosting.Active(w,reasons,scratch);
+                    if(production.Plan.GoodSellers[i]!=null) NativePosting.PostSells(production,book);
                     NativeTraders.PostSells(traders??=NativeTraders.OrdersFor(w,scratch),book);
                     if(stores) Stores(w, c, book, curve.Cover, false);
-                    NativePosting.PostBuys(w, reasons, scratch, book);
-                    NativeHouseholds.PostBuys(w, reasons, scratch, book);
+                    if(production.Plan.GoodBuyers[i]!=null) NativePosting.PostBuys(production,book,s,g,false);
+                    NativeHouseholds.Post(w,households??=NativeHouseholds.OrdersFor(w,scratch),book,s,g,false);
                     if(stores) Stores(w, c, book, curve.Cover, true);
                     NativeTraders.PostBuys(w,traders,book);
                     if (localSites?[s] is List<int> indices)

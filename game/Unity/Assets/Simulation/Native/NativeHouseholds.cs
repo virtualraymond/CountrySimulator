@@ -31,9 +31,20 @@ namespace Ledger.Simulation
 
         static void Post(NativeWorld w, JObject scratch, OrderBook book, int s, int k, bool service)
         {
+            Post(w,OrdersFor(w,scratch),book,s,k,service);
+        }
+
+        internal static Orders OrdersFor(NativeWorld w,JObject scratch)
+        {
             var hh=scratch["hh"];
             var data=hh.Annotation<Orders>();
             if(data==null) hh.AddAnnotation(data=new Orders(w,hh));
+            return data;
+        }
+
+        internal static void Post(NativeWorld w,Orders data,OrderBook book,int s,int k,bool service)
+        {
+            var hh=data.Source;
             if(data.Service!=service)
             {
                 data.Service=service;
@@ -59,8 +70,9 @@ namespace Ledger.Simulation
             }
         }
 
-        sealed class Orders
+        internal sealed class Orders
         {
+            internal readonly JToken Source;
             internal readonly HouseholdPrices Needs;
             internal readonly int Width;
             internal readonly byte[] Owners;
@@ -69,6 +81,7 @@ namespace Ledger.Simulation
             internal bool? Service;
             internal Orders(NativeWorld w,JToken hh)
             {
+                Source=hh;
                 var tables=NativeData.Tables(w.Data);
                 Needs=HouseholdBudget.PricesFor(tables);
                 Width=tables["goods"].Count;

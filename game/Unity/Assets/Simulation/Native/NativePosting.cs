@@ -8,7 +8,7 @@ namespace Ledger.Simulation
 {
     public static partial class NativePosting
     {
-        sealed class Week
+        internal sealed class Week
         {
             public bool NoReserves;
             public readonly NativeWorld W;
@@ -63,7 +63,7 @@ namespace Ledger.Simulation
             }
         }
 
-        static Week Active(NativeWorld w,JArray reasons,JObject scratch)
+        internal static Week Active(NativeWorld w,JArray reasons,JObject scratch)
         {
             var p = scratch.Annotation<Week>();
             if (p == null) scratch.AddAnnotation(p = new Week(w,reasons,scratch));
@@ -92,7 +92,12 @@ namespace Ledger.Simulation
 
         public static void PostBuys(NativeWorld w,JArray reasons,JObject scratch,OrderBook book,int s,int idx,bool service)
         {
-            var p = Active(w,reasons,scratch);
+            PostBuys(Active(w,reasons,scratch),book,s,idx,service);
+        }
+
+        internal static void PostBuys(Week p,OrderBook book,int s,int idx,bool service)
+        {
+            var w = p.W;
             var list = service ? p.Plan.ServiceBuyers[s*p.K+idx] : p.Plan.GoodBuyers[s*p.G+idx];
             if (list == null) return;
             foreach (var order in list)
