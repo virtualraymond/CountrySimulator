@@ -10,11 +10,47 @@ import { isFixedType } from '../core/trade/centre.js';
 import { goodShortage } from '../core/market/shortage.js';
 import { buildMult } from '../core/politics/principles.js';
 
+// Mirror the host's site history without retaining complete world snapshots.
+import { HOLDER } from '../core/money.js';
+const work = new WeakMap(), history = new WeakMap();
+export function trends(sim) {
+  return {
+    projectWork:site=>work.get(site),
+    series({field,index,weeks=52}) {
+      const samples = history.get(sim).slice(-weeks);
+      return {field,fromWeek:sim.world.week-samples.length+1,values:[samples.map(row=>row[field][index] ?? null)]};
+    }
+  };
+}
+export function recordWork(sim) {
+  const w = sim.world, count = w.dims.nNations;
+  const conGov = new Float32Array(count), conPriv = new Float32Array(count);
+  for (const site of w.invest?.constructionReceipts ?? w.sites ?? []) {
+    const n = w.states.nation[site.state];
+    if (!(n >= 0) || site.done || site.abandoned || !(site.payLast > 0)) continue;
+    (site.ownerType === HOLDER.TREASURY && site.purpose === 'state' ? conGov : conPriv)[n] += site.payLast;
+  }
+  const samples = history.get(sim) ?? [];
+  samples.push({conGov,conPriv,price:Float32Array.from(w.markets.price),
+    ownersCash:Float32Array.from(w.nations.ownersCash),treasury:Float32Array.from(w.nations.treasury),
+    debt:Float32Array.from(w.nations.debt ?? [])});
+  if (samples.length > 52) samples.shift();
+  history.set(sim,samples);
+  for (const site of sim.world.sites ?? []) {
+    if (site.done || site.abandoned || !site.age) continue;
+    const recent = work.get(site) ?? [];
+    recent.push(site.cpLast ?? 0);
+    if (recent.length > 4) recent.shift();
+    work.set(site,recent);
+  }
+}
+
 export function construction(sim, n) {
   const { tables, world: w } = sim;
   const ctx = { tables, world: { ...w, fiscal: w.fiscal ? { ...w.fiscal } : null } };
-  const q = worksQueue(sim, n);
-  const { cap, room: budgetRoom, forced } = buildPlan({ sim, me: n }, null);
+  const hist = trends(sim);
+  const q = worksQueue(sim, n, hist);
+  const { cap, room: budgetRoom, forced } = buildPlan({ sim, me: n, hist }, null);
   const types = tables.buildings.rows.filter(b => !isFixedType(b.id) && crewPerUnit(b) > 0);
   const states = [];
   for (let s = 0; s < w.dims.nStates; s++) {

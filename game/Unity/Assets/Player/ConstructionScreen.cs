@@ -186,7 +186,7 @@ namespace Ledger.Player
                     if ((string)site["to"] != null) name += " to " + State(site["to"]);
                     Text(projects, name + ((bool)site["public"] ? " · Government" : " · Private"), 18, true);
                     var cost = site["cost"];
-                    string pace = (int?)site["weeksLeft"] is int left ? $"{left} weeks at current pace" :
+                    string pace = (int?)site["weeksLeft"] is int left ? $"{left} weeks at the recent pace ({site["paceWeeks"] ?? 1} wk)" :
                         (bool)site["waiting"] ? "Waiting for points" : "No completion estimate";
                     if ((double?)site["work"] is double progress)
                         projects.Add(new ProgressBar { value = (float)(100 * progress), title = $"{progress:P1} · {pace}" });

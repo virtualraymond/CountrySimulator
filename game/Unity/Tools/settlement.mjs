@@ -1,9 +1,14 @@
+import { diplomacy, recordMoves } from './views/diplomacy.mjs';
+import { debt } from './views/debt.mjs';
+import { workforce } from './views/workforce.mjs';
+import { summariseHouseholds } from './worker/host.js';
 import { trade } from './views/trade.mjs';
 import { events, eventStatus, recordEvents } from './views/events.mjs';
 import { verdict } from './views/verdict.mjs';
 import * as people from './core/people.js';
 import { research } from './views/research.mjs';
-import { construction } from './views/construction.mjs';
+import { createForecast } from './worker/forecast.js';
+import { construction, recordWork, trends } from './views/construction.mjs';
 import { laws } from './views/laws.mjs';
 // Transitional desktop worker. Private, line-delimited stdio to one Unity player.
 import { createInterface } from 'node:readline';
@@ -24,6 +29,7 @@ const scratch = process.argv[2];
 const catalog = JSON.parse(await readFile(join(content, 'catalog.json')));
 let sim, ledger, n, seq, result = '', gameVersion;
 const receipts = [];
+let purchases, forecast, warnings;
 const handlers = Object.fromEntries(Object.entries(COMMAND_HANDLERS).map(([kind, handler]) => [kind, (ctx, cmd) => {
   if (!cmd.args?.receiptId || cmd.src === 'ai') return handler(ctx, cmd);
   let rejection;
@@ -36,6 +42,9 @@ const handlers = Object.fromEntries(Object.entries(COMMAND_HANDLERS).map(([kind,
 }]));
 
 async function start({map, fresh, seed, nation, network, inbox, version}) {
+  purchases = null;
+  forecast = createForecast();
+  warnings = [];
   const entry = catalog.find(m => m.id === map);
   if (!entry) throw Error('Unknown map');
   const tables = JSON.parse(await readFile(join(content, map + '.runtime.json'), 'utf8'));
@@ -53,6 +62,7 @@ async function start({map, fresh, seed, nation, network, inbox, version}) {
   if (n == null) throw Error('Nation absent from selected map');
   gameVersion = version;
   seq = sim.inbox.reduce((next,cmd) => Math.max(next,(cmd.seq ?? -1)+1),0);
+  recordWork(sim);
   ledger = createLedger(sim.world.fin ? PHASE3_CHECKS : PHASE2_CHECKS);
 }
 
@@ -63,7 +73,7 @@ function describe(panel) {
   const v = {nation, week:w.week, states:states.map(i=>t.states.rows[i].id),
     population:states.map(i=>w.households.pop[i]), treasury:w.nations.treasury[n],
     debt:w.nations.debt?.[n] ?? 0, econ:w.nations.econ[n], result,
-    ended:w.progress?.over?.kind, alerts:w.alerts.slice(-4).map(a=>a.kind)};
+    ended:w.progress?.over?.kind, alerts:[]};
   if (panel === 'markets') {
     v.markets = {};
     const count = t.goods.rows.length;
@@ -89,7 +99,25 @@ function describe(panel) {
   if (panel === "laws") v.laws = laws(sim,n);
   if (panel === "construction") v.construction = construction(sim,n);
   v.eventStatus = eventStatus(sim,n);
+  if (!panel) {
+    const byBuilding = new Map();
+    for (const a of w.alerts.splice(0).concat(warnings)) {
+      let s = typeof a.state === 'number' ? a.state : t.states.index.get(a.state);
+      if (a.state == null && a.building != null) {
+        if (!byBuilding.size) for (const b of w.buildings) byBuilding.set(b.id,b.state);
+        s = byBuilding.get(a.building);
+      }
+      const mine = a.nation != null ? a.nation === nation || a.nation === n :
+        s != null && s >= 0 ? w.states.nation[s] === n : null;
+      if (mine !== false) v.alerts.push(a);
+    }
+  }
   if (panel === 'events') v.events = events(sim,n);
+  if (panel === 'history') v.history = Object.fromEntries(['treasury','debt','ownersCash','conGov','conPriv'].map(field=>
+    [field,trends(sim).series({field,index:n}).values[0]]));
+  if (panel === 'diplomacy') v.diplomacy = diplomacy(sim,n);
+  if (panel === 'debt') v.debt = debt(sim,n);
+  if (panel === 'workforce') v.workforce = workforce(sim,n,purchases);
   if (panel === 'trade') v.trade = trade(sim,n);
   if (panel === 'verdict') v.verdict = verdict(sim,n);
   if (panel === 'population') {
@@ -122,9 +150,13 @@ async function handle(msg) {
     if (sim.world.progress?.over) throw Error('This campaign has ended');
     receipts.length = 0;
 
-    const {reasons} = runWeek(sim,{ledger, handlers});
+    const {reasons,scratch} = runWeek(sim,{ledger, handlers});
+    purchases = summariseHouseholds(sim,scratch?.hh);
     if (sim.world.setup?.player >= 0) n = sim.world.setup.player;
     recordEvents(sim,n,reasons);
+    recordMoves(sim,reasons);
+    warnings = forecast.next(sim,trends(sim),n);
+    recordWork(sim);
     if (receipts.length) result = 'Week ' + sim.world.week + ' · ' + receipts.join(' · ');
   }
   if (msg.action === 'save') {

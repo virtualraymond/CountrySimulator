@@ -77,6 +77,7 @@ namespace Ledger.Player
                 labels["difficulties"].Children<JObject>().ToList().FindIndex(d => (string)d["id"] == (string)diff["args"]["difficulty"]);
             level = selectedLevel >= 0 && selectedLevel <= 3 ? selectedLevel : 1;
             pending = "";
+            ReceiveAlerts(true);
             Desk();
             if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
             {
@@ -89,7 +90,7 @@ namespace Ledger.Player
                     Debug.Log("Desktop atlas rendered");
                     Desk();
                 }
-                foreach (string panel in new[] { "markets", "budget", "buildings", "laws", "research", "construction", "events", "trade", "population", "verdict" })
+                foreach (string panel in new[] { "markets", "budget", "buildings", "laws", "research", "construction", "events", "trade", "population", "verdict", "alerts", "history", "diplomacy", "debt", "workforce" })
                 {
                     Debug.Log("Checking panel " + panel);
                     Render(panel, await Task.Run(() => next.Inspect(panel)));
@@ -190,6 +191,11 @@ namespace Ledger.Player
             Control(links, "Research", () => Open("research"));
             Control(links, "Laws", () => Open("laws"));
             Control(links, "Construction", () => Open("construction"));
+            Control(links, "National accounts", () => Open("history"));
+            notices = Control(links, "Alerts", () => Alerts());
+            Control(links, "Diplomacy", () => Open("diplomacy"));
+            Control(links, "Debt and credit", () => Open("debt"));
+            Control(links, "Workforce", () => Open("workforce"));
             Control(links, "Trade", () => Open("trade"));
             Control(links, "Population", () => Open("population"));
             Control(links, "Events", () => Open("events"));
@@ -255,6 +261,7 @@ namespace Ledger.Player
             balance.text = $"Treasury £{(double)view["treasury"]:N2}     Debt £{(double)view["debt"]:N2}";
             population.text = $"Population {view["population"].Values<double>().Sum()*1000:N0}   ·   {view["states"].Count()} states";
             if (session.Ended) Pause();
+            notices.text = "Alerts (" + ActiveAlerts().Count() + ")";
             rate.text = speed == 0 ? "Paused" : double.IsInfinity(speed) ? "Maximum speed" : speed + " weeks per second";
             var status = view["eventStatus"];
             string events = (int?)status?["pending"] > 0 ? "Decisions waiting · " + status["pending"] : "";
@@ -268,7 +275,7 @@ namespace Ledger.Player
         {
             DrawAtlas();
             if (session == null || speed == 0) return;
-            credit = Math.Min(7, credit + Time.unscaledDeltaTime * speed * 7);
+            credit = double.IsInfinity(speed) ? 7 : Math.Min(7, credit + Time.unscaledDeltaTime * speed * 7);
             if (busy || credit < 1) return;
             int remaining = 7 - session.Clock.Next.DayOfWeek;
             bool settle = credit >= remaining;
@@ -289,6 +296,7 @@ namespace Ledger.Player
                     var active = session;
                     await Task.Run(() => active.Advance(week));
                     if (this == null || active != session) return;
+                    ReceiveAlerts(false);
                     pending = "";
                     if ((bool?)active.View["eventStatus"]?["pause"] == true)
                     {
@@ -339,6 +347,11 @@ namespace Ledger.Player
             else if (name == "population") Population(view);
             else if (name == "events") EventsScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
             else if (name == "trade") TradeScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+            else if (name == "history") History(view);
+            else if (name == "alerts") Alerts();
+            else if (name == "debt") Debt(view);
+            else if (name == "diplomacy") Diplomacy(view);
+            else if (name == "workforce") Workforce(view);
             else if (name == "verdict")
             {
                 view["forks"] = labels["forks"];

@@ -5,6 +5,7 @@ import { createSim } from '../../core/tick.js';
 import { BULLION } from '../../core/finance/currency.js';
 import { meta } from '../../core/pop/state.js';
 import { makeEnvelope } from '../../saves/envelope.js';
+import { ALERTS, SEV, alertInfo } from '../../ui/screens/alerts.js';
 import { GAME_VERSION } from '../../worker/host.js';
 import { gzipSync } from 'node:zlib';
 // Build the player content from the same ordered, migrated rows the browser uses.
@@ -57,9 +58,13 @@ for (let i = 1; i <= 9; i++) {
   await copyFile(new URL('../../data/tutorial/' + file, import.meta.url), join(target, file));
 }
 await writeFile(join(target, 'catalog.json'), JSON.stringify(catalog));
-await writeFile(join(target, 'setup.json'), JSON.stringify({ goals: GOALS, difficulties: DIFFS, forks: FORK_NAMES, starts: START }));
+await writeFile(join(target, 'setup.json'), JSON.stringify({ alerts:Object.fromEntries(Object.keys(ALERTS).map(kind=>{
+  const {sev,bar,levers}=alertInfo({kind});
+  return [kind,{sev,bar,keep:SEV[sev].keep,links:levers.map(x=>x.screen==='money' ? x.args?.tab ?? 'budget' : x.screen)}];
+})), goals: GOALS, difficulties: DIFFS, forks: FORK_NAMES, starts: START }));
 const runtime = join(target,'Runtime');
-await mkdir(runtime, { recursive:true });
+await mkdir(join(runtime,'data'), { recursive:true });
+await copyFile(new URL('../../data/load.js',import.meta.url),join(runtime,'data','load.js'));
 for (const folder of ['core','saves','worker'])
   await cp(new URL('../../' + folder, import.meta.url),join(runtime,folder),
     {recursive:true,filter: src => !src.includes('.') || src.endsWith('.js') || !/\.[a-z]+$/i.test(src)});
