@@ -92,6 +92,7 @@ async function draw() {
       <p>${num(rows.length)} playable nations · ${esc(arch(chosen) ?? '')} · ${kHeads(chosen.pop)} people · ${Math.round(chosen.literacy*100)}% literacy</p>
       ${selected.startsWith('earth') ? '<small>1836 historical scenario with approximate borders, regional groupings and estimated starting industries and laws.</small>' : ''}` : rows.length ? rows.map((r) => `<label><input type="radio" name="su-nation" value="${esc(r.id)}"${r.id === form.nation ? ' checked' : ''}> ${icon('flag')}<b>${esc(r.name ?? r.id)}</b>${arch(r) ? ` <small>${icon('paths')}${esc(arch(r))}</small>` : ''}</label>`).join('<br>') : lockChip('no nations on this map')}</fieldset>
     ${archetypeCard(tables, form.nation)}
+    ${selected === 'earth1836' ? `<fieldset><legend>Trade</legend><label><input type="checkbox" name="su-network"${form.network ? ' checked' : ''}> Living trade network (experimental)</label><small>Merchants pass on nearby offers and share freight orders. Some suppliers may be missed, so local shortages can last longer.</small></fieldset>` : ''}
     <fieldset><legend>${icon('setup')}Difficulty</legend>${DIFFS.map((d) => `<label><input type="radio" name="su-diff" value="${d.id}"${d.id === form.difficulty ? ' checked' : ''}> ${icon(d.icon)}<b>${esc(d.name)}</b> <small>${esc(d.about)}</small> ${dials(d)}</label>`).join('<br>')}</fieldset>
     <fieldset><legend>${icon('calendar')}Seed</legend><label>${icon('info')}Same seed, same world: <input type="text" name="su-seed" value="${esc(form.seed)}" size="10" maxlength="20"></label></fieldset>
     <p><button type="button" data-su="start"${form.nation ? '' : ' disabled'}>${icon('play')}Start in 1836</button> <span class="su-msg"></span></p>`;
@@ -103,6 +104,7 @@ function onChange(e) {
     el.querySelector('[data-su="start"]').disabled = true;
     draw(); }
   else if (t.name === 'su-nation') { form.nation = t.value; draw(); }
+  else if (t.name === 'su-network') form.network = t.checked;
   else if (t.name === 'su-diff') form.difficulty = t.value;
   else if (t.name === 'su-seed') form.seed = t.value.replace(/[^\w-]/g, '') || '1';
 }
@@ -115,7 +117,7 @@ async function onClick(e) {
   msg.innerHTML = chip('info', 'Starting…', { icon: 'timer' });
   const ctx = ctxRef;
   try {
-    await restart({ seed: form.seed, nation: form.nation, map: form.map });
+    await restart({ seed: form.seed, nation: form.nation, map: form.map, network: form.map === 'earth1836' && !!form.network });
     ctx.send(setupCommand(form.difficulty, form.nation));
     await ctx.open('map', {});
   } catch (err) {
