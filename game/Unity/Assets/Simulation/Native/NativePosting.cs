@@ -37,7 +37,7 @@ namespace Ledger.Simulation
                 {
                     string type=BuildingMetrics.KindOf(row);
                     item.Capacity=Scalar.Real(row["capacity"]);
-                    item.Run=Scalar.Real(row["run"]);
+                    item.Run=(BuildingMetrics.Read(row,BuildingMetrics.Field.Run)??0);
                     item.Scale=Inputs.EconomyOfScale(row);
                     item.Public=Scalar.OptionalFlag(T.Find("buildings",type)?["public"])==true;
                     item.Stopped=Inputs.Stopped(index);

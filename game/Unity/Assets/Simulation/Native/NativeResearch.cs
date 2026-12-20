@@ -102,7 +102,7 @@ namespace Ledger.Simulation
                 double minimum=NativePublicServices.Minimum(w,bd["inFill"],1);
                 minimum=NativePublicServices.Minimum(w,bd["runFill"],minimum);
                 countries[n].Facility(tables,type=="university"?Method(Scalar.Text(bd["method"])):-2,
-                    Scalar.Real(bd["capacity"])*(Scalar.OptionalReal(bd["staffFill"])??1),minimum);
+                    Scalar.Real(bd["capacity"])*(BuildingMetrics.Read(bd,BuildingMetrics.Field.StaffFill)??1),minimum);
             }
             Innovation.Calculate(tables,known,countries,weeks,monthly);
             if(!monthly)ResetPoints();

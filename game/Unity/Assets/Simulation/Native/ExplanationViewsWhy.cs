@@ -124,7 +124,7 @@ namespace Ledger.Simulation
                 var b=WhyBuilding(args)??(int.TryParse(keys[0],out int i)?At(w["buildings"],i) as JObject:null);
                 if(b!=null)
                 {
-                    double use=Math.Min(1,Math.Max(0,((double?)b["run"]??0)*(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1)));
+                    double use=Math.Min(1,Math.Max(0,(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0)*(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1)));
                     string label="Use of "+WhyName("buildings",(string)b["type"])+" in "+WhyState((int)b["state"]);
                     WhyLinks(trail).Add(WhyLink(WhyWeek,"gauge",label,use,"pct","explain:buse:"+b["id"]));
                     CauseStep(b,trail);return;

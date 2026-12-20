@@ -60,7 +60,7 @@ namespace Ledger.Simulation
             JArray Links(params string[] keys) => plot?new JArray():new JArray(keys.Select(x=>x+":"+bid));
             var lines=new JArray();
             var jobs=plot ? new JArray() : NativeLabour.Lines(world,b);
-            double cap=Math.Max(0,Num("capacity")),run=Num("run");
+            double cap=Math.Max(0,Num("capacity")),run=BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0;
             if(Num("moth")>0 && active)
             {
                 double k=cap; cap=Math.Max(0,cap-Num("moth"));

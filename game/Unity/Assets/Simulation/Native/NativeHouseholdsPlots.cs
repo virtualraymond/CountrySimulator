@@ -55,7 +55,7 @@ namespace Ledger.Simulation
             if (needs.StapleGood < 0) return 0;
             int s = Scalar.Integer(bd["state"]);
             var l = w.State["labour"];
-            return GroupsFor(t).PlotMade(s,Scalar.Real(bd["capacity"]),Scalar.OptionalReal(bd["run"]) ?? 0,
+            return GroupsFor(t).PlotMade(s,Scalar.Real(bd["capacity"]),BuildingMetrics.Read(bd,BuildingMetrics.Field.Run) ?? 0,
                 Values(w,l["plotYield"])[s],Values(w,l["plotP0"])[s],Workers(w,s,needs.Co),
                 Values(w,w.State["states"]["fertility"])?[s], Values(w,w.State["mods"]["output"])[s*t["goods"].Count+needs.StapleGood]);
         }

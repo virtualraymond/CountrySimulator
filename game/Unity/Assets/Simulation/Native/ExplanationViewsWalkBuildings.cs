@@ -11,7 +11,7 @@ namespace Ledger.Simulation
         static string WalkPct(double x) => Math.Floor(100*x+.5).ToString(CultureInfo.InvariantCulture)+"%";
         static string WalkNumber(double x) => (Math.Floor(x*10+.5)/10).ToString(CultureInfo.InvariantCulture);
         static double WalkClamp(double x) => Math.Max(0,Math.Min(1,x));
-        static double Throughput(JToken b) => WalkClamp(((double?)b["run"]??0)*(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1));
+        static double Throughput(JToken b) => WalkClamp((BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0)*(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1));
         static bool WalkFlag(JToken x) => x!=null && x.Type!=JTokenType.Null &&
             (x.Type==JTokenType.String?!string.IsNullOrEmpty((string)x):(bool)x);
         static double WalkOpen(JToken b) => WalkFlag(b["mothballed"])?0:
@@ -58,7 +58,7 @@ namespace Ledger.Simulation
             var tables=NativeData.Tables(t);
             var recipe=new Recipes(tables).ForBuilding(b);
             int s=(int)b["state"],low=-1;
-            double fill=1,staff=WalkClamp((double?)b["run"]??1);
+            double fill=1,staff=WalkClamp(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??1);
             for(int i=0;i<recipe.Inputs.Length;i++)
             {
                 double x=Get(b,"inFill",i,1);
@@ -113,7 +113,7 @@ namespace Ledger.Simulation
             }
             Weigh(r.Outputs,true);
             Weigh(r.Inputs,false);
-            double thr=Throughput(b),staff=WalkClamp((double?)b["run"]??1);
+            double thr=Throughput(b),staff=WalkClamp(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??1);
             if(thr>0 && thr<.95)
             {
                 bool shortage=1-(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1)>=1-staff;

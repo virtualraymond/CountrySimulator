@@ -243,7 +243,7 @@ namespace Ledger.Simulation
                 if(Scalar.Text(b["type"])!="construction" || Yes(b["closed"]) || Nation(w,Scalar.Integer(b["state"]))!=n) continue;
                 var o=recipes.ForBuilding(b).Outputs.FirstOrDefault(x=>x.IsService && x.Index==k);
                 if(o==null) continue;
-                double full=o.PerCapacity*Open(b), running=full*(Scalar.OptionalReal(b["run"])??1);
+                double full=o.PerCapacity*Open(b), running=full*(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??1);
                 cap+=full; staffed+=running; cp+=running*(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1);
             }
             return new SiteCapacity { Points=cp, Capacity=cap, Staffed=staffed,

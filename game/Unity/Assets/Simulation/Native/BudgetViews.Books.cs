@@ -67,7 +67,7 @@ namespace Ledger.Simulation
                     double per=w.Data["methods"]!=null || jobs<=0?1:jobs;
                     foreach(var bd in s["buildings"])
                         if((int)bd["state"]==i && (string)bd["type"]=="tax_offices" && (bool?)bd["closed"]!=true && (bool?)bd["mothballed"]!=true)
-                            cap+=(double)bd["capacity"]/per*(double)bd["run"];
+                            cap+=(double)bd["capacity"]/per*(BuildingMetrics.Read(bd,BuildingMetrics.Field.Run)??0);
                 }
                 cap+=V(w,f["capBonus"],i);
                 double collect=V(w,f["collect"],i), tax=V(w,flows["taxState"],i),spend=V(w,flows["spendState"],i);

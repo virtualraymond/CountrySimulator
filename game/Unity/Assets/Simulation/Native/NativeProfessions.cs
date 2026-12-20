@@ -45,7 +45,7 @@ namespace Ledger.Simulation
                 string method=Scalar.Text(bd["method"]);
                 var alias=t.Find("methodsteps",method);
                 string tech=Scalar.Text(alias?["parts"]?[0]) ?? method?.Split('+')[0];
-                data.School(Scalar.Integer(bd["state"]),tech,Scalar.Real(bd["levels"]??bd["capacity"]),Scalar.OptionalReal(bd["staffFill"])??1);
+                data.School(Scalar.Integer(bd["state"]),tech,Scalar.Real(bd["levels"]??bd["capacity"]),BuildingMetrics.Read(bd,BuildingMetrics.Field.StaffFill)??1);
             }
             return data;
         }

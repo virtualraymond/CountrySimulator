@@ -107,7 +107,7 @@ namespace Ledger.Simulation
                     double per=!full && jobs>0?jobs:1;
                     foreach(var b in buildings)
                         if(Scalar.Text(b["type"])=="tax_offices" && !On(b["closed"]) && !On(b["mothballed"]))
-                            states[Scalar.Integer(b["state"])].Cap+=Scalar.Real(b["capacity"])/per*Scalar.Real(b["run"]);
+                            states[Scalar.Integer(b["state"])].Cap+=Scalar.Real(b["capacity"])/per*(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0);
                 }
                 bool mint=On(state["fin"]?["on"]) && state["continent"]?["bullion"] is JObject;
                 return TaxCollection.Calculate(nations,states,adults,dividends,np,co,fm,full,mint);

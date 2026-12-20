@@ -176,7 +176,7 @@ namespace Ledger.Simulation
                     if(!types.TryGetValue(type,out var info))types[type]=info=new BudgetLines.Building(tables,type);
                     var account=b["acct"];
                     var change=plan.Plant(i,info,Scalar.OptionalInteger(b["ownerNation"])??n,missing,gov,
-                        Scalar.OptionalReal(b["run"])??double.NaN,
+                        BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??double.NaN,
                         WeeklyAccount.Optional(account,WeeklyAccount.Field.Wages)??double.NaN,
                         WeeklyAccount.Optional(account,WeeklyAccount.Field.Inputs)??double.NaN,
                         WeeklyAccount.Optional(account,WeeklyAccount.Field.Revenue)??double.NaN,mixed);

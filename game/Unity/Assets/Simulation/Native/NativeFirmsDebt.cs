@@ -158,7 +158,7 @@ namespace Ledger.Simulation
             double cap=D(bd,"capacity"), lost=WriteOff(w,reasons,scratch,bd);
             bd["loanIds"]=new JArray();
             foreach (string k in new[]{"shares","bankHeld","heldBy","heldSince","moth","hold"}) bd.Remove(k);
-            bd["closed"]=true; bd["run"]=0; bd["capacity"]=0; bd["mothballed"]=false;
+            bd["closed"]=true; BuildingMetrics.PutCount(bd,BuildingMetrics.Field.Run,0); bd["capacity"]=0; bd["mothballed"]=false;
             OwnerNote(w,reasons,bd,"scrap",lost,new JArray(Factor("capacity",cap),Factor("built",D(bd,"built")),Factor("debt",lost)));
         }
         public static void DownsizeLevel(NativeWorld w,JArray reasons,JObject scratch,int b)

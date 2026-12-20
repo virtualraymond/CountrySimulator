@@ -129,7 +129,7 @@ namespace Ledger.Simulation
                     var staff=Staff(s,r);
                     double per=staff.PerCap;
                     double available=per>0 ? staff.Free/per : double.PositiveInfinity;
-                    double idle=Math.Min(available,Open(b)*Math.Max(0,1-Math.Max(planned,Scalar.OptionalReal(b["run"])??0)));
+                    double idle=Math.Min(available,Open(b)*Math.Max(0,1-Math.Max(planned,BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0)));
                     double scale=idle*Scale(w,b)*(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1);
                     foreach(var o in r.Outputs) if(!o.IsService) spare[o.Index]+=scale*Output(w,s,r,o);
                 }

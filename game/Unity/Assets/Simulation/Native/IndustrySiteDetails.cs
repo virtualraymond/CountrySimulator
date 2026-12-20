@@ -41,7 +41,7 @@ namespace Ledger.Simulation
             var lines=NativeLabour.Lines(w,b);
             var emp=List(Employment.View(b["emp"]));
             bool active=!On(b["mothballed"]) && !On(b["closed"]);
-            double utilization=Math.Max(.35,D(b["run"]));
+            double utilization=Math.Max(.35,(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0));
             var h=state["households"];
             double Jobless(int st,int q) => Math.Max(0,NativeLabour.Workers(w,st,q)-At(h["employed"],st*P+q)-At(h["onPlot"],st*P+q));
             foreach (var group in lines.Select((line,i)=>(line,i)).GroupBy(x=>(int)x.line["p"]))
@@ -88,7 +88,7 @@ namespace Ledger.Simulation
         JObject Stock()
         {
             if (On(b["plot"])) return null;
-            double run=D(b["run"]), running=cap*(run>0?run:1);
+            double run=(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0), running=cap*(run>0?run:1);
             var inputs=new JArray();
             var outputs=new JArray();
             var services=(t.Has("services")?t.Rows("services"):t.Rows("goods").Where(row=>(string)row["kind"] is "freight" or "service")).ToArray();
@@ -128,7 +128,7 @@ namespace Ledger.Simulation
             string tech=(string)new ProductionMethods(t).Parts((string)b["method"])?["technique"];
             double rate=D(t.Find("methods",tech)?["bureaucracy"]);
             if (rate==0) rate=10;
-            double staff=D(b["staffFill"],1), run=D(b["run"]), plan=BuildingMetrics.Read(b,BuildingMetrics.Field.RunPlan)??run;
+            double staff=(BuildingMetrics.Read(b,BuildingMetrics.Field.StaffFill)??1), run=(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0), plan=BuildingMetrics.Read(b,BuildingMetrics.Field.RunPlan)??run;
             double low=1;
             foreach (var key in new[]{"inFill","runFill"})
                 if(b[key]?.Annotation<InputFills>() is InputFills fills)low=fills.Minimum(low);

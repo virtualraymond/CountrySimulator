@@ -162,9 +162,9 @@ namespace Ledger.Simulation
     // for save projection and leave missing or nonnumeric legacy fields alone.
     internal sealed class BuildingMetrics : RecipeSlot
     {
-        internal enum Field { Fired,Excess,Poached,Quit,From,Staff,Noted,Cap,Profit,Cover,Loss,Reserve,LossWeeks,Revenue,Cost,Sales,RunPlan,HireRate,InputFactor,IdleSales,HiredWeek,Vacancies,Floor }
+        internal enum Field { Fired,Excess,Poached,Quit,From,Staff,Noted,Cap,Profit,Cover,Loss,Reserve,LossWeeks,Revenue,Cost,Sales,RunPlan,HireRate,InputFactor,IdleSales,HiredWeek,Vacancies,Floor,Run,StaffFill }
         static readonly string[] Names={"firedMonth","excessMonth","poachedMonth","quitMonth","poachFrom",
-            "capStaff","runNoted","runCap","profitMonth","coverMonth","lossMonth","resNote","lossWeeks","revE","costE","sales","runPlan","hireRate","inFactor","idleSales","hiredWk","vacWk","floorWk"};
+            "capStaff","runNoted","runCap","profitMonth","coverMonth","lossMonth","resNote","lossWeeks","revE","costE","sales","runPlan","hireRate","inFactor","idleSales","hiredWk","vacWk","floorWk","run","staffFill"};
         readonly double[] values;
         readonly int[] positions;
         int mask, nulls;
@@ -262,6 +262,12 @@ namespace Ledger.Simulation
             int index=(int)key;
             if(row==null || !row.Has(index))return Scalar.OptionalReal(b[Names[index]]);
             return (row.nulls&(1<<index))!=0?(double?)null:row.values[index];
+        }
+        internal static void Project(JToken b,JObject view,Field key)
+        {
+            var name=Names[(int)key];
+            if(Read(b,key) is double number)view[name]=number;
+            else if(b[name]!=null)view[name]=b[name];
         }
         internal static void PutCount(JToken b,Field key,int value)
         {
@@ -643,7 +649,7 @@ namespace Ledger.Simulation
                     bool closed=Scalar.OptionalFlag(building["mothballed"])==true || Scalar.OptionalFlag(building["closed"])==true;
                     double run=PlannedRun(closed,plot,Scalar.Real(building["capacity"]),
                         fiscal?BuildingMetrics.Read(building,BuildingMetrics.Field.Cap)??1:1,Scalar.OptionalReal(building["moth"])??0);
-                    NativeWorld.Put(building,"run",run);
+                    BuildingMetrics.Put(building,BuildingMetrics.Field.Run,run);
                     if(plot || closed)continue;
                     double noted=BuildingMetrics.Read(building,BuildingMetrics.Field.Noted)??1;
                     if(Math.Abs(run-noted)<.05)continue;

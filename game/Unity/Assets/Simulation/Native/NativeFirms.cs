@@ -36,8 +36,8 @@ namespace Ledger.Simulation
             BuildingMetrics.Put(bd,BuildingMetrics.Field.LossWeeks,0);
             if (lv<=0) return 0;
             bd["moth"]=m+lv;
-            if (open-lv<=1e-9*cap) { bd["moth"]=cap; bd["mothballed"]=true; bd["run"]=0; }
-            else bd["run"]=Math.Min(D(bd,"run"),(cap-D(bd,"moth"))/cap);
+            if (open-lv<=1e-9*cap) { bd["moth"]=cap; bd["mothballed"]=true; BuildingMetrics.PutCount(bd,BuildingMetrics.Field.Run,0); }
+            else BuildingMetrics.Put(bd,BuildingMetrics.Field.Run,Math.Min((BuildingMetrics.Read(bd,BuildingMetrics.Field.Run)??0),(cap-D(bd,"moth"))/cap));
             var why=because==null?new JArray():new JArray(because);
             why.Add(Factor("book",D(bd,"book"))); why.Add(Factor("mothballed",D(bd,"moth"))); why.Add(Factor("capacity",cap));
             OwnerNote(w,reasons,bd,"mothball",lv,why);
@@ -74,7 +74,7 @@ namespace Ledger.Simulation
             bd["ramp"]=null; bd["retool"]=0; bd["methodWeek"]=Week(w);
             if (scratch!=null) scratch["prod"]=null;
         }
-        static double Empty(JObject b) => D(b,"levels")*(1-D(b,"run")*D(b,"staffFill",1));
+        static double Empty(JObject b) => D(b,"levels")*(1-(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0)*(BuildingMetrics.Read(b,BuildingMetrics.Field.StaffFill)??1));
 
         public static void Run(NativeWorld w,JArray reasons,JObject scratch)
         {

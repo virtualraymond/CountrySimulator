@@ -321,7 +321,7 @@ namespace Ledger.Simulation
             int week=Scalar.Integer(w.State["week"]);
             void Prepare(int i,bool isolated)
             {
-                var b=(JObject)bld[i]; BuildingMetrics.Put(b,BuildingMetrics.Field.RunPlan,Scalar.Real(b["run"]));
+                var b=(JObject)bld[i]; BuildingMetrics.Put(b,BuildingMetrics.Field.RunPlan,(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0));
                 if(BuildingMetrics.Plot(b)) return;
                 var method=plan.Methods[i]=recipes.ForBuilding(b);
                 var lines=plan.Lines[i]=Staff(w,b,method);
@@ -335,7 +335,7 @@ namespace Ledger.Simulation
                     if(b["opened"]==null || b["opened"].Type==JTokenType.Null)b["opened"]=week;
                 }
                 else EnsureStaff(w,b,lines,null,false);
-                double cap=Math.Max(0,Scalar.Real(b["capacity"])),run=Scalar.Real(b["run"]);
+                double cap=Math.Max(0,Scalar.Real(b["capacity"])),run=(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0);
                 bool active=IsActive(b);
                 if(typedJobs)plan.Flags[i]=new Staffing.Status {
                     Active=active,Public=active && Public(w,b),Cooperative=active && IsCoOwned(w,b)

@@ -138,7 +138,9 @@ namespace Ledger.Simulation
                         int i=(int)b["state"];
                         if ((!own.Contains(i) && i!=target) || Flag(b,"plot") || b["into"]?.Type is not (null or JTokenType.Null)) continue;
                         var site=new JObject { ["state"]=State(i),["closed"]=Flag(b,"closed"),["short"]=Flag(b,"short") };
-                        Copy(site,b,"id","type","method","levels","capacity","staffFill","run");
+                        Copy(site,b,"id","type","method","levels","capacity");
+                        BuildingMetrics.Project(b,site,BuildingMetrics.Field.StaffFill);
+                        BuildingMetrics.Project(b,site,BuildingMetrics.Field.Run);
                         Copy(site,WeeklyAccount.View(b["acct"]),"revenue");
                         if(i==selected)
                         {
@@ -171,7 +173,7 @@ namespace Ledger.Simulation
             {
                 var method=Method(b);
                 if (method==null) return null;
-                double throughput=D(b,"run",1)*(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1);
+                double throughput=(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??1)*(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1);
                 JArray Lines(string side,double total,double? made=null)
                 {
                     var rows=new JArray();

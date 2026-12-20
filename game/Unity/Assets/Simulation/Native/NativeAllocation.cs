@@ -453,7 +453,7 @@ namespace Ledger.Simulation
                 if(!(plan?.Flags?[i].Active??Active(b)))continue;
                 int s=BuildingMetrics.StateOf(b);
                 var lines=plan?.Lines[i]??NativeLabour.Staff(w,b);
-                double run=BuildingMetrics.Read(b,BuildingMetrics.Field.RunPlan)??D(b["run"]),prev=D(b["staffFill"],1);
+                double run=BuildingMetrics.Read(b,BuildingMetrics.Field.RunPlan)??(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0),prev=(BuildingMetrics.Read(b,BuildingMetrics.Field.StaffFill)??1);
                 bool owned=(plan?.Flags?[i].Cooperative??NativeLabour.IsCoOwned(w,b));
                 double total=0,weighted=0,staff=0,lowest=double.PositiveInfinity;
                 int worst=-1;
@@ -477,8 +477,8 @@ namespace Ledger.Simulation
                 }
                 double fill=total>0 ? weighted/total : 1;
                 if(total>0)run=Math.Min(run,staff/(total*D(b["capacity"])));
-                NativeWorld.Put(b,"run",run);
-                NativeWorld.Put(b,"staffFill",fill);
+                BuildingMetrics.Put(b,BuildingMetrics.Field.Run,run);
+                BuildingMetrics.Put(b,BuildingMetrics.Field.StaffFill,fill);
                 if((fill<LabourGroups.HireNote)!=(prev<LabourGroups.HireNote))notes[i]=worst+1;
             }
             SaveOwners(owners);
@@ -500,12 +500,12 @@ namespace Ledger.Simulation
                     double cap=capacity[BuildingMetrics.StateOf(b)];
                     NativeWorld.Put(b,"capacity",cap);
                     NativeWorld.Put(b,"built",Math.Max(D(b["built"]),cap));
-                    b["run"]=(byte)(cap>0?1:0);b["staffFill"]=1;
+                    BuildingMetrics.PutCount(b,BuildingMetrics.Field.Run,cap>0?1:0);BuildingMetrics.PutCount(b,BuildingMetrics.Field.StaffFill,1);
                 }
                 else if(notes[i]>0)
                 {
                     int p=notes[i]-1,g=BuildingMetrics.StateOf(b)*P+p;
-                    double fill=D(b["staffFill"]);
+                    double fill=(BuildingMetrics.Read(b,BuildingMetrics.Field.StaffFill)??0);
                     Reason(b,"hire",fill<LabourGroups.HireNote?"short":"staffed",fill,p,
                         openings[g],workers[g]);
                 }

@@ -350,7 +350,7 @@ namespace Ledger.Simulation
             var farms=buildings.Where(b=>(int)b["state"]==s && !Flag(b["plot"]) && Output(b,g)>0).ToArray();
             double total=farms.Sum(Cap),open=farms.Sum(Open);
             double lost=farms.Sum(b=>Flag(b["closed"])?Cap(b):Idle(b));
-            double staff=open>0?farms.Sum(b=>Open(b)*((double?)b["staffFill"]??1))/open:1;
+            double staff=open>0?farms.Sum(b=>Open(b)*(BuildingMetrics.Read(b,BuildingMetrics.Field.StaffFill)??1))/open:1;
             double inputs=open>0?farms.Sum(b=>Open(b)*Math.Min(1,BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1))/open:1;
             double made=farms.Sum(b=>WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Made)??0);
             if(made==0) made=supply;

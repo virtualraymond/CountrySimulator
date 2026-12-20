@@ -62,7 +62,7 @@ namespace Ledger.Simulation
                 ["shares"]=Shares(),["levels"]=Levels(),["nudges"]=Nudges(),["loans"]=Loans(),
                 ["hires"]=Hires(),["stockView"]=Stock()
             };
-            if (b["staffFill"]!=null) output["staffFill"]=b["staffFill"];
+            BuildingMetrics.Project(b,output,BuildingMetrics.Field.StaffFill);
             Comparisons(output);
             Workforce(output,purchases);
             if (type=="trade_centre") output["trade"]=Trade();
@@ -147,7 +147,7 @@ namespace Ledger.Simulation
             if (!(size>0)) size=row?["output"]?.Type==JTokenType.String ? .1*Math.Max(0,built) : 1;
             double idle=On(b["mothballed"]) ? cap : Math.Min(cap,Math.Max(0,D(b["moth"])));
             return new JObject { ["open"]=cap-idle,["idle"]=idle,["level"]=size,["levels"]=levels,
-                ["staffing"]=Math.Min(1,Math.Max(0,cap*D(b["staffFill"],1)/levels)),["hold"]=On(b["hold"]),["closed"]=On(b["closed"]),
+                ["staffing"]=Math.Min(1,Math.Max(0,cap*(BuildingMetrics.Read(b,BuildingMetrics.Field.StaffFill)??1)/levels)),["hold"]=On(b["hold"]),["closed"]=On(b["closed"]),
                 ["canChange"]=!fixedType && (owned || At(state["nations"]["econ"],n)==3),["fixed"]=fixedType,["nation"]=n };
         }
 

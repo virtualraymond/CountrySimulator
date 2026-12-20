@@ -108,18 +108,18 @@ namespace Ledger.Simulation
                     if (rate == 0) rate = 10;
                 }
                 double unit = !tables.Has("methods") && Scalar.OptionalReal(row["jobsPerLevel"]) > 0 ? Scalar.Real(row["jobsPerLevel"]) : 1;
-                double run = Scalar.Real(b["run"]);
+                double run = (BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0);
                 double minimum = Minimum(w, b["runFill"], Minimum(w, b["inFill"], 1));
                 PublicServices.Apply(kind, BuildingMetrics.StateOf(b), unit,
                     Scalar.OptionalFlag(b["closed"]) != true && Scalar.OptionalFlag(b["mothballed"]) != true,
                     Scalar.Real(b["capacity"]), run, BuildingMetrics.Read(b,BuildingMetrics.Field.RunPlan) ?? run,
-                    Scalar.OptionalReal(b["staffFill"]) ?? 1, rate, minimum, owner, admin, trade, tax, output);
+                    BuildingMetrics.Read(b,BuildingMetrics.Field.StaffFill) ?? 1, rate, minimum, owner, admin, trade, tax, output);
             }
             int offset = 0;
             foreach (var b in offices)
                 b["admin"] = new JObject { ["effective"] = output[offset++], ["rate"] = output[offset++],
                     ["points"] = output[offset++], ["staff"] = output[offset++], ["inputs"] = output[offset++],
-                    ["run"] = BuildingMetrics.Read(b,BuildingMetrics.Field.RunPlan) ?? Scalar.Real(b["run"]) };
+                    ["run"] = BuildingMetrics.Read(b,BuildingMetrics.Field.RunPlan) ?? (BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0) };
 
             Transactions.AdvanceServices(w, 7 - (Scalar.OptionalInteger(state["institutionDays"]) ?? 0), false);
             Array.Clear(w.Column(svc["places"]), 0, S);

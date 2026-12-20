@@ -57,7 +57,7 @@ namespace Ledger.Simulation
             var lines=plot?new JArray():NativeLabour.Lines(w,b);
             var staff=Employment.View(b["emp"]) as JArray;
             var needs=new JArray();var levels=new JArray();var employees=new JArray();
-            double capacity=Math.Max(0,Num(b["capacity"])),run=Num(b["run"]);
+            double capacity=Math.Max(0,Num(b["capacity"])),run=(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0);
             if(active&&Num(b["moth"])>0)
             {
                 double before=capacity;capacity-=Math.Min(capacity,Num(b["moth"]));
@@ -143,7 +143,7 @@ namespace Ledger.Simulation
             int s=(int)b["state"],nation=w.Column<int>(w.State["states"]["nation"])[s];
             string type=(string)b["type"];
             var recipe=NativeLabour.StaffRecipe(w,b);var account=b["acct"];
-            double run=Num(b["run"]),factor=(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1);
+            double run=(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0),factor=(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1);
             var lines=new JArray(Info("run","Staffed run","gear-run",run,"pct"));
             var links=new JArray();
             var fill=b["inFill"] as JArray;

@@ -157,7 +157,7 @@ namespace Ledger.Simulation
                         var acct=b["acct"] as JObject;
                         output+=(WeeklyAccount.Read(acct,WeeklyAccount.Field.Revenue)-WeeklyAccount.Read(acct,WeeklyAccount.Field.Inputs))*52;
                         if ((string)t.Find("buildings",(string)b["type"])?["group"]!="Transport" || D(b,"levels")<=0) continue;
-                        transport+=D(b,"levels"); used+=D(b,"levels")*Math.Max(0,Math.Min(1,D(b,"run",1)));
+                        transport+=D(b,"levels"); used+=D(b,"levels")*Math.Max(0,Math.Min(1,(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??1)));
                     }
                     var book=new JObject { ["id"]=State(i),["professions"]=profs,["workforce"]=workforce,["heads"]=heads,["output"]=output,
                         ["history"]=new JArray(owner.history.Select(x=>x.output[i])),["jobless"]=At(h["jobless"],i),

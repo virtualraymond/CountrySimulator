@@ -117,6 +117,8 @@ namespace Ledger.Simulation
             {
                 var copy=(JObject)b.DeepClone();
                 NativeFirms.SoleOwner.Restore(b,copy);
+                BuildingMetrics.Project(b,copy,BuildingMetrics.Field.StaffFill);
+                BuildingMetrics.Project(b,copy,BuildingMetrics.Field.Run);
                 if(b["acct"]?.Annotation<WeeklyAccount>()!=null)copy["acct"]=WeeklyAccount.View(b["acct"]);
                 string type=(string)b["type"];
                 copy["subsidised"]=!Flag(b,"plot") && !Flag(b,"closed") && type!="construction" &&

@@ -141,7 +141,7 @@ namespace Ledger.Simulation.Production
                 foreach (int b in sellers)
                 {
                     var o = Array.Find(plan.Methods[b].Outputs, f => f.IsService && f.Index == sector);
-                    if (o != null) capacity += o.PerCapacity * (double)buildings[b]["capacity"] * (double)buildings[b]["run"];
+                    if (o != null) capacity += o.PerCapacity * (double)buildings[b]["capacity"] * (BuildingMetrics.Read(buildings[b],BuildingMetrics.Field.Run)??0);
                 }
             }
             if(localSites.TryGetValue(key,out var rows))
@@ -159,7 +159,7 @@ namespace Ledger.Simulation.Production
 
         static double Delivered(JArray fills, int i) => InputFills.Read(fills,i);
         double Running(JObject b, double scale) =>
-            (double)b["capacity"] * (double)b["run"] * scale * EconomyOfScale(b);
+            (double)b["capacity"] * (BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0) * scale * EconomyOfScale(b);
 
         public (double factor, int[] shortages) InputFactor(JObject building, Recipe recipe, double scale = 1) =>
             FactorForRun(building,recipe,Running(building,scale));

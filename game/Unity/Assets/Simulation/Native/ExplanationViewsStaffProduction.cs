@@ -149,7 +149,7 @@ namespace Ledger.Simulation
                 return;
             }
             double factor=BuildingMetrics.Read(bd,BuildingMetrics.Field.InputFactor)??1;
-            lines.Add(Info("run","Staffed run","gear-run",bd["run"],StaffUnit("pct")));
+            lines.Add(Info("run","Staffed run","gear-run",BuildingMetrics.Read(bd,BuildingMetrics.Field.Run),StaffUnit("pct")));
             var services=(StaffTables.Has("services")?StaffTables.Rows("services"):StaffTables.Rows("goods").Where(g=>(string)g["kind"] is "service" or "freight")).ToArray();
             for(int i=0;i<r.Inputs.Length;i++)
             {
@@ -160,7 +160,7 @@ namespace Ledger.Simulation
             }
             lines.Add(Info("factor","Throughput · the lowest input delivered","gauge",factor,StaffUnit("pct")));
             StaffScale(bd,lines);
-            entry=StaffEntry(id,"Use: "+StaffName(bd),"gauge","pct",(double)bd["run"]*factor,lines,links);
+            entry=StaffEntry(id,"Use: "+StaffName(bd),"gauge","pct",(BuildingMetrics.Read(bd,BuildingMetrics.Field.Run)??0)*factor,lines,links);
         }
     }
 }

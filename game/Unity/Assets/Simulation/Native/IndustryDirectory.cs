@@ -49,7 +49,7 @@ namespace Ledger.Simulation
             if (!(Employment.View(b["emp"]) is JArray emp)) return (0,0);
             var lines = NativeLabour.Lines(world,b);
             bool active = NativeLabour.IsActive(b);
-            double cap = Math.Max(0,(double)b["capacity"]), run = (double?)b["run"] ?? 0;
+            double cap = Math.Max(0,(double)b["capacity"]), run = BuildingMetrics.Read(b,BuildingMetrics.Field.Run) ?? 0;
             if (active && (double?)b["moth"] > 0)
             {
                 double total = cap;
@@ -187,7 +187,7 @@ namespace Ledger.Simulation
                 Copy(item,facts["byId"][b["id"].ToString()],"limit","staff","need","staffFill","reserve","strike","queued");
                 item["worldAverage"] = facts["worldAverage"];
                 if (facts["typeAverages"][type] is JToken mean) item["typeAverage"] = mean;
-                Copy(item,b,"run");
+                BuildingMetrics.Project(b,item,BuildingMetrics.Field.Run);
                 item["state"] = tables["states"][s]["id"];
                 item["owner"] = (int?)b["ownerType"] == 4 ? "Government"
                     : Has(b["ownerNation"]) && (int)b["ownerNation"] != nation ? "Foreign" : "Private";
