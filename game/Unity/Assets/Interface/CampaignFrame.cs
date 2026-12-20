@@ -330,6 +330,7 @@ namespace Ledger.Player
             outline.style.position=Position.Absolute;
             outline.style.right=6;outline.style.top=99;outline.style.bottom=plans==null?8:142;
             outline.style.width=245;
+            if(route=="laws")outline.style.display=DisplayStyle.None;
             outline.style.backgroundColor=(Color)new Color32(35,34,31,232);
             Edge(outline,new Color32(133,111,74,255));
             lastOutline=null;
@@ -340,7 +341,7 @@ namespace Ledger.Player
                 var s=box.style;
                 s.position=Position.Absolute;s.top=92;s.left=64;s.bottom=plans==null?6:140;
                 bool side=new[]{"budget","paths","population","workforce","state","good","buildings","markets","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","why","drawer","log","gazette"}.Contains(route);
-                if(side)s.width=route=="markets"?456:440;else s.right=258;
+                if(side)s.width=route=="markets"?456:440;else s.right=route=="laws"?30:258;
                 s.backgroundImage=Lacquer(true);
                 Edge(box,new Color32(121,95,59,255),1,1);
                 var heading=Band(box,route=="buildings"?86:72);

@@ -35,6 +35,7 @@ namespace Ledger.Player
 
         async void Navigate(string route, string selection = null, int initialTab = 0)
         {
+            if(route=="interests"){Open("laws","government");return;}
             var panel = Panel();
             Text(panel, "Reading the ledger…");
             var active = session;
@@ -93,6 +94,12 @@ namespace Ledger.Player
             if (string.IsNullOrEmpty(path)) return;
             string capture=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")??"state";
             if(capture=="planner") { }
+            else if(capture.StartsWith("laws-"))
+            {
+                var politics=await Task.Run(()=>session.Inspect("laws"));
+                politics["politicsTab"]=capture.Substring(5);
+                Render("laws",politics);
+            }
             else if(capture.StartsWith("budget-"))
             {
                 Budget(await Task.Run(()=>session.Inspect("budget")),cmd=>session.Issue(cmd),int.Parse(capture.Substring(7)));

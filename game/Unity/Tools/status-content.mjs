@@ -32,6 +32,12 @@ export async function packageStatus(runtime) {
     part(food,'export function stapleGoods','export const foodSecBadge')
   ];
   await writeFile(join(runtime,'views/population-model.js'),models.join('\n'));
+  const effects=await readFile(new URL('kit/laweffects.js',ui),'utf8');
+  await writeFile(join(runtime,'views/laweffects.js'),effects.replaceAll('../../core/','../core/'));
+  const interests=await readFile(new URL('screens/interests.js',ui),'utf8');
+  await writeFile(join(runtime,'views/seats.js'),part(interests,'export function seatsOf','/** parliamentSvg('));
+  const laws=await readFile(new URL('screens/laws.js',ui),'utf8');
+  await writeFile(join(runtime,'views/law-columns.js'),part(laws,'export const LAW_COLUMNS','/** glyph('));
   const budget=await readFile(new URL('screens/money/budget.js',ui),'utf8');
   const states=await readFile(new URL('screens/money/states.js',ui),'utf8');
   const investment=await readFile(new URL('screens/money/invest.js',ui),'utf8');

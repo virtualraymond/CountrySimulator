@@ -7,6 +7,447 @@ using UnityEngine.UIElements;
 
 namespace Ledger.Player
 {
+    public sealed partial class CampaignScreen
+    {
+        void Politics(JObject view,Action<JObject> issue)
+        {
+            var panel=Panel();
+            if(!(view["laws"] is JObject model)||!(model["government"] is JObject data)){
+                LawsScreen.Show(panel,setup.Tables,view,issue,Desk);return;
+            }
+            string nation=(string)view["nation"];
+            var country=setup.Tables.Find("nations",nation);
+            var groups=data["groups"].OrderByDescending(x=>(double)x["clout"]).ToList();
+            var allegiance=model["allegiance"];
+            var current=data["current"];
+            var head=data["groups"].ElementAtOrDefault((int?)model["head"]??0);
+            int gov=(int?)model["governance"]??0;
+            string role=gov switch{1=>"Monarch",2=>"President",3=>"Prime Minister",_=>"Head of state"};
+            string form=gov switch{1=>"Monarchy",2=>"Presidential Republic",3=>"Parliamentary Republic",_=>"Government"};
+            string tab=(string)view["politicsTab"]??"overview";
+            var tabs=ReportLine(panel,42);
+            var status=ReportCopy(panel,"",14,true);
+            status.style.display=DisplayStyle.None;
+            var body=new VisualElement();panel.Add(body);
+            void Submit(string kind,object args)
+            {
+                status.style.display=DisplayStyle.Flex;
+                try{
+                    issue(new JObject{["kind"]=kind,["nation"]=nation,["args"]=JObject.FromObject(args)});
+                    status.text="Order queued for weekly settlement.";
+                }catch(Exception error){status.text=error.Message;}
+                panel.scrollOffset=Vector2.zero;
+            }
+            VisualElement Box(VisualElement parent,string title,string art=null)
+            {
+                var box=new VisualElement();parent.Add(box);
+                box.style.flexGrow=1;box.style.flexBasis=0;box.style.minWidth=0;
+                box.style.marginLeft=box.style.marginRight=4;
+                box.style.marginBottom=7;
+                box.style.paddingBottom=9;box.style.backgroundImage=Binding("inset");
+                Edge(box,FineRule,1,3);
+                var banner=ReportLine(box,art==null?39:82);
+                banner.style.backgroundImage=art==null?Lacquer():Painting(art,true);
+                banner.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
+                banner.style.justifyContent=Justify.Center;
+                banner.style.borderBottomWidth=1;banner.style.borderBottomColor=Brass;
+                banner.style.marginBottom=6;
+                if(art!=null)banner.style.unityBackgroundImageTintColor=new Color(.57f,.57f,.57f);
+                ReportCopy(banner,title,17,true);
+                return box;
+            }
+            Button Link(VisualElement parent,string name,Action action)
+            {
+                var b=ReportLink(parent,name,action);
+                b.style.height=31;b.style.marginTop=5;
+                b.style.marginLeft=b.style.marginRight=6;
+                return b;
+            }
+            void Membership(VisualElement parent,JToken g,bool profile)
+            {
+                string id=(string)g["id"];
+                var row=ReportLine(parent,profile?60:46);
+                row.style.backgroundImage=Binding("row");
+                row.style.marginLeft=row.style.marginRight=6;row.style.marginBottom=3;
+                string icon=profile&&paintings?["pt-"+id]!=null?"pt-"+id:"ig-"+id;
+                var medal=Art(row,icon,profile?48:34,profile?48:34);
+                medal.style.marginLeft=medal.style.marginRight=6;
+                Edge(medal,Brass,1,27);medal.style.overflow=Overflow.Hidden;
+                medal.scaleMode=ScaleMode.ScaleAndCrop;
+                var text=new VisualElement();row.Add(text);
+                text.style.flexGrow=1;text.style.minWidth=0;
+                ReportCopy(text,(string)g["name"],14,true).style.unityTextAlign=TextAnchor.MiddleLeft;
+                if(profile){
+                    string scope=(string)g["role"]=="Ruling"?"Government":(string)g["role"];
+                    ReportCopy(text,ReportRate(g["clout"])+" clout · "+scope,12).style.unityTextAlign=TextAnchor.MiddleLeft;
+                    BarAction(row,(string)g["name"],()=>Draw("board",id));
+                }else{
+                    ReportCopy(text,ReportHeads(g["people"]),12).style.unityTextAlign=TextAnchor.MiddleLeft;
+                    var shares=new VisualElement();row.Add(shares);
+                    shares.style.width=103;shares.style.marginRight=6;
+                    double count=Math.Max(1e-8,(double)g["people"]);
+                    SocietyBand(shares,(double)g["loy"]/count,BarGreen);
+                    SocietyBand(shares,(double)g["rad"]/count,BarRed);
+                    BarAction(row,ReportHeads(g["loy"])+" loyalists · "+ReportHeads(g["rad"])+" radicals",()=>Navigate("radicals"));
+                }
+            }
+            void Legitimacy(VisualElement parent)
+            {
+                int score=(int)current["score"];
+                ReportCopy(parent,current["level"]+" Government  "+score,16,true).style.marginTop=6;
+                var track=ReportLine(parent,31);
+                track.style.justifyContent=Justify.Center;
+                var hint=ReportCopy(parent,"Legitimacy · Select a band to inspect its effects",12);
+                hint.style.color=MutedInk;hint.style.marginBottom=8;
+                var levels=model["levels"].ToList();
+                for(int i=0;i<levels.Count;i++){
+                    var lv=levels[i];int start=(int)lv["threshold"],end=i+1<levels.Count?(int)levels[i+1]["threshold"]:100;
+                    var segment=ReportLine(track,15);
+                    segment.style.width=Length.Percent((end-start)*.94f);
+                    segment.style.backgroundColor=Color.black;Edge(segment,Brass,.5f,2);
+                    var fill=new VisualElement();segment.Add(fill);
+                    fill.style.height=13;fill.style.width=Length.Percent(Mathf.Clamp01((score-start)/(float)(end-start))*100);
+                    fill.style.backgroundColor=(Color)new Color32(52,127,143,255);
+                    BarAction(segment,start+" · "+lv["name"],()=>hint.text=$"{lv["name"]} · Opposition approval {lv["opposition"]} · Enactment speed {ReportRate(lv["speed"])} · Movement radicals {ReportRate(lv["radicals"])} · Loyalists {ReportRate(lv["loyalists"])}");
+                }
+            }
+            var colors=new[]{"#9f5e3e","#696b9d","#4f9585","#a44e4b","#799842","#b49d4b","#608aba","#927860"};
+            Color GroupColor(JToken g){
+                int index=((JArray)data["groups"]).IndexOf(g);
+                return index>=0&&index<colors.Length&&ColorUtility.TryParseHtmlString(colors[index],out Color pigment)?pigment:Brass;
+            }
+            void Overview()
+            {
+                var strip=ReportLine(body,65);
+                foreach(bool inside in new[]{true,false}){
+                    Art(strip,inside?"ui-ic-crown":"ui-ic-ig",33,33);
+                    foreach(var g in groups.Where(g=>(string)g["role"]!="Marginal"&&((string)g["role"]=="Ruling"||(string)g["role"]=="Government")==inside)){
+                        var badge=ReportLine(strip,45);
+                        badge.style.flexBasis=0;badge.style.flexGrow=(float)g["clout"]*100;
+                        badge.style.minWidth=36;badge.style.marginRight=3;
+                        badge.style.justifyContent=Justify.Center;
+                        badge.style.backgroundImage=Binding("middle");
+                        badge.style.backgroundColor=Color.Lerp(Color.black,GroupColor(g),.65f);
+                        badge.style.unityBackgroundImageTintColor=new Color(1,1,1,.32f);
+                        Edge(badge,inside?Brass:FineRule,1,4);
+                        Art(badge,"ig-"+g["id"],34,34);
+                        BarAction(badge,g["name"]+" · "+ReportRate(g["clout"])+" clout",()=>Draw("board",(string)g["id"]));
+                    }
+                }
+                var line=ReportLine(body);line.style.alignItems=Align.Stretch;
+                var government=Box(line,form);
+                Legitimacy(government);
+                var portrait=ReportLine(government,240);
+                string art=(int?)model["ruler"]?["serial"]>1?"pt-"+head?["id"]:"ru-"+nation;
+                portrait.style.backgroundImage=Painting(paintings?["bn-parliament"]!=null?"bn-parliament":"bg-politics",true);
+                portrait.style.overflow=Overflow.Hidden;
+                portrait.style.alignItems=Align.FlexEnd;
+                var face=new Image{image=Painting(paintings?[art]!=null?art:"ui-ic-crown",true),
+                    scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
+                portrait.Add(face);
+                face.style.position=Position.Absolute;
+                face.style.left=Length.Percent(-12);face.style.bottom=0;
+                face.style.width=Length.Percent(96);face.style.height=Length.Percent(100);
+                portrait.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
+                portrait.style.justifyContent=Justify.FlexEnd;
+                var plaque=new VisualElement();portrait.Add(plaque);
+                plaque.style.width=Length.Percent(60);plaque.style.paddingTop=plaque.style.paddingBottom=12;
+                plaque.style.paddingRight=7;plaque.style.backgroundColor=new Color(.02f,.04f,.07f,.75f);
+                void Fact(string key,string value){
+                    var label=ReportCopy(plaque,key,12);label.style.color=BarGold;label.style.marginTop=6;
+                    label.style.unityTextAlign=TextAnchor.MiddleRight;
+                    ReportCopy(plaque,value,14,true).style.unityTextAlign=TextAnchor.MiddleRight;
+                }
+                Fact(role,(string)country["name"]);
+                Fact("Interest Group",(string)head?["name"]??"—");
+                Fact("Ideology",System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(((string)model["ruler"]?["ideology"]??"—").Replace('_',' ')));
+                var note=ReportCopy(government,"Legitimacy measures how well your government represents political power. Only governing groups vote on laws.",13);
+                note.style.marginTop=note.style.marginBottom=10;note.style.paddingLeft=note.style.paddingRight=10;
+                Link(government,"Reform Government",()=>Draw("government"));
+                ReportStrip(government,"Active Interest Group Traits","ui-ic-ig");
+                var traits=groups.Where(g=>new[]{"Happy","Loyal","Angry"}.Contains((string)g["mood"])).ToList();
+                if(traits.Count==0)ReportCopy(government,"No active traits").style.marginTop=6;
+                foreach(var g in traits)Link(government,g["name"]+" · "+g["mood"],()=>Draw("board",(string)g["id"]));
+                var people=Box(line,"Loyalists and Radicals");
+                var counts=ReportLine(people,166);counts.style.justifyContent=Justify.SpaceAround;
+                var figures=new VisualElement();counts.Add(figures);
+                double total=Math.Max(.000001,(double)allegiance["total"]["people"]);
+                foreach(string key in new[]{"loy","rad"}){
+                    ReportCopy(figures,key=="loy"?"Loyalists":"Radicals");
+                    ReportCopy(figures,ReportHeads(allegiance["total"][key]),17,true);
+                    double delta=((JObject)allegiance["causes"]).Properties().Sum(x=>(double)x.Value[key]);
+                    ReportCopy(figures,(delta>0?"+":"")+ReportHeads(delta)+" this month",12).style.color=key=="loy"?BarGreen:BarRed;
+                }
+                var pie=new VisualElement();counts.Add(pie);pie.style.width=pie.style.height=108;
+                pie.generateVisualContent+=ctx=>{
+                    var p=ctx.painter2D;
+                    void Slice(double from,double to,Color color){
+                        if(to<=from)return;p.fillColor=color;p.BeginPath();p.MoveTo(new Vector2(54,54));
+                        p.Arc(new Vector2(54,54),49,Angle.Degrees((float)from*360-90),Angle.Degrees((float)to*360-90));p.ClosePath();p.Fill();
+                    }
+                    double loyal=(double)allegiance["total"]["loy"]/total;
+                    p.fillColor=new Color32(123,115,100,255);
+                    p.BeginPath();p.Arc(new Vector2(54,54),50,Angle.Degrees(0),Angle.Degrees(360));p.ClosePath();p.Fill();
+                    Slice(0,loyal,BarGreen);
+                    Slice(loyal,loyal+(double)allegiance["total"]["rad"]/total,BarRed);
+                    p.lineWidth=2;p.strokeColor=Brass;p.BeginPath();p.Arc(new Vector2(54,54),50,Angle.Degrees(0),Angle.Degrees(360));p.Stroke();
+                };
+                foreach(var group in allegiance["groups"].Where(g=>(double)g["people"]>0).OrderByDescending(g=>(double)g["people"]))Membership(people,group,false);
+                Link(people,"Inspect changes",()=>Navigate("radicals"));
+                var moves=Box(line,"Political Movements");
+                Movements(moves,true);
+                Link(moves,"All movements",()=>Draw("movements"));
+                var right=new VisualElement();line.Add(right);right.style.flexGrow=1;right.style.flexBasis=0;
+                var leaders=Box(right,"Interest Group Leaders");leaders.style.flexBasis=StyleKeyword.Auto;
+                foreach(var g in groups.Where(g=>(string)g["role"]!="Marginal"))Membership(leaders,g,true);
+                Link(leaders,"Interest Groups",()=>Draw("board"));
+                var election=Box(right,"Election");election.style.flexBasis=StyleKeyword.Auto;
+                int delay=(int)data["election"]-(int)view["week"];
+                ReportCopy(election,(int)data["election"]<0?(int?)model["franchise"]>0?"The campaign begins at month end.":"Autocracy does not hold elections.":
+                    $"{((int?)model["campaigning"]>0?"Campaign underway":"Next election")} · {Math.Max(0,delay)} weeks until voting · {ReportRate(model["confidence"])} confidence");
+                Link(election,"Government and elections",()=>Draw("government"));
+            }
+            void Movements(VisualElement parent,bool summary)
+            {
+                var m=model["movements"];
+                if(m?["authority"] is JObject a&&!summary)
+                    ReportStrip(parent,$"Authority   {a["free"]} free of {a["capacity"]} · {a["usage"]} held","ui-ic-crown");
+                if(m?["movements"]?.HasValues!=true){
+                    ReportCopy(parent,"No political movements have formed.").style.marginTop=21;return;
+                }
+                foreach(var movement in m["movements"]){
+                    ReportStrip(parent,movement["name"]+" · "+movement["status"],"ui-ic-flag");
+                    foreach(string key in new[]{"support","activism"}){
+                        var row=ReportLine(parent,25);
+                        ReportCopy(row,"   "+key+"   "+ReportRate(movement[key]),14,true);
+                        BarAction(row,"Explain "+key,()=>Navigate("drawer",(string)movement["explain"][key]));
+                        SocietyBand(parent,(double)movement[key],key=="support"?BarGreen:BarRed);
+                    }
+                    if(summary)continue;
+                    ReportCopy(parent,"Backed by "+string.Join(", ",movement["supports"].Values<string>()));
+                    if(movement["revolution"] is JObject revolt)ReportCopy(parent,"Organising a revolution · "+ReportRate(revolt["progress"]));
+                    var actions=ReportLine(parent,40);
+                    foreach(string op in new[]{"bolster","suppress","cancel"}){
+                        if(!(movement["actions"][op] is JObject gate))continue;
+                        string command=op=="cancel"?"movement_cancel_action":"movement_"+op;
+                        var button=Link(actions,op+"   "+m["authority"]["cost"],()=>Submit(command,new{movement=(int)movement["id"]}));
+                        button.SetEnabled((bool)gate["ok"]);button.tooltip=(string)gate["why"];
+                    }
+                }
+            }
+            void Institutions()
+            {
+                var services=model["services"];
+                var b=services["bureaucracy"];
+                if(b is JObject){
+                    ReportStrip(body,"Bureaucracy","ui-ic-scroll");
+                    var top=ReportLine(body,54);
+                    string effect=(double)b["d"]>0?ReportRate(b["d"])+" extra waste on taxes and government dividends":
+                        (double)b["s"]>0?"Surplus · state construction +"+ReportRate(b["effects"]["constructionMult"]):"Balanced";
+                    ReportCopy(top,$"{(double)b["produced"]:N1} produced, {(double)b["used"]:N1} used.   {effect}",15,true).style.flexGrow=1;
+                    if((string)country["capital"] is string cap)Link(top,"+ Offices",()=>Submit("state_build",new{state=cap,type="government_offices",size=1}));
+                    ReportCopy(top,$"{(double)b["balance"]:+0.0;-0.0;0}",18,true);
+                }
+                ReportStrip(body,"Institutions","ui-ic-book");
+                ReportCopy(body,"Size changes daily. New orders and reports take effect at the weekly close.").style.marginTop=8;
+                foreach(var (id,name,law,cmd) in new[]{
+                    ("police","Police","policing","set_police"),("home_affairs","Home Affairs","internal_security","set_home_affairs"),
+                    ("schools","Schools institution","education","set_schools"),("health","Health System institution","health_system","set_health"),
+                    ("workplace","Workplace Safety institution","working_hours","set_workplace_safety"),
+                    ("socialSecurity","Social Security institution","poor_relief","set_social_security")}){
+                    if(!(services[id] is JObject s))continue;
+                    int max=(int?)s["max"]??0,level=(int?)s["level"]??0;
+                    var (icon,banner)=id switch{
+                        "police"=>("ui-ic-shield","bn-parliament"),"home_affairs"=>("ui-ic-capitol","bg-politics"),
+                        "schools"=>("ui-ic-book","bn-laboratory"),"health"=>("ui-ic-bandage","bi-hospital"),
+                        "workplace"=>("ui-ic-hard-hat","bn-factory"),_=>("ui-ic-life-ring","bn-workers")};
+                    var panelRow=new VisualElement();body.Add(panelRow);Edge(panelRow,Brass,1,3);
+                    panelRow.style.marginTop=6;
+                    var heading=ReportLine(panelRow,26);heading.style.backgroundImage=Lacquer();
+                    heading.style.paddingLeft=heading.style.paddingRight=10;heading.style.justifyContent=Justify.SpaceBetween;
+                    ReportCopy(heading,name,15,true);
+                    if(max>0)ReportCopy(heading,"Level "+level,14,true);
+                    var row=ReportLine(panelRow,68);row.style.backgroundImage=Painting(banner,true);
+                    row.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
+                    row.style.unityBackgroundImageTintColor=new Color(.33f,.33f,.33f);
+                    row.style.paddingLeft=row.style.paddingRight=10;
+                    var badge=Art(row,icon,54,54);Edge(badge,Brass,1,28);
+                    badge.style.backgroundColor=new Color(.14f,.08f,.06f,.92f);
+                    if(max==0){
+                        Art(row,"ui-ic-lock",24,24).style.marginLeft=12;
+                        ReportCopy(row,"No "+name+" in force. Change the law to invest.").style.flexGrow=1;
+                        Link(row,"Review law",()=>Draw("laws",law));continue;
+                    }
+                    string note=$"Size {(double?)s["size"]:0.0000}";
+                    if(id=="schools")note+=$" · {ReportRate(s["rate"])} of children schooled per level · {ReportRate(s["access"])} reached";
+                    ReportCopy(row,note,14).style.flexGrow=1;
+                    Link(row,"−",()=>Submit(cmd,new{level=level-1})).SetEnabled(level>((int?)s["min"]??0));
+                    ReportCopy(row,$"{level} of {max}",15,true);
+                    Link(row,"+",()=>Submit(cmd,new{level=level+1})).SetEnabled(level<max);
+                    double cost=(double?)s["costNow"]??((double?)s["cost"]??0)*level;
+                    ReportCopy(row,$"{cost:#,0.#} Bureaucracy",14).style.width=170;
+                }
+                ReportStrip(body,"Colonial Affairs","ui-ic-flag");
+                ReportCopy(body,"Disabled · No Bureaucracy is charged.");
+            }
+            int sorting=-1;
+            bool descending=false;
+            void Laws(string group)
+            {
+                if(group!=null||model["campaign"] is JObject||model["demand"] is JObject){
+                    LawsScreen.Show(body,setup.Tables,view,issue,()=>Draw(group==null?"overview":"laws"),group);return;
+                }
+                var sort=ReportLine(body,47);ReportCopy(sort,"Sort  ");
+                foreach(int i in new[]{0,1,2,3}){
+                    var button=Link(sort,new[]{"Group","Law in force","Level","Can be enacted"}[i],()=>{
+                        descending=sorting==i?!descending:i>=2;
+                        sorting=i;Draw("laws");
+                    });
+                    if(sorting==i)button.text+=descending?"  ↓":"  ↑";
+                    ReportTab(button,sorting==i);
+                }
+                var line=ReportLine(body);line.style.alignItems=Align.Stretch;
+                foreach(var column in model["columns"]){
+                    var card=Box(line,(string)column["name"]);
+                    var list=column["groups"].Values<string>().Select(id=>model["groups"].FirstOrDefault(x=>(string)x["id"]==id)).Where(x=>x!=null);
+                    int Ready(JToken g)=>g["steps"].Count(x=>!(bool)x["active"]&&!(bool)x["running"]&&!x["blocked"].HasValues);
+                    JToken Active(JToken g)=>g["steps"].First(x=>(bool)x["active"]);
+                    if(sorting==0)list=list.OrderBy(g=>(string)g["name"]);
+                    if(sorting==1)list=list.OrderBy(g=>(string)g["current"]);
+                    if(sorting==2)list=list.OrderByDescending(g=>g["steps"].ToList().IndexOf(Active(g)));
+                    if(sorting==3)list=list.OrderByDescending(Ready);
+                    if(sorting>=0&&descending!=(sorting>=2))list=list.Reverse();
+                    foreach(var g in list){
+                        var row=ReportLine(card,92);row.style.backgroundImage=Lacquer();row.style.marginBottom=3;
+                        row.style.marginLeft=row.style.marginRight=6;
+                        row.style.paddingLeft=7;Edge(row,FineRule,1,4);
+                        string key="law-"+((string)Active(g)["id"]).Replace('.','-');
+                        string fallback=(string)g["id"] switch{
+                            "policing"=>"ui-ic-shield","health_system"=>"ui-ic-bandage","bureaucracy"=>"ui-ic-capitol",
+                            "land_reform"=>"ui-ic-wheat","internal_security"=>"ui-ic-lock",_=>"ui-ic-scales"};
+                        Art(row,paintings?[key]!=null?key:fallback,68,68).style.marginRight=8;
+                        var caption=new VisualElement();row.Add(caption);caption.style.flexGrow=1;
+                        var active=Active(g);
+                        caption.style.minWidth=0;
+                        void Caption(string value,int size,bool bold=false){
+                            var label=ReportCopy(caption,value,size,bold);
+                            label.style.unityTextAlign=TextAnchor.MiddleLeft;
+                            if(!bold)label.style.color=MutedInk;
+                        }
+                        Caption(g["name"]+" · "+active["effectCount"],12);
+                        Caption((string)g["current"],17,true);
+                        int count=g["steps"].Count()-1;
+                        Caption($"{count} alternative{(count==1?"":"s")}, {Ready(g)} can be enacted",12);
+                        var votes=ReportLine(caption,19);
+                        foreach(int direction in new[]{1,-1}){
+                            var side=active["sides"].Where(x=>Math.Sign((double)x["stance"])==direction).Take(4);
+                            if(!side.Any())continue;
+                            Art(votes,direction>0?"ui-ic-check":"ui-ic-warning",14,14);
+                            foreach(var vote in side)Art(votes,"ig-"+vote["id"],18,18);
+                        }
+                        BarAction(row,"Review "+g["name"],()=>Draw("laws",(string)g["id"]));
+                    }
+                }
+            }
+            void Draw(string key,string selected=null)
+            {
+                tabs.Clear();body.Clear();panel.scrollOffset=Vector2.zero;
+                foreach(string name in new[]{"Overview","Government","Laws","Institutions","Interest Groups","Movements"}){
+                    string code=name=="Interest Groups"?"board":name.ToLowerInvariant();
+                    if((key=="overview"||key=="government")&&(code=="board"||code=="movements"))continue;
+                    var button=ReportLink(tabs,name,()=>Draw(code));
+                    button.style.height=35;button.style.flexGrow=1;button.style.flexBasis=0;button.style.fontSize=15;
+                    ReportTab(button,code==key);
+                }
+                if(key=="overview")Overview();
+                else if(key=="laws")Laws(selected);
+                else if(key=="institutions")Institutions();
+                else if(key=="movements")Movements(body,false);
+                else if(key=="government"){
+                    var line=ReportLine(body);line.style.alignItems=Align.FlexStart;
+                    var cabinet=Box(line,country["name"]+"   ·   Government");
+                    cabinet.style.flexGrow=1.45f;
+                    var summary=ReportLine(cabinet,153);
+                    summary.style.backgroundImage=Painting("bn-parliament",true);
+                    summary.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
+                    summary.style.unityBackgroundImageTintColor=new Color(.44f,.44f,.44f);
+                    string ruler=(int?)model["ruler"]?["serial"]>1?"pt-"+head?["id"]:"ru-"+nation;
+                    var portrait=Art(summary,paintings?[ruler]!=null?ruler:"ui-ic-crown",119,119);
+                    portrait.style.marginLeft=10;portrait.style.overflow=Overflow.Hidden;Edge(portrait,Brass,2,60);
+                    var identity=new VisualElement();summary.Add(identity);identity.style.flexGrow=1;
+                    ReportCopy(identity,role,13).style.color=BarGold;
+                    ReportCopy(identity,(string)country["name"],16,true);
+                    ReportCopy(identity,"Ruler’s group   "+head?["name"],14);
+                    var rating=new VisualElement();summary.Add(rating);rating.style.width=Length.Percent(42);
+                    Legitimacy(rating);
+                    double power=groups.Where(x=>(string)x["role"]=="Government"||(string)x["role"]=="Ruling").Sum(x=>(double)x["clout"]);
+                    ReportCopy(rating,$"Government clout   {power:P0}",14,true);
+                    SocietyBand(rating,power,BarGold);
+                    ReportCopy(rating,"Radicals   "+ReportHeads(allegiance["total"]["rad"])+"     Loyalists   "+ReportHeads(allegiance["total"]["loy"]));
+                    Link(cabinet,"Reform Government",()=>Draw("government","reform"));
+                    CabinetPanel(cabinet,data,view,selected=="reform");
+                    var opposition=Box(line,"Opposition");
+                    var sort=ReportLine(opposition,40);
+                    foreach(string option in new[]{"Clout","Mood","Name"}){
+                        var button=Link(sort,option,()=>Draw("government",option));button.style.flexGrow=1;
+                        ReportTab(button,option==(selected==null||selected=="reform"?"Clout":selected));
+                    }
+                    var seats=model["seats"];
+                    if(seats?.HasValues==true){
+                        ReportStrip(opposition,"Parliament   ·   100 seats shared by clout (illustrative)","ui-ic-capitol");
+                        var chamber=new VisualElement();opposition.Add(chamber);
+                        chamber.style.height=184;chamber.style.width=360;chamber.style.alignSelf=Align.Center;
+                        var dots=new System.Collections.Generic.List<Color>();
+                        var legend=ReportLine(opposition);legend.style.flexWrap=Wrap.Wrap;
+                        legend.style.justifyContent=Justify.Center;
+                        foreach(var faction in seats){
+                            var g=groups.First(x=>(string)x["id"]==(string)faction["id"]);
+                            var color=GroupColor(g);
+                            dots.AddRange(Enumerable.Repeat(color,(int)faction["seats"]));
+                            var entry=ReportLine(legend,24);entry.style.marginRight=9;
+                            var mark=new VisualElement();entry.Add(mark);mark.style.width=mark.style.height=11;
+                            mark.style.backgroundColor=color;Edge(mark,FineRule,1,6);
+                            ReportCopy(entry," "+g["name"]+"  "+faction["seats"],12);
+                            BarAction(entry,(string)g["name"],()=>Navigate("drawer","voice:"+setup.Tables["nations"].IndexOf(nation)+":"+((JArray)data["groups"]).IndexOf(g)));
+                        }
+                        chamber.generateVisualContent+=ctx=>{
+                            var p=ctx.painter2D;int k=0;
+                            var spots=Enumerable.Range(0,5).SelectMany(i=>{
+                                int n=new[]{12,16,20,24,28}[i];
+                                return Enumerable.Range(0,n).Select(j=>(angle:Mathf.PI*(1f-j/(float)(n-1)),radius:72+25*i));
+                            });
+                            foreach(var spot in spots.OrderByDescending(s=>s.angle)){
+                                var point=new Vector2(180+spot.radius*Mathf.Cos(spot.angle),176-spot.radius*Mathf.Sin(spot.angle));
+                                p.fillColor=dots[k++];p.BeginPath();p.Arc(point,7.6f,Angle.Degrees(0),Angle.Degrees(360));p.ClosePath();p.Fill();
+                            }
+                        };
+                    }
+                    ReportCopy(opposition,"Opposition groups have no law vote. They can still win elections, join movements and react to laws.").style.marginTop=10;
+                    var ordered=groups.AsEnumerable();
+                    if(selected=="Mood")ordered=groups.OrderByDescending(g=>(double)g["approval"]);
+                    if(selected=="Name")ordered=groups.OrderBy(g=>(string)g["name"]);
+                    foreach(var g in ordered){
+                        var target=(string)g["role"]=="Opposition"||(string)g["role"]=="Marginal"?opposition:cabinet;
+                        Membership(target,g,true);
+                    }
+                }else{
+                    var line=ReportLine(body);line.style.alignItems=Align.FlexStart;
+                    var list=Box(line,"Interest Groups");
+                    foreach(var g in groups)Membership(list,g,true);
+                    var group=groups.FirstOrDefault(x=>(string)x["id"]==selected)??groups.First();
+                    var info=Box(line,(string)group["name"]);
+                    ReportCopy(info,$"{group["role"]} · {group["mood"]} · Approval {(double)group["approval"]:+0.0;-0.0;0}",17,true);
+                    ReportCopy(info,(string)group["backers"]??"").style.marginTop=12;
+                    ReportStrip(info,"Preferred laws","ui-nav-laws");
+                    foreach(var wanted in group["wants"])ReportCopy(info,(string)wanted,14);
+                    Link(info,"Enact a Law",()=>Draw("laws"));
+                }
+                Decorate(body);
+            }
+            Draw(tab);
+        }
+    }
+
     public static class LawsScreen
     {
         static readonly Color Cream = new Color32(242, 233, 210, 255);
@@ -52,7 +493,7 @@ namespace Ledger.Player
                         string.Join(", ", names.Values<string>()), 15);
         }
 
-        public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back)
+        public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back,string selected=null)
         {
             var page = new VisualElement();
             page.style.backgroundColor = Ink;
@@ -142,7 +583,7 @@ namespace Ledger.Player
             Text(page, "Law groups", 23, true);
             var details = new VisualElement();
             var choices = groups.Select(g => $"{g["name"]} · {g["current"]}").ToList();
-            var picker = new DropdownField(choices, 0);
+            var picker = new DropdownField(choices,Math.Max(0,groups.ToList().FindIndex(x=>(string)x["id"]==selected)));
             picker.style.height = 36;
             picker.style.fontSize = 16;
             picker.style.color = Ink;
@@ -158,8 +599,10 @@ namespace Ledger.Player
                     bool active = (bool)step["active"], running = (bool)step["running"];
                     Text(details, step["name"] + (active ? " · In force" : running ? " · In debate" : ""), 20, true);
                     var row = tables.Find("laws", (string)step["id"]);
-                    string effects = (string)row?["effects"];
-                    if (!string.IsNullOrEmpty(effects)) Text(details, effects);
+                    if(step["effects"] is JArray effects){
+                        foreach(var effect in effects)
+                            Text(details,effect[0]+" · "+effect[1]+((string)effect.ElementAtOrDefault(2)=="soon"?" · Not yet in the game":""),15);
+                    }else if(row?["effects"]?.Type==JTokenType.String)Text(details,(string)row["effects"]);
                     string needs = (string)row?["needsText"];
                     if (!string.IsNullOrEmpty(needs) && needs != "start") Text(details, "Requirements · " + needs, 15);
                     if (active || running) continue;
@@ -175,7 +618,7 @@ namespace Ledger.Player
                 }
             }
             picker.RegisterValueChangedCallback(_ => Draw(picker.index));
-            Draw(0);
+            Draw(Math.Max(0,groups.ToList().FindIndex(x=>(string)x["id"]==selected)));
             ActionButton(page, "Back", back);
         }
     }

@@ -19,6 +19,21 @@ These PNGs are visual references only. Use Ledger’s original paintings and nat
 
 On Raymond’s PC, the reference folder is `%USERPROFILE%\.codex\visualizations\2026\12\20\01a2918a-6a92-7782-933a-ac81c5dca19e`. Files named `week-0.png`, `workforce.png` and `budget.png` there are **Ledger renders**. Only files prefixed `victoria-` are supplied game references. The measurements and recipes below work without that folder.
 
+## Page-specific references
+
+Start with the corresponding page. The common title and materials unify the game. The composition, dominant artwork, control shapes and density change by task. When no direct counterpart exists, identify the nearest reference and record that choice. Keep Ledger’s controls and data. Record observations separately from adaptations.
+
+### Politics, observed in the paused game at 2560 × 1440
+
+The title spans the page beneath the national bar from y 96 to 199. Four clipped-corner tabs share a single gold baseline at y 253. The active tab opens into the warm grey body. The same frame encloses four distinct compositions.
+
+- **Overview** has a horizontal band of coloured group shares. A gold rim encloses the governing coalition. Below, two roughly 600-pixel columns hold the ruler and public sentiment. Legitimacy sits above a bright, tall portrait with a translucent caption low on the right. Pair loyalist and radical counts with a brass-rimmed disk and paired green and red tracks. A darker, reddish assembly painting spans the movement area on the right. Blue entries sit over the painting. Election information sits underneath. Keep Ledger’s leaders and election data in their Chrome positions.
+- **Government** splits about 60/40. Put a circular portrait beside the ruler’s details and a segmented legitimacy gauge. Wide translucent party strips carry a group emblem on the left, approval below the name, then clout and a leader portrait at the far right. Opposition has a chamber of coloured dots above its members. Ledger uses its one illustrative 100-seat chamber, with counts apportioned by clout. Retain the reform preview and confirmation.
+- **Laws** uses three equal gold-edged columns about 790 pixels wide with 22-pixel gutters. A narrow steel heading sits above each column. Each blue card is about 112 pixels tall, with an 80-pixel bronze emblem, quiet group name and bright law title aligned left. Keep counts distinct from the title. Ledger uses its sort controls, effects, alternatives and interest group endorsements. Preserve the distinction between implemented and planned effects.
+- **Institutions** starts with a shallow horizontal cost summary. Each institution fills a wide strip with a 40-pixel title bar and level on the right. A large round emblem anchors the left. Behind the effects, an illustration fades into the working surface at both ends. The investment track runs along the right with the current level picked out in gold and unavailable steps darkened. Use the levels and commands supported in Ledger, including the law link when locked.
+
+These observations are text only. No game assets are needed from Victoria 3. The separate Interest Groups and Movements routes in Ledger are accessible from Politics. The observations above cover their overview entries only.
+
 ## Proportions at 4K
 
 Approximate physical pixels. Divide by 2.667 on a 1440 × 810 canvas at 4K. Preserve Chrome dimensions when they differ. Ledger’s 440-unit panel spans about 1173 physical pixels.

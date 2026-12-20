@@ -6,6 +6,7 @@ const runtime=file=>import(new URL('Runtime/'+file,root));
 const {populationReport}=await runtime('views/population.mjs');
 const {workforce}=await runtime('views/workforce.mjs');
 const {budgetUI}=await runtime('views/budget-ui.mjs');
+const {laws}=await runtime('views/laws.mjs');
 import {modelOf} from '../../ui/screens/money/index.js';
 import {stateBooks,collectionText} from '../../ui/screens/money/states.js';
 import {balanceOf} from '../../ui/screens/money/budget.js';
@@ -41,6 +42,24 @@ for (const {id,hash} of JSON.parse(read('catalog.json'))) {
     assert.deepEqual(budget.states,books);
     const sum=list=>list.reduce((x,y)=>x+y,0);
     assert.equal(sum(money.row('taxWeek',n,6))+budget.levy+budget.mint-sum(money.row('spendWeek',n,18)),balanceOf(money).bal);
+  }
+  const politics=laws(sim,n);
+  if(politics?.government){
+    assert.equal(politics.legitimacy,snapshot.arrays.legitimacy[n]);
+    assert.equal(politics.government.current.mask,snapshot.arrays.cabinet[n]);
+    assert.equal(politics.seats.reduce((a,g)=>a+g.seats,0),100);
+    assert.equal(politics.head,snapshot.arrays.headGroup[n]);
+    assert.equal(politics.governance,snapshot.arrays.governance[n]);
+    assert.ok(politics.groups.every(g=>politics.columns.some(c=>c.groups.includes(g.id))));
+    assert.ok(politics.levels.every(x=>x.name));
+    for(const group of politics.groups){
+      assert.equal(group.steps.filter(x=>x.active).length,1);
+      assert.ok(group.steps.every(step=>step.effectCount&&Array.isArray(step.effects)));
+    }
+    for(const expected of snapshot.government?.allegiance??[]){
+      const actual=politics.allegiance.groups.find(x=>x.id===expected.id);
+      for(const key of ['people','rad','loy'])assert.equal(actual[key],expected[key]);
+    }
   }
   const jobs=workforce(sim,n);
   const chrome=workforceModel(tables,snapshot,staticOf(sim),n);

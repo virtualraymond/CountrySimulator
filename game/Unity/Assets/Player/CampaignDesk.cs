@@ -431,6 +431,7 @@ namespace Ledger.Player
             try
             {
                 var view = await Task.Run(() => session.Inspect(PanelSource(name)));
+                if(name=="laws"&&state!=null)view["politicsTab"]=state;
                 if(name=="buildings"&&state?.StartsWith("site:")==true){
                     if(this!=null)OpenSite(view,state.Substring(5));
                     return;
@@ -456,7 +457,7 @@ namespace Ledger.Player
             if (name == "markets") MarketPanel(view);
             else if (name == "marketorders") MarketScreen.Show(page, setup.Tables, view, Issue, Desk);
             else if (name == "buildings") BuildingDirectory(view);
-            else if (name == "laws") LawsScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+            else if (name == "laws") Politics(view,Issue);
             else if (name == "research") ResearchScreen.Show(Panel(), setup.Tables, view, Issue, JObject.Parse(File.ReadAllText(Path.Combine(directory, setup.Map + ".trees.json"))));
             else if (name == "construction") ConstructionScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
             else if (name == "population") Population(view);

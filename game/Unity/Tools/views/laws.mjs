@@ -1,4 +1,10 @@
 // Projected only while the Laws screen is open. Use the same gates and odds as startCampaign.
+import { society } from './society-ui.mjs';
+import { lawEffects, effectCount } from './laweffects.js';
+import { seatsOf } from './seats.js';
+import { LAW_COLUMNS } from './law-columns.js';
+import { answerDetail } from '../worker/detail.js';
+import { legitimacyLevel } from '../core/politics/elections.js';
 import * as people from '../core/people.js';
 import { G, NLG, L, CAMPAIGN, IMPOSE } from '../core/politics/consts.js';
 import { lawInfo, lawRow, retryWeek, campaignOpen, movementRequired } from '../core/politics/laws.js';
@@ -48,13 +54,29 @@ export function laws(sim, n) {
     const steps = rows.map((i, k) => {
       const row = info.rows[i], active = k === now;
       const running = campaign?.lg === lg && campaign.target === k;
-      return { id: row.id, name: row.name, active, running,
+      const effects=lawEffects(row);
+      const sides=active ? G.flatMap((id,g)=>p.cabinet[n]&(1<<g)
+        ? [{id,stance:row.stances?.[id]??0,voice:p.clout[n*G.length+g]}] : [])
+        .sort((a,b)=>b.voice-a.voice||Math.abs(b.stance)-Math.abs(a.stance)) : [];
+      return { id: row.id, name: row.name, active, running, effects, effectCount:effectCount(effects), sides,
         blocked: active || running ? [] : blockers(lg, k, row),
         forecast: active || running ? null : outlook(lg, k) };
     });
     return [{ id: first.group, name: first.groupName ?? first.group, current: law(lg,now)?.name, steps }];
   });
-  const result = { cost, legitimacy: p.legitimacy?.[n], groups };
+  const government=society(sim,n,'interests').society;
+  const seats=seatsOf((government?.groups??[]).map(g=>({...g,voice:g.clout})));
+  const allegiance=society(sim,n,'radicals').society;
+  // Institution readers may initialise their own storage. Keep that work off the live world.
+  const copy={...w};
+  for(const key of ['schools','health','workplace','socsec','security'])copy[key]=structuredClone(w[key]);
+  const detail=what=>answerDetail({sim:{...sim,world:copy},me:n},{what});
+  const services=Object.fromEntries(['bureaucracy','police','home_affairs','schools','health','workplace','socialSecurity']
+    .map(key=>[key,detail(key)]));
+  const result = { cost, legitimacy:p.legitimacy?.[n], groups, columns:LAW_COLUMNS, seats, government, allegiance,
+    services, movements:detail('movements'), ruler:p.rulers?.[n], head:p.headGroup?.[n],
+    governance:p.governance?.[n], franchise:current(L.FRANCHISE), campaigning:p.campaigning?.[n],
+    confidence:p.confidence?.[n], levels:[0,25,50,75,90].map(legitimacyLevel) };
   if (campaign) {
     const c = campaign, proposal = typeof c.lg === 'number' ? law(c.lg, c.target)?.name : c.lg.slice(4) + ' tax';
     const forecast = outlook(c.lg, c.target, c);

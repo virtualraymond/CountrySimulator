@@ -196,7 +196,7 @@ namespace Ledger.Player
             void Spending()
             {
                 Heading("National Expenses",expenses,-1);
-                ReportLink(body,"Institutions · Bureaucracy",()=>Open("laws"));
+                ReportLink(body,"Institutions · Bureaucracy",()=>Open("laws","institutions"));
                 double cap=Flag(f["forced"])?.8:(double)f["cap"];
                 foreach(int i in new[]{6}.Concat(Enumerable.Range(0,books["lines"].Count()).Where(i=>i!=6))){
                     var line=books["lines"][i];
