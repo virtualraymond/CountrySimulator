@@ -191,19 +191,20 @@ namespace Ledger.Player
                 }
                 bool direct=Environment.GetEnvironmentVariable("LEDGER_UI_DIRECT")=="1" &&
                     !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LEDGER_UI_CAPTURE"));
-                if(direct)
-                    temp=Path.GetDirectoryName(Environment.GetEnvironmentVariable("LEDGER_UI_CAPTURE"));
-                else
-                foreach (string panel in new[] { "markets", "budget", "buildings", "laws", "research", "construction", "events", "trade", "population", "verdict", "alerts", "history", "diplomacy", "debt", "workforce" })
+                if(!direct)
                 {
-                    Debug.Log("Checking panel " + panel);
-                    Render(panel, await Task.Run(() => next.Inspect(panel)));
-                    await Task.Yield();
+                    foreach (string panel in new[] { "markets", "budget", "buildings", "laws", "research", "construction", "events", "trade", "population", "verdict", "alerts", "history", "diplomacy", "debt", "workforce" })
+                    {
+                        Debug.Log("Checking panel " + panel);
+                        Render(panel, await Task.Run(() => next.Inspect(panel)));
+                        await Task.Yield();
+                    }
                 }
                 await CheckInterface(direct);
                 if(Environment.GetEnvironmentVariable("LEDGER_UI_INTERACTIONS")=="1")
                     await CheckInteractions();
-                string output=Environment.GetEnvironmentVariable("LEDGER_SAVE_CAPTURE")??temp;
+                string output=Environment.GetEnvironmentVariable("LEDGER_SAVE_CAPTURE")??
+                    (direct?Path.GetDirectoryName(Environment.GetEnvironmentVariable("LEDGER_UI_CAPTURE")):temp);
                 Directory.CreateDirectory(output);
                 var snapshot = await Task.Run(next.Snapshot);
                 File.WriteAllText(Path.Combine(output, "LedgerOpening.json"), snapshot.Serialize());
