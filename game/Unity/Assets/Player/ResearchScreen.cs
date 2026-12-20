@@ -175,11 +175,12 @@ namespace Ledger.Player
             recent.style.borderLeftWidth=1;
             var innovation=Box(banner);
             innovation.style.alignItems=Align.Center;
-            innovation.style.width=184;
+            innovation.style.width=226;
+            innovation.style.flexShrink=0;
             innovation.style.borderLeftWidth=1;
             innovation.style.borderLeftColor=Border;
-            Type(innovation,"INNOVATION",11,Gold,true);
             var points=Box(innovation,true);
+            Type(points,"INNOVATION",12,Gold,true).style.marginRight=5;
             CampaignScreen.Art(points,"ui-nav-techtree",27,27);
             if(readOnly)Type(points,"Not yet",14,Dim);
             else
@@ -191,6 +192,7 @@ namespace Ledger.Player
             }
             Type(innovation,$"{rows.Count(x=>(bool)x["known"])} / {rows.Count} known",12,Dim);
             var options=Box(innovation);
+            options.style.width=216;
             var lanes=Box(panel,true);
             lanes.style.height=65;
             var legend=Box(panel,true);
@@ -233,13 +235,13 @@ namespace Ledger.Player
             watermark.style.width=watermark.style.height=Length.Percent(100);
             watermark.style.opacity=.12f;
             watermark.SendToBack();
-            list.style.height=391;
+            list.style.height=371;
             list.style.flexShrink=0;
             body.Add(list);
             var detail = new ScrollView();
             detail.style.flexGrow=1;
             detail.style.flexBasis=0;
-            detail.style.height=391;
+            detail.style.height=371;
             detail.style.minWidth=0;
             detail.style.backgroundImage=CampaignScreen.Lacquer(true);
             detail.style.paddingLeft=detail.style.paddingRight=10;
@@ -321,14 +323,18 @@ namespace Ledger.Player
                 var info = Info(selected);
                 var missing = tech["missing"].Values<string>().ToList();
                 bool known = (bool)tech["known"], open = (bool)tech["open"];
-                Medal(detail,tables,selected,lane,43);
-                Type(detail,$"{selected}  ·  {Branch(lane)}  ·  {info["strand"]}",13,Dim);
-                Text(detail,$"{info["decade"]}s  ·  Era {info["tier"]}  ·  {State(selected)}",14);
+                var identity=Box(detail,true);
+                Medal(identity,tables,selected,lane,41);
+                var facts=Box(identity);
+                facts.style.flexBasis=0;
+                facts.style.flexGrow=1;
+                Type(facts,$"{selected}  ·  {Branch(lane)}  ·  {info["strand"]}",13,Dim);
+                Type(facts,$"{info["decade"]}s  ·  Era {info["tier"]}  ·  {State(selected)}",13,Gold);
                 if((bool?)tech["ahead"]==true)Type(detail,"Ahead of its time: more expensive before "+info["decade"],13,Gold);
                 if (!known && !readOnly)
                 {
                     double cost = (double)tech["cost"], done = (double)tech["progress"];
-                    Text(detail, $"{done:N1} / {cost:N1} research points  ·  Base {tech["base"]}");
+                    Type(detail, $"{done:N1} / {cost:N1} RP  ·  Base {(double)tech["base"]:N0}",14,Cream);
                     if(navigate!=null)ButtonFor(detail,"Explain innovation cost",()=>navigate("drawer",$"techcost:{nation}:{selected}"));
                     var bar=new VisualElement();
                     detail.Add(bar);
@@ -340,15 +346,6 @@ namespace Ledger.Player
                     fill.style.height=8;
                     fill.style.width=Length.Percent(cost>0?(float)Math.Min(100,100*done/cost):0);
                     fill.style.backgroundColor=(Color)new Color32(116,186,145,255);
-                }
-                var needs = tech["needs"].Values<string>().ToList();
-                if (needs.Count > 0)
-                {
-                    Text(detail, "Prerequisites", 16, true);
-                    var links = Row(detail);
-                    foreach (string id in needs)
-                        ButtonFor(links, State(id)+" · "+Name(id),
-                            () => Select(id), techs.ContainsKey(id));
                 }
                 if (!known && !readOnly)
                 {
@@ -364,6 +361,15 @@ namespace Ledger.Player
                             active && queue.Count < limit);
                     if (missing.Count>0) Text(detail,"Study waits until you know every prerequisite.",14);
                     if (!queued && queue.Count >= limit) Text(detail, "Remove a technology to make room.", 14);
+                }
+                var needs = tech["needs"].Values<string>().ToList();
+                if (needs.Count > 0)
+                {
+                    Text(detail, "Prerequisites", 16, true);
+                    var links = Row(detail);
+                    foreach (string id in needs)
+                        ButtonFor(links, State(id)+" · "+Name(id),
+                            () => Select(id), techs.ContainsKey(id));
                 }
                 var items=(JArray)tech["items"];
                 Section(detail,items.Count==0?"No direct unlocks":items.Count==1?"1 unlock":items.Count+" unlocks");
@@ -412,7 +418,7 @@ namespace Ledger.Player
                     Type(detail,string.Join(", ",rivals.Values<string>().Select(id=>(string)tables.Find("nations",id)?["name"]??id)),13,Dim);
                 else Type(detail,"Nobody else yet.",13,Dim);
                 if (known) return;
-                Text(detail, "Licence", 17, true);
+                Text(detail, "Licence", 17, true).name="licence-heading";
                 var sellers = tech["sellers"].Values<string>().ToList();
                 if ((bool)tech["pending"]) { Text(detail, "Licence ordered for month end."); return; }
                 if (sellers.Count == 0) { Text(detail, "No nation offers a licence."); return; }
@@ -462,10 +468,13 @@ namespace Ledger.Player
                     () => Send("setResearchAuto", new JObject { ["on"] = !auto },
                         "Automatic research change submitted.", () => auto = !auto), active)
                     .tooltip = "Choose the cheapest available technology when the queue empties.";
-                ButtonFor(options, "Auto-upgrade methods: " + (methods ? "On" : "Off"),
+                var upgrade=ButtonFor(options, "Auto-upgrade methods: " + (methods ? "On" : "Off"),
                     () => Send("setAutoMethods", new JObject { ["on"] = !methods },
-                        "Automatic method change submitted.", () => methods = !methods), active)
-                    .tooltip = "Switch buildings to newly unlocked methods automatically. Ownership stays the same. Newer methods may earn less, particularly where labour is cheap.";
+                        "Automatic method change submitted.", () => methods = !methods), active);
+                upgrade.style.height=28;
+                upgrade.style.whiteSpace=WhiteSpace.NoWrap;
+                upgrade.style.paddingLeft=upgrade.style.paddingRight=5;
+                upgrade.tooltip = "Switch buildings to newly unlocked methods automatically. Ownership stays the same. Newer methods may earn less, particularly where labour is cheap.";
                 queueRow.Clear();
                 Section(queueRow,$"Research Queue   {queue.Count}/{limit}");
                 for (int i = 0; i < queue.Count; i++)
@@ -640,7 +649,7 @@ namespace Ledger.Player
                     double rp=(double)tech["base"];
                     string price=rp>=1000?(rp/1000).ToString("0.#")+"k":rp.ToString("0");
                     var modifiers=info["modifiers"] is JArray mods?string.Join(" ",mods.Values<string>()):"";
-                    var numbers=Type(words,$"{info["tier"]} {modifiers} {price}   {countText}",10,Gold);
+                    var numbers=Type(words,$"{info["tier"]} {modifiers} {price}  ·  {countText}",10,Gold);
                     numbers.pickingMode=PickingMode.Position;
                     numbers.tooltip=readOnly?$"Era {info["tier"]} · {rp:N0} base Innovation":$"Era {info["tier"]} · {rp:N0} base Innovation. Missing earlier technologies raise the cost by 25% per era apart. Experience, spread and licences reduce it. Click for your cost.";
                     if(!readOnly&&navigate!=null)numbers.RegisterCallback<PointerDownEvent>(evt=>evt.StopPropagation());
@@ -756,7 +765,7 @@ namespace Ledger.Player
                     ev.target=button;
                     button.SendEvent(ev);
                 }
-                if(route=="research-empty"){search.value="No matching technology";return;}
+                if(route=="research-empty"){search.value="No matches";return;}
                 if(route=="research-transport"||route=="research-society"){
                     Submit(lanes.Q<Button>(route=="research-transport"?"branch-T":"branch-S"));
                     return;
@@ -768,6 +777,9 @@ namespace Ledger.Player
                     "research-licence"=>State(pair.Key)=="Available"&&pair.Value["sellers"].Any(),
                     _=>false
                 }).Key;
+                // A market with no seller still has a licence section and a reason.
+                if(target==null&&route=="research-licence")
+                    target=techs.FirstOrDefault(pair=>State(pair.Key)=="Available").Key;
                 if(target==null)return;
                 string branch=(string)Info(target)["branch"];
                 if(lane!=branch)Submit(lanes.Q<Button>("branch-"+branch));
@@ -775,7 +787,10 @@ namespace Ledger.Player
                 if(route=="research-hover")card.Focus();
                 else {
                     Submit(card);
-                    if(route=="research-licence")detail.schedule.Execute(()=>detail.ScrollTo(queueRow));
+                    if(route=="research-licence")detail.schedule.Execute(()=>{
+                        var heading=infoPanel.Q<Label>("licence-heading");
+                        if(heading!=null)detail.scrollOffset=new Vector2(0,heading.layout.y);
+                    });
                 }
             }
         }
