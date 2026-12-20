@@ -134,7 +134,7 @@ namespace Ledger.Simulation
             }
             var result=Bullion.Run(p,Tables(w));
             if(result["reason"] is JObject reason) Emit(w,reasons,reason);
-            foreach(var key in new[]{"era","timelineWeek","minedWeek","outputWeek","goldStock","silverStock"}) bu[key]=result[key];
+            bu["era"]=result["era"]; foreach(var key in new[]{"timelineWeek","minedWeek","outputWeek","goldStock","silverStock"}) NativeWorld.Put(bu,key,(double)result[key]);
             void Copy(string key,JToken field) => result[key].ToObject<double[]>().CopyTo(w.Column(field),0);
             Copy("gold",b["gold"]); Copy("silver",b["silver"]); Copy("made",s["flows"]["metalMade"]);
             foreach(var row in result["cells"])
@@ -190,7 +190,7 @@ namespace Ledger.Simulation
             });
             using var input=new BinaryReader(new MemoryStream(Convert.FromBase64String((string)result["data"])));
             void Read(JToken field) { for(int i=0;i<w.Column(field).Length;i++) Set(w,field,i,input.ReadDouble()); }
-            bu["silverStock"]=input.ReadDouble(); bu["silverPrice"]=input.ReadDouble();
+            NativeWorld.Put(bu,"silverStock",input.ReadDouble()); NativeWorld.Put(bu,"silverPrice",input.ReadDouble());
             foreach(var field in fields) Read(field);
             for(int i=0;i<count;i++) Set(w,bu["drainRing"],i*13+slot,input.ReadDouble());
             if(o!=null) Read(o["purse"]);

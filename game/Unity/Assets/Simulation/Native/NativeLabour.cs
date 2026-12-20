@@ -139,9 +139,9 @@ namespace Ledger.Simulation
                 foreach(var pair in pool) if(pair.Value>0)
                 {
                     if((w.State["politics"] as JObject)?["fired"] is JObject fired) w.Column<double>(fired)[s*np+pair.Key]+=pair.Value;
-                    bd["firedMonth"]=((double?)bd["firedMonth"]??0)+pair.Value;
+                    NativeWorld.Put(bd,"firedMonth",((double?)bd["firedMonth"]??0)+pair.Value);
                 }
-                bd["capStaff"]=cap;bd["emp"]=next;
+                NativeWorld.Put(bd,"capStaff",cap);bd["emp"]=next;
             }
             bd["empP"]=occupations;
             Default(bd,"opened",opened??(int)w.State["week"]);
@@ -160,7 +160,7 @@ namespace Ledger.Simulation
             foreach(string k in new[]{"need","full","req","got","cut"}) e[k]=new JArray(Enumerable.Range(0,bld.Count).Select(_=>JValue.CreateNull()));
             for(int i=0;i<bld.Count;i++)
             {
-                var b=(JObject)bld[i]; b["runPlan"]=b["run"];
+                var b=(JObject)bld[i]; NativeWorld.Put(b,"runPlan",(double)b["run"]);
                 if(Flag(b["plot"])) continue;
                 EnsureStaff(w,b);
                 double cap=Math.Max(0,(double)b["capacity"]),run=(double)b["run"];
@@ -175,7 +175,7 @@ namespace Ledger.Simulation
                     double qty=(double)x["perCap"]*cap;full.Add(qty);need.Add(active?qty*Math.Max(run,.35):0);
                 }
                 e["full"][i]=full;e["need"][i]=need;e["req"][i]=Zero(full.Count);e["got"][i]=Zero(full.Count);
-                b["capStaff"]=cap;
+                NativeWorld.Put(b,"capStaff",cap);
             }
             scratch["emp"]=e;
         }

@@ -124,7 +124,11 @@ namespace Ledger.Simulation
                     int t=(int)exit["t"];
                     if(demand[t]<=berths[t]) continue;
                     double ratio=berths[t]/demand[t];
-                    for(int j=0;j<3;j++) exit["take"][j]=(double)exit["take"][j]*ratio;
+                    // A JArray element assignment ignores tiny changes near zero.
+                    // Replace the entire take to preserve exact scaled family sizes.
+                    var take=new JArray();
+                    foreach(var age in exit["take"]) take.Add((double)age*ratio);
+                    exit["take"]=take;
                 }
             }
             if(reader.BaseStream.Position!=reader.BaseStream.Length) throw new InvalidDataException("Emigration column lengths");
