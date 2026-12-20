@@ -12,6 +12,7 @@ namespace Ledger.Simulation
     {
         const string Key = "$nativeColumn";
         readonly Dictionary<long, Array> columns = new Dictionary<long, Array>();
+        readonly Dictionary<Array, long> identities = new Dictionary<Array, long>();
         static long sequence;
         readonly SaveEnvelope envelope;
         readonly JObject root;
@@ -52,7 +53,10 @@ namespace Ledger.Simulation
                 else
                 {
                     long id = (long)marker[Key];
-                    if (!columns.ContainsKey(id)) columns.Add(id, (Array)source.Column(marker).Clone());
+                    if (columns.ContainsKey(id)) continue;
+                    var clone = (Array)source.Column(marker).Clone();
+                    columns.Add(id, clone);
+                    identities.Add(clone, id);
                 }
             }
         }
@@ -76,8 +80,12 @@ namespace Ledger.Simulation
         public JObject AddColumn(Array values, string name = null)
         {
             var kind = SaveArrays.NameOf(values, name);
-            long id = System.Threading.Interlocked.Increment(ref sequence);
-            columns.Add(id, values);
+            if (!identities.TryGetValue(values, out long id))
+            {
+                id = System.Threading.Interlocked.Increment(ref sequence);
+                columns.Add(id, values);
+                identities.Add(values, id);
+            }
             return new JObject { ["$ta"] = kind, [Key] = id };
         }
 
