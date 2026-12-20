@@ -8,6 +8,9 @@ namespace Ledger.RealEarth
     public sealed class EarthCamera
     {
         public const double FieldOfView = 32;
+        // Midpoint of the northernmost and southernmost vertices in the 1836 rings.
+        public const double AtlasSouth = (-83.6341 + 58.4524) / 2;
+        public double PaperCenter => AtlasSouth * (1 - Ease(Limit((Zoom - 1) / .6, 0, 1)));
         static readonly double[] Angles = { 0, 0, 0, 2, 5, 9, 15, 23, 32, 39, 45 };
         public readonly struct Point
         {
@@ -16,7 +19,7 @@ namespace Ledger.RealEarth
         }
 
         public double X { get; private set; }
-        public double South { get; private set; } = -4;
+        public double South { get; private set; } = AtlasSouth;
         public double Width { get; private set; }
         public double Height { get; private set; }
         public double Zoom => Pow(2, octave);
@@ -68,7 +71,7 @@ namespace Ledger.RealEarth
             double south = v * Distance / (cos + v * sin);
             // At world fit both edges show the deliberate atlas surround.
             double margin = Max(12 * (1 - Ease(Limit((Zoom - 1) * 4, 0, 1))),
-                Max(0, Max(north - 81, south - 89)));
+                Max(0, Max(north - 85 - PaperCenter, south - 85 + PaperCenter)));
             South = Limit(South, -85 + north - margin, 85 - south + margin);
         }
 
@@ -146,7 +149,7 @@ namespace Ledger.RealEarth
             if (ReducedMotion || seconds <= 0) { elapsed = duration; Advance(0); }
         }
 
-        public void World() => Focus(new Point(0, -4), 1, .9);
+        public void World() => Focus(new Point(0, AtlasSouth), 1, .9);
 
         public void Advance(double seconds)
         {

@@ -22,6 +22,9 @@ foreach (var wh in new[] { (1920,1080), (2560,1440), (3840,2160), (950,1080) })
 {
     var camera = new EarthCamera(wh.Item1, wh.Item2, (x,y) => .0001 * (1 + Sin(x * PI / 3) * Cos(y)));
     var center = new Point(camera.Width / 2, camera.Height / 2);
+    var north=camera.Project(new Point(0,-83.6341));
+    var south=camera.Project(new Point(0,58.4524));
+    Check(Abs(north.Y+south.Y-camera.Height)<.01 && north.Y>0, "centered playable extent");
     foreach (var row in rows)
     {
         var point = new Point(row.GetProperty("x").GetDouble(), row.GetProperty("y").GetDouble());
@@ -61,7 +64,7 @@ foreach (var wh in new[] { (1920,1080), (2560,1440), (3840,2160), (950,1080) })
     Check(camera.Zoom > 1, "suspended frame");
     camera.ReducedMotion = true;
     camera.World();
-    Check(camera.Zoom==1 && camera.X==0 && camera.South==-4 && !camera.Moving, "world return");
+    Check(camera.Zoom==1 && camera.X==0 && Abs(camera.South-EarthCamera.AtlasSouth)<1e-8 && !camera.Moving, "world return");
 }
 Console.WriteLine($"769 states, 130 nations, four viewports, worst reversal drift {worst:F5} pixels");
 
