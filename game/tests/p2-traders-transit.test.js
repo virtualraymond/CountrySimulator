@@ -61,7 +61,8 @@ test('weekly seller index follows new arrivals, empty shelves and restored saves
   assert.deepEqual(index(), [31, 64]);
 });
 
-test('seller indexing preserves remaining goods after sales', () => {
+// Historical case ID below. Current rule: seller indexing preserves remaining goods after sales.
+test('indexed spoilage uses remaining stock after sales and drops its index', () => {
   const run = indexed => {
     const tables = makeTables(), world = bareWorld(tables), ctx = ctxOf(tables, world);
     traders.addTraderHeld(world, 1, 2, GRAIN, 10);
@@ -240,7 +241,8 @@ test('trader held stock keeps stocks.qty in step; overselling throws', () => {
   assert.throws(() => traders.takeTraderHeld(world, 1, 2, GRAIN, 5));
 });
 
-test('transit delivers the entire shipment without consumption', () => {
+// Historical case ID below. Current rule: transit delivers the entire shipment without consumption.
+test('transit: spoilage at the destination cell, arrival into trader held, goods conserved', () => {
   const tables = makeTables(), world = bareWorld(tables), ctx = ctxOf(tables, world);
   const cell = at(world, 2, GRAIN);
   world.trade.lots.push({ route: 'k', nation: 0, good: GRAIN, src: 0, dst: 2, qty: 100, arrive: 1, unitCost: 11 });

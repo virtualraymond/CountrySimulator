@@ -242,7 +242,8 @@ test('updatePrice: price = p*, pe moves half way, one reason per band change, fl
   assert.equal(bandOf({ rationed: 5, pStar: 1.75, shelfLeft: 0, normalTotal: 100 }, 6, 1), 1);
 });
 
-test('spoilRates: all test and full-table goods retain their stock', async () => {
+// Historical case ID below. Current rule: spoilRates: all test and full-table goods retain their stock.
+test('spoilRates: test-model spoilWeek, services 0, full-table classes', async () => {
   const { tables, G } = await setup();
   const r = stocks.spoilRates(tables);
   assert.equal(r[G('grain')], 0);
@@ -253,7 +254,8 @@ test('spoilRates: all test and full-table goods retain their stock', async () =>
   for (const rate of fr) assert.equal(rate, 0);
 });
 
-test('spoil: legacy settlement preserves shelves, inputs and stores', async () => {
+// Historical case ID below. Current rule: spoil: legacy settlement preserves shelves, inputs and stores.
+test('spoil: takes rate x held from buildings and stores, into used and spoiled; owners invariant holds', async () => {
   const { world, tables, ctx, G } = await setup();
 
   const b = world.buildings[0], g = G('grain'), c = G('cloth');

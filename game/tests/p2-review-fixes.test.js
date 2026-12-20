@@ -84,7 +84,8 @@ test('fix 2: waiting goods on a newly blocked route return to the trader in the 
   assert.equal(book.nSell, 1); close(book.sQty[0], 30);
 });
 
-test('fix 3: goods traders own (held and waiting) and unpaid balances are conserved', () => {
+// Historical case ID below. Current rule: fix 3: goods traders own (held and waiting) and unpaid balances are conserved.
+test('fix 3: goods traders own (held and waiting) spoil at the store rate', () => {
   const tables = makeTables(), world = createWorld(tables), ctx = ctxOf(tables, world);
   traders.addTraderHeld(world, 0, 2, GRAIN, 100);
   const route = roadRoute({ waiting: 50, unpaid: 10 });
