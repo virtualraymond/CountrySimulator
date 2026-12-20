@@ -18,7 +18,7 @@ namespace Ledger.Simulation
             var capped=D(w,"pop","outNoted");
             using var stream=new MemoryStream();
             using var writer=new BinaryWriter(stream);
-            writer.Write(mf);writer.Write(co>=0?Workers(t,"cottagers"):0);
+            writer.Write(mf);writer.Write(co>=0?(double)w.Data["populationMeta"]["pw"][co]:0);
             for(int s=0;s<S;s++)
             {
                 int n=(int)At(w,w.State["states"]["nation"],s);
