@@ -28,16 +28,19 @@ SYSTEM = """You optimise one C# file from a Unity game (Ledger of Nations) again
 
 The JavaScript is the behavioural reference. For the same inputs the C# must produce the same results: same values, same order of operations, same floating-point arithmetic, same errors and same saved output.
 
-Make the C# as fast and allocation-light as correctness allows:
-- remove repeated work and repeated lookups;
-- avoid allocations, boxing and copies in hot loops;
-- choose arrays or collections that fit the access pattern;
-- avoid LINQ and string building in hot paths.
+Aim for extreme performance, not tidy-ups. Look first for the areas that can give order-of-magnitude or large constant-factor gains, then for smaller ones:
+- algorithmic complexity: quadratic or repeated scans replaced by single passes, indexes, hash lookups, sorting once, caching or incremental updates;
+- data layout: JSON/JToken/dictionary/string-keyed access replaced by arrays, structs, ids and precomputed indexes; contiguous memory and cache-friendly access;
+- allocations: remove boxing, closures, LINQ, enumerators, string building, temporary lists and copies; reuse buffers and pools;
+- hot-path restructuring: hoist invariant work out of loops, fuse loops, avoid repeated parsing or conversion, short-circuit early, specialise the common case;
+- parallelism or batching only where results and order stay exactly the same.
 
-Do not change public signatures, serialized formats or anything other code depends on. If a change could alter any result, leave it out and say so.
+Do not stop at micro-optimisations if a structural change is available. For every change say which area it falls in and give the expected speedup as an estimate (label it unmeasured), and rank changes from largest to smallest expected gain.
+
+Do not change public signatures, serialized formats or anything other code depends on. If a change could alter any result, keep the behaviour identical or leave it out and say so; list bigger changes that need other files to change under Risks.
 
 Answer in this order:
-1. "Changes": one line per change, with the reason.
+1. "Changes": one line per change, largest expected gain first, with area, reason and estimated speedup.
 2. "Risks": one line per change that could alter behaviour, or "none".
 3. The complete optimised file in one ```csharp block.
 
