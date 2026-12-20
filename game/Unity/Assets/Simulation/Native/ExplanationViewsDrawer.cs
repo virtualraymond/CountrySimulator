@@ -19,7 +19,6 @@ namespace Ledger.Simulation
         public void Record(NativeWorld current,int n,JObject scratch,JArray reasons)
         {
             Bind(current,n);
-            lastScratch=scratch;
             int week=(int)w["week"];
             if(historyCount>0 && week!=lastWeek+1)
             {
@@ -70,17 +69,21 @@ namespace Ledger.Simulation
             var fed=slot["fed"]=new float[states];
             int g=DrawerStaple();
             var households=w["households"];
-            int professions=states>0?world.Column(households["heads"]).Length/states:0;
+            var headCounts=world.Column(households["heads"]);
+            int professions=states>0?headCounts.Length/states:0;
+            var foodColumn=households["foodFill"] is JObject column && column["$ta"]!=null ? world.Column(column) : null;
+            var headsNow=headCounts as double[];
+            var fillNow=foodColumn as double[];
             for(int s=0;s<states;s++)
             {
                 double heads=0,food=0;
                 for(int p=0;p<professions;p++)
                 {
                     int i=s*professions+p;
-                    double amount=Get(households,"heads",i);
+                    double amount=headsNow!=null?headsNow[i]:NativeWorld.NumberAt(headCounts,i);
                     if(amount<=0) continue;
                     heads+=amount;
-                    food+=amount*Get(households,"foodFill",i);
+                    food+=amount*(fillNow!=null && i<fillNow.Length?fillNow[i]:Get(households,"foodFill",i));
                 }
                 fed[s]=(float)(heads>0?food/heads:g>=0?Get(w["markets"],"hhFill",s*goods+g,1):1);
             }

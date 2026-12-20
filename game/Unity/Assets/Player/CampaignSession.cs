@@ -213,6 +213,11 @@ namespace Ledger.Player
             laws.Record(w, nation, scratch, reasons);
             status.Record(w, nation, scratch, reasons);
             explanations.Record(w, nation, scratch, reasons);
+            // All readers have reduced this week's work to their own records.
+            // Detach retained subtrees (such as construction bills) from siblings.
+            scratch.RemoveAll();
+            scratch=null;
+            w.ReleaseWeekHandles();
             // Detach journal entries so keeping one never retains all siblings.
             if (Observe==null)
             {

@@ -12,7 +12,6 @@ namespace Ledger.Simulation
         JObject w => world.State;
         JObject t => world.Data;
         int me;
-        JObject lastScratch;
         void Bind(NativeWorld current,int nation) { world=current; me=nation; }
 
         JToken At(JToken field,int i)

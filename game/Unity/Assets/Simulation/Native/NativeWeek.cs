@@ -16,6 +16,11 @@ namespace Ledger.Simulation
         // shipments have a fixed schema and stay typed until capture.
         internal List<ShipmentLedger.Shipment> Dispatched;
         internal NativeMigration.OriginBook Origins;
+        // Once all panel readers have consumed weekly work, cached marker
+        // references must not keep their parent containers and annotations alive.
+        // State markers still resolve via the persistent column id table.
+        public void ReleaseWeekHandles() => handles.Clear();
+
         public void EnableAccountRows()
         {
             LiveAccounts=true;

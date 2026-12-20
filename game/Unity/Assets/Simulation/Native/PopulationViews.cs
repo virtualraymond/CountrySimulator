@@ -91,11 +91,19 @@ namespace Ledger.Simulation
         Dictionary<string,double[]> Summarise(JObject hh)
         {
             if(hh?["got"]==null) return null;
-            var data=new Dictionary<string,double[]>();
+            // Campaign panels read only the latest summary. Standalone readers
+            // can retain earlier snapshots and therefore get independent arrays.
+            var data=world.LiveAccounts && purchases!=null?purchases:new Dictionary<string,double[]>(10);
+            void Reset(string key,int size)
+            {
+                if(!data.TryGetValue(key,out var row) || row.Length!=size)data[key]=new double[size];
+                else Array.Clear(row,0,size);
+            }
             int count=tables["nations"].Count*np*ng;
-            foreach(var key in new[]{"qty","val","want"}) data[key]=new double[count];
-            foreach(var key in new[]{"stapleShort","stapleNeed","stapleGot","stapleOrd","plotEat"}) data[key]=new double[ns];
-            data["qtyS"]=new double[ns*ng]; data["stapleShortG"]=new double[ns*np];
+            Reset("qty",count); Reset("val",count); Reset("want",count);
+            Reset("stapleShort",ns); Reset("stapleNeed",ns); Reset("stapleGot",ns);
+            Reset("stapleOrd",ns); Reset("plotEat",ns);
+            Reset("qtyS",ns*ng); Reset("stapleShortG",ns*np);
             var got=Column(hh["got"]); var want=Column(hh["qG"]); var price=Column(world.State["markets"]["price"]);
             var eatG=Column(hh["eatG"]); var stapleQ=Column(hh["stapleQ"]);
             var stapleNeed=Column(hh["stapleNeed"]); var stapleGot=Column(hh["stapleGot"]);
