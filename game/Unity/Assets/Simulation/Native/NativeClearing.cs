@@ -86,6 +86,7 @@ namespace Ledger.Simulation
                             if ((int)r["state"] == s && (int)r["good"] == g && (int)r["until"] > week)
                                 cap = Math.Min(cap, (double)r["price"]);
                     book.ClearUniform(grid.Base[i], curve, Policy(w, reasons, scratch, book), grid.Price[i], cap);
+                    NativeOrderTally.Observe(w, scratch, book);
                     SettleBook(w, reasons, scratch, book, book.Price);
                     RecordSales(w, book, c.Goods.Id[g]);
                     grid.RecordMarket(book, tag => state["trade"]?["routes"] is JArray routes && tag < routes.Count
