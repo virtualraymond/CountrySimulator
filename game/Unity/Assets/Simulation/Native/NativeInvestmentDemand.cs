@@ -72,7 +72,7 @@ namespace Ledger.Simulation
                 int jobs=this.cells.States.Count*np;
                 jobless=new double[jobs]; local=new double[jobs];
                 joblessKnown=new bool[jobs]; localKnown=new bool[jobs];
-                live=new double[this.cells.Count]; reserved=new double[ns*np]; peasants=new double[ns];
+                live=new double[this.cells.Count]; reserved=new double[jobs]; peasants=new double[this.cells.States.Count];
                 employed=new double[live.Length]; full=new double[live.Length]; hired=new bool[live.Length];
                 price=Col(w,x["markets"]["pe"]);
                 foreach(JObject site in x["sites"])
@@ -87,7 +87,7 @@ namespace Ledger.Simulation
                     foreach(var line in r.Staff)
                     {
                         int p=Profession(line);
-                        if(p>=0) reserved[s*np+p]+=Scalar.Real(site["size"])*line.PerCapacity;
+                        if(p>=0) reserved[this.cells.Row[s]*np+p]+=Scalar.Real(site["size"])*line.PerCapacity;
                     }
                 }
                 if(labour) ReserveJobs(scratch?["emp"] as JObject);
@@ -146,6 +146,7 @@ namespace Ledger.Simulation
             void ReserveJobs(JObject emp)
             {
                 var x=w.State; var bld=(JArray)x["buildings"];
+                var staffing=emp?.Annotation<NativeLabour.Staffing>();
                 var asked=emp?["req"] as JArray; var got=emp?["got"] as JArray;
                 foreach(int i in HostIndices(w,host))
                 {
@@ -155,14 +156,18 @@ namespace Ledger.Simulation
                     double cap=Scalar.Real(b["capacity"]), open=Open(b), share=open/cap;
                     double run=Math.Min(share,Scalar.OptionalReal(b["runPlan"])??share);
                     var lines=NativeLabour.Staff(w,b); var staff=b["emp"] as JArray;
+                    var requests=staffing!=null && i<staffing.Request.Length?staffing.Request[i]:null;
+                    var hires=staffing!=null && i<staffing.Got.Length?staffing.Got[i]:null;
                     for(int l=0;l<lines.Length;l++)
                     {
                         int p=lines[l].Profession; if(p<0) continue;
                         double per=lines[l].PerCap, actual=Line(staff,l);
                         if(t>=0) { full[cell]+=per*open; employed[cell]+=actual; }
                         if(!(share>0)) continue;
-                        double v=asked!=null ? Line(Request(asked,i),l)-Line(Request(got,i),l) : per*cap*run-actual;
-                        if(v>0) reserved[s*np+p]+=v;
+                        double v=staffing!=null ?
+                            (requests!=null && l<requests.Length?requests[l]:0)-(hires!=null && l<hires.Length?hires[l]:0) :
+                            asked!=null ? Line(Request(asked,i),l)-Line(Request(got,i),l) : per*cap*run-actual;
+                        if(v>0) reserved[cells.Row[s]*np+p]+=v;
                     }
                     if(t>=0 && (staff==null || (Scalar.OptionalInteger(b["hiredWk"])??-9)>=Scalar.Integer(x["week"])-1)) hired[cell]=true;
                 }
@@ -175,11 +180,11 @@ namespace Ledger.Simulation
                     double left=Math.Max(0,NativeLabour.Workers(w,s,co)-(Col(w,lab["coOwnS"])?[s]??0)-(Col(w,lab["crewPeas"])?[s]??0));
                     for(int p=0;p<np && left>0;p++)
                     {
-                        double jobs=reserved[s*np+p];
+                        double jobs=reserved[cells.Row[s]*np+p];
                         if(jobs>0 && Worker(p) && p!=sv)
                             left-=Math.Min(Qualified(s,co,p),Math.Max(0,jobs-Local(s,p)));
                     }
-                    peasants[s]=Math.Max(0,left);
+                    peasants[cells.Row[s]]=Math.Max(0,left);
                 }
             }
             public double Live(int s,int t) => cells.Offset[s]<0 ? 0 : live[cells.Offset[s]+t];
@@ -196,8 +201,8 @@ namespace Ledger.Simulation
                 int p=Profession(main);
                 if(!labour || p<0 || !(main.PerCapacity>0))
                     return (-1,0,double.PositiveInfinity,0);
-                double available=Local(s,p)-reserved[s*np+p];
-                double pool=co>=0 ? Math.Min(peasants[s],Math.Max(0,Qualified(s,co,p)-Math.Max(0,-available))) : 0;
+                double available=Local(s,p)-reserved[cells.Row[s]*np+p];
+                double pool=co>=0 ? Math.Min(peasants[cells.Row[s]],Math.Max(0,Qualified(s,co,p)-Math.Max(0,-available))) : 0;
                 return (p,main.PerCapacity,Math.Max(0,available)+pool,pool);
             }
             public double? SellThrough(int t)

@@ -226,6 +226,7 @@ namespace Ledger.Simulation
                     foreach(string tech in unlock) if(!Knows(w,n,tech)) { denied="locked:"+tech; break; }
                 gates[j]=(id,test,test && Yes(row["restricted"]),denied);
             }
+            int rate=ProjectRateForNation(w,host);
             foreach(int state in cells.States)
             {
                 int s=state;
@@ -255,8 +256,9 @@ namespace Ledger.Simulation
                     }
                     double cost=ProjectCost(w,type,s,1,cpCost);
                     if(!(cost>0)) { audit?.Inspect(s,type,r,null,"no_build_cost"); continue; }
-                    double duration=BuildYears(w,s,row,points);
-                    double signal=Materials(t,row).Any(mt=>fillLast[s*ng+mt.g]<.99)?1:0;
+                    double duration=BuildYears(w,s,row,points,rate);
+                    double signal=0;
+                    foreach(var mt in Materials(t,row))if(fillLast[s*ng+mt.g]<.99){signal=1;break;}
                     if(type=="railway" && x["legs"] is JObject &&
                         RailCandidates(w,t,recipes,s,row,r,conf,need,cost,signal,duration,output,privateRank?fc:null,report,ref railCapacity)) continue;
                     // Regular projects also depend on the inputs of the local

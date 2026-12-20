@@ -65,7 +65,18 @@ namespace Ledger.Simulation
             int k=recipes.ServiceIndex("construction");
             return k<0 ? 0 : Col(w,w.State["services"]?["price"])?[s*recipes.ServiceCount+k]??0;
         }
-        static IEnumerable<(int g,double q)> Materials(GameTables t,JObject row)
+        // Material ids and quantities are table constants. Cache on the table
+        // instance so a content reload builds fresh bills in original order.
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,
+            System.Runtime.CompilerServices.ConditionalWeakTable<JObject,(int g,double q)[]>> Bills=new();
+        static (int g,double q)[] Materials(GameTables t,JObject row)
+        {
+            var rows=Bills.GetOrCreateValue(t);
+            if(rows.TryGetValue(row,out var bill))return bill;
+            return rows.GetValue(row,key=>ReadMaterials(t,key).ToArray());
+        }
+
+        static IEnumerable<(int g,double q)> ReadMaterials(GameTables t,JObject row)
         {
             if(row["output"]?.Type==JTokenType.String)
             {
@@ -150,17 +161,23 @@ namespace Ledger.Simulation
         public static int ProjectRate(NativeWorld w,int s)
         {
             int n=Nation(w,s);
-            return 20+5*new[]{"S-AD8","S-HE5","P-14","T-12"}.Count(id=>Knows(w,n,id));
+            return ProjectRateForNation(w,n);
         }
+        static int ProjectRateForNation(NativeWorld w,int nation)=>
+            20+(Knows(w,nation,"S-AD8")?5:0)+(Knows(w,nation,"S-HE5")?5:0)+
+            (Knows(w,nation,"P-14")?5:0)+(Knows(w,nation,"T-12")?5:0);
+
         public static double BuildYears(NativeWorld w,int s,JObject row) =>
-            BuildYears(w,s,row,PointQty(w,s));
-        static double BuildYears(NativeWorld w,int s,JObject row,IEnumerable<(int g,double q)> points)
+            BuildYears(w,s,row,PointQty(w,s).ToArray(),ProjectRate(w,s));
+        static double BuildYears(NativeWorld w,int s,JObject row,(int g,double q)[] points,int rate)
         {
             var t=NativeData.Tables(w.Data);
             var fills=Col(w,w.State["invest"]["fillLast"]);
             double fill=1;
-            foreach(var m in Materials(t,row).Concat(points)) fill=Math.Min(fill,fills[s*t["goods"].Count+m.g]);
-            return Math.Max(1,Math.Ceiling(Crew(row)/ProjectRate(w,s)))/52/Math.Max(.2,fill);
+            int offset=s*t["goods"].Count;
+            foreach(var m in Materials(t,row))fill=Math.Min(fill,fills[offset+m.g]);
+            foreach(var m in points)fill=Math.Min(fill,fills[offset+m.g]);
+            return Math.Max(1,Math.Ceiling(Crew(row)/rate))/52/Math.Max(.2,fill);
         }
         public static JObject SiteLimit(NativeWorld w,int n)
         {
