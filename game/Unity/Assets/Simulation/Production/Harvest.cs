@@ -31,18 +31,15 @@ namespace Ledger.Simulation
         }
 
         static int Outlook(double q) => q >= 1.03 ? 1 : q <= .95 ? -1 : 0;
-        static T[] Read<T>(JToken value) => value is JArray list ? list.ToObject<T[]>() :
-            value is JObject packed ? (T[])SaveArrays.Decode(packed) : null;
-
         public static void Run(SaveEnvelope save, GameTables tables, JArray reasons) =>
             Run(save.State,save.Random,tables,reasons);
 
-        public static void Run(JObject w, RandomStreams random, GameTables tables, JArray reasons)
+        public static void Run(JObject w, RandomStreams random, GameTables tables, JArray reasons, NativeWorld native = null)
         {
             if (!(w["harvest"] is JObject h) || (int?)h["on"] != 1) return;
             var date = new GameDate((int)w["week"], (int?)w["startYear"] ?? 1836);
             if (date.WeekOfMonth != 0 || (date.Month != 3 && (date.Month != 7 || (int)h["year"] != date.Year))) return;
-            var stage = new Draw(w,random,tables,reasons,date,h);
+            var stage = new Draw(w,random,tables,reasons,date,h,native);
             if (date.Month == 3) stage.April();
             else stage.August();
             stage.StoreCards();
@@ -60,9 +57,21 @@ namespace Ledger.Simulation
             readonly double[] q;
             readonly sbyte[] outlook;
             short[] cardsYear;
+            readonly NativeWorld native;
 
-            internal Draw(JObject world, RandomStreams streams, GameTables tables, JArray reasons, GameDate date, JObject h)
+            T[] Read<T>(JToken value) => value is JArray list ? list.ToObject<T[]>() :
+                value is JObject packed ? native == null ? (T[])SaveArrays.Decode(packed) : native.Column<T>(packed) : null;
+
+            void Store(JObject parent, string field, string type, Array values)
             {
+                if (native == null) parent[field] = SaveArrays.Encode(type, values);
+                else if (parent[field] is JObject marker) values.CopyTo(native.Column(marker), 0);
+                else parent[field] = native.AddColumn(values, type);
+            }
+
+            internal Draw(JObject world, RandomStreams streams, GameTables tables, JArray reasons, GameDate date, JObject h, NativeWorld native)
+            {
+                this.native = native;
                 this.tables = tables;
                 this.reasons = reasons;
                 this.date = date;
@@ -121,7 +130,7 @@ namespace Ledger.Simulation
 
             internal void StoreCards()
             {
-                if (cardsYear != null) w["events"]["cardsYear"] = SaveArrays.Encode("Int16Array",cardsYear);
+                if (cardsYear != null) Store((JObject)w["events"], "cardsYear", "Int16Array",cardsYear);
             }
 
             internal void April()
@@ -150,7 +159,7 @@ namespace Ledger.Simulation
                     int z = zones[s];
                     q[s] = Math.Min(1.3, Math.Max(.5, 1 + cont + shocks[z] + .05 * Variance[z] * r.Normal()));
                 }
-                h["q"] = SaveArrays.Encode("Float64Array",q);
+                Store((JObject)h, "q", "Float64Array",q);
                 var kinds = Kinds.GetValue(tables, GoodKinds);
                 int blight = Blight(r,kinds);
                 var factors = Disaster(r,regime);
@@ -168,7 +177,7 @@ namespace Ledger.Simulation
                     Reason("state",Id("states",s),"outlook",-1,new { type="outlook", id="poor" });
                     if (poor[nation[s]] == 0) poor[nation[s]] = s + 1;
                 }
-                h["outlook"] = SaveArrays.Encode("Int8Array",outlook);
+                Store((JObject)h, "outlook", "Int8Array",outlook);
                 for (int n = 0; n < nN; n++) if (poor[n] != 0) Card("H01",n,poor[n]-1);
                 if (regime != 0 && years == 2)
                     for (int n = 0; n < nN; n++) Card("H07",n,regime,"situation");
@@ -185,8 +194,8 @@ namespace Ledger.Simulation
                         output[i] = mult[i] > 0 ? output[i] / mult[i] * next : next;
                         mult[i] = next;
                     }
-                h["mult"] = SaveArrays.Encode("Float64Array",mult);
-                w["mods"]["output"] = SaveArrays.Encode("Float64Array",output);
+                Store((JObject)h, "mult", "Float64Array",mult);
+                Store((JObject)w["mods"], "output", "Float64Array",output);
             }
 
             int Blight(RandomStreams.Stream r, byte[] kinds)
@@ -245,8 +254,8 @@ namespace Ledger.Simulation
                     if (code == 1) Card("H08",n,s);
                     else if (code == 2) Card("H09",n,s);
                 }
-                h["disaster"] = SaveArrays.Encode("Int8Array",disaster);
-                h["dMult"] = SaveArrays.Encode("Float64Array",factors);
+                Store((JObject)h, "disaster", "Int8Array",disaster);
+                Store((JObject)h, "dMult", "Float64Array",factors);
                 return factors;
             }
 
@@ -276,7 +285,7 @@ namespace Ledger.Simulation
                     confidence[n] = next;
                     Reason("nation",Id("nations",n),"confidence",next-c,factor:"continent_harvest",value:mean);
                 }
-                banks["conf"] = SaveArrays.Encode("Float64Array",confidence);
+                Store((JObject)banks, "conf", "Float64Array",confidence);
             }
         }
     }
