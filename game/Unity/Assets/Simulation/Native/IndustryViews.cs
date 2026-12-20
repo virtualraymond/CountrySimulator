@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public sealed partial class IndustryViews
+    {
+        readonly Queue<(int week,double[] output,float[] sites)> history=new Queue<(int,double[],float[])>();
+        readonly MarketViews prices=new MarketViews();
+        public PopulationViews Population { get; set; }
+
+        public void Record(NativeWorld w,int n,JObject scratch,JArray reasons)
+        {
+            int week=(int)w.State["week"];
+            if (history.Count>0 && history.Last().week==week) return;
+            prices.Record(w,n,scratch,reasons);
+
+            var output=new double[(int)w.State["dims"]["nStates"]];
+            var buildings=(JArray)w.State["buildings"];
+            var sites=new float[buildings.Count*3];
+            for (int i=0;i<buildings.Count;i++)
+            {
+                var b=buildings[i]; var a=b["acct"] as JObject;
+                output[(int)b["state"]]+=D(a,"revenue")-D(a,"inputs");
+                sites[i*3]=(float)D(a,"profit"); sites[i*3+1]=(float)D(a,"made");
+                foreach (double e in b["emp"] as JArray??new JArray()) sites[i*3+2]=(float)(sites[i*3+2]+e);
+            }
+            history.Enqueue((week,output,sites));
+            if (history.Count>52) history.Dequeue();
+        }
+
+        public void Read(NativeWorld w,int n,string panel,JObject view)
+        {
+            if (panel==null || !panel.StartsWith("ui/",StringComparison.Ordinal)) return;
+            var parts=panel.Substring(3).Split(new[]{'|'},2);
+            string route=parts[0], id=parts.Length==2?parts[1]:"";
+            if (route=="registry") { IndustryDirectory.Read(w,n,view); return; }
+            if (route is not ("state" or "good" or "site")) return;
+            new Projection(this,w,n).Fill(view,route,id);
+        }
+
+        static double D(JToken row,string key,double fallback=0) => (double?)row?[key]??fallback;
+        static bool Flag(JToken row,string key) => (bool?)row?[key]==true;
+        static void Copy(JObject dest,JToken source,params string[] fields)
+        {
+            foreach (var name in fields) if (source?[name]!=null) dest[name]=source[name];
+        }
+
+        sealed partial class Projection
+        {
+            readonly IndustryViews owner;
+            readonly NativeWorld w;
+            readonly int n,G,P;
+            readonly GameTables t;
+            readonly JObject s;
+            readonly JToken h,m,flows,labour;
+            readonly JArray buildings;
+            readonly ProductionMethods methods;
+            readonly List<int> states;
+            readonly HashSet<int> own;
+            readonly int[] nations;
+            readonly Dictionary<string,JObject> defaults=new Dictionary<string,JObject>();
+            readonly Dictionary<string,JObject> recipes=new Dictionary<string,JObject>();
+
+            public Projection(IndustryViews owner,NativeWorld w,int n)
+            {
+                this.owner=owner; this.w=w; this.n=n;
+                t=NativeData.Tables(w.Data); methods=new ProductionMethods(t);
+                s=w.State; h=s["households"]; m=s["markets"]; flows=s["flows"]; labour=s["labour"];
+                G=t["goods"].Count; P=t.Has("professions")?t["professions"].Count:0;
+                buildings=(JArray)s["buildings"];
+                nations=w.Column<int>(s["states"]["nation"]);
+                states=Enumerable.Range(0,nations.Length).Where(i=>nations[i]==n).ToList();
+                own=new HashSet<int>(states);
+                foreach (var row in t.Rows("methods").OrderBy(x=>D(x,"order")))
+                    if (!defaults.ContainsKey((string)row["building"])) defaults.Add((string)row["building"],row);
+            }
+
+            double At(JToken col,int i,double fallback=0)
+            {
+                if (!(col is JObject)) return fallback;
+                var a=w.Column(col);
+                return (uint)i<a.Length ? Convert.ToDouble(a.GetValue(i)) : fallback;
+            }
+            string State(int i) => (string)t["states"][i]["id"];
+            JObject Method(JToken b)
+            {
+                string id=(string)b["method"];
+                if (id!=null)
+                {
+                    if (!recipes.TryGetValue(id,out var row)) recipes[id]=row=methods.Compose(id)??t.Find("methods",id);
+                    if (row!=null) return row;
+                }
+                return defaults.TryGetValue((string)b["type"],out var def)?def:null;
+            }
+
+            public void Fill(JObject view,string route,string id)
+            {
+                if (route=="site")
+                {
+                    int i=0;
+                    while (i<buildings.Count && ((string)buildings[i]["id"]!=id || !own.Contains((int)buildings[i]["state"]))) i++;
+                    if (i==buildings.Count) { view["record"]=null; return; }
+                    var record=IndustrySite.Read(w,n,id,owner.Population?.Purchases?["val"]);
+                    view["record"]=record;
+                    if (record==null) return;
+                    record["history"]=new JArray(owner.history.Where(x=>x.sites.Length>3*i).Select(x=>new JObject {
+                        ["week"]=x.week,["profit"]=(double)x.sites[3*i],["made"]=(double)x.sites[3*i+1],["staff"]=(double)x.sites[3*i+2] }));
+                    record["process"]=Process(buildings[i]);
+                    return;
+                }
+                int target=route=="state"?t["states"].IndexOf(id):-1;
+                if (target>=0 && !own.Contains(target))
+                {
+                    states.Add(target);
+                    int foreign=nations[target];
+                    view["foreign"]=(uint)foreign<t["nations"].Count ? (string)t["nations"][foreign]["id"] : "unclaimed";
+                    view["states"]=new JArray(states.Select(State));
+                    view["population"]=new JArray(states.Select(i=>At(h["pop"],i)));
+                }
+                var sites=new JArray();
+                view["sites"]=sites; view["commodities"]=new JArray();
+                if (states.Count==0) return;
+                int cap=t["states"].IndexOf((string)t["nations"][n]["capital"]??"");
+                if (!own.Contains(cap)) cap=states[0];
+                view["capital"]=State(cap);
+                if (route=="state")
+                {
+                    foreach (var b in buildings)
+                    {
+                        int i=(int)b["state"];
+                        if ((!own.Contains(i) && i!=target) || Flag(b,"plot") || b["into"]?.Type is not (null or JTokenType.Null)) continue;
+                        var site=new JObject { ["state"]=State(i),["closed"]=Flag(b,"closed"),["short"]=Flag(b,"short") };
+                        Copy(site,b,"id","type","method","levels","capacity","staffFill","run");
+                        Copy(site,b["acct"] as JObject,"revenue");
+                        sites.Add(site);
+                    }
+                    view["books"]=Books();
+                    view["land"]=Land(target<0?cap:target);
+                    view["mood"]=Mood(target<0?cap:target);
+                }
+                view["commodities"]=Commodities(cap,route=="good");
+            }
+
+            JObject Process(JToken b)
+            {
+                var method=Method(b);
+                if (method==null) return null;
+                double throughput=D(b,"run",1)*D(b,"inFactor",1);
+                JArray Lines(string side,double total,double? made=null)
+                {
+                    var rows=new JArray();
+                    foreach (var part in method[side] as JArray??new JArray())
+                    {
+                        if (D(part,"qty")<=0) continue;
+                        int g=t["goods"].IndexOf((string)part["good"]);
+                        rows.Add(new JObject { ["good"]=part["good"],["price"]=g<0?0:At(m["price"],(int)b["state"]*G+g),
+                            ["qty"]=D(part,"qty")*D(b,"capacity")*throughput });
+                    }
+                    double units=rows.Sum(x=>D(x,"qty")), scale=made.HasValue && units>0 ? made.Value/units : 1;
+                    double worth=rows.Sum(x=>D(x,"qty")*scale*D(x,"price"));
+                    foreach (var row in rows)
+                    {
+                        row["value"]=worth>0 ? total*D(row,"qty")*scale*D(row,"price")/worth : total/rows.Count;
+                        NativeWorld.Put(row,"qty",D(row,"qty")*scale);
+                    }
+                    return rows;
+                }
+                var a=b["acct"] as JObject;
+                return new JObject { ["throughput"]=throughput,["inputs"]=Lines("inputs",D(a,"inputs")),
+                    ["outputs"]=Lines("outputs",D(a,"revenue"),D(a,"made")) };
+            }
+        }
+    }
+}
