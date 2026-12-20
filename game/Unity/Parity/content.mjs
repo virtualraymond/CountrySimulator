@@ -16,3 +16,27 @@ for (let i = 1; i <= 9; i++) {
   deepStrictEqual(result, source);
   console.log('Chapter', i, 'matched');
 }
+import { MAPS } from '../../ui/session.js';
+import { DIFFS, playable, setupCommand } from '../../ui/screens/setup.js';
+import { loadTables } from '../../data/load.js';
+
+for (const map of MAPS) {
+  const { tables: t } = await loadTables([map.tables, map.map].map(p => new URL('../../' + p, import.meta.url)));
+  const expected = playable(t.nations.rows).map(r => {
+    const nation = r.id;
+    const states = t.states.rows.filter(s => s.nation === nation || s.owner === nation ||
+      s.nation === t.nations.index.get(nation)).map(s => s.id);
+    const levels = new Map();
+    if (t.states.rows[0].rings) {
+      for (const b of t.startBuildings.rows) {
+        if (t.states.rows[t.states.index.get(b.state)].nation !== nation) continue;
+        levels.set(b.type, (levels.get(b.type) ?? 0) + b.levels);
+      }
+    }
+    const industries = [...levels].sort((a,b) => b[1] - a[1]).slice(0,6)
+      .map(([id, count]) => (t.buildings.rows[t.buildings.index.get(id)]?.name ?? id) + ' × ' + count);
+    return { nation, states, commands: DIFFS.map(d => setupCommand(d.id, nation)), industries };
+  });
+  deepStrictEqual(JSON.parse(await readFile(join(dir, map.id + '.setup'), 'utf8')), expected);
+  console.log(map.id, expected.length, 'playable nations matched');
+}

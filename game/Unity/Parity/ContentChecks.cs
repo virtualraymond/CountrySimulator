@@ -11,7 +11,19 @@ internal static class ContentChecks
         foreach (var map in JArray.Parse(File.ReadAllText(Path.Combine(dir, "catalog.json"))))
         {
             string id = (string)map["id"];
-            var tables = new GameTables(File.ReadAllText(Path.Combine(dir, id + ".json")), (string)map["hash"]);
+            var campaign = new CampaignSetup(dir, (JObject)map);
+            var tables = campaign.Tables;
+            var checks = new JArray();
+            foreach (var nation in campaign.Nations)
+            {
+                string key = (string)nation["id"];
+                var states = new JArray(campaign.States(key).Select(s => (string)s["id"]));
+                var commands = new JArray(new[] { "gentle", "standard", "hard", "sealed" }
+                    .Select(d => campaign.Command(d, key)));
+                var industries = tables["states"][0]["rings"] == null ? new JArray() : new JArray(campaign.Industries(key));
+                checks.Add(new JObject { ["nation"] = key, ["states"] = states, ["commands"] = commands, ["industries"] = industries });
+            }
+            File.WriteAllText(Path.Combine(dir, id + ".setup"), checks.ToString());
             foreach (string axis in new[] { "nations", "states", "goods" })
             {
                 var table = tables[axis];

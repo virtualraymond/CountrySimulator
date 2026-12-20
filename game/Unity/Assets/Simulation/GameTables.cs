@@ -15,6 +15,7 @@ namespace Ledger.Simulation
             readonly List<JObject> rows = new List<JObject>();
             readonly Dictionary<string, int> index = new Dictionary<string, int>(StringComparer.Ordinal);
             public int Count => rows.Count;
+            public IEnumerable<JObject> Rows => rows;
             public JObject this[int i] => rows[i];
             public JObject this[string id] => rows[index[id]];
             public int IndexOf(string id) => index.TryGetValue(id, out var i) ? i : -1;
@@ -37,6 +38,7 @@ namespace Ledger.Simulation
         readonly Dictionary<string, Table> tables = new Dictionary<string, Table>(StringComparer.Ordinal);
         public string Hash { get; }
         public Table this[string name] => tables[name];
+        public JObject Find(string name, string id) => id != null && tables.TryGetValue(name, out var table) && table.IndexOf(id) >= 0 ? table[id] : null;
 
         public static string HashText(string text)
         {

@@ -2,6 +2,8 @@
 import { mkdir, writeFile, copyFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DIFFS } from '../../ui/screens/setup.js';
+import { FORK_NAMES, START } from '../../ui/screens/paths.js';
 import { MAPS } from '../../ui/session.js';
 import { loadSource, loadTables } from '../../data/load.js';
 import { canonicalJson, hashText } from '../../core/hash.js';
@@ -25,3 +27,4 @@ for (let i = 1; i <= 9; i++) {
   await copyFile(new URL('../../data/tutorial/' + file, import.meta.url), join(target, file));
 }
 await writeFile(join(target, 'catalog.json'), JSON.stringify(catalog));
+await writeFile(join(target, 'setup.json'), JSON.stringify({ difficulties: DIFFS, forks: FORK_NAMES, starts: START }));
