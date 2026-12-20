@@ -205,7 +205,7 @@ export function createHost({
     if (forecast) { const fa = forecast.next(sim, hist, me); if (fa.length) snap.alerts.push(...fa); }   // bible s.17 forecast alerts
     const changed = lists.next(sim);
     if (changed) snap.lists = changed;
-    hist.push(snap);                       // before the arrays are transferred away
+    hist.push(snap, sim.world.sites);                       // before the arrays are transferred away
     logTry((l) => l.week(res, snap));      // the play log reads them too (month end: nation / state lines)
     if (!allReasons) snap.reasons = pageReasons(snap.reasons);   // history and play log keep every record; the page reads only these
     timing.msBuild = now() - b0;
@@ -378,7 +378,7 @@ export function createHost({
     full.month = monthOf(sim, me);
     full.lists = lists.next(sim);
     if (notes.length) full.alerts.push(...notes);
-    hist.push(full);
+    hist.push(full, sim.world.sites);
     plog = null;
     if (msg.log) {
       try {

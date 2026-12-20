@@ -130,9 +130,9 @@ test('no type: picker and the prompt', () => {
 });
 
 test('queue: under-way project with weeks left, waiting project with move and cancel', () => {
-  const q2 = { ...q, states: [st('a', { projects: [{ work: 0.5, stalled: false }] }), ...q.states.slice(1)] };
+  const q2 = { ...q, states: [st('a', { projects: [{ work: 0.5, weeksLeft: 42, stalled: false }] }), ...q.states.slice(1)] };
   const html = queueHtml(ctx, q2, view);
-  assert.match(html, /30 wk left/);
+  assert.match(html, /~42 wk left/);
   assert.match(html, /place 1</);
   assert.match(html, /data-qmove="0" data-dir="up"[^>]*disabled/);     // first and only: cannot move
   assert.match(html, /data-qmove="0" data-dir="down"[^>]*disabled/);

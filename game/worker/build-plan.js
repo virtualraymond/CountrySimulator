@@ -9,7 +9,7 @@ import { HOLDER } from '../core/money.js';
 import { FISCAL, LINE } from '../core/fiscal/consts.js';
 import { projectCost, projectRate, buildWeeks, crewPerUnit, matPerUnit, siteShortages, INVEST, candidates, privateQuote, minSizeOf, LIMIT, levelLimit, limitRoom, queuedLevels } from '../core/finance/investment.js';
 import { RAIL_TYPE, linesOn, bestLegAt, legSize } from '../core/trade/rail.js';
-import { siteCancellation } from './works-queue.js';
+import { siteCancellation, projectForecast } from './works-queue.js';
 import { legGraph } from '../core/trade/legs.js';
 import { queuedNote } from '../core/finance/forecast.js';
 import { listServices } from '../core/state.js';
@@ -91,7 +91,7 @@ export function investorView(sim, me, type) {
     queued: all.length ? queuedNote(ctx, me, type, all[0].state) : [] };   // levels queued or building in your nation that the forecast counts (core/finance/forecast.js)
 }
 
-export function buildPlan({ sim, me, receipts, outcomes }, type, { size = 1, rate = .05, weeks = 260, receiptId } = {}) {
+export function buildPlan({ sim, me, receipts, outcomes, hist }, type, { size = 1, rate = .05, weeks = 260, receiptId } = {}) {
   const { tables, world: w } = sim;
   // Check helpers lazily initialise fiscal fields on old saves. Keep those writes local.
   const F = w.fiscal ? { ...w.fiscal } : null;
@@ -146,6 +146,7 @@ export function buildPlan({ sim, me, receipts, outcomes }, type, { size = 1, rat
         ...(works.isStateSite(site) && !site.retool && !(site.leg >= 0) && site.size === 1 && !(site.sizeAll > 1) ? { levels: 1, priority: !!site.priority } : {}),
         cancel: siteCancellation(sim, me, site),
         shortages: siteShortages(w,tables,site), public: works.isStateSite(site), stalled: !!site.stall, stuck: site.stuck, limit: INVEST.STUCK_WEEKS,
+        ...projectForecast(site, hist),
         work: site.crewWeeks ? site.workDone / site.crewWeeks : null,
         cp: site.crewWeeks > 0 ? { bought: site.cpLast ?? 0, own: site.ownLast ?? 0 } : null,   // construction points this week: from the sector / by the site's own crews
         materials: Object.entries(site.mat ?? {}).map(([good, total]) => ({good,total,got:site.got[good] ?? 0})),
