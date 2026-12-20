@@ -97,6 +97,17 @@ namespace Ledger.Player
             return button;
         }
 
+        // Keep the adjacent amount columns fixed when names span multiple lines.
+        static void WrapName(Button button,int width)
+        {
+            button.style.width=width;
+            button.style.flexShrink=0;
+            button.style.minHeight=28;
+            button.style.height=StyleKeyword.Auto;
+            button.style.whiteSpace=WhiteSpace.Normal;
+            button.style.paddingTop=button.style.paddingBottom=4;
+        }
+
         static DropdownField Choice(VisualElement parent, IEnumerable<string> values, int selected = 0)
         {
             var field = Control(parent, new DropdownField(values.ToList(), selected));
@@ -236,6 +247,9 @@ namespace Ledger.Player
                 button.style.backgroundImage=CampaignScreen.Lacquer(true);
                 button.style.color=Gold;
                 button.style.marginRight=0;
+                button.style.whiteSpace=WhiteSpace.Normal;
+                button.style.minHeight=28;
+                button.style.height=StyleKeyword.Auto;
                 onReveal?.Invoke(()=>{expanded=true;Paint();});
                 section.Add(content);
                 Paint();
@@ -379,7 +393,7 @@ namespace Ledger.Player
                         selected.Add(detail);
                         detail.style.display=DisplayStyle.None;
                         var show=ButtonFor(band,Good(id)+"  ›",()=>detail.style.display=detail.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None);
-                        show.style.width=223;
+                        WrapName(show,223);
                         show.style.unityTextAlign=TextAnchor.MiddleLeft;
                         var volume=Column(band,Amount((double)r["shipped"]),75);
                         CampaignScreen.ContextLink(volume,"good",id,explain:"route:"+r["key"]);
@@ -488,10 +502,9 @@ namespace Ledger.Player
                             reveal();
                             panel.schedule.Execute(()=>{if(selected.panel!=null)panel.ScrollTo(selected.parent.ElementAt(0));});
                         });
-                        button.style.width = 118;
+                        WrapName(button,118);
                         button.style.fontSize=12;
                         button.style.unityTextAlign=TextAnchor.MiddleLeft;
-                        button.style.overflow=Overflow.Hidden;button.style.textOverflow=TextOverflow.Ellipsis;
                         button.tooltip=Good(keys[i]);
                         foreach(string field in new[]{"exports","imports","internal"})
                         {
@@ -803,6 +816,7 @@ namespace Ledger.Player
                     Icon(line,keys[i]);
                     var title=Column(line,Good(keys[i])+"   ·   "+action["label"],259,true);
                     title.tooltip=title.text;
+                    title.style.whiteSpace=WhiteSpace.Normal;
                     Column(line,((bool)action["upTo"]?"up to ":"")+Money((double)action["weekly"])+"/wk",122).style.color=Surplus;
                     title.RegisterCallback<ClickEvent>(_=>navigate?.Invoke("good",keys[i]));
                     Text(moves,$"{move["from"]}  –  {move["to"]}",12,true);
@@ -868,7 +882,9 @@ namespace Ledger.Player
                     var row=Row(details);
                     row.style.marginBottom=0;
                     if(strong)CampaignScreen.MarketSurface(row);
-                    Column(row,label,295,true).tooltip=label;
+                    var name=Column(row,label,295,true);
+                    name.tooltip=label;
+                    name.style.whiteSpace=WhiteSpace.Normal;
                     Column(row,Money(value),105).style.color=strong?(value<0?Deficit:Gold):Cream;
                 }
                 Account("Revenue   ·   Sell in "+q["to"],buyer,true);
@@ -957,8 +973,7 @@ namespace Ledger.Player
                                 details.Add(report);
                                 report.style.display=q==best?DisplayStyle.Flex:DisplayStyle.None;
                                 var button=ButtonFor(line,label+"  ›",()=>report.style.display=report.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None);
-                                button.style.width=174;
-                                button.style.overflow=Overflow.Hidden;button.style.textOverflow=TextOverflow.Ellipsis;
+                                WrapName(button,174);
                                 button.tooltip=label+"   ·   "+q["status"]+"   ·   "+StatusTip((string)q["status"]);
                                 if((string)q["partner"] is string counterparty)CampaignScreen.ContextLink(button,"diplomacy",counterparty);
                                 double margin=(double)q["parts"]["margin"], profit=(double)q["pay"]+margin;
@@ -970,8 +985,7 @@ namespace Ledger.Player
                             CampaignScreen.Decorate(details);
                         }
                         var toggle=ButtonFor(band,Good(id)+"  ›",Expand);
-                        toggle.style.width=143;
-                        toggle.style.overflow=Overflow.Hidden;toggle.style.textOverflow=TextOverflow.Ellipsis;
+                        WrapName(toggle,143);
                         toggle.tooltip=Good(id);
                         Column(band,((bool)item["short"]?"! ":"")+Amount((double)item["qty"]),68).tooltip=(bool)item["short"]?"Rationed":"Units per week";
                         double gain=best==null?0:(double)best["pay"]+(double)best["parts"]["margin"];
@@ -1150,7 +1164,12 @@ namespace Ledger.Player
                             button.style.paddingLeft=button.style.paddingRight=0;
                             button.style.width=27;button.style.fontSize=12;button.style.marginRight=2;
                             button.style.color=step<0?Surplus:step>0?Gold:Cream;
-                            if(step==(pending??current))CampaignScreen.Edge(button,Gold,2);
+                            if(step==(pending??current))
+                            {
+                                CampaignScreen.Edge(button,Gold,2);
+                                button.style.opacity=1;
+                                button.style.unityFontStyleAndWeight=FontStyle.Bold;
+                            }
                             double cap=(double)data["bands"][dir][step<0?0:6];
                             button.tooltip=Good(id)+"   ·   "+dir+"   ·   "+name+
                                 (step==0?"":rate==0?"   Prohibited by trade policy":$"   {rate:0.##%} (cap {cap:0.##%})")+
