@@ -11,10 +11,73 @@ import { median } from '../worker/overlays.js';
 import { saleOffer } from '../core/fiscal/statebuild.js';
 import { liveRetools } from '../core/finance/investment.js';
 import { knows, mixLock, stepOpen } from '../core/research/gates.js';
-import { canonical, idOf, methodRow, stapleMaker, reachParts, replacePart } from '../core/pm.js';
+import { canonical, groupsOf, stepsOf, partsOf, groupName, idOf, methodRow, stapleMaker, reachParts, replacePart } from '../core/pm.js';
+
+// Per-level effects in the building-list picker use current prices and wages.
+// Unlike the site forecast, a step is compared against the base of its group.
+function directoryMethods(w,t,n) {
+  const cache=new Map(),busy=liveRetools(w),techniques=new Map();
+  for(const m of t.methods?.rows??[]){
+    if(!techniques.has(m.building))techniques.set(m.building,[]);
+    techniques.get(m.building).push(m);
+  }
+  function effect(parts,group,row){
+    const key=idOf(t,parts)+'|'+group+'|'+row.id;
+    if(cache.has(key))return cache.get(key);
+    const p={...parts,[group]:row.id}, base={...parts};
+    const technique=group==='technique';
+    if(technique){
+      for(const g of groupsOf(t,p.type))if(g!=='technique')p[g]=stepsOf(t,p.type,g)[0]?.id;
+    }else base[group]=stepsOf(t,p.type,group)[0]?.id;
+    const a=methodRow(t,p.type,idOf(t,p)),z=technique?null:methodRow(t,p.type,idOf(t,base));
+    const scale=t.startMeta?.rows?.[0]?.staffMult||1;
+    const effects=[];
+    for(const field of ['inputs','outputs','staff']){
+      const jobs=field==='staff', key=jobs?'profession':'good',table=jobs?t.professions:t.goods;
+      const sums=new Map();
+      for(const [recipe,sign] of [[a,1],[z,-1]])for(const x of recipe?.[field]??[])
+        sums.set(x[key],(sums.get(x[key])??0)+sign*x.qty*scale*(jobs?1:12/52));
+      for(const [id,qty] of sums)if(Math.abs(qty)>.0005){
+        const index=table.index.get(id);
+        effects.push({field,index,name:table.rows[index]?.name??id,qty});
+      }
+    }
+    const result={effects,bureaucracy:technique?row.bureaucracy:0};
+    cache.set(key,result);
+    return result;
+  }
+  return (b,i)=>{
+    const parts=partsOf(t,b.method);
+    if(!parts)return [];
+    const plates=[];
+    for(const group of groupsOf(t,b.type)){
+      const tech=group==='technique';
+      const rows=tech?(techniques.get(b.type)??[]):stepsOf(t,b.type,group);
+      if(rows.length<(tech?1:2))continue;
+      const active=rows.find(r=>r.id===parts[group])??rows[0];
+      const value=({effects})=>effects.reduce((sum,{field,index,qty})=>{
+        const wage=field==='staff';
+        const price=wage?w.labour?.wage?.[b.state*t.professions.rows.length+index]:w.markets.price[b.state*t.goods.rows.length+index];
+        return sum+(field==='outputs'?1:-1)*qty*(price??0);
+      },0);
+      const current=value(effect(parts,group,active));
+      const options=rows.map(row=>{
+        const result=reachParts(t,{...parts,[group]:row.id},group,r=>stepOpen(w,t,n,r));
+        const method=idOf(t,result.parts);
+        const lock=busy.has(i)?'Retooling is underway':b.bankHeld?'Bank controlled':mixLock(w,t,n,method,b.state)?.text;
+        const info=effect(parts,group,row);
+        return {id:row.id,name:row.name,method,lock,requires:result.with,...info,delta:value(info)-current};
+      });
+      plates.push({group,label:groupName(t,b.type,group),id:active.id,name:active.name,options});
+    }
+    return plates;
+  };
+}
+
 
 // Match snapshot.comingOf and the browser's buildingCore and productivityAverages readers.
 export function directoryFacts(w,t,n,worldAverages=false) {
+  const methods=worldAverages?null:directoryMethods(w,t,n);
   const byId={}, pending=new Map(), types=new Map();
   let queuedLevels=0,unfunded=0,staff=0,value=0;
   function add({type,state,size,nation}){
@@ -41,7 +104,7 @@ export function directoryFacts(w,t,n,worldAverages=false) {
     }
     if(!local||b.into!=null)return;
     const key=b.type+'|'+b.state;
-    byId[b.id]={staff:E,need,staffFill:need>0?Math.min(1,Math.max(0,E/need)):null,
+    byId[b.id]={plates:methods?.(b,i),staff:E,need,staffFill:need>0?Math.min(1,Math.max(0,E/need)):null,
       reserve:Array.isArray(b.emp)?operatingSignals(w,b).res:null,
       strike:strikes.has(b.state)&&HOOKS.outMult(w,b.state,i)===0,queued:pending.get(key)??0};
     pending.delete(key);
@@ -61,7 +124,7 @@ function registry(w,t,n,own) {
       if(m.building!==type) continue;
       const change=replacePart(t,method,m.id);
       if(!change) continue;
-      const result=reachParts(t,change,'technique',r=>stepOpen(w,t,n,r.id));
+      const result=reachParts(t,change,'technique',r=>stepOpen(w,t,n,r));
       const target=idOf(t,result.parts);
       if(target===canonical(t,method) || mixLock(w,t,n,target,b.state)) continue;
       options.push({id:m.id,name:m.name,method:target,requires:result.with});
