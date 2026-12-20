@@ -9,15 +9,15 @@ import { ensureEnactEvents } from './politics/enactevents.js';
 import { createRng } from './rng.js';
 import { LedgerError } from './ledger.js';
 import { runProduction } from './stages/production.js';
-import { runClearing } from './stages/clearing.js';
+import { runClearing, clearingDays } from './stages/clearing.js';
 import { runHouseholds } from './stages/households.js';
-import { offerPacket } from './trade/traders.js';
+import { offerPacket, freightDays } from './trade/traders.js';
 import { relayOffers } from './trade/legs.js';
 import { runFreightStage } from './stages/freight.js';
 import { runFinanceStage } from './stages/finance.js';
 import { advanceServices } from './progress/public.js';
 import { stepSize as advanceWelfare } from './fiscal/socialSecurity.js';
-import { runInvestmentStage } from './stages/investment.js';
+import { runInvestmentStage, investmentDays } from './stages/investment.js';
 import { COMMANDS } from './commands/index.js';
 import { initFinance } from './finance/banks.js';
 import { runLabour } from './stages/labour.js';
@@ -103,13 +103,27 @@ export function runInterimDay({ world, tables }) {
  * observe: optional read-only hooks for the harness and tests, e.g. { ration(ctx, book, nation) } called after
  * each rationing; never used by the game, never allowed to change the world.
  */
-export function runWeek(sim, { stages = STAGES, handlers = COMMAND_HANDLERS, ledger = null, observe = null, offers = null } = {}) {
+export function runWeek(sim, options = {}) {
+  return week(sim, options, false).next().value;
+}
+
+// Six breaks between seven work days. Only the return value on day seven
+// is a settled week. Keep late orders outside this transaction until then.
+export function* runWeekDays(sim, options = {}) {
+  return yield* week(sim, options, true);
+}
+
+function* week(sim, { stages = STAGES, handlers = COMMAND_HANDLERS, ledger = null,
+  observe = null, offers = null, onDay, onStage }, daily) {
   const { world, tables, rng } = sim;
   if (world.politics?.historyStart == null) recordMood(world,world.week);
   const date = dateOf(world.week, world.startYear);
   // Fast-forward and manual day stepping must traverse identical growth.
   if (stages === STAGES || stages.some(s => s.id === 'investment') && stages.some(s => s.id === 'finance')) {
-    while ((world.dayOfWeek ?? 0) < 6) runInterimDay(sim);
+    while ((world.dayOfWeek ?? 0) < 6) {
+      runInterimDay(sim);
+      onDay?.(world.dayOfWeek);
+    }
   }
   if (world.trade?.network && !offers) {
     const packet = offerPacket(sim);
@@ -126,7 +140,11 @@ export function runWeek(sim, { stages = STAGES, handlers = COMMAND_HANDLERS, led
     issue(cmd) { sim.inbox.push({ ...cmd, src: cmd.src ?? 'ai' }); }, // AI desks: applied at stage 0 next week
   };
 
-  const commands = sim.inbox.splice(0);
+  // A replayed opening includes orders issued later in that week.
+  // Restore them after the AI has queued its own next-week decisions.
+  const commands = sim.inbox.splice(0, sim.openingCount ?? sim.inbox.length);
+  const late = sim.openingCount == null ? null : sim.inbox.splice(0);
+  delete sim.openingCount;
   for (const cmd of commands) {
     const h = handlers[cmd.kind];
     if (h) h(ctx, cmd);
@@ -138,9 +156,28 @@ export function runWeek(sim, { stages = STAGES, handlers = COMMAND_HANDLERS, led
 
   for (const stage of stages) {
     if (stage.cadence === 'monthly' && !date.monthEnd) continue;
-    stage.run(ctx);
+    onStage?.(stage.id, date.monthEnd);
+    if (!daily) {
+      stage.run(ctx);
+      continue;
+    }
+    // At month end, condense freight and markets to leave two days for
+    // investors and population before research, politics and AI close.
+    if (stage.id === 'freight') {
+      yield* freightDays(ctx);
+      yield 'freight';
+    } else if (stage.id === 'clearing') {
+      yield* clearingDays(ctx);
+      if (!date.monthEnd) yield 'clearing';
+    } else if (stage.id === 'investment') {
+      yield* investmentDays(ctx);
+    } else {
+      stage.run(ctx);
+      if (date.monthEnd && (stage.id === 'finance' || stage.id === 'population')) yield stage.id;
+    }
   }
 
+  if (late) for (const cmd of late) sim.inbox.push(cmd);
   const breaks = ledger ? ledger.end(world, tables) : [];
   if (breaks.length) throw new LedgerError(breaks);
   if (world.dayOfWeek != null) delete world.dayOfWeek;

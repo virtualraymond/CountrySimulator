@@ -1710,6 +1710,9 @@ export function siteLimit(ctx, n, buildings = ctx.world.buildings) {
  * financing, staffing, deposit and site limits still apply.
  */
 export function plan(ctx) {
+  for (const _ of planDays(ctx)) { /* synchronous planner */ }
+}
+export function* planDays(ctx) {
   const { world, tables } = ctx;
   const inv = world.invest;
   const { nStates: nS, nNations: nN, nGoods: nG } = world.dims;
@@ -1731,7 +1734,9 @@ export function plan(ctx) {
   }
   const roomLeft = new Float64Array(nN);
   for (let m = 0; m < nN; m++) roomLeft[m] = Math.max(0, world.banks?.room?.[m] ?? 0);
+  if (!nN) yield 'investment';
   for (let n = 0; n < nN; n++) {
+    if (n === Math.floor(nN / 2)) yield 'investment';
     // P5-politics: no private starts (Planned economy); inv.banPrivate: debug toggle, no private starts in any nation
     const priv = HOOKS.privateInvest(world, n) !== 0 && !inv.banPrivate;
     const moth = hasMoth(world, n, byHost[n]);
