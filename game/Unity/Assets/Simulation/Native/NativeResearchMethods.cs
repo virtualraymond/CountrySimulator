@@ -16,17 +16,54 @@ namespace Ledger.Simulation
                 if (Rank(p.Name,Row(p.Name,Scalar.Text(p.Value)))>0) id+="+"+Scalar.Text(p.Value);
             return id;
         }
-        IEnumerable<JObject> Options(string type, string g)
+        sealed class Catalogue
         {
-            if (g=="technique") return tables.Rows("methods").Where(x=>Scalar.Text(x["building"])==type);
-            return tables.Rows("methodsteps").Where(x=>Scalar.Text(x["building"])==type && Scalar.Text(x["group"])==g).OrderBy(x=>Rank(g,x));
+            internal readonly Dictionary<(string,string),JObject[]> Groups=new Dictionary<(string,string),JObject[]>();
+            internal readonly Dictionary<(string type,string group,string tech),int> Highest=
+                new Dictionary<(string,string,string),int>();
+            internal readonly Dictionary<JObject,int[]> Needs=new Dictionary<JObject,int[]>();
+            internal Catalogue(GameTables data)
+            {
+                foreach(string table in new[]{"methods","methodsteps"})
+                {
+                    if(!data.Has(table))continue;
+                    foreach(var group in data.Rows(table).GroupBy(row=>(Scalar.Text(row["building"]),
+                        table=="methods"?"technique":Scalar.Text(row["group"]))))
+                    {
+                        if(table!="methods" && group.Key.Item2=="technique")continue;
+                        var rows=table=="methods"?group.ToArray():group.OrderBy(row=>Scalar.OptionalInteger(row["step"])??0).ToArray();
+                        Groups[group.Key]=rows;
+                        foreach(var row in rows)
+                            if(row["needs"] is JArray needs)
+                            {
+                                var indices=new int[needs.Count];
+                                int rank=Scalar.OptionalInteger(row[table=="methods"?"order":"step"])??0;
+                                for(int i=0;i<indices.Length;i++)
+                                {
+                                    string tech=Scalar.Text(needs[i]);
+                                    indices[i]=data["techs"].IndexOf(tech);
+                                    var key=(group.Key.Item1,group.Key.Item2,tech);
+                                    if(!Highest.TryGetValue(key,out int prior) || rank>prior)Highest[key]=rank;
+                                }
+                                Needs[row]=indices;
+                            }
+                    }
+                }
+            }
         }
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,Catalogue> Catalogues=
+            new System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,Catalogue>();
+        Catalogue catalogue;
+        JObject[] Options(string type,string group) =>
+            catalogue.Groups.TryGetValue((type,group),out var rows)?rows:Array.Empty<JObject>();
         bool Open(int n, JObject row)
         {
             if (Scalar.OptionalFlag(row["openTech"])==true) return false;
             if (row["principle"] is JObject rule && (Scalar.OptionalInteger(principles[n]?[Scalar.Text(rule["group"])]) ?? 0)<Scalar.Integer(rule["level"])) return false;
-            return Scalar.OptionalFlag(row["start"])==true || !(row["needs"] is JArray needs) ||
-                needs.All(t=>tables["techs"].IndexOf(Scalar.Text(t)) is int i && i>=0 && known[n*nt+i]==1);
+            if(Scalar.OptionalFlag(row["start"])==true || !catalogue.Needs.TryGetValue(row,out var needs))return true;
+            foreach(int i in needs)
+                if(i<0 || known[n*nt+i]!=1)return false;
+            return true;
         }
         IEnumerable<JToken> Failures(JObject parts)
         {
@@ -57,16 +94,20 @@ namespace Ledger.Simulation
         JArray Unlock(int n,JToken bd,string[] learned,bool auto)
         {
             var ids=new JArray();
-            var parts=NativeMethodGates.Parts(tables,Scalar.Text(bd["method"]));
+            var parts=NativeMethodGates.ReadParts(tables,Scalar.Text(bd["method"]));
             if (parts==null) return ids;
+            string type=Scalar.Text(parts["type"]);
             string current=Id(parts);
             int s=Scalar.Integer(bd["state"]);
             foreach (string g in parts.Properties().Skip(1).Select(p=>p.Name).ToArray())
             {
                 int rank=Rank(g,Row(g,Scalar.Text(parts[g])));
-                var above=Options(Scalar.Text(parts["type"]),g).Where(x=>Rank(g,x)>rank).ToArray();
-                if (!above.Any(x=>x["needs"] is JArray needs && needs.Any(t=>learned.Contains(Scalar.Text(t))))) continue;
-                IEnumerable<JObject> choices=above.Where(x=>Open(n,x));
+                // The discovery selects a group. Every higher open alternative remains eligible.
+                bool relevant=false;
+                foreach(string tech in learned)
+                    if(catalogue.Highest.TryGetValue((type,g,tech),out int high) && high>rank){relevant=true;break;}
+                if(!relevant)continue;
+                IEnumerable<JObject> choices=Options(type,g).Where(x=>Rank(g,x)>rank && Open(n,x));
                 if (auto) choices=choices.OrderByDescending(x=>Rank(g,x));
                 foreach (var choice in choices)
                 {
@@ -83,8 +124,9 @@ namespace Ledger.Simulation
             return ids;
         }
 
-        void Upgrade(int n,string[] learned)
+        void Upgrade(int n,string[] learned,List<int> indices)
         {
+            catalogue ??= Catalogues.GetValue(tables,t=>new Catalogue(t));
             var buildings=(JArray)state["buildings"];
             bool Eligible(JToken bd) => owners[Scalar.Integer(bd["state"])]==n && Scalar.OptionalFlag(bd["closed"])!=true && Scalar.OptionalFlag(bd["plot"])!=true;
             if (Value("research","autoPM",n)>0)
@@ -94,7 +136,7 @@ namespace Ledger.Simulation
                     if (site["retool"] is JObject retool && Scalar.OptionalFlag(site["done"])!=true && Scalar.OptionalFlag(site["abandoned"])!=true)
                         busy.Add(Scalar.Integer(retool["b"]));
                 int count=0;
-                for (int b=0; b<buildings.Count; b++)
+                foreach(int b in indices)
                 {
                     var bd=buildings[b];
                     if (!Eligible(bd) || Scalar.OptionalFlag(bd["bankHeld"])==true || busy.Contains(b)) continue;
@@ -111,7 +153,7 @@ namespace Ledger.Simulation
                 if (count>0) Alert(new JObject { ["kind"]="methods-auto", ["nation"]=Nation(n), ["count"]=count,
                     ["techs"]=new JArray(learned) });
             }
-            for (int b=0; b<buildings.Count; b++)
+            foreach(int b in indices)
             {
                 var bd=buildings[b];
                 if (!Eligible(bd) || Scalar.OptionalFlag(bd["playerMethod"])==true) continue;

@@ -6,16 +6,34 @@ namespace Ledger.Simulation
 {
     public static class WeeklyProgress
     {
+        // Owned by one campaign. Never return these arrays from Pack.
+        internal sealed class Workspace
+        {
+            internal (int Nation,bool Public,double Value,double Wage)[] Rows;
+            internal double[] Population,Workers,Jobless,Hungry,Literacy,Weight,Fallback,Turmoil,Wages,Income,Prices,ValueAdded;
+            internal int[] Danger,States;
+            internal static T[] Clear<T>(ref T[] values,int length)
+            {
+                if(values==null || values.Length!=length)values=new T[length];
+                else Array.Clear(values,0,length);
+                return values;
+            }
+        }
         internal sealed class Columns
         {
+            internal int[] Owners,Previous;
+            internal Array Famine;
+            internal JArray History;
             readonly byte[] data;
             readonly System.Collections.Generic.List<double[]> inputs;
             readonly Action<double[],double[]> accounts;
             internal double[][] Output { get; private set; }
-            internal Columns(Action<double[],double[]> accounts)
+            internal readonly Workspace Scratch;
+            internal Columns(Action<double[],double[]> accounts,Workspace scratch)
             {
                 inputs=new System.Collections.Generic.List<double[]>(36);
                 this.accounts=accounts;
+                Scratch=scratch;
             }
             internal void Add(Array values)
             {
@@ -26,7 +44,7 @@ namespace Ledger.Simulation
                 inputs.Add(row);
             }
             int offset;
-            public Columns(byte[] bytes) { data = bytes; }
+            public Columns(byte[] bytes) { data = bytes; Scratch=new Workspace(); }
             public double[] Read(int count)
             {
                 if(inputs!=null)
@@ -82,10 +100,39 @@ namespace Ledger.Simulation
 
         static bool Counts(JToken entry) => (string)entry["kind"] == "partial" || (string)entry["kind"] == "full";
 
-        static JArray Defaults(JObject packet)
+        // NativeCurrency appends immutable records. A loaded or replaced list starts a new prefix.
+        sealed class Prefix
+        {
+            int length,week;
+            JToken last;
+            bool ordered=true;
+            internal bool Ordered(JArray list)
+            {
+                if(length>list.Count || (length>0 && !ReferenceEquals(last,list[length-1])))
+                {
+                    length=0;
+                    ordered=true;
+                }
+                while(length<list.Count)
+                {
+                    last=list[length];
+                    int next=(int)last["week"];
+                    if(length>0 && next<week)ordered=false;
+                    week=next;
+                    length++;
+                }
+                return ordered;
+            }
+        }
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<JArray,Prefix> Prefixes=
+            new System.Runtime.CompilerServices.ConditionalWeakTable<JArray,Prefix>();
+
+        static JArray Defaults(JObject packet,JArray history)
         {
             var entries = new JArray();
-            if (!(packet["defaults"] is JArray list)) return entries;
+            var list=history ?? packet["defaults"] as JArray;
+            if(list==null)return entries;
+            bool ordered=history!=null && Prefixes.GetValue(list,_=>new Prefix()).Ordered(list);
             for (int i = (int)packet["seen"]; i < list.Count; i++)
             {
                 int n = (int)list[i]["nation"], week = (int)list[i]["week"];
@@ -93,9 +140,12 @@ namespace Ledger.Simulation
                 if (Counts(list[i]))
                 {
                     int count = 0;
-                    for (int j = 0; j <= i; j++)
+                    for(int j=i;j>=0;j--)
+                    {
+                        if(ordered && (int)list[j]["week"]<=week-520)break;
                         if ((int)list[j]["nation"] == n && Counts(list[j]) &&
                             (int)list[j]["week"] > week - 520 && (int)list[j]["week"] <= week) count++;
+                    }
                     entry["count"] = count;
                     entry["until"] = (count == 1 ? week : (int)packet["week"]) + 520;
                     entry["end"] = n == (int)packet["player"] && (int)packet["difficulty"] >= 1;
@@ -108,8 +158,8 @@ namespace Ledger.Simulation
         static JObject Feed(JObject packet, Columns c, int N, int S)
         {
             int P = (int)packet["P"], U = (int)packet["U"];
-            double[] owner = c.Read(S), previous = c.Read(S), heads = c.Read(S * P),
-                labour = c.Read(S), jobless = c.Read(S), famine = c.Read(S);
+            double[] owner = c.Owners==null?c.Read(S):null, previous = c.Previous==null?c.Read(S):null, heads = c.Read(S * P),
+                labour = c.Read(S), jobless = c.Read(S), famine = c.Owners==null?c.Read(S):null;
             bool hasLit = (bool)packet["hasLit"];
             double[] lit = c.Read(hasLit ? S * P : S), unrest = c.Read(U),
                 spending = (bool)packet["out"] ? c.Read(N) : null, works = (bool)packet["works"] ? c.Read(N) : null,
@@ -121,21 +171,24 @@ namespace Ledger.Simulation
             for (int i = 0; i < fields; i++) pin[i] = c.Read(N);
             void Set(int i, int n, double value) { if (pin[i][n] == 0) feed[i][n] = value; }
 
-            double[] pop = new double[N], workers = new double[N], outOfWork = new double[N], hungry = new double[N],
-                literacy = new double[N], weight = new double[N], fallback = new double[N], turmoil = new double[N],
-                wages = new double[N], income = new double[N], average = new double[N];
+            double[] pop = Workspace.Clear(ref c.Scratch.Population,N), workers = Workspace.Clear(ref c.Scratch.Workers,N), outOfWork = Workspace.Clear(ref c.Scratch.Jobless,N), hungry = Workspace.Clear(ref c.Scratch.Hungry,N),
+                literacy = Workspace.Clear(ref c.Scratch.Literacy,N), weight = Workspace.Clear(ref c.Scratch.Weight,N), fallback = Workspace.Clear(ref c.Scratch.Fallback,N), turmoil = Workspace.Clear(ref c.Scratch.Turmoil,N),
+                wages = Workspace.Clear(ref c.Scratch.Wages,N), income = Workspace.Clear(ref c.Scratch.Income,N), average = new double[N];
             var changed = new JArray();
             for (int s = 0; s < S; s++)
             {
-                if (owner[s] != previous[s]) changed.Add(s);
-                int n = (int)owner[s];
+                int n=c.Owners==null?(int)owner[s]:c.Owners[s];
+                if (c.Owners==null ? owner[s]!=previous[s] : n!=c.Previous[s]) changed.Add(s);
                 if (n < 0) continue;
+                bool starving=c.Famine!=null && NativeWorld.NumberAt(c.Famine,s)>0;
+                double hunger=0;
                 double total = 0;
                 for (int p = 0; p < P; p++)
                 {
                     int i = s * P + p;
                     double h = heads[i];
                     total += h;
+                    if(starving)hunger+=Math.Max(0,h);
                     if (!(h > 0)) continue;
                     weight[n] += h;
                     literacy[n] += h * lit[hasLit ? i : s];
@@ -143,13 +196,13 @@ namespace Ledger.Simulation
                 pop[n] += total;
                 workers[n] += labour[s];
                 outOfWork[n] += jobless[s];
-                hungry[n] += famine[s];
+                hungry[n] += famine==null?hunger:famine[s];
                 fallback[n] += total * lit[hasLit ? s * P : s];
                 if (U == S && U != N) turmoil[n] += total * unrest[s];
             }
             c.Accounts(income, wages);
             int slot = (int)packet["week"] % 13, weeks = Math.Min(13, (int)packet["weeks"] + 1);
-            var danger = new int[N];
+            var danger = Workspace.Clear(ref c.Scratch.Danger,N);
             for (int n = 0; n < N; n++)
             {
                 Set(0, n, workers[n] > 0 ? outOfWork[n] / workers[n] : 0);
@@ -172,26 +225,26 @@ namespace Ledger.Simulation
             }
             return new JObject { ["data"] = c.Pack(feed[0], feed[1], feed[2], feed[3], feed[4], feed[5], feed[6],
                 feed[7], feed[8], feed[9], ring, average), ["weeks"] = weeks, ["danger"] = new JArray(danger),
-                ["defaults"] = Defaults(packet), ["changed"] = changed };
+                ["defaults"] = Defaults(packet,c.History), ["changed"] = changed };
         }
 
         static JObject Accumulate(JObject packet, Columns c, int N, int S)
         {
             int G = (int)packet["G"], K = (int)packet["K"];
-            double[] owners = c.Read(S), par = c.Read(N), goods = c.Read(G),
+            double[] owners = c.Owners==null?c.Read(S):null, par = c.Read(N), goods = c.Read(G),
                 prices = c.Read(S * G), production = c.Read(S * G), sold = c.Read(S * K),
                 income = c.Read(N), wages = c.Read(N), workers = c.Read(N), population = c.Read(N),
                 unemployment = c.Read(N), unrest = c.Read(N), famine = c.Read(N),
                 va = c.Read(N), inc = c.Read(N), wk = c.Read(N), labour = c.Read(N), pop = c.Read(N),
                 statePrices = c.Read(S * G), gp = c.Read(N * G), made = c.Read(N * G), services = c.Read(N * K),
                 annualUnemployment = c.Read(N), annualUnrest = c.Read(N), annualFamine = c.Read(N);
-            var valueAdded = new double[N];
+            var valueAdded = Workspace.Clear(ref c.Scratch.ValueAdded,N);
             c.Accounts(valueAdded);
-            var weeklyPrices = new double[N * G];
-            var states = new int[N];
+            var weeklyPrices = Workspace.Clear(ref c.Scratch.Prices,N * G);
+            var states = Workspace.Clear(ref c.Scratch.States,N);
             for (int s = 0; s < S; s++)
             {
-                int n = (int)owners[s];
+                int n=c.Owners==null?(int)owners[s]:c.Owners[s];
                 if (n < 0) continue;
                 states[n]++;
                 double fx = par[n] == 0 ? 1 : par[n];

@@ -166,13 +166,27 @@ namespace Ledger.Simulation
 
         internal static Experience For(GameTables tables)=>Cache.GetValue(tables,t=>new Experience(t));
 
+        internal sealed class Workspace
+        {
+            internal readonly List<Plant> Plants=new List<Plant>();
+            internal int[] Best,LabSlot;
+            internal double[] Order,Capacity,Steam,Largest,LargestSteam;
+            internal static T[] Reset<T>(ref T[] row,int size)
+            {
+                if(row==null || row.Length<size)row=new T[size];
+                else Array.Clear(row,0,size);
+                return row;
+            }
+        }
+
         internal double[] Update(int states,int nations,int[] owners,byte[] known,double[] loans,JObject[] policies,
-            List<Plant> buildings,double[] values)
+            List<Plant> buildings,double[] values,Workspace scratch=null)
         {
             int count=sources.Length;
             if(count==0)return values;
-            var best = new int[nations * width];
-            var order = new double[width];
+            scratch??=new Workspace();
+            var best=Workspace.Reset(ref scratch.Best,nations * width);
+            var order=Workspace.Reset(ref scratch.Order,width);
             for (int n = 0; n < nations; n++)
             {
                 var principles=policies[n];
@@ -189,11 +203,16 @@ namespace Ledger.Simulation
                     }
             }
 
-            var capacity = new double[nations * width];
-            var steam = new double[nations];
-            var largest = new double[states * width];
-            var largestSteam = new double[states];
-            var hasLab = new bool[states];
+            var capacity=Workspace.Reset(ref scratch.Capacity,nations * width);
+            var steam=Workspace.Reset(ref scratch.Steam,nations);
+            // Discover every lab before processing plants, then reduce lab slots in state order.
+            var labSlot=Workspace.Reset(ref scratch.LabSlot,states);
+            int labCount=0;
+            foreach(var plant in buildings)
+                if(plant.Type==lab && plant.Size>0 && (uint)owners[plant.State]<(uint)nations && labSlot[plant.State]==0)
+                    labSlot[plant.State]=++labCount;
+            var largest=Workspace.Reset(ref scratch.Largest,labCount * width);
+            var largestSteam=Workspace.Reset(ref scratch.LargestSteam,labCount);
             foreach(var building in buildings)
             {
                 int s=building.State,type=building.Type,method=building.Method;
@@ -201,24 +220,24 @@ namespace Ledger.Simulation
                 bool powered=building.Powered;
                 int n = owners[s];
                 if (n < 0 || n >= nations) continue;
-                if (type == lab && size > 0) hasLab[s] = true;
+                int slotIndex=labSlot[s]-1;
                 int cell = n * width + type;
                 if (!hasMethod[type] || (best[cell] >= 0 && best[cell] == method))
                 {
                     capacity[cell] += size;
-                    int slot = s * width + type;
-                    largest[slot] = Math.Max(largest[slot], size);
+                    int slot = slotIndex * width + type;
+                    if(slotIndex>=0)largest[slot] = Math.Max(largest[slot], size);
                 }
                 if (powered)
                 {
                     steam[n] += size;
-                    largestSteam[s] = Math.Max(largestSteam[s], size);
+                    if(slotIndex>=0)largestSteam[slotIndex] = Math.Max(largestSteam[slotIndex], size);
                 }
             }
 
             var labs = new List<int>[nations];
             for (int s = 0; s < states; s++)
-                if (hasLab[s]) (labs[owners[s]] ??= new List<int>()).Add(s);
+                if (labSlot[s]>0) (labs[owners[s]] ??= new List<int>()).Add(labSlot[s]-1);
             for (int n = 0; n < nations; n++)
             {
                 double bank = loans != null && n < loans.Length ? loans[n] / LoansPerLevel : 0;

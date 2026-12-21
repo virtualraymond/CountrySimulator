@@ -70,8 +70,12 @@ namespace Ledger.Simulation
             return minimum;
         }
 
-        public static void Run(NativeWorld w, JArray reasons, JObject scratch)
+        public static void Run(NativeWorld w, JArray reasons, JObject scratch) =>
+            Run(w,reasons,scratch,out _);
+
+        internal static void Run(NativeWorld w,JArray reasons,JObject scratch,out bool scrapped)
         {
+            scrapped=false;
             var state = w.State;
             var tables = NativeData.Tables(w.Data);
             var svc = state["progress"]["svc"];
@@ -84,7 +88,11 @@ namespace Ledger.Simulation
             Array.Clear(admin, 0, N);
             for (int i = 0; i < buildings.Count; i++)
                 if (BuildingMetrics.KindOf(buildings[i]) is "school" or "hospital" or "sanitation_works" &&
-                    Scalar.OptionalFlag(buildings[i]["closed"]) != true) NativeFirms.Scrap(w, reasons, scratch, i);
+                    Scalar.OptionalFlag(buildings[i]["closed"]) != true)
+                {
+                    scrapped=true;
+                    NativeFirms.Scrap(w, reasons, scratch, i);
+                }
 
             var offices = new List<JToken>();
             var output = new List<double>();
