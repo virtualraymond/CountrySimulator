@@ -286,9 +286,28 @@ def recover():
     clean(LIVE)
     p.unlink()
 
-def publish(base,ref):
+def documentation_only(base,ref):
+    # Inspect the merged tree. No rename detection: both old and new paths
+    # must qualify. NUL separation preserves spaces, tabs and non-ASCII names.
+    raw=git('diff','--raw','--no-abbrev','--no-renames','-z',base,ref,'--')
+    parts=raw.split('\0')
+    if not raw or parts[-1] or len(parts)%2!=1: return False
+    for meta,path in zip(parts[::2],parts[1::2]):
+        fields=meta.split()
+        if len(fields)!=5 or fields[-1] not in ('A','M','D'): return False
+        if fields[0] not in (':000000',':100644',':100755') or fields[1] not in ('000000','100644','100755'): return False
+        if any(ord(c)<32 for c in path) or '\ufffd' in path: return False
+        if path.lower().endswith(('.md','.mdx','.markdown')): continue
+        if re.match(r'^(?:game/)?(?:workspace/)?(?:docs/|\.(?:agents|claude|codex)/skills/)',path): continue
+        return False
+    return True
+
+def publish(base,ref,documentation=False):
     guard_live(base)
-    require((STATE/'baselines'/(ref+'.jsonl')).exists(),'Untested candidate')
+    if documentation:
+        require(documentation_only(base,ref),'Unexpected executable change')
+    else:
+        require((STATE/'baselines'/(ref+'.jsonl')).exists(),'Untested candidate')
     require(not git('rev-list','--max-count=1',ref+'..'+base),'Not fast forward')
     git('update-ref','refs/ledger/checkpoints/'+base,base)
     p=STATE/'publishing.json'
@@ -344,10 +363,17 @@ def integrate(job):
     if base==ref: return base
     if not job.get('rollback'): reject_reversions(base,ref)
     git('update-ref','refs/ledger/candidates/'+ref,ref)
-    if not (STATE/'baselines'/(base+'.jsonl')).exists(): verify(base)
-    verify(ref,base)
+    documentation=not job.get('rollback') and documentation_only(base,ref)
+    if documentation:
+        # Never manufacture test results. A subsequent code change will
+        # establish a real baseline if the current tip has none.
+        job['verification']='documentation-only'
+        print('Documentation or skills only. Game checks skipped.',flush=True)
+    else:
+        if not (STATE/'baselines'/(base+'.jsonl')).exists(): verify(base)
+        verify(ref,base)
     write(STATE/'manifests'/(ref+'.json'),manifest(ref))
-    publish(base,ref)
+    publish(base,ref,documentation)
     return ref
 
 def drain():
