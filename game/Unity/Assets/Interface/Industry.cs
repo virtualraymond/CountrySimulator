@@ -185,6 +185,7 @@ namespace Ledger.Player
             var clearSearch=Seal(searchWell,Painting("action-close")!=null?"action-close":"ui-ic-close",
                 "Clear search",22,()=>{search.value="";search.Focus();});
             clearSearch.name="registry-search-clear";
+            clearSearch.AddToClassList("registry-filter-hint");
             clearSearch.style.position=Position.Absolute;
             clearSearch.style.right=5;
             clearSearch.style.top=Length.Percent(50);
@@ -222,6 +223,7 @@ namespace Ledger.Player
             Button Symbol(VisualElement line,Action click)
             {
                 var button=Key(line,"",click);
+                button.AddToClassList("registry-filter-hint");
                 button.style.alignItems=Align.Center;
                 button.style.justifyContent=Justify.Center;
                 button.style.flexDirection=FlexDirection.Column;
@@ -231,7 +233,9 @@ namespace Ledger.Player
             var standardScope=Key(scope,"Standard",()=>{registry.goodsSearch=false;redraw();});
             var goodsScope=Key(scope,"Goods",()=>{registry.goodsSearch=true;redraw();});
             standardScope.name="registry-search-standard";
+            standardScope.AddToClassList("registry-filter-hint");
             goodsScope.name="registry-search-goods";
+            goodsScope.AddToClassList("registry-filter-hint");
             standardScope.tooltip="Search by building, state, owner, status or production method";
             goodsScope.tooltip="Search by goods consumed or produced";
             // Keep the index with this report. A fresh report can have different recipes.
@@ -348,7 +352,7 @@ namespace Ledger.Player
             void ReserveButton(VisualElement host,string label)
             {
                 var chip=Key(host,label,()=>{choices["Reserves"]=label;redraw();});
-                chip.AddToClassList("registry-reserve-filter");
+                chip.AddToClassList("registry-filter-hint");
                 chip.name="registry-reserve-"+label.ToLowerInvariant().Replace(' ','-');
                 chip.style.height=host==reserves?23:21;
                 chip.style.fontSize=11;

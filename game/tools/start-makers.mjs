@@ -14,8 +14,8 @@
 //   (crop, slots, deposits); what its map cannot hold is first covered by the other nations' output beyond their own use,
 //   and the rest goes to the continent's states with room, by their room.
 // New levels are staffed in full from the state's jobless of each profession first, then by moving cottagers (with their
-// share of the group's cash) into it, as tools/start-shipyards.mjs does. Households' orders follow the supply share of
-// each good of a need (Victoria 3), so the run repeats until nothing is short. Ports come last: they make shipping, and
+// share of the group's cash) into it, as tools/start-shipyards.mjs does. Household orders can change as local prices
+// shift spending between substitutes, so the run repeats until nothing is short. Ports come last: they make shipping, and
 // imports drive shipping, so each port state's shipping orders are measured once the other makers are in and the port
 // gets the levels that make 1.2x them (the AI's Victoria 3 infrastructure target, core/ai/gaps.js FREIGHT.DESIRED).
 // Run after start-shipyards and start-universities, before start-markets, start-taxes and start-settle. Idempotent (it only adds).
@@ -336,7 +336,7 @@ export function addMakers(T, bRows, hRows, plan) {
 
 /**
  * sizeMakers(T, bRows, hRows, { weeks, passes, log }) -> { plan, unmet }: the whole rule on rows changed in place: makers
- * of short goods, measured and added again until a pass adds nothing (households' orders follow supply), then ports the same way.
+ * of short goods, measured and added again until a pass adds nothing, then ports the same way.
  */
 export function sizeMakers(T, bRows, hRows, { weeks = 13, passes = 6, log = () => {} } = {}) {
   const all = [];

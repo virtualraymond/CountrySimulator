@@ -654,7 +654,7 @@ export function noteBuy(ctx, G, idx, ordered, got, cost) {
 
 /**
  * afterMarket(ctx): stage 5. foodFill, level (actual spending incl. servant wages), realSpend
- * (R5), avail (supply this week); month end: mix toward the supply-share targets (mixStep).
+ * (R5), avail (supply this week); adjust mix toward local price targets (mixStep).
  */
 export function afterMarket(ctx) {
   const { world, tables } = ctx;
@@ -681,45 +681,22 @@ export function afterMarket(ctx) {
     for (let k = 0; k < nK; k++) { const i = s * nK + k; H.availK[i] = world.services.supply[i] > 0 ? AVAIL_WEEKS : Math.max(0, H.availK[i] - 1); }
   }
   if (!LP.needs.packages && !ctx.date?.monthEnd) return;
-  const orders = LP.needs.packages ? marketSupply(world) : null;
-  for (let s = 0; s < nS; s++) mixStep(world, tables, LP, s, false, orders);
+  for (let s = 0; s < nS; s++) mixStep(world, tables, LP, s);
 }
 
-/**
- * mixStep(world, tables, LP, s, snap = false): the Victoria 3 split of a need's spending between its goods. Target of
- * good j ∝ weight_j × clamp(share_j, min_j, max_j), share_j = its sell orders in the state market (the sellers' normal weekly
- * output, sold or not: V3 common/pop_needs/00_pop_needs.txt "market Sell Order share") ÷ those of the
- * need's goods some nation can make (price does not enter); a good no nation can make gets 0; when every target is
- * 0 the need's default (its first good) takes it all. The mix moves toward the target by at most MIX_ADJ_BASE +
- * MIX_ADJ_SCALED × min(1, |gap| ÷ MIX_ADJ_SCALE) an update (Victoria 3 defines), weekly for packages; snap sets it
- * (start). Design: pops-wages-needs.md (Needs and spending).
- */
-export function marketSupply(world) {
-  const {nGoods,nStates,nNations} = world.dims, out = new Float64Array(nNations*nGoods);
-  const supply = world.markets.sellOrd ?? world.markets.supply;
-  for (let s=0;s<nStates;s++) {
-    const offset = world.states.nation[s]*nGoods;
-    for (let g=0;g<nGoods;g++) out[offset+g] += Math.max(0,supply[s*nGoods+g]);
-  }
-  return out;
-}
-
-export function mixStep(world, tables, LP, s, snap = false, orders = null) {
+/** Snap to preference and relative local prices at start, then adjust weekly for packages or monthly otherwise. */
+export function mixStep(world, tables, LP, s, snap = false) {
   const N = LP.needs, H = world.households, nG = world.dims.nGoods, nK = lookups(tables, LP).nK, can = makeable(world, tables);
-  // sell orders, not units sold at the clearing price: a good nobody buys yet sells nothing, so a sales share kept it out of the mix for ever
-  const mo = world.markets.sellOrd ?? world.markets.supply, so = world.services.sellOrd ?? world.services.supply;
-  if (N.packages) orders ??= marketSupply(world);
-  const sup = (it) => orders && !tables.goods.rows[it.idx].local
-    ? orders[world.states.nation[s]*nG+it.idx] || 0 : (it.kind === 'good' ? mo[s * nG + it.idx] : so[s * nK + it.idx]) || 0;
   for (const n of N.list) {
     const t = new Float64Array(n.items.length);
     const ok = (it) => it.kind !== 'good' || can[it.idx] === 1;
-    let S = 0, tot = 0;
-    for (const it of n.items) if (ok(it)) S += Math.max(0, sup(it));
+    let tot = 0;
     n.items.forEach((it, j) => {
       if (!ok(it)) return;
-      const sh = S > 0 ? Math.max(0, sup(it)) / S : 0;
-      t[j] = it.weight * Math.min(it.max, Math.max(it.min, sh));
+      const good = it.kind === 'good', market = good ? world.markets : world.services;
+      const i = s * (good ? nG : nK) + it.idx;
+      const base = market.base?.[i], price = (market.pe ?? market.price)?.[i];
+      t[j] = it.weight * (base > 0 && price > 0 ? base / price : 1);
       tot += t[j];
     });
     if (!(tot > 0) && ok(n.items[0])) { t[0] = 1; tot = 1; }
@@ -746,7 +723,7 @@ export function planServants(ctx) {
  * only: investment noteTrade and the warm-up's new lines). Read after afterMarket, the same week. Per state s:
  * U_s = Σ_groups max(0, staple ordered - staple bought) this week (scratch.hh stapleQ / stapleGot: the staple of each
  * group's basket at its level). A good of the staple need is missing in s when the
- * state's households ordered none of it this week (not on sale there, households.avail: its share of the need was 0);
+ * state's households ordered none of it this week, regardless of available supply;
  * every missing staple good gets U_s as orders. A staple good the households did order is already in markets.buyLocal.
  */
 export function unmetStaple(ctx) {
