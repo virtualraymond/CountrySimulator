@@ -1751,6 +1751,10 @@ namespace Ledger.Player
             var parts=(selection??"").Split('|');
             var good=goods.FirstOrDefault(g=>Id(g)==parts[0])??goods[0];
             string localState=layoutRoute=="good-context"?cap:parts.Length>1&&states.Contains(parts[1])?parts[1]:null;
+            // An opening quote or existing building level does not imply a weekly flow report.
+            bool awaitingReport=(int?)view["week"]==0 && good["orders"]==null;
+            bool HasOrders(JToken row)=>!awaitingReport || (double)row["supply"]!=0 || (double)row["demand"]!=0;
+            string LocalFlow(double value)=>awaitingReport && value==0?"—":Qty(value);
             var products=good["uses"].Where(u=>(string)u["side"]=="outputs").ToList();
             var primary=products.GroupBy(p=>(string)p["type"]).OrderByDescending(group=>group.Sum(p=>(int)p["sites"])).Select(group=>group.First()).FirstOrDefault();
             if(primary!=null)panel.RegisterCallback<PointerDownEvent>(evt=>{
@@ -1767,7 +1771,7 @@ namespace Ledger.Player
                 var world=good["world"];
                 double made=(double)world["made"], total=(double)world["total"];
                 if(tab==2){
-                    Text(body,$"Market Price   £{(double)good["price"]:N2}",17,true);
+                    Text(body,$"Market Price   £{(double)good["price"]:N2}"+(awaitingReport?"   ·   — pending":""),17,true);
                     var sortBar=Strip(body);
                     var keys=new[]{"Default","State","Made","Imports","Used","Exports","Balance","Local price","Levels"};
                     var fields=new[]{"","","made","imp","used","exp","balance","price","levels"};
@@ -1799,9 +1803,12 @@ namespace Ledger.Player
                             var numbers=Strip(list);
                             for(int k=2;k<=6;k++){
                                 double q=(double)local[fields[k]];
-                                var cell=Cell(numbers,keys[k]+"\n"+(k==6?q>0?"+":q==0?"±":"":"")+((k==3||k==5)&&q==0?"—":Units(q)));
+                                bool pendingFlow=awaitingReport && q==0 && (k!=6 || !HasOrders(local));
+                                string sign=k==6?q>0?"+":q==0?"±":"":"";
+                                var cell=Cell(numbers,keys[k]+"\n"+(pendingFlow?"—":sign+Units(q)));
                                 cell.style.unityTextAlign=TextAnchor.MiddleCenter;
-                                cell.tooltip=k==6?"Sell orders minus buy orders including traders":keys[k]+" per week";
+                                cell.tooltip=pendingFlow?"Awaiting first weekly report":
+                                    k==6?"Sell orders minus buy orders including traders":keys[k]+" per week";
                             }
                         }
                     }
@@ -1890,7 +1897,7 @@ namespace Ledger.Player
                     Text(body,"In "+State(localState)+"   ·   "+here["levels"]+" maker levels",16,true);
                     var line=Strip(body);
                     Readout(line,$"£{(double)here["price"]:N2}   {Vs(here):+0%;-0%;0%}");
-                    Cell(line,$"Made {Qty((double)here["made"])}  ·  Used {Qty((double)here["used"])} per week");
+                    Cell(line,$"Made {LocalFlow((double)here["made"])}  ·  Used {LocalFlow((double)here["used"])} per week");
                     var priced=states.Where(s=>(double)good["local"][s]["price"]>0).OrderBy(s=>(double)good["local"][s]["price"]).ToList();
                     if(priced.Count>0)foreach(var sid in new[]{priced.First(),priced.Last()}.Distinct())
                         Text(body,(sid==priced.First()?"Cheapest":"Most expensive")+"  ·  "+State(sid)+(sid==localState?" (here)":"")+$"   £{(double)good["local"][sid]["price"]:N2}",13);
@@ -1908,16 +1915,18 @@ namespace Ledger.Player
                 hero.Add(card);
                 if(tab==0)Text(card,"World production",17,true);
                 else Small(card,country+" Market  →",()=>Open("markets","good:"+Id(good))).style.minHeight=34;
-                var quote=Text(card,tab==0?$"{Qty(made)} of {Qty(total)} units":$"£{(double)good["price"]:N2}   ·   {Vs(good):+0.0%;-0.0%;0%} vs base",17);
+                bool pendingProduction=awaitingReport && total==0 && made==0;
+                var quote=Text(card,tab==0?(pendingProduction?"Awaiting first report":$"{Qty(made)} of {Qty(total)} units"):$"£{(double)good["price"]:N2}   ·   {Vs(good):+0.0%;-0.0%;0%} vs base",17);
                 if(tab!=0 && Math.Abs(Vs(good))>=.005)
                     quote.style.color=(Color)(Vs(good)>0?new Color32(255,165,109,255):new Color32(128,203,215,255));
-                Text(card,(int?)view["week"]==0&&total<=0?"Production will be reported after settlement":made>0 && total>0 ? $"Rank {world["rank"]} of {world["producers"]}   ·   {made/total:P1} of production" : "No domestic production",13);
+                Text(card,pendingProduction?(tab==0?"Production after week 1":"Awaiting first weekly report"):made>0 && total>0 ? $"Rank {world["rank"]} of {world["producers"]}   ·   {made/total:P1} of production" : "No domestic production",13);
                 var figures=tab==0 ? world : good;
                 var info=Strip(body);
                 double demand=(double)figures["demand"], supply=(double)figures["supply"];
-                Metric(info,"ui-nav-building","Sell orders",Units(supply),tab==1?"marketorders:sell:"+Id(good):null);
-                Metric(info,"ui-nav-market","Buy orders",Units(demand),tab==1?"marketorders:buy:"+Id(good):null);
-                Metric(info,"ui-nav-trade","Balance",Units(supply-demand));
+                bool pendingOrders=!HasOrders(figures);
+                Metric(info,"ui-nav-building","Sell orders",pendingOrders?"Pending":Units(supply),tab==1?"marketorders:sell:"+Id(good):null);
+                Metric(info,"ui-nav-market","Buy orders",pendingOrders?"Pending":Units(demand),tab==1?"marketorders:buy:"+Id(good):null);
+                Metric(info,"ui-nav-trade","Balance",pendingOrders?"Pending":Units(supply-demand));
                 void ShowPrices(string key,string title,bool compare,VisualElement root=null)
                 {
                     var values=world[key].OfType<JObject>().ToList();
@@ -1958,7 +1967,7 @@ namespace Ledger.Player
                 }
                 var charges=Strip(body);
                 Cell(charges,"Consumption taxes  "+((double)good["duty"]).ToString("P1"),0,true);
-                Cell(charges,$"Tariffs   £{(double)good["net"]:N2}",0,true);
+                Cell(charges,awaitingReport && (double)good["net"]==0?"Tariffs   Pending":$"Tariffs   £{(double)good["net"]:N2}",0,true);
                 for(int i=0;i<2;i++)
                 {
                     var policy=good["tariffs"][i];
@@ -2010,7 +2019,7 @@ namespace Ledger.Player
                     string side=sold?"sell":"buy";
                     var tally=good["orders"];
                     double amount=tally==null?(sold?supply:demand):(double)tally[side+"Total"];
-                    var header=Readout(column,(sold?"Sold by":"Bought by")+"   "+Units(amount));
+                    var header=Readout(column,(sold?"Sold by":"Bought by")+"   "+(pendingOrders?"Pending":Units(amount)));
                     header.tooltip=side+" orders";
                     if(tally!=null){
                         if(!tally[side].HasValues)Text(column,(sold?"Nothing of yours sells ":"No one of yours buys ")+Good(good)+".",13);
@@ -2075,7 +2084,7 @@ namespace Ledger.Player
                         button.style.fontSize=12;
                         button.tooltip=$"{entry["levels"]} levels · Open construction planner";
                         if(sold && type!="plots")BuildSeal(line,type,null,"Build "+Name("buildings",type),23);
-                        Cell(line,units>0?"≈"+Qty(units):"—",52);
+                        Cell(line,units>0?"≈"+Qty(units):LocalFlow(units),52);
                     },("name","Building",false),("amount","Units",true));
                     if(rest>.005*Math.Max(1,amount))Text(column,(sold?"Other sellers":"Other buyers")+" ≈"+Qty(rest),12);
                 }

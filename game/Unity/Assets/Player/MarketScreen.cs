@@ -224,8 +224,11 @@ namespace Ledger.Player
             var message=Text(panel,"",13);
             int good = memory.good==null?-1:Enumerable.Range(0,goods.Count).FirstOrDefault(i=>(string)goods[i]["id"]==memory.good);
             bool hasBand = Available("band"), hasWeekly = Available("weekly");
+            bool opening = (int?)view["week"] == 0;
             int Index(int g) => state.index * goods.Count + g;
+            bool OrdersPending(int g) => opening && Value("supply",g)==0 && Value("demand",g)==0;
             double Value(string key, int g) => (double)markets[key][Index(g)];
+            string Fill(int g,string format) => opening && Value("demand",g)==0 ? "—" : Value("fill",g).ToString(format);
             bool Shortage(int g) => hasBand && MarketState.IsShortage((int)markets["band"][Index(g)]);
             double Premium(int g) => Value("base", g) > 0 ? Value("price", g) / Value("base", g) - 1 : double.NaN;
             string Name(int g) => (string)goods[g]["name"] ?? (string)goods[g]["id"];
@@ -282,7 +285,9 @@ namespace Ledger.Player
                 good = g;
                 memory.good=(string)goods[g]["id"];
                 string warning = Shortage(g) ? "  ·  Shortage" : "";
-                selected.text = $"{Name(g)} in {state.value}  ·  Price £{Number(Value("price", g))}  ·  Base £{Number(Value("base", g))}{warning}\nSupply {Number(Value("supply",g))}   ·   Demand {Number(Value("demand",g))}   ·   Fill {Value("fill",g):P1}";
+                string orders = OrdersPending(g) ? "Supply, demand and fill after week 1."
+                    : $"Supply {Number(Value("supply",g))}   ·   Demand {Number(Value("demand",g))}   ·   Fill {Fill(g,"P1")}";
+                selected.text = $"{Name(g)} in {state.value}  ·  Price £{Number(Value("price", g))}  ·  Base £{Number(Value("base", g))}{warning}\n{orders}";
                 PriceHistory(history, hasWeekly ? markets["weekly"][Index(g)] as JArray : null, Value("base", g));
                 Preview(true);
             }
@@ -314,7 +319,8 @@ namespace Ledger.Player
                 good = -1;
                 history.Clear();
                 int shortages = Enumerable.Range(0, goods.Count).Count(Shortage);
-                summary.text = !hasBand ? "Shortage figures unavailable." : shortages==0
+                summary.text = opening && shortages==0 ? "Awaiting the first weekly report."
+                    : !hasBand ? "Shortage figures unavailable." : shortages==0
                     ? $"No shortages among {goods.Count} goods in {state.value}."
                     : $"{shortages} of {goods.Count} goods rationed at the price ceiling in {state.value}.";
                 Preview(false);
@@ -369,9 +375,10 @@ namespace Ledger.Player
                     CampaignScreen.SetContextKey(amount,"price:"+states[state.index]+":"+id);
                     var price=Cell(row,double.IsNaN(ratio)?"—":ratio.ToString("+0%;−0%;±0%"),54);
                     price.style.color=ratio>=.15?(Color)new Color32(240,161,93,255):ratio<-.10?(Color)new Color32(99,200,216,255):Cream;
-                    Cell(row,Count(Value("supply",g)),58);
-                    Cell(row,Count(Value("demand",g)),59);
-                    Cell(row,(shortage?"! ":"")+Value("fill",g).ToString("0%"),51,shortage);
+                    bool pending = OrdersPending(g);
+                    Cell(row,pending?"—":Count(Value("supply",g)),58);
+                    Cell(row,pending?"—":Count(Value("demand",g)),59);
+                    Cell(row,(shortage?"! ":"")+Fill(g,"0%"),51,shortage);
                     rank++;
                     if (g == keep || first && rank==1) Select(g, button);
                 }
