@@ -987,9 +987,14 @@ namespace Ledger.Player
                     if(!Fold(column,title,icon))continue;
                     double size=report[field].Sum(x=>(double)x["value"]);
                     if(size<=0){ReportCopy(column,title+" · nothing to show");continue;}
-                    var chart=new VisualElement();column.Add(chart);
+                    // The frame extends 5.5% beyond each edge. Keep both painted layers behind the live tiles.
+                    var surround=new VisualElement{pickingMode=PickingMode.Ignore};
+                    column.Add(surround);
+                    surround.style.width=surround.style.height=172;surround.style.maxWidth=Length.Percent(90);
+                    surround.style.alignSelf=Align.Center;surround.style.marginTop=15;surround.style.marginBottom=14;
+                    FrameMarketChart(surround,true);
+                    var chart=new VisualElement();surround.Add(chart);
                     chart.style.width=chart.style.height=172;chart.style.maxWidth=Length.Percent(100);
-                    chart.style.alignSelf=Align.Center;chart.style.marginTop=5;chart.style.marginBottom=4;
                     chart.style.backgroundColor=(Color)new Color32(21,24,25,255);
                     chart.style.overflow=Overflow.Hidden;
                     Edge(chart,new Color32(112,87,58,255),1,5);
