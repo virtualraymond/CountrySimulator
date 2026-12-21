@@ -293,7 +293,7 @@ namespace Ledger.Simulation
                 var lever=states.Select(Freight).FirstOrDefault(x=>x!=null);
                 double turned=low.Sum(r=>(double)r["flow"]*(1-Fill(r))/Math.Max(.05,Fill(r)));
                 Finish("supply","A3b",$"freight is full: about {(lever==null?Num(turned):lever.Value.amount)} goods a week are turned away on the way to {name}; {gap} {food} a week short",
-                    new[]{lever?.action,Guarantee(),Build()},lever==null?"the freight levels needed are already being built or have no room":null);
+                    new[]{lever?.action,Guarantee(),Build()},lever==null?"Freight construction is not available from this report. Check capacity and ongoing construction in the states along the route.":null);
                 return true;
             }
             if(into.Length>0 && V("trade","noCash",me)>0)
