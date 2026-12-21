@@ -42,7 +42,9 @@ namespace Ledger.Simulation
                 if (Bank("capital")[n]<0 && Week>=I(B["noFailUntil"],n))
                 {
                     row.Bailout=S["central"]?["card"] is JObject cards && I(cards,n)==2;
-                    row.Holders=Holders(n).Select(h=>(h.type==3?1:h.type==4?2:0,Cash(h.type,h.id))).ToArray();
+                    // No home, site or profession changes occur between Inputs and Fail.
+                    row.HolderIds=Holders(n).ToArray();
+                    row.Holders=row.HolderIds.Select(h=>(h.type==3?1:h.type==4?2:0,Cash(h.type,h.id))).ToArray();
                 }
                 return row;
             }
@@ -107,7 +109,7 @@ namespace Ledger.Simulation
                                 ["value"]=hit.Exposure }, new JObject { ["factor"]="capital", ["value"]=Bank("capital")[m] } } });
                         }
                     }
-                    if (row.Failure is BankMonth.Resolution failure) Fail(n,failure);
+                    if (row.Failure is BankMonth.Resolution failure) Fail(n,failure,banks[n].HolderIds);
                     Bank("conf")[n]=row.Conf;
                     Roll("loansRing",n,13,row.Lend);
                     Roll("confRing",n,4,row.Conf);
@@ -137,9 +139,8 @@ namespace Ledger.Simulation
                         ["value"]=result.Crisis.Value } } });
                 }
             }
-            void Fail(int n,BankMonth.Resolution f)
+            void Fail(int n,BankMonth.Resolution f,(int type,int id)[] holders)
             {
-                var holders=Holders(n).ToArray();
                 double capital=Bank("capital")[n],deposits=Bank("deposits")[n];
                 double recap=f.Recap,rescued=f.Rescued,share=f.Share;
                 Post(n,11,3,n,recap);

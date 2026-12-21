@@ -114,12 +114,18 @@ namespace Ledger.Simulation
                     }
                     else if(pace>0) amount=Math.Min(pace*debt,Room());
                 }
+                // Only face changes during these adjacent payments. Keep the stable
+                // ordering local and let RedeemBond read the current face each time.
+                double order=V(f,"repayOrder",n);
+                var ordered=amount>0 && order>0 && V(f,"forced",n)==0
+                    ? NativeCurrency.RepaymentOrder(w,n).ToArray() : null;
                 void Pay(double value)
                 {
-                    if(value>0) BookSpend(w,n,10,NativeCurrency.RedeemEarly(w,reasons,scratch,n,value));
+                    if(value>0) BookSpend(w,n,10,ordered==null
+                        ? NativeCurrency.RedeemEarly(w,reasons,scratch,n,value)
+                        : NativeCurrency.RedeemOrdered(w,reasons,scratch,value,ordered));
                 }
                 Pay(amount);
-                double order=V(f,"repayOrder",n);
                 D(f,"repayOrder")[n]=0;
                 if(order>0 && V(f,"forced",n)==0 && V(nat,"debt",n)>0)
                     Pay(Math.Min(order,Math.Min(Room(),V(nat,"debt",n))));

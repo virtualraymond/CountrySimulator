@@ -26,6 +26,13 @@ for(const map of ['test5','mid12','aurelith']) {
     if(week===3) { w.nations.treasury[0]=-100; w.nations.standard[0]=3; }
     if(week===7) { w.nations.treasury[0]=-1e8; w.nations.unpaid[0]=1; }
     if(week===13) { w.banks.gold.fill(0); w.continent.bullion.owed.fill(1); }
+    if(map==='mid12' && week===3) {
+      w.nations.par[1]*=1.25;
+      for(const [bank,bId,principal,arrears] of [[0,2,4,.5],[2,0,0,0],[1,0,2,0]])
+        w.credit.loans.push({id:w.credit.nextId++,bank,bId,bType:8,cur:1,kind:'interbank',
+          principal,arrears,rate:.05,start:week,weekly:0,missedMonths:0,foreign:true});
+      w.credit.bonds.push({id:100,issuer:1,holder:0,holderType:'foreign',face:5,rate:.04,start:week,term:0});
+    }
     if(action==='ship') { w.continent.overseas??={purse:Float64Array.from([120,180])}; w.banks.gold.fill(1); w.banks.silver.fill(1); }
     const input=JSON.stringify({save:makeEnvelope(sim,{}),tables:data,action})+'\n';
     const actual=JSON.parse(execFileSync('dotnet',[exe],{input,maxBuffer:128*1024*1024}));

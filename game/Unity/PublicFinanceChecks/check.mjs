@@ -44,6 +44,16 @@ for (const map of MAPS.filter(m=>maps.includes(m.id))) {
       w.fiscal.nudges=[{kind:"licence",nation,type:b.type,rate:.01,until:52},
         {kind:"guarantee",nation,building:b.id,until:52}];
     }
+    if(map.id==='test5' && week===51) {
+      const [licence,guarantee]=w.fiscal.nudges;
+      w.fiscal.nudges.unshift({...guarantee},{...licence,rate:.02});
+      w.fiscal.nudges.push({...guarantee,building:'absent'},{...licence,until:week});
+      for(const [id,face,rate] of [[9,10,.06],[7,10,.06],[8,0,.09],[6,20,.02]])
+        w.credit.bonds.push({id,issuer:0,holder:0,holderType:'owners',face,rate,start:0,term:0});
+      w.nations.debt[0]+=40;
+      w.nations.treasury[0]+=10000;
+      w.fiscal.auto[0]=0; w.fiscal.pace[0]=.25; w.fiscal.repayOrder[0]=5;
+    }
     const input=JSON.stringify(raw)+'\n'+JSON.stringify(nativeParameters(tables),orderedValue)+'\n'+JSON.stringify(makeEnvelope(sim))+'\n';
     const effects=[];
     fiscalWeekly({...sim,date:dateOf(week,w.startYear),scratch:{},reason:r=>effects.push({week,...r}),alert:r=>w.alerts.push({week,...r})});

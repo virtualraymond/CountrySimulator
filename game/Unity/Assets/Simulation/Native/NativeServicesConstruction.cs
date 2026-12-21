@@ -68,6 +68,7 @@ namespace Ledger.Simulation
             var reserve = new Dictionary<int,double>();
             var ordered = sites
                 .OrderByDescending(x => Scalar.OptionalReal(x.site["front"]) ?? 0).ThenByDescending(x => Flag(x.site["priority"]));
+            NativeFinance.DrawLookup lookup=default;
             foreach (var (site,i) in ordered)
             {
                 int rate = ProjectRate(w,Scalar.Integer(site["state"]));
@@ -92,7 +93,7 @@ namespace Ledger.Simulation
                 else if (price > 0) qty = Math.Min(want,Math.Max(0,cash+Scalar.Real(site["credit"]))/price);
                 NativeWorld.Put(site,"cpPost",qty);
                 if (qty <= 1e-9) continue;
-                if (!government && qty*price > cash) NativeFinance.Draw(w,reasons,scratch,i,qty*price-cash);
+                if (!government && qty*price > cash) NativeFinance.Draw(w,reasons,scratch,i,qty*price-cash,ref lookup);
                 if (!government && price > 0) qty = Math.Min(qty,Math.Max(0,Scalar.Real(site["cash"]))/price);
                 if (qty > 1e-9) book.AddBuy(Holder.Site,i,qty,price*(Flag(site["priority"]) ? 1.2 : 1),BuyerClass.Site);
             }

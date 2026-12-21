@@ -15,6 +15,7 @@ namespace Ledger.Simulation
             internal double? Average;
             internal double[] Profit;
             internal (int Kind,double Cash)[] Holders;
+            internal (int type,int id)[] HolderIds;
         }
 
         internal sealed class Outcome
@@ -132,6 +133,26 @@ namespace Ledger.Simulation
         internal static (Outcome[] Rows,double? Crisis) Calculate(int week,int last,Bank[] banks,
             IEnumerable<(int Debtor,int Lender,double Amount)> claims)
         {
+            // A single panic streams the claims. On a second trigger, group the
+            // remaining debtors once without aggregating or reordering claims.
+            bool scanned=false;
+            List<(int,int,double)>[] byDebtor=null;
+            IEnumerable<(int,int,double)> ForDebtor(int n)
+            {
+                if(!scanned || (byDebtor==null && n==banks.Length-1))
+                {
+                    scanned=true;
+                    return claims;
+                }
+                if(byDebtor==null)
+                {
+                    byDebtor=new List<(int,int,double)>[banks.Length];
+                    foreach(var claim in claims)
+                        if(claim.Debtor>=n && claim.Debtor<banks.Length)
+                            (byDebtor[claim.Debtor]??=new List<(int,int,double)>()).Add(claim);
+                }
+                return byDebtor[n]??Enumerable.Empty<(int,int,double)>();
+            }
             var actions=new Outcome[banks.Length];
             for(int n=0;n<banks.Length;n++)
             {
@@ -159,7 +180,7 @@ namespace Ledger.Simulation
                     bank.Conf = Math.Min(bank.Conf, 10);
                     bank.PanicWeek = week;
                     action.Act = "panic";
-                    action.Hits = Contagion(claims, banks, n);
+                    action.Hits = Contagion(ForDebtor(n), banks, n);
                 }
                 else if (panic && loss < (1d / 6) * norm)
                 {

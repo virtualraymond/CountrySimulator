@@ -65,6 +65,21 @@ namespace Ledger.Simulation
                     subsidy[n]+=value;
                     if(bd["acct"] is JObject a) WeeklyAccount.Put(a,WeeklyAccount.Field.Profit,WeeklyAccount.Read(a,WeeklyAccount.Field.Profit)+value);
                 }
+                Dictionary<(int,string),List<int>> licences=null;
+                int guarantees=0;
+                foreach(var order in nudges)
+                {
+                    if(!(Scalar.OptionalInteger(order["until"])>week)) continue;
+                    string kind=Scalar.Text(order["kind"]);
+                    if(kind=="guarantee") guarantees++;
+                    if(kind!="licence") continue;
+                    licences??=new Dictionary<(int,string),List<int>>();
+                    var key=(Scalar.Integer(order["nation"]),Scalar.Text(order["type"]));
+                    if(!licences.ContainsKey(key)) licences.Add(key,new List<int>());
+                }
+                // Index exact scalar IDs only. Complex or floating tokens retain DeepEquals scans.
+                var ids=guarantees>1 ? new Dictionary<JToken,int>(JToken.EqualityComparer) : null;
+                int missing=buildings.Count;
                 var defaults=new HashSet<string>(Carriers().Values<string>());
                 var byNation=new HashSet<string>[nn];
                 var orders=f["fullSubsidy"] as JArray;
@@ -76,6 +91,15 @@ namespace Ledger.Simulation
                     var bd=buildings[b];
                     int n=Nation(BuildingMetrics.StateOf(bd));
                     string type=BuildingMetrics.KindOf(bd);
+                    if(licences!=null && licences.TryGetValue((n,type),out var matches) &&
+                        (Scalar.OptionalInteger(bd["ownerType"])??3)==3 && !On(bd["closed"])) matches.Add(b);
+                    if(ids!=null)
+                    {
+                        var id=bd["id"];
+                        if(id==null) missing=Math.Min(missing,b);
+                        else if((id.Type==JTokenType.String || id.Type==JTokenType.Integer) && !ids.ContainsKey(id))
+                            ids.Add(id,b);
+                    }
                     bool enabled=!On(bd["plot"]) && !On(bd["closed"]) && type!="construction" &&
                         (Scalar.OptionalFlag(bd["subsidyOrder"])??byNation[n].Contains(type));
                     if(!enabled)
@@ -94,11 +118,9 @@ namespace Ledger.Simulation
                     int n=Scalar.Integer(x["nation"]);
                     if(Scalar.Text(x["kind"])=="licence")
                     {
-                        for(int b=0;b<buildings.Count;b++)
+                        foreach(int b in licences[(n,Scalar.Text(x["type"]))])
                         {
                             var bd=buildings[b];
-                            if(BuildingMetrics.KindOf(bd)!=Scalar.Text(x["type"]) || Nation(BuildingMetrics.StateOf(bd))!=n ||
-                                (Scalar.OptionalInteger(bd["ownerType"])??3)!=3 || On(bd["closed"])) continue;
                             double amount=Scalar.Real(x["rate"])*Math.Max(0,WeeklyAccount.Optional(bd["acct"],WeeklyAccount.Field.Revenue)??0);
                             if(!(amount>0)) continue;
                             NativeMoney.Pay(w,1,b,4,n,amount);
@@ -109,7 +131,13 @@ namespace Ledger.Simulation
                     else if(Scalar.Text(x["kind"])=="guarantee")
                     {
                         int b=0;
-                        while(b<buildings.Count && !JToken.DeepEquals(buildings[b]["id"],x["building"])) b++;
+                        var target=x["building"];
+                        if(ids!=null && target==null) b=missing;
+                        else if(ids!=null && (target.Type==JTokenType.String || target.Type==JTokenType.Integer))
+                        {
+                            if(!ids.TryGetValue(target,out b)) b=buildings.Count;
+                        }
+                        else while(b<buildings.Count && !JToken.DeepEquals(buildings[b]["id"],target)) b++;
                         if(b==buildings.Count || Nation(Scalar.Integer(buildings[b]["state"]))!=n) { x["until"]=week; continue; }
                         double gap=.05/52*(Scalar.OptionalReal(buildings[b]["book"])??0)-(WeeklyAccount.Optional(buildings[b]["acct"],WeeklyAccount.Field.Profit)??0);
                         if(gap>0) Subsidize(n,b,gap);

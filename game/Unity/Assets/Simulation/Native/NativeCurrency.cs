@@ -197,6 +197,30 @@ namespace Ledger.Simulation
             if(week.UpdatedPurse!=null)week.UpdatedPurse.CopyTo(w.Column(o["purse"]),0);
         }
 
+        // Close updates monetary columns only. The book stays fixed until the
+        // subsequent bank postings, so no temporary claim arrays are needed.
+        sealed class NativeEntries : Currency.Entries
+        {
+            readonly JToken s;
+            internal NativeEntries(JToken state) { s=state; }
+            internal override void ApplyClaims(Currency.Revaluation change)
+            {
+                foreach(var loan in (s["credit"]?["loans"] as JArray)??new JArray())
+                {
+                    int cur=Scalar.Integer(loan["cur"]),bank=Scalar.Integer(loan["bank"]),borrower=Scalar.Integer(loan["bId"]);
+                    bool foreign=bank>=0 && cur!=bank, inter=Scalar.Text(loan["kind"])=="interbank" && borrower>=0 && cur!=borrower;
+                    if(!foreign && !inter) continue;
+                    change.Loan(cur,foreign?bank:-1,inter?borrower:-1,
+                        Scalar.Real(loan["principal"])+(Scalar.OptionalReal(loan["arrears"])??0));
+                }
+                foreach(var bond in (s["credit"]?["bonds"] as JArray)??new JArray())
+                {
+                    if(Scalar.Text(bond["holderType"])!="foreign" || Scalar.Integer(bond["issuer"])==Scalar.Integer(bond["holder"]) || Scalar.Real(bond["face"])<=0) continue;
+                    change.Bond(Scalar.Integer(bond["issuer"]),Scalar.Integer(bond["holder"]),Scalar.Real(bond["face"]));
+                }
+            }
+        }
+
         public static void WeeklyCurrency(NativeWorld w,JArray reasons,JObject scratch)
         {
             Mine(w,reasons,scratch);
@@ -205,7 +229,7 @@ namespace Ledger.Simulation
             var date=Date(w);
             int count=Count(w),slot=date.Week%13;
             double stock=Currency.WeeklySilver(Scalar.Real(bu["silverStock"]),date.Year);
-            var ledger=new Currency.Entries();
+            var ledger=new NativeEntries(s);
             // Most money columns are doubles. Narrow legacy columns need
             // their converted results applied back to the same storage.
             List<(JToken Field,double[] Values)> converted=null;
@@ -221,19 +245,6 @@ namespace Ledger.Simulation
             var history=new double[count];
             var ring=Read(bu["drainRing"]);
             for(int i=0;i<count;i++)history[i]=ring[i*13+slot];
-            foreach(var loan in (s["credit"]?["loans"] as JArray)??new JArray())
-            {
-                int cur=Scalar.Integer(loan["cur"]),bank=Scalar.Integer(loan["bank"]),borrower=Scalar.Integer(loan["bId"]);
-                bool foreign=bank>=0 && cur!=bank, inter=Scalar.Text(loan["kind"])=="interbank" && borrower>=0 && cur!=borrower;
-                if(!foreign && !inter) continue;
-                ledger.Loans.Add((cur,foreign?bank:-1,inter?borrower:-1,
-                    Scalar.Real(loan["principal"])+(Scalar.OptionalReal(loan["arrears"])??0)));
-            }
-            foreach(var bond in (s["credit"]?["bonds"] as JArray)??new JArray())
-            {
-                if(Scalar.Text(bond["holderType"])!="foreign" || Scalar.Integer(bond["issuer"])==Scalar.Integer(bond["holder"]) || Scalar.Real(bond["face"])<=0) continue;
-                ledger.Bonds.Add((Scalar.Integer(bond["issuer"]),Scalar.Integer(bond["holder"]),Scalar.Real(bond["face"])));
-            }
             var purse=o==null?Array.Empty<double>():Balance(o["purse"]);
             var draining=Balance(bu["drainOn"]);
             double price=Currency.Close(count,o==null?-1:purse.Length,date.Year,Scalar.Real(bu["plan"]["oldRealmsGold"]),

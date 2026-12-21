@@ -36,6 +36,13 @@ function compare(label,setup,actions) {
 const weekly={kind:'weekly'},service={kind:'service'};
 compare('opening',()=>{},[service]); compare('weekly',()=>{},[weekly]);
 compare('panic',w=>{w.week=3;w.banks.lossRing.fill(1e9);w.banks.conf.fill(10);},[weekly]);
+if(map==='mid12') compare('simultaneous panics',w=>{
+  w.week=3; w.banks.lossRing.fill(1e9); w.banks.conf.fill(10);
+  for(const [cur,bank,principal] of [[2,0,3],[1,2,4],[2,0,1.25],[0,1,2]])
+    w.credit.loans.push({id:w.credit.nextId++,bank,bType:1,bId:0,cur,kind:'term',rate:.05,start:0,
+      principal,arrears:.25,weekly:0,missedMonths:0,foreign:true});
+  w.credit.bonds.push({id:100,issuer:2,holder:0,holderType:'foreign',face:5,rate:.04,start:0,term:0});
+},[weekly]);
 compare('rescue',w=>{
   w.week=7;
   w.banks.capital[0]=-w.banks.deposits[0];
