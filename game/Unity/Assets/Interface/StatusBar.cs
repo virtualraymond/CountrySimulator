@@ -622,8 +622,10 @@ namespace Ledger.Player
             await WaitPanel("desk");
             if(yearReview)
             {
+                bool firstAlertOnly=Environment.GetEnvironmentVariable("LEDGER_HUD_FIRST_ALERT_ONLY")=="1";
+                int limit=firstAlertOnly?5:53;
                 bool checkedAlert=false,checkedScore=false;
-                for(int settled=0;settled<=53;settled++)
+                for(int settled=0;settled<=limit;settled++)
                 {
                     RequireOpening();
                     Require(session.DisplayDay.Week==week && barView==session.View,"accepted weekly publication");
@@ -637,11 +639,19 @@ namespace Ledger.Player
                     if(!checkedAlert && barWarnings.childCount>0)
                     {
                         await Shot("year-first-alert");
+                        bool opensSituation=barWarnings[0].tooltip.EndsWith(" · Open Current Situation",StringComparison.Ordinal);
                         await ReviewAlert();
+                        if(firstAlertOnly)
+                        {
+                            await Shot(null);
+                            Debug.Log($"HUD short review week {week}, situation popup reached={opensSituation}");
+                            Require(opensSituation,$"first alert did not open Current Situation in week {week}");
+                            return;
+                        }
                         checkedAlert=true;
                         Debug.Log($"HUD first alert checked in week {week}");
                     }
-                    var status=session.View["statusUI"];
+                    var status=firstAlertOnly?null:session.View["statusUI"];
                     if((double?)status?["standing"]>0)
                     {
                         var cell=barMetrics.Query<VisualElement>().ToList().FirstOrDefault(e=>e.tooltip?.StartsWith("Prestige",StringComparison.Ordinal)==true)
@@ -664,7 +674,7 @@ namespace Ledger.Player
                         Debug.Log($"HUD prestige {score} rank {rank} checked in week {week}");
                         break;
                     }
-                    if(settled==53 || session.Ended || (double?)status?["standingBest"]>0)break;
+                    if(settled==limit || session.Ended || (double?)status?["standingBest"]>0)break;
                     RequireOpening();
                     Step(true);
                     double deadline=Time.realtimeSinceStartupAsDouble+180;
@@ -674,6 +684,11 @@ namespace Ledger.Player
                     week=session.Clock.Next.Week;
                     reviewDay=session.Clock.Next.Index;
                     await Awaitable.EndOfFrameAsync();
+                }
+                if(firstAlertOnly)
+                {
+                    await Shot(null);
+                    throw new InvalidOperationException($"HUD short review week {week}, situation popup reached=false. No actionable alert available.");
                 }
                 if(!checkedAlert)Debug.Log("HUD annual review did not reach an actionable alert; alert navigation untested");
                 if(!checkedScore)Debug.Log("HUD annual review did not reach positive prestige; scored Verdict untested");

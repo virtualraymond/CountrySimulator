@@ -253,6 +253,7 @@ namespace Ledger.Player
                     if(anchor.ClassListContains("technology-hint"))TechnologyHint(box,anchor,layer.plain);
                     else if(anchor.ClassListContains("construction-detail-hint"))ConstructionDetailHint(box,anchor,layer.plain);
                     else if(anchor.ClassListContains("registry-expanded-type"))RegistryTypeHint(box,anchor,layer.plain);
+                    else if(anchor.ClassListContains("site-method-tile"))SiteMethodHint(box,anchor,layer.plain);
                     else if(!StatusHint(box,anchor))HintLabel(box,layer.plain,14);
                 }
             }
@@ -367,6 +368,55 @@ namespace Ledger.Player
             action.style.borderTopColor=Brass;
             action.style.color=BarGold;
             return true;
+        }
+
+        static void SiteMethodHint(VisualElement box,VisualElement tile,string text)
+        {
+            // ForecastTip supplies seven lines, followed by optional method news and the action.
+            var lines=text.Split('\n');
+            if(lines.Length<8 || lines.Length>9){HintLabel(box,text,14);return;}
+            box.style.width=370;
+            box.style.backgroundColor=(Color)new Color32(48,35,40,255);
+            box.style.unityBackgroundImageTintColor=new Color(1.08f,.82f,.94f,1);
+            var header=BarBox(box,0,0);
+            header.pickingMode=PickingMode.Ignore;
+            header.style.backgroundColor=(Color)new Color32(97,62,76,125);
+            header.style.paddingLeft=header.style.paddingRight=4;
+            header.style.paddingTop=header.style.paddingBottom=5;
+            header.style.borderBottomWidth=1;
+            header.style.borderBottomColor=Brass;
+            header.style.marginBottom=5;
+            var texture=tile.Q<Image>()?.image;
+            if(texture!=null)
+            {
+                var icon=new Image{image=texture,pickingMode=PickingMode.Ignore};
+                icon.style.width=icon.style.height=32;
+                icon.style.flexShrink=0;
+                icon.style.marginRight=7;
+                header.Add(icon);
+            }
+            var title=new VisualElement{pickingMode=PickingMode.Ignore};
+            title.style.flexGrow=1;
+            title.style.flexBasis=title.style.minWidth=0;
+            header.Add(title);
+            HintLabel(title,lines[0],16,true).style.color=BarIvory;
+            HintLabel(title,lines[1],13).style.color=BarGold;
+            HintLabel(box,lines[2],15,true).style.color=(Color)new Color32(245,196,118,255);
+            for(int i=3;i<lines.Length;i++)
+            {
+                bool action=i==lines.Length-1;
+                var label=HintLabel(box,lines[i],i==7 && !action?13:14,action);
+                label.style.marginTop=action?6:3;
+                if(i==3 || i==6 || action)
+                {
+                    label.style.paddingTop=4;
+                    label.style.borderTopWidth=1;
+                    label.style.borderTopColor=action?Brass:(Color)new Color32(112,88,73,255);
+                }
+                if(action)label.style.color=(Color)new Color32(135,220,200,255);
+                else if(i==7)label.style.color=(Color)new Color32(201,183,159,255);
+                else label.style.color=BarIvory;
+            }
         }
 
         static void RegistryTypeHint(VisualElement box,VisualElement anchor,string text)

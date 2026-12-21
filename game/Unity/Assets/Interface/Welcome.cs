@@ -125,6 +125,8 @@ namespace Ledger.Player
         const string SizePreference = "lon.uiSize";
         const string DebugPreference = "lon.orderDebug";
         bool orderDebug;
+        internal bool OrderDebugEnabled=>orderDebug;
+        internal event Action OrderDebugChanged;
         int sizeStep;
         Action syncWelcomeSize;
 
@@ -457,6 +459,7 @@ namespace Ledger.Player
             Button debug=null;
             debug=Control(debugRow,orderDebug?"On":"Off",()=>{
                 orderDebug=!orderDebug;
+                OrderDebugChanged?.Invoke();
                 debug.text=orderDebug?"On":"Off";
                 if(!Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
                 {
@@ -467,7 +470,7 @@ namespace Ledger.Player
             });
             debug.name="order-debug";
             debug.style.width=86;
-            Text(box,"Show technical order details on the campaign map.",14);
+            Text(box,"Show technical order details and debug controls.",14);
             var close = WelcomeAction(box,"ui-ic-check","Close",Close);
             close.style.alignSelf = Align.FlexEnd;
             close.style.marginTop = 10;

@@ -1351,6 +1351,8 @@ namespace Ledger.Player
             legend.style.backgroundColor=(Color)new Color32(19,26,31,158);
             legend.style.width=265;legend.style.height=legendHeight;
             card.Add(legend);
+            // Filtering can recreate the legend after the initial panel styling pass.
+            Decorate(card);
             var legendOrder=MarketOrder(root,"legend");
             var rows=new List<(MarketLine item,VisualElement row)>();
             void OrderLegend()
