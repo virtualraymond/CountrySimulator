@@ -589,11 +589,14 @@ namespace Ledger.Player
                     "Technology selection lost");
                 await Pass(current);
             });
-            await Sequence("buildings",async ()=>{
-                current="dock-construction";
+            await Sequence("dock-construction",async ()=>{
                 await Activate(page.Q<Button>("dock-construction"));
                 await Destination("planner");
                 Require(page.Q("plans")!=null,"Dock did not open the construction picker");
+                await Press(KeyCode.Escape);
+                Require(openPanel=="desk","Escape did not close the dock construction picker");
+            });
+            await Sequence("buildings",async ()=>{
                 await Switch("Buildings","buildings");
                 current="directory-build";
                 await Activate(page.Q<Button>("directory-build"));
