@@ -922,7 +922,10 @@ namespace Ledger.Player
                     ev.target=button;
                     button.SendEvent(ev);
                 }
-                if(route=="research-compact"){Submit(density);return;}
+                if(route=="research-compact"||route=="research-large"){
+                    if(compact!=(route=="research-compact"))Submit(density);
+                    return;
+                }
                 if(route=="research-empty"){search.value="No matches";return;}
                 if(route=="research-queue"){if(wide)Submit(toggle);return;}
                 if(route=="research-transport"||route=="research-society"){
