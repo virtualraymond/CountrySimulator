@@ -37,6 +37,9 @@ namespace Ledger.Player
         {
             var step=setup.Tables.Find("methodsteps",id);
             if((int?)step?["step"]!=0||(string)step["group"]=="power")return;
+            // The automation-off artwork already includes a cancellation bar.
+            if((string)step["v3pm"] is "pm_no_steam_automation" or "pm_automation_disabled"
+                && paintings?["pm-"+id]!=null)return;
             var art=plate as Image??plate.Q<Image>();
             if(art!=null)art.style.opacity=.18f;
             var mark=new VisualElement{pickingMode=PickingMode.Ignore};

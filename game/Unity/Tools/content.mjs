@@ -107,6 +107,27 @@ if (!process.argv.includes('--simulation-only')) {
       index[id].push([path,item.width,item.height]);
     }
   }
+  // Shared techniques use the same texture path so the player caches one copy.
+  // Some legacy method IDs describe a different technique than their live label.
+  const sharedMethods={
+    "cottonp.automatic_irrigation": ["sugarp.automatic_irrigation", "tobaccop.flue_curing", "teap.automatic_irrigation", "silkp.automatic_irrigation", "vineyard.cellars_and_bottling", "rubberp.planted_groves", "opiump.automatic_irrigation", "orchard.automatic_irrigation"],
+    "coalmine.pick_and_basket": ["ironmine.pick_and_basket", "goldmine.placer_panning", "sulfurpit.open_digging", "coppermine.pick_and_basket"],
+    "coalmine.steam_pumps": ["ironmine.steam_pumps", "goldmine.steam_pumps", "silvermine.steam_pumps", "sulfurpit.steam_pumps", "coppermine.steam_pumps"],
+    "coalmine.condensing_pumps": ["ironmine.condensing_pumps", "goldmine.condensing_pumps", "silvermine.condensing_pumps", "sulfurpit.condensing_pumps", "coppermine.condensing_pumps"],
+    "coalmine.diesel_pump": ["ironmine.diesel_pump", "goldmine.diesel_pump", "sulfurpit.diesel_pump", "coppermine.diesel_pump"],
+    "stock.refrigeration.refrigerated_storage": ["fishery.refrigeration.refrigerated_storage"],
+    "stock.refrigeration.refrigerated_rail_cars": ["fishery.refrigeration.refrigerated_rail_cars"],
+    "cottonp.train_automation.rail_transportation": ["sugarp.train_automation.rail_transportation", "tobaccop.train_automation.rail_transportation", "teap.train_automation.rail_transportation", "coffeep.train_automation.rail_transportation", "silkp.train_automation.rail_transportation", "vineyard.train_automation.rail_transportation", "rubberp.train_automation.rail_transportation", "timbercamp.transportation.rail_transportation", "coalmine.train_automation.rail_transportation", "ironmine.train_automation.rail_transportation", "goldmine.train_automation.rail_transportation", "sulfurpit.train_automation.rail_transportation", "derrick.transportation.rail_transportation", "coppermine.train_automation.rail_transportation", "opiump.train_automation.rail_transportation", "orchard.train_automation.rail_transportation"],
+    "timbercamp.equipment.steam_donkey": ["coalmine.steam_automation.steam_donkey", "ironmine.steam_automation.steam_donkey", "goldmine.steam_automation.steam_donkey", "sulfurpit.steam_automation.steam_donkey", "coppermine.steam_automation.steam_donkey"],
+    "coalmine.secondary.blasting": ["ironmine.secondary.blasting", "goldmine.secondary.blasting", "sulfurpit.secondary.blasting", "coppermine.secondary.blasting"],
+    "coalmine.explosives.dynamite": ["ironmine.explosives.dynamite", "goldmine.explosives.dynamite", "sulfurpit.explosives.dynamite", "coppermine.explosives.dynamite"],
+    "coalmine.steam_automation.none": ["ironmine.steam_automation.none", "goldmine.steam_automation.none", "sulfurpit.steam_automation.none", "coppermine.steam_automation.none", "furniture.automation.none", "steelworks.automation.none", "toolworks.automation.none", "machineworks.automation.none", "papermill.automation.none", "motorworks.automation.none", "armory.automation.none"],
+  };
+  for(const [source,targets] of Object.entries(sharedMethods)){
+    const art=index['pm-'+source];
+    if(!art) throw Error('Missing shared production method art '+source);
+    for(const method of targets) index['pm-'+method]=art;
+  }
   await writeFile(join(target,'interface.json'),JSON.stringify(index));
 }
 if (!process.argv.includes('--simulation-only')) {

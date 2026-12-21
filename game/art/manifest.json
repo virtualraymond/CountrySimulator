@@ -51,10 +51,10 @@
   ]
  },
  "totals": {
-  "images": 672,
-  "files": 2016,
-  "bytes": 39423670,
-  "firstScreenBytes": 6192730
+  "images": 691,
+  "files": 2054,
+  "bytes": 39422528,
+  "firstScreenBytes": 6191588
  },
  "images": [
   {
@@ -15974,6 +15974,38 @@
    ]
   },
   {
+   "id": "pm-coalmine.condensing_pumps",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-coalmine.condensing_pumps.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "4b5c17ff80f7f27c1e764dab523cbe8175f21f6490224b8d7f2e999f20fbf6a5",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-coalmine.condensing_pumps-32.webp",
+     "bytes": 492,
+     "hash": "7ab01af28c47163a092e60577315950bc38136633524ac2b57dec24698cf4e83"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-coalmine.condensing_pumps-64.webp",
+     "bytes": 1144,
+     "hash": "57fb289cd643176988b52e903103357e3700d56d75f048366d72e44d6165068e"
+    }
+   ]
+  },
+  {
    "id": "pm-coalmine.deep_shafts_and_safety_lamps",
    "category": "pmicons",
    "alpha": true,
@@ -16002,6 +16034,38 @@
      "file": "pmicons/pm-coalmine.deep_shafts_and_safety_lamps-64.webp",
      "bytes": 3352,
      "hash": "84a1ce778fd30e136f3993ef0594487cc3f5e858eff74d30392188a96156ec65"
+    }
+   ]
+  },
+  {
+   "id": "pm-coalmine.diesel_pump",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-coalmine.diesel_pump.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "1cedb1f5be8d071790bebfb7f7eb1eb8cefa1af7dd435098007b6606a637a543",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-coalmine.diesel_pump-32.webp",
+     "bytes": 386,
+     "hash": "72dabc8f95271eb8f0dac478083c1fb031f065965e4361eb8815cc1e41ed82d6"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-coalmine.diesel_pump-64.webp",
+     "bytes": 874,
+     "hash": "b33bec4db5d008e8f25d4129cd33fff8d1a8ecffd5fa40b5a0773a4d5c06b48e"
     }
    ]
   },
@@ -16038,15 +16102,47 @@
    ]
   },
   {
+   "id": "pm-coalmine.explosives.dynamite",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-coalmine.explosives.dynamite.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "a507daafe22f29744e45ee71f4fa41eb71f3f289ed4dbf0b2808233a90805aa6",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-coalmine.explosives.dynamite-32.webp",
+     "bytes": 402,
+     "hash": "480d3d7088ab4b5a6345a7961768c4304ea50728bac323127b9af129e5d4d0f7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-coalmine.explosives.dynamite-64.webp",
+     "bytes": 944,
+     "hash": "7c0324d6c276d222171a81fa4fdd7a6c081e198735c1b490b39b677537b22cd2"
+    }
+   ]
+  },
+  {
    "id": "pm-coalmine.pick_and_basket",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-coalmine.pick_and_basket.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    314
    ],
-   "sourceHash": "0f9ecf4d32e67b194ee6a527c2517fb98bdf80bcb7ca94453dd9fbcec044eecb",
+   "sourceHash": "9558ce4d44f8ac366dbee03cc8f7f6f08a5a284436fb1f971c40f2c1bd7ac0e6",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -16055,8 +16151,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-coalmine.pick_and_basket-32.webp",
-     "bytes": 1300,
-     "hash": "4c006f3d49f46db43145503bec02dea3663bec77cbbe154b27716e61bdcdecff"
+     "bytes": 438,
+     "hash": "5a6ff116f458c04d4a67c0ee94aa7dd51c5062944a7a9918ae17923747a65e2e"
     },
     {
      "use": "icon",
@@ -16064,8 +16160,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-coalmine.pick_and_basket-64.webp",
-     "bytes": 2980,
-     "hash": "a814012f56f6f64f6611b98dd6557ebdc44b7a0fd975d4e9d2b6bf55c7f9f456"
+     "bytes": 890,
+     "hash": "296343a0b5e892313fc1ab05efa995db19e175d9c20603578bcd78f1f3d156da"
     }
    ]
   },
@@ -16102,6 +16198,70 @@
    ]
   },
   {
+   "id": "pm-coalmine.secondary.blasting",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-coalmine.secondary.blasting.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "364e393abcb591aad3329eb166b699728496f9b2bf67d87e745ee986bd550204",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-coalmine.secondary.blasting-32.webp",
+     "bytes": 360,
+     "hash": "239bc5fe7772d52f5409ee445963a40a2ed08a31575a55007298e4dfe36be18b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-coalmine.secondary.blasting-64.webp",
+     "bytes": 702,
+     "hash": "2acf7113916fd0ae1b0220c2e0eaec6c2a8db3311eaf10a51021522a68e478f8"
+    }
+   ]
+  },
+  {
+   "id": "pm-coalmine.steam_automation.none",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-coalmine.steam_automation.none.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "2e8909f97f0ed367c57eeafd0c0217c7adbd053d4858106c4fb25aa9d741c145",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-coalmine.steam_automation.none-32.webp",
+     "bytes": 544,
+     "hash": "075ba72ffa7b24a5bb58fee928cf85f201b83d2d4f125904dd5144b12a929842"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-coalmine.steam_automation.none-64.webp",
+     "bytes": 1268,
+     "hash": "e17094465e6bbbf53cab8030ce5e2bfa6ca65391bf04b39788310a7d8f7a1c41"
+    }
+   ]
+  },
+  {
    "id": "pm-coalmine.steam_pumping",
    "category": "pmicons",
    "alpha": true,
@@ -16130,6 +16290,134 @@
      "file": "pmicons/pm-coalmine.steam_pumping-64.webp",
      "bytes": 3000,
      "hash": "b53183dbd2a35d9da0e3dc1d4d72c28d790c7b5a49bdaf6f692606fbc514fc73"
+    }
+   ]
+  },
+  {
+   "id": "pm-coalmine.steam_pumps",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-coalmine.steam_pumps.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "fe64f3f504ca4ebc2469bb1d68b9417d261b08c340282b7785e73f588aae3fa2",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-coalmine.steam_pumps-32.webp",
+     "bytes": 384,
+     "hash": "fa7f13641fdd147c1aae9102a0e96a3a063a245cdcaeb250f342148cc5e11651"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-coalmine.steam_pumps-64.webp",
+     "bytes": 844,
+     "hash": "16cea8dc2841cb20319f7a9c385ed8eaa9bac93ed10d7ec0a1fa1a38947fc994"
+    }
+   ]
+  },
+  {
+   "id": "pm-coffeep.shade_groves",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-coffeep.shade_groves.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "b8eb919da44ff1eb7aa4f9ed4ab9a32ad02731084bce0146108f92383bd54b58",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-coffeep.shade_groves-32.webp",
+     "bytes": 446,
+     "hash": "49041df952d5a602ad2932b94e6d5f2c35e47df863cbd4411ac125f7b4ff6065"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-coffeep.shade_groves-64.webp",
+     "bytes": 928,
+     "hash": "8eca81f73e0829b1093b39827d7c6cc130e1d38d8007fff2d6208ed36c639b3e"
+    }
+   ]
+  },
+  {
+   "id": "pm-coffeep.wet_process_manual_pulping",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-coffeep.wet_process_manual_pulping.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "45467fb0080fde4eae409ec3adba4c013dcb1012fe326869c4a1256abe7d7eb9",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-coffeep.wet_process_manual_pulping-32.webp",
+     "bytes": 364,
+     "hash": "de45ffcc912a59b9b26fd7229f1c67b309d8ad5d7cf59baf3db70367d5b27d1d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-coffeep.wet_process_manual_pulping-64.webp",
+     "bytes": 880,
+     "hash": "01a3b7d0560bc24c7a25b879443cf4117d6915676116540485726b115687c4fc"
+    }
+   ]
+  },
+  {
+   "id": "pm-coffeep.wet_process_mechanical_pulping",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-coffeep.wet_process_mechanical_pulping.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "e4c7aebcad201f393ec7035485224a437486e987a32c9b482c493005a6ffc101",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-coffeep.wet_process_mechanical_pulping-32.webp",
+     "bytes": 492,
+     "hash": "97568bd959fdf200f9fc186c0fc50cd6d98152c29babfb1261ae218aaa5c4c7a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-coffeep.wet_process_mechanical_pulping-64.webp",
+     "bytes": 1174,
+     "hash": "6ad164289980b8c3723be53fdf32cf23069d38906d2c4a581425c8a7d145a7e3"
     }
    ]
   },
@@ -16454,6 +16742,38 @@
    ]
   },
   {
+   "id": "pm-cottonp.automatic_irrigation",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-cottonp.automatic_irrigation.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "81cf2834a9e256d64235685e7cc2253c67cb0c3ab9fb4d338dc9c2834fa68475",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cottonp.automatic_irrigation-32.webp",
+     "bytes": 392,
+     "hash": "88f9ffe30e976267d2729625c26975ce6cda3b970d79089608f2a788215fdc9c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cottonp.automatic_irrigation-64.webp",
+     "bytes": 912,
+     "hash": "52f5f3ee4b71871e69f5b4e6f1f63e8c0fce27e4dba57a3e6de690fd8605770f"
+    }
+   ]
+  },
+  {
    "id": "pm-cottonp.ginned_bales",
    "category": "pmicons",
    "alpha": true,
@@ -16488,13 +16808,13 @@
   {
    "id": "pm-cottonp.hand_picked_rows",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-cottonp.hand_picked_rows.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    314
    ],
-   "sourceHash": "c165cd68eb9fb53f4de4a4ac9aad6fada341bd4357b3b6482cbae1bd6f126db0",
+   "sourceHash": "7cb608b660836456c86f7f35e286f10f362c49f1b1fa2640af6fb9da5b570259",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -16503,8 +16823,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-cottonp.hand_picked_rows-32.webp",
-     "bytes": 1156,
-     "hash": "a343c7d64bb873ebbbfc8a25d57ad0ab0577046c83cd38241ba4f444885332e1"
+     "bytes": 394,
+     "hash": "d35f19ffbb972af4d9b52a2950c05064ca8a27eadf38a82b45790056fcdb8a88"
     },
     {
      "use": "icon",
@@ -16512,8 +16832,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-cottonp.hand_picked_rows-64.webp",
-     "bytes": 2584,
-     "hash": "0f46503fcdd75444db9da5b43100ac104692bee7d1cad9793ea44dc86ad3a03c"
+     "bytes": 914,
+     "hash": "71c9f49884da7d08564e2c801fd5a6e7f3b32b723220ac93e331e445c0464490"
     }
    ]
   },
@@ -16578,6 +16898,38 @@
      "file": "pmicons/pm-cottonp.steam_gin_and_fertiliser-64.webp",
      "bytes": 2738,
      "hash": "22d805cb733ccb83cc99eb2e279f874c164b84bf83447742226d2fc6519d7754"
+    }
+   ]
+  },
+  {
+   "id": "pm-cottonp.train_automation.rail_transportation",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-cottonp.train_automation.rail_transportation.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "8ddeec2a1c0c84b62204b989ab87816078ee0eee78ab096c33e5d3b6b314b293",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cottonp.train_automation.rail_transportation-32.webp",
+     "bytes": 456,
+     "hash": "4cde7610aff5afce6e537e147add8eb40904e4488c33f9a416a66ec4bc84dfdd"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cottonp.train_automation.rail_transportation-64.webp",
+     "bytes": 1226,
+     "hash": "1453babc30841cda841279115143073689285e82671d11850c42aecfaafa2d0a"
     }
    ]
   },
@@ -17320,13 +17672,13 @@
   {
    "id": "pm-fishery.larger_decked_boats",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-fishery.larger_decked_boats.png",
    "sourceSize": [
-    1254,
-    1254
+    313,
+    314
    ],
-   "sourceHash": "c0822f1556c77c1e4dab260654a880721535ae20d226b93e2f0cb8e0c64d6690",
+   "sourceHash": "08f7ecf85a9d8f3915983a935c347113b7400a4672e788027fa0c0a1a38063db",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -17335,8 +17687,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-fishery.larger_decked_boats-32.webp",
-     "bytes": 1154,
-     "hash": "818e2a0d2890383b2b43c0e15d36d46e00be2cce36e2702cf0a7d5c5267fbd55"
+     "bytes": 390,
+     "hash": "02bb182ed7d32e96d5457afbb9fe7ce275f35b461f26ca6513e36e48c25c2fef"
     },
     {
      "use": "icon",
@@ -17344,21 +17696,53 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-fishery.larger_decked_boats-64.webp",
-     "bytes": 2712,
-     "hash": "c513ea0398dfd408bf6ba06c2c47995690907e18e1d52cbb974df54623bbca70"
+     "bytes": 1008,
+     "hash": "f3e26e28c783819315791cf46849490ede19c7233dbf7e57b27959218a7bda8c"
+    }
+   ]
+  },
+  {
+   "id": "pm-fishery.refrigeration.flash_freezing",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-fishery.refrigeration.flash_freezing.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "f189534ea4b064b9a6ac807a47db72c8be972746bf46158ad153a7b8a775f431",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-fishery.refrigeration.flash_freezing-32.webp",
+     "bytes": 466,
+     "hash": "d9177f25883edc9d4f1fdde924ec94dec7ff6e795204e5aebfa12ab720a09485"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-fishery.refrigeration.flash_freezing-64.webp",
+     "bytes": 1064,
+     "hash": "a5ed83dace019fe6fa14e02c61dce937eb8f9d7e11cc5bb1e247b345978929cb"
     }
    ]
   },
   {
    "id": "pm-fishery.sail_boats",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-fishery.sail_boats.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    314
    ],
-   "sourceHash": "613ae53909501975f658dfa8fd72df9035b9cc693687ce464c4b024f49036b8b",
+   "sourceHash": "5a98c786d62c89e823400a019dc8bbf7b8620ad7ee56fe062d1d461a7f471eb5",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -17367,8 +17751,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-fishery.sail_boats-32.webp",
-     "bytes": 1218,
-     "hash": "eac252c8dbc9de25e75dc0b2f5531a5a8f0f70fc2f386ac5a1dfbe8f2561d10c"
+     "bytes": 308,
+     "hash": "07c8f290ea095cbac5fbb58cc14c2b6df824587d65a581d07e75ede79924c81e"
     },
     {
      "use": "icon",
@@ -17376,21 +17760,21 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-fishery.sail_boats-64.webp",
-     "bytes": 2810,
-     "hash": "200c6854eb8e90716a7b77675035e6ae1844eacaf18359b984f8987a478d3a9f"
+     "bytes": 678,
+     "hash": "8ea3542d6e7b34a78fe7983f4a1a295c16fbd1e3ae0e348ef279b5578651e16f"
     }
    ]
   },
   {
    "id": "pm-fishery.steam_trawlers",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-fishery.steam_trawlers.png",
    "sourceSize": [
-    1254,
-    1254
+    313,
+    314
    ],
-   "sourceHash": "cbf99a0d52db1b0a101d652da4fdb666b3277dc0dc225e398188486e581fab29",
+   "sourceHash": "69c95be42cca0bc91edc6df2e82d609e7116125a5fae98a892c033b941d2760d",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -17399,8 +17783,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-fishery.steam_trawlers-32.webp",
-     "bytes": 1210,
-     "hash": "ad3f159ba18dd7275d454c7a2923bc00c41ffb58c428bd3b22b8dfcdbdcee107"
+     "bytes": 436,
+     "hash": "9eea8500440320bfbba98abf647e0d6d1028507207063e9185fa9fe1b35b04dc"
     },
     {
      "use": "icon",
@@ -17408,8 +17792,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-fishery.steam_trawlers-64.webp",
-     "bytes": 2894,
-     "hash": "0555c4d6bd58f7cbfc57f0450686d5a31c89dfc0ddfc51b0d599215415106531"
+     "bytes": 1106,
+     "hash": "3ec3502150be412b8850764934650141595529bcb67d0e74a1aa28fc756f00d3"
     }
    ]
   },
@@ -19336,13 +19720,13 @@
   {
    "id": "pm-rubberp.wild_tapping",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-rubberp.wild_tapping.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    314
    ],
-   "sourceHash": "53eb63b32c39fc374d5117067b205fac598b10c65bd202b699b61f8a0f3d0c32",
+   "sourceHash": "dec82fb7d33d36ca70d12f533fd4cd26ae3d8b8dcd6e8f72fec567d3b7988c3d",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -19351,8 +19735,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-rubberp.wild_tapping-32.webp",
-     "bytes": 1240,
-     "hash": "15424824c748c14992e636f4d5f980428db11701bc3d54b1c55cc660c80532f9"
+     "bytes": 368,
+     "hash": "dad9fc06dc5fcfc2fa6a333d7ffe94d87d087d7260929a9e0a50af2940614eae"
     },
     {
      "use": "icon",
@@ -19360,8 +19744,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-rubberp.wild_tapping-64.webp",
-     "bytes": 2902,
-     "hash": "f9f970c75a21ad8e83f7eb9deb5e533eac5f4cecd3117b93790411b23605b73d"
+     "bytes": 900,
+     "hash": "ce08c965eeb0cce82657f962dfb16a81a7108cee98c15377ffc4886d005c83bd"
     }
    ]
   },
@@ -19622,6 +20006,38 @@
    ]
   },
   {
+   "id": "pm-silkp.mulberry_groves",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-silkp.mulberry_groves.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "e077afdad5f3873a9b50df68ab9128bdae0666a3b1a372ebb8a76eea5f577390",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-silkp.mulberry_groves-32.webp",
+     "bytes": 406,
+     "hash": "a4bfe5ff67197350ea2c0f865b5a6262c49e8c1096c5ab9a0c45227474a48638"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-silkp.mulberry_groves-64.webp",
+     "bytes": 1036,
+     "hash": "6ecd424aa83cca8823be117408913b8469a5fdd04fbcee4c4c86062d70e488aa"
+    }
+   ]
+  },
+  {
    "id": "pm-silvermine.blasting_and_smelting",
    "category": "pmicons",
    "alpha": true,
@@ -19688,13 +20104,13 @@
   {
    "id": "pm-silvermine.shaft_and_patio_refining",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-silvermine.shaft_and_patio_refining.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    314
    ],
-   "sourceHash": "1158d2e84caad7f37def8bc474eeafc6a1c82671ac0293384645618900f7aa16",
+   "sourceHash": "29cde450f9763df88e540b0e87ce0eb722c6d9fdf124f010f51489dc5317f524",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -19703,8 +20119,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-silvermine.shaft_and_patio_refining-32.webp",
-     "bytes": 1320,
-     "hash": "6844733f1cce2121678890ebfa1621d06003070132da15c07dc4a3bc431c43d1"
+     "bytes": 538,
+     "hash": "c65e10d7afd235cdeb61acd86c65a730781e07bcac7616e8e777f405eba4105a"
     },
     {
      "use": "icon",
@@ -19712,8 +20128,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-silvermine.shaft_and_patio_refining-64.webp",
-     "bytes": 3176,
-     "hash": "92b1b4b9b7ed080fac4cbac2745cd931f50ddaa3e3af3b3c7beb0871da8d9015"
+     "bytes": 1254,
+     "hash": "4793578bf1f74cbb53592ffeffa0fb8783f1065d2faa58b99cb72203fb29d943"
     }
    ]
   },
@@ -20102,6 +20518,70 @@
    ]
   },
   {
+   "id": "pm-stock.refrigeration.refrigerated_rail_cars",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-stock.refrigeration.refrigerated_rail_cars.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "86b51847e1749f8358ecbf7cbe08fe4e86fa1c062540bd51f5f2b267b96a09e5",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-stock.refrigeration.refrigerated_rail_cars-32.webp",
+     "bytes": 406,
+     "hash": "744dfc904cd7083df263049dfe017913e8fd280248163947c107278e5bd242fd"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-stock.refrigeration.refrigerated_rail_cars-64.webp",
+     "bytes": 1034,
+     "hash": "887267e582c5a6601b5c78a0bb7fed7a115533680da98757b03d8dfcc2a10cff"
+    }
+   ]
+  },
+  {
+   "id": "pm-stock.refrigeration.refrigerated_storage",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-stock.refrigeration.refrigerated_storage.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "3e381f3c5710e7b5ea8823238ef82ea54addd8eac0a66bb2c2c133ec66849bf5",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-stock.refrigeration.refrigerated_storage-32.webp",
+     "bytes": 382,
+     "hash": "64d6d082693cff65aba2517f0985d2c6305c8843c9913e1c6b3f51e1f729a048"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-stock.refrigeration.refrigerated_storage-64.webp",
+     "bytes": 866,
+     "hash": "a870bba98005093f627e08678f192e1017b7ccfd4145fe8d6d882767212cfc97"
+    }
+   ]
+  },
+  {
    "id": "pm-stock.secondary.sheep_farms",
    "category": "pmicons",
    "alpha": false,
@@ -20136,13 +20616,13 @@
   {
    "id": "pm-sugarp.cane_and_boiling_house",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-sugarp.cane_and_boiling_house.png",
    "sourceSize": [
-    1254,
-    1254
+    313,
+    314
    ],
-   "sourceHash": "5b546bb758b69ed6c01798159c99aa0ac5d2a8dd58a6a62bc8e2f2b8f9adf2c5",
+   "sourceHash": "2617bf6b2b26f14b66d53789801a0af23a25475faec31e1bc8a0bc7b91929a09",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -20151,8 +20631,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-sugarp.cane_and_boiling_house-32.webp",
-     "bytes": 1136,
-     "hash": "152360beefa00a2accaa13881fccb37e74bf1fc05d49b30b61afddc6fa63742d"
+     "bytes": 508,
+     "hash": "108b9bb38f0b25280fd631b290df8dcca8c65488c0dc4f357ac3772c107ae016"
     },
     {
      "use": "icon",
@@ -20160,8 +20640,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-sugarp.cane_and_boiling_house-64.webp",
-     "bytes": 2622,
-     "hash": "0025027a42e4c26ea8c729c2ab2712b0208134d4563baecdb9eee84b36a1ad9e"
+     "bytes": 1152,
+     "hash": "9e039441a98afac7fbaece1f13716ea006a1c7fc14bbb86a669dca51540b833a"
     }
    ]
   },
@@ -20386,6 +20866,38 @@
      "file": "pmicons/pm-sulfurpit.steam_melting-64.webp",
      "bytes": 2512,
      "hash": "5cfa55181dc82f284327a627dd643017849a9e277da1da81e31d21982bb78e0c"
+    }
+   ]
+  },
+  {
+   "id": "pm-teap.hand_plucked_gardens",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-teap.hand_plucked_gardens.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "aaf55ec3252371f1e132e4bb894ab01c9098f1f6fd5ca3e932fb0b0b11eac9c3",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-teap.hand_plucked_gardens-32.webp",
+     "bytes": 406,
+     "hash": "f928e666f9d578470322e72565669978b7023187c27279afdf34a09d2b64175b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-teap.hand_plucked_gardens-64.webp",
+     "bytes": 818,
+     "hash": "86ec3170b7769209272b443fd52dce8a653f0656836d862771e0817ce5f00e03"
     }
    ]
   },
@@ -20712,13 +21224,13 @@
   {
    "id": "pm-timbercamp.axe_and_saw",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-timbercamp.axe_and_saw.png",
    "sourceSize": [
-    1254,
-    1254
+    313,
+    314
    ],
-   "sourceHash": "f96bb195a00f1a97dc3cbd17843cebad7be6db7c560d46bff47d6a01035f32d0",
+   "sourceHash": "5ba1b9a9cde10c080f197bb011bfdfccf1eadd808ce29267df4b5e91d780757a",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -20727,8 +21239,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-timbercamp.axe_and_saw-32.webp",
-     "bytes": 1218,
-     "hash": "2d9cda0173cb3be1b3be6878804a8c4c17b479a9ff33660921ee4c387a50258a"
+     "bytes": 510,
+     "hash": "53ebaf8393bf123c13ecf049cf0dfa95094aecd24efc0d20022ab5e86ebf85fd"
     },
     {
      "use": "icon",
@@ -20736,8 +21248,72 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-timbercamp.axe_and_saw-64.webp",
-     "bytes": 2794,
-     "hash": "61958d609e57d2090352e09b08b416812b57db99809ca94163fb1bedc62003be"
+     "bytes": 1122,
+     "hash": "ec178aca4f0637915e624f4da0174d1bde820877881b4da6f1ff535d1b4e8eeb"
+    }
+   ]
+  },
+  {
+   "id": "pm-timbercamp.electric_saw_mills",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-timbercamp.electric_saw_mills.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "d882a0aa848c9927ee741598197c01480f2a37145c83657362ff266213d9b9fe",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-timbercamp.electric_saw_mills-32.webp",
+     "bytes": 452,
+     "hash": "e15e28b1c15119f66329ec17ca7ce0cb9e94197dc7cb5fcde491333dd419bb84"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-timbercamp.electric_saw_mills-64.webp",
+     "bytes": 1084,
+     "hash": "b623fdadaba902be9e42b497c842a9683ffef206f24236c95554e20558f5fb95"
+    }
+   ]
+  },
+  {
+   "id": "pm-timbercamp.equipment.steam_donkey",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-timbercamp.equipment.steam_donkey.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "1096c88005ac5eb089bc1bcc5390f0007239fd9befd18bfc3e3e646db3f1e9ff",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-timbercamp.equipment.steam_donkey-32.webp",
+     "bytes": 382,
+     "hash": "0b21f377faff2038331bb0e3c5e6146d09fca4140e19e4fbd6ab55e207317043"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-timbercamp.equipment.steam_donkey-64.webp",
+     "bytes": 1002,
+     "hash": "10645b1610a7ae3048e437b87e175153bbfa01cbc6c1ab7e4b4b68185233d635"
     }
    ]
   },
@@ -20770,6 +21346,38 @@
      "file": "pmicons/pm-timbercamp.frame_saw_mill-64.webp",
      "bytes": 2968,
      "hash": "b5d35fdf425aa493cd5b111ffcc070e57f0267efeaca0b8aee7c0bc178d70338"
+    }
+   ]
+  },
+  {
+   "id": "pm-timbercamp.saw_mill",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-timbercamp.saw_mill.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "774bc70ad7234f241169ae8834c6d0e52a54325919865a40c52dd88388af2f1e",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-timbercamp.saw_mill-32.webp",
+     "bytes": 606,
+     "hash": "8a6442f93748bbc4398652ba1082b0f630605345d5059e94e3cf1522d74aaf92"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-timbercamp.saw_mill-64.webp",
+     "bytes": 1426,
+     "hash": "70fe8f8fcb1b6b0e3d367229fcb9a6d7af30b1006546d3cdcb6a231fa28fa661"
     }
    ]
   },
@@ -20840,13 +21448,13 @@
   {
    "id": "pm-tobaccop.field_and_barn",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-tobaccop.field_and_barn.png",
    "sourceSize": [
-    1254,
-    1254
+    313,
+    314
    ],
-   "sourceHash": "96b3702e6f3cc832c30aa565b982a9eff11dc78ab2487818ed60e1e62bcac841",
+   "sourceHash": "61c0bdff3df6412d6355eacfd1a0c2008d59561d52330fa9e840f4e5649886e9",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -20855,8 +21463,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-tobaccop.field_and_barn-32.webp",
-     "bytes": 1050,
-     "hash": "048c8562f946ce14c24f1f4dccabb16f7b896ecf9ee6f2f7563e4870d93b7014"
+     "bytes": 412,
+     "hash": "f8eac192ea9ebfc0c664172e1693bf11826d4ab2c9be413b43249d84281e3388"
     },
     {
      "use": "icon",
@@ -20864,8 +21472,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-tobaccop.field_and_barn-64.webp",
-     "bytes": 2476,
-     "hash": "6d99e2c800d35a767b4c3a5ca2ece5d19711ef8453e1d1003401da0af9e46c34"
+     "bytes": 1048,
+     "hash": "3c09750588996d657219c189a6e14270da22c8f1824847f5fcf19bcfec1ee3a4"
     }
    ]
   },
@@ -21064,13 +21672,13 @@
   {
    "id": "pm-vineyard.terraces_and_press",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-vineyard.terraces_and_press.png",
    "sourceSize": [
-    1254,
-    1254
+    313,
+    313
    ],
-   "sourceHash": "e4f1c84fda90248052765dcc18e8132f5f98598a8c27c40f64ad397070c7314f",
+   "sourceHash": "bc6ca96ccb5fdc947aa8cb26be6cb396e8418e55ec2fe039e9268e2fcbfa6a7d",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -21079,8 +21687,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-vineyard.terraces_and_press-32.webp",
-     "bytes": 1384,
-     "hash": "332c23cd9c235f74fcd4d505a9e7d140935d7b70740c5414a2295ade679f3bee"
+     "bytes": 516,
+     "hash": "7ad7b43c2de7229d67c2c0ec8f931d1cf655f76e8e974aa5f37e8d8b04bb8d98"
     },
     {
      "use": "icon",
@@ -21088,8 +21696,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-vineyard.terraces_and_press-64.webp",
-     "bytes": 3402,
-     "hash": "ed2895116de2e5a115eb16ae930c68e61c07872850b569d53a3fc0abfb84053d"
+     "bytes": 1256,
+     "hash": "625879d45998d77383da38694ff0b43691e4a37a213855767151b565198eff1d"
     }
    ]
   },
