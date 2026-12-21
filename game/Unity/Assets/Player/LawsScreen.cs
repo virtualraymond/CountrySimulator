@@ -753,23 +753,32 @@ namespace Ledger.Player
                 var right=new VisualElement{pickingMode=PickingMode.Ignore};toolbar.Add(right);
                 right.style.flexBasis=0;right.style.flexGrow=1;right.style.minWidth=0;
                 tools.style.justifyContent=Justify.Center;
-                Art(tools,"ui-ic-search",18,18).style.marginRight=5;
-                var well=ReportLine(tools,26);well.style.width=240;well.style.flexShrink=1;
+                Art(tools,paintings?["action-filter-magnifier"] is JArray?"action-filter-magnifier":"ui-ic-search",18,18).style.marginRight=5;
+                var well=ReportLine(tools,28);well.style.width=240;well.style.flexShrink=1;
                 well.style.backgroundColor=(Color)new Color32(33,32,27,255);
                 Edge(well,FineRule,1,2);well.style.borderTopColor=Color.black;well.style.borderBottomColor=Brass;
                 var search=new TextField{name="laws-search",value=memory.lawSearch,tooltip="Search by law group or law in force"};
                 well.Add(search);search.style.flexGrow=1;search.style.flexBasis=0;search.style.minWidth=0;
                 search.style.fontSize=14;search.style.marginTop=search.style.marginBottom=0;
                 search.textEdition.placeholder="Search…";
-                ((TextElement)search.textEdition).style.color=Paper;
+                search.style.height=26;search.style.paddingTop=search.style.paddingBottom=0;
+                // Reserve an editable line even when only the placeholder is present.
+                var editor=(TextElement)search.textEdition;
+                editor.style.minHeight=20;editor.style.unityTextAlign=TextAnchor.MiddleLeft;
+                editor.style.color=Paper;
+                search.RegisterCallback<PointerDownEvent>(evt=>{
+                    if(evt.button==0&&evt.target!=editor)editor.Focus();
+                },TrickleDown.TrickleDown);
                 var input=search.Q<VisualElement>("unity-text-input");
                 if(input!=null){
                     input.style.backgroundImage=StyleKeyword.None;input.style.backgroundColor=Color.clear;
+                    input.style.paddingTop=input.style.paddingBottom=0;
                     input.style.paddingLeft=5;Edge(input,Color.clear,0,0);
                 }
                 var clear=new Button(()=>{search.value="";search.Focus();}){
                     name="laws-search-clear",text="×",tooltip="Clear law search"};
-                well.Add(clear);clear.style.width=clear.style.height=22;
+                well.Add(clear);clear.style.width=clear.style.height=22;clear.style.flexShrink=0;
+                clear.style.marginTop=clear.style.marginBottom=0;
                 clear.style.backgroundImage=StyleKeyword.None;clear.style.backgroundColor=Color.clear;
                 clear.style.color=BarGold;clear.style.fontSize=16;Edge(clear,Color.clear,0,0);
                 var empty=ReportCopy(body,"No matching laws.",15,true);
