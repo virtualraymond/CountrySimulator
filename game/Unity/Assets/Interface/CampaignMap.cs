@@ -388,6 +388,7 @@ namespace Ledger.Player
                         label.style.maxWidth=212;
                         label.style.paddingLeft=label.style.paddingRight=5;
                         label.style.marginLeft=label.style.marginRight=0;
+                        label.style.marginTop=label.style.marginBottom=0;
                         label.style.translate=new Translate(Length.Percent(-50),0,0);
                         label.style.overflow=Overflow.Hidden;
                         label.style.textOverflow=TextOverflow.Ellipsis;
