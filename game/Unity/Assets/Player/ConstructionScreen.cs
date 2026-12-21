@@ -1061,6 +1061,7 @@ namespace Ledger.Player
                     string name = Building(site["type"]) + " · " + State(site["state"]);
                     if ((string)site["to"] != null) name += " to " + State(site["to"]);
                     var siteRow=Row(projects);
+                    siteRow.AddToClassList("construction-project-row");
                     QueueLine(siteRow,Array.IndexOf(filtered,site)+1);
                     siteRow.style.height=30;
                     if(desktop!=null)desktop.QueueProject(siteRow,(string)site["type"],(string)site["state"]);
@@ -1083,6 +1084,7 @@ namespace Ledger.Player
                         details.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
                     }){text=""};
                     main.Add(title);
+                    title.AddToClassList("construction-project-title");
                     if(track==null)CampaignScreen.QueueStyle(title);
                     ProjectTrack(title,track);
                     title.style.height=23;
