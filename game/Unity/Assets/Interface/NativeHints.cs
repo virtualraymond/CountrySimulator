@@ -84,6 +84,7 @@ namespace Ledger.Player
                 }
                 return -1;
             }
+            VisualElement mapDock=null;
             void Place(HintLayer layer,int depth)
             {
                 var box=layer.box;
@@ -149,6 +150,18 @@ namespace Ledger.Player
                             {
                                 x=right;
                                 y=a.y;
+                                // Test the final clamped position against the bottom dock on layout changes only.
+                                if(mapDock?.panel==null)mapDock=root.Q<Button>("map-menu")?.parent;
+                                if(mapDock!=null && mapDock.visible && mapDock.resolvedStyle.display!=DisplayStyle.None)
+                                {
+                                    var dockBounds=mapDock.worldBound;
+                                    var start=root.WorldToLocal(dockBounds.min);
+                                    var end=root.WorldToLocal(dockBounds.max);
+                                    float top=Mathf.Clamp(y,4,Mathf.Max(4,root.layout.height-h-4));
+                                    float above=start.y-h-8;
+                                    if(above>=4 && x<end.x && x+w>start.x && top<end.y && top+h>start.y)
+                                        y=above;
+                                }
                             }
                         }
                     }
