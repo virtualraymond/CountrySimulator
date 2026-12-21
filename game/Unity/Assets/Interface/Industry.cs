@@ -2216,7 +2216,7 @@ namespace Ledger.Player
             });
             Plate("g-"+Id(good),"in the "+country+" Market",goods.Select(Good).ToList(),goods.IndexOf(good),
                 i=>Navigate("good",Id(goods[i])),()=>Pin("good",Id(good),Good(good)));
-            Tabs(new[]{"World Market","Market","Local Prices","Applications"},layoutRoute switch {
+            Tabs(new[]{"World overview","Market","Local Prices","Applications"},layoutRoute switch {
                 "good-world"=>0,"good-local"=>2,"good-applications"=>3,_=>1},(body,tab)=>{
                 var world=good["world"];
                 double made=(double)world["made"], total=(double)world["total"];
