@@ -1125,9 +1125,17 @@ namespace Ledger.Player
                     pointsLeft.text=empty?"0.0":"—";
                     pointsLeft.tooltip="Remaining points and completion dates update at weekly settlement.";
                 }
-                int waitingForPoints=sites.Count(s=>(bool?)s["waiting"]==true || (bool?)s["noPoints"]==true);
+                int waitingForPoints=0,governmentWaiting=0;
+                foreach(var site in sites)
+                {
+                    if((bool?)site["waiting"]!=true && (bool?)site["noPoints"]!=true)continue;
+                    waitingForPoints++;
+                    if((bool)site["public"])governmentWaiting++;
+                }
+                string payer=governmentWaiting==0?"private ":governmentWaiting==waitingForPoints?"government ":"";
+                string project=waitingForPoints==1?"project":"projects";
                 pointsNotice.style.display=waitingForPoints>0 || submittedSectors>0?DisplayStyle.Flex:DisplayStyle.None;
-                pointsNotice.text=(waitingForPoints>0?$"{waitingForPoints} waiting for construction points":"")+
+                pointsNotice.text=(waitingForPoints>0?$"{waitingForPoints} {payer}{project} waiting for construction points":"")+
                     (submittedSectors>0?(waitingForPoints>0?" · ":"")+$"Construction Sector +{submittedSectors:0.#} pending weekly settlement":"");
                 heading.tooltip=submittedSectors==0 && waitingForPoints==0 && !paused && queue.Count==0
                     ? sites.Count==0?"Nothing under construction":
@@ -1488,7 +1496,31 @@ namespace Ledger.Player
                 string source=category==0?"All Projects":category==1?"Government Construction":"Private Construction";
                 activeHeader.text=source+(kind==null?"":" · "+Building(kind))+" · "+count;
                 filterBar.tooltip=$"Filters · Funding source and building type · {active.Length} under construction · {count-active.Length} waiting";
-                if (count == 0) Text(projects, "No projects for this funding source.");
+                if(count==0)
+                {
+                    // An unmatched building filter has already been cleared. Any remaining
+                    // projects belong to the other funding source, including waiting orders.
+                    int otherCount=sites.Count+queue.Count;
+                    string message=otherCount==0?"Nothing is <color=#EEAC6F>under construction</color>":
+                        category==1?"No <color=#EEAC6F>government projects</color>":"No <color=#EEAC6F>private projects</color>";
+                    var vacancy=Text(projects,message,19);
+                    vacancy.name="queue-empty-title";
+                    vacancy.enableRichText=true;
+                    vacancy.style.unityTextAlign=TextAnchor.MiddleCenter;
+                    vacancy.style.color=(Color)new Color32(190,180,163,255);
+                    vacancy.style.marginTop=20;
+                    vacancy.style.marginBottom=otherCount==0?24:2;
+                    if(otherCount>0)
+                    {
+                        string sourceName=category==1?"private":"government";
+                        var other=Text(projects,$"{otherCount} {sourceName} "+(otherCount==1?"project":"projects"),13);
+                        other.name="queue-empty-other";
+                        other.style.unityTextAlign=TextAnchor.MiddleCenter;
+                        other.style.color=(Color)new Color32(167,161,147,255);
+                        other.style.marginTop=0;
+                        other.style.marginBottom=18;
+                    }
+                }
                 var firstProject=sites.Find(s=>s["cancel"] is JObject);
                 var lastProject=sites.FindLast(s=>s["cancel"] is JObject);
                 // Private sites expose no order ID. Distinguish identical routes
