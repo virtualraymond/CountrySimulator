@@ -182,6 +182,14 @@ Private `b48802d7f64981e76a6b8d9e0355a3bd4345542e` · Earth USA · `validation10
 - Map and Census · All 27 map legends, state counts, price comparisons, Back and overlay cleanup passed. Census overview, charts, search, filters, sorting, local wages and return passed.
 - Week 13 · All 31 logged paused captures preserved inbox, orders and time. Checks covered 26 goods, 22 Unfilled rows, two populated trade charts, route expansion and collapse, Food Security scopes and sorting three political movements. Cottager purchases remained unavailable. State triage used the first state because no own-state example was available.
 
+### Frame, recovery, Capital and state totals
+
+Private `34d0269e6e6347a8963098f9c4f0386369625977` · Earth USA · `validation11`. All 28 groups passed. All 276 PNGs in the run and 49 additional week 13 PNGs in `settled-review/run-70a0ba6b10454b3a8c84a17e8d4a775d` measured 3840 × 2160. The 32 logged paused captures preserved inbox, orders and time.
+
+- The four groups that failed in the previous run passed. Campaign frame, front menu and missing-file recovery reached the end of their checks. Retry restored map, nation, week and inbox. Budget Capital showed Investors and returned to Overview.
+- Maryland and the District · Overview and Population agreed at 590.7k on opening and 619.6k in week 13. Both week 13 profession breakdowns also showed 619.6k.
+- State construction · Hovering over Government offices in Maryland and the District showed £3,869.14 construction cost, five weeks and 16.57 Furniture per level, with a link to the planner. The state review left orders unchanged.
+
 ## Visual evidence only
 
 Private `d31ef688` · Earth 1836 USA · opening paused. All 41 PNGs measured 3840 × 2160. The 37 `combined4k` captures cover Buildings, Registry, state construction, the planner, Markets, Trade, Budget, Politics, Research, Population and Workforce. The four `queue4k` captures show the active queue, movement, cancellation after reopening and planner refresh. These images alone establish neither action results nor Victoria 3 parity. See the later paused checks for refreshed coverage.
@@ -192,9 +200,7 @@ At `979f4804` all 54 follow-up PNGs measured 3840 × 2160 across `validation3` (
 
 ## Remaining fixes and regression checks
 
-- Campaign frame, front menu and save recovery · The frame controls, menu settings and missing-file retry checks passed internally. All three groups then failed the outer Earth backdrop check. Verify the expected backdrop for each final screen and repeat the full paths. Keep the missing-save path out of player-facing messages.
-- Politics · Budget States and Assets opened. The Capital check did not find Investors before it stopped. Recheck readiness, contents and subsequent steps.
-- Visual follow-up · Recheck lingering tooltips, pending payroll, conflicting Maryland counts and horizontal scrolling in Market. Confirm the underlying values before treating the count difference as a display defect.
+- Visual follow-up · Recheck lingering tooltips, pending payroll and horizontal scrolling in Market. Confirm the missing-file message omits local paths separately from the successful retry.
 - Construction and Markets · Correct the stretched picker check marks and clipped Stock run label in Applications. Inspect both again at 4K.
 - Site projects · Verify empty and live populated project states separately from the synthetic layout check.
 - Construction and Census · Resolve queue tooltip and sector heading overlap, then inspect both again at 4K. Correct and recheck the Census tooltip. Keep these visual checks open despite passing actions.
@@ -219,6 +225,11 @@ The 4K review at `06d11106` compared Prices and Flows with the reference world m
 - Planned economy · `set_plan_order` records allocation priorities and `NativeClearing` reads them under a planned economy. Players have no control for changing that order.
 
 ## Remaining coverage
+
+The assigned scenario counts below are separate from passing test groups. The authorized saves lack the required game states. Keep these dependencies open without claiming the interactions passed. Exact Victoria 3 counterparts remain unavailable for Ledger-specific workflows.
+
+- National management · 37 of 41 scenarios covered. Still needed are genuine USA law enactment, debt crisis controls, a licence offer and a licence decline.
+- Population · 42 of 45 scenarios covered. Still needed are available and disabled relief actions and expanded Workforce purchases. The week 13 cottager example had no purchase report.
 
 - Construction queue movement through settlement, priority modifiers, canceling all active levels, planner modifiers and nationwide orders.
 - Settlement of method, ownership, downsizing, research queue and automatic method orders. Licence purchase with an eligible seller.
