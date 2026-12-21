@@ -566,6 +566,11 @@ namespace Ledger.Player
             var bar=tiles.horizontalScroller;
             bar.style.marginTop=bar.style.marginBottom=0;
             bar.style.minHeight=bar.style.height=bar.style.maxHeight=14;
+            // Native arrows and slider parts default to a taller row. Keep their target widths.
+            bar.Query<VisualElement>().ForEach(part=>{
+                part.style.marginTop=part.style.marginBottom=0;
+                part.style.minHeight=part.style.height=part.style.maxHeight=14;
+            });
             // Keep the native scroller and its hit regions. Tint the built-in arrow plates
             // so the dark triangles remain legible even without the directory artwork.
             bar.style.backgroundImage=StyleKeyword.None;
