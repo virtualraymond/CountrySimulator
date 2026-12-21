@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 from collections import Counter, defaultdict
+from math import isfinite
 from pathlib import Path
 from statistics import median
 
@@ -33,6 +34,67 @@ def week_kind(week):
     if week % 52 == 0:
         return "year-end"
     return "month-end" if week % 13 in (4, 8, 0) else "ordinary"
+
+
+def stage_intervals(folder, expected, recorded):
+    """Read only heap-terminated blocks from the optional Earth SpeedTrace."""
+    path = folder / "stages.txt"
+    if not path.is_file():
+        return [], None
+    result, pending = [], []
+    week = 1
+    with path.open(encoding="utf-8-sig") as stream:
+        for line in stream:
+            fields = line.split()
+            if not fields or fields[0] == "pair":
+                continue
+            try:
+                if fields[0] == "heap":
+                    if len(fields) != 2 or int(fields[1]) < 0 or not pending or week not in recorded:
+                        return result, False
+                    result.extend(pending)
+                    pending = []
+                    week += 1
+                    continue
+                label, ms, delta, count = fields
+                elapsed, net, gc0 = float(ms.replace(",", ".")), float(delta.replace(",", ".")), int(count)
+                if (not isfinite(elapsed) or elapsed < 0 or not isfinite(net)
+                        or (pending and label == "opening")):
+                    return result, False
+                pending.append(dict(stage=label, week=week, kind=week_kind(week), elapsed_ms=elapsed,
+                                    net_heap_mb=net, gc0=gc0 if gc0 >= 0 else None))
+            except ValueError:
+                return result, False
+    return result, not pending and week == len(expected) + 1
+
+
+def probe_bias(paths, shortest, weeks):
+    """Each path contributes once to its last edge, including recursive calls."""
+    dropped = {w["week"]: w["dropped_paths"] for w in weeks}
+    dropped[0] = sum(dropped.values())
+    result = []
+    for week, group in paths.items():
+        children = defaultdict(dict)
+        for path, row in group.items():
+            if ">" not in path:
+                continue
+            parent = int(path.rsplit(">", 2)[-2])
+            edges = children[parent]
+            child = row["id"]
+            if child not in edges:
+                edges[child] = [0, 0]
+            edge = edges[child]
+            edge[0] += row["calls"]
+            edge[1] += row["total_ns"]
+        for parent, edges in children.items():
+            child = min(edges, key=lambda i: (-edges[i][0], i))
+            calls, ns = edges[child]
+            upper, count = shortest.get((week, child), (None, None))
+            result.append(dict(week=week, id=parent, direct_child_calls=sum(x[0] for x in edges.values()),
+                               busiest_child_id=child, edge_calls=calls, edge_mean_ns=ratio(ns, calls),
+                               child_first_upper_ns=upper, child_first_count=count,
+                               period_dropped_paths=dropped[week]))
+    return sorted(result, key=lambda r: (r["week"], -r["direct_child_calls"], r["id"]))
 
 
 def summarize(folder, *, coverage_only=False):
@@ -102,8 +164,12 @@ def summarize(folder, *, coverage_only=False):
     if coverage_only:
         return {"warnings": warnings}
     hot, threads, trends = [], [], []
+    shortest = {}
     for (w, i), a in totals.items():
         h = hist.get((w, i), {})
+        first_bucket = min((ns for ns, n in h.items() if n > 0), default=None)
+        if first_bucket is not None:
+            shortest[w, i] = first_bucket, h[first_bucket]
         if not w:
             by_kind = defaultdict(list)
             for week in observed[i]:
@@ -160,11 +226,14 @@ def summarize(folder, *, coverage_only=False):
             row["calls"] += r["calls"]
             row["total_ns"] += r["total_ns"]
     tree = [row for w in sorted(paths) for row in paths[w].values()]
-    del paths
+    bias = probe_bias(paths, shortest, weeks)
+    del paths, shortest
+    stages, stages_complete = stage_intervals(folder, expected, recorded)
     slow = list(capture("slow"))
     return dict(run=run, manifest=manifest, weeks=weeks, warnings=warnings,
                 missing_weeks=sorted(expected - recorded), overhead_pct=None,
                 hotspots=sorted(hot, key=lambda a: (a["week"], -a["self_ns"])),
+                stages=stages, stages_complete=stages_complete, bias=bias,
                 workers=threads, growth=trends, work=work, paths=tree, slow=slow)
 
 
@@ -204,7 +273,7 @@ PAGE = r"""<!doctype html>
 *{box-sizing:border-box}body{margin:3vw;background:#101820;color:#e7edf2;font:15px system-ui}
 h1{font:600 clamp(24px,3vw,42px) Georgia;margin:.3em 0}small,label{color:#8bdac4;letter-spacing:.06em}
 p,pre{color:#b0c3d0;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
-#alert,#loss,#detailLoss{color:#ffbd72}nav,section{display:flex;flex-wrap:wrap;gap:6px;margin:15px 0;align-items:center}
+#scope,#probeRisk,#alert,#loss,#detailLoss{color:#ffbd72}nav,section{display:flex;flex-wrap:wrap;gap:6px;margin:15px 0;align-items:center}
 button,input,select{background:#1e2e3d;color:inherit;border:1px solid #394d60;padding:8px;border-radius:5px;font:inherit}
 select{max-width:27vw}button{cursor:pointer}button:hover,button.active{background:#87ddc7;color:#10252b}
 #trend{display:flex;gap:2px;height:82px;align-items:end;overflow-x:auto}
@@ -241,7 +310,7 @@ tr.inspect td:first-child{color:#87ddc7;text-decoration:underline;text-underline
 tr:hover{background:#1a2936}summary{cursor:pointer}
 </style>
 <small>LEDGER OF NATIONS &nbsp; / &nbsp; SIMULATION</small><h1>Weekly profile</h1>
-<p id="meta"></p><p id="alert"></p>
+<p id="meta"></p><p id="alert"></p><p id="scope"></p>
 <details><summary>Capture settings and counter definitions</summary><pre id="settings"></pre></details>
 <p id="caption"></p><div id="trend"></div>
 <nav id="tabs"></nav>
@@ -260,7 +329,7 @@ Concurrent threads can exceed wall time. A dash means unavailable. Week 0 in exp
 <p id="readout"></p>
 <section><label>Path <select id="relation"><option>Both</option><option>Callers</option><option>Callees</option></select></label>
 <button id="earlier">Previous</button><span id="range"></span><button id="later">Next</button></section>
-<p id="detailLoss"></p><div id="routes"></div>
+<p id="probeRisk"></p><p id="detailLoss"></p><div id="routes"></div>
 <p>Deep paths show captured calls only. Caller rows measure the selected method. Callee rows measure direct children. Their inclusive times overlap.</p>
 </dialog>
 __DATA__
@@ -295,6 +364,14 @@ else{
 set('meta',meta.join('   ·   '));
 set('settings',JSON.stringify({run,timing_ms:d.timing_ms,reference:d.reference},null,2));
 set('alert',d.warnings.join(' ')+(d.missing_weeks.length?' Missing weeks '+d.missing_weeks.join(', '):''));
+const scope=[];
+for(const [field,label] of [['allocated_bytes','Allocation bytes'],['gc0','GC0'],['gc1','GC1'],['gc2','GC2']]){
+ const missing=d.weeks.filter(r=>r[field]==null).length;
+ if(missing)scope.push(label+' unavailable in '+missing+'/'+d.weeks.length+' recorded weeks.')
+}
+if(d.stages_complete===false)scope.push('Incomplete stage trace. Only complete week blocks shown.');
+if(d.stages.length)scope.push('Stage totals show net managed heap changes only.');
+set('scope',scope.join(' '));
 const weeks=new Map(d.weeks.map(w=>[w.week,w]));
 function lossNotice(period,kind,slow=false){
  const selected=d.weeks.filter(r=>(!period||r.week===period)&&(!kind||r.kind===kind));
@@ -302,7 +379,7 @@ function lossNotice(period,kind,slow=false){
  const lost=selected.reduce((a,r)=>a+r[key],0);
  if(run.mode!=='deep')return 'Standard profiles do not record call paths or slow examples.';
  if(!lost)return '';
- if(slow)return fmt(lost)+' calls outside the retained examples. Full method totals are independent of this limit.';
+ if(slow)return fmt(lost)+' calls outside sample. Only the 16 longest per thread per week are retained. Full method totals are independent of this limit.';
  const worst=selected.reduce((a,r)=>a[key]>r[key]?a:r);
  return 'Incomplete call tree · '+fmt(lost)+' call observations lacked a path'+
    (selected.length>1?' (peak '+fmt(worst[key])+' in week '+worst.week+')':'')+
@@ -325,6 +402,8 @@ d.exclusions=d.manifest.filter(m=>!m.included);
 d.coverage=d.manifest.filter(m=>m.included);
 const tabs={
  hotspots:['Hotspots','self_ns','Select a row for weekly self time and call paths. Percentiles show histogram upper bounds.'],
+ bias:['Probe risk','direct_child_calls','Observed direct child calls, ranked by caller. Frequent short calls can inflate caller self time. The first occupied histogram bucket covers the busiest child across all callers. No correction applied.'],
+ stages:['Stages','elapsed_ms','Legacy stage intervals. Net managed heap change in decimal MB includes reclamation. GC0 counts collections during the interval.'],
  growth:['Growth','change_ns','Last minus first observed week per method and week kind. Endpoints may have different workloads.'],
  weeks:['Weeks','week','Whole simulation. Allocation totals cover measured roots. Dropped events limit deep detail.'],
  paths:['Call tree','path','Deep paths across threads, grouped by ancestor. Search includes ancestors.'],
@@ -350,18 +429,18 @@ function render(){
  const kind=el('kind').value,w=+el('week').value,s=el('stage').value,q=el('search').value.toLowerCase();
  const inventory=['coverage','exclusions','growth'].includes(tab);
  el('kind').disabled=['coverage','exclusions'].includes(tab);
- el('week').disabled=inventory;el('stage').disabled=el('search').disabled=tab==='weeks';
+ el('week').disabled=inventory;el('stage').disabled=['weeks','stages'].includes(tab);el('search').disabled=tab==='weeks';
  Array.from(el('trend').children).forEach((b,i)=>b.classList.toggle('active',i+1===w));
- set('loss',['paths','slow'].includes(tab)?lossNotice(w,kind,tab==='slow'):'');
+ set('loss',['paths','slow','bias'].includes(tab)?lossNotice(w,kind,tab==='slow'):'');
  set('hint',tabs[tab][2]+(kind&&!inventory?' Showing individual weeks.':''));
  const list=d[tab].filter(r=>{
    if(kind&&!el('kind').disabled&&(r.kind||weeks.get(r.week)?.kind)!==kind)return false;
-   if(!inventory && !(kind&&!w) && r.week!==w && !(w===0&&['weeks','slow'].includes(tab)))return false;
+   if(!inventory && !(kind&&!w) && r.week!==w && !(w===0&&['weeks','slow','stages'].includes(tab)))return false;
    const m=r.key?(byKey.get(r.key)||r):names.get(r.id);
-   if(s&&tab!=='weeks'&&(!m||stage(m)!==s))return false;
-   return tab==='weeks'||!q||[r.key||m?.key,r.metric,r.reason,r.file,r.path?.split('>').map(name).join(' ')].join(' ').toLowerCase().includes(q)
+   if(s&&!el('stage').disabled&&(!m||stage(m)!==s))return false;
+   return tab==='weeks'||!q||[r.key||m?.key,r.metric,r.reason,r.file,r.stage,r.busiest_child_id!=null?name(r.busiest_child_id):null,r.path?.split('>').map(name).join(' ')].join(' ').toLowerCase().includes(q)
  });
- const val=(r,k)=>k==='method'?r.key||name(r.id):r[k];
+ const val=(r,k)=>k==='method'?r.key||name(r.id):k==='busiest_child_id'?name(r[k]):r[k];
  list.sort((a,b)=>{
    const x=val(a,sort),y=val(b,sort);
    return x==null?(y==null?0:1):y==null?-1:sign*(x<y?-1:x>y?1:0)
@@ -369,22 +448,23 @@ function render(){
  const start=page*100;
  set('count',list.length?(start+1)+'–'+Math.min(start+100,list.length)+' of '+list.length:'No records');
  el('prev').disabled=!page;el('next').disabled=start+100>=list.length;
- const grid=el('grid');grid.classList.toggle('methods',tab!=='weeks');grid.replaceChildren();
+ const grid=el('grid');grid.classList.toggle('methods',!['weeks','stages'].includes(tab));grid.replaceChildren();
  if(!list.length){grid.textContent='No records for this selection.';return}
  const table=document.createElement('table'),head=table.createTHead().insertRow();
  const keys=Object.keys(list[0]).filter(k=>!['id','key','included'].includes(k));
- if(tab!=='weeks')keys.unshift('method');
- const ms=k=>k.endsWith('_ns');
+ if(!['weeks','stages'].includes(tab))keys.unshift('method');
+ const ms=k=>tab!=='bias'&&k.endsWith('_ns');
+ const labels={dropped_slow:'outside sample',busiest_child_id:'busiest child',net_heap_mb:'net heap MB'};
  for(const k of keys){
    const th=document.createElement('th');
-   th.textContent=k.replace(/_ns$/,'_ms').replaceAll('_',' ')+(sort===k?(sign>0?' ↑':' ↓'):'');
+   th.textContent=(labels[k]||(ms(k)?k.replace(/_ns$/,'_ms'):k).replaceAll('_',' '))+(sort===k?(sign>0?' ↑':' ↓'):'');
    th.tabIndex=0;th.onclick=()=>{sign=k===sort?-sign:typeof val(list[0],k)==='string'?1:-1;sort=k;reset()};
    th.onkeydown=e=>{if(e.key==='Enter')th.click()};head.append(th)
  }
  const body=table.createTBody();
  for(const r of list.slice(start,start+100)){
    const row=body.insertRow();
-   if(tab==='hotspots'){
+   if(tab==='hotspots'||tab==='bias'){
      row.className='inspect';row.tabIndex=0;row.onclick=()=>inspect(r);
      row.onkeydown=e=>{if(e.key==='Enter')row.click()}
    }
@@ -393,6 +473,7 @@ function render(){
      td.textContent=fmt(ms(k)&&v!=null?v/1e6:v);
      if(k==='method'&&tab==='paths')td.textContent='  '.repeat(r.path.split('>').length-1)+'↳ '+v;
      if(k==='method'&&names.has(r.id))td.title=names.get(r.id).file+' · '+names.get(r.id).line;
+     if(k==='busiest_child_id')td.className='path';
      if(k==='path'){td.className='path';td.textContent=v.split('>').map(name).join(' › ')}
      if(k==='self_ns')td.style.color='#8bdac4'
    }
@@ -401,6 +482,8 @@ function render(){
 }
 function inspect(selected){
  const id=selected.id, points=new Map(), spark=el('spark');
+ set('back',tab==='bias'?'← Back to probe risk':'← Back to hotspots');
+ const risk=new Map(d.bias.filter(r=>r.id===id).map(r=>[r.week,r]));
  for(const r of d.hotspots)if(r.id===id&&r.week)points.set(r.week,r);
  const top=Math.max(...Array.from(points.values(),r=>r.self_ns));
  set('subject',name(id));
@@ -436,6 +519,12 @@ function inspect(selected){
    el('routes').replaceChildren(table);el('routes').scrollTop=0
  }
  function refresh(){
+   const b=risk.get(period);
+   const bucket=b?.child_first_upper_ns==null?'':' Across all callers, '+fmt(b.child_first_count)+
+      ' calls fell in its shortest occupied bucket (≤ '+fmt(b.child_first_upper_ns)+' ns).';
+   set('probeRisk',b?'Probe risk · '+fmt(b.direct_child_calls)+' observed direct child calls. Busiest child '+
+      name(b.busiest_child_id)+' · '+fmt(b.edge_calls)+' calls averaging '+fmt(b.edge_mean_ns)+' ns.'+bucket+
+      ' Probe work around frequent short calls can inflate caller self time. No correction applied.':'');
    set('detailLoss',lossNotice(period,''));
    offset=0;matching=[];
    for(const r of routes.get(period)||[]){
@@ -553,6 +642,13 @@ def export(folder, reference=None, baselines=(), repeats=()):
     with (folder / "report.html").open("w", encoding="utf-8") as stream:
         write_html(stream, summary)
     keys = {m["id"]: m["key"] for m in summary["manifest"] if m["included"]}
+    with (folder / "bias.csv").open("w", newline="", encoding="utf-8-sig") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["method", "busiest_child", "week", "id", "direct_child_calls", "busiest_child_id",
+                         "edge_calls", "edge_mean_ns", "child_first_upper_ns", "child_first_count",
+                         "period_dropped_paths"])
+        for row in summary["bias"]:
+            writer.writerow([keys.get(row["id"]), keys.get(row["busiest_child_id"]), *row.values()])
     for table in ("hotspots", "comparison"):
         if table not in summary:
             continue
