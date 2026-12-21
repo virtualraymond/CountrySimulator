@@ -54,6 +54,7 @@ namespace Ledger.Player
                 internal byte[] pixels;
             }
 
+            const int MaxWorkers=3;
             const int MaxImages=128;
             const int MaxBytes=48*1024*1024;
             static int workers;
@@ -81,17 +82,23 @@ namespace Ledger.Player
                 queue.Add(image);
             }
 
-            internal void Start()
+            internal void Start(bool singleWorker)
             {
-                for(int i=0;i<Math.Min(queue.Count,3);i++)
+                int limit=Math.Min(queue.Count,singleWorker?1:MaxWorkers);
+                for(int i=0;i<limit;i++)
                 {
-                    if(Interlocked.Increment(ref workers)>3)
+                    if(Interlocked.Increment(ref workers)>MaxWorkers)
                     {
                         Interlocked.Decrement(ref workers);
                         break;
                     }
                     try { _=Task.Run(Decode); }
-                    catch { Interlocked.Decrement(ref workers); throw; }
+                    catch(Exception)
+                    {
+                        // Prefetch is optional. Keep the report reader busy until its task completes.
+                        Interlocked.Decrement(ref workers);
+                        break;
+                    }
                 }
             }
 
@@ -177,7 +184,6 @@ namespace Ledger.Player
                         break;
                     case "budget-overview": batch.Add("bn-bank",true); break;
                 }
-                batch.Start();
                 return batch;
             }
             catch(Exception)

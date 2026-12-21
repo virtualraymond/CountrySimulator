@@ -998,7 +998,7 @@ namespace Ledger.Player
                 JObject view;
                 try
                 {
-                    view=await Task.Run(()=>{
+                    var reportTask=Task.Run(()=>{
                         if(System.Threading.Volatile.Read(ref navigationVersion)!=version ||
                             System.Threading.Volatile.Read(ref nextAction)!=null)return null;
                         if(slot>=0)
@@ -1012,6 +1012,9 @@ namespace Ledger.Player
                         var selected=detail?.Invoke(report);
                         return selected==null?report:active.Inspect(selected);
                     });
+                    // Queue the report first. The directory shares the pool with just one decoder.
+                    art?.Start(source=="buildings");
+                    view=await reportTask;
                     // Even a fast cache hit must let the initiating click and feedback paint first.
                     if(requestedFrame==Time.frameCount && this!=null && session==active &&
                         version==navigationVersion && nextAction==null)await Awaitable.NextFrameAsync();
