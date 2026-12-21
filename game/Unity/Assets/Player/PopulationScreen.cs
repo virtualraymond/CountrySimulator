@@ -552,7 +552,11 @@ namespace Ledger.Player
                     var tile=ReportLink(slot,"",()=>ToggleChoice(job,key));
                     tile.name="census-"+field+"-"+key;
                     if(job)tile.style.height=51;
-                    else {tile.style.height=StyleKeyword.Auto;tile.style.flexGrow=1;}
+                    else
+                    {
+                        tile.style.height=StyleKeyword.Auto;tile.style.flexGrow=1;
+                        tile.style.paddingTop=tile.style.paddingBottom=0;
+                    }
                     tile.style.paddingLeft=tile.style.paddingRight=job?0:3;
                     tile.style.marginTop=tile.style.marginBottom=1;
                     tile.style.flexDirection=job?FlexDirection.Column:FlexDirection.Row;
@@ -561,12 +565,17 @@ namespace Ledger.Player
                     else
                     {
                         var caption=ReportCopy(tile,options[key],11);
+                        caption.style.paddingTop=caption.style.paddingBottom=0;
                         caption.style.flexGrow=caption.style.flexShrink=1;caption.style.minWidth=0;
                         caption.style.unityTextAlign=TextAnchor.MiddleLeft;
                     }
                     var count=ReportCopy(tile,"",job?10:11,true);
                     count.style.whiteSpace=WhiteSpace.NoWrap;count.style.color=BarIvory;
-                    if(!job){count.style.flexShrink=0;count.style.marginLeft=4;}
+                    if(!job)
+                    {
+                        count.style.paddingTop=count.style.paddingBottom=0;
+                        count.style.flexShrink=0;count.style.marginLeft=4;
+                    }
                     totals.TryGetValue(key,out var unfiltered);
                     buttons.Add((tile,count,key,job,unfiltered));
                 }
