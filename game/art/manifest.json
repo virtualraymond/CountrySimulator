@@ -51,9 +51,9 @@
   ]
  },
  "totals": {
-  "images": 807,
-  "files": 2286,
-  "bytes": 39519304,
+  "images": 810,
+  "files": 2292,
+  "bytes": 40260364,
   "firstScreenBytes": 6288364
  },
  "images": [
@@ -31937,6 +31937,108 @@
      "file": "uiicons/ui-unrest-96.webp",
      "bytes": 3600,
      "hash": "00bb5eb07562b8dccb2bfd9d4eee682623791acf4544e1b8dcca147c790bef03"
+    }
+   ]
+  },
+  {
+   "id": "queue-progress-track",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/queue-progress/track.png",
+   "sourceSize": [
+    2030,
+    127
+   ],
+   "sourceHash": "342d70161ff734e0b7f4d4486eea1c2d3222eda44a9f5b5a284d996bcd79bcfe",
+   "settings": "4d83633ba450648c",
+   "files": [
+    {
+     "use": "queueProgress",
+     "scale": 1,
+     "width": 1015,
+     "height": 64,
+     "file": "construction/queue-progress-track-1015.webp",
+     "bytes": 67642,
+     "hash": "fd24192a986425636a33b66e4c857e9994d7d2f5acdf4f60d5301d89998986da",
+     "capped": 1015
+    },
+    {
+     "use": "queueProgress",
+     "scale": 2,
+     "width": 2030,
+     "height": 127,
+     "file": "construction/queue-progress-track-2030.webp",
+     "bytes": 263382,
+     "hash": "ed0c54fb46d5f7be470ab0d3024baa669089787b9584a111162cbe8915a8c521",
+     "capped": 2030
+    }
+   ]
+  },
+  {
+   "id": "queue-progress-fill",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/queue-progress/fill.png",
+   "sourceSize": [
+    2030,
+    125
+   ],
+   "sourceHash": "588e19dab7201b6c24a1e08b6f54c534e4d68831f6ee55796711940483056093",
+   "settings": "4d83633ba450648c",
+   "files": [
+    {
+     "use": "queueProgress",
+     "scale": 1,
+     "width": 1015,
+     "height": 62,
+     "file": "construction/queue-progress-fill-1015.webp",
+     "bytes": 67510,
+     "hash": "ed23493b3b811ce47cadfc133f07c407e18723625b2d56f198866e781c510921",
+     "capped": 1015
+    },
+    {
+     "use": "queueProgress",
+     "scale": 2,
+     "width": 2030,
+     "height": 125,
+     "file": "construction/queue-progress-fill-2030.webp",
+     "bytes": 314726,
+     "hash": "6691f7a77cf5cd8603ae90b7ad3ac474b35c2dd01ce39a64a827d1e93c8a3bf8",
+     "capped": 2030
+    }
+   ]
+  },
+  {
+   "id": "queue-progress-leading-edge",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/queue-progress/leading-edge.png",
+   "sourceSize": [
+    98,
+    300
+   ],
+   "sourceHash": "1edcc1d8ad34f12a88176f30a0c6c4416e2102733e47643f9bed71a0b1a94cff",
+   "settings": "4610f7eb94805490",
+   "files": [
+    {
+     "use": "queueProgress",
+     "scale": 1,
+     "width": 49,
+     "height": 150,
+     "file": "construction/queue-progress-leading-edge-49.webp",
+     "bytes": 8288,
+     "hash": "91722a7a2cbc652d7935c41d4effdd825a0f79a2393e4438c2b4fe36c36ff736",
+     "capped": 49
+    },
+    {
+     "use": "queueProgress",
+     "scale": 2,
+     "width": 98,
+     "height": 300,
+     "file": "construction/queue-progress-leading-edge-98.webp",
+     "bytes": 19512,
+     "hash": "ef4646e596ade090d71c22d0c667d6f2a966093e7b9b2739d24e62a690958cd8",
+     "capped": 98
     }
    ]
   }

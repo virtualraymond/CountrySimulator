@@ -68,6 +68,7 @@ namespace Ledger.Player
             if(icon.image==null) icon.image=Painting("ui-ic-crane");
             Edge(icon,Brass,1,3);
         }
+        internal static Texture2D QueueLayer(string key) => Painting(key,true);
         internal static void QueueStyle(Button button) => Enamel(button);
         internal static Button QueueSeal(VisualElement root,string key,string tip,Action action) =>
             Seal(root,"ui-ic-"+key,tip,24,action);
@@ -274,6 +275,54 @@ namespace Ledger.Player
             item.style.marginTop=item.style.marginBottom=0;
             item.style.minHeight=23;
             item.style.marginRight=4;
+        }
+
+        static void ProjectTrack(VisualElement item,Texture2D track)
+        {
+            if(track==null){Inset(item);return;}
+            var style=item.style;
+            style.marginTop=style.marginBottom=0;
+            style.marginRight=4;
+            style.minHeight=23;
+            style.backgroundColor=Color.clear;
+            style.backgroundImage=track;
+            style.unityBackgroundImageTintColor=Color.white;
+            CampaignScreen.Edge(item,Color.clear,0,0);
+            // Keep the end caps proportional to the row height as the track stretches.
+            style.unitySliceLeft=style.unitySliceRight=64;
+            style.unitySliceScale=23f/track.height;
+        }
+
+        static void ProjectFill(VisualElement title,float fraction,Texture2D fill,Texture2D edge)
+        {
+            var bar=new VisualElement{pickingMode=PickingMode.Ignore};
+            bar.style.position=Position.Absolute;
+            bar.style.left=bar.style.top=bar.style.bottom=0;
+            bar.style.width=Length.Percent(fraction*100);
+            if(fill==null)
+            {
+                bar.style.backgroundColor=(Color)new Color32(31,90,97,255);
+                bar.style.borderRightWidth=1;
+                bar.style.borderRightColor=(Color)new Color32(122,174,176,255);
+                title.Add(bar);
+                return;
+            }
+            // Clip the edge to the earned width and the fill to the inside of the rim.
+            var well=new VisualElement{pickingMode=PickingMode.Ignore};
+            well.style.position=Position.Absolute;
+            well.style.left=well.style.right=well.style.top=well.style.bottom=2;
+            well.style.overflow=Overflow.Hidden;
+            CampaignScreen.Edge(well,Color.clear,0,3);
+            title.Add(well);
+            well.Add(bar);
+            bar.style.overflow=Overflow.Hidden;
+            bar.style.backgroundImage=fill;
+            var lip=new VisualElement{pickingMode=PickingMode.Ignore};
+            lip.style.position=Position.Absolute;
+            lip.style.right=lip.style.top=lip.style.bottom=0;
+            lip.style.width=6;
+            lip.style.backgroundImage=edge;
+            bar.Add(lip);
         }
 
         // Weekly samples arrive oldest first. Include idle weeks in the mean
@@ -785,6 +834,10 @@ namespace Ledger.Player
             var tabs=Row(filters);
             tabs.style.flexWrap=Wrap.NoWrap;
             tabs.style.marginBottom=3;
+            var track=CampaignScreen.QueueLayer("queue-progress-track");
+            var fill=CampaignScreen.QueueLayer("queue-progress-fill");
+            var leadingEdge=CampaignScreen.QueueLayer("queue-progress-leading-edge");
+            if(fill==null || leadingEdge==null)track=null;
             var waiting=new VisualElement();
             var typeFilters=Row(filters);
             var ordering=Row(filters);
@@ -832,7 +885,7 @@ namespace Ledger.Player
                 QueueLine(line,governmentCount+index+1);
                 if(desktop!=null)desktop.QueueProject(line,type,state);
                 var caption=Text(line,name+" · "+why,12);
-                Inset(caption);
+                ProjectTrack(caption,track);
                 caption.style.paddingLeft=4;
                 caption.style.unityTextAlign=TextAnchor.MiddleLeft;
                 caption.style.flexBasis=0;caption.style.flexGrow=1;
@@ -998,13 +1051,14 @@ namespace Ledger.Player
                     projects.Add(details);
                     var main=new VisualElement();
                     main.style.flexGrow=1;main.style.flexBasis=0;siteRow.Add(main);
-                    var title=Click(main,name,()=>{
+                    var title=new Button(()=>{
                         expanded=!expanded;
                         choices.details[detailKey]=expanded;
                         details.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
-                    });
-                    title.text="";
-                    Inset(title);
+                    }){text=""};
+                    main.Add(title);
+                    if(track==null)CampaignScreen.QueueStyle(title);
+                    ProjectTrack(title,track);
                     title.style.height=23;
                     title.style.paddingTop=title.style.paddingBottom=0;
                     title.style.flexDirection=FlexDirection.Row;
@@ -1012,18 +1066,15 @@ namespace Ledger.Player
                     title.style.marginTop=title.style.marginBottom=0;
                     title.style.paddingLeft=title.style.paddingRight=0;
                     title.style.overflow=Overflow.Hidden;
-                    title.style.backgroundColor=(Color)new Color32(17,29,33,255);
-                    title.style.unityBackgroundImageTintColor=new Color(.45f,.48f,.52f);
+                    if(track==null)
+                    {
+                        title.style.backgroundColor=(Color)new Color32(17,29,33,255);
+                        title.style.unityBackgroundImageTintColor=new Color(.45f,.48f,.52f);
+                    }
                     title.tooltip=name+" · "+((bool)site["public"]?"Government":"Private")+" · "+pace+" · Click for spending and materials";
                     if ((double?)site["work"] is double progress) {
-                        var bar=new VisualElement{pickingMode=PickingMode.Ignore};
-                        bar.style.position=Position.Absolute;
-                        bar.style.left=bar.style.top=bar.style.bottom=0;
-                        bar.style.width=Length.Percent(Mathf.Clamp01((float)progress)*100);
-                        bar.style.backgroundColor=(Color)new Color32(31,90,97,255);
-                        bar.style.borderRightWidth=1;
-                        bar.style.borderRightColor=(Color)new Color32(122,174,176,255);
-                        title.Add(bar);
+                        float fraction=Mathf.Clamp01((float)progress);
+                        if(fraction>0)ProjectFill(title,fraction,track==null?null:fill,leadingEdge);
                         title.tooltip+=$" · {progress:P1} complete";
                     }
                     var label=Text(title,name,13);
