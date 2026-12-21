@@ -113,7 +113,7 @@ namespace Ledger.Player
             if(end<0)end=route.IndexOf('/');
             if(end>=0)route=route.Substring(0,end);
             string title=route switch {
-                "budget-overview"=>"Budget", "market-panel"=>"Market", "markets"=>"Market orders", "trade-policy"=>"Trade policy",
+                "budget-overview"=>"Budget", "market-panel"=>"Market", "markets"=>"Market orders", "trade-policy"=>"Trade policy", "trade-summary"=>"Trade",
                 "registry"=>"Building registry", "good"=>"Goods", "setup"=>"New game",
                 _=>RailItems.FirstOrDefault(item=>item.route==route).title ??
                     (route.Length==0?"report":char.ToUpperInvariant(route[0])+route.Substring(1))
@@ -1064,9 +1064,12 @@ namespace Ledger.Player
 
         void Open(string name,string state=null)
         {
-            var source=name=="budget" && state==null && lastBudgetTab!=3 ? "budget-overview" : PanelSource(name,state);
+            bool overview=name=="trade" && (string.IsNullOrEmpty(state) || state is "foreign" or "domestic" ||
+                state.StartsWith("foreign:",StringComparison.Ordinal) || state.StartsWith("domestic:",StringComparison.Ordinal));
+            var source=overview ? "trade-summary" : name=="budget" && state==null && lastBudgetTab!=3 ? "budget-overview" : PanelSource(name,state);
             bool readOnlyReport=(name is "buildings" or "workforce") && state==null && refreshVisit==null;
             ReadReport(source,view=>{
+                if(overview)view["tradeOverview"]=true;
                 if(name=="laws"&&state!=null)view["politicsTab"]=state;
                 if(name=="budget" && state!=null)view["budgetTab"]=state;
                 if(name=="workforce" && state=="pool")view["workforceTab"]=1;
@@ -1128,6 +1131,8 @@ namespace Ledger.Player
             else if (name == "population") Population(view);
             else if (name == "census") CensusDirectory(view);
             else if (name == "events") ShowEvents(view, Issue);
+            else if (name=="trade" && (bool?)view["tradeOverview"]==true)
+                TradeOverviewScreen.Show(Panel(), setup.Tables, view, Issue, Back, Open, (r,id)=>Navigate(r,id), Plan, BuildSeal);
             else if (name == "trade") TradeScreen.Show(Panel(), setup.Tables, view, Issue, Back, Open, (r,id)=>Navigate(r,id), Plan, BuildSeal);
             else if (name == "history") History(view);
             else if (name == "alerts") Alerts();
@@ -1142,7 +1147,7 @@ namespace Ledger.Player
             }
             else Budget(view,Issue);
             // Budget switches tabs in place. Reopen the latest selection, not the original deep link.
-            Frame(name,()=>Open(name,name=="budget"?null:state));
+            Frame(name,()=>Open(name,name=="budget"?null:state),name=="trade"?state:null);
         }
     }
 }

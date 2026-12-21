@@ -45,6 +45,11 @@ namespace Ledger.Simulation
         }
         public void Read(NativeWorld w,int n,string panel,JObject view)
         {
+            if(panel=="trade-summary")
+            {
+                view["trade"]=w.State["trade"] is JObject trade ? Overview(w,n,trade) : null;
+                return;
+            }
             if (panel == "trade" || panel == "trade-policy") view["trade"] = w.State["trade"] is JObject ? new Report(w,n,this).Build(panel=="trade-policy") : null;
         }
 

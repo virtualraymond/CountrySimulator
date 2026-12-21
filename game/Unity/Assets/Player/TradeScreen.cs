@@ -1646,6 +1646,7 @@ namespace Ledger.Player
                     b.style.paddingLeft=b.style.paddingRight=1;
 
                 }
+                Tab("Overview",80,()=>open("trade",null));
                 Tab("Goods",61,()=>open("markets",null));
                 Tab("Trade",58,()=>{ if(policyOnly) OpenFull("quotes"); else Quotes(); });
                 Tab("Food",53,()=>open("markets","tab:food"));
