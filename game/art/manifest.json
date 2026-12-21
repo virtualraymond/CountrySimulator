@@ -11,6 +11,10 @@
   "pillow": "13.0.0"
  },
  "uses": {
+  "nativeStratum": [
+   32,
+   64
+  ],
   "nativeBuilding": [
    176,
    236
@@ -51,9 +55,9 @@
   ]
  },
  "totals": {
-  "images": 807,
-  "files": 2286,
-  "bytes": 39519304,
+  "images": 810,
+  "files": 2292,
+  "bytes": 39529352,
   "firstScreenBytes": 6288364
  },
  "images": [
@@ -27072,6 +27076,102 @@
      "file": "rulers/ru-yorsevholm-640.webp",
      "bytes": 40862,
      "hash": "e0018d06269c51f92a7f46fc3af33854acd1b932d951b30b443083ef81cd3b86"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-strata-lower",
+   "category": "strata",
+   "alpha": true,
+   "source": "_original/population-class-emblems/lower.png",
+   "sourceSize": [
+    724,
+    724
+   ],
+   "sourceHash": "5ba13255220620200c2bf08b4c9985104a77da9619353b3b1197082cd5fff5eb",
+   "settings": "24f507e05f78f7c3",
+   "files": [
+    {
+     "use": "nativeStratum",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "strata/ui-ic-strata-lower-32.webp",
+     "bytes": 1028,
+     "hash": "08d7b4f4a4d25c20a3fda6561db361a28d2b4e9193cee56baa900feaa2088715"
+    },
+    {
+     "use": "nativeStratum",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "strata/ui-ic-strata-lower-64.webp",
+     "bytes": 2422,
+     "hash": "9b1d9520a6b68c859bae09ca0d2f96d705a8adb2ab44f894dc1a9936df12c551"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-strata-middle",
+   "category": "strata",
+   "alpha": true,
+   "source": "_original/population-class-emblems/middle.png",
+   "sourceSize": [
+    724,
+    724
+   ],
+   "sourceHash": "a7e5662ca662cdfb507ca22ff4cdd6218a68253433200dcf2650e36fd9675c36",
+   "settings": "24f507e05f78f7c3",
+   "files": [
+    {
+     "use": "nativeStratum",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "strata/ui-ic-strata-middle-32.webp",
+     "bytes": 964,
+     "hash": "ad9d7d4d35a6e3160bfc1c0d74011405b2f317ac657817d8c30dd1e3f42b442d"
+    },
+    {
+     "use": "nativeStratum",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "strata/ui-ic-strata-middle-64.webp",
+     "bytes": 2300,
+     "hash": "024fb582b2dc007f92d2ee508963dff7fa58072d70a9620d9fb8a66ac8594c5a"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-strata-upper",
+   "category": "strata",
+   "alpha": true,
+   "source": "_original/population-class-emblems/upper.png",
+   "sourceSize": [
+    724,
+    724
+   ],
+   "sourceHash": "d588d70c0f28049ca4703c201b03dee63ce4eadb6ef14432a272a8ac32134720",
+   "settings": "24f507e05f78f7c3",
+   "files": [
+    {
+     "use": "nativeStratum",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "strata/ui-ic-strata-upper-32.webp",
+     "bytes": 996,
+     "hash": "530691616f934004a81281ec9ba664e21e8fc88403ca1767e042fbb5d3f1a7ee"
+    },
+    {
+     "use": "nativeStratum",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "strata/ui-ic-strata-upper-64.webp",
+     "bytes": 2338,
+     "hash": "1deb2fd5a92861e5cccd079677c759c1eab8aad347a97398b60bc2b413373cd6"
     }
    ]
   },

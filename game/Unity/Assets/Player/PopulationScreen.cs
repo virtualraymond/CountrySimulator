@@ -339,7 +339,7 @@ namespace Ledger.Player
                     });
                     card.RegisterCallback<NavigationSubmitEvent>(e=>{if(e.target==card)Toggle();});
                     var line=ReportLine(card,30);line.style.justifyContent=Justify.Center;
-                    Art(line,id=="middle"?"ui-ic-book":"ui-ic-"+group["icon"],19,19);
+                    Art(line,"ui-ic-strata-"+id,19,19);
                     ReportCopy(line," "+group["name"]+" Strata",13,true).style.color=Paper;
                     var count=ReportCopy(card,ReportHeads(group["people"]),21,true);
                     count.style.height=29;
