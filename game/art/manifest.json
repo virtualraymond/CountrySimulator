@@ -49,8 +49,8 @@
  "totals": {
   "images": 650,
   "files": 1828,
-  "bytes": 33102892,
-  "firstScreenBytes": 6239058
+  "bytes": 33042550,
+  "firstScreenBytes": 6236470
  },
  "images": [
   {
@@ -2900,7 +2900,7 @@
     1254,
     1254
    ],
-   "sourceHash": "3ebd82312e8a1d96b7fa2d9d05cb49ad318411a16b514ca2268da5c2f5fed836",
+   "sourceHash": "256a143a6fe43b39b956cfd5deefc986078b8fbf261120c4142c18efd621e9fa",
    "settings": "3b7065604fa4792d",
    "files": [
     {
@@ -2909,8 +2909,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-steelworks-48.webp",
-     "bytes": 1178,
-     "hash": "fb8d53b69377719ce27002559dc099d00a375002e6372dca9537409beccab7c8"
+     "bytes": 572,
+     "hash": "4d39f206de9ed38ebdc4f4a43cebdb4e8501a19202328826dc105e928d59fd5f"
     },
     {
      "use": "icon",
@@ -2918,8 +2918,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-steelworks-96.webp",
-     "bytes": 3482,
-     "hash": "9bb53bdaab555eabbc3490aad60b781aba3424152ec1f842817ebeced6e9b99c"
+     "bytes": 1500,
+     "hash": "933fcea42d9645822182588960387635c225331301329dc43c280e0a8fdc95a9"
     },
     {
      "use": "card",
@@ -2927,8 +2927,8 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-steelworks-320.webp",
-     "bytes": 27908,
-     "hash": "dad2b06ae9ebf1c5b63dfaecdd3db6f00003e7aab5b801a05f8042e0c6780f92"
+     "bytes": 11318,
+     "hash": "e434c0df89d370e341272f1f7220cb96d41a87d106a9e0c56c584bb925986d5f"
     },
     {
      "use": "card",
@@ -2936,8 +2936,8 @@
      "width": 640,
      "height": 640,
      "file": "bicons/bi-steelworks-640.webp",
-     "bytes": 91638,
-     "hash": "94fafb9618ee36425e6a6490d67fff534abe4e81ee289093e27d30777e6bc58d"
+     "bytes": 50474,
+     "hash": "4014dcc484214ddc176b6b48332da605a18a7d1f5f31610f14f79a4949473916"
     }
    ]
   },
