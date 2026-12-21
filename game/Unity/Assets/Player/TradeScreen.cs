@@ -698,7 +698,7 @@ namespace Ledger.Player
                     {
                         bool on=pair.Key==category;
                         CampaignScreen.Edge(pair.Value,on?Gold:Rim,on?2:1,16);
-                        pair.Value.style.backgroundImage=CampaignScreen.Lacquer(!on);
+                        pair.Value.style.backgroundImage=CampaignScreen.Lacquer();
                     }
                 }
                 foreach(string id in categories)
@@ -707,9 +707,15 @@ namespace Ledger.Player
                     b.tooltip=CategoryName(id);
                     b.style.width=b.style.height=31;
                     b.style.paddingLeft=b.style.paddingRight=0;
-                    b.style.alignItems=Align.Center;
-                    if(id==categories[0])CampaignScreen.Art(b,"ui-rail-market",21,21);
-                    else CampaignScreen.GoodsPicture(b,(string)goods.First(x=>(string)x["category"]==id)["good"],21);
+                    b.style.paddingTop=b.style.paddingBottom=0;
+                    var face=new VisualElement { pickingMode=PickingMode.Ignore };
+                    face.style.position=Position.Absolute;
+                    face.style.left=face.style.right=face.style.top=face.style.bottom=0;
+                    face.style.alignItems=Align.Center;
+                    face.style.justifyContent=Justify.Center;
+                    b.Add(face);
+                    if(id==categories[0])CampaignScreen.Art(face,"ui-rail-market",21,21);
+                    else CampaignScreen.GoodsPicture(face,(string)goods.First(x=>(string)x["category"]==id)["good"],21);
                     buttons[id]=b;
                 }
                 PaintCategories();
@@ -1539,8 +1545,9 @@ namespace Ledger.Player
                 var list=new VisualElement();
                 var tariffSort=memory.Sort("tariffs");
                 var headings=Row(section);
+                headings.style.flexWrap=Wrap.NoWrap;
                 section.Add(list);
-                tariffSort.Bind(Column(headings,"Good",105,true),"good",false,Draw);
+                tariffSort.Bind(Column(headings,"Good",64,true),"good",false,Draw);
                 tariffSort.Bind(Column(headings,"Import level",80),"importLevel",true,Draw);
                 tariffSort.Bind(Column(headings,"Import duty",80),"importDuty",true,Draw);
                 tariffSort.Bind(Column(headings,"Export level",80),"exportLevel",true,Draw);

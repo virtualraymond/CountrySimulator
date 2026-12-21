@@ -360,15 +360,22 @@ namespace Ledger.Player
             foreach(var opt in new[]{(0,"All",44),(5,"Exporting",88),(6,"Importing",88),(3,"Short",60),(4,"Glut",50)})
                 choices[opt.Item1]=ButtonAt(filters,opt.Item2,opt.Item3,()=>Switch(opt.Item1));
             var symbols=new Dictionary<string,VisualElement>();
-            var every=BarBox(categories,37,37);
-            every.style.marginRight=6;every.style.justifyContent=Justify.Center;
+            VisualElement CategoryButton()
+            {
+                var host=BarBox(categories,37,37);
+                host.style.marginRight=6;
+                host.style.justifyContent=Justify.Center;
+                host.style.borderTopLeftRadius=host.style.borderTopRightRadius=
+                    host.style.borderBottomLeftRadius=host.style.borderBottomRightRadius=Length.Percent(50);
+                host.style.overflow=Overflow.Hidden;
+                return host;
+            }
+            var every=CategoryButton();
             Art(every,"ui-rail-market",25,25);
             BarAction(every,"Every category",()=>{category=null;repaint();});
             foreach(var group in catalog.GroupBy(x=>x.Category))
             {
-                var icon=BarBox(categories,37,37);
-                icon.style.marginRight=6;
-                icon.style.justifyContent=Justify.Center;
+                var icon=CategoryButton();
                 symbols[group.Key]=icon;
                 MarketIcon(icon,group.First(),25);
                 BarAction(icon,Category(group.Key),()=>{category=category==group.Key?null:group.Key;repaint();});
@@ -624,11 +631,17 @@ namespace Ledger.Player
                     return;
                 }
                 var head=BarBox(table,422,23);
-                head.style.backgroundImage=Lacquer();
-                head.style.borderBottomWidth=1;head.style.borderBottomColor=outline;
+                head.style.backgroundImage=Lacquer(true);
+                head.style.borderTopWidth=head.style.borderBottomWidth=1;
+                head.style.borderTopColor=head.style.borderBottomColor=outline;
                 void Head(string name,int width,string key)
                 {
-                    var h=BarBox(head,width,23);
+                    var h=BarBox(head,width,21);
+                    if(sortKey==key)
+                    {
+                        h.style.borderBottomWidth=1;
+                        h.style.borderBottomColor=BarGold;
+                    }
                     var label=Cell(h,(sortKey==key?(key=="price"?"Price":name.Replace("/wk",""))+(descending?" ▼":" ▲"):name),width,
                         width<55||(key=="price"&&sortKey!=key)?10:11,sortKey==key?BarGold:dim,key=="name"?TextAnchor.MiddleLeft:key=="price"?TextAnchor.MiddleCenter:TextAnchor.MiddleRight);
                     if(width<55)label.style.unityFontStyleAndWeight=FontStyle.Normal;
@@ -917,7 +930,7 @@ namespace Ledger.Player
                     Pair("Input stocks  "+MarketQty(x.Inputs),"");
                     Pair("Imports /wk  "+MarketQty(x.Imports),"Exports /wk  "+MarketQty(x.Exports));
                     var rank=extra["rank"][x.Index] as JObject;
-                    Pair(rank==null?"No domestic production":$"Rank #{rank["rank"]} · {(double)rank["share"]:P1}",
+                    Pair(rank==null?((int?)view["week"]==0?"Output after week 1":"No domestic production"):$"Rank #{rank["rank"]} · {(double)rank["share"]:P1}",
                         (x.Value<0?"Deficit  ":"Surplus  ")+MarketMoney(Math.Abs(x.Value))+"/wk");
                     if(x.Pipeline>0)
                     {
