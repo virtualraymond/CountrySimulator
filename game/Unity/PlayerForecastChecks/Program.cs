@@ -10,6 +10,13 @@ if (args[2]=="alerts")
     var input=JObject.Parse(File.ReadAllText(args[3]));
     string nation=(string)input["nation"];
     // JSON fixtures cannot preserve a typed null string from the live simulation.
+    foreach(string kind in new[]{"override-expiring","override-expired"})
+    {
+        var leg=new JObject { ["kind"]=kind, ["nation"]=nation, ["override"]="close_leg", ["good"]=new JValue((string)null) };
+        string suffix=kind=="override-expiring"?" ends in 2 weeks":" has ended";
+        if((string)AlertViews.Info(t,nation,leg)["text"]!="Your close leg"+suffix)
+            throw new InvalidDataException("Route override gained a phantom good.");
+    }
     var tax=new JObject { ["kind"]="law-enacted", ["nation"]=nation, ["tax"]="income" };
     string TaxMessage()=>(string)AlertViews.Info(t,nation,tax)["text"];
     string expected=TaxMessage();
