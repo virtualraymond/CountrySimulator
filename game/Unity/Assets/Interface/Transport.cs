@@ -22,6 +22,24 @@ namespace Ledger.Player
             return label;
         }
 
+        static VisualElement ShippingStateLabel(VisualElement line,string name,int width,int height,Color tone,bool wrap)
+        {
+            var link=BarBox(line,width,wrap?0:height);
+            var label=ShippingText(link,name,width,13,false,tone);
+            if(wrap)
+            {
+                // Let the state grow vertically without borrowing space from the quantity column.
+                line.style.height=StyleKeyword.Auto;
+                line.style.minHeight=31;
+                link.style.minHeight=height;
+                label.style.whiteSpace=WhiteSpace.Normal;
+                label.style.textOverflow=TextOverflow.Clip;
+                label.style.paddingRight=6;
+                label.style.paddingTop=label.style.paddingBottom=2;
+            }
+            return link;
+        }
+
         static void ShippingHead(VisualElement panel,string icon,string total,string label,string tip)
         {
             var head=BarBox(panel,422,57);
@@ -250,19 +268,7 @@ namespace Ledger.Player
             }
             void StateLink(VisualElement line,string name,string id,int width,bool wrap=false)
             {
-                var link=BarBox(line,width,wrap?0:26);
-                var label=ShippingText(link,name,width,13,false,BarIvory);
-                if(wrap)
-                {
-                    // Let the state grow vertically without borrowing space from the quantity column.
-                    line.style.height=StyleKeyword.Auto;
-                    line.style.minHeight=31;
-                    link.style.minHeight=26;
-                    label.style.whiteSpace=WhiteSpace.Normal;
-                    label.style.textOverflow=TextOverflow.Clip;
-                    label.style.paddingRight=6;
-                    label.style.paddingTop=label.style.paddingBottom=2;
-                }
+                var link=ShippingStateLabel(line,name,width,26,BarIvory,wrap);
                 BarAction(link,"Open "+name,()=>Navigate("state",id));
             }
             void Queue(VisualElement row,string caption,string type,string state,int size,string tip)
@@ -636,13 +642,23 @@ namespace Ledger.Player
                 BarText(summary,"arrived  ·  "+Total("back")+" came back",13,Paper).style.marginLeft=4;
                 ShippingFold(body,"ui-rail-state","Your states","",true,list=>{
                     if(!states.Any()){ShippingClear(list,"Nobody has left or arrived yet.");return;}
+                    // A namesake may have no migration this year. Compare the full domestic catalogue.
+                    bool Coastal(JObject state)=>!string.IsNullOrEmpty((string)state["coast"]);
+                    var inland=new HashSet<string>(StringComparer.Ordinal);
+                    var coastal=new HashSet<string>(StringComparer.Ordinal);
+                    foreach(var state in setup.Tables.Rows("states"))
+                        if((string)state["nation"]==nation && (string)state["name"] is string title)
+                            (Coastal(state)?coastal:inland).Add(title);
+                    coastal.IntersectWith(inland);
                     ShippingTable(list,"migration-states",states,(root,x)=>{
                         var year=x["year"];
                         var last=x["last"];
                         ShippingRow(root,"state:"+x["state"],"Compare with last year",line=>{
-                            var link=BarBox(line,133,25);
-                            string name=Name("states",x["state"]);
-                            ShippingText(link,name,133);
+                            var state=setup.Tables.Find("states",(string)x["state"]);
+                            string name=(string)state?["name"]??(string)x["state"];
+                            bool qualify=(string)state?["nation"]==nation && coastal.Contains(name);
+                            if(qualify)name+=Coastal(state)?" (coastal)":" (inland)";
+                            var link=ShippingStateLabel(line,name,133,25,Paper,qualify);
                             BarAction(link,name+" · Population",()=>Navigate("state",(string)x["state"],2));
                             ShippingText(line,"▼ "+People((double)year["out"]),87,13,true,BarRed);
                             ShippingText(line,"▲ "+People((double)year["in"]),87,13,true,BarGreen);
