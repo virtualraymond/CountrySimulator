@@ -562,8 +562,23 @@ namespace Ledger.Player
             tiles.style.flexGrow=1;
             tiles.style.minHeight=0;
             tiles.horizontalScrollerVisibility=ScrollerVisibility.Auto;
+            // The 140-unit dock must fit the 30-unit tab row, rim, 91-unit cards and scrollbar.
+            var bar=tiles.horizontalScroller;
+            bar.style.marginTop=bar.style.marginBottom=0;
+            bar.style.minHeight=bar.style.height=bar.style.maxHeight=14;
             tiles.contentContainer.style.flexDirection=FlexDirection.Row;
-            tiles.contentContainer.style.justifyContent=Justify.Center;
+            void AlignTiles(float width)
+            {
+                // Each card is 86 units wide with a one-unit margin on either side.
+                tiles.contentContainer.style.justifyContent=tiles.contentContainer.childCount*88<=width
+                    ? Justify.Center : Justify.FlexStart;
+            }
+            tiles.contentViewport.RegisterCallback<GeometryChangedEvent>(ev=>AlignTiles(ev.newRect.width));
+            tiles.RegisterCallback<WheelEvent>(ev=>{
+                if(ev.delta.x!=0 || ev.delta.y==0 || bar.highValue<=0 || tiles.contentContainer.childCount*88<=tiles.contentViewport.contentRect.width)return;
+                bar.value=Mathf.Clamp(bar.value+ev.delta.y*(88f/3f),0,bar.highValue);
+                ev.StopImmediatePropagation();
+            },TrickleDown.TrickleDown);
             dock.Add(tiles);
 
             var sortIdle=Painting("bn-directory-sort-normal");
@@ -669,7 +684,6 @@ namespace Ledger.Player
                     ButtonAt(note,"Back",note.RemoveFromHierarchy);
                     page.Add(note);
                 }
-                tiles.contentContainer.style.justifyContent=catalog.Count>14 ? Justify.FlexStart : Justify.Center;
                 // Chrome's absentNote describes geography, not remaining capacity. A
                 // full state still has its land or deposit and should not dim the tile.
                 var states=plan["states"].Select(x=>setup.Tables.Find("states",(string)x["state"]))
@@ -772,6 +786,7 @@ namespace Ledger.Player
                     }
                     item.tooltip=fixedNote!=null?hint:hint+" · Select to compare state estimates";
                 }
+                AlignTiles(tiles.contentViewport.contentRect.width);
             }
             var hero=WelcomeLine(panel,Icon(selected),30);
             hero.style.justifyContent=Justify.Center;
