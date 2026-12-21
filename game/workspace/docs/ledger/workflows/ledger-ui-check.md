@@ -1,0 +1,81 @@
+# UI checks and completion
+
+Raymond authorizes autonomous UI implementation and validation throughout the current Victoria 3 parity effort. The coordinator decides and coordinates in-game UI checks. Gameplay and simulation permissions remain unchanged. Outside this effort Raymond handles UI testing unless he explicitly delegates specific checks.
+
+Apply the following instructions only within the authorized scope. Start with [UI progress and remaining items](../reference/ui/verification.md). Reuse passing evidence only for unaffected behavior. Check uncovered actions and affected regressions first. After each check, update `workspace/docs/ledger/reference/ui/verification.md` in the guarded game folder, submit through the guard and synchronize the desktop copy with the tested revision, scope, result and remaining items. Keep unresolved fixes, visual-only evidence and untested controls separate. Move only verified outcomes to the completed section.
+
+## Before implementation
+
+Outside this effort present each proposed UI change with existing matched screenshots labeled “Our game” and “Victoria 3” and the proposed assets. Request missing captures and approval before implementation. Label mockups clearly.
+
+**UI standard.** Require full visual and functional parity with every assigned Victoria 3 screen and state using original artwork. Ignore mod-specific elements. Keep missing game mechanics in a separate dependency list. Never claim parity for unresolved or unproven behavior.
+
+**Before implementation**, decompose the reference layer by layer. Inventory every visible element, however small, and the surfaces underneath. Account for omissions before proceeding. Never assume existing assets or default Unity controls are close enough. Include all of the following.
+
+- Backgrounds, textures, gradients, lighting and materials.
+- Frames, borders, sculpted gold trim, ornamental corners, dividers and shadows.
+- Recessed button bases, bevels, inner rims, highlights and interaction states.
+- Icons, their scale and centering, arrows, chevrons, search fields, scrollbars and selection indicators.
+- Typography, decorative capitals, visual hierarchy, layout, alignment, dimensions, proportions, spacing and information density.
+- Every control, player interaction, visible result and resulting game state.
+
+**UI artwork.** Preserve approved original art. Use image generation as needed for original, reusable, production-quality assets. Keep backgrounds, button bases, decorations, icons and live text on independent layers. Save full-resolution originals, preserve transparency where appropriate and render sharply at native 3840 × 2160.
+
+## Checks
+
+For Unity trace the C# screen through its order handler and refreshed reader. Run the relevant installed project with `node tools/verify.mjs --native PROJECT` after checking its inputs. Verify the action and result in Unity and inspect the native capture per victoria-3-ui. Use --screen only for browser reference evidence.
+
+For the browser reference run `node tools/verify.mjs --screen market` with the screen name. Inspect matched test paths with `--json`. Add a focused test when coverage is missing. Check the route from the displayed problem to the player action and a visible result, including empty or disabled states, labels, numerical breakdowns and explanations.
+
+Leave unrelated play-throughs to Raymond. Inspect affected screens for overlap, truncation and inaccessible controls. The automated tests do not supply visual evidence. Use the project’s existing UI tests directly on branches without verify.mjs. Update tests, worker readers and relevant skills together when the screen contract changes.
+
+## UI completion
+
+Run these commands from the desktop workspace with the full session ID. Before UI implementation each implementing session runs `python -B .codex/archive_check.py ui-start SESSION_ID "scope"`. Use `python -B .codex/archive_check.py ui-status SESSION_ID` to check the exact registered scope, including automatic registration from the guarded task or unique STATUS claim. Repeating the same scope is safe. Verify it before starting another.
+
+After `ui-start` and before dividing the work, the coordinator maps Raymond’s original request to the full inventory of assigned screens and states for each responsible UI session. Include tabs, detail views, filters, expanded and collapsed panels, populated and empty results, disabled and selected controls, hover, focus and return paths where applicable. A small art, search or layout task cannot replace this inventory. Register it with `python -B .codex/archive_check.py ui-assign SESSION_ID PATH.json`. For example, this file registers two Construction states.
+
+```json
+{
+  "assignment_states": [
+    {"screen": "Construction", "state": "National queue"},
+    {"screen": "Construction", "state": "Project details"}
+  ]
+}
+```
+
+Check `assignment_states` in `ui-status` against the request. Registration is additive. Add missing and newly discovered states with the same command. Screen and state must match as a pair, ignoring only surrounding whitespace and case. Preserve the full assignment across handoffs.
+
+Coordinate checks through the UI coordinator. Compare every layer of each current 3840 × 2160 Unity capture for every assigned state against the matching Victoria 3 screen and state. Ignore mod-specific elements. Use original art for visual and functional parity. Inspect the surfaces beneath controls, material, texture, gradient, lighting, borders, trim, bevels, shadows, icons, arrows, typography, spacing, centering and density. Walk each actual player path from entry through the action, visible response, underlying game result and return. Verify disabled reasons, persistence and recovery where applicable. Fix every UI discrepancy and repeat affected comparisons and actions after changes. Keep missing mechanics and their effects in `mechanical_dependencies`. Never simulate their presence, excuse a UI defect as a dependency or claim the missing behavior passed.
+
+Follow simulation permissions and notices. During a timing hold pause only running the game, compiling and linking. Continue all other work including packaging alone, art, static checks, documentation and coordination. Split mixed commands by actual phase and defer only the affected phases.
+
+Save evidence in a thread-specific temporary folder. Verify using Python with Pillow via `python -B .codex/archive_check.py ui-verify SESSION_ID PATH.json`. Include every registered pair and any additional states in `assignment_states`. Provide a matching `screens` entry with distinct observations and actual player results for each pair. This separate Buildings example shows one pair. Expand both lists for the full assignment.
+
+```json
+{
+  "scope": "exact registered scope",
+  "checkout": "absolute guarded game folder that produced the captures",
+  "revision": "full 40-character tested commit SHA",
+  "assignment_states": [{"screen": "Buildings", "state": "USA opening, expanded"}],
+  "screens": [{
+    "screen": "Buildings",
+    "state": "USA opening, expanded",
+    "capture": "absolute path to current 3840 × 2160 Unity PNG",
+    "reference": "absolute path to distinct matching Victoria 3 PNG or JPEG",
+    "checks": {
+      "materials": "background, texture, gradient and lighting observations",
+      "frames": "borders, gold trim, dividers and shadows",
+      "controls": "button layers, fields, scrollbars and interaction states",
+      "icons": "symbols, size, centering and selection marks",
+      "typography": "capitals, text size, hierarchy and readability",
+      "layout": "alignment, proportions, spacing and density"
+    },
+    "interactions": [{"action": "specific player action", "result": "observed response and resulting game state"}]
+  }],
+  "open_ui": [],
+  "mechanical_dependencies": []
+}
+```
+
+A clean coordinator checkout can cover team changes at the tested revision or a descendant without further UI edits. New UI edits require fresh evidence. A handoff, partial check, pending update, successful delivery to `master` or failed verification leaves the obligation active. Withhold signoff for any omitted state, unmatched reference, unproven comparison, untested player path or known UI discrepancy. Keep unresolved UI issues in `open_ui` until fixed and rechecked. Resolve failures and verify again. Avoid idle loops. Stop early only for a genuine blocker or required decision, or Raymond’s explicit pause or cancellation. Report the specific blocker and remaining work or use “Paused at Raymond’s request” or “Cancelled at Raymond’s request” as appropriate. Keep open status without archive signoff.

@@ -1,5 +1,7 @@
 # Phase 0 review (adversarial)
 
+> [Historical JavaScript reference](specs/ARCHIVE.md). Check current design and Unity separately.
+
 Reviewer pass over everything in `lon/v2/game` on 16 Dec 2026. Node v24, Chrome 156 (the desktop app's built-in browser), served by `node tools/serve.js 8811`. Nothing committed.
 
 ## 1. Results at the end of the review

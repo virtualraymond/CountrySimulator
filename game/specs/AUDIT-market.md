@@ -1,5 +1,7 @@
 # Audit: market cluster (prices, clearing, stocks, glut, rationing, traders, freight, tariffs, overseas)
 
+> [Historical JavaScript reference](ARCHIVE.md). Check current design and Unity separately.
+
 Mechanism-level audit, 16 Dec 2026. Each mechanism is checked on its own: rule as coded (file:line) against the design
 (`lon\design\drafts\v2\markets.md`, `core/market/CONTRACTS.md`, `core/trade/CONTRACTS.md`, `specs/P10-employment.md`
 owner blocks), its steady state, stability and bounds. No warm-up and no multi-year game run were used. Tests:

@@ -1,5 +1,7 @@
 # Audit: fiscal and finance cluster (mechanism by mechanism, no game runs)
 
+> [Historical JavaScript reference](ARCHIVE.md). Check current design and Unity separately.
+
 Scope: budget lines, taxes, the AI Treasury desk (deficit / surplus orders, works switch and worksHold), bonds (issue,
 coupon, premium and its debt step), credit limit, default / reschedule, the unclaimed lands' revenue cap, banks and
 central bank (confidence, panics), money conservation. Code: working tree on top of `ce7893c` (rounds 5-6 uncommitted).

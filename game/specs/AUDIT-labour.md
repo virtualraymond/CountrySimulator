@@ -1,5 +1,7 @@
 # Audit: labour cluster (building wages, hiring and lay-offs, job switching, living standard, baskets, family plots, migration, unemployment)
 
+> [Historical JavaScript reference](ARCHIVE.md). Check current design and Unity separately.
+
 > **STATUS 16 Dec 2026 (fix round, owner answers of 16 Dec 2026):** every BUG and every model question below is FIXED as
 > recommended (owner: "every other audit recommendation is accepted as written"). `tests/audit-labour.test.js` has no
 > todo test left: the six findings are plain tests named 'FIXED Ln', and each answer has its own property test (named

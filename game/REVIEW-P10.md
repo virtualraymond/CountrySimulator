@@ -1,5 +1,7 @@
 # Phase 10 final check
 
+> [Historical JavaScript reference](specs/ARCHIVE.md). Check current design and Unity separately.
+
 Scope: the final pass after the Phase 10 tuning work. I ran the gates, played one year of the full Aurelith 1836 start in the browser, and fixed what broke with the smallest change. Nothing is committed. Every edit is marked `P10 final check`.
 
 ## Gates (actual output, after the fixes below)

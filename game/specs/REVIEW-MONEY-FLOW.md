@@ -1,5 +1,7 @@
 # Review: the whole money circulation (stage A and the game), after the W1 (c) / W2 (a) build
 
+> [Historical JavaScript reference](ARCHIVE.md). Check current design and Unity separately.
+
 Maths review by reading the code (16 Dec 2026, branch v2 at 363a0eb plus the uncommitted W1 (c) / W2 (a) build). No
 simulations were run. Owner rules: plain code bugs against agreed rules are fixed (2, each with a test, s.5). Model
 questions are listed with options and a recommendation, and none is picked (s.6). Nothing is committed. `node --test`
