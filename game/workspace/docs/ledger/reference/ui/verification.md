@@ -58,6 +58,15 @@ Pass 43 (`4b9126ca`) passed all ten paused checks with 26 native 3840 × 2160 ca
 
 Real pointer checks passed for the site labels (`3d770daf`, full-staffing hover, comparison, pin, unpin and close) and Census tooltip (`cc020053`, placement and dismissal). Clock, inbox, orders and slots stayed unchanged. Production submission remains with the respective owners. Private checks establish neither stable delivery nor exact native 4K parity. All 312 atlas JPEGs measured 2560 × 1440.
 
+## Validation 44 · Trade and Freight
+
+The queue rendering from `25ffe853` was subsequently delivered on master at `c911b650`. The following private checks produced 40 native 3840 × 2160 images. They do not establish visual parity.
+
+- Trade · The [fresh preview](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation44/trade-fresh/check.log) passed on day 0 with 11 captures and no orders. The [populated preview](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation44/trade-populated/check.log) passed on day 364 with 22 captures. One level 2 Furniture tariff remained pending in memory after reopening and refreshing. Neither preview advanced time or tested tariff settlement. The isolated `usa.lonsave` matched the original week 52 `auto-4.lonsave` by SHA-256 after review.
+- Freight · A [separate disposable run](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation44/freight-rules-review/check.log) at `ff46d375` enabled free freight and events in week one and restored both switches to off in week two. Neither checkpoint had pending orders or saves. No rejection was observed. The [Maryland Grain chart](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation44/freight-rules-review/images/freight-rules-grain-week-two.png) showed £0.68 in week two.
+
+The [independent scope audit](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a299df-069c-7520-b1d5-038d39a3f82d/inventory.md) found controls without explicit mappings in generic registrations. Retain the original 128 obligations and the [74 additional pairs](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/verified-scope-addendum.json) for 202 total. The additions cover Building Registry (25), Construction (25), planner (13), Site (9) and Local buildings (2). Coverage remains open. Registration alone authorizes no orders, rule changes or simulation. The disposable checks grant no permission to change live campaigns.
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.
