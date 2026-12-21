@@ -1784,11 +1784,18 @@ namespace Ledger.Player
                                         double? profit=(double?)site["profit"];
                                         bool awaitingReport=openingAccounts && revenue==0 && costs==0 && (profit??0)==0;
                                         double? per=awaitingReport?null:(double?)site["perWorker"];
-                                        var productivity=Figure(plate,per.HasValue?$"£ {per:N1}":"—",12,per>0?BarGreen:per<0?BarRed:Paper,17);
+                                        double magnitude=Math.Abs(per??0);
+                                        string sign=per<0?"−":per>0?"+":"";
+                                        string amount=!per.HasValue?"—":magnitude==0?"£0.00":
+                                            magnitude<.0001?sign+"(<£0.0001)":
+                                            sign+"£"+(magnitude<.1?magnitude.ToString("0.00##"):magnitude<100?magnitude.ToString("F2"):Qty(magnitude));
+                                        var productivity=Figure(plate,amount,amount.Length>8?10:12,per>0?BarGreen:per<0?BarRed:Paper,17);
                                         productivity.style.position=Position.Absolute;productivity.style.right=4;productivity.style.top=1;
+                                        productivity.AddToClassList("construction-side-hint");
                                         productivity.pickingMode=PickingMode.Position;
                                         productivity.tooltip=awaitingReport?"Profit per worker awaits the first weekly report.":
-                                            per.HasValue?$"Profit per worker £{per:N2}":"Profit per worker unavailable";
+                                            per.HasValue?"Weekly profit per worker "+sign+"£"+(magnitude>0 && magnitude<.000001?
+                                                magnitude.ToString("G6"):magnitude.ToString("#,0.00####")):"Profit per worker unavailable";
 
                                         var accounts=new VisualElement();
                                         accounts.style.height=40;
