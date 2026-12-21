@@ -248,10 +248,21 @@ namespace Ledger.Player
                     tiles[tiles.childCount-1].tooltip=Help(group.Key);
                 }
             }
-            void StateLink(VisualElement line,string name,string id,int width)
+            void StateLink(VisualElement line,string name,string id,int width,bool wrap=false)
             {
-                var link=BarBox(line,width,26);
-                ShippingText(link,name,width,13,false,BarIvory);
+                var link=BarBox(line,width,wrap?0:26);
+                var label=ShippingText(link,name,width,13,false,BarIvory);
+                if(wrap)
+                {
+                    // Let the state grow vertically without borrowing space from the quantity column.
+                    line.style.height=StyleKeyword.Auto;
+                    line.style.minHeight=31;
+                    link.style.minHeight=26;
+                    label.style.whiteSpace=WhiteSpace.Normal;
+                    label.style.textOverflow=TextOverflow.Clip;
+                    label.style.paddingRight=6;
+                    label.style.paddingTop=label.style.paddingBottom=2;
+                }
                 BarAction(link,"Open "+name,()=>Navigate("state",id));
             }
             void Queue(VisualElement row,string caption,string type,string state,int size,string tip)
@@ -281,7 +292,7 @@ namespace Ledger.Player
                         string kind=(string)x["kind"],name=(string)x["name"],state=(string)x["state"],type=(string)x["build"];
                         int levels=(int)x["levels"],blocked=(int)x["blocked"];
                         ShippingRow(root,"need:"+kind+":"+state+":"+name,name+" · "+x["word"],line=>{
-                            StateLink(line,name,state,135);
+                            StateLink(line,name,state,135,wrap:true);
                             ShippingText(line,$"{(double)x["goods"]:N0}",100,14,true);
                             var cause=BarBox(line,76,28);
                             cause.style.justifyContent=Justify.Center;
