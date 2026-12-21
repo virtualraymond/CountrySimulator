@@ -138,6 +138,17 @@ Population review is paused. No new Population reference or permission for furth
 
 Retain all 13 state gaps and the two absent states. The Port plural remains unresolved. No full signoff.
 
+## Validations 71–82 · Private checks
+
+- **71–72** · Quarantine on, off and on again left three orders pending on USA day zero. Duplicate attempts were ignored. The separate Pituffik Grain guarantee remained pending after reopening on day seven. Neither session saved. Registry filter and reserve hints cleared without orders.
+- **73–73b** · The first three checks failed the fresh paused USA precondition. The corrected setup passed the HUD check and showed 28 Turmoil values at 3840 × 2160 and 23 at 1024 × 768.
+- **74 and 79** · Trade passed at day zero and day 364 with a single level 2 Sugar tariff pending in the populated session. The coordinator reported 36 unique Trade examples for pass 79. The [full capture folder](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation79) contains 46 PNGs with 40 distinct pixel images across both sessions.
+- **76–77** · Title, setup and Earth button feedback were captured. In pass 77 (`a4cc9a39`), one USA law order advanced one week. Before scrolling, the [forfeiture warning and Abandon button](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation77/national-abandon-placement-review/images/live-law-active-detail.png) appeared above negotiations without overlap. Abandon was not clicked. No save was made.
+- **80** · The [Earth log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation80/earth/check.log) records the atlas, Indianapolis town and street close-ups and return to the desk. Saved images cover the desk and State only.
+- **75 and 82** · Pass 75 incorrectly assumed an empty USA queue. Pass 82 preserved two private Furniture projects and used an unfunded farm fixture at site 121 in memory. One actual cancellation click queued one `state_site_cancel` and the refreshed report showed [Cancellation pending](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation82/construction-pending-review/images/pending-cancel-receipt.png). The check ended on day zero with no save or settlement.
+
+No full parity signoff. Matching higher-resolution references remain incomplete. The smaller map check supplies layout evidence only.
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.
