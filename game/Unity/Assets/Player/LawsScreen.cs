@@ -1826,21 +1826,45 @@ namespace Ledger.Player
                 var opponents = (JArray)campaign["opponents"];
                 if (opponents.Count > 0)
                 {
-                    Text(page, "Negotiate with opponents", 19, true);
-                    Text(page, $"A concession halves one group’s opposition. Fulfil the promised law within {campaign["promiseWeeks"]} weeks.");
-                    Text(page, $"Patronage removes that group’s opposition. Reform approval changes by {campaign["reform"]} for {campaign["reformWeeks"]} weeks." +
+                    var offers=page;
+                    if(stackedCampaign){
+                        offers=new VisualElement{name="law-negotiation-offers"};
+                        offers.style.display=DisplayStyle.None;
+                        bool expanded=false,reveal=false;
+                        string Caption()=> (expanded?"▼ ":"▶ ")+"Negotiate ("+opponents.Count+")";
+                        Button toggle=null;
+                        toggle=ActionButton(page,Caption(),()=>{
+                            expanded=!expanded;
+                            reveal=expanded;
+                            toggle.text=Caption();
+                            offers.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
+                        });
+                        toggle.name="law-negotiation-toggle";
+                        CampaignScreen.Enamel(toggle);
+                        toggle.style.fontSize=14;
+                        toggle.style.marginTop=3;
+                        page.Add(offers);
+                        offers.RegisterCallback<GeometryChangedEvent>(evt=>{
+                            if(!reveal||evt.newRect.height<=0)return;
+                            reveal=false;
+                            var first=offers.Q<Button>();
+                            if(first!=null)first.GetFirstAncestorOfType<ScrollView>()?.ScrollTo(first);
+                        });
+                    }else Text(page, "Negotiate with opponents", 19, true);
+                    Text(offers, $"A concession halves one group’s opposition. Fulfil the promised law within {campaign["promiseWeeks"]} weeks.");
+                    Text(offers, $"Patronage removes that group’s opposition. Reform approval changes by {campaign["reform"]} for {campaign["reformWeeks"]} weeks." +
                         ((int)campaign["unrest"] > 0 ? $" Unrest rises by {campaign["unrest"]}." : ""));
                     foreach (var opponent in opponents)
                     {
                         string group = (string)opponent["id"];
                         bool patron = (bool)opponent["patron"];
-                        Text(page, (string)opponent["name"] + (patron ? " · Patronage granted" :
+                        Text(offers, (string)opponent["name"] + (patron ? " · Patronage granted" :
                             (bool)opponent["conceded"] ? " · Concession granted" : ""), 17, true);
                         if (patron) continue;
                         if (!(bool)campaign["conceded"] && tables.Find("laws", (string)opponent["promise"]) is JObject promise)
-                            Order(page, "Promise " + promise["name"], "concede",
+                            Order(offers, "Promise " + promise["name"], "concede",
                                 new { group, lawGroup = (string)promise["group"], step = (string)promise["id"] });
-                        Order(page, "Grant patronage · " + Money(campaign["patronCost"]), "patronage", new { group });
+                        Order(offers, "Grant patronage · " + Money(campaign["patronCost"]), "patronage", new { group });
                     }
                 }
                 if ((bool)campaign["canCancel"])
