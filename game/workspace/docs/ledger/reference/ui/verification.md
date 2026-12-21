@@ -166,6 +166,20 @@ Retain all 13 state gaps and the two absent states. The Port plural remains unre
 
 No full parity signoff. Matching higher-resolution references remain incomplete. The smaller map check supplies layout evidence only.
 
+## Validations 83–96 · Private checks
+
+**Method comparison decision.** Raymond chose estimated weekly profit per unit of capacity across methods. Show actual weekly profit for the whole building separately. Keep the estimate’s denominator visible.
+
+- **83–85** · The feedback review captured 56 native 4K images across Title, setup, Settings, map selection and Earth controls. The outliner passed, but no actionable opening alert was available in pass 84. Pass 85 recorded the [Earth world view](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation85/earth/desk.png) at zoom 1.
+- **86 and 91** · Both initial Market checks stopped on a missing match. Pass 91 (`4256f8df`) completed the opening and [week 13 Market, Freight and Overseas checks](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation91/market-scope-settled-review/check.log) and week 13 State Overview, Population and Local Prices. Time, inbox, orders, slots and imported source bytes were unchanged.
+- **87–89** · The [named law stage review](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation87/check.log) (`5574bea2`) used one USA order and one week for Traditionalism, with no abandonment or save. Pass 88 (`65b6d3c1`) checked full-staffing hints, comparison, pin, unpin and close without orders. Pass 89 (`9e8f90ae`) left one [Maryland Grain guarantee](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation89/13-population-states-week13-review/check.log) pending on day 91. A duplicate was ignored, Pennsylvania remained available and reopening preserved the pending order. No save or settlement occurred.
+- **90 and 94** · Opening and populated Trade checks passed twice. The custom 36-state Trade approvals became stale after shared changes. Retain the earlier scope separately and require current evidence before signoff.
+- **92 and 95** · HUD clock checks passed without changing orders. Pass 95 also passed the outliner check. Argentina, Afghanistan and Denmark had empty alert lists, so alert navigation remains untested.
+- **93** · A [Registry subsidy fixture](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation93/press-controls/check.log) produced one pending order for `ore:farm` and a visible receipt. Settlement remains unverified.
+- **96** · The [week 13 Emigration links](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation96/13-freight-hamilton-review/check.log) (`3fd1227b`) opened distinct Population views for Hamilton inland (`usa_15`) and coastal (`usa_19`). Both returned to Emigration without changing the clock, inbox, orders, slots or source bytes.
+
+These observations do not establish full visual or functional parity.
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.
