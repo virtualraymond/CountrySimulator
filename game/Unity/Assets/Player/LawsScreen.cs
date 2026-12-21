@@ -181,7 +181,7 @@ namespace Ledger.Player
                 var line=ReportLine(body);line.style.alignItems=Align.Stretch;
                 var government=Box(line,form);
                 Legitimacy(government);
-                var portrait=ReportLine(government,330);
+                var portrait=ReportLine(government,jackson?410:330);
                 portrait.style.backgroundImage=Painting(jackson?officePainting:paintings?["bn-parliament"]!=null?"bn-parliament":"bg-politics",true);
                 portrait.style.overflow=Overflow.Hidden;Edge(portrait,Brass,1,2);portrait.style.borderTopColor=BarGold;
                 portrait.style.alignItems=Align.FlexEnd;
@@ -190,10 +190,16 @@ namespace Ledger.Player
                 portrait.Add(face);
                 face.style.position=Position.Absolute;
                 if(hasPortrait&&!namedPortrait)portrait.tooltip="Representative portrait · "+head?["name"];
-                face.style.left=Length.Percent(hasPortrait?0:33);
-                face.style.bottom=Length.Percent(hasPortrait?0:34);
-                face.style.width=Length.Percent(jackson?56:hasPortrait?100:34);
-                face.style.height=Length.Percent(hasPortrait?100:58);
+                if(jackson){
+                    // Keep the head in frame and let the lower coat extend below the office.
+                    face.style.left=Length.Percent(-12);face.style.top=0;
+                    face.style.width=Length.Percent(80);face.style.height=Length.Percent(145);
+                }else{
+                    face.style.left=Length.Percent(hasPortrait?0:33);
+                    face.style.bottom=Length.Percent(hasPortrait?0:34);
+                    face.style.width=Length.Percent(hasPortrait?100:34);
+                    face.style.height=Length.Percent(hasPortrait?100:58);
+                }
                 portrait.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
                 portrait.style.justifyContent=Justify.FlexEnd;
                 var plaque=new VisualElement();portrait.Add(plaque);
@@ -263,7 +269,7 @@ namespace Ledger.Player
                 var centre=new VisualElement();line.Add(centre);
                 centre.style.flexGrow=1;centre.style.flexBasis=0;centre.style.minWidth=0;
                 var moves=Box(centre,"Political Movements");moves.style.flexBasis=StyleKeyword.Auto;
-                moves.style.flexGrow=0;moves.style.minHeight=175;
+                moves.style.flexGrow=0;moves.style.minHeight=model["movements"]?["movements"]?.HasValues==true?175:112;
                 moves.style.backgroundImage=Painting("bn-parliament",true);
                 moves.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
                 moves.style.unityBackgroundImageTintColor=new Color(.54f,.35f,.29f);
@@ -284,7 +290,7 @@ namespace Ledger.Player
                         var entry=Link(laws,"",()=>Draw("laws",id));
                         entry.name="overview-law-"+id;
                         entry.tooltip="Review "+group["name"]+" and alternatives";
-                        entry.style.height=55;
+                        entry.style.height=47;
                         entry.style.flexDirection=FlexDirection.Row;
                         entry.style.alignItems=Align.Center;
                         var seal=Art(entry,LawIcon(law),42,42);
@@ -413,8 +419,7 @@ namespace Ledger.Player
                     if((string)country["capital"] is string cap)Link(top,"+ Offices",()=>Submit("state_build",new{state=cap,type="government_offices",size=1})).tooltip="Build in the capital. A fully staffed and supplied level provides 10, 50, 65 or 100 Bureaucracy depending on its method.";
                     ReportCopy(top,$"{(double)b["balance"]:+0.0;-0.0;0}",18,true);
                 }
-                ReportStrip(body,"Institutions","ui-ic-book");
-                ReportCopy(body,"Size changes daily. New orders and reports take effect at the weekly close.").style.marginTop=8;
+                ReportCopy(body,"Size changes daily. New orders and reports take effect at the weekly close.").style.marginTop=3;
                 foreach(var (id,name,law,cmd) in new[]{
                     ("police","Police","policing","set_police"),("home_affairs","Home Affairs","internal_security","set_home_affairs"),
                     ("schools","Schools institution","education","set_schools"),("health","Health System institution","health_system","set_health"),
@@ -424,19 +429,39 @@ namespace Ledger.Player
                     int max=(int?)s["max"]??0,level=(int?)s["level"]??0;
                     var (icon,banner)=id switch{
                         "police"=>("ui-ic-shield","bn-parliament"),"home_affairs"=>("ui-ic-capitol","bg-politics"),
-                        "schools"=>("ui-ic-book","bn-laboratory"),"health"=>("ui-ic-bandage","bi-hospital"),
+                        "schools"=>("ui-ic-book","bn-laboratory"),"health"=>("ui-ic-bandage","b-hospital"),
                         "workplace"=>("ui-ic-hard-hat","bn-factory"),_=>("ui-ic-life-ring","bn-workers")};
                     var panelRow=new VisualElement();body.Add(panelRow);Edge(panelRow,Brass,1,3);
-                    panelRow.style.marginTop=6;
-                    var heading=ReportLine(panelRow,26);heading.style.backgroundImage=Lacquer();
+                    panelRow.style.marginTop=3;
+                    var heading=ReportLine(panelRow,24);heading.style.backgroundImage=Lacquer();
                     heading.style.paddingLeft=heading.style.paddingRight=10;heading.style.justifyContent=Justify.SpaceBetween;
                     ReportCopy(heading,name,15,true);
                     if(max>0)ReportCopy(heading,"Level "+level,14,true);
-                    var row=ReportLine(panelRow,78);row.style.backgroundImage=Painting(banner,true);
-                    row.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
-                    row.style.unityBackgroundImageTintColor=new Color(.33f,.33f,.33f);
+                    var row=ReportLine(panelRow,68);
+                    row.style.backgroundColor=Dark;
+                    var scene=new VisualElement{pickingMode=PickingMode.Ignore};row.Add(scene);
+                    scene.style.position=Position.Absolute;scene.style.top=scene.style.bottom=0;
+                    scene.style.left=Length.Percent(id=="health"?44:22);
+                    scene.style.width=Length.Percent(id=="health"?24:52);
+                    scene.style.backgroundImage=Painting(banner,true);
+                    scene.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
+                    // Fade each end into the working surface, leaving the centre illuminated.
+                    scene.generateVisualContent+=ctx=>{
+                        var rect=scene.contentRect;
+                        var mesh=ctx.Allocate(6,12);
+                        for(int i=0;i<3;i++){
+                            var shade=Dark;shade.a=i==1?.34f:1f;
+                            float x=rect.width*i*.5f;
+                            mesh.SetNextVertex(new Vertex{position=new Vector3(x,0,Vertex.nearZ),tint=shade});
+                            mesh.SetNextVertex(new Vertex{position=new Vector3(x,rect.height,Vertex.nearZ),tint=shade});
+                        }
+                        for(ushort i=0;i<4;i+=2){
+                            mesh.SetNextIndex(i);mesh.SetNextIndex((ushort)(i+2));mesh.SetNextIndex((ushort)(i+1));
+                            mesh.SetNextIndex((ushort)(i+1));mesh.SetNextIndex((ushort)(i+2));mesh.SetNextIndex((ushort)(i+3));
+                        }
+                    };
                     row.style.paddingLeft=row.style.paddingRight=10;
-                    var badge=Art(row,icon,68,68);Edge(badge,Brass,1,34);badge.style.marginRight=12;
+                    var badge=Art(row,icon,62,62);Edge(badge,Brass,1,31);badge.style.marginRight=12;
                     badge.style.backgroundColor=new Color(.14f,.08f,.06f,.92f);
                     if(max==0){
                         Art(row,"ui-ic-lock",24,24).style.marginLeft=12;
@@ -741,7 +766,7 @@ namespace Ledger.Player
                     }
                 }
                 void LawCard(VisualElement card,JToken g){
-                        var row=ReportLine(card);row.style.minHeight=80;row.style.backgroundImage=Lacquer();row.style.marginBottom=2;
+                        var row=ReportLine(card);row.style.minHeight=70;row.style.backgroundImage=Lacquer();row.style.marginBottom=2;
                         row.style.unityBackgroundImageTintColor=new Color(.76f,.81f,.9f);
                         row.style.marginLeft=row.style.marginRight=6;
                         row.style.paddingLeft=7;Edge(row,FineRule,1,4);
@@ -763,13 +788,14 @@ namespace Ledger.Player
                         int count=g["steps"].Count()-1;
                         var alternatives=ReportCopy(row,$"{count}\nalternative{(count==1?"":"s")}",12,true);
                         alternatives.style.width=80;alternatives.style.color=BarGold;
-                        Caption($"{Ready(g)} can be enacted",12);
-                        var votes=ReportLine(caption,19);
+                        var votes=ReportLine(caption);votes.style.flexWrap=Wrap.Wrap;
+                        var ready=ReportCopy(votes,$"{Ready(g)} can be enacted",12);
+                        ready.style.color=MutedInk;ready.style.marginRight=6;
                         foreach(int direction in new[]{1,-1}){
                             var side=active["sides"].Where(x=>Math.Sign((double)x["stance"])==direction).Take(4);
                             if(!side.Any())continue;
                             Art(votes,direction>0?"ui-ic-check":"ui-ic-warning",14,14);
-                            foreach(var vote in side)Art(votes,"ig-"+vote["id"],18,18);
+                            foreach(var vote in side)Art(votes,"ig-"+vote["id"],16,16);
                         }
                         ContextLink(row,"laws",(string)g["id"],null,"lawstep:"+nation+":"+g["id"]);
                         BarAction(row,"Review "+g["name"],()=>Draw("laws",(string)g["id"]));
@@ -900,18 +926,28 @@ namespace Ledger.Player
                     var line=ReportLine(body);line.style.alignItems=Align.FlexStart;
                     var cabinet=Box(line,country["name"]+"   ·   Government");
                     cabinet.style.flexGrow=1.45f;
-                    var summary=ReportLine(cabinet,158);
+                    var summary=ReportLine(cabinet);summary.style.minHeight=184;
+                    summary.style.paddingTop=summary.style.paddingBottom=6;
                     summary.style.backgroundImage=Painting(jackson?officePainting:"bn-parliament",true);
                     summary.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
-                    summary.style.unityBackgroundImageTintColor=new Color(.44f,.44f,.44f);
-                    var portrait=Art(summary,portraitKey,jackson?84:110,jackson?154:110);
-                    if(hasPortrait&&!namedPortrait){
-                        portrait.tooltip="Representative portrait · "+head?["name"];
-                        portrait.pickingMode=PickingMode.Position;
-                        portrait.scaleMode=ScaleMode.ScaleAndCrop;
+                    summary.style.unityBackgroundImageTintColor=jackson?new Color(.76f,.72f,.66f):new Color(.44f,.44f,.44f);
+                    if(jackson){
+                        var frame=new VisualElement();summary.Add(frame);
+                        frame.style.width=frame.style.height=138;frame.style.flexShrink=0;
+                        frame.style.marginLeft=10;frame.style.overflow=Overflow.Hidden;
+                        frame.style.backgroundColor=new Color(.13f,.1f,.07f,.52f);
+                        Edge(frame,Brass,2,69);frame.style.borderTopColor=BarGold;
+                        var bust=Art(frame,portraitKey,208,416);
+                        bust.style.position=Position.Absolute;bust.style.left=-37;bust.style.top=0;
+                    }else{
+                        var portrait=Art(summary,portraitKey,110,110);
+                        if(hasPortrait&&!namedPortrait){
+                            portrait.tooltip="Representative portrait · "+head?["name"];
+                            portrait.pickingMode=PickingMode.Position;
+                            portrait.scaleMode=ScaleMode.ScaleAndCrop;
+                        }
+                        portrait.style.marginLeft=10;portrait.style.overflow=Overflow.Hidden;Edge(portrait,Brass,2,60);
                     }
-                    portrait.style.marginLeft=10;
-                    if(!jackson){portrait.style.overflow=Overflow.Hidden;Edge(portrait,Brass,2,60);}
                     var identity=new VisualElement();summary.Add(identity);identity.style.flexGrow=1;
                     string countryName=(string)country["name"];
                     string kind=new[]{"Free City","Commonwealth","Grand Duchy","Electorate","Empire","Union","Republic","Principality","Kingdom"}.FirstOrDefault(x=>countryName.StartsWith(x,StringComparison.Ordinal));
@@ -921,6 +957,9 @@ namespace Ledger.Player
                     if(jackson)ReportCopy(identity,"President Andrew Jackson",15,true);
                     ReportCopy(identity,"Ruler’s group   "+head?["name"],14);
                     var rating=new VisualElement();summary.Add(rating);rating.style.width=Length.Percent(42);
+                    rating.style.backgroundColor=new Color(.09f,.08f,.065f,.87f);
+                    rating.style.paddingLeft=rating.style.paddingRight=6;rating.style.paddingBottom=5;
+                    rating.style.marginRight=6;Edge(rating,FineRule,1,2);rating.style.borderTopColor=Color.black;
                     Legitimacy(rating);
                     int previewMask=draft??(int)current["mask"];
                     double power=data["groups"].Where((x,i)=>(previewMask&(1<<i))!=0).Sum(x=>(double)x["clout"]);
