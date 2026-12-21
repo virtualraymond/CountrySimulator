@@ -178,11 +178,11 @@ namespace Ledger.Player
             string State(string key) => readOnly||!techs.ContainsKey(key)?"Not yet":(bool)techs[key]["known"]?"Known":key==(string)r["studying"]?"Studying":
                 (bool)techs[key]["open"]?"Available":"Locked";
             var banner=Box(panel,true);
-            banner.style.height=102;
+            banner.style.minHeight=84;
             banner.style.backgroundImage=CampaignScreen.Lacquer();
             banner.style.paddingLeft=banner.style.paddingRight=10;
             CampaignScreen.ReportPainting(banner,"bn-laboratory",.34f);
-            CampaignScreen.Edge(banner,Border);
+            CampaignScreen.Edge(banner,Border);banner.style.borderTopColor=Gold;
             var current=Box(banner,true);
             current.style.flexGrow=1;
             current.style.flexBasis=0;
@@ -212,7 +212,7 @@ namespace Ledger.Player
             var options=Box(innovation);
             options.style.width=216;
             var lanes=Box(panel,true);
-            lanes.style.height=42;
+            lanes.style.height=39;
             var legend=Box(panel,true);
             legend.style.height=22;
             foreach(var pair in new[]{("Known",Gold),("Studying",(Color)new Color32(92,181,218,255)),
@@ -254,7 +254,7 @@ namespace Ledger.Player
                 filter.SetValueWithoutNotify(memory.filter);
                 search.SetValueWithoutNotify(memory.query);
             }
-            const float overviewPitch=.80f, detailPitch=1.78f;
+            const float overviewPitch=.72f, detailPitch=1.21f;
             var density=ButtonFor(filters,"",null);
             density.name="technology-density";
             density.style.width=120;
@@ -271,7 +271,7 @@ namespace Ledger.Player
             var list = new ScrollView(ScrollViewMode.VerticalAndHorizontal){name="technology-tree"};
             body.style.flexWrap=Wrap.NoWrap;
             float graphWidth=trees.Children<JProperty>().Max(x=>(int)x.Value["width"]);
-            list.style.backgroundColor=(Color)new Color32(26,32,31,255);
+            list.style.backgroundColor=(Color)new Color32(39,37,32,255);
             CampaignScreen.Edge(list,Border);
             var watermark=CampaignScreen.Art(list.contentViewport,"bg-techtree",920,530);
             watermark.style.position=Position.Absolute;
@@ -608,7 +608,7 @@ namespace Ledger.Player
                 density.tooltip=compact?"Show costs, unlocks and research progress":"Show more eras at once. Select a technology for details.";
                 float pitchY=compact?overviewPitch:detailPitch;
                 float cardWidth=compact?150:182,cardHeight=compact?42:74;
-                float channelTurn=compact?30:76;
+                float channelTurn=compact?23:38;
                 float Top(float y)=>32+(y-38)*pitchY;
                 float pitchX=wide?1.55f:1.22f;
                 list.style.width=wide?Length.Percent(100):new Length(Mathf.Ceil(graphWidth*pitchX)+21);
@@ -645,7 +645,7 @@ namespace Ledger.Player
                     label.style.width=134;
                     label.style.paddingLeft=8;
                     label.style.unityTextAlign=TextAnchor.MiddleLeft;
-                    label.style.backgroundColor=(Color)new Color32(28,34,32,255);
+                    label.style.backgroundColor=(Color)new Color32(59,55,52,255);
                     label.style.height=24;
                     label.style.borderTopWidth=1;
                     label.style.borderTopColor=new Color(.8f,.68f,.45f,.25f);
@@ -715,7 +715,7 @@ namespace Ledger.Player
                         }else{
                             var a=new Vector2(path.laneX,start.y+channelTurn);
                             var b=new Vector2(path.laneX,end.y-channelTurn);
-                            var bend=Vector2.up*(compact?17:44);
+                            var bend=Vector2.up*(channelTurn*.56f);
                             pen.BezierCurveTo(start+bend,a-bend,a);
                             pen.LineTo(b);
                             pen.BezierCurveTo(b+bend,end-bend,end);
