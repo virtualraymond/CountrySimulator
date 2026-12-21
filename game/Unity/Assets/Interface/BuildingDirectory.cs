@@ -574,7 +574,9 @@ namespace Ledger.Player
                         }
                         void Send(object args)
                         {
-                            session.Issue(JObject.FromObject(new {kind="nudge",nation,args}));
+                            var command=JObject.FromObject(new {kind="nudge",nation,args});
+                            if(sale)session.Issue(command);
+                            else IssueLocal(command,"buildings");
                             sent++;
                         }
                         try

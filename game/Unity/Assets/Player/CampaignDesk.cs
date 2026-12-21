@@ -708,6 +708,21 @@ namespace Ledger.Player
 
         // A local edit covers only its own order. Never swallow an earlier
         // invalidation or a newer weekly publication while a panel is open.
+        void IssueLocal(JObject cmd,string route)
+        {
+            int before=session.OrderVersion;
+            session.Issue(cmd);
+            if(activeVisit!=null && activeVisit.route==route && activeVisit.orders==before)
+                activeVisit.orders=session.OrderVersion;
+        }
+
+        internal bool HasPendingPolicy(string kind,string country)
+        {
+            foreach(var order in session.PendingOrders)
+                if((string)order["nation"]==country && (string)order["kind"]==kind)return true;
+            return false;
+        }
+
         void IssueConstructionEdit(JObject cmd)
         {
             int before=session.OrderVersion;
@@ -844,7 +859,7 @@ namespace Ledger.Player
             {
                 shownOrders = session.OrderVersion;
                 if (string.IsNullOrEmpty(pending)) pending = "Order queued for settlement.";
-                lastOutline = null;
+                // Only a new publication or an explicit outliner edit changes its rows.
                 Refresh();
             }
             if (!busy && NeedsReport()) ReloadReport();
@@ -978,7 +993,9 @@ namespace Ledger.Player
         {
             void Issue(JObject cmd)
             {
-                if(name=="construction")IssueConstructionEdit(cmd);
+                if(name=="construction" && (string)cmd["kind"]=="set_works_autopause")IssueLocal(cmd,name);
+                else if(name=="construction")IssueConstructionEdit(cmd);
+                else if(name=="research" && (string)cmd["kind"]=="setResearchAuto")IssueLocal(cmd,name);
                 else session.Issue(cmd);
                 LessonEvent("command",cmd);
                 pending = "Orders queued for the next weekly settlement.";

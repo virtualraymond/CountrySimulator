@@ -205,6 +205,22 @@ namespace Ledger.Player
                 Decorate(body);
             }
 
+            // The inbox adds a receiptId. Match only the action's original arguments.
+            bool Queued(string kind,JObject payload)
+            {
+                foreach(var order in session.PendingOrders)
+                {
+                    if((string)order["nation"]!=me || (string)order["kind"]!=kind)continue;
+                    var args=order["args"] as JObject;
+                    if(args==null || args.Count!=payload.Count+(args.Property("receiptId")==null?0:1))continue;
+                    bool same=true;
+                    foreach(var field in payload.Properties())
+                        if(!JToken.DeepEquals(args[field.Name],field.Value)){same=false;break;}
+                    if(same)return true;
+                }
+                return false;
+            }
+
             void Order(string title, string kind, object args, string why = null, VisualElement parent = null)
             {
                 var payload = JObject.FromObject(args);
@@ -314,7 +330,7 @@ namespace Ledger.Player
                     image.style.marginLeft=4;
                     var cmd=a["cmd"] as JObject;
                     bool claim=(string)a["dialog"]=="claim";
-                    bool sent=cmd!=null && queued.Any(q=>(string)q["kind"]==(string)cmd["kind"] && JToken.DeepEquals(q["args"],cmd["args"]));
+                    bool sent=cmd!=null && Queued((string)cmd["kind"],(JObject)cmd["args"]);
                     var reason=Copy(row,sent?"Queued":(string)a["status"],12);
                     reason.style.width=156;
                     reason.style.color=(string)a["tone"] switch{"pos"=>BarGreen,"neg"=>BarRed,"warn"=>BarGold,_=>Paper};
@@ -323,7 +339,7 @@ namespace Ledger.Player
                         if(claim){Claims(id);return;}
                         if(cmd==null)return;
                         var command=(JObject)cmd.DeepClone();command["nation"]=me;
-                        try{session.Issue(command);}catch(Exception error){status.text="Order failed. "+error.Message;return;}
+                        try{IssueLocal(command,"diplomacy");}catch(Exception error){status.text="Order failed. "+error.Message;return;}
                         queued.Add(command);button.SetEnabled(false);
                         reason.text="Queued for next week";
                         pending=status.text=label+" queued for the next weekly settlement.";

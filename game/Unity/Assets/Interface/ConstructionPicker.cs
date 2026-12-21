@@ -693,7 +693,7 @@ namespace Ledger.Player
                     if(front)args["front"]=true;
                     try
                     {
-                        session.Issue(new JObject {["kind"]="state_build",["nation"]=view["nation"],["args"]=args});
+                        IssueLocal(new JObject {["kind"]="state_build",["nation"]=view["nation"],["args"]=args},"planner");
                         var key=(selected,pair.id);
                         submittedLevels.TryGetValue(key,out double sent);
                         double size=(double)args["size"];
@@ -707,8 +707,7 @@ namespace Ledger.Player
                 {
                     HideLens();
                     palette=null;
-                    lastOutline=null;
-                    UpdateOutline();
+                    RedrawOutline();
                 }
                 pending=$"{Name(selected)} · {total:0.##} {(total==1?"level":"levels")} submitted in {count} {(count==1?"state":"states")}. Check the queue after settlement.";
                 status.text=pending+(error==null?"":" "+error);

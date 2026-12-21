@@ -19,22 +19,24 @@ Start with the remaining fixes, then choose an uncovered action. Move an item to
 
 The repeatable layout checks are `construction-cancel` and `saves-actions` in `Unity/Assets/Interface/Navigation.cs`. The four-week campaign used a temporary diagnostic build. The paused checks alone do not prove settlement.
 
+### Paused order checks
+
+20 Dec 2026 · Windows IL2CPP candidate based on `7b649559` · Earth 1836 USA · 3840 × 2160 · week zero, day zero. Each action issued one order and kept the active panel mounted. All six passed navigation submit. Five also passed pointer input. The outliner is hidden on Research, so only navigation submit exercised that combination.
+
+| Screen and control | Verified behavior | Capture |
+|---|---|---|
+| Construction · Auto-pause | Disabled after the order and on reopening. A second submit issued nothing. | `refresh-construction` |
+| Diplomacy · Improve relations with Mexico | Stayed disabled through a second submit and reopening with a receipt. | `refresh-diplomacy` |
+| Research · Auto research | Opening Research queue exposed the control. Its label changed and the outliner stayed mounted. | `refresh-research` |
+| Buildings · Nationwide grain farm subsidy | The action changed to its inverse. The outliner stayed mounted. | `refresh-buildings` |
+| Outliner · Pause government construction | The outliner updated without reloading Research. | `refresh-outline` |
+| Construction planner · + | Submitted a farm order and refreshed the construction outliner. | `refresh-planner` |
+
 ## Remaining fixes and regression checks
 
-20 Dec 2026 · `72fc6a8a` · same player settings, paused on day zero. All six actions replaced the open panel. Counts cover each action through the next idle screen, excluding initial navigation. These are work counts, not latency measurements.
+Repeat the six captures with a fresh paused USA player. Set `LEDGER_UI_CLICKS=1` for pointer checks. Use separate runs to verify accepted and rejected settlement, selection, scroll, focus and exact read and redraw counts. The earlier `72fc6a8a` baseline had three report reads on planner + and one each elsewhere. Outliner redraws were three for planner and pause, two elsewhere. No latency or Windows hang diagnosis is established.
 
-| Action | Report reads | Outliner redraws | Regression to check |
-|---|---:|---:|---|
-| Construction planner · + | 3 | 3 | One build order read the forecast twice and the construction report once. |
-| Construction · Auto-pause | 1 | 2 | The disabled control returned enabled with its old action before settlement. |
-| Research · Auto research | 1 | 2 | The technology tree redrew twice. The new setting survived. |
-| Buildings · Nationwide grain farm subsidy | 1 | 2 | The directory redrew twice. The subsidy toggle retained its new state. |
-| Diplomacy · Improve relations with Mexico | 1 | 2 | The button re-enabled before settlement. Check pending command matching with a receipt ID. |
-| Outliner · Pause government construction | 1 | 3 | The unrelated open Research panel reloaded. |
-
-Auto research and the outliner used navigation submit. The other four used pointer clicks. The audit did not submit a second diplomacy order or measure the cause of any Windows hang.
-
-After a fix, repeat the affected action while paused. Check for immediate feedback, preserved selection and scroll position, and only the report reads the action needs. Confirm that unrelated panels stay mounted. For pending actions, check that a second click cannot submit the same request unintentionally. Record the settlement result separately when verified.
+The 4K captures still differ from the reference in map treatment, information density and the research inspector. Exact matching states and full visual acceptance remain open.
 
 ## Layout reviewed, functional checks remaining
 

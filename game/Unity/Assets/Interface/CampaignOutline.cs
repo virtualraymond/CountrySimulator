@@ -301,7 +301,9 @@ namespace Ledger.Player
                 if(session.Ended)return;
                 try
                 {
-                    session.Issue(JObject.FromObject(new {kind="set_works_pause",nation,args=new{paused=!paused}}));
+                    var command=JObject.FromObject(new {kind="set_works_pause",nation,args=new{paused=!paused}});
+                    // Research does not consume construction policy. Other reports may.
+                    IssueLocal(command,"research");
                     pendingPause=!paused;
                     pending="Construction order queued.";
                     lastOutline=null;

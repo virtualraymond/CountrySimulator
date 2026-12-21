@@ -540,6 +540,12 @@ namespace Ledger.Player
                 button.style.marginLeft=button.style.marginRight=3;
                 if(active)CampaignScreen.Edge(button,Gold,1,12);
                 button.tooltip=label+" · "+tooltip;
+                if(kind=="set_works_autopause" && desktop?.HasPendingPolicy(kind,nation)==true)
+                {
+                    button.tooltip="Queued";
+                    button.SetEnabled(false);
+                    return button;
+                }
                 button.clicked+=()=>{
                     if(Send(kind,args)){button.tooltip="Queued";if(desktop==null)button.text="Queued";button.SetEnabled(false);}
                 };

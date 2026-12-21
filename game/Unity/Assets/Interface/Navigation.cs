@@ -120,9 +120,95 @@ namespace Ledger.Player
             }finally{Environment.SetEnvironmentVariable("LEDGER_UI_ROUTE",capture);}
         }
 
+        async Task CheckOrderRefresh(string route)
+        {
+            if(Environment.GetEnvironmentVariable("LEDGER_UI_STATIC")!="1" || speed!=0 ||
+                session.Clock.Next.Index!=0 || setup.Map!="earth1836" || nation!="usa")
+                throw new InvalidOperationException("Order checks require a fresh paused USA layout player.");
+            string source=route switch{"planner"=>"construction","outline"=>"research",_=>route};
+            async Task Show()
+            {
+                var report=await Task.Run(()=>session.Inspect(source));
+                if(route=="planner")
+                {
+                    report["pickedType"]="farm";
+                    ConstructionPicker(report);
+                    Frame("planner",()=>Plan("farm"));
+                    await WaitForForecast();
+                }
+                else
+                {
+                    if(route=="diplomacy")report["selectedState"]="mex";
+                    Render(source,report);
+                }
+                for(int i=0;i<6;i++)await Task.Yield();
+            }
+            Button Target()=>route switch
+            {
+                "construction"=>page.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip?.IndexOf("auto-pause",StringComparison.OrdinalIgnoreCase)>=0),
+                "diplomacy"=>page.Query<Button>().ToList().FirstOrDefault(b=>b.text=="Improve relations"),
+                "buildings"=>page.Q("directory-row-farm")?.Q<Button>("directory-subsidy"),
+                "research"=>page.Query<Button>().ToList().FirstOrDefault(b=>b.text?.StartsWith("Auto research")==true),
+                "outline"=>outline.Query<Button>().ToList().FirstOrDefault(b=>b.Q<Label>()?.text?.EndsWith("government construction")==true),
+                "planner"=>page.Query<Button>().ToList().FirstOrDefault(b=>b.name?.StartsWith("construct-in-")==true && b.enabledInHierarchy),
+                _=>null
+            };
+            await Show();
+            bool pointer=Environment.GetEnvironmentVariable("LEDGER_UI_CLICKS")=="1" && route!="outline";
+            if(route=="research" && page.Q<Button>("technology-inspector-toggle") is Button toggle &&
+                toggle.text.StartsWith("Research queue"))
+            {
+                if(pointer)ClickControl(toggle,page.panel.Pick(toggle.worldBound.center));
+                else Submit(toggle);
+                for(int i=0;i<6;i++)await Task.Yield();
+            }
+            var target=Target()??throw new InvalidOperationException("Missing order control "+route);
+            if(!target.enabledInHierarchy)throw new InvalidOperationException("Disabled order control "+route);
+            var original=activeVisit;
+            var before=session.OrderVersion;
+            var outlineRow=outline.contentContainer.ElementAt(0);
+            string label=target.text;
+            void Submit(Button button)
+            {
+                using var submit=NavigationSubmitEvent.GetPooled();
+                submit.target=button;
+                button.SendEvent(submit);
+            }
+            string tip=target.tooltip;
+            if(pointer)
+            {
+                for(var parent=target.parent;parent!=null;parent=parent.parent)
+                    if(parent is ScrollView scroll)scroll.ScrollTo(target);
+                for(int i=0;i<6;i++)await Task.Yield();
+                ClickControl(target,page.panel.Pick(target.worldBound.center));
+            }
+            else Submit(target);
+            if(route=="planner")await WaitForForecast();
+            for(int i=0;i<10;i++)await Task.Yield();
+            if(session.OrderVersion!=before+1 || activeVisit!=original || activeVisit.orders!=session.OrderVersion || busy)
+                throw new InvalidOperationException("Unexpected order count or panel reload "+route);
+            if(route!="outline" && route!="planner" && outlineRow.panel==null)throw new InvalidOperationException("Unnecessary outliner redraw "+route);
+            if((route=="research" && (Target()==null || Target().text==label)) ||
+                (route=="buildings" && (Target()==null || Target().tooltip==tip)))
+                throw new InvalidOperationException("Setting did not change "+route);
+            if((route=="outline" || route=="planner") && outlineRow.panel!=null)
+                throw new InvalidOperationException("Missing construction outliner update "+route);
+            if(route=="construction" || route=="diplomacy")
+            {
+                if(target.enabledInHierarchy)throw new InvalidOperationException("Order enabled while pending "+route);
+                Submit(target);
+                await Show();
+                var reopened=route=="construction"?page.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip=="Queued"):Target();
+                if(reopened==null || reopened.enabledInHierarchy || session.OrderVersion!=before+1)
+                    throw new InvalidOperationException("Pending order lost on reopen "+route);
+            }
+            Debug.Log("Paused order checked "+route+" "+session.PendingOrders.Last()["kind"]+(pointer?" pointer":" submit"));
+        }
+
         async Task CapturePage(string capture,string path,JObject population)
         {
-            if(capture=="buildings-actions")await CheckDirectoryButtons();
+            if(capture.StartsWith("refresh-"))await CheckOrderRefresh(capture.Substring(8));
+            else if(capture=="buildings-actions")await CheckDirectoryButtons();
             else if(capture=="desk") Desk();
             else if(capture=="front") FrontPage();
             else if(capture=="setup") Draw();
