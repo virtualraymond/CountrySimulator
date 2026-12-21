@@ -59,15 +59,27 @@ Windows IL2CPP candidate `ee9a95ae` · Earth 1836 USA · paused at 3840 × 2160 
 - Settings · Debug mode started off. After the six orders settled, pointer clicks switched technical results on and off. No raw receipt was visible in the normal map capture or the Construction report. The rejected licence had a plain-language explanation in Alerts. Layout checks deliberately skip saving preferences. Verify persistence across ordinary launches separately.
 - Construction · `construction-move` used twelve synthetic waiting orders. Pointer clicks moved orders down and up across pages and then first and last. Page navigation stopped at the last page. Queue order, cancellation, reopening and clearing checks passed without advancing time. Settlement of the rearranged queue remains open.
 
+### Paused orders and navigation
+
+Windows IL2CPP candidate `06d11106` · Earth 1836 USA · 3840 × 2160. Buttons used pointer clicks except in `industry-orders`, which used submit events. Checks set field values directly. These checks cover navigation, queued orders and feedback while paused. They do not establish settlement.
+
+| Check | Observed outcome |
+|---|---|
+| `title-actions` | The tutorial section was absent. Back to the game restored the same paused map. Settings opened and closed. New game reached Start in 1836. |
+| `economic-orders` · Budget and credit | Pause All and Resume All changed pending controls. A tax preset showed the pending rate. Issuing £1,234 of 20-year bonds and requesting £321 repayment at month end preserved the inputs. |
+| `economic-orders` · Trade | The grain import tariff appeared in Trade after submission from Market Orders. Revising it updated the selected rate. The grain embargo persisted while placing a route order. An invalid duration was refused and a two-week route closure queued. |
+| `industry-orders` · Returns and research | Returns filters and sorting worked. Research queue add, promotion and removal reopened a slot. Automatic methods and the queue survived a fresh report. No licence seller was available. |
+| `industry-orders` · Sites | The US farm queued privatisation, paid nationalisation and a method switch after comparison. The government offices check covered a downsize order and disabled eligibility. |
+| `check-government` · Verdict and National path | Path choices were locked with Set A as the default. Standings, Risks and Scores displayed their opening reports. |
+| `check-government` · Domestic policy | Enact queued the selected law step. Coalition changes enabled reform, Reset cleared the draft and resubmission queued the selected coalition. Investment buttons respected limits and one institution change queued the selected level. |
+| `check-government` · Mexico | Available actions and disabled explanations matched the report. The Mexico embargo stayed queued and disabled after reopening diplomacy. |
+| `map-modes` | All 27 modes passed legend, label, count and cleanup checks. Relations opened foreign diplomacy and the home overview and returned to the map. Prices supported changing goods and comparison, opening a state and going Back. Switching modes and returning to the desk cleared the overlay. |
+
 ## Remaining fixes and regression checks
 
 Check selection, scroll, focus and exact read and redraw counts. The earlier `72fc6a8a` baseline had three report reads on planner + and one each elsewhere. Outliner redraws were three for planner and pause, two elsewhere. No latency or Windows hang diagnosis is established.
 
-The 4K captures still differ from the reference in map treatment, information density and the research inspector. Exact matching states and full visual acceptance remain open.
-
-## Layout reviewed, functional checks remaining
-
-Government reform, Laws, Debt and credit, National paths, Verdict and Construction Returns were captured at `b558b94b`. Their individual actions still need functional evidence.
+The 4K review at `06d11106` compared Prices and Flows with the reference world map and reviewed Trade, a building site, Mexican diplomacy and Population against the corresponding reference screens. Map treatment, information density and census layout still differ. Exact matching states and full visual acceptance remain open. The earlier research inspector differences remain unresolved. Population has visual evidence only for this pass.
 
 ## Controls with separate dependencies
 
@@ -78,9 +90,9 @@ Government reform, Laws, Debt and credit, National paths, Verdict and Constructi
 ## Remaining coverage
 
 - Construction queue movement through settlement, priority modifiers, canceling all active levels, planner modifiers and nationwide orders.
-- Building methods, ownership and downsizing. Research queue changes, licensing and automatic methods.
-- Budget, taxation, borrowing, repayment, market orders, trade routes, tariffs and embargoes.
-- Laws, coalition changes, institutions and remaining diplomacy actions.
+- Settlement of method, ownership, downsizing, research queue and automatic method orders. Licence purchase with an eligible seller.
+- Settlement of the new budget, tax, bond, repayment, tariff, route and embargo orders. Remaining market and trade actions.
+- Settlement of law, coalition and institution changes. Remaining diplomacy actions, unlocked path choices and later Verdict assessments.
 - Population, workforce, states, alerts, events, journal and notifications.
 - Other map actions, Back navigation, filters, sorting, settings, scheduled autosaves and recovery from disk errors.
 

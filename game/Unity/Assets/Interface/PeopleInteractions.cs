@@ -42,6 +42,8 @@ namespace Ledger.Player
             }
             DropdownField Picker()=>Body().Q<DropdownField>("workforce-state")
                 ??throw new InvalidDataException("Missing workforce state selector");
+            Button PickerStep(string tip)=>Picker().parent.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip==tip)
+                ??throw new InvalidDataException("Missing wage selector control "+tip);
             bool Selected(string name)=>Named(name).style.borderTopWidth.value==1.5f;
 
             Go("population");
@@ -65,9 +67,9 @@ namespace Ledger.Player
             var picker=Picker();
             int first=picker.index;
             int next=(first+1)%picker.choices.Count;
-            await Click(Named("?"),"workforce");
+            await Click(PickerStep("Next state"),"workforce");
             if(Picker().index!=next)throw new InvalidDataException("Next state skipped a location");
-            await Click(Named("?"),"workforce");
+            await Click(PickerStep("Previous state"),"workforce");
             if(Picker().index!=first)throw new InvalidDataException("Previous state lost the selection");
             await Click(Named("Peasant pool"),"workforce");
             Expect("who is left on the land");
