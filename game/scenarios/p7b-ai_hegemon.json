@@ -1,6 +1,6 @@
 {
-  "about": "P7b Trade review against a leader (P7-ai s.7, tbl-ai 3.6, aiui s.8): mid12, player m12_a (progress_setup), m12_b and m12_c AI on Standard. m12_a becomes P5's hegemon at the first month end (more than 20% of continent output). At their reviews ((w + n) % 13: m12_b weeks 12, 25, ...; m12_c weeks 11, 24, ...) each AI protects the hegemon's top exports to it that it also makes at home, at most 2 exceptions aimed at one nation (the hegemon rule and the reaction to the player's 40%+ export shares aim at the same nation here, so the cap is shared). Aimed exceptions are kept while the reason holds (the review's score rule does not drop them).",
-  "map": "mid12",
+  "about": "P7b Trade review against a leader (P7-ai s.7, tbl-ai 3.6, aiui s.8): network, player m12_a (progress_setup), m12_b and m12_c AI on Standard. m12_a becomes P5's hegemon at the first month end (more than 20% of continent output). At their reviews ((w + n) % 13: m12_b weeks 12, 25, ...; m12_c weeks 11, 24, ...) each AI protects the hegemon's top exports to it that it also makes at home, at most 2 exceptions aimed at one nation (the hegemon rule and the reaction to the player's 40%+ export shares aim at the same nation here, so the cap is shared). Aimed exceptions are kept while the reason holds (the review's score rule does not drop them).",
+  "fixture": "network",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

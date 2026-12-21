@@ -1,6 +1,6 @@
 {
   "about": "Phase 3 (e) baseline for p3_shortage.json, money.md s.6: t5_a's investors see farm profits of 12 a unit a month in t5_a0 and t5_a2 (return ~0.18 against a hurdle of ~0.126); iron, the only construction input on test maps, is plentiful where the farms are built (3,000 held by an ironworks in t5_a0 and in t5_a2), so the shortage signal stays 0 and projects start. The treasury has a standing order for 30 iron a week in each of the two states (in both files), so iron has buyers from week 0 and its fill rate is known at the first month end.",
-  "map": "test5",
+  "fixture": "chain",
   "seed": 1,
   "years": 1,
   "start": {

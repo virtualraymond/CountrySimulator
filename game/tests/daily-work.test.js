@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Daily work must retain the weekly stage order, ledger and command boundary.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +10,7 @@ import { movementStates } from '../core/politics/movements.js';
 import { prepareInvestment, planningMixes, openMixes } from '../core/finance/investment.js';
 import { hashWorld } from '../core/state.js';
 
-const { tables, hash } = await loadTables(['testmodel', 'test5'].map(id => new URL('../maps/' + id + '/', import.meta.url)));
+const { tables, hash } = await loadTables([new URL('../maps/testmodel/', import.meta.url), economyFixture('chain')]);
 const start = () => createSim({ tables, tablesHash: hash, seed: '1', network: true });
 
 test('monthly preparation rechecks late changes and leaves the saved world untouched', async () => {

@@ -1,9 +1,8 @@
 // Scenario files: harness/scenarios/<name>.json. Plain data, read and checked here.
 // {
-//   "name": "skeleton_test5",            // must match the file name
+//   "name": "skeleton_chain",            // must match the file name
 //   "about": "one line",
-//   "map": "test5",                      // folder under maps/; if missing, "fallbackMap" is used (with a note)
-//   "fallbackMap": "fixture",            // "fixture" = tests/fixtures/map (tiny inline map)
+//   "map": "aurelith",                   // or use a unit fixture instead of a game map
 //   "tables": "tables",                  // folder under game/ ; if it has no manifest.json, tests/fixtures/tables
 //   "startYear": 1836, "years": 2,       // CLI --years overrides years
 //   "seeds": [1, 2, 3],                  // CLI --seeds N overrides with 1..N
@@ -26,10 +25,9 @@ import { pathToFileURL } from 'node:url';
 export const GAME_DIR = new URL('../../', import.meta.url);
 export const SCENARIO_DIR = new URL('../scenarios/', import.meta.url);
 export const FIXTURE_TABLES = new URL('tests/fixtures/tables/', GAME_DIR);
-export const FIXTURE_MAP = new URL('tests/fixtures/map/', GAME_DIR);
 
 const DEFAULTS = { startYear: 1836, years: 1, seeds: [1], switches: {}, acts: [], probe: null,
-  repeatSeeds: 1, checks: [], tables: 'tables', fallbackMap: 'fixture' };
+  repeatSeeds: 1, checks: [], tables: 'data/tables' };
 
 async function exists(url) { try { await access(url); return true; } catch { return false; } }
 
@@ -47,7 +45,7 @@ export async function loadScenario(nameOrPath) {
 export function checkScenario(sc) {
   const errs = [];
   if (typeof sc.name !== 'string' || !sc.name) errs.push('needs a "name"');
-  if (typeof sc.map !== 'string' || !sc.map) errs.push('needs a "map"');
+  if (sc.fixture ? (sc.map || !['chain', 'network'].includes(sc.fixture)) : !['aurelith', 'earth1836'].includes(sc.map)) errs.push('needs one supported map or unit fixture');
   if (!Number.isInteger(sc.years) || sc.years < 1) errs.push('"years" must be a whole number >= 1');
   if (!Array.isArray(sc.seeds) || !sc.seeds.length) errs.push('"seeds" must be a non-empty list');
   if (!Array.isArray(sc.acts)) errs.push('"acts" must be a list');
@@ -63,7 +61,7 @@ export function checkScenario(sc) {
   return sc;
 }
 
-/** Where the tables and the map come from. Missing folders fall back to the test fixtures, with notes. */
+/** Where the tables and the map come from. Only a missing table source can fall back to the fixture tables. */
 export async function resolveSources(sc) {
   const notes = [];
   let tables = new URL(sc.tables.replace(/\/?$/, '/'), GAME_DIR);
@@ -71,12 +69,9 @@ export async function resolveSources(sc) {
     notes.push(`tables "${sc.tables}" not built yet: using tests/fixtures/tables`);
     tables = FIXTURE_TABLES;
   }
-  let map = new URL(`maps/${sc.map}/`, GAME_DIR);
-  if (!(await exists(new URL('manifest.json', map)))) {
-    if (sc.fallbackMap !== 'fixture') throw new Error(`map maps/${sc.map} not found and no fixture fallback`);
-    notes.push(`map "maps/${sc.map}" not there yet: using tests/fixtures/map`);
-    map = FIXTURE_MAP;
-  }
+  const map = sc.fixture
+    ? (await import('../../tests/economy-fixture.js')).economyFixture(sc.fixture)
+    : new URL(`data/${sc.map}/`, GAME_DIR);
   const rel = (u) => decodeURIComponent(u.pathname).replace(decodeURIComponent(GAME_DIR.pathname), '').replace(/\/$/, '');
-  return { sources: [tables, map], notes, used: { tables: rel(tables), map: rel(map) } };
+  return { sources: [tables, map], notes, used: { tables: rel(tables), map: sc.fixture ?? rel(map) } };
 }

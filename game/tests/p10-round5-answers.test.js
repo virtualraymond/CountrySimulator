@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Owner answers of 16 Dec 2026 to the convergence round's questions E-G and the unclaimed lands (specs/P10-employment.md,
 // top owner block): E mothballing per level and reopening (firms.mothballStep / reopenLevel, production.plan and
 // decay, labour.needs, investment.reopen, tools/warmup.js reopenStep), F the glut rule for service buildings
@@ -8,7 +9,7 @@
 // own return) and J
 // (svcSales frozen into the start tables: createWorld, warmup reloadCheck; J (c), traders ask for all freight while
 // carriers run under 1, is moot under the reference rule: carriers always plan run 1).
-// Stage A side over a year on test5: scenarios/p10_round5_answers.json.
+// Stage A side over a year on chain: scenarios/p10_round5_answers.json.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -25,8 +26,8 @@ import { LINE, N_LINE } from '../core/fiscal/consts.js';
 import * as bonds from '../core/finance/bonds.js';
 import { reopenStep, t1Wrong, capacityStep, reloadCheck, WARM } from '../tools/warmup.js';
 
-const TEST5 = [new URL('../maps/testmodel/', import.meta.url), new URL('../maps/test5/', import.meta.url)];
-const load = async () => (await loadTables(TEST5)).tables;
+const CHAIN = [new URL('../maps/testmodel/', import.meta.url), economyFixture('chain')];
+const load = async () => (await loadTables(CHAIN)).tables;
 const sim5 = async (opts = {}) => { const tables = await load(); const sim = createSim({ tables, tablesHash: 'h', seed: 'r5', startYear: 1836, ...opts }); return { tables, sim, w: sim.world }; };
 const idx = (w, id) => w.buildings.findIndex((b) => b.id === id);
 

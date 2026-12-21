@@ -1,6 +1,6 @@
 {
-  "about": "P4-pop integration (s.13): test5, no pins, every switch on, one year: the ledger holds (people, people-moves, people-ok and every money and goods check), no NaN, households.pop (P4-labour, from heads) = Σ pop.n the week after a month end.",
-  "map": "test5", "seed": 1, "years": 1, "ledger": "all",
+  "about": "P4-pop integration (s.13): chain, no pins, every switch on, one year: the ledger holds (people, people-moves, people-ok and every money and goods check), no NaN, households.pop (P4-labour, from heads) = Σ pop.n the week after a month end.",
+  "fixture": "chain", "seed": 1, "years": 1, "ledger": "all",
   "print": { "fields": [ { "path": "pop.N[t5_a0]", "label": "N a0" }, { "path": "pop.N[t5_a1]", "label": "N a1" }, { "path": "pop.N[t5_b4]", "label": "N b4" },
     { "path": "pop.flow.born[t5_a1]", "label": "born a1" }, { "path": "pop.flow.died[t5_a1]", "label": "died a1" },
     { "path": "pop.flow.out[t5_a0]", "label": "out a0" }, { "path": "pop.pressure[t5_a1]", "label": "press a1" } ],

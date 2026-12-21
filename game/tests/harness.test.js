@@ -15,8 +15,18 @@ import { withProbe } from '../harness/lib/probes.js';
 import { priceGap, longPriceFall, bustEpisodes, gapsBetween, bustPeaks, continentCrises,
   realWageChange, divergence } from '../harness/lib/metrics.js';
 
-const base = (over = {}) => checkScenario({ name: 't', map: 'test5', fallbackMap: 'fixture', tables: 'tables',
+const base = (over = {}) => checkScenario({ name: 't', fixture: 'chain', tables: 'tables',
   startYear: 1836, years: 2, seeds: [1], switches: {}, acts: [], probe: null, repeatSeeds: 0, checks: [], ...over });
+
+test('scenario sources separate game maps from unit fixtures', async () => {
+  for (const map of ['earth1836', 'aurelith']) {
+    const sc = base({ fixture: undefined, map, tables: 'data/tables' });
+    const { used } = await resolveSources(sc);
+    assert.deepEqual(used, { tables: 'data/tables', map: 'data/' + map });
+  }
+  assert.throws(() => base({ map: 'aurelith' }), /one supported map/);
+  assert.throws(() => base({ fixture: undefined, map: 'unknown' }), /one supported map/);
+});
 
 async function load(sc) {
   const { sources } = await resolveSources(sc);

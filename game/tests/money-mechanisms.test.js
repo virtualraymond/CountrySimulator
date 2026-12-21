@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Money mechanisms (17 Dec 2026): every treasury payment is booked on a budget line (POLITICS, BUYOUT, retool bill); the tax crisis
 // is left to the bond market (no scripted raise, no crisis card); poor relief pays and floors wages by who it insures; md2json
 // never overwrites a hand-edited table.
@@ -34,7 +35,7 @@ import { answerDetail } from '../worker/detail.js';
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const ROOT = new URL('../', import.meta.url);
 const { tables: TA, hash: HA } = await loadTables([new URL('data/tables/', ROOT), new URL('data/aurelith/', ROOT)]);
 const A = T5.nations.index.get('t5_a');

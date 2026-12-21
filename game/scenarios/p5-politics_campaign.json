@@ -1,6 +1,6 @@
 {
   "about": "P5-politics s.6.1-6.2 campaign odds and V3 checkpoints: t5_a Free trade -> Moderate, fixed clout [0.1,0.6,0,0.2,0,0.1,0,0,0] (V3 stances: Landowners +2, Industrialists -1), approval 0: S 0.55, pass 0.2, advance 0.4, stall 0.05, a checkpoint every 14 paid weeks; cost c a week from the treasury; a second campaign while one runs or the group is locked is rejected",
-  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1, "ledger": "all", "init": { "fiscal": false },
+  "fixture": "chain", "tables": "maps/testmodel", "seed": 1, "years": 1, "ledger": "all", "init": { "fiscal": false },
   "start": {
     "setup": { "player": "t5_a" },
     "laws": { "t5_a": { "tariff": "free_trade_0" } },

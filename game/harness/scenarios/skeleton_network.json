@@ -1,8 +1,7 @@
 {
-  "name": "skeleton_mid12",
+  "name": "skeleton_network",
   "about": "Phase 0: the empty core tick on the 12-state mid map, 5 years, speed probe.",
-  "map": "mid12",
-  "fallbackMap": "fixture",
+  "fixture": "network",
   "tables": "maps/testmodel",
   "startYear": 1836,
   "years": 5,

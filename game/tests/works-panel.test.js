@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Construction queue panel: the worksQueue detail agrees with buildPlan's queue, and the screen's HTML renders.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +12,7 @@ import { worksChip } from '../ui/screens/topbar.js';
 import { pmsOf } from '../ui/screens/bmodel.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const sim = createSim({ tables, tablesHash: 'h', seed: '1', startYear: 1836 });
 
 test('worksQueue lists sites and the same waiting queue as buildPlan', () => {

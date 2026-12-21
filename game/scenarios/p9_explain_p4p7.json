@@ -1,6 +1,6 @@
 {
- "about": "P9 explain modules for P4-P7 (specs/P9-screens.md s.5.1 exact-sum rule, s.5.2 last row, s.14): on test5 with the full tech table (research on) and every wave-1 system running, each ledger entry's lines sum to its value every week, and the value is the world number the screen shows: wage = labour.wage, unrest = politics.unrest, mood = politics.approval, Voice = politics.clout, relations = diplo.rel, RP = research.rate. Read-only: asking never writes the world (ledger holds).",
- "map": "test5",
+ "about": "P9 explain modules for P4-P7 (specs/P9-screens.md s.5.1 exact-sum rule, s.5.2 last row, s.14): on chain with the full tech table (research on) and every wave-1 system running, each ledger entry's lines sum to its value every week, and the value is the world number the screen shows: wage = labour.wage, unrest = politics.unrest, mood = politics.approval, Voice = politics.clout, relations = diplo.rel, RP = research.rate. Read-only: asking never writes the world (ledger holds).",
+ "fixture": "chain",
  "tables": "maps/testmodel",
  "techTable": "full",
  "seed": 1,

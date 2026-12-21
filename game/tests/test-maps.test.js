@@ -1,4 +1,5 @@
-// Test maps (maps/testmodel + maps/test5, maps/mid12): load, cross-references, shape, and a world built from them.
+import { economyFixture } from './economy-fixture.js';
+// Temporary economy fixtures: load, cross-references, shape, and a world built from them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -9,8 +10,8 @@ import { createSim, runWeek } from '../core/tick.js';
 import { createLedger } from '../core/ledger.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const sources = (map) => [new URL('testmodel/', MAPS), new URL(`${map}/`, MAPS)];
-const EXPECT = { test5: { states: 5, nations: 2, legs: 4, flows: 6 }, mid12: { states: 12, nations: 3, legs: 13, flows: 28 } };
+const sources = (map) => [new URL('testmodel/', MAPS), economyFixture(map)];
+const EXPECT = { chain: { states: 5, nations: 2, legs: 4, flows: 6 }, network: { states: 12, nations: 3, legs: 13, flows: 28 } };
 
 function checkMap(t) {
   const err = [];
@@ -70,7 +71,7 @@ function checkMap(t) {
   return err;
 }
 
-for (const map of ['test5', 'mid12']) {
+for (const map of ['chain', 'network']) {
   test(`${map}: loads, passes the map check, matches the test model's size`, async () => {
     const { tables, hash } = await loadTables(sources(map), { check: checkMap });
     assert.match(hash, /^[0-9a-f]{16}$/);
@@ -93,8 +94,8 @@ for (const map of ['test5', 'mid12']) {
   });
 }
 
-test('test5 numbers match model3.py (spot checks, monthly -> weekly)', async () => {
-  const { tables } = await loadTables(sources('test5'));
+test('chain numbers match model3.py (spot checks, monthly -> weekly)', async () => {
+  const { tables } = await loadTables(sources('chain'));
   const st = (id) => tables.states.rows[tables.states.index.get(id)];
   assert.equal(st('t5_a0').farmYield, 1.4);
   assert.equal(st('t5_a2').pop, 700);
@@ -109,6 +110,6 @@ test('test5 numbers match model3.py (spot checks, monthly -> weekly)', async () 
   assert.ok(Math.abs((1 - Math.pow(1 - grain.spoilWeek, 52 / 12)) - 0.08) < 1e-12);
 });
 
-test('maps are exactly what tools/make-test-maps.js writes (re-runnable, no hand edits)', async () => {
+test('shared economy tables are exactly what tools/make-test-maps.js writes (re-runnable, no hand edits)', async () => {
   execFileSync(process.execPath, [fileURLToPath(new URL('../tools/make-test-maps.js', import.meta.url)), '--check']);
 });

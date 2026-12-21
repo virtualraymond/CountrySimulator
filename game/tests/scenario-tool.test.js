@@ -14,7 +14,7 @@ test('path parser and expectation parser', () => {
 });
 
 test('8-week run: start overrides land, stock keeps an owner, expectations judged, ledger balances', async () => {
-  const r = await runScenarioSpec({ name: 't', years: 1, seed: 1, map: 'test5', tables: 'maps/testmodel',
+  const r = await runScenarioSpec({ name: 't', years: 1, seed: 1, fixture: 'chain', tables: 'maps/testmodel',
     start: { set: { 'markets.price[t5_a0][grain]': 12, 'stocks.qty[t5_b4][grain]': 40, 'households.cash[t5_a2]': 1000 } },
     events: [{ week: 2, shock: { kind: 'embargo', nation: 't5_a', against: 't5_b', weeks: 4 } }],
     expect: ['markets.price[t5_a0][grain] == 12 at start', 'stocks.qty[t5_b4][grain] == 40 at start',

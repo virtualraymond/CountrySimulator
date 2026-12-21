@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Source search by volume (design/markets-trade.md, Raymond 18 Dec 2026): every state in reach is a candidate; beyond the
 // KEEP cheapest, sources are added cheapest first until their spare goods cover the destination's import need, so cheap
 // sources with no stock cannot hide a dearer one that has the volume.
@@ -11,7 +12,7 @@ import { createSim, runWeek } from '../core/tick.js';
 import * as traders from '../core/trade/traders.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 
 function ctxOf(sim) {
   return { world: sim.world, tables: sim.tables, rng: sim.rng, date: dateOf(sim.world.week, sim.world.startYear), scratch: {},

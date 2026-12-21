@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Fed share against need (Raymond 17 Dec 2026): a group that cannot afford its Subsistence staple reads hungry,
 // not 100% fed (docs/ledger/FAMINE-CAUSES.md). Before: fed = bought ÷ ordered, and a priced-out group orders less,
 // gets all of it and read 100% fed.
@@ -12,7 +13,7 @@ const GAME = new URL('../', import.meta.url);
 
 test('a group priced out of its staple reads hungry although it got all it ordered', async () => {
   const h = createHost({ post() {} });
-  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, new URL('maps/mid12/', GAME).href], checks: false });
+  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, economyFixture('network').href], checks: false });
   const sim = h.sim, w = sim.world, H = w.households, LP = labourParams(sim.tables), nP = LP.nP, nG = w.dims.nGoods;
   let g = -1;
   for (let i = 0; i < H.heads.length && g < 0; i++) if (H.heads[i] > 0 && LP.WP[i % nP] && !LP.OWNER[i % nP] && i % nP !== LP.co) g = i;
@@ -28,7 +29,7 @@ test('a group priced out of its staple reads hungry although it got all it order
 
 test('a group that can afford its staple still reads fully fed', async () => {
   const h = createHost({ post() {} });
-  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, new URL('maps/mid12/', GAME).href], checks: false });
+  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, economyFixture('network').href], checks: false });
   const sim = h.sim, H = sim.world.households, LP = labourParams(sim.tables), nP = LP.nP;
   const r = runWeek(sim, {}), sc = r.scratch.hh;
   for (let g = 0; g < H.heads.length; g++) {

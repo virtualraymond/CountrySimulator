@@ -1,6 +1,6 @@
 {
   "about": "P10 rail lines (specs/P10-rail-lines.md s.8, design bible Markets 3.6): one year from the 1836 start. Ledger holds every week. Elelard owns the elelard-halsund line: its capacity = Elelard's railfreight output / (leg size 1.1 x 0.125) while it has no other line; rail never carries more than capacity. At week 8 Elelard's railway doubles (capacity 2) and lays a second level on the same leg: capacity doubles. Builders only add track where traffic exceeds the lines (printed: total levels and railway sites on legs).",
-  "map": "../data/aurelith",
+  "map": "aurelith",
   "tables": "data/tables",
   "seed": 1,
   "years": 1,

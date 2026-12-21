@@ -11,9 +11,10 @@ import { DEFAULT_MAP, MAPS } from '../ui/session.js';
 import { makeEnvelope, serialiseSave, parseSave, openEnvelope } from '../saves/envelope.js';
 
 test('Real Earth opens independently with complete country starts and reloads', async () => {
-  assert.equal(DEFAULT_MAP, 'aurelith');
-  const map = MAPS.find(m => m.id === 'earth');
-  assert.equal(map.name, 'Real Earth');
+  assert.equal(DEFAULT_MAP, 'earth1836');
+  assert.deepEqual(MAPS.map(m => m.id), ['earth1836', 'aurelith']);
+  const map = MAPS.find(m => m.id === 'earth1836');
+  assert.equal(map.name, 'Earth 1836');
   const { tables, hash } = await loadTables([map.tables, map.map].map(p => new URL('../' + p, import.meta.url)), { check });
   const sim = createSim({ tables, tablesHash: hash, seed: '1836' });
   const states = tables.states.rows.map(s => ({
@@ -21,16 +22,17 @@ test('Real Earth opens independently with complete country starts and reloads', 
   }));
   const seeds = convertSeedMoney(states, tables.nations.rows, tables.professions.rows);
   for (const row of seeds.filter(s => s.nation)) {
-    assert.equal(sim.world.nations.ownersCash[tables.nations.index.get(row.nation)], row.ownersCash, row.nation);
+    // Splitting a country into states changes the order of floating-point sums.
+    assert.ok(Math.abs(sim.world.nations.ownersCash[tables.nations.index.get(row.nation)] - row.ownersCash) < 1e-9, row.nation);
   }
   // A mid-sized country that previously lacked financing even for its cheapest viable level.
   const afg = tables.nations.index.get('afg');
   assert.ok(candidates(sim, afg, afg, null, true).some(c => !privateQuote(sim, afg, c).why));
   const meta = staticOf(sim);
   const { cells } = layout(meta.geometry);
-  assert.equal(cells.length, 216);
+  assert.equal(cells.length, tables.states.rows.length);
   assert.ok(cells.every(c => c.path.startsWith('M') && !c.path.includes('NaN')));
-  assert.ok(cells[tables.states.index.get('idn')].path.split('M').length > 3);
+  assert.ok(cells.some((c, i) => tables.states.rows[i].nation === 'idn' && c.path.split('M').length > 3));
   assert.equal(tables.nations.rows.length, 130);
   for (const n of tables.nations.rows) {
     assert.ok(n.playable);

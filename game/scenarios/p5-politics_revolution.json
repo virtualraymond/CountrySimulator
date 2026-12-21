@@ -1,6 +1,6 @@
 {
   "about": "P5-politics s.9 revolution, variant A: squires, leagues, grange approval -6 (angry clout 0.6), unrest 65 in every t5_a state, no human: brewing at the 3rd month end, revolution at the 6th (week 25, L11 card); the ruling Squires cannot concede, so the AI cabinet (P7, R9) answers B and crushes it (conf -25 to the floor 20) at the next cards step",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

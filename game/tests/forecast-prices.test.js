@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Forecast prices (Raymond, 18 Dec 2026): a new level's expected price counts the nation's queued and building levels (forecast.js,
 // Victoria 3's buy/sell price, common/defines/00_defines.txt:418-419), so owners stop queuing a scarce good's levels once the next
 // level would no longer pay. Direct checks on the full seed, no long runs.
@@ -34,7 +35,7 @@ test('v3Price: Victoria 3 buy/sell price, 1 + 0.75 t, maxed at buy = 2 x sell', 
 });
 
 test('investment prices a sustained grain surplus more sharply than the shelf after one sales window', async () => {
-  const { tables } = await loadTables(['testmodel', 'test5'].map(id => new URL('../maps/' + id + '/', import.meta.url)));
+  const { tables } = await loadTables([new URL('../maps/testmodel/', import.meta.url), economyFixture('chain')]);
   const world = createWorld(tables), ctx = { world, tables, scratch: {} };
   const g = tables.goods.index.get('grain'), cover = coverOf(tables, g), eta = etaOf(tables, g);
   world.markets.buyLocal[g] = world.flows.made[g] = 100;

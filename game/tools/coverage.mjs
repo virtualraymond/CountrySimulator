@@ -17,7 +17,7 @@ export const impact = [
   [/^Unity\/Parity\/earth[-_]/, 'Check benchmark inputs, timer coverage, load exclusions and 4-4-5 month ends with the offline tests'],
   [/^Unity\//, 'Run native smoke checks, inspect affected Unity projects and check player behavior in the editor for interface changes'],
   [/^tools\/earth-street\.py$/, 'Rebuild data/earth1836/indy.glb, run tests/earth-atlas.test.js and inspect the Indiana Street and Town views'],
-  [/^tools\/(custom-map|earth1836)\.py$/, 'Regenerate maps/earth.geojson and data/earth as applicable and run tests/earth.test.js'],
+  [/^tools\/(earth-atlas|earth1836)\.py$/, 'Regenerate data/earth1836 and run tests/earth.test.js'],
   [/^core\/(market|trade|production|households|finance|fiscal|labour|pop|stages|money|scale|state|tick)/,
     'Check buyer groups, units and timing in observe, explain, who-buys, opening checks and scenario assertions'],
   [/^core\/finance\//,'Review project identity, selection reasons, forecast horizons and money totals'],

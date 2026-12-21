@@ -1,7 +1,7 @@
 {
   "finance": false,
   "about": "Export ban (markets.md s.5, player override): t5_b bans cotton exports at week 26 (all its states, 26 weeks). The cross-border cotton flow t5_b3 -> t5_a2 (one road leg, run by t5_a's traders) must stop within 2 weeks and the gap between the importing and the exporting state must open by at least the freight cost per unit. The ban is one good and one way: grain t5_a2 -> t5_b4 and t5_b's home cotton trade go on. Round 5 (owner answer F of 16 Dec 2026): the wagon yards run at 1 all year (pinned), as before that answer; under the service glut rule their haulage would ramp up with the freight sold, and the flow would not have reached 50 by week 25.",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

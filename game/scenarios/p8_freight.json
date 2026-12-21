@@ -1,6 +1,6 @@
 {
   "about": "P8-map s.8.1 / s.10 check 2 on the full map: freight units per unit of grain (bulk 1). All road on dorlunholm-wenverith-osdunith-jorholm (Highlands, Hills, Plains) = 2.5 L1 + 1.5 L2 + 1.0 L3 (world.md's 5.0 at lengths 1; lengths are the table's); with one rail level on each = 0.375 L1 + 0.2125 L2 + 0.125 L3; sea briay -> fenholm (Amber Sea -> Northern Reach, 1 ring step) by sail = 0.15 + 0.06 + 0.15 = 0.36; elelard -> halsund by sea (both Lantern Straits) = 0.30; the pass leg jorard-ulsund: no rail, road 4.0 L, then (pass built at week 2) road 2.5 L and rail 3.5 x 0.125 L; navigable casarum-pelay (Hills, flows casarum -> pelay) 0.25 x 1.5 L down, 0.40 x 1.5 L up. The spec's run is one week: the tool runs its year, every expectation is at start or week 2. Finance off: the full map has no start tables yet (P8-start, wave 2), so only freight is checked.",
-  "map": "../data/aurelith",
+  "map": "aurelith",
   "tables": "data/tables",
   "seed": 1,
   "years": 1,

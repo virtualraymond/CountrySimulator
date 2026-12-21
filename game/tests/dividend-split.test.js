@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Two money rules Raymond approved on 19 Dec 2026 (design/money-credit.md minting, design/ownership-investment.md
 // "Where profit goes"): minting is treasury income without metal, and a private dividend splits as in Victoria 3
 // (the owning profession's contribution to the investment pool, the rest to its households as income).
@@ -66,7 +67,7 @@ test('minting: the treasury gets its minting, but no vault gold, world gold stoc
 
 test('dividends: a Proprietors-owned building pays 30% into the owners\' pool and 70% to the Proprietors of its state; land splits by V3\'s ownership scores', async () => {
   const MAPS = new URL('../maps/', import.meta.url);
-  const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+  const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
   const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836 }), w = sim.world, H = w.households;
   const LP = labourParams(T5), nP = LP.nP;
   const b = w.buildings.findIndex((bd) => !bd.plot && bd.type === 'mill' && H.heads[bd.state * nP + LP.pr] > 0);

@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // P10 employment (specs/P10-employment.md s.12): a save made before P10 loads, is upgraded, and keeps its ledgers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +10,7 @@ import { LABOUR_CHECKS } from '../core/labour/checks.js';
 import { wlOfLam, lamOfWl, P10 } from '../core/labour/params.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const T5 = (await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)])).tables;
+const T5 = (await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')])).tables;
 
 test('saves (s.12): a pre-P10 save gets wealth levels, building staff and wages, money unchanged, checks hold', () => {
   const s0 = createSim({ tables: T5, tablesHash: 'x', seed: '1', finance: false, fiscal: false, pop: false });

@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Phase 2 package A: legs and freight services (core/trade/legs.js, services.floorMult), per core/trade/CONTRACTS.md.
 // Light checks: the formulas match world.md s.1 / markets.md s.3 worked numbers.
 import test from 'node:test';
@@ -148,8 +149,8 @@ test('capacity: over a rail level the same share each, rest by road; port cuts t
   assert.equal(routes[0].legMode[0], RAIL);
 });
 
-test('freight floor at running cost: test5 wagons 6.923 / 4.615 per unit / base 2 = 0.75; floorMult reads it', async () => {
-  const { tables } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+test('freight floor at running cost: chain wagons 6.923 / 4.615 per unit / base 2 = 0.75; floorMult reads it', async () => {
+  const { tables } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
   const world = createWorld(tables);
   legs.initLegs(world, tables);
   const k = services.serviceIndex(tables, 'haulage'), kr = services.serviceIndex(tables, 'railfreight');

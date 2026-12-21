@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // P6-research (specs/P6-research.md s.9): tree totals, gates, the cost formula, point conservation, save round trip.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -40,7 +41,7 @@ import { makeEnvelope, serialiseSave, parseSave, openEnvelope } from '../saves/e
 
 const MAPS = new URL('../maps/', import.meta.url);
 const full = await loadTables();                                         // data/tables (techs, methods, buildings, laws)
-const t5 = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const t5 = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const techRows = JSON.parse(await readFile(new URL('../data/tables/techs.json', import.meta.url), 'utf8')).rows;
 const T5 = Object.freeze({ ...t5.tables, techs: Object.freeze({ table: 'techs', rows: techRows, index: new Map(techRows.map((r, i) => [r.id, i])) }) });
 const T = (id) => T5.techs.index.get(id);

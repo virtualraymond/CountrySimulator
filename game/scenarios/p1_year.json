@@ -1,7 +1,7 @@
 {
   "finance": false,
-  "about": "Phase 1 sample year (converted from harness p1_year): the real Phase 1 stages on test5 with every ledger check (goods, finite, money, stock owners) every week, nothing changed. Phase 1 check: trade sectors start with no money (their 10% goes back to the owners, so money is as in Phase 1), so no trade runs (R4 rule 6) and each state market clears alone. Market audit T7 (16 Dec 2026): owners now top a trade sector up to its start cash, so its start cash is set to 0 too (no trade sector money, no top-up).",
-  "map": "test5",
+  "about": "Phase 1 sample year (converted from harness p1_year): the real Phase 1 stages on chain with every ledger check (goods, finite, money, stock owners) every week, nothing changed. Phase 1 check: trade sectors start with no money (their 10% goes back to the owners, so money is as in Phase 1), so no trade runs (R4 rule 6) and each state market clears alone. Market audit T7 (16 Dec 2026): owners now top a trade sector up to its start cash, so its start cash is set to 0 too (no trade sector money, no top-up).",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

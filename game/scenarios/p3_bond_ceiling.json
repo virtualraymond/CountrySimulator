@@ -1,7 +1,7 @@
 {
   "init": { "fiscal": false },
   "about": "Phase 3 (h) the debt soft ceiling, money.md s.12: the risk premium on a nation's bonds = 0.5% base + debt level (debt / revenue) + 3% per past default + 2% when confidence < 30 + standard (gold -0.5%) + debt_step = +1 point per 0.1 x output above 0.5 x output (yearly value added of the nation's buildings). t5_a (gold standard; ~350,000 output a year) gets bank capital 60,000 (room for the banks to buy) and borrows in three steps while confidence is still over 30 (so the low-confidence part stays 0): 150,000 at week 5 (~0.43 x output: under the ceiling), +60,000 at week 13 (~0.59 x) and +40,000 at week 17 (~0.70 x); what does not sell (home banks within room, then owners) is unsold. The premium is refreshed at month ends; the issue records list its parts. Since owner answer K (a) of 16 Dec 2026 the credit limit is hard: the week 13 and 17 issues sell only up to it (unsold over_limit) and the debt step prices the debt over the limit as output moves.",
-  "map": "test5",
+  "fixture": "chain",
   "seed": 1,
   "years": 1,
   "events": [

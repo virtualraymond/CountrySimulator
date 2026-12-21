@@ -1,7 +1,7 @@
 {
   "finance": false,
-  "about": "Plain year on test5 with trade on (Phase 2): traders find routes monthly and close gaps; PHASE2_CHECKS every week.",
-  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
+  "about": "Plain year on chain with trade on (Phase 2): traders find routes monthly and close gaps; PHASE2_CHECKS every week.",
+  "fixture": "chain", "tables": "maps/testmodel", "seed": 1, "years": 1,
   "print": { "every": "monthly",
     "fields": [ "markets.price[t5_a0][grain]", "markets.price[t5_a1][grain]", "markets.price[t5_b4][grain]",
                 "route.flow[*>t5_a1:grain]", "route.flow[*>t5_b4:grain]", "route.count[*>*:grain]", "trade.cash[t5_a]", "trade.cash[t5_b]" ],

@@ -1,5 +1,6 @@
+import { economyFixture } from './economy-fixture.js';
 // Collapse stage 1, section C (17 Dec 2026 closure rule): no loss mothballing, lay-offs with no dead band and no floor,
-// an unpaid cover lays off next week, default only on missed loan payments. Small direct calls on the test5 world.
+// an unpaid cover lays off next week, default only on missed loan payments. Small direct calls on the chain world.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -11,7 +12,7 @@ import { mothballStep, cover, FIRM } from '../core/finance/firms.js';
 import * as firms from '../core/finance/firms.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const T5 = (await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)])).tables;
+const T5 = (await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')])).tables;
 function sim() { return createSim({ tables: T5, tablesHash: 'x', seed: '1', fiscal: false, pop: false }); }
 function ctxOf(s, week = 0) {
   const reasons = [];

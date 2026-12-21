@@ -860,7 +860,7 @@ function pinnedProduction(run) {
   } };
 }
 
-const DEFAULTS = { startYear: 1836, years: 1, seed: 1, tables: 'maps/testmodel', map: 'test5', fallbackMap: 'none',
+const DEFAULTS = { startYear: 1836, years: 1, seed: 1, tables: 'data/tables', map: 'earth1836',
   start: {}, events: [], print: {}, expect: [], measure: null, ledger: null, finance: true, init: {}, techTable: null };
 const CHECK_SETS = { default: DEFAULT_CHECKS, phase1: PHASE1_CHECKS, phase2: PHASE2_CHECKS, phase3: PHASE3_CHECKS };
 /** ledger "all": the Phase 3 set (Phase 2 with finance off) + every plug-in's checks (built when a run starts). */
@@ -906,9 +906,9 @@ export async function loadScenarioFile(arg) {
  * world after week N ran; week -1 (start) is the world after the start block.
  */
 export async function runScenarioSpec(spec0, { seed, years, onStart = null, onWeek = null, onBook = null } = {}) {
-  const spec = { ...DEFAULTS, ...spec0, ...(seed !== undefined ? { seed } : {}), ...(years !== undefined ? { years } : {}) };
-  checkScenario({ name: spec.name ?? 'scenario', map: spec.map, years: spec.years, seeds: [spec.seed], acts: [], checks: [] });
-  const { sources } = await resolveSources({ tables: spec.tables, map: spec.map, fallbackMap: spec.fallbackMap });
+  const spec = { ...DEFAULTS, ...(spec0.fixture ? { map: null, tables: 'maps/testmodel' } : {}), ...spec0, ...(seed !== undefined ? { seed } : {}), ...(years !== undefined ? { years } : {}) };
+  checkScenario({ name: spec.name ?? 'scenario', map: spec.map, fixture: spec.fixture, years: spec.years, seeds: [spec.seed], acts: [], checks: [] });
+  const { sources } = await resolveSources({ tables: spec.tables, map: spec.map, fixture: spec.fixture });
   const loaded = await loadTables(sources);
   const hash = loaded.hash;
   const init = spec.init ?? {};
@@ -1082,7 +1082,7 @@ export async function runScenarioSpec(spec0, { seed, years, onStart = null, onWe
 
   // ---- text
   const L = [];
-  L.push(`scenario ${spec.name}  map ${spec.map}  seed ${spec.seed}  ${spec.startYear}+${spec.years}y  weeks run ${run.lastWeek + 1}  tables ${hash}  ${ms.toFixed(0)} ms`);
+  L.push(`scenario ${spec.name}  map ${spec.fixture ?? spec.map}  seed ${spec.seed}  ${spec.startYear}+${spec.years}y  weeks run ${run.lastWeek + 1}  tables ${hash}  ${ms.toFixed(0)} ms`);
   if (spec.about) L.push(`  ${spec.about}`);
   for (const n of run.notes) L.push(`  note: ${n}`);
   if (fields.length) {

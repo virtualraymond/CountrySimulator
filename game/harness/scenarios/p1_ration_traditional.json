@@ -1,7 +1,7 @@
 {
   "name": "p1_ration_traditional",
   "about": "Phase 1 check (one year, one seed), rationing at the ceiling by law step. Traditional order: crown stores first, then gentry, then everyone else pro rata; a standing decree (no cotton for mills) bars the mills. From week 8 nation t5_b has this law, crown stores buying grain in its capital t5_b4 (short of grain) and cotton in t5_b3, where cotton output is cut to 10%. Every rationing is checked against the law's order (lib/phase1.js).",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "startYear": 1836,
   "years": 1,

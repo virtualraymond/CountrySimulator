@@ -1,5 +1,6 @@
+import { economyFixture } from './economy-fixture.js';
 // Debug toggle (17 Dec 2026): set_private_ban stops new private construction in every nation (investment.js plan);
-// turning it off lets investors start again. Light: test5, one seed, plan() only.
+// turning it off lets investors start again. Light: chain, one seed, plan() only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -10,7 +11,7 @@ import { plan } from '../core/finance/investment.js';
 import { isStateSite } from '../core/fiscal/statebuild.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 
 function setup() {
   const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836 });

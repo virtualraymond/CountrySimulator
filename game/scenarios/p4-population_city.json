@@ -1,6 +1,6 @@
 {
   "about": "P4-pop s.6.2-6.3 cities: a1 hands 400 (city) + farmhands 600; housed 200 (lodging at the 0.3 place), places 120, fed 1, cover 0, traffic 0; vital + epidemics. Slum 200 (hands 50%), crowding 2.5, pressure 75, no spark; hands D = 30 x 1.25 x 1.1 (Q8; spec 32 -> 44.0).",
-  "map": "test5", "seed": 1, "years": 1, "ledger": "all",
+  "fixture": "chain", "seed": 1, "years": 1, "ledger": "all",
   "start": {
     "people": { "clear": true, "groups": { "t5_a1:hands": [370, 560, 70] } },
     "popPin": { "housed": { "t5_a1": 200 }, "places": { "t5_a1": 120 }, "fed": { "*": 1 }, "cov": { "*": 0 }, "traffic": { "*": 0 },

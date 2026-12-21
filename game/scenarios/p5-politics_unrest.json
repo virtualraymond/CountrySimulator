@@ -1,6 +1,6 @@
 {
   "about": "P5-politics s.8 unrest: jobless 0.15, no bread flag, no angry groups: target 8 (Right of Assembly x1) in t5_a; f = 1 - 0.8^w; Press bureau t5_b target x0.6; lsr fixed at 1 (the wage term 0, as with the P4 stand-in); the week-34 bank failures of the test map added +10 for 26 weeks (noteFailure, IG s.5.2) before P10; P10 owner Q2: buildings no longer go into arrears or bankruptcy (owners pay losses in), so the test map has no bank failure and the target stays 8 at week 38 (was 18) seam-2 (wave 2 join): AI off (start.ai.nations []), because P7b now changes taxes, works, laws and crisis cards for every nation the scenario does not pin, which moves the numbers this scenario checks.",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

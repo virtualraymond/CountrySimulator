@@ -1,5 +1,6 @@
+import { economyFixture } from './economy-fixture.js';
 // P5-politics unit tests (specs/P5-politics.md): campaign odds, the clout worked example, the unrest step, the
-// agreement factor, the hooks and the law-mirror check. Light: test5 worlds, no long runs.
+// agreement factor, the hooks and the law-mirror check. Light: chain worlds, no long runs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -18,7 +19,7 @@ import { COMMAND_HANDLERS } from '../core/tick.js';
 import { reliefJobless } from '../core/fiscal/socialSecurity.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} vs ${b}`);
 const fresh = () => createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836 });
 const ctxOf = (sim, extra = {}) => ({ world: sim.world, tables: sim.tables, rng: sim.rng, scratch: {}, date: { month: 0 },

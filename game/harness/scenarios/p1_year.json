@@ -1,7 +1,7 @@
 {
   "name": "p1_year",
   "about": "Phase 1 sample run (owner rule: one year, one seed): the real Phase 1 stages on the test map for 1 year with every ledger check (goods, finite, money, stock owners) every week.",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "startYear": 1836,
   "years": 1,

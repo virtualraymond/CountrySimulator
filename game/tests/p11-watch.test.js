@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Interaction review priorities 6-7: the People map lenses (jobless, wages, living) and the Watching list.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +10,7 @@ const GAME = new URL('../', import.meta.url);
 async function hostAt(map, weeks) {
   const out = [];
   const h = createHost({ post: (m) => out.push(m) });
-  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, new URL(`maps/${map}/`, GAME).href], checks: false });
+  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, economyFixture(map).href], checks: false });
   if (weeks) await h.handle({ type: IN.STEP, weeks });
   let reqId = 1;
   return { detail: async (what, id, args) => {
@@ -54,7 +55,7 @@ test('watch: reads the snapshot and draws rows', () => {
 });
 
 test('map: jobless, wages and living lenses have data and bands', async () => {
-  const h = await hostAt('mid12', 2);
+  const h = await hostAt('network', 2);
   for (const [ov, args] of [['jobless', {}], ['wages', { prof: 'hands' }], ['living', {}], ['jobless', { prof: 'hands' }]]) {
     const r = await h.detail('overlay', ov, args);
     assert.ok(!r.locked, `${ov} unlocked`);

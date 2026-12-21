@@ -1,7 +1,8 @@
+import { economyFixture } from './economy-fixture.js';
 // Owner answers of 16 Dec 2026 to the warm-up report's questions 1-8 (specs/P10-employment.md, top owner block):
 // Q7 stage A budgets run by the AI desks (tools/stagea.js, core/ai runBudgetDesks), Q8 mothballing (firms.mothballStep,
 // start tables), Q3 migration in stage A (stageAInit, syncPeopleToHeads), Q6 unmet staple need (households.unmetStaple).
-// The stage A year on test5 is scenarios/p10_stagea_answers.json.
+// The stage A year on chain is scenarios/p10_stagea_answers.json.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -11,8 +12,8 @@ import { unmetStaple } from '../core/households.js';
 import { labourParams } from '../core/labour/params.js';
 import { stageAInit, stageAStages, syncPeopleToHeads, STAGE_A } from '../tools/stagea.js';
 
-const TEST5 = [new URL('../maps/testmodel/', import.meta.url), new URL('../maps/test5/', import.meta.url)];
-const load = async () => (await loadTables(TEST5)).tables;
+const CHAIN = [new URL('../maps/testmodel/', import.meta.url), economyFixture('chain')];
+const load = async () => (await loadTables(CHAIN)).tables;
 const stageA = async () => {
   const tables = await load();
   const sim = createSim({ tables, seed: 'answers', startYear: 1836, finance: false, pop: false });

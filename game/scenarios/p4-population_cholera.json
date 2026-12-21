@@ -1,6 +1,6 @@
 {
   "about": "P4-pop s.6.5 cholera: hands 400 (city) + farmhands 600 in a0, a1, a2; pressure pinned 75 / 50 / 20; a0 outbreak set at start (13 weeks); epidemics only. Deaths = city people x 4% x pressure x 50% over a 13-week season; spread to land neighbours above 30, one month later.",
-  "map": "test5", "seed": 1, "years": 1, "ledger": "all",
+  "fixture": "chain", "seed": 1, "years": 1, "ledger": "all",
   "start": {
     "people": { "clear": true, "groups": {
       "t5_a0:hands": [370, 560, 70],

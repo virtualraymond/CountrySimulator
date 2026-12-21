@@ -1,7 +1,7 @@
 {
   "name": "p1_ration_mixed",
   "about": "Phase 1 check (one year, one seed), rationing at the ceiling by law step. Mixed economy: as Market economy (guaranteed supply is a Phase 2 override). From week 8 nation t5_b has this law, crown stores buying grain in its capital t5_b4 (short of grain) and cotton in t5_b3, where cotton output is cut to 10%. Every rationing is checked against the law's order (lib/phase1.js).",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "startYear": 1836,
   "years": 1,

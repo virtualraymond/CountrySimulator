@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Reviewer tests (REVIEW-P0.md): the holes found in the Phase 0 review stay closed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +11,7 @@ import { createHost } from '../worker/host.js';
 import { makeEnvelope, serialiseSave, openEnvelope } from '../saves/envelope.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const sources = [new URL('testmodel/', MAPS), new URL('mid12/', MAPS)];
+const sources = [new URL('testmodel/', MAPS), economyFixture('network')];
 const load = () => loadTables(sources);
 const withStage = (id, run) => STAGES.map((s) => (s.id === id ? { ...s, run } : s));
 

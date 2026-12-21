@@ -1,5 +1,6 @@
+import { economyFixture } from './economy-fixture.js';
 // P9 U2 (top bar, alerts, toasts, log, Gazette, cards) and U3 (map) checks: the Node-testable parts of the s.8
-// acceptance rows T1, T2, T21, T22. Light: test5, a few weeks, one seed; no DOM.
+// acceptance rows T1, T2, T21, T22. Light: chain, a few weeks, one seed; no DOM.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +24,7 @@ import { parseChoices, optionsFor, crisisOptions, crisisCardHtml, eventCardHtml,
 const BAD = /\b(NaN|undefined|Infinity|null)\b|\[object/;
 const text = (html) => html.replace(/<[^>]*>/g, ' ');
 const GAME = new URL('../', import.meta.url);
-const src = (map) => [new URL('maps/testmodel/', GAME).href, new URL(`maps/${map}/`, GAME).href];
+const src = (map) => [new URL('maps/testmodel/', GAME).href, economyFixture(map).href];
 
 async function hostAt(map, weeks) {
   const out = [];
@@ -74,7 +75,7 @@ test('U3: V cycles inside the group and skips locked overlays; Shift+V goes to t
 });
 
 test('U3: geometry gives every state a closed cell, cells tile the box without overlap, each centre in its cell', async () => {
-  for (const map of ['test5', 'mid12']) {
+  for (const map of ['chain', 'network']) {
     const { ready } = await hostAt(map, 0);
     const lay = layout(ready.static.geometry);
     assert.equal(lay.cells.length, ready.dims.nStates);
@@ -93,7 +94,7 @@ test('U3: geometry gives every state a closed cell, cells tile the box without o
 });
 
 test('U3 T2: every overlay with data has a compare line and a legend naming every colour / symbol its states use', async () => {
-  const { ready, detail } = await hostAt('test5', 4);
+  const { ready, detail } = await hostAt('chain', 4);
   const goods = ready.static.ids.goods.filter((g) => !ready.static.ids.services.includes(g));
   for (const o of OVERLAY_MENU) {
     const args = argsFor({ overlay: o.id, good: goods[1] ?? goods[0], ref: 'median', service: 'haulage', idleOnly: false });
@@ -101,7 +102,7 @@ test('U3 T2: every overlay with data has a compare line and a legend naming ever
     const html = legendHtml(r, { nationColour: ready.static.nationColour });
     assert.ok(!BAD.test(text(html)), `${o.id}: legend text clean`);
     if (o.phase) { assert.ok(r.locked && /lock/.test(html), `${o.id}: locked until ${o.phase}`); continue; }
-    // a system this map runs without (test5: no weather) locks the lens with a note, like confidence without finance
+    // a system this map runs without (chain: no weather) locks the lens with a note, like confidence without finance
     if (r.locked) { assert.ok(r.note && /lock/.test(html), `${o.id}: locked with a note`); continue; }
     assert.ok(r.compare && r.compare.length > 5, `${o.id}: compare line`);
     assert.match(html, /lg-cmp/);

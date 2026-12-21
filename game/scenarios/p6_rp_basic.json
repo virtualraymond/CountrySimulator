@@ -1,6 +1,6 @@
 {
   "about": "P6-research s.3/s.9: weekly RP = universities + literate public + academy; month adds R x weeks; leftover goes to the auto-picked tech seam-1: P4-labour s.9 adds Proprietors (1% of nation pop) in each capital, so public RP is 8.181 (A) / 6.06 (B), not 8.1 / 6.0; pop off keeps research.lit as the knob (R6). seam-2 (wave 2 join): AI off (start.ai.nations []), because P7b now changes taxes, works, laws and crisis cards for every nation the scenario does not pin, which moves the numbers this scenario checks. integration audit (16 Dec 2026): both treasuries start with 100,000 (was 0). With pop off no tax is collected, so the weekly deficit bonds met audit F4 (no revenue: any debt service fails the default test), t5_a defaulted at its first month-end test and the forced budget cut its universities (RP 30.181 -> 28.181); the money keeps the research numbers out of that.",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "techTable": "full",
   "seed": 1,

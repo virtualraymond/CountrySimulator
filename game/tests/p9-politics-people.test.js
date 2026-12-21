@@ -31,7 +31,7 @@ function pairsOk(html) {
   return bad;
 }
 
-// two nations (a: states 0,1,2; b: 3,4), as test5
+// two nations (a: states 0,1,2; b: 3,4), as chain
 const statik = { ids: { states: ['s0', 's1', 's2', 's3', 's4'], nations: ['a', 'b'], professions: PROF, interests: IG },
   stateNation: [0, 0, 0, 1, 1], capital: [1, 3] };
 const nS = 5, nP = PROF.length;

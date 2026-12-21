@@ -1,8 +1,7 @@
 {
   "name": "probe_rngwalk",
   "about": "Harness self-test: stand-in stages that draw from the seeded streams and move goods, so golden traces differ by seed and the ledger is exercised.",
-  "map": "test5",
-  "fallbackMap": "fixture",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "startYear": 1836,
   "years": 3,
