@@ -368,6 +368,23 @@ namespace Ledger.Player
                 Cancel();
                 await Frame(name+"-cancel");
             }
+            void LeaveRail()
+            {
+                // Navigation can replace the rail under the stationary synthetic pointer.
+                // Move into the report and let the rail dismiss its own hover captions.
+                var point=page.worldBound.center;
+                using var move=PointerMoveEvent.GetPooled(Mouse(EventType.MouseMove,point));
+                var picked=page.panel.Pick(point)??page;
+                move.target=picked;
+                picked.SendEvent(move);
+                if(page.Q("rail-captions")!=null && page.Q("campaign-rail") is VisualElement rail)
+                {
+                    using var leave=PointerLeaveEvent.GetPooled();
+                    leave.target=rail;
+                    rail.SendEvent(leave);
+                }
+                Require(page.Q("rail-captions")==null,"Rail captions obscure Budget");
+            }
             async Task OpenBudget()
             {
                 double deadline=Time.realtimeSinceStartupAsDouble+120;
@@ -377,6 +394,7 @@ namespace Ledger.Player
                     await Task.Yield();
                 }
                 await Layout();
+                LeaveRail();
             }
             if(Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="press-controls")
             {
@@ -483,6 +501,7 @@ namespace Ledger.Player
             Require(Lit(),"Quick tap down");
             Up();
             // Record the real post-tap frame. A fast report replacement can detach the rail.
+            LeaveRail();
             await Frame("11-budget-tap");
             await OpenBudget();
             var buttons=page.Query<Button>().ToList();

@@ -281,31 +281,44 @@ namespace Ledger.Player
                 float r=Mathf.Max(0,Mathf.Min(half,Mathf.Max(style.borderTopLeftRadius,style.borderTopRightRadius))-2);
                 var pen=context.painter2D;
                 // Draw within the original box so text measurement and picking stay fixed.
-                void Lip(float y,float end)
+                // Approximate quarter circles with cubic curves, including round seals.
+                float tangent=r*.55228475f;
+                void UpperEdge()
                 {
                     pen.BeginPath();
-                    pen.MoveTo(new Vector2(2,h*.5f));
-                    pen.LineTo(new Vector2(2,end));
-                    if(r>0)pen.QuadraticCurveTo(new Vector2(2,y),new Vector2(2+r,y));
-                    pen.LineTo(new Vector2(w-2-r,y));
-                    if(r>0)pen.QuadraticCurveTo(new Vector2(w-2,y),new Vector2(w-2,end));
-                    pen.LineTo(new Vector2(w-2,h*.5f));
+                    pen.MoveTo(new Vector2(2,2+r));
+                    if(r>0)pen.BezierCurveTo(new Vector2(2,2+r-tangent),
+                        new Vector2(2+r-tangent,2),new Vector2(2+r,2));
+                    if(w>4+2*r)pen.LineTo(new Vector2(w-2-r,2));
+                    if(r>0)pen.BezierCurveTo(new Vector2(w-2-r+tangent,2),
+                        new Vector2(w-2,2+r-tangent),new Vector2(w-2,2+r));
                 }
-                Lip(2,2+r);
-                pen.LineTo(new Vector2(w-2,h-2-r));
-                if(r>0)pen.QuadraticCurveTo(new Vector2(w-2,h-2),new Vector2(w-2-r,h-2));
-                pen.LineTo(new Vector2(2+r,h-2));
-                if(r>0)pen.QuadraticCurveTo(new Vector2(2,h-2),new Vector2(2,h-2-r));
+                UpperEdge();
+                if(h>4+2*r)pen.LineTo(new Vector2(w-2,h-2-r));
+                if(r>0)pen.BezierCurveTo(new Vector2(w-2,h-2-r+tangent),
+                    new Vector2(w-2-r+tangent,h-2),new Vector2(w-2-r,h-2));
+                if(w>4+2*r)pen.LineTo(new Vector2(2+r,h-2));
+                if(r>0)pen.BezierCurveTo(new Vector2(2+r-tangent,h-2),
+                    new Vector2(2,h-2-r+tangent),new Vector2(2,h-2-r));
                 pen.ClosePath();
                 pen.fillColor=new Color32(4,10,18,88);
                 pen.Fill();
-                Lip(2,2+r);
-                pen.strokeColor=new Color32(4,8,14,220);
+                pen.strokeColor=new Color32(4,8,14,144);
+                pen.lineWidth=1.5f;
+                pen.Stroke();
+                UpperEdge();
+                pen.strokeColor=new Color32(4,8,14,224);
                 pen.lineWidth=3;
                 pen.Stroke();
-                Lip(h-2,h-2-r);
-                pen.strokeColor=new Color32(255,222,148,224);
-                pen.lineWidth=1.5f;
+
+                // Catch light only along the lower 120 degrees of rounded edges.
+                pen.BeginPath();
+                pen.MoveTo(new Vector2(w-2-r*.133975f,h-2-r*.5f));
+                if(r>0)pen.Arc(new Vector2(w-2-r,h-2-r),r,Angle.Degrees(30),Angle.Degrees(90));
+                if(w>4+2*r)pen.LineTo(new Vector2(2+r,h-2));
+                if(r>0)pen.Arc(new Vector2(2+r,h-2-r),r,Angle.Degrees(90),Angle.Degrees(150));
+                pen.strokeColor=new Color32(255,222,148,155);
+                pen.lineWidth=1;
                 pen.Stroke();
             }
         }
