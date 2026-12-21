@@ -154,14 +154,23 @@ namespace Ledger.Player
             if(!button.enabledSelf)return;
             // Inline enamel styling overrides the default focus border. Keep focus
             // independent of the pointer so leaving a button cannot erase it.
-            var ring=new VisualElement {pickingMode=PickingMode.Ignore};
-            ring.style.position=Position.Absolute;
-            ring.style.left=ring.style.right=ring.style.top=ring.style.bottom=2;
-            Edge(ring,new Color32(255,226,145,255),2,3);
-            ring.style.display=DisplayStyle.None;
-            button.Add(ring);
-            button.RegisterCallback<FocusEvent>(_=>ring.style.display=DisplayStyle.Flex);
-            button.RegisterCallback<BlurEvent>(_=>ring.style.display=DisplayStyle.None);
+            // A child, even an absolute one, prevents the text-only display
+            // toggle from measuring its caption. Paint inside its existing box.
+            bool focused=false;
+            button.generateVisualContent+=ctx=>{
+                if(!focused)return;
+                float right=button.layout.width-4,bottom=button.layout.height-4;
+                if(right<=4||bottom<=4)return;
+                var pen=ctx.painter2D;
+                pen.strokeColor=new Color32(255,226,145,255);
+                pen.lineWidth=2;
+                pen.lineJoin=LineJoin.Round;
+                pen.BeginPath();pen.MoveTo(new Vector2(4,4));
+                pen.LineTo(new Vector2(right,4));pen.LineTo(new Vector2(right,bottom));
+                pen.LineTo(new Vector2(4,bottom));pen.ClosePath();pen.Stroke();
+            };
+            button.RegisterCallback<FocusEvent>(_=>{focused=true;button.MarkDirtyRepaint();});
+            button.RegisterCallback<BlurEvent>(_=>{focused=false;button.MarkDirtyRepaint();});
 
             bool over=false,pressed=false;
             void Paint()
