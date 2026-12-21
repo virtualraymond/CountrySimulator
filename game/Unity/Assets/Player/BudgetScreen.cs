@@ -67,10 +67,11 @@ namespace Ledger.Player
             double expenses=f["spendWeek"].Values<double>().Sum();
             var balance=ReportLine(panel,86);
             balance.style.justifyContent=Justify.Center;
-            balance.style.backgroundImage=Painting("bn-bank",true);
-            balance.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
-            balance.style.unityBackgroundImageTintColor=new Color(.58f,.55f,.51f,1);
-            Edge(balance,Brass,1,2);balance.style.borderTopColor=BarGold;
+            balance.style.backgroundColor=(Color)new Color32(79,81,69,255);
+            balance.style.backgroundImage=Binding("middle");
+            balance.style.unityBackgroundImageTintColor=new Color(.9f,.93f,.82f,.28f);
+            ReportPainting(balance,"bn-bank",.31f);
+            balance.style.borderBottomWidth=.7f;balance.style.borderBottomColor=Brass;
             var tabs=ReportLine(panel,42);
             var feedback=ReportCopy(panel,"",13,true);
             feedback.style.display=DisplayStyle.None;
@@ -121,19 +122,30 @@ namespace Ledger.Player
                 heading.Q<Label>().text="˅   "+heading.name;
                 panel.schedule.Execute(()=>panel.ScrollTo(heading));
             }
+            void LedgerRule(VisualElement row)
+            {
+                row.style.borderBottomWidth=.6f;
+                row.style.borderBottomColor=new Color(.73f,.59f,.35f,.39f);
+            }
+            void BudgetStrip(VisualElement strip)
+            {
+                strip.style.backgroundColor=(Color)new Color32(53,57,54,255);
+                strip.style.backgroundImage=Lacquer();
+                strip.style.unityBackgroundImageTintColor=new Color(.86f,.87f,.81f,.55f);
+                strip.style.borderTopWidth=strip.style.borderBottomWidth=.7f;
+                strip.style.borderTopColor=Brass;strip.style.borderBottomColor=FineRule;
+            }
             void Heading(string name,double? value=null,int dir=0)
             {
-                var line=ReportLine(page,29);line.name=name;
+                var line=ReportLine(page,27);line.name=name;
                 if(name=="National Revenue")revenueAnchor=line;
                 if(name=="National Expenses")spendingAnchor=line;
                 line.style.marginTop=4;line.style.paddingLeft=line.style.paddingRight=10;
-                line.style.backgroundImage=Lacquer();
-                line.style.borderBottomWidth=1;line.style.borderBottomColor=Brass;
-                line.style.borderTopWidth=.7f;line.style.borderTopColor=Brass;
+                BudgetStrip(line);
                 var section=new VisualElement();page.Add(section);body=section;
-                section.style.backgroundColor=(Color)new Color32(43,40,35,255);
+                section.style.backgroundColor=(Color)new Color32(43,43,37,255);
                 section.style.backgroundImage=Binding("inset");
-                section.style.unityBackgroundImageTintColor=new Color(1,1,1,.42f);
+                section.style.unityBackgroundImageTintColor=new Color(1,1,1,.23f);
                 var caption=ReportCopy(line,"",16,true);
                 void Show(bool visible){
                     section.style.display=visible?DisplayStyle.Flex:DisplayStyle.None;
@@ -153,12 +165,9 @@ namespace Ledger.Player
             {
                 var line=ReportLine(body);
                 line.style.minHeight=string.IsNullOrEmpty(sub)?25:33;
-                if(tab>=2){
-                    line.style.backgroundImage=Binding(name=="Principal"?"inset":"row");
-                    line.style.marginTop=3;Edge(line,FineRule,.7f,3);
-                }
+                if(tab>=2&&name=="Principal")line.style.backgroundColor=new Color(0,0,0,.16f);
                 line.style.paddingLeft=9;line.style.paddingRight=tab>=2?9:5;
-                line.style.borderBottomWidth=1;line.style.borderBottomColor=new Color(.9f,.84f,.7f,.09f);
+                LedgerRule(line);
                 var title=new VisualElement();line.Add(title);
                 title.style.flexGrow=1;title.style.flexBasis=0;title.style.minWidth=0;
                 title.style.paddingTop=title.style.paddingBottom=1;
@@ -211,14 +220,21 @@ namespace Ledger.Player
                     coin.style.width=coin.style.height=25;
                     coin.style.marginTop=coin.style.marginBottom=coin.style.marginLeft=coin.style.marginRight=1;
                     coin.style.paddingLeft=coin.style.paddingRight=coin.style.paddingTop=coin.style.paddingBottom=0;
-                    coin.RegisterCallback<PointerEnterEvent>(_=>coin.style.backgroundColor=new Color(1,.82f,.47f,.2f));
-                    coin.RegisterCallback<PointerLeaveEvent>(_=>coin.style.backgroundColor=Color.clear);
-                    coin.style.backgroundImage=StyleKeyword.None;coin.style.backgroundColor=Color.clear;
+                    bool over=value>max+1e-9;
+                    bool selected=!locked&&!over&&i==nearest;
+                    coin.style.backgroundImage=StyleKeyword.None;
+                    coin.style.backgroundColor=selected?new Color(.19f,.24f,.27f):Color.clear;
                     coin.style.alignItems=Align.Center;coin.style.justifyContent=Justify.Center;
-                    Edge(coin,!locked&&i==nearest?BarGold:Color.clear,2,4);
+                    Edge(coin,selected?BarGold:Color.clear,1,3);
+                    if(selected){
+                        coin.style.borderBottomColor=coin.style.borderRightColor=Paper;
+                        coin.style.borderTopColor=Brass;
+                    }else if(!locked&&!over){
+                        coin.RegisterCallback<PointerEnterEvent>(_=>coin.style.backgroundColor=new Color(1,.82f,.47f,.2f));
+                        coin.RegisterCallback<PointerLeaveEvent>(_=>coin.style.backgroundColor=Color.clear);
+                    }
                     var image=new Image{image=RateCoin(i),pickingMode=PickingMode.Ignore};
                     image.style.width=image.style.height=22;coin.Add(image);
-                    bool over=value>max+1e-9;
                     string price=taxKey switch{
                         "head"=>ReportMoney(value)+" a head a year",
                         "land"=>ReportMoney(value)+" per worker a year",
@@ -229,7 +245,9 @@ namespace Ledger.Player
                         over?" · Above what your laws allow":"");
                     if(locked||over||i==nearest)coin.SetEnabled(false);
                     if(locked||over)coin.style.opacity=.26f;
-                    else if(i==nearest)coin.style.opacity=1;
+                    else if(selected){
+                        coin.style.opacity=1;image.style.opacity=1;image.tintColor=Color.white;
+                    }
                 }
             }
             void Exact(VisualElement parent,string label,double value,double min,double max,double step,bool percent,Action<double> set)
@@ -529,10 +547,11 @@ namespace Ledger.Player
                 Title(waste?"Uncollected":"Taxes",waste?30:22,waste?"owed":"tax");
                 if(waste&&rows.Length==0)ReportCopy(body,"No state lost taxes this week.");
                 foreach(var r in rows){
-                    var line=ReportLine(body);line.style.minHeight=35;
-                    line.style.backgroundImage=Lacquer();line.style.marginBottom=2;
-                    line.style.unityBackgroundImageTintColor=new Color(.76f,.8f,.85f);
-                    Edge(line,FineRule,.6f,3);
+                    var line=ReportLine(body);line.style.minHeight=33;
+                    line.style.backgroundColor=(Color)new Color32(44,52,60,255);
+                    line.style.backgroundImage=Lacquer();
+                    line.style.unityBackgroundImageTintColor=new Color(.83f,.84f,.89f,.48f);
+                    LedgerRule(line);
                     string id=(string)r["id"];
                     var cell=ReportLine(line);
                     cell.style.width=Length.Percent(waste?40:33);
@@ -767,12 +786,13 @@ namespace Ledger.Player
                     body=page;
                     void Fold(string label,Action<VisualElement> draw){
                         var button=ReportLink(body,"›   "+label,()=>{});
-                        button.style.backgroundImage=Lacquer();
-                        button.style.marginTop=5;button.style.minHeight=31;
+                        button.style.marginTop=3;button.style.minHeight=30;
                         button.style.unityTextAlign=TextAnchor.MiddleLeft;
                         button.style.paddingLeft=9;
                         button.style.fontSize=14;
-                        Edge(button,FineRule,.7f,3);
+                        Edge(button,FineRule,0,1);
+                        BudgetStrip(button);
+                        button.RegisterCallback<PointerLeaveEvent>(_=>button.style.unityBackgroundImageTintColor=new Color(.86f,.87f,.81f,.55f));
                         var more=new VisualElement();body.Add(more);
                         void Toggle(){
                             if(more.childCount==0){button.text="˅   "+label;draw(more);openBudgetLines.Add(label);}
