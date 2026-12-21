@@ -11,6 +11,8 @@ namespace Ledger.Simulation
         int lastWeek;
         double[] strength;
         int strengthNation=-1;
+        double[][] stateStrength;
+        int stateStrengthNation=-1;
         HashSet<string> farms;
         readonly SortedDictionary<int,double?[]> years = new SortedDictionary<int,double?[]>();
         readonly Dictionary<int,Queue<(int week,double price)>> channels = new Dictionary<int,Queue<(int,double)>>();
@@ -78,6 +80,33 @@ namespace Ledger.Simulation
         public void Record(NativeWorld w,int n,JObject scratch,JArray reasons)
         {
             Bind(w,n);
+            if(scratch?["hh"]==null||lastWeek>week||stateStrengthNation!=n)stateStrength=null;
+            // Local clout is published independently of the national totals. Never apportion the latter.
+            var local=scratch?["politicsWSPG"];
+            if(local!=null&&local.Type!=JTokenType.Null)
+            {
+                var source=local is JArray rows?rows.ToObject<double[]>():w.Column<double>(local);
+                if(source.Length!=ns*np*8)stateStrength=null;
+                else
+                {
+                    stateStrengthNation=n;
+                    stateStrength??=new double[ns][];
+                    for(int s=0;s<ns;s++)
+                    {
+                        if(owners[s]!=n){stateStrength[s]=null;continue;}
+                        var totals=stateStrength[s]??=new double[np];
+                        for(int p=0;p<np;p++)
+                        {
+                            int offset=(s*np+p)*8;
+                            double total=0;
+                            for(int g=0;g<8;g++)total+=source[offset+g];
+                            totals[p]=total;
+                        }
+                    }
+                }
+            }
+            else if(stateStrength!=null)
+                for(int s=0;s<ns;s++)if(owners[s]!=n)stateStrength[s]=null;
             if(scratch?["hh"]==null||lastWeek>week||strengthNation!=n)strength=null;
             // The clout pass publishes nation × profession × interest group only on political updates.
             // Keep the player's totals, never the scratch array or a new save field.

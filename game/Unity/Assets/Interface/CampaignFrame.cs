@@ -930,18 +930,35 @@ namespace Ledger.Player
             for(int side=0;side<2;side++)
             {
                 Vector2 Leaf(float x,float y)=>side==0?At(x,y):At(y,x);
-                p.fillColor=bronze;p.strokeColor=gold;p.lineWidth=1.4f*scale;
-                p.BeginPath();p.MoveTo(Leaf(4,5));p.QuadraticCurveTo(Leaf(21,7),Leaf(33,5));
-                p.BezierCurveTo(Leaf(55,0),Leaf(65,16),Leaf(52,17));
-                p.BezierCurveTo(Leaf(45,17),Leaf(49,8),Leaf(54,12));
-                p.QuadraticCurveTo(Leaf(44,8),Leaf(35,16));p.ClosePath();p.Fill();p.Stroke();
+                // Layer closed facets instead of stroking a tight, reversing curve.
+                // The mirrored curl previously stretched its fill up the left edge.
+                p.fillColor=gold;p.BeginPath();p.MoveTo(Leaf(5,5));
+                p.LineTo(Leaf(31,4));p.LineTo(Leaf(42,3));p.LineTo(Leaf(51,4));
+                p.LineTo(Leaf(57,7));p.LineTo(Leaf(59,11));p.LineTo(Leaf(58,15));
+                p.LineTo(Leaf(54,18));p.LineTo(Leaf(49,17));p.LineTo(Leaf(47,14));
+                p.LineTo(Leaf(49,11));p.LineTo(Leaf(44,12));p.LineTo(Leaf(35,17));
+                p.ClosePath();p.Fill();
+                p.fillColor=bronze;p.BeginPath();p.MoveTo(Leaf(14,6));
+                p.LineTo(Leaf(42,4.5f));p.LineTo(Leaf(51,5.5f));p.LineTo(Leaf(56,8));
+                p.LineTo(Leaf(57,12));p.LineTo(Leaf(54,16));p.LineTo(Leaf(50,15));
+                p.LineTo(Leaf(50,13));p.LineTo(Leaf(54,12));p.LineTo(Leaf(51,9));
+                p.LineTo(Leaf(43,10));p.LineTo(Leaf(35,15));p.ClosePath();p.Fill();
                 p.fillColor=light;p.BeginPath();p.MoveTo(Leaf(36,9));
-                p.QuadraticCurveTo(Leaf(45,5),Leaf(53,8));p.QuadraticCurveTo(Leaf(46,7),Leaf(36,9));p.Fill();
+                p.LineTo(Leaf(44,6));p.LineTo(Leaf(52,8));p.LineTo(Leaf(44,7.5f));
+                p.ClosePath();p.Fill();
             }
             var hub=At(25,25);
             void Disc(Vector2 center,float radius,Color32 color)
             {
-                p.fillColor=color;p.BeginPath();p.Arc(center,radius*scale,Angle.Degrees(0),Angle.Degrees(360));p.Fill();
+                int steps=radius>3?48:16;
+                float r=radius*scale;
+                p.fillColor=color;p.BeginPath();p.MoveTo(center+new Vector2(r,0));
+                for(int i=1;i<steps;i++)
+                {
+                    float angle=i*(2*Mathf.PI/steps);
+                    p.LineTo(center+new Vector2(Mathf.Cos(angle)*r,Mathf.Sin(angle)*r));
+                }
+                p.ClosePath();p.Fill();
             }
             Disc(At(26,23),22,shadow);
             Disc(hub,22,bronze);

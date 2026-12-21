@@ -78,4 +78,58 @@ foreach(bool live in new[]{false,true})
     check.ReadCore(w,n,"population",reopened,true);
     if(reopened["report"]["strengthRows"]!=null)throw new InvalidDataException("Opening retained strength");
 }
+// Census-only cells must come from the matching state, never from the national chart.
+if(result["report"]["rows"].SelectMany(r=>r["profs"]).Any(p=>p["radicals"]!=null||p["strength"]!=null))
+    throw new InvalidDataException("Census details leaked into the historical core report");
+foreach(bool live in new[]{false,true})
+{
+    var census=new PopulationViews();
+    var source=new double[groups*8];
+    var expected=new double[groups];
+    for(int k=0;k<groups;k++)for(int g=0;g<8;g++)
+    {
+        double weight=k%jobs==0?0:k+g;
+        source[k*8+g]=weight;expected[k]+=weight;
+    }
+    void Inspect(int week,int nation,double[] input,bool available,bool openingRead=false)
+    {
+        w.State["week"]=week;
+        var scratch=openingRead?null:new JObject{["hh"]=new JObject()};
+        if(input!=null)scratch["politicsWSPG"]=live?w.AddColumn(input):new JArray(input);
+        var before=w.Capture().Serialize();
+        census.Record(w,nation,scratch,new JArray());
+        var output=new JObject();
+        census.Read(w,nation,"population",output);
+        if(before!=w.Capture().Serialize())throw new InvalidDataException("Census changed world state");
+        foreach(var row in output["report"]["rows"])
+        {
+            int s=(int)row["s"];
+            double living=0;
+            foreach(var job in row["profs"])
+            {
+                int k=s*jobs+(int)job["p"];
+                double h=(double)job["heads"];
+                if((double?)job["strength"]!=(available?(double?)expected[k]:null))
+                    throw new InvalidDataException("Wrong Census strength or missing value");
+                if(w.State["politics"]?["rad"] is JObject&&w.State["politics"]?["loy"] is JObject&&
+                    ((double?)job["radicals"]!=h*CampaignFields.PVal(w,"rad",k)||
+                     (double?)job["loyalists"]!=h*CampaignFields.PVal(w,"loy",k)))
+                    throw new InvalidDataException("Wrong Census allegiance");
+                living+=h*(double)job["living"];
+            }
+            if((double)row["people"]>0&&System.Math.Abs(living/(double)row["people"]-(double)row["living"])>1e-9)
+                throw new InvalidDataException("Census living standard disagrees with state report");
+        }
+    }
+    Inspect(8,n,source,true);
+    System.Array.Clear(source,0,source.Length);
+    Inspect(9,n,null,true);
+    Inspect(5,n,null,false);
+    System.Array.Clear(expected,0,expected.Length);
+    Inspect(10,n,source,true);
+    if(nations>1)Inspect(11,(n+1)%nations,null,false);
+    Inspect(12,n,source,true);
+    Inspect(12,n,null,false,true);
+    Inspect(13,n,new double[1],false);
+}
 File.WriteAllText(args[4],result.ToString(Newtonsoft.Json.Formatting.None));
