@@ -88,6 +88,24 @@ Windows IL2CPP candidate `06d11106` · Earth 1836 USA · 3840 × 2160. Buttons u
 
 - `navigation-response` used Unity pointer events. Market, Budget and Buildings named the requested destination while opening. The latest request won when clicks overlapped. Back and Close kept the map and camera position.
 - `budget-freshness` used navigation submit events. Nine comparisons matched fresh Budget reports. Overview omitted only investment returns and Capital included the full forecast. Pause All and Resume All updated pending orders correctly. After opening a site, going Back and reopening Buildings, the shared directory remained unchanged and matched a fresh report.
+
+**Destination frame timings in milliseconds.** Five fresh launches per build in paired order AB, BA, AB, BA, AB. A used the earlier test baseline `0fd6a423` with only the `Navigation.cs` measurement probe from `4009e78c` (parent of `ef5a3f59`) and the same staged diagnostic read timers as B. The stock baseline lacks this test route. B was `5ec05fd7`. Both Windows IL2CPP Release players logged diagnostic reads and frames at 3840 × 2160, paused Earth 1836 USA day zero, seed 1, default network off. Each interval runs from synthetic pointer start to the end of the Unity frame showing the destination. Use `firstFrameMs` when `firstPanel` equals `panel`, otherwise `settledFrameMs`.
+
+Run `Ledger.exe -ledgerLayoutCheck -screen-fullscreen 0 -screen-width 3840 -screen-height 2160 -popupwindow -logFile Player.log` with `LEDGER_UI_` settings `DIRECT=1`, `EARTH_REPORTS=1`, `STATIC=1`, `NATION=usa`, `ROUTE=navigation-response`, `CAPTURE=navigation-response.png` and `RESPONSE_BASELINE=1` only for A.
+
+| Action | A samples | A median | B samples | B median |
+|---|---|---:|---|---:|
+| first-Budget | 704.271, 641.241, 620.862, 654.623, 591.894 | 641.241 | 67.309, 58.493, 58.881, 57.854, 58.168 | 58.493 |
+| repeat-Budget | 671.242, 732.890, 746.908, 773.332, 489.548 | 732.890 | 10.997, 11.366, 11.000, 12.155, 10.866 | 11.000 |
+| first-Market | 172.826, 58.700, 57.593, 62.343, 78.081 | 62.343 | 98.486, 56.653, 68.059, 57.181, 70.117 | 68.059 |
+| repeat-Market | 30.638, 30.745, 30.413, 30.860, 30.024 | 30.638 | 30.733, 70.811, 32.885, 110.730, 31.181 | 32.885 |
+| first-Buildings | 655.202, 179.384, 194.906, 182.855, 239.448 | 194.906 | 584.605, 253.546, 188.622, 199.904, 200.577 | 200.577 |
+| repeat-Buildings | 253.381, 96.970, 102.842, 105.389, 97.226 | 102.842 | 22.953, 23.191, 22.403, 22.752, 23.887 | 22.953 |
+| Back during Budget | 524.935, 530.241, 751.849, 574.846, 529.140 | 530.241 | 5.989, 6.554, 15.689, 7.263, 11.178 | 7.263 |
+| Close during Buildings | 82.146, 86.744, 86.810, 86.618, 78.151 | 86.618 | 3.331, 3.419, 5.060, 3.355, 4.808 | 3.419 |
+| Budget-Market-Buildings | 596.620, 777.997, 706.445, 686.753, 937.882 | 706.445 | 25.181, 25.984, 54.986, 27.511, 54.154 | 27.511 |
+
+- First Buildings still took 201 ms at the candidate median and up to 585 ms. Neither first Buildings nor first or repeat Market showed a clear gain. Repeat Market reached 111 ms in one candidate launch.
 - These checks cover paused play only. Weekly settlement, physical input devices and end-to-end Windows input latency remain unverified.
 
 ### Population and news
