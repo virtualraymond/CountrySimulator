@@ -976,6 +976,7 @@ namespace Ledger.Player
                     value<1000?value.ToString("0.#"):value<1e6?(value/1000).ToString("0.#")+"k":(value/1e6).ToString("0.#")+"M";
                 var pair=ReportLine(body);
                 var stateChart=new VisualElement();
+                var paletteIndex=visit.chartDetails?report["profList"].ToDictionary(p=>(string)p["id"],p=>(int)p["p"]):null;
                 pair.style.alignItems=Align.FlexStart;
                 pair.style.justifyContent=Justify.SpaceBetween;
                 foreach(var (field,title,icon) in new[]{("byProfession","Population","ui-ic-people"),
@@ -1070,7 +1071,13 @@ namespace Ledger.Player
                     }
                     void Legend(string id,string caption,double value,VisualElement tile,bool detail=false,bool keyboardTile=false)
                     {
-                        var share=ReportRate(value/size);
+                        double ratio=value/size;
+                        bool tiny=ratio>0&&ratio<.0005;
+                        var share=tiny?"<0.1%":ReportRate(ratio);
+                        if(jobs&&id!=null&&paletteIndex!=null&&paletteIndex.TryGetValue(id,out int index)&&
+                           report["palette"] is JArray palette&&index>=0&&index<palette.Count&&
+                           ColorUtility.TryParseHtmlString((string)palette[index],out var professionTint))
+                            tile.style.backgroundColor=Color.Lerp(professionTint,new Color32(22,28,37,255),.35f);
                         if(field=="byState"&&id!=null&&labelsByState.TryGetValue(id,out string local))caption=local;
                         string tip=political?caption+" · "+Strength(value)+" political strength · "+share+" of "+Strength(size)+
                             "\nAt the last political update, summed across all interest groups.":
@@ -1096,7 +1103,8 @@ namespace Ledger.Player
                         label.style.unityTextAlign=TextAnchor.MiddleLeft;
                         label.style.flexGrow=1;label.style.flexBasis=0;label.style.color=BarGold;
                         var fraction=ReportCopy(legend,share,12,true);
-                        fraction.style.color=BarIvory;fraction.style.width=42;fraction.style.unityTextAlign=TextAnchor.MiddleRight;
+                        fraction.style.color=BarIvory;fraction.style.width=tiny?50:42;fraction.style.unityTextAlign=TextAnchor.MiddleRight;
+                        if(tiny){fraction.style.whiteSpace=WhiteSpace.NoWrap;fraction.style.flexShrink=0;}
                         var count=ReportCopy(legend,political?Strength(value):ReportHeads(value),11);
                         count.style.color=MutedInk;count.style.width=43;count.style.unityTextAlign=TextAnchor.MiddleRight;
                         BarAction(legend,tip,SelectEntry);
