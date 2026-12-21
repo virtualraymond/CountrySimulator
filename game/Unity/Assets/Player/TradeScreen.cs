@@ -35,13 +35,14 @@ namespace Ledger.Player
                 a.ToString(a<10?"N2":"N0",CultureInfo.InvariantCulture);
             return (value<0 && body!="0.00"?"−£":"£")+body;
         }
-        static string SignedMoney(double value)=>(value<0?"−":"+")+Money(Math.Abs(value));
+        // Keep sub-penny quote costs and losses visible without changing general ledger totals.
+        static string QuoteMoney(double value)=>value!=0 && Math.Abs(value)<.005
+            ?(value<0?"−<£0.01":"<£0.01"):Money(value);
+        static string SignedMoney(double value)=>value==0?Money(0):(value<0?"−":"+")+QuoteMoney(Math.Abs(value));
         static Label ProfitColumn(VisualElement row,double value,int width)
         {
             if(value==0)return Column(row,"£0.00",width);
-            double magnitude=Math.Abs(value);
-            string amount=magnitude<.005?"<£0.01":Money(magnitude);
-            var cell=Column(row,(value<0?"▼ ":"▲ ")+amount,width);
+            var cell=Column(row,(value<0?"▼ ":"▲ ")+QuoteMoney(Math.Abs(value)),width);
             cell.style.color=value<0?Deficit:Surplus;
             return cell;
         }
@@ -1033,12 +1034,12 @@ namespace Ledger.Player
                 if((double?)action["after"] is double next)
                 {
                     string tariff=(double?)action["beforeDuty"] is double duty
-                        ?$"Your tariff {Money(duty)} → {Money((double)action["afterDuty"])} a unit · ":"";
+                        ?$"Your tariff {QuoteMoney(duty)} → {QuoteMoney((double)action["afterDuty"])} a unit · ":"";
                     Text(parent,$"{tariff}Profit {SignedMoney((double)action["profit"])} → {SignedMoney(next)} a unit",12);
                 }
                 if(showWeekly && (double?)action["weekly"] is double weekly)
                     Text(parent,((bool)action["upTo"]?"Up to ":"")+SignedMoney(weekly)+"/wk",12);
-                if((double?)action["impact"] is double impact)Text(parent,Money(impact)+" profit change per week",12);
+                if((double?)action["impact"] is double impact)Text(parent,QuoteMoney(impact)+" profit change per week",12);
                 if(!string.IsNullOrEmpty(warning))Text(parent,warning,12).style.color=Gold;
                 if(kind=="note")return;
                 string reason=(string)action["reason"];
@@ -1198,7 +1199,7 @@ namespace Ledger.Player
                     void Part(double amount,Color color,string name)
                     {
                         if(amount<=1e-6)return;
-                        var segment=new VisualElement{tooltip=name+"   "+Money(amount)};
+                        var segment=new VisualElement{tooltip=name+"   "+QuoteMoney(amount)};
                         segment.style.backgroundColor=color;
                         segment.style.height=9;
                         segment.style.width=Length.Percent((float)(100*amount/total));
@@ -1216,10 +1217,10 @@ namespace Ledger.Player
                         loss.style.backgroundColor=Deficit;
                         loss.style.left=Length.Percent((float)(100*gap/total));
                         loss.style.right=0;loss.style.height=9;
-                        loss.tooltip="Loss   "+Money(-profit);
+                        loss.tooltip="Loss   "+QuoteMoney(-profit);
                         bar.Add(loss);
                     }
-                    Text(details,$"Price gap {Money(gap)} per unit"+(profit<0?"   ·   Loss beyond gap "+Money(-profit):""),12);
+                    Text(details,$"Price gap {QuoteMoney(gap)} per unit"+(profit<0?"   ·   Loss beyond gap "+QuoteMoney(-profit):""),12);
                 }
                 else Text(details,"No price gap.",12);
                 void Account(string label,double value,bool strong=false)
@@ -1230,7 +1231,7 @@ namespace Ledger.Player
                     var name=Column(row,label,295,true);
                     name.tooltip=label;
                     name.style.whiteSpace=WhiteSpace.Normal;
-                    Column(row,Money(value),105).style.color=strong?(value<0?Deficit:Gold):Cream;
+                    Column(row,QuoteMoney(value),105).style.color=strong?(value<0?Deficit:Gold):Cream;
                 }
                 Account("Revenue   ·   Sell in "+q["to"],buyer,true);
                 Account("Buy in "+q["from"],source);
@@ -1241,7 +1242,7 @@ namespace Ledger.Player
                 if(fee>.00005)Account("Exchange fee",fee);
                 Account("Cost",(double)q["landed"]-margin,true);
                 Account("Profit per unit",profit,true);
-                Text(details,$"New routes require {Money(margin)} profit (3% of price). Running routes continue above zero.",12);
+                Text(details,$"New routes require {QuoteMoney(margin)} profit (3% of price). Running routes continue above zero.",12);
                 double flow=(double)q["flow"];
                 if(flow>.01)Account($"Carried {Amount(flow)} per week",profit*flow,true);
                 if((double?)q["waiting"]>.01)Text(details,$"{Amount((double)q["waiting"])} waiting");
@@ -1355,8 +1356,8 @@ namespace Ledger.Player
                             button.tooltip=label+"   ·   "+q["status"]+"   ·   "+StatusTip((string)q["status"]);
                             if((string)q["partner"] is string counterparty)CampaignScreen.ContextLink(button,"diplomacy",counterparty);
                             double margin=(double)q["parts"]["margin"], profit=(double)q["pay"]+margin;
-                            Column(line,Money((double)q["buyer"]),76);
-                            Column(line,Money((double)q["landed"]-margin),76);
+                            Column(line,QuoteMoney((double)q["buyer"]),76);
+                            Column(line,QuoteMoney((double)q["landed"]-margin),76);
                             ProfitColumn(line,profit,76);
                             QuoteReport(report,q,index);
                         }
@@ -1370,7 +1371,7 @@ namespace Ledger.Player
                     Column(band,Amount((double)item["qty"]),rationed?55:68).tooltip=rationed?"Rationed":"Units per week";
                     double gain=best==null?0:(double)best["pay"]+(double)best["parts"]["margin"];
                     var profitCell=best==null?Column(band,"—",70):ProfitColumn(band,gain,70);
-                    if(best!=null)profitCell.tooltip=$"Profit per unit after costs. Traders open a new route at {Money((double)best["parts"]["margin"])} profit (3%) or more.";
+                    if(best!=null)profitCell.tooltip=$"Profit per unit after costs. Traders open a new route at {QuoteMoney((double)best["parts"]["margin"])} profit (3%) or more.";
                     var state=Column(band,(string)best?["status"]??"Not traded",98);
                     state.style.color=Gold;
                     state.tooltip=StatusTip(state.text);
