@@ -338,7 +338,8 @@ namespace Ledger.Player
             // Clip the edge to the earned width and the fill to the inside of the rim.
             var well=new VisualElement{pickingMode=PickingMode.Ignore};
             well.style.position=Position.Absolute;
-            well.style.left=well.style.right=well.style.top=well.style.bottom=2;
+            well.style.left=well.style.right=3;
+            well.style.top=well.style.bottom=4;
             well.style.overflow=Overflow.Hidden;
             CampaignScreen.Edge(well,Color.clear,0,3);
             title.Add(well);
@@ -914,7 +915,9 @@ namespace Ledger.Player
                 if(desktop!=null)desktop.QueueProject(line,type,state);
                 var caption=Text(line,name+" · "+why,12);
                 ProjectTrack(caption,track);
-                caption.style.paddingLeft=4;
+                caption.style.paddingLeft=caption.style.paddingRight=8;
+                caption.style.paddingTop=caption.style.paddingBottom=6;
+                caption.style.minWidth=0;
                 caption.style.unityTextAlign=TextAnchor.MiddleLeft;
                 caption.style.flexBasis=0;caption.style.flexGrow=1;
                 var actions = Row(line);
@@ -1105,7 +1108,9 @@ namespace Ledger.Player
                     label.style.whiteSpace=WhiteSpace.NoWrap;
                     label.style.overflow=Overflow.Hidden;
                     label.style.textOverflow=TextOverflow.Ellipsis;
-                    label.style.marginLeft=4;
+                    label.style.marginLeft=7;
+                    label.style.marginRight=3;
+                    label.style.paddingTop=label.style.paddingBottom=0;
                     label.style.marginTop=label.style.marginBottom=0;
                     label.style.alignSelf=Align.Stretch;
                     label.style.unityTextAlign=TextAnchor.MiddleLeft;
@@ -1128,7 +1133,8 @@ namespace Ledger.Player
                         weeksLeft.HasValue?$"~{weeksLeft:0}w":"—";
                     var timing=Text(title,progressText,12);
                     timing.pickingMode=PickingMode.Ignore;
-                    timing.style.minWidth=43;
+                    timing.style.minWidth=progressText=="—"?14:43;
+                    timing.style.whiteSpace=WhiteSpace.NoWrap;
                     timing.style.unityTextAlign=TextAnchor.MiddleRight;
                     timing.style.marginRight=5;
                     timing.style.marginTop=timing.style.marginBottom=0;
