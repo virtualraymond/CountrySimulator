@@ -104,7 +104,7 @@ namespace Ledger.Player
             if (string.IsNullOrEmpty(path)) return;
             string capture=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")??"state";
             var batch=Environment.GetEnvironmentVariable("LEDGER_UI_BATCH");
-            static string EndPanel(string route) => route=="map-modes" ? "desk" : route;
+            static string EndPanel(string route) => route switch { "map-modes"=>"desk", "title-actions"=>"setup", _=>route };
             if(string.IsNullOrEmpty(batch)){
                 await CapturePage(capture,path,population);
                 verifyBackdrop(EndPanel(capture));
@@ -329,6 +329,39 @@ namespace Ledger.Player
             finally {receivedNotes.RemoveRange(count,receivedNotes.Count-count);}
         }
 
+        async Task CheckTitleActions(string path)
+        {
+            RequirePausedUsa();
+            if(Screen.width!=3840 || Screen.height!=2160)
+                throw new InvalidOperationException("Title capture requires 3840 x 2160.");
+            var campaign=session;
+            Button FindAction(string text) => page.Query<Button>().ToList().FirstOrDefault(b=>b.text==text)
+                ?? throw new InvalidOperationException("Missing title action "+text);
+            async Task Click(string text)
+            {
+                for(int i=0;i<5;i++)await Task.Yield();
+                var button=FindAction(text);
+                ClickControl(button,page.panel.Pick(button.worldBound.center));
+                for(int i=0;i<5;i++)await Task.Yield();
+            }
+            FrontPage();
+            if(page.Query<Label>().ToList().Any(label=>label.text=="Tutorial"))
+                throw new InvalidOperationException("Tutorial section still present on title");
+            await CaptureInterface(path);
+            await Click("Back to the game");
+            if(session!=campaign || page.Q("earth-surface")==null || page.Q("atlas-state")==null)
+                throw new InvalidOperationException("Title did not restore the campaign desk");
+            RequirePausedUsa();
+            FrontPage();
+            await Click("Settings");
+            if(page.Q("welcome-settings")==null)throw new InvalidOperationException("Title settings did not open");
+            await Click("Close");
+            if(page.Q("welcome-settings")!=null)throw new InvalidOperationException("Title settings did not close");
+            await Click("New game");
+            FindAction("Start in 1836");
+            Debug.Log("Title actions checked");
+        }
+
         async Task CapturePage(string capture,string path,JObject population)
         {
             if(capture=="order-settlement")await CheckOrderSettlement();
@@ -341,6 +374,7 @@ namespace Ledger.Player
             else if(capture.StartsWith("refresh-"))await CheckOrderRefresh(capture.Substring(8));
             else if(capture=="buildings-actions")await CheckDirectoryButtons();
             else if(capture=="desk") Desk();
+            else if(capture=="title-actions") { await CheckTitleActions(path); return; }
             else if(capture=="front") FrontPage();
             else if(capture=="setup") Draw();
             else if(capture=="settings") { FrontPage(); ShowWelcomeSettings(); }
