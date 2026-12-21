@@ -65,6 +65,7 @@ namespace Ledger.Player
                 var data=(JObject)view["mapMode"];
                 var mode=MapModes.First(m=>m.id==id);
                 var panel=Panel();
+                panel.name="map-card-"+id;
                 var heading=Row(panel);
                 Text(heading,mode.title,21,true).style.flexGrow=1;
                 Control(heading,"Modes",MapMenu).name="map-switch";
@@ -126,7 +127,7 @@ namespace Ledger.Player
                     var word=Text(line,(string)entry["word"],14);
                     word.style.flexGrow=1;
                     word.style.maxWidth=320;
-                    Text(line,count.ToString("N0"),14,true);
+                    Text(line,count.ToString("N0"),14,true).name="map-count-"+band;
                 }
                 var palette=new Color32[states.Count];
                 var values=new string[states.Count];
@@ -150,8 +151,15 @@ namespace Ledger.Player
                     line.style.marginBottom=3;
                     line.style.borderLeftWidth=5;
                     line.style.borderLeftColor=(Color)palette[i];
-                    var inspect=Control(line,$"{++rank}.  {name}    {values[i]}",()=>Navigate("state",sid));
-                    inspect.name="map-state-"+sid;
+                    string country=(string)states[i]["nation"];
+                    void InspectRow()
+                    {
+                        if(!nations)Navigate("state",sid);
+                        else if(country==nation)OpenOverview("budget");
+                        else Open("diplomacy",country);
+                    }
+                    var inspect=Control(line,$"{++rank}.  {name}    {values[i]}",InspectRow);
+                    inspect.name=nations?"map-country-"+country:"map-state-"+sid;
                     inspect.style.flexGrow=1;
                     inspect.style.flexBasis=205;
                     inspect.style.whiteSpace=WhiteSpace.Normal;
@@ -162,11 +170,11 @@ namespace Ledger.Player
                     if(id is "room" or "resources" or "jobless" or "health" or "freight" or "railways")
                         Control(line,"Plan",()=>Plan(id switch{"room"=>choice,"health"=>"tenements","railways" or "freight"=>"railway",_=>null},sid));
                     else if(id=="literacy")Control(line,"Schools",()=>Open("budget"));
-                    else if(nations)Control(line,"Diplomacy",()=>Open("diplomacy"));
+                    else if(nations)Control(line,country==nation?"Overview":"Diplomacy",InspectRow);
                     else if(id is "shortages" or "prices")
                     {
                         string good=id=="prices"?choice:(string)states[i]["good"];
-                        if(!string.IsNullOrEmpty(good) && (id=="shortages" || (string)states[i]["band"] is "high" or "dear" || (string)states[i]["mark"]=="ceiling"))
+                        if(!string.IsNullOrEmpty(good) && (id=="shortages" || (string)states[i]["band"] is "3" or "4" || (string)states[i]["mark"]=="ceiling"))
                         {
                             var week=session.DisplayDay.Week;
                             var item=(string)setup.Tables.Find("goods",good)?["name"]??good;
@@ -243,17 +251,20 @@ namespace Ledger.Player
                 var camera=terrain.Camera;
                 for(int i=0;i<values.Length;i++)
                 {
-                    if(string.IsNullOrEmpty(values[i]) || values[i].Length>19)continue;
+                    if(string.IsNullOrEmpty(values[i]))continue;
                     var pos=PositionOf(i);
-                    if(pos.x<540 || pos.y<89 || pos.x>camera.Width-72 || pos.y>camera.Height-70)continue;
-                    int x=(int)(pos.x/145), y=(int)(pos.y/26);
+                    if(pos.x<590 || pos.y<89 || pos.x>camera.Width-107 || pos.y>camera.Height-70)continue;
+                    int x=(int)(pos.x/215), y=(int)(pos.y/26);
                     if(occupied.Contains((x,y)))continue;
                     for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++)occupied.Add((x+dx,y+dy));
                     if(count==labels.Count)
                     {
                         var label=new Label{pickingMode=PickingMode.Ignore};
                         label.style.position=Position.Absolute;
-                        label.style.width=142;
+                        label.style.width=212;
+                        label.style.overflow=Overflow.Hidden;
+                        label.style.textOverflow=TextOverflow.Ellipsis;
+                        label.style.whiteSpace=WhiteSpace.NoWrap;
                         label.style.height=22;
                         label.style.fontSize=13;
                         label.style.unityTextAlign=TextAnchor.MiddleCenter;
@@ -265,7 +276,7 @@ namespace Ledger.Player
                     var value=labels[count++];
                     value.text=values[i];
                     value.style.display=DisplayStyle.Flex;
-                    value.style.left=pos.x-71;
+                    value.style.left=pos.x-106;
                     value.style.top=pos.y-11;
                 }
                 for(int i=count;i<labels.Count;i++)labels[i].style.display=DisplayStyle.None;
@@ -315,6 +326,62 @@ namespace Ledger.Player
             await Ready(()=>openPanel=="map","menu");
             if(MapModes.Length!=27 || MapModes.Any(m=>page.Q<Button>("map-"+m.id)==null))
                 throw new InvalidDataException("Incomplete map menu");
+            var path=Environment.GetEnvironmentVariable("LEDGER_UI_CAPTURE");
+            async Task Capture(string mode)
+            {
+                if(string.IsNullOrEmpty(path))return;
+                if(Screen.width!=3840 || Screen.height!=2160)
+                    throw new InvalidDataException($"Map capture needs 3840 x 2160, got {Screen.width} x {Screen.height}");
+                await CaptureInterface(Path.Combine(Path.GetDirectoryName(path),"map-"+mode+".png"));
+            }
+            void CheckLayer(string mode)
+            {
+                var card=page.Q("map-card-"+mode);
+                var layer=page.Q("map-values");
+                if(card==null || layer==null || page.Query<VisualElement>("map-values").ToList().Count!=1 ||
+                    lensValues.Length!=terrain.Geography.Ids.Count || lensValues.Any(string.IsNullOrWhiteSpace))
+                    throw new InvalidDataException("Missing map values or wrong state count for "+mode);
+                var legend=card.Query<Label>().ToList().Where(l=>l.name?.StartsWith("map-count-")==true).ToList();
+                int total=legend.Sum(l=>int.Parse(l.text,System.Globalization.NumberStyles.Integer|System.Globalization.NumberStyles.AllowThousands));
+                bool nations=mode is "relations" or "confidence" or "orbits";
+                int expected=nations?atlasOwners.Where(n=>n>=0).Distinct().Count():lensValues.Length;
+                if(legend.Count==0 || total!=expected)
+                    throw new InvalidDataException($"Map key for {mode} counted {total} of {expected}");
+                var labels=layer.Query<Label>().ToList().Where(l=>l.style.display.value==DisplayStyle.Flex).ToList();
+                var values=new HashSet<string>(lensValues);
+                if(labels.Count==0 || labels.Any(l=>!values.Contains(l.text)))
+                    throw new InvalidDataException("Map labels missing or stale for "+mode);
+            }
+            foreach(var mode in MapModes)
+            {
+                await Click(page.Q<Button>("map-"+mode.id));
+                await Ready(()=>openPanel=="lens" && lensValues!=null,mode.id);
+                CheckLayer(mode.id);
+                if(mode.id is "prices" or "railways" or "flows")await Capture(mode.id);
+                if(mode.id=="relations")
+                {
+                    const string prefix="map-country-";
+                    var foreign=page.Query<Button>().ToList().First(b=>b.name?.StartsWith(prefix)==true && b.name!=prefix+nation);
+                    string target=foreign.name.Substring(prefix.Length);
+                    string expectedName=(string)setup.Tables.Find("nations",target)["name"];
+                    await Click(foreign);
+                    await Ready(()=>openPanel=="diplomacy" && lensValues==null,"foreign nation");
+                    if(!page.Query<DropdownField>().ToList().Any(f=>f.value?.StartsWith(expectedName+"   ",StringComparison.Ordinal)==true))
+                        throw new InvalidDataException("Wrong diplomacy target for "+expectedName);
+                    Back();
+                    await Ready(()=>openPanel=="lens" && lensValues!=null,"relations return");
+                    await Click(page.Q<Button>(prefix+nation));
+                    await Ready(()=>page.Q("national-overview")!=null && lensValues==null,"home nation");
+                    Back();
+                    await Ready(()=>openPanel=="lens" && lensValues!=null,"home return");
+                    CheckLayer(mode.id);
+                }
+                var previousLayer=page.Q("map-values");
+                await Click(page.Q<Button>("map-switch"));
+                await Ready(()=>openPanel=="map","clear "+mode.id);
+                if(lensValues!=null || projectLens!=null || previousLayer.panel!=null || page.Q("map-values")!=null)
+                    throw new InvalidDataException("Stale map layer after "+mode.id);
+            }
             await Click(page.Q<Button>("map-prices"));
             await Ready(()=>lensValues!=null,"prices");
             var picker=page.Q<DropdownField>("map-picker");
@@ -338,7 +405,7 @@ namespace Ledger.Player
             await Ready(()=>page.Q("atlas-state")!=null && lensValues==null,"desk");
             if(day!=session.Clock.Next.Index || orders!=session.OrderVersion || page.Q("map-values")!=null)
                 throw new InvalidDataException("Map check changed campaign or retained overlay");
-            Debug.Log("Map menu, prices, comparison, state, Back, room and political reset passed while paused");
+            Debug.Log("All 27 map legends, labels, state counts, overlay cleanup, prices, comparison, state, Back, room and political reset passed while paused");
         }
     }
 }
