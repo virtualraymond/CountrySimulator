@@ -216,6 +216,7 @@ namespace Ledger.Player
             var outline=(Color)new Color32(112,92,53,255);
             var marketLines=new List<MarketLine>();
             double weeklyGdp=0,level=0,totalBalance=0;
+            bool awaitingReport=(int?)view["week"]==0;
             bool haveOutput=false;
             void Read()
             {
@@ -691,7 +692,7 @@ namespace Ledger.Player
                     fold.style.marginTop=2;
                     fold.style.backgroundColor=(Color)new Color32(21,22,19,150);
                     bool show=keyword.Length>0 || deadOpen.Contains(key);
-                    BarText(fold,(show?"    ˅   ":"    ›   ")+"Not traded",13,dim).style.flexGrow=1;
+                    BarText(fold,(show?"    ˅   ":"    ›   ")+(awaitingReport?"Awaiting first report":"Not traded"),13,dim).style.flexGrow=1;
                     Count(fold,dead);
                     BarAction(fold,string.Join(", ",group.Where(x=>x.Dormant).Select(x=>x.Name)),()=>{if(!deadOpen.Add(key))deadOpen.Remove(key);Draw();});
                     if(show)foreach(var x in group.Where(x=>x.Dormant))Line(x);
@@ -853,6 +854,7 @@ namespace Ledger.Player
             void Line(MarketLine x)
             {
                 bool details=open.Contains(x.Id);
+                bool pendingOrders=awaitingReport && x.Buy==0 && x.Sell==0;
                 var line=BarBox(table,422,28);
                 if(!x.Service)
                 {
@@ -907,7 +909,7 @@ namespace Ledger.Player
                 }
                 else price.tooltip=priceTip;
                 Indicator(price,32,premium/.75,ink,17);
-                if(x.Dormant)Cell(line,"Not traded",178,12,dim,TextAnchor.MiddleCenter);
+                if(x.Dormant)Cell(line,pendingOrders?"After week 1":"Not traded",178,12,dim,TextAnchor.MiddleCenter);
                 else
                 {
                     bool missing=!x.Service && x.Lost>0 && MarketLine.Shown(x.Lost)>=MarketLine.Shown(x.Buy)*.005;
@@ -921,14 +923,14 @@ namespace Ledger.Player
                     var gap=BarBox(line,54,25);
                     bool even=Math.Abs(x.Gap)<.05;
                     var hue=even?dim:x.Gap<0?BarRed:BarGreen;
-                    var signed=even?"±0":(x.Gap>0?"+":"−")+MarketQty(Math.Abs(x.Gap));
+                    var signed=pendingOrders?"—":even?"±0":(x.Gap>0?"+":"−")+MarketQty(Math.Abs(x.Gap));
                     Cell(gap,signed,54,12,hue).style.marginBottom=4;
-                    Indicator(gap,49,x.Gap/Math.Max(1e-9,Math.Max(x.Sell,x.Buy)),hue,20);
+                    if(!pendingOrders)Indicator(gap,49,x.Gap/Math.Max(1e-9,Math.Max(x.Sell,x.Buy)),hue,20);
                     void Order(string side,double quantity,int width,Color color)
                     {
-                        var label=Cell(line,MarketQty(quantity),width,12,color);
-                        string tip=(side=="sell"?"Offered for sale":"Wanted")+" per week · "+MarketQty(quantity);
-                        if(place>=0){label.tooltip=tip;return;}
+                        var label=Cell(line,pendingOrders?"—":MarketQty(quantity),width,12,pendingOrders?dim:color);
+                        string tip=pendingOrders?"Awaiting the first weekly report.":(side=="sell"?"Offered for sale":"Wanted")+" per week · "+MarketQty(quantity);
+                        if(pendingOrders || place>=0){label.tooltip=tip;return;}
                         label.style.borderBottomWidth=1;label.style.borderBottomColor=outline;
                         string explanation="marketorders:"+side+":"+x.Id;
                         SetContextKey(label,explanation);
@@ -937,7 +939,7 @@ namespace Ledger.Player
                     Order("buy",x.Buy,41,BarIvory);
                 }
                 BarAction(line,x.Name+" · "+State(x.PriceState)+" · "+MarketMoney(x.Price)+
-                    (x.Short?" · Rationed":"")+(x.Glut?" · Glut":"")+" · Select for details",
+                    (pendingOrders?" · Orders after week 1":"")+(x.Short?" · Rationed":"")+(x.Glut?" · Glut":"")+" · Select for details",
                     ()=>{if(!open.Add(x.Id))open.Remove(x.Id);Draw();});
                 if(!details)return;
                 var card=BarBox(table,422,0,false);
@@ -953,7 +955,7 @@ namespace Ledger.Player
                     Cell(row,left,203,13,Paper,TextAnchor.MiddleLeft).style.whiteSpace=WhiteSpace.Normal;
                     Cell(row,right,203,13,BarIvory,TextAnchor.MiddleLeft).style.whiteSpace=WhiteSpace.Normal;
                 }
-                Pair("Price in "+State(x.PriceState),"Base price  "+MarketMoney(x.Base));
+                Pair(MarketMoney(x.Price)+" in "+State(x.PriceState),"Base price  "+MarketMoney(x.Base));
                 if(!x.Service)
                 {
                     double cover=x.Buy>1e-9?x.Stock/x.Buy:double.NaN;
@@ -961,10 +963,14 @@ namespace Ledger.Player
                     Pair("Stocks  "+MarketQty(x.Stock),"Cover  "+duration);
                     Pair("On shelves  "+MarketQty(x.Shelf),"In stores  "+MarketQty(x.Stores));
                     Pair("Input stocks  "+MarketQty(x.Inputs),"");
-                    Pair("Imports /wk  "+MarketQty(x.Imports),"Exports /wk  "+MarketQty(x.Exports));
+                    string Flow(double amount)=>awaitingReport && amount==0?"Pending":MarketQty(amount);
+                    Pair("Imports /wk  "+Flow(x.Imports),"Exports /wk  "+Flow(x.Exports));
                     var rank=extra["rank"][x.Index] as JObject;
-                    Pair(rank==null?((int?)view["week"]==0?"Output after week 1":"No domestic production"):$"Rank #{rank["rank"]} · {(double)rank["share"]:P1}",
-                        (x.Value<0?"Deficit  ":"Surplus  ")+MarketMoney(Math.Abs(x.Value))+"/wk");
+                    string balance=pendingOrders?"Balance after week 1":
+                        x.Value==0?"Balanced":(x.Value<0?"Deficit  ":"Surplus  ")+
+                        (Math.Abs(x.Value)<.005?"<£0.01":MarketMoney(Math.Abs(x.Value)))+"/wk";
+                    Pair(rank==null?(awaitingReport?"Output after week 1":"No domestic production"):$"Rank #{rank["rank"]} · {(double)rank["share"]:P1}",
+                        balance);
                     if(x.Pipeline>0)
                     {
                         var coming=BarBox(card,410,23);

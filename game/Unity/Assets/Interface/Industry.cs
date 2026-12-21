@@ -1755,6 +1755,13 @@ namespace Ledger.Player
             bool awaitingReport=(int?)view["week"]==0 && good["orders"]==null;
             bool HasOrders(JToken row)=>!awaitingReport || (double)row["supply"]!=0 || (double)row["demand"]!=0;
             string LocalFlow(double value)=>awaitingReport && value==0?"—":Qty(value);
+            string BalanceText(double value,bool localRow)
+            {
+                if(value==0)return localRow?"±0":"0";
+                if(Math.Abs(value)<.005)return value>0?"+<0.01":"−<0.01";
+                return localRow && value>0?"+"+Units(value):Units(value);
+            }
+            string BalanceTip(double value)=>$"Sell orders minus buy orders including traders: {value:R} units";
             var products=good["uses"].Where(u=>(string)u["side"]=="outputs").ToList();
             var primary=products.GroupBy(p=>(string)p["type"]).OrderByDescending(group=>group.Sum(p=>(int)p["sites"])).Select(group=>group.First()).FirstOrDefault();
             if(primary!=null)panel.RegisterCallback<PointerDownEvent>(evt=>{
@@ -1771,7 +1778,7 @@ namespace Ledger.Player
                 var world=good["world"];
                 double made=(double)world["made"], total=(double)world["total"];
                 if(tab==2){
-                    Text(body,$"Market Price   £{(double)good["price"]:N2}"+(awaitingReport?"   ·   — pending":""),17,true);
+                    Text(body,$"Market Price   £{(double)good["price"]:N2}"+(awaitingReport?"   ·   Weekly flows pending":""),17,true);
                     var sortBar=Strip(body);
                     var keys=new[]{"Default","State","Made","Imports","Used","Exports","Balance","Local price","Levels"};
                     var fields=new[]{"","","made","imp","used","exp","balance","price","levels"};
@@ -1804,11 +1811,10 @@ namespace Ledger.Player
                             for(int k=2;k<=6;k++){
                                 double q=(double)local[fields[k]];
                                 bool pendingFlow=awaitingReport && q==0 && (k!=6 || !HasOrders(local));
-                                string sign=k==6?q>0?"+":q==0?"±":"":"";
-                                var cell=Cell(numbers,keys[k]+"\n"+(pendingFlow?"—":sign+Units(q)));
+                                var cell=Cell(numbers,keys[k]+"\n"+(pendingFlow?"—":k==6?BalanceText(q,true):Units(q)));
                                 cell.style.unityTextAlign=TextAnchor.MiddleCenter;
                                 cell.tooltip=pendingFlow?"Awaiting first weekly report":
-                                    k==6?"Sell orders minus buy orders including traders":keys[k]+" per week";
+                                    k==6?BalanceTip(q):keys[k]+" per week";
                             }
                         }
                     }
@@ -1926,7 +1932,8 @@ namespace Ledger.Player
                 bool pendingOrders=!HasOrders(figures);
                 Metric(info,"ui-nav-building","Sell orders",pendingOrders?"Pending":Units(supply),tab==1?"marketorders:sell:"+Id(good):null);
                 Metric(info,"ui-nav-market","Buy orders",pendingOrders?"Pending":Units(demand),tab==1?"marketorders:buy:"+Id(good):null);
-                Metric(info,"ui-nav-trade","Balance",pendingOrders?"Pending":Units(supply-demand));
+                Metric(info,"ui-nav-trade","Balance",pendingOrders?"Pending":BalanceText(supply-demand,false));
+                if(!pendingOrders)info[info.childCount-1].tooltip=BalanceTip(supply-demand);
                 void ShowPrices(string key,string title,bool compare,VisualElement root=null)
                 {
                     var values=world[key].OfType<JObject>().ToList();
@@ -1949,10 +1956,22 @@ namespace Ledger.Player
                 if(tab==0)
                 {
                     var prices=Strip(body);
-                    if((double?)world["median"] is double median) Cell(prices,$"Median £{median:N2}",0,true);
-                    if((double?)world["spread"] is double spread) Cell(prices,$"High / low {spread:N1}×");
-                    ShowPrices("dear","Most expensive states",false);
-                    ShowPrices("cheap","Cheapest states",false);
+                    // Both stable rankings preserve state order on ties. Compare raw extrema,
+                    // since opening quotes have no spread and distinct prices can round alike.
+                    double? median=(double?)world["median"];
+                    if(median is double uniform && (double?)world["cheap"].First?["price"]==uniform &&
+                        (double?)world["dear"].First?["price"]==uniform)
+                    {
+                        Cell(prices,$"All quoted states   £{uniform:N2}",0,true);
+                        ShowPrices("cheap","State quotes",false);
+                    }
+                    else
+                    {
+                        if(median.HasValue)Cell(prices,$"Median £{median.Value:N2}",0,true);
+                        if((double?)world["spread"] is double spread)Cell(prices,$"High / low {spread:N1}×");
+                        ShowPrices("dear","Most expensive states",false);
+                        ShowPrices("cheap","Cheapest states",false);
+                    }
                     Small(body,"Trade partners",()=>Open("trade","routes:"+Id(good)));
                     var overseas=Fold(body,"Overseas");
                     IndustryRows(industrySorts.For("overseas"),overseas,good["overseas"],x=>(string)x["name"],(host,quoteRow)=>{

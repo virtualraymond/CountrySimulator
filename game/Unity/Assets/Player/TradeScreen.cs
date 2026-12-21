@@ -331,10 +331,16 @@ namespace Ledger.Player
                 plate.tooltip="Merchants choose routes. Orders take effect at weekly settlement.";
                 double exports=goods.Sum(g=>(double)g["exportValue"]), imports=goods.Sum(g=>(double)g["importValue"]);
                 CampaignScreen.Art(plate,"ui-ic-coin",22,22).style.marginLeft=5;
-                var net=Text(plate,Money(exports-imports),15,true);
-                net.style.color=exports>=imports?Surplus:Deficit;
-                Text(plate,"Trade balance /wk",13).style.marginLeft=6;
-                Text(plate,$"·   {Money((double)data["subsidy"])} subventions",12).style.marginLeft=6;
+                bool awaitingReport=(int?)view["week"]==0;
+                if(awaitingReport)
+                    Text(plate,"Weekly trade figures available after week 1",13,true).style.marginLeft=6;
+                else
+                {
+                    var net=Text(plate,Money(exports-imports),15,true);
+                    net.style.color=exports>=imports?Surplus:Deficit;
+                    Text(plate,"Trade balance /wk",13).style.marginLeft=6;
+                    Text(plate,$"·   {Money((double)data["subsidy"])} subventions",12).style.marginLeft=6;
+                }
                 void Tile(string title,string value,string key,Texture2D direction=null)
                 {
                     var tile=new VisualElement();
@@ -352,7 +358,7 @@ namespace Ledger.Player
                         top.Add(icon);
                     }
                     else CampaignScreen.Art(top,key,16,16);
-                    Text(top,value,13,true).style.marginLeft=3;
+                    Text(top,awaitingReport?"Pending":value,13,true).style.marginLeft=3;
                     Text(tile,title,12);
                 }
                 if(!exportIcon)exportIcon=Resources.Load<Texture2D>("trade-export");
@@ -966,7 +972,17 @@ namespace Ledger.Player
                 root.userData="overseas:"+(chosen<keys.Count?keys[chosen]:"");
                 Begin("Overseas markets","Overseas");
                 var regions = (JArray)data["markets"];
-                if (regions.Count == 0) { Text(body, "No overseas regions are available on this map."); return; }
+                if(regions.Count==0)
+                {
+                    int count=tables.Has("overseas_regions")?tables["overseas_regions"].Count:0;
+                    if(count==0)Text(body,"No overseas regions are available on this map.");
+                    else
+                    {
+                        Text(body,"No live overseas market report is available.",13);
+                        ButtonFor(body,$"View overseas regions ({count})",()=>navigate("overseas",null),navigate!=null);
+                    }
+                    return;
+                }
                 var regionNames=regions.Select(x => (string)x["name"]).ToList();
                 var region = Choice(body, regionNames,Math.Max(0,regionNames.IndexOf(memory.region)));
                 var details = new VisualElement();
@@ -1259,12 +1275,16 @@ namespace Ledger.Player
                 Begin("Trade desk   ·   Short and surplus goods","Trade desk");
                 BestMoves();
                 var desk=(JArray)data["desk"];
+                // Prefer grain for the expanded capture, then a real desk row or the empty short-goods fold.
                 bool preview=entry[0]=="expanded";
+                var focus=preview?(desk.FirstOrDefault(item=>keys[(int)item["g"]]=="grain")??desk.First):null;
                 foreach(string dir in new[]{"imp","exp"})
                 {
                     bool imp=dir=="imp";
                     var items=desk.Where(item=>(string)item["dir"]==dir).ToList();
-                    Fold(body,(imp?"Short goods":"Surplus goods")+"    ·    "+items.Count,preview && items.Any(item=>keys[(int)item["g"]]=="grain"),emblem:imp?"basket":"crate",build:side=>DrawSide(side,dir,items,preview));
+                    bool expanded=preview && (focus==null?imp:(string)focus["dir"]==dir);
+                    Fold(body,(imp?"Short goods":"Surplus goods")+"    ·    "+items.Count,expanded,
+                        emblem:imp?"basket":"crate",build:side=>DrawSide(side,dir,items,focus));
                 }
                 BlockedTrade();
                 Fold(body,"Charts",false,build:ChartCards);
@@ -1272,7 +1292,7 @@ namespace Ledger.Player
                 Fold(body,"Trade orders",false,build:OrderBook);
             }
 
-            void DrawSide(VisualElement side,string dir,List<JToken> items,bool preview)
+            void DrawSide(VisualElement side,string dir,List<JToken> items,JToken focus)
             {
                 bool imp=dir=="imp";
                 if(items.Count==0){Text(side,imp?"No good is short in your states.":"No good is in surplus in your states.");return;}
@@ -1351,9 +1371,8 @@ namespace Ledger.Player
                         Text(band,(imp?"From ":"To ")+name,12).style.marginLeft=27;
                     }
                     if(memory.folds.TryGetValue(detailKey,out var wasOpen)&&wasOpen)Expand();
-                    else if(preview && id=="grain")
+                    else if(ReferenceEquals(item,focus))
                     {
-                        preview=false;
                         Expand();
                         // Capture after layout, independent of the player frame rate.
                         void Reveal(GeometryChangedEvent evt)
