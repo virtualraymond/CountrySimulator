@@ -355,6 +355,12 @@ namespace Ledger.Player
             var reveal=BarBox(tools,102,28);
             reveal.style.backgroundImage=Lacquer();Edge(reveal,outline,1,3);
             var chevron=BarText(reveal,"  › ",15,BarGold);
+            if(Painting("action-status-expand")!=null)
+            {
+                // Keep the rotated marker inside the left edge of the Filters button.
+                chevron.style.width=chevron.style.height=18;
+                chevron.style.overflow=Overflow.Hidden;
+            }
             Art(reveal,"ui-rail-market",16,16);
             BarText(reveal,"Filters",14,Paper).style.marginLeft=4;
             BarAction(reveal,"Filter by local market, category or trade",()=>{expanded=!expanded;repaint();});
