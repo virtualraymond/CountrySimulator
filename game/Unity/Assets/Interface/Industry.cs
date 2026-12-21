@@ -348,6 +348,7 @@ namespace Ledger.Player
             void ReserveButton(VisualElement host,string label)
             {
                 var chip=Key(host,label,()=>{choices["Reserves"]=label;redraw();});
+                chip.AddToClassList("registry-reserve-filter");
                 chip.name="registry-reserve-"+label.ToLowerInvariant().Replace(' ','-');
                 chip.style.height=host==reserves?23:21;
                 chip.style.fontSize=11;
