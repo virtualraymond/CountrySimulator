@@ -10,6 +10,10 @@ Use the private folder returned by the [checkout procedure](../../.agents/skills
 
 Read the live desktop [STATUS](../../STATUS.md) before work and immediately before every launch. Use it alone for scheduling, including timing holds and releases. Follow the [notice procedure and helper checks](../../.agents/skills/ledger-coordination/GUIDE.md#simulation-notices). Direct messages to the active coordinator are always allowed by default without asking Raymond. Keep scheduling in STATUS. No broadcasts or coordination messages to other chats.
 
+## Test map selection
+
+Use **Real Earth** by default for representative testing, UI evidence and other authorized runs when the test supports a choice of map. Follow Raymond’s explicit map choice. Keep scenario-specific checks on their required maps, including Aurelith fixtures. Run mandatory suites unchanged and preserve the map, seed, starting state and other matched conditions across benchmark comparisons. This preference grants no permission to launch, simulate or advance game time.
+
 ## Unity integration
 
 Raymond selected **`master` as the single stable source of truth** on 20 Dec 2026. Resolve `git rev-parse refs/heads/master` at the time of use. In this repository master is a Git symbolic ref to the guard's protected `refs/heads/v2`. Both resolve to the same commit. The live directory retains its existing name. Never delete the backing ref, update either ref directly or submit twice.
