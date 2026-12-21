@@ -14,7 +14,7 @@ namespace Ledger.Player
         static readonly (string id,string title,string question)[] MapModes={
             ("confidence","Confidence","Each nation’s credit phase. Panic and depression stop lending."),
             ("famine","Famine","Where are people starving? Food security below 40% signals starvation."),
-            ("flows","Flows","Which trade routes carry the most value? Wider arrows carry more."),
+            ("flows","Flows","Which states trade the most? Wider arrows show more goods shipped."),
             ("foreign","Foreign capital","How much of each state’s industry foreigners own."),
             ("freight","Freight","What moving goods costs in each state. Dear freight makes everything dearer."),
             ("bottlenecks","Freight bottlenecks","Where goods are turned away for lack of freight, and what to build."),
@@ -256,6 +256,30 @@ namespace Ledger.Player
         string[] lensValues;
         Action projectLens;
 
+        const int MapFlowLimit=18;
+
+        // Keep directions distinct. The reported flows are quantities, not currency.
+        static List<(int from,int to,double amount,int lanes)> DirectedFlows(JArray links)
+        {
+            var totals=new Dictionary<(int from,int to),(double amount,int lanes)>();
+            foreach(var link in links)
+            {
+                var key=((int)link["from"],(int)link["to"]);
+                totals.TryGetValue(key,out var current);
+                int lane=(bool?)link["sea"]==true?2:1;
+                totals[key]=(current.amount+(double)link["value"],current.lanes|lane);
+            }
+            var ranked=new List<(int from,int to,double amount,int lanes)>(totals.Count);
+            foreach(var pair in totals)
+                ranked.Add((pair.Key.from,pair.Key.to,pair.Value.amount,pair.Value.lanes));
+            ranked.Sort((a,b)=>{
+                int order=b.amount.CompareTo(a.amount);
+                if(order==0)order=a.from.CompareTo(b.from);
+                return order!=0?order:a.to.CompareTo(b.to);
+            });
+            return ranked;
+        }
+
         void MapLayer(VisualElement panel,string mode,Color32[] palette,string[] values,JArray links)
         {
             // The visit owns its overlay. Back reattaches the same card and picker.
@@ -265,7 +289,14 @@ namespace Ledger.Player
             var labels=new List<Label>();
             var occupied=new HashSet<(int x,int y)>();
             var routes=new List<(int from,int to,float width,Color color)>();
-            if(links!=null)
+            var flows=mode=="flows" && links?.Count>0?DirectedFlows(links):null;
+            var ports=flows!=null?new Vector2[values.Length]:null;
+            if(flows!=null)
+            {
+                Text(panel,$"Up to {MapFlowLimit} busiest directions with both ends in view. Goods are combined by state pair. Totals include all routes.",14).name="map-flow-limit";
+                Text(panel,"Gold · land     Blue · sea     Ivory · mixed",13);
+            }
+            else if(links!=null)
             {
                 double max=links.Select(l=>(double)l["value"]).DefaultIfEmpty(0).Max();
                 foreach(var l in links)
@@ -281,14 +312,44 @@ namespace Ledger.Player
                 var p=terrain.Camera.Project(terrain.Geography.Centers[i]);
                 return new Vector2((float)p.X,(float)p.Y);
             }
+            void ProjectFlows()
+            {
+                routes.Clear();
+                var camera=terrain.Camera;
+                float right=outline?.layout.x>0?outline.layout.x:(float)camera.Width;
+                bool Visible(Vector2 p)=>p.x>=490 && p.x<right && p.y>=78 && p.y<camera.Height-66;
+                // Project each endpoint once per camera update, not once per commodity.
+                for(int i=0;i<ports.Length;i++)ports[i]=PositionOf(i);
+                double largest=0;
+                foreach(var pair in flows)
+                {
+                    var a=ports[pair.from];
+                    var b=ports[pair.to];
+                    if(!Visible(a) || !Visible(b) || Math.Abs(a.x-b.x)>180*camera.Scale ||
+                        (b-a).sqrMagnitude<=400)continue;
+                    if(routes.Count==0)largest=pair.amount;
+                    float width=1+3*Mathf.Sqrt((float)(pair.amount/largest));
+                    Color color=pair.lanes==1?new Color32(255,210,111,225):
+                        pair.lanes==2?new Color32(92,204,235,225):new Color32(247,240,217,225);
+                    routes.Add((pair.from,pair.to,width,color));
+                    if(routes.Count==MapFlowLimit)break;
+                }
+            }
             layer.generateVisualContent+=ctx=>{
                 if(terrain==null)return;
                 var pen=ctx.painter2D;
                 foreach(var r in routes)
                 {
-                    var a=PositionOf(r.from);
-                    var b=PositionOf(r.to);
+                    var a=ports==null?PositionOf(r.from):ports[r.from];
+                    var b=ports==null?PositionOf(r.to):ports[r.to];
                     if(Math.Abs(a.x-b.x)>180*terrain.Camera.Scale)continue;
+                    if(ports!=null)
+                    {
+                        // Opposing arrows follow parallel tracks instead of hiding one another.
+                        var unit=(b-a).normalized;
+                        var offset=new Vector2(-unit.y,unit.x)*2.5f;
+                        a+=offset;b+=offset;
+                    }
                     pen.strokeColor=r.color;
                     pen.lineWidth=r.width;
                     pen.BeginPath();pen.MoveTo(a);pen.LineTo(b);
@@ -304,7 +365,8 @@ namespace Ledger.Player
             };
             void Project()
             {
-                if(routes.Count>0)layer.MarkDirtyRepaint();
+                if(flows!=null)ProjectFlows();
+                if(flows!=null || routes.Count>0)layer.MarkDirtyRepaint();
                 int count=0;
                 occupied.Clear();
                 var camera=terrain.Camera;
