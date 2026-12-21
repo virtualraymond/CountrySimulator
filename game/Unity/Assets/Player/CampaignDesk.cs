@@ -166,7 +166,7 @@ namespace Ledger.Player
             CloseAtlas();
             Pause();
             session = next;
-            reportCache=new ReportSnapshot[2];
+            reportCache=new ReportSnapshot[3];
             shownOrders = 0;
             CancelNavigation();
             queuedActions.Clear();
@@ -955,7 +955,7 @@ namespace Ledger.Player
         }
 
         // One worker at a time owns these snapshots. Each campaign gets fresh slots.
-        // Renderers attach selections and edit nested values, so only hand out copies.
+        // Budget edits nested values. The plain Buildings directory and its site links only read.
         struct ReportSnapshot
         {
             internal long day;
@@ -965,9 +965,9 @@ namespace Ledger.Player
         ReportSnapshot[] reportCache;
 
         // Keep the current report mounted while the next one is being read.
-        async void ReadReport(string source,Action<JObject> show,Func<JObject,string> detail=null)
+        async void ReadReport(string source,Action<JObject> show,Func<JObject,string> detail=null,bool readOnlyDirectory=false)
         {
-            if(session==null || Defer(()=>ReadReport(source,show,detail),source))return;
+            if(session==null || Defer(()=>ReadReport(source,show,detail,readOnlyDirectory),source))return;
             var active=session;
             int version=++navigationVersion;
             var reload=refreshVisit;
@@ -975,7 +975,8 @@ namespace Ledger.Player
             long day=active.DisplayDay.Index;
             var cache=reportCache;
             int slot=detail!=null ? -1 : source switch {
-                "budget"=>0, "budget-overview"=>1, _=>-1
+                "budget"=>0, "budget-overview"=>1,
+                "buildings" when readOnlyDirectory && reload==null=>2, _=>-1
             };
             if(reload==null)Opening(source);
             busy=readingReport=true;
@@ -993,7 +994,7 @@ namespace Ledger.Player
                             ref var entry=ref cache[slot];
                             if(entry.data==null || entry.day!=day || entry.orders!=orders)
                                 entry=new ReportSnapshot{day=day,orders=orders,data=active.Inspect(source)};
-                            return (JObject)entry.data.DeepClone();
+                            return slot==2 ? entry.data : (JObject)entry.data.DeepClone();
                         }
                         var report=active.Inspect(source);
                         var selected=detail?.Invoke(report);
@@ -1005,7 +1006,7 @@ namespace Ledger.Player
                     if(this==null || session!=active || version!=navigationVersion || nextAction!=null)return;
                     if(view==null || queuedActions.Count>0 || active.OrderVersion!=orders || active.DisplayDay.Index!=day)
                     {
-                        if(reload==null)nextAction=()=>ReadReport(source,show,detail);
+                        if(reload==null)nextAction=()=>ReadReport(source,show,detail,readOnlyDirectory);
                         return;
                     }
                 }
@@ -1041,6 +1042,7 @@ namespace Ledger.Player
         void Open(string name,string state=null)
         {
             var source=name=="budget" && state==null && lastBudgetTab!=3 ? "budget-overview" : PanelSource(name,state);
+            bool readOnlyDirectory=name=="buildings" && state==null && refreshVisit==null;
             ReadReport(source,view=>{
                 if(name=="laws"&&state!=null)view["politicsTab"]=state;
                 if(name=="budget" && state!=null)view["budgetTab"]=state;
@@ -1053,7 +1055,7 @@ namespace Ledger.Player
                 else if (state != null) view["selectedState"] = state;
                 LessonEvent("open",new {screen=name=="budget"?"money":name});
                 Render(name, view, state);
-            });
+            },readOnlyDirectory:readOnlyDirectory);
         }
 
         static string PanelSource(string name,string state=null)=>name switch{

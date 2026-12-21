@@ -375,6 +375,23 @@ namespace Ledger.Player
             {
                 if(!ok)throw new InvalidDataException($"Navigation {message}, panel={openPanel}, busy={busy}");
             }
+            string folder=Environment.GetEnvironmentVariable("LEDGER_UI_RESPONSE_CAPTURES");
+            bool visual=!string.IsNullOrWhiteSpace(folder);
+            (double x,double south,double zoom) Position()=>(terrain.Camera.X,terrain.Camera.South,terrain.Camera.Zoom);
+            var expectedPosition=visual?Position():default;
+            async Task CaptureResponse(string name)
+            {
+                Require(Position()==expectedPosition && page.Q("earth-surface")==surface,"camera moved before "+name);
+                Require((page.Q("atlas-state")!=null)==(openPanel=="desk"),"wrong map controls "+name);
+                await CaptureInterface(Path.Combine(folder,name+".png"));
+                Require(Position()==expectedPosition,"camera moved during "+name);
+                Debug.Log($"Navigation capture {name} camera={expectedPosition}");
+            }
+            if(visual)
+            {
+                Directory.CreateDirectory(folder);
+                await CaptureResponse("initial-desk");
+            }
             double Press(string title)
             {
                 var button=actions.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip==title && b.enabledInHierarchy)
@@ -431,6 +448,9 @@ namespace Ledger.Player
                 }while(true);
                 RequirePausedUsa();
                 Require(session.OrderVersion==orders,"unexpected order");
+                if(visual && input is ("first-Market" or "first-Budget" or "first-Buildings" or
+                    "Budget-Market-Buildings" or "Back during Budget" or "Close during Buildings"))
+                    await CaptureResponse(input.Replace(' ','-'));
                 await Awaitable.NextFrameAsync();
             }
 
@@ -442,6 +462,17 @@ namespace Ledger.Player
                 await Finish(Request("Buildings"),pass+"-Buildings","buildings");
                 await Finish(Press("Back"),pass+"-Back","budget",true);
                 await Finish(Press("Close"),pass+"-Close","desk",true);
+            }
+            if(visual)
+            {
+                terrain.Camera.Focus(new Ledger.RealEarth.EarthCamera.Point(-86,-40),38,0);
+                DrawAtlas();
+                await Awaitable.NextFrameAsync();
+                DrawAtlas();
+                await Awaitable.EndOfFrameAsync();
+                Require(Position()!=expectedPosition,"map focus did not change");
+                expectedPosition=Position();
+                await Awaitable.NextFrameAsync();
             }
             await Finish(Request("Market"),"Market","markets");
             Request("Budget");
@@ -471,6 +502,7 @@ namespace Ledger.Player
                     "missing Capital investment pool row");
                 RequirePausedUsa();
                 Require(session.OrderVersion==orders,"unexpected Budget order");
+                if(visual && tab==3)await CaptureResponse("Capital");
                 Debug.Log("Budget tab checked "+title+" section "+heading);
                 await Awaitable.NextFrameAsync();
             }
@@ -576,6 +608,42 @@ namespace Ledger.Player
             Submit(Find("Overview"));
             await Wait("budget");
             await Change(false);
+
+            Rail("Buildings");
+            await Wait("buildings");
+            var directory=reportCache[2].data;
+            Require(directory!=null && activeVisit.content.Q("directory-row-farm")!=null,"missing directory");
+            var freshDirectory=await Task.Run(()=>session.Inspect("buildings"));
+            void CheckDirectory()
+            {
+                var entry=reportCache[2];
+                Require(entry.day==session.DisplayDay.Index && entry.orders==version &&
+                    ReferenceEquals(entry.data,directory) && directory["selectedBuilding"]==null &&
+                    JToken.DeepEquals(directory,freshDirectory),"directory replaced, stale or mutated by site selection");
+            }
+            CheckDirectory();
+            var farm=directory["buildings"].OfType<JObject>().First(b=>(string)b["type"]=="farm" &&
+                b["into"]?.Type is null or JTokenType.Null);
+            string id=(string)farm["id"];
+            var content=activeVisit.content;
+            OpenSite(directory,id);
+            await Wait("site");
+            Require(activeVisit.selection==id && !string.IsNullOrEmpty(id),"wrong site");
+            CheckDirectory();
+            Rail("Back");
+            await Wait("buildings");
+            Require(activeVisit.content==content,"lost directory on Back");
+            CheckDirectory();
+            Rail("Budget");
+            await Compare(false);
+            Rail("Buildings");
+            await Wait("buildings");
+            CheckDirectory();
+            Require(activeVisit.content.Q("directory-row-farm")!=null,"missing farm after reopening directory");
+            Rail("Budget");
+            await Compare(false);
+            Pending(false);
+            Debug.Log("Building directory reused unchanged after site, Back and reopen");
             Debug.Log("Budget freshness checked interrupted navigation, Capital, Pause All and Resume All");
         }
 

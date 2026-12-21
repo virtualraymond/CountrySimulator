@@ -406,11 +406,10 @@ namespace Ledger.Player
         void ShowSite(JObject view,string buildingId,JObject record)
         {
             LessonEvent("open",new {screen="building"});
-            view["selectedBuilding"]=buildingId;
             var panel=Panel();
             // The site shows settled levels and ownership. Keep the local
             // confirmation until publication or another report invalidation.
-            BuildingScreen.Show(panel,setup.Tables,view,cmd=>{IssueLocal(cmd,"site");pending="Order queued for settlement.";},Previous,this,record);
+            BuildingScreen.Show(panel,setup.Tables,view,cmd=>{IssueLocal(cmd,"site");pending="Order queued for settlement.";},Previous,this,record,buildingId:buildingId);
             Frame("site",()=>Open("buildings","site:"+buildingId),buildingId);
         }
 
