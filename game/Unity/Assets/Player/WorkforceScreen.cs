@@ -11,6 +11,10 @@ namespace Ledger.Player
     {
         sealed class WorkforceVisit
         {
+            public readonly ListSort.State detailOrder=new ListSort.State();
+            public readonly ListSort.State employerOrder=new ListSort.State();
+            public readonly ListSort.State needsOrder=new ListSort.State();
+            public readonly ListSort.State goodsOrder=new ListSort.State();
             public readonly HashSet<string> Folded=new(), Expanded=new();
             public readonly string[] Sort=new string[2];
             public readonly bool[] Descending=new bool[2];
@@ -174,10 +178,10 @@ namespace Ledger.Player
                 ContextLink(link,"laws");
             }
             if(refreshVisit?.content?.userData is int priorTab)tab=priorTab;
-            var detailOrder=new ListSort();
-            var employerOrder=new ListSort();
-            var needsOrder=new ListSort();
-            var goodsOrder=new ListSort();
+            var detailOrder=new ListSort(visit.detailOrder);
+            var employerOrder=new ListSort(visit.employerOrder);
+            var needsOrder=new ListSort(visit.needsOrder);
+            var goodsOrder=new ListSort(visit.goodsOrder);
             void Draw()
             {
                 panel.userData=tab;

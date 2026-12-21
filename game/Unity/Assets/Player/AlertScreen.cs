@@ -323,7 +323,7 @@ namespace Ledger.Player
                 scene.style.opacity = .72f;
                 Text(panel,"No active alerts.",17).style.unityTextAlign = TextAnchor.MiddleCenter;
             }
-            var order = new SortRows<(string title,int severity,int count)>((x,k)=>x.title,(x,k)=>k=="count"?x.count:x.severity);
+            var order = new SortRows<(string title,int severity,int count)>((x,k)=>x.title,(x,k)=>k=="count"?x.count:x.severity,ReportOrder(panel,"alert-groups"));
             if (groups.Count>1) order.Strip(panel,("title","Alert",false),("severity","Priority",true),("count","Count",true));
             int red = 0;
             foreach (var group in groups)
@@ -399,6 +399,7 @@ namespace Ledger.Player
                 AlertButton(actions,"Snooze 26 weeks",Snooze);
                 if (rows.Count>1) AlertButton(actions,"Dismiss all",()=>{ dismissed[kind] = alertIndex; Refresh(); });
             }
+            order.Restore();
             if (red>5) AlertButton(panel,allUrgent ? "Fewer urgent alerts" : $"{red-5} more urgent",()=>{ allUrgent=!allUrgent; Refresh(); });
         }
     }

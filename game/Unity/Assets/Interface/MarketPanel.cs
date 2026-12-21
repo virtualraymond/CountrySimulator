@@ -80,10 +80,20 @@ namespace Ledger.Player
         }
 
         // The national price uses the capital unless a different state is rationed.
+        sealed class MarketListOrders : Dictionary<string,ListSort.State> { }
+
+        static ListSort MarketOrder(VisualElement root,string key)
+        {
+            var orders=ReportMemory<MarketListOrders>(root);
+            if(!orders.TryGetValue(key,out var state))orders[key]=state=new ListSort.State();
+            return new ListSort(state);
+        }
+
         sealed class MarketSelection
         {
             public int mode, goodsMode;
-            public string place, category, sort, query;
+            public string place, category, sort, query, foodSort;
+            public bool foodDescending;
             public bool expanded, output, descending;
             public HashSet<string> folded, dead, open;
         }
@@ -372,15 +382,15 @@ namespace Ledger.Player
                 badge.style.backgroundColor=BarGold;
                 Cell(badge,count.ToString(),22,12,Dark,TextAnchor.MiddleCenter).style.textShadow=default(TextShadow);
             }
-            var unmetOrder=new ListSort();
+            var unmetOrder=MarketOrder(panel,"unmet");
             var stateOrders=new Dictionary<string,ListSort>();
             ListSort StateOrder(string id)
             {
-                if(!stateOrders.TryGetValue(id,out var order))stateOrders[id]=order=new ListSort();
+                if(!stateOrders.TryGetValue(id,out var order))stateOrders[id]=order=MarketOrder(panel,"state:"+id);
                 return order;
             }
-            string foodSort=null;
-            bool foodDescending=true;
+            string foodSort=prior?.foodSort;
+            bool foodDescending=prior?.foodDescending??true;
             void FoodStates()
             {
                 if(!extra["food"].Any())return;
@@ -438,7 +448,7 @@ namespace Ledger.Player
                 panel.userData=new MarketSelection {
                     mode=mode,goodsMode=goodsMode,place=place<0?null:states[place],
                     category=category,expanded=expanded,output=outputOpen,
-                    sort=sortKey,descending=descending,query=search.value,
+                    sort=sortKey,descending=descending,query=search.value,foodSort=foodSort,foodDescending=foodDescending,
                     folded=folded,dead=deadOpen,open=open
                 };
                 tools.style.display=goodsTab?DisplayStyle.Flex:DisplayStyle.None;
@@ -869,6 +879,8 @@ namespace Ledger.Player
             var tick=BarBox(bar,1,5);BarPlace(tick,width/2,-1);tick.style.backgroundColor=BarGold;
         }
 
+        sealed class GoodsOutlineFolds : HashSet<string> { }
+
         void GoodsOutline(ScrollView panel,List<JObject> goods,string state,bool pinned)
         {
             var rim=new Color32(129,106,70,255);
@@ -895,9 +907,9 @@ namespace Ledger.Player
             Key(controls,"Browse all goods",()=>Navigate("good"),137);
             Key(controls,pinned?"Market prices":"Pinned goods",()=>Navigate(pinned?"olmarket":"olgoods"),121);
             Key(controls,"Outliner",()=>Navigate("watch"),98);
-            var outlineOrder=new ListSort();
+            var outlineOrder=MarketOrder(panel,pinned?"pinned":"outline");
             string edit=null;
-            var closed=new HashSet<string>();
+            var closed=ReportMemory<GoodsOutlineFolds>(panel);
             double Premium(JToken g)=>(double)g["base"]>0?(double)g["price"]/(double)g["base"]-1:0;
             void Rebuild()
             {
@@ -1046,7 +1058,7 @@ namespace Ledger.Player
             var legend=new ScrollView();
             legend.style.width=267;legend.style.height=132;
             card.Add(legend);
-            var legendOrder=new ListSort();
+            var legendOrder=MarketOrder(root,"legend");
             var rows=new List<(MarketLine item,VisualElement row)>();
             void OrderLegend()
             {
@@ -1069,6 +1081,7 @@ namespace Ledger.Player
                 row.name="market-output-"+item.Id;
                 BarAction(row,$"{item.Name} · {item.Made/total:P1} at local prices · Show orders",()=>pick(item));
             }
+            if(legendOrder.Key!=null)OrderLegend();
         }
     }
 }

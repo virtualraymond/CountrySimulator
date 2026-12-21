@@ -219,7 +219,7 @@ namespace Ledger.Player
                         Text(panic,line["label"]+" · "+line["text"],15);
                 }
             }
-            var cards = new CampaignScreen.SortRows<JToken>((x,k)=>(string)x[k],(x,k)=>(double?)x[k]??double.NaN);
+            var cards = new CampaignScreen.SortRows<JToken>((x,k)=>(string)x[k],(x,k)=>(double?)x[k]??double.NaN,CampaignScreen.ReportOrder(root,"cards"));
             if (events["cards"].Count()>1) cards.Strip(page,("title","Event",false),("remaining","Weeks left",true),("state","State",false));
             foreach (var card in events["cards"])
             {
@@ -298,12 +298,13 @@ namespace Ledger.Player
                 }
                 Paint();
             }
+            cards.Restore();
             if (events["notices"] is JArray notices && notices.Any(r=>!closed.Contains((string)r["ref"])))
             {
                 var history = Panel(page);
                 Heading(history,"Recent outcomes","ui-ic-scroll");
                 if (visit!=null) Button(history,"Log",()=>visit("log",null));
-                var outcomes = new CampaignScreen.SortRows<JToken>((x,k)=>(string)x[k],(x,k)=>(double)x[k]);
+                var outcomes = new CampaignScreen.SortRows<JToken>((x,k)=>(string)x[k],(x,k)=>(double)x[k],CampaignScreen.ReportOrder(root,"outcomes"));
                 outcomes.Strip(history,("week","Week",true),("event","Event",false),("choice","Choice",false));
                 foreach (var record in notices)
                 {
@@ -319,6 +320,7 @@ namespace Ledger.Player
                         if (notices.All(r=>closed.Contains((string)r["ref"]))) history.RemoveFromHierarchy();
                     });
                 }
+                outcomes.Restore();
             }
             if (page.childCount > 1)
             {

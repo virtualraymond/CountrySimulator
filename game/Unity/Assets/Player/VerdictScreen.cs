@@ -196,6 +196,14 @@ namespace Ledger.Player
         static readonly Color Gold = new Color32(229, 190, 121, 255);
         static readonly string[] Grades = { "Exemplar of Aurelith", "Commended", "Respectable", "Faltering", "Found Wanting" };
 
+        sealed class VerdictMemory
+        {
+            public int tab;
+            public string sort="rank",query="";
+            public bool descending;
+            public readonly System.Collections.Generic.HashSet<string> events=new System.Collections.Generic.HashSet<string>();
+        }
+
         public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back, Action<string> go=null, Action<string,string,int> navigate=null)
         {
             string capture=CampaignScreen.ReportCapture("verdict");
@@ -292,11 +300,15 @@ namespace Ledger.Player
             }
             var tabs=Row(page);
             var panel=new VisualElement();page.Add(panel);
+            var memory=CampaignScreen.ReportMemory<VerdictMemory>(root);
+            Action[] pages=new Action[4];
+            pages[0]=Scores;pages[1]=Paths;pages[2]=Standings;pages[3]=Risks;
             void Select(Action draw){
+                memory.tab=Array.IndexOf(pages,draw);
                 panel.Clear();
                 int index=0;
                 foreach(var b in tabs.Children().OfType<Button>()){
-                    bool selected=new Action[]{Scores,Paths,Standings,Risks}[index++]==draw;
+                    bool selected=pages[index++]==draw;
                     b.style.backgroundImage=CampaignScreen.Lacquer(selected);
                     b.style.color=selected?Gold:Cream;
                     b.style.flexGrow=1;
@@ -309,7 +321,7 @@ namespace Ledger.Player
             Click(tabs,"Standings",()=>Select(Standings));
             Click(tabs,"Risks",()=>Select(Risks));
             if(capture=="verdict-standings")Select(Standings);
-            else Select(Scores);
+            else Select(pages[memory.tab]);
 
             void Radar(VisualElement host){
                 var chart=new VisualElement();host.Add(chart);
@@ -419,8 +431,14 @@ namespace Ledger.Player
                         Text(row,$"{ev["year"]}   {ev["text"]}",14).style.flexShrink=1;
                         string why=(string)ev["why"];
                         if(string.IsNullOrEmpty(why))continue;
-                        var more=Text(panel,why,13);more.style.display=DisplayStyle.None;
-                        Click(row,"Details",()=>more.style.display=more.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None);
+                        string eventKey=(string)ev["ref"]??(ev["week"]+"|"+ev["text"]);
+                        var more=Text(panel,why,13);
+                        more.style.display=memory.events.Contains(eventKey)?DisplayStyle.Flex:DisplayStyle.None;
+                        Click(row,"Details",()=>{
+                            bool show=memory.events.Add(eventKey);
+                            if(!show)memory.events.Remove(eventKey);
+                            more.style.display=show?DisplayStyle.Flex:DisplayStyle.None;
+                        });
                     }
                 }
                 Click(panel,"View national goals",()=>Select(Paths));
@@ -503,10 +521,12 @@ namespace Ledger.Player
                 var filter=new TextField();
                 filter.style.width=225;filter.style.fontSize=14;
                 band.Add(filter);
-                string sort="rank";bool descending=false;
+                string sort=memory.sort;bool descending=memory.descending;
+                filter.SetValueWithoutNotify(memory.query);
                 var headingRow=Row(panel);
                 var list=new VisualElement();panel.Add(list);
                 void Draw(string term){
+                    memory.query=term;memory.sort=sort;memory.descending=descending;
                     list.Clear();headingRow.Clear();
                     foreach(var (field,title,width) in new[]{("rank","Rank",10),("id","Nation",38),("total","Total",16),("grade","Grade",35)}){
                         var button=Click(headingRow,title+(field==sort?(descending?" ↓":" ↑"):""),()=>{
@@ -535,7 +555,7 @@ namespace Ledger.Player
                     if(list.childCount==0)Text(list,"No matching nation.");
                 }
                 filter.RegisterValueChangedCallback(e=>Draw(e.newValue??""));
-                Draw("");
+                Draw(memory.query);
             }
 
             void Risks()
@@ -571,7 +591,7 @@ namespace Ledger.Player
                 }
                 var gap=Strip(panel,"Gap to Expected Standard of Living","ui-ic-worker");
                 gap.tooltip="Living standard compared with what workers expect. A negative gap means workers live below the level they remember.";
-                var gaps=new CampaignScreen.SortRows<JToken>((x,k)=>Name("professions",x["prof"]),(x,k)=>(double)x[k]);
+                var gaps=new CampaignScreen.SortRows<JToken>((x,k)=>Name("professions",x["prof"]),(x,k)=>(double)x[k],CampaignScreen.ReportOrder(root,"living-gaps"));
                 gaps.Bind(Text(gap,"Profession",12),"prof",false);
                 foreach(var title in new[]{"Actual","Expected","Difference"}){
                     var column=Text(gap,title,12);
@@ -615,6 +635,7 @@ namespace Ledger.Player
                     delta.style.marginRight=7;delta.style.color=d<0?red:green;
                     Explain(row,"egap:"+nation+":"+x["prof"],"Explain "+Name("professions",x["prof"])+" living standards");
                 }
+                gaps.Restore();
                 if(v["counterweight"] is JObject cw){
                     var outer=Strip(panel,"Counterweight","ui-ic-scales");
                     string tone=(string)cw["tone"];

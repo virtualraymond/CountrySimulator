@@ -9,9 +9,29 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
+        sealed class PoliticsMemory
+        {
+            public readonly ListSort.State movementOrder=new ListSort.State();
+            public readonly ListSort.State memberOrder=new ListSort.State();
+            public readonly ListSort.State traitsOrder=new ListSort.State();
+            public readonly ListSort.State peopleOrder=new ListSort.State();
+            public readonly ListSort.State leadersOrder=new ListSort.State();
+            public readonly ListSort.State interestOrder=new ListSort.State();
+            public int? draft;
+            public int sorting=-1;
+            public string govtSort;
+            public bool descending,govtDescending;
+            public readonly System.Collections.Generic.HashSet<string> open=new System.Collections.Generic.HashSet<string>();
+        }
+
         void Politics(JObject view,Action<JObject> issue)
         {
             var panel=Panel();
+            var memory=ReportMemory<PoliticsMemory>(panel);
+            void Restore(VisualElement element,string key,bool toggle=false){
+                if(toggle&&!memory.open.Add(key))memory.open.Remove(key);
+                element.style.display=memory.open.Contains(key)?DisplayStyle.Flex:DisplayStyle.None;
+            }
             if(!(view["laws"] is JObject model)||!(model["government"] is JObject data)){
                 LawsScreen.Show(panel,setup.Tables,view,issue,Previous);return;
             }
@@ -123,9 +143,13 @@ namespace Ledger.Player
                 int index=((JArray)data["groups"]).IndexOf(g);
                 return index>=0&&index<colors.Length&&ColorUtility.TryParseHtmlString(colors[index],out Color pigment)?pigment:Brass;
             }
-            var movementOrder=new ListSort();
-            var memberOrder=new ListSort();
-            var interestOrder=new ListSort();
+            var movementOrder=new ListSort(memory.movementOrder);
+            var memberOrder=new ListSort(memory.memberOrder);
+            var interestOrder=new ListSort(memory.interestOrder);
+            var traitsOrder=new ListSort(memory.traitsOrder);
+            var peopleOrder=new ListSort(memory.peopleOrder);
+            var leadersOrder=new ListSort(memory.leadersOrder);
+            void RefreshOverview()=>Draw("overview");
             void Overview()
             {
                 var strip=ReportLine(body,65);
@@ -179,7 +203,8 @@ namespace Ledger.Player
                 ReportStrip(government,"Active Interest Group Traits","ui-ic-ig");
                 var traits=groups.Where(g=>new[]{"Happy","Loyal","Angry"}.Contains((string)g["mood"])).ToList();
                 if(traits.Count==0)ReportCopy(government,"No active traits").style.marginTop=6;
-                foreach(var g in traits)Link(government,g["name"]+" · "+g["mood"],()=>Draw("board",(string)g["id"]));
+                if(traits.Count>1)traitsOrder.Strip(government,RefreshOverview,("name","Group",false),("moodCode","Mood",true));
+                foreach(var g in traitsOrder.Apply(traits,(x,k)=>(string)x[k],(x,k)=>(int)x[k]))Link(government,g["name"]+" · "+g["mood"],()=>Draw("board",(string)g["id"]));
                 var people=Box(line,"Loyalists and Radicals");
                 var counts=ReportLine(people,166);counts.style.justifyContent=Justify.SpaceAround;
                 var figures=new VisualElement();counts.Add(figures);
@@ -204,7 +229,10 @@ namespace Ledger.Player
                     Slice(loyal,loyal+(double)allegiance["total"]["rad"]/total,BarRed);
                     p.lineWidth=2;p.strokeColor=Brass;p.BeginPath();p.Arc(new Vector2(54,54),50,Angle.Degrees(0),Angle.Degrees(360));p.Stroke();
                 };
-                foreach(var group in allegiance["groups"].Where(g=>(double)g["people"]>0).OrderByDescending(g=>(double)g["people"]))Membership(people,group,false);
+                var memberships=allegiance["groups"].Where(g=>(double)g["people"]>0).OrderByDescending(g=>(double)g["people"]);
+                peopleOrder.Strip(people,RefreshOverview,("name","Group",false),("people","People",true),("loy","Loyal %",true),("rad","Radical %",true));
+                foreach(var group in peopleOrder.Apply(memberships,(x,k)=>(string)x[k],
+                    (x,k)=>k=="people"?(double)x[k]:(double)x[k]/(double)x["people"]))Membership(people,group,false);
                 Link(people,"Inspect changes",()=>Navigate("radicals"));
                 var centre=new VisualElement();line.Add(centre);
                 centre.style.flexGrow=1;centre.style.flexBasis=0;centre.style.minWidth=0;
@@ -244,7 +272,9 @@ namespace Ledger.Player
                 }
                 var right=new VisualElement();line.Add(right);right.style.flexGrow=1;right.style.flexBasis=0;
                 var leaders=Box(right,"Interest Group Leaders");leaders.style.flexBasis=StyleKeyword.Auto;
-                foreach(var g in groups.Where(g=>(string)g["role"]!="Marginal"))Membership(leaders,g,true);
+                leadersOrder.Strip(leaders,RefreshOverview,("name","Group",false),("clout","Clout",true),("role","Role",false));
+                foreach(var g in leadersOrder.Apply(groups.Where(g=>(string)g["role"]!="Marginal"),
+                    (x,k)=>k=="role"&&(string)x[k]=="Ruling"?"Government":(string)x[k],(x,k)=>(double)x[k]))Membership(leaders,g,true);
                 Link(leaders,"Interest Groups",()=>Draw("board"));
                 var election=Box(right,"Election");election.style.flexBasis=StyleKeyword.Auto;
                 int delay=(int)data["election"]-(int)view["week"];
@@ -612,8 +642,8 @@ namespace Ledger.Player
                 }
             }
 
-            int sorting=-1;
-            bool descending=false;
+            int sorting=memory.sorting;
+            bool descending=memory.descending;
             void Laws(string group)
             {
                 if(model["campaign"] is JObject||model["demand"] is JObject){
@@ -625,6 +655,7 @@ namespace Ledger.Player
                     var button=Link(sort,new[]{"Group","Law in force","Level","Can be enacted"}[i],()=>{
                         if(sorting==i&&descending!=(i>=2))sorting=-1;
                         else{descending=sorting==i?!descending:i>=2;sorting=i;}
+                        memory.sorting=sorting;memory.descending=descending;
                         Draw("laws");
                     });
                     if(sorting==i)button.text+=descending?"  ↓":"  ↑";
@@ -683,9 +714,9 @@ namespace Ledger.Player
                         BarAction(row,"Review "+g["name"],()=>Draw("laws",(string)g["id"]));
                 }
             }
-            int? draft=null;
-            string govtSort=null;
-            bool govtDescending=false;
+            int? draft=memory.draft;
+            string govtSort=memory.govtSort;
+            bool govtDescending=memory.govtDescending;
             void Coalition(VisualElement parent)
             {
                 var incumbent=(int)current["mask"];
@@ -734,9 +765,9 @@ namespace Ledger.Player
                     if(detail["next"] is JObject next)ReportCopy(parent,$"{(int)next["threshold"]-Math.Min(0,Math.Floor((double)detail["total"]+.5))-(int)proposal["score"]} more points to {next["name"]}");
                     var fold=new VisualElement();
                     Link(parent,$"Legitimacy breakdown   ·   {(double)detail["total"]:+0.##;-0.##;0} → {proposal["score"]}",()=>{
-                        fold.style.display=fold.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None;
+                        Restore(fold,"breakdown",true);
                     });
-                    parent.Add(fold);fold.style.display=DisplayStyle.None;
+                    parent.Add(fold);Restore(fold,"breakdown");
                     ReportCopy(fold,$"Government clout {ReportRate(detail["power"])}   ·   Votes {ReportRate(detail["votes"])}   ·   Cabinet size {detail["entities"].Count()} of {detail["allowed"]}");
                     foreach(var part in parts.Properties())ReportCopy(fold,$"{Part(part.Name)}   {(double)part.Value:+0.##;-0.##;0}");
                     foreach(var extra in detail["entities"].Skip((int)detail["allowed"]))ReportCopy(fold,"−20 · "+Members((int)extra));
@@ -745,8 +776,8 @@ namespace Ledger.Player
                         ReportCopy(fold,string.Join(" · ",conflict["positions"].Select(x=>$"{data["groups"][(int)x[0]]["name"]} {(double)x[1]:+0.##;-0.##;0}")));
                     }
                     var guide=new VisualElement();
-                    Link(parent,"What changes with legitimacy?",()=>guide.style.display=guide.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None);
-                    parent.Add(guide);guide.style.display=DisplayStyle.None;
+                    Link(parent,"What changes with legitimacy?",()=>Restore(guide,"guide",true));
+                    parent.Add(guide);Restore(guide,"guide");
                     ReportCopy(guide,"Your laws set the weight of clout, election results and the ruler’s support. High taxes, extra parties and disagreement can lower legitimacy.");
                     ReportCopy(guide,"Each point below 50 moves 0.06% of interest group members toward radicalism each month. Each point above 74 moves 0.05% toward loyalty.");
                     var rules=new[]{"Laws need a supporting movement","Laws progress 25% slower","No monthly loyalty change","Movements generate 25% more loyalists","Laws progress 25% faster"};
@@ -788,7 +819,8 @@ namespace Ledger.Player
             void Draw(string key,string selected=null)
             {
                 if(key!="government")draft=null;
-                else if(selected=="reform")draft=(int)current["mask"];
+                else if(selected=="reform"&&draft==null)draft=(int)current["mask"];
+                memory.draft=draft;
                 panel.userData=(key,selected);
                 tab=key;tabs.Clear();body.Clear();panel.scrollOffset=Vector2.zero;
                 foreach(string name in new[]{"Overview","Government","Laws","Institutions","Interest Groups","Movements"}){
@@ -847,6 +879,7 @@ namespace Ledger.Player
                         var button=Link(sort,option,()=>{
                             if(govtSort==option&&govtDescending!=(option!="Name"))govtSort=null;
                             else{govtDescending=govtSort==option?!govtDescending:option!="Name";govtSort=option;}
+                            memory.govtSort=govtSort;memory.govtDescending=govtDescending;
                             Draw("government");
                         });
                         if(govtSort==option)button.text+=govtDescending?" ↓":" ↑";button.style.flexGrow=1;
@@ -887,7 +920,7 @@ namespace Ledger.Player
                     if(govtSort=="Name")ordered=govtDescending?groups.OrderByDescending(g=>(string)g["name"]):groups.OrderBy(g=>(string)g["name"]);
                     if(govtSort=="Clout"&&!govtDescending)ordered=groups.OrderBy(g=>(double)g["clout"]);
                     int mask=draft??(int)current["mask"];
-                    var marginal=new VisualElement();marginal.style.display=DisplayStyle.None;
+                    var marginal=new VisualElement();Restore(marginal,"marginal");
                     foreach(var bloc in ordered.GroupBy(g=>(int)g["bloc"])){
                         bool inside=(mask&bloc.Key)!=0;
                         var target=inside?cabinet:bloc.All(x=>(string)x["role"]=="Marginal")?marginal:opposition;
@@ -921,12 +954,12 @@ namespace Ledger.Player
                     }
                     if(marginal.childCount>0){
                         Link(opposition,"Marginalized Interest Groups · Cannot back an enactment",()=>{
-                            marginal.style.display=marginal.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None;
+                            Restore(marginal,"marginal",true);
                         });
                         opposition.Add(marginal);
                     }
                     foreach(bool supported in new[]{true,false}){
-                        var list=new VisualElement();list.style.display=DisplayStyle.None;
+                        var list=new VisualElement();Restore(list,supported?"supported":"unsupported");
                         foreach(var law in model["groups"])foreach(var step in law["steps"]){
                             if((bool)step["active"]||(bool?)step["needsTech"]==true)continue;
                             var backing=data["groups"].Where((g,i)=>(mask&(1<<i))!=0&&(double?)step["votes"]?[i]>0);
@@ -936,7 +969,7 @@ namespace Ledger.Player
                             Link(list,step["name"]+"   "+string.Join(", ",backing.Select(x=>(string)x["name"]))+change,()=>Draw("laws",(string)law["id"]));
                         }
                         Link(cabinet,(supported?"Laws with government support":"Laws without government support")+" ("+list.childCount+")",()=>{
-                            list.style.display=list.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None;
+                            Restore(list,supported?"supported":"unsupported",true);
                         });
                         cabinet.Add(list);
                     }

@@ -10,8 +10,14 @@ namespace Ledger.Player
     public sealed partial class CampaignScreen
     {
         // Keep the full reports available for targeted links and tutorial steps.
-        void OpenOverview(string route, string selected = null)
+        sealed class OverviewOrders
         {
+            internal readonly ListSort.State revenue = new ListSort.State(), expenses = new ListSort.State(), professions = new ListSort.State();
+        }
+
+        void OpenOverview(string route, string selected = null, OverviewOrders orders = null)
+        {
+            orders ??= new OverviewOrders();
             ReadReport(route, view => {
                 page.Clear();
                 var veil = new VisualElement { name = "national-overview" };
@@ -55,8 +61,8 @@ namespace Ledger.Player
                     () => Open(route, budget ? "overview" : census ? null : selected));
                 full.name = "overview-details";
                 full.AddToClassList("primary");
-                if (budget) TreasuryOverview(canvas, view, selected, Select);
-                else if (census) CensusOverview(canvas, view, selected, Select);
+                if (budget) TreasuryOverview(canvas, view, selected, Select, orders);
+                else if (census) CensusOverview(canvas, view, selected, Select, orders);
                 else AcademyOverview(canvas, view, selected, Select);
                 if (previous != null)
                 {
@@ -69,7 +75,7 @@ namespace Ledger.Player
                         list.schedule.Execute(() => list.scrollOffset = offset);
                     }
                 }
-                Frame(route, () => OpenOverview(route, selected), "overview");
+                Frame(route, () => OpenOverview(route, selected, orders), "overview");
             });
         }
 
@@ -132,7 +138,7 @@ namespace Ledger.Player
             GLabel(words, value, "figure");
         }
 
-        void TreasuryOverview(VisualElement canvas, JObject view, string initial, Action<string> select)
+        void TreasuryOverview(VisualElement canvas, JObject view, string initial, Action<string> select, OverviewOrders orders)
         {
             if (!(view["fiscal"] is JObject f) || !(view["books"] is JObject book))
             {
@@ -175,7 +181,7 @@ namespace Ledger.Player
             void Column(VisualElement host, string title, string[] keys, double[] values, bool paid)
             {
                 GLabel(host, title, "subhead");
-                var ordering = new SortRows<int>((j,k)=>j<keys.Length?keys[j]:"Line "+(j+1),(j,k)=>values[j]);
+                var ordering = new SortRows<int>((j,k)=>j<keys.Length?keys[j]:"Line "+(j+1),(j,k)=>values[j],paid?orders.expenses:orders.revenue);
                 ordering.Strip(host,("name","Entry",false),("amount","Amount",true));
                 var list = GScroll(host);
                 double total = values.Sum();
@@ -195,12 +201,13 @@ namespace Ledger.Player
                     row.clicked += () => Inspect(row, key, amount, total, paid);
                     if (selected == null || initial == row.name) Inspect(row, key, amount, total, paid);
                 }
+                ordering.Restore();
             }
             Column(a, "National revenue", labels, income, false);
             Column(b, "National expenses", names, expenses, true);
         }
 
-        void CensusOverview(VisualElement canvas, JObject view, string initial, Action<string> select)
+        void CensusOverview(VisualElement canvas, JObject view, string initial, Action<string> select, OverviewOrders orders)
         {
             var report = view["report"];
             if (!(report?["strata"] is JArray groups) || groups.Count == 0)
@@ -226,7 +233,7 @@ namespace Ledger.Player
                 register.Clear();
                 GLabel(register, "PROFESSIONS", "overline");
                 GLabel(register, group["name"] + " strata", "subhead");
-                var professions = new SortRows<JToken>((x,k)=>(string)x[k],(x,k)=>(double?)x[k]??double.NaN);
+                var professions = new SortRows<JToken>((x,k)=>(string)x[k],(x,k)=>(double?)x[k]??double.NaN,orders.professions);
                 professions.Strip(register,("name","Profession",false),("heads","People",true),("wage","Wage",true));
                 var list = GScroll(register);
                 var jobs = group["profs"].OrderByDescending(x => (double?)x["heads"]).ToList();
@@ -241,6 +248,7 @@ namespace Ledger.Player
                     GLabel(text, ReportHeads(job["heads"]) + " people", "muted");
                     GLabel(line, ReportMoney(job["wage"]), "money");
                 }
+                professions.Restore();
             }
             foreach (var group in groups)
             {

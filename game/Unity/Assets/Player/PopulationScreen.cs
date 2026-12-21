@@ -184,6 +184,10 @@ namespace Ledger.Player
         // Replacing the food report should preserve sorting, folds and expanded rows.
         sealed class PopulationVisit
         {
+            public readonly ListSort.State foodOrder=new ListSort.State();
+            public readonly ListSort.State harvestOrder=new ListSort.State();
+            public readonly ListSort.State hungerOrder=new ListSort.State();
+            public readonly System.Collections.Generic.Dictionary<string,ListSort.State> purchases=new System.Collections.Generic.Dictionary<string,ListSort.State>();
             public string sort;
             public bool desc;
             public readonly System.Collections.Generic.HashSet<string> states=new();
@@ -289,9 +293,9 @@ namespace Ledger.Player
                 ReportLink(parent,"Build tenements",()=>Plan("tenements"));
                 ReportLink(parent,"Health System",()=>Open("laws","institutions")).tooltip="The Health System institution lowers deaths in every state";
             }
-            var foodOrder=new ListSort();
-            var harvestOrder=new ListSort();
-            var hungerOrder=new ListSort();
+            var foodOrder=new ListSort(visit.foodOrder);
+            var harvestOrder=new ListSort(visit.harvestOrder);
+            var hungerOrder=new ListSort(visit.hungerOrder);
             var purchases=new System.Collections.Generic.Dictionary<string,ListSort>();
             void Overview()
             {
@@ -417,7 +421,10 @@ namespace Ledger.Player
                     extra.style.color=double.IsNaN(excess)?MutedInk:excess<0?BarRed:BarGreen;
                     extra.style.marginBottom=8;
                     if(!books["goods"].Any())ReportCopy(card,"Bought nothing this week");
-                    if(!purchases.TryGetValue(id,out var purchaseOrder))purchases[id]=purchaseOrder=new ListSort();
+                    if(!purchases.TryGetValue(id,out var purchaseOrder)){
+                        if(!visit.purchases.TryGetValue(id,out var choice))visit.purchases[id]=choice=new ListSort.State();
+                        purchases[id]=purchaseOrder=new ListSort(choice);
+                    }
                     if(books["goods"].Count()>1)purchaseOrder.Strip(card,Draw,("name","Good",false),("px","Price",true),("cost","Cost",true));
                     foreach(var item in purchaseOrder.Apply(books["goods"], (x,k)=>(string)x[k], (x,k)=>(double?)x[k]??double.NaN))
                     {

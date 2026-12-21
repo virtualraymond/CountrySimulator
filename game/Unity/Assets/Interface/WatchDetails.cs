@@ -217,7 +217,7 @@ namespace Ledger.Player
 
         void WatchRows(VisualElement parent,JObject view,JArray pins,JObject[] entries,bool compact,Action redraw)
         {
-            var order=new SortRows<JObject>((p,k)=>(string)p[k],(p,k)=>k=="limit"?(double?)p[k]??double.NaN:WatchValue(view,p)??double.NaN);
+            var order=new SortRows<JObject>((p,k)=>(string)p[k],(p,k)=>k=="limit"?(double?)p[k]??double.NaN:WatchValue(view,p)??double.NaN,compact?outlineMetrics:ReportOrder(parent,"watches"));
             if(entries.Length>1)order.Strip(parent,("label","Name",false),("value","Value",true),("limit","Alert",true));
             foreach(var p in entries){
                 int index=parent.contentContainer.childCount;
@@ -225,6 +225,7 @@ namespace Ledger.Player
                 var host=parent.contentContainer;
                 order.Add(p,host[index],host.childCount>index+1?host[index+1]:null);
             }
+            order.Restore();
         }
         void WatchDetails(VisualElement parent,JObject view,bool beforeMarkets)
         {

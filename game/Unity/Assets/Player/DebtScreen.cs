@@ -86,15 +86,18 @@ namespace Ledger.Player
             }
             var stack=content;
             panel.Add(stack);
+            var folds=ReportMemory<System.Collections.Generic.Dictionary<string,bool>>(panel);
             var expand=new System.Collections.Generic.Dictionary<VisualElement,Action>();
             void Section(string title,string icon,bool folded=false)
             {
+                if(folds.TryGetValue(title,out var remembered))folded=remembered;
                 var strip=ReportStrip(stack,title,"ui-ic-"+icon);
                 var box=new VisualElement {style={flexShrink=0,minWidth=0,maxWidth=Length.Percent(100)}};
                 stack.Add(box);
                 content=box;
                 var label=strip.Q<Label>();
                 void Paint(){
+                    folds[title]=folded;
                     if(label!=null)label.text=(folded?"▸  ":"▾  ")+title;
                     box.style.display=folded?DisplayStyle.None:DisplayStyle.Flex;
                 }
@@ -511,8 +514,9 @@ namespace Ledger.Player
                 int first=content.childCount;
                 Tool(false);
                 var group=content.Children().Skip(first).ToArray();
-                bool shown=false;
+                bool shown=folds.TryGetValue("tools",out var toolsOpen)&&toolsOpen;
                 void Toggle(){
+                    folds["tools"]=shown;
                     extra.text=shown?"Fewer tools ▾":"More tools ▸";
                     foreach(var item in group)item.style.display=shown?DisplayStyle.Flex:DisplayStyle.None;
                 }
@@ -523,7 +527,7 @@ namespace Ledger.Player
                 if(d["neighbours"].Any()){
                     Section("Neighbours","flag",true);
                     Copy(content,"The largest other economies by output.",13);
-                    var peers=new SortRows<JToken>((x,k)=>(string)x[k],(x,k)=>(double)x[k]);
+                    var peers=new SortRows<JToken>((x,k)=>(string)x[k],(x,k)=>(double)x[k],ReportOrder(panel,"neighbours"));
                     peers.Strip(content,("name","Nation",false),("conf","Confidence",true),("phase","Phase",false),("rate","Bank rate",true));
                     foreach(var peer in d["neighbours"]){
                         var row=Line(content);
@@ -531,6 +535,7 @@ namespace Ledger.Player
                         Dial(row,peer,58,(string)peer["id"]);
                         Copy(row,$"{peer["name"]}  ·  {(double)peer["conf"]:N1}  ·  {peer["phase"]}\nBank rate {(double)peer["rate"]:P2}",13);
                     }
+                    peers.Restore();
                 }
                 Section("Banks by nation","bank");
                 content.name="bank-list";

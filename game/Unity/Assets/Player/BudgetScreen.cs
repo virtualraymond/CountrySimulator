@@ -449,22 +449,33 @@ namespace Ledger.Player
                         Item(name,"The whole weekly loss of each subsidised building",paid,-1,extra=>{
                             var levies=books["levies"];
                             if(levies?["subsidyTypes"]?.HasValues!=true){ReportCopy(extra,"No subsidised buildings.");return;}
+                            var subsidies=new SortRows<(string name,double total)>((x,k)=>x.name,(x,k)=>x.total,ReportOrder(panel,"subsidies"));
+                            if(levies["subsidyTypes"].Count()>1)subsidies.Strip(extra,("name","Building",false),("total","Total subsidy",true));
+                            var byType=levies["subsidised"].ToLookup(x=>(string)x["type"]);
                             foreach(var group in levies["subsidyTypes"]){
                                 string type=(string)group["type"],buildingName=(string)group["typeName"];
-                                var entries=levies["subsidised"].Where(x=>(string)x["type"]==type).OrderByDescending(x=>(double)x["paid"]);
-                                var row=ReportLine(extra);
-                                ReportCopy(row,buildingName+"   "+ReportMoney(entries.Sum(x=>(double)x["paid"])),13,true);
+                                var entries=byType[type].OrderByDescending(x=>(double)x["paid"]).ToArray();
+                                double total=entries.Sum(x=>(double)x["paid"]);
+                                var block=new VisualElement();extra.Add(block);
+                                subsidies.Add((buildingName,total),block);
+                                var row=ReportLine(block);
+                                ReportCopy(row,buildingName+"   "+ReportMoney(total),13,true);
                                 var stopping=Choice("nudge","type",type);
                                 bool stopped=(string)stopping?["kind"]=="subsidy" && (bool?)stopping["on"]==false;
                                 var stop=ReportLink(row,stopped?"Pending":"Stop subsidy",()=>Submit("nudge",new{kind="subsidy",type,on=false,buildingName}));
                                 stop.SetEnabled(!stopped);
                                 stop.tooltip="Stopping it makes them cut wages or lay off when they lose money.";
+                                var payments=new SortRows<JToken>((x,k)=>(string)x[k],(x,k)=>(double)x[k],ReportOrder(panel,"payments:"+type));
+                                if(entries.Length>1)payments.Strip(block,("stateName","State",false),("level","Levels",true),("paid","Paid",true));
                                 foreach(var b in entries){
-                                    var entry=ReportLine(extra);
+                                    var entry=ReportLine(block);
+                                    payments.Add(b,entry);
                                     ReportLink(entry,(string)b["stateName"],()=>Open("buildings","site:"+b["id"]));
                                     ReportCopy(entry,b["level"]+" levels   "+ReportMoney(b["paid"]));
                                 }
+                                payments.Restore();
                             }
+                            subsidies.Restore();
                         },why);
                     }else if(paid>.005){
                         string note=key switch{
@@ -499,7 +510,7 @@ namespace Ledger.Player
                 var head=ReportLine(body,34);
                 head.style.backgroundImage=Binding("tab");
                 head.style.marginBottom=3;
-                var ordering=new SortRows<JToken>((r,k)=>stateNames[(string)r["id"]],(r,k)=>(double?)r[k]??double.NaN);
+                var ordering=new SortRows<JToken>((r,k)=>stateNames[(string)r["id"]],(r,k)=>(double?)r[k]??double.NaN,ReportOrder(panel,waste?"waste":"state-books"));
                 void Title(string title,int width,string field){
                     var label=ReportCopy(head,title,13,true);
                     label.style.width=Length.Percent(width);
@@ -564,6 +575,7 @@ namespace Ledger.Player
                         $"{stateNames[id]} paid {ReportMoney(r["tax"])} in taxes and received {ReportMoney(r["spend"])} in spending this week. {r["note"]}";
                     BarAction(line,tip,Toggle);
                 }
+                ordering.Restore();
                 if(waste)return;
                 var rest=ReportLine(body,36);
                 rest.style.backgroundImage=Binding("summary");

@@ -14,9 +14,17 @@ namespace Ledger.Player
     {
         internal sealed class ListSort
         {
-            internal string Key { get; private set; }
-            internal bool Descending { get; private set; }
-            bool isNumeric;
+            // Only the choice survives report refreshes. Headers and actions belong to this draw.
+            internal sealed class State
+            {
+                internal string Key;
+                internal bool Descending, Numeric;
+            }
+
+            readonly State state;
+            internal ListSort(State state=null) => this.state = state ?? new State();
+            internal string Key => state.Key;
+            internal bool Descending => state.Descending;
             readonly Dictionary<string,(Label label,string title,EventCallback<ClickEvent> click)> headers = new Dictionary<string,(Label,string,EventCallback<ClickEvent>)>();
 
             internal void Bind(Label header, string key, bool numeric, Action refresh)
@@ -34,9 +42,9 @@ namespace Ledger.Player
                 {
                     if (evt.button != 0) return;
                     evt.StopPropagation();
-                    if (Key != key) { Key = key; isNumeric = numeric; Descending = numeric; }
-                    else if (Descending == numeric) Descending = !Descending;
-                    else { Key = null; Descending = false; }
+                    if (Key != key) { state.Key = key; state.Numeric = numeric; state.Descending = numeric; }
+                    else if (Descending == numeric) state.Descending = !Descending;
+                    else { state.Key = null; state.Descending = false; }
                     foreach (string field in headers.Keys) Mark(field);
                     refresh();
                 }
@@ -73,11 +81,18 @@ namespace Ledger.Player
             {
                 string key = Key;
                 if (key == null) return rows;
-                if (isNumeric)
+                if (state.Numeric)
                     return Descending ? rows.OrderByDescending(x => number(x,key)) : rows.OrderBy(x => number(x,key));
                 return Descending ? rows.OrderByDescending(x => text(x,key), StringComparer.OrdinalIgnoreCase)
                                   : rows.OrderBy(x => text(x,key), StringComparer.OrdinalIgnoreCase);
             }
+        }
+
+        internal static ListSort.State ReportOrder(VisualElement root,string id)
+        {
+            var orders = ReportMemory<Dictionary<string,ListSort.State>>(root);
+            if (!orders.TryGetValue(id,out var state)) orders.Add(id,state = new ListSort.State());
+            return state;
         }
 
         // Move existing siblings together so expanded details and input state survive sorting.
@@ -87,10 +102,11 @@ namespace Ledger.Player
                 new List<(T,VisualElement,VisualElement)>();
             readonly Func<T,string,string> text;
             readonly Func<T,string,double> number;
-            readonly ListSort sort = new ListSort();
+            readonly ListSort sort;
 
-            internal SortRows(Func<T,string,string> text, Func<T,string,double> number)
+            internal SortRows(Func<T,string,string> text, Func<T,string,double> number, ListSort.State state=null)
             {
+                sort = new ListSort(state);
                 this.text = text;
                 this.number = number;
             }
@@ -99,6 +115,12 @@ namespace Ledger.Player
             internal void Bind(Label label,string key,bool numeric) => sort.Bind(label,key,numeric,Reorder);
             internal void Strip(VisualElement parent, params (string key,string title,bool numeric)[] fields) =>
                 sort.Strip(parent,Reorder,fields);
+
+            // Restore once after all rows and their optional details have been added.
+            internal void Restore()
+            {
+                if (sort.Key != null && items.Count > 1) Reorder();
+            }
 
             void Reorder()
             {
