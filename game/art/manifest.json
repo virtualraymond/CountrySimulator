@@ -51,10 +51,10 @@
   ]
  },
  "totals": {
-  "images": 691,
-  "files": 2054,
-  "bytes": 39422528,
-  "firstScreenBytes": 6191588
+  "images": 705,
+  "files": 2082,
+  "bytes": 39436920,
+  "firstScreenBytes": 6205980
  },
  "images": [
   {
@@ -17798,6 +17798,70 @@
    ]
   },
   {
+   "id": "pm-furniture.automation.rotary_valve_engine",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-furniture.automation.rotary_valve_engine.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "e83afd9dbd6a6169c2a90f8bc28c522212d8a1aef8b5cd4c15b55b0f1d86b5e0",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-furniture.automation.rotary_valve_engine-32.webp",
+     "bytes": 542,
+     "hash": "ff427b7b002e5188d639e4ad1e1378bdd910cfd484d6a98c1481776b47996616"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-furniture.automation.rotary_valve_engine-64.webp",
+     "bytes": 1234,
+     "hash": "d764c5944b1538f996d2fd009c60fa14f5fd648863b3a437aed166b383d3c24c"
+    }
+   ]
+  },
+  {
+   "id": "pm-furniture.automation.water_tube_boiler",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-furniture.automation.water_tube_boiler.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "5ddc635063cfa6fceea0ca8db719cbb2e7d50b4d41e7695cd87829bf1dc5dcaf",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-furniture.automation.water_tube_boiler-32.webp",
+     "bytes": 460,
+     "hash": "6e693717c5916a8f842eac5f1c1f8d38fd6c0c8f12fbe9cffba24311a6d75b4a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-furniture.automation.water_tube_boiler-64.webp",
+     "bytes": 1166,
+     "hash": "c94fa1fd09264eb26b818a80c435ab01347278d2bff9a9bd8af7f12a6eb5ca87"
+    }
+   ]
+  },
+  {
    "id": "pm-furniture.cabinet_makers_fine",
    "category": "pmicons",
    "alpha": true,
@@ -17832,13 +17896,13 @@
   {
    "id": "pm-furniture.joiners_benches",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-furniture.joiners_benches.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    314
    ],
-   "sourceHash": "37abed891d80b247ba362ef7199329225212514a343f35235c124ca716b36b19",
+   "sourceHash": "e117e100bc40e77fde87e3a1607e24d96d0bb60b7cbeb6ea87ecfa99b4bac573",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -17847,8 +17911,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-furniture.joiners_benches-32.webp",
-     "bytes": 1294,
-     "hash": "b4860e9fcace73e5d54117a1858125f55287b8cb814ed9a3efd2be41bb49eaf7"
+     "bytes": 452,
+     "hash": "b7157d43ee1b120caf62ab8ae155f460f96635239b25f4c8ab24b7fdf3e1b261"
     },
     {
      "use": "icon",
@@ -17856,8 +17920,104 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-furniture.joiners_benches-64.webp",
-     "bytes": 3078,
-     "hash": "70b768c524cdb14d418bdaa802275314a6ab0c740d1d11e3ff310e3cd45b5fcc"
+     "bytes": 932,
+     "hash": "7161c550103111c241c33f7184e395a548a8955a1edd23ce5899e88b442a2198"
+    }
+   ]
+  },
+  {
+   "id": "pm-furniture.lathe",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-furniture.lathe.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "f07d7995e2775cce74017375a1bc25e8d4057954dc2d2736d12b51c5a10727d6",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-furniture.lathe-32.webp",
+     "bytes": 452,
+     "hash": "61230fab36941e7e2ca8f676b30880b9d28eaf34696769e1577308fec941b0be"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-furniture.lathe-64.webp",
+     "bytes": 988,
+     "hash": "e2db7ed09b2894e9a93bbc0dbc1e20ffd0493f48156214fc5d766e68d7fd83e1"
+    }
+   ]
+  },
+  {
+   "id": "pm-furniture.luxury.none",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-furniture.luxury.none.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "a06537a463d9580939c7934f188cbea2969ec32e9fb3a4c00f967353e4ce8a57",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-furniture.luxury.none-32.webp",
+     "bytes": 514,
+     "hash": "a441a0e14c8a2658f79ec82b0db8479b4903f0d3dca570e09f04db58c560eec4"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-furniture.luxury.none-64.webp",
+     "bytes": 1240,
+     "hash": "6295e564efab67c5ba45d2112ec664a25176c11b15255fbd7012f3186aefe8bb"
+    }
+   ]
+  },
+  {
+   "id": "pm-furniture.luxury.precision_tools",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-furniture.luxury.precision_tools.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "9d65c4511f24f642012af286f9a2fd03a4320e757ad94733cea20ba0354497ab",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-furniture.luxury.precision_tools-32.webp",
+     "bytes": 362,
+     "hash": "c33d3188a658afeccf4aa2988a97a5db02fb151672a8f6474560cc6464e967e6"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-furniture.luxury.precision_tools-64.webp",
+     "bytes": 858,
+     "hash": "2c1cd51a881a447e51c6a9bb02edbd67f1bb3c433482f931f16e472acb9f234a"
     }
    ]
   },
@@ -17894,6 +18054,70 @@
    ]
   },
   {
+   "id": "pm-furniture.mechanized_workshops",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-furniture.mechanized_workshops.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "48034fa7aa57582e9901d98ddab0814af2bbae117e76ccec3a57638432c54d2f",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-furniture.mechanized_workshops-32.webp",
+     "bytes": 548,
+     "hash": "a530414da5d65670d380051d2697e37f2c313676b918fd1c1f6f5821147af035"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-furniture.mechanized_workshops-64.webp",
+     "bytes": 1188,
+     "hash": "eebd2095cc26924d2b533790371cf2e9310c4e82b41f0250a9ab1e765be61c7a"
+    }
+   ]
+  },
+  {
+   "id": "pm-furniture.secondary.luxury_furniture",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-furniture.secondary.luxury_furniture.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "f63fd66994621952e76350d5c68b01853cf2ff49aa232c85667a33d851677212",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-furniture.secondary.luxury_furniture-32.webp",
+     "bytes": 440,
+     "hash": "46d84df96a651594cac7b682c5e8ab7d205d421a59bf062b4c0a67cef927d9d3"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-furniture.secondary.luxury_furniture-64.webp",
+     "bytes": 1098,
+     "hash": "5a36cc9e57d9c819fb5681595512a18881e508e05efbcd0f8441153381a1d1c5"
+    }
+   ]
+  },
+  {
    "id": "pm-furniture.steam_saws_and_lathes",
    "category": "pmicons",
    "alpha": true,
@@ -17922,6 +18146,70 @@
      "file": "pmicons/pm-furniture.steam_saws_and_lathes-64.webp",
      "bytes": 2472,
      "hash": "ebb0f9ecfec4438f68e6ccb8c692bee7ccf821c4779839076f6d738571c2fce5"
+    }
+   ]
+  },
+  {
+   "id": "pm-garment.automation.automatic_power_looms",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-garment.automation.automatic_power_looms.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "4e692474aa80359bc6f0eb5d820cfbdd10ff5874496125bdddfb653d13956a5d",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-garment.automation.automatic_power_looms-32.webp",
+     "bytes": 492,
+     "hash": "4db440bc8b44ac00d64b93e7e1fce953acd4ddcf08c066ecdba7dbb66cb5be2a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-garment.automation.automatic_power_looms-64.webp",
+     "bytes": 1226,
+     "hash": "a966500c23056d7746b3f48dc00dfa1b7f3e18d863047fc2f7d8a631ba76df00"
+    }
+   ]
+  },
+  {
+   "id": "pm-garment.automation.mechanized_looms",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-garment.automation.mechanized_looms.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "1ddc40b2bc0ba365ab313f3c187ae6abd9e6df2be69b1f7d7442f7877dda66f7",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-garment.automation.mechanized_looms-32.webp",
+     "bytes": 472,
+     "hash": "4ad801d2d62334544f04ab4ec9951398e103997cdecef45ae659d9be27db7764"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-garment.automation.mechanized_looms-64.webp",
+     "bytes": 1132,
+     "hash": "5cf1ee21a3ed0bac160830ea89ad98ef2c99ddc8b328815feceb9f1f79f96530"
     }
    ]
   },
@@ -17990,6 +18278,38 @@
    ]
   },
   {
+   "id": "pm-garment.electric_sewing_machines",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-garment.electric_sewing_machines.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "e703ba1d3d01a8bab55241fec02c2b7a582a0c2971a38df5f8608e32d08aa3a9",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-garment.electric_sewing_machines-32.webp",
+     "bytes": 448,
+     "hash": "fcb3bee76592afab6cec03976508d5cca1ecb8a497f022378516df0aaedc5740"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-garment.electric_sewing_machines-64.webp",
+     "bytes": 978,
+     "hash": "f463e2fdeb38f013c7eee3e054f296fa71e72cbcc4e85511f978ae433fbc4126"
+    }
+   ]
+  },
+  {
    "id": "pm-garment.engine_workshop",
    "category": "pmicons",
    "alpha": true,
@@ -18022,15 +18342,143 @@
    ]
   },
   {
+   "id": "pm-garment.luxury.craftsman_sewing",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-garment.luxury.craftsman_sewing.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "44ade4d9fe1632d9eecc8047ff463d9ec4f0b0ee0c2a79154ea74f79910bcdbe",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-garment.luxury.craftsman_sewing-32.webp",
+     "bytes": 366,
+     "hash": "c597b50e256e50f0c05138ad70b3767e6800aa73e6dbb32c5da9759f04e4465b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-garment.luxury.craftsman_sewing-64.webp",
+     "bytes": 916,
+     "hash": "1e46ce11d84d2912da3a3eecde798f34c9f0b7ab90f30ed1d1f9de564d6fde32"
+    }
+   ]
+  },
+  {
+   "id": "pm-garment.luxury.elastics",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-garment.luxury.elastics.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "b249bdad7cfd757f6fcaa5f4329a50f63a1829ba26682186fb96f0805bea6e3f",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-garment.luxury.elastics-32.webp",
+     "bytes": 308,
+     "hash": "61a4fd7c151f6fe0089778906aa5bc72adf54cdae66dc5c192ecaf7a9d967783"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-garment.luxury.elastics-64.webp",
+     "bytes": 610,
+     "hash": "e633efe635771654a28a64a0f82066d422d516a317e110cb0c14d891db3ff057"
+    }
+   ]
+  },
+  {
+   "id": "pm-garment.luxury.none",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-garment.luxury.none.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "2d47c01bffc9d39418e7b4ad1d16c1fede2cda9655f76b3de2c30fab8b93b2bd",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-garment.luxury.none-32.webp",
+     "bytes": 516,
+     "hash": "e24b14a04530166e36d760de7d26da0bd4e6a2520178b7ff0aebe334b77473dc"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-garment.luxury.none-64.webp",
+     "bytes": 1248,
+     "hash": "67fd2a41b796beb7947bb387402d3451c6e1d19f5ca46313003f84db90fcd1b3"
+    }
+   ]
+  },
+  {
+   "id": "pm-garment.sewing_machines",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-garment.sewing_machines.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "9ce7ec5c3853134277fb20cb8ca9a416acbf306299f9ac845b0df7e68003434f",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-garment.sewing_machines-32.webp",
+     "bytes": 486,
+     "hash": "1c95e03a776a0c9aa434a1f10731da3a4b1cfacc5f56bc5e6b30fc06d663c70b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-garment.sewing_machines-64.webp",
+     "bytes": 1082,
+     "hash": "b635a1d1831e291880e62630c77edcacc8bbe6e23f8a768d3c7da0eebf4ac8ce"
+    }
+   ]
+  },
+  {
    "id": "pm-garment.sewing_rooms",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-garment.sewing_rooms.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    314
    ],
-   "sourceHash": "1a89f948bbbac2b7de6fbcf8879c8e625303a3e8c156535b5e1c4ecd4d5f265b",
+   "sourceHash": "98965f1dc54418941271a8b7ad6fc5733753ff31953554956fb6dd49cd9a8bab",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -18039,8 +18487,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-garment.sewing_rooms-32.webp",
-     "bytes": 1510,
-     "hash": "dd0a54041817b25c83340803ffc207e588c431d355749d8b7593485f5312bcf8"
+     "bytes": 474,
+     "hash": "a77b1383ec93ce2be37edf8d97cdbe003f411618392cefb8d6c4660135c2b27d"
     },
     {
      "use": "icon",
@@ -18048,8 +18496,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-garment.sewing_rooms-64.webp",
-     "bytes": 4058,
-     "hash": "81f8cc88c82d41aae271a5c504a5457f9e67bc30b0f93db8ab3bd45bc7615458"
+     "bytes": 1104,
+     "hash": "c4238a9e33948630c7e5cee9ddf81264165539271022ec1dc598fd6db8c9c09f"
     }
    ]
   },

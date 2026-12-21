@@ -122,6 +122,8 @@ if (!process.argv.includes('--simulation-only')) {
     "coalmine.secondary.blasting": ["ironmine.secondary.blasting", "goldmine.secondary.blasting", "sulfurpit.secondary.blasting", "coppermine.secondary.blasting"],
     "coalmine.explosives.dynamite": ["ironmine.explosives.dynamite", "goldmine.explosives.dynamite", "sulfurpit.explosives.dynamite", "coppermine.explosives.dynamite"],
     "coalmine.steam_automation.none": ["ironmine.steam_automation.none", "goldmine.steam_automation.none", "sulfurpit.steam_automation.none", "coppermine.steam_automation.none", "furniture.automation.none", "steelworks.automation.none", "toolworks.automation.none", "machineworks.automation.none", "papermill.automation.none", "motorworks.automation.none", "armory.automation.none"],
+    "furniture.automation.water_tube_boiler": ["steelworks.automation.water_tube_boiler", "toolworks.automation.water_tube_boiler", "machineworks.automation.water_tube_boiler", "papermill.automation.water_tube_boiler"],
+    "furniture.automation.rotary_valve_engine": ["steelworks.automation.rotary_valve_engine", "toolworks.automation.rotary_valve_engine", "machineworks.automation.rotary_valve_engine", "papermill.automation.rotary_valve_engine", "armory.automation.rotary_valve_engine"],
   };
   for(const [source,targets] of Object.entries(sharedMethods)){
     const art=index['pm-'+source];

@@ -30,6 +30,7 @@ namespace Ledger.Player
 
         internal static string LuxuryChoice(string type,JToken step)=>
             type is ("garment" or "furniture") && (string)step?["group"]=="luxury"
+                && paintings?["pm-"+(string)step["id"]]==null
                 ?BuildingVariant(type,(int?)step["step"]>0):null;
 
         // A step-zero modifier means no add-on. Muscle is a real power source.
@@ -37,8 +38,8 @@ namespace Ledger.Player
         {
             var step=setup.Tables.Find("methodsteps",id);
             if((int?)step?["step"]!=0||(string)step["group"]=="power")return;
-            // The automation-off artwork already includes a cancellation bar.
-            if((string)step["v3pm"] is "pm_no_steam_automation" or "pm_automation_disabled"
+            // The disabled luxury and automation artwork already includes a cancellation bar.
+            if(((string)step["group"]=="luxury" || (string)step["v3pm"] is "pm_no_steam_automation" or "pm_automation_disabled")
                 && paintings?["pm-"+id]!=null)return;
             var art=plate as Image??plate.Q<Image>();
             if(art!=null)art.style.opacity=.18f;
