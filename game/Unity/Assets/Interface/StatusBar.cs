@@ -501,9 +501,18 @@ namespace Ledger.Player
             Debug.Log("Paused HUD review passed");
         }
 
-        async System.Threading.Tasks.Task CheckHudControlsReview(string path,bool clockOnly=false)
+        async System.Threading.Tasks.Task CheckHudControlsReview(string path,bool clockOnly=false,bool alertOnly=false)
         {
-            RequirePausedUsa();
+            var country=nation;
+            void RequireOpening()
+            {
+                if(!alertOnly)RequirePausedUsa();
+                else if(Environment.GetEnvironmentVariable("LEDGER_UI_STATIC")!="1" || speed!=0 ||
+                    session.Clock.Next.Index!=0 || setup.Map!="earth1836" || string.IsNullOrEmpty(country) ||
+                    nation!=country || session.PendingOrders.Count!=0)
+                    throw new InvalidOperationException("Alert review requires a fresh paused Earth nation without orders");
+            }
+            RequireOpening();
             if(Screen.width!=3840 || Screen.height!=2160 || busy)
                 throw new InvalidOperationException("HUD controls require an idle 3840 × 2160 player");
             var campaign=session;
@@ -517,6 +526,7 @@ namespace Ledger.Player
             async System.Threading.Tasks.Task Shot(string name)
             {
                 await CaptureInterface(name==null?path:System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path),"hud-"+name+".png"));
+                if(alertOnly)RequireOpening();
                 Require(true,name);
             }
             async System.Threading.Tasks.Task WaitPanel(string route)
@@ -525,7 +535,7 @@ namespace Ledger.Player
                 do { await Awaitable.NextFrameAsync(); }
                 while((busy || openPanel!=route) && Time.realtimeSinceStartupAsDouble<until);
                 await Awaitable.EndOfFrameAsync();
-                RequirePausedUsa();
+                RequireOpening();
                 Require(!busy && openPanel==route && session.Clock.Next.Week==week &&
                     (route!="desk" || page.Q("atlas-state")!=null),route);
             }
@@ -568,7 +578,7 @@ namespace Ledger.Player
             }
             if(openPanel!="desk")Desk();
             await WaitPanel("desk");
-            if(!clockOnly)
+            if(!clockOnly && !alertOnly)
             {
                 foreach(var item in new[]{("Treasury","treasury"),("Annual GDP","gdp"),("Prestige","prestige"),("Literacy","literacy")})
                 {
@@ -576,6 +586,9 @@ namespace Ledger.Player
                         ??throw new InvalidOperationException("Missing control "+item.Item1);
                     await Hover(control,item.Item2);
                 }
+            }
+            if(!clockOnly)
+            {
                 bool Starts(VisualElement e,string prefix)=>e.tooltip?.StartsWith(prefix,StringComparison.Ordinal)==true;
                 if(barWarnings.childCount==0)
                 {
@@ -603,7 +616,14 @@ namespace Ledger.Player
                     await Shot("alert-return");
                 }
             }
-            RequirePausedUsa();
+            RequireOpening();
+            if(alertOnly)
+            {
+                await Shot(null);
+                Require(openPanel=="desk" && situationPopup==null && page.Q("atlas-state")!=null,"alert desk");
+                Debug.Log("HUD alert review finished for "+country+" with unchanged orders and day");
+                return;
+            }
             try
             {
                 // Inspect two distinct sectors, then resume at the slowest rate for one capture.
@@ -620,7 +640,7 @@ namespace Ledger.Player
                     await Shot("gear-"+(gear+1)+"-paused");
                 }
                 Press(barPlay);
-                Require(speed==WheelRates[0] && barPressed==barPlay,"resume");
+                Require(speed==WheelRates[0] && barPressed==barPlay && barRun.text=="1 week per second","resume");
                 await Shot("running");
                 Press(barPause);
                 Require(speed==0 && barPressed==barPause && barRun.text=="(Paused)","final pause");
@@ -651,7 +671,7 @@ namespace Ledger.Player
                 barPause.MarkDirtyRepaint();
                 barPlay.MarkDirtyRepaint();
             }
-            barRun.text=speed==0?"(Paused)":double.IsInfinity(speed)?"Maximum":$"{speed} weeks per second";
+            barRun.text=speed==0?"(Paused)":speed==1?"1 week per second":double.IsInfinity(speed)?"Maximum":$"{speed} weeks per second";
             barWheel.MarkDirtyRepaint();
             if (barView==session.View) return;
             barView=session.View;
