@@ -57,7 +57,7 @@ namespace Ledger.Player
             public int priceSort;
         }
 
-        void RegistryTable(VisualElement parent, List<JObject> sites, HashSet<JObject> selected, Action changed, VisualElement batch, JObject view, Action<JObject> saleOrder)
+        void RegistryTable(VisualElement parent, List<JObject> sites, HashSet<JObject> selected, Action changed, VisualElement batch, JObject view, Action<JObject> saleOrder, Func<JObject,string,bool?> pendingIntent)
         {
             var t=setup.Tables;
             var visit=DirectoryState();
@@ -638,10 +638,13 @@ namespace Ledger.Player
                     if(!grouped&&first["sale"] is JObject offer)
                     {
                         var ownerButton=Key(entry,OwnerLabel(owners[0]),()=>{saleOrder(first);Draw(offset);},widths[10]);
+                        bool? listingOrder=pendingIntent(first,"privatize");
                         ownerButton.tooltip=(bool)offer["forced"]?"Sale required by law":(bool)offer["blocked"]?"Privatization prohibited":
+                            listingOrder==true?"Sale queued · Withdraw from sale":
+                            listingOrder==false?"Withdrawal queued · Privatize state levels":
                             (bool)offer["on"]?"Withdraw from sale":"Privatize state levels";
                         ownerButton.SetEnabled(!(bool)offer["forced"]&&!(bool)offer["blocked"]&&!session.Ended);
-                        if((bool)offer["on"])Edge(ownerButton,Brass);
+                        if(listingOrder??(bool)offer["on"])Edge(ownerButton,Brass);
                     }
                     else Cell(owners.Count==1?OwnerLabel(owners[0]):"Mixed",10,string.Join(", ",owners));
                     double queued=Sum(set,"queued");
@@ -796,6 +799,8 @@ namespace Ledger.Player
                         string listing=b["sale"] is JObject sale?((bool)sale["blocked"]?"Private investment prohibited":(bool)sale["forced"]?"Sale required by law":(bool)sale["on"]?"For sale":"Unlisted")+" · "+sale["levels"]+" state levels "+sale["wait"]:"";
                         string account=groupPending || (opening && EmptyAccount(b))?firstReport:
                             $"Revenue £{(double?)b["revenue"]:N2} · Wages £{(double?)b["wages"]:N2} · Balance £{(double?)b["profit"]:N2}";
+                        if(pendingIntent(b,"privatize") is bool offerOn)listing+=offerOn?" · Sale queued":" · Withdrawal queued";
+                        if(pendingIntent(b,"subsidy") is bool subsidyOn)listing+=subsidyOn?" · Start subsidy queued":" · Stop subsidy queued";
                         var financial=Text(child,$"{account} · {((bool)b["subsidised"]?"Subsidised":"No subsidy")}{(listing.Length>0?" · "+listing:"")}",12,true);
                         financial.style.marginLeft=24;
                         financial.style.whiteSpace=WhiteSpace.Normal;
@@ -845,6 +850,29 @@ namespace Ledger.Player
                 var selected = new HashSet<JObject>();
                 var batch = Row(panel);
                 var count = Text(batch, "0 selected   ");
+                // A later reversal supersedes the earlier request, without changing settled site data.
+                var intents=new Dictionary<(string site,string kind),bool>();
+                foreach(var cmd in session.PendingOrders)
+                    if((string)cmd["nation"]==nation && (string)cmd["kind"]=="nudge" &&
+                        cmd["args"] is JObject payload && (string)payload["building"] is string siteId &&
+                        (string)payload["kind"] is string intent && (intent=="privatize" || intent=="subsidy") &&
+                        payload["on"]?.Type==JTokenType.Boolean)
+                        intents[(siteId,intent)]=(bool)payload["on"];
+                bool? Queued(JObject b,string kind)=>intents.TryGetValue(((string)b["id"],kind),out bool value)?value:(bool?)null;
+                bool Listed(JObject b)=>Queued(b,"privatize")??(bool)b["sale"]["on"];
+                if(intents.Count>0)
+                {
+                    int offers=0,withdrawals=0,starts=0,stops=0;
+                    foreach(var entry in intents)
+                        if(entry.Key.kind=="privatize"){if(entry.Value)offers++;else withdrawals++;}
+                        else if(entry.Value)starts++;else stops++;
+                    var receipts=new List<string>();
+                    if(offers>0)receipts.Add($"Offer for sale × {offers}");
+                    if(withdrawals>0)receipts.Add($"Withdraw from sale × {withdrawals}");
+                    if(starts>0)receipts.Add($"Start subsidy × {starts}");
+                    if(stops>0)receipts.Add($"Stop subsidy × {stops}");
+                    feedbackLine.text="Queued · "+string.Join(" · ",receipts);
+                }
                 void Subsidise(bool on)
                 {
                     int sent = 0;
@@ -852,8 +880,10 @@ namespace Ledger.Player
                     {
                         foreach (var b in selected)
                         {
+                            if(Queued(b,"subsidy")==on)continue;
                             Queue("nudge", new {kind="subsidy", building=(string)b["id"], on,
                                 buildingName=Name("buildings",(string)b["type"])}, "Subsidy change");
+                            intents[((string)b["id"],"subsidy")]=on;
                             sent++;
                         }
                         pending = feedbackLine.text = $"{sent} orders queued to {(on ? "start" : "stop")} subsidies.";
@@ -877,8 +907,8 @@ namespace Ledger.Player
                     Text(preview,$"Subsidy for {selected.Count} buildings · "+string.Join(", ",names),16,true);
                     Text(preview,"The treasury covers each selected building’s weekly losses under Subsidies so it can retain staff and wages, regardless of ownership. Wagon yards, railways and ports start subsidised. The coin on a type row changes every site of that type.",14).style.whiteSpace=WhiteSpace.Normal;
                     var actions=Row(preview);
-                    Control(actions,"Start subsidy",()=>{Subsidise(true);CloseReview();});
-                    Control(actions,"Stop subsidy",()=>{Subsidise(false);CloseReview();});
+                    Control(actions,"Start subsidy",()=>{Subsidise(true);CloseReview();}).SetEnabled(selected.Any(b=>Queued(b,"subsidy")!=true));
+                    Control(actions,"Stop subsidy",()=>{Subsidise(false);CloseReview();}).SetEnabled(selected.Any(b=>Queued(b,"subsidy")!=false));
                     BindBack(Control(actions,"Back",CloseReview),CloseReview);
                     Decorate(preview);
                 }
@@ -886,7 +916,7 @@ namespace Ledger.Player
                 void ChangeSale(JObject b,bool on)
                 {
                     Queue("nudge",new {kind="privatize",building=(string)b["id"],buildingName=Name("buildings",(string)b["type"]),on},"Sale");
-                    b["sale"]["on"]=on;
+                    intents[((string)b["id"],"privatize")]=on;
                 }
                 void ReviewSales()
                 {
@@ -897,13 +927,14 @@ namespace Ledger.Player
                     var actions=Row(preview);
                     foreach(bool on in new[]{true,false})
                     {
-                        var targets=eligible.Where(b=>(bool)b["sale"]["on"]!=on).ToList();
+                        var targets=eligible.Where(b=>Listed(b)!=on).ToList();
                         Control(actions,(on?"Offer for sale":"Withdraw from sale")+" ("+targets.Count+")",()=>{
                             int sent=0;
                             try
                             {
                                 foreach(var b in targets)
                                 {
+                                    if(Listed(b)==on)continue;
                                     ChangeSale(b,on);
                                     sent++;
                                 }
@@ -963,9 +994,9 @@ namespace Ledger.Player
                 }
                 UpdateSelection();
                 RegistryTable(panel,sites.ToList(),selected,UpdateSelection,batch,view,b=>{
-                    try {ChangeSale(b,!(bool)b["sale"]["on"]);}
+                    try {ChangeSale(b,!Listed(b));}
                     catch(Exception e){feedbackLine.text="Sale order failed. "+e.Message;}
-                });
+                },Queued);
                 if(selected.Count>0 && !session.Ended)
                 {
                     if(restoreReview=="Methods")ShowMethods();
