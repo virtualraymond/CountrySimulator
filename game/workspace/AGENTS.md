@@ -50,7 +50,7 @@ Use the most efficient correct algorithms and structures for expected workloads.
 Review owned paths with zero-context diffs first. Trace behavior, callers, tests and possible regressions. Report impact at responsible lines including deletions, data and docs. Fix findings or prove unrelated. Route Unity overlaps through that owner.
 
 ## Delivery
-Never hand-edit generated tables. Update affected readers together. Run `node tools/coverage.mjs --changed` before committing. Explain intent in commits. Hand off commit, checks and open decisions in chat.
+Never hand-edit generated tables. Before editing and before closing every change, follow [maintenance](docs/ledger/workflows/ledger-context.md#maintenance). Update affected readers, documentation, design rules, skills, tools and scripts together. Record why and preserve reusable findings outside chat. Run `node tools/coverage.mjs --changed` before committing. Explain intent in commits. Hand off commit, checks and open decisions in chat.
 
 Keep roots universal and synchronize both roots and paired skills. Verify one descriptive route per skill against both folders and metadata. Only Claude publishes. Edit guarded `game/workspace/` instructions, paired UI skills and tracker first, submit then reconcile desktop copies preserving concurrent edits. Verify new artifacts reachable from both roots before cleanup. Follow close-out. If missing, verify, commit owned work, check the map, release STATUS lines and clean up.
 
