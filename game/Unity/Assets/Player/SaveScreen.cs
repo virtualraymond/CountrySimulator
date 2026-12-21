@@ -54,6 +54,14 @@ namespace Ledger.Player
                     Report(result);
                     success?.Invoke();
                 }
+                catch (FileNotFoundException)
+                {
+                    if (surface.panel != null) Report("Save file not found. Restore the file and try again.");
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    if (surface.panel != null) Report("Folder not found. Check that the folder is available and try again.");
+                }
                 catch (Exception e)
                 {
                     if (surface.panel != null) Report("Could not complete this action. " + e.Message);
