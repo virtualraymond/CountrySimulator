@@ -5,6 +5,7 @@ import { check } from '../tables/check.js';
 import { candidates, privateQuote } from '../core/finance/investment.js';
 import { convertSeedMoney } from '../tools/map-convert.js';
 import { createSim } from '../core/tick.js';
+import { reservesValue } from '../core/finance/banks.js';
 import { staticOf } from '../worker/snapshot.js';
 import { layout } from '../ui/map/geometry.js';
 import { DEFAULT_MAP, MAPS } from '../ui/session.js';
@@ -17,6 +18,18 @@ test('Real Earth opens independently with complete country starts and reloads', 
   assert.equal(map.name, 'Earth 1836');
   const { tables, hash } = await loadTables([map.tables, map.map].map(p => new URL('../' + p, import.meta.url)), { check });
   const sim = createSim({ tables, tablesHash: hash, seed: '1836' });
+  const us = 40019594 / (140301038 + 115104440), uk = 7076000 / 36431000;
+  const B = sim.world.banks;
+  for (const [id, cover] of [['usa', us], ['gbr', uk], ['fra', (us + uk) / 2]]) {
+    const n = tables.nations.index.get(id), metal = reservesValue(sim.world, n);
+    assert.ok(Math.abs(metal / B.deposits[n] - cover) < 1e-10, id);
+    assert.ok(Math.abs(metal + B.issued[n] + B.loans[n] - B.deposits[n] - B.capital[n]) < 1e-7, id);
+  }
+  // Even identical nation IDs and balances on another map must keep the default vault.
+  const other = { ...tables, nations: { ...tables.nations, mapId: 'other' } };
+  const baseline = createSim({ tables: other, tablesHash: hash, seed: '1836' }).world.banks;
+  assert.ok(baseline.issued.every(value => value === 0));
+  for (const key of ['deposits', 'capital', 'loans']) assert.deepEqual(B[key], baseline[key]);
   const states = tables.states.rows.map(s => ({
     nation: s.nation, people: Object.fromEntries(Object.entries(s.profShares).map(([p, f]) => [p, f * s.pop])),
   }));
