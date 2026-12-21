@@ -290,6 +290,10 @@ Private `4083046a` · `validation27` · The 19 native 4K images include the live
 
 Private `e27397f0` · `validation28` · All four paused directory checks passed with nine native 4K captures. Each gesture triggered one activation, one receipt and one pending order. Normal and Alt requested one level. Ctrl and Ctrl+Alt requested ten. Alt requested front placement at both quantities. The standard receipt expired after 8.16 seconds while the nationwide pending total remained visible. No check advanced these orders through settlement.
 
+### Paused Buildings production methods · partial
+
+At the USA opening (3840 × 2160, week 0, day 0), `buildings-method-orders` passed. Changing Cotton plantation Working conditions from None to Exploitative practices updated all 4/4 sites immediately. Reopening showed In use, and switching back to None passed without advancing time. Weekly production was unchanged. The 52 Earth native checks covered locked choices without clicking them. Exact picker parity remains unverified because available references show the directory and site.
+
 ## Visual evidence only
 
 Private `d31ef688` · Earth 1836 USA · opening paused. All 41 PNGs measured 3840 × 2160. The 37 `combined4k` captures cover Buildings, Registry, state construction, the planner, Markets, Trade, Budget, Politics, Research, Population and Workforce. The four `queue4k` captures show the active queue, movement, cancellation after reopening and planner refresh. These images alone establish neither action results nor Victoria 3 parity. See the later paused checks for refreshed coverage.

@@ -223,6 +223,14 @@ export function holderNationOf(world, type, id) {
 const borrowerRecord = (world, type, id) =>
   (type === HOLDER.BUILDING ? world.buildings[id] : type === HOLDER.SITE ? world.sites[id] : null);
 
+// Opening metal / payable liabilities, using game deposits for the combined liability base.
+// US specie / (circulation + deposits): https://www.govinfo.gov/content/pkg/SERIALSET-03059_00_00-002-0038-0001/pdf/SERIALSET-03059_00_00-002-0038-0001.pdf#page=115
+const US_COVER = 40019594 / (140301038 + 115104440);
+// Bank of England bullion / liabilities: https://hansard.parliament.uk/Commons/1839-07-08/debates/514b9190-e43d-4e40-8944-f8651832af97/TheBankOfEngland
+const UK_COVER = 7076000 / 36431000;
+// Equal-weight proxy where we lack national observations, so neither banking system dominates.
+const openingCover = id => id === 'usa' ? US_COVER : id === 'gbr' ? UK_COVER : (US_COVER + UK_COVER) / 2;
+
 /**
  * initFinance(world, tables, rng = null): creates world.banks, world.credit, world.sites, continent.rate / crisis,
  * flows.bankOp / bankCross / metalMade, nations.banking / standard / metalPar / tech, building finance fields
@@ -285,6 +293,8 @@ export function initFinance(world, tables, rng = null) {
 
   // start balance sheet: deposits = holder cash; loans from the nations row bankLoans spread over its buildings by capacity
   const B = world.banks, cash = nationCash(world);
+  const earthOpening = tables.nations.mapId === 'earth1836' && world.startYear === 1836 && world.week === 0
+    && !tables.startNations && !tables.startMeta;
   const rate0 = loanRate(BANK.CONTINENT_RATE, BANK.CONF_START);
   // P8-start s.6.5: per-building old loans from the frozen start (startBuildings.loan), else the nations row rule below
   const sbRows = tables.startBuildings?.rows ?? [];
@@ -323,6 +333,12 @@ export function initFinance(world, tables, rng = null) {
     B.capital[n] = Math.max(BANK.MIN_CAPITAL * B.deposits[n], BANK.YARDSTICK * B.loans[n]);
     let vault = B.deposits[n] + B.capital[n] - B.loans[n];
     if (vault < 0) { B.capital[n] -= vault; vault = 0; }       // loans above deposits + capital: capital fills it
+    if (earthOpening && nat.banking[n] !== BANKING.NONE) {
+      // Split existing assets before currency.init records bullion. No subsequent rebalancing.
+      const metal = Math.min(vault, Math.max(0, B.deposits[n]) * openingCover(rows[n].id));
+      B.issued[n] = vault - metal;
+      vault = metal;
+    }
     if (nat.standard[n] === currency.STANDARD.SILVER) B.silver[n] = vault * parOf(world, n) / silverPriceOf(world);
     else B.gold[n] = vault * parOf(world, n);
     B.loansRing.fill(lendBook(B, n), n * 13, n * 13 + 13);

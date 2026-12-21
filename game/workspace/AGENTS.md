@@ -6,6 +6,8 @@ Claim before editing. Before coding run `python "$HOME/lon/.ledger/guard.py" sta
 
 Start on **`master`, the sole stable source**. Chrome is outdated, for historical comparisons only. [Stage Unity privately](docs/ledger/SETUP.md#unity-integration), submit each confirmed stable commit immediately through the guard and verify on master. Submit [docs, Markdown and skills](docs/ledger/SETUP.md#documentation-and-skills) normally. Only wholly qualifying changes skip simulations. Mixed changes require the suite.
 
+Prefer the [Real Earth map](docs/ledger/SETUP.md#test-map-selection) for representative tests, UI evidence and other permitted runs when the map is optional. Honor explicit choices, scenario requirements, mandatory suites and matched benchmark conditions. This grants no gameplay permission.
+
 ## Automatic skill selection
 Before each phase follow all matching local links even across checkouts. Check local descriptions for gaps. Skills grant no permissions.
 
@@ -35,6 +37,8 @@ Before each phase follow all matching local links even across checkouts. Check l
 For new or materially changed reusable tools, workflows, measurement methods or experimental findings, follow [evidence handoff](docs/ledger/map/REFERENCES.md#evidence-handoff) early. Register before writing, replace obsolete instructions and paired skill steps, verify and link the report in the final reply. Routine work and questions are exempt.
 
 ## Work
+Get Raymond's explicit approval for each item before adding it to any backlog. If approval is missing, ask Raymond and keep the item out of the backlog until he approves it.
+
 Own engineering, design, direction and UI/UX through acceptance. Research counterexamples and downstream effects before coding. Prove the game-wide cause before proposing fixes and show the change removes it. Admit uncertainty and keep investigating.
 
 Use GPT-6.3 Astra Medium for design. Always assign every implementation task, regardless of size, to GPT-6.3 Astra Light. After compaction verify workspace state and resume from the summary.
@@ -55,9 +59,9 @@ Never hand-edit generated tables. Before editing and before closing every change
 Keep roots universal and synchronize both roots and paired skills. Verify one descriptive route per skill against both folders and metadata. Only Claude publishes. Edit guarded `game/workspace/` instructions, paired UI skills and tracker first, submit then reconcile desktop copies preserving concurrent edits. Verify new artifacts reachable from both roots before cleanup. Follow close-out. If missing, verify, commit owned work, check the map, release STATUS lines and clean up.
 
 ## Reporting to Raymond
-Lead with decision or outcome. Give goal, verified player capabilities, measured player and economy effects, remaining work, next milestone and blockers. Use plain language. Avoid unchanged updates. Reserve technical details, paths, commands, changes, IDs and logs for engineering handoffs unless asked.
+Report at milestones or when a material change, blocker or decision affects the goal. Lead with the outcome or decision in plain language. Explain how it advances the high-level objective and what it means for Raymond and the game. Describe what players can now do, measured effects on gameplay or the economy, and what remains before the next milestone, as relevant. Skip step-by-step narration and unchanged updates. Keep implementation details, paths, commands, IDs and logs in engineering handoffs unless Raymond asks.
 
-Open genuine blockers with `Blocked` and list remaining work. For decisions open with `🛑 ACTION NEEDED FROM YOU`. Number self-contained questions covering stakes, options, winners, losers, side effects, recommendation and inaction. Use the Codex question picker when available. Continue independent work while waiting.
+Open genuine blockers with `Blocked` and list remaining work. For decisions open with `🛑 ACTION NEEDED FROM YOU`. Number each question and make it self-contained. Explain the current situation, why the choice matters now and any constraints. Compare each viable option, including doing nothing, against the same goals. Explain what each means for the priorities Raymond has set, player choices and game balance, who benefits or loses, costs, risks, downstream effects and reversibility where relevant. Distinguish evidence from assumptions and uncertainties. Recommend an option and explain why, including its main drawback. Use the Codex question picker when available. Continue independent work while waiting.
 
 End every update and open reply including blockers and decisions with these standalone headings in order, omitting empty sections. Stop hooks check only final replies.
 

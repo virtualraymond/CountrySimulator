@@ -20,8 +20,8 @@ namespace Ledger.Simulation
             var stuckWeeks=w.Column<short>(a["stuckWeeks"]);
             for(int n=0;n<nn;n++)
             {
-                w.Column<double>(a["spendRing"])[13*n+date.Week%13]=
-                    w.Column<double>(a["spend52"])[52*n+date.Week%52]=Value(w,s["flows"]["treasuryOut"],n);
+                w.Column<double>(a["spendRing"])[13*n+GameDate.Slot(date.Week, 13)]=
+                    w.Column<double>(a["spend52"])[52*n+GameDate.Slot(date.Week, 52)]=Value(w,s["flows"]["treasuryOut"],n);
                 double rate=Value(w,c?["rate"],n);
                 if(Value(w,c?["on"],n)!=0 && (rate<=.02+1e-12 || rate>=.10-1e-12))
                 {

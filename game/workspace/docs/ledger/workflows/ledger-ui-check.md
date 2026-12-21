@@ -4,6 +4,8 @@ Raymond authorizes autonomous UI implementation and validation throughout the cu
 
 Apply the following instructions only within the authorized scope. Start with [UI progress and remaining items](../reference/ui/verification.md). Reuse passing evidence only for unaffected behavior. Check uncovered actions and affected regressions first. After each check, update `workspace/docs/ledger/reference/ui/verification.md` in the guarded game folder, submit through the guard and synchronize the desktop copy with the tested revision, scope, result and remaining items. Keep unresolved fixes, visual-only evidence and untested controls separate. Move only verified outcomes to the completed section.
 
+Prefer [Real Earth](../SETUP.md#test-map-selection) for representative UI evidence when the map is optional. Preserve requested maps and the scenarios needed to reproduce each assigned state. This preference does not authorize extra gameplay.
+
 ## Evidence categories
 
 Keep every assigned pair, including all 128 coordinator obligations, under its original name and scope. Record the category, rationale, tested revision, full paths to native captures and reference originals, layer observations, action evidence and open issues for each pair. Classify each state independently, even within one panel.

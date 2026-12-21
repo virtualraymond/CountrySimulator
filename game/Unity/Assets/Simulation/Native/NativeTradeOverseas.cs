@@ -51,7 +51,7 @@ namespace Ledger.Simulation
         static void Record(NativeWorld w,JArray reasons,int r,int g,double amount,int n,bool sale)
         {
             var o=w.State["continent"]["overseas"];
-            int week=Scalar.Integer(w.State["week"]),head=week%52,start=(r*Goods(w)+g)*52;
+            int week=Scalar.Integer(w.State["week"]),head=GameDate.Slot(week, 52),start=(r*Goods(w)+g)*52;
             var ring=D(w,o,sale?"shipped":"bought");
             if(ring[start+head]==0 && ring[start+(head+51)%52]==0)
                 reasons.Add(new JObject { ["week"]=week, ["kind"]="trade", ["actor"]=new JObject { ["type"]="trader",
@@ -128,7 +128,7 @@ namespace Ledger.Simulation
             var stream=Scalar.Flag(o["cycleOn"])?w.Random["overseas"]:null;
             for(int i=0;i<side.Length;i++)
             {
-                shipped[i*52+week%52]=bought[i*52+week%52]=0;
+                shipped[i*52+GameDate.Slot(week, 52)]=bought[i*52+GameDate.Slot(week, 52)]=0;
                 if(side[i]<0)
                 {
                     totals[i]=Volume(bought,i);

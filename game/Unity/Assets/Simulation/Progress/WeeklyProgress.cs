@@ -201,7 +201,7 @@ namespace Ledger.Simulation
                 if (U == S && U != N) turmoil[n] += total * unrest[s];
             }
             c.Accounts(income, wages);
-            int slot = (int)packet["week"] % 13, weeks = Math.Min(13, (int)packet["weeks"] + 1);
+            int slot = GameDate.Slot((int)packet["week"], 13), weeks = Math.Min(13, (int)packet["weeks"] + 1);
             var danger = Workspace.Clear(ref c.Scratch.Danger,N);
             for (int n = 0; n < N; n++)
             {
