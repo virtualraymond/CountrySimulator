@@ -286,6 +286,17 @@ namespace Ledger.Player
                         p.BeginPath();p.MoveTo(At(4,y+r));
                         p.BezierCurveTo(At(6,y+r*.5f),At(w/2-r-2,y+r*.7f),At(w/2-r-1,y));
                         p.BezierCurveTo(At(w/2-r-2,y-r*.7f),At(6,y-r*.5f),At(4,y-r));p.Stroke();
+                        // Engraved leaves fill the recesses between the enamel discs.
+                        if(r>=12){
+                            float tip=y-r+1;
+                            p.fillColor=on?new Color32(245,209,133,255):new Color32(165,127,72,255);
+                            p.BeginPath();p.MoveTo(At(4,tip));
+                            p.BezierCurveTo(At(7,tip+1),At(9,tip-1),At(12,tip));
+                            p.BezierCurveTo(At(8,tip+1),At(6,tip+4),At(4,tip+5));
+                            p.ClosePath();p.Fill();
+                            p.strokeColor=new Color32(229,199,138,255);p.lineWidth=.65f;
+                            p.BeginPath();p.MoveTo(At(4,tip+4));p.LineTo(At(8,tip+1));p.Stroke();
+                        }
                         if(on){
                             p.fillColor=p.strokeColor;
                             p.BeginPath();p.MoveTo(At(3,y-5));p.LineTo(At(9,y));p.LineTo(At(3,y+5));p.Fill();
@@ -548,6 +559,8 @@ namespace Ledger.Player
             PlaceBox(rail,0,64,41,0);
             rail.style.height=StyleKeyword.Auto;rail.style.bottom=plans==null?0:140;
             rail.style.alignItems=Align.Center;
+            // Cap the pitch on tall screens. Short windows still size the buttons from available height.
+            rail.style.maxHeight=(RailItems.Length+1)*(plans==null?37:31)+4;
             rail.style.justifyContent=Justify.SpaceAround;
             rail.style.backgroundImage=Lacquer(true);
             Edge(rail,new Color32(140,113,68,255),1,0);
@@ -577,7 +590,7 @@ namespace Ledger.Player
             rank.text=place>0?place.ToString():"–";
             foreach(var entry in RailItems)
             {
-                var button=Seal(rail,"ui-nav-"+entry.icon,entry.title,plans==null?34:28,()=>{
+                var button=Seal(rail,entry.icon=="laws"?"ui-rail-laws":"ui-nav-"+entry.icon,entry.title,plans==null?34:28,()=>{
                     if(entry.route=="laws")Open("laws","overview");
                     else Go(entry.route);
                 },route==entry.route);

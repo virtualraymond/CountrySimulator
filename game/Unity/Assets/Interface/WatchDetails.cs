@@ -233,7 +233,10 @@ namespace Ledger.Player
                 if(view["outliner"]?["enactment"] is JObject e)EnactmentWatch(parent,e);
                 var groups=ActiveAlerts().ToList();
                 if(groups.Count==0)return;
-                OutlineHeader(parent,"Current Situation","ui-ic-alert",()=>Go("alerts"),groups.Count.ToString());
+                var alerts=OutlineHeader(parent,"Current Situation","ui-ic-alert",()=>Go("alerts"),groups.Count.ToString());
+                alerts.style.marginTop=5;
+                alerts.style.borderTopColor=BarGold;
+                alerts.style.backgroundImage=Lacquer();
                 foreach(var group in groups.Take(3)){
                     var a=group.Last();
                     string title=group.Key=="command-rejected"?Subject(a):(string)a["info"]?["text"]??group.Key;
@@ -249,6 +252,8 @@ namespace Ledger.Player
             var metrics=pins.OfType<JObject>().Where(x=>(string)x["route"]!="good").ToList();
             var head=BarBox(parent,0,30);
             head.style.alignSelf=Align.Stretch;
+            head.style.marginTop=4;
+            head.style.backgroundImage=Lacquer();
             var link=OutlineHeader(head,"Outliner","ui-ic-pin",()=>Navigate("watch"),metrics.Count==0?"":metrics.Count.ToString());
             link.style.flexGrow=1;
             link.style.minWidth=0;
@@ -256,8 +261,8 @@ namespace Ledger.Player
             menu.style.flexShrink=0;
             if(addingWatch)WatchMenu(parent,RedrawOutline);
             WatchRows(parent,view,pins,metrics.ToArray(),true,RedrawOutline);
-            if(metrics.Count==0){
-                var hint=Inscription(parent,"Pin a price or a building to follow it in the Outliner.",12);
+            if(metrics.Count==0 && !addingWatch){
+                var hint=Inscription(parent,"Pin Treasury or Credit confidence here.",12);
                 hint.style.whiteSpace=WhiteSpace.Normal;
                 hint.style.color=BarGold;
                 hint.style.marginLeft=6;
