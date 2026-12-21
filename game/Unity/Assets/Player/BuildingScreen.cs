@@ -528,6 +528,8 @@ namespace Ledger.Player
                     var tile=Control(plates,"",()=>Compare(group));
                     tile.style.width=tile.style.height=49;
                     tile.style.paddingLeft=tile.style.paddingRight=0;
+                    tile.style.paddingTop=tile.style.paddingBottom=0;
+                    tile.style.justifyContent=Justify.Center;
                     tile.style.marginLeft=tile.style.marginRight=1;
                     tile.style.alignItems=Align.Center;
                     tile.style.backgroundColor=(Color)new Color32(70,57,41,255);
@@ -578,6 +580,11 @@ namespace Ledger.Player
                 flow.style.alignItems=Align.FlexStart;
                 foreach(string side in new[]{"inputs","outputs"})
                 {
+                    if(side=="outputs")
+                    {
+                        var direction=Art(flow,"ui-ic-push-arrow",20,20);
+                        direction.style.alignSelf=Align.Center;
+                    }
                     var column=new VisualElement();
                     column.style.flexBasis=0;
                     column.style.flexGrow=1;
@@ -655,6 +662,7 @@ namespace Ledger.Player
                 }
                 Link(Strip(info),"Open trade",()=>Open("trade"));
             }
+            Heading(modifiers,"Modifier entries");
             Caption(modifiers,$"Output run {Math.Min(1,(double?)b["run"]??0):P1} · Staffing {((double?)b["staffFill"]??0):P1}").tooltip="Staff, inputs and idle levels";
             if((double?)record["bOutM"] is double outputFactor)
                 Caption(modifiers,"Turmoil, laws and events · "+(outputFactor>=.995?"±0":$"−{1-outputFactor:P1}")).tooltip="Interest groups, laws and strikes";
@@ -896,12 +904,28 @@ namespace Ledger.Player
                 IEnumerable<JObject> ordered=key==null?records:key=="name"?records.OrderBy(x=>(string)x["name"]):records.OrderBy(x=>(double?)x[key]);
                 foreach(var job in key!=null&&descending?ordered.Reverse():ordered)
                 {
-                    var line=Strip(jobs);
+                    var occupation=new VisualElement();
+                    occupation.style.marginBottom=4;
+                    occupation.style.backgroundColor=(Color)new Color32(26,35,37,223);
+                    Edge(occupation,new Color32(96,84,62,255));
+                    jobs.Add(occupation);
+                    var line=Strip(occupation);
+                    line.style.alignItems=Align.Center;
                     string portrait="pf-"+job["prof"];
-                    Art(line,Painting(portrait)!=null?portrait:"ui-ic-worker",32,32);
+                    Art(line,Painting(portrait)!=null?portrait:"ui-ic-worker",44,52);
                     Caption(line,(string)job["name"],true).style.flexGrow=1.1f;
                     Caption(line,$"£{(double?)job["wage"]:N2}");
-                    Caption(line,Compact((double)job["employed"]*1000)+" / "+Compact((double)job["need"]*1000)).style.flexGrow=1.55f;
+                    double hired=(double)job["employed"],requiredStaff=(double)job["need"];
+                    var staffingCell=new VisualElement();
+                    staffingCell.style.flexBasis=0;
+                    staffingCell.style.flexGrow=1.55f;
+                    line.Add(staffingCell);
+                    Caption(staffingCell,Compact(hired*1000)+" / "+Compact(requiredStaff*1000));
+                    if(requiredStaff>0)
+                    {
+                        Gauge(staffingCell,hired/requiredStaff,new Color32(61,172,179,255));
+                        staffingCell.tooltip=$"{hired*1000:N0} of {requiredStaff*1000:N0} positions filled · {hired/requiredStaff:P1}";
+                    }
                     Caption(line,(double?)job["sol"] is double sol?sol.ToString("N0"):"—").style.flexGrow=.65f;
                     var goods=Row(line);
                     goods.style.marginBottom=0;
@@ -924,7 +948,7 @@ namespace Ledger.Player
                 sortButton.tooltip=key switch {"wage"=>"Going wage per week in this state","employed"=>"Employed / needed","sol"=>"Standard of living",_=>"Sort by profession"};
             }
             Caption(head,"Spends on",true).tooltip="The goods this profession spent most on last week";
-            Employment(null);
+            Employment("wage");
             if(record["hires"] is JObject hires && (double?)hires["staff"]>0)
                 Caption(staff,$"Demand from hires · +£{(double?)hires["demand"]:N2} per week",true)
                     .tooltip=$"{(double?)hires["staff"]:N2} thousand workers × (wage £{(double?)hires["wage"]:N2} − peasant spending £{(double?)hires["peasantSpend"]:N2}). An upper bound because hiring the jobless adds less demand.";
