@@ -362,9 +362,102 @@ namespace Ledger.Player
             Debug.Log("Title actions checked");
         }
 
+        async Task CheckNavigationResponse()
+        {
+            RequirePausedUsa();
+            bool baseline=Environment.GetEnvironmentVariable("LEDGER_UI_RESPONSE_BASELINE")=="1";
+            if(busy)throw new InvalidDataException("Navigation check requires an idle campaign");
+            if(openPanel!="desk")Desk();
+            await Awaitable.EndOfFrameAsync();
+            var surface=page.Q("earth-surface")??throw new InvalidDataException("Missing campaign map");
+            var orders=session.OrderVersion;
+            void Require(bool ok,string message)
+            {
+                if(!ok)throw new InvalidDataException($"Navigation {message}, panel={openPanel}, busy={busy}");
+            }
+            double Press(string title)
+            {
+                var button=actions.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip==title && b.enabledInHierarchy)
+                    ??throw new InvalidDataException("Missing navigation button "+title);
+                var hit=page.panel.Pick(button.worldBound.center);
+                double start=Time.realtimeSinceStartupAsDouble;
+                ClickControl(button,hit);
+                return start;
+            }
+            double Request(string title)
+            {
+                var frame=actions;
+                double start=Press(title);
+                Require(busy && actions==frame && feedback.panel!=null &&
+                    (baseline || feedback.text=="Opening "+title+"…"),"missing feedback for "+title);
+                return start;
+            }
+            async Task Finish(double start,string input,string destination,bool returning=false)
+            {
+                var previous=actions;
+                string source=openPanel;
+                string expected=feedback.text;
+                string firstText=null,firstPanel=null;
+                double first=-1;
+                if(returning && !baseline)Require(source==destination,"deferred return after "+input);
+                do
+                {
+                    await Awaitable.EndOfFrameAsync();
+                    double elapsed=(Time.realtimeSinceStartupAsDouble-start)*1000;
+                    bool visible=feedback.panel!=null && feedback.visible && feedback.worldBound.height>0 &&
+                        feedback.worldBound.Overlaps(page.worldBound) && feedback.resolvedStyle.opacity>0;
+                    if(first<0)
+                    {
+                        first=elapsed;
+                        firstPanel=openPanel;
+                        firstText=busy && visible && !string.IsNullOrEmpty(feedback.text)?feedback.text:"(none)";
+                    }
+                    Require(elapsed<30000 && actions.parent==page && page.Q("earth-surface")==surface,
+                        "timeout or missing frame after "+input);
+                    if(returning && !baseline)Require(openPanel==destination && actions==previous,
+                        "late or replaced return after "+input);
+                    if(!busy)
+                    {
+                        Require(openPanel==destination && nextAction==null &&
+                            (destination=="desk"?activeVisit==null:activeVisit?.route==destination),
+                            "wrong destination after "+input);
+                        Debug.Log($"Navigation {input} firstFrameMs={first:F3} settledFrameMs={elapsed:F3} panel={destination} firstPanel={firstPanel} firstFeedback={firstText}");
+                        break;
+                    }
+                    Require(actions==previous && openPanel==source,"stale report after "+input);
+                    if(!returning && !baseline)Require(visible && feedback.text==expected,
+                        "hidden loading feedback after "+input);
+                    await Awaitable.NextFrameAsync();
+                }while(true);
+                RequirePausedUsa();
+                Require(session.OrderVersion==orders,"unexpected order");
+                await Awaitable.NextFrameAsync();
+            }
+
+            await Awaitable.NextFrameAsync();
+            foreach(string pass in new[]{"first","repeat"})
+            {
+                await Finish(Request("Market"),pass+"-Market","markets");
+                await Finish(Request("Budget"),pass+"-Budget","budget");
+                await Finish(Request("Buildings"),pass+"-Buildings","buildings");
+                await Finish(Press("Back"),pass+"-Back","budget",true);
+                await Finish(Press("Close"),pass+"-Close","desk",true);
+            }
+            await Finish(Request("Market"),"Market","markets");
+            Request("Budget");
+            Request("Market");
+            await Finish(Request("Buildings"),"Budget-Market-Buildings","buildings");
+            Request("Budget");
+            await Finish(Press("Back"),"Back during Budget","markets",true);
+            Request("Buildings");
+            await Finish(Press("Close"),"Close during Buildings","desk",true);
+            await Finish(Request("Budget"),"Budget","budget");
+        }
+
         async Task CapturePage(string capture,string path,JObject population)
         {
-            if(capture=="order-settlement")await CheckOrderSettlement();
+            if(capture=="navigation-response")await CheckNavigationResponse();
+            else if(capture=="order-settlement")await CheckOrderSettlement();
             else if(capture=="economic-orders") { RequirePausedUsa(); await CheckEconomicOrders(); }
             else if(capture=="industry-orders") { RequirePausedUsa(); await CheckIndustryOrders(); }
             else if(capture=="check-government") { RequirePausedUsa(); await CheckGovernmentInteractions(); }
