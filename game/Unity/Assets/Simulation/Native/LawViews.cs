@@ -45,6 +45,8 @@ namespace Ledger.Simulation
             readonly GameTables tables;
             readonly string foreign;
             readonly int[] mine;
+            readonly List<JObject> domesticBuildings = new List<JObject>();
+            readonly JObject[] restrictedMethods;
             readonly double cost;
             readonly int[][] order;
             readonly string[] names;
@@ -64,6 +66,12 @@ namespace Ledger.Simulation
                 order=Enumerable.Range(0,LawKeys.Length).Select(lg=>Ordered(w,lg)).ToArray();
                 names=GroupKeys.Select(id=>(string)tables.Find("interest_groups",id)?["name"]??id).ToArray();
                 mine=Enumerable.Range(0,(int)state["dims"]["nStates"]).Where(s=>At(state["states"]["nation"],s)==n).ToArray();
+                // Share only this projection's rows. Preserve world order for sums and method names.
+                var domestic=new bool[(int)state["dims"]["nStates"]];
+                foreach(int s in mine)domestic[s]=true;
+                foreach(JObject building in state["buildings"])
+                    if(domestic[(int)building["state"]])domesticBuildings.Add(building);
+                restrictedMethods=tables.Rows("methodsteps").Where(r=>r["forbiddenBy"] is JArray a&&a.HasValues).ToArray();
                 double year=At(nat["outputYear"],n);
                 double output=0;
                 if(year>0) output=year/52;

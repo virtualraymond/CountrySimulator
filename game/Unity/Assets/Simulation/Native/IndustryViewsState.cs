@@ -121,7 +121,7 @@ namespace Ledger.Simulation
                 return land;
             }
 
-            JObject Books()
+            JObject Books((double output,double transport,double used)[] totals)
             {
                 var result=new JObject();
                 foreach (int i in states)
@@ -153,15 +153,8 @@ namespace Ledger.Simulation
                         if(count<=0) continue;
                         profs.Add(row); heads+=count; living+=count*sol; fed+=count*food;
                     }
-                    double basePlots=At(labour?["plotP0"],i), output=0, transport=0, used=0;
-                    foreach (var b in buildings)
-                    {
-                        if ((int)b["state"]!=i) continue;
-                        var acct=b["acct"] as JObject;
-                        output+=(WeeklyAccount.Read(acct,WeeklyAccount.Field.Revenue)-WeeklyAccount.Read(acct,WeeklyAccount.Field.Inputs))*52;
-                        if ((string)t.Find("buildings",(string)b["type"])?["group"]!="Transport" || D(b,"levels")<=0) continue;
-                        transport+=D(b,"levels"); used+=D(b,"levels")*Math.Max(0,Math.Min(1,(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??1)));
-                    }
+                    double basePlots=At(labour?["plotP0"],i);
+                    var (output,transport,used)=totals[i];
                     var book=new JObject { ["id"]=State(i),["professions"]=profs,["workforce"]=workforce,["heads"]=heads,["output"]=output,
                         ["headsAvailable"]=headsAvailable,
                         ["history"]=new JArray(owner.history.Select(x=>x.output[i])),["jobless"]=At(h["jobless"],i),

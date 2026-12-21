@@ -154,6 +154,14 @@ Run `Ledger.exe -ledgerLayoutCheck -screen-fullscreen 0 -screen-width 3840 -scre
 - First Buildings still took 201 ms at the candidate median and up to 585 ms. Neither first Buildings nor first or repeat Market showed a clear gain. Repeat Market reached 111 ms in one candidate launch.
 - These checks cover paused play only. Weekly settlement, physical input devices and end-to-end Windows input latency remain unverified.
 
+### UI response checks · 21 December 2026
+
+[Functional evidence](../../runs/UI-latency/README.md#master-functional-comparison) · Windows IL2CPP Master, paused Earth USA, 3840 × 2160. Base 8ed878e6 and candidate 47a4b9f4 completed the same 68 navigation actions, including repeated visits and returns. Their final PNGs matched byte for byte. Intermediate reference comparisons remain open. Competing workloads rule out speed claims for this functional run. The [four preliminary timing pairs](../../runs/UI-latency/README.md#preliminary-master-navigation-measurements) came from separate launches and excluded the interrupted fifth pair. The later [Workforce reader check](../../runs/UI-latency/README.md#workforce-follow-up) passed with simulated data and rendering. It did not measure player latency. The linked report records separate image, storage and interaction checks and six suite failures.
+
+[U8 live response and image checks](../../runs/UI-latency/README.md#u8-live-hud-response-and-captures) · Budget was slower than Market in both live HUD samples. Settlement delay remains open. The three Capital images matched exactly. Of 34 first and repeat rail pairs, 33 matched exactly. The Laws pair differed by one red level at two pixels. Physical keyboard checks and matched reference review remain open.
+
+[Budget functional checks](../../runs/UI-latency/README.md#budget-candidate-functional-checks) · 020055c9 passed nine freshness comparisons, 15 navigation actions and the live drag, clock, treasury and Market checks. The same six suite failures remained. D3D12 reported an info queue warning and possible mid-frame upload flushes. Their latency impact remains open.
+
 ### Population and news
 
 `people-actions` passed on `41d6e254` · Earth 1836 USA · paused at 3840 × 2160. Lower Strata used keyboard submission. The remaining controls used pointer clicks.

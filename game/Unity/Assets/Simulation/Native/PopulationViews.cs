@@ -151,7 +151,7 @@ namespace Ledger.Simulation
         double Jobless(int i) => Math.Max(0,Num(L,"supply",i)-Num(H,"employed",i)-Num(H,"onPlot",i));
         string StateName(int s) => (string)(tables["states"][s]["name"] ?? tables["states"][s]["id"]);
 
-        internal void ReadCore(NativeWorld w,int n,string panel,JObject view)
+        internal void ReadCore(NativeWorld w,int n,string panel,JObject view,bool omitHouseholds=false)
         {
             if(panel!="workforce" && panel!="population" && panel?.StartsWith("population|",StringComparison.Ordinal)!=true) return;
             Bind(w,n);
@@ -160,6 +160,8 @@ namespace Ledger.Simulation
             view["report"]=Report(panel);
             double jobs=own.Sum(s=>Num(H,"labour",s));
             view["unemployment"]=jobs>0 ? own.Sum(s=>Num(H,"jobless",s))/jobs : 0;
+            // The plain Population screen uses the report rows, not the parallel per-profession ledger.
+            if(omitHouseholds && panel=="population")return;
             view["households"]=new JArray(own.Select(s=>new JArray(Enumerable.Range(0,np).Select(p=>{
                 int g=s*np+p;
                 var x=JObject.FromObject(new {heads=Num(H,"heads",g),employed=Num(H,"employed",g),plots=Num(H,"onPlot",g),

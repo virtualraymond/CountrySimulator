@@ -154,18 +154,23 @@ namespace Ledger.Simulation
             double spendTotal=spendWeek.Sum();
             var books=JObject.FromObject(new {assetRate=NativeFinance.BankRateOf(w,n)+N(w,"premium",n),funding=BuildingViews.Plan(w,n,null),
                 week=Week(w),growth=.03,hot=B(w,"phase",n)==2,returnsKnown=!omitReturns,history=History(w,n,taxWeek,spendWeek),
-                states=StateBooks(w,n,taxWeek.Sum(),spendTotal,duty),forecast=Outlook(w,n,spendTotal),coming=Coming(w,n),
+                states=StateBooks(w,n,taxWeek.Sum(),spendTotal,duty),forecast=Outlook(w,n,spendTotal),coming=omitReturns?null:Coming(w,n),
                 mint=V(w,flows["mintWeek"],n),levy=V(w,flows["levyWeek"],n),levies=Levies(w,n),
                 lines=Enumerable.Range(0,18).Select(i=>Line(i,level[i])),
                 bands=new[]{"lower","middle","upper"}.Select((band,i)=>new {band,min=new[]{0,.03,.05}[i],max=new[]{.05,.1,.2}[i]}),
                 duties=new[]{"sugar","tea","coffee","tobacco","liquor","wine"}.Select(good=>new {good,min=0,max=.5}),
-                finance=Debt(w,n),pool=N(w,"ownersCash",n),held,types=omitReturns?null:Returns(w,n),sites=Sites(w,n)});
+                finance=Debt(w,n,omitCapital:omitReturns),pool=N(w,"ownersCash",n),held,types=omitReturns?null:Returns(w,n),sites=omitReturns?null:Sites(w,n)});
             if(s["politics"] is JObject p && p["taxPressure"]!=null)
             {
                 int tier=(int)V(w,p["taxPressure"],n);
                 books["pressure"]=new[]{"Very low","Low","Medium","High","Very high"}[tier];
                 books["effect"]=new[]{10,5,0,-10,-20}[tier];
                 books["legitimacy"]=V(w,p["legitimacy"],n);
+            }
+            if(omitReturns)
+            {
+                books.Remove("coming");
+                books.Remove("sites");
             }
             view["books"]=books;
         }

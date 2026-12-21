@@ -1,0 +1,100 @@
+# Measuring simulation performance
+
+Use the [profiling skill](../../../.agents/skills/ledger-profile/SKILL.md) for first triage, [Unity traces](../../../.agents/skills/unity-tick-trace/SKILL.md) for attribution and [runtime comparisons](../../../.agents/skills/runtime-benchmark/SKILL.md) for measured results. Both assistants have the same readers. The scripts work offline on saved captures.
+
+[Perf](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/README.md) owns optimization proposals, investigations and raw captures. The [104-week series](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/earth-usa-104) and [worker comparison](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/earth-usa-6-vs-16) also have six matching CSVs under [runs](../runs) for local evidence links. Exclude the 48-week capture from complete comparisons. Preserve cited snapshots when adding new runs. For a correction, verify provenance, update both copies together and compare SHA-256 before reusing the results.
+
+For backend selection follow [Unity backends](../SETUP.md#unity-backends). Keep historical Mono results separate from IL2CPP comparisons.
+
+The [private Earth 104-week trial](../runs/Earth-104-20pct/README.md) measured 30.85% less elapsed time for v6 against 7b649559 across six pairs (95% CI 29.39–32.28% less). Median times were 61.171 s and 89.1325 s respectively. These timings apply to candidate `12524770`. Guarded delivery was verified on master/v2 at `0a2c3ed5`. The integrated revision remains unbenchmarked and output parity remains unverified.
+
+## UI responsiveness
+
+The [UI latency diagnostics](../runs/UI-latency/README.md) separate click feedback, report preparation and rendering. Use these instrumented traces for diagnosis. For final timings, compare matched runs of clean players with the same confirmed backend, build configuration, resolution and campaign state. Measure paused and live play separately.
+
+## Method profiling
+
+The method profiler reached master at `6f2cef84` and the settlement report fixes at `ce87e3e4`. It uses separate Standard and Deep IL2CPP builds. Follow `Unity/MethodProfiler/README.md` in the guarded checkout for build isolation, workload definitions, CSV and JSON exports and the interactive offline report. Compare matched hashes, report overhead without a threshold and use clean builds for speed claims. See the [method profiler checks and saved inputs](../runs/Method-profiling/README.md), [Standard report](../runs/Method-profiling/verified/standard/report.html) and [Deep report](../runs/Method-profiling/verified/deep/report.html).
+
+Start with the [worked 104-week analysis](../runs/Earth-104-20pct/README.md#reuse). For an offline example copy the entire [four-week Deep folder](../runs/Method-profiling/verified/deep/run.json) to a writable directory. Set `$run` to the copy. From the guarded game folder use Python 3.12+.
+
+    python -B Unity/MethodProfiler/report.py "$run"
+
+Open report.html. Check the run metadata and coverage before sorting by self time. The four-week sample verifies .NET collection only. For new Unity evidence, follow the [staging and trace workflow](../../../.agents/skills/unity-tick-trace/SKILL.md). Standard identifies costly methods. Deep adds paths, allocation samples where supported and short helpers. Use a matched Clean player for overhead. Use [paired clean trials](../../../.agents/skills/runtime-benchmark/SKILL.md) to measure gameplay speed.
+
+The profiler update at `0a2c3ed5` counts GovernmentResults from both successful direct refreshes and packet rows. The [archived counters](../runs/Earth-104-20pct/README.md#where-the-work-changed) predate this change. Compare metric definitions before interpreting differences. Inspect probe risk for frequent small calls and avoid adding overlapping worker time or nested allocation samples. Stage heap deltas include reclamation.
+
+The settlement team used the [Unity Deep report](../runs/Method-profiling/deep16.html) and [.NET allocation report](../runs/Method-profiling/alloc16.html) for diagnosis. These captures do not establish clean player speed.
+
+## Freight and trade
+
+Delayed delivery was restored. Follow the [approved rules](../design/markets-trade.md#freight) and [clearing sequence](trade-clearing.md). Verify current master separately. The private reversal changed economic activity as well as delivery timing. Six reverse-order measurements found no consistent gain from the retained settlement changes. See the [measurement limits](performance-history.md#freight-and-trade).
+
+[Six reverse-order measurements](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/Settlement-104-042b0fea/repeats/README.md) / [Master 926d9939 with settlement optimizations](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/Settlement-104-042b0fea/combined/README.md) / [Earth 1836 paired run](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/Settlement-104-042b0fea/previous-freight/README.md) / [104 weekly measurements](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/Settlement-104-042b0fea/previous-freight/comparison.csv)
+
+Historical same-week research and earlier controls
+
+- [Failed same-week trading design](../runs/failed-same-week-trade/README.md) / [Private same-week profile and offline reader](../runs/failed-same-week-trade/profile/README.md)
+- [Superseded native trade handoff](trade-implementation.md) / [Clearing algorithm and proofs](trade-clearing.md) / [Stopped CPU freight profile, 57 weeks](../runs/market-lab/native-cpu/profile/README.md) / [Private native CPU solver handoff](../runs/market-lab/native-cpu/README.md) / [Exact regional settlement and timing study](../runs/market-lab/gpu_trade/README.md) / [CPU/GPU clearing and settlement checks](../runs/market-lab/MATRIX.md) / [Standalone Market lab](../runs/market-lab/README.md) / [Stress tests](../runs/market-lab/STRESS.md)
+- [Approved rules](../design/markets-trade.md#freight) / [Superseded implementation and proofs](https://chatgpt.com/space/page_cd73d935d880819186471de0fca4deb3) / [Earth samples, original controls and offline verification](../runs/freight-2026-12-20/README.md)
+
+## Six versus sixteen workers on Real Earth, 20 December 2026
+
+Keep sixteen workers for freight and investment forecasts. Median elapsed time fell 2.68% over three pairs with overlapping ranges. Separate correctness checks ended at week 13. [Conditions and limits](performance-history.md#six-versus-sixteen-workers-on-real-earth-20-december-2026)
+
+[three alternating pairs](../runs/Earth-USA-6-vs-16-runs.csv) / [Weekly milliseconds](../runs/Earth-USA-6-vs-16-weeks.csv) / [Correctness checkpoints](../runs/Earth-USA-6-vs-16-checkpoints.csv)
+
+## Simulation 01 on Real Earth, 20 December 2026
+
+The median fell 5.94% across three launches per build. The runs were grouped by build. [Setup and limitations](performance-history.md#simulation-01-on-real-earth-20-december-2026)
+
+[six-run comparison](../runs/USA-104-comparison.csv) / [without Simulation 01, private 898cf45d](../runs/USA-Real-Earth-104-weeks-898cf45d.csv) / [with Simulation 01, master 7b649559](../runs/USA-Real-Earth-104-weeks-7b649559.csv) / [48-week sample](../runs/USA-Real-Earth-48-weeks-7b649559.csv)
+
+## Two-year Earth comparison, 20 December 2026
+
+The Unity and Chrome timers ended at different points. Single browser observations cannot establish a stable margin. [Historical timings and exclusions](performance-history.md#two-year-earth-comparison-20-december-2026)
+
+## What the Earth campaign showed
+
+The faster timed revision failed opening save comparison. Keep timing and correctness evidence separate. [Eight-week results and follow-up](performance-history.md#what-the-earth-campaign-showed)
+
+## How to identify expensive work
+
+| Observation | Test to run | Useful response if confirmed |
+|---|---|---|
+| Time grows with entity count | Count visited rows, distinct keys, touched cells and bytes copied at two world sizes. Check inner loops for repeated scans. | Index the smaller active set. Preserve tie order and measure index construction and maintenance. |
+| The same formulas have different costs | Compare calls, time per call, temporary allocations and conversions at equivalent boundaries. | Resolve stable identifiers once. Bind typed columns and reuse buffers where lifetime and aliasing allow. Keep serialization at input and output boundaries. |
+| A method gets cheaper while its caller stays flat | Time preparation, the call, downstream writes and the whole stage. | Look for moved work, overlapping timers or skipped calls before claiming a gain. |
+| One outlier dominates a method | Compare collection counts, retained heap and allocation rate across launches. | Investigate the allocator separately from the code interrupted by collection. A bounded GC-paused diagnostic can help explain a pause. Exclude it from release timings. |
+| A weekly checkpoint becomes expensive | Split simulation, cloning, snapshot construction, encoding and disk I/O. Track retained rows and orphaned columns. | Reuse retired storage only after readers release it. Preserve rollback, end-of-day saves, late commands and immutable published state. |
+| Independent work appears parallelizable | Measure wall time including scheduling, contention, synchronization and deterministic merge. | Partition independent regions or goods. Keep ordered reductions and ledger writes stable. Never let a worker mutate the UI's live snapshot. |
+
+### Three examples from the same four January weeks
+
+[Route search, book settlement and sales recording](performance-history.md#three-examples-from-the-same-four-january-weeks) illustrate why fewer calls alone cannot establish a speedup.
+
+## Applying the lesson elsewhere
+
+Estimate total cost from invocation frequency × visits per invocation × cost per visit, then include setup, waiting and cleanup. A monthly scan can dominate a single frame while a smaller weekly pass dominates the year. Prioritize the measure that matches the complaint. Verify scope and units before multiplying.
+
+For a reusable cache identify the owner, key, mutable inputs, invalidation event and memory limit. Test cold and warm states, mutation mid-tick, restored saves and the next period. A cache of a mutable result needs explicit ownership. A fast lookup cannot rescue a loop that asks the wrong question millions of times.
+
+Keep one uninstrumented control and one diagnostic copy. Report the build, window, call counts, missing counterparts, dispersion, and any deferred correctness checks. Never infer whole-game speed from an isolated lookup benchmark or add overlapping method savings.
+
+## Migration travel parallelism on Earth
+
+Keep six travel blocks. The [experiment](../runs/Migration-parallelism/README.md) reused the matrix on 23 of 24 checks. One instrumented launch per side cannot establish a speedup. Exclude the partial sixteen-block reload. [Measurements and exclusions](performance-history.md#migration-travel-parallelism-on-earth)
+
+## Domestic migration scoring on Earth
+
+Keep scoring serial. The entire loop accounted for 0.081% of one accepted diagnostic. Revisit sixteen workers or GPU dispatch if workload grows or repeated controls can resolve differences below 84 ms. [Build, exclusions and counter definitions](performance-history.md#domestic-migration-scoring-on-earth)
+
+[104 weekly samples](../runs/Migration-fef1e825.csv) / [summary](../runs/Migration-fef1e825.json) / [earlier sixteen-worker controls](../runs/Earth-USA-6-vs-16-runs.csv)
+
+## Documentation checks
+
+Use the [UI counterpart review](../runs/UI-counterpart-review/README.md) for evidence categories, coordinator approval and offline hook checks.
+
+Use the [Documentation audit](../runs/Documentation-audit/README.md) to check reachability from both instruction trees.
+
+[Codex Unity integration handoff and discovery check](../runs/Unity-integrator/README.md)

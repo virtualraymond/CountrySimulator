@@ -261,7 +261,7 @@ namespace Ledger.Player
             latest = view;
         }
 
-        JObject Describe(NativeWorld w, string panel)
+        JObject Describe(NativeWorld w, string panel, bool omitHouseholds=false)
         {
             bool marketPanel=panel=="market-panel";
             if(marketPanel)panel="markets";
@@ -278,7 +278,7 @@ namespace Ledger.Player
             buildings.Read(w, nation, panel, view);
             budget.Read(w, nation, panel, view, omitReturns: budgetOverview);
             trade.Read(w, nation, panel, view);
-            population.Read(w, nation, panel, view);
+            population.Read(w, nation, panel, view, omitHouseholds);
             context.Read(w, nation, panel, view);
             industry.Read(w, nation, panel, view);
             laws.Read(w, nation, panel, view);
@@ -293,7 +293,8 @@ namespace Ledger.Player
         internal JArray UnlockDetails(string id) =>
             transaction.Published.Data["techUnlocks"]?[id] as JArray;
 
-        public JObject Inspect(string panel) => ReadPublished(w=>Describe(w,panel));
+        public JObject Inspect(string panel) => Inspect(panel,false);
+        internal JObject Inspect(string panel,bool omitHouseholds) => ReadPublished(w=>Describe(w,panel,omitHouseholds));
 
         internal JArray SectorChoices(string state) =>
             ReadPublished(w=>ConstructionViews.SectorChoices(w,nation,state));
@@ -332,6 +333,9 @@ namespace Ledger.Player
             nextSequence++;
             OrderVersion++;
         }
+
+        internal SaveSlots.Campaign SaveInfo() =>
+            ReadPublished(w => new SaveSlots.Campaign(w.State, w.Inbox, w.Nation));
 
         public SaveEnvelope Snapshot()
         {

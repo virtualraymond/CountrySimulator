@@ -75,7 +75,20 @@ namespace Ledger.Simulation
             double first=samples.Take(13).Sum(get);
             return first>0?samples.Skip(samples.Count-13).Sum(get)/first-1:(double?)null;
         }
-        void CreditDetail(NativeWorld w,int n,JObject result,double reserveRatio)
+        void CreditDetail(NativeWorld w,int n,JObject result,double reserveRatio,bool omitCapital)
+        {
+            if(!omitCapital) CapitalDetail(w,n,result,reserveRatio);
+            result["displayRate"]=NativeFinance.BankRateOf(w,n)+N(w,"premium",n);
+            result["credit"]["target"]=B(w,"confTarget",n);
+            if(w.State["central"]["rateRule"] is JObject rule) result["credit"]["rule"]=V(w,rule,n);
+            result["taxGrowth"]=Growth(x=>x.tax.Sum());
+            result["interestGrowth"]=Growth(x=>x.spend[9]);
+            var first=samples.FirstOrDefault(x=>x.ratio.HasValue);
+            if(samples.Count<4) result["oldRatio"]=null;
+            else if(first!=null) result["oldRatio"]=first.ratio;
+        }
+
+        void CapitalDetail(NativeWorld w,int n,JObject result,double reserveRatio)
         {
             var rows=(JArray)w.Data["nations"]["rows"];
             var neighbours=new JArray();
@@ -100,14 +113,6 @@ namespace Ledger.Simulation
             result["pins"]=new JArray(pins.Where(x=>(string)x["kind"]=="crisis" || (int?)x["index"]==n));
             result["neighbours"]=new JArray(neighbours.OrderByDescending(x=>(double)x["size"]).Take(5));
             result["cards"]=Crisis(w,n,reserveRatio);
-            result["displayRate"]=NativeFinance.BankRateOf(w,n)+N(w,"premium",n);
-            result["credit"]["target"]=B(w,"confTarget",n);
-            if(w.State["central"]["rateRule"] is JObject rule) result["credit"]["rule"]=V(w,rule,n);
-            result["taxGrowth"]=Growth(x=>x.tax.Sum());
-            result["interestGrowth"]=Growth(x=>x.spend[9]);
-            var first=samples.FirstOrDefault(x=>x.ratio.HasValue);
-            if(samples.Count<4) result["oldRatio"]=null;
-            else if(first!=null) result["oldRatio"]=first.ratio;
         }
     }
 }

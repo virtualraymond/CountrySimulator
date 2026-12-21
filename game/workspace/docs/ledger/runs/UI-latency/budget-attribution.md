@@ -1,0 +1,13 @@
+# First Budget opening · three private diagnostic launches
+
+```text
+Launch navigation-20261221-094255-281-candidate
+WidePhase Report source=budget-overview version=15 frame=1472 endFrame=1488 reload=False slot=1 hit=False gcBefore=65 gcWorker=65 gcInspected=65 gcDone=65 gcResume=65 gcMount=65 gcMounted=65 gcAfter=65 preQueueMs=0.0208 queueMs=0.0223 artDispatchMs=0.0034 workerMs=65.1213 inspectMs=59.9667 cloneMs=5.1526 resumeMs=1.4560 frameYieldMs=0.0005 beforeShowMs=0.0017 showMs=16.3552 totalMs=82.9821 enterMs=0.0017 exitMs=0.0042 CampaignOverviewMs=0.1087 statusMs=0.0004 marketsMs=0.0012 societyMs=0.0006 researchMs=0.0008 transportMs=0.0009 diplomacyMs=0.0007 constructionMs=0.0007 buildingsMs=0.0006 budgetMs=59.7914 tradeMs=0.0013 populationMs=0.0022 contextMs=0.0020 industryMs=0.0010 lawsMs=0.0006 progressMs=0.0477
+Navigation first-budget-open firstFrameMs=0.429 visibleMs=0.429 settledFrameMs=88.358 dispatchMs=0.303 maxGapMs=25.448 frames=17
+Launch navigation-20261221-094310-729-candidate
+WidePhase Report source=budget-overview version=15 frame=1408 endFrame=1416 reload=False slot=1 hit=False gcBefore=66 gcWorker=66 gcInspected=66 gcDone=66 gcResume=66 gcMount=66 gcMounted=66 gcAfter=66 preQueueMs=0.0196 queueMs=0.0232 artDispatchMs=0.0032 workerMs=30.2196 inspectMs=28.3439 cloneMs=1.8748 resumeMs=2.7201 frameYieldMs=0.0001 beforeShowMs=0.0009 showMs=6.4216 totalMs=39.4066 enterMs=0.0015 exitMs=0.0015 CampaignOverviewMs=0.1011 statusMs=0.0003 marketsMs=0.0011 societyMs=0.0006 researchMs=0.0006 transportMs=0.0008 diplomacyMs=0.0005 constructionMs=0.0005 buildingsMs=0.0005 budgetMs=28.2180 tradeMs=0.0006 populationMs=0.0010 contextMs=0.0003 industryMs=0.0006 lawsMs=0.0003 progressMs=0.0141
+Navigation first-budget-open firstFrameMs=0.448 visibleMs=0.448 settledFrameMs=42.269 dispatchMs=0.326 maxGapMs=13.089 frames=9
+Launch navigation-20261221-094324-341-candidate
+WidePhase Report source=budget-overview version=15 frame=1432 endFrame=1440 reload=False slot=1 hit=False gcBefore=64 gcWorker=64 gcInspected=64 gcDone=64 gcResume=64 gcMount=64 gcMounted=64 gcAfter=64 preQueueMs=0.0212 queueMs=0.0218 artDispatchMs=0.0034 workerMs=32.3064 inspectMs=30.4058 cloneMs=1.8995 resumeMs=0.6264 frameYieldMs=0.0000 beforeShowMs=0.0010 showMs=6.6010 totalMs=39.5793 enterMs=0.0017 exitMs=0.0015 CampaignOverviewMs=0.1075 statusMs=0.0003 marketsMs=0.0010 societyMs=0.0006 researchMs=0.0007 transportMs=0.0007 diplomacyMs=0.0005 constructionMs=0.0006 buildingsMs=0.0006 budgetMs=30.2700 tradeMs=0.0005 populationMs=0.0009 contextMs=0.0004 industryMs=0.0005 lawsMs=0.0003 progressMs=0.0175
+Navigation first-budget-open firstFrameMs=0.466 visibleMs=0.466 settledFrameMs=42.493 dispatchMs=0.325 maxGapMs=13.284 frames=9
+```
