@@ -997,7 +997,10 @@ namespace Ledger.Player
             {
                 if(name=="construction" && (string)cmd["kind"]=="set_works_autopause")IssueLocal(cmd,name);
                 else if(name=="construction")IssueConstructionEdit(cmd);
-                else if(name=="research" && (string)cmd["kind"]=="setResearchAuto")IssueLocal(cmd,name);
+                // Research redraws the selected card, queue, switches and licence
+                // notice itself. Reloading here discards the order acknowledgement.
+                else if(name=="research" && (string)cmd["kind"] is
+                    ("setResearchAuto" or "setAutoMethods" or "researchQueue" or "buyLicence"))IssueLocal(cmd,name);
                 else session.Issue(cmd);
                 LessonEvent("command",cmd);
                 pending = "Orders queued for the next weekly settlement.";
