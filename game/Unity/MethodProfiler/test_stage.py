@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import stage
 import workloads
@@ -54,6 +55,52 @@ class StageTests(unittest.TestCase):
         self.assertFalse(record["complete"])
         self.assertIsInstance(record["source_dirty"], bool)
         self.assertRegex(record["source_sha256"], r"^[0-9a-f]{64}$")
+
+    def test_alternate_checkout(self):
+        candidate = self.base / "candidate/Unity"
+        (candidate / "Packages").mkdir(parents=True)
+        (candidate / "Packages/manifest.json").write_text("{}")
+        files = [stage.UNITY / "ProjectSettings/ProjectSettings.asset"]
+        files.extend((stage.UNITY / "Assets").rglob("*.cs"))
+        for item in files:
+            if item.name == "LedgerProfiling.cs":
+                continue
+            target = candidate / item.relative_to(stage.UNITY)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(item.read_bytes())
+        (candidate / "Assets/Candidate.cs").write_text("class Candidate {}")
+        original = stage.source_fingerprint(candidate)
+        with self.assertRaises(ValueError):
+            stage.destination(candidate / "child", candidate)
+        run = subprocess.run
+
+        def external(command, **kwargs):
+            if command[0] == "dotnet":
+                self.assertEqual(command[3].name, "manifest.json")
+                command[3].write_text("[]")
+            elif command[0] == "node":
+                self.assertEqual(command[1], candidate.resolve() / "Tools/content.mjs")
+            else:
+                return run(command, stdout=subprocess.PIPE, **kwargs)
+
+        def info(root, paths):
+            return ("candidate", True) if root == candidate.resolve() else ("profiler", False)
+
+        with patch.object(stage, "checkout_info", info), patch.object(subprocess, "run", external):
+            for mode in ("clean", "standard"):
+                output = self.base / mode
+                stage.stage(output, mode, "Release", source_unity=candidate, weaver=self.base / "Weaver.dll")
+                self.assertTrue((output / "Packages/manifest.json").exists())
+                runtime = output / "Assets/Simulation/LedgerProfiling.cs"
+                self.assertEqual(runtime.exists(), mode == "standard")
+                self.assertEqual(runtime.with_suffix(".cs.meta").exists(), mode == "standard")
+                record = json.loads((output / "Assets/StreamingAssets/MethodProfiler/run.json").read_text())
+                self.assertEqual(record["source_sha256"], original)
+                self.assertEqual(record["revision"], "candidate")
+                self.assertTrue(record["source_dirty"])
+                self.assertEqual(record["profiler_revision"], "profiler")
+        self.assertEqual(original, stage.source_fingerprint(candidate))
+        self.assertFalse((candidate / "Assets/StreamingAssets").exists())
 
     def test_trace(self):
         target = self.base / "trace"

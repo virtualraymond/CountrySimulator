@@ -10,14 +10,14 @@ import report
 import stage
 
 
-def check(root, content, weaver, weeks):
+def check(root, content, weaver, weeks, source_unity=stage.UNITY):
     if weeks < 1 or not (content / "aurelith.opening.gz").is_file():
         raise ValueError("Expected positive week count and staged native content")
-    root = stage.destination(root)
+    root = stage.destination(root, source_unity)
     root.mkdir(parents=True)
     for mode in ("clean", "standard", "deep"):
         project = root / mode
-        stage.stage(project, mode, "Release", preflight=True, weaver=weaver)
+        stage.stage(project, mode, "Release", preflight=True, weaver=weaver, source_unity=source_unity)
         harness = project / "ParityCheck"
         shutil.copytree(stage.HERE / "ParityCheck", harness, ignore=shutil.ignore_patterns("bin", "obj"))
         shutil.copyfile(stage.HERE / "Weaver/global.json", harness / "global.json")
@@ -53,6 +53,7 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("root", type=Path)
     cli.add_argument("content", type=Path)
+    cli.add_argument("--source-unity", type=Path, default=stage.UNITY)
     cli.add_argument("--weaver", type=Path, required=True)
     cli.add_argument("--weeks", type=int, default=1)
     check(**vars(cli.parse_args()))

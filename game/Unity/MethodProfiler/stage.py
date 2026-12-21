@@ -13,13 +13,13 @@ HERE = Path(__file__).resolve().parent
 UNITY = HERE.parent
 
 
-def destination(path):
+def destination(path, source_unity=UNITY):
     temp = Path(os.environ["TEMP"]).resolve(strict=True)
     thread = os.environ["CODEX_THREAD_ID"]
     root = (temp / thread).resolve()
     path = path.resolve()
     if (not thread or root.parent != temp or root.name != thread or root not in path.parents
-            or UNITY in path.parents or path.exists()):
+            or UNITY in path.parents or source_unity.resolve() in path.parents or path.exists()):
         raise ValueError("Use a new directory under TEMP/CODEX_THREAD_ID")
     return path
 
@@ -86,25 +86,34 @@ def driver(path, mode):
     path.write_text(source, encoding="utf8")
 
 
-def stage(path, mode, configuration, preflight=False, weaver=None):
-    project = destination(path)
+def checkout_info(root, paths):
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+    changes = subprocess.check_output(["git", "--no-optional-locks", "status", "--porcelain", "--", *paths],
+                                      cwd=root)
+    return revision, bool(changes)
+
+
+def stage(path, mode, configuration, preflight=False, weaver=None, source_unity=UNITY):
+    source_unity = source_unity.resolve(strict=True)
+    project = destination(path, source_unity)
+    revision, dirty = checkout_info(source_unity, ["Assets", "Packages", "ProjectSettings", "Tools"])
+    profiler_revision, profiler_dirty = checkout_info(UNITY, ["Parity/earth_trace.py", "MethodProfiler",
+                                                            "Assets/Simulation/LedgerProfiling.cs*"])
     project.mkdir(parents=True)
     assets = project / "Assets"
     if preflight:
         settings = Path("ProjectSettings/ProjectSettings.asset")
         (project / settings.parent).mkdir()
-        shutil.copyfile(UNITY / settings, project / settings)
-        for item in (UNITY / "Assets").rglob("*.cs"):
-            target = project / item.relative_to(UNITY)
+        shutil.copyfile(source_unity / settings, project / settings)
+        for item in (source_unity / "Assets").rglob("*.cs"):
+            target = project / item.relative_to(source_unity)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(item, target)
     else:
         for folder in ("Assets", "Packages", "ProjectSettings"):
-            shutil.copytree(UNITY / folder, project / folder,
+            shutil.copytree(source_unity / folder, project / folder,
                             ignore=shutil.ignore_patterns("StreamingAssets"))
     source_sha256 = source_fingerprint(project)
-    dirty = subprocess.check_output(["git", "status", "--porcelain", "--", "Assets", "Packages",
-                                     "ProjectSettings", "Parity/earth_trace.py", "MethodProfiler"], cwd=UNITY)
     bundle = assets / "StreamingAssets/MethodProfiler"
     bundle.mkdir(parents=True)
     manifest = bundle / "manifest.json"
@@ -114,6 +123,9 @@ def stage(path, mode, configuration, preflight=False, weaver=None):
     else:
         import workloads
         simulation = assets / "Simulation"
+        for name in ("LedgerProfiling.cs", "LedgerProfiling.cs.meta"):
+            if not (simulation / name).exists():
+                shutil.copyfile(UNITY / "Assets/Simulation" / name, simulation / name)
         metrics = workloads.inject(simulation)
     legacy = "clean" if mode == "clean" else "trace"
     subprocess.run([sys.executable, UNITY / "Parity/earth_trace.py", project, legacy, configuration],
@@ -132,11 +144,11 @@ def stage(path, mode, configuration, preflight=False, weaver=None):
             if "LedgerProfiling" in source:
                 item.write_text("#define LEDGER_PROFILE\n" + source, encoding="utf8")
     if not preflight:
-        subprocess.run(["node", UNITY / "Tools/content.mjs", assets / "StreamingAssets/Ledger",
+        subprocess.run(["node", source_unity / "Tools/content.mjs", assets / "StreamingAssets/Ledger",
                         "--native-only"], check=True)
-    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=UNITY, text=True).strip()
     record = dict(schema=1, revision=revision, mode=mode, backend="IL2CPP",
-                  source_sha256=source_sha256, source_dirty=bool(dirty),
+                  source_sha256=source_sha256, source_dirty=dirty,
+                  profiler_revision=profiler_revision, profiler_dirty=profiler_dirty,
                   configuration=configuration, scenario="Earth 1836 USA standard network off",
                   seed=1, weeks=104, complete=False, world_hash=None, elapsed_ms=None, metrics=metrics)
     (bundle / "run.json").write_text(json.dumps(record, indent=2), encoding="utf8")
@@ -146,6 +158,7 @@ def stage(path, mode, configuration, preflight=False, weaver=None):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("path", type=Path)
+    cli.add_argument("--source-unity", type=Path, default=UNITY, help="Read game inputs from another Unity checkout")
     cli.add_argument("--mode", required=True, choices=("clean", "standard", "deep"))
     cli.add_argument("--configuration", required=True, choices=("Release", "Master"))
     cli.add_argument("--weaver", type=Path, help="Use a previously built Weaver.dll")
