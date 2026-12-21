@@ -167,6 +167,9 @@ namespace Ledger.Player
             input.style.marginTop=input.style.marginBottom=0;
             input.style.paddingTop=input.style.paddingBottom=0;
             input.style.paddingLeft=5;input.style.paddingRight=3;
+            input.style.backgroundImage=Lacquer();
+            var arrow=input.Q<VisualElement>(className:"unity-base-popup-field__arrow");
+            if(arrow!=null)arrow.style.unityBackgroundImageTintColor=(Color)new Color32(244,212,153,255);
             input.Query<TextElement>().ForEach(label=>{
                 label.style.marginTop=label.style.marginBottom=0;
                 label.style.paddingTop=label.style.paddingBottom=0;
@@ -745,7 +748,14 @@ namespace Ledger.Player
                 bool famine=food["famineNames"].Any();
                 var notice=WelcomeLine(body,famine?"ui-ic-warning":"ui-ic-check",26);
                 notice.style.minHeight=54;notice.style.marginTop=7;
-                notice.style.paddingLeft=12;notice.style.backgroundImage=Lacquer(true);
+                notice.style.paddingLeft=12;
+                var harvestArt=Painting("bn-harvest",true);
+                notice.style.backgroundImage=harvestArt!=null?harvestArt:Lacquer(true);
+                if(harvestArt!=null)
+                {
+                    notice.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
+                    notice.style.unityBackgroundImageTintColor=new Color(.49f,.46f,.42f,1);
+                }
                 notice.style.borderLeftWidth=4;notice.style.borderLeftColor=famine?BarRed:BarGold;
                 var title=ReportCopy(notice,famine?"Famine in "+string.Join(", ",food["famineNames"].Values<string>()):"No Ongoing Famines",21,true);
                 title.style.flexShrink=1;title.style.flexGrow=1;
@@ -856,32 +866,33 @@ namespace Ledger.Player
                 }
                 var hunger=new VisualElement();pair.Add(hunger);hunger.style.width=Length.Percent(51);
                 ReportCopy(hunger,"Starvation",14,true).style.marginTop=10;
-                var ring=new VisualElement();hunger.Add(ring);
-                ring.style.width=ring.style.height=94;ring.style.alignSelf=Align.Center;
+                var stack=new VisualElement();hunger.Add(stack);
+                stack.style.width=stack.style.height=110;stack.style.alignSelf=Align.Center;
+                stack.style.backgroundImage=Binding("inset");stack.style.overflow=Overflow.Hidden;
+                stack.style.marginTop=stack.style.marginBottom=4;
+                Edge(stack,Brass,1,4);
                 var d=food["donut"];
-                var segments=new[]{("none","No starvation",BarGreen),("mild","Mild starvation",BarGold),("severe","Severe starvation",BarRed)};
-                ring.generateVisualContent+=ctx=>{
-                    var pen=ctx.painter2D;pen.lineWidth=14;float start=-90;
-                    pen.BeginPath();pen.strokeColor=FineRule;
-                    pen.Arc(new Vector2(47,47),38,Angle.Degrees(-90),Angle.Degrees(270));pen.Stroke();
-                    if((double)d["people"]<=0)return;
-                    foreach(var (key,_,color) in segments)
-                    {
-                        if((double)d[key]<=0)continue;
-                        var end=start+360*(float)d[key]/(float)d["people"];
-                        pen.BeginPath();pen.strokeColor=color;
-                        pen.Arc(new Vector2(47,47),38,Angle.Degrees(start),Angle.Degrees(end));pen.Stroke();start=end;
-                    }
-                };
+                double totalPeople=(double)d["people"];
+                var segments=new[]{("none","No starvation",(Color)new Color32(137,137,131,255)),
+                    ("mild","Mild starvation",(Color)new Color32(193,140,60,255)),
+                    ("severe","Severe starvation",(Color)new Color32(124,51,45,255))};
                 foreach(var (key,name,color) in segments)
                 {
                     var entry=ReportLine(hunger,20);
                     entry.tooltip=key=="none"?"Food security of 40% or more.":key=="mild"?"Food security under 40% lowers births and raises deaths.":"Food security under 20% sharply lowers births and raises deaths.";
                     var swatch=new VisualElement();entry.Add(swatch);
                     swatch.style.width=swatch.style.height=8;swatch.style.marginRight=3;swatch.style.backgroundColor=color;
-                    ReportCopy(entry,name,11).style.color=color;
+                    string rate=totalPeople>0?ReportRate((double)d[key]/totalPeople):"—";
+                    if(totalPeople>0&&(double)d[key]>0)
+                    {
+                        var segment=new VisualElement{tooltip=name+" · "+rate+"\n"+entry.tooltip};
+                        segment.style.height=Length.Percent((float)(100*(double)d[key]/totalPeople));
+                        segment.style.backgroundColor=color;
+                        stack.Add(segment);
+                    }
+                    ReportCopy(entry,name,11).style.color=BarIvory;
                     ReportCopy(entry,ReportHeads(d[key]),11,true).style.flexGrow=1;
-                    ReportCopy(entry,(double)d["people"]>0?ReportRate((double)d[key]/(double)d["people"]):"—",11);
+                    ReportCopy(entry,rate,11);
                 }
                 if(food["starving"].Any())ReportStrip(body,"Starving states","ui-ic-warning");
                 if(food["starving"].Count()>1)hungerOrder.Strip(body,Draw,("name","State",false),("starve","Starving",true),("severe","Severe",true));
