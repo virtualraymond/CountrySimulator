@@ -28,6 +28,12 @@ Validation 32 at `5e87f2b0` produced 68 native 3840 × 2160 PNGs. Stable deliver
 
 **35 · 2 images.** Pass 34 stopped the rejection check at its empty-inbox precondition. Pass 35 issued one real farm order directly through the command layer in a disposable USA campaign, requesting 4,052 levels with room for 4,051. Day seven returned [Construction order declined](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation35/construction-panel-rejection/main.png) with `state_build no_room` and advice to order fewer levels. The [settlement log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation35/construction-panel-rejection/check.log) confirms no save. This does not establish that the picker can submit that quantity or that a player retried successfully. The [wage view](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation35/population-wage-review/main.png) was a separate static check.
 
+## Validation 36 · Real Earth Verdict blocked
+
+Private `01e75a5f` · The isolated USA campaign saved [construction snapshots](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation36/earth-final-review/images) for weeks 0, 1 and 2. The [replay log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation36/earth-final-review/check.log) last reported week 195 of 3,380 before election processing failed. The exact failing week is unknown. No Verdict was observed.
+
+Reported to the simulation coordinator. At `NativePoliticsElections.cs:49`, `Affiliation` indexed the `igSupport` column marker as an array, causing a JSON object key error. `NativeMovementsMonthly.cs:195,228` stores the values in the referenced column. The same code was present on master at `6d5c6f42`. A successful replay remains unverified.
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.
