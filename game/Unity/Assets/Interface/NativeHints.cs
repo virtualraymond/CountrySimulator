@@ -210,6 +210,23 @@ namespace Ledger.Player
                     float available=root.layout.width-root.WorldToLocal(anchor.worldBound.max).x-13;
                     if(available>=160)limit=available;
                 }
+                else if(depth==0 && anchor.ClassListContains("registry-expanded-type"))
+                {
+                    var report=anchor.GetFirstAncestorOfType<ReportPanel>();
+                    var toggle=report?.Q<Button>("registry-filter-toggle");
+                    // The toggle stays visible when folded, but its search controls do not.
+                    VisualElement search=report?.Q<TextField>("registry-search");
+                    while(search!=null && search!=report && search.resolvedStyle.display!=DisplayStyle.None)
+                        search=search.parent;
+                    if(toggle!=null && toggle.visible && toggle.worldBound.width>0 && toggle.worldBound.height>0 &&
+                        search==report)
+                    {
+                        float rowLeft=root.WorldToLocal(anchor.parent.worldBound.min).x;
+                        float railLeft=root.WorldToLocal(toggle.worldBound.min).x;
+                        float available=rowLeft-railLeft-8;
+                        if(available>=210)limit=Mathf.Min(limit,available);
+                    }
+                }
                 s.maxWidth=Mathf.Min(380,limit);
                 s.maxHeight=root.layout.height-8;
                 s.paddingLeft=s.paddingRight=9;
