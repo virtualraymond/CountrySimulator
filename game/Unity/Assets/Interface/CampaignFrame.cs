@@ -471,7 +471,7 @@ namespace Ledger.Player
                 root.Add(box);
                 var s=box.style;
                 s.position=Position.Absolute;s.top=64;s.left=41;s.bottom=plans==null?6:140;
-                bool side=new[]{"budget","paths","population","workforce","state","good","site","buildings","construction","markets","marketorders","trade","diplomacy","freight","overseas","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","events","debt","log","gazette"}.Contains(route);
+                bool side=new[]{"map","lens","budget","paths","population","workforce","state","good","site","buildings","construction","markets","marketorders","trade","diplomacy","freight","overseas","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","events","debt","log","gazette"}.Contains(route);
                 if(side)s.width=route is "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas"?456:440;else s.right=route=="laws"||route=="research"||route=="registry"?30:280;
                 s.backgroundImage=Lacquer(true);
                 Edge(box,new Color32(121,95,59,255),1,1);
@@ -497,7 +497,7 @@ namespace Ledger.Player
                 BindBack(box,Previous);
                 Seal(heading,"ui-ic-back","Back",compact?27:39,Back);
                 var title=RailItems.FirstOrDefault(x=>x.route==route).title??route switch{
-                    "planner"=>"Construction","olmarket"=>"Market prices","olgoods"=>"Pinned goods",
+                    "lens"=>"Map", "planner"=>"Construction","olmarket"=>"Market prices","olgoods"=>"Pinned goods",
                     "oligs"=>"Interest Groups","interests"=>"Interest Groups","registry"=>"Building Registry",
                     "site"=>"Building","watch"=>"Outliner","marketorders"=>"Market orders",
                     "history"=>"National accounts","debt"=>"Debt and credit",
@@ -607,7 +607,7 @@ namespace Ledger.Player
         {
             var dock=Band(root,62);
             dock.style.position=Position.Absolute;dock.style.bottom=0;
-            dock.style.left=Length.Percent(50);dock.style.marginLeft=-153;dock.style.width=306;
+            dock.style.left=Length.Percent(50);dock.style.marginLeft=-178;dock.style.width=356;
             dock.style.justifyContent=Justify.SpaceAround;
             dock.style.backgroundImage=Lacquer();
             Edge(dock,new Color32(115,87,50,255),1,25);
@@ -632,6 +632,7 @@ namespace Ledger.Player
                     }
                 }
             };
+            Seal(dock,"ui-ic-flag","Map",45,MapMenu,openPanel is "map" or "lens").name="map-menu";
             Seal(dock,"ui-nav-paths","National paths",34,()=>Open("paths"));
             Seal(dock,"ui-dock-construction","Buildings",51,()=>Open("buildings"));
             Seal(dock,"ui-dock-laws","Politics",51,()=>Open("laws","overview"));

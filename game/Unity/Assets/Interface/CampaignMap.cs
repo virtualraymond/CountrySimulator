@@ -1,0 +1,344 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Ledger.Player
+{
+    public sealed partial class CampaignScreen
+    {
+        static readonly (string id,string title,string question)[] MapModes={
+            ("confidence","Confidence","Each nation’s credit phase. Panic and depression stop lending."),
+            ("famine","Famine","Where are people starving? Food security below 40% signals starvation."),
+            ("flows","Flows","Which trade routes carry the most value? Wider arrows carry more."),
+            ("foreign","Foreign capital","How much of each state’s industry foreigners own."),
+            ("freight","Freight","What moving goods costs in each state. Dear freight makes everything dearer."),
+            ("bottlenecks","Freight bottlenecks","Where goods are turned away for lack of freight, and what to build."),
+            ("health","Health and housing","Disease pressure from crowding and slums. Housing and food lower it."),
+            ("industry","Industry","Where your industry stands, and where it sits idle."),
+            ("literacy","Literacy","Who can read? The Schools institution raises literacy."),
+            ("migration","Migration","Where people are arriving and leaving."),
+            ("output","Output","Where are your goods made? Output is valued at local prices this week."),
+            ("cottagers","Peasant share","How much of the farm population is still peasants. The land law decides who may leave."),
+            ("political","Political","Who owns each state? Click a state to open its report."),
+            ("orbits","Power Blocs","Which Power Bloc each nation belongs to, and how much leverage its leader holds over it."),
+            ("prices","Prices","Where is this good expensive? Check supply and its producers."),
+            ("railways","Railways","Your railway lines and the traffic they carry."),
+            ("relations","Relations","How each nation feels about you. Hostile neighbours block pacts and trade."),
+            ("resources","Resources","Which mines and plantations each state can hold: they can only go where the land allows."),
+            ("room","Room and return","Where this building pays best and has room to grow."),
+            ("shortages","Shortages","Where goods ran out this week. Food or fuel short means hunger and cold."),
+            ("living","Standard of Living","How well people live. Falling below expectations can turn people radical. Check Food Security for starvation."),
+            ("terrain","Terrain","What can each state farm or mine on its land?"),
+            ("unrest","Turmoil","Where are at least a quarter of people radical? Taxes are wasted, building slows, migrants stay away."),
+            ("jobless","Unemployment","Where wage workers have no job. Build where idle hands are."),
+            ("wages","Wages","What this profession earns against the continent."),
+            ("weather","Weather and harvest","How this year’s harvest compares with a normal year."),
+            ("workers","Workers","The biggest profession in each state."),
+        };
+
+        void MapMenu()
+        {
+            if(Defer(MapMenu))return;
+            if(openPanel=="lens" && visits.Count>0 && visits[visits.Count-1].route=="map"){Previous();return;}
+            navigationVersion++;
+            var panel=Panel();
+            foreach(var mode in MapModes)
+            {
+                var button=Control(panel,mode.title,()=>MapReport(mode.id));
+                button.name="map-"+mode.id;
+                button.tooltip=mode.question;
+                button.style.flexShrink=0;
+                Enamel(button);
+                button.style.unityTextAlign=TextAnchor.MiddleLeft;
+            }
+            Frame("map",MapMenu);
+        }
+
+        void MapReport(string id,string selected="",string reference="median")
+        {
+            ReadReport($"map/{id}/{selected}/{reference}",view=>{
+                var data=(JObject)view["mapMode"];
+                var mode=MapModes.First(m=>m.id==id);
+                var panel=Panel();
+                var heading=Row(panel);
+                Text(heading,mode.title,21,true).style.flexGrow=1;
+                Control(heading,"Modes",MapMenu).name="map-switch";
+                Text(panel,mode.question,15);
+                var choice=(string)data["selected"]??"";
+                if(id is "prices" or "room")
+                {
+                    bool price=id=="prices";
+                    var options=setup.Tables.Rows(price?"goods":"buildings").OrderBy(o=>(string)o["name"]).ToArray();
+                    var labels=options.Select(o=>(string)o["name"]??(string)o["id"]).ToArray();
+                    if(labels.Distinct().Count()!=labels.Length)
+                        for(int i=0;i<labels.Length;i++)labels[i]+=" · "+options[i]["id"];
+                    Choice(panel,price?"Good":"Building",labels,Array.FindIndex(options,o=>(string)o["id"]==choice),
+                        i=>MapReport(id,(string)options[i]["id"],reference)).name="map-picker";
+                    if(price)Choice(panel,"Compare with",new[]{"Continent median","Your capital"},reference=="capital"?1:0,
+                        i=>MapReport(id,choice,i==1?"capital":"median")).name="map-reference";
+                }
+                if(!string.IsNullOrEmpty((string)data["note"]))Text(panel,(string)data["note"],14);
+                var fixes=Row(panel);
+                void Fix(string title,Action action)=>Control(fixes,title,action);
+                switch(id)
+                {
+                    case "political": case "relations": case "orbits": Fix("Diplomacy",()=>Open("diplomacy"));break;
+                    case "prices": Fix("Open good",()=>Navigate("good",choice));Fix("Trade",()=>Open("trade"));break;
+                    case "shortages": Fix("Market",()=>Open("markets"));break;
+                    case "flows": Fix("Trade",()=>Open("trade"));break;
+                    case "freight": case "bottlenecks": case "railways":
+                        Fix("Freight",()=>Navigate("freight"));Fix("Plan railway",()=>Plan("railway"));break;
+                    case "confidence": case "foreign": case "literacy": Fix("Budget",()=>Open("budget"));break;
+                    case "output": case "industry": Fix("Buildings",()=>Open("buildings"));break;
+                    case "room": Fix("Plan construction",()=>Plan(choice));break;
+                    case "resources": case "terrain": Fix("Construction",()=>Plan(null));break;
+                    case "jobless": case "wages": case "workers": Fix("Workforce",()=>Open("workforce"));break;
+                    case "unrest": Fix("Radicals",()=>Navigate("radicals"));goto case "cottagers";
+                    case "cottagers": Fix("Laws",()=>Open("laws","overview"));break;
+                    default: Fix("Population",()=>Open("population"));break;
+                }
+                var states=(JArray)data["states"];
+                bool nations=id is "relations" or "orbits" or "confidence";
+                var all=Enumerable.Range(0,states.Count);
+                if(nations)all=all.Where(i=>!string.IsNullOrEmpty((string)states[i]["nation"]))
+                    .GroupBy(i=>(string)states[i]["nation"]).Select(g=>g.First());
+                var counts=all.GroupBy(i=>(string)states[i]["band"]??"").ToDictionary(g=>g.Key,g=>g.Count());
+                var colors=new Dictionary<string,Color32>();
+                Text(panel,nations?"Key · nations":"Key · states",16,true);
+                foreach(var entry in data["legend"])
+                {
+                    var band=(string)entry["band"]??"";
+                    ColorUtility.TryParseHtmlString((string)entry["color"],out var color);
+                    colors[band]=color;
+                    counts.TryGetValue(band,out int count);
+                    var line=Row(panel);
+                    line.style.marginBottom=0;
+                    var swatch=new VisualElement();
+                    swatch.style.width=swatch.style.height=14;
+                    swatch.style.marginRight=9;
+                    swatch.style.backgroundColor=color;
+                    line.Add(swatch);
+                    var word=Text(line,(string)entry["word"],14);
+                    word.style.flexGrow=1;
+                    word.style.maxWidth=320;
+                    Text(line,count.ToString("N0"),14,true);
+                }
+                var palette=new Color32[states.Count];
+                var values=new string[states.Count];
+                for(int i=0;i<states.Count;i++)
+                {
+                    palette[i]=colors.TryGetValue((string)states[i]["band"]??"",out var c)?c:new Color32(110,116,115,255);
+                    values[i]=(string)states[i]["text"];
+                }
+                MapLayer(panel,id,palette,values,data["links"] as JArray);
+                var ranked=all.Where(i=>nations || (bool)states[i]["mine"]);
+                if(id=="shortages")ranked=ranked.Where(i=>(double?)states[i]["value"]>0);
+                double sign=(bool)data["descending"]?-1:1;
+                Text(panel,nations?"Nations":"Your states",17,true);
+                int rank=0;
+                foreach(int i in ranked.OrderBy(i=>sign*(double?)states[i]["value"]??double.PositiveInfinity))
+                {
+                    var state=setup.Tables["states"][i];
+                    var sid=(string)state["id"];
+                    var name=nations?(string)states[i]["nationName"]:(string)state["name"];
+                    var line=Row(panel);
+                    line.style.marginBottom=3;
+                    line.style.borderLeftWidth=5;
+                    line.style.borderLeftColor=(Color)palette[i];
+                    var inspect=Control(line,$"{++rank}.  {name}    {values[i]}",()=>Navigate("state",sid));
+                    inspect.name="map-state-"+sid;
+                    inspect.style.flexGrow=1;
+                    inspect.style.flexBasis=205;
+                    inspect.style.whiteSpace=WhiteSpace.Normal;
+                    inspect.style.height=StyleKeyword.Auto;
+                    inspect.style.minHeight=36;
+                    Enamel(inspect);
+                    inspect.style.unityTextAlign=TextAnchor.MiddleLeft;
+                    if(id is "room" or "resources" or "jobless" or "health" or "freight" or "railways")
+                        Control(line,"Plan",()=>Plan(id switch{"room"=>choice,"health"=>"tenements","railways" or "freight"=>"railway",_=>null},sid));
+                    else if(id=="literacy")Control(line,"Schools",()=>Open("budget"));
+                    else if(nations)Control(line,"Diplomacy",()=>Open("diplomacy"));
+                    else if(id is "shortages" or "prices")
+                    {
+                        string good=id=="prices"?choice:(string)states[i]["good"];
+                        if(!string.IsNullOrEmpty(good) && (id=="shortages" || (string)states[i]["band"] is "high" or "dear" || (string)states[i]["mark"]=="ceiling"))
+                        {
+                            var week=session.DisplayDay.Week;
+                            var item=(string)setup.Tables.Find("goods",good)?["name"]??good;
+                            var guarantee=Control(line,"Guarantee",()=>{
+                                if(session.Ended || week!=session.DisplayDay.Week)return;
+                                try{
+                                    session.Issue(JObject.FromObject(new {kind="override",nation,args=new {kind="guarantee",state=sid,good,weeks=26}}));
+                                    pending=feedback.text=$"{item} guarantee in {name} queued for settlement.";
+                                }catch(Exception e){feedback.text=e.Message;}
+                            });
+                            guarantee.tooltip=$"Treasury guarantee for {item} in {name} for 26 weeks";
+                            guarantee.SetEnabled(!session.Ended);
+                        }
+                    }
+                }
+                if(rank==0)Text(panel,id=="shortages"?"No shortages in your states this week.":"No states to show.",14);
+                Frame("lens",()=>MapReport(id,choice,reference));
+            });
+        }
+
+        string[] lensValues;
+        Action projectLens;
+
+        void MapLayer(VisualElement panel,string mode,Color32[] palette,string[] values,JArray links)
+        {
+            // The visit owns its overlay. Back reattaches the same card and picker.
+            var layer=new VisualElement{name="map-values",pickingMode=PickingMode.Ignore};
+            layer.StretchToParentSize();
+            var labels=new List<Label>();
+            var occupied=new HashSet<(int x,int y)>();
+            var routes=new List<(int from,int to,float width,Color color)>();
+            if(links!=null)
+            {
+                double max=links.Select(l=>(double)l["value"]).DefaultIfEmpty(0).Max();
+                foreach(var l in links)
+                {
+                    float width=1+4*Mathf.Sqrt((float)Math.Max(0,(double)l["value"]/Math.Max(max,.001)));
+                    Color color=(bool?)l["closed"]==true?new Color32(192,78,52,255):
+                        (bool?)l["sea"]==true?new Color32(92,204,235,255):new Color32(255,210,111,255);
+                    routes.Add(((int)l["from"],(int)l["to"],width,color));
+                }
+            }
+            Vector2 PositionOf(int i)
+            {
+                var p=terrain.Camera.Project(terrain.Geography.Centers[i]);
+                return new Vector2((float)p.X,(float)p.Y);
+            }
+            layer.generateVisualContent+=ctx=>{
+                if(terrain==null)return;
+                var pen=ctx.painter2D;
+                foreach(var r in routes)
+                {
+                    var a=PositionOf(r.from);
+                    var b=PositionOf(r.to);
+                    if(Math.Abs(a.x-b.x)>180*terrain.Camera.Scale)continue;
+                    pen.strokeColor=r.color;
+                    pen.lineWidth=r.width;
+                    pen.BeginPath();pen.MoveTo(a);pen.LineTo(b);
+                    if(mode=="flows" && (b-a).sqrMagnitude>400)
+                    {
+                        var v=(b-a).normalized;
+                        var tip=Vector2.Lerp(a,b,.7f);
+                        var side=new Vector2(-v.y,v.x)*5;
+                        pen.MoveTo(tip-v*9+side);pen.LineTo(tip);pen.LineTo(tip-v*9-side);
+                    }
+                    pen.Stroke();
+                }
+            };
+            void Project()
+            {
+                if(routes.Count>0)layer.MarkDirtyRepaint();
+                int count=0;
+                occupied.Clear();
+                var camera=terrain.Camera;
+                for(int i=0;i<values.Length;i++)
+                {
+                    if(string.IsNullOrEmpty(values[i]) || values[i].Length>19)continue;
+                    var pos=PositionOf(i);
+                    if(pos.x<540 || pos.y<89 || pos.x>camera.Width-72 || pos.y>camera.Height-70)continue;
+                    int x=(int)(pos.x/145), y=(int)(pos.y/26);
+                    if(occupied.Contains((x,y)))continue;
+                    for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++)occupied.Add((x+dx,y+dy));
+                    if(count==labels.Count)
+                    {
+                        var label=new Label{pickingMode=PickingMode.Ignore};
+                        label.style.position=Position.Absolute;
+                        label.style.width=142;
+                        label.style.height=22;
+                        label.style.fontSize=13;
+                        label.style.unityTextAlign=TextAnchor.MiddleCenter;
+                        label.style.color=Paper;
+                        label.style.backgroundColor=(Color)new Color32(21,31,37,210);
+                        layer.Add(label);
+                        labels.Add(label);
+                    }
+                    var value=labels[count++];
+                    value.text=values[i];
+                    value.style.display=DisplayStyle.Flex;
+                    value.style.left=pos.x-71;
+                    value.style.top=pos.y-11;
+                }
+                for(int i=count;i<labels.Count;i++)labels[i].style.display=DisplayStyle.None;
+            }
+            panel.RegisterCallback<AttachToPanelEvent>(_=>{
+                if(terrain==null || mapSurface?.panel==null)return;
+                mapSurface.Insert(0,layer);
+                lensValues=values;
+                projectLens=Project;
+                if(mode is not ("political" or "flows" or "railways"))terrain.SetOverlay(palette);
+                Project();
+            });
+            panel.RegisterCallback<DetachFromPanelEvent>(_=>{
+                if(lensValues!=values)return;
+                layer.RemoveFromHierarchy();
+                lensValues=null;
+                projectLens=null;
+                if(mode!="political")terrain?.SetOverlay(null);
+            });
+        }
+
+        async Task CheckMapModes()
+        {
+            Pause();
+            Desk();
+            var day=session.Clock.Next.Index;
+            var orders=session.OrderVersion;
+            async Task Ready(Func<bool> done,string label)
+            {
+                double until=Time.realtimeSinceStartupAsDouble+20;
+                while(busy || !done()){
+                    if(Time.realtimeSinceStartupAsDouble>until)throw new TimeoutException("Map check "+label);
+                    await Task.Yield();
+                }
+                await Task.Yield();
+                await Task.Yield();
+            }
+            async Task Click(Button button)
+            {
+                if(button==null)throw new InvalidDataException("Missing map control");
+                button.GetFirstAncestorOfType<ScrollView>()?.ScrollTo(button);
+                await Task.Yield();await Task.Yield();
+                ClickControl(button,page.panel.Pick(button.worldBound.center));
+            }
+            await Ready(()=>page.Q("map-menu")!=null,"dock");
+            await Click(page.Q<Button>("map-menu"));
+            await Ready(()=>openPanel=="map","menu");
+            if(MapModes.Length!=27 || MapModes.Any(m=>page.Q<Button>("map-"+m.id)==null))
+                throw new InvalidDataException("Incomplete map menu");
+            await Click(page.Q<Button>("map-prices"));
+            await Ready(()=>lensValues!=null,"prices");
+            var picker=page.Q<DropdownField>("map-picker");
+            int index=(picker.index+1)%picker.choices.Count;
+            picker.index=index;
+            await Ready(()=>picker.panel==null && lensValues!=null,"good");
+            var comparison=page.Q<DropdownField>("map-reference");
+            comparison.index=1;
+            await Ready(()=>comparison.panel==null && lensValues!=null,"capital");
+            await Click(page.Query<Button>().ToList().First(b=>b.name?.StartsWith("map-state-")==true));
+            await Ready(()=>openPanel=="state" && lensValues==null,"state");
+            Back();
+            await Ready(()=>openPanel=="lens" && lensValues!=null,"restore");
+            if(page.Q<DropdownField>("map-picker").index!=index || page.Q<DropdownField>("map-reference").index!=1)
+                throw new InvalidDataException("Map selection lost");
+            await Click(page.Q<Button>("map-switch"));
+            await Ready(()=>openPanel=="map" && lensValues==null,"switch");
+            await Click(page.Q<Button>("map-room"));
+            await Ready(()=>openPanel=="lens" && lensValues!=null && page.Q("map-reference")==null,"room");
+            Desk();
+            await Ready(()=>page.Q("atlas-state")!=null && lensValues==null,"desk");
+            if(day!=session.Clock.Next.Index || orders!=session.OrderVersion || page.Q("map-values")!=null)
+                throw new InvalidDataException("Map check changed campaign or retained overlay");
+            Debug.Log("Map menu, prices, comparison, state, Back, room and political reset passed while paused");
+        }
+    }
+}

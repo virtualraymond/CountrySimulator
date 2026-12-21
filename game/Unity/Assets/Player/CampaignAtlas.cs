@@ -95,7 +95,7 @@ namespace Ledger.Player
                 plannerPreview(index);
                 return;
             }
-            if (!deskVisible || index < 0 || !cursor.HasValue)
+            if ((!deskVisible && lensValues==null) || index < 0 || !cursor.HasValue)
             {
                 if (cardState >= 0) hoverCard.style.display = DisplayStyle.None;
                 cardState = -1;
@@ -109,7 +109,7 @@ namespace Ledger.Player
                 cardOwner = owner;
                 hoverTitle.text = (string)state["name"];
                 hoverCountry.text = AtlasCountry(owner);
-                hoverPeople.text = $"Population   {people * 1000d:N0}";
+                hoverPeople.text = lensValues?[index] ?? $"Population   {people * 1000d:N0}";
                 cardState = index;
                 cardPopulation = people;
                 hoverCard.style.display = DisplayStyle.Flex;
@@ -194,6 +194,7 @@ namespace Ledger.Player
             if (!lastFrame.Equals(state))
             {
                 terrain.Draw();
+                projectLens?.Invoke();
                 lastFrame = state;
             }
             UpdateHoverCard();
