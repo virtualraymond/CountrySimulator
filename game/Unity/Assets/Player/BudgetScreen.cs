@@ -423,7 +423,7 @@ namespace Ledger.Player
                                 }
                             }else ReportLink(e,"Construction queue",()=>Open("construction"));
                         },why);
-                        mid.style.flexDirection=FlexDirection.Column;
+                        mid.style.flexDirection=FlexDirection.Row;
                         var pauseButton=ReportLink(mid,"Pause All",()=>Submit("set_works_pause",new{paused=true}));
                         pauseButton.SetEnabled(!paused);
                         pauseButton.tooltip="Pause all government construction, including new starts and funding.";

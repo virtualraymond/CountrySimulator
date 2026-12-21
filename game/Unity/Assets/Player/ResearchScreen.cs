@@ -242,7 +242,7 @@ namespace Ledger.Player
             // Give the graph the full report until a technology or queue needs
             // the inspector. Hover never moves a card under the pointer.
             bool wide=queue.Count==0;
-            bool compact=false;
+            bool compact=!readOnly;
             var memory=CampaignScreen.ReportMemory<ResearchMemory>(root);
             bool restoring=memory.selected!=null&&techs.ContainsKey(memory.selected);
             if(restoring){
@@ -922,7 +922,10 @@ namespace Ledger.Player
                     ev.target=button;
                     button.SendEvent(ev);
                 }
-                if(route=="research-compact"){Submit(density);return;}
+                if(route=="research-compact"||route=="research-large"){
+                    if(compact!=(route=="research-compact"))Submit(density);
+                    return;
+                }
                 if(route=="research-empty"){search.value="No matches";return;}
                 if(route=="research-queue"){if(wide)Submit(toggle);return;}
                 if(route=="research-transport"||route=="research-society"){
