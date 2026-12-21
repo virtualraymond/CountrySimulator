@@ -552,14 +552,33 @@ namespace Ledger.Player
             dock.style.borderTopWidth=2;
             dock.style.borderTopColor=Brass;
             var tabs=Row(dock);
-            tabs.style.marginBottom=0;
+            tabs.style.flexWrap=Wrap.NoWrap;
+            tabs.style.flexShrink=0;
+            tabs.style.borderBottomWidth=1;
+            tabs.style.borderBottomColor=Brass;
+            tabs.style.marginBottom=3;
             tabs.style.justifyContent=Justify.Center;
             var tiles=new ScrollView(ScrollViewMode.Horizontal);
             tiles.style.flexGrow=1;
             tiles.style.minHeight=0;
             tiles.horizontalScrollerVisibility=ScrollerVisibility.Auto;
+            // The 140-unit dock must fit the 30-unit tab row, rim, 91-unit cards and scrollbar.
+            var bar=tiles.horizontalScroller;
+            bar.style.marginTop=bar.style.marginBottom=0;
+            bar.style.minHeight=bar.style.height=bar.style.maxHeight=14;
             tiles.contentContainer.style.flexDirection=FlexDirection.Row;
-            tiles.contentContainer.style.justifyContent=Justify.Center;
+            void AlignTiles(float width)
+            {
+                // Each card is 86 units wide with a one-unit margin on either side.
+                tiles.contentContainer.style.justifyContent=tiles.contentContainer.childCount*88<=width
+                    ? Justify.Center : Justify.FlexStart;
+            }
+            tiles.contentViewport.RegisterCallback<GeometryChangedEvent>(ev=>AlignTiles(ev.newRect.width));
+            tiles.RegisterCallback<WheelEvent>(ev=>{
+                if(ev.delta.x!=0 || ev.delta.y==0 || bar.highValue<=0 || tiles.contentContainer.childCount*88<=tiles.contentViewport.contentRect.width)return;
+                bar.value=Mathf.Clamp(bar.value+ev.delta.y*(88f/3f),0,bar.highValue);
+                ev.StopImmediatePropagation();
+            },TrickleDown.TrickleDown);
             dock.Add(tiles);
 
             var sortIdle=Painting("bn-directory-sort-normal");
@@ -604,7 +623,46 @@ namespace Ledger.Player
                 tabs.Clear();
                 tiles.Clear();
                 foreach (string category in types.Select(Group).Distinct())
-                    ButtonAt(tabs,category,()=>{ visit.group=group=category; tiles.scrollOffset=Vector2.zero; PaintDock(); if(overview)PaintOverview(); },group==category);
+                {
+                    bool current=group==category;
+                    var tab=ButtonAt(tabs,category,()=>{ visit.group=group=category; tiles.scrollOffset=Vector2.zero; PaintDock(); if(overview)PaintOverview(); },current);
+                    tab.style.marginLeft=tab.style.marginRight=0;
+                    tab.style.flexGrow=1;
+                    tab.style.maxWidth=156;
+                    tab.style.height=26;
+                    tab.style.fontSize=14;
+                    tab.style.whiteSpace=WhiteSpace.NoWrap;
+                    tab.style.paddingLeft=tab.style.paddingRight=4;
+                    var symbol=category switch
+                    {
+                        "Land"=>"farms","Mines"=>"extraction","Works"=>"factories",
+                        "Transport"=>"transport","Town services"=>"town-services","Public"=>"public",_=>null
+                    };
+                    var mark=symbol==null?null:Art(tab,"action-filter-"+symbol,15,15);
+                    if(mark?.image!=null)
+                    {
+                        // Keep Button.text live for navigation. Centre the symbol and title as a pair.
+                        tab.style.paddingLeft=23;
+                        mark.style.position=Position.Absolute;
+                        mark.style.top=5;
+                        tab.RegisterCallback<GeometryChangedEvent>(ev=>{
+                            float width=tab.MeasureTextSize(category,0,VisualElement.MeasureMode.Undefined,
+                                0,VisualElement.MeasureMode.Undefined).x;
+                            mark.style.left=Mathf.Max(1,Mathf.Round((ev.newRect.width-width-19)/2));
+                        });
+                    }
+                    else mark?.RemoveFromHierarchy();
+                    void Highlight(bool hover)
+                    {
+                        tab.style.color=current?(Color)new Color32(255,231,173,255):hover?(Color)new Color32(245,237,209,255):(Color)new Color32(207,198,178,255);
+                        tab.style.borderBottomWidth=2;
+                        tab.style.borderBottomColor=current?Brass:hover?(Color)new Color32(146,120,77,255):Color.clear;
+                        if(mark!=null)mark.style.opacity=(current || hover)?1f:.68f;
+                    }
+                    Highlight(false);
+                    tab.RegisterCallback<PointerEnterEvent>(_=>Highlight(true));
+                    tab.RegisterCallback<PointerLeaveEvent>(_=>Highlight(false));
+                }
                 // These two state institutions appear on Chrome's dock but have no order quote.
                 var catalog=setup.Tables.Rows("buildings").Select(b=>(string)b["id"])
                     .Where(id=>(types.Contains(id) || FixedBuildingNote(id)!=null) && Group(id)==group).ToList();
@@ -626,7 +684,6 @@ namespace Ledger.Player
                     ButtonAt(note,"Back",note.RemoveFromHierarchy);
                     page.Add(note);
                 }
-                tiles.contentContainer.style.justifyContent=catalog.Count>14 ? Justify.FlexStart : Justify.Center;
                 // Chrome's absentNote describes geography, not remaining capacity. A
                 // full state still has its land or deposit and should not dim the tile.
                 var states=plan["states"].Select(x=>setup.Tables.Find("states",(string)x["state"]))
@@ -657,7 +714,9 @@ namespace Ledger.Player
                         .Sum(x=>(double?)x["size"]??1)+submittedLevels.Where(x=>x.Key.type==id).Sum(x=>x.Value);
                     void Corner(string text,bool right)
                     {
-                        var tag=Text(item,text,12,true);
+                        var tag=Text(item,text,13,true);
+                        tag.style.paddingLeft=tag.style.paddingRight=2;
+                        tag.style.marginLeft=tag.style.marginRight=0;
                         tag.style.position=Position.Absolute;
                         tag.style.top=0;
                         tag.style.marginTop=0;
@@ -727,6 +786,7 @@ namespace Ledger.Player
                     }
                     item.tooltip=fixedNote!=null?hint:hint+" · Select to compare state estimates";
                 }
+                AlignTiles(tiles.contentViewport.contentRect.width);
             }
             var hero=WelcomeLine(panel,Icon(selected),30);
             hero.style.justifyContent=Justify.Center;
