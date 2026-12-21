@@ -292,7 +292,8 @@ namespace Ledger.Player
                     else if (chosen == null) Text(replies,"If time runs out, the first available option applies.",15);
                     else
                     {
-                        Text(replies,$"Chosen · {chosen}. It takes effect next week.",15,true);
+                        string selected=(string)card["replies"].FirstOrDefault(o=>(string)o["id"]==chosen)?["label"]??chosen;
+                        Text(replies,$"Chosen · {selected.TrimEnd('.')}. It takes effect next week.",15,true);
                         Button(replies,"Close",()=>Close(box,key));
                     }
                 }

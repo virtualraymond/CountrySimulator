@@ -7,7 +7,33 @@ namespace Ledger.Simulation
 {
     public sealed partial class ProgressViews
     {
-        string Title(string id) => (string)Lookup("events",id)?["name"] ?? (string)data["eventCopy"]["CARD_TITLES"][id] ?? id;
+        string Title(string id) => ProgressText.Name(world,"event",id);
+
+        string DecisionDetails(string id,JObject unit)
+        {
+            if(id=="P5_PETITION")return "The Reform Clubs have petitioned for a change in the law.";
+            if(unit==null)return null;
+            if(id=="P5_DEFAULT")return ProgressText.Name(world,"nation",unit["debtor"])+" has defaulted on its debt.";
+            if(id!="P5_AGREE")return null;
+            string sender=ProgressText.Name(world,"nation",unit["from"]);
+            return (string)unit["kind"] switch {
+                "treaty"=>sender+" proposes a Treaty. Both countries would charge 70% of their usual tariffs on each other’s goods.",
+                "pact"=>sender+" proposes a Trade Agreement. Both countries would charge 40% of their usual tariffs on each other’s goods.",
+                "guarantee"=>sender+" offers to guarantee your independence.",
+                "alliance"=>sender+" proposes an alliance.",
+                _=>sender+" proposes an agreement."
+            };
+        }
+
+        static string DecisionEffect(string id,string choice) => (id,choice) switch {
+            ("P5_DEFAULT","A")=>"Improve relations with the debtor at the cost of support from the Millmasters.",
+            ("P5_DEFAULT","B")=>"Double the term and halve the interest rate on the bonds held by your banks.",
+            ("P5_DEFAULT","C")=>"Supervise the debtor’s finances for ten years.",
+            ("P5_PETITION","A")=>"Open a one-year reform opportunity for voting rights or the press.",
+            ("P5_PETITION","B")=>"Lose support from the Reform Clubs and the Leagues.",
+            _=>null
+        };
+
         IEnumerable<JObject> Options(string id,string stage)
         {
             var copy=data["eventCopy"];
@@ -62,7 +88,8 @@ namespace Ledger.Simulation
                 if (bloc!=null) bloc["from"]=Lookup("nations",(string)bloc["from"])?["name"] ?? bloc["from"];
                 var labels=enact==null?Options(id,(string)card["stage"]).ToList():EnactLabels(enact,card);
                 foreach (var option in offered)
-                    if (!labels.Any(o=>JToken.DeepEquals(o["id"],option))) labels.Add(new JObject { ["id"]=option,["label"]=option });
+                    if (!labels.Any(o=>JToken.DeepEquals(o["id"],option))) labels.Add(new JObject { ["id"]=option,["label"]=ProgressText.DecisionChoice(id,(string)option)??(string)option,
+                            ["text"]=DecisionEffect(id,(string)option) });
                 var replies=new JArray();
                 foreach (var label in labels)
                 {
@@ -85,6 +112,7 @@ namespace Ledger.Simulation
                     item["description"]=Resolve(card,(string)enact["desc"]);
                     item["because"]=Resolve(card,(string)enact["because"]);
                 }
+                else if(DecisionDetails(id,card["unit"] as JObject) is string description)item["description"]=description;
                 else if (row?["trigger"]!=null) item["because"]=row["trigger"];
                 details.Add(item);
             }
