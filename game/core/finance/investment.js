@@ -1013,57 +1013,68 @@ export function sellThrough(inv, n, t, nT) {
 }
 
 /**
- * nationDemand(ctx, n) -> { spend (per need: the nation's households' spending a week on its goods), ord (per good: the
- * nation's sell orders, markets.sellOrd), wait (per good: its own buildings' orders left unfilled), foreign (per good:
+ * nationDemand(ctx, n) -> { spend (per need: the nation's households' spending a week on its goods), target (per good: the
+ * sum of local household spending targets), wait (per good: its own buildings' orders left unfilled), foreign (per good:
  * foreignNeed), imp (per good: net imports, units a week shipped into its states beyond those shipped out), svcWait (per
  * service: orders unfilled), gSpend (per good: the nation's households' spending on it this week) }. Read by newOrders.
  */
 export function nationDemand(ctx, n) {
   const { world, tables } = ctx, { nStates: nS, nGoods: nG } = world.dims, nK = listServices(tables).length;
   const LP = labourParams(tables), N = LP.needs, H = world.households, nP = LP.nP, m = world.markets, sv = world.services;
-  const spend = new Float64Array(N.list.length), ord = new Float64Array(nG), wait = new Float64Array(nG), svcWait = new Float64Array(nK);
+  const spend = new Float64Array(N.list.length), target = new Float64Array(nG), wait = new Float64Array(nG), svcWait = new Float64Array(nK);
   const imp = new Float64Array(nG), f = world.flows;
-  const goodSpend = new Float64Array(nG);
+  const goodSpend = new Float64Array(nG), legacy = H?.needSpend ? null : new Float64Array(nG);
+  const can = makeable(world, tables), weights = new Float64Array(N.nSlots);
   for (let s = 0; s < nS; s++) {
     if (world.states.nation[s] !== n) continue;
     for (let g = 0; g < nG; g++) {
       const i = s * nG + g;
-      ord[g] += m.sellOrd?.[i] ?? 0; wait[g] += Math.max(0, (m.bldWait?.[i] ?? 0) - (m.expWait?.[i] ?? 0));   // exports: in foreign
+      wait[g] += Math.max(0, (m.bldWait?.[i] ?? 0) - (m.expWait?.[i] ?? 0));   // exports: in foreign
       imp[g] += (f?.shippedIn?.[i] ?? 0) - (f?.shippedOut?.[i] ?? 0);
-      if (H?.buyG) for (let p = 0; p < nP; p++) goodSpend[g] += H.buyG[(s * nP + p) * nG + g];
+      if (legacy) legacy[g] = 0;
+      if (H?.buyG) for (let p = 0; p < nP; p++) {
+        const paid = H.buyG[(s * nP + p) * nG + g];
+        goodSpend[g] += paid;
+        if (legacy) legacy[g] += paid;
+      }
     }
-    if (H?.needSpend) for (let j = 0; j < N.nN; j++) spend[j] += H.needSpend[s * N.nN + j];
+    // Split budgets where they were spent. Services compete for the same money
+    // but their own forecast uses unfilled orders, never this target.
+    for (let j = 0; j < N.nN; j++) {
+      const items = N.list[j].items;
+      let budget = H?.needSpend?.[s * N.nN + j] ?? 0;
+      // Older saves only know spending by good. Credit it to the first need once.
+      if (legacy) for (const it of items) if (it.kind === 'good') {
+        budget += legacy[it.idx];
+        legacy[it.idx] = 0;
+      }
+      spend[j] += budget;
+      if (!(budget > 0)) continue;
+      let total = 0;
+      for (let k = 0; k < items.length; k++) {
+        const it = items[k], good = it.kind === 'good';
+        if (good && can[it.idx] !== 1) { weights[k] = 0; continue; }
+        const market = good ? m : sv, i = s * (good ? nG : nK) + it.idx;
+        const base = market?.base?.[i], price = (market?.pe ?? market?.price)?.[i];
+        weights[k] = it.weight * (base > 0 && price > 0 ? base / price : 1);
+        total += weights[k];
+      }
+      if (!(total > 0) && (items[0].kind !== 'good' || can[items[0].idx] === 1)) weights[0] = total = 1;
+      if (total > 0) for (let k = 0; k < items.length; k++) {
+        const it = items[k];
+        if (it.kind === 'good') target[it.idx] += budget * (weights[k] / total);
+      }
+    }
     for (let k = 0; k < nK; k++) { const i = s * nK + k; svcWait[k] += Math.max(0, (sv?.demand?.[i] ?? 0) - (sv?.sold?.[i] ?? 0)); }
   }
-  // Before the first detailed settlement older saves only know totals by good.
-  // Credit each once, in the same priority order as the household purchase.
-  if (!H?.needSpend) {
-    const counted = new Set();
-    N.list.forEach((nd, j) => {
-      for (const it of nd.items) if (it.kind === 'good' && !counted.has(it.idx)) {
-        spend[j] += goodSpend[it.idx]; counted.add(it.idx);
-      }
-    });
-  }
   for (let g = 0; g < nG; g++) imp[g] = Math.max(0, imp[g]);
-  // Only needs with spending and a matching good enter the split. Preserve
-  // need order, even if several rows of the same need refer to one good.
-  const needsByGood = [];
-  N.list.forEach((nd, j) => {
-    if (!(spend[j] > 0)) return;
-    for (const it of nd.items) if (it.kind === 'good') {
-      const list = needsByGood[it.idx] ??= [];
-      if (list.at(-1) !== j) list.push(j);
-    }
-  });
-  return { spend, ord, wait, foreign: foreignNeed(world, tables, n), imp, svcWait, gSpend: goodSpend, N, needsByGood };
+  return { spend, target, wait, foreign: foreignNeed(world, tables, n), imp, svcWait, gSpend: goodSpend };
 }
 
 /**
  * newOrders(ctx, D, s, r, o, book, pr) -> { st, add } for one new level's output o, for a type the nation has no open level of
- * (Raymond, 18 Dec 2026). The money households would spend on the good: for each need it serves, their spending on that need x
- * the good's share of it under Victoria 3's split by sell-order share once this level's output (and the nation's queued
- * levels') is in (common/pop_needs/00_pop_needs.txt: weight x clamp(share, min_supply_share, max_supply_share), renormalised).
+ * (Raymond, 18 Dec 2026). Each local need budget follows the household target mix at expected prices. Proposed and
+ * queued production can satisfy orders but cannot increase the share of household money assigned to this good.
  * Households spend money, so the units they buy = that money ÷ the price; the price is the forecast one with the orders this
  * level draws counted in the book (V3: the pops' new buy orders set its price), solved so price and orders agree:
  * p = pr(add(p)) on [0.25, 1.75] x base (pr(add) -> the forecast price with add extra orders; null: today's price, no book).
@@ -1078,25 +1089,7 @@ export function newOrders(ctx, D, s, r, o, book = null, pr = null, kE = 1) {
   const q = kE * outPerUnit(world, tables, s, r, o);
   if (!(q > 0)) return { st: 0, add: 0 };
   if (o.item.kind !== 'good') return { st: Math.min(1, (D.svcWait[o.item.idx] ?? 0) / q), add: 0 };
-  const g = o.item.idx, can = makeable(world, tables), pe = world.markets.pe[s * nG + g];
-  const qd = q + (book?.qs?.[g] ?? 0);
-  let money = 0;
-  const needs = D.needsByGood ? D.needsByGood[g] ?? [] : D.N.list.keys();
-  for (const j of needs) {
-    const nd = D.N.list[j];
-    if (!D.needsByGood && (!(D.spend[j] > 0) || !nd.items.some(it => it.kind === 'good' && it.idx === g))) continue;
-    const ok = (it) => it.kind === 'good' && (can[it.idx] === 1 || it.idx === g);
-    let S = 0;
-    for (const it of nd.items) if (ok(it)) S += Math.max(0, D.ord[it.idx]) + (it.idx === g ? qd : 0);
-    let tot = 0, mine = 0;
-    for (const it of nd.items) {
-      if (!ok(it)) continue;
-      const sup = Math.max(0, D.ord[it.idx]) + (it.idx === g ? qd : 0);
-      const w = it.weight * Math.min(it.max, Math.max(it.min, S > 0 ? sup / S : 0));
-      tot += w; if (it.idx === g) mine += w;
-    }
-    if (tot > 0) money += D.spend[j] * (mine / tot);
-  }
+  const g = o.item.idx, pe = (world.markets.pe ?? world.markets.price)[s * nG + g], money = D.target[g];
   const more = Math.max(0, money - (D.gSpend?.[g] ?? 0));   // spending beyond today's: the new orders
   // imports the other buyers take (households' own imports are in their spending above), at today's price
   const impOther = Math.max(0, (D.imp?.[g] ?? 0) - (pe > 0 ? (D.gSpend?.[g] ?? 0) / pe : 0));

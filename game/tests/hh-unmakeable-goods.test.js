@@ -30,14 +30,15 @@ test('1836: nobody can make telephones, so no household wants them, even where s
   }
 });
 
-test('once one nation knows the telephone, a telephone supplier can win a share of communication', () => {
+test('once one nation knows the telephone, telephones enter communication even with no supply', () => {
   const sim = createSim({ tables, seed: 'unmakeable', startYear: 1836 }), w = sim.world;
   const T = tables.techs;
   for (const id of ['T-21']) w.nations.tech[0 * T.rows.length + T.index.get(id)] = 1;
   w.week += 1;   // the answer is found once a week
   assert.equal(HH.makeable(w, tables)[gB], 1);
   const s = 0;
-  (w.markets.sellOrd ?? w.markets.supply)[gB] = 1000;
+  w.markets.sellOrd?.fill(0);
+  w.markets.supply.fill(0);
   HH.mixStep(w,tables,LP,s,true);
   const pr = HH.statePrices(w, tables, LP, s);
   assert.ok(pr.share[slotB] > 0 && pr.Pn[iModern] > 0);
