@@ -33,15 +33,21 @@ namespace Ledger.Player
             page.style.unityFontDefinition=FontDefinition.FromFont(face);
             page.style.color=Paper;
         }
-        static Texture2D Painting(string key,bool large=false,bool gilded=false,bool directoryTile=false)
+        static Texture2D Painting(string key,bool large=false,bool gilded=false,int tilePixels=0)
         {
             if(string.IsNullOrEmpty(key) || !(paintings?[key] is JArray choices)) return null;
-            // At 3840 wide a 76-unit directory tile spans 175 pixels. Use
-            // the native export without a mip chain, retaining the large
-            // fallback for catalogs without the intermediate size.
-            bool native=directoryTile && choices.Count==3 &&
-                (int)choices[1][1]==176 && (int)choices[1][2]==176;
-            var file=native ? choices[1] : large ? choices.Last : choices.First;
+            // Use the native 4K tile export without a mip chain. Keep
+            // the normal full-size fallback for older painting catalogs.
+            var file=large ? choices.Last : choices.First;
+            bool native=false;
+            if(tilePixels>0)
+                for(int i=1;i<choices.Count-1;i++)
+                    if((int)choices[i][1]==tilePixels && (int)choices[i][2]==tilePixels)
+                    {
+                        file=choices[i];
+                        native=true;
+                        break;
+                    }
             string path=(string)file[0];
             string cacheKey=gilded?"gilded/"+path:path;
             if(textures.TryGetValue(cacheKey,out var tex))return tex;
@@ -162,7 +168,7 @@ namespace Ledger.Player
 
         internal static Image Art(VisualElement parent,string key,int width,int height,bool gilded=false,bool directoryTile=false)
         {
-            var img=new Image{image=Painting(key,width>42,gilded,directoryTile),scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
+            var img=new Image{image=Painting(key,width>42,gilded,directoryTile?176:0),scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
             img.style.width=width;
             img.style.height=height;
             img.style.flexShrink=0;
