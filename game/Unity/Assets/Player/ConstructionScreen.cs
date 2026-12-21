@@ -918,6 +918,7 @@ namespace Ledger.Player
                 (double)p["queued"] > .05 ? "No construction points available" : "Queue empty";
             var pendingByState=new Dictionary<string,double>();
             double submittedSectors=desktop?.PendingSectors(nation,pendingByState)??0;
+            desktop?.RememberBuildRoom(q);
             desktop?.QueueSector(body,q,Ordered,pendingByState,ref refreshSectors);
             var summary=Row(body);
             summary.style.backgroundImage=CampaignScreen.Lacquer(true);
@@ -942,7 +943,7 @@ namespace Ledger.Player
                 Text(box,name,12).style.marginTop=0;
                 return value;
             }
-            var pointsLeft=Metric("Points left",$"{(double)p["queued"]:N1}");
+            var pointsLeft=Metric("Points needed",$"{(double)p["queued"]:N1}");
             Metric("Points used",$"{(double)q["eff"]["used"]:N1}");
             Metric("Produced /wk",$"{(double)p["made"]:N1}");
             var funding=Row(body);
@@ -1379,7 +1380,7 @@ namespace Ledger.Player
                     double? weeksLeft = ProjectForecast((double?)site["workLeft"] ?? (double?)site["left"] ?? 0,
                         (double?)site["got"] ?? 0, samples);
                     bool noPoints=(bool?)site["noPoints"]==true;
-                    string pace = noPoints ? "No construction points were produced this week" : weeksLeft.HasValue ? $"{weeksLeft:0} weeks at the recent pace ({samples?.Count ?? 1} wk)" :
+                    string pace = noPoints ? "Waiting for construction points" : weeksLeft.HasValue ? $"{weeksLeft:0} weeks at the recent pace ({samples?.Count ?? 1} wk)" :
                         (bool)site["waiting"] ? "Waiting for points" : "No completion estimate";
                     var details=new VisualElement();
                     if(!choices.details.TryGetValue(detailKey,out bool expanded))
@@ -1456,7 +1457,7 @@ namespace Ledger.Player
                         "treasury"=>"Government treasury","owners"=>"Owners’ cash and loan","bank"=>"Bank",
                         _=>government?"Government":"Private"
                     };
-                    string delay=held?"Government payments are paused.":noPoints?"This project needs construction points to progress.":
+                    string delay=held?"Government payments are paused.":noPoints?"No points were produced this week. Check construction sector staffing and inputs.":
                         waitingOnPoints && ahead<.05?"No construction points remained for this project.":waitingOnPoints?
                         $"Earlier {(government?"government":"private")} projects used {ahead:N1} points. More construction sector levels can help.":
                         needs.Length>0?"Waiting for "+string.Join(", ",needs)+". Unused points pass to the next project.":

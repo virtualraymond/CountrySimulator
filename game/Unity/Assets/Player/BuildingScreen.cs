@@ -85,6 +85,7 @@ namespace Ledger.Player
             if(own)
             {
                 Seal(summary,"action-choose-state","Choose the location and number of levels",27,()=>Plan(type,sid));
+                RememberBuildRoom(q);
                 BuildSeal(summary,type,sid,"Build another level",27);
             }
             var header=Row(page);
