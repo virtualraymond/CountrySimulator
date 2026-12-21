@@ -600,7 +600,7 @@ namespace Ledger.Player
                         harvest.tooltip="Peasants eat from their own plots first. Hunger measures the share of the staple need left unmet, weighted by population.";
                         Edge(harvest,outline,1,3);
                     }
-                    ButtonAt(table,"Food security and famine relief",419,()=>Open("population"));
+                    ButtonAt(table,"Food security and famine relief",419,()=>Open("population","food"));
                 }
                 if(goodsTab && (mode>=3 || category!=null || place>=0 || keyword.Length>0))
                 {
