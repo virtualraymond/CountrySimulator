@@ -31,6 +31,10 @@ Leave unrelated play-throughs to Raymond. Inspect affected screens for overlap, 
 
 ## UI completion
 
+**Features without a Victoria 3 counterpart.** Keep the assigned screen and state in scope. Record the Ledger actions and observed results with current 4K evidence. Identify the closest Victoria 3 comparison, if any, and explain its limits. Once every comparable state passes, the UI coordinator can verify that no counterpart exists and document an exception for that comparison alone. Record the coordinator’s decision and leave the comparison marked non-equivalent. This note does not change the Stop hook or grant automatic signoff.
+
+Missing captures, temporary waits, untested actions and UI defects do not qualify. Continue independent work and resume dependent checks when available. Track missing gameplay mechanics separately in `mechanical_dependencies`.
+
 Run these commands from the desktop workspace with the full session ID. Before UI implementation each implementing session runs `python -B .codex/archive_check.py ui-start SESSION_ID "scope"`. Use `python -B .codex/archive_check.py ui-status SESSION_ID` to check the exact registered scope, including automatic registration from the guarded task or unique STATUS claim. Repeating the same scope is safe. Verify it before starting another.
 
 After `ui-start` and before dividing the work, the coordinator maps Raymond’s original request to the full inventory of assigned screens and states for each responsible UI session. Include tabs, detail views, filters, expanded and collapsed panels, populated and empty results, disabled and selected controls, hover, focus and return paths where applicable. A small art, search or layout task cannot replace this inventory. Register it with `python -B .codex/archive_check.py ui-assign SESSION_ID PATH.json`. For example, this file registers two Construction states.
