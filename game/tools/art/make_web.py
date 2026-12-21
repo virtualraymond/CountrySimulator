@@ -36,6 +36,7 @@ DEFAULT_OUT = os.path.join(GAME, "art")
 
 # Use -> (1x width, 2x width). build_plan.md 6.6.
 USES = {
+    "nativeBuilding": (176, 236),  # Physical widths for building lists and state panels, lossless WebP.
     "icon":    (48, 96),      # goods, buildings, emblems in lists and tooltips
     "card":    (320, 640),    # building / good pictures on pages and cards, nation vignettes
     "emblem":  (128, 256),    # interest-group and tech-category emblems
@@ -102,13 +103,15 @@ def settings_key(cat, uses):
     return sha256_bytes(blob.encode())[:16]
 
 
-def encode(img, width, has_alpha):
+def encode(img, width, has_alpha, lossless=False):
     w0, h0 = img.size
     height = max(1, round(h0 * width / w0))
     small = img if (width, height) == img.size else img.resize(
-        (width, height), Image.LANCZOS, reducing_gap=3.0)
+        (width, height), Image.LANCZOS, reducing_gap=None if lossless else 3.0)
     buf = io.BytesIO()
     opts = dict(quality=ENCODER["quality"], method=ENCODER["method"])
+    if lossless:
+        opts = dict(lossless=True, method=6)
     if has_alpha:
         opts["alpha_quality"] = ENCODER["alpha_quality"]
     small.save(buf, "WEBP", **opts)
@@ -170,7 +173,7 @@ def main(argv=None):
         source = json.load(f)
 
     manifest_path = os.path.join(out_dir, "manifest.json")
-    previous = {} if args.force else load_previous(manifest_path)
+    previous = load_previous(manifest_path)
     images, problems = [], []
     made = skipped = 0
     seen = set()
@@ -189,10 +192,14 @@ def main(argv=None):
             problems.append(f"{name}: master missing at {rec['master']}")
             continue
         uses = PROFILES[cat]
+        prev = previous.get(name)
+        # Opt in on the master record, retaining the profile on subsequent regenerations.
+        if cat == "bicons" and rec.get("nativeBuilding", any(
+                f["use"] == "nativeBuilding" for f in (prev or {}).get("files", []))):
+            uses = [*uses, "nativeBuilding"]
         src_hash = sha256_file(src_path)
         key = settings_key(cat, uses)
-        prev = previous.get(name)
-        if prev and prev.get("sourceHash") == src_hash and prev.get("settings") == key \
+        if not args.force and prev and prev.get("sourceHash") == src_hash and prev.get("settings") == key \
                 and outputs_present(prev, out_dir):
             images.append(prev)
             skipped += 1
@@ -206,9 +213,9 @@ def main(argv=None):
         files = []
         os.makedirs(os.path.join(out_dir, cat), exist_ok=True)
         for use in uses:
-            for scale, want in zip((1, 2), sizes(cat, use)):
+            for scale, want in enumerate(sizes(cat, use), 1):
                 width = min(want, mw)
-                data, height = encode(img, width, has_alpha)
+                data, height = encode(img, width, has_alpha, use == "nativeBuilding")
                 rel = f"{cat}/{name}-{width}.webp"
                 # The same width can serve two uses (never happens with today's table,
                 # but a capped size could collide): write once, list under both.

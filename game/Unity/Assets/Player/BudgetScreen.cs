@@ -802,7 +802,7 @@ namespace Ledger.Player
                             var card=new VisualElement();list.Add(card);card.style.marginTop=4;
                             card.style.backgroundImage=Binding("row");Edge(card,FineRule,.7f,3);
                             var title=ReportLine(card);
-                            Art(title,"b-"+id,32,32);
+                            Art(title,BuildingPaintingKey(id),32,32);
                             ReportLink(title,Name(id),()=>Plan(id,state)).style.flexGrow=1;
                             if(!Flag(type["has"]))ReportCopy(title," New to us ",12,true).style.color=BarGold;
                             ReportLink(title,(string)type["hold"]!=null?"See why":"Build",()=>Plan(id,state));

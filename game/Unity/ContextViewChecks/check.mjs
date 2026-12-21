@@ -15,7 +15,7 @@ const source=(existsSync(reader)?readFileSync(reader,'utf8'):
   .replaceAll("from '../","from '"+new URL('../../',import.meta.url).href);
 const {contextMenu}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const dll=join(import.meta.dirname,'bin/Release/net8.0/ContextViewChecks.dll');
-for(const map of ['test5','aurelith','mid12','earth','earth1836']) {
+for(const map of ['aurelith','earth1836']) {
   const read=ext=>readFileSync(join(root,map+ext));
   const tables=JSON.parse(read('.runtime.json'));
   for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));

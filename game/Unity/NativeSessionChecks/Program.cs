@@ -53,7 +53,7 @@ for(int week=1;week<=14;week++){
     CheckRing(week);
 }
 Output("week-13",slots.Load("auto-1",null));
-if(map=="test5"){
+if(map=="aurelith"){
     var manual=slots.Export("manual-20");
     for(int i=2;i<=6;i++){
         var m=slots.Autosave(ReadEnvelope("expected-week-13"),map);

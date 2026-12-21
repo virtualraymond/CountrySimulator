@@ -82,6 +82,14 @@ Windows IL2CPP candidate `06d11106` · Earth 1836 USA · 3840 × 2160. Buttons u
 | `check-government` · Mexico | Available actions and disabled explanations matched the report. The Mexico embargo stayed queued and disabled after reopening diplomacy. |
 | `map-modes` | All 27 modes passed legend, label, count and cleanup checks. Relations opened foreign diplomacy and the home overview and returned to the map. Prices supported changing goods and comparison, opening a state and going Back. Switching modes and returning to the desk cleared the overlay. |
 
+### Population and news
+
+`people-actions` passed on `41d6e254` · Earth 1836 USA · paused at 3840 × 2160. Lower Strata used keyboard submission. The remaining controls used pointer clicks.
+
+- Population · Opening a profession led to Workforce. Next state and Previous state changed the wage location. Peasant pool and Professions opened. Selecting a state opened its details and Workforce returned to the report.
+- Events · Back returned from the empty list to the desk. Decisions with active events remain untested.
+- Log and Gazette · Notes, Yours only and Everything changed the Log filters. Gazette switched to Causes and back to News.
+
 ## Remaining fixes and regression checks
 
 Check selection, scroll, focus and exact read and redraw counts. The earlier `72fc6a8a` baseline had three report reads on planner + and one each elsewhere. Outliner redraws were three for planner and pause, two elsewhere. No latency or Windows hang diagnosis is established.
@@ -100,7 +108,7 @@ The 4K review at `06d11106` compared Prices and Flows with the reference world m
 - Settlement of method, ownership, downsizing, research queue and automatic method orders. Licence purchase with an eligible seller.
 - Settlement of the new budget, tax, bond, repayment, tariff, route and embargo orders. Remaining market and trade actions.
 - Settlement of law, coalition and institution changes. Remaining diplomacy actions, unlocked path choices and later Verdict assessments.
-- Population, workforce, states, alerts, events, journal and notifications.
+- Remaining Population, Workforce and state actions, alerts, decisions with active events, journal and notifications.
 - Other map actions, Back navigation, filters, sorting, settings, scheduled autosaves and recovery from disk errors.
 
 ## Maintaining this file

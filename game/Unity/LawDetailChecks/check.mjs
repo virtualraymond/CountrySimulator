@@ -9,7 +9,7 @@ import {answerDetail} from '../../worker/detail.js';
 const dir=resolve(process.argv[2]),cwd=import.meta.dirname;
 execFileSync('dotnet',['build','-c','Release'],{cwd,stdio:'inherit'});
 const ids=['bureaucracy','police','home_affairs','schools','health','workplace','socialSecurity'];
-for(const id of ['test5','mid12','aurelith']){
+for(const id of ['aurelith']){
   const path=resolve(dir,id);
   const tables=JSON.parse(readFileSync(path+'.runtime.json'));
   for(const t of Object.values(tables))t.index=new Map(t.rows.map((r,i)=>[r.id,i]));

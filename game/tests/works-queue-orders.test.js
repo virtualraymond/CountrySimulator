@@ -1,6 +1,7 @@
+import { economyFixture } from './economy-fixture.js';
 // Works queue orders (17 Dec 2026): state_build_move and state_build_cancel on the nation's waiting state projects
 // (core/fiscal/statebuild.js). Index counts the nation's own waiting items; nothing is paid before a project starts,
-// so cancelling one moves no money. Light: test5, one seed, no weeks run.
+// so cancelling one moves no money. Light: chain, one seed, no weeks run.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -14,7 +15,7 @@ import { HOLDER, pay, moneyTotal } from '../core/money.js';
 import { COMMANDS } from '../core/fiscal/index.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const S = (id) => T5.states.index.get(id);
 const A = 0;
 

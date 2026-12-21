@@ -22,7 +22,7 @@ for (const {id} of json('catalog.json')) {
   for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
   const world=decodeValue(JSON.parse(gunzipSync(readFileSync(join(root,id+'.opening.gz')))).state);
   const sim={world,tables};
-  for (const changed of ['test5','aurelith'].includes(id)?[false,true]:[false]) {
+  for (const changed of (id==='aurelith')?[false,true]:[false]) {
   const fields={};
   if (changed && id==='aurelith') {
     fields['politics.campaign']=world.politics.campaign.map((c,n)=>n>0?c:{lg:0,target:1,phase:1,setbacks:0,conceded:[],patron:[],stalled:0,next:null,mods:[]});

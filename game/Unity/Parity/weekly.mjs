@@ -1,5 +1,5 @@
 // Keep the minimal browser clock regression. Its lawless fixture has no
-// politics, so exercise the native campaign with the full Test5 rules.
+// politics, so exercise the native campaign with the full Aurelith rules.
 import { createSim, runInterimDay, runWeek } from '../../core/tick.js';
 import { makeEnvelope, openEnvelope } from '../../saves/envelope.js';
 import { loadTables } from '../../data/load.js';
@@ -15,7 +15,7 @@ execFileSync(process.execPath, ['--test', '--test-name-pattern',
   '^(browser clock:|midweek saves resume|save each partial month-end day)', '../../tests/worker-shell.test.js'], opts);
 
 const dir = resolve(process.argv[2]);
-const map = MAPS.find(m => m.id === 'test5');
+const map = MAPS.find(m => m.id === 'aurelith');
 const { tables, hash: tablesHash } = await loadTables([map.tables, map.map].map(path => new URL('../../' + path, import.meta.url)));
 const nation = tables.nations.rows[0].id;
 const snapshot = sim => JSON.stringify(makeEnvelope(sim, { nation, gameVersion: GAME_VERSION }));
@@ -51,7 +51,7 @@ async function check(root, network) {
     settle(sim);
     await match('week-' + week, sim);
   }
-  console.log(mode, 'Test5 matched 13 weekly saves, six month-end saves and resumes, opening and deferred orders');
+  console.log(mode, 'Aurelith matched 13 weekly saves, six month-end saves and resumes, opening and deferred orders');
 }
 for (const network of [false, true]) {
   const root = await mkdtemp(join(dir, 'clock-'));

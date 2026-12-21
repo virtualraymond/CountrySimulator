@@ -1,7 +1,8 @@
+import { economyFixture } from './economy-fixture.js';
 // Audit of the firms cluster (specs/AUDIT-firms.md): building reserves (fill, cap, ride-out), losses passed to the
 // owners (cover; the owners' pool below 0), dividends, mothballing (26 loss weeks, one level) and reopening, idle decay,
 // the glut rule for goods and services (planRun, svcRun, svcSales, the KEEP staff floor), and the freight asks to the
-// traders (svcUnder, nextCarry). Each mechanism is driven on its own on a test5 world through the real functions
+// traders (svcUnder, nextCarry). Each mechanism is driven on its own on a chain world through the real functions
 // (production.plan / settle / decay, firms.mothballStep / cover / reopenLevel, investment.reopen / recordProfits,
 // labour needs); no multi-week game runs. Tests marked { todo: 'FINDING ...' } fail on the current code by design:
 // each names its finding in specs/AUDIT-firms.md (B = bug, Q = model question) and stays out of the pass count.
@@ -24,11 +25,11 @@ import { P10, KEEP, depositShare, fillWeeks } from '../core/labour/params.js';
 import { TRADE } from '../core/trade/traders.js';
 import { listServices } from '../core/state.js';
 
-const TEST5 = [new URL('../maps/testmodel/', import.meta.url), new URL('../maps/test5/', import.meta.url)];
+const CHAIN = [new URL('../maps/testmodel/', import.meta.url), economyFixture('chain')];
 let TABLES = null;
-const load = async () => (TABLES ??= (await loadTables(TEST5)).tables);
+const load = async () => (TABLES ??= (await loadTables(CHAIN)).tables);
 
-/** A test5 world with no building loans (svc 0 unless a test adds one) and a ctx for direct stage calls. */
+/** A chain world with no building loans (svc 0 unless a test adds one) and a ctx for direct stage calls. */
 async function world() {
   const tables = await load();
   const sim = createSim({ tables, tablesHash: 'h', seed: 'audit-firms', startYear: 1836 });

@@ -1,8 +1,9 @@
 // Phase 0 debug page: starts the simulation (worker, or main-thread fallback), steps or runs weeks,
 // shows the date, tick time per week and per game month, and a few state numbers.
 // Owner rule: every colour is paired with an icon or sign; no keyboard shortcuts are added.
-// URL options: ?mode=main (force fallback) | ?mode=worker, ?seed=, ?map=test5|mid12, ?tables=<url>
+// URL options: ?mode=main (force fallback) | ?mode=worker, ?seed=, ?map=earth1836|aurelith
 
+import { currentMap, sourcesOf } from './session.js';
 import { startSim } from '../worker/client.js';
 import { createPanels } from './panels.js';
 
@@ -11,17 +12,6 @@ const BUDGET_MONTH = 150, HARD_MONTH = 250, BUDGET_WEEK = 40, HARD_WEEK = 60;
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-
-// ?map=test5 (default) | mid12; ?tables=<url> for the goods/buildings source.
-// Default tables source: maps/testmodel/ until the schema package writes tables/ (then pass ?tables=tables/
-// or change DEFAULT_TABLES). No probing fetches, so the console stays free of 404s.
-const DEFAULT_TABLES = 'maps/testmodel/';
-function pickSources() {
-  const map = (params.get('map') || 'test5').replace(/[^a-z0-9_-]/gi, '');
-  const tablesUrl = params.get('tables') || DEFAULT_TABLES;
-  const mapUrl = `maps/${map}/`;
-  return { sources: [tablesUrl, mapUrl], label: `${mapUrl} + ${tablesUrl}` };
-}
 
 function budgetMark(ms, budget, hard) {
   if (ms == null) return { cls: 'none', icon: '·', text: 'no data yet' };
@@ -51,7 +41,8 @@ const fmt = (n) => n.toLocaleString('en-GB', { maximumFractionDigits: 2 });
 
 async function main() {
   setStatus('load', 'Loading tables…');
-  const { sources, label } = pickSources();
+  const label = currentMap();
+  const sources = sourcesOf(label);
   $('source').textContent = label;
   const mode = params.get('mode') || 'auto';
   const t0 = performance.now();

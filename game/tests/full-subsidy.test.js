@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Full subsidy as a player toggle (levies.js): on or off per building type per nation, the treasury covers losses.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +11,7 @@ import { COMMANDS } from '../core/fiscal/index.js';
 import { runNudges, fullSubsidyOf, CARRIERS, SUBSIDISED } from '../core/fiscal/levies.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const A = 0, B = 1;
 
 function setup() {

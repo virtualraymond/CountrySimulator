@@ -16,7 +16,7 @@ function compare(a,b,path='') {
   assert.deepEqual(Object.keys(a).sort(),Object.keys(b).sort(),path);
   for(const k of Object.keys(a))compare(a[k],b[k],path+'.'+k);
 }
-for(const [map,stress] of [['test5'],['mid12'],['aurelith'],['aurelith',true]]) {
+for(const [map,stress] of [['aurelith'],['aurelith',true]]) {
   const tables=JSON.parse(read(join(root,map+'.runtime.json')));
   for(const t of Object.values(tables))t.index=new Map(t.rows.map((row,i)=>[row.id,i]));
   const opening=JSON.parse(gunzipSync(read(join(root,map+'.opening.gz'))));

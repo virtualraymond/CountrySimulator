@@ -123,7 +123,7 @@ function scenario(w,t,mode) {
 }
 
 try {
-  for(const map of ['aurelith','test5']) {
+  for(const map of ['aurelith']) {
     const tables=JSON.parse(read(map+'.runtime.json'));
     for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
     const opening=decodeValue(JSON.parse(gunzipSync(read(map+'.opening.gz'))).state);

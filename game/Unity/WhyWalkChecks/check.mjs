@@ -9,7 +9,7 @@ import {nativeParameters,orderedValue} from '../Tools/native-data.mjs';
 import {walkPrice,walkBuilding,walkService,finishActs} from '../../worker/why-walks.js';
 
 const dll=fileURLToPath(new URL('./bin/Release/net8.0/WhyWalkChecks.dll',import.meta.url));
-for(const map of MAPS.filter(m=>['test5','mid12','aurelith'].includes(m.id))) {
+for(const map of MAPS.filter(m=>m.id==='aurelith')) {
   const {tables,hash}=await loadTables([map.tables,map.map].map(p=>new URL('../../'+p,import.meta.url)));
   const sim=createSim({tables,tablesHash:hash,seed:'why-walks'});
   const w=sim.world, m=w.markets;

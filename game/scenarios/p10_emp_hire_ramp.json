@@ -1,6 +1,6 @@
 {
   "about": "P10 s.13 hiring ramp: t5_a1 hands 222.9947 (+100 jobless); week 0 a new t5_a1:ironworks2 (capacity 100) opens. bw = the state's Hands mean 6.923077; hire rate 5% of full staff, +1 point after each request filled >= 90%, up to 10%: staff 5, 11, 18, 26, 35, 45, ..., 95, 100 at weeks 0-11 on a constant capacity; the idle share of a building still staffing up decays (P1 rule, 0.4% a month of idle capacity: cap x (1 - E/cap) x 0.0009245 a week), so each request is rate x the decayed capacity: staff 5, 10.994730, 17.982828, 25.963172, 34.934919, 44.897541, ..., 94.653242, 99.461192 (= capacity, full) at weeks 0-11 (spec correction: the spec ignored the idle decay). Pinned margin 0.30, rho 1.0 (above the raise band 0.9), reserve 0: every request filled, so no raise: wage 6.923077. Run pinned 1. Spec correction: like every pinned ironworks it loses money on unsold iron and firms.weekly mothballs it after 26 loss weeks, so the spec's week-51 checks are made at week 25.",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

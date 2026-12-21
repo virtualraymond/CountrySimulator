@@ -998,59 +998,101 @@ namespace Ledger.Player
                                     var tile=new VisualElement();
                                     tile.style.width=Length.Percent(24.4f);
                                     tile.style.marginRight=2;
-                                    tile.style.backgroundColor=(Color)new Color32(35,34,30,250);
-                                    Edge(tile,Brass,1,3);
                                     band.Add(tile);
-                                    var title=Small(tile,Name("buildings",type),()=>Navigate("site",siteId));
-                                    title.style.fontSize=12;
-                                    title.style.height=36;
+                                    string building=Name("buildings",type);
+                                    var title=Small(tile,building,()=>Navigate("site",siteId));
+                                    title.style.fontSize=10;
+                                    title.style.height=25;
+                                    title.style.marginLeft=title.style.marginRight=0;
+                                    title.style.marginTop=0;title.style.marginBottom=2;
+                                    title.style.whiteSpace=WhiteSpace.NoWrap;
+                                    title.style.overflow=Overflow.Hidden;
+                                    title.style.textOverflow=TextOverflow.Ellipsis;
+                                    title.tooltip=building;
                                     if(siteId==null){
                                         title.focusable=false;
                                         title.pickingMode=PickingMode.Ignore;
                                     }else title.SetEnabled(!foreign);
+
+                                    string[] methods=((string)site["method"]??"").Split('+',StringSplitOptions.RemoveEmptyEntries);
+                                    bool luxury=type is ("garment" or "furniture") && methods.Any(method=>{
+                                        var step=t.Find("methodsteps",method);
+                                        return (string)step?["group"]=="luxury" && (int?)step["step"]>0;
+                                    });
                                     var plate=new VisualElement();
-                                    plate.style.height=103;
-                                    plate.style.backgroundImage=Painting(BuildingPaintingKey(type),true);
-                                    plate.style.justifyContent=Justify.SpaceBetween;
+                                    plate.style.height=102;
+                                    plate.style.backgroundImage=Painting(BuildingVariant(type,luxury),true,tilePixels:236);
+                                    plate.style.marginBottom=1;
+                                    Edge(plate,new Color32(89,83,69,255),1,6);
                                     tile.Add(plate);
-                                    if(!foreign && siteId!=null)plate.RegisterCallback<ClickEvent>(_=>Navigate("site",siteId));
-                                    var top=Strip(plate);
-                                    double queued=projects.Where(p=>(string)p["type"]==type).Sum(p=>(double?)p["size"]??0);
-                                    Cell(top,site["levels"]+(queued>0?"/"+Qty(queued):""),0,true).tooltip="Levels / being built";
-                                    if(siteId!=null)Cell(top,(double?)site["perWorker"] is double per?$"£{per:N2}":"—",65,true).tooltip="Profit per worker";
-                                    var methods=Strip(plate);
-                                    methods.style.flexWrap=Wrap.Wrap;
-                                    foreach(var method in ((string)site["method"]??"").Split('+')){
-                                        if(string.IsNullOrEmpty(method))continue;
-                                        string key="pm-"+method;
-                                        var icon=Art(methods,paintings?[key]!=null?key:"ui-ic-grid",20,20);
-                                        icon.tooltip=Name("methods",method);
+                                    string methodNames=string.Join("\n",methods.Select(method=>
+                                        (string)t.Find("methodsteps",method)?["name"]??Name("methods",method)));
+                                    plate.tooltip=methodNames;
+                                    if(!foreign && siteId!=null)
+                                    {
+                                        plate.RegisterCallback<ClickEvent>(e=>{
+                                            if(e.target is VisualElement hit && hit!=plate &&
+                                                (hit is Button || hit.GetFirstAncestorOfType<Button>()!=null))return;
+                                            Navigate("site",siteId);
+                                        });
+                                        var controls=new VisualElement();
+                                        controls.style.position=Position.Absolute;
+                                        controls.style.right=1;controls.style.top=23;
+                                        plate.Add(controls);
+                                        Seal(controls,"ui-ic-gear-run","Open production methods\n"+methodNames,20,()=>Navigate("site",siteId));
+                                        Seal(controls,"ui-ic-pin","Pin "+building,20,()=>Pin("site",siteId,building+" · "+State(sid))).style.marginTop=3;
                                     }
+                                    Label Figure(VisualElement parent,string value,int font,Color ink,int height)
+                                    {
+                                        var label=new Label(value);
+                                        var style=label.style;
+                                        style.fontSize=font;style.color=ink;
+                                        style.height=height;style.flexShrink=0;
+                                        style.marginLeft=style.marginRight=style.marginBottom=style.marginTop=0;
+                                        style.paddingLeft=style.paddingRight=style.paddingBottom=style.paddingTop=0;
+                                        style.unityTextAlign=TextAnchor.MiddleCenter;
+                                        style.textShadow=new TextShadow{offset=new Vector2(0,1),blurRadius=2,color=Color.black};
+                                        parent.Add(label);
+                                        return label;
+                                    }
+                                    double queued=projects.Where(p=>(string)p["type"]==type).Sum(p=>(double?)p["size"]??0);
+                                    var levels=Figure(plate,site["levels"]+(queued>0?"/"+Qty(queued):""),12,Paper,17);
+                                    levels.style.position=Position.Absolute;levels.style.left=4;levels.style.top=1;
+                                    levels.tooltip="Levels / being built";
                                     if(siteId!=null){
-                                        var accounts=Strip(tile);
-                                        var ledger=Cell(accounts,$"£ +{Qty((double?)site["revenue"]??0)}\n£ −{Qty((double?)site["costs"]??0)}");
-                                        ledger.style.fontSize=12;
-                                        ledger.tooltip=$"Weekly revenue and expenses · Profit £{(double?)site["profit"]:N2}";
+                                        double? per=(double?)site["perWorker"];
+                                        var productivity=Figure(plate,per.HasValue?$"£ {per:N1}":"—",12,per>0?BarGreen:per<0?BarRed:Paper,17);
+                                        productivity.style.position=Position.Absolute;productivity.style.right=4;productivity.style.top=1;
+                                        productivity.tooltip=per.HasValue?$"Profit per worker £{per:N2}":"Profit per worker unavailable";
+
+                                        var accounts=new VisualElement();
+                                        accounts.style.height=40;
+                                        accounts.style.marginBottom=2;
+                                        accounts.style.justifyContent=Justify.Center;
+                                        accounts.style.backgroundColor=(Color)new Color32(54,55,50,245);
+                                        Edge(accounts,new Color32(85,84,73,255),1,5);
+                                        tile.Add(accounts);
+                                        accounts.tooltip=$"Weekly revenue and expenses · Profit £{(double?)site["profit"]:N2}";
+                                        Figure(accounts,"£ +"+Qty((double?)site["revenue"]??0),11,BarGreen,15);
+                                        Figure(accounts,"£ −"+Qty((double?)site["costs"]??0),11,BarRed,15);
                                         double? staff=(double?)site["staff"],need=(double?)site["need"];
                                         var staffing=new VisualElement();
-                                        staffing.style.height=24;
+                                        staffing.style.height=18;
                                         staffing.style.backgroundColor=(Color)new Color32(15,29,37,255);
+                                        Edge(staffing,new Color32(112,98,77,255),1,3);
                                         tile.Add(staffing);
                                         var fill=new VisualElement();
-                                        fill.style.height=24;
+                                        fill.style.height=16;
                                         fill.style.width=Length.Percent(100*Mathf.Clamp01((float)(need>0?(staff??0)/need.Value:(double?)site["run"]??0)));
                                         fill.style.backgroundColor=(Color)new Color32(43,105,121,255);
                                         staffing.Add(fill);
                                         string caption=staff.HasValue?Qty(staff.Value*1000)+(need>0&&staff<need*.995?" / "+Qty(need.Value*1000):""):"—";
-                                        var figures=Text(staffing,caption,12);
+                                        var figures=Figure(staffing,caption,12,Paper,16);
                                         figures.style.position=Position.Absolute;
-                                        figures.style.left=figures.style.right=0;
-                                        figures.style.top=0;
-                                        figures.style.marginTop=3;
-                                        figures.style.unityTextAlign=TextAnchor.MiddleCenter;
+                                        figures.style.left=figures.style.right=figures.style.top=0;
                                         staffing.tooltip="Employed / needed";
-                                        string status=(bool?)site["closed"]==true?"Closed":(bool?)site["idle"]==true?"Mothballed":(bool?)site["strike"]==true?"On strike":(bool?)site["short"]==true?"Short of inputs":null;
-                                        if(status!=null)Text(tile,status,12).style.color=BarRed;
+                                            string status=(bool?)site["closed"]==true?"Closed":(bool?)site["idle"]==true?"Mothballed":(bool?)site["strike"]==true?"On strike":(bool?)site["short"]==true?"Short of inputs":null;
+                                            if(status!=null)Text(tile,status,12).style.color=BarRed;
                                     }
                                     var option=options[type];
                                     submittedLevels.TryGetValue((type,sid),out double sent);

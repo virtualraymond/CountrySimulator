@@ -1,6 +1,6 @@
 {
   "about": "P7a Cabinet crisis window (P7-ai s.6) on the p3_panic_fail set-up (t5_b banks fail after the week-12 Panic). t5_b is AI, granary_crown, treasury 200,000. At Panic entry the desk prices the cards: hole = max(0, -capital) + 0.016 D + loss12, cut = min(0.3 D, hole); fail 1.05 cut, bailout = hole (rich treasury); the personality default wins within 10% of the cheapest -> fail (central.card 3), issued in the Panic week, in force the week after. Budget off (init.fiscal false): P5-budget is built in parallel. (P6-paths M03 / M04 cards still fire for this AI nation and their choice A replays crisisCard, rejected card_played: R10 says they should not fire for AI nations; P6-paths owns that.) P10 (owner Q2): buildings no longer fall into arrears (their owners pay their losses and loan service in), so the mill's bankruptcy write-off (101,546 at week 25 before P10) is now a week-25 loss shock of the same size.",
-  "map": "test5",
+  "fixture": "chain",
   "seed": 1,
   "years": 1,
   "start": {

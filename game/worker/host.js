@@ -53,7 +53,7 @@ export const GAME_VERSION = '2.0.0-dev';
 /** Rolling autosave every this many weeks (P9 U13; saves/storage.js autosave, 5 rolling slots). */
 export const AUTOSAVE_WEEKS = 13;
 
-/** mapOf(sources) -> the map folder id of the last source (.../data/aurelith/ -> aurelith; .../maps/test5/ -> test5), for
+/** mapOf(sources) -> the map folder id of the last source (.../data/aurelith/ -> aurelith), for
  * the autosave's meta (P10 final check: without it an autosave reloaded in a fresh page opened with the default map). */
 const mapOf = (sources) => {
   try { return new URL(sources.at(-1)).pathname.split('/').filter(Boolean).pop() ?? null; } catch { return null; }

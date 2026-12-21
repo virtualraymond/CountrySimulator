@@ -6,7 +6,7 @@ import {join,resolve} from 'node:path';
 import {decodeValue} from '../../saves/codec.js';
 import {explain} from '../../worker/explain/index.js';
 
-const root=resolve(process.argv[2]), map=process.argv[3]??'test5';
+const root=resolve(process.argv[2]), map=process.argv[3]??'aurelith';
 const tables=JSON.parse(readFileSync(join(root,map+'.runtime.json')));
 for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
 const world=decodeValue(JSON.parse(gunzipSync(readFileSync(join(root,map+'.opening.gz')))).state);

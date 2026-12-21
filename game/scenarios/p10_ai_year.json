@@ -1,6 +1,6 @@
 {
   "about": "scratch: all-AI full-map year",
-  "map": "../data/aurelith", "tables": "data/tables", "seed": 1, "years": 1, "ledger": "all",
+  "map": "aurelith", "tables": "data/tables", "seed": 1, "years": 1, "ledger": "all",
   "start": {"harvest": {"on": false}, "ai": {"nations": "all"}},
   "print": { "every": "monthly", "fields": [ "nations.treasury[*]", "nations.debt[*]", "banks.conf[*]" ], "ledger": false, "reasons": { "kinds": ["ai","budget","bond","default","law"], "limit": 400 } },
   "expect": [ "ledger.breaks == 0" ]

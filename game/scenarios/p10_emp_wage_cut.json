@@ -1,6 +1,6 @@
 {
   "about": "P10 s.13 wage cut (owner bands Q3: cut only at rho >= 1.2, so the spec's pin rho 1.10 becomes 1.25; owner step 10%): t5_a1:ironworks pinned margin 0.05, rho 1.25, reserve 0.2 for 52 weeks, run pinned 1. Losing, reserve under half, old: bw x 0.9 at weeks 0, 4, ..., 20 (cooldown 4) = 6.923077 x 0.9^k; the 7th cut (3.311) would pass the floor 0.5 x 6.923077 = 3.461538, so it stops at 6.923077 x 0.9^6 = 3.679206; rho 1.25 is above the lay-off band (0.66), so no lay-off: staff 90, wages 90 x 3.679206 = 331.1286. Spec correction (s.13 said the ironworks earns ~60% and cannot be mothballed): pinned at run 1 it floods t5_a1 with iron nobody buys, loses every week and firms.weekly mothballs it after 26 loss weeks (week 25, staff 0 from week 26); staff and wages are therefore checked up to week 25, the wage (kept while idle) at week 51.",
-  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
+  "fixture": "chain", "tables": "maps/testmodel", "seed": 1, "years": 1,
   "init": { "fiscal": false, "pop": false },
   "start": {
     "p10pin": [ { "building": "t5_a1:ironworks", "margin": 0.05, "rho": 1.25, "reserve": 0.2, "weeks": 52 } ],

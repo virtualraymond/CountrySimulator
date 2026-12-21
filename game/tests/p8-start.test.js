@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // P8-start (specs/P8-map-start.md s.6-8.4) and the P8 events package (harvests, INDEX Q7): light unit checks.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +11,7 @@ import { startWage, labourParams } from '../core/labour/params.js';
 import { stageTables, limitOf } from '../tools/warmup.js';
 
 const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
-const TEST5 = [new URL('../maps/testmodel/', import.meta.url), new URL('../maps/test5/', import.meta.url)];
+const CHAIN = [new URL('../maps/testmodel/', import.meta.url), economyFixture('chain')];
 const load = async (src) => (await loadTables(src)).tables;
 
 test('local base prices: markets.base = basePrice ÷ par0 of the nation; test maps keep the table base (s.8.4)', async () => {
@@ -24,7 +25,7 @@ test('local base prices: markets.base = basePrice ÷ par0 of the nation; test ma
   assert.equal(w.markets.price[s * nG + g], w.markets.base[s * nG + g]);            // seed start: price = local base
   const LP = labourParams(seed), p = LP.ids.indexOf('hands');
   assert.ok(Math.abs(startWage(seed, LP, s, p) * 1.2 - 0.8 * LP.ANCHOR_WEEK * LP.LADDER[p]) < 1e-12);  // 1 PI = 0.8 x the wage anchor ÷ par0 (DEPEASANTING s.2; land factor 1 here)
-  const t5 = await load(TEST5);
+  const t5 = await load(CHAIN);
   const w5 = createWorld(t5);
   t5.goods.rows.forEach((r, gi) => assert.equal(w5.markets.base[gi], r.basePrice ?? 1));
 });
@@ -66,8 +67,8 @@ test('harvest: q in 0.5-1.3, mods.output follows by ratio, outlook classes, dete
   assert.equal(outlookOf(1.05), 1); assert.equal(outlookOf(0.9), -1); assert.equal(outlookOf(1), 0);
 });
 
-test('harvest: off on test maps (no climate); one year of test5 unchanged by it', async () => {
-  const t5 = await load(TEST5);
+test('harvest: off on test maps (no climate); one year of chain unchanged by it', async () => {
+  const t5 = await load(CHAIN);
   const sim = createSim({ tables: t5, tablesHash: 'x', seed: '1', finance: false });
   assert.equal(sim.world.harvest.on, 0);
   for (let w = 0; w < 20; w++) runWeek(sim);

@@ -341,7 +341,7 @@ namespace Ledger.Player
                 foreach(var site in sites.Take(7))
                 {
                     var cell=BarBox(row,23,27);
-                    var tile=Art(cell,"bi-"+site["type"],22,22);
+                    var tile=Art(cell,BuildingPaintingKey((string)site["type"]),22,22);
                     if(tile.image==null) tile.image=Painting("ui-ic-crane");
                     bool queued=(bool?)site["queued"]==true;
                     string Name(string table,string id)=>(string)setup.Tables.Find(table,id)?["name"]??id;

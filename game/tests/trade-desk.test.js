@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Trade desk (markets-trade.md, Screens): the Trade tab answers what is short or in surplus, which routes would pay, what stops
 // them, and carries the lever. Route quotes come from core/trade/traders.js quoteTrade (priced as the traders price candidates);
 // the screen's status and levers are ui/screens/tradedesk.js.
@@ -12,7 +13,7 @@ import { quoteStatus, deskModel, deskListHtml, actsHtml, tariffFix, blockedHtml,
 import { rateOf, LEVELS } from '../ui/screens/trade.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const sim0 = () => { const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836 }); for (let w = 0; w < 6; w++) runWeek(sim); return sim; };
 const allGoods = T5.goods.rows.map((_, i) => i);
 const quote = (sim, n = 0) => traders.quoteTrade({ world: sim.world, tables: sim.tables }, n, allGoods);

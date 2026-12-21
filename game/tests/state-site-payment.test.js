@@ -1,7 +1,8 @@
+import { economyFixture } from './economy-fixture.js';
 // One way to pay for construction (17 Dec 2026, design/buildings-construction.md): a government site buys the construction
 // points, goods and own-crew work it uses each week at that week's price and the treasury pays what its cash is short of
 // (statebuild.payShortfall). No budget slider, no cash check before a start, no one-start-a-month limit.
-// Light: test5, one seed, a few weeks.
+// Light: chain, one seed, a few weeks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -12,7 +13,7 @@ import * as sb from '../core/fiscal/statebuild.js';
 import { LINE, N_LINE } from '../core/fiscal/consts.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const A = 0;
 
 function setup() {

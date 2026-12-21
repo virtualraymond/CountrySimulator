@@ -38,7 +38,7 @@ const SIGN = { pass: '[PASS]', fail: '[FAIL]', 'n/a': '[ n/a]' };
 /** Plain-text report. Every status has a sign, not only a colour (there is no colour). */
 export function formatReport({ scenario, tablesHash, notes, results, checks, golden }) {
   const L = [];
-  L.push(`scenario ${scenario.name}  map ${scenario.map}  ${scenario.startYear}+${results[0]?.years ?? scenario.years}y  seeds ${results.map((r) => r.seed).join(',')}  tables ${tablesHash}`);
+  L.push(`scenario ${scenario.name}  map ${scenario.fixture ?? scenario.map}  ${scenario.startYear}+${results[0]?.years ?? scenario.years}y  seeds ${results.map((r) => r.seed).join(',')}  tables ${tablesHash}`);
   for (const n of notes) L.push(`  note: ${n}`);
   L.push('seed  weeks  ms/week(mean/max)  ms/month(mean/max)  price idx(first->last)  stocks(last)  unempl  ledger  golden');
   for (const r of results) {

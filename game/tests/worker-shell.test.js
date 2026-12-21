@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Worker shell: host protocol, main-thread fallback client, dev server.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -50,7 +51,7 @@ test('pausing an offer search cancels it before a replacement week can settle', 
       postMessage() { pending++; }, terminate() { stopped++; },
     }),
   });
-  const sources = ['testmodel', 'test5'].map(id => new URL('../maps/' + id + '/', import.meta.url).href);
+  const sources = [new URL('../maps/testmodel/', import.meta.url).href, economyFixture('chain').href];
   await host.handle({ type: IN.INIT, seed: '1', network: true, sources });
   await host.handle({ type: IN.STEP, weeks: 4 });
   await host.handle({ type: IN.RUN, speed: 5 });

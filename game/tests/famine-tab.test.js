@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // The Food Security tab on Population (18 Dec 2026, replaces the Famine tab): pure HTML and model tests, no browser, no long run.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -131,7 +132,7 @@ test('tab badge = own states in famine; the old tab key and the alerts\' args op
 test('famine overlay: the top bar\'s measure, share starving (food security under 40%); a state in famine (core flag) is red and marked', async () => {
   const h = createHost({ post: () => {} });
   const G = new URL('../', import.meta.url);
-  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', G).href, new URL('maps/mid12/', G).href], checks: false });
+  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', G).href, economyFixture('network').href], checks: false });
   const w = h.sim.world, nP = w.households.heads.length / w.dims.nStates;
   const set = (s, v) => { for (let p = 0; p < nP; p++) { w.households.foodFill[s * nP + p] = v; w.households.fE[s * nP + p] = v; } };
   const live = [...Array(w.dims.nStates).keys()].filter((s) => { let x = 0; for (let p = 0; p < nP; p++) x += w.households.heads[s * nP + p]; return x > 0; });

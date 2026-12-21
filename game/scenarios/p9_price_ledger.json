@@ -1,6 +1,6 @@
 {
  "about": "P9 T2 (specs/P9-screens.md s.12): the price ledger of grain in t5_a1 (Explain entry price:t5_a1:grain, s.5.2) sums exactly to the price every week; while the t5_a0 -> t5_a1 route is live it takes the importing form with freight = the route freight per unit and traders margin = 3% of the source price (C2 MIN_MARGIN); the residual line is above landed cost. Set-up as p2_gap (one open road leg). Read-only: the explain module never writes the world.",
- "map": "test5",
+ "fixture": "chain",
  "tables": "maps/testmodel",
  "finance": false,
  "seed": 1,

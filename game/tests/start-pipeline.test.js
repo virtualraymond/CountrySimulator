@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Fix A (start pipeline): startFlows.waiting and startLots load as route.waiting and lots in transit, not as traderHeld.
 // Fix B: the year-end literacy step is skipped while world.pop.litFrozen is set (stage A of the warm-up only).
 import test from 'node:test';
@@ -11,11 +12,11 @@ import { coverOf } from '../core/market/clearing.js';
 import { month } from '../core/pop/expect.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const SRC = [new URL('testmodel/', MAPS), new URL('test5/', MAPS)];
+const SRC = [new URL('testmodel/', MAPS), economyFixture('chain')];
 
 const table = (name, rows) => ({ table: name, schemaVersion: 1, rows, index: new Map(rows.map((r, i) => [r.id, i])) });
 
-/** test5 with a frozen-start shape: startMeta (so the routes seed), one route with waiting goods, one lot in transit. */
+/** chain with a frozen-start shape: startMeta (so the routes seed), one route with waiting goods, one lot in transit. */
 async function pipelineTables() {
   const { tables } = await loadTables(SRC);
   const flows = tables.startFlows.rows.map((r) => (r.id === 't5_a0>t5_a1:cotton' ? { ...r, waiting: 100 } : r));

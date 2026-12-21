@@ -1,6 +1,6 @@
 {
   "about": "P6-paths s.7.2 (verdict.md s.3.2): t5_a human on Standard. Pinned feeds: weekly treasury spending 1,000 for both (spend13 = 1,000), unrest a 50. Week 20: treasuries set to 500 (a) and 3,000 (b) and both regimes fall (P5 stand-in feed). a: 500 < 2 x 1,000 -> Collapse, game over (over week 20, nation index 0); b: 3,000 >= 2,000 -> a fall with money: regime_fall mark 20, the game goes on. regime-danger: unrest a >= 45 and treasury < 8 x spend13. Unemployment pinned at 0 (spec stand-in). The game-ending Collapse gives t5_a no mark; its year-end turbulent mark (mean unrest 50 >= 50) still records after the end: 3.",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "startYear": 1836,
   "seed": 1,

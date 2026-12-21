@@ -1,6 +1,6 @@
 {
   "about": "P7a Treasury desk (P7-ai s.4.1-4.2): t5_a AI, Bullion (cash band B 1.6), S fixed at 1,000/wk by the override -> band 20,800 - 41,600 (surplus above 62,400). The AI reads jobless 0.04 (override; P4 gives t5_a ~21% in this map, which would make it a bad year: pace 0). No ruling group (ai.lead pinned to none over P5-politics, so B stays 1.6). A good year: set_repay { pace 0.015, keep 13 x 1.6 = 20.8 weeks } at week 0, repaid by P5-budget at each month end (weeks 3, 7, 12): debt@12 = debt@0 x 0.985^3. Treasury 90,000 (the spec says 80,000; P5-budget's real spending, about 1,500 a week here, would take 80,000 under the 62,400 surplus line by week 12) sits in 'surplus' 13 weeks -> repay_now { cash - hi } at week 12, paid by P5-budget at the next month end (week 16; spec s.4.2 said next bonds.weekly, R14 moved repayment to 6.3b month end) -> debt 0.",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

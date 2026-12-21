@@ -15,7 +15,6 @@ import { morph } from './morph.js';
 import { pmsOf } from './bmodel.js';
 import { registerTip } from '../kit/tooltip.js';
 import { histChart } from '../kit/histchart.js';
-import { BUILDING_ART } from '../kit/building-art.js';
 
 export const id = 'works';
 
@@ -144,7 +143,7 @@ function sectorHtml(tables, q, view) {
     + (q.queue ?? []).filter((x) => x.type === 'construction').reduce((a, x) => a + (x.size ?? 1), 0);
   const cost = sp.gov.week + sp.priv.week;
   return `<section class="wk-sector">
-    <button type="button" class="wk-sart" data-wsec title="${esc(`${num(e?.levels ?? 0)} construction sector levels in the nation. Click to show the sector in each state.`)}">${icon(BUILDING_ART.construction ?? 'crane', { size: 68 })}<b>${num(e?.levels ?? 0)}</b></button>
+    <button type="button" class="wk-sart" data-wsec title="${esc(`${num(e?.levels ?? 0)} construction sector levels in the nation. Click to show the sector in each state.`)}">${icon('b-construction', { size: 68 })}<b>${num(e?.levels ?? 0)}</b></button>
     <div class="wk-sbody">
       <button type="button" class="wk-stitle" data-wsec aria-expanded="${view.secOpen ? 'true' : 'false'}">${icon(view.secOpen ? 'down-arrow' : 'back', { size: 14 })}<span>Construction Sector</span></button>
       <div class="wk-sline">

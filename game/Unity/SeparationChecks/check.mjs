@@ -64,7 +64,7 @@ function fixture(world,tables,mode) {
 }
 
 let cases=0, buildings=0, changes=0;
-for (const id of ['test5','mid12','aurelith']) {
+for (const id of ['aurelith']) {
   const tables=JSON.parse(read(id+'.runtime.json'));
   for (const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
   const original=decodeValue(JSON.parse(gunzipSync(read(id+'.opening.gz'))).state);

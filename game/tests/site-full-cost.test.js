@@ -1,6 +1,7 @@
+import { economyFixture } from './economy-fixture.js';
 // Raymond, 18 Dec 2026: owners pay a new private project from their investment pool as far as it reaches and borrow only the
 // shortfall (no owners' share by law). Rich owners (pool >= cost) take no loan; a short pool borrows the difference; with no
-// bank room the project shrinks to the pool or waits unfunded. Light: test5, one seed, plan() only.
+// bank room the project shrinks to the pool or waits unfunded. Light: chain, one seed, plan() only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -10,7 +11,7 @@ import { plan, INVEST } from '../core/finance/investment.js';
 import { isStateSite } from '../core/fiscal/statebuild.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 
 function setup(cash) {
   const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836 });

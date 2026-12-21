@@ -19,7 +19,7 @@ const code=readFileSync(new URL('../Tools/views/expectations.mjs',import.meta.ur
 const {expectationInputs,applyExpectations}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const fixtures=[];
 const cases=new Set();
-for (const map of MAPS.filter(m=>['aurelith','test5'].includes(m.id))) {
+for (const map of MAPS.filter(m=>m.id==='aurelith')) {
   const {tables}=await loadTables([map.tables,map.map].map(x=>pathToFileURL(resolve(import.meta.dirname,'../..',x))));
   const lp=labourParams(tables);
   const seed=JSON.parse(gunzipSync(readFileSync(join(dir,map.id+'.opening.gz'))));

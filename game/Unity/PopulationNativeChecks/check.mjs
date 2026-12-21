@@ -21,7 +21,7 @@ function diff(a,b,path='') {
   }
   throw Error(path+' '+String(a).slice(0,80)+' vs '+String(b).slice(0,80));
 }
-for(const map of ['test5','mid12','aurelith']) {
+for(const map of ['aurelith']) {
   const tables=JSON.parse(readFileSync(join(root,map+'.runtime.json')));
   for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
   for(const mode of ['weekly','month','stress','disabled']) {

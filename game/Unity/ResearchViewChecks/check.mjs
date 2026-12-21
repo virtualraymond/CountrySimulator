@@ -13,7 +13,7 @@ const dll=join(import.meta.dirname,'bin/Release/net8.0/ResearchViewChecks.dll');
 const scratch=mkdtempSync(join(tmpdir(),'research-view-'));
 const file=f=>join(scratch,f);
 try {
-  for(const id of ['test5','mid12','aurelith','earth','earth1836']) {
+  for(const id of ['aurelith','earth1836']) {
     const tables=JSON.parse(readFileSync(join(dir,id+'.runtime.json')));
     for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
     const save=JSON.parse(gunzipSync(readFileSync(join(dir,id+'.opening.gz'))));

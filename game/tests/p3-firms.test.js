@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Package C (Phase 3): firms by vintage - cover, missed months, bankruptcy, mothball, scrap.
 // Contract: core/finance/CONTRACTS.md s.2, s.5; spec money.md s.6, capital.md s.2.3-2.4; test model model3.py default().
 // Runs with the banks stubs or the real banks module: assertions only read what firms itself moves (money.pay)
@@ -13,11 +14,11 @@ import { initFinance } from '../core/finance/banks.js';
 import { createRng } from '../core/rng.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const TEST5 = [new URL('testmodel/', MAPS), new URL('test5/', MAPS)];
+const CHAIN = [new URL('testmodel/', MAPS), economyFixture('chain')];
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(a), Math.abs(b)), `${a} != ${b}`);
 
 async function setup() {
-  const { tables } = await loadTables(TEST5);
+  const { tables } = await loadTables(CHAIN);
   const world = createWorld(tables);
   const nN = world.dims.nNations;
   // The real finance start (contract s.6): banks, credit, sites, firm fields (initFirm); bank totals not asserted here.

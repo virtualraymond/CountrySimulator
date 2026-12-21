@@ -9,7 +9,7 @@ import * as banks from '../../core/finance/banks.js';
 import '../../core/stages/politics.js';
 
 const [, , dir, dll = join(import.meta.dirname,'bin/Release/net8.0/NativeBankChecks.dll')] = process.argv;
-const map=process.argv[4]??'test5';
+const map=process.argv[4]??'aurelith';
 const opening=JSON.parse(gunzipSync(readFileSync(join(dir,map+'.opening.gz'))));
 const tables=JSON.parse(readFileSync(join(dir,map+'.runtime.json')));
 for (const table of Object.values(tables)) table.index=new Map(table.rows.map((r,i)=>[r.id,i]));
@@ -36,7 +36,7 @@ function compare(label,setup,actions) {
 const weekly={kind:'weekly'},service={kind:'service'};
 compare('opening',()=>{},[service]); compare('weekly',()=>{},[weekly]);
 compare('panic',w=>{w.week=3;w.banks.lossRing.fill(1e9);w.banks.conf.fill(10);},[weekly]);
-if(map==='mid12') compare('simultaneous panics',w=>{
+if(map==='aurelith') compare('simultaneous panics',w=>{
   w.week=3; w.banks.lossRing.fill(1e9); w.banks.conf.fill(10);
   for(const [cur,bank,principal] of [[2,0,3],[1,2,4],[2,0,1.25],[0,1,2]])
     w.credit.loans.push({id:w.credit.nextId++,bank,bType:1,bId:0,cur,kind:'term',rate:.05,start:0,

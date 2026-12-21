@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // P9 U1 checks (specs/P9-screens.md s.12 T1; T2, T3, T5 run as scenarios p9_price_ledger, p9_bond_ledger,
 // p9_prices_overlay through tools/scenario.js). Light: one seed, at most one year.
 import { test } from 'node:test';
@@ -12,7 +13,7 @@ import { OVERLAYS, bandOf, median } from '../worker/overlays.js';
 import { sumLines } from '../worker/explain/index.js';
 
 const GAME = new URL('../', import.meta.url);
-const src = (map) => [new URL('maps/testmodel/', GAME).href, new URL(`maps/${map}/`, GAME).href];
+const src = (map) => [new URL('maps/testmodel/', GAME).href, economyFixture(map).href];
 
 // checks: false keeps these tests about the UI: the ledger is run by the core packages' own tests and scenarios.
 function host() {
@@ -46,7 +47,7 @@ function requests(ready, week) {
 
 test('T1: the UI is read-only: hashWorld equal with and without the host answering every detail kind each week', async () => {
   const { h, out } = host();
-  await h.handle({ type: IN.INIT, seed: '1', sources: src('test5'), checks: false });
+  await h.handle({ type: IN.INIT, seed: '1', sources: src('chain'), checks: false });
   const ready = out.find((m) => m.type === OUT.READY);
   assert.ok(ready, 'ready posted');
   assert.equal(ready.protocol, 2);
@@ -74,29 +75,29 @@ test('T1: the UI is read-only: hashWorld equal with and without the host answeri
   }
   for (const k of DETAIL_KINDS.filter((k) => k !== 'route')) assert.ok(kinds.has(k), `answered ${k}`);
   assert.equal(errors, WEEKS - 1, 'one error a week: the unknown route');
-  const { tables, hash } = await loadTables(src('test5').map((s) => new URL(s)));
+  const { tables, hash } = await loadTables(src('chain').map((s) => new URL(s)));
   const sim = createSim({ tables, tablesHash: hash, seed: '1' });
   for (let i = 0; i < WEEKS; i++) runWeek(sim);
   h.sim.world.alerts.length = 0; sim.world.alerts.length = 0;
   assert.equal(hashWorld(h.sim.world), hashWorld(sim.world));
-  console.log(`# T1 test5: snapshot + month + lists + history average ${(build / WEEKS).toFixed(3)} ms a week`);
+  console.log(`# T1 chain: snapshot + month + lists + history average ${(build / WEEKS).toFixed(3)} ms a week`);
 });
 
-test('T1b: snapshot build time on mid12 (13 weeks; budget 5 ms average, reported)', async () => {
+test('T1b: snapshot build time on network (13 weeks; budget 5 ms average, reported)', async () => {
   const { h, out } = host();
-  await h.handle({ type: IN.INIT, seed: '1', sources: src('mid12'), checks: false });
+  await h.handle({ type: IN.INIT, seed: '1', sources: src('network'), checks: false });
   await h.handle({ type: IN.STEP, weeks: 13 });
   const snaps = out.filter((m) => m.type === OUT.SNAPSHOT);
   assert.equal(snaps.length, 13);
   const avg = snaps.reduce((a, s) => a + s.timing.msBuild, 0) / snaps.length;
-  console.log(`# T1b mid12: build average ${avg.toFixed(3)} ms a week (budget 5, hard 10)`);
+  console.log(`# T1b network: build average ${avg.toFixed(3)} ms a week (budget 5, hard 10)`);
   assert.ok(snaps.filter((s) => s.month).length === 3, 'month block on the 3 month ends');
   assert.ok(avg < 10, `build ${avg} ms`);
 });
 
 test('detail queue: answered between weeks in arrival order; more than 20 -> oldest dropped with "busy"', async () => {
   const { h, out } = host();
-  await h.handle({ type: IN.INIT, seed: '1', sources: src('test5'), checks: false });
+  await h.handle({ type: IN.INIT, seed: '1', sources: src('chain'), checks: false });
   out.length = 0;
   for (let i = 0; i < DETAIL_QUEUE_MAX + 3; i++) await h.handle({ type: IN.DETAIL, what: 'explain', id: 'conf:t5_a', reqId: i });
   assert.equal(h.state().queued, DETAIL_QUEUE_MAX);
@@ -110,7 +111,7 @@ test('detail queue: answered between weeks in arrival order; more than 20 -> old
 
 test('explain: ledger entries sum exactly (price, bprofit, bond, gap)', async () => {
   const { h, out } = host();
-  await h.handle({ type: IN.INIT, seed: '1', sources: src('test5'), checks: false });
+  await h.handle({ type: IN.INIT, seed: '1', sources: src('chain'), checks: false });
   await h.handle({ type: IN.STEP, weeks: 8 });
   out.length = 0;
   const ids = ['price:t5_a1:grain', 'price:t5_b4:cloth', `bprofit:${h.sim.world.buildings[0].id}`, 'bond:t5_a', 'gap:t5_a'];   // Phase 10: gap is filled (worker/explain/answers.js)

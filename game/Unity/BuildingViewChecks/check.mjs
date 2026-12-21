@@ -14,7 +14,7 @@ import {buildPlan} from '../../worker/build-plan.js';
 const root=resolve(process.argv[2]);
 const {methodInputs}=await import(new URL('file:///'+join(root,'Runtime/views/buildings.mjs').replaceAll('\\','/')));
 execFileSync('dotnet',['build',import.meta.dirname,'-c','Release'],{stdio:'inherit'});
-for(const [map,queued] of [['test5'],['mid12'],['aurelith'],['aurelith',true]]) {
+for(const [map,queued] of [['aurelith'],['aurelith',true]]) {
   const tables=JSON.parse(readFileSync(join(root,map+'.runtime.json')));
   for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
   const opening=JSON.parse(gunzipSync(readFileSync(join(root,map+'.opening.gz'))));

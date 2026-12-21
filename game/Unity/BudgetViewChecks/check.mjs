@@ -14,7 +14,7 @@ const exe=process.argv[3]??root+'bin/Release/net8.0/BudgetViewChecks.dll';
 if(!process.argv[3])execFileSync('dotnet',['build','-c','Release'],{cwd:root,stdio:'inherit'});
 const reader=name=>import(pathToFileURL(join(content,'Runtime/views/'+name+'.mjs')));
 const {budgetUI,recordBudget}=await reader('budget-ui'),{debt,recordBankEvents}=await reader('debt');
-for(const id of process.argv.slice(4).length?process.argv.slice(4):['test5','mid12','aurelith']){
+for(const id of process.argv.slice(4).length?process.argv.slice(4):['aurelith']){
   const map=MAPS.find(x=>x.id===id);
   const loaded=await loadTables([map.tables,map.map].map(path=>new URL('../../'+path,import.meta.url)));
   const sim=createSim({...loaded,seed:'budget-test'}),w=sim.world,n=0,weeks=id==='aurelith'?3:26;

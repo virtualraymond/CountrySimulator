@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Famine triage (17 Dec 2026, docs/ledger/FAMINE-CAUSES.md "Decision UI per cause"): each cause is found from the world's own fields, sized from the core's
 // own unmet staple (env.hhBuy, host summariseHouseholds), and its first lever is sent through the host as the UI sends it, then the weeks run:
 //   P  (poor: jobless and no savings)  A2 (a foreign route drains the staple)  A1a (too few farm levels, with and without room)  B2 (the crown's own store order)
@@ -17,7 +18,7 @@ const GAME = new URL('../', import.meta.url);
 async function boot() {
   const out = [];
   const h = createHost({ post: (m) => out.push(m) });
-  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, new URL('maps/mid12/', GAME).href], checks: false });
+  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, economyFixture('network').href], checks: false });
   const sim = h.sim, w = sim.world, t = sim.tables, LP = labourParams(t), g = stapleGood(t, LP), nid = t.nations.rows[0].id;
   await h.handle({ type: IN.COMMAND, cmd: { kind: 'progress_setup', nation: nid, args: { player: nid } } });
   let req = 0;

@@ -1,6 +1,6 @@
 {
   "about": "P6-research s.5/s.9: lump-sum licence paid at month end, TREASURY[buyer] -> TREASURY[seller] through payAcross (0.4 x 1500 x 3 = 1800; FX fee 0.5%) seam-1: budget off (P5-budget relief and spending would empty the 5000 treasury before the month-end licence). seam-2 (wave 2 join): AI off (start.ai.nations []), because P7b now changes taxes, works, laws and crisis cards for every nation the scenario does not pin, which moves the numbers this scenario checks.",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "techTable": "full",
   "seed": 1,

@@ -1,6 +1,7 @@
+import { economyFixture } from './economy-fixture.js';
 // P9 U4-U6 screen checks (specs/P9-screens.md s.8 T3 State view, T4 Building page, T5 Market + good card + price
 // tooltip, T6 Trade, T7 Overseas; G2 / G3 on the generated HTML). Node, no DOM: the screens' pure render parts are fed
-// a real worker host on test5 (one seed, 13 weeks, checks off: the ledger is the core packages' job).
+// a real worker host on chain (one seed, 13 weeks, checks off: the ledger is the core packages' job).
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHost } from '../worker/host.js';
@@ -20,7 +21,7 @@ import * as trade from '../ui/screens/trade.js';
 import * as overseas from '../ui/screens/overseas.js';
 
 const GAME = new URL('../', import.meta.url);
-const SRC = [new URL('maps/testmodel/', GAME).href, new URL('maps/test5/', GAME).href];
+const SRC = [new URL('maps/testmodel/', GAME).href, economyFixture('chain').href];
 const WEEKS = 13;
 
 let h, out, store, tables, ctx, reqId = 1;
@@ -217,7 +218,7 @@ test('T4: building page: idle ⇒ warn "idle" + timer; planner replaces disabled
   for (let i = 0; i < list.length; i++) {
     if (idle < 0 && !A.bClosed[i] && A.bBuilt[i] > 0 && A.bRun[i] < 1) idle = i;
   }
-  assert.ok(idle >= 0, 'a building with idle capacity on test5 by week 13');
+  assert.ok(idle >= 0, 'a building with idle capacity on chain by week 13');
   const chipHtml = building.idleChip(A, idle, list[idle].id);
   assert.match(chipHtml, /tn-warn/); assert.match(chipHtml, /idle/); assert.match(chipHtml, /data-ic="timer"/);
   assert.match(chipHtml, new RegExp(`data-explain="buse:${list[idle].id}"`));
@@ -273,7 +274,7 @@ test('T6: routes: 20 largest by flow × landed (worker Flows order); row text fr
 test('T6: tariff panel, by-good, overrides render clean; tariff level read from the tariff explain entry; override form rules', async () => {
   const m = trade.tariffModel(store, tables, store.me);
   assert.ok(m, 'the levels reach the store (lists.tariffs)');
-  assert.equal(m.law, 0, 'test5 starts at free trade');
+  assert.equal(m.law, 0, 'chain starts at free trade');
   const tp = trade.tariffHtml(store, tables, store.me);
   clean('tariff', tp);
   for (const dir of ['import', 'export']) {

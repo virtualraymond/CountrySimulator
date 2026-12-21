@@ -17,7 +17,7 @@ function compare(a,b,key) {
   if(key.endsWith(".b64")) {const l=Buffer.from(a,"base64"),r=Buffer.from(b,"base64");for(let i=0;i+8<=l.length;i+=8) if(l.readDoubleLE(i)!==r.readDoubleLE(i)) throw Error(key+" ["+i/8+"] "+l.readDoubleLE(i)+" vs "+r.readDoubleLE(i));}
   throw Error(key+' expected '+String(a).slice(0,80)+' got '+String(b).slice(0,80));
 }
-const maps=process.argv.includes('--test5')?['test5']:['test5','aurelith'];
+const maps=['aurelith'];
 for (const map of MAPS.filter(m=>maps.includes(m.id))) {
   const sources=[map.tables,map.map].map(path=>new URL('../../'+path,import.meta.url));
   const {tables,hash}=await loadTables(sources);
@@ -44,7 +44,7 @@ for (const map of MAPS.filter(m=>maps.includes(m.id))) {
       w.fiscal.nudges=[{kind:"licence",nation,type:b.type,rate:.01,until:52},
         {kind:"guarantee",nation,building:b.id,until:52}];
     }
-    if(map.id==='test5' && week===51) {
+    if(week===51) {
       const [licence,guarantee]=w.fiscal.nudges;
       w.fiscal.nudges.unshift({...guarantee},{...licence,rate:.02});
       w.fiscal.nudges.push({...guarantee,building:'absent'},{...licence,until:week});
