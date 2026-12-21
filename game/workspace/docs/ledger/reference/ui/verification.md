@@ -129,6 +129,15 @@ Review the split Foreign and Domestic Trade summaries separately as a **Ledger-s
 
 Population review is paused. No new Population reference or permission for further simulation was supplied. Retain all outstanding Population states.
 
+## Validations 64–70b · Private checks
+
+- **64, 65 and 70b** · Market categories start grouped by Raymond’s choice. The price hint lingered in 64 (`3461dc31`) and dismissed in 65 (`56e38a06`). The intermittent triangle issue remains open. Both the [cold](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation70b/price-hints-settled-review/check.log) and [prewarmed](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation70b/prewarm/check.log) checks looked normal in 70b (`f2808fe4`).
+- **66–68** · Registry filter clearing passed without orders in 66 (`1af81e96`). The [USA enactment check](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation67/check.log) in 67 (`14899740`) issued one law order and advanced exactly one week. Abandon was inspected without activation. No save was made. Pass 68 (`1d0e97ee`) covered Registry only. Construction was deferred.
+- **69** · The expanded Trade review produced 46 captures across opening and populated reports. Toolbar alignment and repeated icons remain open with the Trade owner.
+- **70** · Three fresh paused day-zero checks at `f2808fe4` left [eight Registry](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation70/registry-pending-review/check.log), [four mixed Building directory subsidy](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation70/registry-mixed-subsidy-review/check.log) and [five Construction](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation70/construction-pending-review/check.log) orders pending. Receipts were visible. After refresh, Pause works, Auto-pause and Auto-build showed Queued and disabled repeat submission. No saves or settlement occurred.
+
+Retain all 13 state gaps and the two absent states. The Port plural remains unresolved. No full signoff.
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.
