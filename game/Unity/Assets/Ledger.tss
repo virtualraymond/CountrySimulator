@@ -1,1 +1,62 @@
 @import url("unity-theme://default");
+
+/* Dropdown menus are attached to the panel root, outside the originating page.
+   Leave the outer dismissal surface transparent and preserve native hit targets. */
+.unity-base-popup-field .unity-base-popup-field__arrow {
+    -unity-background-image-tint-color: #c39c58;
+}
+.unity-base-popup-field:hover .unity-base-popup-field__arrow {
+    -unity-background-image-tint-color: #f4d397;
+}
+.unity-base-dropdown .unity-base-dropdown__container-inner {
+    background-color: #18232c;
+    border-color: #a08752;
+    color: #f3e9cf;
+}
+.unity-base-dropdown .unity-base-dropdown__item {
+    background-color: #202e39;
+    color: #f3e9cf;
+}
+.unity-base-dropdown .unity-base-dropdown__item .unity-text-element {
+    color: #f3e9cf;
+}
+.unity-base-dropdown .unity-base-dropdown__item:checked {
+    background-color: #324457;
+}
+.unity-base-dropdown .unity-base-dropdown__item:checked .unity-text-element {
+    color: #f4d397;
+}
+.unity-base-dropdown .unity-base-dropdown__item:hover,
+.unity-base-dropdown .unity-base-dropdown__item:focus {
+    background-color: #405e73;
+}
+.unity-base-dropdown .unity-base-dropdown__checkmark {
+    -unity-background-image-tint-color: #f4d397;
+}
+.unity-base-dropdown .unity-scroller,
+.unity-base-dropdown .unity-base-slider__tracker {
+    background-image: none;
+    background-color: #161f22;
+    border-color: #161f22;
+}
+.unity-base-dropdown .unity-base-slider__dragger {
+    background-image: none;
+    background-color: #a38b60;
+    border-color: #c39c58;
+}
+.unity-base-dropdown .unity-base-slider__dragger:hover {
+    background-color: #d6b576;
+}
+.unity-base-dropdown .unity-scroller__low-button,
+.unity-base-dropdown .unity-scroller__high-button {
+    background-color: #283b4a;
+    border-color: #a08752;
+    -unity-background-image-tint-color: #f4d397;
+}
+
+.unity-base-text-field .unity-text-input,
+.unity-base-text-field .unity-base-text-field__input,
+.unity-base-text-field .unity-text-element--inner-input-field-component {
+    --unity-cursor-color: #f4d397;
+    --unity-selection-color: rgba(65, 129, 159, 0.65);
+}
