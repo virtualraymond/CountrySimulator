@@ -10,6 +10,17 @@ namespace Ledger.Simulation
         sealed partial class Book
         {
             JToken Crisis => S["continent"]["crisis"];
+            IEnumerable<(int type,int id)> Holders(int n)
+            {
+                var nat=S["states"]["nation"];
+                int np=Professions;
+                for (int s=0;s<w.Column(nat).Length;s++)
+                    if (I(nat,s)==n) for (int p=0;p<np;p++) yield return (2,s*np+p);
+                yield return (3,n);
+                yield return (4,n);
+                for (int i=0;i<((JArray)S["buildings"]).Count;i++) if (Home(1,i)==n) yield return (1,i);
+                for (int i=0;i<((JArray)S["sites"]).Count;i++) if (Home(6,i)==n) yield return (6,i);
+            }
             // Failure snapshots all precede any recapitalization. Gather each
             // holder class once, preserving the original order within each bank.
             void SnapshotHolders(BankMonth.Bank[] banks,List<(int type,int id)>[] groups)
