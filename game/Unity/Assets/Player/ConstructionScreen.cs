@@ -135,17 +135,24 @@ namespace Ledger.Player
             stats.style.marginBottom=0;
             stats.style.marginTop=5;
             stats.style.alignItems=Align.Center;
-            Art(stats,"ui-ic-crane",18,18);
+            var capacity=Row(stats);
+            ConstructionScreen.Inset(capacity);
+            capacity.style.alignItems=Align.Center;
+            capacity.style.paddingLeft=capacity.style.paddingRight=5;
+            Art(capacity,"ui-ic-crane",18,18);
             var eff=q["eff"];
-            var points=Text(stats,$"{eff["used"]:N1} / {eff["made"]:N1}",13);
+            var points=Text(capacity,$"{eff["used"]:N1} / {eff["made"]:N1} pts",13);
             double full=(double?)eff["full"]??0,made=(double?)eff["made"]??0;
             points.tooltip=$"{made:N1} of {full:N1} points this week ({(full>0?made/full:1):P1})\nStaffing and open levels {eff["run"]:P1} · input throughput {eff["input"]:P1}\nPaid points advance projects at the end of Day 7.\n"+
                 ((bool?)eff["dry"]==true?"All points in use. Build sectors or fix inputs to build faster.":"Spare points can fund more projects.");
             double cost=(double)q["spend"]["gov"]["week"]+(double)q["spend"]["priv"]["week"];
-            var expenses=Text(stats,$"   −£{cost:N1} /wk",13,true);
+            var expenses=Text(stats,$"−£{cost:N1} /wk",13,true);
+            ConstructionScreen.Inset(expenses);
+            expenses.style.paddingLeft=expenses.style.paddingRight=7;
+            expenses.style.unityTextAlign=TextAnchor.MiddleCenter;
             expenses.tooltip=$"Government £{q["spend"]["gov"]["week"]:N2} · Private £{q["spend"]["priv"]["week"]:N2}\nOpen Spending for purchases and wages.";
             expenses.style.color=(Color)new Color32(242,153,122,255);
-            Seal(stats,"ui-ic-bank","Open the budget",28,()=>Open("budget"));
+            Seal(stats,"ui-ic-bank","Open the budget",28,()=>Open("budget")).style.marginLeft=StyleKeyword.Auto;
             Seal(stats,"ui-ic-crane","Build one construction sector first in the queue",28,()=>DirectBuild("construction",null,1,true)).SetEnabled(!session.Ended);
             if(q["eff"]["sectors"] is JArray rows && rows.Count>0)
             {
@@ -203,11 +210,19 @@ namespace Ledger.Player
             double? change=(double?)q["pool"]["change"];
             string delta=change.HasValue?$" ({change:+£#,##0.00;−£#,##0.00;£0.00})":"";
             var band=Row(root);
-            band.style.backgroundColor=(Color)new Color32(42,65,67,255);
+            band.style.backgroundColor=(Color)new Color32(32,68,70,255);
             band.style.alignItems=Align.Center;
             band.style.justifyContent=Justify.SpaceBetween;
             band.style.marginBottom=0;
-            var pool=Text(band,$"Investment Pool   £{(double)q["pool"]["cash"]:N2}{delta}",14,true);
+            var pool=Text(band,$"Investment Pool   £{(double)q["pool"]["cash"]:N2}",14,true);
+            if(change.HasValue)
+            {
+                var flow=Text(band,delta,13);
+                flow.style.color=(Color)(change>0?new Color32(159,218,137,255):
+                    change<0?new Color32(242,153,122,255):new Color32(211,205,182,255));
+                flow.style.marginRight=StyleKeyword.Auto;
+                flow.tooltip="Investment pool change since last week";
+            }
             Text(band,$"{q["sites"].Count(x=>!(bool)x["public"])} private projects",13).style.marginRight=7;
             pool.tooltip="Owners’ cash and its change since last week. Private projects need their full cost in cash and loans to start.";
             pool.style.marginTop=pool.style.marginBottom=0;
@@ -243,14 +258,15 @@ namespace Ledger.Player
             row.style.flexWrap=Wrap.NoWrap;
             row.style.minHeight=30;
             row.style.marginBottom=1;
-            row.style.backgroundImage=CampaignScreen.Lacquer();
+            row.style.backgroundImage=CampaignScreen.Lacquer(true);
+            CampaignScreen.Edge(row,new Color32(84,76,63,255),1,3);
             row.style.unityBackgroundImageTintColor=new Color(.84f,.83f,.77f);
             var index=Text(row,"#"+number,12);
-            index.style.width=26;
+            index.style.minWidth=26;
             index.style.unityTextAlign=TextAnchor.MiddleCenter;
         }
 
-        static void Inset(VisualElement item)
+        internal static void Inset(VisualElement item)
         {
             item.style.backgroundImage=CampaignScreen.Lacquer(true);
             item.style.unityBackgroundImageTintColor=new Color(.58f,.62f,.7f);
@@ -541,14 +557,22 @@ namespace Ledger.Player
             double submittedSectors=desktop?.PendingSectors(nation,pendingByState)??0;
             desktop?.QueueSector(body,q,Ordered,pendingByState,ref refreshSectors);
             var summary=Row(body);
-            summary.style.backgroundColor=(Color)new Color32(30,47,49,255);
+            summary.style.backgroundImage=CampaignScreen.Lacquer(true);
+            summary.style.unityBackgroundImageTintColor=new Color(.53f,.62f,.64f);
+            summary.style.borderBottomWidth=1;
+            summary.style.borderBottomColor=(Color)new Color32(131,111,77,255);
             summary.style.justifyContent=Justify.SpaceAround;
             Label Metric(string name,string number)
             {
                 var box=new VisualElement();
                 box.style.flexGrow=1;
                 box.style.alignItems=Align.Center;
-                box.style.paddingTop=box.style.paddingBottom=5;
+                box.style.paddingTop=box.style.paddingBottom=3;
+                if(summary.childCount>0)
+                {
+                    box.style.borderLeftWidth=1;
+                    box.style.borderLeftColor=(Color)new Color32(82,85,75,255);
+                }
                 summary.Add(box);
                 var value=Text(box,number,17,true);
                 value.style.marginBottom=0;
@@ -626,15 +650,16 @@ namespace Ledger.Player
             }
             var controls = Row(body);
             controls.style.justifyContent=Justify.Center;
-            controls.style.marginBottom=4;
+            controls.style.alignItems=Align.Center;
+            controls.style.marginBottom=2;
             controls.style.marginTop=3;
             controls.style.flexWrap=Wrap.NoWrap;
             Button Policy(string icon,bool active,string label,string tooltip,string kind,object args)
             {
                 var button=desktop==null?Click(controls,label,()=>{}):
                     CampaignScreen.QueueSeal(controls,icon,label+" · "+tooltip,()=>{});
-                button.style.marginLeft=button.style.marginRight=3;
-                if(active)CampaignScreen.Edge(button,Gold,1,12);
+                button.style.marginLeft=button.style.marginRight=2;
+                if(active)CampaignScreen.Edge(button,Gold,2,14);
                 button.tooltip=label+" · "+tooltip;
                 if(kind=="set_works_autopause" && desktop?.HasPendingPolicy(kind,nation)==true)
                 {
@@ -821,6 +846,7 @@ namespace Ledger.Player
                         control.RegisterCallback<KeyDownEvent>(e=>ctrl=e.ctrlKey,TrickleDown.TrickleDown);
                     }
                     control.SetEnabled(enabled);
+                    if(!enabled)control.style.opacity=.45f;
                 }
                 Move("First","top",index>0);
                 Move("Up","up",index>0);
@@ -974,7 +1000,7 @@ namespace Ledger.Player
                         bar.style.position=Position.Absolute;
                         bar.style.left=bar.style.top=bar.style.bottom=0;
                         bar.style.width=Length.Percent(Mathf.Clamp01((float)progress)*100);
-                        bar.style.backgroundColor=(Color)new Color32(32,80,92,255);
+                        bar.style.backgroundColor=(Color)new Color32(31,90,97,255);
                         bar.style.borderRightWidth=1;
                         bar.style.borderRightColor=(Color)new Color32(122,174,176,255);
                         title.Add(bar);
@@ -997,10 +1023,19 @@ namespace Ledger.Player
                     double got=(double?)cp?["got"]??0;
                     double rate=(double?)cp?["rate"]??0;
                     double ahead=(double?)cp?["ahead"]??0;
+                    if(!held && !waitingOnPoints && needs.Length==0 && !stalled)
+                    {
+                        var allocation=Text(title,$"{got:N1} pts",12,true);
+                        allocation.pickingMode=PickingMode.Ignore;
+                        allocation.style.marginTop=allocation.style.marginBottom=0;
+                        allocation.style.flexShrink=0;
+                    }
                     string progressText=held?"Paused":waitingOnPoints?"Queued":needs.Length>0?"Materials":stalled?"Stalled":
-                        $"{got:N1} · "+(weeksLeft.HasValue?$"~{weeksLeft:0}w":"—");
+                        weeksLeft.HasValue?$"~{weeksLeft:0}w":"—";
                     var timing=Text(title,progressText,12);
                     timing.pickingMode=PickingMode.Ignore;
+                    timing.style.minWidth=43;
+                    timing.style.unityTextAlign=TextAnchor.MiddleRight;
                     timing.style.marginRight=5;
                     timing.style.marginTop=timing.style.marginBottom=0;
                     timing.style.flexShrink=0;
@@ -1042,6 +1077,7 @@ namespace Ledger.Player
                         button.RegisterCallback<PointerDownEvent>(e=>ctrl=e.ctrlKey,TrickleDown.TrickleDown);
                         button.RegisterCallback<KeyDownEvent>(e=>ctrl=e.ctrlKey,TrickleDown.TrickleDown);
                         button.SetEnabled(site!=(up?firstProject:lastProject));
+                        if(!button.enabledSelf)button.style.opacity=.45f;
                     }
                     MoveProject(true);
                     MoveProject(false);

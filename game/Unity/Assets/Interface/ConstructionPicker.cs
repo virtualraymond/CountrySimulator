@@ -521,6 +521,8 @@ namespace Ledger.Player
                     item.style.flexShrink=0;
                     item.style.paddingLeft=item.style.paddingRight=2;
                     item.style.width=86;
+                    item.style.marginLeft=item.style.marginRight=1;
+                    if(!overview && id==selected)Edge(item,Brass,2,3);
                     item.style.height=91;
                     item.style.alignItems=Align.Center;
                     item.style.justifyContent=Justify.Center;
@@ -556,7 +558,7 @@ namespace Ledger.Player
                         var icon=Art(item,"ui-ic-lock",16,16);
                         icon.style.position=Position.Absolute;
                         icon.style.right=2; icon.style.top=2;
-                        item.style.opacity=.5f;
+                        item.style.opacity=.65f;
                         string tech=missing.FirstOrDefault()??blockers[0];
                         hint+=$" · Locked. Research {Tech(tech)} ({tech}) first.";
                     }
@@ -565,7 +567,7 @@ namespace Ledger.Player
                         if(queued>0)Corner("+"+queued.ToString("0.#"),true);
                         if(absent!=null)
                         {
-                            item.style.opacity=.45f;
+                            item.style.opacity=.6f;
                             hint+=" · None of your states has "+absent+".";
                         }
                         if(built>0)hint+=$" · {built:N0} built";
@@ -579,7 +581,9 @@ namespace Ledger.Player
                     // The card shows standard prices. Local quotes belong to the state comparison.
                     if ((double?)Building(id)?["build"]?["cost"] is double cost)
                     {
-                        var price=Text(item,ConstructionScreen.DisplayMoney(cost),11,true);
+                        var price=Text(item,ConstructionScreen.DisplayMoney(cost),12,true);
+                        price.style.backgroundColor=new Color(.04f,.08f,.12f,.8f);
+                        price.style.paddingLeft=price.style.paddingRight=4;
                         price.style.marginTop=price.style.marginBottom=0;
                         price.pickingMode=PickingMode.Position;
                         price.tooltip="Construction cost of one level at standard prices.";
@@ -738,6 +742,7 @@ namespace Ledger.Player
                 {
                     var button=ButtonAt(sizes,value==0?"Max":value.ToString(),()=>{visit.levels=levels=value;PaintRows();},levels==value);
                     button.name="planner-levels-"+value;
+                    if(levels==value)Edge(button,Brass,2,3);
                     button.style.width=44;
                 }
                 list.Clear();
