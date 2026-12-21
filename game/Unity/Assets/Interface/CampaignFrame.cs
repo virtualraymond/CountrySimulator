@@ -266,6 +266,68 @@ namespace Ledger.Player
             };
         }
 
+        const int RailCaptionWidth=176;
+        static readonly ushort[] RailFadeIndices={0,2,1,1,2,3,2,4,3,3,4,5};
+
+        // A passive overlay keeps the compact seals as the only focus and click targets.
+        static void BindRailCaptions(VisualElement root,VisualElement rail)
+        {
+            rail.name="campaign-rail";
+            VisualElement captions=null;
+            void Align()
+            {
+                if(captions?.parent==null)return;
+                PlaceBox(captions,rail.layout.xMax,rail.layout.y,RailCaptionWidth,rail.layout.height);
+                for(int i=0;i<captions.childCount;i++)
+                {
+                    var seal=rail[i+1].layout;
+                    PlaceBox(captions[i],0,seal.y,RailCaptionWidth,seal.height);
+                }
+                captions.MarkDirtyRepaint();
+            }
+            rail.RegisterCallback<GeometryChangedEvent>(_=>Align());
+            rail.RegisterCallback<PointerEnterEvent>(ev=>{
+                if(ev.pointerType==PointerType.touch || captions?.parent!=null)return;
+                if(captions==null)
+                {
+                    captions=new VisualElement{name="rail-captions",pickingMode=PickingMode.Ignore};
+                    for(int i=0;i<RailItems.Length;i++)
+                    {
+                        var item=RailItems[i];
+                        var label=Inscription(captions,item.route=="setup"?"New game":item.title,13);
+                        label.pickingMode=PickingMode.Ignore;
+                        label.style.marginLeft=0;
+                        label.style.paddingLeft=6;
+                        if(rail[i+1].ClassListContains("current-seal"))label.style.color=BarGold;
+                    }
+                    captions.generateVisualContent+=ctx=>{
+                        var pen=ctx.painter2D;
+                        pen.strokeColor=new Color32(181,148,92,124);
+                        pen.lineWidth=.7f;
+                        for(int i=1;i<rail.childCount;i++)
+                        {
+                            var rect=rail[i].layout;
+                            if(!(rect.height>0))continue;
+                            var mesh=ctx.Allocate(6,12);
+                            for(int j=0;j<3;j++)
+                            {
+                                float x=j==0?0:j==1?RailCaptionWidth-44:RailCaptionWidth;
+                                var tint=new Color32(26,23,20,(byte)(j==0?250:j==1?226:0));
+                                mesh.SetNextVertex(new Vertex{position=new Vector3(x,rect.y,Vertex.nearZ),tint=tint});
+                                mesh.SetNextVertex(new Vertex{position=new Vector3(x,rect.yMax,Vertex.nearZ),tint=tint});
+                            }
+                            mesh.SetAllIndices(RailFadeIndices);
+                            pen.BeginPath();pen.MoveTo(new Vector2(0,rect.yMax));
+                            pen.LineTo(new Vector2(RailCaptionWidth-44,rect.yMax));pen.Stroke();
+                        }
+                    };
+                }
+                root.Add(captions);
+                Align();
+            });
+            rail.RegisterCallback<PointerLeaveEvent>(_=>captions?.RemoveFromHierarchy());
+        }
+
         static void RailTrim(VisualElement rail)
         {
             rail.generateVisualContent+=ctx=>{
@@ -565,6 +627,7 @@ namespace Ledger.Player
             rail.style.backgroundImage=Lacquer(true);
             Edge(rail,new Color32(140,113,68,255),1,0);
             RailTrim(rail);
+            BindRailCaptions(root,rail);
             // Keep every command reachable at high UI zoom and in short windows.
             rail.RegisterCallback<GeometryChangedEvent>(ev=>{
                 int diameter=Mathf.Clamp(Mathf.FloorToInt((ev.newRect.height-4)/(RailItems.Length+1)),16,plans==null?34:28);

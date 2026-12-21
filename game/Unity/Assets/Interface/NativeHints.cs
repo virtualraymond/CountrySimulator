@@ -96,6 +96,11 @@ namespace Ledger.Player
                 if(depth==0 && y+h>root.layout.height-4 && a.y>h+6)y=a.y-h-6;
                 if(depth==0)
                 {
+                    if(layer.anchor.parent?.name=="campaign-rail" && root.Q("rail-captions")!=null)
+                    {
+                        x=b.x+RailCaptionWidth+4;
+                        y=a.y;
+                    }
                     var title=layer.anchor.ClassListContains("construction-project-title")
                         ? layer.anchor : layer.anchor.parent;
                     if(title?.ClassListContains("construction-project-title")==true &&
