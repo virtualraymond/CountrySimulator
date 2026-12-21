@@ -30,18 +30,47 @@ namespace Ledger.Player
             }
             var summary=page.Q("market-summary");
             var output=page.Q("market-output")??throw new InvalidDataException("No settled output");
+            var panel=summary.GetFirstAncestorOfType<ScrollView>();
+            void AssertOutput(bool expanded)
+            {
+                if(output.style.display.value!=(expanded?DisplayStyle.Flex:DisplayStyle.None) ||
+                    (panel.userData as MarketSelection)?.output!=expanded)
+                    throw new InvalidDataException("Output disclosure and saved visit disagree with expected state");
+            }
+            AssertOutput(false);
+            if(output.childCount!=0)throw new InvalidDataException("Collapsed output was built before opening");
             await Click(summary);
-            if(output.style.display.value!=DisplayStyle.None)throw new InvalidDataException("Output stayed expanded");
+            AssertOutput(true);
             await Click(summary);
+            AssertOutput(false);
+            await Click(summary);
+            AssertOutput(true);
             var entry=output.Query<VisualElement>().ToList().First(e=>e.name?.StartsWith("market-output-")==true);
             string good=entry.name.Substring("market-output-".Length);
             var location=page.Q<DropdownField>("market-location");
             string place=location.value;
-            await Click(entry);
-            string displayed=page.Q<TextField>("market-search").value;
-            if(string.IsNullOrWhiteSpace(displayed) || !entry.tooltip.StartsWith(displayed+" · ",StringComparison.Ordinal) ||
-                location.value!=place || page.Q<Label>("market-expand-"+good)?.tooltip!="Collapse "+displayed)
-                throw new InvalidDataException("Output selection lost the market or good");
+            var search=page.Q<TextField>("market-search");
+            async Task SelectEntry(VisualElement row)
+            {
+                string expected=row.tooltip;
+                await Click(row);
+                AssertOutput(true);
+                string displayed=search.value;
+                if(string.IsNullOrWhiteSpace(displayed) || !expected.StartsWith(displayed+" · ",StringComparison.Ordinal) ||
+                    location.value!=place || page.Q<Label>("market-expand-"+good)?.tooltip!="Collapse "+displayed)
+                    throw new InvalidDataException("Output selection lost the market or good");
+            }
+            await SelectEntry(entry);
+            var clear=panel.Query<Button>().ToList().Single(b=>b.text?.EndsWith("Clear filters")==true);
+            for(int frame=0;frame<4;frame++)await Task.Yield();
+            ClickControl(clear,page.panel.Pick(clear.worldBound.center));
+            for(int frame=0;frame<4;frame++)await Task.Yield();
+            AssertOutput(true);
+            if(search.value!="" || location.index!=0 ||
+                panel.Query<Label>().ToList().Count(l=>l.name?.StartsWith("market-expand-")==true)<2)
+                throw new InvalidDataException("Clearing output selection did not restore the national goods list");
+            // Leave the selected row open for the capture and the caller's Back check.
+            await SelectEntry(output.Q("market-output-"+good)??throw new InvalidDataException("Cleared legend lost "+good));
             Debug.Log("Market output selected "+good+" in "+place);
         }
 

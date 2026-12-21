@@ -285,6 +285,16 @@ No visual parity signoff.
 
 Revision `8d1213cb` · The paused USA HUD review passed at 3840 × 2160. The 5.0% bank rate now clears the rim, resolving the inset concern from validation 111. See `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation115/hud-review/` for `main.png` and `check.log`. No visual parity signoff.
 
+## Validation 120 · Hover coverage
+
+Revision `f96073d6` · Paused USA at 3840 × 2160, `hud-controls-review` with `LEDGER_UI_HUD_HOVERS=1`. All 70 synthetic hover points passed, but the Authority hint obscured the second row and the day hint covered playback controls.
+
+## Validation 124 · Hover clearance
+
+Revision `2e16a67a` · The same 70 points passed with new placement assertions. The Authority hint now clears both rows and the day hint clears playback. Compare `hud-hover-authority.png` and `hud-hover-date.png` alongside `check.log` in `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation120/hud-controls-review/` and the corresponding `validation124/hud-controls-review/` folder.
+
+Each run saved 15 hover captures. All five speed sectors were probed, with one speed capture. Radicals and Loyalists share a hint. The month and playback status labels have no hints. The alert tray was empty, and Influence and Convoys have no controls. No visual parity signoff.
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.

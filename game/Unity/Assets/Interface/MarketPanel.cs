@@ -321,7 +321,7 @@ namespace Ledger.Player
             var filter=BarBox(content,422,0,false);
             var table=BarBox(content,422,0,false);
             int mode=((string)view["selectedState"]) switch { "tab:food"=>1,"tab:unfilled"=>2,_=>0 };
-            bool expanded=false,outputOpen=true;
+            bool expanded=false,outputOpen=false;
             string category=null;
             var folded=new HashSet<string>();
             var deadOpen=new HashSet<string>();

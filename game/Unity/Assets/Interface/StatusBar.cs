@@ -699,6 +699,117 @@ namespace Ledger.Player
                 await Shot(null);
                 return;
             }
+            if(!clockOnly && !alertOnly && !yearReview && Environment.GetEnvironmentVariable("LEDGER_UI_HUD_HOVERS")=="1")
+            {
+                var probes=new System.Collections.Generic.List<(string name,VisualElement owner,string part,Vector2 point,string expected)>();
+                void Add(string name,VisualElement owner,string part,Vector2 point,string expected)
+                {
+                    Require(owner.worldBound.Contains(point),name+" bounds "+part);
+                    probes.Add((name,owner,part,point,expected));
+                    Debug.Log($"HUD inventory {name}/{part} bounds={owner.worldBound} point={point} expected={expected}");
+                }
+                void Inventory(string name,VisualElement owner,string richHeading=null,int first=0,int end=int.MaxValue)
+                {
+                    Require(owner!=null && !string.IsNullOrEmpty(owner.tooltip),name+" target");
+                    string expected=richHeading??owner.tooltip;
+                    void Visit(VisualElement node,string part)
+                    {
+                        var r=node.worldBound;
+                        if(!node.visible || node.resolvedStyle.opacity<=0 || r.width<=0 || r.height<=0)return;
+                        string kind=node is Label l?"text "+l.text:node is Image?"icon":"surface";
+                        if(node is Image art)Require(art.image!=null,name+" missing icon");
+                        var point=(Vector2.Max(r.min,owner.worldBound.min)+Vector2.Min(r.max,owner.worldBound.max))*.5f;
+                        Add(name,owner,part+" "+kind,point,expected);
+                        for(int i=0;i<node.childCount;i++)Visit(node[i],part+"."+i);
+                    }
+                    var rect=owner.worldBound;
+                    for(int i=first;i<Math.Min(end,owner.childCount);i++)Visit(owner[i],i.ToString());
+                    float x=first<owner.childCount?owner[first].worldBound.center.x:rect.center.x;
+                    Add(name,owner,"background",new Vector2(Mathf.Clamp(x,rect.xMin+1,rect.xMax-1),rect.yMin+rect.height*.1f),expected);
+                    if(owner.childCount==0)Add(name,owner,"painted glyph",rect.center,expected);
+                }
+                VisualElement Metric(string prefix)=>barMetrics.Query<VisualElement>().ToList()
+                    .FirstOrDefault(e=>e.tooltip?.StartsWith(prefix,StringComparison.Ordinal)==true);
+                Inventory("flag",barMetrics.parent[0]);
+                Inventory("bureaucracy",Metric("Bureaucracy"));
+                Inventory("authority",Metric("Authority"));
+                Inventory("treasury",Metric("Treasury"),"Treasury");
+                Inventory("gdp",Metric("Annual GDP"),"Annual GDP");
+                Inventory("literacy",Metric("Literacy"),"Literacy");
+                Inventory("living",Metric("Standard of living"));
+                Inventory("population",Metric("Population"));
+                var politics=Metric("Radicals");
+                Inventory("radicals",politics,null,0,2);
+                Inventory("loyalists",politics,null,2);
+                Inventory("date",barDay.parent);
+                Inventory("pause",barPause);
+                Inventory("run",barPlay);
+                Inventory("speed",barWheel);
+                for(int sector=0;sector<5;sector++)
+                    Add("speed",barWheel,"sector "+(sector+1),barWheel.LocalToWorld(DialPoint(70,66,39,(sector+.5f)/5)),barWheel.tooltip);
+                var queue=Metric("Construction queue");
+                Inventory("construction",queue);
+                var figures=queue.Q<Label>().worldBound;
+                Add("construction",queue,"active",new Vector2(figures.xMin+figures.width*.15f,figures.center.y),queue.tooltip);
+                Add("construction",queue,"queued",new Vector2(figures.xMax-figures.width*.15f,figures.center.y),queue.tooltip);
+                Debug.Log("HUD unavailable: Influence and Convoys have no top bar controls");
+                if(barWarnings.childCount==0)Debug.Log("HUD unavailable: empty alert tray, alert hover untested");
+                else for(int i=0;i<barWarnings.childCount;i++)Inventory("alert-"+i,barWarnings[i]);
+                // Month and playback status are plain labels outside the day track.
+                foreach(var label in new[]{barMonth,barRun})
+                {
+                    var hit=Hit(label.parent,label.worldBound.center);
+                    Move(hit);
+                    await Awaitable.NextFrameAsync();
+                    Require(page.Q("native-hint")==null,"unexpected hint "+label.text);
+                    Debug.Log($"HUD plain date label {label.text} bounds={label.worldBound} hit={hit.GetType().Name} no hint");
+                }
+                string captured=null;
+                foreach(var probe in probes)
+                {
+                    RequireOpening();
+                    var hit=Hit(probe.owner,probe.point);
+                    var anchor=hit;
+                    while(anchor!=null && string.IsNullOrEmpty(anchor.tooltip))anchor=anchor.parent;
+                    string id=probe.name+"/"+probe.part;
+                    Require(anchor==probe.owner && page.Q("native-hint")==null,id+" tooltip owner");
+                    Move(hit);
+                    await Awaitable.NextFrameAsync();
+                    await Awaitable.EndOfFrameAsync();
+                    if(captured!=probe.name)
+                    {
+                        await Shot("hover-"+probe.name);
+                        captured=probe.name;
+                    }
+                    var hint=page.Q("native-hint");
+                    Require(hint!=null && hint.visible && hint.resolvedStyle.opacity>0 &&
+                        page.worldBound.Contains(hint.worldBound.min) && page.worldBound.Contains(hint.worldBound.max) &&
+                        hint.Query<Label>().ToList().Any(l=>l.visible && l.worldBound.width>0 && l.worldBound.height>0 && l.text==probe.expected),id+" hint");
+                    if(barMetrics.Contains(probe.owner) || probe.owner==barDay.parent)
+                    {
+                        float bottom=probe.owner==barDay.parent
+                            ? Mathf.Max(barWheel.worldBound.yMax,Mathf.Max(barPause.worldBound.yMax,barPlay.worldBound.yMax))
+                            : Mathf.Max(barMetrics[0].worldBound.yMax,barMetrics[1].worldBound.yMax);
+                        Require(hint.worldBound.yMin+.5f>=bottom,$"{id} hint top {hint.worldBound.yMin} overlaps HUD bottom {bottom}");
+                    }
+                    string key=probe.name switch{"treasury"=>"cash","gdp"=>"gdp","literacy"=>"literacy",_=>null};
+                    if(key!=null)
+                    {
+                        var display=barView["statusUI"]["display"];
+                        var text=hint.Query<Label>().ToList().Where(l=>l.visible).Select(l=>l.text).ToList();
+                        Require(text.Contains((string)display[key]) && (key!="cash" || text.Contains((string)display["week"])),id+" reported values");
+                    }
+                    Debug.Log($"HUD hover {id} point={probe.point} picked={hit.GetType().Name} hit={hit.worldBound} hint={hint.worldBound}");
+                    Move(barMetrics);
+                    double until=Time.realtimeSinceStartupAsDouble+2;
+                    while(hint.panel!=null && Time.realtimeSinceStartupAsDouble<until)await Awaitable.NextFrameAsync();
+                    Require(hint.panel==null && page.Q("native-hint")==null,id+" dismissal");
+                }
+                await Shot(null);
+                await WaitPanel("desk");
+                Debug.Log($"Paused HUD hover checks passed for {probes.Count} points");
+                return;
+            }
             if(!clockOnly && !alertOnly)
             {
                 foreach(var item in new[]{("Treasury","treasury"),("Annual GDP","gdp"),("Prestige","prestige"),("Literacy","literacy")})
