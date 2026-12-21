@@ -1039,7 +1039,12 @@ namespace Ledger.Player
                 refreshVisit=reload;
                 try
                 {
+                    // An order refresh replaces the report before its timed receipt expires.
+                    // Keep the original scheduled element only on this same visit.
+                    var receipt=reload==null?null:page.Children().FirstOrDefault(child=>child.name=="build-notice");
                     show(view);
+                    if(receipt!=null && receipt.parent==null && activeVisit?.route==reload.route)
+                        page.Add(receipt);
                     if(activeVisit!=null && !busy)activeVisit.orders=orders;
                 }
                 finally { refreshVisit=prior; }
