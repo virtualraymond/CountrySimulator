@@ -711,9 +711,11 @@ namespace Ledger.Player
                     // The card shows standard prices. Local quotes belong to the state comparison.
                     if ((double?)Building(id)?["build"]?["cost"] is double cost)
                     {
-                        var price=Text(item,ConstructionScreen.DisplayMoney(cost),12,true);
+                        var price=Text(item,"Base "+ConstructionScreen.DisplayMoney(cost),11,true);
+                        price.style.width=76;
+                        price.style.marginLeft=price.style.marginRight=0;
                         price.style.backgroundColor=new Color(.04f,.08f,.12f,.8f);
-                        price.style.paddingLeft=price.style.paddingRight=4;
+                        price.style.paddingLeft=price.style.paddingRight=1;
                         price.style.marginTop=price.style.marginBottom=0;
                         price.style.paddingTop=price.style.paddingBottom=0;
                         price.style.height=17;
@@ -721,7 +723,7 @@ namespace Ledger.Player
                         price.style.whiteSpace=WhiteSpace.NoWrap;
                         price.style.unityTextAlign=TextAnchor.MiddleCenter;
                         price.pickingMode=PickingMode.Position;
-                        price.tooltip="Construction cost of one level at standard prices.";
+                        price.tooltip=$"Base cost per level at standard prices · £{cost:N2}. Local costs vary by state.";
                     }
                     item.tooltip=fixedNote!=null?hint:hint+" · Select to compare state estimates";
                 }
@@ -735,6 +737,9 @@ namespace Ledger.Player
             var priceBand=WelcomeLine(panel,"ui-ic-crane",19);
             priceBand.style.justifyContent=Justify.Center;
             var estimate=Text(priceBand,"",15,true);
+            estimate.style.flexShrink=1;
+            estimate.style.whiteSpace=WhiteSpace.Normal;
+            estimate.style.unityTextAlign=TextAnchor.MiddleCenter;
             estimate.style.marginTop=1;
             estimate.style.marginBottom=2;
             var links=Row(panel);
@@ -903,13 +908,21 @@ namespace Ledger.Player
                 filter.text=availableOnly?"Eligible only":"All states";
                 int column=Array.IndexOf(types,selected);
                 var quotes=plan["states"].Select(x=>x["choices"][column]).ToArray();
-                var prices=quotes.Select(x=>(double?)x["cost"]).Where(x=>x.HasValue).Select(x=>x.Value).OrderBy(x=>x).ToArray();
-                var weeks=quotes.Select(x=>(double?)x["weeks"]).Where(x=>x.HasValue).Select(x=>x.Value).OrderBy(x=>x).ToArray();
-                estimate.text=prices.Length==0?"No construction estimate":$"£{prices[prices.Length/2]:N0} per level"+
-                    (weeks.Length==0?"":$"  ·  {weeks[weeks.Length/2]:0} weeks to build");
+                // Pair each state’s cost with its own full-pace duration before taking the median.
+                var priced=quotes.Where(x=>(double?)x["cost"] is double cost && cost>=0 && !double.IsInfinity(cost)).ToArray();
+                var prices=priced.Select(x=>(double)x["cost"]).OrderBy(x=>x).ToArray();
+                var timed=priced.Where(x=>(double?)x["weeks"] is double duration && duration>0 && !double.IsInfinity(duration)).ToArray();
+                var weeks=timed.Select(x=>(double)x["weeks"]).OrderBy(x=>x).ToArray();
+                var weeklyCosts=timed.Select(x=>(double)x["cost"]/(double)x["weeks"]).OrderBy(x=>x).ToArray();
+                static double Median(double[] sorted)=> (sorted[(sorted.Length-1)/2]+sorted[sorted.Length/2])/2;
+                static string Figure(double value)=>value>=100000?ConstructionScreen.DisplayMoney(value):$"£{value:N0}";
+                string unit=priced.Any(x=>(int?)x["leg"]!=null)?"project":"level";
+                estimate.text=prices.Length==0?"No construction estimate":$"{Figure(Median(prices))} per {unit}"+
+                    (weeks.Length==0?"":$" · {Median(weeks):0.#} wk · ≈{Figure(Median(weeklyCosts))}/wk");
                 defaultEstimate=estimate.text;
                 mapReadout=estimate;
-                estimate.tooltip=prices.Length==0?"":$"Local material and labour costs range from £{prices.First():N2} to £{prices.Last():N2}.";
+                estimate.tooltip=prices.Length==0?"":$"Local prices range from £{prices.First():N2} to £{prices.Last():N2}. "+
+                    "The overview shows state medians. Weekly cost estimates divide each local quote by its duration at full pace. Actual spending can vary.";
                 var forecasts=((forecast?["investors"] as JObject)?["states"] as JArray ?? new JArray()).ToDictionary(x=>(string)x["state"]);
                 var predicted=(forecast?["states"] as JArray ?? new JArray()).ToDictionary(x=>(string)x["state"]);
                 var entries=plan["states"].Select(state=>{
@@ -949,9 +962,17 @@ namespace Ledger.Player
                         string place=State(id);
                         bool found=byState.TryGetValue(id,out var r);
                         // Follow the map in the header without jumping the player's scroll position.
-                        estimate.text=found && r.allowed
-                            ? $"{place}  ·  {r.size:0} "+(r.size==1?"level":"levels")+$"  ·  £{r.size*r.cost:N2} total"
-                            : $"{place}  ·  Unavailable";
+                        if(found && r.allowed)
+                        {
+                            string total=$"{place} · {r.size:0} "+(r.size==1?unit:unit+"s")+$" · £{r.size*r.cost:N2} total";
+                            if(r.size==1 && (double?)r.quote["weeks"] is double duration && duration>0)
+                            {
+                                string rate=$" · ≈{Figure(r.cost.Value/duration)}/wk";
+                                if(total.Length+rate.Length<=42)total+=rate;
+                            }
+                            estimate.text=total;
+                        }
+                        else estimate.text=place+" · Unavailable";
                         return found ? ExpansionCard(selected,Name(selected),place,r.quote,r.inv,
                             r.allowed?null:r.reason??(session.Ended?"Campaign ended":"No construction quote"),
                             r.built,r.queued,r.size,r.room,r.earn)
@@ -1135,7 +1156,8 @@ namespace Ledger.Player
                                 Text(details,$"One level needs {need*1000:N0} {r.inv["staffProf"]??"workers"}. Up to {r.workers*1000:N0} local workers can fill those jobs."+
                                     (peasants>0?$" Includes {peasants*1000:N0} peasants who can switch jobs. Wages and land laws affect how quickly they join.":""),13);
                             }
-                            if(r.cost.HasValue)Text(details,$"{r.size:0.##} levels · £{r.size*r.cost:N2} at today’s prices · {r.quote["weeks"]} weeks per level",13,true);
+                            if(r.cost.HasValue)Text(details,$"{r.size:0.##} "+(r.size==1?unit:unit+"s")+
+                                $" · £{r.size*r.cost:N2} at today’s prices · {r.quote["weeks"]} weeks per {unit}",13,true);
                             if(WeeklyEstimate(r.quote) is string weekly)Text(details,weekly,13);
                             if((string)r.quote["end"] is string end)Text(details,"Rail to "+State(end),13);
                             if((string)r.inv?["hold"] is string hold)Text(details,"Private investors · "+hold.Replace('_',' '),13);
