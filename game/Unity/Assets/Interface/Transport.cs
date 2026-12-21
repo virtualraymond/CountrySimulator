@@ -11,6 +11,48 @@ namespace Ledger.Player
     {
         static readonly Color ShippingMuted=new Color32(188,177,151,255);
 
+        // Keep directional metrics independent of the dynamic symbol atlas. Only the
+        // number participates in text layout. The row retains the full formatted value.
+        static void DirectionalMetric(VisualElement parent,string caption,int size,Color tone,int width=0)
+        {
+            bool up=caption[0]=='▲';
+            var row=BarBox(parent,width,0);
+            row.pickingMode=PickingMode.Ignore;
+            row.userData=caption;
+            if(width>0)
+            {
+                row.style.justifyContent=Justify.FlexEnd;
+                row.style.paddingRight=1;
+            }
+            else row.style.marginLeft=3;
+            float side=size*.72f;
+            var mark=new VisualElement {name=up?"metric-up":"metric-down",pickingMode=PickingMode.Ignore};
+            mark.style.width=mark.style.height=side;
+            mark.style.marginRight=size*.45f;
+            mark.style.flexShrink=0;
+            mark.generateVisualContent+=context=>{
+                var pen=context.painter2D;
+                float tip=up?0:side;
+                pen.fillColor=tone;
+                pen.BeginPath();
+                pen.MoveTo(new Vector2(0,side-tip));
+                pen.LineTo(new Vector2(side,side-tip));
+                pen.LineTo(new Vector2(side*.5f,tip));
+                pen.ClosePath();
+                pen.Fill();
+            };
+            row.Add(mark);
+            var number=BarText(row,caption.Substring(2),size,tone);
+            if(width>0)
+            {
+                number.style.minWidth=0;
+                number.style.flexShrink=1;
+                number.style.overflow=Overflow.Hidden;
+                number.style.textOverflow=TextOverflow.Ellipsis;
+                number.style.unityTextAlign=TextAnchor.MiddleRight;
+            }
+        }
+
         static Label ShippingText(VisualElement root,string caption,int width,int size=13,bool right=false,Color? tone=null)
         {
             var label=BarText(root,caption,size,tone??Paper);
@@ -660,8 +702,8 @@ namespace Ledger.Player
                             if(qualify)name+=Coastal(state)?" (coastal)":" (inland)";
                             var link=ShippingStateLabel(line,name,133,25,Paper,qualify);
                             BarAction(link,name+" · Population",()=>Navigate("state",(string)x["state"],2));
-                            ShippingText(line,"▼ "+People((double)year["out"]),87,13,true,BarRed);
-                            ShippingText(line,"▲ "+People((double)year["in"]),87,13,true,BarGreen);
+                            DirectionalMetric(line,"▼ "+People((double)year["out"]),13,BarRed,87);
+                            DirectionalMetric(line,"▲ "+People((double)year["in"]),13,BarGreen,87);
                             ShippingText(line,People((double)year["back"]),85,13,true);
                         },detail=>Text(detail,$"Last year · ▼ {People((double)last["out"])} left · ▲ {People((double)last["in"])} arrived · {People((double)last["back"])} came back",13));
                     },("     State",155,false,"State",x=>Name("states",x["state"])),("Left",87,true,"Departures",x=>(double)x["year"]["out"]),
