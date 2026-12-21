@@ -462,7 +462,7 @@ namespace Ledger.Player
                 int outside=selected.Count==0?0:selected.Count-filtered.Count(selected.Contains);
                 warning.style.display=outside>0?DisplayStyle.Flex:DisplayStyle.None;
                 warning.text=outside>0?$"{outside} selected outside results":"";
-                summary.text=$"{filtered.Count} sites · {Sum(filtered,"levels"):N0} levels\n"+
+                summary.text=$"{filtered.Count} {(filtered.Count==1?"site":"sites")} · {Sum(filtered,"levels"):N0} levels\n"+
                     $"{view["queuedLevels"]} building · {Qty(Sum(sites,"staff")*1000)} staff\n"+
                     nationalBalance+((int?)view["unfunded"]>0?$" · {view["unfunded"]} unfunded":"");
                 summary.tooltip="Filtered sites and levels. Construction, employment and weekly balance cover the nation."+
@@ -603,7 +603,7 @@ namespace Ledger.Player
                         int combinations=set.Select(site=>(string)site["method"]).Distinct().Count();
                         string methodSummary=combinations>1?$"Mixed · {combinations} combinations":Methods(first);
                         name.tooltip=$"{Title(first)} · Collapse sites and production\n"+
-                            $"{set.Count} sites · {Sum(set,"levels"):N0} levels · {Sum(set,"staff")*1000:N0} employed\n"+
+                            $"{set.Count} {(set.Count==1?"site":"sites")} · {Sum(set,"levels"):N0} levels · {Sum(set,"staff")*1000:N0} employed\n"+
                             $"£{Sum(set,"cash"):N2} held\nProduces   {GroupGoods("makes")}\nConsumes   {GroupGoods("consumes")}\n"+
                             "Methods   "+(string.IsNullOrEmpty(methodSummary)?"—":methodSummary);
                     }
@@ -796,12 +796,12 @@ namespace Ledger.Player
                         status.style.width=248;
                         status.style.whiteSpace=WhiteSpace.Normal;
                         BuildSeal(detail,type,sid,"Build in "+State(b),24);
-                        string listing=b["sale"] is JObject sale?((bool)sale["blocked"]?"Private investment prohibited":(bool)sale["forced"]?"Sale required by law":(bool)sale["on"]?"For sale":"Unlisted")+" · "+sale["levels"]+" state levels "+sale["wait"]:"";
+                        string listing=b["sale"] is JObject sale?" · "+((bool)sale["blocked"]?"Private investment prohibited":(bool)sale["forced"]?"Sale required by law":(bool)sale["on"]?"For sale":"Unlisted")+" · "+sale["levels"]+" state levels "+sale["wait"]:"";
                         string account=groupPending || (opening && EmptyAccount(b))?firstReport:
                             $"Revenue £{(double?)b["revenue"]:N2} · Wages £{(double?)b["wages"]:N2} · Balance £{(double?)b["profit"]:N2}";
                         if(pendingIntent(b,"privatize") is bool offerOn)listing+=offerOn?" · Sale queued":" · Withdrawal queued";
                         if(pendingIntent(b,"subsidy") is bool subsidyOn)listing+=subsidyOn?" · Start subsidy queued":" · Stop subsidy queued";
-                        var financial=Text(child,$"{account} · {((bool)b["subsidised"]?"Subsidised":"No subsidy")}{(listing.Length>0?" · "+listing:"")}",12,true);
+                        var financial=Text(child,$"{account} · {((bool)b["subsidised"]?"Subsidised":"No subsidy")}{listing}",12,true);
                         financial.style.marginLeft=24;
                         financial.style.whiteSpace=WhiteSpace.Normal;
                         financial.style.color=Brass;
@@ -917,7 +917,7 @@ namespace Ledger.Player
                     CloseReview();
                     registry.review="Subsidies";
                     var names=selected.Select(b=>Name("buildings",(string)b["type"])).Distinct();
-                    Text(preview,$"Subsidy for {selected.Count} buildings · "+string.Join(", ",names),16,true);
+                    Text(preview,$"Subsidy for {selected.Count} {(selected.Count==1?"building":"buildings")} · "+string.Join(", ",names),16,true);
                     Text(preview,"The treasury covers each selected building’s weekly losses under Subsidies so it can retain staff and wages, regardless of ownership. Wagon yards, railways and ports start subsidised. The coin on a type row changes every site of that type.",14).style.whiteSpace=WhiteSpace.Normal;
                     var actions=Row(preview);
                     Control(actions,"Start subsidy",()=>{Subsidise(true);CloseReview();}).SetEnabled(selected.Any(b=>Queued(b,"subsidy")!=true));
@@ -936,7 +936,7 @@ namespace Ledger.Player
                     CloseReview();
                     registry.review="Sales";
                     var eligible=selected.Where(b=>b["sale"] is JObject sale && !(bool)sale["forced"] && !(bool)sale["blocked"]).ToList();
-                    Text(preview,$"{eligible.Count} of {selected.Count} sites can change. Sales include future state levels. The investment pool buys profitable levels at month end as funds allow. Withdrawing preserves unsold state levels.",14).style.whiteSpace=WhiteSpace.Normal;
+                    Text(preview,$"{eligible.Count} of {selected.Count} {(selected.Count==1?"site":"sites")} can change. Sales include future state levels. The investment pool buys profitable levels at month end as funds allow. Withdrawing preserves unsold state levels.",14).style.whiteSpace=WhiteSpace.Normal;
                     var actions=Row(preview);
                     foreach(bool on in new[]{true,false})
                     {
