@@ -2501,7 +2501,7 @@ namespace Ledger.Player
                     if(!chartBacking)chartBacking=Resources.Load<Texture2D>("chart-backing");
                     if(chartBacking)chart.style.backgroundImage=chartBacking;
                     Edge(chart,new Color32(85,73,60,255),1,1);
-                    chart.tooltip=$"Low £{low:N2}   ·   High £{high:N2}   ·   {series.Length} weeks";
+                    chart.tooltip=$"Low £{low:N2}   ·   High £{high:N2}   ·   {series.Length} weekly prices";
                     var plot=BarBox(chart,328,62);
                     plot.name="goods-price-plot";
                     BarPlace(plot,76,6);
