@@ -82,6 +82,14 @@ Windows IL2CPP candidate `06d11106` · Earth 1836 USA · 3840 × 2160. Buttons u
 | `check-government` · Mexico | Available actions and disabled explanations matched the report. The Mexico embargo stayed queued and disabled after reopening diplomacy. |
 | `map-modes` | All 27 modes passed legend, label, count and cleanup checks. Relations opened foreign diplomacy and the home overview and returned to the map. Prices supported changing goods and comparison, opening a state and going Back. Switching modes and returning to the desk cleared the overlay. |
 
+#### Paused report navigation and freshness
+
+21 Dec 2026 · Windows IL2CPP Release `5ec05fd7` · Earth 1836 USA · 3840 × 2160 · paused on day zero.
+
+- `navigation-response` used Unity pointer events. Market, Budget and Buildings named the requested destination while opening. The latest request won when clicks overlapped. Back and Close kept the map and camera position.
+- `budget-freshness` used navigation submit events. Nine comparisons matched fresh Budget reports. Overview omitted only investment returns and Capital included the full forecast. Pause All and Resume All updated pending orders correctly. After opening a site, going Back and reopening Buildings, the shared directory remained unchanged and matched a fresh report.
+- These checks cover paused play only. Weekly settlement, physical input devices and end-to-end Windows input latency remain unverified.
+
 ### Population and news
 
 `people-actions` passed on `41d6e254` · Earth 1836 USA · paused at 3840 × 2160. Lower Strata used keyboard submission. The remaining controls used pointer clicks.
