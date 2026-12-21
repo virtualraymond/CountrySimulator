@@ -65,6 +65,20 @@ namespace Ledger.Player
             return panel;
         }
 
+        ScrollView MenuPanel()
+        {
+            var panel=Panel();
+            // The menu replaces the report frame. Keep hints outside its scrolling content.
+            var host=new VisualElement();
+            host.style.width=Length.Percent(100);
+            host.style.flexGrow=1;
+            host.style.alignItems=Align.Center;
+            page.Add(host);
+            host.Add(panel);
+            BindNativeHints(host);
+            return panel;
+        }
+
         void Pause()
         {
             stopPlayback = true;
@@ -679,7 +693,7 @@ namespace Ledger.Player
 
         void Saves(SaveEnvelope save,bool fromTitle=true)
         {
-            var panel=Panel();
+            var panel=MenuPanel();
             Action back=fromTitle ? FrontPage : Previous;
             SaveScreen.Show(panel, slots, save, setup.Map, (save, id) => Restore(save, id), back,
                 id => (string)setup.Tables.Find("nations",id)?["name"] ?? id, save == null ? null : session);
@@ -774,7 +788,7 @@ namespace Ledger.Player
         void CampaignMenu()
         {
             EnterMenu("menu");
-            var panel = Panel();
+            var panel = MenuPanel();
             BindBack(panel,Previous);
             var top = Row(panel);
             Seal(top,"ui-ic-back","Back",37,Previous);
