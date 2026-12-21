@@ -182,6 +182,14 @@ namespace Ledger.Player
                     searchWell.Add(glass);
                 }
             }
+            var clearSearch=Seal(searchWell,Painting("action-close")!=null?"action-close":"ui-ic-close",
+                "Clear search",22,()=>{search.value="";search.Focus();});
+            clearSearch.name="registry-search-clear";
+            clearSearch.style.position=Position.Absolute;
+            clearSearch.style.right=5;
+            clearSearch.style.top=Length.Percent(50);
+            clearSearch.style.marginTop=-11;
+            (input??search).style.paddingRight=31;
             var summary=Text(rail,"",13,true);
             summary.style.marginTop=summary.style.marginBottom=2;
             bool grouped=capture!="registry-table" && visit.grouped,desc=registry.descending;
@@ -428,6 +436,7 @@ namespace Ledger.Player
                 foreach(var repaint in refresh)repaint();
                 Highlight(standardScope,!registry.goodsSearch);
                 Highlight(goodsScope,registry.goodsSearch);
+                clearSearch.style.display=string.IsNullOrEmpty(search.value)?DisplayStyle.None:DisplayStyle.Flex;
                 search.tooltip=registry.goodsSearch?goodsScope.tooltip:standardScope.tooltip;
                 Highlight(byType,grouped);
                 Highlight(flat,!grouped);
