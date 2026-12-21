@@ -125,10 +125,18 @@ namespace Ledger.Simulation
             double? living=live.Length>0?live.Sum(x=>(double)x["people"]*(double)x["living"])/live.Sum(x=>(double)x["people"]):(double?)null;
             var byProf=rows.SelectMany(x=>x["profs"]).Where(x=>(double)x["heads"]>0).GroupBy(x=>(string)x["id"])
                 .Select(group=>new JObject{["id"]=group.Key,["label"]=group.First()["name"],["p"]=group.First()["p"],["value"]=group.Sum(x=>(double)x["heads"])});
-            return new JObject{["rows"]=rows,["strata"]=strata,["profList"]=profs,["staple"]=staple<0?null:tables["goods"][staple]["id"],
+            var report=new JObject{["rows"]=rows,["strata"]=strata,["profList"]=profs,["staple"]=staple<0?null:tables["goods"][staple]["id"],
                 ["watched"]=Pop!=null,["nat"]=nat,["nid"]=tables["nations"][me]["id"],["lit"]=Mean("literacy"),["totals"]=totals,
                 ["living"]=living,["standard"]=Standard(living),["palette"]=new JArray(Palette),["byProfession"]=Composition(byProf),
                 ["byState"]=Composition(rows.Select(x=>new JObject{["id"]=x["id"],["label"]=x["name"],["value"]=x["people"]}))};
+            if(strength!=null&&strengthNation==me)
+            {
+                var positive=Enumerable.Range(0,np).Where(p=>strength[p]>0).Select(p=>new JObject{
+                    ["id"]=profs[p]["id"],["label"]=profs[p]["name"],["p"]=p,["value"]=strength[p]});
+                report["strengthRows"]=new JArray(positive);
+                report["byStrength"]=Composition(positive);
+            }
+            return report;
         }
 
         static JArray Composition(IEnumerable<JObject> items)
