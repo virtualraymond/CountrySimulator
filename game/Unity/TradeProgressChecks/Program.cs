@@ -61,7 +61,7 @@ if(w.State["trade"] is JObject trade)
     for(int state=0;state<owners.Length;state++)
     {
         supply[state*width]=state==home?17:state==other?3:state==foreign?100:0;
-        demand[state*width]=state==home?5:state==other?10:0;
+        demand[state*width]=state==home?5:state==other?10:state==foreign?40:0;
     }
     trade["lots"]=new JArray(
         new JObject {["src"]=home,["dst"]=other,["good"]=0,["qty"]=4},
@@ -92,6 +92,8 @@ if(w.State["trade"] is JObject trade)
         var goods=summary["goods"];
         Equal(imports,goods[0]["imports"],"foreign imports");
         Equal(7,goods[0]["exports"],"foreign exports");
+        Equal(7-imports,(double)goods[0]["exports"]-(double)goods[0]["imports"],"signed net units");
+        Equal(2*(7-imports),(double)goods[0]["exportValue"]-(double)goods[0]["importValue"],"signed net value");
         Equal(13,full["goods"][0]["internal"],"internal fixture");
         if(goods.Count()!=width || summary["partners"].Count()!=2)throw new Exception("Trade summary coverage");
         JToken Partner(JToken list,JToken expected)=>list.Single(p=>(string)p["id"]==(string)expected["id"] &&
@@ -125,7 +127,13 @@ if(w.State["trade"] is JObject trade)
         if((string)shortfall["state"]!=(string)tables["states"][other]["id"] ||
             (string)shortfall["source"]!=(string)tables["states"][home]["id"])
             throw new Exception("Domestic shortfall or surplus source outside home market");
+        var total=summary["domesticGoods"].Single(r=>(string)r["good"]==good);
+        Equal(15,total["demand"],"national demand including satisfied states and excluding foreign demand");
+        Equal(10,shortfall["demand"],"destination demand");
+        Equal(3,shortfall["available"],"destination supply");
+        Equal(3.25,shortfall["price"],"destination price");
         Equal(7,shortfall["shortfall"],"domestic shortfall");
+        Equal(7.0/15,(double)shortfall["shortfall"]/(double)total["demand"],"national shortage share");
         Equal(7*3.25,shortfall["shortfallValue"],"shortfall at destination price");
         foreach(int g in local)
         {
@@ -135,7 +143,7 @@ if(w.State["trade"] is JObject trade)
         }
         Equal(12,shortfall["surplus"],"domestic surplus");
         Equal(.75,shortfall["freight"],"domestic freight fill");
-        foreach(var row in new[]{shortfall,summary["domesticGoods"].Single(r=>(string)r["good"]==good)})
+        foreach(var row in new[]{shortfall,total})
         {
             Equal(6,row["sent"],"weekly dispatch");
             Equal(4,row["arrived"],"weekly arrival");
@@ -154,4 +162,21 @@ if(w.State["trade"] is JObject trade)
     TradeRows.Enable(w);
     if(routes.Annotation<TradeRows>()?.Count!=7)throw new Exception("Native route fixture missing");
     Check(26);
+
+    supply[other*width]=10;
+    var satisfied=Read("trade-summary");
+    Equal(15,satisfied["domesticGoods"][0]["demand"],"demand without shortfalls");
+    if(satisfied["domestic"].Any(r=>(string)r["good"]==(string)tables["goods"][0]["id"]))
+        throw new Exception("Satisfied state reported a shortage");
+
+    // Missing columns are distinct from observed zero demand.
+    w.State["markets"]["supply"]=null;
+    var noSupply=Read("trade-summary");
+    Equal(15,noSupply["domesticGoods"][0]["demand"],"demand without supply");
+    demand[home*width]=demand[other*width]=0;
+    Equal(0,Read("trade-summary")["domesticGoods"][0]["demand"],"zero domestic demand");
+    w.State["markets"]["demand"]=null;
+    var noDemand=Read("trade-summary");
+    if(noDemand["domestic"].Any() || noDemand["domesticGoods"].Any(r=>r["demand"]?.Type!=JTokenType.Null))
+        throw new Exception("Missing market demand should remain unknown");
 }
