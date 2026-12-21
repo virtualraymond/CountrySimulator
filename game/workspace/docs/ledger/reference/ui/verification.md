@@ -32,7 +32,15 @@ Validation 32 at `5e87f2b0` produced 68 native 3840 × 2160 PNGs. Stable deliver
 
 Private `01e75a5f` · The isolated USA campaign saved [construction snapshots](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation36/earth-final-review/images) for weeks 0, 1 and 2. The [replay log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation36/earth-final-review/check.log) last reported week 195 of 3,380 before election processing failed. The exact failing week is unknown. No Verdict was observed.
 
-Reported to the simulation coordinator. At `NativePoliticsElections.cs:49`, `Affiliation` indexed the `igSupport` column marker as an array, causing a JSON object key error. `NativeMovementsMonthly.cs:195,228` stores the values in the referenced column. The same code was present on master at `6d5c6f42`. A successful replay remains unverified.
+Reported to the simulation coordinator. At `NativePoliticsElections.cs:49`, `Affiliation` indexed the `igSupport` column marker as an array, causing a JSON object key error. `NativeMovementsMonthly.cs:195,228` stores the values in the referenced column. The same code was present on master at `6d5c6f42`. Stable `057d654d` integrated `6d47502e`, which reads support from the native column. All six controlled affiliation cases failed before the fix and passed afterward. Following a retry for an unrelated guard recovery issue, the suite reported 1,560 checks with six known failures. The campaign was not rerun. The Verdict remains unobserved.
+
+## Validations 37–39 · Private paused checks
+
+Pass 37 (`117d26a1`, 6/7) incorrectly assumed that the opening market lacked data. Pass 38 (`17212dde`, 1/2) incorrectly assumed uniform opening prices. Both failures were in the opening price check. Pass 39 (`4f1b6df4`) passed all nine checks across the opening and a week 13 save. All 32 PNGs measured 3840 × 2160. Clock, inbox, orders and slots stayed unchanged.
+
+- Price hints used actual demand. National demand priced in Maryland and the District was [1.25× its base value at opening](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation39/price-hints-review/check.log) and [1.52× at week 13](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation39/price-hints-settled-review/check.log). World quotes differed across states.
+- The [Census directory](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation39/census-directory-review) passed filtering, sorting, local wage navigation and return. State totals remain dim and the Maryland label wraps.
+- Construction display fixtures covered 0%, 1%, 99% and 100% progress, stalled work and waiting rows in the [private](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation39/queue-edge-layout-private/main.png) and [public](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation39/queue-edge-layout-public/main.png) queues. A long name still truncates in the middle. Other scales and the exact reference comparison remain unverified. These fixtures establish layout only.
 
 ## Verified controls
 

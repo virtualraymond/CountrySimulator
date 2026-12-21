@@ -601,7 +601,9 @@ namespace Ledger.Player
                     ReportLink(links,"Markets",()=>Open("markets"));
                     ReportLink(links,"Bank rate",()=>{if(host==null)Credit();ShowTools("bank-tools");});
                 }
-                Entry("Price level",(double?)c["price"] is double price?$"{price:N2} ×   ·   1836 = 1.00":"Not yet available",(double?)c["price"]!=null?"plevel:"+nation:null);
+                Entry("Price level",(double?)c["price"] is double price?$"{price:N2}×   ·   {price-1:+0%;-0%;0%} vs base":"Not yet available",
+                    (double?)c["price"]!=null?"plevel:"+nation:null,
+                    "National goods demand at current capital prices compared with the capital’s 1836 base prices (1.00×).");
                 var prices=d["prices"].Where(x=>x.Type!=JTokenType.Null).Values<double>().ToArray();
                 if(prices.Length>3){
                     double max=Math.Max(1,prices.Max());
