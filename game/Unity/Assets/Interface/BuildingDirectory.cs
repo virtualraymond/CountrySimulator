@@ -176,7 +176,7 @@ namespace Ledger.Player
             }
             var messages=new Dictionary<string,string>();
             var bronze=new Color32(106,89,62,255);
-            var dark=new Color32(40,38,33,255);
+            var dark=new Color32(31,29,25,255);
             VisualElement Line(VisualElement parent)
             {
                 var row=Row(parent);
@@ -188,6 +188,7 @@ namespace Ledger.Player
             Label CompactLabel(VisualElement root,string caption)
             {
                 var label=Text(root,caption,13);
+                label.style.color=(Color)new Color32(175,166,147,255);
                 label.style.marginTop=label.style.marginBottom=0;
                 label.style.whiteSpace=WhiteSpace.NoWrap;
                 return label;
@@ -235,12 +236,12 @@ namespace Ledger.Player
             searchBox.style.backgroundImage=Lacquer(true);
             Edge(searchBox,bronze,1,1);
             panel.Add(searchBox);
-            var searchRow=Band(searchBox,30);
+            var searchRow=Band(searchBox,33);
             searchRow.style.justifyContent=Justify.Center;
             var glass=Art(searchRow,"action-filter-magnifier",17,17);
             glass.style.marginRight=8;
             var well=new VisualElement();
-            well.style.width=Length.Percent(54);
+            well.style.width=Length.Percent(56);
             well.style.height=26;
             searchRow.Add(well);
             var query=new TextField { name="directory-search",value=visit.search };
@@ -270,14 +271,20 @@ namespace Ledger.Player
             query.tooltip="Search by building, state or production method";
             var input=query.Q<VisualElement>("unity-text-input")??query;
             input.style.backgroundImage=StyleKeyword.None;
-            input.style.backgroundColor=(Color)new Color32(31,28,24,255);
+            input.AddToClassList("directory-search-well");
+            input.style.backgroundColor=(Color)new Color32(33,30,26,255);
             input.style.color=Paper;
             input.style.paddingLeft=7;
             input.style.marginLeft=0;
-            Edge(input,bronze,1,3);
-            input.style.borderTopColor=(Color)new Color32(32,27,21,255);
+            void Recess()
+            {
+                Edge(input,new Color32(48,43,36,255),1,3);
+                input.style.borderTopColor=(Color)new Color32(22,20,18,255);
+                input.style.borderBottomColor=(Color)new Color32(81,72,57,255);
+            }
+            Recess();
             query.RegisterCallback<FocusInEvent>(_=>Edge(input,Brass,1,3));
-            query.RegisterCallback<FocusOutEvent>(_=>Edge(input,bronze,1,3));
+            query.RegisterCallback<FocusOutEvent>(_=>Recess());
             well.Add(query);
             // Keep the empty prompt outside the scrolling edit viewport.
             var prompt=Inscription(well,"Search…",13);
@@ -327,7 +334,8 @@ namespace Ledger.Player
             var filters=new VisualElement {name="directory-filters"};
             filters.style.backgroundColor=(Color)dark;
             filters.style.marginBottom=5;
-            filters.style.paddingTop=filters.style.paddingBottom=3;
+            filters.style.paddingTop=filters.style.paddingBottom=5;
+            filters.style.paddingRight=2;
             Edge(filters,bronze);
             panel.Add(filters);
             var picked=visit.picks;
@@ -341,6 +349,11 @@ namespace Ledger.Player
             var sortBar=Line(panel);
             var list=new VisualElement();
             panel.Add(list);
+            // Start the thumb beside the first row. Folded filters and small windows need less inset.
+            sortBar.RegisterCallback<GeometryChangedEvent>(evt=>{
+                float top=Mathf.Min(evt.newRect.yMax+2,panel.contentRect.height*.44f);
+                panel.verticalScroller.style.marginTop=Mathf.Max(0,top);
+            });
             void UpdateSummary()
             {
                 var current=picked.Values.Where(x=>x!="All").ToList();
@@ -357,6 +370,7 @@ namespace Ledger.Player
                 selectors[title]=selector;
                 picked.TryAdd(title,"All");
                 var row=Line(filters);
+                row.style.marginBottom=5;
                 var label=CompactLabel(row,title);
                 label.style.width=91;
                 label.style.marginLeft=6;
@@ -392,6 +406,7 @@ namespace Ledger.Player
                     string tip=value+" · "+count+" building types";
                     var chip=Key(row,"",SelectFilter);
                     chip.tooltip=tip;
+                    chip.name="directory-filter-"+title+"-"+value;
                     string symbol=value=="All"?"action-location-everywhere":prefix+option.icon;
                     FilterPlate(chip,symbol);
                     chips[value]=chip;
@@ -399,6 +414,7 @@ namespace Ledger.Player
                 Highlight();
             }
             var locationRow=Line(filters);
+            locationRow.style.marginBottom=5;
             var locationLabel=CompactLabel(locationRow,"Location");
             locationLabel.style.width=91;
             locationLabel.style.marginLeft=6;
@@ -423,8 +439,13 @@ namespace Ledger.Player
                 style.marginLeft=style.marginRight=2;
                 style.marginTop=style.marginBottom=0;
                 style.paddingTop=style.paddingBottom=style.paddingLeft=style.paddingRight=0;
-                style.backgroundColor=Color.clear;
+                style.backgroundColor=(Color)new Color32(80,86,107,255);
                 style.backgroundImage=normalPlate;
+                // Blend the painted grain over a lighter slate base. Restore it after Enamel hover.
+                var grain=new Color(1,1,1,.65f);
+                style.unityBackgroundImageTintColor=grain;
+                control.RegisterCallback<PointerEnterEvent>(_=>style.unityBackgroundImageTintColor=new Color(1,1,1,.43f));
+                control.RegisterCallback<PointerLeaveEvent>(_=>style.unityBackgroundImageTintColor=grain);
                 Edge(control,Color.clear,0,0);
                 // The 640px export has a 14px bevel and corner radius. Match
                 // the source height on every row while stretching the centre.
@@ -433,7 +454,8 @@ namespace Ledger.Player
                 style.unitySliceScale=24f/107f;
                 style.justifyContent=Justify.Center;
                 style.alignItems=Align.Center;
-                var symbol=Art(control,icon,20,20);
+                var symbol=Art(control,icon,17,17);
+                symbol.tintColor=new Color32(224,215,197,255);
                 if(symbol.image==null)symbol.image=Painting("ui-ic-grid");
             }
             FilterPlate(everywhere,"action-location-everywhere");
@@ -456,9 +478,18 @@ namespace Ledger.Player
             Chips("Status",Status,("Running","running"),("Short of inputs","short-inputs"),("Short of staff","short-staff"),
                 ("Losing money","losing"),("Mothballed","mothballed"));
             var methodPicker=ReportMemory<MethodPickerState>(panel);
+            // Use the painted relief for every state. Cool the secondary actions and
+            // leave the primary Build, blue state flag and prohibition sign untouched.
+            static void FinishAction(Button button,bool active)
+            {
+                Color rest=active?new Color32(164,222,218,255):new Color32(210,211,219,255);
+                button.style.unityBackgroundImageTintColor=rest;
+                button.RegisterCallback<PointerLeaveEvent>(_=>button.style.unityBackgroundImageTintColor=rest);
+            }
             var controls=Line(filters);
+            controls.style.alignItems=Align.Center;
             var bulkLabel=CompactLabel(controls,"Bulk Actions");
-            bulkLabel.style.width=91;
+            bulkLabel.style.width=94;
             bulkLabel.style.marginLeft=6;
             List<IGrouping<string,JObject>> displayed=null;
             Seal(controls,"action-registry","Open the Building Registry with your current selection",26,()=>Navigate("registry"));
@@ -469,21 +500,23 @@ namespace Ledger.Player
                 Navigate("registry");
             });
             selectVisible.name="directory-bulk-filtered";
-            selectVisible.style.marginLeft=9;
+            selectVisible.style.marginLeft=12;
             var foldAll=Seal(controls,"action-manage","Collapse all expanded building types",26,()=>{
                 opened.Clear();
                 methodPicker.type=null;
                 Draw();
             });
-            foldAll.style.marginLeft=9;
+            foldAll.name="directory-collapse-all";
+            foldAll.style.marginLeft=12;
             var queue=Seal(controls,"action-construction-queue","Construction queue",26,()=>Open("construction"));
-            queue.style.marginLeft=9;
+            queue.name="directory-open-queue";
+            queue.style.marginLeft=12;
 
             var construct=Key(controls,"+  Build",()=>Plan(null,visit.area),27);
             construct.name="directory-build";
             construct.tooltip="Choose a building and construction site";
             construct.style.maxWidth=77;
-            construct.style.marginLeft=9;
+            construct.style.marginLeft=12;
             construct.style.color=BarGold;
 
             var headings=new Dictionary<string,(Button button,Image arrow)>();
@@ -511,7 +544,8 @@ namespace Ledger.Player
                 heading.style.unityTextAlign=TextAnchor.MiddleLeft;
                 heading.style.paddingLeft=5;
                 heading.style.marginLeft=heading.style.marginRight=1;
-                heading.style.flexGrow=column switch {"Size"=>.78f,"Building Type"=>1.15f,"Productivity"=>1.12f,_=>.95f};
+                heading.style.flexGrow=1;
+                heading.style.paddingTop=heading.style.paddingBottom=0;
                 heading.tooltip=column switch {
                     "Productivity"=>"Sort by productivity weighted by employment · annual output less inputs per 1,000 workers",
                     "Size"=>"Sort by total built levels",
@@ -536,6 +570,7 @@ namespace Ledger.Player
                     button.style.backgroundImage=current?sortCurrent:sortIdle;
                     button.style.color=current?Brass:Color.white;
                     button.style.paddingRight=current?14:2;
+                    button.style.fontSize=current && h.Key.Length>10?11:12;
                     arrow.style.display=current?DisplayStyle.Flex:DisplayStyle.None;
                     if(current)arrow.image=Painting((sorting=="Name")==reverse?"action-status-sort-down":"action-status-sort-up");
                 }
@@ -892,8 +927,10 @@ namespace Ledger.Player
                         ()=>{if(blocked!=null)Explain(blocked);else Order(true);},selling);
                     listing.name="directory-sale";
                     if(blocked!=null)listing.style.opacity=.55f;
+                    else FinishAction(listing,selling);
                     var subsidy=Seal(tools,subsidised?"action-end-subsidy":"action-subsidize",subsidised?"Stop subsidy nationwide":"Subsidise every "+Caption(type)+" site nationwide",28,()=>Order(false),subsidised);
                     subsidy.name="directory-subsidy";
+                    FinishAction(subsidy,subsidised);
                     string bestId=(string)best["id"];
                     bool watched=pinned.Contains(bestId);
                     var watch=Seal(tools,watched?"action-pinned":"action-pin",(watched?"Unpin ":"Pin ")+Caption(type)+" · "+State(best),28,()=>{
@@ -901,13 +938,14 @@ namespace Ledger.Player
                         Explain((watched?"Unpinned ":"Pinned ")+State(best)+(watched?" from the Outliner.":" in the Outliner."));
                     },watched);
                     watch.name="directory-pin";
+                    FinishAction(watch,watched);
                     var chooseState=Seal(tools,"action-choose-state","Choose a state to build "+Caption(type),28,()=>Plan(type));
                     chooseState.name="directory-location";
                     var build=BuildSeal(tools,type,null,"Build one level of "+Caption(type)+" in the best state",30);
                     build.name="directory-add";
                     // Leave more air before the primary action than between toggles.
                     for(int j=tools.IndexOf(listing);j<tools.childCount;j++)
-                        tools[j].style.marginLeft=tools[j]==build?6:2;
+                        tools[j].style.marginLeft=tools[j]==build?5:3;
                     string queuedNote=null;
                     if(constructionOrders.TryGetValue(type,out double submitted))
                         queuedNote=$"+{submitted:0.##} {(submitted==1?"level":"levels")} nationwide";

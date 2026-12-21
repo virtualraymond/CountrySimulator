@@ -658,7 +658,7 @@ namespace Ledger.Player
                 content.style.maxWidth=Length.Percent(100);
                 content.style.backgroundColor=Color.clear;
                 content.style.flexGrow=1;content.style.minHeight=0;
-                content.style.paddingTop=route=="construction"?0:5;content.style.paddingBottom=6;
+                content.style.paddingTop=route is "construction" or "buildings"?0:5;content.style.paddingBottom=6;
                 content.style.paddingLeft=content.style.paddingRight=7;
                 if(route=="buildings")
                 {
@@ -667,7 +667,13 @@ namespace Ledger.Player
                     registry.style.flexShrink=0;
                     registry.style.marginLeft=registry.style.marginRight=6;
                     registry.style.marginBottom=4;
-                    registry.style.backgroundColor=Color.clear;
+                    registry.style.height=37;
+                    registry.style.fontSize=14;
+                    registry.style.backgroundColor=(Color)new Color32(79,87,118,255);
+                    var blueGrain=new Color(1,1,1,.63f);
+                    registry.style.unityBackgroundImageTintColor=blueGrain;
+                    registry.RegisterCallback<PointerEnterEvent>(_=>registry.style.unityBackgroundImageTintColor=new Color(1,1,1,.41f));
+                    registry.RegisterCallback<PointerLeaveEvent>(_=>registry.style.unityBackgroundImageTintColor=blueGrain);
                     registry.style.backgroundImage=Painting("bn-directory-registry-footer",true);
                     Edge(registry,Color.clear,0,0);
                 }

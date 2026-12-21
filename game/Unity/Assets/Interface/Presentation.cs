@@ -443,7 +443,7 @@ namespace Ledger.Player
                 if(track!=null) track.style.backgroundColor=Dark;
             });
             root.Query<VisualElement>(className:"unity-base-field__input").ForEach(f=>{
-                if(f.parent is Toggle || f.parent is RadioButton)return;
+                if(f.parent is Toggle || f.parent is RadioButton || f.ClassListContains("directory-search-well"))return;
                 f.style.backgroundColor=(Color)new Color32(28,31,33,255);
                 f.style.color=Paper;
                 Edge(f,new Color32(98,83,59,255));
