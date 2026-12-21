@@ -564,7 +564,10 @@ namespace Ledger.Player
                     var heading=ReportLine(panelRow,24);heading.style.backgroundImage=Lacquer();
                     heading.style.paddingLeft=heading.style.paddingRight=10;heading.style.justifyContent=Justify.SpaceBetween;
                     ReportCopy(heading,name,15,true);
-                    if(max>0)ReportCopy(heading,"Level "+level,14,true);
+                    if(max>0){
+                        ReportCopy(heading,"Level "+level,14,true);
+                        ReportCopy(heading,$"Maximum level {max}",13);
+                    }
                     var row=ReportLine(panelRow,68);
                     row.style.backgroundColor=Dark;
                     var scene=new VisualElement{pickingMode=PickingMode.Ignore};row.Add(scene);
@@ -630,9 +633,28 @@ namespace Ledger.Player
                     pendingLevel.name="pending-"+cmd;
                     pendingLevel.style.color=BarGold;
                     int minimum=(int?)s["min"]??0;
+                    var choices=new Button[5];
+                    var rims=new VisualElement[5];
                     Button lower=null,raise=null;
+                    int? target=null;
+                    double perLevel=(double?)(s["costLevel"]??s["cost"])??0;
+                    bool CanChoose(int value)=>value>=minimum&&value<=max&&value!=(target??level);
+                    void SelectLevel(int value){
+                        if(!CanChoose(value))return;
+                        Submit(cmd,new{level=value});
+                        RefreshTarget();
+                    }
+                    void Describe(Button button,int value){
+                        bool allowed=CanChoose(value);
+                        button.SetEnabled(allowed);
+                        string reason=value<minimum?"Minimum investment reached":value>max?$"Maximum investment is level {max}":
+                            target==value?"Already queued":value==level?(target.HasValue?"Restore current investment":"Current investment"):"Set investment";
+                        button.tooltip=$"{name} · investment level {value} · {reason}";
+                        if(value>=minimum&&value<=max)
+                            button.tooltip+=$"\n{value*perLevel:N1} Bureaucracy total · {(value-level)*perLevel:+#,0.0;-#,0.0;0} from current level\n{perLevel:N1} Bureaucracy per level";
+                    }
                     void RefreshTarget(){
-                        int? target=null;
+                        target=null;
                         // Later orders for this service supersede earlier targets at settlement.
                         var orders=session.PendingOrders;
                         for(int i=orders.Count-1;i>=0;i--){
@@ -643,32 +665,49 @@ namespace Ledger.Player
                         }
                         pendingLevel.text=target.HasValue?"Queued level "+target:"";
                         pendingLevel.style.display=target.HasValue?DisplayStyle.Flex:DisplayStyle.None;
-                        lower.SetEnabled(level>minimum&&target!=level-1);
-                        raise.SetEnabled(level<max&&target!=level+1);
+                        Describe(lower,level-1);
+                        Describe(raise,level+1);
+                        for(int i=0;i<choices.Length;i++){
+                            int value=i+1;
+                            Describe(choices[i],value);
+                            bool current=value==level,queued=value==target;
+                            Edge(rims[i],queued?new Color(.44f,.85f,.98f):current?BarGold:value>max?FineRule:Brass,queued||current?2:1,26);
+                            choices[i].style.opacity=queued||current?1:value>max?.48f:.82f;
+                        }
                     }
-                    Button StepLevel(int delta,bool allowed){
-                        var button=Link(row,delta<0?"−":"+",()=>{
-                            Submit(cmd,new{level=level+delta});
-                            RefreshTarget();
-                        });
+                    Button StepLevel(int delta){
+                        var button=Link(row,delta<0?"−":"+",()=>SelectLevel(level+delta));
                         button.name=cmd+(delta<0?"-lower":"-raise");
-                        button.style.width=button.style.height=36;button.style.fontSize=21;
-                        button.style.marginTop=0;Edge(button,allowed?Brass:FineRule,1,18);
-                        button.tooltip=allowed?$"{name} · Set investment to level {level+delta}":delta<0?"Minimum investment reached":"Maximum investment reached";
+                        button.style.width=button.style.height=32;button.style.fontSize=20;
+                        button.style.marginTop=0;Edge(button,Brass,1,16);
                         return button;
                     }
-                    lower=StepLevel(-1,level>minimum);
-                    var investment=new VisualElement();row.Add(investment);
-                    investment.style.width=Mathf.Max(80,max*18);
-                    ReportCopy(investment,$"{level} of {max}",14,true);
-                    var steps=ReportLine(investment,12);
-                    for(int index=1;index<=max;index++){
-                        var step=new VisualElement();steps.Add(step);
-                        step.style.flexGrow=1;step.style.height=9;step.style.marginLeft=step.style.marginRight=1;
-                        step.style.backgroundColor=index<=level?BarGold:(Color)new Color32(33,32,27,255);
-                        Edge(step,index==level?Brass:FineRule,1,1);
+                    lower=StepLevel(-1);
+                    var steps=ReportLine(row,54);
+                    steps.style.alignItems=Align.Center;
+                    for(int index=1;index<=5;index++){
+                        int value=index;
+                        bool current=value==level,locked=value>max;
+                        if(value>1){
+                            var rule=new VisualElement();steps.Add(rule);
+                            rule.style.width=18;rule.style.height=2;rule.style.backgroundColor=FineRule;
+                        }
+                        var rim=rims[value-1]=new VisualElement();steps.Add(rim);
+                        rim.style.backgroundColor=current?Brass:Dark;
+                        rim.style.alignItems=Align.Center;rim.style.justifyContent=Justify.Center;
+                        rim.style.width=rim.style.height=current?50:42;
+                        var choice=choices[value-1]=new Button(()=>SelectLevel(value)){name=cmd+"-level-"+value};
+                        rim.Add(choice);Enamel(choice);
+                        choice.style.marginTop=choice.style.marginBottom=choice.style.marginLeft=choice.style.marginRight=0;
+                        choice.style.paddingTop=choice.style.paddingBottom=choice.style.paddingLeft=choice.style.paddingRight=0;
+                        choice.style.alignItems=Align.Center;choice.style.justifyContent=Justify.Center;
+                        choice.style.width=choice.style.height=current?42:36;
+                        choice.style.backgroundColor=locked?Dark:current?new Color(.46f,.31f,.15f):new Color(.23f,.17f,.12f);
+                        Edge(choice,locked?FineRule:current?BarGold:Brass,1,22);
+                        int size=current?34:26;
+                        Art(choice,locked?"ui-ic-lock":icon,size,size).pickingMode=PickingMode.Ignore;
                     }
-                    raise=StepLevel(1,level<max);
+                    raise=StepLevel(1);
                     RefreshTarget();
                     double cost=(double?)s["costNow"]??((double?)s["cost"]??0)*level;
                     ReportCopy(row,$"{cost:#,0.#} Bureaucracy",14).style.width=170;
