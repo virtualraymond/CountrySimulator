@@ -996,6 +996,7 @@ namespace Ledger.Player
         VisualElement Dock(VisualElement root,VisualElement sidePanel,VisualElement outliner)
         {
             var dock=Band(root,62);
+            dock.AddToClassList("campaign-lens-dock");
             dock.style.position=Position.Absolute;dock.style.bottom=0;
             const float width=356;
             dock.style.width=width;

@@ -649,6 +649,60 @@ namespace Ledger.Player
                 await Save("back");
                 Back();
                 await Ready(()=>openPanel=="desk" && page.Q("world-map")!=null,"return to desk");
+                if(Environment.GetEnvironmentVariable("LEDGER_UI_LENS_HOVERS")=="1")
+                {
+                    var dock=page.Q<Button>("map-menu").parent;
+                    var seals=dock.Children().OfType<Button>().ToArray();
+                    string[] titles={"Map","National paths","Construction","Politics","Diplomacy","Trade"};
+                    if(toolsVisible || seals.Length!=titles.Length)throw new InvalidDataException("Expected six lenses with map tools hidden");
+                    void MoveLens(VisualElement target)
+                    {
+                        using var move=PointerMoveEvent.GetPooled();
+                        move.target=target;
+                        target.SendEvent(move);
+                    }
+                    async Task DismissLens(string label)
+                    {
+                        MoveLens(dock);
+                        double deadline=Time.realtimeSinceStartupAsDouble+2;
+                        while(page.Q("native-hint")!=null && Time.realtimeSinceStartupAsDouble<deadline)await Task.Yield();
+                        if(page.Q("native-hint")!=null)throw new InvalidDataException("Lens hint stayed open "+label);
+                    }
+                    await DismissLens("before first lens");
+                    for(int slot=0;slot<titles.Length;slot++)
+                    {
+                        var seal=seals[slot];
+                        string title=titles[slot];
+                        var icon=seal.Q<Image>();
+                        if(seal.tooltip!=title || !seal.enabledInHierarchy || icon?.image==null || !icon.visible)
+                            throw new InvalidDataException("Missing lens or icon "+title);
+                        var rect=seal.worldBound;
+                        var rim=new Vector2(rect.xMin+rect.width*.07f,rect.center.y);
+                        foreach(bool center in new[]{true,false})
+                        {
+                            var point=center?icon.worldBound.center:rim;
+                            var hit=page.panel.Pick(point);
+                            string probe=title+(center?" icon":" rim");
+                            if(hit==null || hit!=seal && !seal.Contains(hit) || !center && icon.worldBound.Contains(point))
+                                throw new InvalidDataException($"Blocked lens {probe} at {point}");
+                            double start=Time.realtimeSinceStartupAsDouble;
+                            MoveLens(hit);
+                            await Awaitable.NextFrameAsync();
+                            await Awaitable.EndOfFrameAsync();
+                            var hint=page.Q("native-hint");
+                            ClearOf(hint,dock,probe+" hint and dock");
+                            if(!hint.visible || hint.resolvedStyle.opacity<=0 ||
+                                !page.worldBound.Contains(hint.worldBound.min) || !page.worldBound.Contains(hint.worldBound.max) ||
+                                !hint.Query<Label>().ToList().Any(l=>l.visible && l.text==title && l.worldBound.width>0 && l.worldBound.height>0))
+                                throw new InvalidDataException("Missing or clipped lens hint "+probe);
+                            Debug.Log($"Lens {probe} at {point}, hint {hint.worldBound}, dock {dock.worldBound}, checked after {(Time.realtimeSinceStartupAsDouble-start)*1000:F1} ms");
+                            if(center)await Save("lens-"+title.ToLowerInvariant().Replace(' ','-'));
+                            await DismissLens(probe);
+                            if(toolsVisible || openPanel!="desk" || speed!=0 || day!=session.Clock.Next.Index || orders!=session.OrderVersion)
+                                throw new InvalidDataException("Lens hover changed campaign "+probe);
+                        }
+                    }
+                }
                 await Save("desk");
                 if(speed!=0 || day!=session.Clock.Next.Index || orders!=session.OrderVersion ||
                     projectLens!=null || page.Q("map-values")!=null)
