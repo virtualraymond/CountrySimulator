@@ -156,6 +156,73 @@ class ReportTests(unittest.TestCase):
         self.assertIsNone(summary["overhead_pct"])
         self.assertNotIn("timing_ms", summary)
 
+    def test_probe_bias(self):
+        # Ancestors, recursion and repeated edges across paths.
+        paths = {1: {
+            "1": dict(id=1, calls=1, total_ns=900),
+            "1>2": dict(id=2, calls=3, total_ns=240),
+            "1>2>2": dict(id=2, calls=2, total_ns=51),
+            "1>2>3": dict(id=3, calls=20, total_ns=450),
+            "4>2>3": dict(id=3, calls=5, total_ns=50),
+        }}
+        rows = report.probe_bias(paths, {(1, 3): (100, 27)}, [dict(week=1, dropped_paths=11)])
+        self.assertEqual([r["id"] for r in rows], [2, 1])
+        self.assertEqual(rows[0]["direct_child_calls"], 27)
+        self.assertEqual(rows[0]["busiest_child_id"], 3)
+        self.assertEqual(rows[0]["edge_calls"], 25)
+        self.assertEqual(rows[0]["edge_mean_ns"], 20)
+        self.assertEqual(rows[0]["child_first_count"], 27)
+        self.assertEqual(rows[0]["period_dropped_paths"], 11)
+        self.assertIsNone(rows[1]["child_first_upper_ns"])
+        report.export(self.main)
+        with (self.main / "bias.csv").open(encoding="utf-8-sig") as stream:
+            bias = list(csv.DictReader(stream))
+        self.assertEqual([r["week"] for r in bias], ["0", "1"])
+        self.assertEqual(bias[0]["child_first_upper_ns"], "128")
+        self.assertEqual(bias[0]["busiest_child"], "貨物.Tick</script>")
+
+    def test_optional_stages(self):
+        path = self.main / "stages.txt"
+        self.assertIsNone(report.summarize(self.main)["stages_complete"])
+        block = "opening 0.007 0.000 0\nclone 65.283 -6.992 1\npair Other 5.82450 1 5.82450\nheap 1180684288\n"
+        path.write_text(block)
+        summary = report.summarize(self.main)
+        self.assertTrue(summary["stages_complete"])
+        self.assertEqual(len(summary["stages"]), 2)
+        self.assertEqual(summary["stages"][1], dict(stage="clone", week=1, kind="ordinary",
+                                                    elapsed_ms=65.283, net_heap_mb=-6.992, gc0=1))
+        for fragment in ("opening 1 2 0", "truncated", "opening 1 NaN 1\nheap 4"):
+            path.write_text(block + fragment)
+            partial = report.summarize(self.main)
+            self.assertFalse(partial["stages_complete"])
+            self.assertEqual(partial["stages"], [])
+            self.assertFalse(partial["warnings"])
+
+    def test_reject_daily_or_ambiguous_stage_blocks(self):
+        block = "opening 0.007 0.000 0\nclone 2.4 1.2 0\nheap 1180684288\n"
+        path = self.main / "stages.txt"
+        for text in (block * 7, block + "pair Other 1 1 1", "clone 2.4 1.2 0\nheap 4\n"):
+            path.write_text(text)
+            summary = report.summarize(self.main)
+            self.assertFalse(summary["stages_complete"])
+            self.assertEqual(summary["stages"], [])
+            self.assertEqual(summary["hotspots"][0]["calls"], 2)
+        path.write_text(block)
+        self.assertEqual(report.stage_intervals(self.main, {1, 2}, {1, 2}), ([], False))
+        self.assertEqual(report.stage_intervals(self.main, {1, 2}, {1}), ([], False))
+
+    def test_unhashed_profile_without_baseline(self):
+        run = self.fixture("unhashed", world_hash=None)
+        report.export(run)
+        summary = json.loads((run / "report.json").read_text(encoding="utf8"))
+        self.assertFalse(summary["warnings"])
+        self.assertIsNone(summary["overhead_pct"])
+        for option in ("baselines", "repeats"):
+            report.export(run, **{option: [self.main]})
+            summary = json.loads((run / "report.json").read_text(encoding="utf8"))
+            self.assertTrue(summary["warnings"])
+            self.assertIsNone(summary["overhead_pct"])
+
     def test_interrupted(self):
         failed = self.fixture("failed", complete=False, weeks=2)
         summary = report.summarize(failed)
