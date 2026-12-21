@@ -446,7 +446,7 @@ namespace Ledger.Player
                 string ForecastTip(JToken card)
                 {
                     var jobs=card["staff"] as JObject;
-                    return $"{card["name"]} · per level each week\nBalance £{(double)card["profit"]/scale:N2} · Change {((double)card["profit"]-current)/scale:+£0.00;-£0.00;£0.00}"
+                    return $"{card["name"]} · full staffing\nWeekly estimate per {((double?)b["capacity"]>0?"unit of capacity":"level")}\nBalance £{(double)card["profit"]/scale:N2} · Change {((double)card["profit"]-current)/scale:+£0.00;-£0.00;£0.00}"
                         +"\nProduction · "+Flows(card,"outputs",scale)+"\nConsumption · "+Flows(card,"inputs",scale)
                         +"\nJobs · "+string.Join(" · ",jobs.Properties().Select(p=>$"{Name("professions",p.Name)} {(double)p.Value*1000/scale:N0}"))
                         +$"\nRevenue £{(double)card["revenue"]/scale:N2} · Inputs £{(double)card["inputCost"]/scale:N2} · Wages £{(double)card["wages"]/scale:N2}";
@@ -468,7 +468,7 @@ namespace Ledger.Player
                     Caption(header,selected==null?"Compare methods":(string)selected["label"],true);
                     BindBack(header,CloseComparison);
                     Link(header,"Back to building",CloseComparison);
-                    Caption(choices,"Weekly totals at current prices. Select a method name to pin its per-level forecast.");
+                    Caption(choices,"Weekly estimates at full staffing and current prices. Select a method to pin its breakdown.");
                     foreach(var group in list.Where(g=>selected==null||selected==g))
                     {
                         if(selected==null)Heading(choices,(string)group["label"]);
