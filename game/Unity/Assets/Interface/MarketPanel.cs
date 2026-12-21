@@ -549,7 +549,17 @@ namespace Ledger.Player
                 }
                 if(goodsTab && expanded)
                 {
-                    foreach(var kv in choices)kv.Value.style.color=kv.Key==mode?BarGold:Paper;
+                    foreach(var kv in choices)
+                    {
+                        var button=kv.Value;
+                        bool selected=kv.Key==mode;
+                        button.style.color=selected?BarGold:Paper;
+                        button.style.backgroundImage=Lacquer(selected);
+                        Edge(button,selected?outline:(Color)new Color32(33,29,25,255),1,3);
+                        button.style.borderTopColor=selected?Dark:(Color)new Color32(130,125,109,255);
+                        button.style.borderLeftColor=selected?Dark:(Color)new Color32(84,81,72,255);
+                        button.style.borderBottomColor=selected?BarGold:(Color)new Color32(12,15,17,255);
+                    }
                     every.style.backgroundImage=Medallion(category==null);
                     foreach(var kv in symbols)kv.Value.style.backgroundImage=Medallion(kv.Key==category);
                 }
@@ -1115,6 +1125,35 @@ namespace Ledger.Player
             Rebuild();
         }
 
+        static Texture2D chartBacking,marketChartFrame,tradeChartFrame,marketChartCorner;
+
+        internal static void FrameMarketChart(VisualElement area,bool small)
+        {
+            // The visible opening spans 85% of the market frame and 91% of the trade frame.
+            float inset=small?5.5f:10f;
+            VisualElement Layer(ref Texture2D texture,string resource)
+            {
+                if(!texture)texture=Resources.Load<Texture2D>(resource);
+                var layer=new VisualElement{pickingMode=PickingMode.Ignore};
+                layer.style.position=Position.Absolute;
+                layer.style.left=layer.style.top=Length.Percent(-inset);
+                layer.style.backgroundImage=texture;
+                area.Add(layer);
+                return layer;
+            }
+            void Surround(VisualElement layer)
+            {
+                layer.style.right=layer.style.bottom=Length.Percent(-inset);
+            }
+            var backing=Layer(ref chartBacking,"chart-backing");
+            Surround(backing);
+            backing.SendToBack();
+            Surround(small?Layer(ref tradeChartFrame,"chart-trade-frame"):Layer(ref marketChartFrame,"chart-market-frame"));
+            if(small)return;
+            var corner=Layer(ref marketChartCorner,"chart-corner");
+            corner.style.width=26;corner.style.height=23;
+        }
+
         void MarketComposition(VisualElement root,List<MarketLine> all,Action<MarketLine> pick)
         {
             var items=all.Where(x=>x.Made>0).OrderByDescending(x=>x.Made).ToList();
@@ -1130,8 +1169,9 @@ namespace Ledger.Player
             card.style.backgroundColor=(Color)new Color32(25,32,34,226);
             Edge(card,(Color)new Color32(112,92,53,255),1,2);
             card.style.borderTopColor=Color.black;
-            var chart=BarBox(card,144,133);
-            chart.style.marginLeft=4;
+            const int chartWidth=124,chartHeight=114;
+            var chart=BarBox(card,chartWidth,chartHeight);
+            chart.style.marginLeft=15;
             void Divide(int first,int end,double amount,float x,float y,float w,float h)
             {
                 if(first+1==end)
@@ -1159,11 +1199,12 @@ namespace Ledger.Player
                 Divide(first,split,a,x,y,wide?w*f:w,wide?h:h*f);
                 Divide(split,end,amount-a,wide?x+w*f:x,wide?y:y+h*f,wide?w*(1-f):w,wide?h:h*(1-f));
             }
-            Divide(0,items.Count,total,0,0,144,133);
+            Divide(0,items.Count,total,0,0,chartWidth,chartHeight);
+            FrameMarketChart(chart,false);
             var legend=new ScrollView();
-            legend.style.marginLeft=4;
+            legend.style.marginLeft=16;
             legend.style.backgroundColor=(Color)new Color32(19,26,31,158);
-            legend.style.width=267;legend.style.height=132;
+            legend.style.width=265;legend.style.height=132;
             card.Add(legend);
             var legendOrder=MarketOrder(root,"legend");
             var rows=new List<(MarketLine item,VisualElement row)>();

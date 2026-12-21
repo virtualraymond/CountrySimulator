@@ -11,6 +11,7 @@ namespace Ledger.Player
 {
     public static class TradeScreen
     {
+        static Texture2D exportIcon, importIcon;
         static readonly Color Rim = new Color32(107, 90, 61, 255);
         static readonly Color Cream = new Color32(236, 227, 202, 255);
         static readonly Color Gold = new Color32(229, 190, 121, 255);
@@ -334,7 +335,7 @@ namespace Ledger.Player
                 net.style.color=exports>=imports?Surplus:Deficit;
                 Text(plate,"Trade balance /wk",13).style.marginLeft=6;
                 Text(plate,$"·   {Money((double)data["subsidy"])} subventions",12).style.marginLeft=6;
-                void Tile(string title,string value,string key)
+                void Tile(string title,string value,string key,Texture2D direction=null)
                 {
                     var tile=new VisualElement();
                     stats.Add(tile);
@@ -343,12 +344,21 @@ namespace Ledger.Player
                     tile.style.width=102;tile.style.marginRight=3;
                     tile.style.alignItems=Align.Center;
                     var top=Row(tile);top.style.marginBottom=0;
-                    CampaignScreen.Art(top,key,16,16);
+                    if(direction)
+                    {
+                        var icon=new Image { image=direction, scaleMode=ScaleMode.ScaleToFit, pickingMode=PickingMode.Ignore };
+                        icon.style.width=icon.style.height=16;
+                        icon.style.flexShrink=0;
+                        top.Add(icon);
+                    }
+                    else CampaignScreen.Art(top,key,16,16);
                     Text(top,value,13,true).style.marginLeft=3;
                     Text(tile,title,12);
                 }
-                Tile("Exports",Money(exports),"ui-ic-pallet");
-                Tile("Imports",Money(imports),"ui-ic-wagon");
+                if(!exportIcon)exportIcon=Resources.Load<Texture2D>("trade-export");
+                if(!importIcon)importIcon=Resources.Load<Texture2D>("trade-import");
+                Tile("Exports",Money(exports),"ui-ic-pallet",exportIcon);
+                Tile("Imports",Money(imports),"ui-ic-wagon",importIcon);
                 Tile("Partners",data["partners"].Select(p=>(string)p["name"]).Distinct().Count().ToString(),"ui-ic-flag");
                 Tile("Tariffs",Money((double)data["income"]),"ui-ic-coin");
             }
@@ -1397,15 +1407,19 @@ namespace Ledger.Player
                     }
                     var chart=Row(card);
                     chart.style.flexWrap=Wrap.NoWrap;
-                    const float side=78;
+                    // Keep the framed plot within its original 78-unit footprint.
+                    const float rim=4, side=78-2*rim;
                     var area=new VisualElement();
                     area.style.width=area.style.height=side;
+                    area.style.marginLeft=area.style.marginRight=rim;
+                    area.style.marginTop=area.style.marginBottom=rim;
                     area.style.flexShrink=0;
                     area.style.backgroundColor=(Color)new Color32(12,14,13,255);
                     chart.style.justifyContent=Justify.SpaceAround;
                     chart.style.marginBottom=0;
                     chart.Add(area);
                     var legend=new VisualElement();
+                    legend.style.flexShrink=0;
                     chart.Add(legend);
                     float x=0,y=0,w=side,h=side;
                     double left=sum;
@@ -1464,6 +1478,7 @@ namespace Ledger.Player
                         }
                         Column(line,Money(amount),50).style.color=Gold;
                     }
+                    CampaignScreen.FrameMarketChart(area,true);
                 }
                 var io=Row(target);
                 Card(io,"Exports",goods,"exportValue");
