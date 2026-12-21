@@ -1203,17 +1203,90 @@ namespace Ledger.Player
                     if(tab==0)
                     {
                         body.style.paddingTop=4;
-                        Banner(body,state["coast"]?.Type==JTokenType.Boolean&&(bool)state["coast"]?"bn-port":"bn-harvest");
-                        var a=Strip(body);
-                        Metric(a,"ui-ic-gdp","GDP /yr","£"+Qty((double)book["output"]),"output:"+sid);
-                        Metric(a,"ui-ic-people","Population",Qty((double)view["population"][index]*1000),"pop:"+sid);
-                        Metric(a,"ui-ic-level","Standard of living",((double?)book["living"])?.ToString("N1")??"—","needs:"+sid);
-                        var b=Strip(body);
-                        b.style.alignItems=Align.Stretch;
+                        var coast=state["coast"];
+                        bool coastal=coast?.Type==JTokenType.Boolean?(bool)coast:(string)coast is "long" or "short";
+                        var landscape=Art(body,coastal?"bn-port":"bn-harvest",400,181);
+                        landscape.style.width=Length.Percent(100);
+                        landscape.scaleMode=ScaleMode.ScaleAndCrop;
+
+                        VisualElement Band(VisualElement host,bool inset)
+                        {
+                            var band=new VisualElement();
+                            band.style.flexDirection=FlexDirection.Row;
+                            band.style.flexShrink=0;
+                            band.style.marginTop=5;
+                            if(inset)IndustryInset(band,new Color32(40,39,34,255));
+                            host.Add(band);
+                            return band;
+                        }
+                        void Summary(VisualElement host,string icon,string title,string value,string tip,bool framed=true)
+                        {
+                            var card=Band(host,framed);
+                            card.tooltip=tip;
+                            card.style.marginTop=0;
+                            card.style.minWidth=0;
+                            card.style.flexBasis=0;
+                            card.style.flexGrow=framed && icon=="ui-ic-rail"?1.35f:1;
+                            card.style.minHeight=framed?60:48;
+                            card.style.alignItems=Align.Center;
+                            card.style.paddingLeft=card.style.paddingRight=4;
+                            if(framed && host.childCount>1)card.style.marginLeft=4;
+                            int size=framed?32:29;
+                            Art(card,icon,size,size);
+                            var copy=new VisualElement{pickingMode=PickingMode.Ignore};
+                            copy.style.flexGrow=1;
+                            copy.style.flexBasis=0;
+                            copy.style.minWidth=0;
+                            copy.style.marginLeft=3;
+                            card.Add(copy);
+                            var heading=Text(copy,title,12,true);
+                            var amount=Text(copy,value,15);
+                            heading.style.marginTop=heading.style.marginBottom=0;
+                            amount.style.marginTop=amount.style.marginBottom=0;
+                            heading.pickingMode=amount.pickingMode=PickingMode.Ignore;
+                        }
+                        var economy=Band(body,false);
+                        Summary(economy,"ui-ic-gdp","GDP /yr","£"+Qty((double)book["output"]),"Annualized value added in this state");
+                        double capacity=(double)book["transport"],used=(double)book["used"];
+                        Summary(economy,"ui-ic-rail","Infrastructure used",capacity>0?(used/capacity).ToString("P0"):"—",
+                            capacity>0?$"{used:N2} of {capacity:N2} transport levels in use":"No transport capacity");
+                        Summary(economy,"ui-ic-coin","Taxes /wk",book["taxes"]==null?"—":"£"+Qty((double)book["taxes"]),"Weekly taxes in this state");
+
+                        var people=Band(body,true);
+                        var figures=new VisualElement();
+                        figures.style.minWidth=152;
+                        figures.style.flexGrow=1;
+                        people.Add(figures);
+                        Summary(figures,"ui-ic-people","Population",Qty((double)view["population"][index]*1000),"Residents in this state",false);
+                        Summary(figures,"ui-ic-level","Standard of living",((double?)book["living"])?.ToString("N1")??"—",
+                            "Population-weighted standard of living",false);
+                        var workers=Art(people,"bn-workers",200,104);
+                        workers.style.width=Length.Percent(52);
+                        workers.style.flexShrink=1;
+                        workers.style.alignSelf=Align.Center;
+                        workers.scaleMode=ScaleMode.ScaleAndCrop;
+
                         double? crowd=foreign?null:(double?)book["crowd"];
-                        Metric(b,"pool","Peasants vs plot places",crowd.HasValue?Math.Round(100*crowd.Value)+"%":"—",fraction:crowd);
-                        Metric(b,"ui-ic-rail","Infrastructure used",(double)book["transport"]>0 ? ((double)book["used"]/(double)book["transport"]).ToString("P0") : "—");
-                        Metric(b,"ui-ic-coin","Taxes /wk",book["taxes"]==null?"—":"£"+Qty((double)book["taxes"]));
+                        var plots=Band(body,true);
+                        plots.style.alignItems=Align.Center;
+                        plots.style.paddingLeft=plots.style.paddingRight=8;
+                        plots.tooltip=crowd.HasValue?$"People working plots relative to base plot places · {crowd.Value:P1}":
+                            foreign?"Plot use unavailable for foreign states":"No base plot places";
+                        Text(plots,"Peasants vs plot places",13,true).pickingMode=PickingMode.Ignore;
+                        var gauge=new VisualElement{pickingMode=PickingMode.Ignore};
+                        gauge.style.flexGrow=1;
+                        gauge.style.height=10;
+                        gauge.style.marginLeft=gauge.style.marginRight=8;
+                        IndustryInset(gauge,new Color32(22,21,18,255));
+                        plots.Add(gauge);
+                        if(crowd.HasValue){
+                            var fill=new VisualElement{pickingMode=PickingMode.Ignore};
+                            fill.style.width=Length.Percent(100*Mathf.Clamp01((float)crowd.Value));
+                            fill.style.flexGrow=1;
+                            fill.style.backgroundColor=crowd.Value>1?BarRed:Brass;
+                            gauge.Add(fill);
+                        }
+                        Text(plots,crowd.HasValue?Math.Round(100*crowd.Value)+"%":"—",15).pickingMode=PickingMode.Ignore;
                         var output=book["history"].Values<double>().Where(y=>y>0).ToArray();
                         string delta=output.Length<2?"":"   ·   "+(output.Last()/output.First()-1).ToString("+0.#%;-0.#%;0%")+" over "+book["history"].Count()+" weeks";
                         Text(body,"GDP per week"+delta,14,true);
