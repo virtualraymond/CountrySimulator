@@ -36,7 +36,7 @@ const fixtures=maps.map(id=>{
   for(const site of sites) site.cpAsk=sitePlan(world,tables,site)*(1+Number.EPSILON);
   const input=JSON.stringify(sites);
   const reasons=[];
-  const ctx={world,tables,reason:r=>reasons.push(r.kind==='ration'?{week:world.week,...r}:r)};
+  const ctx={world,tables,reason:r=>reasons.push(r)};
   monthEnd(ctx);
   clearServices(ctx,new Book());
   const result={sites,reasons};

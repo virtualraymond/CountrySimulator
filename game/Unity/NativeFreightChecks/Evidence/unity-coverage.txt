@@ -1,0 +1,10 @@
+18 skill pairs checked, 2 errors
+Unlisted data/custom-maps.js
+Unlisted tools/custom-map.py
+Other checkout only: tools/start-balance.mjs
+Run native smoke checks, inspect affected Unity projects and check player behavior in the editor for interface changes
+Check buyer groups, units and timing in observe, explain, who-buys, opening checks and scenario assertions
+Review project identity, selection reasons, forecast horizons and money totals
+Review screen tests, worker contract, order explanations and logs
+Affected tools 40 tools/check-tables.js, tools/deficit-check.mjs, tools/diagnostics/observe.mjs, tools/diagnostics/snapshot.mjs, tools/inspect.mjs
+Related tests 218 tests/ai-freight.test.js, tests/audit-firms.test.js, tests/audit-fiscal.test.js, tests/audit-investment.test.js, tests/audit-labour.test.js

@@ -231,7 +231,7 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   }
   if (filled.includes('nations.tariffImp')) migrateTariffExceptions(world, tables);   // protect -> import +2, subsidise -> export -1
   world.nations.tariffLevel?.forEach((step, n) => applyTradeLaw(world, n, step));
-  if (filled.includes('trade.soldAvg')) world.trade.soldAvg.fill(-1);   // no sales observation until the owner sells or posts a shelf
+  if (filled.includes('trade.soldAvg')) world.trade.soldAvg.fill(-1);   // no sales record: each starts at its normal inflow
   const slots = needSlots(tables);
   if (world.households?.mix && fresh.households?.mix && (world.households.mix.length !== fresh.households.mix.length ||
       (cur.needSlots && !sameList(cur.needSlots,slots)))) {
@@ -518,15 +518,13 @@ function remapPhase2(old, out, fresh, maps, tables) {
       addHeld(mn[n], ms[s], mg[g], t.held[(n * oS + s) * oG + g]);
     }
     for (const r of t.routes ?? []) if (r.waiting > 0 && r.src >= 0) addHeld(mn[r.nation], ms[r.src], mg[r.good], r.waiting);
-    if (t.deliveryVersion != null) nt.deliveryVersion = t.deliveryVersion;
-    nt.lots = [];
     for (const lot of t.lots ?? []) {
-      if (!(lot.qty > 0)) continue;
-      const nation = mn[lot.nation], good = mg[lot.good];
-      if (good < 0 || (lot.dst >= 0 && ms[lot.dst] < 0)) continue;
-      if (nation < 0) throw new Error('Outstanding cargo has no remapped owner');
-      nt.lots.push({ ...lot, nation, good, src: lot.src >= 0 ? ms[lot.src] : lot.src,
-        dst: lot.dst >= 0 ? ms[lot.dst] : lot.dst });
+      if (!(lot.dst >= 0) || !(lot.qty > 0)) continue;
+      const n = mn[lot.nation], s = ms[lot.dst], g = mg[lot.good];
+      if (s < 0 || g < 0) continue;
+      const i = s * nG + g;
+      out.stocks.inTransit[i] -= lot.qty;
+      if (n >= 0) { out.stocks.qty[i] += lot.qty; addHeld(n, s, g, lot.qty); }
     }
     const goodOk = (id) => id == null || tables.goods.index.has(id);
     const natOk = (id) => id == null || tables.nations.index.has(id);

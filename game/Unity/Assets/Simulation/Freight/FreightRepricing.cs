@@ -149,7 +149,16 @@ namespace Ledger.Simulation
         bool Unique(Trip proposal)
         {
             bool Skip(string why) { Unexamined++; Rejection=why; return false; }
-            if(proposal.Contested || proposal.Offers!=null)return Skip("competing tranche");
+            if(proposal.Contested)return Skip("competing tranche");
+            if(proposal.Offers!=null)
+            {
+                // A subtraction residue on the same trip can appear as a
+                // single-service tranche. Keep it in the ordinary bill and
+                // occupied work, but do not reject a joint quote for roundoff.
+                double volume=0;
+                foreach(var part in proposal.Offers)volume+=part.Cargo;
+                if(volume>1e-12+1e-14*proposal.Confirmed)return Skip("competing tranche");
+            }
             if(!(proposal.Joint>0) || proposal.Missing.Count<2 || !(proposal.Curve.SourceShare>0))
                 return Skip("incomplete joint quote");
             foreach(int cell in proposal.Uses.Keys)
@@ -229,7 +238,7 @@ namespace Ledger.Simulation
                 double hi=t.Joint,lo=0;
                 foreach(int c in t.Missing.Keys)
                 {
-                    if(!t.Uses.TryGetValue(c,out double units) || next[c]!=books[c].Price ||
+                    if(!t.Uses.TryGetValue(c,out double units) || Math.Abs(next[c]-books[c].Price)>1e-14*Math.Max(1,books[c].Price) ||
                        books[c].Available(next[c])>occupied[c]+1e-8){hi=0;break;}
                     if(incumbents.TryGetValue(c,out var users))
                         foreach(var user in users)if(seen.Add(user))affected.Add(user);
@@ -238,7 +247,7 @@ namespace Ledger.Simulation
                     lo=Math.Max(lo,(books[c].Available(next[c])-occupied[c])/units);
                     hi=Math.Min(hi,(books[c].Available(cap)-occupied[c])/units);
                 }
-                if(!(hi>Math.Max(lo,1e-8)))continue;
+                if(!(hi>Math.Max(lo,1e-8))){Rejection="no common rate interval";continue;}
                 bool Fits(double q)
                 {
                     foreach(int c in t.Missing.Keys)candidate[c]=next[c];

@@ -176,7 +176,7 @@ export function worksQueue(sim, me, hist = null, returns = false) {
   for (const side of ['gov', 'priv']) spend[side].week = goods[side].total;
   return { week: w.week, ...(returns ? { returns: returnsOf(ctx, me) } : {}), eff, points, queue, spend, goods, pool: poolOf(w, me, hist),
     treasuryEmpty: w.nations.treasury[me] <= 0, paused: works.worksPaused(w, me), cashHold: F?.worksPaused?.[me] !== 1 && works.worksPaused(w, me),
-    autoPause: !!F?.worksAutoPause?.[me], autoBuild: !!w.ai?.autoBuild?.[me], ...(w.ai?.autoBuild?.[me]===2 ? {transportOnly:true} : {}), privateBan: !!w.invest?.banPrivate, sites: perLevel(sites) };
+    autoPause: !!F?.worksAutoPause?.[me], autoBuild: !!w.ai?.autoBuild?.[me], privateBan: !!w.invest?.banPrivate, sites: perLevel(sites) };
 }
 
 /**

@@ -52,7 +52,7 @@ export function* desks(ctx) {
   for(const n of plan.works) {
     if(!a.autoBudget?.[n]) a.band[n]=yield* treasuryDesk(ctx,n,dials(n),{preview:true});
     if(worksPaused(w,n)||w.fiscal?.forced[n]) continue;
-    if(a.autoBuild[n]!==2) yield* projects(ctx,n,'construction');
+    yield* projects(ctx,n,'construction');
     yield* projects(ctx,n,'freight');
   }
   a.deferred=later;

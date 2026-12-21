@@ -347,21 +347,19 @@ const afterGap = (ring, i, head) => {
  * A purse under BARTER buys nothing (bidPrice 0): the lot is a loss (PROVISIONAL; barter later).
  * Reason 'trade' act 'sell_overseas' on the first lot after a gap (nothing shipped to r,g this week or last week).
  */
-export function sellTo(ctx, r, g, qty, nation, spot = false) {
+export function sellTo(ctx, r, g, qty, nation) {
   const { world, tables } = ctx;
   const o = world.continent.overseas;
   if (!o || !(qty > 0)) return 0;
   const i = r * world.dims.nGoods + g, head = headOf(world);
-  const paid = spot ? qty * o.price[i] : Math.min(qty * bidPrice(world, r, g), Math.max(0, o.purse[r]));
-  if (spot && (!(paid > 0) || paid > o.purse[r] + 1e-9)) throw new Error('Unfunded regional export');
   if (afterGap(o.shipped, i, head)) {
     ctx.reason({ kind: 'trade', actor: { type: 'trader', id: tables.nations.rows[nation].id }, act: 'sell_overseas',
       target: { type: 'good', id: tables.goods.rows[g].id }, where: { to: regionRows(tables)[r].id }, amount: qty });
   }
-  if (spot) o.wkSent[i] += qty;
-  else o.inbound[i] -= qty;
+  o.inbound[i] -= qty;
   o.wkSold[i] += qty;
   o.shipped[i * OVERSEAS.RING + head] += qty;
+  const paid = Math.min(qty * bidPrice(world, r, g), Math.max(0, o.purse[r]));
   if (paid > 0) payAcross(ctx, OVERSEAS_HOLDER, r, HOLDER.TRADER, nation, paid);
   if (o.soldCum) { o.soldCum[i] += qty; o.paidCum[i] += paid; }
   return paid;

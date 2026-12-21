@@ -1,4 +1,3 @@
-import {fxRate} from '../../../core/trade/tariffs.js';
 // A shared cell is one (end, good) pair. Negative ends are overseas regions.
 // Send route booking order explicitly, independently of dense route order.
 export function flowInputs({world:w},routes,order,solo,margins,bases,anchors,extras,shelf) {
@@ -24,13 +23,12 @@ export function flowInputs({world:w},routes,order,solo,margins,bases,anchors,ext
   for(const k of order)int(k);
   for(let k=0;k<routes.length;k++){
     const r=routes[k],g=r.good, guarantee=r.guaranteed>=0, src=r.src, dst=r.dst;
-    room(224);
+    room(128);
     cell(src,g);cell(dst,g);
     const flags=(r.kept?1:0)|(r.blocked!=null?2:0)|(guarantee?4:0)|
       (r.age===0?8:0)|(r.margin>0?16:0)|(r.flow?32:0)|(r.waiting?64:0)|
       (anchors[k]?128:0)|(extras[k]?256:0)|(r.seedAnchor?512:0)|
-      (r.firstOrder?1024:0)|(dst<0 && r.avg52!=null?2048:0)|
-      (src>=0 && dst>=0 && r.kept && r.blocked==null && !guarantee?4096:0);
+      (r.firstOrder?1024:0)|(dst<0 && r.avg52!=null?2048:0);
     p=bytes.writeUInt16LE(flags,p);
     if (r.kept) {num(margins[k]);num(r.conv);}
     if (flags&32)num(r.flow);
@@ -41,12 +39,6 @@ export function flowInputs({world:w},routes,order,solo,margins,bases,anchors,ext
     if (flags&1024)num(r.firstOrder);
     if (flags&2048)num(r.avg52);
     if (src<0 || dst<0)num(r.costUnit);
-    if (flags&4096) {
-      const a=w.states.nation[src],b=w.states.nation[dst];
-      num(w.nations.ownersCash[r.nation]);num(r.srcPrice);num(r.landed);num(r.costUnit);
-      num(r.freightUnit);num(r.tariff);num(r.border);num(r.expTariff??0);
-      num(fxRate(w,a,b));num(fxRate(w,b,r.nation));
-    }
     if (guarantee){
       const i=dst*G+g;
       num(bases[k]);num(m.localWait?.[i]??m.demand[i]*(1-m.fill[i]));
@@ -58,10 +50,8 @@ export function flowInputs({world:w},routes,order,solo,margins,bases,anchors,ext
     room(480);
     int(g);
     if(end>=0){
-      bytes[p++]=3;
+      bytes[p++]=0;
       num(m.base[key]);num(m.flowAvg[key]);num(shelf[key]);num(m.pe[key]);
-      const sales=Math.max(0,m.flowAvg[key]-(m.exportAvg?.[key]??0));
-      num(sales);num(Math.max(0,(m.localWanted??m.buyLocal)?.[key]??sales));
     } else {
       const r=-1-end,i=r*G+g;
       bytes[p++]=o.side[i]===1?1:2;

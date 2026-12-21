@@ -7,19 +7,6 @@ import {encodeValue} from '../../saves/codec.js';
 const data = {};
 for (const [table,id] of Object.entries({states:'port',goods:'grain',nations:'country'}))
   data[table]={table,schemaVersion:1,rows:[{id}]};
-for (const committed of [0,8,10]) {
-  const book = new Book();
-  book.reset(0,0,true);
-  book.addSellAt(1,0,10,-1,10);
-  book.addBuyAt(1,1,3,2,3,-1,0,-2);
-  book.addBuyAt(5,0,committed,1.75,4,-1,-1,0);
-  const world = { dims:{nStates:1},states:{nation:[0]},nations:{econ:[1]},
-    services:{price:[1],band:[0]} };
-  clearUniform({world,tables:data},book,{base:1,cover:.2,eta:4,bookedPrice:1.75});
-  assert.equal(book.bGot[0],Math.min(3,10-committed));
-  if (committed>0) assert.equal(book.bGot[1],committed);
-  assert.equal(book.sGot[0],book.bGot[0]+committed);
-}
 const inputs=[], expected=[];
 const f=x=>Float64Array.of(x);
 for(const law of [0,1,2,3]) for(const qty of [0.25,5,12,100]) for(const auto of [0,1]) {

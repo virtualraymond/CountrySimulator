@@ -162,24 +162,28 @@ internal static class GoodsChecks
             Capture(book).Clear(Array.Empty<TradeRow>(),new double[]{8,8},fills,Array.Empty<double>(),1);
             Equal(fills[0],5); Equal(fills[1],5);
         }
-        // The same owner's incoming flood lowers the price. Existing stock
-        // withheld at that price may not become an export by merging lots.
-        var history=new NativeWorld.TradeColumn(1,-1);
-        Equal(NativeTraders.SalesHistory(history,0),0);
-        history[0]=1;
-        var shelf=new OrderBook(2);
-        shelf.Reset(0,0,false);
-        shelf.AddSell(Holder.Trader,0,3,-3,NativeTraders.SalesHistory(history,0),output:500);
-        shelf.AddBuy(Holder.Trader,1,8,10,BuyerClass.Trader,tag:1);
-        var flood=Capture(shelf);
-        flood.Incoming=new List<int>{0};
-        var lots=new double[]{100,0};
-        flood.Clear(new[]{new TradeRow { Nation=0 }},new double[]{0,8},lots,Array.Empty<double>(),1);
-        Equal(flood.Result.SellCount,1);
-        Equal(flood.Result.Sellers[0].Quantity,103);
-        Equal(flood.Result.Sellers[0].Sales,1);
-        Equal(lots[1],0);
-        Equal(history[0],1);
+        // At 1.4 the seller withholds more than the three opening units.
+        // At the legal ceiling all three are released, never the 100 imports.
+        foreach(var (bid,expected) in new[]{(1.4,0d),(1.75,3d),(10d,3d)})
+        {
+            var history=new NativeWorld.TradeColumn(1,-1);
+            Equal(NativeTraders.SalesHistory(history,0),0);
+            history[0]=1;
+            var shelf=new OrderBook(2);
+            shelf.Reset(0,0,false);
+            shelf.AddSell(Holder.Trader,0,3,-3,NativeTraders.SalesHistory(history,0),output:500);
+            shelf.AddBuy(Holder.Trader,1,8,bid,BuyerClass.Trader,tag:1);
+            var flood=Capture(shelf);
+            flood.Incoming=new List<int>{0};
+            var lots=new double[]{100,0};
+            flood.Clear(new[]{new TradeRow { Nation=0 }},new double[]{0,8},lots,Array.Empty<double>(),1);
+            Equal(flood.Result.SellCount,1);
+            Equal(flood.Result.Sellers[0].Quantity,103);
+            Equal(flood.Result.Sellers[0].Sales,1);
+            Equal(lots[1],expected);
+            Equal(flood.Result.SellerFill,expected);
+            Equal(history[0],1);
+        }
         Equal(NativeClearing.SiteQuantity(10,3,7,4,2),3);
         Equal(NativeClearing.SiteQuantity(10,3,0,4,2),0);
     }

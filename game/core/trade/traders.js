@@ -1,16 +1,13 @@
-import { bundles, addUse } from './freightBundles.js';
 // Traders and transit (Phase 2, package B): each nation's trade sector finds routes monthly, moves its flows a quarter
 // of the way to target each week, buys goods at the source and freight from the right carriers, ships lots that are
 // a stock in transit, and sells what lands. Stage 3 (freight) code plus the hooks the clearing stage calls.
 // Contract: core/trade/CONTRACTS.md (order of calls s.2, money s.3, goods s.4, reasons s.6).
 // Spec: markets.md s.3.5, s.4, s.5; R4 rule 6 (no money, no buying).
 
-import { openFreightRates } from '../services.js';
 import { MODE, MODE_SERVICE, CLS as BULK_CLS, freightUnits, freightUnitsAt, transitWeeks, goodFreight, legGraph, cheapestPaths, SEA_WEEKS_PER_HOP, seaHopWeeks } from './legs.js';
 import * as legs from './legs.js';
 import { fx as principleFx } from '../politics/principles.js';
 import * as tariffs from './tariffs.js';
-import { deliveryQuote, domesticTargets, originBid, grossFunding, eligibleWaiting, exploreSource } from './delivery-margin.js';
 import { GOLD, fxRate, convert, landedInto, FX_FEE } from './tariffs.js'; // live bindings (Phase 3 import cycle via finance)
 import * as overseas from './overseas.js';
 import { noteTrade } from './book.js';
@@ -701,7 +698,7 @@ function endSlope(world, tables, x, g, buying) {
 const basisOf = (route) => (isRegionEnd(route.src)
   ? route.order : Math.max(0, route.waiting - (route.unpaid ?? 0)));
 /** carried(route) -> goods freight can be bought for this week before the cash limit: all that wait. */
-const carried = eligibleWaiting;
+const carried = (route) => route.waiting;
 
 // ---- world state ----
 
@@ -811,9 +808,11 @@ function seedRoutes(world, tables) {
     if (seen.has(route.key)) continue;
     seen.add(route.key);
     route.flow = q; route.target = q; route.noted = q; route.age = 1;
-    // A seed supplies an opening plan only. Physical receipts come from lots and dispatch.
-    route.arrived = 0; route.seed = q;
-    route.seedWeeks = 0;
+    // A start route has been running at q for a long time (the start tables are a steady state), so its target's base
+    // (market audit T1) is q, as landed, until its own first lot lands (seedWeeks = its transit weeks: arrive adds seed;
+    // a planning number only, no goods); a route to a region has been averaging q (T4).
+    route.arrived = q; route.seed = q;
+    route.seedWeeks = transitWeeks(path.modes, sailWeeksOf(route, legGraph(tables)), sea ? sea.steam : false);
     if (isRegionEnd(dst)) route.avg52 = q;
     routes.push(route);
   }
@@ -931,7 +930,6 @@ export function* freightDays(ctx) {
     tariffs.expireOverrides(ctx);
     if (hasOverseas(world)) overseas.weekly(ctx);
     arrive(ctx);
-    openFreightRates(ctx);
     // Search only changes routes. Prices, tariffs and stocks stay fixed until
     // allocation, which consumes the spare quantities in route order.
     const rates = makeRates(world);
@@ -956,16 +954,16 @@ export function spoilTransit() {}
 /**
  * arrive(ctx): lots with arrive <= week, in lot order. Land lot: inTransit[dst,g] -= qty, stocks.qty[dst,g] += qty,
  * trade.held[n,dst,g] += qty (same cell, no flows). Overseas-bound lot: overseas.sellTo(ctx, r, g, qty, n).
- * route.arrived counts physical receipts only.
+ * route.arrived = the goods the route's lots landed this week (0 first for every route; market audit T1); a start
+ * route counts its start flow (route.seed) for its first seedWeeks weeks, until its own first lot lands.
  */
 export function arrive(ctx) {
   const { world } = ctx;
-  world.trade.deliveryVersion = 1;
   const lots = world.trade.lots, keep = [], routes = world.trade.routes;
   for (let k = 0; k < routes.length; k++) {
     const r = routes[k];
     r.arrived = 0;
-    if (r.seedWeeks > 0) r.seedWeeks = 0;
+    if (r.seedWeeks > 0) { r.arrived = r.seed; r.seedWeeks -= 1; }   // a start route's flow from before the start
   }
   let byKey = null;   // route key -> route, made on the first lot that lands this week
   for (const lot of lots) {
@@ -979,7 +977,7 @@ export function arrive(ctx) {
       if (lot.qty > 0) overseas.sellTo(ctx, regionOf(lot.dst), lot.good, lot.qty, lot.nation);
     } else {
       world.stocks.inTransit[at(world, lot.dst, lot.good)] -= lot.qty;
-      addTraderHeld(world, lot.nation, lot.dst, lot.good, lot.qty, lot.unitCost ?? -1);
+      addTraderHeld(world, lot.nation, lot.dst, lot.good, lot.qty);
       if (lot.qty > 0 && world.trade.landed) world.trade.landed[heldIndex(world, lot.nation, lot.dst, lot.good)] += lot.qty;   // feeds inAvg
     }
   }
@@ -1087,7 +1085,7 @@ export function offerPacket({ world, tables }) {
   const { nStates: n, nGoods } = world.dims, { cls, bulk } = goodFreight(tables);
   const slices = Math.max(1, Math.min(TRADE.ROUTE_EVERY, Math.ceil(n / TRADE.STAGGER_STATES)));
   const stride = !world.week && !world.trade.routes.length ? 1 : slices;
-  const first = n <= TRADE.STAGGER_STATES ? 0 : world.week % TRADE.ROUTE_EVERY;
+  const first = world.week % TRADE.ROUTE_EVERY;
   if (first >= stride) return null;
   const own = ownOutput(world, tables), spare = spareGoods(world, tables, own);
   const graphs = [], goods = [], m = world.markets;
@@ -1174,7 +1172,7 @@ function reviewOffers(ctx, graph, keepRoute, chunks, byKey, spare) {
     // advertising it. Switch paths only on a saving or a disruption.
     const key = routeKey(ctx.tables, route.nation, src, dst, g);
     const old = world.trade.routes[byKey.get(key)];
-    if (activeShipment(old) && blockOf(ctx, old) == null &&
+    if (old?.flow > 0 && blockOf(ctx, old) == null &&
         old.modes.every((m, i) => legs.legCapacity(world, ctx.tables, old.legs[i], m) > 0) &&
         routeCosts(ctx, old, graph).landed <= c.landed) continue;
     if (c.landed < price) (byGood[g] ??= []).push({ route, c });
@@ -1208,17 +1206,13 @@ function offerHeap(size) {
   return { ids, bound, sink };
 }
 
-function activeShipment(r) {
-  return r && (r.shipped > 0 || (r.shipped == null && r.seed > 0) || r.waiting > 0 || r.arrived > 0 || r.seedWeeks > 0 || r.guaranteed >= 0);
-}
-
 function searchRoutes(ctx) {
   const { world, tables } = ctx;
   const { nStates: nS, nGoods: nG } = world.dims;
   const trade = world.trade;
   const every = TRADE.ROUTE_EVERY, wk = ((world.week % every) + every) % every;
   const K = Math.max(1, Math.min(every, Math.ceil(nS / TRADE.STAGGER_STATES)));   // slices
-  if (K > 1 && wk >= K) return;   // no slice this week
+  if (wk >= K) return;   // no slice this week
   const all = K === 1 || (world.week === 0 && trade.routes.length === 0);
   const dLo = all ? 0 : wk, dStep = all ? 1 : K;   // destination states d = dLo, dLo + dStep, ... < nS
   const inSlice = (x) => all || (isRegionEnd(x) ? regionOf(x) : x) % K === wk;
@@ -1227,7 +1221,7 @@ function searchRoutes(ctx) {
   const byKey = new Map(), wasKept = [], sliceAt = [], prior = trade.routes, live0 = [];
   for (let j = 0; j < prior.length; j++) {
     const r = prior[j], inS = inSlice(r.dst);
-    if (!(r.kept || activeShipment(r) || !inS)) continue;
+    if (!(r.kept || r.flow > 0 || r.waiting > 0 || !inS)) continue;
     const i = live0.length;
     live0.push(r); if (inS) byKey.set(r.key, i); wasKept.push(r.kept);
     if (inS) { r.kept = 0; sliceAt.push(i); }
@@ -1238,16 +1232,13 @@ function searchRoutes(ctx) {
   const flowing = new Set();
   for (const i of sliceAt) {
     const r = live0[i];
-    if (activeShipment(r) && r.src >= 0 && r.dst >= 0 && r.nation === world.states.nation[r.dst])
+    if (r.flow > 0 && r.src >= 0 && r.dst >= 0 && r.nation === world.states.nation[r.dst])
       flowing.add((r.dst * nG + r.good) * nS + r.src);
   }
 
   const graph = legGraph(tables);
   const { cls } = goodFreight(tables);
-  const pathsByCls = [], surface = [];
-  const operating = new Uint8Array(nS);
-  for (const b of world.buildings) if (b.type === legs.PORT_TYPE && !b.closed && !b.mothballed &&
-    b.capacity > (b.moth || 0) && b.run > 0) operating[b.state] = 1;
+  const pathsByCls = [];
   const price = world.markets.pe;   // the search is a decision: it reads expected prices
   const o = hasOverseas(world) ? world.continent.overseas : null;
   const nR = o ? o.purse.length : 0;
@@ -1319,12 +1310,19 @@ function searchRoutes(ctx) {
   // routes left out). An overseas region's spare is unlimited: its price rises with the volume instead.
   const ownOut = ownOutput(world, tables);
   const shelf = shelvesOf(world, tables);
-  const spareAt = spareGoods(world, tables, ownOut, shelf);
+  const spareAt = spareGoods(world, tables, ownOut, shelf), spareOf = (s, g) => spareAt[s * nG + g];
+  /** coveredAt(top, N) -> the first index whose cumulated spare reaches N, or -1. */
+  const coveredAt = (top, N) => {
+    let cum = 0;
+    for (let k = 0; k < top.length; k++) { cum += top[k].spare; if (cum >= N) return k; }
+    return -1;
+  };
+
   // Scan a contiguous price column. Reuse currency conversions for all goods.
   const fx = Array.from({ length: world.dims.nNations }, (_, d) =>
     Float64Array.from(natOf, n => fxRate(world, n, d)));
   const asks = new Float64Array(nS), exportDuty = new Float64Array(subsidyN.length);
-  const heap = offerHeap(nS);
+  const heap = offerHeap(nS + nR), regionPorts = new Array(nR);
   // Each path class is fixed throughout this search. Read its reachable
   // sources in destination order instead of striding a world-sized matrix
   // once per good. Costs and their lower bounds stay in double precision.
@@ -1360,12 +1358,12 @@ function searchRoutes(ctx) {
       for (let r = 0; r < nR; r++) portSea.push(ports[r].map(({ p, sea }) => seaCost(g, sea) * parOf(natOf[p])));
       // Imports into each destination state.
       for (let d = dLo; d < nS; d += dStep) {
-        const dN = natOf[d], pd = asks[d], rates = fx[dN];
+        const dN = natOf[d], pd = asks[d], pdN = parOf(dN), rates = fx[dN];
         const plainFreight = plainByNation[dN];
         // A new route needs the landed cost (with the 3% minimum margin) under the destination price; a live route
         // (flow > 0) stays a candidate while it still pays its costs, so a route at its equilibrium (margin about 0)
         // is not dropped for a month and re-found (the gap would reopen by a sawtooth).
-        const live = (route) => { const i = byKey.get(route.key); return i !== undefined && activeShipment(trade.routes[i]); };
+        const live = (route) => { const i = byKey.get(route.key); return i !== undefined && trade.routes[i].flow > 0; };
         const worth = (route, c) => c.landed < pd || (live(route) && c.costUnit < pd);
         let column = byDestination[d];
         if (!column) {
@@ -1382,7 +1380,7 @@ function searchRoutes(ctx) {
           const s = column.sources[j];
           const sN = natOf[s], x = asks[s] * rates[s];
           const cut = sN === dN ? 0 : impSubN[dN];   // an import subvention can take landed under the source price
-
+          if (x * (1 - cut) >= pd) continue; // landed > src price
           const shipping = bg * column.floors[j];
           const lbc = (x * (1 - (sN === dN ? 0 : subsidyN[sN])) + shipping) * (1 - cut);
           if (lbc * (1 - LB_EPS) >= pd) continue;
@@ -1394,7 +1392,7 @@ function searchRoutes(ctx) {
           let minCost = lbc;
           if (plainFreight) {
             if (sN !== dN) {
-              const duty = tariffOf(world, tables, dN, sN, g);
+              const duty = Math.max(0, tariffOf(world, tables, dN, sN, g));
               minCost = x * ((1 + duty - cut) / (1 - FX_FEE) + exportDuty[sN] - subsidyN[sN])
                 + shipping * (1 - cut);
             }
@@ -1404,72 +1402,79 @@ function searchRoutes(ctx) {
           heap.ids[length++] = s;
           heap.bound[s] = minCost + TRADE.MIN_MARGIN * x;
         }
-        // Move a rotating group of stocked sources ahead of price pruning.
-        const stocked = [];
-        for (let j = 0; j < length; j++) if (shelf[heap.ids[j] * nG + g] > 0) stocked.push(heap.ids[j]);
-        for (let j = 0; j < stocked.length; j++)
-          if (exploreSource(j, stocked.length, world.week, nS)) heap.bound[stocked[j]] = -Infinity;
-        const top = [];
         for (let r = 0; r < nR; r++) {
-          if (!(overseas.askPrice(world, r, g) < Infinity)) continue;
-          let best = null;
-          for (const { p, sea } of ports[r]) {
-            const path = pathOf(p, d);
-            if (!path) continue;
-            const route = makeRoute(tables, dN, g, regionEnd(r), d, path, sea);
-            const c = routeCosts(ctx, route, graph);
-            if (worth(route, c) && blockOf(ctx, route) == null && (!best || c.landed < best.c.landed)) best = { route, c };
-          }
-          if (best) insertTop(top, best);
-        }
-        for (const c of top) stocked.push(c.route.src);
-        const seen = new Set();
-        function inspect(source) {
-          if (seen.has(source)) return;
-          seen.add(source);
-          let path = pathOf(source, d);
-          if (!path) return;
-          if (!portsNow.free && cls[g] !== BULK_CLS.SELF && (path.modes.includes(MODE.SEA) || path.modes.includes(MODE.RAIL))) {
-            const old = live0[byKey.get(routeKey(tables, dN, source, d, g))];
-            if (old?.freightWait > 0 || ctx.scratch.prod && path.modes.some((mode, i) => mode === MODE.COAST && !operating[path.legs[i]])) {
-              const land = surface[legs.pathClass(cls[g])] ??= cheapestPaths(world, tables, cls[g], TRADE.MAX_LEGS, true);
-              const alternative = tracePath(land, tables, nS, source, d);
-              if (alternative) {
-                const other = makeRoute(tables, dN, g, source, d, alternative, null);
-                if (blockOf(ctx, other) == null && routeCosts(ctx, other, graph).landed < pd) path = alternative;
-              }
-            }
-          }
-          probe.src = source; probe.dst = d; probe.nation = dN; probe.good = g;
-          probe.legs = path.legs; probe.dir = path.dir; probe.modes = path.modes;
-          if (blockOf(ctx, probe) != null) return;
-          const u = stepUnitsNow(tables, graph, portsNow, probe, units);
-          routeCosts(ctx, probe, graph, u, quote);
-          if (quote.landed < pd || (quote.costUnit < pd && flowing.has((d * nG + g) * nS + source))) {
-            insertTop(top, { route: { ...probe }, c: { ...quote } });
-          }
+          const ask = overseas.askPrice(world, r, g);
+          if (!(ask < Infinity)) continue;
+          const x = ask * fxRate(world, GOLD, dN);
+          let min = Infinity;
+          const pl = [];
+          ports[r].forEach(({ p }, j) => {
+            if (p !== d && !(paths.cost[p * nS + d] < Infinity)) return;
+            const lbc = (x + portSea[r][j] / pdN + (p === d ? 0 : bg * floor[p * nS + d])) * (1 - impSubN[dN]);
+            pl.push({ lb: lbc + TRADE.MIN_MARGIN * x, j });
+            if (lbc < min) min = lbc;
+          });
+          if (!pl.length || min * (1 - LB_EPS) >= pd) continue;   // the cheapest port cannot pay its costs: no candidate
+          pl.sort(byLb);
+          regionPorts[r] = pl;
+          heap.ids[length++] = nS + r;
+          heap.bound[nS + r] = pl[0].lb;
         }
         for (let i = (length >> 1) - 1; i >= 0; i--) heap.sink(i, length);
+        const top = [], N = Math.max(0, importGap(world.markets, ownOut, d * nG + g));
         while (length) {
           const source = heap.ids[0];
-          if (nS > 16 && top.length >= TRADE.KEEP && lbCut(heap.bound[source]) > top[TRADE.KEEP - 1].c.landed) break;
+          // stop once the kept set is final: its last member (the KEEP-th, or the one whose spare covers N if later) is
+          // cheaper than any candidate left
+          const m = coveredAt(top, N), q = Math.max(m, TRADE.KEEP - 1);
+          if (m >= 0 && q < top.length && lbCut(heap.bound[source]) > top[q].c.landed) break;
           heap.ids[0] = heap.ids[--length];
           heap.sink(0, length);
-          inspect(source);
+          if (source < nS) {
+            // Beyond KEEP only sources with spare can be kept or contribute
+            // to coverage. Strict comparison retains all price ties.
+            const spare = spareOf(source, g);
+            if (plainFreight && !spare && top.length >= TRADE.KEEP && lbCut(heap.bound[source]) > top[TRADE.KEEP - 1].c.landed) {
+              // All later quotes miss KEEP too. Only stocked sources and
+              // overseas regions can still help cover a shortfall.
+              let count = 0;
+              for (let i = 0; i < length; i++) {
+                const id = heap.ids[i];
+                if (id >= nS || spareOf(id, g)) heap.ids[count++] = id;
+              }
+              length = count;
+              for (let i = (length >> 1) - 1; i >= 0; i--) heap.sink(i, length);
+              continue;
+            }
+            const path = pathOf(source, d);
+            if (!path) continue;
+            probe.src = source; probe.dst = d; probe.nation = dN; probe.good = g;
+            probe.legs = path.legs; probe.dir = path.dir; probe.modes = path.modes;
+            if (blockOf(ctx, probe) != null) continue;
+            const u = stepUnitsNow(tables, graph, portsNow, probe, units);
+            routeCosts(ctx, probe, graph, u, quote);
+            if (quote.landed < pd || (quote.costUnit < pd && flowing.has((d * nG + g) * nS + source))) {
+              insertTop(top, { route: { ...probe }, c: { ...quote }, spare });
+            }
+            continue;
+          }
+          // region r: the cheapest port (first in state order on a tie), then its block and worth tests
+          let best = null, bestJ = -1;
+          const region = source - nS;
+          for (const { lb, j } of regionPorts[region]) {
+            if (best && lbCut(lb) > best.c.landed) break;
+            const { p, sea } = ports[region][j];
+            const path = pathOf(p, d);
+            if (!path) continue;
+            const route = makeRoute(tables, dN, g, regionEnd(region), d, path, sea);
+            const c = routeCosts(ctx, route, graph);
+            if (!best || c.landed < best.c.landed || (c.landed === best.c.landed && j < bestJ)) { best = { route, c }; bestJ = j; }
+          }
+          if (best && blockOf(ctx, best.route) == null && worth(best.route, best.c)) insertTop(top, { ...best, spare: Infinity });
         }
-        const choices = nS <= 16 ? [] : stocked.filter(s =>
-          !top.slice(0, TRADE.KEEP).some(c => c.route.src === s) &&
-          !activeShipment(live0[byKey.get(routeKey(tables, dN, s, d, g))]));
-        let fallback;
-        for (let i = 0; i < Math.min(TRADE.KEEP, choices.length); i++) {
-          const s = choices[(Math.floor(world.week / 4) + i) % choices.length];
-          if (s >= 0) inspect(s);
-          if (top.some((c, j) => j >= TRADE.KEEP && c.route.src === s)) { fallback = s; break; }
-        }
-        for (let i = 0; i < top.length; i++) {
-          const s = top[i].route.src;
-          if (nS <= 16 || i < TRADE.KEEP || s === fallback) keepRoute(top[i]);
-        }
+        // the KEEP cheapest, then every source with spare up to the one that covers N (all of them if none does)
+        const m = coveredAt(top, N), last = m < 0 ? top.length - 1 : Math.max(m, TRADE.KEEP - 1);
+        for (let k = 0; k <= last && k < top.length; k++) if (k < TRADE.KEEP || top[k].spare > 0) keepRoute(top[k]);
       }
       // Exports overseas, run by the source nation.
       for (let r = 0; r < nR; r++) {
@@ -1497,10 +1502,9 @@ function searchRoutes(ctx) {
             if (!path) continue;
             const route = makeRoute(tables, natOf[s], g, s, regionEnd(r), path, sea);
             const c = routeCosts(ctx, route, graph);
-            if (blockOf(ctx, route) != null || !(c.landed < bid || (activeShipment(trade.routes[byKey.get(route.key)]) && c.costUnit < bid))) continue;
             if (!best || c.landed < best.c.landed || (c.landed === best.c.landed && s < best.route.src)) best = { route, c };
           }
-          const keepsGoing = (rt, c) => c.landed < bid || (byKey.has(rt.key) && activeShipment(trade.routes[byKey.get(rt.key)]) && c.costUnit < bid);
+          const keepsGoing = (rt, c) => c.landed < bid || (byKey.has(rt.key) && trade.routes[byKey.get(rt.key)].flow > 0 && c.costUnit < bid);
           if (best && keepsGoing(best.route, best.c) && blockOf(ctx, best.route) == null) cands.push(best);
         });
         cands.sort((a, b) => a.c.landed - b.c.landed || a.route.src - b.route.src);
@@ -1523,8 +1527,7 @@ function searchRoutes(ctx) {
   // falls. New routes still need landed (minimum margin in) under the price and a place among the KEEP cheapest.
   for (const i of sliceAt) {
     const route = trade.routes[i];
-    if (!route.kept && !activeShipment(route)) route.flow = 0;
-    if (route.kept || !activeShipment(route) || blockOf(ctx, route) != null) continue;
+    if (route.kept || !(route.flow > 0) || blockOf(ctx, route) != null) continue;
     const c = routeCosts(ctx, route, graph);
     if (dstPrice(world, route) < c.costUnit) continue;                 // losing: the search drops it
     route.kept = 1;
@@ -1764,18 +1767,22 @@ function* flowDays(ctx, inventory) {
     const quoted = route.kept && inventory?.inSlice(route.dst);
     if (!quoted) storeCosts(world, route, routeCosts(ctx, route, graph, u, cOut));
     const srcN = nationOfEnd(world, route.src), dstN = nationOfEnd(world, route.dst);
-    // Use completed shipments as the prior flow, separately from legacy arrivals.
+    // Market audit T1 (16 Dec 2026): the target is built on the goods this route LANDED this week (route.arrived, set by
+    // arrive), not on its current flow: the margin only reflects goods that have arrived, so a base of the flow still at
+    // sea made an integral controller with a delay (overshoot, and a lasting cycle with the losing rule). T4: a route to
+    // an overseas region plans on the region's planned bid (overseas.planBid: its depth target with the goods already
+    // shipped and at sea counted) from its 52-week average flow (route.avg52), as the bid answers a year's shipments.
     const toRegion = isRegionEnd(route.dst), stateState = !toRegion && !isRegionEnd(route.src);
     // the route's smoothed ACTUAL shipments (what dispatch sent; never what it ordered and was not filled)
     const shipped = route.shipped ?? route.flow;
     route.avg = (route.avg ?? route.flow) + SHIP_AVG * (shipped - (route.avg ?? route.flow));
-    const previous = route.shipped ?? route.seed ?? route.flow;
     route.shipped = 0;
     route.firstOrder = 0;
-    const base = stateState ? route.avg : toRegion ? (route.avg52 ?? route.flow) : (previous);
-    // Dispatch retains the quoted tax bases when the goods clear.
+    const base = stateState ? route.avg : toRegion ? (route.avg52 ?? route.flow) : (route.arrived ?? route.flow);
+    // d landed / d source price (routeCosts / tariffs.landedInto): goods, duty and the minimum margin, less subsidy
     const conv = srcN === dstN ? 1 + TRADE.MIN_MARGIN
-      : fxRate(world, srcN, dstN) * (1 / (1 - FX_FEE) + TRADE.MIN_MARGIN);
+      : fxRate(world, srcN, dstN) * ((1 + route.tariff - (route.impSub ?? 0)) / (1 - FX_FEE)
+        + TRADE.MIN_MARGIN - route.subsidy + (route.expTariff ?? 0));
     route.conv = conv;
     route.guaranteed = isRegionEnd(route.dst) || !mayGuarantee ? -1 : guaranteeAt(world, tables, route.dst, g);
     if (route.guaranteed >= 0 && route.guaranteed !== srcN) route.guaranteed = -1;   // home sources only
@@ -1806,9 +1813,7 @@ function* flowDays(ctx, inventory) {
   }
   const { anchors, extras } = importNeeds(world, tables, routes, plan, solo, bases, margins, pipe, graph, shelf, inventory, order);
   if (!ctx.date?.monthEnd) yield 'needs';
-  const regional = order.filter(k => routes[k].src < 0 || routes[k].dst < 0);
-  const targets = planJointly(world, tables, routes, regional, solo, margins, anchors, extras, shelf);
-  domesticTargets(world, tables, routes, order, shelf, targets);
+  const targets = planJointly(world, tables, routes, order, solo, margins, anchors, extras, shelf);
 
   for (let k = 0; k < routes.length; k++) {
     const route = routes[k], g = route.good, base = bases[k];
@@ -1832,7 +1837,9 @@ function* flowDays(ctx, inventory) {
     route.anchor = anchors[k];
     route.target = target;
     if (stateState && route.kept && route.guaranteed < 0 && route.blocked == null) {
-      route.flow = target;
+      // two state markets: the flow is the smoothed shipments plus the transfer's weekly share (posted.js routeFlows)
+      const f = isNew ? Math.min(TRADE.NEW_FLOW, target) : target;
+      route.flow = f < TRADE.FLOW_EPS ? 0 : f;
     } else route.flow = stepFlow(route.flow, target, { isNew, losing: losing && route.kept, blocked: route.blocked != null });
     if (toRegion) route.avg52 = (route.avg52 ?? route.flow) + (route.flow - (route.avg52 ?? route.flow)) / AVG_WEEKS;
     route.age += 1;
@@ -1851,7 +1858,7 @@ function* flowDays(ctx, inventory) {
 
   // Phase 10 (speed): allocateCapacity says which routes' step modes or shares changed; only those are priced again
   // (the same prices, modes and shares give the same costs).
-  const changed = legs.allocateCapacity(world, tables, routes, ctx.reason, carried);
+  const changed = legs.allocateCapacity(world, tables, routes, ctx.reason);
 
   // Cash limit per trade sector (costs again: allocateCapacity may move legs to road). Goods carried over (waiting from
   // earlier weeks: freight was short) need their freight bought again this week, so it counts too (review fix: it was
@@ -1860,19 +1867,49 @@ function* flowDays(ctx, inventory) {
   for (let k = 0; k < routes.length; k++) {
     const route = routes[k];
     if (route.legMode && changed[k]) storeCosts(world, route, routeCosts(ctx, route, graph, us[k], cOut));
-    need[k] = grossFunding(world, route, dstPrice(world, route));
+    if (route.order > 0) need[k] += route.order * route.costN;
+    if (!isRegionEnd(route.src) && route.waiting > 0) {
+      need[k] += carried(route) * convert(world, route.freightUnit, nationOfEnd(world, route.dst), route.nation);
+    }
     needed[route.nation] += need[k];
   }
-  // Funding is reserved together with the full journey in reserveFreight.
+  // Best routes first (Raymond, 18 Dec 2026; markets-trade.md): a trade sector short of cash pays its routes in booking
+  // order, supply guarantees first, then by margin over landed cost; the route where the cash runs out gets the share
+  // left, the routes after it nothing. share[k]: the part of route k's goods and freight its sector pays this week.
+  // merchants pay from the owners' cash (one pot, markets-trade.md): the limit is what the owners hold
   const own = world.nations.ownersCash;
+  const scale = new Float64Array(nN), share = new Float64Array(routes.length).fill(1), short = [];
   for (let n = 0; n < nN; n++) {
-    const no = needed[n] > 0 && !(own[n] > 0) ? 1 : 0;
+    scale[n] = cashScale(own[n], needed[n]);
+    if (scale[n] < 1) short.push(n);
+    const no = needed[n] > 0 && scale[n] === 0 ? 1 : 0;
     if (no !== trade.noCash[n]) {
       trade.noCash[n] = no;
       ctx.reason({ kind: 'trade', actor: { type: 'trader', id: nationId(tables, n) }, act: no ? 'no_cash' : 'cash_ok',
         amount: own[n], because: [{ factor: 'needed', value: needed[n] }] });
     }
   }
+  if (short.length) {
+    const byNation = new Array(nN), guaranteed = new Uint8Array(routes.length);
+    for (const n of short) byNation[n] = [];
+    for (let k = 0; k < routes.length; k++) {
+      const r = routes[k], a = byNation[r.nation];
+      if (!a) continue;
+      if (need[k] > 0) {
+        // Capacity can change landed cost. Refresh the sort keys once.
+        rates[k] = rateOf(r, r.kept ? margins[k] : r.margin);
+        guaranteed[k] = r.guaranteed >= 0 ? 1 : 0;
+        a.push(k);
+      } else share[k] = scale[r.nation];
+    }
+    for (const n of short) {
+      const ks = byNation[n];
+      ks.sort((a, b) => guaranteed[b] - guaranteed[a] || priority(a, b));
+      let left = Math.max(0, own[n]);
+      for (const k of ks) { share[k] = left >= need[k] ? 1 : left / need[k]; left = Math.max(0, left - need[k]); }
+    }
+  }
+
   // P10 speed-cold: this loop also builds routeIndex's buckets (the clearing hooks' index), as routeIndex would build them
   // in the clearing stage from the same step modes, shares, units, sellers and seaUnits: the same lists in the same
   // order. routeIndex keeps them while the ports and railway answers read here are still the answers there.
@@ -1881,9 +1918,10 @@ function* flowDays(ctx, inventory) {
   const push4 = (key, a, b, c, d) => { const x = freight[key]; if (!x) freight[key] = [a, b, c, d]; else x.push(a, b, c, d); };
   for (let idx = 0; idx < routes.length; idx++) {
     const route = routes[idx];
+    route.order *= share[idx];
     route.seedFlow = Math.min(route.order, route.seedAnchor);
     // goods that keep waiting this week (basisOf): their freight cannot be paid
-    route.unpaid = route.waiting - carried(route);
+    route.unpaid = route.waiting - carried(route) * share[idx];
     // fill: legs with no freight to buy count as full.
     const nL = route.legs.length, u = us[idx], nF = nL + (route.sea ? 1 : 0);
     // (Phase 10, speed: last week's arrays are reused at the same length; every slot is written below)
@@ -1896,7 +1934,7 @@ function* flowDays(ctx, inventory) {
     else route.fillRail2 = new Array(nL).fill(1);   // P10 rail lines: second railway's share of a rail step (slot RAIL2 + i)
     // A route can only add to waiting through this week's goods order.
     // Fill records are still written even where no freight can be bought.
-    const canShip = route.order > 0 || carried(route) > 0;
+    const canShip = route.order > 0 || route.waiting > 0;
     if (route.order > 0 && !isRegionEnd(route.src)) {   // routeIndex's bySrcGood in route order
       const a = bySrcGood[route.src * nG + route.good];
       if (!a) bySrcGood[route.src * nG + route.good] = [idx]; else if (a[a.length - 1] !== idx) a.push(idx);
@@ -1931,7 +1969,7 @@ function* flowDays(ctx, inventory) {
     if (act) {
       route.noted = f;
       ctx.reason(flowReason(tables, route, act, f, [{ factor: 'margin', value: route.margin },
-        { factor: 'target_flow', value: route.target }]));
+        { factor: 'target_flow', value: route.target }, { factor: 'cash_scale', value: share[idx] }]));
     }
   }
   if (ctx.scratch) {
@@ -1991,11 +2029,8 @@ function plannedInflow(ctx) {
 // Arrivals and returned cargo are the only new shelves during play. Inflow
 // histories start at arrival and survive until they decay to zero.
 const sellerIndex = new WeakMap();
-function creditShelf(world, n, s, g, qty, unitCost = -1) {
+function creditShelf(world, n, s, g, qty) {
   const k = heldIndex(world, n, s, g);
-  const basis = world.trade.heldBasis ??= new Float64Array(world.trade.held.length);
-  basis[k] = unitCost < 0 || basis[k] < 0 || (world.trade.held[k] > 0 && basis[k] === 0)
-    ? -1 : basis[k] + qty * unitCost;
   world.trade.held[k] += qty;
   const cached = sellerIndex.get(world.trade);
   if (cached) cached.flags[k >>> 5] |= 1 << (k & 31);
@@ -2020,7 +2055,7 @@ export function indexSellers(ctx) {
   } else {
     flags = new Uint32Array(Math.ceil(count / 32));
     for (let k = 0; k < count; k++) {
-      if (held[k] > 0 || trade.soldAvg?.[k] > 0 || (inAvg && (inAvg[k] !== 0 || landed[k] > 0))) flags[k >>> 5] |= 1 << (k & 31);
+      if (held[k] > 0 || (inAvg && (inAvg[k] !== 0 || landed[k] > 0))) flags[k >>> 5] |= 1 << (k & 31);
     }
   }
   sellerIndex.set(trade, { week, flags, held, inAvg, landed });
@@ -2028,7 +2063,7 @@ export function indexSellers(ctx) {
   for (let j = 0; j < flags.length; j++) {
     for (let bits = flags[j]; bits; bits &= bits - 1) {
       const k = j * 32 + 31 - Math.clz32(bits & -bits);
-      if (!(held[k] > 0) && !(trade.soldAvg?.[k] > 0) && (!inAvg || (inAvg[k] === 0 && !(landed[k] > 0) && !plan.has(k)))) {
+      if (!(held[k] > 0) && (!inAvg || (inAvg[k] === 0 && !(landed[k] > 0) && !plan.has(k)))) {
         flags[j] &= ~(1 << (k & 31));
         continue;
       }
@@ -2038,7 +2073,7 @@ export function indexSellers(ctx) {
   return sellers;
 }
 
-export function postSells(ctx, book, s, g, commit = true) {
+export function postSells(ctx, book, s, g) {
   const { world } = ctx;
   const tr = world.trade, held = tr.held, inAvg = tr.inAvg, landed = tr.landed;
   const index = ctx.scratch.traderSellers;
@@ -2057,12 +2092,14 @@ export function postSells(ctx, book, s, g, commit = true) {
       const pl = Math.max(inAvg[k], plan.get(k) ?? 0);
       F = pl > 0 ? pl : -1;
       const land = landed[k];
-      if (commit && (land > 0 || inAvg[k] > 0)) { inAvg[k] += (land - inAvg[k]) / OUTPUT_WINDOW; landed[k] = 0; }
-      if (commit && inAvg[k] < 1e-12) inAvg[k] = 0;
+      if (land > 0 || inAvg[k] > 0) { inAvg[k] += (land - inAvg[k]) / OUTPUT_WINDOW; landed[k] = 0; }
+      if (inAvg[k] < 1e-12) inAvg[k] = 0;
     }
-    // Throughput never establishes an owner's sales history.
-    const S = Math.max(0, tr.soldAvg?.[k] ?? 0);
-    if (commit && !(q > 0) && S > 0) noteTraderSold(world, n, s, g, 0);
+    // the ask reads normal SALES (markets-trade.md): a flood landed on top of slow sales reads as many weeks of cover and
+    // sells off; with no sales record yet the average starts at the normal inflow, so new landings are not dumped
+    const sa = tr.soldAvg;
+    let S = F;
+    if (sa) { if (!(sa[k] >= 0) && F >= 0) sa[k] = F; if (sa[k] >= 0) S = sa[k]; }
     if (q > 0) book.addSellAt(HOLDER.TRADER, n, q, -3, S, 0, 0, F);
   }
 }
@@ -2147,7 +2184,7 @@ function routeIndex(ctx) {
  * cls: rationing.CLS.TRADER, tag: route index }). Landed value = what the destination pays now (state price or
  * region bid), converted dst -> s.
  */
-export function postBuys(ctx, book, s, g, full = false) {
+export function postBuys(ctx, book, s, g) {
   const { world } = ctx;
   const routes = world.trade.routes, sN = world.states.nation[s];
   for (const i of routeIndex(ctx).bySrcGood[s * world.dims.nGoods + g] ?? NONE) {
@@ -2155,11 +2192,10 @@ export function postBuys(ctx, book, s, g, full = false) {
     if (r.src !== s || r.good !== g || !(r.order > 0)) continue;
     // the most it will pay at the source: what the destination is expected to pay, less freight, duty and the minimum margin
     // (landed = fixed + conv x the source price, both in the destination's money), in the source state's money
-    const bid = originBid(r, dstPrice(world, r));
+    const conv = r.conv > 0 ? r.conv : 1 + TRADE.MIN_MARGIN;
+    const bid = (dstPrice(world, r) - (r.landed - conv * r.srcPrice)) / conv;
     if (!(bid > 0)) continue;
-    const booked = full ? undefined : ctx.scratch.bookings?.cargo[i];
-    const qty = booked == null ? r.order : Math.min(r.order, Math.max(0, booked - basisOf(r)));
-    if (qty > 0) book.addBuyAt(HOLDER.TRADER, r.nation, qty, bid, BUY_CLS.TRADER, -1, -1, i);
+    book.addBuyAt(HOLDER.TRADER, r.nation, r.order, bid, BUY_CLS.TRADER, -1, -1, i);
   }
 }
 
@@ -2171,141 +2207,10 @@ export function postBuys(ctx, book, s, g, full = false) {
  * book.addBuy({ type: HOLDER.TRADER, id: route.nation, qty, bid: price x 1.75, cls: CLS.TRADER,
  * tag: routeIndex * 64 + i; P10 rail lines: a rail step buys from each railway owning the line, slot 32 + i for the second).
  */
-// Keep every missing service visible without bidding on the rest of an impossible journey.
-export function freightDemand(desired, cells, offers, demand, gap) {
-  const eligible = desired.slice();
-  for (let pass = 0; pass < 2; pass++) {
-    for (let c = 0; c < demand.length; c++) {
-      const list = cells[c], supplied = !!offers?.[c]?.length;
-      if (!list || supplied !== (pass === 1)) continue;
-      let qty = 0;
-      for (let x = 0; x < list.length; x += 4) {
-        const i = list[x], amount = supplied ? eligible[i] : desired[i];
-        if (!(amount > 0 && list[x+2] > 0 && list[x+3] > 0)) continue;
-        qty += amount * list[x+2] * list[x+3];
-        if (!supplied && eligible[i] > 0) {
-          gap?.(i, c);
-          eligible[i] = 0;
-        }
-      }
-      demand[c] = qty;
-    }
-  }
-}
-
-export function reserveFreight(ctx, quote) {
-  const { world, scratch } = ctx, routes = world.trade?.routes;
-  scratch.bookings = null;
-  if (!routes?.length) return;
-  const desired = Float64Array.from(routes, r => (r.order ?? 0) + (r.src < 0 ? 0 : basisOf(r)));
-  const cells = routeIndex(ctx).freight, width = world.services.price.length;
-  const demand = new Float64Array(width), grant = new Float64Array(width), price = new Float64Array(width);
-  const held = world.legs?.heldWk, names = listServices(ctx.tables);
-  freightDemand(desired, cells, scratch.carrierOffers, demand, (i, c) => {
-    const r = routes[i];
-    if (!held || r.src < 0 || !(r.order > 0)) return;
-    const k = legs.HELD[names[c % names.length]?.id];
-    if (k >= 0 && k < 3) held[4 * Math.floor(c / names.length) + k] += r.order;
-  });
-  for (let c = 0; c < width; c++) {
-    const qty = demand[c];
-    if (!(qty > 0)) continue;
-    const book = quote(c, qty, world.services.price[c] * TRADE.BID_CEIL, HOLDER.TRADER, BUY_CLS.TRADER);
-    grant[c] = book.bGot[book.nBuy-1]; price[c] = book.pStar;
-  }
-  const cash = world.nations.ownersCash.slice();
-  const unit = Float64Array.from(routes, (r, i) => desired[i] > 0 ? grossFunding(world, r, dstPrice(world, r))/desired[i] : 0);
-  const gain = Float64Array.from(routes, r => (deliveryQuote(r)?.gain ?? r.margin ?? 0) * (r.dst < 0 ? 1 : world.nations.par[world.states.nation[r.dst]]));
-  const bid = Float64Array.from(routes, r => originBid(r, dstPrice(world, r)));
-  scratch.bookings = { desired, cells, demand, price, grant, cash, unit, gain, bid };
-  allocateFreight(ctx);
-}
-
-export function reserveJourneys(desired, cells, demand, grant) {
-  return bundles(desired, cells, grant);
-}
-
-export function redistributeFreight(ctx, caps) {
-  const b = ctx.scratch.bookings;
-  if (!b) return;
-  if (b.redistributed) throw Error('Second freight redistribution');
-  b.redistributed = true;
-  allocateFreight(ctx, caps);
-}
-
-export function diagnoseFreight(ctx, residual) {
-  if (ctx.scratch.bookings) allocateFreight(ctx, null, residual);
-}
-
-function allocateFreight(ctx, caps, residual) {
-  const { world, scratch } = ctx, routes = world.trade.routes, plan = scratch.bookings;
-  const { grant, cells, gain, unit } = plan, cash = plan.cash.slice(), width = world.dims.nGoods;
-  const done = plan.confirmed ?? plan.cargo, o = world.continent?.overseas;
-  const desired = plan.desired.slice(), capacity = grant.slice();
-  const delivered = new Map(), imported = new Map(), exported = new Map();
-  const count = (map, key, value) => map.set(key, (map.get(key) ?? 0) + value);
-  if (residual) {
-    for (let i = 0; i < routes.length; i++) {
-      desired[i] = Math.max(0, desired[i]-done[i]);
-      const r = routes[i];
-      cash[r.nation] -= done[i]*unit[i];
-      count(delivered, r.dst*width+r.good, done[i]);
-      if (r.src < 0) count(imported, regionOf(r.src)*width+r.good, done[i]);
-      if (r.dst < 0 && done[i] > 0) {
-        const reg = regionOf(r.dst);
-        count(exported, reg, done[i]*overseas.bidPrice(world, reg, r.good));
-      }
-    }
-    for (let c = 0; c < capacity.length; c++) capacity[c] = Math.max(0, world.services.supply[c]-world.services.sold[c]);
-  } else if (caps) for (let i = 0; i < routes.length; i++) desired[i] = Math.min(desired[i], caps[i]);
-  const winners = plan.winners = new Array(grant.length);
-  const result = bundles(desired, cells, capacity, (b, resource) => {
-    const i = b.key, r = routes[i];
-    b.gain = gain[i]; b.id = r.key ?? ''; b.priority = r.guaranteed >= 0 ? 0 : 1;
-    const need = deliveryQuote(r)?.need, d = r.dst*width+r.good;
-    if (need > 0) addUse(b, resource('need'+d, need-(delivered.get(d) ?? 0)), 1);
-    if (unit[i] > 0) addUse(b, resource('cash'+r.nation, cash[r.nation]), unit[i]);
-    if (r.src < 0) {
-      const reg = regionOf(r.src), a = reg*width+r.good;
-      if (!o || !Number.isFinite(overseas.askPrice(world, reg, r.good))) b.quantity = 0;
-      else if (!(o.normal[a] > 0)) addUse(b, resource('pool'+a, o.pool[a]-(imported.get(a) ?? 0)), 1);
-    } else if (residual) {
-      const a = r.src*width+r.good;
-      b.stock = resource('stock'+a, residual[a]);
-      b.eligible = world.markets.price[a] > 0 && plan.bid[i] >= world.markets.price[a];
-      b.paid = Math.max(0, plan.desired[i]-r.order-done[i]);
-    }
-    if (r.dst < 0) {
-      const reg = regionOf(r.dst), price = overseas.bidPrice(world, reg, r.good);
-      if (price > 0) addUse(b, resource('purse'+reg, o.purse[reg]-(exported.get(reg) ?? 0)), price);
-      else b.quantity = 0;
-    }
-  }, !!caps, !!residual);
-  if (!residual) Object.assign(plan, result);
-  else {
-    plan.gaps = result;
-    const uses = new Map();
-    for (let c = 0; c < cells.length; c++) {
-      const list = cells[c];
-      if (!list) continue;
-      for (let j = 0; j < list.length; j += 4) {
-        const i = list[j], q = done[i]*list[j+2]*list[j+3];
-        if (!(q > 0)) continue;
-        if (!uses.has(i)) uses.set(i, new Map());
-        const map = uses.get(i);
-        map.set(c, (map.get(c) ?? 0)+q);
-      }
-    }
-    for (const [i, map] of uses) for (const [c, quantity] of map)
-      (winners[c] ??= []).push({ quantity, additionalBudget: Math.max(0, gain[i]*done[i]) });
-  }
-}
 export function postFreightBuys(ctx, book, s, k) {
   const { world } = ctx;
   const routes = world.trade.routes;
-  const cell = s * nServices(world) + k;
-  if (ctx.scratch?.bookings && !(ctx.scratch.bookings.grant[cell] > 0)) return;
-  const list = routeIndex(ctx).freight[cell];
+  const list = routeIndex(ctx).freight[s * nServices(world) + k];
   if (!list) return;
   const bid = servicePrice(world, s, k) * TRADE.BID_CEIL;
   if (world.trade.network && list.length > 4) {
@@ -2314,7 +2219,7 @@ export function postFreightBuys(ctx, book, s, k) {
     const groups = new Map(), pools = ctx.scratch.freightPools ??= [];
     for (let x = 0; x < list.length; x += 4) {
       const r = routes[list[x]], tag = list[x+1], slot = tag % TAG, i = slot % OVER;
-      const qty = Math.min(basisOf(r), ctx.scratch.bookings?.confirmed?.[list[x]] ?? ctx.scratch.bookings?.cargo[list[x]] ?? Infinity) * list[x+2] * list[x+3];
+      const qty = basisOf(r) * list[x+2] * list[x+3];
       if (!(qty > 0)) continue;
       const mode = slot >= OVER && slot < RAIL2 ? MODE.ROAD : legModeOf(r, i);
       const leg = mode === MODE.SEA ? r.legs[i+1] : r.legs[i];
@@ -2340,7 +2245,7 @@ export function postFreightBuys(ctx, book, s, k) {
   }
   for (let x = 0; x < list.length; x += 4) {
     const r = routes[list[x]];
-    const basis = Math.min(basisOf(r), ctx.scratch.bookings?.confirmed?.[list[x]] ?? ctx.scratch.bookings?.cargo[list[x]] ?? Infinity);
+    const basis = basisOf(r);
     if (!(basis > 0)) continue;
     // a step on its mode (a = share), its part over capacity by road (a = 1 - share), or the sea part at the port
     // (a = seaUnits, b = 1 or 1 - CARRIER_SHARE without steam: the rest is paid to the region at dispatch)
@@ -2403,55 +2308,33 @@ export function takeTraderHeld(world, n, s, g, qty) {
   const i = heldIndex(world, n, s, g);
   const left = world.trade.held[i] - qty;
   if (left < -1e-9 * Math.max(1, qty)) throw new Error(`traders: nation ${n} sells ${qty} of good ${g} in state ${s} but holds ${world.trade.held[i]}`);
-  const basis = world.trade.heldBasis;
-  if (basis && left <= 0) basis[i] = 0;
-  else if (basis?.[i] > 0) basis[i] *= left / world.trade.held[i];
   world.trade.held[i] = left > 0 ? left : 0;
   world.stocks.qty[at(world, s, g)] -= qty;
 }
-export function addTraderHeld(world, n, s, g, qty, unitCost = -1) {
+export function addTraderHeld(world, n, s, g, qty) {
   if (!(qty > 0)) return;
-  creditShelf(world, n, s, g, qty, unitCost);
+  creditShelf(world, n, s, g, qty);
   world.stocks.qty[at(world, s, g)] += qty;
-}
-
-// Only a final source fill can supply the destination book. Dispatch checks
-// this receipt before moving cargo so it cannot credit the shelf twice.
-export function precreditDelivery(ctx, routeIndex, qty, sourcePrice) {
-  const { world, scratch } = ctx, routes = world.trade.routes;
-  const r = routes[routeIndex];
-  if (!(qty > 0) || !Number.isFinite(qty) || r.dst < 0) throw new Error('Invalid freight receipt');
-  const credited = scratch.deliveryReceipts ??= new Float64Array(routes.length);
-  if (credited[routeIndex]) throw new Error('Duplicate freight receipt');
-  credited[routeIndex] = qty;
-  let cost = r.costUnit ?? -1;
-  if (r.src >= 0) cost = (r.waiting ?? 0) > (r.unpaid ?? 0) || sourcePrice == null || cost < 0
-    ? -1 : cost + (sourcePrice - r.srcPrice) * fxRate(world, nationOfEnd(world, r.src), nationOfEnd(world, r.dst));
-  addTraderHeld(world, r.nation, r.dst, r.good, qty, Number.isFinite(cost) ? cost : -1);
-  if (world.trade.landed) world.trade.landed[heldIndex(world, r.nation, r.dst, r.good)] += qty;
-  if (scratch.traderSellers) {
-    const active = scratch.traderSellers[at(world, r.dst, r.good)] ??= [];
-    if (!active.includes(r.nation)) { active.push(r.nation); active.sort((a, b) => a - b); }
-  }
 }
 
 /**
  * dispatch(ctx): clearing step 4b, after services.clearServices, before production.settle.
  * Per route (dense order) with waiting > 0 (imports from a region: with order > 0):
- *   q = eligible cargo capped by the end-to-end booking. Standalone stages use leg fills;
+ *   q = waiting x min(fill over its legs) (freight bought but unused is a sunk cost, PROVISIONAL);
  *   region source: q = overseas.buyFrom(ctx, r, g, order x min fill, n);
  *   land part: stocks.qty[src,g] -= q (waiting -= q), flows.shippedOut[src,g] += q;
- *   credit the destination once or settle a regional spot sale.
+ *   destination state: flows.shippedIn[dst,g] += q, stocks.inTransit[dst,g] += q;
+ *   destination region: overseas.inbound[r,g] += q, wkSent[r,g] += q;
  *   cross-border: tariffs.chargeTariff on q x border value (importer = dst nation; none for exports overseas);
  *   export subsidy: tariffs.paySubsidy; carrier share: payAcross TRADER[n] -> region r (shipping not bought at home);
  *   guaranteed route: TREASURY[guarantor] -> TRADER[n] max(0, unitCost - dst price) x q (reason 'finance' 'guarantee');
-
+ *   lot { route, nation, good, src, dst, qty: q, arrive: week + transitWeeks, unitCost }.
  * No carry cap: goods the freight could not take this week wait at the source for next week.
  */
 export function dispatch(ctx) {
   const { world, tables } = ctx;
   const nG = world.dims.nGoods;
-  const { qty } = world.stocks;
+  const { qty, inTransit } = world.stocks;
   const { shippedOut, shippedIn } = world.flows;
   const sp = spent(ctx), graph = legGraph(tables);
   const routes = world.trade.routes;
@@ -2461,12 +2344,6 @@ export function dispatch(ctx) {
     const basis = basisOf(r);
     r.freightWait = 0;
     if (!(basis > 0)) continue;
-    const booked = ctx.scratch.bookings?.confirmed?.[ri] ?? ctx.scratch.bookings?.cargo[ri];
-    const slot = ctx.scratch.bookings?.bottleneck[ri];
-    if (booked < basis && slot >= 0) {
-      r.fill?.fill(1); r.fillRoad?.fill(1); r.fillRail2?.fill(1);
-      setFreightFill(routes, ri * TAG + slot, booked / basis);
-    }
     let minFill = 1;
     minFill = minOf(r.fill, minFill); minFill = minOf(r.fillRoad, minFill); minFill = minOf(r.fillRail2, minFill);
     if (minFill < 1) {
@@ -2481,28 +2358,26 @@ export function dispatch(ctx) {
     if (isRegionEnd(r.src)) {
       const reg = regionOf(r.src);
       const ask = overseas.askPrice(world, reg, g);
-      q = overseas.buyFrom(ctx, reg, g, booked == null ? basis * minFill : Math.min(basis, booked), n);
+      q = overseas.buyFrom(ctx, reg, g, basis * minFill, n);
       if (!(q > 0)) continue;
       sp[n] += convert(world, q * ask, GOLD, n);
     } else {
-      q = booked == null ? basis * minFill : Math.min(basis, booked);
+      q = basis * minFill;
       const i = at(world, r.src, g);
       qty[i] -= q; r.waiting -= q; shippedOut[i] += q;
       if (r.waiting < 1e-12) r.waiting = 0;
     }
     if (isRegionEnd(r.dst)) {
-      overseas.sellTo(ctx, regionOf(r.dst), g, q, n, true);
+      const o = world.continent.overseas, i = regionOf(r.dst) * nG + g;
+      o.inbound[i] += q; o.wkSent[i] += q;
     } else {
       const i = at(world, r.dst, g);
-      const credited = ctx.scratch.deliveryReceipts?.[ri] ?? 0;
-      if (!credited) precreditDelivery(ctx, ri, q);
-      else if (Math.abs(credited - q) > 1e-9 * Math.max(1, q)) throw new Error('Freight receipt mismatch');
-      shippedIn[i] += q;
+      shippedIn[i] += q; inTransit[i] += q;
     }
     // Money at the border (importer's tariff; exporter's subsidy; overseas carriers' share).
     let duty = 0;
     if (srcN !== dstN) {
-      if (!isRegionEnd(r.dst) && r.tariff > 0) duty = tariffs.chargeTariff(ctx, dstN, q * r.border, r.tariff, g, n);
+      if (!isRegionEnd(r.dst) && r.tariff > 0) duty = tariffs.chargeTariff(ctx, n, q * r.border, r.tariff, g);
       if (!isRegionEnd(r.dst) && r.impSub > 0) tariffs.paySubsidy(ctx, dstN, n, q * r.border, r.impSub, g, 'import');
       // bilateral trade book (R15): gold value at the border, nation to nation (regions are not booked)
       if (srcN !== GOLD && dstN !== GOLD && !isRegionEnd(r.src) && !isRegionEnd(r.dst)) noteTrade(world, dstN, srcN, g, q * r.border * world.nations.par[dstN]);
@@ -2530,8 +2405,11 @@ export function dispatch(ctx) {
           target: { type: 'good', id: tables.goods.rows[g].id }, amount: loss });
       }
     }
-    r.shipped = q;
-    r.arrived = (r.arrived ?? 0) + q;
+    // (Phase 10, speed: route.legMode, set for every route by planFlows, else route.modes, is the list legModeOf reads)
+    const weeks = lagOf(r, graph);
+    r.shipped = q;                                           // what the route really sent: planFlows plans from it
+    world.trade.lots.push({ route: r.key, nation: n, good: g, src: r.src, dst: r.dst, qty: q,
+      arrive: world.week + weeks, unitCost: r.costUnit });
   }
   if (heldWk) legs.foldHeld(world, tables);
 }

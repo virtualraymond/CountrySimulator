@@ -232,7 +232,7 @@ function bottlenecks(env) {
     const needs = [];
     if (held) for (let j = 0; j < N; j++) {
       const goods = held[s * N + j];
-      if (!(goods >= 0.5) && !(j < 3 && sp?.[s * 3 + j] >= 0.5)) continue;
+      if (!(goods >= 0.5)) continue;
       let short = 0, levels = 0;
       if (j === HELD.port) { short = goods; levels = 1; }   // goods sent where no port stands
       else {

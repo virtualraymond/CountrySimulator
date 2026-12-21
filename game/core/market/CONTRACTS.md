@@ -1,13 +1,5 @@
 # Phase 1 contracts: state markets, production, rationing, services
 
-## Freight booking amendment
-
-Freight carriers produce once from opening inventory after household budgets and before goods orders. Reuse the same seller quantities in service settlement. Inputs bought during goods clearing replenish next week. Other services keep their existing timing.
-
-In a freight market, use the previous week's delivered local hauling per building (lastCarting, default zero) for the provisional quote. Protect booked freight when actual local hauling differs. A journey missing a seller bids only on its missing services. Report the refused domestic order once in held goods and show each service deficit in freight points. Service demand includes current local orders. Only delivered services earn receipts. Keep shipping charges at origin, both rail sellers, road overflow, foreign exchange and the separate regional carrier share.
-
-Reserve eligible waiting cargo first and cap new purchases by the remaining end-to-end space. Redistribute released trader capacity once before goods bids. A later shortage leaves capacity idle. Existing cargo keeps its owner, including cargo on unselected routes. No provisional money, additional goods clearing or retry after goods settlement.
-
 > **18 Dec 2026: the price rule below is replaced.** Buildings and traders keep unsold goods on their own shelves and ask from them; buyers take the cheapest first; one clearing price per state x good (`clearUniform`); input stocks (the 50% throughput floor stays); no 25-175% band, no lost goods. Spec: `Kingdom Simulator/docs/ledger/STOCK-MARKET-BUILD.md`. Where this file still describes `targetPrice`, `offerQty`, `loseUnsold` or the ceiling, the spec wins.
 > `markets.pe` and `services.pe` (expected prices, read by every decision) shadow `price`: any code that sets a start or base `price` must set `pe` too (construction's base once missed it and every sector bid 0).
 

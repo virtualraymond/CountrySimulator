@@ -54,7 +54,7 @@ export function priceSignal(world, tables, s) {
 // can use many levels of one building, but only while the next one still pays.
 export function fillGovernment(ctx, n) {
   const { world, tables } = ctx, F = world.fiscal;
-  if (!F || !world.invest || world.ai?.autoBuild?.[n] !== 1 || world.setup?.player !== n ||
+  if (!F || !world.invest || !world.ai?.autoBuild?.[n] || world.setup?.player !== n ||
       tables.nations.rows[n]?.playable === false || stateBuild.worksPaused(world, n) || F.forced[n]) return;
   const band = bandNow(world, n, dialsOf(world, tables, n));
   if (band === BAND.SHORT || band === BAND.FREEZE) return;

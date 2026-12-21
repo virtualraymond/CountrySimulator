@@ -11,10 +11,9 @@ export function* carrierNeeds({world:w,tables},n) {
   // Only transfer producers of one of the freight services. Resolve mixed
   // methods and test-model type aliases through the same recipe catalogue.
   for(const b of w.buildings) {
-    if((b.into!=null && b.into>=0) || !(b.capacity>0) || w.states.nation[b.state]!==n) continue;
+    if(b.closed || !(b.capacity>0) || w.states.nation[b.state]!==n) continue;
     if(!recipeOf(tables,b).outputs.some(o=>o.item.kind==='service'&&indices.includes(o.item.idx))) continue;
     firms.push({s:b.state,type:b.type,method:b.method,capacity:b.capacity,moth:b.moth??0,
-      closed:!!b.closed,mothballed:!!b.mothballed,hold:!!b.hold,
       bloc:HOOKS.blocOut(w,tables,b),scale:eosMult(w,tables,b)});
   }
   const port=ports(w,tables), legs=w.legs;

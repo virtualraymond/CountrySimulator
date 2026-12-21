@@ -1,4 +1,3 @@
-import { precreditDelivery } from '../core/trade/traders.js';
 import { heldArrays, foldHeld } from '../core/trade/legs.js';
 import { railNet } from '../core/trade/rail.js';
 import { listServices } from '../core/state.js';
@@ -75,7 +74,7 @@ export function dispatchInputs({world:w,tables}) {
     }
     fills(r.fill); fills(r.fillRoad); fills(r.fillRail2);
   }
-  return { deliveryVersion:1, week:w.week, par:Array.from(w.nations.par), share:overseas.OVERSEAS.CARRIER_SHARE,
+  return { week:w.week, par:Array.from(w.nations.par), share:overseas.OVERSEAS.CARRIER_SHARE,
     data:data.toString('base64',0,pos) };
 }
 
@@ -89,9 +88,7 @@ export function applyDispatch(ctx,result) {
   let pos = 0;
   const num = () => { const x=data.readDoubleLE(pos); pos+=8; return x; };
   const int = () => { const x=data.readInt32LE(pos); pos+=4; return x; };
-  const version=result.deliveryVersion ?? 0;
-  if (version!==0 && version!==1) throw Error('Unsupported delivery packet');
-  for (const [ri,r] of w.trade.routes.entries()) {
+  for (const r of w.trade.routes) {
     const flags = data.readUInt8(pos++);
     r.freightWait = 0;
     if (!flags) continue;
@@ -118,18 +115,15 @@ export function applyDispatch(ctx,result) {
     }
     if (r.dst<0) {
       const o=w.continent.overseas, i=(-1-r.dst)*G+g;
-      if (version===1) overseas.sellTo(ctx,-1-r.dst,g,q,n,true);
-      else { o.inbound[i]+=q; o.wkSent[i]+=q; }
+      o.inbound[i]+=q; o.wkSent[i]+=q;
     } else {
       const i=r.dst*G+g;
-      w.flows.shippedIn[i]+=q;
-      if (version===1) precreditDelivery(ctx,ri,q);
-      else w.stocks.inTransit[i]+=q;
+      w.flows.shippedIn[i]+=q; w.stocks.inTransit[i]+=q;
     }
     let duty=0;
     if (flags&16) {
       const border=num(), a=r.src<0?-1:owner[r.src], b=r.dst<0?-1:owner[r.dst];
-      if (r.dst>=0 && r.tariff>0) duty=tariffs.chargeTariff(ctx,version===1?b:n,border,r.tariff,g,n);
+      if (r.dst>=0 && r.tariff>0) duty=tariffs.chargeTariff(ctx,n,border,r.tariff,g);
       if (r.dst>=0 && r.impSub>0) tariffs.paySubsidy(ctx,b,n,border,r.impSub,g,'import');
       if (a!==-1 && b!==-1) noteTrade(w,b,a,g,num());
       if (a!==-1 && (r.subsidy>0 || r.expTariff>0)) {
@@ -155,8 +149,7 @@ export function applyDispatch(ctx,result) {
         target:{type:'good',id:tables.goods.rows[g].id},amount:loss});
     }
     r.shipped=q;
-    if (version===1) r.arrived=(r.arrived??0)+q;
-    else w.trade.lots.push({route:r.key,nation:n,good:g,src:r.src,dst:r.dst,qty:q,arrive:int(),unitCost:r.costUnit});
+    w.trade.lots.push({route:r.key,nation:n,good:g,src:r.src,dst:r.dst,qty:q,arrive:int(),unitCost:r.costUnit});
   }
   if (pos!==data.length) throw Error('Dispatch packet size mismatch');
   if (held) foldHeld(w,tables);

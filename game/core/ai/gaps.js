@@ -263,10 +263,9 @@ export function freightNeeds(ctx, n) {
   const perLevel = (type, kk) => recipeOf(tables, { type }).outputs.find((x) => x.item.kind === 'service' && x.item.idx === kk)?.perCap ?? 0;
   const made = new Float64Array(nS * nK);
   for (const bd of world.buildings) {
-    // Plan against installed levels. The separate access check still needs an open port.
-    if ((bd.into != null && bd.into >= 0) || !(bd.capacity > 0) || world.states.nation[bd.state] !== n) continue;
+    if (bd.closed || !(bd.capacity > 0) || world.states.nation[bd.state] !== n) continue;
     for (const o of recipeOf(tables, bd).outputs) {
-      if (o.item.kind === 'service') made[bd.state * nK + o.item.idx] += o.perCap * bd.capacity * HOOKS.blocOut(world, tables, bd) * eosMult(world, tables, bd);   // x Power Bloc principles
+      if (o.item.kind === 'service') made[bd.state * nK + o.item.idx] += o.perCap * Math.max(0, bd.capacity - (bd.moth ?? 0)) * HOOKS.blocOut(world, tables, bd) * eosMult(world, tables, bd);   // x Power Bloc principles
     }
   }
   const P = ports(world, tables), sv = world.services, D = FREIGHT.DESIRED, out = [];   // a port's goods limit is its shipping (portCapacity)

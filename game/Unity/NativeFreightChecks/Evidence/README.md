@@ -1,5 +1,9 @@
 # Private freight checks
 
+[Subsequent native simulation results and final Unity-only scope](Native.md)
+
+## Earlier offline batch
+
 Implementation revision 4242d578f5b14e2076e1052a7d6e2f9d8713969e on stable 4b8b7053. No integration, game launch, coupled run, Earth replay or performance measurement. [Build records](builds.json) cover 19 successful Release builds using SDK 10.0.405. CS0649 includes the retired shipment writer. [Coverage](coverage.txt) failed on three private JavaScript modules missing from the shared map and two unrelated map files. The guarded implementation does not edit the shared map. The construction display has no player or visual verification.
 
 ## Reproduce offline
@@ -23,3 +27,4 @@ Extract [the synthetic lab](market-lab.zip) to an empty folder. Run the followin
 ## Native acceptance still open
 
 No behavioral claims follow from compilation. The exact 32.5659 stall inputs are unavailable. The route trace records planned charges and aggregate service settlement. Individual carrier cash, FX reconciliation, prepaid historical acquisition costs when absent from old saves, next-week deferred trade tracking, full investment histories and native versus reference parity remain unproven. Unknown inventory basis is marked -1. The cost counters do not establish runtime growth or performance gains. Native validation, worker and pooling comparisons, save/reload, investment scenarios, UI checks, Earth and profiling require separate clearance. Keep the change private.
+

@@ -49,7 +49,7 @@ for (const count of [0,1,4,28,173,3000]) {
     routes.push({src,dst,key,good,kept,blocked,landed:k%11===0?0:3,margin:k%9<3?1:random.range(-5,9),
       waiting:k%2===0?0:.6,flow:k%5===0?0:random.range(.1,5),tariff:k%5===2?.25:0,
       expTariff:k%8===5?.13:undefined,impSub:k%7===1?.3:0,subsidy:k%3===2?.5:0,
-      avg:k%3===2?.7:undefined,seed:k%24===14?.37:undefined,shipped:k%4===2 && k%24!==14?0:undefined,firstOrder:9,avg52:k%3===0?0:undefined,
+      avg:k%3===2?.7:undefined,shipped:k%4===2?0:undefined,firstOrder:9,avg52:k%3===0?0:undefined,
       arrived:k%3!==0?1.33:undefined});
     if(k%3===0)lots.push({route:key,dst,qty:random.next()},{route:key,dst,qty:random.next()});
   }

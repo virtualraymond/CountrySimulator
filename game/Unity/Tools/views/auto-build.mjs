@@ -39,7 +39,7 @@ function choicesInputs(choices) {
 
 export function* fillGovernmentNative(ctx,n) {
   const {world:w,tables}=ctx,F=w.fiscal;
-  if(!F||!w.invest||w.ai?.autoBuild?.[n]!==1||w.setup?.player!==n||tables.nations.rows[n]?.playable===false||
+  if(!F||!w.invest||!w.ai?.autoBuild?.[n]||w.setup?.player!==n||tables.nations.rows[n]?.playable===false||
     worksPaused(w,n)||F.forced[n])return;
   const capacity=yield {phase:'autoBuild',packet:capacityInputs(ctx,n)};
   if(!capacity.open)return;

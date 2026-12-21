@@ -379,8 +379,7 @@ export const COMMANDS = {
     const ai = ctx.world.ai;
     if (!ai) return reject(ctx, cmd, 'no_ai');
     if (!ai.autoBuild) { if (!cmd.args?.on) return; ai.autoBuild = new Uint8Array(ctx.world.dims.nNations); }
-    // 0 off, 1 normal government works, 2 transport-only debug mode.
-    ai.autoBuild[n] = cmd.args?.on ? (cmd.args.transportOnly === true ? 2 : 1) : 0;
+    ai.autoBuild[n] = cmd.args?.on ? 1 : 0;
   },
   /** set_repay { pace, keep? }: pace 0-0.03 of the debt a month (range); keep = weeks of spending held back (13). */
   set_repay(ctx, cmd) {
