@@ -9,6 +9,10 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
+        static readonly Color PickerPaint=new Color(.80f,.82f,.90f);
+        static readonly EventCallback<PointerLeaveEvent> RestorePickerPaint=e=>
+            ((Button)e.currentTarget).style.unityBackgroundImageTintColor=PickerPaint;
+
         // Pending orders have not yet reached the worker's queue. Account for
         // them when reopening the picker before settlement.
         readonly Dictionary<(string type,string state),double> submittedLevels = new Dictionary<(string,string),double>();
@@ -459,6 +463,19 @@ namespace Ledger.Player
             tiles.contentContainer.style.justifyContent=Justify.Center;
             dock.Add(tiles);
 
+            var sortIdle=Painting("bn-directory-sort-normal");
+            var sortActive=Painting("bn-directory-sort-selected");
+            void Strip(Button button,bool active)
+            {
+                var strip=active?sortActive:sortIdle;
+                if(strip==null)return;
+                Edge(button,Color.clear,0,0);
+                button.style.backgroundImage=strip;
+                button.style.unitySliceLeft=button.style.unitySliceRight=10;
+                button.style.unitySliceTop=button.style.unitySliceBottom=8;
+                button.style.unitySliceScale=24f/52f;
+                if(active)button.style.color=(Color)new Color32(247,222,161,255);
+            }
             Button ButtonAt(VisualElement root,string text,Action click,bool active=false)
             {
                 var button=Control(root,text,click);
@@ -468,7 +485,14 @@ namespace Ledger.Player
                 button.style.marginTop=button.style.marginBottom=0;
                 button.style.marginRight=2;
                 Enamel(button);
-                if (active) Edge(button,Brass,2);
+                if(active)Edge(button,Brass,1,3);
+                if(root==tabs)Strip(button,active);
+                else if(!string.IsNullOrEmpty(text))
+                {
+                    // Enamel restores white on pointer exit. Restore the muted paint after it.
+                    button.style.unityBackgroundImageTintColor=PickerPaint;
+                    button.RegisterCallback(RestorePickerPaint);
+                }
                 return button;
             }
             var overviewBody=new VisualElement();
@@ -603,7 +627,7 @@ namespace Ledger.Player
                     item.tooltip=fixedNote!=null?hint:hint+" · Select to compare state estimates";
                 }
             }
-            var hero=WelcomeLine(panel,Icon(selected),40);
+            var hero=WelcomeLine(panel,Icon(selected),30);
             hero.style.justifyContent=Justify.Center;
             var picture=hero.Q<Image>();
             var heading=Text(hero,"",16,true);
@@ -613,13 +637,14 @@ namespace Ledger.Player
             priceBand.style.justifyContent=Justify.Center;
             var estimate=Text(priceBand,"",15,true);
             estimate.style.marginTop=1;
-            estimate.style.marginBottom=3;
+            estimate.style.marginBottom=2;
             var links=Row(panel);
-            links.style.marginBottom=2;
+            links.style.marginBottom=1;
             links.style.justifyContent=Justify.Center;
             ButtonAt(links,"Queue",()=>Open("construction"));
             ButtonAt(links,"Technology",()=>Open("research"));
             var filter=ButtonAt(links,"All states",()=>{});
+            foreach(var child in links.Children())child.style.height=21;
             filter.tooltip="Toggle between every state and eligible states only";
             var sizes=Row(panel);
             sizes.style.marginBottom=1;
@@ -754,8 +779,10 @@ namespace Ledger.Player
                 {
                     var button=ButtonAt(sizes,value==0?"Max":value.ToString(),()=>{visit.levels=levels=value;PaintRows();},levels==value);
                     button.name="planner-levels-"+value;
-                    if(levels==value)Edge(button,Brass,2,3);
-                    button.style.width=44;
+                    if(levels==value)button.style.color=(Color)new Color32(255,226,156,255);
+                    button.style.height=21;
+                    button.style.width=40;
+                    button.style.paddingLeft=button.style.paddingRight=3;
                 }
                 list.Clear();
                 orders.Clear();
@@ -825,7 +852,8 @@ namespace Ledger.Player
                 void Column(string name,string caption,int width,string tooltip)
                 {
                     var button=ButtonAt(header,caption,()=>{visit.reverse=reverse=sort==name&&!reverse;visit.ranking=sort=name;PaintRows();},sort==name);
-                    button.style.backgroundImage=Lacquer(true);
+                    Strip(button,sort==name);
+                    button.style.height=22;
                     button.style.marginLeft=button.style.marginRight=0;
                     button.style.paddingLeft=button.style.paddingRight=1;
                     button.style.fontSize=11;
@@ -874,12 +902,18 @@ namespace Ledger.Player
                     var first=entries.FirstOrDefault(x=>x.id==origin);
                     if(first!=null)visible=visible.Where(x=>x.id!=origin).Prepend(first);
                 }
+                int rowIndex=0;
                 foreach(var r in visible)
                 {
+                    bool alternate=(rowIndex++&1)!=0;
                     string place=State(r.id);
                     var line=WelcomeLine(list,null);
                     line.style.flexWrap=Wrap.NoWrap;
-                    line.style.backgroundColor=(Color)(r.allowed?new Color32(34,63,43,244):new Color32(57,47,41,244));
+                    line.style.backgroundColor=(Color)(r.allowed
+                        ?alternate?new Color32(30,57,37,255):new Color32(38,68,45,255)
+                        :alternate?new Color32(52,43,39,255):new Color32(62,52,45,255));
+                    line.style.backgroundImage=Lacquer(true);
+                    line.style.unityBackgroundImageTintColor=new Color(1,1,1,.22f);
                     line.style.marginBottom=1;
                     line.style.minHeight=26;
                     var stateLink=ButtonAt(line,place,()=>Navigate("state",r.id));
@@ -892,6 +926,8 @@ namespace Ledger.Player
                     stateLink.style.minHeight=24;
                     stateLink.style.overflow=Overflow.Hidden;
                     stateLink.style.unityTextAlign=TextAnchor.MiddleLeft;
+                    stateLink.style.marginLeft=stateLink.style.marginRight=0;
+                    stateLink.style.paddingLeft=5;
                     stateLink.style.backgroundImage=Lacquer(true);
                     stateLink.tooltip=place;
                     var deposits=setup.Tables.Find("states",r.id)?["deposits"] as JArray;
@@ -1085,9 +1121,10 @@ namespace Ledger.Player
                 categories.style.flexWrap=Wrap.Wrap;
                 foreach(string category in types.Select(Group).Distinct()){
                     string key=category;
-                    ButtonAt(categories,key,()=>{
+                    var tab=ButtonAt(categories,key,()=>{
                         visit.group=group=key;tiles.scrollOffset=Vector2.zero;PaintDock();PaintOverview();
                     },key==group);
+                    Strip(tab,key==group);
                 }
                 var options=Row(overviewBody);
                 options.style.flexWrap=Wrap.Wrap;
@@ -1122,6 +1159,7 @@ namespace Ledger.Player
                         visit.sort=sortBy=key;
                         PaintOverview();
                     },sortBy==key);
+                    Strip(b,sortBy==key);
                     b.style.width=width;
                     b.style.paddingLeft=b.style.paddingRight=2;
                     b.style.fontSize=12;

@@ -419,6 +419,36 @@ namespace Ledger.Player
             Frame("site",()=>Open("buildings","site:"+buildingId),buildingId);
         }
 
+        void QueueHeading(VisualElement box,Texture2D frame)
+        {
+            var heading=Band(box,80);
+            heading.name="construction-heading";
+            heading.style.backgroundImage=frame;
+            var title=Inscription(heading,"<size=26>C</size>ONSTRUCTION",19);
+            title.name="construction-title";
+            title.pickingMode=PickingMode.Ignore;
+            title.enableRichText=true;
+            title.style.position=Position.Absolute;
+            title.style.left=title.style.right=48;
+            title.style.top=23;
+            title.style.height=34;
+            title.style.unityTextAlign=TextAnchor.MiddleCenter;
+            title.style.unityFontDefinition=FontDefinition.FromFont(Resources.Load<Font>("PlayfairDisplay-Regular")??displayFace);
+            title.style.color=(Color)new Color32(255,246,222,255);
+            title.style.unityTextOutlineColor=(Color)new Color32(19,14,10,240);
+            title.style.unityTextOutlineWidth=.45f;
+            title.style.textShadow=new TextShadow{offset=new Vector2(0,1),blurRadius=1,color=Color.black};
+            void ActionSeal(string key,string tip,Action action,float left)
+            {
+                var button=Seal(heading,key,tip,42,action);
+                PlaceBox(button,left,23,42,42);
+                button.RegisterCallback<PointerEnterEvent>(_=>button.style.scale=new Scale(new Vector3(1.05f,1.05f,1)));
+                button.RegisterCallback<PointerLeaveEvent>(_=>button.style.scale=StyleKeyword.Null);
+            }
+            ActionSeal("ui-ic-back","Back",Back,4);
+            ActionSeal("ui-ic-close","Close",Desk,389);
+        }
+
         void DirectoryHeading(VisualElement box,Texture2D frame)
         {
             var heading=Band(box,84);
@@ -591,6 +621,8 @@ namespace Ledger.Player
                 BindBack(box,Previous);
                 if(route=="buildings" && Painting("bg-directory-header",true) is Texture2D frameArt)
                     DirectoryHeading(box,frameArt);
+                else if(route=="construction" && Painting("bg-directory-header",true) is Texture2D queueFrame)
+                    QueueHeading(box,queueFrame);
                 else
                 {
                     var heading=Band(box,bandHeight);

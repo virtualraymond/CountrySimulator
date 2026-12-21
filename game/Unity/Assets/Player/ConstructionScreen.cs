@@ -141,18 +141,24 @@ namespace Ledger.Player
         {
             var line=Row(root);
             line.style.flexWrap=Wrap.NoWrap;
-            line.style.marginBottom=3;
-            line.style.marginTop=6;
-            line.style.marginBottom=7;
-            var tile=Art(line,"b-tools",73,73);
+            line.style.marginTop=line.style.marginBottom=4;
+            var tile=Art(line,"bi-construction",73,73);
             tile.style.marginRight=7;
             if(tile.image==null)tile.image=Painting("ui-ic-crane",true);
             Edge(tile,Brass,1,4);
+            var levels=Text(tile,q["eff"]["levels"]?.ToString()??"0",14,true);
+            levels.pickingMode=PickingMode.Ignore;
+            levels.style.position=Position.Absolute;
+            levels.style.left=levels.style.bottom=1;
+            levels.style.marginLeft=levels.style.marginBottom=0;
+            levels.style.paddingLeft=levels.style.paddingRight=5;
+            levels.style.backgroundColor=new Color(.06f,.09f,.1f,.94f);
+            Edge(levels,Brass,1,2);
             var main=new VisualElement();
             main.style.flexGrow=1;main.style.flexBasis=0;
             line.Add(main);
-            var title=Text(main,"Construction Sector",16,true);
-            title.style.backgroundImage=Lacquer(true);
+            var title=Text(main,"Construction Sector · "+levels.text,16,true);
+            title.style.backgroundImage=Painting("bn-directory-building-title",true)??Lacquer(true);
             title.style.color=Paper;
             title.style.paddingLeft=5;
             title.style.paddingTop=title.style.paddingBottom=3;
@@ -182,18 +188,25 @@ namespace Ledger.Player
             expenses.tooltip=$"Government £{q["spend"]["gov"]["week"]:N2} · Private £{q["spend"]["priv"]["week"]:N2}\nOpen Spending for purchases and wages.";
             expenses.style.color=zeroCost?Paper:(Color)new Color32(242,153,122,255);
             Seal(stats,"ui-ic-bank","Open the budget",28,()=>Open("budget")).style.marginLeft=StyleKeyword.Auto;
-            Seal(stats,"ui-ic-crane","Build one construction sector first in the queue",28,()=>DirectBuild("construction",null,1,true)).SetEnabled(!session.Ended);
+            string buildIcon=Painting("action-build")!=null?"action-build":"ui-ic-crane";
+            Seal(stats,buildIcon,"Build one construction sector first in the queue",28,()=>DirectBuild("construction",null,1,true)).SetEnabled(!session.Ended);
             if(q["eff"]["sectors"] is JArray rows && rows.Count>0)
             {
                 var sectors=new VisualElement();
                 root.Add(sectors);
                 var choices=ReportMemory<SectorChoices>(root);
                 bool expanded=choices.expanded ?? (Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="construction-sectors");
+                var arrow=Art(title,"action-status-expand",13,13);
+                arrow.style.position=Position.Absolute;
+                arrow.style.left=5;
+                arrow.style.top=6;
+                if(arrow.image!=null)title.style.paddingLeft=22;
                 void Fold()
                 {
                     choices.expanded=expanded;
                     sectors.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
-                    title.text=(expanded?"▾ ":"▸ ")+"Construction Sector · "+q["eff"]["levels"];
+                    if(arrow.image!=null)arrow.style.rotate=new Rotate(Angle.Degrees(expanded?90:0));
+                    else title.text=(expanded?"▾ ":"▸ ")+"Construction Sector · "+q["eff"]["levels"];
                 }
                 Fold();
                 title.tooltip="Show sector levels, production methods and weekly points by state";
@@ -230,7 +243,7 @@ namespace Ledger.Player
                     open.style.minHeight=43;
                     open.style.fontSize=13;
                     Enamel(open);
-                    Seal(sector,"ui-ic-crane","Build one level in "+name+" first in the queue",27,()=>DirectBuild("construction",state,1,true)).SetEnabled(!session.Ended);
+                    Seal(sector,buildIcon,"Build one level in "+name+" first in the queue",27,()=>DirectBuild("construction",state,1,true)).SetEnabled(!session.Ended);
                     if(r["shorts"] is JArray shortages && shortages.Count>0)
                         Text(sectors,"Short of "+string.Join(", ",shortages.Select(x=>$"{LabelFor("goods",(string)x["good"])} {x["fill"]:P0} supplied")),12,true);
                     if((string)r["to"] is string to)Text(sectors,$"Switching to {Methods(to)} · {r["got"]:P0} of equipment delivered",12,true);
@@ -243,17 +256,26 @@ namespace Ledger.Player
             band.style.alignItems=Align.Center;
             band.style.justifyContent=Justify.SpaceBetween;
             band.style.marginBottom=0;
-            var pool=Text(band,$"Investment Pool   £{(double)q["pool"]["cash"]:N2}",14,true);
+            band.style.flexWrap=Wrap.Wrap;
+            var money=Row(band);
+            money.style.flexWrap=Wrap.Wrap;
+            money.style.alignItems=Align.Center;
+            money.style.marginBottom=0;
+            money.style.maxWidth=Length.Percent(100);
+            var pool=Text(money,"Investment Pool",14,true);
+            var balance=Text(money,$"£{(double)q["pool"]["cash"]:N2}",14);
+            balance.style.color=Paper;
             if(change.HasValue)
             {
-                var flow=Text(band,delta,13);
+                var flow=Text(money,delta,13);
                 flow.style.color=(Color)(change>0?new Color32(159,218,137,255):
                     change<0?new Color32(242,153,122,255):new Color32(211,205,182,255));
-                flow.style.marginRight=StyleKeyword.Auto;
+                flow.style.whiteSpace=WhiteSpace.NoWrap;
                 flow.tooltip="Investment pool change since last week";
             }
             Text(band,$"{q["sites"].Count(x=>!(bool)x["public"])} private projects",13).style.marginRight=7;
             pool.tooltip="Owners’ cash and its change since last week. Private projects need their full cost in cash and loans to start.";
+            balance.tooltip=pool.tooltip;
             pool.style.marginTop=pool.style.marginBottom=0;
             pool.style.paddingTop=pool.style.paddingBottom=6;
             pool.style.paddingLeft=5;
@@ -273,7 +295,7 @@ namespace Ledger.Player
             s.marginLeft=s.marginRight=1;
             s.marginTop=s.marginBottom=0;
             s.paddingLeft=s.paddingRight=2;
-            s.backgroundImage=CampaignScreen.Lacquer(true);
+            s.backgroundImage=CampaignScreen.QueueLayer(selected?"bn-directory-sort-selected":"bn-directory-sort-normal")??CampaignScreen.Lacquer(true);
             s.color=selected?Cream:(Color)new Color32(185,176,159,255);
             s.unityFontStyleAndWeight=selected?FontStyle.Bold:FontStyle.Normal;
             CampaignScreen.Edge(button,selected?Gold:new Color32(108,93,72,255),1,5);
@@ -458,7 +480,14 @@ namespace Ledger.Player
                 var controls=Row(root);
                 string Mark(int key)=>sort==key?(ascending?" ↑":" ↓"):"";
                 void SetSort(int key){ascending=sort==key?!ascending:key==3||key==4;sort=key;page=0;Paint();}
-                Click(controls,"Priority"+Mark(0),()=>SetSort(0));
+                Button SortButton(VisualElement parent,string caption,int key)
+                {
+                    var button=Click(parent,caption+Mark(key),()=>SetSort(key));
+                    var strip=CampaignScreen.QueueLayer(sort==key?"bn-directory-sort-selected":"bn-directory-sort-normal");
+                    if(strip!=null)button.style.backgroundImage=strip;
+                    return button;
+                }
+                SortButton(controls,"Priority",0);
                 foreach(var label in new[]{"All projects","Chosen · "+picks.Length,"+75% goods"}){
                     int k=controls.childCount-1;
                     Click(controls,label,()=>{filter=k;page=0;Paint();}).style.opacity=k==filter?1:.68f;
@@ -483,14 +512,14 @@ namespace Ledger.Player
                 choices.good=good==0?null:goods[good-1];
                 var header=Row(root);
                 header.style.backgroundColor=Ink;
-                Click(header,"Building"+Mark(3),()=>SetSort(3)).style.flexGrow=1;
-                Click(header,"State"+Mark(4),()=>SetSort(4));
+                SortButton(header,"Building",3).style.flexGrow=1;
+                SortButton(header,"State",4);
                 var cashSort=new VisualElement();
                 header.Add(cashSort);
-                Click(cashSort,"Profit/yr"+Mark(5),()=>SetSort(5));
-                Click(cashSort,"Build cost"+Mark(6),()=>SetSort(6));
-                Click(header,"Profit ÷ cost"+Mark(1),()=>SetSort(1));
-                Click(header,"Owner return"+Mark(2),()=>SetSort(2));
+                SortButton(cashSort,"Profit/yr",5);
+                SortButton(cashSort,"Build cost",6);
+                SortButton(header,"Profit ÷ cost",1);
+                SortButton(header,"Owner return",2);
                 if(rows.Length==0)Text(root,"No matching projects");
                 foreach(var x in rows.Skip(10*page).Take(10))
                 {
@@ -665,7 +694,8 @@ namespace Ledger.Player
             funding.style.backgroundImage=CampaignScreen.Lacquer();
             CampaignScreen.Edge(funding,Gold,1,0);
             funding.style.paddingLeft=funding.style.paddingRight=5;
-            funding.style.minHeight=32;
+            funding.style.minHeight=29;
+            funding.style.marginBottom=1;
             var heading=Text(funding,"Construction Queue",16,true);
             heading.style.flexGrow=1;
             var ledger=new VisualElement();
@@ -730,7 +760,7 @@ namespace Ledger.Player
             controls.style.justifyContent=Justify.Center;
             controls.style.alignItems=Align.Center;
             controls.style.marginBottom=2;
-            controls.style.marginTop=3;
+            controls.style.marginTop=1;
             controls.style.flexWrap=Wrap.NoWrap;
             Button Policy(string icon,bool active,string label,string tooltip,string kind,object args)
             {
@@ -819,12 +849,13 @@ namespace Ledger.Player
 
             var filterBar=Click(body,"",()=>{});
             filterBar.name="queue-filters";
-            filterBar.style.backgroundImage=CampaignScreen.Lacquer(true);
+            filterBar.style.backgroundImage=CampaignScreen.QueueLayer("bn-directory-building-title")??CampaignScreen.Lacquer(true);
             filterBar.style.flexDirection=FlexDirection.Row;
             filterBar.style.alignItems=Align.Center;
             filterBar.style.paddingTop=filterBar.style.paddingBottom=0;
             filterBar.style.marginLeft=filterBar.style.marginRight=0;
-            var disclosure=Text(filterBar,"▸  Filters",14);
+            var arrow=CampaignScreen.Art(filterBar,"action-status-expand",13,13);
+            var disclosure=Text(filterBar,"Filters",14);
             disclosure.pickingMode=PickingMode.Ignore;
             var activeHeader=Text(filterBar,"",14,true);
             activeHeader.pickingMode=PickingMode.Ignore;
@@ -834,11 +865,16 @@ namespace Ledger.Player
             var filters=new VisualElement();
             body.Add(filters);
             filters.style.display=choices.filters?DisplayStyle.Flex:DisplayStyle.None;
-            if(choices.filters)disclosure.text="▾  Filters";
+            void FilterArrow(bool open)
+            {
+                if(arrow.image!=null)arrow.style.rotate=new Rotate(Angle.Degrees(open?90:0));
+                else disclosure.text=open?"▾  Filters":"▸  Filters";
+            }
+            FilterArrow(choices.filters);
             filterBar.clicked+=()=>{
                 bool open=choices.filters=!choices.filters;
                 filters.style.display=open?DisplayStyle.Flex:DisplayStyle.None;
-                disclosure.text=open?"▾  Filters":"▸  Filters";
+                FilterArrow(open);
             };
             var tabs=Row(filters);
             tabs.style.flexWrap=Wrap.NoWrap;
