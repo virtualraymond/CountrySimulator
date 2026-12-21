@@ -391,7 +391,7 @@ namespace Ledger.Player
                 };
                 rows=(desc?rows.OrderByDescending(Value):rows.OrderBy(Value)).ThenBy(x=>Title(x[0])).ToList();
                 table.Clear();pager.Clear();
-                const int page=12;
+                int page=grouped?12:15;
                 registry.offset=offset=Math.Clamp(offset,0,Math.Max(0,(rows.Count-1)/page*page));
                 registry.sort=sort;
                 registry.descending=desc;
@@ -457,7 +457,8 @@ namespace Ledger.Player
                         tick.showMixedValue=false;SelectionChanged();Draw(offset);
                     });
                     entry.Add(tick);
-                    Art(entry,BuildingPaintingKey(type),36,36);
+                    int portraitSize=grouped?46:36;
+                    Art(entry,BuildingPaintingKey(type),portraitSize,portraitSize);
                     bool expanded=open.Contains(key);
                     string marker=expandIcon!=null?"":expanded?"▼":"▶";
                     Button disclosure=null;
@@ -471,7 +472,7 @@ namespace Ledger.Player
                         if(!open.Add(key))open.Remove(key);
                         Draw(offset);
                     });
-                    name.style.height=39;
+                    name.style.height=grouped?51:39;
                     name.style.backgroundImage=titleSurface;
                     if(expandIcon!=null)
                     {
@@ -485,7 +486,7 @@ namespace Ledger.Player
                         if(grouped)name.style.paddingLeft=21;
                         (disclosure??name).Add(arrow);
                     }
-                    name.style.fontSize=14;
+                    name.style.fontSize=grouped?16:14;
                     name.style.unityTextAlign=TextAnchor.MiddleLeft;
                     name.tooltip=Title(first)+(grouped?" · Show sites and production":" · Open building");
                     ContextLink(name,grouped?"type":"site",grouped?type:(string)first["id"]);
@@ -528,12 +529,14 @@ namespace Ledger.Player
                     Cell(Sum(set,"levels").ToString("N0")+(queued>0?" +"+queued:""),2,"Built levels + levels under construction");
                     var plates=Line(entry);
                     plates.style.width=widths[3]+2;
+                    int plateWidth=grouped?(first["plates"] is JArray steps && steps.Count<=3?29:22):21;
+                    int plateHeight=grouped?29:25;
                     foreach(var id in (first["plates"]?.Values<string>()??((string)first["method"]??"").Split('+')).Take(4))
                     {
                         var mount=new VisualElement();
-                        mount.style.width=21;mount.style.height=25;
+                        mount.style.width=plateWidth;mount.style.height=plateHeight;
                         plates.Add(mount);
-                        var icon=Art(mount,"pm-"+id,21,25);
+                        var icon=Art(mount,"pm-"+id,plateWidth,plateHeight);
                         MarkEmptyStep(mount,id);
                         if(icon.image==null)icon.image=Painting("ui-ic-gear-run")??Painting("ui-ic-grid");
                         if(slot==null)Edge(icon,new Color32(101,88,62,255));
@@ -542,8 +545,8 @@ namespace Ledger.Player
                             mount.style.backgroundImage=slot;
                             mount.style.alignItems=Align.Center;
                             mount.style.justifyContent=Justify.Center;
-                            icon.style.width=17;
-                            icon.style.height=21;
+                            icon.style.width=plateWidth-4;
+                            icon.style.height=plateHeight-4;
                         }
                         icon.tooltip=(string)(t.Find("methods",id)??t.Find("methodsteps",id))?["name"]??Methods(first);
                         icon.RegisterCallback<ClickEvent>(_=>OpenBuildingType(type));
