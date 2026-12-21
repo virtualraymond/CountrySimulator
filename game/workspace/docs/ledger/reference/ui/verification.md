@@ -211,7 +211,7 @@ Private `dec8ddc134de23443ffb3f9ee727d80fd506d75b` · Earth USA · `validation13
 
 ### Map anchors, recovery, keyboard and loading feedback
 
-Private `485cc7692190006666cd25726311c7bf9b754325` · Earth USA · `validation14`. All 12 groups passed. The 58 local PNGs and one separate week 13 flow capture in `settled-review/run-35a679c6127f4097bfc7edb86221b680` measured 3840 × 2160. The [illustrated follow-up](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a295d8-527e-72c2-bcce-ed2e36451147/UI-review/latest/index.html) now contains 28 checksum-verified native 4K images across passes 12–15. Earlier images show historical states. Passing these groups does not establish full parity.
+Private `485cc7692190006666cd25726311c7bf9b754325` · Earth USA · `validation14`. All 12 groups passed. The 58 local PNGs and one separate week 13 flow capture in `settled-review/run-35a679c6127f4097bfc7edb86221b680` measured 3840 × 2160. The [illustrated follow-up](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a295d8-527e-72c2-bcce-ed2e36451147/UI-review/latest/index.html) collects selected native 4K captures from multiple reviews. Earlier images show historical states. Passing these groups does not establish full parity.
 
 - Map · Zoom return and label anchors passed, including Sandys Parish. Right-clicking the bare map and dismissing the political context with Escape passed. The week 13 view displayed 18 directions and retained all 769 state totals without changing time, orders or inbox.
 - Setup and recovery · The decorated menu showed the New Game warning. Replace, Delete and Load warnings left the buttons accessible. In the isolated title check Continue returned the exact Autosave 1 marker at the callback, distinct from Slot 1. Manual save actions and missing-file retry passed.
@@ -224,6 +224,14 @@ Stable changes through `993ce942`. Private `df31f9dde7335f63827dab6c33ae8814efa6
 
 - Typing exactly `gr` returned Grain and Groceries. The caret and selection were gold. The goods popup kept Grain checked while Potatoes was hovered. Setup country switching passed. The campaign menu no longer showed the obsolete preview suffix.
 - Setup passed in the actual menu. The private campaign check incorrectly expected Earth behind a full-screen menu. The corrected check used Go to open the menu, returned with Back and verified the Earth overlay on the desk with orders unchanged.
+
+### Title panel and return to the campaign
+
+The production title panel at `463064e5` uses original artwork with a patinated brass frame, the latest campaign’s country flag beside Continue and revised spacing around utility controls.
+
+- Private `e566ba72` · `validation17` · Front menu, setup, recovery and campaign menu checks passed. The title actions also passed, but the outer check incorrectly expected the original Earth camera to persist after the title screen closed the atlas.
+- Private `58690b15` · `validation18/titlenav` · The corrected check observed atlas teardown, used Back to the game and confirmed the Earth overlay on the active USA campaign. Time and orders stayed unchanged.
+- Ten 3840 × 2160 captures cover the title with no save, Continue available from an isolated test save at 80%, 100% and 160% UI scale, focus, hover, Settings, Saves, New game and the restored campaign. Focus used a programmatic submit. Neither a physical keyboard nor loading a campaign through Continue was verified. These checks do not establish full parity.
 
 ## Visual evidence only
 
