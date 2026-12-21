@@ -313,7 +313,7 @@ namespace Ledger.Player
                 Debug.Log("Earth button feedback "+name+" active="+pressFeedback.face?.tooltip+" inside="+pressFeedback.inside);
             }
             await Layout();
-            var target=page.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip=="Budget");
+            VisualElement target=page.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip=="Budget");
             Require(target!=null && target.enabledInHierarchy,"Budget sidebar missing");
             var bounds=target.worldBound;
             var hit=page.panel.Pick(bounds.center);
@@ -345,6 +345,112 @@ namespace Ledger.Player
                 using var cancel=PointerCancelEvent.GetPooled(Mouse(EventType.MouseUp,target.worldBound.center));
                 Send(cancel);
                 Require(pressFeedback.face==null,"Cancel left a pressed face");
+            }
+            async Task Reveal(VisualElement control,string name)
+            {
+                Require(control!=null && control.enabledInHierarchy,"Missing "+name);
+                target=control;
+                for(var parent=target.parent;parent!=null;parent=parent.parent)
+                    if(parent is ScrollView view && view.contentContainer.Contains(target))view.ScrollTo(target);
+                await Layout();
+                var picked=page.panel.Pick(target.worldBound.center);
+                Require(picked!=null && (target==picked || target.Contains(picked)),$"Blocked {name} at {target.worldBound} by {picked?.GetType().Name} {picked?.name} {picked?.worldBound}");
+            }
+            async Task Hold(VisualElement control,string name)
+            {
+                await Reveal(control,name);
+                var original=target.worldBound;
+                await Frame(name+"-rest");
+                Down();
+                Require(Lit(),name+" down");
+                await Frame(name+"-held");
+                Require(Lit() && original==target.worldBound,name+" moved or lost press");
+                Cancel();
+                await Frame(name+"-cancel");
+            }
+            async Task OpenBudget()
+            {
+                double deadline=Time.realtimeSinceStartupAsDouble+120;
+                while(openPanel!="budget" || busy || activeVisit?.content==null)
+                {
+                    Require(Time.realtimeSinceStartupAsDouble<deadline,"Opening Budget");
+                    await Task.Yield();
+                }
+                await Layout();
+            }
+            if(Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="press-controls")
+            {
+                var help=actions.Query<VisualElement>().ToList().FirstOrDefault(e=>e.tooltip=="Keys and help (H)");
+                await Hold(help,"01-help-icon");
+                Require(page.Q("campaign-help")==null,"Help opened on cancel");
+                CampaignHelp();
+                var shade=page.Q("campaign-help");
+                await Hold(shade.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip=="Close"),"02-dialog-close");
+                Require(shade.panel!=null,"Close activated on cancel");
+                shade.RemoveFromHierarchy();
+                var mapButton=page.Q<Button>("world-map");
+                await Hold(mapButton,"03-map-tools");
+                bool previous=toolsVisible;
+                Down();
+                var outside=target.worldBound.min-Vector2.one*8;
+                Move(outside,true);
+                using(var up=PointerUpEvent.GetPooled(Mouse(EventType.MouseUp,outside)))Send(up);
+                Require(pressFeedback.face==null && toolsVisible==previous,"Outside release activated");
+                await Frame("04-map-release-outside");
+                target.Focus();
+                using(var key=KeyDownEvent.GetPooled((char)0,KeyCode.Return,EventModifiers.None))Send(key);
+                Require(Lit(),"Focus press");
+                await Frame("05-map-key");
+                target.Blur();
+                Require(pressFeedback.face==null && toolsVisible==previous,"Blur left press");
+                await Frame("06-map-blur");
+                ShowMapTools(true);
+                var selector=page.Q<DropdownField>("atlas-state");
+                int selection=selector.index;
+                await Hold(selector,"07-state-selector");
+                // DropdownField opens a panel-level menu on pointer down. Cancelling
+                // the press on the field alone does not dismiss that separate menu.
+                VisualElement Popup()=>page.panel.visualTree.Q(className:"unity-base-dropdown");
+                if(Popup() is VisualElement menu)
+                {
+                    var focus=page.panel.focusController.focusedElement as VisualElement;
+                    target=focus!=null && menu.Contains(focus)?focus:menu.Q<ScrollView>()?.contentContainer??menu;
+                    using(var cancel=NavigationCancelEvent.GetPooled())Send(cancel);
+                    await Layout();
+                    if(Popup()!=null)
+                    {
+                        // Use an outside click on the menu backdrop only.
+                        target=Popup();
+                        var corner=target.worldBound.min+Vector2.one*2;
+                        Require(page.panel.Pick(corner)==target,"No safe menu backdrop");
+                        using(var down=PointerDownEvent.GetPooled(Mouse(EventType.MouseDown,corner)))Send(down);
+                        await Layout();
+                    }
+                }
+                Require(Popup()==null && selector.index==selection,"State selector did not dismiss unchanged");
+                ShowMapTools(false);
+                await Layout();
+                await Reveal(actions.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip=="Budget"),"Budget");
+                Down();
+                Up();
+                await OpenBudget();
+                var report=activeVisit.content;
+                await Hold(report.Query<Button>().ToList().FirstOrDefault(b=>b.text=="Take control" || b.text=="Hand it over"),"08-treasury-action");
+                // Expand details only. Never submit an exact rate or spending change.
+                Button Stepper()=>report.Query<Button>().ToList().FirstOrDefault(b=>b.enabledInHierarchy &&
+                    (b.text=="−" || b.text=="+") && b.parent.Q<DoubleField>()!=null);
+                foreach(var label in report.Query<Label>().ToList().Where(l=>l.text?.StartsWith("›  ")==true))
+                {
+                    if(Stepper()!=null)break;
+                    var title=label.parent;
+                    if(title?.panel==null || !title.ClassListContains(PrimaryClickClass))continue;
+                    await Reveal(title,"Budget details");
+                    using(var click=ClickEvent.GetPooled(Mouse(EventType.MouseUp,title.worldBound.center)))Send(click);
+                    await Layout();
+                }
+                await Hold(Stepper(),"09-budget-stepper");
+                Debug.Log("Earth controls feedback passed dry="+dry);
+                return;
             }
             await Frame("01-sidebar-rest");
             Move(bounds.center,false);
@@ -378,13 +484,7 @@ namespace Ledger.Player
             Up();
             // Record the real post-tap frame. A fast report replacement can detach the rail.
             await Frame("11-budget-tap");
-            double deadline=Time.realtimeSinceStartupAsDouble+120;
-            while(openPanel!="budget" || busy || activeVisit?.content==null)
-            {
-                Require(Time.realtimeSinceStartupAsDouble<deadline,"Opening Budget");
-                await Task.Yield();
-            }
-            await Layout();
+            await OpenBudget();
             var buttons=page.Query<Button>().ToList();
             target=buttons.FirstOrDefault(b=>b.text=="Overview" && b.worldBound.width>0);
             Require(target!=null && lastBudgetTab==0,"Budget Overview missing");

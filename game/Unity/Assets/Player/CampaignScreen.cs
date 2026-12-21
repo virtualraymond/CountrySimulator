@@ -212,7 +212,7 @@ namespace Ledger.Player
                     return;
                 }
                 captureTitlePress=flags.Contains("-ledgerLayoutCheck") && flags.Contains("-ledgerEarthCheck") &&
-                    !flags.Contains("-ledgerAurelith") && Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="press-title";
+                    !flags.Contains("-ledgerAurelith") && (Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE") is "press-title" or "press-dialog");
                 isolatedEarthSlots=captureTitlePress || flags.Contains("-ledgerLayoutCheck") && flags.Contains("-ledgerEarthCheck") &&
                     (Environment.GetEnvironmentVariable("LEDGER_EARTH_BUTTONS")=="1" ||
                      Environment.GetEnvironmentVariable("LEDGER_EARTH_MONTHS")=="2" ||
@@ -472,10 +472,10 @@ namespace Ledger.Player
                     if(dry){for(int i=0;i<6;i++)await Task.Yield();}
                     else await CaptureInterface(Path.Combine(folder,name+".png"));
                 }
-                async Task Press(string caption,string prefix)
+                async Task Press(string caption,string prefix,Button target=null,bool outside=false)
                 {
                     await Frame(prefix+"-idle");
-                    var button=page.Query<Button>().ToList().Single(b=>b.text==caption);
+                    var button=target??page.Query<Button>().ToList().Single(b=>b.text==caption);
                     var bounds=button.worldBound;
                     var hit=page.panel.Pick(bounds.center);
                     if(hit==null || (hit!=button && !button.Contains(hit)))
@@ -485,7 +485,8 @@ namespace Ledger.Player
                         button.SendEvent(enter);
                     }
                     await Frame(prefix+"-hover");
-                    Event Mouse(EventType type)=>new Event{type=type,button=0,clickCount=1,mousePosition=bounds.center};
+                    var point=bounds.center;
+                    Event Mouse(EventType type)=>new Event{type=type,button=0,clickCount=1,mousePosition=point};
                     using(var down=PointerDownEvent.GetPooled(Mouse(EventType.MouseDown))){
                         down.target=button;
                         button.SendEvent(down);
@@ -493,13 +494,54 @@ namespace Ledger.Player
                     await Frame(prefix+"-held");
                     if(pressFeedback.face!=button || !pressFeedback.inside || bounds!=button.worldBound)
                         throw new InvalidOperationException("Missing or shifted press on "+caption);
+                    if(outside)
+                    {
+                        point=bounds.max+Vector2.one*12;
+                        using var move=PointerMoveEvent.GetPooled(Mouse(EventType.MouseDrag));
+                        move.target=button;
+                        button.SendEvent(move);
+                        if(pressFeedback.inside)throw new InvalidOperationException("Drag stayed lit on "+caption);
+                    }
                     using(var up=PointerUpEvent.GetPooled(Mouse(EventType.MouseUp))){
                         up.target=button;
                         button.SendEvent(up);
                     }
                     for(int i=0;i<6;i++)await Task.Yield();
-                    if(button.panel!=null || pressFeedback.face!=null)
+                    if((button.panel!=null)!=outside || pressFeedback.face!=null)
                         throw new InvalidOperationException("Release failed to navigate from "+caption);
+                }
+                if(Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="press-dialog")
+                {
+                    ShowWelcomeSettings();
+                    var dialog=page.Q("welcome-settings");
+                    var buttons=dialog.Query<Button>().ToList();
+                    var close=buttons.Single(b=>b.text=="Close");
+                    var back=buttons.Single(b=>b.tooltip=="Back");
+                    await Press("Close","press-dialog-close",close,true);
+                    close.Focus();
+                    using(var down=KeyDownEvent.GetPooled((char)0,KeyCode.Space,EventModifiers.None)){
+                        down.target=close;
+                        close.SendEvent(down);
+                    }
+                    await Frame("press-dialog-space");
+                    if(pressFeedback.face!=close)throw new InvalidOperationException("Space did not hold Close");
+                    back.Focus();
+                    using(var up=KeyUpEvent.GetPooled((char)0,KeyCode.Space,EventModifiers.None)){
+                        up.target=back;
+                        back.SendEvent(up);
+                    }
+                    await Frame("press-dialog-blur");
+                    if(pressFeedback.face!=null || dialog.panel==null)
+                        throw new InvalidOperationException("Focus transfer did not cancel Space");
+                    await Press("Back","press-dialog-back",back);
+                    Draw();
+                    string mapName=(string)maps[map]["name"];
+                    var selector=page.Query<Button>().ToList().Single(b=>b.Q<Label>()?.text==mapName);
+                    await Press(mapName,"press-selector",selector,true);
+                    await Frame("press-selector-released");
+                    Debug.Log("Settings dialog and map selector press capture complete");
+                    Application.Quit(0);
+                    return;
                 }
                 await Press("New game","press-title");
                 await Press("Back","press-setup");
@@ -516,7 +558,7 @@ namespace Ledger.Player
 
         System.Collections.IEnumerator CaptureSetup()
         {
-            if(Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="press-earth" &&
+            if((Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE") is "press-earth" or "press-controls") &&
                 Environment.GetEnvironmentVariable("LEDGER_PRESS_DRY")=="1")
             {
                 for(int i=0;i<6;i++)yield return null;
