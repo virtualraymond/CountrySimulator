@@ -83,9 +83,12 @@ namespace Ledger.Simulation
             var receipts=world["invest"]?["constructionReceipts"] as JArray;
             var goods=Goods(w,n,receipts?.OfType<JObject>().Where(a=>Host(w,(int)a["state"])==n)??mine);
             foreach (var key in new[]{"gov","priv"}) spend[key]["week"]=goods[key]["total"];
-            var values=Series("ownersCash",n,2);
+            var values=Series("ownersCash",n);
+            int last=values.Count-1;
             var pool=new JObject {["cash"]=At(w,world["nations"]["ownersCash"],n),
-                ["change"]=values.Count==2?(double?)values[1]-(double?)values[0]:null};
+                ["history"]=values,["change"]=last>0?(double?)values[last]-(double?)values[last-1]:null};
+            if((int)world["week"]>0 && world["flows"]?["divPool"] is JToken dividends && dividends.Type!=JTokenType.Null)
+                pool["reinvested"]=At(w,dividends,n);
             return new JObject {["week"]=world["week"],["eff"]=eff,["points"]=points,["queue"]=queue,["spend"]=spend,
                 ["goods"]=goods,["pool"]=pool,["treasuryEmpty"]=empty,["paused"]=paused,["cashHold"]=!manual&&paused,
                 ["autoPause"]=auto,["autoBuild"]=At(w,world["ai"]?["autoBuild"],n)!=0,["privateBan"]=Yes(world["invest"]?["banPrivate"]),["sites"]=sites};

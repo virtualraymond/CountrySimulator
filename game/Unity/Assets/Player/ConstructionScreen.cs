@@ -63,6 +63,86 @@ namespace Ledger.Player
                 else if(lines[i].StartsWith("Change since last week · −",StringComparison.Ordinal))
                     figure.style.color=(Color)new Color32(242,153,122,255);
             }
+            if(anchor.userData is double?[] values)PoolHistory(box,values);
+        }
+
+        static void PoolHistory(VisualElement box,double?[] values)
+        {
+            var frame=new VisualElement {pickingMode=PickingMode.Ignore};
+            box.Add(frame);
+            frame.style.backgroundImage=Binding("inset");
+            frame.style.marginTop=6;
+            frame.style.paddingLeft=frame.style.paddingRight=6;
+            frame.style.paddingBottom=5;
+            Edge(frame,FineRule);
+            var title=HintLabel(frame,"Investment Pool",14,true);
+            title.style.color=BarGold;
+            title.style.unityTextAlign=TextAnchor.MiddleCenter;
+            var row=new VisualElement {pickingMode=PickingMode.Ignore};
+            frame.Add(row);
+            row.style.flexDirection=FlexDirection.Row;
+            var scale=new VisualElement {pickingMode=PickingMode.Ignore};
+            row.Add(scale);
+            scale.style.width=58;
+            scale.style.justifyContent=Justify.SpaceBetween;
+            var chart=new VisualElement {name="construction-pool-history",pickingMode=PickingMode.Ignore};
+            row.Add(chart);
+            chart.style.flexGrow=1;
+            chart.style.height=98;
+            chart.style.backgroundColor=(Color)new Color32(31,26,24,192);
+            Edge(chart,FineRule,1,0);
+            bool enough=values.Count(v=>v.HasValue)>=2;
+            double high=values.Max()??0,low=values.Min()??0;
+            if(enough)
+            {
+                HintLabel(scale,ConstructionScreen.DisplayMoney(high),11).style.color=MutedInk;
+                if(high!=low)HintLabel(scale,ConstructionScreen.DisplayMoney(low),11).style.color=MutedInk;
+                else scale.style.justifyContent=Justify.Center;
+                var dates=new VisualElement {pickingMode=PickingMode.Ignore};
+                frame.Add(dates);
+                dates.style.marginLeft=58;
+                dates.style.flexDirection=FlexDirection.Row;
+                dates.style.justifyContent=Justify.SpaceBetween;
+                HintLabel(dates,values.Length==2?"1 week ago":$"{values.Length-1} weeks ago",11).style.color=MutedInk;
+                HintLabel(dates,"Latest",11).style.color=MutedInk;
+            }
+            else
+            {
+                chart.style.justifyContent=Justify.Center;
+                HintLabel(chart,"No historical data",13).style.unityTextAlign=TextAnchor.MiddleCenter;
+            }
+            chart.generateVisualContent+=ctx=>{
+                float width=chart.contentRect.width-8,height=chart.contentRect.height-8;
+                if(width<=0||height<=0)return;
+                var pen=ctx.painter2D;
+                pen.strokeColor=new Color32(217,196,169,38);
+                pen.lineWidth=.7f;
+                pen.BeginPath();
+                for(int j=0;j<=6;j++){
+                    float y=4+height*j/6;
+                    pen.MoveTo(new Vector2(4,y));pen.LineTo(new Vector2(width+4,y));
+                }
+                for(int j=0;j<=16;j++){
+                    float x=4+width*j/16;
+                    pen.MoveTo(new Vector2(x,4));pen.LineTo(new Vector2(x,height+4));
+                }
+                pen.Stroke();
+                if(!enough)return;
+                pen.strokeColor=BarIvory;
+                pen.lineWidth=2;
+                pen.BeginPath();
+                for(int i=0;i<values.Length;i++){
+                    if(!(values[i] is double value))continue;
+                    var point=new Vector2(4+width*i/(values.Length-1),4+height*(high==low?.5f:(float)((high-value)/(high-low))));
+                    if(i>0&&values[i-1].HasValue)pen.LineTo(point);
+                    else {
+                        pen.MoveTo(point);
+                        // Preserve isolated observations without bridging missing weeks.
+                        if(i+1==values.Length||!values[i+1].HasValue)pen.LineTo(point+Vector2.right*2);
+                    }
+                }
+                pen.Stroke();
+            };
         }
 
         // Reports contain settled rows. Replay accepted edits on private lists only,
@@ -345,10 +425,13 @@ namespace Ledger.Player
             string cash=$"£{(double)q["pool"]["cash"]:N2}";
             string poolTip=$"Investment Pool\nOwners’ cash {cash}\nChange since last week · {delta}\n"+
                 $"Private spending this week · £{(double)q["spend"]["priv"]["week"]:N2}\n"+
+                (q["pool"]["reinvested"]?.Value<double?>() is double reinvested?$"Dividends reinvested last week · £{reinvested:N2}\n":"")+
                 "Private projects need their full cost in cash and loans to start.";
+            var history=q["pool"]["history"]?.Values<double?>().ToArray()??Array.Empty<double?>();
             void PoolHint(Label label)
             {
                 label.tooltip=poolTip;
+                label.userData=history;
                 label.AddToClassList("construction-detail-hint");
                 label.pickingMode=PickingMode.Position;
                 label.AddToClassList("construction-side-hint");
