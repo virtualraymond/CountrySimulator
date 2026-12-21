@@ -806,3 +806,90 @@ Each row gives six consecutive `TRADE_PROBE` usable times in milliseconds from o
 | `BpopF1.log` | 26.98 | 12.33 | 12.77 | 12.51 | 12.68 | 15.87 |
 | `BpopF2.log` | 65.14 | 46.53 | 44.37 | 51.06 | 55.78 | 46.18 |
 | `BpopF3.log` | 46.82 | 45.80 | 69.87 | 71.52 | 108.58 | 17.94 |
+
+## Budget reads at a production boundary
+
+This private Mono experiment ran Earth USA at 3840 × 2160 under concurrent desktop load. The first scheduling entry exceeded the length limit. No profiling hold was active. The intervals below describe diagnostic runs only. They do not measure release performance or authorize a change to player behavior.
+
+In StageRead step 3, a Budget request arrived during day index 7. At the first subsequent boundary, production, the simulation worker read Budget overview from the published world and cloned it for comparison. After the day finished, the ordinary read returned an equal JSON object with zero differing top-level keys. That single observation covers this request and world state only. It does not establish that every early read is safe to display.
+
+The production marker came 31.716 ms after the request. The extra read consumed 44.6822 ms and the ordinary read 7.0309 ms. The interval from the production marker to labour includes the extra read and copy. Marker intervals are not exclusive simulation costs. The diagnostic still waited for ordinary content before rendering.
+
+```text
+StageRead frequency=10000000
+StageRead Report route=budget step=3 active=True input=149272051 assigned=149301266 first=149357403 mount=151735504 mounted=152372801 painted=152473136 frames=2451/2451/2505/2505 firstPanel=desk finalPanel=budget assignmentMs=2.922 firstFrameMs=8.535 toMountMs=246.345 mountMs=63.730 contentMs=310.075 endFrameMs=320.109 firstFeedback=Opening Budget…
+StageRead tick=149237427 step=3 day=7 phase=StartStep durationTicks=0
+StageRead tick=149237730 step=3 day=7 phase=WorkDay-start durationTicks=0
+StageRead tick=149589207 step=3 day=7 phase=production durationTicks=0
+StageRead tick=150036079 step=3 day=7 phase=early-budget durationTicks=446822
+StageRead tick=150041739 step=3 day=7 phase=early-copy durationTicks=0
+StageRead tick=150130146 step=3 day=7 phase=labour durationTicks=0
+StageRead tick=150941355 step=3 day=7 phase=freight durationTicks=0
+StageRead tick=151579607 step=3 day=7 phase=WorkDay-end durationTicks=0
+StageRead tick=151698912 step=3 day=7 phase=Inspect-budget-overview durationTicks=70309
+StageRead comparison=complete equal=True keyCount=0 keys= paths=
+```
+
+FastRead used a separate detached copy of the production-boundary overview in an isolated proof of concept. In step 3 the opening label was visible at the first observed frame, 7.326 ms after the command. Mounting began at 78.625 ms. The first end-of-frame callback after mounting came at 173.293 ms, 30.3278 ms before the simulation worker finished. This ordering shows that mounting could overlap simulation work in this case. The second read after the step matched the early report, but the order version changed from 0 to 2 following two Treasury actions. Matching fields after those actions cannot establish equivalence for identical inputs, a single intervening order or other days.
+
+The two runs used separate private players based on 2660fb5b. Neither establishes a timing gain. No production change was made.
+
+```text
+FastRead frequency=10000000
+FastRead Step id=3 queued=290073508 entered=290073740 locked=290073742 done=292137752 resume=292170177 accepted=292171457 queueMs=0.023 lockMs=0.000 workMs=206.401 resumeMs=3.243 acceptMs=0.128
+FastRead Report route=budget step=3 active=True input=290101546 assigned=290129285 first=290174810 mount=290887796 mounted=291613827 painted=291834474 frames=4251/4251/4269/4269 firstPanel=desk finalPanel=budget assignmentMs=2.774 firstFrameMs=7.326 toMountMs=78.625 mountMs=72.603 contentMs=151.228 endFrameMs=173.293 firstFeedback=Opening Budget…
+FastRead outcome=mounted-while-stepping
+FastRead tick=290073501 step=3 day=7 phase=StartStep durationTicks=0
+FastRead tick=290073760 step=3 day=7 phase=WorkDay-start durationTicks=0
+FastRead tick=290376879 step=3 day=7 phase=production durationTicks=0
+FastRead tick=290857739 step=3 day=7 phase=early-budget durationTicks=480829
+FastRead tick=290863456 step=3 day=7 phase=early-copy durationTicks=0
+FastRead tick=290868532 step=3 day=7 phase=published-copy durationTicks=0
+FastRead tick=290954158 step=3 day=7 phase=labour durationTicks=0
+FastRead tick=291564632 step=3 day=7 phase=freight durationTicks=0
+FastRead tick=292134517 step=3 day=7 phase=WorkDay-end durationTicks=0
+FastRead tick=292237892 step=3 day=7 phase=Inspect-budget-overview durationTicks=63429
+FastRead tick=292249128 step=3 day=7 phase=compare-orders-0-to-2-after-2-same-False durationTicks=76062
+FastRead tick=292526365 step=3 day=7 phase=Inspect-market-panel durationTicks=263598
+FastRead comparison=complete equal=True keyCount=0 keys= paths=
+```
+
+Run this independent Python 3 check from the report directory. It checks recorded comparisons and counter order without recreating the source reports.
+
+```python
+from pathlib import Path
+import re
+text = Path("README.md").read_text(encoding="utf-8")
+part = text.split("## Budget reads at a production boundary\n", 1)[1].split("\n## ", 1)[0]
+def fields(line):
+    return dict(re.findall(r"(\w+)=(\S+)", line))
+def check(block):
+    lines = block.splitlines()
+    freq = int(fields(lines[0])["frequency"])
+    request = fields(next(line for line in lines if "Report route=budget step=3 " in line))
+    points = [fields(line) for line in lines if " tick=" in line and " step=3 " in line]
+    assert freq==10000000 and all(x["day"]=="7" for x in points)
+    times = {x["phase"]:int(x["tick"]) for x in points}
+    assert len(times)==len(points)
+    assert list(times.values())==sorted(times.values())
+    assert int(request["input"]) < times["production"] < times["early-budget"] < times["WorkDay-end"]
+    assert any("comparison=complete equal=True keyCount=0 " in line for line in lines)
+    durations = {x["phase"]:int(x["durationTicks"]) for x in points}
+    return request, times, durations
+blocks = re.findall(r"^`{3}text\n(.*?)^`{3}$", part, flags=re.M|re.S)
+request, marks, durations = check(blocks[0])
+assert marks["production"]-int(request["input"])==317156
+assert durations["early-budget"]==446822 and durations["Inspect-budget-overview"]==70309
+assert marks["WorkDay-end"] < marks["Inspect-budget-overview"] < int(request["mount"])
+print("StageRead step 3 boundaries and logged equality verified")
+assert len(blocks)==2
+fast, marks, durations = check(blocks[1])
+worker = fields(next(line for line in blocks[1].splitlines() if "Step id=3 " in line))
+assert "FastRead outcome=mounted-while-stepping" in blocks[1]
+assert marks["published-copy"] < int(fast["mount"]) < int(fast["mounted"]) < int(fast["painted"])
+assert int(fast["painted"]) < marks["WorkDay-end"] < int(worker["done"]) < marks["Inspect-budget-overview"]
+assert int(worker["done"])-int(fast["painted"])==303278
+assert "compare-orders-0-to-2-after-2-same-False" in marks
+assert durations["early-budget"]==480829 and durations["Inspect-budget-overview"]==63429
+print("FastRead overlap and changed order version verified")
+```
