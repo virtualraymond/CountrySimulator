@@ -51,10 +51,10 @@
   ]
  },
  "totals": {
-  "images": 754,
-  "files": 2180,
-  "bytes": 39439646,
-  "firstScreenBytes": 6208706
+  "images": 770,
+  "files": 2212,
+  "bytes": 39465550,
+  "firstScreenBytes": 6234610
  },
  "images": [
   {
@@ -15334,6 +15334,38 @@
    ]
   },
   {
+   "id": "pm-arts_academy.basic",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-arts_academy.basic.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "768dddbd21706e2930ab1a5bc7db40aaeefbe4f84e2705346e1ec0c81329c4ca",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-arts_academy.basic-32.webp",
+     "bytes": 528,
+     "hash": "6d45c91bdf50a1fda594f7bd237168ce9c05ed07e923a752c2c4e2b1834ccebf"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-arts_academy.basic-64.webp",
+     "bytes": 1270,
+     "hash": "21ad960c4871ed1f577586ef6b11800583539416e04b65366f23840506182c08"
+    }
+   ]
+  },
+  {
    "id": "pm-brewery.cold_lager_and_bottling",
    "category": "pmicons",
    "alpha": true,
@@ -19718,6 +19750,166 @@
    ]
   },
   {
+   "id": "pm-government_offices.government_administration_bureaucrat_professionalism.hereditary_bureaucrats",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-government_offices.government_administration_bureaucrat_professionalism.hereditary_bureaucrats.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "d16285fda8da6e55712ca49ba05b7c23f87ab728ddc6481baf076fe1540de572",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-government_offices.government_administration_bureaucrat_professionalism.hereditary_bureaucrats-32.webp",
+     "bytes": 418,
+     "hash": "26dfeb26a877f309ed34c0788ea961cf3f37e7606608cfe8cb5e433464b1436a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-government_offices.government_administration_bureaucrat_professionalism.hereditary_bureaucrats-64.webp",
+     "bytes": 1026,
+     "hash": "2aa09cdda013f2af3b8a2daf2640383b1658ebf83aca1270e00520adc3db81e7"
+    }
+   ]
+  },
+  {
+   "id": "pm-government_offices.government_administration_bureaucrat_professionalism.military_bureaucrats",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-government_offices.government_administration_bureaucrat_professionalism.military_bureaucrats.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "d2360391ed5aab1063b401a49747e5b24f815a98c066325adf62d195616a92a5",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-government_offices.government_administration_bureaucrat_professionalism.military_bureaucrats-32.webp",
+     "bytes": 374,
+     "hash": "0b2c866fed5f01e01b340750b42f17fea7114765a4d2d80038a9868ac16589d9"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-government_offices.government_administration_bureaucrat_professionalism.military_bureaucrats-64.webp",
+     "bytes": 916,
+     "hash": "e86d0c94d35d041b89ef173e67493c4e63a5857f592c73e275d271e5407107c7"
+    }
+   ]
+  },
+  {
+   "id": "pm-government_offices.government_administration_bureaucrat_professionalism.professional_bureaucrats",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-government_offices.government_administration_bureaucrat_professionalism.professional_bureaucrats.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "bef59445007569bdea1f00da5313dc5cb12d49a7f4f5f06e422a8bc2f25949a0",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-government_offices.government_administration_bureaucrat_professionalism.professional_bureaucrats-32.webp",
+     "bytes": 340,
+     "hash": "589cdc00b3cd59853c298866659e78e530972da0b517f0025ac2bdd295dfb338"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-government_offices.government_administration_bureaucrat_professionalism.professional_bureaucrats-64.webp",
+     "bytes": 814,
+     "hash": "c0b2244ae5fd5908d48df0f28db3382a2a78af0bf572ad49b0f7d0205d1c3c58"
+    }
+   ]
+  },
+  {
+   "id": "pm-government_offices.government_administration_religious_administration.administrative_clergy",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-government_offices.government_administration_religious_administration.administrative_clergy.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "aff476bf2f714a2f2919dc0dafd81ed2f461df60f9566b20c5fbcf13dd0d3d63",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-government_offices.government_administration_religious_administration.administrative_clergy-32.webp",
+     "bytes": 354,
+     "hash": "e5489e8825ae6f47846cf0b64b982d0fb987346f358e67adc6288b12b1ddf39b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-government_offices.government_administration_religious_administration.administrative_clergy-64.webp",
+     "bytes": 770,
+     "hash": "e053d8c3c907897642782cd47bef54ce65a816eb0296bb427c2c23c9908c4e43"
+    }
+   ]
+  },
+  {
+   "id": "pm-government_offices.government_administration_religious_administration.secular_administration",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-government_offices.government_administration_religious_administration.secular_administration.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "b353020ae854aa734510b4a74f047b9197f44ea7b697625c83965b5c87a4a04d",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-government_offices.government_administration_religious_administration.secular_administration-32.webp",
+     "bytes": 414,
+     "hash": "64065197acfa1e9357c7678628941e14003b3efdd34cf5a6b7ec9d0f26fe7780"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-government_offices.government_administration_religious_administration.secular_administration-64.webp",
+     "bytes": 1010,
+     "hash": "bfadaeb11b8d5ae84cbe24dc1064eabfc74ea0ae5a9da8ede54cf9d745e509a8"
+    }
+   ]
+  },
+  {
    "id": "pm-government_offices.simple_organization",
    "category": "pmicons",
    "alpha": false,
@@ -20322,6 +20514,38 @@
      "file": "pmicons/pm-motorworks.coach_built_motorcars-64.webp",
      "bytes": 1178,
      "hash": "1065d5c758bdc67a196cbbf404f6223405e6dd6e7116d8b85f6f28ae2a5102a4"
+    }
+   ]
+  },
+  {
+   "id": "pm-motorworks.mass_production",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-motorworks.mass_production.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "42043b3b84b016e12242c20ab3b3c18886d5ea8ce2a83dc002f78b51525debfc",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-motorworks.mass_production-32.webp",
+     "bytes": 520,
+     "hash": "a1643ceedd0c904bbacde9448da7fbc8547c982031fd52e96eec1beaecfb4510"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-motorworks.mass_production-64.webp",
+     "bytes": 1408,
+     "hash": "fc5f2f854bd94dd0abdd40fcca8731ac770a011d002c0bc045f16e5c979d8895"
     }
    ]
   },
@@ -21158,6 +21382,38 @@
    ]
   },
   {
+   "id": "pm-railway.diesel_trains_principle_transport_3",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-railway.diesel_trains_principle_transport_3.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "87277cbb5eccc0fd20a9b3e6d0510a3a99d4219d7738672be691dbb78f1abf68",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-railway.diesel_trains_principle_transport_3-32.webp",
+     "bytes": 538,
+     "hash": "c39480b482cd45d5962998c60a3758957cedb1ed31538ad82cdcaa80de81d11e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-railway.diesel_trains_principle_transport_3-64.webp",
+     "bytes": 1232,
+     "hash": "32c7df024490b8cb8c8375e12ecfb8c2c00b32562bc622b7fee9346fb2ecbd5c"
+    }
+   ]
+  },
+  {
    "id": "pm-railway.electric_trains",
    "category": "pmicons",
    "alpha": false,
@@ -21186,6 +21442,38 @@
      "file": "pmicons/pm-railway.electric_trains-64.webp",
      "bytes": 1136,
      "hash": "6a80c4cbbca6da4bf1df722bddd830b9ec26685316826ddc78e69d798b43238d"
+    }
+   ]
+  },
+  {
+   "id": "pm-railway.electric_trains_principle_transport_3",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-railway.electric_trains_principle_transport_3.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "aa7a8ae5103ae8ecc1c3fc8317373b6fa58ebbda1a1e90cded0a35f0d1d1db3c",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-railway.electric_trains_principle_transport_3-32.webp",
+     "bytes": 540,
+     "hash": "f4318f40771f7df1f56451677236e97267be30472ee41049322cdfcec3343467"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-railway.electric_trains_principle_transport_3-64.webp",
+     "bytes": 1360,
+     "hash": "7d00bb31651c6e1195670a3a97c2c856645d777b306154f577b001f184fdf0ae"
     }
    ]
   },
@@ -21254,6 +21542,38 @@
    ]
   },
   {
+   "id": "pm-railway.passenger_trains.none",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-railway.passenger_trains.none.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "d64ce96a9369c436cbbc6eafdc46425194ee3095a104710cd482d071975e37b8",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-railway.passenger_trains.none-32.webp",
+     "bytes": 540,
+     "hash": "23e75e19895c1799e033f3c75889f4701e96f403f971e429de55160cdc853dc6"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-railway.passenger_trains.none-64.webp",
+     "bytes": 1340,
+     "hash": "54c62cc7157842f035b30b44209106e933070e955d5679d9f8f68e8c6920429b"
+    }
+   ]
+  },
+  {
    "id": "pm-railway.passenger_trains.steel_passenger_carriages",
    "category": "pmicons",
    "alpha": false,
@@ -21314,6 +21634,38 @@
      "file": "pmicons/pm-railway.passenger_trains.wooden_passenger_carriages-64.webp",
      "bytes": 946,
      "hash": "b6809520efe2f8126ad1caef44cf7da4ca191c2f9b3c1c91ba4f5d3c3bd7cb60"
+    }
+   ]
+  },
+  {
+   "id": "pm-railway.steam_trains_principle_transport_3",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-railway.steam_trains_principle_transport_3.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "1bbc7b12722e48c47bdff50eee087c009f50e661b6898c9c3905862487c4cd4e",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-railway.steam_trains_principle_transport_3-32.webp",
+     "bytes": 566,
+     "hash": "7ad4f17ab35d99f91a3fa239b70c087b3db2bce37de0dab049a08f7df748553c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-railway.steam_trains_principle_transport_3-64.webp",
+     "bytes": 1530,
+     "hash": "048c9e2bccd529bbab4fa7a524e86e96eb9978128304aac047a9f165dae9b087"
     }
    ]
   },
@@ -23622,6 +23974,70 @@
    ]
   },
   {
+   "id": "pm-university.analytical_philosophy_department",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-university.analytical_philosophy_department.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "0940cd06961faadd2cfab86ccd3fc9db9e129d1edef66ad4a55e04d3601d3896",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-university.analytical_philosophy_department-32.webp",
+     "bytes": 524,
+     "hash": "6e55cc681c323d1ac5df8c68565c248029eb53849f3cec97bcc568767fe97fe8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-university.analytical_philosophy_department-64.webp",
+     "bytes": 1322,
+     "hash": "3dc0b9dffc1f6744653a5022d4fe632f79cef1b0d15e47cef84d4ca71abc6ea6"
+    }
+   ]
+  },
+  {
+   "id": "pm-university.philosophy_department",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-university.philosophy_department.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "dbf3af07935bdc53cf298cd9f3565c4f765d08e131f5cfc59a709dcb28a01c83",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-university.philosophy_department-32.webp",
+     "bytes": 522,
+     "hash": "361ae493e789ebc2f04850b365bfe4e70d7d5c32c3d71b680c9614011f1e6d2e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-university.philosophy_department-64.webp",
+     "bytes": 1336,
+     "hash": "b13891d1a5c60f1543527c9705d43343a3c51e03a266b12e801230d9bb63244e"
+    }
+   ]
+  },
+  {
    "id": "pm-university.scholastic_education",
    "category": "pmicons",
    "alpha": false,
@@ -23650,6 +24066,102 @@
      "file": "pmicons/pm-university.scholastic_education-64.webp",
      "bytes": 1048,
      "hash": "b6f5b07cdb02c38f6768ddf65971ab1e1814a59528fb913c5adbf66550aabbbb"
+    }
+   ]
+  },
+  {
+   "id": "pm-university.university_academia.clerical_educators",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-university.university_academia.clerical_educators.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "9e73019cc3196d5b51599db87a7b70b28e2ddc79b6dc4386aea430fa8a62be5e",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-university.university_academia.clerical_educators-32.webp",
+     "bytes": 424,
+     "hash": "2d66e32c3c571288d68a6db66e09398fe8ed784ffe2939dfae00e47072c606d2"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-university.university_academia.clerical_educators-64.webp",
+     "bytes": 1014,
+     "hash": "ab15da5f35b38ec7bc82f2d268aa328c6c6e1cdab07a925c73018676d07d6e6d"
+    }
+   ]
+  },
+  {
+   "id": "pm-university.university_academia.secular_academia",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-university.university_academia.secular_academia.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "28a0f12b8e07fe8d5043ea1b353f7acc5fce5fbd494369b1d4fec549c76ad425",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-university.university_academia.secular_academia-32.webp",
+     "bytes": 356,
+     "hash": "d95387c421ab7f936ffc5242ba0741b14f38d860722a9a87e10d42261f723e50"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-university.university_academia.secular_academia-64.webp",
+     "bytes": 736,
+     "hash": "6bdfa42cedadab163912db19b87c21841b0ee237405e6338224b52f84ced0ccc"
+    }
+   ]
+  },
+  {
+   "id": "pm-urban_centre.basic",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-urban_centre.basic.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "b712baa44afaa1a63f3fc967b0887b0d6bb7eab9dde91acef1e49c275e70c9b2",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-urban_centre.basic-32.webp",
+     "bytes": 572,
+     "hash": "6abe9ba97e1a934d8f9a91d2b242e9f708ae04b0ecb739e3298f954549c0065a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-urban_centre.basic-64.webp",
+     "bytes": 1290,
+     "hash": "6870ebc95301de62678ec4ea0b3cbf8a917c531793f3cf6247c8222df23f193d"
     }
    ]
   },
