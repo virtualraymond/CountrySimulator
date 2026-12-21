@@ -68,9 +68,35 @@ namespace Ledger.Player
             if(icon.image==null) icon.image=Painting("ui-ic-crane");
             Edge(icon,Brass,1,3);
         }
+        internal static Texture2D QueueLayer(string key) => Painting(key,true);
         internal static void QueueStyle(Button button) => Enamel(button);
-        internal static Button QueueSeal(VisualElement root,string key,string tip,Action action) =>
-            Seal(root,"ui-ic-"+key,tip,24,action);
+        internal static Button QueueSeal(VisualElement root,string key,string tip,Action action,string glyph=null)
+        {
+            if(key=="close" && Painting("action-close") is Texture2D disc)
+            {
+                var close=Seal(root,"ui-ic-coin",tip,24,action);
+                close.Clear();
+                close.text="";
+                close.style.backgroundImage=disc;
+                return close;
+            }
+            var button=Seal(root,"ui-ic-"+key,tip,24,action);
+            if(key!="up-arrow" && key!="down-arrow")return button;
+            var image=button.Q<Image>();
+            if(glyph!="⇈" && glyph!="⇊" && image!=null &&
+                Painting(key=="up-arrow"?"action-status-sort-up":"action-status-sort-down") is Texture2D arrow)
+            {
+                image.image=arrow;
+                button.text="";
+            }
+            else if(glyph!=null)
+            {
+                image?.RemoveFromHierarchy();
+                button.text=glyph;
+                button.style.fontSize=15;
+            }
+            return button;
+        }
         internal void QueueBuild(VisualElement row,string type,string sid) =>
             BuildSeal(row,type,sid,"Order one level",25);
 
@@ -142,16 +168,19 @@ namespace Ledger.Player
             Art(capacity,"ui-ic-crane",18,18);
             var eff=q["eff"];
             var points=Text(capacity,$"{eff["used"]:N1} / {eff["made"]:N1} pts",13);
+            points.style.marginTop=points.style.marginBottom=0;
+            points.style.paddingTop=points.style.paddingBottom=0;
             double full=(double?)eff["full"]??0,made=(double?)eff["made"]??0;
             points.tooltip=$"{made:N1} of {full:N1} points this week ({(full>0?made/full:1):P1})\nStaffing and open levels {eff["run"]:P1} · input throughput {eff["input"]:P1}\nPaid points advance projects at the end of Day 7.\n"+
                 ((bool?)eff["dry"]==true?"All points in use. Build sectors or fix inputs to build faster.":"Spare points can fund more projects.");
             double cost=(double)q["spend"]["gov"]["week"]+(double)q["spend"]["priv"]["week"];
-            var expenses=Text(stats,$"−£{cost:N1} /wk",13,true);
+            bool zeroCost=Math.Round(cost,1)==0;
+            var expenses=Text(stats,zeroCost?"£0.0 /wk":$"−£{cost:N1} /wk",13,true);
             ConstructionScreen.Inset(expenses);
             expenses.style.paddingLeft=expenses.style.paddingRight=7;
             expenses.style.unityTextAlign=TextAnchor.MiddleCenter;
             expenses.tooltip=$"Government £{q["spend"]["gov"]["week"]:N2} · Private £{q["spend"]["priv"]["week"]:N2}\nOpen Spending for purchases and wages.";
-            expenses.style.color=(Color)new Color32(242,153,122,255);
+            expenses.style.color=zeroCost?Paper:(Color)new Color32(242,153,122,255);
             Seal(stats,"ui-ic-bank","Open the budget",28,()=>Open("budget")).style.marginLeft=StyleKeyword.Auto;
             Seal(stats,"ui-ic-crane","Build one construction sector first in the queue",28,()=>DirectBuild("construction",null,1,true)).SetEnabled(!session.Ended);
             if(q["eff"]["sectors"] is JArray rows && rows.Count>0)
@@ -274,6 +303,55 @@ namespace Ledger.Player
             item.style.marginTop=item.style.marginBottom=0;
             item.style.minHeight=23;
             item.style.marginRight=4;
+        }
+
+        static void ProjectTrack(VisualElement item,Texture2D track)
+        {
+            if(track==null){Inset(item);return;}
+            var style=item.style;
+            style.marginTop=style.marginBottom=0;
+            style.marginRight=4;
+            style.minHeight=23;
+            style.backgroundColor=Color.clear;
+            style.backgroundImage=track;
+            style.unityBackgroundImageTintColor=Color.white;
+            CampaignScreen.Edge(item,Color.clear,0,0);
+            // Keep the end caps proportional to the row height as the track stretches.
+            style.unitySliceLeft=style.unitySliceRight=64;
+            style.unitySliceScale=23f/track.height;
+        }
+
+        static void ProjectFill(VisualElement title,float fraction,Texture2D fill,Texture2D edge)
+        {
+            var bar=new VisualElement{pickingMode=PickingMode.Ignore};
+            bar.style.position=Position.Absolute;
+            bar.style.left=bar.style.top=bar.style.bottom=0;
+            bar.style.width=Length.Percent(fraction*100);
+            if(fill==null)
+            {
+                bar.style.backgroundColor=(Color)new Color32(31,90,97,255);
+                bar.style.borderRightWidth=1;
+                bar.style.borderRightColor=(Color)new Color32(122,174,176,255);
+                title.Add(bar);
+                return;
+            }
+            // Clip the edge to the earned width and the fill to the inside of the rim.
+            var well=new VisualElement{pickingMode=PickingMode.Ignore};
+            well.style.position=Position.Absolute;
+            well.style.left=well.style.right=3;
+            well.style.top=well.style.bottom=4;
+            well.style.overflow=Overflow.Hidden;
+            CampaignScreen.Edge(well,Color.clear,0,3);
+            title.Add(well);
+            well.Add(bar);
+            bar.style.overflow=Overflow.Hidden;
+            bar.style.backgroundImage=fill;
+            var lip=new VisualElement{pickingMode=PickingMode.Ignore};
+            lip.style.position=Position.Absolute;
+            lip.style.right=lip.style.top=lip.style.bottom=0;
+            lip.style.width=6;
+            lip.style.backgroundImage=edge;
+            bar.Add(lip);
         }
 
         // Weekly samples arrive oldest first. Include idle weeks in the mean
@@ -765,6 +843,10 @@ namespace Ledger.Player
             var tabs=Row(filters);
             tabs.style.flexWrap=Wrap.NoWrap;
             tabs.style.marginBottom=3;
+            var track=CampaignScreen.QueueLayer("queue-progress-track");
+            var fill=CampaignScreen.QueueLayer("queue-progress-fill");
+            var leadingEdge=CampaignScreen.QueueLayer("queue-progress-leading-edge");
+            if(fill==null || leadingEdge==null)track=null;
             var waiting=new VisualElement();
             var typeFilters=Row(filters);
             var ordering=Row(filters);
@@ -812,8 +894,10 @@ namespace Ledger.Player
                 QueueLine(line,governmentCount+index+1);
                 if(desktop!=null)desktop.QueueProject(line,type,state);
                 var caption=Text(line,name+" · "+why,12);
-                Inset(caption);
-                caption.style.paddingLeft=4;
+                ProjectTrack(caption,track);
+                caption.style.paddingLeft=caption.style.paddingRight=8;
+                caption.style.paddingTop=caption.style.paddingBottom=6;
+                caption.style.minWidth=0;
                 caption.style.unityTextAlign=TextAnchor.MiddleLeft;
                 caption.style.flexBasis=0;caption.style.flexGrow=1;
                 var actions = Row(line);
@@ -831,13 +915,8 @@ namespace Ledger.Player
                         SubmitQueue("state_build_move",new {index,state,type,dir=direction});
                     }
                     var control=desktop==null?Click(actions,label,Act):CampaignScreen.QueueSeal(actions,
-                        dir=="top"?"up-arrow":dir=="bottom"?"down-arrow":dir=="up"?"step":"push-arrow",label,Act);
-                    if(desktop!=null)
-                    {
-                        control.Q<Image>()?.RemoveFromHierarchy();
-                        control.text=dir=="top"?"⇈":dir=="bottom"?"⇊":dir=="up"?"↑":"↓";
-                        control.style.fontSize=15;
-                    }
+                        dir=="top" || dir=="up"?"up-arrow":"down-arrow",label,Act,
+                        dir=="top"?"⇈":dir=="bottom"?"⇊":dir=="up"?"↑":"↓");
                     if(dir=="up" || dir=="down")
                     {
                         control.tooltip=label+(dir=="up"?" · Ctrl to move first":" · Ctrl to move last");
@@ -962,6 +1041,7 @@ namespace Ledger.Player
                     string name = Building(site["type"]) + " · " + State(site["state"]);
                     if ((string)site["to"] != null) name += " to " + State(site["to"]);
                     var siteRow=Row(projects);
+                    siteRow.AddToClassList("construction-project-row");
                     QueueLine(siteRow,Array.IndexOf(filtered,site)+1);
                     siteRow.style.height=30;
                     if(desktop!=null)desktop.QueueProject(siteRow,(string)site["type"],(string)site["state"]);
@@ -978,13 +1058,15 @@ namespace Ledger.Player
                     projects.Add(details);
                     var main=new VisualElement();
                     main.style.flexGrow=1;main.style.flexBasis=0;siteRow.Add(main);
-                    var title=Click(main,name,()=>{
+                    var title=new Button(()=>{
                         expanded=!expanded;
                         choices.details[detailKey]=expanded;
                         details.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
-                    });
-                    title.text="";
-                    Inset(title);
+                    }){text=""};
+                    main.Add(title);
+                    title.AddToClassList("construction-project-title");
+                    if(track==null)CampaignScreen.QueueStyle(title);
+                    ProjectTrack(title,track);
                     title.style.height=23;
                     title.style.paddingTop=title.style.paddingBottom=0;
                     title.style.flexDirection=FlexDirection.Row;
@@ -992,18 +1074,15 @@ namespace Ledger.Player
                     title.style.marginTop=title.style.marginBottom=0;
                     title.style.paddingLeft=title.style.paddingRight=0;
                     title.style.overflow=Overflow.Hidden;
-                    title.style.backgroundColor=(Color)new Color32(17,29,33,255);
-                    title.style.unityBackgroundImageTintColor=new Color(.45f,.48f,.52f);
+                    if(track==null)
+                    {
+                        title.style.backgroundColor=(Color)new Color32(17,29,33,255);
+                        title.style.unityBackgroundImageTintColor=new Color(.45f,.48f,.52f);
+                    }
                     title.tooltip=name+" · "+((bool)site["public"]?"Government":"Private")+" · "+pace+" · Click for spending and materials";
                     if ((double?)site["work"] is double progress) {
-                        var bar=new VisualElement{pickingMode=PickingMode.Ignore};
-                        bar.style.position=Position.Absolute;
-                        bar.style.left=bar.style.top=bar.style.bottom=0;
-                        bar.style.width=Length.Percent(Mathf.Clamp01((float)progress)*100);
-                        bar.style.backgroundColor=(Color)new Color32(31,90,97,255);
-                        bar.style.borderRightWidth=1;
-                        bar.style.borderRightColor=(Color)new Color32(122,174,176,255);
-                        title.Add(bar);
+                        float fraction=Mathf.Clamp01((float)progress);
+                        if(fraction>0)ProjectFill(title,fraction,track==null?null:fill,leadingEdge);
                         title.tooltip+=$" · {progress:P1} complete";
                     }
                     var label=Text(title,name,13);
@@ -1011,7 +1090,9 @@ namespace Ledger.Player
                     label.style.whiteSpace=WhiteSpace.NoWrap;
                     label.style.overflow=Overflow.Hidden;
                     label.style.textOverflow=TextOverflow.Ellipsis;
-                    label.style.marginLeft=4;
+                    label.style.marginLeft=7;
+                    label.style.marginRight=3;
+                    label.style.paddingTop=label.style.paddingBottom=0;
                     label.style.marginTop=label.style.marginBottom=0;
                     label.style.alignSelf=Align.Stretch;
                     label.style.unityTextAlign=TextAnchor.MiddleLeft;
@@ -1034,7 +1115,8 @@ namespace Ledger.Player
                         weeksLeft.HasValue?$"~{weeksLeft:0}w":"—";
                     var timing=Text(title,progressText,12);
                     timing.pickingMode=PickingMode.Ignore;
-                    timing.style.minWidth=43;
+                    timing.style.minWidth=progressText=="—"?14:43;
+                    timing.style.whiteSpace=WhiteSpace.NoWrap;
                     timing.style.unityTextAlign=TextAnchor.MiddleRight;
                     timing.style.marginRight=5;
                     timing.style.marginTop=timing.style.marginBottom=0;

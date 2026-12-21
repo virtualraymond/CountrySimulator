@@ -94,6 +94,21 @@ namespace Ledger.Player
                 float x=depth==0?a.x:b.x+8,y=depth==0?b.y+6:a.y-6;
                 if(depth>0 && x+w>root.layout.width-4)x=a.x-w-8;
                 if(depth==0 && y+h>root.layout.height-4 && a.y>h+6)y=a.y-h-6;
+                if(depth==0)
+                {
+                    var title=layer.anchor.ClassListContains("construction-project-title")
+                        ? layer.anchor : layer.anchor.parent;
+                    if(title?.ClassListContains("construction-project-title")==true &&
+                       title.parent?.parent is VisualElement row && row.ClassListContains("construction-project-row"))
+                    {
+                        var edge=root.WorldToLocal(new Vector2(row.worldBound.xMax,row.worldBound.yMin));
+                        if(edge.x+8+w<=root.layout.width-4)
+                        {
+                            x=edge.x+8;
+                            y=edge.y;
+                        }
+                    }
+                }
                 box.style.left=Mathf.Clamp(x,4,Mathf.Max(4,root.layout.width-w-4));
                 box.style.top=Mathf.Clamp(y,4,Mathf.Max(4,root.layout.height-h-4));
             }
