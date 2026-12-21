@@ -1166,19 +1166,20 @@ namespace Ledger.Player
                 button.style.marginLeft=button.style.marginRight=2;
                 if(active)CampaignScreen.Edge(button,Gold,2,14);
                 button.tooltip=label+" · "+tooltip;
-                if(kind=="set_works_autopause" && desktop?.HasPendingPolicy(kind,nation)==true)
+                if(desktop?.HasPendingPolicy(kind,nation)==true)
                 {
                     button.tooltip="Queued";
                     button.SetEnabled(false);
                     return button;
                 }
+                if(kind=="set_works_pause" && (bool)q["cashHold"])button.SetEnabled(false);
                 button.clicked+=()=>{
                     if(Send(kind,args)){button.tooltip="Queued";if(desktop==null)button.text="Queued";button.SetEnabled(false);}
                 };
                 return button;
             }
             Policy(paused?"play":"pause",paused,paused?"Resume works":"Pause works","Pause or resume government construction.",
-                "set_works_pause",new {paused=!paused}).SetEnabled(!(bool)q["cashHold"]);
+                "set_works_pause",new {paused=!paused});
             Policy("reserve",auto,auto?"Stop auto-pause":"Auto-pause","Pause government construction when the treasury is empty.",
                 "set_works_autopause",new {on=!auto});
             bool automatic=(bool?)q["autoBuild"]==true;
