@@ -956,7 +956,25 @@ namespace Ledger.Player
                 var proposal=draft==null||draft==incumbent?current:options.FirstOrDefault(x=>(int)x["mask"]==draft);
                 void Choose(int? mask){draft=mask;Draw("government");}
                 int week=(int)view["week"], free=(int)data["freeUntil"]-week;
-                var election=ReportLine(parent,42);election.style.justifyContent=Justify.Center;
+                // In reform mode keep the two rosters beside one another. The footer follows
+                // their containing row in normal flow, even when a party or foldout expands.
+                var footer=parent;
+                var notes=parent;
+                var help=parent;
+                if(draft!=null){
+                    footer=new VisualElement();body.Add(footer);
+                    footer.style.backgroundImage=Binding("inset");Edge(footer,Brass,1,2);
+                    footer.style.marginLeft=footer.style.marginRight=4;
+                    footer.style.paddingTop=footer.style.paddingBottom=6;
+                    var comparison=ReportLine(footer);comparison.style.alignItems=Align.FlexStart;
+                    notes=new VisualElement();comparison.Add(notes);
+                    help=new VisualElement();comparison.Add(help);
+                    notes.style.flexGrow=1.45f;help.style.flexGrow=1;
+                    notes.style.flexBasis=help.style.flexBasis=0;
+                    notes.style.minWidth=help.style.minWidth=0;
+                    notes.style.paddingLeft=notes.style.paddingRight=8;
+                }
+                var election=ReportLine(parent,draft==null?42:26);election.style.justifyContent=Justify.Center;
                 int due=(int)data["election"];
                 ReportCopy(election,due<0?((int?)model["franchise"]>0?"Campaign begins at month end":"Autocracy · No elections"):
                     ((int?)model["campaigning"]>0?"Campaign underway":"Next election")+$" · {Math.Max(0,due-week)} weeks to vote",14,true);
@@ -980,9 +998,9 @@ namespace Ledger.Player
                         var lv=entry["level"];
                         string law=(int)lv["threshold"]==0?"Movement required for laws":"Enactment speed "+ReportRate(lv["speed"]);
                         string movement=(double?)lv["radicals"]>0?" · Movement radicals +"+ReportRate(lv["radicals"]):(double?)lv["loyalists"]>0?" · Movement loyalists +"+ReportRate(lv["loyalists"]):"";
-                        ReportCopy(parent,label+lv["name"]+" · "+law+" · Opposition approval "+lv["opposition"]+movement);
+                        ReportCopy(notes,label+lv["name"]+" · "+law+" · Opposition approval "+lv["opposition"]+movement);
                         double gain=(double?)entry["gain"]??0;
-                        ReportCopy(parent,gain==0?"No monthly loyalty change":$"{Math.Abs(gain):P2} of members toward {(gain>0?"loyalty":"radicalism")} monthly");
+                        ReportCopy(notes,gain==0?"No monthly loyalty change":$"{Math.Abs(gain):P2} of members toward {(gain>0?"loyalty":"radicalism")} monthly");
                     }
                     if(comparing)Effects(current["detail"],"Current · ");
                     Effects(detail,comparing?"Proposed · ":"");
@@ -991,15 +1009,15 @@ namespace Ledger.Player
                         "size"=>"Cabinet size","confidence"=>"Electoral confidence","incoherence"=>"Ideological incompatibility",
                         "imposition"=>"Imposed law fulfilled","clout"=>"Government clout","votes"=>"Votes","taxes"=>"Taxes",_=>key};
                     var losses=parts.Properties().Where(x=>(double)x.Value<0).OrderBy(x=>(double)x.Value);
-                    if(losses.Any())ReportCopy(parent,string.Join(" · ",losses.Select(x=>$"{Part(x.Name)} {(double)x.Value:0.##}"))).style.color=BarRed;
+                    if(losses.Any())ReportCopy(notes,string.Join(" · ",losses.Select(x=>$"{Part(x.Name)} {(double)x.Value:0.##}"))).style.color=BarRed;
                     double total=(double)detail["total"];
-                    if(total<0||total>100)ReportCopy(parent,$"Total {total:0.##}. "+(total<0?"Legitimacy cannot fall below 0.":"Legitimacy is capped at 100."));
-                    if(detail["next"] is JObject next)ReportCopy(parent,$"{(int)next["threshold"]-Math.Min(0,Math.Floor((double)detail["total"]+.5))-(int)proposal["score"]} more points to {next["name"]}");
+                    if(total<0||total>100)ReportCopy(notes,$"Total {total:0.##}. "+(total<0?"Legitimacy cannot fall below 0.":"Legitimacy is capped at 100."));
+                    if(detail["next"] is JObject next)ReportCopy(notes,$"{(int)next["threshold"]-Math.Min(0,Math.Floor((double)detail["total"]+.5))-(int)proposal["score"]} more points to {next["name"]}");
                     var fold=new VisualElement();
-                    Link(parent,$"Legitimacy breakdown   ·   {(double)detail["total"]:+0.##;-0.##;0} → {proposal["score"]}",()=>{
+                    Link(help,$"Legitimacy breakdown   ·   {(double)detail["total"]:+0.##;-0.##;0} → {proposal["score"]}",()=>{
                         Restore(fold,"breakdown",true);
                     });
-                    parent.Add(fold);Restore(fold,"breakdown");
+                    help.Add(fold);Restore(fold,"breakdown");
                     ReportCopy(fold,$"Government clout {ReportRate(detail["power"])}   ·   Votes {ReportRate(detail["votes"])}   ·   Cabinet size {detail["entities"].Count()} of {detail["allowed"]}");
                     foreach(var part in parts.Properties())ReportCopy(fold,$"{Part(part.Name)}   {(double)part.Value:+0.##;-0.##;0}");
                     foreach(var extra in detail["entities"].Skip((int)detail["allowed"]))ReportCopy(fold,"−20 · "+Members((int)extra));
@@ -1008,8 +1026,8 @@ namespace Ledger.Player
                         ReportCopy(fold,string.Join(" · ",conflict["positions"].Select(x=>$"{data["groups"][(int)x[0]]["name"]} {(double)x[1]:+0.##;-0.##;0}")));
                     }
                     var guide=new VisualElement();
-                    Link(parent,"What changes with legitimacy?",()=>Restore(guide,"guide",true));
-                    parent.Add(guide);Restore(guide,"guide");
+                    Link(help,"What changes with legitimacy?",()=>Restore(guide,"guide",true));
+                    help.Add(guide);Restore(guide,"guide");
                     ReportCopy(guide,"Your laws set the weight of clout, election results and the ruler’s support. High taxes, extra parties and disagreement can lower legitimacy.");
                     ReportCopy(guide,"Each point below 50 moves 0.06% of interest group members toward radicalism each month. Each point above 74 moves 0.05% toward loyalty.");
                     var rules=new[]{"Laws need a supporting movement","Laws progress 25% slower","No monthly loyalty change","Movements generate 25% more loyalists","Laws progress 25% faster"};
@@ -1020,32 +1038,39 @@ namespace Ledger.Player
                         if((int)proposal["score"]>=lo&&(int)proposal["score"]<=hi)label.style.color=BarGold;
                     }
                 }else ReportCopy(parent,"Add a party or independent from the opposition.",15,true);
-                var links=ReportLine(parent,41);links.style.justifyContent=Justify.Center;
+                var links=ReportLine(help,41);links.style.justifyContent=Justify.Center;
                 Link(links,"Review taxes",()=>Open("budget"));
                 Link(links,"Movements",()=>Draw("movements"));
                 Link(links,"Enact a law",()=>Draw("laws"));
                 if(draft==null)return;
-                var suggestions=ReportLine(parent,53);suggestions.style.justifyContent=Justify.Center;
+                var suggestions=ReportLine(parent);suggestions.style.justifyContent=Justify.Center;
+                suggestions.style.flexWrap=Wrap.Wrap;suggestions.style.marginBottom=5;
                 foreach(var option in options.Take(3)){
                     int mask=(int)option["mask"];
                     var button=Link(suggestions,$"{option["score"]} / 100 · {(double)option["cost"]:P1} at risk",()=>Choose(mask));
+                    button.style.flexGrow=1;button.style.minWidth=156;
                     button.tooltip=option["names"]+" · Share of population exposed to radicalisation";
                     ReportTab(button,draft==mask);
                 }
                 int removed=incumbent&~draft.Value;
-                ReportCopy(parent,free>0?$"One free reform · {free} weeks left":
+                ReportCopy(footer,free>0?$"One free reform · {free} weeks left":
                     removed!=0&&proposal?["cost"]!=null?$"Removing {Members(removed)} pushes 25% of their supporters toward radicalism (about {(double)proposal["cost"]:P2} of the population).":
                     "Removing a group pushes 25% of its supporters toward radicalism.");
-                var actions=ReportLine(parent,45);actions.style.justifyContent=Justify.Center;
-                BindBack(Link(actions,"Back",()=>Choose(null)),()=>Choose(null));Link(actions,"Reset",()=>Choose(incumbent));
                 bool warn=(int?)proposal?["score"]<25;
+                if(warn)ReportCopy(footer,"Illegitimate government · Passing laws may require a political movement.",14,true).style.color=BarRed;
+                var actions=ReportLine(footer,47);actions.style.justifyContent=Justify.SpaceBetween;
+                actions.style.paddingLeft=actions.style.paddingRight=10;
+                var back=Link(actions,"Back",()=>Choose(null));
+                BindBack(back,()=>Choose(null));
+                var reset=Link(actions,"Reset",()=>Choose(incumbent));
                 var reform=Link(actions,"Reform government",()=>{
                     Submit("reform_government",new{mask=draft.Value,confirmed=warn});
                     Choose(null);
                 });
                 if(warn)reform.tooltip="This government will be illegitimate. Passing laws may require a political movement.";
                 reform.SetEnabled(!session.Ended&&proposal!=null&&draft!=incumbent);
-                if(warn)ReportCopy(parent,"Illegitimate government · Passing laws may require a political movement.",14,true).style.color=BarRed;
+                back.style.width=reset.style.width=reform.style.width=Length.Percent(29);
+                back.style.height=reset.style.height=reform.style.height=36;
             }
 
             void Draw(string key,string selected=null)
