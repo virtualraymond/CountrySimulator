@@ -8,7 +8,7 @@ Read STATUS.md first, then docs/ledger/design/INDEX.md every chat. Before search
 
 Claim before editing. Before coding run `python "$HOME/lon/.ledger/guard.py" start $env:CODEX_THREAD_ID "task and files"` in PowerShell. Use only the returned game folder for edits, scripts and tests. Keep existing private tasks isolated. Live v2 is read-only. Never bypass protections, share indexes, reset other checkouts or overwrite newer work.
 
-**`master` is the sole source of truth for the latest stable game.** Start there. Unity integration stages changes privately. Submit each confirmed stable commit immediately through the guard and verify it on `master`. See [integration rules](docs/ledger/SETUP.md#unity-integration).
+**`master` is the sole source of truth for the latest stable game.** **The Chrome version is outdated.** Use it only for historical comparisons. Start there. Unity integration stages changes privately. Submit each confirmed stable commit immediately through the guard and verify it on `master`. See [integration rules](docs/ledger/SETUP.md#unity-integration).
 
 Submit documentation, skill and Markdown changes normally. The guard skips game simulations when the entire change qualifies. Mixed game changes still require the suite. See [guard scope](docs/ledger/SETUP.md#documentation-and-skills).
 
@@ -22,8 +22,8 @@ After required reading, automatically follow matching `.agents/skills/<name>/SKI
 - Independent audits → `ledger-audit`. Before proposing or building model rules quote installed sources → `ledger-victoria`. Formulas, actors and household needs → `ledger-economics`.
 - Country and goods outcomes → `ledger-economy-audit`. Currency reconciliation → `ledger-money-audit`. Production dependencies → `ledger-supply-chain`.
 - Stability and recovery → `ledger-convergence`. Permitted simulations → `ledger-scenario`. Approved reforms → `ledger-reform`. Counterexamples and independent review → `ledger-review`.
-- Native Unity UI porting, styling and visual review with the illustrated guide and page screenshots → `victoria-3-ui`.
-- Unity project checks, reference tests and failures → `ledger-test`. Tables and generators → `ledger-data-check`. Screens and player actions → `ledger-ui-check`. Start with [UI progress and remaining items](docs/ledger/reference/ui/verification.md). Unity profiling and reference tick performance → `ledger-profile`.
+- Native Unity UI porting, styling and explicitly authorized visual review with the illustrated guide and page screenshots → `victoria-3-ui`.
+- Unity project checks, reference tests and failures → `ledger-test`. Tables and generators → `ledger-data-check`. Explicitly authorized UI testing → `ledger-ui-check`. Start with [UI progress and remaining items](docs/ledger/reference/ui/verification.md). Unity profiling and reference tick performance → `ledger-profile`.
 - Unity stage, method, allocation and statement tracing → `unity-tick-trace`. Before/after timings, Chrome comparisons and speed claims → `runtime-benchmark`.
 - Before diagnosing, sizing, rebuilding, settling or affecting 1836 supply, demand, jobs or laws → `ledger-start-balance`. Diagnose read-only. Regenerate only when the task requires it.
 - Every finish → `ledger-close-out`. Preserve progress and verify every new artifact is reachable from both `CLAUDE.md` and `AGENTS.md` before cleanup. Benchmark results → [performance reference](docs/ledger/reference/performance.md).
@@ -43,7 +43,9 @@ One task per session. Suggest fresh sessions for unrelated work. Overnight follo
 
 All code must use the most efficient correct algorithms and data structures for the expected workload. Evaluate time and space complexity, memory layout and access patterns. Follow project C# conventions and Unity runtime rules, including thread affinity, object lifetimes and deterministic simulation order. Eliminate avoidable allocations, boxing, copies and repeated work in hot paths. Verify optimizations with correctness checks and matched before-and-after measurements on the target runtime. Label unmeasured gains as estimates.
 
-Screens must let players act on problems and see results. Unity UI changes must pass both functional and visual review. Compare a 3840 × 2160 Unity capture with the matching Victoria 3 screen and state. Resolve differences in layout, visual hierarchy, typography, spacing, materials, controls and information density before calling the work complete. Report any comparison you could not verify.
+Screens must let players act on problems and see results. Raymond handles all UI testing. Unless Raymond explicitly authorizes specific checks, spend no tokens planning, writing, running or reviewing UI tests, including automated checks, screenshots and visual comparisons. This overrides automatic testing instructions in all skills. UI testing does not block submission or completion.
+
+For authorized Unity UI checks, stay within the approved scope. For visual review, compare a 3840 × 2160 Unity capture with the matching Victoria 3 screen and state. Resolve differences in layout, visual hierarchy, typography, spacing, materials, controls and information density before calling the work complete. Report any comparison you could not verify.
 
 Never hand-edit generated tables. Simulate only for balancing or Raymond’s request. Before asking to remove a rule or fallback include its measured five-week contribution.
 
