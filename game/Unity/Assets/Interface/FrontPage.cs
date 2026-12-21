@@ -43,17 +43,45 @@ namespace Ledger.Player
             inset.style.position=Position.Absolute;
             inset.style.left=inset.style.right=inset.style.top=inset.style.bottom=10;
             WelcomeBorder(inset,1,new Color32(180,147,90,185));
+            // Keep the binding fixed as actions and recovery notices scroll.
+            var column=new VisualElement();
+            page.Add(column);
+            column.style.position=Position.Absolute;
+            column.style.left=Length.Percent(8);
+            column.style.top=column.style.bottom=28;
+            column.style.width=434;
+            column.style.maxWidth=Length.Percent(88);
+            column.style.justifyContent=Justify.Center;
+            var binding=new VisualElement();
+            column.Add(binding);
+            binding.style.height=session==null?590:656;
+            binding.style.maxHeight=Length.Percent(100);
+            binding.style.backgroundImage=Lacquer(true);
+            Edge(binding,Brass,2,18);
+            binding.generateVisualContent+=ctx=>{
+                float w=binding.layout.width,h=binding.layout.height;
+                var pen=ctx.painter2D;
+                pen.strokeColor=BarGold;
+                pen.lineWidth=1;
+                for(int corner=0;corner<4;corner++)
+                {
+                    Vector2 At(float x,float y)=>new Vector2((corner&1)==0?x:w-x,corner<2?y:h-y);
+                    pen.BeginPath();pen.MoveTo(At(w/2,7));pen.LineTo(At(46,7));
+                    pen.BezierCurveTo(At(10,7),At(9,32),At(17,23));
+                    pen.BezierCurveTo(At(32,9),At(7,10),At(7,46));
+                    pen.LineTo(At(7,h/2));pen.Stroke();
+                }
+            };
             var panel=new ScrollView();
-            page.Add(panel);
-            panel.style.position=Position.Absolute;
-            panel.style.top=panel.style.bottom=32;
-            panel.style.left=Length.Percent(5);
-            panel.style.width=480;
+            binding.Add(panel);
+            panel.style.flexGrow=panel.style.flexShrink=1;
+            panel.style.marginTop=panel.style.marginBottom=18;
+            panel.style.marginLeft=panel.style.marginRight=14;
             panel.contentContainer.style.minHeight=Length.Percent(100);
             panel.contentContainer.style.justifyContent=Justify.Center;
             panel.contentContainer.style.alignItems=Align.Center;
             Art(panel,"ui-ic-title",70,70);
-            var title=Text(panel,"Ledger of Nations",43,true);
+            var title=Text(panel,"Ledger of Nations",46,true);
             title.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
             title.style.color=(Color)new Color32(247,222,170,255);
             title.style.letterSpacing=1.4f;
@@ -85,7 +113,9 @@ namespace Ledger.Player
                 b.style.width=348;
                 b.style.height=46;
                 b.style.marginBottom=6;
-                b.style.fontSize=18;
+                b.style.fontSize=19;
+                b.style.paddingRight=32;
+                Edge(b,Brass,1,5);
                 b.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
                 return b;
             }
@@ -96,13 +126,23 @@ namespace Ledger.Player
             });
             play.SetEnabled(latest!=null);
             string nationName=latest==null?null:(string)setup.Tables.Find("nations",latest.Nation)?["name"];
+            if(!string.IsNullOrEmpty(nationName))
+            {
+                var flag=NationBanner(play,latest.Nation,40,26);
+                flag.pickingMode=PickingMode.Ignore;
+                flag.style.position=Position.Absolute;
+                flag.style.right=10;
+            }
             var last=Text(panel,latest==null?"No save yet":(nationName??latest.Nation)+"   /   "+SaveScreen.DateCaption(latest.Date),14);
             last.style.marginBottom=17;
             last.style.color=(Color)new Color32(222,205,171,255);
             Option("ui-rail-setup","New game",Draw);
             Option("ui-rail-saves","Saves",()=>{if(session==null)Saves(null);else SaveMenu(true);});
             var tools=WelcomeLine(panel,null);
-            tools.style.marginTop=23;
+            tools.style.marginTop=14;
+            tools.style.paddingTop=15;
+            tools.style.borderTopWidth=1;
+            tools.style.borderTopColor=Brass;
             WelcomeSettings(tools);
             DisplayButton(tools);
             Decorate(page);
