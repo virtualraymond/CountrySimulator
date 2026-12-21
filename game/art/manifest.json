@@ -51,10 +51,10 @@
   ]
  },
  "totals": {
-  "images": 745,
-  "files": 2162,
-  "bytes": 39440512,
-  "firstScreenBytes": 6209572
+  "images": 754,
+  "files": 2180,
+  "bytes": 39439646,
+  "firstScreenBytes": 6208706
  },
  "images": [
   {
@@ -16710,15 +16710,47 @@
    ]
   },
   {
+   "id": "pm-construction.arc_welded",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-construction.arc_welded.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "3a2acdd02979f93646d6410919e4dad6c326e768d1b810923e3c44f30256a753",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-construction.arc_welded-32.webp",
+     "bytes": 426,
+     "hash": "5febd22cd8562215e4fdb96f9fa7e5a20b0dcaff81393be9cb46366fe4a6de6b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-construction.arc_welded-64.webp",
+     "bytes": 818,
+     "hash": "efbf8635ccbacb6b6ef99d9c40eb2126f46428ab650c6e4dff3f323a3cd3780f"
+    }
+   ]
+  },
+  {
    "id": "pm-construction.iron_framing",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-construction.iron_framing.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    313
    ],
-   "sourceHash": "66ce458896bd3632b6ae0ed25d59ff8f13ad9df5db6da690f79b46137ff8371e",
+   "sourceHash": "531e9c39099c26ce64e3706a9968f0ca5101e443afa91268a4879bb60267d875",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -16727,8 +16759,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-construction.iron_framing-32.webp",
-     "bytes": 992,
-     "hash": "8d55a0d6946c0de089285a9d0b3091947e9b2aef0c228b072eca8dc7e7f5da6d"
+     "bytes": 452,
+     "hash": "d1537ee57981380804f4af575a5bcf72e375a3c8e13a4dc0ab145d1277670438"
     },
     {
      "use": "icon",
@@ -16736,8 +16768,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-construction.iron_framing-64.webp",
-     "bytes": 2090,
-     "hash": "153524b2fb265575e65a31c5fd1b715519fc57e7e130db23ee076fb3bb9f6ffa"
+     "bytes": 1046,
+     "hash": "9e9a2b3058727eca6db5274e6367946905621e9d94d816edbecf94afc44c22cf"
     }
    ]
   },
@@ -16770,6 +16802,70 @@
      "file": "pmicons/pm-construction.power.electric-64.webp",
      "bytes": 1272,
      "hash": "802b7a35e0dff9b411264f02712960660a4726c29b4ec70969cb38c1b2647e31"
+    }
+   ]
+  },
+  {
+   "id": "pm-construction.power.hand",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-construction.power.hand.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "486ce98f1da5bac7d99a43206ce489fd5f111e402ff28cdd475ab34ab33454f2",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-construction.power.hand-32.webp",
+     "bytes": 462,
+     "hash": "f8b82f4dd40c9ff2d388ffc344836c272d2444be7455c4a6236d9c64c057a07f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-construction.power.hand-64.webp",
+     "bytes": 1172,
+     "hash": "d88b1e7ded4172ef8ba636395b5c9fd2a81411d11f04399f0edda9d507ae9437"
+    }
+   ]
+  },
+  {
+   "id": "pm-construction.power.steam",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-construction.power.steam.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "d4e39264c2a412828afedc8a2b0b0d0088851b1751efa0437e4eaea98a329455",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-construction.power.steam-32.webp",
+     "bytes": 496,
+     "hash": "bff92fea6c8d01ebc0be065d6ec8a55ff87f64e316b54917de556301163ea67d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-construction.power.steam-64.webp",
+     "bytes": 1294,
+     "hash": "3101e537c311e7343cbe970a812ae1ed4ad92f3a544be06c3c2baef39b2605b8"
     }
    ]
   },
@@ -16808,13 +16904,13 @@
   {
    "id": "pm-construction.steel_frame",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-construction.steel_frame.png",
    "sourceSize": [
-    1254,
-    1254
+    313,
+    313
    ],
-   "sourceHash": "f5a1be893e538770e9512e2c7389d465fa6afd62ca94febed022af6bd3561893",
+   "sourceHash": "029c7bcff087c0e6109a3415bf4c10c3d8d7d720c70be8f575ce5dc0d15c3479",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -16823,8 +16919,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-construction.steel_frame-32.webp",
-     "bytes": 1328,
-     "hash": "0fd1171ecdeef8fd7b04848aefcdd99cbbe752b2ee916ca32861ec94eaf67888"
+     "bytes": 492,
+     "hash": "e232dee13591b7bdebd8e37cc272bcabd6b3e4db02fc8943c422f28d366c8f86"
     },
     {
      "use": "icon",
@@ -16832,21 +16928,21 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-construction.steel_frame-64.webp",
-     "bytes": 3242,
-     "hash": "19491b349ae8a4f04aeddc179fb53db339fa962d5af7857ae9fb12706bb5b532"
+     "bytes": 1268,
+     "hash": "965872d3fbaf78453008243d2ca783a414fd793ed9af8c01aebeb7174f955b85"
     }
    ]
   },
   {
    "id": "pm-construction.timber_and_brick",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-construction.timber_and_brick.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    314
    ],
-   "sourceHash": "c3a2c33d897b65f33fbcbf74606806b65f556f65fbbeab53ed4575e0e51d297f",
+   "sourceHash": "a07679c6280bd61632d996fab360635661513b084d7f7482094d74b99d9bab2b",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -16855,8 +16951,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-construction.timber_and_brick-32.webp",
-     "bytes": 1180,
-     "hash": "9af664cecd9f42409cfd6cb8babef7115d72b5c56f8d1a73aa3dfd1a9be452eb"
+     "bytes": 530,
+     "hash": "5df85a7f4c6f8f89a60100d8f9fbebcecda3d19f29aabe2cc720d3252401acde"
     },
     {
      "use": "icon",
@@ -16864,8 +16960,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-construction.timber_and_brick-64.webp",
-     "bytes": 2506,
-     "hash": "13c5d1233b3d1e5be3cb54f47b92e890af8679732b64ad093b65cf66ee6f60d4"
+     "bytes": 1180,
+     "hash": "925a0ff3956e808a6272c4a95db0d2f8eced898269c73863e41a1141d1d05d7e"
     }
    ]
   },
@@ -19590,6 +19686,102 @@
    ]
   },
   {
+   "id": "pm-government_offices.filing_cabinets",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-government_offices.filing_cabinets.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "4b0e014dfa6fb48add3a4c2e4c2b26456b471548b90a024e12f9cec8f8c2ca66",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-government_offices.filing_cabinets-32.webp",
+     "bytes": 378,
+     "hash": "4d74b77739c674254a8d84668fee060487bd5b8e6b74da78735881193b68736c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-government_offices.filing_cabinets-64.webp",
+     "bytes": 882,
+     "hash": "fe3338b1328f5aa12b882b3b47d6e169e022924090983871d479e4f123da292e"
+    }
+   ]
+  },
+  {
+   "id": "pm-government_offices.simple_organization",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-government_offices.simple_organization.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "ee6acee88bc8abd295d44cde5a8d9aeefd940402ad8c28a3b4c72188349bdbff",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-government_offices.simple_organization-32.webp",
+     "bytes": 402,
+     "hash": "90107a15c6d3d93cdf5c9adb5983ac50d23d20af20ad52c3902cb8e42cfc8851"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-government_offices.simple_organization-64.webp",
+     "bytes": 1088,
+     "hash": "e1e4306c58dc93b58f626d358e00b61aa2d85af5c79f0fe76c7d59c3802ce46d"
+    }
+   ]
+  },
+  {
+   "id": "pm-government_offices.standardized_filing_system",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-government_offices.standardized_filing_system.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "b9f736005f0b5844464f486798171209c14a4260c4e0833188b00f7b92e10a6b",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-government_offices.standardized_filing_system-32.webp",
+     "bytes": 348,
+     "hash": "4c4ab1e71e0bc623332690b6a513d271916e3a0ce3335c77de445f7fc63f2cd7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-government_offices.standardized_filing_system-64.webp",
+     "bytes": 812,
+     "hash": "5747eb90beeea203b6a5e3907520ce42ad5eb07edd1649f08a64e786d830bf9c"
+    }
+   ]
+  },
+  {
    "id": "pm-government_offices.telephone_switchboards",
    "category": "pmicons",
    "alpha": false,
@@ -20358,15 +20550,79 @@
    ]
   },
   {
+   "id": "pm-port.industrial_port",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-port.industrial_port.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "ae722f3c29317cf8abe42847d254a8cbd32d31efb4b6a29201c12bad35d4d8dd",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-port.industrial_port-32.webp",
+     "bytes": 476,
+     "hash": "6049135e689f73df7d75d3c5326059a1ea081cbf5b15419de3c3fedc3a2e0397"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-port.industrial_port-64.webp",
+     "bytes": 1096,
+     "hash": "580a582ffa0e8b25834e93dd58bd84193cb84e8a55064d840f549c20063286ff"
+    }
+   ]
+  },
+  {
+   "id": "pm-port.modern_port",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-port.modern_port.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "0ab7f228cecb2a0b5117cf2a365b0df9407a3e50752824d54d5e655797969bcf",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-port.modern_port-32.webp",
+     "bytes": 504,
+     "hash": "dff707fe1a8a86827af773265cee0ea9698817b7471ef22c7b721ff2472ec82d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-port.modern_port-64.webp",
+     "bytes": 1206,
+     "hash": "45054d78ba9a8883916ae58633e6ec0d14b02ce14ac16aef8cc412bb4f4bbb72"
+    }
+   ]
+  },
+  {
    "id": "pm-port.sailing_quays",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-port.sailing_quays.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    314
    ],
-   "sourceHash": "d56e36de3c71f0a8cb84ecd8fd330fd8ef692624b08e9ff6ce5c2b71bd3f73c1",
+   "sourceHash": "069b0dd567ae3c14a492cdf0fc2c904b1f5fd08bb9f9b9731b0e3af8e74612db",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -20375,8 +20631,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-port.sailing_quays-32.webp",
-     "bytes": 1292,
-     "hash": "6da98a6757bb7a8ec97431b90c79c0ef73afd5231feceede8e95914ccd0afa9e"
+     "bytes": 396,
+     "hash": "cb475c874be0d1c61f2193b6672b45144d73f8b1d037d52c0ffe038a7fd4fe85"
     },
     {
      "use": "icon",
@@ -20384,8 +20640,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-port.sailing_quays-64.webp",
-     "bytes": 3040,
-     "hash": "ef70c90755d8d3f324048bb4981781bd5c60a4dbfa5ce85bbec5767e0cab63f1"
+     "bytes": 864,
+     "hash": "c6d3ddaf8b949f56f80eda7dfbf22e510ad51b2e3f71df38d012bda0776ee736"
     }
    ]
   },
@@ -22536,45 +22792,45 @@
   {
    "id": "pm-tenements.brick_terraces",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-tenements.brick_terraces.png",
    "sourceSize": [
-    1312,
-    1199
+    314,
+    313
    ],
-   "sourceHash": "de1fa78e8a4f506dfaaf8324749ba9b7bffdfaf6376bbdf4e7ee507f549816ca",
+   "sourceHash": "a4d1ab482efd0ab17be830b9da5778b2a7f22cc8cd58221e9b09d1190cfd7531",
    "settings": "92014730fad4f7c0",
    "files": [
     {
      "use": "icon",
      "scale": 1,
      "width": 32,
-     "height": 29,
+     "height": 32,
      "file": "pmicons/pm-tenements.brick_terraces-32.webp",
-     "bytes": 1090,
-     "hash": "9b9b137f288d46f8b2812836aff1d2ea55be104159ff50441b9107f0c41f4b38"
+     "bytes": 510,
+     "hash": "8e74515b063f5426299bd26aa7c1271dd2f2283fc91087c7016fcb4a78b1c7d7"
     },
     {
      "use": "icon",
      "scale": 2,
      "width": 64,
-     "height": 58,
+     "height": 64,
      "file": "pmicons/pm-tenements.brick_terraces-64.webp",
-     "bytes": 2514,
-     "hash": "8961bf73b07a20511cc448972304b8ec3235e2a653e92312d3410983d0b800a2"
+     "bytes": 1342,
+     "hash": "8a6432cf93305c02f422df7eab2dc6d9e22d8e6ba40d9aea73f8658949563d9a"
     }
    ]
   },
   {
    "id": "pm-tenements.model_dwellings",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-tenements.model_dwellings.png",
    "sourceSize": [
-    1254,
-    1254
+    313,
+    313
    ],
-   "sourceHash": "185e725365dad971a140111e839b3d480668e12683548f96a163579d7b9dce20",
+   "sourceHash": "ea80ee6f5df4bd2b57c8706308c9a974d100e3d0950f763234a9c42796e5435c",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -22583,8 +22839,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-tenements.model_dwellings-32.webp",
-     "bytes": 1146,
-     "hash": "bd908cb7031a7785dad2dcfa8c7658b4b1b6ba43d514c11d6f7b126c797f3ce6"
+     "bytes": 524,
+     "hash": "001b48224641bd3553d45d036b525bc089efedb50fec5713c5bdbc23cac0dca8"
     },
     {
      "use": "icon",
@@ -22592,21 +22848,21 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-tenements.model_dwellings-64.webp",
-     "bytes": 2562,
-     "hash": "7f9c56862448713d764133d1fec5864d6123f74bf44d8cb456f11e1eb544d977"
+     "bytes": 1616,
+     "hash": "45cb60adc56003ef15458a812473b2d6f2b2de1dda7bcc56aef8f792dfd5261e"
     }
    ]
   },
   {
    "id": "pm-tenements.timber_rows",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-tenements.timber_rows.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    313
    ],
-   "sourceHash": "6304891f97df8fbaf932b2486deb621cb31c2cd342afeaac696a78ec8821c62f",
+   "sourceHash": "de55c0ef12d49cce976858cba797d0abc033cb9849ea217cb86c5d9fee13f50e",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -22615,8 +22871,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-tenements.timber_rows-32.webp",
-     "bytes": 1002,
-     "hash": "83975d522c42af499f7a525eaa1c356db30f2f1ff13ca20fc56363c74cd05a60"
+     "bytes": 452,
+     "hash": "1c3937a986eb6ebac597edd90667c9fdbed320549b403676cc31057fc1815a0a"
     },
     {
      "use": "icon",
@@ -22624,8 +22880,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-tenements.timber_rows-64.webp",
-     "bytes": 2032,
-     "hash": "4cca60d93ca11fd147baafd0cd8b1b63b4be65610367809f0ccf7eee0a685503"
+     "bytes": 1172,
+     "hash": "9762b35db5899049b98a5b566d30aa72d4c131ee5cb5d6b4487fbcf398550089"
     }
    ]
   },
@@ -23362,6 +23618,38 @@
      "file": "pmicons/pm-toolworks.steel_tools-64.webp",
      "bytes": 992,
      "hash": "cb296dba6f7189221bc8d25df6d5e2c858b400e439e5af24beb6684bf4a0e122"
+    }
+   ]
+  },
+  {
+   "id": "pm-university.scholastic_education",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-university.scholastic_education.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "7d08c08d45ebe35eac32f2632f655f96fe1936851c0aeaaf34d32f591861b6c8",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-university.scholastic_education-32.webp",
+     "bytes": 398,
+     "hash": "5112f7fefd01898f54cf96d9296b29b28a36b5745c7671984987fdedf77dada5"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-university.scholastic_education-64.webp",
+     "bytes": 1048,
+     "hash": "b6f5b07cdb02c38f6768ddf65971ab1e1814a59528fb913c5adbf66550aabbbb"
     }
    ]
   },
