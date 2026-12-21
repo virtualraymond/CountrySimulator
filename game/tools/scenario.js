@@ -894,6 +894,8 @@ export async function loadScenarioFile(arg) {
     try { spec = JSON.parse(await readFile(url, 'utf8')); }
     catch (e) { throw new Error(`scenario ${arg}: ${e.code === 'ENOENT' ? 'file not found' : e.message}`); }
   }
+  // Older scenario files name the retained map relative to the former maps directory.
+  if (spec.map === '../data/aurelith') spec = { ...spec, map: 'aurelith' };
   return { ...DEFAULTS, name: decodeURIComponent(url.pathname).split('/').pop().replace(/\.(json|m?js)$/i, ''), ...spec };
 }
 
