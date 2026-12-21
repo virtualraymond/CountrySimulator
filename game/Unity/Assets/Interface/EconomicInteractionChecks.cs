@@ -137,6 +137,30 @@ namespace Ledger.Player
             Require(Find("Lift embargo").parent.Q<DropdownField>().value==grain,"lost embargo after route order");
         }
 
+        async Task CheckTradeOverview(Func<Button,Task> activate,Func<string,Button> named,Func<string,Task> pass)
+        {
+            void Expect(string tab)
+            {
+                if(openPanel!="trade" || !(activeVisit?.content?.userData is string selection) ||
+                    !selection.StartsWith(tab+":",StringComparison.Ordinal))
+                    throw new InvalidDataException("Expected Trade overview "+tab);
+            }
+            Expect("foreign");
+            await activate(named("Domestic Trade"));
+            Expect("domestic");
+            await pass("trade-domestic-overview");
+            await activate(named("Foreign Trade"));
+            Expect("foreign");
+            await pass("trade-foreign-overview");
+            var overview=activeVisit.content;
+            await activate(named("Trade desk"));
+            var deadline=UnityEngine.Time.realtimeSinceStartup+60;
+            while(busy && UnityEngine.Time.realtimeSinceStartup<deadline)await Task.Yield();
+            for(int frame=0;frame<4;frame++)await Task.Yield();
+            if(busy || openPanel!="trade" || activeVisit?.content==overview)
+                throw new InvalidDataException("Trade desk did not replace the overview");
+        }
+
         // Opening campaign only. The harness hit-tests each button and checks that
         // the week and pending order feedback remain unchanged at every step.
         async Task CheckEconomicInteractions(Func<Button,Task> activate,
@@ -165,6 +189,7 @@ namespace Ledger.Player
                     page.Query<Button>().ToList().First(b=>b.tooltip==char.ToUpperInvariant(route[0])+route.Substring(1) && Displayed(b));
                 await activate(entry);
                 await destination(route);
+                if(route=="trade")await CheckTradeOverview(activate,label=>Named(Body(),label),pass);
                 foreach(string label in labels)
                 {
                     string before=VisibleCopy();

@@ -465,6 +465,7 @@ namespace Ledger.Player
                 current="market-to-trade";
                 await Activate(Named("Trade"));
                 await Destination("trade");
+                await CheckTradeOverview(Activate,label=>Named(label),Pass);
                 await Tab("Charts");
                 current="trade-chart-pairs";
                 var charts=Body().Query<VisualElement>().ToList().Where(x=>x.name?.StartsWith("trade-chart-")==true).ToList();

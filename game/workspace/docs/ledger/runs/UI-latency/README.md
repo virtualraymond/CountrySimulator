@@ -760,3 +760,49 @@ print("Budget p95 and live phase clock deltas verified")
 <!-- offline-input: budget-functional.md -->
 <!-- offline-input: budget-actions.md -->
 <!-- offline-input: live-treasury.md -->
+
+## Trade overview opening times
+
+On the populated USA copy, median time to usable Trade content fell from **1,175.38 to 46.82 ms** on first open and **516.95 to 45.80 ms** on repeat visits. The new landing page presents a summary. Opening the full desk separately still requests its detailed report. This comparison covers the default destination only.
+
+### Matched diagnostic runs
+
+A single diagnostic Windows IL2CPP Master ReleasePlus binary based on `fc5c7d09` contained the same Trade production files for both paths. A diagnostic selector opened the legacy default desk for A and the new overview for B. The hidden player requested 3840 × 2160. USA remained paused on fresh day 0 or a copied populated day 364. No game time elapsed. The timer started at the Trade button’s `NavigationSubmit` and ended at the end of the frame with laid-out controls. The feedback marker records the first feedback frame. Neither marker measures OS input delivery or physical display latency.
+
+Each path and state had three launches. First opens use run 0 from each launch (n = 3). Repeats pool runs 1 through 5 from those same launches (n = 15). Repeats within a launch share caches and scheduling conditions. Other Unity work ran concurrently. These wall-clock spans include scheduling delays, particularly during the report read. Treat the medians as observations of this diagnostic workload.
+
+### Median spans and counts
+
+Times are milliseconds. Worker start and feedback are elapsed from submission. Report covers the worker read, resume covers return to the UI thread, panel covers content creation, frame build covers the surrounding UI and paint extends to the end-of-frame marker. Artwork time overlaps UI construction. Art calls and elements are counts. The columns have independent medians and cannot be summed.
+
+| USA | Path | Visit | Feedback paint | Worker start | Report | Resume | Panel | Frame build | Art ms | Paint | Usable | Art calls | Elements |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Fresh | A | First | 1.57 | 0.28 | 102.70 | 1.38 | 37.95 | 2.60 | 25.19 | 4.56 | 149.46 | 153 | 837 |
+| Fresh | A | Repeat | 0.20 | 0.05 | 103.25 | 2.80 | 5.55 | 2.34 | 0.13 | 4.03 | 121.28 | 153 | 837 |
+| Fresh | B | First | 0.78 | 0.26 | 2.76 | 0.80 | 12.27 | 1.97 | 8.74 | 3.50 | 21.40 | 75 | 42 |
+| Fresh | B | Repeat | 0.24 | 0.05 | 2.55 | 1.53 | 0.44 | 1.71 | 0.06 | 1.17 | 7.56 | 75 | 42 |
+| Populated | A | First | 1.51 | 0.30 | 1115.87 | 2.81 | 48.52 | 2.77 | 32.24 | 4.32 | 1175.38 | 155 | 853 |
+| Populated | A | Repeat | 0.23 | 0.06 | 502.21 | 2.64 | 5.91 | 2.49 | 0.14 | 4.38 | 516.95 | 155 | 853 |
+| Populated | B | First | 1.56 | 0.32 | 23.78 | 0.06 | 18.08 | 2.46 | 12.30 | 2.17 | 46.82 | 84 | 150 |
+| Populated | B | Repeat | 0.29 | 0.06 | 35.15 | 1.02 | 2.27 | 3.36 | 0.09 | 1.96 | 45.80 | 84 | 150 |
+
+On fresh USA, first opens fell from 149.46 to 21.40 ms and repeats from 121.28 to 7.56 ms. The largest change in both states was the report read. On the populated overview that read still took a median 35.15 ms on repeats, while the panel took 2.27 ms. Cold artwork remained material at 12.30 ms on the first populated open. Feedback was already quick and changed little on populated USA. Populated B repeats varied from 12.33 to 108.58 ms, so the median cannot guarantee a frame budget. The sample does not isolate the cost of individual report operations, establish visual parity or measure settlement behavior.
+
+### Raw usable times
+
+Each row gives six consecutive `TRADE_PROBE` usable times in milliseconds from one launch. To recompute a column, group matching path and state files by run 0 versus runs 1–5 and take the median of the named field.
+
+| File | First | Repeat 1 | Repeat 2 | Repeat 3 | Repeat 4 | Repeat 5 |
+|---|---:|---:|---:|---:|---:|---:|
+| `AfreshF1.log` | 149.46 | 161.82 | 107.79 | 187.41 | 108.20 | 205.80 |
+| `AfreshF2.log` | 153.30 | 182.50 | 103.72 | 121.28 | 151.28 | 111.67 |
+| `AfreshF3.log` | 136.98 | 94.22 | 171.06 | 112.32 | 194.91 | 115.49 |
+| `BfreshF1.log` | 30.76 | 8.16 | 7.56 | 7.64 | 7.83 | 7.25 |
+| `BfreshF2.log` | 20.36 | 6.72 | 7.20 | 7.28 | 6.89 | 6.62 |
+| `BfreshF3.log` | 21.40 | 8.58 | 7.60 | 7.73 | 7.68 | 7.37 |
+| `ApopF1.log` | 1174.64 | 500.81 | 475.89 | 453.44 | 521.85 | 1308.26 |
+| `ApopF2.log` | 1667.69 | 487.85 | 871.00 | 523.14 | 516.95 | 1080.99 |
+| `ApopF3.log` | 1175.38 | 505.05 | 444.93 | 467.05 | 554.87 | 1401.90 |
+| `BpopF1.log` | 26.98 | 12.33 | 12.77 | 12.51 | 12.68 | 15.87 |
+| `BpopF2.log` | 65.14 | 46.53 | 44.37 | 51.06 | 55.78 | 46.18 |
+| `BpopF3.log` | 46.82 | 45.80 | 69.87 | 71.52 | 108.58 | 17.94 |

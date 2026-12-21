@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using Ledger.Simulation;
 using Newtonsoft.Json;
@@ -17,3 +18,140 @@ foreach(string id in input["ids"].Values<string>())
 foreach(JObject preview in input["previews"])
     Console.WriteLine(views.PreviewTariffException(preview).ToString(Formatting.None));
 if(before!=w.Capture().Serialize())throw new InvalidOperationException("Inspection changed the campaign");
+
+// Exercise both save rows and native rows without advancing the fixture.
+if(w.State["trade"] is JObject trade)
+{
+    var tables=NativeData.Tables(data);
+    int width=tables["goods"].Count;
+    var owners=NativeRoutes.Book(w).Nation;
+    int nation=owners.First(n=>n>=0 && Array.IndexOf(owners,n)!=Array.LastIndexOf(owners,n));
+    int home=Array.IndexOf(owners,nation), other=Array.LastIndexOf(owners,nation);
+    int foreign=Array.FindIndex(owners,n=>n>=0 && n!=nation);
+    int abroad=Array.FindIndex(owners,n=>n>=0 && n!=nation && n!=owners[foreign]);
+    var routes=new JArray();
+    trade["routes"]=routes;
+    void Route(int src,int dst,int good,int avg,bool blocked=false)
+    {
+        routes.Add(new JObject {["key"]="summary:"+routes.Count,["src"]=src,["dst"]=dst,["good"]=good,
+            ["nation"]=owners[src],["avg"]=avg,["flow"]=avg+1,["landed"]=3.0,["blocked"]=blocked?"embargo":null});
+    }
+    Route(foreign,home,0,2);
+    Route(foreign,home,0,3);
+    Route(home,foreign,0,7);
+    Route(abroad,other,1,11);
+    Route(home,other,0,13);
+    Route(abroad,foreign,0,17);
+    Route(home,foreign,0,19,true);
+    routes[4]["shipped"]=6;
+    routes[4]["freightWait"]=2;
+    routes[4]["arrived"]=4;
+    var supply=w.Column<double>(w.State["markets"]["supply"]);
+    var demand=w.Column<double>(w.State["markets"]["demand"]);
+    var prices=w.Column<double>(w.State["markets"]["price"]);
+    prices[home*width]=2;
+    prices[other*width]=3.25;
+    var local=Enumerable.Range(0,width).Where(g=>RouteUnits.BulkClassOf((JObject)tables["goods"][g])==RouteUnits.Local).ToArray();
+    if(local.Length==0)throw new Exception("Missing nontransportable good fixture");
+    foreach(int g in local)
+    {
+        supply[other*width+g]=0;
+        demand[other*width+g]=11;
+    }
+    for(int state=0;state<owners.Length;state++)
+    {
+        supply[state*width]=state==home?17:state==other?3:state==foreign?100:0;
+        demand[state*width]=state==home?5:state==other?10:0;
+    }
+    trade["lots"]=new JArray(
+        new JObject {["src"]=home,["dst"]=other,["good"]=0,["qty"]=4},
+        new JObject {["src"]=foreign,["dst"]=other,["good"]=0,["qty"]=30});
+    w.Dispatched=new System.Collections.Generic.List<ShipmentLedger.Shipment> {
+        new ShipmentLedger.Shipment {Source=home,Destination=other,Good=0,Quantity=5},
+        new ShipmentLedger.Shipment {Source=home,Destination=foreign,Good=0,Quantity=20}
+    };
+    var reader=new TradeViews();
+    JObject Read(string panel)
+    {
+        var view=new JObject();
+        reader.Read(w,nation,panel,view);
+        return (JObject)view["trade"];
+    }
+    void Equal(double expected,JToken actual,string label)
+    {
+        if((double?)actual!=expected)throw new Exception($"Trade summary {label} expected {expected}, got {actual}");
+    }
+    JObject Check(int imports)
+    {
+        string saved=w.Capture().Serialize();
+        var full=Read("trade");
+        var summary=Read("trade-summary");
+        if(saved!=w.Capture().Serialize())throw new Exception("Trade reports changed the campaign");
+        foreach(string field in new[]{"pending","income","subsidy"})Equal((double)full[field],summary[field],field);
+        Equal((int)w.State["week"],summary["week"],"week");
+        var goods=summary["goods"];
+        Equal(imports,goods[0]["imports"],"foreign imports");
+        Equal(7,goods[0]["exports"],"foreign exports");
+        Equal(13,full["goods"][0]["internal"],"internal fixture");
+        if(goods.Count()!=width || summary["partners"].Count()!=2)throw new Exception("Trade summary coverage");
+        JToken Partner(JToken list,JToken expected)=>list.Single(p=>(string)p["id"]==(string)expected["id"] &&
+            (string)p["panel"]==(string)expected["panel"]);
+        for(int g=0;g<width;g++)
+        {
+            var expected=full["goods"][g];
+            var row=goods[g];
+            if((string)row["good"]!=(string)expected["good"] || row["partners"].Count()!=expected["partners"].Count())
+                throw new Exception($"Trade summary good {g} or partner count");
+            foreach(string field in new[]{"imports","exports","importValue","exportValue"})
+                Equal((double)expected[field],row[field],$"good {g} {field}");
+            foreach(string dir in new[]{"import","export"})
+                Equal((double)expected[dir]["level"],row[dir]["level"],$"good {g} {dir} level");
+            foreach(var link in expected["partners"])
+            {
+                var partner=Partner(row["partners"],link);
+                // Each traded good in this fixture has exactly one foreign partner.
+                foreach(string field in new[]{"imports","exports","importValue","exportValue"})
+                    Equal((double)expected[field],partner[field],$"good {g} partner {field}");
+            }
+        }
+        foreach(var expected in full["partners"])
+        {
+            var partner=Partner(summary["partners"],expected);
+            foreach(string field in new[]{"importValue","exportValue"})
+                Equal((double)expected[field],partner[field],"country "+field);
+        }
+        string good=(string)tables["goods"][0]["id"];
+        var shortfall=summary["domestic"].Single(row=>(string)row["good"]==good);
+        if((string)shortfall["state"]!=(string)tables["states"][other]["id"] ||
+            (string)shortfall["source"]!=(string)tables["states"][home]["id"])
+            throw new Exception("Domestic shortfall or surplus source outside home market");
+        Equal(7,shortfall["shortfall"],"domestic shortfall");
+        Equal(7*3.25,shortfall["shortfallValue"],"shortfall at destination price");
+        foreach(int g in local)
+        {
+            string id=(string)tables["goods"][g]["id"];
+            if(summary["domestic"].Concat(summary["domesticGoods"]).Any(r=>(string)r["good"]==id))
+                throw new Exception("Nontransportable good listed in domestic trade: "+id);
+        }
+        Equal(12,shortfall["surplus"],"domestic surplus");
+        Equal(.75,shortfall["freight"],"domestic freight fill");
+        foreach(var row in new[]{shortfall,summary["domesticGoods"].Single(r=>(string)r["good"]==good)})
+        {
+            Equal(6,row["sent"],"weekly dispatch");
+            Equal(4,row["arrived"],"weekly arrival");
+            Equal(9,row["transit"],"saved plus live domestic cargo");
+        }
+        return summary;
+    }
+    var first=Check(5);
+    w.Inbox.Add(new JObject {["kind"]="setTariffLevel",["nation"]=tables["nations"][nation]["id"],
+        ["args"]=new JObject {["good"]=tables["goods"][0]["id"],["dir"]="import",["level"]=2}});
+    routes[0]["avg"]=23;
+    var changed=Check(26);
+    Equal((int)first["pending"]+1,changed["pending"],"pending count");
+    Equal(2,changed["goods"][0]["import"]["pending"],"pending tariff");
+    Equal(5,first["goods"][0]["imports"],"previous report");
+    TradeRows.Enable(w);
+    if(routes.Annotation<TradeRows>()?.Count!=7)throw new Exception("Native route fixture missing");
+    Check(26);
+}

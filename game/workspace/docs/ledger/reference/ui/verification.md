@@ -453,3 +453,16 @@ A passing action, a screenshot or delivery to `master` establishes only that mil
 Keep one entry per action and scenario. When a check fails, record the observed problem and the remaining acceptance check. When it passes, move the result to verified controls and remove the matching open item. Preserve unrelated entries from other sessions.
 
 Other sessions may have additional evidence. Check existing tests before marking a gap as untested across the project. Replace the relevant row when evidence changes. Record the revision, input method, visible result and whether settlement was checked.
+
+## Trade overview opening times under review
+
+The [Trade opening diagnostics](../../runs/UI-latency/README.md#trade-overview-opening-times) used one diagnostic binary based on `fc5c7d09`. A selector switched between the legacy default desk and the proposed overview with the same Trade production files on both paths. A hidden Windows player submitted the Trade button through `NavigationSubmit` and reached laid-out controls on paused USA day 0 and copied day 364. The requested resolution was 3840 × 2160. The populated first-open median fell from 1,175.38 to 46.82 ms across three launches per path. No game time elapsed.
+
+### Paused owner checks
+
+The owner’s separate automated checks passed on both isolated USA states. The logs record first and repeat opens, tab retention, Close during loading returning to the desk, rapid switching to Markets, Back during loading returning to Budget, reopening after cancellation and entering Trade from Market.
+
+- Fresh day 0 (`VfreshRev3.log`) exercised the empty Foreign and Domestic views. The order version remained zero.
+- Populated day 364 (`VpopRev3.log`) exercised Sugar in Foreign and the Fabric filter in Domestic, including hover cards, context menus and expanded submenus. Selecting Furniture import tariff level +2 added one pending order in memory and disabled the duplicate action. Back and reopening Trade both showed the pending order. The final order version was one.
+
+Neither run advanced game time or checked settlement. Visual comparison and UI signoff remain open.
