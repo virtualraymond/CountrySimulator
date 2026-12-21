@@ -83,6 +83,10 @@ export { knownOf };   // kit/known.js is the one reader of 'does the nation know
 
 /** stepIconId(row, group) -> a step's painted icon, else the good it adds or its equipment, else the group's icon. */
 export function stepIconId(r, group) {
+  if (group === 'luxury' && r.step > 0) {
+    const painting = `bi-${r.building}_luxury`;
+    if (iconTier(painting) === 'art') return painting;
+  }
   if (iconTier(`pm-${r.id}`) === 'art') return `pm-${r.id}`;
   const kind = STEP_ICON[String(r.id).split('.').pop()]; if (kind) return kind;
   for (const x of [...(r.delta?.inputs ?? []), ...(r.equipment ?? [])]) if (x.good && iconTier(`g-${x.good}`) !== 'missing') return `g-${x.good}`;
