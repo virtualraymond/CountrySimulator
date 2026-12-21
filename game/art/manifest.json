@@ -23,6 +23,10 @@
    48,
    96
   ],
+  "nativeProfession": [
+   48,
+   96
+  ],
   "nativeStratum": [
    32,
    64
@@ -71,9 +75,9 @@
   ]
  },
  "totals": {
-  "images": 875,
-  "files": 2438,
-  "bytes": 37244126,
+  "images": 877,
+  "files": 2442,
+  "bytes": 37256372,
   "firstScreenBytes": 6288372
  },
  "images": [
@@ -17767,6 +17771,70 @@
      "file": "nations/arch-teeming-640.webp",
      "bytes": 91394,
      "hash": "7c903e238136a4b4bf377f5412ed26aaf15a5bf9f807c1bef3a74da87872dc78"
+    }
+   ]
+  },
+  {
+   "id": "pf-clergymen",
+   "category": "nativeprofessions",
+   "alpha": true,
+   "source": "_original/population-professions/pf-clergymen.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "74b7421d8710ee2234d1a8cf6acf69ffa1b81ad532ec79df8722c4a4084216f1",
+   "settings": "30d15e1de494c073",
+   "files": [
+    {
+     "use": "nativeProfession",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "nativeprofessions/pf-clergymen-48.webp",
+     "bytes": 1700,
+     "hash": "7798b076076914d822812a1b2fe96d465f39965fe102a9d045c20a7af0e8b3d2"
+    },
+    {
+     "use": "nativeProfession",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "nativeprofessions/pf-clergymen-96.webp",
+     "bytes": 4270,
+     "hash": "254327eadcab7262697b7afb305b4353f44176dd6c49128afdff096ded8eea39"
+    }
+   ]
+  },
+  {
+   "id": "pf-officers",
+   "category": "nativeprofessions",
+   "alpha": true,
+   "source": "_original/population-professions/pf-officers.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "8bf9af6dac6806f9d521d5283e817755e800ba348be177d0521c93dd807c5d06",
+   "settings": "30d15e1de494c073",
+   "files": [
+    {
+     "use": "nativeProfession",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "nativeprofessions/pf-officers-48.webp",
+     "bytes": 1810,
+     "hash": "3d360c53e0cfab57088f47396d8efebf1cd447500e08ea54f2cf7bebb456ff2c"
+    },
+    {
+     "use": "nativeProfession",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "nativeprofessions/pf-officers-96.webp",
+     "bytes": 4466,
+     "hash": "6c691d29d0a45a3416cf9aed2081ade376ad14f93f2ae540788ea7323fd87a75"
     }
    ]
   },

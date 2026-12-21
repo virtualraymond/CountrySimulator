@@ -39,6 +39,7 @@ USES = {
     "queueEdge": (49, 98),
     "queueProgress": (1015, 2030),  # Queue tracks are exported at half and full native width.
     "nativeAction": (48, 96),  # Complete button surfaces, loaded on demand by building panels.
+    "nativeProfession": (48, 96),  # On-demand profession detail panels.
     "nativeStratum": (32, 64),  # Class emblems loaded only in Population.
     "nativeBuilding": (176, 236),  # Physical widths for building lists and state panels, lossless WebP.
     "icon":    (48, 96),      # goods, buildings, emblems in lists and tooltips
@@ -73,6 +74,7 @@ PROFILES = {
     "rulers":      ["emblem", "card"],     # ru-<nation>: 3:4 half-figure, 128/256 and 320/640 for the large card
     "avatars":     ["icon", "emblem"],     # ru-<nation>-av: round ruler avatar
     "uiicons":     ["icon"],               # ui-<stat>, ui-rail-<screen>: painted top-bar and rail icons
+    "nativeprofessions": ["nativeProfession"],
     "strata":      ["nativeStratum"],
     "uiic":        ["icon"],               # ui-ic-<id>: painted small interface icons, shown at text size (14-40 px)
     "dock":        ["icon", "emblem"],     # ui-dock-<name>: four large dock buttons
