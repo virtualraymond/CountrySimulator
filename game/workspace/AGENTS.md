@@ -6,6 +6,8 @@ Claim before editing. Before coding run `python "$HOME/lon/.ledger/guard.py" sta
 
 Start on **`master`, the sole stable source**. Chrome is outdated, for historical comparisons only. [Stage Unity privately](docs/ledger/SETUP.md#unity-integration), submit each confirmed stable commit immediately through the guard and verify on master. Submit [docs, Markdown and skills](docs/ledger/SETUP.md#documentation-and-skills) normally. Only wholly qualifying changes skip simulations. Mixed changes require the suite.
 
+Prefer the [Real Earth map](docs/ledger/SETUP.md#test-map-selection) for representative tests, UI evidence and other permitted runs when the map is optional. Honor explicit choices, scenario requirements, mandatory suites and matched benchmark conditions. This grants no gameplay permission.
+
 ## Automatic skill selection
 Before each phase follow all matching local links even across checkouts. Check local descriptions for gaps. Skills grant no permissions.
 
