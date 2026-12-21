@@ -211,8 +211,8 @@ namespace Ledger.Player
             int Reference()=>place<0?home:place;
             int[] Scope()=>place<0?Enumerable.Range(0,states.Count).ToArray():new[]{place};
             var dim=(Color)new Color32(184,172,146,255);
-            var copper=(Color)new Color32(247,150,91,255);
-            var aquamarine=(Color)new Color32(102,191,222,255);
+            var copper=(Color)new Color32(246,178,91,255);
+            var aquamarine=(Color)new Color32(101,206,190,255);
             var outline=(Color)new Color32(112,92,53,255);
             var marketLines=new List<MarketLine>();
             double weeklyGdp=0,level=0,totalBalance=0;
@@ -337,6 +337,16 @@ namespace Ledger.Player
             search.style.marginTop=search.style.marginBottom=0;
             search.style.paddingTop=search.style.paddingBottom=0;
             search.textEdition.placeholder="Search goods";
+            var input=search.Q<VisualElement>(className:TextField.inputUssClassName);
+            if(input!=null)
+            {
+                input.style.backgroundColor=(Color)new Color32(21,29,34,248);
+                input.style.color=Paper;
+                input.style.unityTextAlign=TextAnchor.MiddleCenter;
+                Edge(input,Slate,1,3);
+                input.style.borderTopColor=Color.black;
+                input.style.borderBottomColor=outline;
+            }
             tools.Add(search);
             var selectors=BarBox(filter,422,34);
             var names=Enumerable.Range(0,states.Count).Select(State).ToList();
@@ -352,7 +362,7 @@ namespace Ledger.Player
             var symbols=new Dictionary<string,VisualElement>();
             var every=BarBox(categories,37,37);
             every.style.marginRight=6;every.style.justifyContent=Justify.Center;
-            Art(every,"ui-rail-market",23,23);
+            Art(every,"ui-rail-market",25,25);
             BarAction(every,"Every category",()=>{category=null;repaint();});
             foreach(var group in catalog.GroupBy(x=>x.Category))
             {
@@ -360,7 +370,7 @@ namespace Ledger.Player
                 icon.style.marginRight=6;
                 icon.style.justifyContent=Justify.Center;
                 symbols[group.Key]=icon;
-                MarketIcon(icon,group.First(),23);
+                MarketIcon(icon,group.First(),25);
                 BarAction(icon,Category(group.Key),()=>{category=category==group.Key?null:group.Key;repaint();});
             }
 
@@ -430,12 +440,14 @@ namespace Ledger.Player
                 }
                 else plate.tooltip="Weekly output by good appears once production is recorded.";
                 var stats=BarBox(banner,422,48);
+                stats.style.backgroundColor=(Color)new Color32(26,31,33,208);
+                stats.style.borderBottomWidth=1;stats.style.borderBottomColor=outline;
                 void Tile(string key,string caption,string value,Color color,string tip,int target)
                 {
                     var tile=BarBox(stats,101,39,false);
-                    tile.style.marginRight=5;tile.style.backgroundColor=(Color)new Color32(42,46,46,204);
+                    tile.style.marginRight=4;tile.style.backgroundColor=(Color)new Color32(42,46,46,204);
                     tile.style.alignItems=Align.Center;
-                    tile.style.borderLeftColor=outline;tile.style.borderLeftWidth=3;
+                    tile.style.borderLeftColor=outline;tile.style.borderLeftWidth=1;
                     var line=BarBox(tile,0,22);
                     Art(line,key,16,16);
                     BarText(line,value,value.Length>8?11:14,color).style.marginLeft=3;
@@ -607,8 +619,8 @@ namespace Ledger.Player
                 void Head(string name,int width,string key)
                 {
                     var h=BarBox(head,width,23);
-                    var label=Cell(h,(sortKey==key?name.Replace("/wk","")+(descending?" ▼":" ▲"):name),width,
-                        width<55?10:11,sortKey==key?BarGold:dim,key=="name"?TextAnchor.MiddleLeft:TextAnchor.MiddleRight);
+                    var label=Cell(h,(sortKey==key?(key=="price"?"Price":name.Replace("/wk",""))+(descending?" ▼":" ▲"):name),width,
+                        width<55||(key=="price"&&sortKey!=key)?10:11,sortKey==key?BarGold:dim,key=="name"?TextAnchor.MiddleLeft:key=="price"?TextAnchor.MiddleCenter:TextAnchor.MiddleRight);
                     if(width<55)label.style.unityFontStyleAndWeight=FontStyle.Normal;
                     if(key=="name")label.style.paddingLeft=5;
                     BarAction(h,"Sort by "+name+" · select a third time to group by category",()=>{
@@ -618,7 +630,7 @@ namespace Ledger.Player
                         Draw();
                     });
                 }
-                Head("Good",156,"name");Head("Price",78,"price");Head("Unfilled",49,"lost");
+                Head("Good",156,"name");Head("Market Price",76,"price");Head("Unfilled",51,"lost");
                 Head("Balance",54,"balance");Head("Sell/wk",40,"sell");Head("Buy/wk",41,"buy");
                 double Metric(MarketLine x)=>sortKey switch{
                     "price"=>x.SortPrice,"absolute"=>x.Price,"lost"=>x.Lost,"balance"=>x.Value,"sell"=>x.Sell,"buy"=>x.Buy,_=>x.LostValue};
@@ -795,11 +807,16 @@ namespace Ledger.Player
                 }
                 line.style.marginBottom=1;
                 MarketSurface(line);
+                line.style.backgroundColor=(Color)new Color32(50,68,85,237);
+                line.style.backgroundImage=Lacquer();
+                line.style.unityBackgroundImageTintColor=(Color)new Color32(255,255,255,145);
+                line.style.borderTopColor=(Color)new Color32(103,125,141,185);
+                line.style.borderBottomColor=(Color)new Color32(17,25,33,255);
                 line.style.borderLeftWidth=3;line.style.borderLeftColor=MarketTone(x.Category);
                 var identity=BarBox(line,153,28);
-                var wash=BarBox(identity,153,28);
+                var wash=BarBox(identity,44,26);
                 BarPlace(wash,0,0);
-                var tint=MarketTone(x.Category);tint.a=details?.38f:.23f;
+                var tint=MarketTone(x.Category);tint.a=details?.55f:.36f;
                 wash.style.backgroundColor=tint;
                 wash.pickingMode=PickingMode.Ignore;
                 var expand=Cell(identity,details?"˅":"›",18,15,BarGold,TextAnchor.MiddleCenter);
@@ -819,14 +836,14 @@ namespace Ledger.Player
                     caption.style.borderBottomWidth=1;caption.style.borderBottomColor=outline;
                     BarAction(name,"Open "+x.Name,()=>Navigate("good",x.Id));
                 }
-                var price=BarBox(line,76,21);
-                double ratio=x.Base>0?x.Price/x.Base:1;
-                bool normal=ratio>=.9 && ratio<1.15;
-                var ink=normal?dim:ratio>1?copper:aquamarine;
+                var price=BarBox(line,76,23);
+                double premium=x.Premium;
+                string change=x.Base<=0?"—":premium.ToString("+0%;−0%;±0%");
+                var ink=x.Base<=0||change=="±0%"?BarIvory:premium>0?copper:aquamarine;
                 price.style.backgroundColor=(Color)new Color32(24,36,46,100);
                 BarRim(price,Slate,3);
-                Cell(price,x.Price>=10 && x.Price<100?$"£{x.Price:0.0}":MarketMoney(x.Price),37,11,Paper,TextAnchor.MiddleCenter);
-                Cell(price,x.Base<=0?"—":normal?"±0%":x.Premium.ToString("▲0%;▼0%;±0%"),36,11,ink,TextAnchor.MiddleCenter);
+                Cell(price,x.Price>=10 && x.Price<100?$"£{x.Price:0.0}":MarketMoney(x.Price),38,12,Paper,TextAnchor.MiddleCenter);
+                Cell(price,change,36,change.Length>4?10:11,ink,TextAnchor.MiddleCenter).style.marginBottom=5;
                 string priceTip=State(x.PriceState)+" · Base "+MarketMoney(x.Base);
                 if(x.PriceState==Reference())
                 {
@@ -834,7 +851,7 @@ namespace Ledger.Player
                     SetContextKey(price,explanation);
                 }
                 else price.tooltip=priceTip;
-                Indicator(price,71,x.Premium/.75,ink,17);
+                Indicator(price,32,premium/.75,ink,17);
                 if(x.Dormant)Cell(line,"Not traded",178,12,dim,TextAnchor.MiddleCenter);
                 else
                 {
@@ -868,12 +885,15 @@ namespace Ledger.Player
                     ()=>{if(!open.Add(x.Id))open.Remove(x.Id);Draw();});
                 if(!details)return;
                 var card=BarBox(table,422,0,false);
-                card.style.backgroundColor=(Color)new Color32(30,32,30,240);
-                card.style.paddingLeft=6;card.style.paddingTop=5;card.style.paddingBottom=4;
+                card.style.backgroundColor=(Color)new Color32(24,33,40,248);
+                card.style.borderLeftWidth=3;card.style.borderLeftColor=MarketTone(x.Category);
+                card.style.borderBottomWidth=1;card.style.borderBottomColor=outline;
+                card.style.paddingLeft=4;card.style.paddingTop=5;card.style.paddingBottom=4;
                 void Pair(string left,string right)
                 {
                     var row=BarBox(card,410,0);
-                    row.style.minHeight=21;
+                    row.style.minHeight=22;
+                    row.style.borderBottomWidth=1;row.style.borderBottomColor=(Color)new Color32(92,105,110,85);
                     Cell(row,left,203,13,Paper,TextAnchor.MiddleLeft).style.whiteSpace=WhiteSpace.Normal;
                     Cell(row,right,203,13,BarIvory,TextAnchor.MiddleLeft).style.whiteSpace=WhiteSpace.Normal;
                 }
@@ -1108,6 +1128,8 @@ namespace Ledger.Player
             title.tooltip="Gross production at local prices. GDP deducts intermediate goods.";
             var card=BarBox(root,422,142);
             card.style.backgroundColor=(Color)new Color32(25,32,34,226);
+            Edge(card,(Color)new Color32(112,92,53,255),1,2);
+            card.style.borderTopColor=Color.black;
             var chart=BarBox(card,144,133);
             chart.style.marginLeft=4;
             void Divide(int first,int end,double amount,float x,float y,float w,float h)
@@ -1139,6 +1161,8 @@ namespace Ledger.Player
             }
             Divide(0,items.Count,total,0,0,144,133);
             var legend=new ScrollView();
+            legend.style.marginLeft=4;
+            legend.style.backgroundColor=(Color)new Color32(19,26,31,158);
             legend.style.width=267;legend.style.height=132;
             card.Add(legend);
             var legendOrder=MarketOrder(root,"legend");
@@ -1152,6 +1176,7 @@ namespace Ledger.Player
             foreach(var item in items)
             {
                 var row=BarBox(legend,248,22);
+                row.style.borderBottomWidth=1;row.style.borderBottomColor=(Color)new Color32(89,99,102,90);
                 rows.Add((item,row));
                 var tile=BarBox(row,10,10);tile.style.marginLeft=6;tile.style.backgroundColor=MarketTone(item.Category);
                 MarketIcon(row,item,19);
