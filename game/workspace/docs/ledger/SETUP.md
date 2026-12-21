@@ -8,7 +8,7 @@ Use the private folder returned by the [checkout procedure](../../.agents/skills
 
 ## Shared schedule
 
-Read the live desktop [STATUS](../../STATUS.md) before work and immediately before every launch. Use it alone for scheduling, including timing holds and releases. Follow the [notice procedure and helper checks](../../.agents/skills/ledger-coordination/GUIDE.md#simulation-notices). No scheduling messages or broadcasts.
+Read the live desktop [STATUS](../../STATUS.md) before work and immediately before every launch. Use it alone for scheduling, including timing holds and releases. Follow the [notice procedure and helper checks](../../.agents/skills/ledger-coordination/GUIDE.md#simulation-notices). Direct messages to the active coordinator are always allowed by default without asking Raymond. Keep scheduling in STATUS. No broadcasts or coordination messages to other chats.
 
 ## Unity integration
 
