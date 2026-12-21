@@ -51,10 +51,10 @@
   ]
  },
  "totals": {
-  "images": 716,
-  "files": 2104,
-  "bytes": 39442272,
-  "firstScreenBytes": 6211332
+  "images": 728,
+  "files": 2128,
+  "bytes": 39449400,
+  "firstScreenBytes": 6218460
  },
  "images": [
   {
@@ -18502,6 +18502,38 @@
    ]
   },
   {
+   "id": "pm-garment.automation.none",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-garment.automation.none.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "9f569539df9064ae539b8b196929cc9044b657ad6f6e67687062a197856591e4",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-garment.automation.none-32.webp",
+     "bytes": 450,
+     "hash": "77a2e9bdbf12dc17352f21db9abd00cc399a4e530f7e47c08896c76b2001fe5c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-garment.automation.none-64.webp",
+     "bytes": 1080,
+     "hash": "46144ab5e9f926bafd664d123036452a6e0bd99aa75e81d15f15f8e84d6869bd"
+    }
+   ]
+  },
+  {
    "id": "pm-garment.band_knife_cutting_room",
    "category": "pmicons",
    "alpha": true,
@@ -18562,6 +18594,38 @@
      "file": "pmicons/pm-garment.cutting_room_and_steam-64.webp",
      "bytes": 2882,
      "hash": "32648573e63eb1f85b30132ca0c0cb831c0b0ee63f588e9e7c0bb0e7ea2fed41"
+    }
+   ]
+  },
+  {
+   "id": "pm-garment.dye_workshops",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-garment.dye_workshops.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "ed6caee386482d73aec2850d0e661a9d4cf61d6f88e1f66021df4f058dca68c3",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-garment.dye_workshops-32.webp",
+     "bytes": 484,
+     "hash": "c8b2f68ffd3ab6afd38a8f0e031167a190aa58f9dd4d445127516c2450613da9"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-garment.dye_workshops-64.webp",
+     "bytes": 1190,
+     "hash": "15bc45ea791e3faee2026fbbbb6a377bd1b7246b5cd7046bca32a9790f9a8ca0"
     }
    ]
   },
@@ -18978,6 +19042,102 @@
      "file": "pmicons/pm-glasshouse.glassblowing.automatic_bottle_blowers-64.webp",
      "bytes": 1136,
      "hash": "b55e703bce43c06fa587c2ab26772d4240529b75d8cada2bab74fd68599375ea"
+    }
+   ]
+  },
+  {
+   "id": "pm-glasshouse.luxury.bone_china",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-glasshouse.luxury.bone_china.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "96343e889a4b1fde6db18d85c1cbe2a27e1083cc158aa3d58cfb24f06ab094b3",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-glasshouse.luxury.bone_china-32.webp",
+     "bytes": 376,
+     "hash": "0f3eea429d4e71468395b53bf665e302189514ffdc9dbf7188e1347649666df9"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-glasshouse.luxury.bone_china-64.webp",
+     "bytes": 956,
+     "hash": "b5dc4c9ca343e51067750da644bf8128853f3ea9e6aba0e40a36219f887aae43"
+    }
+   ]
+  },
+  {
+   "id": "pm-glasshouse.luxury.ceramics",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-glasshouse.luxury.ceramics.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "2bd29a02f87071521300e1f2b0b766ddfd1bb0700f136d77cde4bc939119738d",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-glasshouse.luxury.ceramics-32.webp",
+     "bytes": 294,
+     "hash": "b8bd6c6c28cbe8ad3e08c77a36c331fdf1897329da6d363bbf5727d4dfccfbbd"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-glasshouse.luxury.ceramics-64.webp",
+     "bytes": 632,
+     "hash": "9e3350e6e19648cd4fb0fe695c528a9a2ccc96bb14730550c6921b5c4a6354f7"
+    }
+   ]
+  },
+  {
+   "id": "pm-glasshouse.luxury.none",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-glasshouse.luxury.none.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "ce00b1de7ee8a9ba3300304b7376fb909025c57756b4bafedd4eb5f157aba819",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-glasshouse.luxury.none-32.webp",
+     "bytes": 460,
+     "hash": "f3ab0c86c72a63566378f7cff45ecb2b6a26f378cc4fc2ce4566f6e8300fbc60"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-glasshouse.luxury.none-64.webp",
+     "bytes": 1086,
+     "hash": "25346cf3ec46651fbd9e8157244811d4d5ff5b7dcec7802cd37aeb0fbf46f072"
     }
    ]
   },
@@ -19430,6 +19590,38 @@
    ]
   },
   {
+   "id": "pm-machineworks.electric_engines",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-machineworks.electric_engines.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "3635e3cb8a6c7d6167af807f5bb48da0f046e160735f2686a00a336a4f198c21",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-machineworks.electric_engines-32.webp",
+     "bytes": 402,
+     "hash": "94fda3cea129fc3c0de912328c082ad3a0d5b73de6dd0d53053ce3b2d95ab23e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-machineworks.electric_engines-64.webp",
+     "bytes": 1016,
+     "hash": "09de9bb4ab84827ddd97909b476d8f91e508e4919d15c63e513b5b9b6651acd0"
+    }
+   ]
+  },
+  {
    "id": "pm-machineworks.electric_machine_shop",
    "category": "pmicons",
    "alpha": true,
@@ -19496,13 +19688,13 @@
   {
    "id": "pm-machineworks.engine_shop",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-machineworks.engine_shop.png",
    "sourceSize": [
-    1254,
-    1254
+    313,
+    314
    ],
-   "sourceHash": "0a8a9e0cd7cbb232adeb5e9a106a0f3471b472e5d66400938bb037f32a6a93dd",
+   "sourceHash": "7135d2df1a3c22907db6d098b991cb01072e175251fcd354ffca9f62e93d423c",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -19511,8 +19703,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-machineworks.engine_shop-32.webp",
-     "bytes": 1286,
-     "hash": "113853acb6fc7d931c4aae33a777a2695a5b56058c93534d3c46340799bd1575"
+     "bytes": 476,
+     "hash": "7b76707db798c5873e2dd8de3114bdbb497449191c566f34b4ae777b1e8f5454"
     },
     {
      "use": "icon",
@@ -19520,8 +19712,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-machineworks.engine_shop-64.webp",
-     "bytes": 2982,
-     "hash": "d1d429141798b4ae072b3f1be0245e7f0de3363d1cbdc0f843ae6854227709b5"
+     "bytes": 1122,
+     "hash": "dde90a3484b97c97964aca4e529e3804d6520c3479d81f21653f818e40651344"
     }
    ]
   },
@@ -20006,15 +20198,47 @@
    ]
   },
   {
+   "id": "pm-pottery.bone_china",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-pottery.bone_china.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "ac9e8495dfe4a939f025a31cbc93ac45b4d40fdab723ab6ec00ededb766ac3f7",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-pottery.bone_china-32.webp",
+     "bytes": 402,
+     "hash": "3ada05be42aa53438467be80fe5ca0ead843dbc24b1f0da590391e77a7f9559e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-pottery.bone_china-64.webp",
+     "bytes": 1046,
+     "hash": "6512debef269c200719f64be71bdca8ef4a7172f84bf4c96f7bbd8c498418bb3"
+    }
+   ]
+  },
+  {
    "id": "pm-pottery.bottle_kilns",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-pottery.bottle_kilns.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    314
    ],
-   "sourceHash": "d97a8087a4bb03dc3eafce40794ee130d8b5be5d5adf700a08c1fe5dbba9baa4",
+   "sourceHash": "3d0eddc68fcc85fec87b02fea61edef9dd0e2ce45a4866572cdbdda08b0f0b3d",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -20023,8 +20247,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-pottery.bottle_kilns-32.webp",
-     "bytes": 968,
-     "hash": "bd52c6f8cef8671973ea1edae729da2ac7706157248df93f3f3f20d2c4c1e89e"
+     "bytes": 346,
+     "hash": "59e5eb1984925d2dde93b07d9d97a33f339d8bb2e24aaf9f0ed3d99bff32ea27"
     },
     {
      "use": "icon",
@@ -20032,8 +20256,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-pottery.bottle_kilns-64.webp",
-     "bytes": 1946,
-     "hash": "686df8eef179a5860540cf081da6e732cc1c142fb102269d7eb83cc8591ad41f"
+     "bytes": 736,
+     "hash": "7f4a6bf82038cfdd2e5ebc35cc3310660079d1a1f005ff1c6c1adc09558ac0f8"
     }
    ]
   },
@@ -20998,15 +21222,47 @@
    ]
   },
   {
+   "id": "pm-steelworks.bessemer_process",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-steelworks.bessemer_process.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "df485fd034b105a1c6957a9bfd385654e21d61708d2ab6be3b3ca2e54e82c8e8",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-steelworks.bessemer_process-32.webp",
+     "bytes": 440,
+     "hash": "e14c475c113da060c0bd4b265454d1add654b583bd161f0dc0089f598ad4f1de"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-steelworks.bessemer_process-64.webp",
+     "bytes": 1008,
+     "hash": "50c241caebc6c6562e44bc0735fdbdab6bc223478f831ff1ed40085d5c8d6404"
+    }
+   ]
+  },
+  {
    "id": "pm-steelworks.charcoal_forge",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-steelworks.charcoal_forge.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    313
    ],
-   "sourceHash": "a9dad64e93e471c64be6082091bc02f117e8e3798ed7ef9ffe61ca41c171f0e0",
+   "sourceHash": "b7f78927c928823eeb0f256ee2c1e6bd083254f0ec8dc1af5dc6863666dac91f",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -21015,8 +21271,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-steelworks.charcoal_forge-32.webp",
-     "bytes": 1272,
-     "hash": "4e05bf1bd20e035a8f2704e11a06d5d2625fe14a98a26c02933113549ee2322a"
+     "bytes": 446,
+     "hash": "d4d9301a8f7d603a2f34022bee25aeaf2a9f0ad9943ab5bce107ccb9fd873f92"
     },
     {
      "use": "icon",
@@ -21024,8 +21280,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-steelworks.charcoal_forge-64.webp",
-     "bytes": 2956,
-     "hash": "ae0b16d977e388e84c712d8b57061a3a4b903019dbb9f77010f06e90a33f2627"
+     "bytes": 1144,
+     "hash": "68b049c9b498e5b0bcaaf5e3302b01f04cb091f1ffc9a13c7e5ca3cc38308adc"
     }
    ]
   },
@@ -21186,6 +21442,38 @@
      "file": "pmicons/pm-steelworks.open_hearth_furnaces-64.webp",
      "bytes": 2342,
      "hash": "254ef5b9290df44b454dbc5d7cf9b131658cea348eea8819a7546dfd5b03a709"
+    }
+   ]
+  },
+  {
+   "id": "pm-steelworks.open_hearth_process",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-steelworks.open_hearth_process.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "54775e87c3ad40976cb385b3cc610fc3679741bc9191908309d3f48f032c7c55",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-steelworks.open_hearth_process-32.webp",
+     "bytes": 412,
+     "hash": "4e270df75ef45f8ec5ef56f5950689d35889e809467685bc81e8b68bb55bee86"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-steelworks.open_hearth_process-64.webp",
+     "bytes": 994,
+     "hash": "931d06b4bc9e83c969251d1cfec0611b50aba82b7bbefa1c5922434ec82e4c83"
     }
    ]
   },
@@ -22310,6 +22598,38 @@
    ]
   },
   {
+   "id": "pm-toolworks.iron_tools",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-toolworks.iron_tools.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "62f90efff04754dca1da118ae7933607ea1a5906fa9d4c5799ea1891a982a9be",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-toolworks.iron_tools-32.webp",
+     "bytes": 404,
+     "hash": "6a9e1b0f7f0292626073aba8bc2cad036f29d6fc2a15e6914dd4feb4ad3f726e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-toolworks.iron_tools-64.webp",
+     "bytes": 792,
+     "hash": "6773e39f212c54dc9a35dfc2485661dae99e1495a86a56e43444f9c9703fcf83"
+    }
+   ]
+  },
+  {
    "id": "pm-toolworks.machine_cut_tools",
    "category": "pmicons",
    "alpha": true,
@@ -22374,15 +22694,47 @@
    ]
   },
   {
+   "id": "pm-toolworks.machined_steel_tools",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-toolworks.machined_steel_tools.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "f4632227a5272744522aa4b9cb4bf7ed97cd68130db08c83814db93917f0a272",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-toolworks.machined_steel_tools-32.webp",
+     "bytes": 512,
+     "hash": "71382023164849dd50872d1b3473e825cd617f4614a47d3b205fb08bee43dede"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-toolworks.machined_steel_tools-64.webp",
+     "bytes": 1132,
+     "hash": "d6b03640ecfc8ec6c81a1b361959ab0454337c2ba6d47e1798a97cc772cf0e22"
+    }
+   ]
+  },
+  {
    "id": "pm-toolworks.smithy_and_forge",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-toolworks.smithy_and_forge.png",
    "sourceSize": [
-    1254,
-    1254
+    313,
+    313
    ],
-   "sourceHash": "f1581d2730f0e359055c7a35cbd89445693ce2ad06f624d4c7802a8d1ccd428e",
+   "sourceHash": "b4115944762ef102999bef1d95beef04e92be380b959bd34274e0ac3c8c1382c",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -22391,8 +22743,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-toolworks.smithy_and_forge-32.webp",
-     "bytes": 1148,
-     "hash": "34bf41b6bc15084822e6424b95128c027624201a10e4108ca563f39bc10e5a97"
+     "bytes": 294,
+     "hash": "1166acaa8b86d9bec581b3c7db116b35752780b2320b77c763d2cb58f5bc8300"
     },
     {
      "use": "icon",
@@ -22400,8 +22752,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-toolworks.smithy_and_forge-64.webp",
-     "bytes": 2578,
-     "hash": "a05f34f75476e2ee866c7e1b4e64b51ca52ddb0cc048e2495bd7d1d15f384c25"
+     "bytes": 660,
+     "hash": "3d6d0adaebff17763d60e33fc4266ba4d1a8119a7fc4f758a2431486790a8705"
     }
    ]
   },
@@ -22434,6 +22786,38 @@
      "file": "pmicons/pm-toolworks.steam_hammers-64.webp",
      "bytes": 2530,
      "hash": "21c111f99892c6d0f4d5bddd997bc7edf4777913dd6139cda9f5474d9dc818c7"
+    }
+   ]
+  },
+  {
+   "id": "pm-toolworks.steel_tools",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-toolworks.steel_tools.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "74e8f7eb34a74e8dbaa491e853e468984d1251dab533910a4a480bcc4dc7d287",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-toolworks.steel_tools-32.webp",
+     "bytes": 480,
+     "hash": "e66f0c8a387ef7cbdfe6e26a829c24d257c1af96901fcaae7701f9727d18fdb8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-toolworks.steel_tools-64.webp",
+     "bytes": 992,
+     "hash": "cb296dba6f7189221bc8d25df6d5e2c858b400e439e5af24beb6684bf4a0e122"
     }
    ]
   },
