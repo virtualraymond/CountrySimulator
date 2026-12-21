@@ -72,7 +72,6 @@ namespace Ledger.Player
                 b.style.whiteSpace=WhiteSpace.Normal;
                 return b;
             }
-            var summary=BarBox(content,422,0,false);
             var nav=BarBox(content,422,33);
             var status=Copy(content,(string)view["result"]??"",13,true);
             var body=BarBox(content,422,0,false);
@@ -87,7 +86,7 @@ namespace Ledger.Player
             {
                 choices.page=tab;
                 panel.scrollOffset=Vector2.zero;
-                body.Clear();summary.Clear();
+                body.Clear();
                 foreach(var button in nav.Children().OfType<Button>())
                 {
                     bool activeTab=button.text==tab;
@@ -96,7 +95,8 @@ namespace Ledger.Player
             }
             void Overview()
             {
-                var plate=BarBox(summary,422,43);
+                StartPage("Overview");
+                var plate=BarBox(body,422,43);
                 plate.style.backgroundImage=Lacquer();
                 plate.style.borderLeftWidth=3;plate.style.borderLeftColor=BarGold;
                 Art(plate,"ui-nav-diplomacy",33,33).style.marginLeft=7;
@@ -105,7 +105,7 @@ namespace Ledger.Player
                 label.style.marginLeft=8;
                 BarText(plate,"average relations",13,dim).style.marginLeft=12;
                 plate.tooltip="Average relations from −100 to +100. Hostile below −40, Cool below −10, Neutral below 30, Cordial below 60, Friendly from 60.";
-                var grid=BarBox(summary,422,83);
+                var grid=BarBox(body,422,83);
                 void Tile(string icon,string value,string caption,int width)
                 {
                     var tile=BarBox(grid,width,76,false);
@@ -133,19 +133,18 @@ namespace Ledger.Player
                 Tile("crown",(string)blocs?["ranks"]?[me]?["name"]??"—","country rank",101);
                 Tile("scroll",ag["list"].Count(x=>(string)x["kind"]!=null||(string)x["ally"]!=null).ToString(),"agreements",87);
                 Tile("barred-gate",ag["wars"].Count().ToString(),"tariff wars",85);
-                var links=BarBox(summary,422,32);
+                var links=BarBox(body,422,32);
                 var bloc=blocs?["me"]?["bloc"] as JObject;
                 Art(links,"ui-ic-crown",20,20).style.marginRight=4;
                 BarText(links,bloc==null?"No Power Bloc":bloc["members"].Count()+" in your bloc",12,dim).style.marginRight=8;
                 if(bloc!=null)Act(links,"View Trade League",League);
                 Act(links,"Trade",()=>Open("trade"));
                 Act(links,"Events",()=>Open("events"));
-                if(bloc==null && blocs!=null)Formation(summary);
+                if(bloc==null && blocs!=null)Formation(body);
             }
             void Nations()
             {
                 StartPage("Nations");
-                Overview();
                 var find=BarBox(body,422,36);
                 find.style.justifyContent=Justify.Center;
                 Art(find,"action-filter-magnifier",18,18).style.marginRight=5;
@@ -200,7 +199,9 @@ namespace Ledger.Player
                     rankHeading.tooltip="Continental output rank";
                     Head("Nation",186);Head("Relation",75);Head("Pacts",57);Head("Credit",72);
                     string term=query.Trim();
-                    var matches=Enumerable.Range(0,countries.Length).Where(i=>((string)countries[i]["name"]).IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0);
+                    var matches=Enumerable.Range(0,countries.Length).Where(i=>
+                        ((string)countries[i]["name"]).IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0 ||
+                        string.Equals((string)countries[i]["id"],term,StringComparison.OrdinalIgnoreCase));
                     if(sort!=null){
                         object Key(int i)=>sort switch{"Nation"=>(string)countries[i]["name"],"Relation"=>(double)countries[i]["relations"],
                             "Pacts"=>Pacts(countries[i]),_=>(int)countries[i]["phaseOrder"]};
@@ -224,7 +225,8 @@ namespace Ledger.Player
                         country.style.minHeight=28;
                         MarketSurface(country);
                         country.style.backgroundImage=Lacquer();
-                        var flag=Flag(country,id,26,18);
+                        var flag=NationBanner(country,id,26,18);
+                        flag.tooltip=(string)c["name"];
                         flag.style.marginLeft=4;flag.style.marginRight=4;
                         var name=BarText(country,(string)c["name"],twoLines?12:13,Paper);
                         name.style.whiteSpace=WhiteSpace.Normal;name.style.width=148;
@@ -570,7 +572,6 @@ namespace Ledger.Player
             void Moves(string nation=null,bool? fromCountry=null)
             {
                 StartPage("Moves");
-                Overview();
                 // Move filters follow the source table, independent of the relations sort.
                 var all = countries.Append(data["home"]).OrderBy(c=>(int)c["i"]).ToArray();
                 var filters=Row(body);
@@ -704,8 +705,9 @@ namespace Ledger.Player
             void Tab(string title,Action action)
             {
                 var button=Act(nav,title,action);
-                button.style.width=137;button.style.marginLeft=0;
+                button.style.width=title=="Trade League"?119:97;button.style.marginLeft=0;
             }
+            Tab("Overview",Overview);
             Tab("Nations",Nations);
             Tab("Moves",()=>Moves());
             Tab("Trade League",League);
@@ -716,6 +718,7 @@ namespace Ledger.Player
                 index=Math.Max(0,index);
                 switch(choices.page)
                 {
+                    case "Overview": Overview(); break;
                     case "Moves": Moves(choices.move,choices.fromCountry && available); break;
                     case "Trade League": League(); break;
                     case "Country" when available: Country(); break;
