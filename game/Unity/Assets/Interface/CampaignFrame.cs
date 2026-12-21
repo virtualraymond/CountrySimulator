@@ -838,6 +838,7 @@ namespace Ledger.Player
             root.Insert(root.IndexOf(rail),trim);
             // Layout changes invalidate the engraving even if only the dock moved.
             void Redraw(GeometryChangedEvent _) => trim.MarkDirtyRepaint();
+            rail.RegisterCallback<GeometryChangedEvent>(Redraw);
             dock.RegisterCallback<GeometryChangedEvent>(Redraw);
             tray.RegisterCallback<GeometryChangedEvent>(Redraw);
             clock.RegisterCallback<GeometryChangedEvent>(Redraw);
@@ -876,9 +877,103 @@ namespace Ledger.Player
                     p.LineTo(At(mid+9,3.5f));p.LineTo(At(mid,6.5f));p.ClosePath();p.Fill();p.Stroke();
                 }
                 EdgeStrip(trim.WorldToLocal(tray.worldBound.max).x,trim.WorldToLocal(clock.worldBound.min).x,true);
-                EdgeStrip(0,trim.WorldToLocal(dock.worldBound.min).x,false);
+                float dockLeft=trim.WorldToLocal(dock.worldBound.min).x;
+                EdgeStrip(0,dockLeft,false);
                 EdgeStrip(trim.WorldToLocal(dock.worldBound.max).x,w,false);
+                NavigatorCorner(p,h,rail.layout.yMax,dockLeft);
             };
+        }
+
+        // The rail and trim are siblings. Work upwards from the bottom strip so
+        // the engraving stays attached when the rail shrinks at larger UI scales.
+        static void NavigatorCorner(Painter2D p,float bottom,float railEnd,float dockLeft)
+        {
+            float gap=bottom-railEnd;
+            if(!(gap>5 && railEnd>0))return;
+            Color32 bronze=new(103,62,30,255),gold=new(193,143,72,255),light=new(255,222,151,255);
+            Color32 shadow=new(31,23,20,235),navy=new(22,38,54,255);
+            void Line(float x,float width,Color32 color)
+            {
+                p.strokeColor=color;p.lineWidth=width;
+                p.BeginPath();p.MoveTo(new Vector2(x,railEnd));p.LineTo(new Vector2(x,bottom-3));p.Stroke();
+            }
+            Line(4,8,shadow);
+            Line(3.5f,6.5f,gold);
+            Line(3.5f,4,navy);
+            Line(6,.75f,light);
+            if(gap>30)
+            {
+                p.strokeColor=new Color32(172,186,198,255);p.lineWidth=.85f;
+                p.BeginPath();
+                for(float y=railEnd+3;y<bottom-27;y+=24)
+                {
+                    p.MoveTo(new Vector2(3.5f,y));
+                    p.BezierCurveTo(new Vector2(8,y+7),new Vector2(-1,y+13),new Vector2(3.5f,y+20));
+                }
+                p.Stroke();
+            }
+
+            // Stay inside 68 units, short of the map tools and state card at x=80.
+            float scale=Mathf.Min(1,Mathf.Min(gap-3,dockLeft-6)/68);
+            if(!(scale>=.68f))return;
+            Vector2 At(float x,float y)=>new Vector2(x*scale,bottom-y*scale);
+            void Brace(float inset,float width,Color32 color)
+            {
+                p.strokeColor=color;p.lineWidth=width*scale;
+                p.BeginPath();p.MoveTo(At(4,64-inset));
+                p.BezierCurveTo(At(34,61-inset),At(61-inset,34),At(64-inset,4));p.Stroke();
+            }
+            Brace(0,7,shadow);
+            Brace(1,5,gold);
+            Brace(2,3,bronze);
+            Brace(.25f,.85f,light);
+            for(int side=0;side<2;side++)
+            {
+                Vector2 Leaf(float x,float y)=>side==0?At(x,y):At(y,x);
+                p.fillColor=bronze;p.strokeColor=gold;p.lineWidth=1.4f*scale;
+                p.BeginPath();p.MoveTo(Leaf(4,5));p.QuadraticCurveTo(Leaf(21,7),Leaf(33,5));
+                p.BezierCurveTo(Leaf(55,0),Leaf(65,16),Leaf(52,17));
+                p.BezierCurveTo(Leaf(45,17),Leaf(49,8),Leaf(54,12));
+                p.QuadraticCurveTo(Leaf(44,8),Leaf(35,16));p.ClosePath();p.Fill();p.Stroke();
+                p.fillColor=light;p.BeginPath();p.MoveTo(Leaf(36,9));
+                p.QuadraticCurveTo(Leaf(45,5),Leaf(53,8));p.QuadraticCurveTo(Leaf(46,7),Leaf(36,9));p.Fill();
+            }
+            var hub=At(25,25);
+            void Disc(Vector2 center,float radius,Color32 color)
+            {
+                p.fillColor=color;p.BeginPath();p.Arc(center,radius*scale,Angle.Degrees(0),Angle.Degrees(360));p.Fill();
+            }
+            Disc(At(26,23),22,shadow);
+            Disc(hub,22,bronze);
+            Disc(At(24.5f,25.5f),21,gold);
+            Disc(hub,19,navy);
+            Disc(hub,15,bronze);
+            Disc(hub,14,new Color32(39,60,76,255));
+            p.lineWidth=.9f*scale;p.strokeColor=light;p.BeginPath();
+            for(int i=0;i<32;i++)
+            {
+                float angle=i*Mathf.PI/16;
+                var dir=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*scale;
+                p.MoveTo(hub+dir*18);p.LineTo(hub+dir*(i%4==0?15:16.8f));
+            }
+            p.Stroke();
+            void Facet(Vector2 a,Vector2 b,Color32 color)
+            {
+                p.fillColor=color;p.BeginPath();p.MoveTo(hub);p.LineTo(a);p.LineTo(b);p.ClosePath();p.Fill();
+            }
+            for(int i=0;i<8;i++)
+            {
+                float angle=i*Mathf.PI/4;
+                var dir=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*scale;
+                var tip=hub+dir*(i==6?17:i%2==0?14:10);
+                var basePoint=hub+dir*3.6f;
+                var wing=new Vector2(-dir.y,dir.x)*2.6f;
+                Facet(tip,basePoint-wing,i%2==0?light:gold);
+                Facet(tip,basePoint+wing,i%2==0?gold:bronze);
+            }
+            Disc(hub,3,shadow);Disc(hub,2.2f,gold);Disc(At(24.4f,25.7f),1,light);
+            p.strokeColor=light;p.lineWidth=1.2f*scale;p.BeginPath();
+            p.Arc(hub,20.5f*scale,Angle.Degrees(201),Angle.Degrees(252));p.Stroke();
         }
 
         VisualElement Dock(VisualElement root,VisualElement sidePanel,VisualElement outliner)
