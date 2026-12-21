@@ -125,8 +125,205 @@ namespace Ledger.Player
         const string SizePreference = "lon.uiSize";
         const string DebugPreference = "lon.orderDebug";
         bool orderDebug;
+        internal bool OrderDebugEnabled=>orderDebug;
+        internal event Action OrderDebugChanged;
         int sizeStep;
         Action syncWelcomeSize;
+
+        internal const string PressSurface="ledger-press-surface";
+        PressFeedback pressFeedback;
+
+        // Observe only. Clickable and campaign shortcuts retain activation and capture.
+        sealed class PressFeedback
+        {
+            readonly IVisualElementScheduledItem monitor;
+            internal VisualElement face;
+            int pointer=-1;
+            KeyCode key;
+            internal bool inside;
+            double until;
+
+            public PressFeedback(VisualElement root)
+            {
+                monitor=root.schedule.Execute(Check).Every(16);
+                monitor.Pause();
+                const TrickleDown early=TrickleDown.TrickleDown;
+                root.RegisterCallback<PointerDownEvent>(e=>{
+                    if(e.button==0)Begin(Target(e.target),e.pointerId);
+                },early);
+                Observe(root);
+                root.RegisterCallback<KeyDownEvent>(e=>{
+                    if(e.keyCode==KeyCode.Escape){Clear();return;}
+                    if(e.altKey || e.commandKey || e.ctrlKey)return;
+                    if(e.keyCode is KeyCode.Space or KeyCode.Return or KeyCode.KeypadEnter)
+                        Keyboard(Target(e.target),e.keyCode);
+                },early);
+                root.RegisterCallback<NavigationSubmitEvent>(e=>{
+                    var button=Target(e.target);
+                    if(button==face && key!=KeyCode.None)return;
+                    Begin(button);
+                    Release();
+                },early);
+                root.RegisterCallback<BlurEvent>(e=>{
+                    if(key!=KeyCode.None && Target(e.target)==face)Clear();
+                },early);
+                root.RegisterCallback<DetachFromPanelEvent>(_=>Clear());
+            }
+
+            // Captured events can dispatch only to the captor. Also keep the
+            // root observer for rows that never take capture.
+            void Observe(VisualElement element)
+            {
+                const TrickleDown early=TrickleDown.TrickleDown;
+                element.RegisterCallback<PointerMoveEvent>(Move,early);
+                element.RegisterCallback<PointerUpEvent>(Up,early);
+                element.RegisterCallback<PointerCancelEvent>(Cancel,early);
+                element.RegisterCallback<PointerCaptureOutEvent>(Lost,early);
+            }
+
+            void Move(PointerMoveEvent e)
+            {
+                if(pointer!=e.pointerId || face==null)return;
+                bool over=face.ContainsPoint(face.WorldToLocal(e.position));
+                if(over==inside)return;
+                inside=over;
+                face.MarkDirtyRepaint();
+            }
+
+            void Up(PointerUpEvent e)
+            {
+                if(pointer!=e.pointerId || e.button!=0)return;
+                if(face!=null && !face.ContainsPoint(face.WorldToLocal(e.position)))Clear();
+                else Release();
+            }
+
+            void Cancel(PointerCancelEvent e){if(pointer==e.pointerId)Clear();}
+            void Lost(PointerCaptureOutEvent e){if(pointer==e.pointerId)Clear();}
+
+            static VisualElement Target(IEventHandler target)
+            {
+                for(var v=target as VisualElement;v!=null;v=v.parent)
+                {
+                    if(v is TextField)return null;
+                    if(v is Button or Toggle or DropdownField || v.ClassListContains(PrimaryClickClass) ||
+                        v.ClassListContains(PressSurface))return v;
+                }
+                return null;
+            }
+
+            public void Keyboard(VisualElement button,KeyCode code)
+            {
+                if(key!=code || face!=button)Begin(button,-1,code);
+            }
+
+            public void KeyUp(KeyCode code)
+            {
+                if(code==key && code!=KeyCode.None)Release();
+            }
+
+            void Begin(VisualElement button,int id=-1,KeyCode code=KeyCode.None)
+            {
+                Clear();
+                if(button==null || !button.enabledInHierarchy)return;
+                face=button;
+                pointer=id;
+                key=code;
+                inside=true;
+                until=Time.realtimeSinceStartupAsDouble+.085;
+                if(id>=0)Observe(face);
+                face.generateVisualContent+=Paint;
+                face.RegisterCallback<DetachFromPanelEvent>(Detached);
+                face.MarkDirtyRepaint();
+                monitor.Resume();
+                Application.focusChanged+=Focus;
+            }
+
+            void Detached(DetachFromPanelEvent e)=>Clear();
+            void Focus(bool focused){if(!focused)Clear();}
+
+            void Release()
+            {
+                pointer=-1;
+                key=KeyCode.None;
+                if(!inside || Time.realtimeSinceStartupAsDouble>=until)Clear();
+            }
+
+            void Check()
+            {
+                if(face==null || face.panel==null || !face.enabledInHierarchy ||
+                    !face.visible || face.resolvedStyle.display==DisplayStyle.None ||
+                    (pointer<0 && key==KeyCode.None && Time.realtimeSinceStartupAsDouble>=until))
+                    Clear();
+            }
+
+            void Clear()
+            {
+                if(face==null)return;
+                monitor.Pause();
+                Application.focusChanged-=Focus;
+                face.UnregisterCallback<PointerMoveEvent>(Move,TrickleDown.TrickleDown);
+                face.UnregisterCallback<PointerUpEvent>(Up,TrickleDown.TrickleDown);
+                face.UnregisterCallback<PointerCancelEvent>(Cancel,TrickleDown.TrickleDown);
+                face.UnregisterCallback<PointerCaptureOutEvent>(Lost,TrickleDown.TrickleDown);
+                face.generateVisualContent-=Paint;
+                face.UnregisterCallback<DetachFromPanelEvent>(Detached);
+                face.MarkDirtyRepaint();
+                face=null;
+                pointer=-1;
+                key=KeyCode.None;
+            }
+
+            void Paint(MeshGenerationContext context)
+            {
+                if(!inside || face==null || !face.enabledInHierarchy)return;
+                float w=face.layout.width,h=face.layout.height;
+                float half=Mathf.Min(w,h)*.5f;
+                if(!(half>3))return;
+                var style=face.resolvedStyle;
+                float r=Mathf.Max(0,Mathf.Min(half,Mathf.Max(style.borderTopLeftRadius,style.borderTopRightRadius))-2);
+                var pen=context.painter2D;
+                // Draw within the original box so text measurement and picking stay fixed.
+                // Approximate quarter circles with cubic curves, including round seals.
+                float tangent=r*.55228475f;
+                void UpperEdge()
+                {
+                    pen.BeginPath();
+                    pen.MoveTo(new Vector2(2,2+r));
+                    if(r>0)pen.BezierCurveTo(new Vector2(2,2+r-tangent),
+                        new Vector2(2+r-tangent,2),new Vector2(2+r,2));
+                    if(w>4+2*r)pen.LineTo(new Vector2(w-2-r,2));
+                    if(r>0)pen.BezierCurveTo(new Vector2(w-2-r+tangent,2),
+                        new Vector2(w-2,2+r-tangent),new Vector2(w-2,2+r));
+                }
+                UpperEdge();
+                if(h>4+2*r)pen.LineTo(new Vector2(w-2,h-2-r));
+                if(r>0)pen.BezierCurveTo(new Vector2(w-2,h-2-r+tangent),
+                    new Vector2(w-2-r+tangent,h-2),new Vector2(w-2-r,h-2));
+                if(w>4+2*r)pen.LineTo(new Vector2(2+r,h-2));
+                if(r>0)pen.BezierCurveTo(new Vector2(2+r-tangent,h-2),
+                    new Vector2(2,h-2-r+tangent),new Vector2(2,h-2-r));
+                pen.ClosePath();
+                pen.fillColor=new Color32(4,10,18,88);
+                pen.Fill();
+                pen.strokeColor=new Color32(4,8,14,144);
+                pen.lineWidth=1.5f;
+                pen.Stroke();
+                UpperEdge();
+                pen.strokeColor=new Color32(4,8,14,224);
+                pen.lineWidth=3;
+                pen.Stroke();
+
+                // Catch light only along the lower 120 degrees of rounded edges.
+                pen.BeginPath();
+                pen.MoveTo(new Vector2(w-2-r*.133975f,h-2-r*.5f));
+                if(r>0)pen.Arc(new Vector2(w-2-r,h-2-r),r,Angle.Degrees(30),Angle.Degrees(90));
+                if(w>4+2*r)pen.LineTo(new Vector2(2+r,h-2));
+                if(r>0)pen.Arc(new Vector2(2+r,h-2-r),r,Angle.Degrees(90),Angle.Degrees(150));
+                pen.strokeColor=new Color32(255,222,148,155);
+                pen.lineWidth=1;
+                pen.Stroke();
+            }
+        }
 
         void ApplyWelcomeScale()
         {
@@ -136,7 +333,8 @@ namespace Ledger.Player
             var keys=page.panel.visualTree;
             keys.RegisterCallback<KeyDownEvent>(CampaignKey,TrickleDown.TrickleDown);
             keys.RegisterCallback<KeyDownEvent>(ReportKey);
-            void Release(KeyUpEvent e){if(e.keyCode==KeyCode.Space)spaceHeld=false;}
+            pressFeedback=new PressFeedback(page);
+            void Release(KeyUpEvent e){pressFeedback.KeyUp(e.keyCode);if(e.keyCode==KeyCode.Space)spaceHeld=false;}
             keys.RegisterCallback<KeyUpEvent>(Release,TrickleDown.TrickleDown);
             page.RegisterCallback<DetachFromPanelEvent>(_=>{
                 keys.UnregisterCallback<KeyDownEvent>(CampaignKey,TrickleDown.TrickleDown);
@@ -261,6 +459,7 @@ namespace Ledger.Player
             Button debug=null;
             debug=Control(debugRow,orderDebug?"On":"Off",()=>{
                 orderDebug=!orderDebug;
+                OrderDebugChanged?.Invoke();
                 debug.text=orderDebug?"On":"Off";
                 if(!Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
                 {
@@ -271,7 +470,7 @@ namespace Ledger.Player
             });
             debug.name="order-debug";
             debug.style.width=86;
-            Text(box,"Show technical order details on the campaign map.",14);
+            Text(box,"Show technical order details and debug controls.",14);
             var close = WelcomeAction(box,"ui-ic-check","Close",Close);
             close.style.alignSelf = Align.FlexEnd;
             close.style.marginTop = 10;

@@ -201,6 +201,30 @@ for (const mode of ['open', 'queued', 'plan', 'fixed demand']) {
   });
 }
 
+test('first-maker household orders follow local expected prices independently of offered output', () => {
+  const { w, ctx } = mk(), n = w.states.nation[0], N = labourParams(AUR).needs;
+  const m = w.markets, r = recipeOf(AUR, { type: 'cannery' }), o = r.outputs[0], g = o.item.idx;
+  w.households.needSpend = new Float64Array(w.dims.nStates * N.nN);
+  w.households.needSpend[N.staple] = 100;
+  m.sellOrd = new Float64Array(m.pe.length);
+  m.base = new Float64Array(m.pe.length).fill(1);
+  m.pe = m.base.slice();
+  const orders = () => inv.nationDemand(ctx, n);
+  const before = orders(), money = before.target[g];
+  assert.ok(money > 0 && money < 100);
+  m.sellOrd[g] = 1e6;
+  near(orders().target[g], money);
+  const queued = { qs: new Float64Array(w.dims.nGoods) };
+  queued.qs[g] = 1000;
+  const added = book => inv.newOrders(ctx, orders(), 0, r, o, book, () => 1).add;
+  near(added(null), money);
+  near(added(queued), money);
+  m.pe[g] = 0.5;
+  near(orders().target[g], 200 * money / (100 + money));
+  m.pe[g] = 0;
+  near(orders().target[g], money);
+});
+
 test('a cannery with no groceries made yet is valued by what households spend on staple food', () => {
   const { w, ctx } = mk();
   const LP = labourParams(AUR), nG = w.dims.nGoods, nP = LP.nP;
@@ -238,7 +262,7 @@ test('a new good is credited the households\' spending on it, not that spending 
   for (let s = 0; s < w.dims.nStates; s++) { w.households.buyG[(s * nP) * nG + grain] = 10; w.markets.sellOrd[s * nG + grain] = 1000; w.markets.sellOrd[s * nG + gro] = 0; }
   const r = recipeOf(AUR, { type: 'cannery' }), o = r.outputs[0], s = 0, n = w.states.nation[s];
   const D = inv.nationDemand(ctx, n), q = inv.outPerUnit(w, AUR, s, r, o);
-  // the money: a price-free share of staple spending; at any agreed price p, units x p = that money (plus unfilled orders x p)
+  // the money: a share of staple spending fixed at expected prices; at any agreed price p, units x p = that money (plus unfilled orders x p)
   const money = inv.newOrders(ctx, D, s, r, o, null, () => 1).st * q * 1 - D.wait[gro];
   assert.ok(money > 0 && money < q, `money ${money}`);
   for (const c of [0.4, 0.8, 1.2]) {

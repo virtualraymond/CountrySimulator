@@ -11,8 +11,8 @@ export const STICKY = 0.99;                 // wage >= STICKY x wage at month st
 // half-rate down-drift patch (0.0015, only when L > D) is dropped: down-drift at the full 0.003 a month.
 export const SHARE = 0.75;                  // statistics / explain only: no wage drifts toward a share any more (DEPEASANTING s.2)
 export const GUARD = 0.9;                   // no market raise when the state's share12 >= GUARD (s.12 issue 3)
-// within-need shares move toward their supply-share target by at most BASE + SCALED x min(1, |gap| / SCALE) an
-// update (Victoria 3 defines MAX_DEMAND_ADJUSTMENT_BASE_AMOUNT / _SCALED_AMOUNT / _SCALE); one update a month
+// within-need shares move toward their preference and local price target by at most BASE + SCALED x min(1, |gap| / SCALE) an
+// update (Victoria 3 defines MAX_DEMAND_ADJUSTMENT_BASE_AMOUNT / _SCALED_AMOUNT / _SCALE); weekly for packages, monthly for legacy needs
 export const MIX_ADJ_BASE = 0.01, MIX_ADJ_SCALED = 0.09, MIX_ADJ_SCALE = 1.0;
 // owner answer to REVIEW-MONEY-FLOW Q4 (a), 16 Dec 2026: households.setBudgets' dissave rule (was stage A only, the
 // warm-up's stand-in for the banks) runs in the game too: a non-owner group spends down cash above `weeks` of its weekly

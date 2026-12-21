@@ -634,6 +634,7 @@ namespace Ledger.Player
                 var note=ReportCopy(row,sub,11);
                 note.style.flexGrow=1;note.style.unityTextAlign=TextAnchor.MiddleRight;
                 note.style.marginRight=6;
+                row.AddToClassList(CampaignScreen.PressSurface);
                 row.RegisterCallback<ClickEvent>(_=>{if(!folded.Add(heading))folded.Remove(heading);Draw();});
                 return !folded.Contains(heading);
             }
@@ -670,22 +671,71 @@ namespace Ledger.Player
             var response=Text(panel,"",14,true);
             response.style.display=DisplayStyle.None;
             var body=new VisualElement();panel.Add(body);body.style.marginTop=7;
+            var reliefLinks=new System.Collections.Generic.List<(Button button,string label,string tip,string kind,JObject args)>();
+            bool PendingRelief(string kind,JObject args)
+            {
+                var orders=session.PendingOrders;
+                for(int i=orders.Count-1;i>=0;i--)
+                {
+                    var order=orders[i];
+                    if((string)order["nation"]!=(string)view["nation"]||(string)order["kind"]!=kind||
+                       !(order["args"] is JObject prior))continue;
+                    if(kind=="quarantine")return (bool?)prior["on"]==(bool?)args["on"];
+                    // Indexed cancellations target published overrides, not queued guarantees.
+                    if(prior["cancel"]!=null)continue;
+                    if((string)prior["kind"]=="guarantee"&&(string)prior["state"]==(string)args["state"]&&
+                       (string)prior["good"]==(string)args["good"])
+                        return ((int?)prior["weeks"]??26)==((int?)args["weeks"]??26);
+                }
+                return false;
+            }
+            void RefreshRelief()
+            {
+                Button focused=null;
+                bool reversing=false;
+                foreach(var (button,label,tip,kind,args) in reliefLinks)
+                {
+                    bool queued=PendingRelief(kind,args);
+                    if(queued&&button.panel?.focusController?.focusedElement==button)
+                    {focused=button;reversing=kind=="quarantine";}
+                    button.text=queued?label+" · Queued":label;
+                    button.tooltip=queued?label+" queued for settlement.":tip;
+                    button.SetEnabled(!queued);
+                }
+                if(focused==null)return;
+                // Keep keyboard focus in this row when its submitted control becomes disabled.
+                if(reversing)foreach(var link in reliefLinks)
+                    if(link.button.parent==focused.parent&&link.kind=="quarantine"&&link.button.enabledInHierarchy)
+                    {link.button.Focus();return;}
+                focused.parent.focusable=true;
+                focused.parent.tabIndex=-1;
+                focused.parent.Focus();
+            }
             void Order(string kind,JObject args,string notice)
             {
-                response.style.display=DisplayStyle.Flex;
+                bool tracked=kind=="quarantine"||kind=="override"&&(string)args["kind"]=="guarantee";
+                if(tracked&&PendingRelief(kind,args)){RefreshRelief();return;}
                 try{
                     session.Issue(new JObject{["kind"]=kind,["nation"]=view["nation"],["args"]=args});
+                    if(tracked){RefreshRelief();return;}
+                    if(kind=="override"&&args["cancel"]!=null)RefreshRelief();
+                    response.style.display=DisplayStyle.Flex;
                     response.text=notice+" queued for settlement.";
                     panel.scrollOffset=Vector2.zero;
-                }catch(Exception e){response.text=e.Message;}
+                }catch(Exception e){response.style.display=DisplayStyle.Flex;response.text=e.Message;}
             }
             void Relief(VisualElement parent,string id)
             {
                 if(!ids.Contains(id))return;
+                void Link(string label,string kind,JObject args,string tip=null)
+                {
+                    var button=ReportLink(parent,label,()=>Order(kind,args,label));
+                    reliefLinks.Add((button,label,tip,kind,args));
+                }
                 if((double?)report["rows"].First(x=>(string)x["id"]==id)["famine"]["share"]>0 && (string)report["staple"]!=null)
-                    ReportLink(parent,"Guarantee "+report["staple"],()=>Order("override",new JObject{["kind"]="guarantee",["state"]=id,["good"]=report["staple"]},"Supply guarantee"));
-                ReportLink(parent,"Quarantine ports",()=>Order("quarantine",new JObject{["on"]=true},"Port quarantine")).tooltip="Close all your ports to sick arrivals";
-                ReportLink(parent,"Lift quarantine",()=>Order("quarantine",new JObject{["on"]=false},"End of quarantine"));
+                    Link("Guarantee "+report["staple"],"override",new JObject{["kind"]="guarantee",["state"]=id,["good"]=report["staple"]});
+                Link("Quarantine ports","quarantine",new JObject{["on"]=true},"Close all your ports to sick arrivals");
+                Link("Lift quarantine","quarantine",new JObject{["on"]=false});
                 ReportLink(parent,"Build tenements",()=>Plan("tenements"));
                 ReportLink(parent,"Health System",()=>Open("laws","institutions")).tooltip="The Health System institution lowers deaths in every state";
             }
@@ -738,6 +788,7 @@ namespace Ledger.Player
                     card.tooltip=group["name"]+" strata · "+(professions.Length==0?"nobody yet":professions)
                         +"\nClick to "+(opened.Contains(id)?"hide":"see")+" each profession.";
                     void Toggle(){if(!opened.Add(id))opened.Remove(id);Draw();}
+                    card.AddToClassList(CampaignScreen.PressSurface);
                     card.RegisterCallback<ClickEvent>(e=>{
                         for(var target=e.target as VisualElement;target!=null&&target!=card;target=target.parent)
                             if(target is Button||target.ClassListContains("tax-link"))return;
@@ -810,6 +861,7 @@ namespace Ledger.Player
                     income.tooltip="Weekly income of the whole stratum · "+(people>0?ReportMoney(amount*52/people)+" per person a year":"nobody")
                         +"\n"+(id=="upper"?"Plot dues and the owners’ draw on building profits":"Wages, plot sales and subsistence income");
                     var taxes=new VisualElement();card.Add(taxes);taxes.style.minHeight=Math.Max(46,taxHeight);taxes.AddToClassList("tax-link");
+                    taxes.AddToClassList(CampaignScreen.PressSurface);
                     taxes.RegisterCallback<ClickEvent>(e=>{e.StopPropagation();Open("budget");});
                     Submit(taxes,()=>Open("budget"));
                     taxes.tooltip="Taxes paid this week as a share of income. Open the budget to change them.";
@@ -1560,7 +1612,10 @@ namespace Ledger.Player
                         card.style.paddingTop=card.style.paddingBottom=5;
                         Edge(card,best?BarGold:FineRule,1,3);
                         if(best)ReportCopy(card,"Recommended",13,true).style.color=BarGold;
-                        ReportLink(card,label,choose);
+                        var button=ReportLink(card,label,choose);
+                        if((string)action["cmd"]?["kind"]=="override"&&action["cmd"]["args"] is JObject guarantee&&
+                           (string)guarantee["kind"]=="guarantee")
+                            reliefLinks.Add((button,label,button.tooltip,"override",guarantee));
                         if(!string.IsNullOrEmpty((string)action["note"]))ReportCopy(card,(string)action["note"]);
                         foreach(var (field,icon) in new[]{("cost","coin"),("time","timer"),("side","warning")}){
                             var detail=(string)action[field];
@@ -1591,6 +1646,7 @@ namespace Ledger.Player
                 panel.userData=(tab,visit);
                 banner.style.display=tab==0?DisplayStyle.Flex:DisplayStyle.None;
                 footer.style.display=tab==0||tab==1?DisplayStyle.Flex:DisplayStyle.None;
+                reliefLinks.Clear();
                 tabs.Clear();body.Clear();
                 var labels=new[]{"Overview","Charts","States","Food Security"+((int)food["ownFamine"]>0?" "+food["ownFamine"]:"")};
                 for(int i=0;i<labels.Length;i++)
@@ -1603,6 +1659,7 @@ namespace Ledger.Player
                     ReportTab(button,i==tab);
                 }
                 switch(tab){case 0:Overview();break;case 1:Charts();break;case 2:States();break;case 3:Food();break;}
+                RefreshRelief();
                 Decorate(body);
             }
             Draw();

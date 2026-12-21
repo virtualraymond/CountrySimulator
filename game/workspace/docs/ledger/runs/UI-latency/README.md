@@ -894,9 +894,52 @@ assert durations["early-budget"]==480829 and durations["Inspect-budget-overview"
 print("FastRead overlap and changed order version verified")
 ```
 
+## Inline Trade goods diagnostics
+
+On populated USA the median first open rose from **63.89 ms** with the picker to **112.47 ms** with inline goods before prefetch. The prefetch experiment measured **32.33 ms**. Repeat medians were **13.31**, **38.90** and **21.78 ms** respectively. These are separate diagnostic builds. The earlier legacy desk comparison used a different baseline.
+
+The 12 logs in the timings folder, including [Warmpop1.log](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/Trade-inline-6236db3f/timings/Warmpop1.log), cover three optimized Windows players. All logged `baseline=False`. File prefixes identify each build.
+
+- **Old** used the reviewed picker (hash prefix `64F73C`, before `2660fb5b`).
+- **New** used inline rows on `196ee909` without prefetch (prefix `5A4607`).
+- **Warm** used the same base as New and prepared artwork alongside the report (SHA-256 `708F6939759436F87023D8F409D7C4AFDABC88BAAE72DDF510DD97F44F9615F6`). It predates the final centering, submenu icon, category header and inline scrolling refinements. The table does not time the final frames of `dce383c6`.
+
+Each build ran twice per paused USA state, day 0 or copied day 364. First opens use run 0 from each launch (n = 2). Repeats pool runs 1–5 (n = 10) and share caches within a launch. The diagnostic spans start at Trade submission and end at the feedback frame or the frame with laid-out content. The panel interval includes artwork work. Each column has its own median in milliseconds, rounded to two decimals. The last column gives the observed usable range.
+
+| USA | Build | Visit | Feedback | Report | Panel | Artwork | Usable | Range |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| Fresh | Old | First | 0.74 | 2.99 | 13.32 | 10.03 | 22.99 | 19.08–26.89 |
+| Fresh | New | First | 1.41 | 2.92 | 12.74 | 9.01 | 21.18 | 20.81–21.55 |
+| Fresh | Warm | First | 0.84 | 3.01 | 17.00 | 12.50 | 27.82 | 24.45–31.18 |
+| Fresh | Old | Repeat | 0.21 | 2.48 | 0.35 | 0.05 | 7.20 | 6.71–8.52 |
+| Fresh | New | Repeat | 0.17 | 2.54 | 0.47 | 0.04 | 7.18 | 6.74–7.65 |
+| Fresh | Warm | Repeat | 0.24 | 2.76 | 0.67 | 0.07 | 7.81 | 7.43–8.69 |
+| Populated | Old | First | 1.91 | 35.55 | 22.23 | 15.66 | 63.89 | 59.61–68.16 |
+| Populated | New | First | 1.25 | 28.76 | 73.87 | 55.85 | 112.47 | 95.92–129.02 |
+| Populated | Warm | First | 2.35 | 10.03 | 11.69 | 3.27 | 32.33 | 29.93–34.72 |
+| Populated | Old | Repeat | 0.22 | 8.13 | 1.28 | 0.07 | 13.31 | 12.70–116.91 |
+| Populated | New | Repeat | 0.28 | 20.69 | 4.12 | 0.16 | 38.90 | 17.58–145.75 |
+| Populated | Warm | Repeat | 0.31 | 8.16 | 3.96 | 0.16 | 21.78 | 17.39–26.96 |
+
+The populated view grew from 150 elements and 84 artwork calls to 589 and 222. First-open artwork rose from 15.66 to 55.85 ms. Trade now queues the port banner and goods icons for bounded background decoding while the worker reads the summary. Week zero skips preparation and leaves the first populated visit eligible. The Warm artwork median was 3.27 ms on populated first opens. Report reads also fell from 28.76 to 10.03 ms. With two launches, different revisions and variable worker timing, the full change cannot be attributed to prefetch. Repeat artwork took under 0.2 ms in all three builds.
+
+### Inline control checks
+
+The combined revision `fccfa146` passed both paused checks (`VfreshInline5.log` on day 0 and `VpopInline5.log` on day 364). The changes reached master in `6236db3f`.
+
+The owner checked `dce383c6` separately from the timings. Goods now expand in place under their category. Each tab keeps its own selection and table position. Back reads the latest tab and good when an order invalidates the cached report. Re-entering an open submenu preserves its scroll position.
+
+The [fresh run](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/Trade-inline-6236db3f/controls/VfreshInline3.log) kept the first-week guidance on day zero. The [populated run](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/Trade-inline-6236db3f/controls/VpopInline3.log) counted 64 Foreign and 58 Domestic goods. Furniture matched 34 partners across six pages and 51 domestic rows across nine. Grain matched zero rows in both. The original five-entry Other list ended with Beer and spirits at £0.03.
+
+The populated run recorded 33 destination-and-Back checks on campaign data, including goods, orders, tariffs, charts, partner diplomacy, local prices, freight, railways and construction. Sugar import level +2 raised the in-memory order count from zero to one. Back restored expanded Sugar and reopening retained one pending order on day 364. Neither campaign advanced through settlement.
+
+Three further checks used UI-only fixture rows. A 61-entry Other list exercised scrolling to Aeroplanes. A Grain partner opened the Old Realms overseas region, and a Timber supplier opened Pennsylvania. The latter two account for the remaining two of 35 logged Back checks. These fixtures demonstrate control behavior only and establish no actual trade or state supply.
+
+Initial screenshots showed a popup because the pointer rested on an interactive row. Returning to the same table also produced duplicate evidence for distinct actions. Static captures need the pointer clear of hover targets and separate action results for each return. The control logs establish navigation and state changes. Screenshot comparison is a separate check.
+
 ## Live sidebar timing and the Treasury tradeoff
 
-**Private candidate `e5e55caa` awaits Raymond's decision.** Budget opened sooner and the median time from Budget input through Market completion fell from 223 to 184 ms. After two Treasury changes, however, Market took about 115 ms and was slower in all five pairs. That failed the 10 ms regression limit. The candidate has no deployment or visual approval.
+**Raymond approved `e5e55caa` for submission after final review, with the rapid Treasury-to-Market regression tracked as an open issue.** Budget opened sooner and the median time from Budget input through Market completion fell from 223 to 184 ms. After two Treasury changes, however, Market took about 115 ms and was slower in all five pairs. That failed the 10 ms regression limit. This decision covers performance only. Submission, deployment and visual parity are unconfirmed.
 
 | Sidebar action | Off, median ms | On, median ms | Change in median | Slower pairs |
 |---|---:|---:|---:|---:|
@@ -1265,6 +1308,20 @@ Candidate and probe SHA-256 fingerprints follow.
 - `CampaignDesk.earlyrail.cs` — `6744b5e5e94ed592b47b2f2ea551bcdbdeaf0f021ae9268c4a17a1dc9ce975b8`
 - `CampaignFrame.earlyrail.cs` — `12ce0cfb2f505854636d8056d27e82720f5cef4f6e6de63b6b8925a4af27e494`
 
+#### Open issue for rapid Treasury changes
+
+All five enabled Market reads started at the boundary named `freight`. The callback runs after labour and immediately **before** freight begins. The name identifies when the report became available to read. These observations cannot attribute the delay to freight processing.
+
+| Market interval after the two Treasury actions | Off median, ms | On median, ms |
+|---|---:|---:|
+| Input to prepared read start | No early read | 42.28 |
+| Prepared read start to end | No early read | 14.35 |
+| Input to start of panel mount | 27.91 | 67.10 |
+| Mount start to mounted panel | 24.50 | 31.38 |
+| Mounted panel to observed end frame | 4.12 | 15.54 |
+
+The enabled mount and post-mount medians were 31.3846 and 15.5352 ms from raw ticks. Using pre-rounded log fields would change the final decimal. The first two intervals fall inside the enabled input-to-mount interval. Each row uses its own median, so adding the rows cannot reconstruct the overall median. All five enabled Market clicks occurred on step 3 and all controls on step 4. This comparison cannot isolate a single cause. Keep this two-toggle sequence in the next review, separate from immediate interruption without orders.
+
 #### Button comparison and offline audit
 
 The final guard line applies separately to the Budget criterion. Each tuple holds the SHA-256 of a full original log followed by selected lines, retaining both reports, their referenced worker steps, outcomes and control checks. The embedded verifier hashes those selected lines independently. Save only the following Python block as `rail.py` in an empty directory and run `python -B rail.py` with Python 3.9 or later. This reproduces the checks and summary without the game or source logs. The same evidence cannot establish other campaigns, routes, artwork or release performance.
@@ -1557,6 +1614,34 @@ def market_ms(log):
     return 1000*(int(d['painted'])-int(d['input']))/int(hz)
 off,on=[median(market_ms(s) for s,mode in zip(logs,'0110011001') if mode==role) for role in '01']
 print('Market guard', 'FAIL' if on-off>10 else 'PASS')
+
+# Market after the two Treasury actions, using the same ten raw logs.
+def treasury_spans(log):
+    hz,=re.findall(r'^EarlyRail frequency=(\d+)',log,re.M)
+    def row(prefix):
+        text,=[line for line in log.splitlines() if line.startswith('EarlyRail '+prefix)]
+        return dict(re.findall(r'(\w+)=([^ ]+)',text))
+    m=row('Report route=markets ')
+    outcome=row('MarketOutcome ')
+    enabled=outcome['enabled']=='True'
+    assert m['step']==('3' if enabled else '4')
+    a,b,c,d=[int(m[k]) for k in ('input','mount','mounted','painted')]
+    x,y=[int(outcome[k]) for k in ('readStart','readEnd')]
+    if enabled:
+        assert outcome['phase']=='freight' and outcome['consumed']=='True'
+        assert a<=x<=y<=b
+    else:
+        assert x==y==0 and outcome['requested']=='False'
+    return enabled,[(q-p)*1000/int(hz) for p,q in [(a,b),(b,c),(c,d)]+([(a,x),(x,y)] if enabled else [])]
+points=[treasury_spans(log) for log in logs]
+for role,expected in [(False,[27.91,24.50,4.12]),(True,[67.10,31.38,15.54,42.28,14.35])]:
+    spans=[v for enabled,v in points if enabled==role]
+    assert len(spans)==5
+    medians=[round(median(column),2) for column in zip(*spans)]
+    print('Treasury to Market phase medians',role,medians)
+    assert medians==expected
+    if role: assert [round(median(x),4) for x in list(zip(*spans))[1:3]]==[31.3846,15.5352]
+
 ```
 
 ### Immediate Market interruption on the same active step

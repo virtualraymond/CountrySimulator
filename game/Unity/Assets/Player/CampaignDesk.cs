@@ -208,6 +208,20 @@ namespace Ledger.Player
             Desk();
             // A load from the isolated menu test returns to the waiting runner.
             if(isolatedEarthSlots && (!fresh || Environment.GetEnvironmentVariable("LEDGER_EARTH_RESUME")=="1")) return;
+            if(isolatedEarthSlots && (Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE") is "press-earth" or "press-controls"))
+            {
+                try
+                {
+                    await CheckEarthPress();
+                    Application.Quit(0);
+                }
+                catch(Exception error)
+                {
+                    Debug.LogException(error);
+                    Application.Quit(1);
+                }
+                return;
+            }
             if(isolatedEarthSlots && Environment.GetEnvironmentVariable("LEDGER_HUD_CHECK")=="1")
             {
                 await Task.Yield();
@@ -1233,7 +1247,13 @@ namespace Ledger.Player
             else if (name == "census") CensusDirectory(view);
             else if (name == "events") ShowEvents(view, Issue);
             else if (name=="trade" && (bool?)view["tradeOverview"]==true)
-                TradeOverviewScreen.Show(Panel(), setup.Tables, view, Issue, Back, Open, (r,id)=>Navigate(r,id), Plan, BuildSeal);
+            {
+                var overview=Panel();
+                TradeOverviewScreen.Show(overview, setup.Tables, view, Issue, Back, Open, (r,id)=>Navigate(r,id), Plan, BuildSeal);
+                // After an order, Back rebuilds this visit. Read the tab and good selected before leaving.
+                Frame(name,()=>Open("trade",overview.userData as string ?? state),state);
+                return;
+            }
             else if (name == "trade") TradeScreen.Show(Panel(), setup.Tables, view, Issue, Back, Open, (r,id)=>Navigate(r,id), Plan, BuildSeal);
             else if (name == "history") History(view);
             else if (name == "alerts") Alerts();

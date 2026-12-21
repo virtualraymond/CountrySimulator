@@ -35,6 +35,7 @@ namespace Ledger.Player
             CampaignScreen.Edge(plate,MenuGold,hover?2:1,5);
             var header=new VisualElement();
             plate.Add(header);
+            header.style.flexShrink=0;
             header.style.flexDirection=FlexDirection.Row;
             header.style.alignItems=Align.Center;
             header.style.borderBottomColor=MenuGold;
@@ -108,11 +109,11 @@ namespace Ledger.Player
         }
 
         static void Interactions(VisualElement row,Texture2D icon,string title,string summary,string detail,
-            params (string group,string label,Action action)[] links)
+            params (string group,string label,Action action,string artId)[] links)
             =>Interactions(row,icon,title,summary,detail,default(HoverData),links);
 
         static void Interactions(VisualElement row,Texture2D icon,string title,string summary,string detail,
-            HoverData data,params (string group,string label,Action action)[] links)
+            HoverData data,params (string group,string label,Action action,string artId)[] links)
         {
             VisualElement tip=null,menu=null;
             VisualElement Frame()
@@ -176,15 +177,19 @@ namespace Ledger.Player
                 // Keep a full submenu width on one side, even near the centre of narrow windows.
                 float left=point.x+2*width+5<=frame.layout.width?point.x:Mathf.Max(width+5,point.x);
                 Place(main,left,point.y);
-                void Collapse(){sub?.RemoveFromHierarchy();sub=null;}
+                string activeGroup=null;
+                void Collapse(){sub?.RemoveFromHierarchy();sub=null;activeGroup=null;}
                 ScrollView List(VisualElement host)
                 {
-                    var list=new ScrollView();
+                    // Only the viewport should shrink when a long list reaches the frame edge.
+                    var list=new ScrollView(ScrollViewMode.Vertical);
                     host.Add(list);
+                    list.style.minHeight=0;
                     list.style.flexShrink=1;
+                    CampaignScreen.Decorate(host);
                     return list;
                 }
-                Button Item(VisualElement host,string label,Action run,bool expand=false)
+                Button Item(VisualElement host,string label,Action run,bool expand=false,string groupName=null,string artId=null)
                 {
                     var b=new Button(()=>{
                         if(!expand)Close();
@@ -196,28 +201,32 @@ namespace Ledger.Player
                     s.justifyContent=Justify.FlexStart;
                     s.alignItems=Align.Center;
                     s.minHeight=34;
+                    s.minWidth=0;
+                    s.flexShrink=0;
                     s.height=StyleKeyword.Auto;
                     s.marginLeft=s.marginRight=s.marginTop=s.marginBottom=0;
                     s.backgroundColor=Color.clear;
                     CampaignScreen.Edge(b,MenuGold,0,0);
                     s.borderBottomWidth=1;
-                    string art=label switch{
+                    string art=groupName=="Trading partners"?"ship":label switch{
+                        "Goods"=>"basket","Agreements"=>"scroll","View overseas region"=>"ship",
+                        _ when label.StartsWith("Supplying state · ",StringComparison.Ordinal)=>"crate",
                         "Trade" or "Trade desk"=>"ship","Orders"=>"scroll","Tariffs" or "Market prices"=>"coin",
                         "Good information"=>"book","Trading partners"=>"people","Trade orders"=>"scroll",
                         "Import tariff" or "Local prices"=>"coin","Export tariff"=>"scales",
-                        "Transport" or "Inspect railways"=>"rail","View freight capacity"=>"wagon",
+                        "Transport" or "Inspect railways"=>"rail","View freight capacity" or "Freight capacity"=>"wagon",
                         "Open construction"=>"crane","Supplying states"=>"crate",_=>"flag"
                     };
-                    CampaignScreen.Art(b,"ui-ic-"+art,24,24).pickingMode=PickingMode.Ignore;
+                    if(groupName=="Goods" && artId!=null)CampaignScreen.GoodsPicture(b,artId,24);
+                    else if(groupName=="Trading partners" && artId!=null)CampaignScreen.NationBanner(b,artId,28,18);
+                    else CampaignScreen.Art(b,"ui-ic-"+art,24,24).pickingMode=PickingMode.Ignore;
+                    b[0].style.marginRight=4;
                     MenuText(b,label,14).style.flexGrow=1;
                     if(expand)MenuText(b,"›",20,true);
                     b.RegisterCallback<PointerEnterEvent>(_=>{
                         s.backgroundColor=(Color)new Color32(122,85,36,255);
-                        if(main.Contains(b))
-                        {
-                            Collapse();
-                            if(expand)run();
-                        }
+                        if(expand)run();
+                        else if(main.Contains(b))Collapse();
                     });
                     b.RegisterCallback<PointerLeaveEvent>(_=>s.backgroundColor=Color.clear);
                     return b;
@@ -229,13 +238,16 @@ namespace Ledger.Player
                     if(actions.Q<Button>("group-"+link.group)!=null)continue;
                     Button group=null;
                     group=Item(actions,link.group,()=>{
+                        // Pointer entry and the following click can both expand the same group.
+                        if(activeGroup==link.group)return;
                         Collapse();
+                        activeGroup=link.group;
                         sub=MenuPlate(layer,link.group,null,false);
                         var p=layer.WorldToLocal(group.worldBound.min);
                         float x=main.layout.x;
                         Place(sub,x+2*width+5<=frame.layout.width?x+width:x-width,p.y);
                         var choices=List(sub);
-                        foreach(var choice in links.Where(l=>l.group==link.group))Item(choices,choice.label,choice.action);
+                        foreach(var choice in links.Where(l=>l.group==link.group))Item(choices,choice.label,choice.action,groupName:link.group,artId:choice.artId);
                     },true);
                     group.name="group-"+link.group;
                 }

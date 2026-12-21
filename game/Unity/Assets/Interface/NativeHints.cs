@@ -166,13 +166,14 @@ namespace Ledger.Player
                         }
                     }
                 }
-                if(depth==0 && layer.anchor.name=="registry-search")
+                if(depth==0 && (layer.anchor.name=="registry-search" || layer.anchor.ClassListContains("registry-filter-hint")))
                 {
                     // The full-width Registry has room above the filters, beyond the title's back button.
                     var heading=layer.anchor.GetFirstAncestorOfType<ReportPanel>()?.Q<Button>("registry-filter-toggle");
-                    float top=heading==null?a.y:root.WorldToLocal(heading.worldBound.min).y;
-                    x=Mathf.Min(a.x+48,root.layout.width*.5f-w-80);
-                    y=top-h-16;
+                    var origin=heading==null?a:root.WorldToLocal(heading.worldBound.min);
+                    float left=layer.anchor.name=="registry-search"?a.x:origin.x;
+                    x=Mathf.Min(left+48,root.layout.width*.5f-w-80);
+                    y=origin.y-h-16;
                 }
                 if(depth==0 && layer.anchor.ClassListContains("registry-expanded-type"))
                 {
@@ -209,6 +210,23 @@ namespace Ledger.Player
                     float available=root.layout.width-root.WorldToLocal(anchor.worldBound.max).x-13;
                     if(available>=160)limit=available;
                 }
+                else if(depth==0 && anchor.ClassListContains("registry-expanded-type"))
+                {
+                    var report=anchor.GetFirstAncestorOfType<ReportPanel>();
+                    var toggle=report?.Q<Button>("registry-filter-toggle");
+                    // The toggle stays visible when folded, but its search controls do not.
+                    VisualElement search=report?.Q<TextField>("registry-search");
+                    while(search!=null && search!=report && search.resolvedStyle.display!=DisplayStyle.None)
+                        search=search.parent;
+                    if(toggle!=null && toggle.visible && toggle.worldBound.width>0 && toggle.worldBound.height>0 &&
+                        search==report)
+                    {
+                        float rowLeft=root.WorldToLocal(anchor.parent.worldBound.min).x;
+                        float railLeft=root.WorldToLocal(toggle.worldBound.min).x;
+                        float available=rowLeft-railLeft-8;
+                        if(available>=210)limit=Mathf.Min(limit,available);
+                    }
+                }
                 s.maxWidth=Mathf.Min(380,limit);
                 s.maxHeight=root.layout.height-8;
                 s.paddingLeft=s.paddingRight=9;
@@ -223,6 +241,7 @@ namespace Ledger.Player
                     if(anchor.ClassListContains("technology-hint"))TechnologyHint(box,anchor,layer.plain);
                     else if(anchor.ClassListContains("construction-detail-hint"))ConstructionDetailHint(box,anchor,layer.plain);
                     else if(anchor.ClassListContains("registry-expanded-type"))RegistryTypeHint(box,anchor,layer.plain);
+                    else if(anchor.ClassListContains("site-method-tile"))SiteMethodHint(box,anchor,layer.plain);
                     else HintLabel(box,layer.plain,14);
                 }
             }
@@ -264,6 +283,55 @@ namespace Ledger.Player
             label.style.whiteSpace=WhiteSpace.Normal;
             label.style.flexShrink=1;
             return label;
+        }
+
+        static void SiteMethodHint(VisualElement box,VisualElement tile,string text)
+        {
+            // ForecastTip supplies seven lines, followed by optional method news and the action.
+            var lines=text.Split('\n');
+            if(lines.Length<8 || lines.Length>9){HintLabel(box,text,14);return;}
+            box.style.width=370;
+            box.style.backgroundColor=(Color)new Color32(48,35,40,255);
+            box.style.unityBackgroundImageTintColor=new Color(1.08f,.82f,.94f,1);
+            var header=BarBox(box,0,0);
+            header.pickingMode=PickingMode.Ignore;
+            header.style.backgroundColor=(Color)new Color32(97,62,76,125);
+            header.style.paddingLeft=header.style.paddingRight=4;
+            header.style.paddingTop=header.style.paddingBottom=5;
+            header.style.borderBottomWidth=1;
+            header.style.borderBottomColor=Brass;
+            header.style.marginBottom=5;
+            var texture=tile.Q<Image>()?.image;
+            if(texture!=null)
+            {
+                var icon=new Image{image=texture,pickingMode=PickingMode.Ignore};
+                icon.style.width=icon.style.height=32;
+                icon.style.flexShrink=0;
+                icon.style.marginRight=7;
+                header.Add(icon);
+            }
+            var title=new VisualElement{pickingMode=PickingMode.Ignore};
+            title.style.flexGrow=1;
+            title.style.flexBasis=title.style.minWidth=0;
+            header.Add(title);
+            HintLabel(title,lines[0],16,true).style.color=BarIvory;
+            HintLabel(title,lines[1],13).style.color=BarGold;
+            HintLabel(box,lines[2],15,true).style.color=(Color)new Color32(245,196,118,255);
+            for(int i=3;i<lines.Length;i++)
+            {
+                bool action=i==lines.Length-1;
+                var label=HintLabel(box,lines[i],i==7 && !action?13:14,action);
+                label.style.marginTop=action?6:3;
+                if(i==3 || i==6 || action)
+                {
+                    label.style.paddingTop=4;
+                    label.style.borderTopWidth=1;
+                    label.style.borderTopColor=action?Brass:(Color)new Color32(112,88,73,255);
+                }
+                if(action)label.style.color=(Color)new Color32(135,220,200,255);
+                else if(i==7)label.style.color=(Color)new Color32(201,183,159,255);
+                else label.style.color=BarIvory;
+            }
         }
 
         static void RegistryTypeHint(VisualElement box,VisualElement anchor,string text)

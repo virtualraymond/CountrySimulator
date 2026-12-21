@@ -908,7 +908,7 @@ namespace Ledger.Player
                 return button;
             }
             string requestedLaw=tab.StartsWith("enact-")?tab.Substring(6):null;
-            void LawDetail(JToken group)
+            void LawDetail(JToken group,JToken runningStep)
             {
                 var top=ReportLine(body,51);
                 BindBack(Link(top,"All laws",()=>Draw("laws")),()=>Draw("laws"));
@@ -947,7 +947,15 @@ namespace Ledger.Player
                 var inspector=new VisualElement{name="law-inspector"};right.Add(inspector);
                 var prompt=ReportCopy(inspector,"Select a law to inspect its effects and requirements.",15);
                 prompt.style.marginTop=96;prompt.style.color=MutedInk;
-                Button selectedCard=null;
+                Button selectedCard=null,runningCard=null,initialCard=null;
+                JToken initialStep=null;
+                VisualElement campaignPanel=null;
+                if(runningStep!=null){
+                    // Keep the same order controls and their queued receipts across selections.
+                    campaignPanel=new VisualElement();
+                    LawsScreen.Show(campaignPanel,setup.Tables,view,issue,()=>Draw("laws"),
+                        (string)group["id"],campaignOnly:true,stackedCampaign:true);
+                }
                 void SelectLaw(JToken step,Button card){
                     if(selectedCard==card)return;
                     if(selectedCard!=null){
@@ -958,8 +966,15 @@ namespace Ledger.Player
                     card.style.borderLeftWidth=5;
                     card.style.borderLeftColor=BarGold;
                     inspector.Clear();
-                    Title(inspector,step);
                     bool active=(bool)step["active"],running=(bool)step["running"];
+                    if(campaignPanel!=null&&step==runningStep)inspector.Add(campaignPanel);
+                    else{
+                        if(campaignPanel!=null){
+                            string caption=model["demand"] is JObject?"View enactment and demand":"View enactment";
+                            Link(inspector,caption+" · "+runningStep["name"],()=>SelectLaw(runningStep,runningCard));
+                        }
+                        Title(inspector,step);
+                    }
                     if(active||running){
                         ReportCopy(inspector,active?"In force":"Enactment running",14,true);
                         CurrentRequirements(inspector,step);
@@ -1003,8 +1018,14 @@ namespace Ledger.Player
                     if(blocked)card.style.opacity=.72f;
                     var ballot=new VisualElement();card.Add(ballot);ballot.style.width=Length.Percent(46);
                     Positions(ballot,step);
-                    if(requestedLaw==(string)step["id"])SelectLaw(step,card);
+                    if(step==runningStep)runningCard=card;
+                    if(requestedLaw==(string)step["id"]){
+                        initialStep=step;
+                        initialCard=card;
+                    }
                 }
+                if(initialCard!=null)SelectLaw(initialStep,initialCard);
+                else if(runningCard!=null)SelectLaw(runningStep,runningCard);
                 requestedLaw=null;
             }
 
@@ -1012,10 +1033,13 @@ namespace Ledger.Player
             bool descending=memory.descending;
             void Laws(string group)
             {
-                if(model["campaign"] is JObject||model["demand"] is JObject){
+                var detail=group==null?null:model["groups"].FirstOrDefault(x=>(string)x["id"]==group);
+                var runningStep=detail!=null&&model["campaign"] is JObject
+                    ?detail["steps"].FirstOrDefault(step=>(bool?)step["running"]==true):null;
+                if(runningStep==null&&(model["campaign"] is JObject||model["demand"] is JObject)){
                     LawsScreen.Show(body,setup.Tables,view,issue,()=>Draw(group==null?"overview":"laws"),group,true);
                 }
-                if(group!=null&&model["groups"].FirstOrDefault(x=>(string)x["id"]==group) is JToken detail){LawDetail(detail);return;}
+                if(detail!=null){LawDetail(detail,runningStep);return;}
                 var toolbar=ReportLine(body,47);
                 var left=ReportLine(toolbar);left.style.flexGrow=1;left.style.flexBasis=0;
                 var sort=ReportLine(left);sort.style.flexShrink=0;
@@ -1577,7 +1601,7 @@ namespace Ledger.Player
             return line;
         }
 
-        static void CampaignSummary(VisualElement page,JObject view,JObject model,JArray groups,JObject campaign,Action back)
+        static void CampaignSummary(VisualElement page,JObject view,JObject model,JArray groups,JObject campaign,Action back,bool stacked)
         {
             CampaignScreen.Edge(page,Gold,1,3);
             page.style.backgroundImage=CampaignScreen.Lacquer(true);
@@ -1589,10 +1613,11 @@ namespace Ledger.Player
             head.style.minHeight=38;
             var running=groups.SelectMany(g=>g["steps"]).FirstOrDefault(s=>(bool?)s["running"]==true);
             string seal=running==null?"ui-ic-scales":"law-"+((string)running["id"]).Replace('.','-');
-            var emblem=CampaignScreen.Art(head,seal,34,34);
+            int diameter=stacked?48:34;
+            var emblem=CampaignScreen.Art(head,seal,diameter,diameter);
             if(emblem.image==null){
                 emblem.RemoveFromHierarchy();
-                CampaignScreen.Art(head,"ui-ic-scales",34,34);
+                emblem=CampaignScreen.Art(head,"ui-ic-scales",diameter,diameter);
             }
             Label Caption(VisualElement parent,string value,bool gold=false,int size=14){
                 var copy=Text(parent,value,size,gold);
@@ -1603,27 +1628,44 @@ namespace Ledger.Player
             title.style.marginLeft=8;
             title.style.flexGrow=1;
             title.style.flexBasis=0;
-            Caption(head,$"Legitimacy {(double?)model["legitimacy"]:N0}   ·   Treasury {Money(view["treasury"])}").style.marginRight=16;
-            var previous=ActionButton(head,"Back",back);
-            CampaignScreen.Enamel(previous);
-            previous.style.width=84;
-            previous.style.marginTop=0;
-            previous.style.fontSize=14;
+            string balance=$"Legitimacy {(double?)model["legitimacy"]:N0}   ·   Treasury {Money(view["treasury"])}";
+            if(stacked){
+                CampaignScreen.Edge(emblem,Gold,1,diameter/2);
+                emblem.style.backgroundColor=Ink;
+                head.style.paddingTop=head.style.paddingBottom=3;
+                Caption(page,balance).style.unityTextAlign=TextAnchor.MiddleCenter;
+            }else{
+                Caption(head,balance).style.marginRight=16;
+                var previous=ActionButton(head,"Back",back);
+                CampaignScreen.Enamel(previous);
+                previous.style.width=84;
+                previous.style.marginTop=0;
+                previous.style.fontSize=14;
+            }
 
             var columns=CampaignRow(page);
+            if(stacked)columns.style.flexDirection=FlexDirection.Column;
             columns.style.alignItems=Align.Stretch;
             columns.style.paddingTop=columns.style.paddingBottom=4;
             VisualElement Cell(int weight){
                 var cell=new VisualElement();
                 columns.Add(cell);
-                cell.style.flexBasis=0;
-                cell.style.flexGrow=weight;
+                if(!stacked){
+                    cell.style.flexBasis=0;
+                    cell.style.flexGrow=weight;
+                }
                 cell.style.minWidth=0;
                 cell.style.paddingLeft=cell.style.paddingRight=9;
                 cell.style.justifyContent=Justify.Center;
                 if(columns.childCount>1){
-                    cell.style.borderLeftWidth=1;
-                    cell.style.borderLeftColor=(Color)new Color32(131,110,72,255);
+                    Color rule=new Color32(131,110,72,255);
+                    if(stacked){
+                        cell.style.borderTopWidth=1;
+                        cell.style.borderTopColor=rule;
+                    }else{
+                        cell.style.borderLeftWidth=1;
+                        cell.style.borderLeftColor=rule;
+                    }
                 }
                 return cell;
             }
@@ -1641,7 +1683,31 @@ namespace Ledger.Player
                     CampaignScreen.Edge(pip,Gold,1,6);
                 }
             }
-            Pips("Phase",(int)campaign["phase"],(int)campaign["phases"],Gold);
+            if(stacked&&(int)campaign["phases"]==3){
+                int completed=(int)campaign["phase"];
+                var stages=CampaignRow(progress);
+                stages.style.paddingLeft=stages.style.paddingRight=0;
+                stages.style.flexWrap=Wrap.Wrap;
+                var count=Caption(stages,$"{completed} of 3 complete",false,13);
+                count.name="law-stages-completed";
+                count.style.flexGrow=1;
+                var names=new[]{"Sponsorship","Study","Voting"};
+                for(int i=0;i<names.Length;i++){
+                    bool current=i==completed;
+                    var stage=Caption(stages,names[i],current,13);
+                    stage.name="law-stage-"+i;
+                    stage.pickingMode=PickingMode.Ignore;
+                    stage.style.paddingLeft=stage.style.paddingRight=6;
+                    stage.style.marginLeft=3;
+                    stage.style.unityTextAlign=TextAnchor.MiddleCenter;
+                    if(current){
+                        stage.AddToClassList("law-stage-current");
+                        stage.style.backgroundImage=CampaignScreen.Lacquer();
+                        stage.style.borderBottomWidth=2;
+                        stage.style.borderBottomColor=Gold;
+                    }
+                }
+            }else Pips("Phase",(int)campaign["phase"],(int)campaign["phases"],Gold);
             Pips("Setbacks",(int)campaign["setbacks"],(int)campaign["limit"],new Color32(205,94,73,255));
             var funding=Cell(17);
             Caption(funding,$"Enactment {Money(model["cost"])} per week",true);
@@ -1654,8 +1720,22 @@ namespace Ledger.Player
             Caption(outlook,"Chance of enactment "+Percent(odds["win"]),true);
             Caption(outlook,$"Expected duration {(double?)odds["weeks"]:N0} weeks");
             var chances=Cell(21);
-            Caption(chances,$"Pass {Percent(odds["pass"])}   ·   Advance {Percent(odds["adv"])}",true);
-            Caption(chances,$"Debate {Percent(odds["debate"])}   ·   Stall {Percent(odds["stall"])}");
+            if(stacked){
+                void Pair(string first,string second,bool gold){
+                    var pair=CampaignRow(chances);
+                    pair.style.paddingLeft=pair.style.paddingRight=0;
+                    foreach(string text in new[]{first,second}){
+                        var label=Caption(pair,text,gold);
+                        label.style.flexGrow=1;
+                        label.style.flexBasis=0;
+                    }
+                }
+                Pair("Pass "+Percent(odds["pass"]),"Advance "+Percent(odds["adv"]),true);
+                Pair("Debate "+Percent(odds["debate"]),"Stall "+Percent(odds["stall"]),false);
+            }else{
+                Caption(chances,$"Pass {Percent(odds["pass"])}   ·   Advance {Percent(odds["adv"])}",true);
+                Caption(chances,$"Debate {Percent(odds["debate"])}   ·   Stall {Percent(odds["stall"])}");
+            }
             if(!string.IsNullOrEmpty((string)campaign["last"]))Caption(page,"Last outcome "+campaign["last"]);
             CabinetPositions(page,odds);
         }
@@ -1672,7 +1752,7 @@ namespace Ledger.Player
         }
 
         public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back,string selected=null,bool campaignOnly=false,
-            System.Collections.Generic.IReadOnlyList<JObject> orders=null)
+            System.Collections.Generic.IReadOnlyList<JObject> orders=null,bool stackedCampaign=false)
         {
             var page = new VisualElement();
             page.style.backgroundColor = Ink;
@@ -1682,10 +1762,16 @@ namespace Ledger.Player
             root.Add(page);
             var activeCampaign=view["laws"]?["campaign"] as JObject;
             if(activeCampaign!=null && view["laws"]["groups"] is JArray available && available.Count>0)
-                CampaignSummary(page,view,(JObject)view["laws"],available,activeCampaign,back);
+                CampaignSummary(page,view,(JObject)view["laws"],available,activeCampaign,back,stackedCampaign);
             else{
                 ActionButton(page, "Back", back);
                 Text(page, "Laws and enactment", 28, true);
+            }
+            // Keep the warning and action together directly below the inspector progress.
+            var cancellationHost=page;
+            if(stackedCampaign && (bool?)activeCampaign?["canCancel"]==true){
+                cancellationHost=new VisualElement();
+                page.Add(cancellationHost);
             }
             if (view["result"]?.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string)view["result"]))
                 Text(page, (string)view["result"], 17, true);
@@ -1711,7 +1797,7 @@ namespace Ledger.Player
                     CampaignScreen.Enamel(action);
                     action.style.marginTop=0;
                     action.style.fontSize=14;
-                    box.style.alignSelf=Align.Center;
+                    box.style.alignSelf=stackedCampaign?Align.Stretch:Align.Center;
                     action.style.paddingLeft=action.style.paddingRight=16;
                 }
             }
@@ -1759,13 +1845,18 @@ namespace Ledger.Player
                 }
                 if ((bool)campaign["canCancel"])
                 {
-                    var footer=CampaignRow(page);
+                    var footer=CampaignRow(cancellationHost);
                     footer.style.backgroundColor=new Color(0,0,0,.22f);
                     var warning=Text(footer, "Abandoning forfeits money spent." + ((int)campaign["checks"] > 0 ?
                         $" This proposal will be locked for {campaign["cooldown"]} weeks." : ""));
                     warning.style.fontSize=14;
-                    warning.style.flexBasis=0;
-                    warning.style.flexGrow=1;
+                    if(stackedCampaign){
+                        footer.style.flexDirection=FlexDirection.Column;
+                        footer.style.alignItems=Align.Stretch;
+                    }else{
+                        warning.style.flexBasis=0;
+                        warning.style.flexGrow=1;
+                    }
                     Order(footer, "Abandon enactment", "cancelCampaign", new { });
                 }
                 else Text(page, "A foreign demand prevents cancellation.", 16, true);

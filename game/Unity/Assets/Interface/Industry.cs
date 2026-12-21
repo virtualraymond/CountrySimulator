@@ -57,7 +57,7 @@ namespace Ledger.Player
             public int priceSort;
         }
 
-        void RegistryTable(VisualElement parent, List<JObject> sites, HashSet<JObject> selected, Action changed, VisualElement batch, JObject view, Action<JObject> saleOrder)
+        void RegistryTable(VisualElement parent, List<JObject> sites, HashSet<JObject> selected, Action changed, VisualElement batch, JObject view, Action<JObject> saleOrder, Func<JObject,string,bool?> pendingIntent)
         {
             var t=setup.Tables;
             var visit=DirectoryState();
@@ -185,6 +185,7 @@ namespace Ledger.Player
             var clearSearch=Seal(searchWell,Painting("action-close")!=null?"action-close":"ui-ic-close",
                 "Clear search",22,()=>{search.value="";search.Focus();});
             clearSearch.name="registry-search-clear";
+            clearSearch.AddToClassList("registry-filter-hint");
             clearSearch.style.position=Position.Absolute;
             clearSearch.style.right=5;
             clearSearch.style.top=Length.Percent(50);
@@ -222,6 +223,7 @@ namespace Ledger.Player
             Button Symbol(VisualElement line,Action click)
             {
                 var button=Key(line,"",click);
+                button.AddToClassList("registry-filter-hint");
                 button.style.alignItems=Align.Center;
                 button.style.justifyContent=Justify.Center;
                 button.style.flexDirection=FlexDirection.Column;
@@ -231,7 +233,9 @@ namespace Ledger.Player
             var standardScope=Key(scope,"Standard",()=>{registry.goodsSearch=false;redraw();});
             var goodsScope=Key(scope,"Goods",()=>{registry.goodsSearch=true;redraw();});
             standardScope.name="registry-search-standard";
+            standardScope.AddToClassList("registry-filter-hint");
             goodsScope.name="registry-search-goods";
+            goodsScope.AddToClassList("registry-filter-hint");
             standardScope.tooltip="Search by building, state, owner, status or production method";
             goodsScope.tooltip="Search by goods consumed or produced";
             // Keep the index with this report. A fresh report can have different recipes.
@@ -348,6 +352,7 @@ namespace Ledger.Player
             void ReserveButton(VisualElement host,string label)
             {
                 var chip=Key(host,label,()=>{choices["Reserves"]=label;redraw();});
+                chip.AddToClassList("registry-filter-hint");
                 chip.name="registry-reserve-"+label.ToLowerInvariant().Replace(' ','-');
                 chip.style.height=host==reserves?23:21;
                 chip.style.fontSize=11;
@@ -461,7 +466,7 @@ namespace Ledger.Player
                 int outside=selected.Count==0?0:selected.Count-filtered.Count(selected.Contains);
                 warning.style.display=outside>0?DisplayStyle.Flex:DisplayStyle.None;
                 warning.text=outside>0?$"{outside} selected outside results":"";
-                summary.text=$"{filtered.Count} sites · {Sum(filtered,"levels"):N0} levels\n"+
+                summary.text=$"{filtered.Count} {(filtered.Count==1?"site":"sites")} · {Sum(filtered,"levels"):N0} levels\n"+
                     $"{view["queuedLevels"]} building · {Qty(Sum(sites,"staff")*1000)} staff\n"+
                     nationalBalance+((int?)view["unfunded"]>0?$" · {view["unfunded"]} unfunded":"");
                 summary.tooltip="Filtered sites and levels. Construction, employment and weekly balance cover the nation."+
@@ -602,7 +607,7 @@ namespace Ledger.Player
                         int combinations=set.Select(site=>(string)site["method"]).Distinct().Count();
                         string methodSummary=combinations>1?$"Mixed · {combinations} combinations":Methods(first);
                         name.tooltip=$"{Title(first)} · Collapse sites and production\n"+
-                            $"{set.Count} sites · {Sum(set,"levels"):N0} levels · {Sum(set,"staff")*1000:N0} employed\n"+
+                            $"{set.Count} {(set.Count==1?"site":"sites")} · {Sum(set,"levels"):N0} levels · {Sum(set,"staff")*1000:N0} employed\n"+
                             $"£{Sum(set,"cash"):N2} held\nProduces   {GroupGoods("makes")}\nConsumes   {GroupGoods("consumes")}\n"+
                             "Methods   "+(string.IsNullOrEmpty(methodSummary)?"—":methodSummary);
                     }
@@ -637,10 +642,13 @@ namespace Ledger.Player
                     if(!grouped&&first["sale"] is JObject offer)
                     {
                         var ownerButton=Key(entry,OwnerLabel(owners[0]),()=>{saleOrder(first);Draw(offset);},widths[10]);
+                        bool? listingOrder=pendingIntent(first,"privatize");
                         ownerButton.tooltip=(bool)offer["forced"]?"Sale required by law":(bool)offer["blocked"]?"Privatization prohibited":
+                            listingOrder==true?"Sale queued · Withdraw from sale":
+                            listingOrder==false?"Withdrawal queued · Privatize state levels":
                             (bool)offer["on"]?"Withdraw from sale":"Privatize state levels";
                         ownerButton.SetEnabled(!(bool)offer["forced"]&&!(bool)offer["blocked"]&&!session.Ended);
-                        if((bool)offer["on"])Edge(ownerButton,Brass);
+                        if(listingOrder??(bool)offer["on"])Edge(ownerButton,Brass);
                     }
                     else Cell(owners.Count==1?OwnerLabel(owners[0]):"Mixed",10,string.Join(", ",owners));
                     double queued=Sum(set,"queued");
@@ -667,6 +675,7 @@ namespace Ledger.Player
                             icon.style.height=plateHeight-4;
                         }
                         icon.tooltip=(string)(t.Find("methods",id)??t.Find("methodsteps",id))?["name"]??Methods(first);
+                        icon.AddToClassList(PressSurface);
                         icon.RegisterCallback<ClickEvent>(_=>OpenBuildingType(type));
                         icon.pickingMode=PickingMode.Position;
                     }
@@ -726,6 +735,7 @@ namespace Ledger.Player
                             var art=Art(detail,"g-"+good,20,20);
                             art.tooltip=Name("goods",good);
                             art.pickingMode=PickingMode.Position;
+                            art.AddToClassList(PressSurface);
                             art.RegisterCallback<ClickEvent>(_=>Navigate("good",good));
                             ContextLink(art,"good",good,sid);
                         }
@@ -792,10 +802,12 @@ namespace Ledger.Player
                         status.style.width=248;
                         status.style.whiteSpace=WhiteSpace.Normal;
                         BuildSeal(detail,type,sid,"Build in "+State(b),24);
-                        string listing=b["sale"] is JObject sale?((bool)sale["blocked"]?"Private investment prohibited":(bool)sale["forced"]?"Sale required by law":(bool)sale["on"]?"For sale":"Unlisted")+" · "+sale["levels"]+" state levels "+sale["wait"]:"";
+                        string listing=b["sale"] is JObject sale?" · "+((bool)sale["blocked"]?"Private investment prohibited":(bool)sale["forced"]?"Sale required by law":(bool)sale["on"]?"For sale":"Unlisted")+" · "+sale["levels"]+" state levels "+sale["wait"]:"";
                         string account=groupPending || (opening && EmptyAccount(b))?firstReport:
                             $"Revenue £{(double?)b["revenue"]:N2} · Wages £{(double?)b["wages"]:N2} · Balance £{(double?)b["profit"]:N2}";
-                        var financial=Text(child,$"{account} · {((bool)b["subsidised"]?"Subsidised":"No subsidy")}{(listing.Length>0?" · "+listing:"")}",12,true);
+                        if(pendingIntent(b,"privatize") is bool offerOn)listing+=offerOn?" · Sale queued":" · Withdrawal queued";
+                        if(pendingIntent(b,"subsidy") is bool subsidyOn)listing+=subsidyOn?" · Start subsidy queued":" · Stop subsidy queued";
+                        var financial=Text(child,$"{account} · {((bool)b["subsidised"]?"Subsidised":"No subsidy")}{listing}",12,true);
                         financial.style.marginLeft=24;
                         financial.style.whiteSpace=WhiteSpace.Normal;
                         financial.style.color=Brass;
@@ -844,6 +856,42 @@ namespace Ledger.Player
                 var selected = new HashSet<JObject>();
                 var batch = Row(panel);
                 var count = Text(batch, "0 selected   ");
+                // A later reversal supersedes the earlier request, without changing settled site data.
+                var intents=new Dictionary<(string site,string kind),bool>();
+                ILookup<string,JObject> subsidySites=null;
+                foreach(var cmd in session.PendingOrders)
+                {
+                    if((string)cmd["nation"]!=nation || (string)cmd["kind"]!="nudge" ||
+                        !(cmd["args"] is JObject payload) || payload["on"]?.Type!=JTokenType.Boolean)continue;
+                    string intent=(string)payload["kind"];
+                    if(intent!="privatize" && intent!="subsidy")continue;
+                    bool requested=(bool)payload["on"];
+                    if((string)payload["building"] is string siteId)
+                        intents[(siteId,intent)]=requested;
+                    else if(intent=="subsidy" && (string)payload["type"] is string targetType)
+                    {
+                        // A national order rewrites all local sites of this type at settlement.
+                        // Later site orders can still reverse individual requests.
+                        subsidySites??=sites.ToLookup(site=>(string)site["type"]);
+                        foreach(var target in subsidySites[targetType])
+                            intents[((string)target["id"],intent)]=requested;
+                    }
+                }
+                bool? Queued(JObject b,string kind)=>intents.TryGetValue(((string)b["id"],kind),out bool value)?value:(bool?)null;
+                bool Listed(JObject b)=>Queued(b,"privatize")??(bool)b["sale"]["on"];
+                if(intents.Count>0)
+                {
+                    int offers=0,withdrawals=0,starts=0,stops=0;
+                    foreach(var entry in intents)
+                        if(entry.Key.kind=="privatize"){if(entry.Value)offers++;else withdrawals++;}
+                        else if(entry.Value)starts++;else stops++;
+                    var receipts=new List<string>();
+                    if(offers>0)receipts.Add($"Offer for sale × {offers}");
+                    if(withdrawals>0)receipts.Add($"Withdraw from sale × {withdrawals}");
+                    if(starts>0)receipts.Add($"Start subsidy × {starts}");
+                    if(stops>0)receipts.Add($"Stop subsidy × {stops}");
+                    feedbackLine.text="Queued · "+string.Join(" · ",receipts);
+                }
                 void Subsidise(bool on)
                 {
                     int sent = 0;
@@ -851,8 +899,10 @@ namespace Ledger.Player
                     {
                         foreach (var b in selected)
                         {
+                            if(Queued(b,"subsidy")==on)continue;
                             Queue("nudge", new {kind="subsidy", building=(string)b["id"], on,
                                 buildingName=Name("buildings",(string)b["type"])}, "Subsidy change");
+                            intents[((string)b["id"],"subsidy")]=on;
                             sent++;
                         }
                         pending = feedbackLine.text = $"{sent} orders queued to {(on ? "start" : "stop")} subsidies.";
@@ -873,11 +923,11 @@ namespace Ledger.Player
                     CloseReview();
                     registry.review="Subsidies";
                     var names=selected.Select(b=>Name("buildings",(string)b["type"])).Distinct();
-                    Text(preview,$"Subsidy for {selected.Count} buildings · "+string.Join(", ",names),16,true);
+                    Text(preview,$"Subsidy for {selected.Count} {(selected.Count==1?"building":"buildings")} · "+string.Join(", ",names),16,true);
                     Text(preview,"The treasury covers each selected building’s weekly losses under Subsidies so it can retain staff and wages, regardless of ownership. Wagon yards, railways and ports start subsidised. The coin on a type row changes every site of that type.",14).style.whiteSpace=WhiteSpace.Normal;
                     var actions=Row(preview);
-                    Control(actions,"Start subsidy",()=>{Subsidise(true);CloseReview();});
-                    Control(actions,"Stop subsidy",()=>{Subsidise(false);CloseReview();});
+                    Control(actions,"Start subsidy",()=>{Subsidise(true);CloseReview();}).SetEnabled(selected.Any(b=>Queued(b,"subsidy")!=true));
+                    Control(actions,"Stop subsidy",()=>{Subsidise(false);CloseReview();}).SetEnabled(selected.Any(b=>Queued(b,"subsidy")!=false));
                     BindBack(Control(actions,"Back",CloseReview),CloseReview);
                     Decorate(preview);
                 }
@@ -885,24 +935,25 @@ namespace Ledger.Player
                 void ChangeSale(JObject b,bool on)
                 {
                     Queue("nudge",new {kind="privatize",building=(string)b["id"],buildingName=Name("buildings",(string)b["type"]),on},"Sale");
-                    b["sale"]["on"]=on;
+                    intents[((string)b["id"],"privatize")]=on;
                 }
                 void ReviewSales()
                 {
                     CloseReview();
                     registry.review="Sales";
                     var eligible=selected.Where(b=>b["sale"] is JObject sale && !(bool)sale["forced"] && !(bool)sale["blocked"]).ToList();
-                    Text(preview,$"{eligible.Count} of {selected.Count} sites can change. Sales include future state levels. The investment pool buys profitable levels at month end as funds allow. Withdrawing preserves unsold state levels.",14).style.whiteSpace=WhiteSpace.Normal;
+                    Text(preview,$"{eligible.Count} of {selected.Count} {(selected.Count==1?"site":"sites")} can change. Sales include future state levels. The investment pool buys profitable levels at month end as funds allow. Withdrawing preserves unsold state levels.",14).style.whiteSpace=WhiteSpace.Normal;
                     var actions=Row(preview);
                     foreach(bool on in new[]{true,false})
                     {
-                        var targets=eligible.Where(b=>(bool)b["sale"]["on"]!=on).ToList();
+                        var targets=eligible.Where(b=>Listed(b)!=on).ToList();
                         Control(actions,(on?"Offer for sale":"Withdraw from sale")+" ("+targets.Count+")",()=>{
                             int sent=0;
                             try
                             {
                                 foreach(var b in targets)
                                 {
+                                    if(Listed(b)==on)continue;
                                     ChangeSale(b,on);
                                     sent++;
                                 }
@@ -962,9 +1013,9 @@ namespace Ledger.Player
                 }
                 UpdateSelection();
                 RegistryTable(panel,sites.ToList(),selected,UpdateSelection,batch,view,b=>{
-                    try {ChangeSale(b,!(bool)b["sale"]["on"]);}
+                    try {ChangeSale(b,!Listed(b));}
                     catch(Exception e){feedbackLine.text="Sale order failed. "+e.Message;}
-                });
+                },Queued);
                 if(selected.Count>0 && !session.Ended)
                 {
                     if(restoreReview=="Methods")ShowMethods();
@@ -1314,6 +1365,7 @@ namespace Ledger.Player
                             .Where(type=>sites.Any(b=>(string)b["state"]==sid&&(string)b["type"]==type)).Take(3)){
                             var maker=Art(links,BuildingPaintingKey(type),26,26);
                             maker.tooltip=Name("buildings",type)+" · Open planner";
+                            maker.AddToClassList(PressSurface);
                             maker.RegisterCallback<ClickEvent>(_=>Plan(type,sid));
                         }
                     }
@@ -1690,6 +1742,7 @@ namespace Ledger.Player
                                     plate.tooltip=methodNames;
                                     if(!foreign && siteId!=null)
                                     {
+                                        plate.AddToClassList(PressSurface);
                                         plate.RegisterCallback<ClickEvent>(e=>{
                                             if(e.target is VisualElement hit && hit!=plate &&
                                                 (hit is Button || hit.GetFirstAncestorOfType<Button>()!=null))return;
@@ -1914,6 +1967,7 @@ namespace Ledger.Player
                             stats.style.marginBottom=1;
                             var profession=Cell(stats,(string)job["name"],0,true);
                             if(!foreign)profession.tooltip="Open workforce for "+job["name"];
+                            if(!foreign)profession.AddToClassList(PressSurface);
                             if(!foreign)profession.RegisterCallback<ClickEvent>(_=>Open("workforce","profession:"+job["id"]));
                             Cell(stats,Qty((double)job["heads"]*1000),55,true);
                             Cell(stats,$"Living {(double)job["living"]:N1}",75);
@@ -2306,6 +2360,7 @@ namespace Ledger.Player
                                 var icon=Art(tile,BuildingPaintingKey(type),48,48);
                                 if(locked)icon.style.opacity=.48f;
                                 icon.pickingMode=PickingMode.Position;
+                                icon.AddToClassList(PressSurface);
                                 icon.RegisterCallback<ClickEvent>(evt=>{if(evt.button==0)Plan(type);});
                                 var link=Small(tile,Name("buildings",type),()=>Plan(type));
                                 link.style.width=95;
@@ -2353,6 +2408,7 @@ namespace Ledger.Player
                                 var makerIcon=Art(row,BuildingPaintingKey(type),30,30);
                                 makerIcon.pickingMode=PickingMode.Position;
                                 makerIcon.tooltip=Name("buildings",type);
+                                makerIcon.AddToClassList(PressSurface);
                                 makerIcon.RegisterCallback<ClickEvent>(evt=>{if(evt.button==0)Plan(type);});
                                 if(active>0||methodSort.Key!=null)Cell(row,active.ToString(),28,true);
                                 Cell(row,(string)method["name"],0,true);
