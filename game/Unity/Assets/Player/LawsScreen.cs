@@ -1743,6 +1743,12 @@ namespace Ledger.Player
                 ActionButton(page, "Back", back);
                 Text(page, "Laws and enactment", 28, true);
             }
+            // Keep the warning and action together directly below the inspector progress.
+            var cancellationHost=page;
+            if(stackedCampaign && (bool?)activeCampaign?["canCancel"]==true){
+                cancellationHost=new VisualElement();
+                page.Add(cancellationHost);
+            }
             if (view["result"]?.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string)view["result"]))
                 Text(page, (string)view["result"], 17, true);
             if (!(view["laws"] is JObject model) || !(model["groups"] is JArray groups) || groups.Count == 0)
@@ -1815,7 +1821,7 @@ namespace Ledger.Player
                 }
                 if ((bool)campaign["canCancel"])
                 {
-                    var footer=CampaignRow(page);
+                    var footer=CampaignRow(cancellationHost);
                     footer.style.backgroundColor=new Color(0,0,0,.22f);
                     var warning=Text(footer, "Abandoning forfeits money spent." + ((int)campaign["checks"] > 0 ?
                         $" This proposal will be locked for {campaign["cooldown"]} weeks." : ""));
