@@ -2,6 +2,23 @@
 
 These private Windows Unity IL2CPP traces isolate delays in report navigation. Each configuration ran once on USA, Earth 1836, at 3840 × 2160. The staged player contains GameAssembly.dll and IL2CPP metadata, lacks MonoBleedingEdge and has standalone backend 1. The build configuration for the diagnostic runs was not confirmed. Logging adds overhead. The two builds have different base revisions and the visits share a process within each run. These observations cannot establish release speed, a typical latency distribution or repeatable improvements across all screens.
 
+## Reuse
+
+Start with the [Codex runtime benchmark guide](../../../../.agents/skills/runtime-benchmark/SKILL.md) or [Claude runtime benchmark guide](../../../../.claude/skills/runtime-benchmark/SKILL.md). For an offline review, use the Python block under Offline check in this directory. Keep each series separate and match the player revision, backend, campaign state, visit order and completion condition before comparing new measurements.
+
+- Change — The candidate prepared artwork during report reads, avoided copying the world to list saves and reduced unnecessary report work, including fields omitted from Budget overview.
+- Verification — Compare first and repeat visits using the ordered pairs below. Check the report hashes, retained fields, interrupted navigation and live controls separately. The offline reader verifies the retained extracts. Recomputing player log or screenshot hashes requires the original files.
+- Limits — Production acceptance covers the tested latency work only. Neither final-frame equality nor the control checks establish complete visual parity with reference screens, performance on every device or responsiveness in every campaign.
+- Maintenance — The [performance reference](../../reference/performance.md#ui-responsiveness) indexes this report and separates diagnostic attribution from matched player timings. Keep that distinction when adding a revision or changing measurement boundaries.
+
+## Delivery checks
+
+The final Budget series included five pairs and ten 3840 × 2160 final PNGs. All ten files had SHA-256 4A1FF8EF1B8D1B0997E5C2CB64327273A4F36D41D1EF984F429F597EA0F84E01. Every player log contained one D3D12 slow-path upload scratch warning before its first navigation record. This establishes the order of the messages. It does not identify a cause for any measured frame delay.
+
+The combined revision ad8c3f9b was integrated in 51fc8d06. Separate native Unity checks using Mono completed 15 navigation events and nine Budget freshness comparisons. An initial navigation attempt stopped after two events with a directory error. The deepest Buildings asset paths exceeded 260 characters. A shorter staging path allowed the check to finish. This packaging workaround and the Mono checks provide no additional IL2CPP timing evidence.
+
+The combined suite recorded 1,551 passes, six known failures and three skips. Five failures matched the historical reference and the sixth had the same flood fixture error on the base. Clock, Earth and Storage checks passed separately. Clock covered 23,660 days and nine save round trips. Earth covered 769 states, 130 nations and four viewports. Storage covered nine tutorials, metadata, transfers, sealed games, rotation and concurrent saves.
+
 ## Paused controls
 
 The [earlier trace](before.md) used `3ff0f855`. The [later trace](after.md) used `e7a589fb` with private Saves and State edits. Both run names end in candidate because the launcher used the same role label. Each used the direct static Earth reports layout check with the navigation-response route. The probe clicked visible controls in rail order, skipped setup and tried the Verdict shortcut separately. Each pass contains 17 opens including both Verdict entries and 17 returns. The second pass used the same campaign. The probe checked paused status, unchanged order version and the expected backdrop on each event.
