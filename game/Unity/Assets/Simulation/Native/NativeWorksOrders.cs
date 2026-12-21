@@ -7,7 +7,7 @@ namespace Ledger.Simulation
 {
     public static partial class NativeWorks
     {
-        static void Build(NativeWorld w,JArray reasons,int n,NativeInvestment.Bid c,JObject result)
+        static void Build(NativeWorld w,JArray reasons,JObject scratch,int n,NativeInvestment.Bid c,JObject result)
         {
             if(w.State["fiscal"] is not JObject f) return;
             var t=NativeData.Tables(w.Data);
@@ -22,8 +22,9 @@ namespace Ledger.Simulation
                 double factor=built?3.5:leg.Rail;
                 if(factor>0 && leg.Length>0) size=leg.Length*factor;
             }
-            var order=WorksOrders.Build(Band(w,n),Items(f["queue"]).Any(q=>Scalar.Integer(q["nation"])==n),
-                Items(w.State["sites"]).Count(x=>Government(x) && Owner(w,Scalar.Integer(x["state"]))==n),
+            var projects=NativeAi.Hosts(w,scratch).Projects??=new Projects(w);
+            projects.Observe(w);
+            var order=WorksOrders.Build(Band(w,n),projects.Count(n)>0,projects.Started(n),
                 NativeInvestment.CapacityFor(w,n).Points,rail.HasValue,project.Whole,
                 project.Max.HasValue,staff.Profession>=0,
                 Scalar.Real(result["score"]),Scalar.Real(result["bar"]),project.Scale,
@@ -96,7 +97,7 @@ namespace Ledger.Simulation
             var result=Score(w,n,d,all,NativeAi.Hosts(w,scratch).States[n].ToArray());
             Project(w,reasons,scratch,n,"construction");
             int index=Scalar.Integer(result["index"]);
-            if(index>=0) Build(w,reasons,n,all[index],result);
+            if(index>=0) Build(w,reasons,scratch,n,all[index],result);
             Project(w,reasons,scratch,n,"bureaucracy");
             Project(w,reasons,scratch,n,"freight");
             Nudge(w,reasons,n,d,all,scratch);

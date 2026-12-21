@@ -12,11 +12,11 @@ namespace Ledger.Simulation
         readonly GameTables tables;
         readonly int count, cells, goods, week, player;
         readonly bool[] real, embargo;
-        readonly double[] rel;
+        readonly double[] rel, nativeTarget;
         static readonly string[] Kinds = { "treaty", "pact", "guarantee", "alliance" };
         static readonly int[] Bars = { 20, 40, 40, 60 };
 
-        DiplomaticMonth(JObject packet, GameTables t)
+        DiplomaticMonth(JObject packet, GameTables t,double[] relations=null,double[] targets=null)
         {
             p = packet;
             tables = t;
@@ -30,7 +30,8 @@ namespace Ledger.Simulation
             {
                 embargo = new bool[cells];
                 foreach (var x in p["embargoes"]) Both(embargo, (int)x[0], (int)x[1]);
-                rel = Numbers("rel");
+                if ((string)p["stage"]!="hegemon") rel = relations ?? Numbers("rel");
+                nativeTarget=targets;
             }
         }
 
@@ -101,7 +102,7 @@ namespace Ledger.Simulation
 
         double[] Targets(double[] year, bool[] war)
         {
-            double[] shares = Shares(year), target = Numbers("target"), goodwill = Numbers("goodwill");
+            double[] shares = Shares(year), target = nativeTarget ?? Numbers("target"), goodwill = Numbers("goodwill");
             byte[] agree = Bytes(p["agree"]), ally = Bytes(p["ally"]), borders = Bytes(p["border"]);
             var controls = p["controls"].ToObject<int[]>();
             var held = new bool[cells];
@@ -289,7 +290,8 @@ namespace Ledger.Simulation
             var war = new bool[cells];
             foreach (var x in p["wars"]) Both(war, (int)x["a"], (int)x["b"]);
             var target = Targets(year, war);
-            var result = new JObject { ["rel"] = Pack(rel), ["target"] = Pack(target), ["lapses"] = Lapses() };
+            var result = new JObject { ["lapses"] = Lapses() };
+            if(nativeTarget==null) { result["rel"]=Pack(rel); result["target"]=Pack(target); }
             Wars(result, year, war);
             result["defaults"] = Defaults();
             return result;
@@ -323,6 +325,15 @@ namespace Ledger.Simulation
                 }
             return new JObject { ["commissions"] = commissions, ["memory"] = memory, ["flips"] = flips };
         }
+
+        internal static JObject Calculate(JObject packet,GameTables tables,double[] year,double[] relations,double[] targets)
+        {
+            var month=new DiplomaticMonth(packet,tables,relations,targets);
+            return month.Relations(year??new double[month.cells*month.goods]);
+        }
+
+        internal static JObject Closing(JObject packet,GameTables tables,double[] relations)
+            => new DiplomaticMonth(packet,tables,relations).Close();
 
         internal static JObject Relations(JObject packet,GameTables tables,double[] year)
         {

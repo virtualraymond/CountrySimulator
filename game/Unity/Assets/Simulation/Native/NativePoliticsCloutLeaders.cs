@@ -32,20 +32,60 @@ namespace Ledger.Simulation
 
         sealed partial class GroupContext
         {
+            // A GroupContext belongs to one consumer, after any diplomatic transfers.
+            double[] stateHeads, jobless;
+            bool singleDraw;
             double Heads(JObject pin,int s)
             {
-                double total=0;
-                for(int j=0;j<P;j++)total+=At(pin["heads"],s*P+j);
-                return total;
+                stateHeads??=pin.Annotation<HeadTotals>()?.Values;
+                if(stateHeads==null&&singleDraw)
+                {
+                    double sum=0;
+                    for(int j=0;j<P;j++)sum+=At(pin["heads"],s*P+j);
+                    return sum;
+                }
+                if(stateHeads==null)
+                {
+                    stateHeads=new double[S];
+                    var source=new NativeWorld.NumericColumn(world,pin["heads"]);
+                    for(int i=0;i<S;i++) for(int j=0;j<P;j++) stateHeads[i]+=source.At(i*P+j);
+                }
+                return stateHeads[s];
             }
             double Jobless(JObject pin,int n)
             {
-                double jobs=0,heads=0;
-                for(int s=0;s<S;s++)if(Country(s)==n)
+                if(jobless==null)
                 {
-                    double h=Heads(pin,s);jobs+=h*Scalar.Real(pin["jobless"][s]);heads+=h;
+                    jobless=new double[N];
+                    var population=new double[N];
+                    for(int s=0;s<S;s++)
+                    {
+                        int ownerId=Country(s);
+                        if(ownerId<0||ownerId>=N)continue;
+                        double h=Heads(pin,s);
+                        jobless[ownerId]+=h*Scalar.Real(pin["jobless"][s]);
+                        population[ownerId]+=h;
+                    }
+                    for(int i=0;i<N;i++)jobless[i]=population[i]>0?jobless[i]/population[i]:0;
                 }
-                return heads>0?jobs/heads:0;
+                return jobless[n];
+            }
+            double[] debt,assets,interest;
+            NativeWorld.NumericColumn? tradeYear;
+            void PrepareBonds()
+            {
+                debt=new double[N];assets=new double[N];interest=new double[N];
+                foreach(var bond in state["credit"]?["bonds"] as JArray??new JArray())
+                {
+                    int issuer=Scalar.Integer(bond["issuer"]);
+                    double face=Scalar.Real(bond["face"]);
+                    if(issuer>=0&&issuer<N)interest[issuer]+=face*(Scalar.OptionalReal(bond["rate"])??0);
+                    if(Scalar.Text(bond["holderType"])!="bank")continue;
+                    int holder=Scalar.Integer(bond["holder"]);
+                    if(holder==issuer)continue;
+                    if(issuer>=0&&issuer<N)debt[issuer]+=face;
+                    if(holder>=0&&holder<N)assets[holder]+=face;
+                }
             }
             JToken Nation(int n)=>data["nations"]["rows"][n]["id"];
             JObject Actor(int n,int g)=>new JObject{["type"]="group",["id"]=c["G"][g],["nation"]=Nation(n)};
@@ -55,19 +95,26 @@ namespace Ledger.Simulation
                 double Tariff(int step)=>At(info["stance"],Row(Law("TARIFF"),step)*8);
                 var row=new JObject{["types"]=Slice("leader",8),["retire"]=Slice("retire",8),["low"]=Tariff(0),["high"]=Tariff(2)};
                 if(first)return row;
+                var year=tradeYear??=new NativeWorld.NumericColumn(world,state["trade"]?["book"]?["year"]);
                 double Total(int g,bool export)
                 {
-                    double sum=0;var year=state["trade"]?["book"]?["year"];
-                    if(g>=0)for(int m=0;m<N;m++)sum+=At(year,((export?m:n)*N+(export?n:m))*K+g);
+                    double sum=0;
+                    if(g>=0)for(int m=0;m<N;m++)sum+=year.At(((export?m:n)*N+(export?n:m))*K+g);
                     return sum;
                 }
-                double imports=0,incoming=0,outgoing=0,heads=0,deaths=0,owe=0,own=0,service=0,shortRing=0,longRing=0;
+                double weightedJobs=0,imports=0,incoming=0,outgoing=0,heads=0,deaths=0,owe=0,own=0,service=0,shortRing=0,longRing=0;
                 bool arable=false;
-                foreach(int g in works){incoming+=Total(g,false);outgoing+=Total(g,true);}
-                for(int g=0;g<K;g++)imports+=Total(g,false);
+                var byGood=new double[K];
+                for(int g=0;g<K;g++)
+                {
+                    byGood[g]=Total(g,false);
+                    imports+=byGood[g];
+                }
+                foreach(int g in works){incoming+=byGood[g];outgoing+=Total(g,true);}
                 for(int s=0;s<S;s++)if(Country(s)==n)
                 {
                     double h=Heads(pin,s);heads+=h;deaths+=h*Scalar.Real(pin["deathRate"][s]);
+                    weightedJobs+=h*Scalar.Real(pin["jobless"][s]);
                     arable|=Scalar.Integer(pin["arable"][s])!=0;
                     double a=0,b=0;
                     for(int j=0;j<60;j++)
@@ -77,7 +124,8 @@ namespace Ledger.Simulation
                     }
                     if(h==0)h=1;shortRing+=h*a/12;longRing+=h*b/60;
                 }
-                foreach(var b in state["credit"]?["bonds"] as JArray??new JArray())
+                if(debt!=null){owe=debt[n];own=assets[n];service=interest[n];}
+                else foreach(var b in state["credit"]?["bonds"] as JArray??new JArray())
                 {
                     double face=Scalar.Real(b["face"]);bool issued=Scalar.Integer(b["issuer"])==n;
                     if(issued)service+=face*(Scalar.OptionalReal(b["rate"])??0);
@@ -92,7 +140,7 @@ namespace Ledger.Simulation
                 row["arable"]=arable;row["owe"]=owe;row["own"]=own;row["service"]=service;
                 row["clout"]=Get("clout",n*8+3);
                 row["open"]=Scalar.Real(row["clout"])>=.4&&LawOpen(world,n,Law("ECONOMIC_SYSTEM"),3);
-                row["grainIn"]=Total(grain,false);row["grainOut"]=Total(grain,true);row["jobless"]=Jobless(pin,n);
+                row["grainIn"]=grain<0?0:byGood[grain];row["grainOut"]=Total(grain,true);row["jobless"]=heads>0?weightedJobs/heads:0;
                 row["mortality"]=heads>0?deaths/heads:0;row["revenue"]=At(state["nations"]["revenueYear"],n);
                 row["land"]=LawAt(n,"LAND_REFORM");row["press"]=LawAt(n,"PRESS");row["combination"]=LawAt(n,"COMBINATION");
                 row["ratio"]=longRing>0?shortRing/longRing:1;row["grain"]=Slice("grainYear",4);row["years"]=p["grainN"];
@@ -101,6 +149,8 @@ namespace Ledger.Simulation
             public void Draw(JArray reasons,JObject pin,bool first,int only=-1)
             {
                 var rng=world.Random["politics"];
+                singleDraw=only>=0;
+                if(!first&&!singleDraw)PrepareBonds();
                 var works=first?Array.Empty<int>():data["buildings"]["rows"]
                     .Where(b=>Scalar.OptionalInteger(data["classMap"][Scalar.Text(b["id"])])==2 && b["output"]!=null)
                     .Select(b=>Scalar.OptionalInteger(data["goods"]["index"][Scalar.Text(b["output"])])??-1).Where(i=>i>=0).Distinct().ToArray();

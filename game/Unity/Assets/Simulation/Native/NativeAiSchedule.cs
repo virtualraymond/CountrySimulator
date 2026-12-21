@@ -59,6 +59,7 @@ namespace Ledger.Simulation
                 var dial=(JObject)lead["dials"][Scalar.Integer(lead["index"][n])];
                 return cache[n]=w.LiveAccounts ? dial : (JObject)dial.DeepClone();
             }
+            var exceptions=new TradeExceptions();
             int units=0;
             var later=new JobQueue();
             var deferred=new HashSet<(int Nation,string Desk)>();
@@ -71,7 +72,8 @@ namespace Ledger.Simulation
                 int cost=key switch
                 {
                     "treasury" or "central" or "trade_watch"=>1,
-                    "trade_review"=>ReviewCost(w,n,d),
+                    "trade_review"=>queued && later.Count>0 ? 0 : ReviewCost(w,n,d,exceptions),
+                    "crisis" when queued && later.Count>0 && politicalCost==NativePoliticalAi.Cost=>0,
                     "works"=>worksCost(w,reasons,scratch,n,d),
                     "crisis" or "cabinet" or "blocs" or "movements" or "nationalize"=>politicalCost(w,reasons,scratch,n,key,d),
                     _=>-1
@@ -89,7 +91,7 @@ namespace Ledger.Simulation
                 {
                     "treasury"=>treasury(w,reasons,scratch,n,d,"normal"),
                     "central"=>Central(w,reasons,n,d),
-                    "trade_review" or "trade_watch"=>Trade(w,reasons,scratch,n,d,key=="trade_watch"),
+                    "trade_review" or "trade_watch"=>Trade(w,reasons,scratch,n,d,key=="trade_watch",exceptions),
                     "works"=>works(w,reasons,scratch,n,d),
                     _=>political(w,reasons,scratch,n,key,d)
                 };

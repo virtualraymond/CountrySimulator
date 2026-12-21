@@ -15,6 +15,8 @@ namespace Ledger.Simulation
         internal NativeLabour.Staffing StaffingBuffers;
         internal NativePopulation.MonthBuffers Demography;
         internal NativeInvestment.DemandPool InvestmentBuffers;
+        internal WeeklyProgress.Workspace ProgressBuffers;
+        internal Experience.Workspace ExperienceBuffers;
         internal ReportEvent.Buffer Reports;
         // Imported lots remain first with their original save fields. New
         // shipments have a fixed schema and stay typed until capture.
@@ -105,6 +107,8 @@ namespace Ledger.Simulation
         NativeLabour.Staffing staffing;
         NativePopulation.MonthBuffers demography;
         NativeInvestment.DemandPool investments;
+        WeeklyProgress.Workspace progressBuffers;
+        Experience.Workspace experienceBuffers;
         ReportEvent.Buffer reports;
         NativePaths.RouteStorage routeBuffers,forecastBuffers;
 
@@ -124,6 +128,8 @@ namespace Ledger.Simulation
             world.Matching=matching??=new LabourMatching.Workspace();
             world.Demography=demography??=new NativePopulation.MonthBuffers();
             world.InvestmentBuffers=investments??=new NativeInvestment.DemandPool();
+            world.ProgressBuffers=progressBuffers??=new WeeklyProgress.Workspace();
+            world.ExperienceBuffers=experienceBuffers??=new Experience.Workspace();
             // Reserve the common weekly event volume once per campaign.
             world.Reports=reports??=new ReportEvent.Buffer(Math.Min(32768,((world.State["buildings"] as JArray)?.Count??0)*5));
         }
@@ -337,6 +343,8 @@ namespace Ledger.Simulation
             world.Reports=null;
             world.Demography=null;
             world.InvestmentBuffers=null;
+            world.ProgressBuffers=null;
+            world.ExperienceBuffers=null;
             staffing=world.StaffingBuffers; world.StaffingBuffers=null;
             if(staffing?.Decisions!=null)
             {
@@ -355,7 +363,10 @@ namespace Ledger.Simulation
             routeBuffers=forecastBuffers=null;
             demography=null;
             investments=null;
-            matching=null; staffing=null;
+            progressBuffers=null;
+            experienceBuffers=null;
+            matching=null;
+            staffing=null;
             reports=null;
         }
     }

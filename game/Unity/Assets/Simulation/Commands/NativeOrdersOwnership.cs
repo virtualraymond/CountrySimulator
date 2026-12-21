@@ -23,8 +23,7 @@ namespace Ledger.Simulation
             var buildings=(JArray)w.State["buildings"];
             int b=-1;
             if (fiscal && n>=0)
-                for (int i=0;i<buildings.Count;i++)
-                    if (JToken.DeepEquals(buildings[i]["id"],args["building"])) { b=i; break; }
+                b = NativeOrders.Locate(scratch,buildings,args["building"]);
             var p=new JObject {["kind"]=cmd["kind"],["nation"]=cmd["nation"],["fiscal"]=fiscal,["found"]=b>=0,
                 ["rules"]=Rules,["paid"]=args["paid"]?.Type!=JTokenType.Boolean || Scalar.Flag(args["paid"]),["owner"]=args["owner"]};
             var bd=b>=0?Building(w,b):null;
@@ -122,7 +121,7 @@ namespace Ledger.Simulation
                     PayOwners(w,reasons,scratch,n,m,purchase,amount,D(owner,"pool"));
                     NativePublicFinance.BookSpend(w,n,14,amount,Scalar.Integer(bd["state"]));
                 }
-                PushRadicals(w,m,purchase,D(owner,"rad"));
+                PushRadicals(w,m,purchase,D(owner,"rad"),scratch);
                 if (Has(owner["relation"])) rel[n*count+m]=rel[m*count+n]=Scalar.Real(owner["relation"]);
                 var reason=(JObject)owner["reason"];
                 reason.AddFirst(new JProperty("week",Week(w))); reasons.Add(reason);
@@ -147,7 +146,7 @@ namespace Ledger.Simulation
             }
             if (amount>paidOut && from==4) NativeMoney.Pay(w,4,n,3,m,amount-paidOut);
         }
-        static void PushRadicals(NativeWorld w,int m,JObject bd,double frac)
+        static void PushRadicals(NativeWorld w,int m,JObject bd,double frac,JObject scratch)
         {
             if (!Has(w.State["politics"]?["unrest"]) || frac<=0) return;
             var own=NativeDividends.Ownership(w,bd,m,Scalar.Text(bd["type"]),(int)Col(w,w.State["nations"]["econ"],m,1));
@@ -155,8 +154,8 @@ namespace Ledger.Simulation
             if (Scalar.OptionalInteger(w.Data["professions"]?["index"]?["proprietors"]) is int pr) fr[pr]=D(own,"capital");
             if (Scalar.OptionalInteger(w.Data["professions"]?["index"]?["gentry"]) is int ge) fr[ge]=D(own,"land");
             double amount=100*Math.Min(1,frac);
-            for (int s=0;s<Scalar.Integer(w.State["dims"]["nStates"]);s++)
-                if (Col(w,w.State["states"]["nation"],s)==m) NativeMovements.AddUnrest(w,s,amount,fr);
+            var targets=scratch?.Annotation<NativeOrders.Targets>() ?? new NativeOrders.Targets();
+            foreach(int s in targets.States(w,m)) NativeMovements.AddUnrest(w,s,amount,fr);
             if (own["workers"] is JArray workers && workers.Count>0)
             {
                 Array.Clear(fr,0,fr.Length);

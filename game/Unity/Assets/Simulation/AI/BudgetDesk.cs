@@ -50,12 +50,13 @@ namespace Ledger.Simulation
         public static JObject Run(JObject packet) =>
             (bool?)packet["track"] == true ? Track(packet) : new Orders(packet).Plan();
 
-        sealed class Orders
+        internal sealed class Orders
         {
             readonly JObject p;
-            readonly JArray effects = new JArray();
+            JArray effects = new JArray();
             readonly HashSet<string> commands;
-            readonly double[] rate, min = new double[Taxes], max = new double[Taxes],
+            double[] rate;
+            readonly double[] min = new double[Taxes], max = new double[Taxes],
                 weight = new double[Taxes], basis = new double[Taxes];
             readonly bool[] on = new bool[Taxes], locked = new bool[Taxes];
             readonly int week, band;
@@ -303,6 +304,15 @@ namespace Ledger.Simulation
                     if (Institution(-1, gap)) Step(false);
                 }
                 return null;
+            }
+
+            // Lookups extend p. Discard provisional actions, rates and lastTax on retry.
+            internal JObject Attempt()
+            {
+                var attempt = (Orders)MemberwiseClone();
+                attempt.effects = new JArray();
+                attempt.rate = (double[])rate.Clone();
+                return attempt.Plan();
             }
 
             public JObject Plan()

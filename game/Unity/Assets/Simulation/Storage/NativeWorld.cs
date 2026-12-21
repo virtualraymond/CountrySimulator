@@ -192,6 +192,13 @@ namespace Ledger.Simulation
                 }
             }
 
+            // Movement updates filter local groups before ordering departed positions.
+            internal IEnumerable<int> MovementCandidates()
+            {
+                if(Sparse&&empty==0)return entries.Keys;
+                return System.Linq.Enumerable.Range(0,Length);
+            }
+
             internal IEnumerable<int> Positions()
             {
                 if (!Sparse || empty!=0) return System.Linq.Enumerable.Range(0,Length);

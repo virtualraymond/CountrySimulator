@@ -18,11 +18,6 @@ namespace Ledger.Simulation
         byte[] Enc(string key) => d[key] is JObject m?Pack(w.Column(m)):null;
         JArray Values(JToken marker) => marker is JObject ? NativeWorld.NumericRows(w.Column(marker)) :
             marker as JArray ?? new JArray();
-        void Apply(string key,JToken bytes)
-        {
-            var source=(byte[])bytes;
-            Buffer.BlockCopy(source,0,w.Column(d[key]),0,source.Length);
-        }
         public static byte[] Borders(NativeWorld w)
         {
             var t=Tables(w);
@@ -134,7 +129,7 @@ namespace Ledger.Simulation
             if(pending.Count>0) foreach(var l in credit["loans"] as JArray ?? new JArray())
                 if(Scalar.Integer(l["bType"])==4 && Scalar.Integer(l["bank"])!=Scalar.Integer(l["bId"])) loans.Add(new JArray(l["bank"],l["bId"]));
             var input=new JObject{["stage"]="relations",["weeks"]=weeks,["week"]=week,["player"]=player,
-                ["hegemon"]=d["hegemon"],["rel"]=Enc("rel"),["target"]=Enc("relTarget"),["ally"]=Enc("ally"),
+                ["hegemon"]=d["hegemon"],["ally"]=Enc("ally"),
                 ["agree"]=Enc("agree"),["strained"]=Enc("strained"),["border"]=Pack(Borders(w)),["goodwill"]=Enc("goodwill"),
                 ["controls"]=Values(state["banks"]?["controls"]),["bonds"]=bonds,["loans"]=loans,["pending"]=pending,
                 ["embargoes"]=embargoes,["memory"]=d["memory"],["commissions"]=d["commissions"],["wars"]=d["wars"],
@@ -142,8 +137,26 @@ namespace Ledger.Simulation
                 ["tariff"]=Values(nations["tariffLevel"]),
                 ["levels"]=nations["tariffImp"] is JObject imp?Pack(w.Column(imp)):null,
                 ["prevTariff"]=Values(d["prevTariff"]),["prevProtect"]=d["prevProtect"]};
-            var r=DiplomaticMonth.Relations(input,tables,year);
-            Apply("rel",r["rel"]); Apply("relTarget",r["target"]);
+            var relations=w.Column<double>(d["rel"]);
+            var targets=w.Column<double>(d["relTarget"]);
+            // Never expose intermediate writes to claims, loans or command readers.
+            var pool=System.Buffers.ArrayPool<double>.Shared;
+            var nextRelations=pool.Rent(relations.Length);
+            var nextTargets=pool.Rent(targets.Length);
+            JObject r;
+            try
+            {
+                relations.CopyTo(nextRelations,0);
+                targets.CopyTo(nextTargets,0);
+                r=DiplomaticMonth.Calculate(input,tables,year,nextRelations,nextTargets);
+                Array.Copy(nextRelations,relations,relations.Length);
+                Array.Copy(nextTargets,targets,targets.Length);
+            }
+            finally
+            {
+                pool.Return(nextRelations);
+                pool.Return(nextTargets);
+            }
             foreach(var x in r["lapses"])
             {
                 int a=Scalar.Integer(x[0]),b=Scalar.Integer(x[1]); string kind=Scalar.Text(x[2]),act=Scalar.Text(x[3]);
@@ -177,10 +190,10 @@ namespace Ledger.Simulation
             }
             if(credit?["defaults"]!=null) d["defaultsSeen"]=defaults.Count;
             Claims();
-            var close=DiplomaticMonth.Run(new JObject{["stage"]="close",["week"]=week,["rel"]=Enc("rel"),
+            var close=DiplomaticMonth.Closing(new JObject{["stage"]="close",["week"]=week,
                 ["prev"]=Enc("lendPrev"),["embargoes"]=embargoes,
                 ["memory"]=new JArray(d["memory"].Select(m=>new JArray(m["start"],m["fade"]))),
-                ["commissions"]=new JArray(d["commissions"].Select(c=>c["until"]))},tables);
+                ["commissions"]=new JArray(d["commissions"].Select(c=>c["until"]))},tables,w.Column<double>(d["rel"]));
             foreach(string key in new[]{"commissions","memory"}) d[key]=new JArray(close[key].Values<int>().Select(i=>d[key][i]));
             foreach(var x in close["flips"])
             {

@@ -12,9 +12,38 @@ namespace Ledger.Simulation
         {
             internal double[] Losses, Year, Price, Expensive;
             internal bool[] Home;
-            internal int[][] Counters;
-            internal Array Bands;
+            internal short[][] Counters;
+            internal int[] Food, Services;
+            internal Totals Sales;
+            internal bool[] High, Low, Dear, Member;
+            internal Array Bands, Fill, Unrest;
+            internal List<int> States;
+            internal short[] StateLow, StateOk;
         }
+        internal sealed class Totals
+        {
+            internal double[] Book, All, PlayerSales, LeaderSales;
+            internal int Player, Leader;
+        }
+
+        readonly struct Counter
+        {
+            readonly short[] column;
+            readonly int[] packet;
+            readonly int start;
+            internal Counter(short[] column, int[] packet, int start)
+            {
+                this.column = column;
+                this.packet = packet;
+                this.start = start;
+            }
+            internal int this[int i]
+            {
+                get => column == null ? packet[i] : column[start + i];
+                set { if (column == null) packet[i] = value; else column[start + i] = (short)value; }
+            }
+        }
+
         readonly Inputs live;
         readonly GameTables tables;
         readonly JObject p;
@@ -81,24 +110,42 @@ namespace Ledger.Simulation
         {
             int lag = (int)p["lag"], staple = (int)p["staple"];
             var states = (JArray)p["states"];
-            var counters = live?.Counters ?? p["counters"].ToObject<int[][]>();
-            var ceil = counters[0]; var below = counters[1]; var floor = counters[2];
-            var loss = counters[3]; var ban = counters[4]; var cool = counters[5];
-            bool[] high = new bool[goods], low = new bool[goods], expensive = new bool[goods];
+            var counters = live == null ? p["counters"].ToObject<int[][]>() : null;
+            Counter Slice(int k) => new Counter(live?.Counters[k], counters?[k], n * goods);
+            var ceil = Slice(0); var below = Slice(1); var floor = Slice(2);
+            var loss = Slice(3); var ban = Slice(4); var cool = Slice(5);
+            bool[] high = live?.High ?? new bool[goods], low = live?.Low ?? new bool[goods], expensive = live?.Dear ?? new bool[goods];
             using var reader = live==null ? new BinaryReader(new MemoryStream((byte[])p["cells"], false)) : null;
             int capital = (int)p["capital"], worst = -1;
             double unrest = double.NegativeInfinity;
-            var byState = new Dictionary<int, JToken>();
-            foreach (var row in states)
+            var byState = live == null ? new Dictionary<int, JToken>() : null;
+            double Fill(int state) => live.Fill == null ? 0 : NativeWorld.NumberAt(live.Fill,state*goods+staple);
+            for (int i=0;i<(live?.States.Count ?? states.Count);i++)
             {
-                int s = (int)row[0];
-                byState[s] = row;
-                if (staple >= 0)
+                var row = states?[i];
+                int s = live == null ? (int)row[0] : live.States[i];
+                double? instability;
+                if (live == null)
                 {
-                    row[1] = Inc((int)row[1], (double)row[3] < .9);
-                    row[2] = Inc((int)row[2], (double)row[3] >= 1 - 1e-9);
+                    byState[s] = row;
+                    if (staple >= 0)
+                    {
+                        row[1] = Inc((int)row[1], (double)row[3] < .9);
+                        row[2] = Inc((int)row[2], (double)row[3] >= 1 - 1e-9);
+                    }
+                    instability = (double?)row[4];
                 }
-                if ((double?)row[4] > unrest) { unrest = (double)row[4]; worst = s; }
+                else
+                {
+                    if (staple >= 0)
+                    {
+                        double fill = Fill(s);
+                        live.StateLow[s] = (short)Inc(live.StateLow[s], fill < .9);
+                        live.StateOk[s] = (short)Inc(live.StateOk[s], fill >= 1 - 1e-9);
+                    }
+                    instability = live.Unrest == null ? (double?)null : NativeWorld.NumberAt(live.Unrest,s);
+                }
+                if (instability > unrest) { unrest = instability.Value; worst = s; }
                 for (int g = 0; g < goods; g++)
                 {
                     int band = live==null ? reader.ReadSByte() : (sbyte)NativeWorld.NumberAt(live.Bands,s*goods+g);
@@ -110,10 +157,10 @@ namespace Ledger.Simulation
             }
             for (int g = 0; g < goods; g++)
             {
-                if ((int)p["services"][g] != 0) continue;
+                if ((live == null ? (int)p["services"][g] : live.Services[g]) != 0) continue;
                 ceil[g] = Inc(ceil[g], high[g]); below[g] = Inc(below[g], !expensive[g]);
                 floor[g] = Inc(floor[g], low[g]); loss[g] = Inc(loss[g], losses[g] > 0);
-                if ((int)p["food"][g] == 0) continue;
+                if ((live == null ? (int)p["food"][g] : live.Food[g]) == 0) continue;
                 string id = Good(g);
                 var order = overrides.FirstOrDefault(o => (string)o["kind"] == "export_ban" &&
                     (string)o["good"] == id && (string)o["state"] == null);
@@ -132,34 +179,63 @@ namespace Ledger.Simulation
                         "export_ban", Why("good", id, null, ("weeks_at_ceiling", ceil[g]), ("lag", lag)));
             }
             if (live==null) result["counters"] = JArray.FromObject(counters);
-            result["states"] = new JArray(states.Select(row => new JArray(row[0], row[1], row[2])));
+            if (live == null) result["states"] = new JArray(states.Select(row => new JArray(row[0], row[1], row[2])));
             if (staple < 0) return 1;
             string food = Good(staple);
             int count = overrides.Count(o => (string)o["kind"] == "guarantee");
             foreach (int s in new[] { capital, worst }.Distinct())
             {
                 if (s < 0) continue;
-                var row = byState[s];
+                var row = byState?[s];
+                int ok = live == null ? (int)row[2] : live.StateOk[s];
+                int hungry = live == null ? (int)row[1] : live.StateLow[s];
                 string id = (string)tables["states"][s]["id"];
                 var order = overrides.FirstOrDefault(o => (string)o["kind"] == "guarantee" &&
                     (string)o["state"] == id && (string)o["good"] == food);
                 if (order != null)
                 {
-                    if ((int)row[2] >= 8) Cancel(order, "guarantee", Why("state", id, 0, ("weeks_fed", (int)row[2])));
+                    if (ok >= 8) Cancel(order, "guarantee", Why("state", id, 0, ("weeks_fed", ok)));
                 }
-                else if (count < 2 && (int)row[1] >= lag && Issue("override",
+                else if (count < 2 && hungry >= lag && Issue("override",
                     new JObject { ["kind"] = "guarantee", ["state"] = id, ["good"] = food, ["weeks"] = 26 },
-                    "guarantee", Why("state", id, 1, ("food_fill", (double)row[3]), ("weeks_low", (int)row[1])))) count++;
+                    "guarantee", Why("state", id, 1, ("food_fill", live == null ? (double)row[3] : Fill(s)), ("weeks_low", hungry)))) count++;
             }
             return 1;
         }
 
+        double Sale(bool importing, int partner, int good)
+        {
+            if (live == null) return (importing ? imports : exports)[partner * goods + good];
+            int pair = importing ? n * nations + partner : partner * nations + n;
+            int i = pair * goods + good;
+            return live.Year != null && i < live.Year.Length && live.Year[i] != 0 ? live.Year[i] : 0;
+        }
+
         void Annual()
         {
-            imports = new double[nations * goods]; exports = new double[nations * goods];
+            if (live == null)
+            {
+                imports = new double[nations * goods]; exports = new double[nations * goods];
+            }
+            else if (live.Sales.All != null && live.Sales.Book == live.Year &&
+                     live.Sales.Player == player && live.Sales.Leader == hegemon)
+            {
+                all = live.Sales.All;
+                playerSales = live.Sales.PlayerSales;
+                leaderSales = live.Sales.LeaderSales;
+                return;
+            }
             all = new double[goods]; playerSales = new double[goods]; leaderSales = new double[goods];
             if (live!=null)
             {
+                // Reviews only queue commands. Settlement writes the book outside this pass.
+                var totals = live.Sales;
+                totals.Book = live.Year;
+                totals.Player = player;
+                totals.Leader = hegemon;
+                totals.All = all;
+                totals.PlayerSales = playerSales;
+                totals.LeaderSales = leaderSales;
                 var values=live.Year;
                 if (values!=null) for (int i=0;i<values.Length;i++) if(values[i]!=0) Record(i,values[i]);
             }
@@ -172,8 +248,8 @@ namespace Ledger.Simulation
             void Record(int i,double value)
             {
                 int g=i%goods, seller=(i/goods)%nations, buyer=i/goods/nations;
-                if (buyer == n) imports[seller * goods + g] = value;
-                if (seller == n) exports[buyer * goods + g] = value;
+                if (live == null && buyer == n) imports[seller * goods + g] = value;
+                if (live == null && seller == n) exports[buyer * goods + g] = value;
                 if (buyer == seller) return;
                 all[g] += value;
                 if (seller == player) playerSales[g] += value;
@@ -184,22 +260,23 @@ namespace Ledger.Simulation
         IEnumerable<int> ReviewList()
         {
             var own = new List<int>();
+            var member = live?.Member ?? new bool[goods];
             for (int g = 0; g < goods; g++)
             {
                 int imp = (int)levels[g][0], exp = (int)levels[g][1];
-                if (imp > 1 || imp < 0 || exp > 1 || exp < 0) own.Add(g);
+                if (imp > 1 || imp < 0 || exp > 1 || exp < 0) { member[g] = true; own.Add(g); }
             }
             foreach (string id in p["exceptions"].Values<string>())
             {
                 int g = tables["goods"].IndexOf(id);
-                if (g >= 0 && !own.Contains(g)) own.Add(g);
+                if (g >= 0 && !member[g]) { member[g] = true; own.Add(g); }
             }
             int Weeks(int g)
             {
                 int loss = (int)levels[g][4], floor = (int)levels[g][5];
                 return Math.Max(loss >= 13 ? loss : 0, floor >= 8 ? floor : 0);
             }
-            var candidates = Enumerable.Range(0, goods).Where(g => !own.Contains(g) && Weeks(g) > 0)
+            var candidates = Enumerable.Range(0, goods).Where(g => !member[g] && Weeks(g) > 0)
                 .OrderByDescending(Weeks);
             return own.Concat(candidates).Take((int)p["limit"]);
         }
@@ -211,10 +288,10 @@ namespace Ledger.Simulation
             var l = levels[g];
             int imp = (int)l[0], exp = (int)l[1];
             double revenue = (double)p["revenue"];
-            double Year(double[] entries)
+            double Year(bool importing)
             {
                 double sum = 0;
-                for (int m = 0; m < nations; m++) if (m != n) sum += entries[m * goods + g];
+                for (int m = 0; m < nations; m++) if (m != n) sum += Sale(importing, m, g);
                 return sum / par;
             }
             double Review(double gain, double cost) => revenue > 0 ? (gain - cost) / (.01 * revenue) : 0;
@@ -223,13 +300,13 @@ namespace Ledger.Simulation
                 if ((int)l[4] < 13 || impDefault == 0) return 0;
                 double rate = Tariffs.TariffRate(n, -1, law, level, false, law)
                     - Tariffs.TariffRate(n, -1, law, Math.Min(1, imp), false, law);
-                double revenueAtRate = rate * Math.Max(0, Year(imports));
+                double revenueAtRate = rate * Math.Max(0, Year(true));
                 return Review(Math.Min(losses[g], revenueAtRate), revenueAtRate * .5);
             }
             double Subsidise(int level)
             {
                 if ((int)l[5] < 8 || (double)p["subsidy"] > .05 * (double)p["band"]) return 0;
-                return Review(Tariffs.SubsidyRate(n, level) * Math.Max(0, Year(exports)), 0);
+                return Review(Tariffs.SubsidyRate(n, level) * Math.Max(0, Year(false)), 0);
             }
             void Set(bool inbound, int target, string act, double score)
             {
@@ -252,6 +329,10 @@ namespace Ledger.Simulation
         int Diplo()
         {
             if (p["relations"] == null) return 0;
+            // Each target is visited once. Rebuild from current records on the next review.
+            var restrictions = overrides.Where(o => (string)o["kind"] == "embargo" && (string)o["good"] == null)
+                .ToLookup(o => (string)o["target"]);
+            var existing = embargoes.Where(o => (int)o["n"] == n).ToLookup(o => (int)o["target"]);
             int units = 0;
             for (int m = 0; m < nations; m++)
             {
@@ -260,9 +341,8 @@ namespace Ledger.Simulation
                 string id = Nation(m);
                 double rel = (double)p["relations"][m];
                 bool famine = (bool)p["famine"][n] || (bool)p["famine"][m];
-                var order = overrides.FirstOrDefault(o => (string)o["kind"] == "embargo" &&
-                    (string)o["target"] == id && (string)o["good"] == null);
-                var mine = embargoes.FirstOrDefault(o => (int)o["n"] == n && (int)o["target"] == m);
+                var order = restrictions[id].FirstOrDefault();
+                var mine = existing[m].FirstOrDefault();
                 if (order == null && mine != null) mine.Remove();
                 var args = new JObject { ["kind"] = "embargo", ["target"] = id, ["weeks"] = 26 };
                 if (order != null)
@@ -286,8 +366,8 @@ namespace Ledger.Simulation
                 foreach (var x in p["points"])
                 {
                     int g = (int)x["good"];
-                    if ((int)x["importer"] == m && (int)x["exporter"] == n) sold += exports[m * goods + g];
-                    if ((int)x["importer"] == n && (int)x["exporter"] == m) bought += imports[m * goods + g];
+                    if ((int)x["importer"] == m && (int)x["exporter"] == n) sold += Sale(false, m, g);
+                    if ((int)x["importer"] == n && (int)x["exporter"] == m) bought += Sale(true, m, g);
                 }
                 double cost = .25 * (Math.Max(0, sold / par) + Math.Max(0, bought / par));
                 double bar = .005 * (double)p["output"][n];
@@ -302,16 +382,16 @@ namespace Ledger.Simulation
         int Aims()
         {
             var targets = new List<(int at, string why, int[] goods)>();
-            IEnumerable<int> Top(double[] sales, int offset) => Enumerable.Range(0, goods)
-                .Where(g => sales[offset + g] > 0).OrderByDescending(g => sales[offset + g]).Take(3);
+            IEnumerable<int> Top(Func<int, double> sales) => Enumerable.Range(0, goods)
+                .Where(g => sales(g) > 0).OrderByDescending(g => sales(g)).Take(3);
             double Share(int m, int g) => all[g] > 0 ? (m == player ? playerSales[g] : leaderSales[g]) / all[g] : 0;
             if (hegemon >= 0 && hegemon != n)
-                targets.Add((hegemon, "hegemon", Top(imports, hegemon * goods).ToArray()));
+                targets.Add((hegemon, "hegemon", Top(g => Sale(true, hegemon, g)).ToArray()));
             if ((bool)p["reacts"] && player >= 0 && player != n &&
                 Enumerable.Range(0, nations).Where(m => (int)p["isAI"][m] != 0)
                     .OrderByDescending(m => (double)p["output"][m]).Take(3).Contains(n))
-                targets.Add((player, "player", Top(playerSales, 0)
-                    .Where(g => Share(player, g) > .40 && imports[player * goods + g] > 0).ToArray()));
+                targets.Add((player, "player", Top(g => playerSales[g])
+                    .Where(g => Share(player, g) > .40 && Sale(true, player, g) > 0).ToArray()));
             int units = 1;
             foreach (var a in aimed.Where(a => (int)a["n"] == n).ToArray())
             {
@@ -336,7 +416,7 @@ namespace Ledger.Simulation
                     string id = Good(g);
                     if (Issue("setTariffLevel", new JObject { ["good"] = id, ["dir"] = "import", ["level"] = 2 },
                         "protect", Why("good", id, null, (target.why, 1),
-                            ("imports_from", imports[m * goods + g]), ("export_share", Share(m, g)))))
+                            ("imports_from", Sale(true, m, g)), ("export_share", Share(m, g)))))
                     {
                         count++;
                         added.Add(g);

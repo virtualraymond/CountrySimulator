@@ -22,7 +22,23 @@ namespace Ledger.Simulation
                 internal FlowPlanning.Cell[] FlowCells;
                 internal double[] Rates,Pipe,Need,Landed,Flows,Waiting,Orders,Margin,Basis,Anchor,Extra;
                 internal bool[] Prior;
-                internal int[] Guarantees,Sort;
+                internal int[] Guarantees,Sort,Order,Starts,Sequence;
+                internal TradeRow[] Active;
+                internal RouteUnits.Route[] Paths;
+                internal RouteUnits.Steps[] Units;
+                internal readonly Dictionary<int,double> ExportBids=new Dictionary<int,double>();
+                internal double[] Needed,FundingRates,Capacity;
+                internal bool[] Closed,Legacy;
+                internal byte[] Open;
+                internal readonly List<int> Pending=new List<int>();
+                internal FreightCapacity.Book Allocation;
+
+                internal static T[] References<T>(ref T[] values,int count)
+                {
+                    if(values!=null && values.Length>count)
+                        Array.Clear(values,count,values.Length-count);
+                    return Reset(ref values,count);
+                }
                 internal FreightCapacity.Route[] CapacityRows;
                 internal double[] Paid;
                 internal List<int>[] Countries;
@@ -62,14 +78,16 @@ namespace Ledger.Simulation
 
             void Needs()
             {
-                Array.Copy(basis,anchor,rows.Length);
+                Array.Copy(basis,anchor,activeCount);
                 var cells=workspace.Begin(S*G);
-                var routes=Cells.Reset(ref cells.Needs,rows.Length);
-                var dense=new int[plan.Count+solo.Count];
+                var routes=Cells.Reset(ref cells.Needs,activeCount);
+                int total=plan.Count+solo.Count;
+                var dense=Cells.Reset(ref cells.Sequence,total);
                 plan.CopyTo(dense); solo.CopyTo(dense,plan.Count);
                 bool domestic=false;
-                foreach(int k in dense)
+                for(int pos=0;pos<total;pos++)
                 {
+                    int k=dense[pos];
                     int src=rows[k].Src,dst=rows[k].Dst,g=rows[k].Good;
                     ref var r=ref routes[k];
                     r.Src=src<0 ? -1 : cells.Index(src*G+g);
@@ -96,14 +114,15 @@ namespace Ledger.Simulation
                     cell.Need=gap[c]-Math.Max(0,shelf[c]-cover[c%G]*average[c])/8;
                     cell.Local=(wanted?[c]??0)-own[c]; cell.Pipe=pipe[c];
                 }
-                ImportNeeds.Allocate(routes,data,order,dense);
+                ImportNeeds.Allocate(routes,data,order,dense,plan.Count,total);
                 for(int j=0;j<cells.Keys.Count;j++)
                 {
                     ref var changed=ref data[j];
                     if(changed.Spare!=changed.Original)spare[changed.Index]=changed.Spare;
                 }
-                foreach(int k in dense)
+                for(int pos=0;pos<total;pos++)
                 {
+                    int k=dense[pos];
                     ref var r=ref routes[k];
                     if(r.Dst<0) continue;
                     anchor[k]=r.Anchor;
@@ -115,10 +134,10 @@ namespace Ledger.Simulation
             void Targets()
             {
                 var cells=workspace.Begin(S*G);
-                var sequence=new int[solo.Count+order.Length];
-                solo.CopyTo(sequence); order.CopyTo(sequence,solo.Count);
-                var routes=Cells.Reset(ref cells.Targets,rows.Length);
-                for(int k=0;k<rows.Length;k++)
+                var sequence=Cells.Reset(ref workspace.Sequence,solo.Count+plan.Count);
+                solo.CopyTo(sequence); Array.Copy(order,0,sequence,solo.Count,plan.Count);
+                var routes=Cells.Reset(ref cells.Targets,activeCount);
+                for(int k=0;k<activeCount;k++)
                 {
                     var r=rows[k];
                     int src=rows[k].Src,dst=rows[k].Dst,g=rows[k].Good;
@@ -173,7 +192,7 @@ namespace Ledger.Simulation
                 FlowPlanning.Allocate(curves,data,routes,sequence,offset,0,offset);
                 EachGood(g=>FlowPlanning.Allocate(curves,data,routes,sequence,offset,
                     offset+starts[g],offset+starts[g+1]));
-                for(int k=0;k<rows.Length;k++)
+                for(int k=0;k<activeCount;k++)
                 {
                     var r=rows[k];
                     ref var route=ref routes[k];

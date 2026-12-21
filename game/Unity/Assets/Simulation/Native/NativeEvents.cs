@@ -70,35 +70,67 @@ namespace Ledger.Simulation
             dispatch(w,reasons,scratch,new JObject { ["kind"]=kind,["nation"]=nation,["args"]=args,["seq"]=-1,["src"]=src });
         }
 
-        static void Cards(NativeWorld w,JArray reasons,JObject scratch)
+        static bool Cards(NativeWorld w,JArray reasons,JObject scratch)
         {
             var e=w.State["events"];
             int week=Scalar.Integer(w.State["week"]);
-            if(!(e?["cards"] is JArray cards)) return;
+            if(!(e?["cards"] is JArray cards)) return false;
+            bool dispatched=false;
             RollYear(w);
             var timers=(JArray)e["timers"];
             if(timers.Count!=0)
             {
-                e["timers"]=new JArray(timers.Where(t=>Scalar.Integer(t["week"])>week));
-                foreach(var t in timers.Where(t=>Scalar.Integer(t["week"])<=week))
+                // Detach only when something is due. Install future timers before callbacks append.
+                System.Collections.Generic.List<JToken> due=null;
+                JArray future=null;
+                for(int i=0;i<timers.Count;i++)
                 {
+                    var timer=timers[i];
+                    if(Scalar.Integer(timer["week"])>week)
+                    {
+                        future?.Add(timer);
+                        continue;
+                    }
+                    if(due==null)
+                    {
+                        due=new System.Collections.Generic.List<JToken>();
+                        future=new JArray();
+                        for(int j=0;j<i;j++)future.Add(timers[j]);
+                    }
+                    due.Add(timer);
+                }
+                if(due!=null)e["timers"]=future;
+                if(due!=null)foreach(var t in due)
+                {
+                    dispatched=true;
                     var n=t["nation"];
                     Dispatch(w,reasons,scratch,Scalar.Text(t["kind"]),n.Type==JTokenType.Integer?NationId(w,Scalar.Integer(n)):n,t["args"],"timer");
                 }
             }
-            if(cards.Count==0) return;
-            var keep=new JArray();
+            if(cards.Count==0) return dispatched;
+            JArray keep=null;
             for(int i=0;i<cards.Count;i++)
             {
                 var card=(JObject)cards[i];
                 var choices=Choices(w,card,out bool stale);
-                if(stale) continue;
                 var choice=card["choice"];
-                if(choices!=null && choices.Any(c=>JToken.DeepEquals(c,choice))) Apply(w,reasons,scratch,card,Scalar.Text(choice),"choose");
-                else if(week>=Scalar.Integer(card["due"])) Apply(w,reasons,scratch,card,Scalar.Text(choices?.First),"default");
-                else keep.Add(card);
+                bool chosen=!stale && choices!=null && choices.Any(c=>JToken.DeepEquals(c,choice));
+                if(!stale && !chosen && week<Scalar.Integer(card["due"]))
+                {
+                    keep?.Add(card);
+                    continue;
+                }
+                if(keep==null)
+                {
+                    keep=new JArray();
+                    for(int j=0;j<i;j++)keep.Add(cards[j]);
+                }
+                if(stale)continue;
+                dispatched=true;
+                Apply(w,reasons,scratch,card,Scalar.Text(chosen?choice:choices?.First),chosen?"choose":"default");
             }
-            e["cards"]=keep;
+            if(keep!=null)e["cards"]=keep;
+            return dispatched;
         }
     }
 }

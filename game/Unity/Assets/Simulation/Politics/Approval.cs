@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Linq;
 using Newtonsoft.Json.Linq;
@@ -125,6 +126,22 @@ namespace Ledger.Simulation
         {
             int N=input.N,S=input.S,P=input.P;
             int week=input.Week,months=input.Months,grainPos=input.GrainPos;
+            Dictionary<(int,int,int),List<double>> mods=null;
+            Dictionary<(int,int),double> memories=null;
+            foreach(var mod in input.Mods) if(mod.Until>week)
+            {
+                mods??=new Dictionary<(int,int,int),List<double>>();
+                var key=(mod.Nation,mod.Group,mod.Step);
+                if(!mods.TryGetValue(key,out var list)) mods[key]=list=new List<double>();
+                list.Add(mod.Add);
+            }
+            foreach(var item in input.Memory) if(item.Until>week)
+            {
+                memories??=new Dictionary<(int,int),double>();
+                var key=(item.Nation,item.Group);
+                memories.TryGetValue(key,out double previous);
+                memories[key]=previous+item.Value;
+            }
             double[] owner = input.owner, heads = input.heads, lsr = input.lsr, jobless = input.jobless,
                 bread = input.bread, grain = input.grain, profit = input.profit, weight = input.weight,
                 local = input.local, rad = input.rad, loy = input.loy;
@@ -208,9 +225,8 @@ namespace Ledger.Simulation
                         double stance = c == 127 ? (double)input.Stance[row * Groups + g] : c;
                         if (leader[k] != 255)
                             foreach (var shift in shifts[g][(int)leader[k]]) if ((int)shift == row) stance++;
-                        foreach (var mod in input.Mods)
-                            if (mod.Nation == n && mod.Group == g && mod.Step == row &&
-                                mod.Until > week) stance += mod.Add;
+                        if(mods!=null&&mods.TryGetValue((n,g,row),out var additions))
+                            foreach(double add in additions) stance+=add;
                         if (current == Depression && g == Mill && (row == tariff || row == spending)) stance++;
                         sum += Clamp(stance, -2, 2);
                     }
@@ -253,10 +269,8 @@ namespace Ledger.Simulation
                         if (fade > 0) ph += PhaseValue((int)ended[n]) * fade;
                     }
                     parts[6] = ph;
-                    double memory = 0;
-                    foreach (var m in input.Memory)
-                        if (m.Nation == n && m.Group == g && m.Until > week)
-                            memory += m.Value;
+                    double memory=0;
+                    memories?.TryGetValue((n,g),out memory);
                     parts[7] = memory;
                     parts[8] = orbit && (g == Squires || g == Leagues || g == Grange) ? -2 : 0;
                     parts[9] = strength[k] > 0 ? 15 * difference[k] / strength[k] : 0;

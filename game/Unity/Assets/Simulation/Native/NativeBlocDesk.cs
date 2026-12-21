@@ -76,14 +76,15 @@ namespace Ledger.Simulation
                 }
                 return Scalar.Integer(result["units"]);
             }
+            var batch=new Decision();
             if(mine!=null&&Scalar.Integer(mine["leader"])!=n)
             {
-                var packet=Invite(w,Scalar.Integer(mine["leader"]),n);
+                var packet=Invite(w,Scalar.Integer(mine["leader"]),n,batch);
                 packet["mode"]="member";
-                packet["leave"]=Check(w,"leaveBloc",n,-1,new JObject(),tables)==null;
+                packet["leave"]=Check(w,"leaveBloc",n,-1,new JObject(),tables,batch)==null;
                 return Apply(packet);
             }
-            if(mine==null&&Check(w,"formBloc",n,-1,new JObject(),tables)==null)
+            if(mine==null&&Check(w,"formBloc",n,-1,new JObject(),tables,batch)==null)
                 return Apply(new JObject{["mode"]="form",["cooldown"]=104});
             bool Human(int i)=>Scalar.OptionalInteger(w.State["setup"]?["player"])==i;
             bool ActiveNation(int i)=>At(w,w.State["ai"]["isAI"],i)!=0||Human(i);
@@ -94,8 +95,8 @@ namespace Ledger.Simulation
                 var laws=new JArray();
                 for(int t=0;t<count;t++)
                 {
-                    if(!ActiveNation(t)||Check(w,"inviteToBloc",n,t,new JObject{["target"]=Id(w,t)},tables)!=null) continue;
-                    var row=Invite(w,n,t);
+                    if(!ActiveNation(t)||Check(w,"inviteToBloc",n,t,new JObject{["target"]=Id(w,t)},tables,batch)!=null) continue;
+                    var row=Invite(w,n,t,batch);
                     row["t"]=t;
                     row["id"]=Id(w,t);
                     invites.Add(row);
@@ -107,8 +108,8 @@ namespace Ledger.Simulation
             }
             var leaders=new JArray();
             for(int t=0;t<count;t++)
-                if(t!=n&&ActiveNation(t)&&Led(w,t)!=null&&Check(w,"askToJoin",n,t,new JObject{["leader"]=Id(w,t)},tables)==null)
-                    leaders.Add(new JObject{["id"]=Id(w,t),["ask"]=Ask(w,t,n),["invite"]=Invite(w,t,n)["score"],["human"]=Human(t)});
+                if(t!=n&&ActiveNation(t)&&Led(w,t)!=null&&Check(w,"askToJoin",n,t,new JObject{["leader"]=Id(w,t)},tables,batch)==null)
+                    leaders.Add(new JObject{["id"]=Id(w,t),["ask"]=Ask(w,t,n,batch:batch),["invite"]=Invite(w,t,n,batch)["score"],["human"]=Human(t)});
             return Apply(new JObject{["mode"]="outside",["count"]=count,["leaders"]=leaders,["accept"]=10});
         }
     }

@@ -28,7 +28,9 @@ namespace Ledger.Simulation
             return true;
         }
 
-        public static JObject Run(JObject p,GameTables tables)
+        public static JObject Run(JObject p,GameTables tables) => Run(p,tables,null);
+
+        internal static JObject Run(JObject p,GameTables tables,JArray overrides)
         {
             string command=(string)p["kind"],nation=Text(p["nation"]);
             var a=p["args"] as JObject ?? new JObject();
@@ -82,7 +84,7 @@ namespace Ledger.Simulation
                 return result;
             }
             if (command!="override") throw new ArgumentException("Unknown trade command "+command);
-            var list=(JArray)p["overrides"];
+            var list=overrides ?? (JArray)p["overrides"];
             if (a["cancel"]!=null)
             {
                 if (!Integer(a["cancel"],0,list.Count-1,out int i) || (string)list[i]["nation"]!=nation)

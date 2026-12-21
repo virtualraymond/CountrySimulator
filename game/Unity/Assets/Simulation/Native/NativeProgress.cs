@@ -47,9 +47,10 @@ namespace Ledger.Simulation
         {
             bool wasOver = p["over"] is JObject;
             UpdateFeeds();
-            NativePublicServices.Run(w,reasons,scratch);
+            NativePublicServices.Run(w,reasons,scratch,out bool scrapped);
             Commission();
-            NativeEvents.Run(w, reasons, scratch, wasOver || !(p["over"] is JObject));
+            bool dispatched=NativeEvents.RunTracked(w,reasons,scratch,wasOver || !(p["over"] is JObject));
+            if(scrapped || dispatched)rawIncome=null;
             Paths(false);
             Accumulate();
             if (date.WeekOfYear == 51)

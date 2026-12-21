@@ -12,8 +12,7 @@ namespace Ledger.Simulation
             int n = cmd["nation"]?.Type == JTokenType.String ? tables["nations"].IndexOf(Scalar.Text(cmd["nation"])) : -1;
             int b = -1;
             if (n >= 0)
-                for (int i = 0; i < buildings.Count; i++)
-                    if (JToken.DeepEquals(buildings[i]["id"], args["building"])) { b = i; break; }
+                b = Locate(scratch,buildings,args["building"]);
             string kind = Scalar.Text(cmd["kind"]);
             var packet = new JObject { ["kind"] = kind, ["nation"] = cmd["nation"], ["b"] = b };
             var bd = b >= 0 ? (JObject)buildings[b] : null;

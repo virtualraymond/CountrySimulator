@@ -46,22 +46,47 @@ namespace Ledger.Simulation
             }
             a["railVer"]=(Scalar.OptionalInteger(a["railVer"])??0)+1;
         }
-        public static JArray LegsAt(NativeWorld w,GameTables t,int state) {
+        // One district loop only. Works appends sites but never completes buildings or changes track.
+        internal sealed class RailPlan
+        {
+            internal double[] Capacity;
+            readonly System.Collections.Generic.Dictionary<int,System.Collections.Generic.List<JToken>> pipeline =
+                new System.Collections.Generic.Dictionary<int,System.Collections.Generic.List<JToken>>();
+            int observed;
+
+            internal double Pipeline(NativeWorld w,int leg,double size,double bulk)
+            {
+                if(w.State["sites"] is JArray sites)
+                    while(observed<sites.Count)
+                    {
+                        var site=sites[observed++];
+                        if(!Live(site) || Scalar.Text(site["type"])!="railway" || !(Scalar.OptionalInteger(site["leg"]) is int l)) continue;
+                        if(!pipeline.TryGetValue(l,out var group)) pipeline[l]=group=new System.Collections.Generic.List<JToken>();
+                        group.Add(site);
+                    }
+                double total=0;
+                if(pipeline.TryGetValue(leg,out var entries))
+                    foreach(var site in entries) total+=Scalar.Real(site["size"])/size*bulk;
+                return total;
+            }
+        }
+
+        public static JArray LegsAt(NativeWorld w,GameTables t,int state) => LegsAt(w,t,state,new RailPlan());
+
+        internal static JArray LegsAt(NativeWorld w,GameTables t,int state,RailPlan plan) {
             var graph=new RouteUnits(t);
             var legs=new JArray();
             var a=w.State["legs"];
-            double[] caps=null;
             double bulk=Bulk(t);
-            for(int l=0;l<t["legs"].Count;l++){
+            if((uint)state>=(uint)t["states"].Count)return legs;
+            foreach(int l in graph.Connected(state)){
                 var e=graph.GetLeg(l);
                 if((e.From!=state&&e.To!=state)||At(w,a["closed"],l)>0)continue;
                 double size=LegSize(w,t,graph,l);
                 if(size<=0)continue;
                 EnsureRail(w,t,graph);
-                caps??=NativeRoutes.Book(w).RailCapacity;
-                double want=At(w,a["want"],l),pipeline=0;
-                foreach(var site in w.State["sites"]??new JArray())
-                    if(Live(site)&&Scalar.Text(site["type"])=="railway"&&Scalar.OptionalInteger(site["leg"])==l)pipeline+=Scalar.Real(site["size"])/size*bulk;
+                var caps=plan.Capacity??=NativeRoutes.Book(w).RailCapacity;
+                double want=At(w,a["want"],l),pipeline=plan.Pipeline(w,l,size,bulk);
                 legs.Add(new JObject{["leg"]=l,["end"]=e.From==state?0:1,["size"]=size,["want"]=want,["gap"]=Math.Max(0,want-caps[l]-pipeline)});
             }
             return legs;

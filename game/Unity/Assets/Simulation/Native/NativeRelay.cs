@@ -9,9 +9,12 @@ namespace Ledger.Simulation
     public static class NativeRelay
     {
         // Before opening orders, advertise from the unmodified market and rail network.
-        public static void Freeze(NativeWorld w, JObject scratch)
+        public static void Freeze(NativeWorld w, JObject scratch) => Freeze(w,scratch,false);
+
+        internal static void Freeze(NativeWorld w, JObject scratch,bool defer)
         {
             scratch.Remove("offers");
+            scratch.Remove("openingPacket");
             var trade = w.State["trade"] as JObject;
             if (Scalar.OptionalFlag(trade?["network"]) != true) return;
             var tables = NativeData.Tables(w.Data);
@@ -48,7 +51,8 @@ namespace Ledger.Simulation
             var transport = new TransportEdges(w, book, NativeRoutes.Ports(w));
             var packet = OfferPacket.Assemble(tables, stride, first, spare, makers, book.Par,
                 imports, exports, book.Nation, price, demand, classes, transport);
-            scratch["offers"] = RelayOffers.Run(packet);
+            if (defer) scratch["openingPacket"] = packet;
+            else scratch["offers"] = RelayOffers.Run(packet);
         }
 
         // After arrivals, recheck each advertised path against current stock, policy and closures.
@@ -57,15 +61,20 @@ namespace Ledger.Simulation
             => Run(w,scratch,byKey.ToDictionary(x=>x.Key,x=>TradeRow.Read(w,x.Value)),keep);
 
         internal static void Run(NativeWorld w, JObject scratch, Dictionary<string, TradeRow> byKey,
-            Action<int, int, int, RouteUnits.Route, RouteCosts.Breakdown> keep)
+            Action<int, int, int, RouteUnits.Route, RouteCosts.Breakdown> keep, RouteCosts.Book pricing=null)
         {
-            if (scratch["offers"] == null) Freeze(w, scratch);
+            if (scratch["openingPacket"] is JObject opening)
+            {
+                scratch.Remove("openingPacket");
+                scratch["offers"] = RelayOffers.Run(opening);
+            }
+            else if (scratch["offers"] == null) Freeze(w, scratch);
             if (!(scratch["offers"] is JObject offers)) return;
             var bytes = (byte[])offers["data"];
             if (bytes.Length == 0) return;
             var trade = w.State["trade"];
             var tables = NativeData.Tables(w.Data);
-            var book = NativeRoutes.Book(w);
+            var book = pricing ?? NativeRoutes.Book(w);
             var levels = NativeRoutes.Ports(w);
             var open = new TransportEdges(w, book, levels).OpenModes();
             var inventory = scratch["inventory"];

@@ -50,12 +50,14 @@ namespace Ledger.Simulation
 
         static readonly ConditionalWeakTable<GameTables, Sector> Sectors = new ConditionalWeakTable<GameTables, Sector>();
 
-        public static JObject Run(JObject packet, GameTables tables)
+        public static JObject Run(JObject packet, GameTables tables) => Run(packet,tables,0);
+
+        internal static JObject Run(JObject packet, GameTables tables,int government)
         {
             var sector = Sectors.GetValue(tables, t => new Sector(t));
-            int n = (int)packet["n"], government = 0;
-            foreach (var owner in packet["queue"]) if ((int?)owner == n) government++;
-            foreach (var owner in packet["sites"]) if ((int?)owner == n) government++;
+            int n = (int)packet["n"];
+            if(packet["queue"]!=null) foreach (var owner in packet["queue"]) if ((int?)owner == n) government++;
+            if(packet["sites"]!=null) foreach (var owner in packet["sites"]) if ((int?)owner == n) government++;
             double cp = 0, cap = 0;
             if (sector.Service >= 0)
                 foreach (JObject building in packet["buildings"])

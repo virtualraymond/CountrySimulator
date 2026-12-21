@@ -37,11 +37,63 @@ namespace Ledger.Simulation
 
         // Transactions separates late commands before settlement. Commands issued by
         // effects must remain queued for next week, even if they have no sequence.
+        // Valid only across consecutive commands which leave building IDs and state borders intact.
+        internal sealed class Targets
+        {
+            int searches;
+            Dictionary<JToken,int> ids;
+            ILookup<int,int> states;
+
+            internal IEnumerable<int> States(NativeWorld w,int owner)
+            {
+                var owners=w.Column<int>(w.State["states"]["nation"]);
+                states??=Enumerable.Range(0,owners.Length).ToLookup(i=>owners[i]);
+                return states[owner];
+            }
+
+            internal int Find(JArray buildings,JToken id)
+            {
+                if (id==null || ++searches==1) return Linear(buildings,id);
+                if (ids==null)
+                {
+                    ids=new Dictionary<JToken,int>(JToken.EqualityComparer);
+                    for(int i=0;i<buildings.Count;i++)
+                        if(buildings[i]["id"] is JToken key) ids.TryAdd(key,i);
+                }
+                return ids.TryGetValue(id,out int found) ? found : -1;
+            }
+        }
+
+        static int Linear(JArray buildings,JToken id)
+        {
+            for(int i=0;i<buildings.Count;i++)
+                if(JToken.DeepEquals(buildings[i]["id"],id)) return i;
+            return -1;
+        }
+
+        internal static int Locate(JObject scratch,JArray buildings,JToken id) =>
+            scratch?.Annotation<Targets>()?.Find(buildings,id) ?? Linear(buildings,id);
+
         public static void Run(NativeWorld w, JArray reasons, JObject scratch)
         {
             var batch = w.Inbox.Cast<JObject>().ToArray();
             w.Inbox.Clear();
-            foreach (var cmd in batch) Dispatch(w, reasons, scratch, cmd);
+            try
+            {
+                foreach (var cmd in batch)
+                {
+                    if(scratch!=null)
+                    {
+                        if (Scalar.Text(cmd["kind"]) is "nationalize" or "buy_held" or "nudge" or "set_idle" or "set_method")
+                        {
+                            if(scratch.Annotation<Targets>()==null) scratch.AddAnnotation(new Targets());
+                        }
+                        else scratch.RemoveAnnotations<Targets>();
+                    }
+                    Dispatch(w, reasons, scratch, cmd);
+                }
+            }
+            finally { scratch?.RemoveAnnotations<Targets>(); }
         }
 
         public static void Dispatch(NativeWorld w, JArray reasons, JObject scratch, JObject cmd)

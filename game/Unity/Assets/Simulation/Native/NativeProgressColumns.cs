@@ -11,6 +11,10 @@ namespace Ledger.Simulation
         double At(JToken token, int i, double fallback=0) => Values(token) is Array a ? NativeWorld.NumberAt(a, i) : fallback;
         (int Nation, bool Public, double Value, double Wage)[] accountRows;
         HashSet<string> governmentTypes;
+        WeeklyProgress.Workspace progressScratch;
+        int accountCount;
+        double[] rawIncome;
+        JArray accountBuildings;
         void Accounts(double[] income,double[] wages)
         {
             if(governmentTypes==null)
@@ -23,10 +27,16 @@ namespace Ledger.Simulation
                         governmentTypes.Add(pair.Name);
             }
             var rows=(JArray)state["buildings"];
-            // Events can change owners between the feed and annual passes.
-            // Reuse the buffer, recompute the rows and sum in the original order.
+            // Feed pinning only changes displayed columns. Week invalidates on scrap or event actions.
+            if(wages==null && rawIncome!=null && ReferenceEquals(rows,accountBuildings) && rows.Count==accountCount)
+            {
+                Array.Copy(rawIncome,income,income.Length);
+                return;
+            }
+            accountRows=progressScratch.Rows;
             if(accountRows==null || accountRows.Length<rows.Count)
-                accountRows=new (int,bool,double,double)[rows.Count];
+                progressScratch.Rows=accountRows=new (int,bool,double,double)[Math.Max(rows.Count,accountRows?.Length*2??0)];
+            accountCount=rows.Count;
             int blocks=rows.Count>=512 ? Math.Min(6,Math.Max(1,Environment.ProcessorCount/2)) : 1;
             void ReadRows(int block)
             {
@@ -52,6 +62,11 @@ namespace Ledger.Simulation
                 if(row.Nation<0)continue;
                 if(wages!=null && !row.Public)wages[row.Nation]+=row.Wage;
                 income[row.Nation]+=row.Value;
+            }
+            if(wages!=null)
+            {
+                rawIncome=income;
+                accountBuildings=rows;
             }
         }
 
@@ -79,21 +94,14 @@ namespace Ledger.Simulation
             var defaults = (state["credit"] as JObject)?["defaults"] as JArray;
             var setup = state["setup"] as JObject;
             var f = p["feed"];
-            var data = new WeeklyProgress.Columns(Accounts);
-            data.Add(owners);
-            data.Add(Values(p["lastOwner"]));
+            progressScratch=w.ProgressBuffers??new WeeklyProgress.Workspace();
+            var data = new WeeklyProgress.Columns(Accounts,progressScratch);
+            data.Owners=owners;
+            data.Previous=w.Column<int>(p["lastOwner"]);
             data.Add(heads);
             data.Add(Values(h["labour"]));
             data.Add(Values(h["jobless"]));
-            var hungry=new double[S];
-            for (int s=0; s<S; s++)
-            {
-                double sum=0;
-                if (famine != null && NativeWorld.NumberAt(famine, s) > 0)
-                    for (int j=0; j<P; j++) sum += Math.Max(0,heads[s*P+j]);
-                hungry[s]=sum;
-            }
-            data.Add(hungry);
+            data.Famine=famine;
             bool hasLit = lit?.Length == heads.Length;
             if (hasLit) data.Add(lit);
             else
@@ -110,10 +118,11 @@ namespace Ledger.Simulation
             data.Add(Values(state["nations"]["treasury"]));
             foreach (var field in new[]{"feed","pin"})
                 foreach (var k in Feeds) data.Add(Values(p[field][k]));
+            if(defaults?.Count>Scalar.Integer(p["defSeen"]))data.History=defaults;
             var result = WeeklyProgress.Run(new JObject {
                 ["N"]=N, ["S"]=S, ["P"]=P, ["U"]=unrest?.Length ?? 0, ["week"]=date.Week,
                 ["weeks"]=p["spendWeeks"], ["hasLit"]=hasLit, ["out"]=spending!=null, ["works"]=works!=null,
-                ["defaults"]=defaults?.Count > Scalar.Integer(p["defSeen"]) ? defaults : null, ["seen"]=p["defSeen"],
+                ["seen"]=p["defSeen"],
                 ["player"]=Scalar.OptionalInteger(setup?["player"]) ?? -1, ["difficulty"]=Scalar.OptionalInteger(setup?["difficulty"]) ?? 0
             },data);
             Install(data,Feeds.Select(k => f[k]).Concat(new[]{p["spendRing"],p["spend13"]}));
@@ -160,22 +169,28 @@ namespace Ledger.Simulation
             }
         }
 
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<JToken,double[]> GoodsMasks=
+            new System.Runtime.CompilerServices.ConditionalWeakTable<JToken,double[]>();
+        static double[] GoodsMask(JToken rows)
+        {
+            var goods=new double[rows.Count()];
+            int next=0;
+            foreach(var row in rows)
+            {
+                string kind=Scalar.Text(row["kind"]);
+                goods[next++]=kind=="freight" || kind=="service" ? 0 : 1;
+            }
+            return goods;
+        }
         void Accumulate()
         {
             var v=state["verdict"];
             var acc=v["acc"];
             var year=p["yearAcc"];
-            var data=new WeeklyProgress.Columns(Accounts);
-            data.Add(owners);
+            var data=new WeeklyProgress.Columns(Accounts,progressScratch);
+            data.Owners=owners;
             data.Add(Values(state["nations"]["par"]) ?? Enumerable.Repeat(1.0,N).ToArray());
-            var goods=new double[Scalar.Integer(state["dims"]["nGoods"])];
-            int next=0;
-            foreach (var row in w.Data["goods"]["rows"])
-            {
-                string kind=Scalar.Text(row["kind"]);
-                goods[next++]=kind=="freight" || kind=="service" ? 0 : 1;
-            }
-            data.Add(goods);
+            data.Add(GoodsMasks.GetValue(w.Data["goods"]["rows"],GoodsMask));
             data.Add(Values(state["markets"]["price"]));
             data.Add(Values(state["flows"]["made"]));
             data.Add(Values(state["services"]["sold"]));

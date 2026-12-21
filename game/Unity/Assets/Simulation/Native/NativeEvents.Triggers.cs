@@ -5,9 +5,12 @@ namespace Ledger.Simulation
 {
     public static partial class NativeEvents
     {
-        public static void Run(NativeWorld w,JArray reasons,JObject scratch,bool enabled=true)
+        public static void Run(NativeWorld w,JArray reasons,JObject scratch,bool enabled=true) =>
+            RunTracked(w,reasons,scratch,enabled);
+
+        internal static bool RunTracked(NativeWorld w,JArray reasons,JObject scratch,bool enabled)
         {
-            Cards(w,reasons,scratch);
+            bool dispatched=Cards(w,reasons,scratch);
             var s=w.State; var e=s["events"]; var banks=s["banks"];
             int week=Scalar.Integer(s["week"]), count=Scalar.Integer(s["dims"]["nNations"]);
             if(e?["goldRing"] is JObject ring && banks?["gold"] is JObject gold)
@@ -23,7 +26,7 @@ namespace Ledger.Simulation
                     values[i]=now;
                 }
             }
-            if(!enabled || !(e?["ids"] is JArray ids)) return;
+            if(!enabled || !(e?["ids"] is JArray ids)) return dispatched;
             int stride=Math.Max(count,Scalar.Integer(s["dims"]["nStates"]));
             var stage=w.Column<sbyte>(e["stage"]); var last=w.Column<int>(e["last"]);
             var actions=new int[count];
@@ -49,14 +52,19 @@ namespace Ledger.Simulation
                     var capital=Column(banks,"capital"); var unemp=Column(s["progress"]?["feed"],"unemp");
                     var card=Column(s["central"],"card"); var standard=Column(s["nations"],"standard");
                     var drains=Column(e,"drain");
+                    bool phaseRule=finance && (id=="M01" || id=="M06");
+                    bool crisis=finance && id=="M03";
+                    bool panicRule=crisis || (finance && id=="M04");
+                    bool confidenceRule=crisis || (closing && panicRule);
+                    bool goldRule=finance && id=="M07";
                     int pending=0;
                     for(int n=0;n<count;n++)
                     {
                         int i=offset+n, held=counters[i];
                         if(EventTriggers.Advance(id,closing,finance,threshold,week,cooldown,
-                            ref held,stage[i]!=0,last[i],Convert.ToInt32(phase.At(n,-1)),Convert.ToInt32(panic.At(n,-1)),
-                            confidence.At(n),unemp.At(n),loss.At(n),capital.At(n),Convert.ToInt32(card.At(n,-1)),
-                            Convert.ToInt32(standard.At(n,-1)),Convert.ToInt32(drains.At(n)))) actions[pending++]=n;
+                            ref held,stage[i]!=0,last[i],phaseRule?Convert.ToInt32(phase.At(n,-1)):0,panicRule?Convert.ToInt32(panic.At(n,-1)):0,
+                            confidenceRule?confidence.At(n):0,id=="M06"?unemp.At(n):0,crisis?loss.At(n):0,crisis?capital.At(n):0,crisis?Convert.ToInt32(card.At(n,-1)):0,
+                            goldRule?Convert.ToInt32(standard.At(n,-1)):0,goldRule?Convert.ToInt32(drains.At(n)):0)) actions[pending++]=n;
                         counters[i]=(short)held;
                     }
                     for(int k=0;k<pending;k++)
@@ -71,10 +79,12 @@ namespace Ledger.Simulation
                         if(s["politics"] is JObject p && (Scalar.OptionalInteger(p["eventsOff"])??1)==1) continue;
                         last[offset+n]=week;
                         if(situation) stage[offset+n]=1;
+                        dispatched=true;
                         Fire(w,reasons,scratch,n,id,situation);
                     }
                 }
             }
+            return dispatched;
         }
 
         static void Fire(NativeWorld w,JArray reasons,JObject scratch,int n,string id,bool situation)

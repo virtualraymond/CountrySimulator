@@ -203,7 +203,8 @@ namespace Ledger.Simulation
         sealed class Group
         {
             public int Nation;
-            public readonly List<int> Tags = new List<int>();
+            public int First;
+            public List<int> Tags;
             public double Quantity;
         }
 
@@ -258,16 +259,16 @@ namespace Ledger.Simulation
                 var groupKey = (n, mode, At(r.Path.Legs, mode == 5 ? i + 1 : i), At(r.Path.Dir, i));
                 if (!index.TryGetValue(groupKey, out var group))
                 {
-                    index[groupKey] = group = new Group { Nation = n };
+                    index[groupKey] = group = new Group { Nation = n, First = tag };
                     groups.Add(group);
                 }
+                else (group.Tags??=new List<int> { group.First }).Add(tag);
                 group.Quantity += qty;
-                group.Tags.Add(tag);
             }
             foreach (var group in groups)
             {
-                int tag = group.Tags[0];
-                if (group.Tags.Count > 1)
+                int tag = group.First;
+                if (group.Tags!=null)
                 {
                     var pools = freight.Pools;
                     pools.Add(group.Tags);
