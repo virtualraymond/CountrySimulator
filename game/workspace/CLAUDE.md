@@ -58,6 +58,8 @@ All code must use the most efficient correct algorithms and data structures for 
 - Typography, decorative capitals, visual hierarchy, layout, alignment, dimensions, proportions, spacing and information density.
 - Every control, player interaction, visible result and resulting game state.
 
+**All artwork.** Check existing masters and pending artwork before generating. Recover missing originals from generation history before regenerating. Save every generated original byte-for-byte in named local subfolders under `assets/masters/_original/`, including full sheets, individual images and superseded versions. Verify each copy against its source and never overwrite an original. Keep lossless native-resolution crops with transparency intact and store optimized runtime exports separately. Include file paths and approval status in handoffs.
+
 **UI artwork.** Preserve approved original art. Use image generation as needed for original, reusable, production-quality assets. Keep backgrounds, button bases, decorations, icons and live text on independent layers. Save full-resolution originals, preserve transparency where appropriate and render sharply at native 3840 × 2160.
 
 **UI approval.** Present one difference at a time in chat. Show actual screenshots inline, labeled “Our game” and “Victoria 3”, using the same screen and state. Use existing captures and ask Raymond for any missing ones. Show the proposed change and production assets inline. Avoid disposable mockups and clearly label any mockup. Wait for Raymond’s explicit approval of each change before implementing it.
