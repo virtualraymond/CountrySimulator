@@ -556,7 +556,7 @@ namespace Ledger.Player
                     });
                     entry.Add(tick);
                     int portraitSize=grouped?46:36;
-                    Art(entry,BuildingPaintingKey(type),portraitSize,portraitSize);
+                    var portrait=Art(entry,BuildingPaintingKey(type),portraitSize,portraitSize);
                     bool expanded=open.Contains(key);
                     string marker=expandIcon!=null?"":expanded?"▼":"▶";
                     Button disclosure=null;
@@ -588,6 +588,8 @@ namespace Ledger.Player
                     name.style.unityTextAlign=TextAnchor.MiddleLeft;
                     if(grouped && expanded)
                     {
+                        name.AddToClassList("registry-expanded-type");
+                        portrait.name="registry-type-portrait";
                         string GroupGoods(string field)
                         {
                             var names=set.SelectMany(site=>site[field].Values<string>()).Where(id=>!string.IsNullOrEmpty(id))
