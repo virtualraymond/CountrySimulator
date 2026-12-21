@@ -154,6 +154,17 @@ Evidence lives under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation73b/
 
 **Partial evidence only.** Scored Prestige, live clock controls, tooltips and alerts remain untested in these runs. Matching reference states are still missing. No visual parity or assignment signoff.
 
+## Validation 84 · Outliner and national figures
+
+Revision `7935c2d5` · Paused Earth 1836 USA, seed 1, day 0 · 3840 × 2160. Logs and PNGs under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation84/`.
+
+| Screen and control | Verified behavior and open issues | Evidence |
+|---|---|---|
+| Markets and outliner links | Picked clicks folded and expanded Markets. Markets, Events and Construction each opened and Back returned to the desk. Day, orders and watches stayed unchanged. The synthetic pointer opened the market hint over the goods figures. Recheck placement left of the outliner. | `hud-outliner-review/check.log` and `hud-outliner-*.png` |
+| National figures and alerts | Treasury, GDP, Prestige and Literacy rich hints opened and dismissed. Treasury obscured lower figures. Recheck clearance below both rows. The run stopped because no actionable opening alert was found. Alert and clock checks remain open. | `hud-controls-review/check.log`, `hud-*-hint.png` and `hud-*-dismissed.png` |
+
+No settlement, visual parity or clock signoff.
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.

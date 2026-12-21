@@ -194,6 +194,10 @@ namespace Ledger.Player
                 if(hint==null || !hint.visible || !(hint.worldBound.width>0) ||
                     !hint.Query<Label>().ToList().Any(l=>l.text==marketTitle))
                     throw new InvalidOperationException("Missing market outliner tooltip");
+                // Allow the same eight-unit gap and four-unit frame inset as native hints.
+                if(actions.WorldToLocal(outline.worldBound.min).x>=hint.layout.width+12 &&
+                    hint.worldBound.Overlaps(outline.worldBound))
+                    throw new InvalidOperationException("Market tooltip covers the outliner despite room on the left");
                 await VisitReport(Market(),"markets");
                 await VisitReport(outline.Query<Button>().ToList().FirstOrDefault(b=>
                     b.Query<Label>().ToList().Any(l=>l.text=="Events")),"events");
