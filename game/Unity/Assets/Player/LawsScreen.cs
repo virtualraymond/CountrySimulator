@@ -19,6 +19,7 @@ namespace Ledger.Player
             public readonly ListSort.State interestOrder=new ListSort.State();
             public int? draft;
             public int sorting=-1;
+            public string lawSearch="";
             public string govtSort;
             public bool descending,govtDescending;
             public readonly System.Collections.Generic.HashSet<string> open=new System.Collections.Generic.HashSet<string>();
@@ -733,7 +734,11 @@ namespace Ledger.Player
                     LawsScreen.Show(body,setup.Tables,view,issue,()=>Draw(group==null?"overview":"laws"),group,true);
                 }
                 if(group!=null&&model["groups"].FirstOrDefault(x=>(string)x["id"]==group) is JToken detail){LawDetail(detail);return;}
-                var sort=ReportLine(body,47);ReportCopy(sort,"Sort  ");
+                var toolbar=ReportLine(body,47);
+                var left=ReportLine(toolbar);left.style.flexGrow=1;left.style.flexBasis=0;
+                var sort=ReportLine(left);sort.style.flexShrink=0;
+                sort.RegisterCallback<GeometryChangedEvent>(evt=>left.style.minWidth=evt.newRect.width);
+                ReportCopy(sort,"Sort  ");
                 foreach(int i in new[]{0,1,2,3}){
                     var button=Link(sort,new[]{"Group","Law in force","Level","Can be enacted"}[i],()=>{
                         if(sorting==i&&descending!=(i>=2))sorting=-1;
@@ -744,6 +749,31 @@ namespace Ledger.Player
                     if(sorting==i)button.text+=descending?"  ↓":"  ↑";
                     ReportTab(button,sorting==i);
                 }
+                var tools=ReportLine(toolbar,31);tools.style.width=263;tools.style.flexShrink=1;
+                var right=new VisualElement{pickingMode=PickingMode.Ignore};toolbar.Add(right);
+                right.style.flexBasis=0;right.style.flexGrow=1;right.style.minWidth=0;
+                tools.style.justifyContent=Justify.Center;
+                Art(tools,"ui-ic-search",18,18).style.marginRight=5;
+                var well=ReportLine(tools,26);well.style.width=240;well.style.flexShrink=1;
+                well.style.backgroundColor=(Color)new Color32(33,32,27,255);
+                Edge(well,FineRule,1,2);well.style.borderTopColor=Color.black;well.style.borderBottomColor=Brass;
+                var search=new TextField{name="laws-search",value=memory.lawSearch,tooltip="Search by law group or law in force"};
+                well.Add(search);search.style.flexGrow=1;search.style.flexBasis=0;search.style.minWidth=0;
+                search.style.fontSize=14;search.style.marginTop=search.style.marginBottom=0;
+                search.textEdition.placeholder="Search…";
+                ((TextElement)search.textEdition).style.color=Paper;
+                var input=search.Q<VisualElement>("unity-text-input");
+                if(input!=null){
+                    input.style.backgroundImage=StyleKeyword.None;input.style.backgroundColor=Color.clear;
+                    input.style.paddingLeft=5;Edge(input,Color.clear,0,0);
+                }
+                var clear=new Button(()=>{search.value="";search.Focus();}){
+                    name="laws-search-clear",text="×",tooltip="Clear law search"};
+                well.Add(clear);clear.style.width=clear.style.height=22;
+                clear.style.backgroundImage=StyleKeyword.None;clear.style.backgroundColor=Color.clear;
+                clear.style.color=BarGold;clear.style.fontSize=16;Edge(clear,Color.clear,0,0);
+                var empty=ReportCopy(body,"No matching laws.",15,true);
+                var targets=new System.Collections.Generic.List<(VisualElement element,string groupName,string law)>(model["groups"].Count());
                 var line=ReportLine(body);line.style.alignItems=Align.Stretch;
                 int Ready(JToken g)=>g["steps"].Count(x=>!(bool)x["active"]&&!(bool)x["running"]&&!x["blocked"].HasValues);
                 JToken Active(JToken g)=>g["steps"].First(x=>(bool)x["active"]);
@@ -765,8 +795,27 @@ namespace Ledger.Player
                         if(groupRow!=null)LawCard(card,groupRow);
                     }
                 }
+                void Filter(string value){
+                    memory.lawSearch=value;
+                    string query=value.Trim();
+                    int count=0;
+                    foreach(var target in targets){
+                        bool match=query.Length==0||target.groupName.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0||
+                            target.law.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0;
+                        if(match)count++;
+                        target.element.style.display=match?DisplayStyle.Flex:DisplayStyle.None;
+                    }
+                    clear.style.display=value.Length>0?DisplayStyle.Flex:DisplayStyle.None;
+                    line.style.display=count>0?DisplayStyle.Flex:DisplayStyle.None;
+                    empty.style.display=count==0?DisplayStyle.Flex:DisplayStyle.None;
+                }
+                Filter(search.value);
+                search.RegisterValueChangedCallback(evt=>Filter(evt.newValue));
                 void LawCard(VisualElement card,JToken g){
-                        var row=ReportLine(card);row.style.minHeight=70;row.style.backgroundImage=Lacquer();row.style.marginBottom=2;
+                        var row=ReportLine(card);
+                        // Sorted cards occupy individual grid cells. Grouped cards share their column.
+                        targets.Add((sorting>=0?card:row,(string)g["name"]??"",(string)g["current"]??""));
+                        row.style.minHeight=70;row.style.backgroundImage=Lacquer();row.style.marginBottom=2;
                         row.style.unityBackgroundImageTintColor=new Color(.76f,.81f,.9f);
                         row.style.marginLeft=row.style.marginRight=6;
                         row.style.paddingLeft=7;Edge(row,FineRule,1,4);
