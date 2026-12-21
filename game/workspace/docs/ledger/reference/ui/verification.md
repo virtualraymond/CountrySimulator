@@ -397,6 +397,8 @@ Run `Ledger.exe -ledgerLayoutCheck -screen-fullscreen 0 -screen-width 3840 -scre
 
 [Budget functional checks](../../runs/UI-latency/README.md#budget-candidate-functional-checks) · 020055c9 passed nine freshness comparisons, 15 navigation actions and the live drag, clock, treasury and Market checks. The same six suite failures remained. D3D12 reported an info queue warning and possible mid-frame upload flushes. Their latency impact remains open.
 
+[Treasury control visibility](../../runs/UI-latency/README.md#treasury-control-visibility) · In the private 4K Mono check, the restored button went from fully clipped to partially visible and then fully visible on `76c4f68e`. All six viewport and center checks passed. The changed and restored pending states were visible. Deliberate scrolling to 2020 persisted from week 2 to 3. All 40 states had log and capture evidence after an Extras retry. This check excludes later HUD changes on master. Artwork was unchanged. Approval and matched visual review remain open.
+
 ### Population and news
 
 `people-actions` passed on `41d6e254` · Earth 1836 USA · paused at 3840 × 2160. Lower Strata used keyboard submission. The remaining controls used pointer clicks.

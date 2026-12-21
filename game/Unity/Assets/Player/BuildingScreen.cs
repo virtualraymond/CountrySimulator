@@ -540,6 +540,7 @@ namespace Ledger.Player
                     var now=group["cards"].FirstOrDefault(x=>(bool?)x["current"]==true)??group["cards"].First();
                     var tile=Control(plates,"",()=>Compare(group));
                     tile.AddToClassList("site-method-tile");
+                    tile.userData=now;
                     tile.style.width=tile.style.height=49;
                     tile.style.paddingLeft=tile.style.paddingRight=0;
                     tile.style.paddingTop=tile.style.paddingBottom=0;
