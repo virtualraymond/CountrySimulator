@@ -146,6 +146,41 @@ namespace Ledger.Player
             WelcomeSettings(tools);
             DisplayButton(tools);
             Decorate(page);
+            panel.contentContainer.Query<Button>().ForEach(TitleFeedback);
+        }
+
+        static void TitleFeedback(Button button)
+        {
+            if(!button.enabledSelf)return;
+            // Inline enamel styling overrides the default focus border. Keep focus
+            // independent of the pointer so leaving a button cannot erase it.
+            var ring=new VisualElement {pickingMode=PickingMode.Ignore};
+            ring.style.position=Position.Absolute;
+            ring.style.left=ring.style.right=ring.style.top=ring.style.bottom=2;
+            Edge(ring,new Color32(255,226,145,255),2,3);
+            ring.style.display=DisplayStyle.None;
+            button.Add(ring);
+            button.RegisterCallback<FocusEvent>(_=>ring.style.display=DisplayStyle.Flex);
+            button.RegisterCallback<BlurEvent>(_=>ring.style.display=DisplayStyle.None);
+
+            bool over=false,pressed=false;
+            void Paint()
+            {
+                // UI vertex tints saturate at white. Use a warm highlight and
+                // a darker pressed surface within the representable range.
+                button.style.unityBackgroundImageTintColor=pressed?new Color(.56f,.62f,.73f):
+                    over?new Color(1,.82f,.58f):Color.white;
+                button.style.color=over&&!pressed?(Color)new Color32(255,229,158,255):Paper;
+            }
+            button.RegisterCallback<PointerEnterEvent>(_=>{over=true;Paint();});
+            button.RegisterCallback<PointerLeaveEvent>(_=>{over=false;Paint();});
+            button.RegisterCallback<PointerDownEvent>(e=>{
+                if(e.button==0){pressed=true;Paint();}
+            },TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerUpEvent>(e=>{
+                if(e.button==0){pressed=false;Paint();}
+            },TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerCaptureOutEvent>(_=>{pressed=false;Paint();});
         }
 
         void FrontPage()
