@@ -38,10 +38,17 @@ The repeatable layout checks are `construction-cancel` and `saves-actions` in `U
 
 | Scenario | Observed outcome | Remaining check |
 |---|---|---|
-| All six paused actions followed by `order-settlement` with explicit settlement enabled | All six accepted after one week. An invalid licence was declined. The pending list emptied and Auto-pause unlocked. | Hide technical messages outside Debug mode and check player-facing rejection text. |
+| All six paused actions followed by `order-settlement` with explicit settlement enabled | All six accepted after one week. An invalid licence was declined. The pending list emptied and Auto-pause unlocked. | See the Debug mode checks below. |
 | `urgent-warning` with detached samples | Routine and foreign news stayed quiet. A later routine message did not hide an urgent warning. Hover held it past eight seconds, leaving resumed expiry, right-click dismissed it and left-click opened credit without an order. | Natural alerts, matching reference state and research discovery. |
 | Earth save buttons | Save here wrote Slot 1. Back kept the map. Export matched the campaign. Load restored USA, date, treasury and a paused Earth map. Autosave started off, stayed on within the session after opt-in and reset on load. | File dialog import and export, invalid files and failed writes. |
-| Aurelith Yorsevholm · opening day | 191 pointer and navigation checks passed on `9c8a1f86`. | Repeat affected cases after shared changes. |
+| Aurelith Yorsevholm · opening day | 191 pointer and navigation checks passed on `9c8a1f86` and again with Debug mode off. | Repeat affected cases after shared changes. |
+
+### Settings and construction priority
+
+20 Dec 2026 · Windows IL2CPP on `7406b63a` with the Debug mode changes, Earth 1836 USA at 3840 × 2160. The subsequent worker count update did not change the interface.
+
+- Settings · Debug mode started off. After the six orders settled, pointer clicks switched technical results on and off. No raw receipt was visible in the normal map capture or the Construction report. The rejected licence had a plain-language explanation in Alerts. Layout checks deliberately skip saving preferences. Verify persistence across ordinary launches separately.
+- Construction · `construction-move` used twelve synthetic waiting orders. Pointer clicks moved orders down and up across pages and then first and last. Page navigation stopped at the last page. Queue order, cancellation, reopening and clearing checks passed without advancing time. Settlement of the rearranged queue remains open.
 
 ## Remaining fixes and regression checks
 
@@ -55,7 +62,7 @@ Government reform, Laws, Debt and credit, National paths, Verdict and Constructi
 
 ## Remaining coverage
 
-- Construction queue movement, priority, page navigation, canceling all active levels, planner modifiers and nationwide orders.
+- Construction queue movement through settlement, priority modifiers, canceling all active levels, planner modifiers and nationwide orders.
 - Building methods, ownership and downsizing. Research queue changes, licensing and automatic methods.
 - Budget, taxation, borrowing, repayment, market orders, trade routes, tariffs and embargoes.
 - Laws, coalition changes, institutions and remaining diplomacy actions.

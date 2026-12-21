@@ -74,6 +74,49 @@ namespace Ledger.Player
 
         string Subject(JObject a)
         {
+            if((string)a["kind"]=="command-rejected")
+            {
+                string action=(string)a["command"] switch
+                {
+                    "buyLicence"=>"Technology licence", "setResearchAuto" or "researchQueue"=>"Research order",
+                    "state_build" or "state_build_move" or "state_build_cancel"=>"Construction order",
+                    "improveRelations"=>"Improve relations", "nudge"=>"Investment decision",
+                    "set_method"=>"Production method change", "set_idle"=>"Building operation",
+                    "set_works_pause" or "set_works_autopause" or "state_site_cancel"=>"Construction order",
+                    "startCampaign" or "cancelCampaign" or "set_law"=>"Law change",
+                    "nationalize"=>"Nationalisation", "issue_bond"=>"Bond issue",
+                    "setTariff" or "setTariffLevel"=>"Tariff change",
+                    _=>"Order"
+                };
+                string reason=(string)a["code"] switch
+                {
+                    "tech"=>"The technology is unavailable or already known.",
+                    "seller"=>"Choose another country to supply the licence.",
+                    "range"=>"Choose a value within the allowed range.",
+                    "duplicate"=>"This is already in effect.",
+                    "quarter"=>"This was already changed this quarter.",
+                    "no_river"=>"This method needs a river.",
+                    "same_method"=>"The building already uses this method.",
+                    "locked"=>"This option is still locked.",
+                    "no_funds"=>"The treasury cannot cover the cost.",
+                    "owners_no_funds"=>"The owners cannot afford to retool yet.",
+                    "private_owners_choose"=>"The private owners choose this production method.",
+                    "method_locked"=>"Research the required technology first.",
+                    "nothing_idle"=>"All levels are already open.",
+                    "nothing_open"=>"All levels are already idle.",
+                    "no_project"=>"This project is no longer waiting in the queue.",
+                    "stale"=>"The queue changed. Review it and try again.",
+                    "edge"=>"The project is already at that end of the queue.",
+                    "busy"=>"Another law is already being enacted.",
+                    "no_campaign"=>"No law is being enacted.",
+                    "not_own_state"=>"You do not control this state.",
+                    "relations"=>"Relations with this country are too poor.",
+                    "limit"=>"The limit has been reached.",
+                    "off"=>"This option is switched off.",
+                    _=>"Review the requirements before trying again."
+                };
+                return action+" declined. "+reason;
+            }
             if ((string)a["info"]?["text"] is string line) return line;
             var parts = new List<string>();
             foreach (var p in a.Properties())

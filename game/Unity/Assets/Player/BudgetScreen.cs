@@ -74,15 +74,6 @@ namespace Ledger.Player
             var tabs=ReportLine(panel,42);
             var feedback=ReportCopy(panel,"",13,true);
             feedback.style.display=DisplayStyle.None;
-            string result=(string)view["result"];
-            if(result?.StartsWith("Week ")==true){
-                var outcomes=result.Split(new[]{" · "},StringSplitOptions.None);
-                if(outcomes.Any(x=>x.StartsWith("set tax")||x.StartsWith("set stamp")||x.StartsWith("set duty")||
-                    x.StartsWith("set works")||x.StartsWith("set auto budget")||x.StartsWith("set spending")||x.StartsWith("nudge"))){
-                    feedback.text=result;
-                    feedback.style.display=DisplayStyle.Flex;
-                }
-            }
             var page=new VisualElement();panel.Add(page);
             var body=page;
             JObject Choice(string kind,string field=null,string key=null) =>

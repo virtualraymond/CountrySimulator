@@ -123,12 +123,15 @@ namespace Ledger.Player
         }
 
         const string SizePreference = "lon.uiSize";
+        const string DebugPreference = "lon.orderDebug";
+        bool orderDebug;
         int sizeStep;
         Action syncWelcomeSize;
 
         void ApplyWelcomeScale()
         {
             sizeStep = Mathf.Clamp(PlayerPrefs.GetInt(SizePreference,10),8,16);
+            orderDebug=PlayerPrefs.GetInt(DebugPreference,0)==1;
             ResizeWelcome();
             var keys=page.panel.visualTree;
             keys.RegisterCallback<KeyDownEvent>(CampaignKey,TrickleDown.TrickleDown);
@@ -228,6 +231,22 @@ namespace Ledger.Player
             reset.tooltip = "Back to 100%";
             var cap = Text(box,"",13,true);
             Text(box,"Scales the panels, bars, tooltips and dialogs. 100% fits the interface to your window. This setting is saved for next time. Keys: Ctrl + = / − / 0.",14);
+            var debugRow=WelcomeLine(box,"ui-ic-info");
+            Text(debugRow,"Debug mode",15).style.flexGrow=1;
+            Button debug=null;
+            debug=Control(debugRow,orderDebug?"On":"Off",()=>{
+                orderDebug=!orderDebug;
+                debug.text=orderDebug?"On":"Off";
+                if(!Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
+                {
+                    PlayerPrefs.SetInt(DebugPreference,orderDebug?1:0);
+                    PlayerPrefs.Save();
+                }
+                if(session!=null && feedback?.panel!=null)Refresh();
+            });
+            debug.name="order-debug";
+            debug.style.width=86;
+            Text(box,"Show technical order details on the campaign map.",14);
             var close = WelcomeAction(box,"ui-ic-check","Close",Close);
             close.style.alignSelf = Align.FlexEnd;
             Edge(close,Brass,1,4);

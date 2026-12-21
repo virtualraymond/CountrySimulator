@@ -94,7 +94,7 @@ namespace Ledger.Player
             if (!busy) return false;
             if (stepping) stopPlayback = true;
             queuedActions.Enqueue(action);
-            if (feedback?.panel != null) feedback.text = "Action queued…";
+            if (orderDebug && feedback?.panel != null) feedback.text = "Action queued…";
             return true;
         }
 
@@ -847,7 +847,8 @@ namespace Ledger.Player
             string events = (int?)status?["pending"] > 0 ? "Decisions waiting · " + status["pending"] : "";
             if (status?["due"]?.Type == JTokenType.Integer) events += " · Due in " + status["due"] + " weeks";
             if ((bool?)status?["crisis"] == true) events += "   Banking crisis · Open Events";
-            feedback.text = string.Join("\n", new[] { events, WatchWarnings(view), session.Warning, pending, (string)view["result"],
+            feedback.text = string.Join("\n", new[] { events, WatchWarnings(view), session.Warning,
+                orderDebug ? pending : null, orderDebug ? (string)view["orderDiagnostics"] : null, (string)view["result"],
                 session.Ended ? "Campaign ended · " + view["ended"] : "" }.Where(s => !string.IsNullOrEmpty(s)));
             feedback.style.backgroundColor = string.IsNullOrEmpty(feedback.text) ? Color.clear : (Color)new Color32(25,34,43,235);
         }

@@ -217,9 +217,34 @@ namespace Ledger.Player
             Step(true);
             double deadline=Time.realtimeSinceStartupAsDouble+180;
             while(busy && Time.realtimeSinceStartupAsDouble<deadline)await Task.Yield();
-            if(busy || session.Clock.Next.Index!=7 || session.PendingOrders.Count!=0)
+            // Wait for the settled report to mount before opening Settings.
+            while((busy || activeVisit?.week!=session.DisplayDay.Week) && Time.realtimeSinceStartupAsDouble<deadline)
+                await Task.Yield();
+            if(busy || activeVisit?.week!=session.DisplayDay.Week || session.Clock.Next.Index!=7 || session.PendingOrders.Count!=0)
                 throw new InvalidOperationException("Expected one settled week and an empty pending order list.");
-            string result=(string)session.View["result"]??"";
+            string result=(string)session.View["orderDiagnostics"]??"";
+            if(string.IsNullOrEmpty(result))throw new InvalidOperationException("Missing settlement diagnostics");
+            if(!orderDebug && feedback.text.Contains(result))
+                throw new InvalidOperationException("Technical receipts visible during normal play");
+            var rejected=receivedNotes.LastOrDefault(a=>(string)a["kind"]=="command-rejected" &&
+                (string)a["command"]=="buyLicence");
+            if(rejected==null || !Subject(rejected).StartsWith("Technology licence declined."))
+                throw new InvalidOperationException("Missing player-facing licence rejection");
+            ShowWelcomeSettings();
+            var debug=page.Q<Button>("order-debug")??throw new InvalidOperationException("Debug mode missing");
+            async Task SetDebug(bool enabled)
+            {
+                if(orderDebug!=enabled)
+                {
+                    for(int i=0;i<5;i++)await Task.Yield();
+                    ClickControl(debug,page.panel.Pick(debug.worldBound.center));
+                    await Task.Yield();
+                }
+                if(orderDebug!=enabled || feedback.text.Contains(result)!=enabled)
+                    throw new InvalidOperationException("Debug preference did not control receipts");
+            }
+            await SetDebug(false);
+            await SetDebug(true);
             Debug.Log("Order settlement checked "+result);
             foreach(var kind in kinds)
             {
@@ -227,7 +252,12 @@ namespace Ledger.Player
                 if(!result.Contains(kind+outcome) || !feedback.text.Contains(kind+outcome))
                     throw new InvalidOperationException("Missing order feedback for "+kind+outcome);
             }
-            Render("construction",await Task.Run(()=>session.Inspect("construction")));
+            await SetDebug(false);
+            page.Q("welcome-settings").RemoveFromHierarchy();
+            var report=await Task.Run(()=>session.Inspect("construction"));
+            if(report["orderDiagnostics"]!=null || ((string)report["result"])?.Contains("buyLicence")==true)
+                throw new InvalidOperationException("Raw settlement feedback leaked to report");
+            Render("construction",report);
             for(int i=0;i<6;i++)await Task.Yield();
             if(!page.Query<Button>().ToList().Any(b=>b.enabledInHierarchy &&
                 b.tooltip?.IndexOf("auto-pause",StringComparison.OrdinalIgnoreCase)>=0))
@@ -477,7 +507,7 @@ namespace Ledger.Player
                 OpenSite(detail,(string)detail["buildings"].First()["id"]);
                 while(busy)await Task.Yield();
             }
-            else if(capture=="construction-cancel")
+            else if(capture=="construction-cancel" || capture=="construction-move")
             {
                 if(Environment.GetEnvironmentVariable("LEDGER_UI_STATIC")!="1" || speed!=0 || session.Clock.Next.Index!=0)
                     throw new InvalidOperationException("Expected a fresh paused layout player");
@@ -512,6 +542,44 @@ namespace Ledger.Player
                 if(session.OrderVersion!=version || (string)siteOrder?["kind"]!="state_site_cancel" ||
                     (int?)siteOrder["args"]["site"]!=7 || Active()!=null || NeedsReport())
                     throw new InvalidOperationException("Active cancellation did not update immediately");
+                if(capture=="construction-move")
+                {
+                    Button PageButton(string caption)=>activeVisit.content.Query<Button>().ToList()
+                        .First(b=>b.text==caption && b.parent.Query<Label>().ToList().Any(l=>l.text.StartsWith("Page ")));
+                    void CheckLevel(int row,int size)
+                    {
+                        var line=Waiting()[row].parent.parent;
+                        if(!line.Query<Label>().ToList().Any(l=>l.text?.Contains($"× {size} · ")==true))
+                            throw new InvalidOperationException($"Wrong construction order at row {row}, expected {size} levels");
+                    }
+                    async Task Move(int row,string label,int index,string direction)
+                    {
+                        var action=Waiting()[row].parent.Query<Button>().ToList()
+                            .First(b=>b.tooltip==label || b.tooltip?.StartsWith(label+" · ")==true);
+                        await ClickQueue(action);
+                        var order=session.PendingOrders.Last();
+                        version++;
+                        if(session.OrderVersion!=version || (string)order["kind"]!="state_build_move" ||
+                            (int)order["args"]["index"]!=index || (string)order["args"]["dir"]!=direction ||
+                            activeVisit!=visit || NeedsReport())throw new InvalidOperationException("Queue move failed: "+label);
+                    }
+                    CheckLevel(9,10);
+                    await Move(9,"Down",9,"down");
+                    CheckLevel(9,11);
+                    await ClickQueue(PageButton("›"));
+                    CheckLevel(0,10);
+                    if(Waiting().Length!=2 || PageButton("›").enabledInHierarchy)
+                        throw new InvalidOperationException("Unexpected last page");
+                    await Move(0,"Up",10,"up");
+                    CheckLevel(0,11);
+                    await Move(1,"First",11,"top");
+                    await ClickQueue(PageButton("‹"));
+                    CheckLevel(0,12);
+                    await Move(0,"Last",0,"bottom");
+                    CheckLevel(0,1);
+                    CheckLevel(9,10);
+                    Debug.Log("Verified four queue moves across two pages without reloading the panel");
+                }
                 for(int i=0;i<2;i++)
                 {
                     await ClickQueue(Waiting().First());

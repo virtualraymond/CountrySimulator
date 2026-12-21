@@ -135,7 +135,16 @@ namespace Ledger.Player
 #if !LEDGER_PARITY
             NativeData.CompactPlayerMap(data);
 #endif
-            result = string.Join(" · ", notes.Select(x => (string)x["kind"]));
+            result = string.Join(" · ", notes.Select(x => (string)x["kind"] switch
+            {
+                "tables-changed"=>"Game data changed since this campaign was saved.",
+                "ids-added"=>"New goods are available.",
+                "save-filled"=>"Missing save data was restored with defaults.",
+                "save-needs-changed"=>"Household needs changed since this save.",
+                "save-merged-buildings"=>"Matching buildings were combined.",
+                "save-trade-centres"=>"Trade centres were updated.",
+                _=>"This save was updated for the current game."
+            }));
             nation = setup.Tables["nations"].IndexOf(save.Nation);
             if (nation < 0) throw new InvalidDataException("Nation absent from selected map");
             var world = restored ?? new NativeWorld(save, data);
@@ -193,8 +202,10 @@ namespace Ledger.Player
 
         void Publish(NativeWorld w, bool opening)
         {
+            if(!opening)result="";
+            string diagnostics=null;
             if (scratch["receipts"] is JArray receipts && receipts.Count > 0)
-                result = "Week " + w.State["week"] + " · " + string.Join(" · ", receipts.Values<string>());
+                diagnostics = "Week " + w.State["week"] + " \u00b7 " + string.Join(" \u00b7 ", receipts.Values<string>());
             markets.Record(w, nation, scratch, reasons);
             if (opening) forecast.Seed(w, markets.LatestPrices);
             var warnings = opening ? new JArray() : forecast.Update(w, nation, scratch, reasons, markets.LatestPrices);
@@ -223,7 +234,10 @@ namespace Ledger.Player
                 reasons.Clear();
                 reasons=null;
             }
+            // Keep technical receipts on the current publication only. Report readers
+            // use result for campaign load notices, never the raw command stream.
             var view = Describe(w, null);
+            if(diagnostics!=null)view["orderDiagnostics"]=diagnostics;
             view["alerts"] = NativeForecast.Alerts(w, nation, warnings);
             alerts.Present(w, nation, view);
             progress.RecordNotes((JArray)view["alerts"]);

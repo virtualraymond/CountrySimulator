@@ -223,7 +223,7 @@ namespace Ledger.Player
                 OutlineHeader(parent,"Current Situation","ui-ic-alert",()=>Go("alerts"),groups.Count.ToString());
                 foreach(var group in groups.Take(3)){
                     var a=group.Last();
-                    string title=(string)a["info"]?["text"]??group.Key;
+                    string title=group.Key=="command-rejected"?Subject(a):(string)a["info"]?["text"]??group.Key;
                     string count=group.Count()>1?$" ×{group.Count()}":"";
                     var button=WatchButton(parent,title+count,()=>Go("alerts"),title+count+" · Open Alerts");
                     button.style.alignSelf=Align.Stretch;
