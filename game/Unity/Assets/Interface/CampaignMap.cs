@@ -134,7 +134,9 @@ namespace Ledger.Player
                 else foreach(var entry in data["legend"])
                 {
                     var band=(string)entry["band"]??"";
-                    if(!colors.TryGetValue(band,out var color))
+                    Color color;
+                    if(colors.TryGetValue(band,out var cached))color=cached;
+                    else
                     {
                         ColorUtility.TryParseHtmlString((string)entry["color"],out color);
                         colors[band]=color;
