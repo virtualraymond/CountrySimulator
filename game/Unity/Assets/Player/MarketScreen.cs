@@ -137,6 +137,12 @@ namespace Ledger.Player
             legend.Children().Last().style.unityTextAlign=TextAnchor.MiddleRight;
         }
 
+        sealed class MarketOrdersMemory
+        {
+            public string state,query,good;
+            public int sort,direction;
+        }
+
         public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back)
         {
             root.Clear();
@@ -164,14 +170,16 @@ namespace Ledger.Player
             for (int i = 0; i < names.Count; i++)
                 if (repeated.Contains(names[i])) names[i] += " (" + states[i] + ")";
 
+            var memory=CampaignScreen.ReportMemory<MarketOrdersMemory>(root);
             var filters = Row(panel);
             CampaignScreen.Art(filters,"ui-rail-market",23,23);
-            var state = Control(filters, new DropdownField(names, Math.Max(0, states.Values<string>().ToList().IndexOf((string)view["selectedState"]))), 3);
+            var state = Control(filters, new DropdownField(names, Math.Max(0, states.Values<string>().ToList().IndexOf(memory.state??(string)view["selectedState"]))), 3);
             var search=Control(filters,new TextField(),2);
+            search.SetValueWithoutNotify(memory.query??"");
             search.textEdition.placeholder="Search goods";
             var ranking=Row(panel);
             Text(ranking,"Rank by",13,true).style.marginRight=8;
-            var sort = Control(ranking, new DropdownField(new List<string> { "Highest premium", "Lowest fill", "Lowest price vs base", "Name", "Shortages first" }, 0), 3);
+            var sort = Control(ranking, new DropdownField(new List<string> { "Highest premium", "Lowest fill", "Lowest price vs base", "Name", "Shortages first" }, memory.sort), 3);
             sort.tooltip="Rank by price, orders filled, name or shortage";
             Text(panel,"Supply and demand are weekly orders. Fill is the share received.",12);
 
@@ -193,13 +201,13 @@ namespace Ledger.Player
             var scale=Row(panel);
             var steps=new List<Button>();
             var desk = Row(panel);
-            var direction = Control(desk, new DropdownField(new List<string> { "Import", "Export" }, 0), 2.6f);
+            var direction = Control(desk, new DropdownField(new List<string> { "Import", "Export" }, memory.direction), 2.6f);
             var levels = new List<string> { "Subvention 3", "Subvention 2", "Subvention 1", "None", "Tariff 1", "Tariff 2", "Tariff 3" };
             var level = Control(desk, new DropdownField(levels, 3), 3.5f);
             var send = Control(desk, new Button { text = "Submit order" }, 2.6f);
             send.style.fontSize=12;
             var message=Text(panel,"",13);
-            int good = -1;
+            int good = memory.good==null?-1:Enumerable.Range(0,goods.Count).FirstOrDefault(i=>(string)goods[i]["id"]==memory.good);
             bool hasBand = Available("band"), hasWeekly = Available("weekly");
             int Index(int g) => state.index * goods.Count + g;
             double Value(string key, int g) => (double)markets[key][Index(g)];
@@ -257,6 +265,7 @@ namespace Ledger.Player
                 previous=button;
                 CampaignScreen.Edge(previous,Gold,1.5f);
                 good = g;
+                memory.good=(string)goods[g]["id"];
                 string warning = Shortage(g) ? "  ·  Shortage" : "";
                 selected.text = $"{Name(g)} in {state.value}  ·  Price £{Number(Value("price", g))}  ·  Base £{Number(Value("base", g))}{warning}\nSupply {Number(Value("supply",g))}   ·   Demand {Number(Value("demand",g))}   ·   Fill {Value("fill",g):P1}";
                 PriceHistory(history, hasWeekly ? markets["weekly"][Index(g)] as JArray : null, Value("base", g));
@@ -279,9 +288,10 @@ namespace Ledger.Player
                 catch (Exception error) { message.text = "Order failed. " + error.Message; }
             };
 
-            bool first=true;
+            bool first=good<0;
             void Draw()
             {
+                memory.state=(string)states[state.index];memory.query=search.value;memory.sort=sort.index;
                 list.Clear();
                 list.scrollOffset = Vector2.zero;
                 previous = null;
@@ -344,7 +354,7 @@ namespace Ledger.Player
                 first=false;
                 if (rank == 0) Text(list, "No goods match this search.");
             }
-            direction.RegisterValueChangedCallback(_=>Preview(true));
+            direction.RegisterValueChangedCallback(_=>{memory.direction=direction.index;Preview(true);});
             level.RegisterValueChangedCallback(_=>Preview(false));
             state.RegisterValueChangedCallback(_ => Draw());
             search.RegisterValueChangedCallback(_ => Draw());

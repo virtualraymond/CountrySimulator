@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -8,6 +9,14 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
+        sealed class DiplomacyChoices
+        {
+            public string page,country,move,sort,query="";
+            public bool reverse,fromCountry,descending;
+            public bool? score,claimSort;
+            public readonly Dictionary<string,string> swaps=new Dictionary<string,string>();
+        }
+
         void Diplomacy(JObject view)
         {
             var panel=Panel();
@@ -65,11 +74,13 @@ namespace Ledger.Player
             int index=Array.FindIndex(countries,c=>(string)c["id"]==(string)view["selectedState"]);
             bool selected=index>=0;
             index=Math.Max(0,index);
-            string sort=null,query="";
-            bool reverse=false;
+            var choices=ReportMemory<DiplomacyChoices>(panel);
+            string sort=choices.sort,query=choices.query;
+            bool reverse=choices.reverse;
 
             void StartPage(string tab)
             {
+                choices.page=tab;
                 panel.scrollOffset=Vector2.zero;
                 body.Clear();summary.Clear();
                 foreach(var button in nav.Children().OfType<Button>())
@@ -144,6 +155,9 @@ namespace Ledger.Player
                 }
                 void Draw()
                 {
+                    choices.sort=sort;
+                    choices.query=query;
+                    choices.reverse=reverse;
                     list.Clear();
                     var heading=BarBox(list,422,25);
                     heading.style.backgroundImage=Lacquer(true);
@@ -250,6 +264,8 @@ namespace Ledger.Player
             {
                 StartPage("Nations");
                 if(countries.Length==0){Copy(body,"No foreign governments.");return;}
+                choices.page="Country";
+                choices.country=(string)countries[index]["id"];
                 var c=countries[index];
                 string id=(string)c["id"];
                 int i=(int)c["i"];
@@ -303,7 +319,7 @@ namespace Ledger.Player
                     var terms=Side("give","Giving the tariff cut")+"\n"+Side("receive","Receiving the tariff cut")
                         +$"\nPlanned economy  {Part(answer["econ"])}\nInterest Groups  {Part(answer["groups"])}  ·  Voice × stance × 12.5\n"
                         +string.Join("\n",groups)+"\nThey accept at 0 or more once relations qualify.";
-                    bool shown=capture=="diplomacy-score";
+                    bool shown=choices.score ?? (capture=="diplomacy-score");
                     var detail=new VisualElement();
                     var scoreBar=BarBox(sheet,418,30);
                     scoreBar.style.backgroundColor=(Color)new Color32(212,193,155,255);
@@ -312,7 +328,7 @@ namespace Ledger.Player
                         score<0?new Color32(104,33,26,255):new Color32(33,67,33,255));
                     verdict.style.marginLeft=8;
                     verdict.style.textShadow=new TextShadow{color=Color.clear};
-                    var toggle=Act(scoreBar,"Score details",()=>{shown=!shown;detail.style.display=shown?DisplayStyle.Flex:DisplayStyle.None;});
+                    var toggle=Act(scoreBar,"Score details",()=>{shown=!shown;choices.score=shown;detail.style.display=shown?DisplayStyle.Flex:DisplayStyle.None;});
                     toggle.style.marginLeft=StyleKeyword.Auto;toggle.tooltip=scoreBar.tooltip=terms;
                     sheet.Add(detail);detail.style.display=shown?DisplayStyle.Flex:DisplayStyle.None;
                     Copy(detail,terms).style.marginLeft=5;
@@ -428,6 +444,8 @@ namespace Ledger.Player
                 StartPage("Nations");
                 BindBack(Act(body,"‹ Back to "+Name(id),Country),Country);
                 Copy(body,"Border claims   ·   "+Name(id),20,true);
+                choices.page="Claims";
+                choices.country=id;
                 var claims = data["claims"];
                 var states = claims["states"].Where(s => (string)s["holder"] == id).ToArray();
                 if (states.Length == 0) Copy(body,"No shared border.");
@@ -447,7 +465,8 @@ namespace Ledger.Player
                     {
                         results.Clear();
                         descending=current==power ? !descending : power;
-                        current=power;
+                        current=choices.claimSort=power;
+                        choices.descending=descending;
                         string arrow=descending?" ▼":" ▲";
                         stateSort.text="State"+(power?"":arrow);
                         ratioSort.text="Power ratio"+(power?arrow:"");
@@ -455,7 +474,13 @@ namespace Ledger.Player
                         Draw(descending?ordered.Reverse().ToArray():ordered.ToArray());
                     }
                     body.Add(results);
-                    Draw(states);
+                    if(choices.claimSort is bool byPower)
+                    {
+                        current=byPower;
+                        descending=!choices.descending;
+                        Sort(byPower);
+                    }
+                    else Draw(states);
                     void Draw(JToken[] ordered)
                     {
                         foreach (var s in ordered)
@@ -476,18 +501,20 @@ namespace Ledger.Player
             void Move(VisualElement feed, JToken country, JToken move) =>
                 Copy(feed,$"Week {move["week"]}   ·   {country["name"]}   ·   {move["text"]}").tooltip=(string)move["text"];
 
-            void Moves(string nation=null)
+            void Moves(string nation=null,bool? fromCountry=null)
             {
                 StartPage("Moves");
                 Overview();
                 // Move filters follow the source table, independent of the relations sort.
                 var all = countries.Append(data["home"]).OrderBy(c=>(int)c["i"]).ToArray();
                 var filters=Row(body);
-                if(nation!=null)BindBack(filters,Country);
+                choices.fromCountry=fromCountry ?? (nation!=null);
+                if(choices.fromCountry)BindBack(filters,Country);
                 filters.style.width=420;
                 var feed = new VisualElement();
                 void Filter(int j)
                 {
+                    choices.move=j==0?null:(string)all[j-1]["id"];
                     feed.Clear();
                     int item=0;
                     foreach(var chip in filters.Children().OfType<Button>())MarketTab(chip,item++==j);
@@ -588,13 +615,16 @@ namespace Ledger.Player
                             if (j < 0) return;
                             slot.Clear();
                             var s = swaps[j];
+                            choices.swaps[group]=(string)s["id"];
                             Order($"Swap for {s["name"]} · {p["cost"]} mandate","changePrinciple",new {group,into=(string)s["id"]},
                                 Why((string)s["code"],change["weeksLeft"]),slot);
                         }
-                        Choice(body,"Replace at level one",swaps.Select(s => (string)s["name"]).ToArray(),0,Swap);
+                        choices.swaps.TryGetValue(group,out var replacement);
+                        int pick=Math.Max(0,Array.FindIndex(swaps,s=>(string)s["id"]==replacement));
+                        Choice(body,"Replace at level one",swaps.Select(s => (string)s["name"]).ToArray(),pick,Swap);
                         body.Add(slot);
                         Decorate(body);
-                        Swap(0);
+                        Swap(pick);
                     }
                 }
                 Copy(body,"World leagues",20,true);
@@ -612,6 +642,21 @@ namespace Ledger.Player
             Tab("Nations",Nations);
             Tab("Moves",()=>Moves());
             Tab("Trade League",League);
+            if(choices.page!=null)
+            {
+                index=Array.FindIndex(countries,c=>(string)c["id"]==choices.country);
+                bool available=index>=0;
+                index=Math.Max(0,index);
+                switch(choices.page)
+                {
+                    case "Moves": Moves(choices.move,choices.fromCountry && available); break;
+                    case "Trade League": League(); break;
+                    case "Country" when available: Country(); break;
+                    case "Claims" when available: Claims(choices.country); break;
+                    default: Nations(); break;
+                }
+                return;
+            }
             // Match the country selected in each Chrome comparison capture.
             if(capture=="diplomacy-country" || capture=="diplomacy-score")
                 index=Math.Max(0,Array.FindIndex(countries,x=>me=="usa"?(string)x["id"]=="mex":(int?)x["rank"]==1));

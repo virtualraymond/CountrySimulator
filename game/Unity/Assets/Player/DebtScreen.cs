@@ -86,15 +86,18 @@ namespace Ledger.Player
             }
             var stack=content;
             panel.Add(stack);
+            var folds=ReportMemory<System.Collections.Generic.Dictionary<string,bool>>(panel);
             var expand=new System.Collections.Generic.Dictionary<VisualElement,Action>();
             void Section(string title,string icon,bool folded=false)
             {
+                if(folds.TryGetValue(title,out var remembered))folded=remembered;
                 var strip=ReportStrip(stack,title,"ui-ic-"+icon);
                 var box=new VisualElement {style={flexShrink=0,minWidth=0,maxWidth=Length.Percent(100)}};
                 stack.Add(box);
                 content=box;
                 var label=strip.Q<Label>();
                 void Paint(){
+                    folds[title]=folded;
                     if(label!=null)label.text=(folded?"▸  ":"▾  ")+title;
                     box.style.display=folded?DisplayStyle.None:DisplayStyle.Flex;
                 }
@@ -511,8 +514,9 @@ namespace Ledger.Player
                 int first=content.childCount;
                 Tool(false);
                 var group=content.Children().Skip(first).ToArray();
-                bool shown=false;
+                bool shown=folds.TryGetValue("tools",out var toolsOpen)&&toolsOpen;
                 void Toggle(){
+                    folds["tools"]=shown;
                     extra.text=shown?"Fewer tools ▾":"More tools ▸";
                     foreach(var item in group)item.style.display=shown?DisplayStyle.Flex:DisplayStyle.None;
                 }

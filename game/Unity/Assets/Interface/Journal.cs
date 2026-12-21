@@ -102,19 +102,29 @@ namespace Ledger.Player
             JLine(box,title).style.marginTop=0;
         }
 
-        void JournalRows(VisualElement parent,JToken[] entries,int startYear,string empty,bool news=false,bool causes=false)
+        sealed class JournalMemory
+        {
+            public bool? causes;
+            public readonly System.Collections.Generic.HashSet<string> open=new System.Collections.Generic.HashSet<string>();
+            public readonly System.Collections.Generic.HashSet<string> closed=new System.Collections.Generic.HashSet<string>();
+            public readonly System.Collections.Generic.Dictionary<string,(string field,bool descending)> sorts=new System.Collections.Generic.Dictionary<string,(string,bool)>();
+        }
+
+        void JournalRows(JournalMemory memory,string sectionId,VisualElement parent,JToken[] entries,int startYear,string empty,bool news=false,bool causes=false)
         {
             if(entries.Length==0){JLine(parent,empty);return;}
             var sort=Row(parent);
             sort.style.marginBottom=2;
             var body=new VisualElement();
             parent.Add(body);
-            string key="";
-            bool descending=false;
+            memory.sorts.TryGetValue(sectionId,out var prior);
+            string key=prior.field??"";
+            bool descending=prior.descending;
             void Sort(string field)
             {
                 descending=key==field?!descending:field=="date";
                 key=field;
+                memory.sorts[sectionId]=(key,descending);
                 Render();
             }
             Button byText=null,byDate=null;
@@ -135,11 +145,16 @@ namespace Ledger.Player
                     int? week=(int?)item["week"];
                     string date=week.HasValue?"wk "+(week.Value%52+1)+" "+(startYear+week.Value/52):"—";
                     var details=new VisualElement();
-                    details.style.display=DisplayStyle.None;
+                    string itemKey=sectionId+"|"+((string)item["key"]??(string)item["ref"]??(week+"|"+kind+"|"+title));
+                    details.style.display=memory.open.Contains(itemKey)?DisplayStyle.Flex:DisplayStyle.None;
                     details.style.paddingLeft=10;
                     details.style.paddingRight=6;
                     details.style.backgroundColor=Dark;
-                    var button=JournalButton(body,"",()=>details.style.display=details.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None);
+                    var button=JournalButton(body,"",()=>{
+                        bool show=memory.open.Add(itemKey);
+                        if(!show)memory.open.Remove(itemKey);
+                        details.style.display=show?DisplayStyle.Flex:DisplayStyle.None;
+                    });
                     button.style.flexDirection=FlexDirection.Row;
                     button.style.alignItems=Align.Center;
                     button.style.unityTextAlign=TextAnchor.MiddleLeft;
@@ -174,12 +189,13 @@ namespace Ledger.Player
         void Journal(string route,JObject view)
         {
             var panel=Panel();
+            var memory=ReportMemory<JournalMemory>(panel);
             int startYear=(int)view["startYear"];
             if(route=="gazette")
             {
                 var paper=view["paper"];
                 int year=(int)paper["year"],current=(int)view["currentYear"];
-                bool causes=(int?)view["initialTab"]==1;
+                bool causes=memory.causes??((int?)view["initialTab"]==1);
                 var years=Row(panel);
                 for(int y=current;y>=startYear;y--)
                 {
@@ -196,13 +212,18 @@ namespace Ledger.Player
                 var tabs=Row(panel);
                 var body=new VisualElement();
                 panel.Add(body);
-                void Section(string title,string icon,JToken[] items)
+                void Section(string sectionId,string title,string icon,JToken[] items)
                 {
                     var content=new VisualElement();
+                    if(memory.closed.Contains(sectionId))content.style.display=DisplayStyle.None;
                     var toggle=JournalButton(body,"",()=>content.style.display=content.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None);
                     toggle.style.flexDirection=FlexDirection.Row;
                     toggle.style.alignItems=Align.Center;
                     var marker=JLine(toggle,"▼");
+                    if(memory.closed.Contains(sectionId))marker.text="\u25b6";
+                    toggle.clicked+=()=>{
+                        if(!memory.closed.Add(sectionId))memory.closed.Remove(sectionId);
+                    };
                     toggle.clicked+=()=>marker.text=content.style.display.value==DisplayStyle.None?"▶":"▼";
                     Art(toggle,icon=="grain"?"ui-ic-wheat":Painting("ui-ic-"+icon)!=null?"ui-ic-"+icon:"ui-ic-scroll",18,18);
                     var heading=JLine(toggle,title,true);
@@ -210,22 +231,22 @@ namespace Ledger.Player
                     heading.style.unityTextAlign=TextAnchor.MiddleLeft;
                     JLine(toggle,items.Length.ToString());
                     body.Add(content);
-                    JournalRows(content,items,startYear,"Nothing of note.",true);
+                    JournalRows(memory,sectionId,content,items,startYear,"Nothing of note.",true);
                 }
                 void Draw(bool showCauses)
                 {
-                    causes=showCauses;
+                    memory.causes=causes=showCauses;
                     tabs.Clear();
                     body.Clear();
                     JournalButton(tabs,"News",()=>Draw(false),!causes).style.flexGrow=1;
                     JournalButton(tabs,"Causes",()=>Draw(true),causes).style.flexGrow=1;
-                    if(causes) JournalRows(body,paper["crises"].ToArray(),startYear,"A quiet year: no panics or defaults.",true,true);
+                    if(causes) JournalRows(memory,"crises",body,paper["crises"].ToArray(),startYear,"A quiet year: no panics or defaults.",true,true);
                     else
                     {
-                        foreach(var section in paper["sections"])Section((string)section["title"],(string)section["icon"],section["items"].ToArray());
+                        foreach(var section in paper["sections"])Section((string)section["id"],(string)section["title"],(string)section["icon"],section["items"].ToArray());
                         var capped=JournalFeed().Where(a=>(string)a["kind"]=="gazette" && (bool?)a["mine"]!=false && (int?)a["week"]/52==year-startYear)
                             .Select(a=>(JToken)new JObject{["text"]=Subject(a),["week"]=a["week"],["icon"]="scroll"}).ToArray();
-                        if(capped.Length>0)Section("Decided for you","scroll",capped);
+                        if(capped.Length>0)Section("capped","Decided for you","scroll",capped);
                     }
                 }
                 Draw(causes);
@@ -256,7 +277,7 @@ namespace Ledger.Player
                 if(!string.IsNullOrEmpty(label))Chip((string)view["kinds"][i],char.ToUpperInvariant(label[0])+label.Substring(1));
             }
             JournalButton(chips,"Yours only",()=>Navigate(route,filter,mine?0:1),mine).tooltip="Only what your nation did or met";
-            JournalRows(panel,entries,startYear,"Nothing recorded yet.");
+            JournalRows(memory,"records",panel,entries,startYear,"Nothing recorded yet.");
         }
     }
 }
