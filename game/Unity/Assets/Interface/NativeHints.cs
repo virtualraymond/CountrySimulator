@@ -84,6 +84,7 @@ namespace Ledger.Player
                 }
                 return -1;
             }
+            VisualElement mapDock=null;
             void Place(HintLayer layer,int depth)
             {
                 var box=layer.box;
@@ -104,7 +105,13 @@ namespace Ledger.Player
                 if(depth==0)
                 {
                     // Keep warnings clear of the next slot and the directory beneath the campaign links.
-                    if(layer.anchor.parent?.ClassListContains("save-slot-actions")==true)
+                    if(layer.anchor.ClassListContains("census-filter-tile") &&
+                       layer.anchor.GetFirstAncestorOfType<ScrollView>() is ScrollView sidebar && sidebar.name=="census-sidebar")
+                    {
+                        float right=root.WorldToLocal(sidebar.worldBound.max).x+8;
+                        if(right+w<=root.layout.width-4){x=right;y=a.y;}
+                    }
+                    else if(layer.anchor.parent?.ClassListContains("save-slot-actions")==true)
                     {
                         float left=root.WorldToLocal(layer.anchor.parent.worldBound.min).x-8-w;
                         if(left>=4){x=left;y=a.y;}
@@ -143,9 +150,30 @@ namespace Ledger.Player
                             {
                                 x=right;
                                 y=a.y;
+                                // Test the final clamped position against the bottom dock on layout changes only.
+                                if(mapDock?.panel==null)mapDock=root.Q<Button>("map-menu")?.parent;
+                                if(mapDock!=null && mapDock.visible && mapDock.resolvedStyle.display!=DisplayStyle.None)
+                                {
+                                    var dockBounds=mapDock.worldBound;
+                                    var start=root.WorldToLocal(dockBounds.min);
+                                    var end=root.WorldToLocal(dockBounds.max);
+                                    float top=Mathf.Clamp(y,4,Mathf.Max(4,root.layout.height-h-4));
+                                    float above=start.y-h-8;
+                                    if(above>=4 && x<end.x && x+w>start.x && top<end.y && top+h>start.y)
+                                        y=above;
+                                }
                             }
                         }
                     }
+                }
+                if(depth==0 && (layer.anchor.name=="registry-search" || layer.anchor.ClassListContains("registry-filter-hint")))
+                {
+                    // The full-width Registry has room above the filters, beyond the title's back button.
+                    var heading=layer.anchor.GetFirstAncestorOfType<ReportPanel>()?.Q<Button>("registry-filter-toggle");
+                    var origin=heading==null?a:root.WorldToLocal(heading.worldBound.min);
+                    float left=layer.anchor.name=="registry-search"?a.x:origin.x;
+                    x=Mathf.Min(left+48,root.layout.width*.5f-w-80);
+                    y=origin.y-h-16;
                 }
                 if(depth==0 && layer.anchor.ClassListContains("registry-expanded-type"))
                 {
@@ -181,6 +209,23 @@ namespace Ledger.Player
                 {
                     float available=root.layout.width-root.WorldToLocal(anchor.worldBound.max).x-13;
                     if(available>=160)limit=available;
+                }
+                else if(depth==0 && anchor.ClassListContains("registry-expanded-type"))
+                {
+                    var report=anchor.GetFirstAncestorOfType<ReportPanel>();
+                    var toggle=report?.Q<Button>("registry-filter-toggle");
+                    // The toggle stays visible when folded, but its search controls do not.
+                    VisualElement search=report?.Q<TextField>("registry-search");
+                    while(search!=null && search!=report && search.resolvedStyle.display!=DisplayStyle.None)
+                        search=search.parent;
+                    if(toggle!=null && toggle.visible && toggle.worldBound.width>0 && toggle.worldBound.height>0 &&
+                        search==report)
+                    {
+                        float rowLeft=root.WorldToLocal(anchor.parent.worldBound.min).x;
+                        float railLeft=root.WorldToLocal(toggle.worldBound.min).x;
+                        float available=rowLeft-railLeft-8;
+                        if(available>=210)limit=Mathf.Min(limit,available);
+                    }
                 }
                 s.maxWidth=Mathf.Min(380,limit);
                 s.maxHeight=root.layout.height-8;

@@ -1,0 +1,10 @@
+---
+name: ledger-test
+description: Select and run relevant Ledger tests, summarize failures and compare recorded results by test name and failure evidence.
+---
+
+Check [coordination](../ledger-coordination/SKILL.md) before launches. For UI scope and signoff follow [UI checks](../ledger-ui-check/SKILL.md).
+
+Prefer [Real Earth](../../../docs/ledger/SETUP.md#test-map-selection) for representative tests where supported. Preserve explicit choices, required fixtures, mandatory suites and matched benchmark conditions. Existing permissions still apply.
+
+Follow the [native checks and failure comparison procedure](../../../docs/ledger/workflows/ledger-test.md).

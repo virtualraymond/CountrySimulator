@@ -217,8 +217,8 @@ namespace Ledger.Player
                 speed!=0 || busy || session.Clock.Next.Index!=0 || session.PendingOrders.Count!=6 ||
                 setup.Map!="earth1836" || nation!="usa")
                 throw new InvalidOperationException("Expected six paused USA checks and explicit settlement mode");
-            // A deliberately unavailable licence tests rejection without changing any rule.
-            session.Issue(JObject.FromObject(new {kind="buyLicence",nation,args=new {tech="unavailable"}}));
+            // An unknown technology must leave the domestic queue intact.
+            session.Issue(JObject.FromObject(new {kind="researchQueue",nation,args=new {ids=new[]{"unavailable"}}}));
             var kinds=session.PendingOrders.Select(order=>((string)order["kind"]).Replace('_',' ')).ToArray();
             Step(true);
             double deadline=Time.realtimeSinceStartupAsDouble+180;
@@ -233,9 +233,9 @@ namespace Ledger.Player
             if(!orderDebug && feedback.text.Contains(result))
                 throw new InvalidOperationException("Technical receipts visible during normal play");
             var rejected=receivedNotes.LastOrDefault(a=>(string)a["kind"]=="command-rejected" &&
-                (string)a["command"]=="buyLicence");
-            if(rejected==null || !Subject(rejected).StartsWith("Technology licence declined."))
-                throw new InvalidOperationException("Missing player-facing licence rejection");
+                (string)a["command"]=="researchQueue");
+            if(rejected==null || !Subject(rejected).StartsWith("Research order declined."))
+                throw new InvalidOperationException("Missing player-facing research rejection");
             ShowWelcomeSettings();
             var debug=page.Q<Button>("order-debug")??throw new InvalidOperationException("Debug mode missing");
             async Task SetDebug(bool enabled)
@@ -254,14 +254,14 @@ namespace Ledger.Player
             Debug.Log("Order settlement checked "+result);
             foreach(var kind in kinds)
             {
-                string outcome=kind=="buyLicence"?" declined":" accepted";
+                string outcome=kind=="researchQueue"?" declined":" accepted";
                 if(!result.Contains(kind+outcome) || !feedback.text.Contains(kind+outcome))
                     throw new InvalidOperationException("Missing order feedback for "+kind+outcome);
             }
             await SetDebug(false);
             page.Q("welcome-settings").RemoveFromHierarchy();
             var report=await Task.Run(()=>session.Inspect("construction"));
-            if(report["orderDiagnostics"]!=null || ((string)report["result"])?.Contains("buyLicence")==true)
+            if(report["orderDiagnostics"]!=null || ((string)report["result"])?.Contains("researchQueue")==true)
                 throw new InvalidOperationException("Raw settlement feedback leaked to report");
             Render("construction",report);
             for(int i=0;i<6;i++)await Task.Yield();
@@ -559,6 +559,16 @@ namespace Ledger.Player
                 {
                     books["types"]=null;
                     books["returnsKnown"]=false;
+                    var cached=(JObject)entry.data["books"];
+                    void Omitted(JObject full,JObject overview,string key)
+                    {
+                        Require(full.Remove(key) && overview.Property(key)==null,"missing full or stale overview field "+key);
+                    }
+                    Omitted(books,cached,"coming");
+                    Omitted(books,cached,"sites");
+                    if(books["finance"] is JObject finance)
+                        foreach(string key in new[]{"banks","exchange","neighbours","pins","cards"})
+                            Omitted(finance,(JObject)cached["finance"],key);
                 }
                 Require(JToken.DeepEquals(entry.data,fresh),"cached report differs from fresh Budget");
                 Debug.Log($"Budget freshness matched full read tab={lastBudgetTab} orders={version}");
@@ -653,6 +663,7 @@ namespace Ledger.Player
             else if(capture=="navigation-response")await CheckNavigationResponse();
             else if(capture=="order-settlement")await CheckOrderSettlement();
             else if(capture=="economic-orders") { RequirePausedUsa(); await CheckEconomicOrders(); }
+            else if(capture=="buildings-method-orders") { RequirePausedUsa(); await CheckDirectoryMethods(path); return; }
             else if(capture=="industry-orders") { RequirePausedUsa(); await CheckIndustryOrders(); }
             else if(capture=="check-government") { RequirePausedUsa(); await CheckGovernmentInteractions(); }
             else if(capture=="hud-controls-review") { RequirePausedUsa(); await CheckHudControlsReview(path); return; }

@@ -57,7 +57,7 @@ namespace Ledger.Player
             public int priceSort;
         }
 
-        void RegistryTable(VisualElement parent, List<JObject> sites, HashSet<JObject> selected, Action changed, VisualElement batch, JObject view, Action<JObject> saleOrder)
+        void RegistryTable(VisualElement parent, List<JObject> sites, HashSet<JObject> selected, Action changed, VisualElement batch, JObject view, Action<JObject> saleOrder, Func<JObject,string,bool?> pendingIntent)
         {
             var t=setup.Tables;
             var visit=DirectoryState();
@@ -185,6 +185,7 @@ namespace Ledger.Player
             var clearSearch=Seal(searchWell,Painting("action-close")!=null?"action-close":"ui-ic-close",
                 "Clear search",22,()=>{search.value="";search.Focus();});
             clearSearch.name="registry-search-clear";
+            clearSearch.AddToClassList("registry-filter-hint");
             clearSearch.style.position=Position.Absolute;
             clearSearch.style.right=5;
             clearSearch.style.top=Length.Percent(50);
@@ -222,6 +223,7 @@ namespace Ledger.Player
             Button Symbol(VisualElement line,Action click)
             {
                 var button=Key(line,"",click);
+                button.AddToClassList("registry-filter-hint");
                 button.style.alignItems=Align.Center;
                 button.style.justifyContent=Justify.Center;
                 button.style.flexDirection=FlexDirection.Column;
@@ -231,7 +233,9 @@ namespace Ledger.Player
             var standardScope=Key(scope,"Standard",()=>{registry.goodsSearch=false;redraw();});
             var goodsScope=Key(scope,"Goods",()=>{registry.goodsSearch=true;redraw();});
             standardScope.name="registry-search-standard";
+            standardScope.AddToClassList("registry-filter-hint");
             goodsScope.name="registry-search-goods";
+            goodsScope.AddToClassList("registry-filter-hint");
             standardScope.tooltip="Search by building, state, owner, status or production method";
             goodsScope.tooltip="Search by goods consumed or produced";
             // Keep the index with this report. A fresh report can have different recipes.
@@ -279,10 +283,12 @@ namespace Ledger.Player
             var location=new DropdownField(new[]{"Everywhere"}.Concat(ids.Select(id=>Name("states",id))).ToList(),ids.IndexOf(visit.area)+1);
             var stack=new VisualElement();
             stack.Add(location);
+            VisualElement guidance=null;
             toggleFilters=()=>{registry.filtersOpen=!registry.filtersOpen;RefreshHeading();};
             void RefreshHeading()
             {
                 bool expanded=registry.filtersOpen;
+                batch.style.display=guidance.style.display=expanded || selected.Count>0?DisplayStyle.Flex:DisplayStyle.None;
                 searchTools.style.display=stack.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
                 chevron.style.rotate=new Rotate(Angle.Degrees(expanded?0:-90));
                 int active=choices.Count(pair=>pair.Value!="All")+(visit.type==null?0:1)+
@@ -346,6 +352,7 @@ namespace Ledger.Player
             void ReserveButton(VisualElement host,string label)
             {
                 var chip=Key(host,label,()=>{choices["Reserves"]=label;redraw();});
+                chip.AddToClassList("registry-filter-hint");
                 chip.name="registry-reserve-"+label.ToLowerInvariant().Replace(' ','-');
                 chip.style.height=host==reserves?23:21;
                 chip.style.fontSize=11;
@@ -392,7 +399,7 @@ namespace Ledger.Player
                 child.style.marginBottom=1;
                 if(child is Button button)button.style.height=26;
             }
-            var guidance=Text(rail,"Selections carry across filters and pages. Subsidies cover weekly losses from the treasury.",12);
+            guidance=Text(rail,"Selections carry across filters and pages. Subsidies cover weekly losses from the treasury.",12);
             guidance.style.marginTop=guidance.style.marginBottom=2;
             var pager=Line(right);
             var scroll=new ScrollView(ScrollViewMode.Horizontal);
@@ -459,7 +466,7 @@ namespace Ledger.Player
                 int outside=selected.Count==0?0:selected.Count-filtered.Count(selected.Contains);
                 warning.style.display=outside>0?DisplayStyle.Flex:DisplayStyle.None;
                 warning.text=outside>0?$"{outside} selected outside results":"";
-                summary.text=$"{filtered.Count} sites · {Sum(filtered,"levels"):N0} levels\n"+
+                summary.text=$"{filtered.Count} {(filtered.Count==1?"site":"sites")} · {Sum(filtered,"levels"):N0} levels\n"+
                     $"{view["queuedLevels"]} building · {Qty(Sum(sites,"staff")*1000)} staff\n"+
                     nationalBalance+((int?)view["unfunded"]>0?$" · {view["unfunded"]} unfunded":"");
                 summary.tooltip="Filtered sites and levels. Construction, employment and weekly balance cover the nation."+
@@ -600,7 +607,7 @@ namespace Ledger.Player
                         int combinations=set.Select(site=>(string)site["method"]).Distinct().Count();
                         string methodSummary=combinations>1?$"Mixed · {combinations} combinations":Methods(first);
                         name.tooltip=$"{Title(first)} · Collapse sites and production\n"+
-                            $"{set.Count} sites · {Sum(set,"levels"):N0} levels · {Sum(set,"staff")*1000:N0} employed\n"+
+                            $"{set.Count} {(set.Count==1?"site":"sites")} · {Sum(set,"levels"):N0} levels · {Sum(set,"staff")*1000:N0} employed\n"+
                             $"£{Sum(set,"cash"):N2} held\nProduces   {GroupGoods("makes")}\nConsumes   {GroupGoods("consumes")}\n"+
                             "Methods   "+(string.IsNullOrEmpty(methodSummary)?"—":methodSummary);
                     }
@@ -635,10 +642,13 @@ namespace Ledger.Player
                     if(!grouped&&first["sale"] is JObject offer)
                     {
                         var ownerButton=Key(entry,OwnerLabel(owners[0]),()=>{saleOrder(first);Draw(offset);},widths[10]);
+                        bool? listingOrder=pendingIntent(first,"privatize");
                         ownerButton.tooltip=(bool)offer["forced"]?"Sale required by law":(bool)offer["blocked"]?"Privatization prohibited":
+                            listingOrder==true?"Sale queued · Withdraw from sale":
+                            listingOrder==false?"Withdrawal queued · Privatize state levels":
                             (bool)offer["on"]?"Withdraw from sale":"Privatize state levels";
                         ownerButton.SetEnabled(!(bool)offer["forced"]&&!(bool)offer["blocked"]&&!session.Ended);
-                        if((bool)offer["on"])Edge(ownerButton,Brass);
+                        if(listingOrder??(bool)offer["on"])Edge(ownerButton,Brass);
                     }
                     else Cell(owners.Count==1?OwnerLabel(owners[0]):"Mixed",10,string.Join(", ",owners));
                     double queued=Sum(set,"queued");
@@ -790,10 +800,12 @@ namespace Ledger.Player
                         status.style.width=248;
                         status.style.whiteSpace=WhiteSpace.Normal;
                         BuildSeal(detail,type,sid,"Build in "+State(b),24);
-                        string listing=b["sale"] is JObject sale?((bool)sale["blocked"]?"Private investment prohibited":(bool)sale["forced"]?"Sale required by law":(bool)sale["on"]?"For sale":"Unlisted")+" · "+sale["levels"]+" state levels "+sale["wait"]:"";
+                        string listing=b["sale"] is JObject sale?" · "+((bool)sale["blocked"]?"Private investment prohibited":(bool)sale["forced"]?"Sale required by law":(bool)sale["on"]?"For sale":"Unlisted")+" · "+sale["levels"]+" state levels "+sale["wait"]:"";
                         string account=groupPending || (opening && EmptyAccount(b))?firstReport:
                             $"Revenue £{(double?)b["revenue"]:N2} · Wages £{(double?)b["wages"]:N2} · Balance £{(double?)b["profit"]:N2}";
-                        var financial=Text(child,$"{account} · {((bool)b["subsidised"]?"Subsidised":"No subsidy")}{(listing.Length>0?" · "+listing:"")}",12,true);
+                        if(pendingIntent(b,"privatize") is bool offerOn)listing+=offerOn?" · Sale queued":" · Withdrawal queued";
+                        if(pendingIntent(b,"subsidy") is bool subsidyOn)listing+=subsidyOn?" · Start subsidy queued":" · Stop subsidy queued";
+                        var financial=Text(child,$"{account} · {((bool)b["subsidised"]?"Subsidised":"No subsidy")}{listing}",12,true);
                         financial.style.marginLeft=24;
                         financial.style.whiteSpace=WhiteSpace.Normal;
                         financial.style.color=Brass;
@@ -842,6 +854,42 @@ namespace Ledger.Player
                 var selected = new HashSet<JObject>();
                 var batch = Row(panel);
                 var count = Text(batch, "0 selected   ");
+                // A later reversal supersedes the earlier request, without changing settled site data.
+                var intents=new Dictionary<(string site,string kind),bool>();
+                ILookup<string,JObject> subsidySites=null;
+                foreach(var cmd in session.PendingOrders)
+                {
+                    if((string)cmd["nation"]!=nation || (string)cmd["kind"]!="nudge" ||
+                        !(cmd["args"] is JObject payload) || payload["on"]?.Type!=JTokenType.Boolean)continue;
+                    string intent=(string)payload["kind"];
+                    if(intent!="privatize" && intent!="subsidy")continue;
+                    bool requested=(bool)payload["on"];
+                    if((string)payload["building"] is string siteId)
+                        intents[(siteId,intent)]=requested;
+                    else if(intent=="subsidy" && (string)payload["type"] is string targetType)
+                    {
+                        // A national order rewrites all local sites of this type at settlement.
+                        // Later site orders can still reverse individual requests.
+                        subsidySites??=sites.ToLookup(site=>(string)site["type"]);
+                        foreach(var target in subsidySites[targetType])
+                            intents[((string)target["id"],intent)]=requested;
+                    }
+                }
+                bool? Queued(JObject b,string kind)=>intents.TryGetValue(((string)b["id"],kind),out bool value)?value:(bool?)null;
+                bool Listed(JObject b)=>Queued(b,"privatize")??(bool)b["sale"]["on"];
+                if(intents.Count>0)
+                {
+                    int offers=0,withdrawals=0,starts=0,stops=0;
+                    foreach(var entry in intents)
+                        if(entry.Key.kind=="privatize"){if(entry.Value)offers++;else withdrawals++;}
+                        else if(entry.Value)starts++;else stops++;
+                    var receipts=new List<string>();
+                    if(offers>0)receipts.Add($"Offer for sale × {offers}");
+                    if(withdrawals>0)receipts.Add($"Withdraw from sale × {withdrawals}");
+                    if(starts>0)receipts.Add($"Start subsidy × {starts}");
+                    if(stops>0)receipts.Add($"Stop subsidy × {stops}");
+                    feedbackLine.text="Queued · "+string.Join(" · ",receipts);
+                }
                 void Subsidise(bool on)
                 {
                     int sent = 0;
@@ -849,8 +897,10 @@ namespace Ledger.Player
                     {
                         foreach (var b in selected)
                         {
+                            if(Queued(b,"subsidy")==on)continue;
                             Queue("nudge", new {kind="subsidy", building=(string)b["id"], on,
                                 buildingName=Name("buildings",(string)b["type"])}, "Subsidy change");
+                            intents[((string)b["id"],"subsidy")]=on;
                             sent++;
                         }
                         pending = feedbackLine.text = $"{sent} orders queued to {(on ? "start" : "stop")} subsidies.";
@@ -871,11 +921,11 @@ namespace Ledger.Player
                     CloseReview();
                     registry.review="Subsidies";
                     var names=selected.Select(b=>Name("buildings",(string)b["type"])).Distinct();
-                    Text(preview,$"Subsidy for {selected.Count} buildings · "+string.Join(", ",names),16,true);
+                    Text(preview,$"Subsidy for {selected.Count} {(selected.Count==1?"building":"buildings")} · "+string.Join(", ",names),16,true);
                     Text(preview,"The treasury covers each selected building’s weekly losses under Subsidies so it can retain staff and wages, regardless of ownership. Wagon yards, railways and ports start subsidised. The coin on a type row changes every site of that type.",14).style.whiteSpace=WhiteSpace.Normal;
                     var actions=Row(preview);
-                    Control(actions,"Start subsidy",()=>{Subsidise(true);CloseReview();});
-                    Control(actions,"Stop subsidy",()=>{Subsidise(false);CloseReview();});
+                    Control(actions,"Start subsidy",()=>{Subsidise(true);CloseReview();}).SetEnabled(selected.Any(b=>Queued(b,"subsidy")!=true));
+                    Control(actions,"Stop subsidy",()=>{Subsidise(false);CloseReview();}).SetEnabled(selected.Any(b=>Queued(b,"subsidy")!=false));
                     BindBack(Control(actions,"Back",CloseReview),CloseReview);
                     Decorate(preview);
                 }
@@ -883,24 +933,25 @@ namespace Ledger.Player
                 void ChangeSale(JObject b,bool on)
                 {
                     Queue("nudge",new {kind="privatize",building=(string)b["id"],buildingName=Name("buildings",(string)b["type"]),on},"Sale");
-                    b["sale"]["on"]=on;
+                    intents[((string)b["id"],"privatize")]=on;
                 }
                 void ReviewSales()
                 {
                     CloseReview();
                     registry.review="Sales";
                     var eligible=selected.Where(b=>b["sale"] is JObject sale && !(bool)sale["forced"] && !(bool)sale["blocked"]).ToList();
-                    Text(preview,$"{eligible.Count} of {selected.Count} sites can change. Sales include future state levels. The investment pool buys profitable levels at month end as funds allow. Withdrawing preserves unsold state levels.",14).style.whiteSpace=WhiteSpace.Normal;
+                    Text(preview,$"{eligible.Count} of {selected.Count} {(selected.Count==1?"site":"sites")} can change. Sales include future state levels. The investment pool buys profitable levels at month end as funds allow. Withdrawing preserves unsold state levels.",14).style.whiteSpace=WhiteSpace.Normal;
                     var actions=Row(preview);
                     foreach(bool on in new[]{true,false})
                     {
-                        var targets=eligible.Where(b=>(bool)b["sale"]["on"]!=on).ToList();
+                        var targets=eligible.Where(b=>Listed(b)!=on).ToList();
                         Control(actions,(on?"Offer for sale":"Withdraw from sale")+" ("+targets.Count+")",()=>{
                             int sent=0;
                             try
                             {
                                 foreach(var b in targets)
                                 {
+                                    if(Listed(b)==on)continue;
                                     ChangeSale(b,on);
                                     sent++;
                                 }
@@ -960,9 +1011,9 @@ namespace Ledger.Player
                 }
                 UpdateSelection();
                 RegistryTable(panel,sites.ToList(),selected,UpdateSelection,batch,view,b=>{
-                    try {ChangeSale(b,!(bool)b["sale"]["on"]);}
+                    try {ChangeSale(b,!Listed(b));}
                     catch(Exception e){feedbackLine.text="Sale order failed. "+e.Message;}
-                });
+                },Queued);
                 if(selected.Count>0 && !session.Ended)
                 {
                     if(restoreReview=="Methods")ShowMethods();
@@ -1324,7 +1375,7 @@ namespace Ledger.Player
             void Trend(VisualElement body,JToken history)
             {
                 var prices=history.Values<double>().ToArray();
-                if(prices.Length<2)Text(body,"Too few weeks yet. The chart fills in as the game runs.",13);
+                if(prices.Length<2)Text(body,"GDP history starts when you open the campaign. The chart needs two weekly readings.",13);
                 else
                 {
                     var chart=new VisualElement();
@@ -1386,9 +1437,11 @@ namespace Ledger.Player
                             Stat(parent,title,format switch{"%"=>value.ToString("P1"),"people"=>Qty(value*1000),"week"=>Qty(value)+" wk",_=>"£"+Qty(value)},why);
                     }
                 }
+                List<JToken> sortedProfessions=null;
+                List<JToken> ByPopulation()=>sortedProfessions??=book["professions"].OrderByDescending(x=>(double)x["heads"]).ToList();
                 void Professions(VisualElement body,double total,string foldKey)
                 {
-                    var peopleRows=book["professions"].OrderByDescending(x=>(double)x["heads"]).ToList();
+                    var peopleRows=ByPopulation();
                     if(total>0 && peopleRows.Count>0) {
                         var section=Fold(body,"Population by profession   "+Qty(total*1000),foldKey);
                         section.style.flexDirection=FlexDirection.Row;
@@ -1441,7 +1494,9 @@ namespace Ledger.Player
                         body.style.paddingTop=4;
                         var coast=state["coast"];
                         bool coastal=coast?.Type==JTokenType.Boolean?(bool)coast:(string)coast is "long" or "short";
-                        var landscape=Art(body,coastal?"bn-port":"bn-harvest",400,181);
+                        bool woodland=(string)state["terrain"]=="Plains" && (string)state["climate"]=="Temperate" &&
+                            (double?)state["slots"]?["forest"]>0;
+                        var landscape=Art(body,woodland?"bn-temperate-woodland":coastal?"bn-port":"bn-harvest",400,181);
                         landscape.style.width=Length.Percent(100);
                         landscape.scaleMode=ScaleMode.ScaleAndCrop;
 
@@ -1499,11 +1554,41 @@ namespace Ledger.Player
                         Summary(figures,"ui-ic-people",populationTitle,populationValue,populationTip,false);
                         Summary(figures,"ui-ic-level","Standard of living",((double?)book["living"])?.ToString("N1")??"—",
                             "Population-weighted standard of living",false);
-                        var workers=Art(people,"bn-workers",200,104);
+                        var workers=new VisualElement();
+                        workers.AddToClassList("construction-side-hint");
                         workers.style.width=Length.Percent(52);
+                        workers.style.height=104;
                         workers.style.flexShrink=1;
                         workers.style.alignSelf=Align.Center;
-                        workers.scaleMode=ScaleMode.ScaleAndCrop;
+                        workers.style.flexDirection=FlexDirection.Row;
+                        workers.style.justifyContent=Justify.Center;
+                        people.Add(workers);
+                        if(headsAvailable && currentHeads>0)
+                        {
+                            foreach(var job in ByPopulation())
+                            {
+                                if(workers.childCount==3 || (double)job["heads"]<=0)break;
+                                var portrait=Painting("pf-"+job["id"],true);
+                                if(portrait==null)continue;
+                                var figure=new VisualElement{pickingMode=PickingMode.Ignore};
+                                figure.style.width=100;
+                                figure.style.flexShrink=1;
+                                figure.style.backgroundImage=portrait;
+                                figure.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Contain);
+                                figure.style.backgroundPositionX=new BackgroundPosition(BackgroundPositionKeyword.Center);
+                                figure.style.backgroundPositionY=new BackgroundPosition(BackgroundPositionKeyword.Bottom);
+                                figure.style.backgroundRepeat=new BackgroundRepeat(Repeat.NoRepeat,Repeat.NoRepeat);
+                                if(workers.childCount>0)figure.style.marginLeft=Length.Percent(-12);
+                                workers.tooltip+=(workers.childCount==0?"":", ")+(string)job["name"];
+                                workers.Add(figure);
+                            }
+                        }
+                        if(workers.childCount==0)
+                        {
+                            var scene=Art(workers,"bn-workers",200,104);
+                            scene.style.width=Length.Percent(100);
+                            scene.scaleMode=ScaleMode.ScaleAndCrop;
+                        }
 
                         double? crowd=foreign?null:(double?)book["crowd"];
                         var plots=Band(body,true);
@@ -1731,7 +1816,8 @@ namespace Ledger.Player
                                             if(status!=null)Text(tile,status,12).style.color=BarRed;
                                     }
                                     var option=options[type];
-                                    submittedLevels.TryGetValue((type,sid),out double sent);
+                                    if((double?)option?["room"] is double availableRoom)knownRoom[(type,sid)]=availableRoom;
+                                    double sent=PendingRoom(type,sid);
                                     string reason=session.Ended?"Campaign ended.":FixedBuildingNote(type)??((string)option?["reason"] switch {
                                         "not_own"=>"You do not control "+State(sid)+".",
                                         "locked" when (string)option["requiredTech"] is string tech=>"Research "+Name("techs",tech)+" first.",
@@ -1774,6 +1860,7 @@ namespace Ledger.Player
                                         buildHint=$"{(siteId==null?"Build":"Expand")} {building} in {State(sid)}\n{details}Open planner";
                                     }
                                     var slot=new VisualElement {tooltip=buildHint};
+                                    slot.AddToClassList("construction-side-hint");
                                     slot.style.flexGrow=1;
                                     slot.style.justifyContent=Justify.FlexEnd;
                                     tile.Add(slot);
@@ -1784,6 +1871,7 @@ namespace Ledger.Player
                                     build.style.paddingLeft=23;
                                     build.name="state-build-"+type;
                                     build.tooltip=slot.tooltip;
+                                    build.AddToClassList("construction-side-hint");
                                     build.userData=((double?)option?["room"]??double.PositiveInfinity)-sent;
                                     if(reason!=null){
                                         build.SetEnabled(false);
@@ -2373,6 +2461,13 @@ namespace Ledger.Player
                 else Small(card,country+" Market  →",()=>Open("markets","good:"+Id(good))).style.minHeight=34;
                 bool pendingProduction=awaitingReport && total==0 && made==0;
                 var quote=Text(card,tab==0?(pendingProduction?"Awaiting first report":$"{Qty(made)} of {Qty(total)} units"):$"£{(double)good["price"]:N2}   ·   {Vs(good):+0.0%;-0.0%;0%} vs base",17);
+                if(tab!=0)
+                {
+                    quote.pickingMode=PickingMode.Position;
+                    quote.tooltip=(double?)good["base"] is double basePrice && basePrice>0
+                        ?$"{State(cap)} · Current price for this good compared with its 1836 base price of £{basePrice:N2}."
+                        :$"{State(cap)} · No base price available for this good.";
+                }
                 if(tab!=0 && Math.Abs(Vs(good))>=.005)
                     quote.style.color=(Color)(Vs(good)>0?new Color32(255,165,109,255):new Color32(128,203,215,255));
                 Text(card,pendingProduction?(tab==0?"Production after week 1":"Awaiting first weekly report"):made>0 && total>0 ? $"Rank {world["rank"]} of {world["producers"]}   ·   {made/total:P1} of production" : "No domestic production",13);
@@ -2406,19 +2501,28 @@ namespace Ledger.Player
                 if(tab==0)
                 {
                     var prices=Strip(body);
+                    void PriceNote(string caption,string tip,bool gold=false)
+                    {
+                        var label=Cell(prices,caption,0,gold);
+                        label.pickingMode=PickingMode.Position;
+                        label.tooltip=tip;
+                    }
                     // Both stable rankings preserve state order on ties. Compare raw extrema,
                     // since opening quotes have no spread and distinct prices can round alike.
                     double? median=(double?)world["median"];
                     if(median is double uniform && (double?)world["cheap"].First?["price"]==uniform &&
                         (double?)world["dear"].First?["price"]==uniform)
                     {
-                        Cell(prices,$"All quoted states   £{uniform:N2}",0,true);
+                        PriceNote($"All quoted states   £{uniform:N2}",
+                            "Every quoted state has the same price for this good after conversion to your currency.",true);
                         ShowPrices("cheap","State quotes",false);
                     }
                     else
                     {
-                        if(median.HasValue)Cell(prices,$"Median £{median.Value:N2}",0,true);
-                        if((double?)world["spread"] is double spread)Cell(prices,$"High / low {spread:N1}×");
+                        if(median.HasValue)PriceNote($"Median £{median.Value:N2}",
+                            "Median price for this good across quoted states after conversion to your currency.",true);
+                        if((double?)world["spread"] is double spread)PriceNote($"High / low {spread:N1}×",
+                            "Highest quoted state price divided by the lowest after conversion to your currency.");
                         ShowPrices("dear","Most expensive states",false);
                         ShowPrices("cheap","Cheapest states",false);
                     }
@@ -2463,7 +2567,107 @@ namespace Ledger.Player
                 }
                 Text(body,"Market Price   ·   "+State(cap),16,true);
                 var samples=(JArray)good["history"];
-                if(samples.Count>=2)Trend(body,samples);
+                if(samples.Count>=2)
+                {
+                    var series=samples.Values<double>().ToArray();
+                    int lastWeek=series.Length-1;
+                    double low=series.Min(),high=series.Max();
+                    // Leave at least a quarter of the price on each side so a small move
+                    // cannot fill the plot. Round the displayed limits outwards.
+                    double pad=Math.Max(.01,high*.25);
+                    double tick=Math.Pow(10,Math.Floor(Math.Log10(high+pad))-1);
+                    double floor=Math.Max(0,Math.Floor((low-pad)/tick)*tick);
+                    double ceiling=Math.Ceiling((high+pad)/tick)*tick;
+                    string Axis(double value)=>value>=100000?$"£{value:0.#E+0}":$"£{value:0.00#}";
+                    string Ago(int ago)=>ago==0?"Latest":ago==1?"1 week ago":$"{ago} weeks ago";
+                    var chart=BarBox(body,415,93,false);
+                    chart.name="goods-price-history";
+                    chart.style.backgroundColor=(Color)new Color32(57,48,42,255);
+                    if(!chartBacking)chartBacking=Resources.Load<Texture2D>("chart-backing");
+                    if(chartBacking)chart.style.backgroundImage=chartBacking;
+                    Edge(chart,new Color32(85,73,60,255),1,1);
+                    chart.tooltip=$"Low £{low:N2}   ·   High £{high:N2}   ·   {series.Length} weekly prices";
+                    var plot=BarBox(chart,328,62);
+                    plot.name="goods-price-plot";
+                    BarPlace(plot,76,6);
+                    plot.style.backgroundColor=(Color)new Color32(39,35,32,224);
+                    Edge(plot,new Color32(56,49,43,255),1,1);
+                    plot.style.borderTopColor=plot.style.borderLeftColor=(Color)new Color32(22,19,17,255);
+                    plot.style.borderBottomColor=(Color)new Color32(107,91,70,210);
+                    void AxisLabel(string caption,float x,float y,int width,TextAnchor align)
+                    {
+                        var mark=BarText(chart,caption,12,Paper);
+                        BarPlace(mark,x,y);
+                        mark.style.width=width;
+                        mark.style.height=17;
+                        mark.style.unityTextAlign=align;
+                    }
+                    AxisLabel(Axis(ceiling),2,3,69,TextAnchor.MiddleRight);
+                    AxisLabel(Axis(floor),2,53,69,TextAnchor.MiddleRight);
+                    AxisLabel(Ago(lastWeek),76,70,90,TextAnchor.MiddleLeft);
+                    AxisLabel(Ago(0),346,70,58,TextAnchor.MiddleRight);
+                    var hover=BarText(chart,"",12,BarGold);
+                    hover.name="goods-price-sample";
+                    BarPlace(hover,166,70);
+                    hover.style.width=180;
+                    hover.style.height=17;
+                    hover.style.unityTextAlign=TextAnchor.MiddleCenter;
+                    int selectedWeek=-1;
+                    void SelectWeek(int week)
+                    {
+                        if(week==selectedWeek)return;
+                        selectedWeek=week;
+                        hover.text=week<0?"":$"{Ago(lastWeek-week)} · £{series[week]:G7}";
+                        plot.MarkDirtyRepaint();
+                    }
+                    plot.RegisterCallback<PointerMoveEvent>(evt=>{
+                        var rect=plot.contentRect;
+                        if(rect.width>6)SelectWeek(Mathf.RoundToInt(lastWeek*Mathf.Clamp01((evt.localPosition.x-rect.xMin-3)/(rect.width-6))));
+                    });
+                    plot.RegisterCallback<PointerLeaveEvent>(_=>SelectWeek(-1));
+                    plot.generateVisualContent+=ctx=>{
+                        var rect=plot.contentRect;
+                        if(rect.width<=6 || rect.height<=6)return;
+                        var pen=ctx.painter2D;
+                        pen.lineWidth=1;
+                        pen.strokeColor=new Color32(156,139,118,35);
+                        pen.BeginPath();
+                        for(float x=rect.xMin+12;x<rect.xMax;x+=12){
+                            pen.MoveTo(new Vector2(x,rect.yMin));
+                            pen.LineTo(new Vector2(x,rect.yMax));
+                        }
+                        for(float y=rect.yMin+10;y<rect.yMax;y+=10){
+                            pen.MoveTo(new Vector2(rect.xMin,y));
+                            pen.LineTo(new Vector2(rect.xMax,y));
+                        }
+                        pen.Stroke();
+                        Vector2 Point(int j)=>new Vector2(rect.xMin+3+(rect.width-6)*j/lastWeek,
+                            rect.yMax-3-(rect.height-6)*(float)((series[j]-floor)/(ceiling-floor)));
+                        void Trace(float width,Color tint)
+                        {
+                            pen.lineWidth=width;
+                            pen.strokeColor=tint;
+                            pen.BeginPath();
+                            pen.MoveTo(Point(0));
+                            for(int j=1;j<=lastWeek;j++)pen.LineTo(Point(j));
+                            pen.Stroke();
+                        }
+                        Trace(3,new Color32(111,147,229,54));
+                        Trace(1.35f,new Color32(157,181,239,255));
+                        if(selectedWeek<0)return;
+                        var dot=Point(selectedWeek);
+                        pen.lineWidth=1;
+                        pen.strokeColor=new Color32(206,221,255,134);
+                        pen.BeginPath();
+                        pen.MoveTo(new Vector2(dot.x,rect.yMin));
+                        pen.LineTo(new Vector2(dot.x,rect.yMax));
+                        pen.Stroke();
+                        pen.fillColor=new Color32(212,229,255,255);
+                        pen.BeginPath();
+                        pen.Arc(dot,2.5f,Angle.Degrees(0),Angle.Degrees(360));
+                        pen.Fill();
+                    };
+                }
                 else
                 {
                     var emptyChart=BarBox(body,415,65);

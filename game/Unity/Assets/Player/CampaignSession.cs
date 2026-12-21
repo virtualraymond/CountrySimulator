@@ -151,6 +151,25 @@ namespace Ledger.Player
             NativeRoutes.EnableTable(world);
             NativeMigration.EnableOrigins(world);
             world.EnableAccountRows();
+            reasons = new JArray();
+            scratch = new JObject();
+            if (fresh)
+            {
+                // The opening world is private until the entire settlement succeeds.
+                // WeeklySchedule advances all interim days and commits week zero.
+                var alerts = (JArray)world.State["alerts"];
+                int existing = alerts.Count;
+                world.State["week"] = -1;
+                foreach (var pause in NativeWeek.Run(world, reasons, scratch: scratch, journalOnly: true)) { }
+                if ((int)world.State["week"] != 0 || world.State["dayOfWeek"] != null)
+                    throw new InvalidDataException("Incomplete campaign preparation");
+                // Settlement has already sampled mood again at week zero.
+                // Only that sample and later weeks belong in the laws panel.
+                if ((int?)world.State["politics"]?["historyStart"] < 0)
+                    world.State["politics"]["historyStart"] = 0;
+                while (alerts.Count > existing) alerts.RemoveAt(alerts.Count - 1);
+                reasons = new JArray(); // Drop the private report buffer annotation too.
+            }
             nextSequence = CommandInbox.NextSequence(world.Inbox);
 #if LEDGER_PARITY
             transaction = new Transactions(world, BeginWeek);
@@ -174,8 +193,6 @@ namespace Ledger.Player
             buildings = new BuildingViews(construction);
             industry = new IndustryViews(markets) { Population = population };
             status = new StatusViews(construction);
-            reasons = new JArray();
-            scratch = new JObject();
             Publish(world, true);
         }
 
@@ -244,7 +261,7 @@ namespace Ledger.Player
             latest = view;
         }
 
-        JObject Describe(NativeWorld w, string panel)
+        JObject Describe(NativeWorld w, string panel, bool omitHouseholds=false)
         {
             bool marketPanel=panel=="market-panel";
             if(marketPanel)panel="markets";
@@ -261,7 +278,7 @@ namespace Ledger.Player
             buildings.Read(w, nation, panel, view);
             budget.Read(w, nation, panel, view, omitReturns: budgetOverview);
             trade.Read(w, nation, panel, view);
-            population.Read(w, nation, panel, view);
+            population.Read(w, nation, panel, view, omitHouseholds);
             context.Read(w, nation, panel, view);
             industry.Read(w, nation, panel, view);
             laws.Read(w, nation, panel, view);
@@ -276,7 +293,8 @@ namespace Ledger.Player
         internal JArray UnlockDetails(string id) =>
             transaction.Published.Data["techUnlocks"]?[id] as JArray;
 
-        public JObject Inspect(string panel) => ReadPublished(w=>Describe(w,panel));
+        public JObject Inspect(string panel) => Inspect(panel,false);
+        internal JObject Inspect(string panel,bool omitHouseholds) => ReadPublished(w=>Describe(w,panel,omitHouseholds));
 
         internal JArray SectorChoices(string state) =>
             ReadPublished(w=>ConstructionViews.SectorChoices(w,nation,state));
@@ -315,6 +333,9 @@ namespace Ledger.Player
             nextSequence++;
             OrderVersion++;
         }
+
+        internal SaveSlots.Campaign SaveInfo() =>
+            ReadPublished(w => new SaveSlots.Campaign(w.State, w.Inbox, w.Nation));
 
         public SaveEnvelope Snapshot()
         {

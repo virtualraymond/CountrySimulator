@@ -11,7 +11,7 @@ namespace Ledger.Simulation
         static readonly string[] MoneyTax={"head","land","duty","profit","income","tariffs"};
         static readonly string[] MoneyTaxes={"Head tax","Land tax","Duties","Profit tax","Income tax","Tariffs"};
         static readonly string[] MoneySpend={"admin","education","health","police","subsidies","infra","state_works","relief","works","interest","repay","food_guarantee","export_subsidy","politics","buyout","bank_rescue","licences","embassies"};
-        static readonly string[] MoneyExpenses={"Administration","Universities and trade schools","Health","Police","Subsidies","Infrastructure","Government Construction","Relief payments","Works programme","Interest on bonds","Debt repayment","Food guarantees","Subventions","Politics: campaigns, patronage, press, settlements","Nationalisation: compensation to private owners","Bank rescues","Patent licences","Embassies"};
+        static readonly string[] MoneyExpenses={"Administration","Universities and trade schools","Health","Police","Subsidies","Infrastructure","Government Construction","Relief payments","Works programme","Interest on bonds","Debt repayment","Food guarantees","Subventions","Politics: campaigns, patronage, press, settlements","Nationalisation: compensation to private owners","Bank rescues","Past patent payments","Embassies"};
         static readonly string[] MoneyIcons={"scroll","book","bandage","shield","coin","rail","building","life-ring","shovel-rail","scroll","scroll","grain","push-arrow","scroll","building","broken-bank","book","diplomacy"};
         static JObject MoneyUnit(string unit="money")=>new JObject{["unit"]=unit};
         static JObject MoneyWord()=>new JObject{["word"]=true};
@@ -122,7 +122,7 @@ namespace Ledger.Simulation
                         9=>"Coupons due on bonds: fixed (skipping them is default).",
                         15=>"Cash put into a failing bank when you choose the bailout: paid at once, ahead of the sliders.",
                         17=>"The weekly upkeep of every embassy you keep (Improve relations, Diplomacy): paid as it comes, ahead of the sliders.",
-                        16=>"Patent licences bought from another nation (the seller books it as income): paid at once, ahead of the sliders.",
+                        16=>"This payment was recorded before technology trading ended.",
                         13=>"Law campaigns (a weekly cost while one runs), patronage, the press bureau's upkeep, lockout mediation and garrisons: paid as they come, ahead of the sliders.",
                         14=>"Compensation paid to private owners for nationalised building levels (Victoria 3 price by law): paid when you nationalise, ahead of the sliders.",
                         <=2=>"Covers the running deficit of public buildings; a level above 1 pays their staff a bonus.",_=>null};

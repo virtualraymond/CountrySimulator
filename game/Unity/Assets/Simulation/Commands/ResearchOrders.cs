@@ -63,21 +63,6 @@ namespace Ledger.Simulation
                     bool on = Enabled(args?["on"]);
                     if (on || (bool)packet["hasAutoPM"]) result["autoPM"] = on ? 1 : 0;
                     break;
-                case "buyLicence":
-                    int tech = Tech(args?["tech"]);
-                    if (tech < 0) return Reject("tech");
-                    int seller = Nation(args?["seller"]);
-                    if (seller < 0 || seller == n) return Reject("seller");
-                    var mode = args?["mode"];
-                    if (mode == null || mode.Type == JTokenType.Null) mode = "sum";
-                    if (mode.Type != JTokenType.String || ((string)mode != "sum" && (string)mode != "royalty"))
-                        return Reject("mode");
-                    double seq = (double)packet["seq"];
-                    result["order"] = new JObject {
-                        ["nation"] = n, ["tech"] = tech, ["seller"] = seller, ["mode"] = mode, ["seq"] = seq
-                    };
-                    result["next"] = seq + 1;
-                    break;
                 default: throw new ArgumentException("Unsupported research order");
             }
             return result;

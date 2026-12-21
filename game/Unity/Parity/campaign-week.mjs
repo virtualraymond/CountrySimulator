@@ -9,7 +9,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { gunzipSync } from 'node:zlib';
-import { runWeek, COMMAND_HANDLERS } from '../../core/tick.js';
+import { runWeek, COMMAND_HANDLERS as historicalHandlers } from '../../core/tick.js';
+const {buyLicence: retiredPurchase, ...COMMAND_HANDLERS}=historicalHandlers;
 import { openEnvelope, makeEnvelope } from '../../saves/envelope.js';
 import { decodeTyped, encodeTyped } from '../../saves/codec.js';
 
@@ -131,7 +132,7 @@ if(orders) {
     command('suspendGold',{}),command('setTariff',{level:1}),command('tariffException',{good,kind:null}),
     command('setTariffLevel',{good,dir:'import',level:1}),command('override',{cancel:99}),
     command('researchQueue',{ids:[]}),command('setAutoMethods',{on:true}),
-    command('setResearchAuto',{on:true}),command('buyLicence',{tech:'missing'}),
+    command('setResearchAuto',{on:true}),
     ...['schools','health','workplace_safety','social_security','home_affairs','police'].map(k=>command('set_'+k,{level:1}))
   ];
   schedule[2]=[command('quarantine',{on:false}),command('set_works_pause',{paused:false}),command('debug_free_freight',{on:false}),

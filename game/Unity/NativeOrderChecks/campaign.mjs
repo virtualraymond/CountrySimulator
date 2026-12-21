@@ -8,7 +8,8 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {createInterface} from 'node:readline';
 import {gunzipSync} from 'node:zlib';
-import {COMMAND_HANDLERS,runWeekDays} from '../../core/tick.js';
+import {COMMAND_HANDLERS as historicalHandlers,runWeekDays} from '../../core/tick.js';
+const {buyLicence: retiredPurchase, ...COMMAND_HANDLERS}=historicalHandlers;
 import {createLedger} from '../../core/ledger.js';
 import {PHASE2_CHECKS} from '../../core/trade/checks.js';
 import {PHASE3_CHECKS} from '../../core/finance/checks.js';
@@ -87,7 +88,7 @@ const schedule={};
     command('suspendGold',{}),command('setTariff',{level:1}),command('tariffException',{good,kind:null}),
     command('setTariffLevel',{good,dir:'import',level:1}),command('override',{cancel:99}),
     command('researchQueue',{ids:[]}),command('setAutoMethods',{on:true}),
-    command('setResearchAuto',{on:true}),command('buyLicence',{tech:'missing'}),
+    command('setResearchAuto',{on:true}),
     ...['schools','health','workplace_safety','social_security','home_affairs','police'].map(k=>command('set_'+k,{level:1}))
   ];
   schedule[2]=[command('quarantine',{on:false}),command('set_works_pause',{paused:false}),command('debug_free_freight',{on:false}),

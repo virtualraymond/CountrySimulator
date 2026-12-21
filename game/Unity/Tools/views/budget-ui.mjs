@@ -3,9 +3,12 @@ import {answerDetail} from '../worker/detail.js';
 import {TAX_NAMES,TAX_LEGITIMACY} from '../core/politics/loyalty.js';
 import {RATE,BAND_IDS,DUTY_GOODS} from '../core/fiscal/consts.js';
 import {weekBalance} from './weekbal.js';
-import {TAX_SLOTS,outlook,stateBooks,collectionText,LINES,lineEffect,HOLD_WORDS} from './budget-model.js';
+import {TAX_SLOTS,outlook,stateBooks,collectionText,LINES as sourceLines,lineEffect,HOLD_WORDS} from './budget-model.js';
 import {DEMAND_GROWTH} from '../core/finance/consts.js';
 import {debt,recordCredit} from './debt.mjs';
+
+// Retain historical slot indices and the original effects and tones.
+const LINES=sourceLines.map(row=>row[0]==='licences'?[row[0],'Past patent payments',row[2]]:row);
 
 // Mirrors the worker's Float32 weekly rings. Histories begin afresh on load.
 const history=new WeakMap();

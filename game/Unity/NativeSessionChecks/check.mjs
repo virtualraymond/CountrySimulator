@@ -12,10 +12,12 @@ import {openEnvelope,makeEnvelope} from '../../saves/envelope.js';
 import {compare} from '../NativeChecks/compare.mjs';
 
 const {values,positionals:[source,map='aurelith']}=parseArgs({allowPositionals:true,options:{
-  'slots-only':{type:'boolean'},'quarter-only':{type:'boolean'},network:{type:'boolean'}
+  'shutdown':{type:'boolean'},'slots-only':{type:'boolean'},'quarter-only':{type:'boolean'},network:{type:'boolean'}
 }});
 assert.match(map,/^[a-z0-9_-]+$/);
-const slots=values['slots-only'],quarter=values['quarter-only'];
+const shutdown=values.shutdown;
+const slots=values['slots-only'],quarter=values['quarter-only']||shutdown;
+assert(!(shutdown&&slots),'--shutdown requires the full player session');
 const content=resolve(source);
 const parent=join(tmpdir(),process.env.CODEX_THREAD_ID??'ledger-session');
 mkdirSync(parent,{recursive:true});
@@ -86,12 +88,29 @@ try{
   const bin=join(root,'bin');
   if(!slots)assert.doesNotMatch(readFileSync(join(import.meta.dirname,'../Assets/Player/CampaignSession.cs'),'utf8'),
     /node\.exe|settlement\.mjs/,'Waiting for native CampaignSession');
-  execFileSync('dotnet',['build','NativeSessionChecks.csproj','-c','Release','-o',bin,
+  const extra=[];
+  if(shutdown){
+    const desk=readFileSync(join(import.meta.dirname,'../Assets/Player/CampaignDesk.cs'),'utf8');
+    const method=desk.match(/^        void OnDestroy\(\)\s*\{[\s\S]*?^        \}/gm);
+    assert.equal(method?.length,1,'Expected one CampaignDesk.OnDestroy');
+    const file=join(root,'Shutdown.g.cs');
+    writeFileSync(file,`using System;
+using Ledger.Player;
+partial class ShutdownDesk {
+${method[0]}
+}`);
+    extra.push('-p:ShutdownSource='+file);
+  }
+  execFileSync('dotnet',['build',...extra,'NativeSessionChecks.csproj','-c','Release','-o',bin,
     '-p:IntermediateOutputPath='+join(root,'obj')+'/', '-p:SlotsOnly='+!!slots],options);
-  execFileSync('dotnet',[join(bin,'NativeSessionChecks.dll'),root,content,map,slots?'slots':'session'],options);
+  execFileSync('dotnet',[join(bin,'NativeSessionChecks.dll'),root,content,map,shutdown?'shutdown':slots?'slots':'session'],options);
   function check(actual,expected=actual){
     compare(read('actual-'+actual),read('expected-'+expected),map+' '+actual);
   }
+  if(shutdown){
+    check('shutdown','week-13');
+    console.log(map,'shutdown joined settlement, drained autosave, preserved manual save and logged worker failure');
+  }else{
   if(!slots&&!quarter)for(let i=1;i<=12;i++)check('week-'+i);
   for(let i=1;i<=6;i++)check('day-'+i);
   check('week-13');
@@ -99,5 +118,6 @@ try{
     check('resume-3');check('resume-6');check('auto','week-13');check('week-14');check('replay');
     console.log(map,'native daily saves, week-13 autosave, late orders and week-14 replay matched');
   }else console.log(map,'native interim updates, six slot reloads and storage of browser week-13 autosave matched');
+  }
   rmSync(root,{recursive:true,force:true});
 }catch(error){console.error('Session fixture retained in',root);throw error;}

@@ -220,6 +220,7 @@ def main(argv=None):
     layers = [
         {"category": "politics", "name": "ru-usa-1836", "master": "_original/politics/usa-1836/president.png"},
         {"category": "politics", "name": "ui-politics-brass-bezel", "master": "_original/politics/sentiment/brass-bezel.png"},
+        {"category": "banners", "name": "bn-temperate-woodland", "master": "banners/bn-temperate-woodland.png"},
         {"category": "banners", "name": "bn-usa-1836-office", "master": "_original/politics/usa-1836/office.png"},
     ]
     catalogued = {rec["name"] for rec in source}

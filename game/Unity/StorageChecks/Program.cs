@@ -50,7 +50,16 @@ try
     Refuses<ArgumentOutOfRangeException>(() => slots.SaveManual(21, active, "aurelith"));
     slots.Delete("auto-2");
     Check(slots.Autosave(active, "aurelith").Slot == "auto-2", "Fill empty before overwrite");
+    SaveSlots.Campaign Info() => new SaveSlots.Campaign(active.State, active.Inbox, active.Nation);
+    void Locked(SaveSlots.Campaign campaign)
+    {
+        Check(!campaign.CanLoad, "Locked campaign exposed load controls");
+        Refuses<InvalidOperationException>(() => slots.Load(manual.Slot, campaign));
+        Refuses<InvalidOperationException>(() => slots.Import(packed, campaign));
+    }
+    Locked(default);
     active.State["setup"]["difficulty"] = 3;
+    Locked(Info());
     Refuses<InvalidOperationException>(() => slots.Load(manual.Slot, active));
     Refuses<InvalidOperationException>(() => slots.Import(packed, active));
     slots.SaveManual(1, active, "aurelith");
@@ -58,9 +67,31 @@ try
     slots.Delete("manual-01");
     active.State["setup"]["difficulty"] = 1;
     active.State["week"] = 0;
-    active.Inbox.Add(JObject.Parse("{\"kind\":\"progress_setup\",\"args\":{\"difficulty\":\"sealed\"}}"));
-    Check(SaveSlots.IsSealed(active), "Pending setup");
     active.Inbox.Clear();
+    var setup = JObject.Parse("{\"kind\":\"progress_setup\",\"args\":{\"difficulty\":\"sealed\"}}");
+    active.Inbox.Add(setup);
+    var opening = Info();
+    var openingName = SaveSlots.ExportName(active);
+    foreach (JToken difficulty in new JToken[] { "sealed", 3, "3" })
+    {
+        setup["args"]["difficulty"] = difficulty;
+        Check(SaveSlots.IsSealed(active), "Pending setup " + difficulty);
+        Locked(Info());
+        Refuses<InvalidOperationException>(() => slots.Load(manual.Slot, active));
+        Refuses<InvalidOperationException>(() => slots.Import(packed, active));
+    }
+    active.State["week"] = 53;
+    var later = Info();
+    Check(later.CanLoad && !SaveSlots.IsSealed(active), "Opening setup locked a later week");
+    Check(later.ExportName == SaveSlots.ExportName(active) && later.ExportName != openingName, "Campaign export date");
+    var expected = slots.Import(packed, active).Serialize();
+    Check(slots.Load(manual.Slot, later).Serialize() == expected, "Campaign load");
+    Check(slots.Import(packed, later).Serialize() == expected, "Campaign import");
+    active.Inbox.Clear();
+    Locked(opening);
+    Check(opening.ExportName == openingName, "Opening metadata changed with the live campaign");
+    active.State["week"] = 0;
+    Check(Info().CanLoad, "Ordinary opening locked");
     active.State["bad"] = JObject.Parse("{\"$ta\":\"Int32Array\",\"b64\":\"AA==\"}");
     Refuses<InvalidDataException>(() => slots.Import(SaveSlots.Pack(active), null));
     active.State.Remove("bad");

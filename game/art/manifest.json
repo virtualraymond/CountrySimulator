@@ -75,9 +75,9 @@
   ]
  },
  "totals": {
-  "images": 877,
-  "files": 2442,
-  "bytes": 37256372,
+  "images": 878,
+  "files": 2444,
+  "bytes": 37474998,
   "firstScreenBytes": 6288372
  },
  "images": [
@@ -1140,6 +1140,38 @@
      "file": "banners/bn-port-1280.webp",
      "bytes": 55802,
      "hash": "b8be070ef98782b2eadf43e149cb64e6f1dfa6b305842a2000e45fe5617fed2a"
+    }
+   ]
+  },
+  {
+   "id": "bn-temperate-woodland",
+   "category": "banners",
+   "alpha": false,
+   "source": "banners/bn-temperate-woodland.png",
+   "sourceSize": [
+    1839,
+    855
+   ],
+   "sourceHash": "23a5d46a1a7520ca32e2b0c10c13d06375d146ab8b7e1753637d39c718de1cf0",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 298,
+     "file": "banners/bn-temperate-woodland-640.webp",
+     "bytes": 49244,
+     "hash": "579cb419cacd3514c4674c5d488e2171ae95b1634002a9a831ddf3e96658567a"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 595,
+     "file": "banners/bn-temperate-woodland-1280.webp",
+     "bytes": 169382,
+     "hash": "f86803f1e0d9f36d0b83b8b9db9c066459787c7f96f66f025ae0eb347e96c133"
     }
    ]
   },

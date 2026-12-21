@@ -20,7 +20,7 @@ namespace Ledger.Simulation
             var tables = NativeData.Tables(w.Data);
             int n = tables["states"].Count, goods = tables["goods"].Count, week = Scalar.Integer(w.State["week"]);
             int stride = week == 0 && TradeRows.Get(w).Count == 0 ? 1 : Math.Max(1, Math.Min(4, (n + 15) / 16));
-            int first = week % 4;
+            int first = GameDate.Slot(week, 4);
             if (first >= stride) return;
 
             var book = NativeRoutes.Book(w);

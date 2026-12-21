@@ -19,6 +19,9 @@ namespace Ledger.Simulation
                 .ThenByDescending(a=>Yes(a["priority"])).ToArray();
             var eff=Efficiency(w,n);
             int service=NativeServices.ServiceOf(w), ng=(int)world["dims"]["nGoods"];
+            // Efficiency also defaults to zero when the construction service is unavailable.
+            bool zeroSupply=service>=0 && Yes(world["services"]?["supply"]) &&
+                (double?)eff["offered"]==0 && (double?)eff["made"]==0;
             var sites=new JArray();
             JObject Spending() => new JObject {["paid"]=0,["week"]=0,["left"]=0};
             var spend=new JObject {["gov"]=Spending(),["priv"]=Spending()};
@@ -45,9 +48,15 @@ namespace Ledger.Simulation
                 var row=new JObject {["cost"]=cost,["left"]=left,["type"]=site["type"],["state"]=State(w,s),
                     ["size"]=site["size"],["all"]=Num(site,"sizeAll",Num(site,"size")),["public"]=gov,["cancel"]=Cancellation(w,n,site),
                     ["work"]=crew!=0?done/crew:(double?)null,["waiting"]=waiting && post>0 && Yes(eff["dry"]),["needs"]=needs,
+                    ["noPoints"]=zeroSupply && waiting && post>0 && !Yes(site["stall"]) && (double?)site["cpLast"]==0,
                     ["cp"]=crew>0?new JObject {["got"]=got,["rate"]=Num(site,"rate",20),["ahead"]=ahead[side],["priority"]=Yes(site["priority"])}:null,
                     ["stalled"]=Yes(site["stall"]),["stuck"]=Num(site,"stuck"),["limit"]=52,["shortages"]=Shortages(w,site),
                     ["got"]=crew>0?got:0,["active"]=crew>0&&got>0?1:0};
+                // New sites start at age zero. Settlement advances age and records cpPostLast even for zero demand.
+                if(service>=0 && !gov && waiting && crew>0 && (double?)site["age"]==0 && site["cpPostLast"]==null &&
+                    (double?)site["workDone"]==0 && (double?)site["cpLast"]==0 && !Yes(site["stall"]) &&
+                    needs.Count==0 && !row["shortages"].HasValues)
+                    row["firstAllocation"]=true;
                 if ((int?)site["leg"]>=0)
                 {
                     int leg=(int)site["leg"]; double size=NativeConstruction.LegSize(w,leg);
@@ -83,9 +92,12 @@ namespace Ledger.Simulation
             var receipts=world["invest"]?["constructionReceipts"] as JArray;
             var goods=Goods(w,n,receipts?.OfType<JObject>().Where(a=>Host(w,(int)a["state"])==n)??mine);
             foreach (var key in new[]{"gov","priv"}) spend[key]["week"]=goods[key]["total"];
-            var values=Series("ownersCash",n,2);
+            var values=Series("ownersCash",n);
+            int last=values.Count-1;
             var pool=new JObject {["cash"]=At(w,world["nations"]["ownersCash"],n),
-                ["change"]=values.Count==2?(double?)values[1]-(double?)values[0]:null};
+                ["history"]=values,["change"]=last>0?(double?)values[last]-(double?)values[last-1]:null};
+            if((int)world["week"]>0 && world["flows"]?["divPool"] is JToken dividends && dividends.Type!=JTokenType.Null)
+                pool["reinvested"]=At(w,dividends,n);
             return new JObject {["week"]=world["week"],["eff"]=eff,["points"]=points,["queue"]=queue,["spend"]=spend,
                 ["goods"]=goods,["pool"]=pool,["treasuryEmpty"]=empty,["paused"]=paused,["cashHold"]=!manual&&paused,
                 ["autoPause"]=auto,["autoBuild"]=At(w,world["ai"]?["autoBuild"],n)!=0,["privateBan"]=Yes(world["invest"]?["banPrivate"]),["sites"]=sites};

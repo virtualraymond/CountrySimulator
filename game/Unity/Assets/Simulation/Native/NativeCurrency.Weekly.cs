@@ -56,7 +56,7 @@ namespace Ledger.Simulation
         static void RecordWeek(NativeWorld w)
         {
             var s=w.State; var nat=s["nations"]; var flows=s["flows"];
-            int count=Count(w), slot=Date(w).Week%52;
+            int count=Count(w), slot=GameDate.Slot(Date(w).Week, 52);
             var output=new double[count]; var reserves=new double[count];
             var owners=w.Column(s["states"]["nation"]);
             foreach(var bd in s["buildings"])

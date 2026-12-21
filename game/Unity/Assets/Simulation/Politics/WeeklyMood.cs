@@ -72,7 +72,7 @@ namespace Ledger.Simulation
             var pairs = new double[states * 2];
             var result = new JObject
             {
-                ["allocate"] = allocate, ["offset"] = 2 * (week % Samples), ["stride"] = 2 * Samples
+                ["allocate"] = allocate, ["offset"] = 2 * (GameDate.Slot(week, Samples)), ["stride"] = 2 * Samples
             };
             if (first)
             {

@@ -77,20 +77,26 @@ namespace Ledger.Player
             var summary=Row(page);
             Art(summary,"ui-ic-crane",30,30);
             // Pending edits already hide cancelled rows. The last one may still await settlement.
+            // Pending public submissions are separate from published sites and waiting orders.
+            SyncBuildOrders(session.DisplayDay.Week);
+            submittedLevels.TryGetValue((type,sid),out double submitted);
+            string receipt=$"Pending settlement · {submitted:#,0.##} "+(submitted==1?"level":"levels");
             bool cancelling=levels<=0 && (q["sites"].Any(Match) || q["queue"].Any(Match));
             string status=levels>0
                 ? (sites.Length>0?"Under construction":"Waiting in queue")+$" · 0 built + {levels:N0}"
-                : cancelling?"Cancellation pending":"No construction planned";
+                : cancelling?"Cancellation pending":submitted>0?receipt:"No construction planned";
             Text(summary,status,16,true).style.flexGrow=1;
             if(own)
             {
                 Seal(summary,"action-choose-state","Choose the location and number of levels",27,()=>Plan(type,sid));
+                RememberBuildRoom(q);
                 BuildSeal(summary,type,sid,"Build another level",27);
             }
             var header=Row(page);
             Text(header,"Construction",16,true).style.flexGrow=1;
             ActionButton(header,"Open queue",()=>Open("construction"));
-            if(levels<=0 && !cancelling)Text(page,$"No {title} is being built in {state} now.",14);
+            if(submitted>0 && (levels>0 || cancelling))Text(page,receipt,14,true);
+            if(levels<=0 && !cancelling && submitted<=0)Text(page,$"No {title} is being built in {state} now.",14);
             var feedback=Text(page,cancelling?"Cancellation queued for weekly settlement.":notice,14,true);
             var orders=new VisualElement();page.Add(orders);
             void IssueProject(string kind,object args)
@@ -128,7 +134,8 @@ namespace Ledger.Player
                 var missing=site["shortages"].Any()?site["shortages"]:site["needs"];
                 double? weeks=ConstructionScreen.ProjectForecast((double?)site["workLeft"]??(double?)site["left"]??0,
                     (double?)site["got"]??0,site["weeklyWork"] as JArray);
-                string progress=(bool?)site["waiting"]==true?"Earlier projects used all construction points":
+                string progress=(bool?)site["firstAllocation"]==true?"Waiting for the first weekly allocation of construction points.":
+                    (bool?)site["waiting"]==true?"Earlier projects used all construction points":
                     missing.Any()?"Waiting for "+string.Join(", ",missing.Select(x=>Name("goods",(string)x))):
                     (bool?)site["stalled"]==true?"Stalled · work has stopped":
                     (weeks.HasValue?$"About {weeks:N0} weeks left":"Under way")+
@@ -439,7 +446,7 @@ namespace Ledger.Player
                 string ForecastTip(JToken card)
                 {
                     var jobs=card["staff"] as JObject;
-                    return $"{card["name"]} · per level each week\nBalance £{(double)card["profit"]/scale:N2} · Change {((double)card["profit"]-current)/scale:+£0.00;-£0.00;£0.00}"
+                    return $"{card["name"]} · full staffing\nWeekly estimate per {((double?)b["capacity"]>0?"unit of capacity":"level")}\nBalance £{(double)card["profit"]/scale:N2} · Change {((double)card["profit"]-current)/scale:+£0.00;-£0.00;£0.00}"
                         +"\nProduction · "+Flows(card,"outputs",scale)+"\nConsumption · "+Flows(card,"inputs",scale)
                         +"\nJobs · "+string.Join(" · ",jobs.Properties().Select(p=>$"{Name("professions",p.Name)} {(double)p.Value*1000/scale:N0}"))
                         +$"\nRevenue £{(double)card["revenue"]/scale:N2} · Inputs £{(double)card["inputCost"]/scale:N2} · Wages £{(double)card["wages"]/scale:N2}";
@@ -461,7 +468,7 @@ namespace Ledger.Player
                     Caption(header,selected==null?"Compare methods":(string)selected["label"],true);
                     BindBack(header,CloseComparison);
                     Link(header,"Back to building",CloseComparison);
-                    Caption(choices,"Weekly totals at current prices. Select a method name to pin its per-level forecast.");
+                    Caption(choices,"Weekly estimates at full staffing and current prices. Select a method to pin its breakdown.");
                     foreach(var group in list.Where(g=>selected==null||selected==g))
                     {
                         if(selected==null)Heading(choices,(string)group["label"]);
@@ -883,7 +890,43 @@ namespace Ledger.Player
                     quote.tooltip=string.Join("\n",offer["lines"].Select(x=>(string)x["label"]+" · "+((string)x["fmt"]=="pct"?$"{(double?)x["value"]:P1}":$"{(double?)x["value"]:N2}")));
                     var buy=Strip(info);
                     var levels=new DropdownField(Enumerable.Range(1,maximum).Select(x=>x.ToString()).ToList(),maximum-1);
-                    levels.style.width=66;
+                    // Keep the native value and disclosure visible beside the two possible purchase actions.
+                    levels.style.width=76;
+                    levels.style.flexShrink=0;
+                    levels.style.height=32;
+                    levels.style.marginTop=levels.style.marginBottom=0;
+                    levels.style.paddingTop=levels.style.paddingBottom=0;
+                    levels.style.fontSize=14;
+                    if(levels.Q<VisualElement>(className:"unity-base-field__input") is VisualElement well)
+                    {
+                        well.style.minWidth=0;
+                        well.style.marginLeft=well.style.marginRight=0;
+                        well.style.paddingLeft=well.style.paddingRight=4;
+                        well.style.paddingTop=well.style.paddingBottom=0;
+                        well.style.flexDirection=FlexDirection.Row;
+                        well.style.alignItems=Align.Center;
+                        if(well.Q<TextElement>() is TextElement number)
+                        {
+                            number.style.flexGrow=number.style.flexShrink=1;
+                            number.style.minWidth=0;
+                            number.style.height=24;
+                            number.style.marginLeft=number.style.marginRight=0;
+                            number.style.paddingLeft=number.style.paddingRight=0;
+                            number.style.marginTop=number.style.marginBottom=0;
+                            number.style.paddingTop=number.style.paddingBottom=0;
+                            number.style.fontSize=14;
+                            number.style.whiteSpace=WhiteSpace.NoWrap;
+                            number.style.unityTextAlign=TextAnchor.MiddleCenter;
+                            number.style.color=Paper;
+                        }
+                        if(well.Q<VisualElement>(className:"unity-base-popup-field__arrow") is VisualElement arrow)
+                        {
+                            arrow.style.width=arrow.style.height=14;
+                            arrow.style.flexShrink=0;
+                            arrow.style.marginLeft=arrow.style.marginRight=0;
+                            arrow.style.unityBackgroundImageTintColor=BarGold;
+                        }
+                    }
                     buy.Add(levels);
                     void Nationalize(bool paid)
                     {

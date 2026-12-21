@@ -33,6 +33,7 @@ namespace Ledger.Simulation
                 internal JToken Account;
             }
             readonly Producer[] producers;
+            internal readonly double[] SmokeOutput;
             internal readonly double[] Output,PoliticalOutput,Fertility,Made,Offers;
             internal readonly string[] GoodIds;
             internal readonly double[] Bulk;
@@ -90,6 +91,7 @@ namespace Ledger.Simulation
                 var stocks=NativeClearing.PostingStocks(w,scratch,out Store,out GoodIds,out Bulk);
                 Inputs = new ProductionInputs(w.State,T,recipes,Reason,stocks:stocks,plan:Plan,native:w);
                 Nations = w.Column<int>(w.State["states"]["nation"]);
+                SmokeOutput = new double[Nations.Length];
                 G = T["goods"].Count;
                 K = recipes.ServiceCount;
                 Grain = T["goods"].IndexOf(Scalar.Text(T.Find("needs","staple_food")?["goods"]?.First?["good"]) ?? "grain");

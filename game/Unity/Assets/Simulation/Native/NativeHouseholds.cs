@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using Newtonsoft.Json.Linq;
 using Ledger.Simulation.Markets;
 
@@ -228,18 +227,17 @@ namespace Ledger.Simulation
             }
             if (needs.Packages == null && !monthEnd) return;
             var mixer = new HouseholdMix(tables, needs);
-            var nation=w.State["states"]["nation"];
-            var owners=nation is JObject && w.Column(nation) is int[] current
-                ?current:Values(w,nation).Select(x => (int)x).ToArray();
-            double[] Supply(JToken market) => Values(w, market?["sellOrd"] ?? market?["supply"]);
-            var goods = Supply(w.State["markets"]);
-            var services = Supply(w.State["services"]);
-            var orders = needs.Packages == null ? null : mixer.MarketSupply(owners,goods);
+            var markets = w.State["markets"];
+            var services = w.State["services"];
+            var goodsPrices = Values(w, markets["pe"] ?? markets["price"]);
+            var goodsBase = Values(w, markets["base"]);
+            var servicePrices = Values(w, services["pe"] ?? services["price"]);
+            var serviceBase = Values(w, services["base"]);
             var can = hh == null ? Makeable(w, tables, needs) : w.Column<byte>(hh["can"]);
             var mix = w.Column<double>(h["mix"]);
             var targets = new double[needs.NSlots];
             for (int s = 0; s < ns; s++)
-                mixer.MixStep(s, owners[s], can, mix, goods, services, orders, false, targets);
+                mixer.MixStep(s, can, mix, goodsPrices, goodsBase, servicePrices, serviceBase, false, targets);
         }
 
         public static void PlanServants(NativeWorld w, JObject scratch)

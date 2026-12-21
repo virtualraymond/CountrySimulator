@@ -20,7 +20,7 @@ namespace Ledger.Simulation
                 var drain=w.Column<byte>(e["drain"]);
                 for(int n=0;n<count;n++)
                 {
-                    int i=n*13+week%13;
+                    int i=n*13+GameDate.Slot(week, 13);
                     double before=values[i],now=current[n];
                     drain[n]=(byte)(before>0 && (before-now)/before>.1?1:0);
                     values[i]=now;

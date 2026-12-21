@@ -255,7 +255,7 @@ namespace Ledger.Simulation
             var s=w.State; var b=s["banks"]; var nat=s["nations"]; var bu=s["continent"]["bullion"];
             var o=s["continent"]["overseas"] as JObject;
             var date=Date(w);
-            int count=Count(w),slot=date.Week%13;
+            int count=Count(w),slot=GameDate.Slot(date.Week, 13);
             double stock=Currency.WeeklySilver(Scalar.Real(bu["silverStock"]),date.Year);
             var ledger=new NativeEntries(s);
             // Most money columns are doubles. Narrow legacy columns need

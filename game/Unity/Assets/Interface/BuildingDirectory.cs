@@ -97,6 +97,10 @@ namespace Ledger.Player
             var visit=DirectoryState();
             visit.area=(string)view["selectedState"]??visit.area;
             JToken Facts(JObject b)=>view["directory"]?["byId"]?[(string)b["id"]]??b;
+            // Paint the accepted mix now. Report refresh recalculates locks and deltas.
+            var previews=new Dictionary<string,JObject>();
+            JToken Selection(JObject b)=>previews.TryGetValue((string)b["id"],out var preview)?preview:Facts(b);
+            string SelectedMethod(JObject b)=>(string)(Selection(b)["method"]??b["method"]);
             double Staff(JObject b)=>(double?)Facts(b)["staff"]??(b["emp"] as JArray)?.Values<double>().Sum()??0;
             int Queued(JObject b)=>(int?)Facts(b)["queued"]??0;
             var places=ReportStateNames(view["states"].Values<string>());
@@ -568,8 +572,82 @@ namespace Ledger.Player
             }
             bool showFirst=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="buildings-methods";
             var retooling=new HashSet<string>(view["retooling"]?.Values<string>()??Enumerable.Empty<string>());
+            // The report scrolls inside a narrow panel. Mount its menu beside the
+            // frame so neither the viewport nor a row layout clips the choices.
+            Button methodAnchor=null;
+            VisualElement methodMenu=null;
+            Action restoreAnchor=null;
+            void CloseMethods()
+            {
+                // Keep the outside pointer target mounted through its click.
+                methodPicker.type=null;
+                UnmountMethods();
+                restoreAnchor?.Invoke();
+                restoreAnchor=null;
+                foldAll.SetEnabled(opened.Count>0);
+            }
+            void OutsideMethods(PointerDownEvent evt)
+            {
+                if(methodMenu!=null && evt.target is VisualElement hit && hit!=methodMenu && !methodMenu.Contains(hit) &&
+                    hit!=methodAnchor && !methodAnchor.Contains(hit))CloseMethods();
+            }
+            void UnmountMethods()
+            {
+                if(methodMenu==null)return;
+                page.UnregisterCallback<PointerDownEvent>(OutsideMethods,TrickleDown.TrickleDown);
+                methodMenu.RemoveFromHierarchy();
+                methodMenu=null;
+            }
+            void MountMethods(VisualElement menu,Button anchor)
+            {
+                methodMenu=menu;
+                BindBack(menu,CloseMethods);
+                menu.style.position=Position.Absolute;
+                menu.style.visibility=Visibility.Hidden;
+                void Place()
+                {
+                    if(methodMenu!=menu || anchor.panel==null)return;
+                    var bounds=menu.parent.contentRect;
+                    var tile=anchor.worldBound;
+                    if(!(tile.width>0 && bounds.width>12 && bounds.height>12))return;
+                    if(!tile.Overlaps(panel.contentViewport.worldBound))
+                    {
+                        menu.schedule.Execute(()=>{if(methodMenu==menu)CloseMethods();});
+                        return;
+                    }
+                    float width=Mathf.Min(456,bounds.width-12);
+                    menu.style.width=width;
+                    menu.style.maxHeight=bounds.height-12;
+                    if(!(menu.layout.height>0))return;
+                    var point=menu.parent.WorldToLocal(new Vector2(tile.xMax,tile.yMin));
+                    menu.style.left=Mathf.Clamp(point.x+3,6,bounds.width-width-6);
+                    menu.style.top=Mathf.Clamp(point.y,6,bounds.height-menu.layout.height-6);
+                    menu.style.visibility=Visibility.Visible;
+                }
+                void Attach()
+                {
+                    if(methodMenu!=menu || anchor.panel==null)return;
+                    actions.Add(menu);
+                    page.RegisterCallback<PointerDownEvent>(OutsideMethods,TrickleDown.TrickleDown);
+                    menu.RegisterCallback<GeometryChangedEvent>(_=>Place());
+                    menu.schedule.Execute(Place).Every(32);
+                }
+                // Initial renders precede CampaignFrame mounting its report.
+                if(panel.parent==page)anchor.schedule.Execute(Attach);
+                else Attach();
+            }
+            panel.RegisterCallback<DetachFromPanelEvent>(_=>{
+                if(methodMenu?.parent!=null)
+                {
+                    page.UnregisterCallback<PointerDownEvent>(OutsideMethods,TrickleDown.TrickleDown);
+                    methodMenu=null;
+                }
+            });
             void RenderDirectory()
             {
+                UnmountMethods();
+                methodAnchor=null;
+                restoreAnchor=null;
                 UpdateSummary();
                 everywhere.style.backgroundImage=visit.domestic?normalPlate:selectedPlate;
                 domestic.style.backgroundImage=visit.domestic?selectedPlate:normalPlate;
@@ -595,7 +673,7 @@ namespace Ledger.Player
                     .Where(b=>selectors.All(f=>picked[f.Key]=="All" || f.Value(b)==picked[f.Key]))
                     .Where(b=>{
                         if(words.Length==0)return true;
-                        string methods=string.Join(" ",((string)b["method"]??"").Split('+').Select(m=>
+                        string methods=string.Join(" ",(SelectedMethod(b)??"").Split('+').Select(m=>
                             (string)(tables.Find("methods",m)??tables.Find("methodsteps",m))?["name"]??m));
                         string hay=Caption(TypeId(b))+" "+State(b)+" "+Ownership(b)+(Ownership(b)=="Government"?" state ":" ")+Status(b)+" "+methods;
                         return words.All(w=>hay.IndexOf(w,StringComparison.OrdinalIgnoreCase)>=0);
@@ -643,7 +721,7 @@ namespace Ledger.Player
                     var cover=Art(row,illustration,75,75,directoryTile:dedicated);
                     if(!dedicated)
                     {
-                        var primary=tables.Find("methods",((string)group.First()["method"]??"").Split('+')[0]);
+                        var primary=tables.Find("methods",(SelectedMethod(group.First())??"").Split('+')[0]);
                         string product=(string)primary?["outputs"]?.First?["good"];
                         if(product!=null && paintings?["g-"+product]!=null)
                         {
@@ -714,7 +792,7 @@ namespace Ledger.Player
                     var nationwide=byType[type];
                     var best=nationwide.OrderByDescending(x=>(double?)x["acct"]?["profit"]??double.NegativeInfinity).First();
                     void Details(JObject site)=>OpenSite(view,(string)site["id"]);
-                    IEnumerable<JObject> Methods(JObject b)=>Facts(b)["plates"]?.OfType<JObject>()??Enumerable.Empty<JObject>();
+                    IEnumerable<JObject> Methods(JObject b)=>Selection(b)["plates"]?.OfType<JObject>()??Enumerable.Empty<JObject>();
                     string IconKey(JObject item)
                     {
                         string id=(string)item["id"];
@@ -746,6 +824,8 @@ namespace Ledger.Player
                             var plate=Icon(container,IconKey(common.First()),item["label"]+" · "+common.First()["name"],()=>{
                                 methodPicker.type=active?null:type;methodPicker.site=target;methodPicker.group=slot;Draw();
                             },Mathf.RoundToInt(side*.88f));
+                            if(active)methodAnchor=plate;
+                            if(aggregate)plate.name="method-"+type+"-"+slot;
                             // A locked plate remains inspectable so players can read its requirements.
                             bool available=!session.Ended && (aggregate?nationwide.AsEnumerable():new[]{site}).Any(b=>
                                 !retooling.Contains((string)b["id"]) && Methods(b).Any(m=>(string)m["group"]==slot &&
@@ -764,7 +844,14 @@ namespace Ledger.Player
                             plate.style.paddingLeft=plate.style.paddingRight=0;
                             plate.style.paddingTop=plate.style.paddingBottom=0;
                             // Keep locked methods legible and distinguish an open slot from an available one.
-                            Edge(plate,active?Brass:(Color)(available?new Color32(137,117,81,255):new Color32(65,58,49,255)),1,3);
+                            Color rim=available?new Color32(137,117,81,255):new Color32(65,58,49,255);
+                            Edge(plate,active?Brass:rim,1,3);
+                            if(active)restoreAnchor=()=>{
+                                active=false;
+                                surface=Painting("action-plates-"+(variants.Length>1?"mixed":available?"normal":"disabled"),true);
+                                plate.style.backgroundImage=surface;
+                                Edge(plate,rim,1,3);
+                            };
                             MarkEmptyStep(plate,common.Key);
                             if(variants.Length>1)
                             {
@@ -832,24 +919,40 @@ namespace Ledger.Player
                         var targets=site==null?nationwide:new List<JObject>{site};
                         var slots=targets.Select(b=>(building:b,slot:Methods(b).FirstOrDefault(x=>(string)x["group"]==methodPicker.group)))
                             .Where(x=>x.slot!=null).ToList();
-                        if(slots.Count==0)return;
-                        var picker=new VisualElement();
-                        list.Add(picker);
-                        picker.style.backgroundColor=(Color)new Color32(29,30,27,255);
-                        Edge(picker,bronze);
+                        if(slots.Count==0 || methodAnchor==null)return;
+                        var picker=new VisualElement{name="directory-methods"};
+                        picker.style.backgroundImage=Lacquer(true);
+                        picker.style.paddingLeft=picker.style.paddingRight=9;
+                        picker.style.paddingTop=4;
+                        picker.style.paddingBottom=7;
+                        Edge(picker,Brass,1,4);
                         var heading=Line(picker);
-                        var title=Text(heading,slots[0].slot["label"]+" · "+(site==null?targets.Count+" sites nationwide":State(site)),14,true);
+                        heading.style.alignItems=Align.Center;
+                        heading.style.flexShrink=0;
+                        var title=Text(heading,(string)slots[0].slot["label"],15);
+                        title.style.marginTop=title.style.marginBottom=2;
                         title.style.flexGrow=1;
-                        Seal(heading,"action-close","Close methods",24,()=>{methodPicker.type=null;Draw();});
+                        title.style.flexShrink=1;
+                        title.style.unityFontStyleAndWeight=FontStyle.Bold;
+                        var scope=Text(heading,site==null?targets.Count+" sites nationwide":State(site),12,true);
+                        scope.style.flexShrink=1;
+                        scope.style.marginTop=scope.style.marginBottom=2;
+                        Seal(heading,"action-close","Close methods",21,CloseMethods);
+                        var choices=new ScrollView(ScrollViewMode.Vertical);
+                        choices.style.minHeight=0;
+                        choices.style.flexShrink=1;
+                        picker.Add(choices);
+                        MountMethods(picker,methodAnchor);
                         foreach(var option in slots[0].slot["options"].OfType<JObject>())
                         {
                             string optionId=(string)option["id"],name=(string)option["name"];
-                            var offers=slots.Select(x=>(id:(string)x.building["id"],same:(string)x.slot["id"]==optionId,
+                            var offers=slots.Select(x=>(building:x.building,id:(string)x.building["id"],same:(string)x.slot["id"]==optionId,
                                 offer:x.slot["options"].OfType<JObject>().First(o=>(string)o["id"]==optionId))).ToList();
                             var eligibleOffers=offers.Where(x=>!x.same && (string)x.offer["lock"]==null && !retooling.Contains(x.id)).ToList();
-                            var line=Line(picker);
-                            Art(line,IconKey(option),27,27);
-                            var choose=Key(line,name,()=>{
+                            var line=new VisualElement();
+                            choices.Add(line);
+                            line.style.flexShrink=0;
+                            var choose=new Button(()=>{
                                 int sent=0;
                                 try
                                 {
@@ -857,18 +960,34 @@ namespace Ledger.Player
                                         throw new InvalidOperationException("Refresh Buildings before placing orders.");
                                     foreach(var x in eligibleOffers)
                                     {
-                                        var args=new {building=x.id,method=(string)x.offer["method"],methodName=name,buildingName=Caption(type)};
+                                        string target=(string)x.offer["method"];
+                                        // Send the default step explicitly when removing the final modifier.
+                                        string send=!target.Contains("+") && methodPicker.group!="technique"?optionId:target;
+                                        var args=new {building=x.id,method=send,methodName=name,buildingName=Caption(type)};
                                         session.Issue(JObject.FromObject(new {kind="set_method",nation,args}));
-                                        retooling.Add(x.id);
+                                        var parts=Ledger.Simulation.NativeMethodGates.Parts(tables,target);
+                                        var plates=new JArray();
+                                        foreach(var source in Methods(x.building))
+                                        {
+                                            var preview=(JObject)source.DeepClone();
+                                            string selectedId=(string)parts[(string)preview["group"]];
+                                            var selectedRow=preview["options"].First(o=>(string)o["id"]==selectedId);
+                                            preview["id"]=selectedId;
+                                            preview["name"]=selectedRow["name"];
+                                            plates.Add(preview);
+                                        }
+                                        previews[x.id]=new JObject{["method"]=target,["plates"]=plates};
                                         sent++;
                                     }
                                     pending=messages[type]=$"{sent} orders queued for {name}.";
                                 }
                                 catch(Exception e){messages[type]=$"{sent} orders queued. "+e.Message;}
                                 methodPicker.type=null;Draw();
-                            },35);
-                            choose.style.whiteSpace=WhiteSpace.Normal;
-                            choose.SetEnabled(eligibleOffers.Count>0&&!session.Ended);
+                            });
+                            line.Add(choose);
+                            choose.name="choose-method-"+optionId;
+                            choose.AddToClassList("enamel");
+                            choose.SetEnabled(eligibleOffers.Count>0&&!session.Ended && previews.Count==0);
                             var required=eligibleOffers.SelectMany(x=>x.offer["requires"]?.Values<string>()??Enumerable.Empty<string>()).Distinct();
                             int active=offers.Count(x=>x.same);
                             string reason=offers.Where(x=>!x.same).Select(x=>(string)x.offer["lock"]).FirstOrDefault(x=>x!=null);
@@ -879,17 +998,73 @@ namespace Ledger.Player
                             if(required.Any())note+=" · Includes "+string.Join(", ",required);
                             choose.tooltip=note;
                             var delta=offers.Average(x=>(double)x.offer["delta"]);
-                            var price=Text(line,$"{delta:+£0.00;-£0.00;±0}/wk",12,true);
-                            price.tooltip="Change per level at current local prices and wages, averaged across sites";
+                            string price=$"{delta:+£0.00;-£0.00;±0}/wk";
                             var lines=new List<string>();
+                            string jobs=null;
                             if((double?)option["bureaucracy"]>0)lines.Add("Bureaucracy +"+option["bureaucracy"]);
                             foreach(var groupEffects in option["effects"].OfType<JObject>().GroupBy(x=>(string)x["field"]))
                             {
                                 string label=groupEffects.Key switch {"staff"=>"Jobs (thousands)","inputs"=>"Inputs",_=>"Outputs"};
-                                lines.Add(label+" "+string.Join(", ",groupEffects.Select(x=>x["name"]+"\u00a0"+((double)x["qty"]).ToString("0.###"))));
+                                string effect=label+" "+string.Join(", ",groupEffects.Select(x=>x["name"]+"\u00a0"+((double)x["qty"]).ToString("0.###")));
+                                if(groupEffects.Key=="staff")jobs=effect;
+                                else lines.Add(effect);
                             }
                             string statusLine=$"{active}/{offers.Count} active · {note}";
-                            Text(picker,lines.Count==0?statusLine:statusLine+"\n"+string.Join(" · ",lines),12).style.whiteSpace=WhiteSpace.Normal;
+                            string effects=string.Join(" · ",lines);
+                            line.tooltip=name+" · "+statusLine+"\n"+price+" per level at current local prices and wages, averaged across sites"+
+                                (effects.Length==0?"":"\n"+effects)+(jobs==null?"":"\n"+jobs);
+                            bool current=active==offers.Count;
+                            bool enabled=choose.enabledSelf;
+                            var style=choose.style;
+                            style.flexDirection=FlexDirection.Row;
+                            style.alignItems=Align.Center;
+                            style.height=StyleKeyword.Auto;
+                            style.minHeight=47;
+                            style.paddingTop=style.paddingBottom=5;
+                            style.paddingLeft=style.paddingRight=7;
+                            style.marginLeft=style.marginRight=0;
+                            style.marginTop=style.marginBottom=2;
+                            style.opacity=1;
+                            Edge(choose,current?Brass:new Color32(21,20,18,255),1,3);
+                            if(!current)style.borderTopColor=(Color)new Color32(87,82,74,255);
+                            Color rest=current?new Color32(255,231,202,255):enabled?
+                                new Color32(161,176,194,255):new Color32(115,113,113,255);
+                            void Paint(bool hover)
+                            {
+                                style.backgroundImage=Lacquer(!enabled);
+                                style.unityBackgroundImageTintColor=hover?Color.white:rest;
+                            }
+                            Paint(false);
+                            if(enabled)
+                            {
+                                choose.RegisterCallback<PointerEnterEvent>(_=>Paint(true));
+                                choose.RegisterCallback<PointerLeaveEvent>(_=>Paint(false));
+                            }
+                            Art(choose,IconKey(option),25,25);
+                            var caption=Text(choose,name,15);
+                            caption.style.unityTextAlign=TextAnchor.MiddleLeft;
+                            if(!current && !enabled)caption.style.color=(Color)new Color32(197,192,181,255);
+                            caption.style.marginLeft=6;
+                            caption.style.flexGrow=1;
+                            caption.style.flexShrink=1;
+                            caption.style.flexBasis=0;
+                            caption.style.marginTop=caption.style.marginBottom=0;
+                            var figures=new VisualElement();
+                            choose.Add(figures);
+                            figures.style.width=Length.Percent(46);
+                            string brief=active>0 && !current?$"{active}/{offers.Count} active · {price}":price;
+                            if(!current && !enabled)brief=note;
+                            var amount=Text(figures,brief,12,true);
+                            amount.style.unityTextAlign=TextAnchor.MiddleRight;
+                            amount.style.marginTop=amount.style.marginBottom=0;
+                            if(effects.Length>0)
+                            {
+                                var details=Text(figures,effects,12);
+                                details.style.unityTextAlign=TextAnchor.MiddleRight;
+                                details.style.marginTop=details.style.marginBottom=0;
+                            }
+                            foreach(var child in choose.Query<Label>().ToList())child.tooltip=line.tooltip;
+                            figures.tooltip=line.tooltip;
                         }
                     }
                     Plates(tools,first,true);

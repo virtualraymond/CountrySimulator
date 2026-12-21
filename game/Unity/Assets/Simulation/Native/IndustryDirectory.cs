@@ -65,9 +65,34 @@ namespace Ledger.Simulation
             return (staff, need);
         }
 
+        // Replay desktop choices against the last selection. A bare technique
+        // preserves other slots, while a step can explicitly restore its default.
+        string SelectedMethod(JObject b, ILookup<string,JObject> orders)
+        {
+            string method=(string)b["method"];
+            foreach(var args in orders[(string)b["id"]])
+            {
+                var current=methods.Parts(method);
+                if(current==null)break;
+                var packet=new JObject {
+                    ["current"]=current, ["groups"]=new JArray(current.Properties().Skip(2).Select(p=>p.Name)),
+                    ["method"]=args["method"], ["parts"]=methods.Parts((string)args["method"])
+                };
+                var target=BuildingOrders.Replace(packet,tables,out bool same);
+                if(!same && target!=null && NativeMethodGates.MixLock(world,tables,nation,target,(int)b["state"])==null)
+                    method=target;
+            }
+            return method;
+        }
+
         JObject DirectoryFacts(bool averages)
         {
             var byId = new JObject();
+            var orders=averages ? null : world.Inbox.Where(c=>(string)c["kind"]=="set_method" &&
+                (string)c["nation"]==(string)tables["nations"][nation]["id"] &&
+                c["args"] is JObject args && args["method"]?.Type==JTokenType.String &&
+                (string)args["building"]!=null && ((string)args["receiptId"])?.StartsWith("desktop-",StringComparison.Ordinal)==true)
+                .Select(c=>(JObject)c["args"]).ToLookup(a=>(string)a["building"]);
             var pending = new Dictionary<(string,int),double>();
             var types = new Dictionary<string,(double staff,double value)>();
             double queued = 0, staff = 0, value = 0;
@@ -120,7 +145,13 @@ namespace Ledger.Simulation
                 if (!local || Has(b["into"])) continue;
                 int s = (int)b["state"];
                 var fact = new JObject();
-                if (!averages) fact["plates"] = Plates(b,i);
+                if (!averages)
+                {
+                    string selected=orders.Count>0 && !Flag(b["bankHeld"]) && !pendingChanges.ContainsKey(i)
+                        ? SelectedMethod(b,orders) : (string)b["method"];
+                    if(selected!=(string)b["method"])fact["method"]=selected;
+                    fact["plates"]=Plates(b,i,selected);
+                }
                 fact["limit"]=IndustryViews.LevelLimit(tables,b,slots);
                 fact["staff"] = e;
                 fact["need"] = need;
@@ -404,7 +435,7 @@ namespace Ledger.Simulation
             return value;
         }
 
-        JArray Plates(JObject b,int index)
+        JArray Plates(JObject b,int index,string selected)
         {
             var plates = new JArray();
             pendingChanges.TryGetValue(index,out var change);
@@ -419,7 +450,7 @@ namespace Ledger.Simulation
                     delivered+=Math.Min(qty,(double?)change["got"]?[entry.Name]??0);
                 }
             double fraction=required>0 ? Math.Floor(delivered/required*20)/20 : 1;
-            var parts = methods.Parts((string)b["method"]);
+            var parts = methods.Parts(selected);
             if (parts == null) return plates;
             string type = (string)b["type"];
             int s = (int)b["state"];

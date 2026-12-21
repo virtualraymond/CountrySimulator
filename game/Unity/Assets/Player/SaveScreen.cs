@@ -13,7 +13,7 @@ namespace Ledger.Player
 {
     public static class SaveScreen
     {
-        // The caller pauses settlement while this screen owns the active envelope.
+        // The caller pauses settlement. Only a write needs a full live campaign snapshot.
         public static void Show(VisualElement container, SaveSlots slots, SaveEnvelope current,
             string currentMap, Action<SaveEnvelope, string> loaded, Action back, Func<string,string> nationName = null,
             CampaignSession session = null)
@@ -29,7 +29,13 @@ namespace Ledger.Player
             var controls = new VisualElement();
             var message = Text(surface, "", 16);
             surface.Add(controls);
+            bool live = current == null && session != null;
+            bool hasCurrent = current != null || live;
+            SaveSlots.Campaign campaign = default;
             bool locked = SaveSlots.IsSealed(current);
+            SaveEnvelope Capture() => current ?? session.Snapshot();
+            SaveEnvelope Import(byte[] bytes) => live ? slots.Import(bytes, session.SaveInfo()) : slots.Import(bytes, current);
+            SaveEnvelope Load(string id) => live ? slots.Load(id, session.SaveInfo()) : slots.Load(id, current);
             bool busy = false;
 #if !UNITY_STANDALONE_WIN && !UNITY_EDITOR_WIN
             string pathText = "";
@@ -76,7 +82,16 @@ namespace Ledger.Player
             void Refresh()
             {
                 IReadOnlyList<SaveSlot> entries = null;
-                Work("Reading saves…", () => { entries = slots.List(); return ""; }, () => Draw(entries));
+                Work("Reading saves…", () =>
+                {
+                    if (live) campaign = session.SaveInfo();
+                    entries = slots.List();
+                    return "";
+                }, () =>
+                {
+                    if (live) locked = !campaign.CanLoad;
+                    Draw(entries);
+                });
             }
 
             void Open(Func<SaveEnvelope> read, string map)
@@ -113,7 +128,7 @@ namespace Ledger.Player
 #endif
                     if (!writing)
                     {
-                        Open(() => slots.Import(File.ReadAllBytes(path), current), null);
+                        Open(() => Import(File.ReadAllBytes(path)), null);
                         return;
                     }
                     if (!path.EndsWith(".lonsave", StringComparison.OrdinalIgnoreCase))
@@ -174,16 +189,16 @@ namespace Ledger.Player
                 line.AddToClassList("save-slot-actions");
                 line.style.flexGrow = 1;
                 line.style.flexBasis = 0;
-                if (manual > 0 && current != null)
+                if (manual > 0 && hasCurrent)
                 {
-                    void Write() => Change("Saving…", () => slots.SaveManual(manual, current, currentMap), "Saved in " + title + (entry == null ? "." : ", replacing the earlier save."));
+                    void Write() => Change("Saving…", () => slots.SaveManual(manual, Capture(), currentMap), "Saved in " + title + (entry == null ? "." : ", replacing the earlier save."));
                     Click(line, entry==null?"Save here":"Replace save", Write).tooltip=entry==null
                         ? "Save in "+title : $"Replace {title} ({Nation(entry)}, {entry.Date.Year}). The previous save will be lost.";
                 }
                 if (entry == null) return;
-                var load=Click(line, "Load", () => Open(() => slots.Load(id, current), entry.Map));
+                var load=Click(line, "Load", () => Open(() => Load(id), entry.Map));
                 load.SetEnabled(!locked);
-                if(current!=null)load.tooltip="Load this save and discard unsaved progress.";
+                if(hasCurrent)load.tooltip="Load this save and discard unsaved progress.";
                 Click(line, "Export", () => Transfer(true, $"ledger-{id}-{entry.Date.Year}-w{entry.Date.WeekOfYear:00}.lonsave", () => slots.Export(id)))
                     .tooltip="An existing file with the selected name will be replaced.";
                 Click(line, "Delete", () => Change("Deleting…", () => slots.Delete(id), "Deleted " + title + "."))
@@ -208,15 +223,15 @@ namespace Ledger.Player
                 var actions = Row(controls);
                 Click(actions, "Back", back);
                 var latest = entries.OrderByDescending(s => s.SavedAt).FirstOrDefault();
-                if (latest != null && current == null)
+                if (latest != null && !hasCurrent)
                     Click(actions, "Continue · " + (Nation(latest) + " · " + DateCaption(latest.Date)), () => Open(() => slots.Load(latest.Slot, null), latest.Map));
                 var import=Click(actions, "Import save", () => Transfer(false, "", null));
                 import.SetEnabled(!locked);
-                if(current!=null)import.tooltip="Import a campaign and discard unsaved progress.";
-                if (current != null)
-                    Click(actions, "Export current", () => Transfer(true, SaveSlots.ExportName(current), () => SaveSlots.Pack(current))).tooltip="An existing file with the selected name will be replaced.";
+                if(hasCurrent)import.tooltip="Import a campaign and discard unsaved progress.";
+                if (hasCurrent)
+                    Click(actions, "Export current", () => Transfer(true, live ? campaign.ExportName : SaveSlots.ExportName(current), () => SaveSlots.Pack(Capture()))).tooltip="An existing file with the selected name will be replaced.";
                 if (entries.Count == 0) Text(controls, "No local saves yet.", 16);
-                if (session != null && current != null)
+                if (session != null)
                 {
                     string Caption() => session.AutosaveEnabled
                         ? $"Autosave on every {SaveSlots.AutosaveWeeks} weeks (this session)"

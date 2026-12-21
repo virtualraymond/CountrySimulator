@@ -4,6 +4,8 @@ Raymond authorizes autonomous UI implementation and validation throughout the cu
 
 Apply the following instructions only within the authorized scope. Start with [UI progress and remaining items](../reference/ui/verification.md). Reuse passing evidence only for unaffected behavior. Check uncovered actions and affected regressions first. After each check, update `workspace/docs/ledger/reference/ui/verification.md` in the guarded game folder, submit through the guard and synchronize the desktop copy with the tested revision, scope, result and remaining items. Keep unresolved fixes, visual-only evidence and untested controls separate. Move only verified outcomes to the completed section.
 
+Prefer [Real Earth](../SETUP.md#test-map-selection) for representative UI evidence when the map is optional. Preserve requested maps and the scenarios needed to reproduce each assigned state. This preference does not authorize extra gameplay.
+
 ## Evidence categories
 
 Keep every assigned pair, including all 128 coordinator obligations, under its original name and scope. Record the category, rationale, tested revision, full paths to native captures and reference originals, layer observations, action evidence and open issues for each pair. Classify each state independently, even within one panel.
@@ -42,7 +44,22 @@ Leave unrelated play-throughs to Raymond. Inspect affected screens for overlap, 
 
 ## UI completion
 
-**Features without a Victoria 3 counterpart.** Keep the assigned screen and state in scope. Record the Ledger actions and observed results with current 4K evidence. Identify the closest Victoria 3 comparison, if any, and explain its limits. Once every comparable state passes, the UI coordinator can verify that no counterpart exists and document an exception for that comparison alone. Record the coordinator’s decision and leave the comparison marked non-equivalent. This note does not change the Stop hook or grant automatic signoff.
+**Coordinator review for Ledger-specific states.** Keep every assigned pair in scope. Omit `category` or use `"exact"` for a matching Victoria 3 state. For a verified absence, replace only the `reference` field in the screen entry below with the following fields. Keep the registered pair, current 4K capture, all six checks and real interactions with observed results. Set `function_verified` to true only after independently verifying the player path and game result. This illustrative fragment does not certify a screen.
+
+```json
+{
+  "category": "ledger-specific",
+  "rationale": "The ranking compares returns by investor, while Victoria 3 lists contributions.",
+  "searched": "Inspected the investment pool history and reinvestment contributor list for a return ranking.",
+  "closest_screen": "Investment pool contributors, for financial hierarchy and row treatment only.",
+  "style_references": ["C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/25-investment-pool-history.jpg", "C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/25-reinvestment-contributors.jpg"],
+  "function_verified": true
+}
+```
+
+Use concrete findings and at least one absolute path to an actual PNG or JPEG style example. Omit `reference` entirely for this category. After every comparable state passes, the designated Codex coordinator reviews the [counterpart evidence](../runs/UI-counterpart-review/README.md) and runs `python -B .codex/archive_check.py ui-approve TARGET_SESSION_ID EVIDENCE.json` from thread `01a295d8-527e-72c2-bcce-ed2e36451147`. The command reads the local `CODEX_THREAD_ID` as a trust convention, not a security boundary. Never override it.
+
+Approval validates the whole assignment and records a separate decision bound to the target session, inventory, tested revision, evidence and image hashes. It grants no signoff. The owner still runs `python -B .codex/archive_check.py ui-verify TARGET_SESSION_ID EVIDENCE.json` with the same file. Stop rechecks the evidence and approval. Repeat approval and verification if the bound inputs change. Report successful Ledger-specific checks separately from exact parity.
 
 Missing captures, temporary waits, untested actions and UI defects do not qualify. Continue independent work and resume dependent checks when available. Track missing gameplay mechanics separately in `mechanical_dependencies`.
 
@@ -65,7 +82,7 @@ Coordinate checks through the UI coordinator. Compare every layer of each curren
 
 Follow simulation permissions and notices. During a timing hold pause only running the game, compiling and linking. Continue all other work including packaging alone, art, static checks, documentation and coordination. Split mixed commands by actual phase and defer only the affected phases.
 
-Save evidence in a thread-specific temporary folder. Verify using Python with Pillow via `python -B .codex/archive_check.py ui-verify SESSION_ID PATH.json`. Include every registered pair and any additional states in `assignment_states`. Provide a matching `screens` entry with distinct observations and actual player results for each pair. This separate Buildings example shows one pair. Expand both lists for the full assignment.
+Save evidence in a thread-specific temporary folder. Verify using Python with Pillow via `python -B .codex/archive_check.py ui-verify SESSION_ID PATH.json`. Include every registered pair in `assignment_states`. For submissions containing any Ledger-specific state, including mixed submissions, register every pair with `ui-assign` before approval, including any newly discovered states. Provide a matching `screens` entry with distinct observations and actual player results for each pair. This separate Buildings example shows one pair. Expand both lists for the full assignment.
 
 ```json
 {
@@ -93,4 +110,4 @@ Save evidence in a thread-specific temporary folder. Verify using Python with Pi
 }
 ```
 
-A clean coordinator checkout can cover team changes at the tested revision or a descendant without further UI edits. New UI edits require fresh evidence. A handoff, partial check, pending update, successful delivery to `master` or failed verification leaves the obligation active. Withhold signoff for any omitted state, missing required reference evidence, unproven comparison, untested player path or known UI discrepancy. Keep unresolved UI issues in `open_ui` until fixed and rechecked. Resolve failures and verify again. Avoid idle loops. Stop early only for a genuine blocker or required decision, or Raymond’s explicit pause or cancellation. Report the specific blocker and remaining work or use “Paused at Raymond’s request” or “Cancelled at Raymond’s request” as appropriate. Keep open status without archive signoff.
+A clean coordinator checkout can cover team changes at the tested revision or a descendant without further UI edits. New UI edits require fresh evidence. A handoff, partial check, pending update, successful delivery to `master` or failed verification leaves the obligation active. Withhold signoff for any omitted state, missing required reference evidence, unproven comparison, untested player path or known UI discrepancy. Keep unresolved UI issues in `open_ui` until fixed and rechecked. Resolve failures and verify again. Avoid idle loops. Report the specific blocker and remaining work. A `Blocked` report keeps the session active. Continue independent work, monitor the dependency and resume as soon as it clears. Only a decision that requires Raymond or his explicit pause or cancellation may interrupt work. Use “Paused at Raymond’s request” or “Cancelled at Raymond’s request” as appropriate. Keep open status without archive signoff.

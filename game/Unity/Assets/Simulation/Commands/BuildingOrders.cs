@@ -20,7 +20,7 @@ namespace Ledger.Simulation
 
         // A single step or technique replaces its own slot. Alias IDs and
         // explicit mixes replace the entire selection, including default slots.
-        static string Replace(JObject packet, GameTables tables, out bool same)
+        internal static string Replace(JObject packet, GameTables tables, out bool same)
         {
             same = false;
             string method = Id(packet["method"]);
