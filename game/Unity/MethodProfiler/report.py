@@ -37,21 +37,27 @@ def week_kind(week):
 
 
 def stage_intervals(folder, expected, recorded):
-    """Read only heap-terminated blocks from the optional Earth SpeedTrace."""
+    """Only expose intervals when every recorded week maps to exactly one block."""
     path = folder / "stages.txt"
     if not path.is_file():
         return [], None
+    if not expected or recorded != expected:
+        return [], False
     result, pending = [], []
     week = 1
     with path.open(encoding="utf-8-sig") as stream:
         for line in stream:
             fields = line.split()
-            if not fields or fields[0] == "pair":
+            if not fields:
+                continue
+            if fields[0] == "pair":
+                if not pending:
+                    return [], False
                 continue
             try:
                 if fields[0] == "heap":
                     if len(fields) != 2 or int(fields[1]) < 0 or not pending or week not in recorded:
-                        return result, False
+                        return [], False
                     result.extend(pending)
                     pending = []
                     week += 1
@@ -59,13 +65,15 @@ def stage_intervals(folder, expected, recorded):
                 label, ms, delta, count = fields
                 elapsed, net, gc0 = float(ms.replace(",", ".")), float(delta.replace(",", ".")), int(count)
                 if (not isfinite(elapsed) or elapsed < 0 or not isfinite(net)
-                        or (pending and label == "opening")):
-                    return result, False
+                        or (label == "opening") != (not pending)):
+                    return [], False
                 pending.append(dict(stage=label, week=week, kind=week_kind(week), elapsed_ms=elapsed,
                                     net_heap_mb=net, gc0=gc0 if gc0 >= 0 else None))
             except ValueError:
-                return result, False
-    return result, not pending and week == len(expected) + 1
+                return [], False
+    if pending or week != len(expected) + 1:
+        return [], False
+    return result, True
 
 
 def probe_bias(paths, shortest, weeks):
@@ -369,7 +377,7 @@ for(const [field,label] of [['allocated_bytes','Allocation bytes'],['gc0','GC0']
  const missing=d.weeks.filter(r=>r[field]==null).length;
  if(missing)scope.push(label+' unavailable in '+missing+'/'+d.weeks.length+' recorded weeks.')
 }
-if(d.stages_complete===false)scope.push('Incomplete stage trace. Only complete week blocks shown.');
+if(d.stages_complete===false)scope.push('Stage cadence unsupported or incomplete. Stage intervals withheld.');
 if(d.stages.length)scope.push('Stage totals show net managed heap changes only.');
 set('scope',scope.join(' '));
 const weeks=new Map(d.weeks.map(w=>[w.week,w]));
@@ -566,6 +574,11 @@ def overhead(summary, folder, baselines, repeats):
     seen = set()
     fields = ("schema", "revision", "source_sha256", "backend", "configuration", "scenario", "seed", "weeks", "world_hash")
     if summary["warnings"] or run.get("purpose") == "correctness only":
+        return
+    if not baselines and not repeats:
+        elapsed = run.get("elapsed_ms")
+        if elapsed and elapsed > 0:
+            summary["timing_ms"] = {"profile": dict(samples=[elapsed], minimum=elapsed, median=elapsed, maximum=elapsed)}
         return
     for group, paths in (("profile", [folder, *repeats]), ("clean", baselines)):
         for path in paths:

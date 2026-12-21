@@ -195,8 +195,33 @@ class ReportTests(unittest.TestCase):
             path.write_text(block + fragment)
             partial = report.summarize(self.main)
             self.assertFalse(partial["stages_complete"])
-            self.assertEqual(partial["stages"], summary["stages"])
+            self.assertEqual(partial["stages"], [])
             self.assertFalse(partial["warnings"])
+
+    def test_reject_daily_or_ambiguous_stage_blocks(self):
+        block = "opening 0.007 0.000 0\nclone 2.4 1.2 0\nheap 1180684288\n"
+        path = self.main / "stages.txt"
+        for text in (block * 7, block + "pair Other 1 1 1", "clone 2.4 1.2 0\nheap 4\n"):
+            path.write_text(text)
+            summary = report.summarize(self.main)
+            self.assertFalse(summary["stages_complete"])
+            self.assertEqual(summary["stages"], [])
+            self.assertEqual(summary["hotspots"][0]["calls"], 2)
+        path.write_text(block)
+        self.assertEqual(report.stage_intervals(self.main, {1, 2}, {1, 2}), ([], False))
+        self.assertEqual(report.stage_intervals(self.main, {1, 2}, {1}), ([], False))
+
+    def test_unhashed_profile_without_baseline(self):
+        run = self.fixture("unhashed", world_hash=None)
+        report.export(run)
+        summary = json.loads((run / "report.json").read_text(encoding="utf8"))
+        self.assertFalse(summary["warnings"])
+        self.assertIsNone(summary["overhead_pct"])
+        for option in ("baselines", "repeats"):
+            report.export(run, **{option: [self.main]})
+            summary = json.loads((run / "report.json").read_text(encoding="utf8"))
+            self.assertTrue(summary["warnings"])
+            self.assertIsNone(summary["overhead_pct"])
 
     def test_interrupted(self):
         failed = self.fixture("failed", complete=False, weeks=2)
