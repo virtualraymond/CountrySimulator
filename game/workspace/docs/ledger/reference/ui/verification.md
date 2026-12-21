@@ -102,6 +102,12 @@ Review the split Foreign and Domestic Trade summaries separately as a **Ledger-s
 - **55** · Private `ebe15fc7` checked 311 USA sites at [opening](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation55/site-ownership-review/check.log) and [week 13](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation55/13-site-ownership-review/check.log). Both showed 252 guarantee actions, 186 offers with zero currently state-owned levels, 199 compensated nationalisation actions and 45 level pickers. Selection changed from 12 levels to one without ordering. Neither snapshot supplied bank-held sites, stop-guarantee, withdrawal or uncompensated nationalisation cases.
 - **56** · Private `deb1fbb2` verified [State quotes](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation56/state-review/check.log) above the dock. No orders were issued.
 
+## Validations 57–59 · Trade, level picker and Grain history
+
+- **57** · After the shared State hint changes, Trade approval was renewed at `2660fb5b` for 26 submitted states only. All 12 fresh and 25 populated captures matched their counterparts from passes 53 and 54 respectively, byte for byte. The 37 files contained 30 distinct images.
+- **58** · Private `325255b9` showed the ownership level picker arrow and a change from 12 levels to one at opening and week 13. Automated checks at 80% and 160% also passed. No orders were issued.
+- **59** · Private `29d46153` reached day 14 under normal rules with no orders. The [one-time Grain check](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation59/grain-two-week-review/check.log) failed because it expected two readings. The log recorded three weekly prices. Hover showed “2 weeks ago · £0.6983431” and “Latest · £0.6765177”, matching the published endpoints. Moving off the plot cleared the readout. The captured “3 weeks” could imply three elapsed weeks. The proposed “3 weekly prices” wording was not observed in this run. No repeat is authorized and this failed check has no UI approval.
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.
