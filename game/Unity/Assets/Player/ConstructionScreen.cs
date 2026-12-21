@@ -1320,6 +1320,7 @@ namespace Ledger.Player
                 caption.style.minWidth=0;
                 caption.style.flexBasis=0;caption.style.flexGrow=1;
                 bool ordinary=why=="Waiting to start";
+                if(ordinary)caption.style.paddingTop=caption.style.paddingBottom=3;
                 var identity=Text(caption,ordinary?name:name+" · "+why,12);
                 identity.pickingMode=PickingMode.Ignore;
                 identity.style.flexGrow=1;
