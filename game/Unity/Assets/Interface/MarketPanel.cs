@@ -321,7 +321,7 @@ namespace Ledger.Player
             var filter=BarBox(content,422,0,false);
             var table=BarBox(content,422,0,false);
             int mode=((string)view["selectedState"]) switch { "tab:food"=>1,"tab:unfilled"=>2,_=>0 };
-            bool expanded=false,outputOpen=true;
+            bool expanded=false,outputOpen=false;
             string category=null;
             var folded=new HashSet<string>();
             var deadOpen=new HashSet<string>();
@@ -509,7 +509,10 @@ namespace Ledger.Player
                     tile.style.borderLeftColor=outline;tile.style.borderLeftWidth=1;
                     var line=BarBox(tile,0,22);
                     Art(line,key,16,16);
-                    BarText(line,value,value.Length>8?11:14,color).style.marginLeft=3;
+                    int valueSize=value.Length>8?11:14;
+                    if(target==0 && value.Length>2 && (value[0]=='▲'||value[0]=='▼'))
+                        DirectionalMetric(line,value,valueSize,color);
+                    else BarText(line,value,valueSize,color).style.marginLeft=3;
                     BarText(tile,caption,12,dim);
                     BarAction(tile,tip,()=>Switch(mode==target?0:target));
                 }
