@@ -8,6 +8,8 @@ Frame the screen richly and keep the working surfaces quiet. The eye should go f
 
 ## Reference shelf
 
+The [complete illustrated guide](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/VICTORIA-3-UI.md) and [portable ZIP](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3-UI-guide.zip) include 238 live captures and three supplied PNGs. Open the [July 1836 state index](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/VICTORIA-3-UI.md#july-1836-state-index) for 92 additional views under `Victoria-3/23-*`, including Registry filters, Maryland buildings, Glassworks, queue controls, Census, Markets, Trade, government, diplomacy and menus. The USA campaign is paused with mods enabled. Ignore mod-specific elements. Pennsylvania Food Security shows hover only. The non-full reserves view cannot distinguish Empty from Partial.
+
 Open the [screenshot atlas](#screenshot-atlas) for the full collection. The screenshots are visual references only. Use Ledger’s original paintings and native controls.
 
 | Reference | What to inspect | Source size |
@@ -155,7 +157,7 @@ The clock combines a red fan, engraved numerals, brass rims, ticks and a needle.
 
 ## Screenshot atlas
 
-94 live captures at 2560 × 1440 and three supplied PNGs. Select a preview for the full image. The Ledger section is omitted by request. Some captures include game mods, tooltips or desktop notifications. Use only the game panel under study.
+This embedded selection contains 94 live captures at 2560 × 1440 and three supplied PNGs. Select a preview for the full image. The Ledger section is omitted by request. Some captures include game mods, tooltips or desktop notifications. Use only the game panel under study.
 
 [Negotiation](#negotiation) · [Construction and state hover](#construction-and-state-hover) · [Political lens](#political-lens) · [Diplomatic lens](#diplomatic-lens) · [Campaign frame](#campaign-frame) · [Politics](#politics) · [Budget](#budget) · [Buildings](#buildings) · [Market](#market) · [Military](#military) · [Power blocs](#power-blocs) · [Diplomacy](#diplomacy) · [Technology](#technology) · [Society](#society) · [Population](#population) · [Journal](#journal) · [Companies](#companies)
 
