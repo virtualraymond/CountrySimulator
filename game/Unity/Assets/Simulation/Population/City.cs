@@ -96,7 +96,7 @@ namespace Ledger.Simulation
 
         internal Dictionary<string,double[]> Calculate(int states,double mf,double weeks,double[] people,
             double[] fed,double[] traffic,double[] lodgingSales,double[] rent,double[] prices,double[] places,
-            bool first,int[] owners,int[] housing,JToken pins,NativePopulation.MonthBuffers buffers=null)
+            bool first,int[] owners,int[] housing,JToken pins,NativePopulation.MonthBuffers buffers=null,double[] smoke=null)
         {
             buffers??=new NativePopulation.MonthBuffers();
             static double[] Clear(ref double[] data,int size)
@@ -175,7 +175,7 @@ namespace Ledger.Simulation
                 double fedCity = pc[s] > 0 ? fedWeight / pc[s] : 1;
                 double bonus = Math.Max(0, Math.Min(1, (fedCity - .8) / .2));
                 double flow = Pin("traffic") ?? (mean > 0 ? 10 * Math.Min(2, traffic[s] / mean) : 0);
-                pressure[s] = Pin("pressure") ?? Math.Max(0, Math.Min(100, 60 * crowd[s] * (1 - .5 * bonus) + flow));
+                pressure[s] = Pin("pressure") ?? Math.Max(0, Math.Min(100, 60 * crowd[s] * (1 - .5 * bonus) + flow + 10 * (population > 0 ? smoke?[s] ?? 0 : 0)));
                 double price = Pin("rent") ?? prices[s];
                 rent[s] = first ? price : rent[s] + (price - rent[s]) * mf / 60;
                 int owner = owners[s];

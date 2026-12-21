@@ -15,6 +15,7 @@ internal static class Program
         var setup = new CampaignSetup(args[1], catalog.OfType<JObject>().Single(row => (string)row["id"] == args[2]));
         var tables = NativeData.Load(args[1],setup);
         NativeWorld Load(string name) => new NativeWorld(new SaveEnvelope(File.ReadAllText(FileAt(name))), tables);
+        if (args.Length > 3 && args[3] == "--pollution") { PollutionChecks.Run(Load("opening"), args); return; }
         var world = Load("opening");
         void Capture(string name) => File.WriteAllText(FileAt(name), world.Capture().Serialize());
         Capture("save");
