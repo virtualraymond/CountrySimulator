@@ -41,6 +41,8 @@ Check [coordination and permissions](../../.agents/skills/ledger-coordination/GU
 
 ## Stop hooks
 
+Keep the chat open whenever a next step, suggestion, offer, check or decision remains, even an optional one after a recommendation. List it under ⏳ **PENDING** until addressed or explicitly declined. Never declare completion or suggest archiving while anything remains open. The shared reply checker looks for conflicting language before review or report release across both workspaces. It checks the current reply heuristically. Review prior commitments yourself.
+
 - **One-time review.** On explicit archive sign-off, desktop and Perf ask Codex or Claude to review the work once. Without sign-off, Perf also asks on a registered completion and desktop Claude can ask on detected work or a registered completion. Ordinary chat skips this review. Answer internally by inspecting actual changes against [maintenance](workflows/ledger-context.md#maintenance), correcting missing or stale knowledge, verifying the result and retrying completion. Never send Raymond the questions or add a review ritual to the reply.
 
 - New [reusable work registrations](map/REFERENCES.md#reusable-work), including reusable scripts, add a check for the linked Maintenance bullet in `## Reuse`. Earlier records keep their original checks. Verify [maintenance](workflows/ledger-context.md#maintenance) independently.
