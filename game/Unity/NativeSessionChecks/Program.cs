@@ -63,10 +63,17 @@ if(map=="aurelith"){
     Require(manual.SequenceEqual(slots.Export("manual-20")),"ring affected manual slot");
 }
 #else
+#if SHUTDOWN_CHECK
+Require(args[3]=="shutdown","Incorrect binary");
+#else
 Require(args[3]=="session","Incorrect binary");
+#endif
 var catalog=JArray.Parse(File.ReadAllText(Path.Combine(content,"catalog.json")));
 var setup=new CampaignSetup(content,catalog.OfType<JObject>().Single(e=>(string)e["id"]==map));
 
+#if SHUTDOWN_CHECK
+ShutdownDesk.Run(root,content,setup,slots,ReadEnvelope("expected-day-6"),Output);
+#else
 CampaignSession Open(SaveEnvelope save){
     var opened=new CampaignSession(content,root,slots,setup,save,false);
     Require(!opened.AutosaveEnabled,"autosave must start off even after reload");
@@ -176,4 +183,5 @@ try{
     Output("replay",session.Snapshot());
 }
 finally{session.Dispose();}
+#endif
 #endif
