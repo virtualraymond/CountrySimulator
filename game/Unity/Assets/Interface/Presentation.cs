@@ -203,7 +203,7 @@ namespace Ledger.Player
             return names;
         }
 
-        Image NationBanner(VisualElement parent,string id,int width,int height)
+        internal static Image NationBanner(VisualElement parent,string id,int width,int height)
         {
             var flag=Art(parent,"fl-"+id,width,height);
             if(flag.image==null&&id=="usa")flag.image=OpeningStarsAndStripes();

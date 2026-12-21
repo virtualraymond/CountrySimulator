@@ -153,8 +153,17 @@ namespace Ledger.Player
                 var game = Row(line);
                 game.style.width = Length.Percent(20);
                 game.style.flexWrap = Wrap.NoWrap;
-                CampaignScreen.Art(game, entry == null ? "ui-ic-info" : "ui-ic-flag", 17, 17);
-                var identity = Text(game, entry == null ? "Empty" : Nation(entry) + "\n" + (entry.Map ?? "?"), 13);
+                if (string.IsNullOrEmpty(entry?.Nation))
+                    CampaignScreen.Art(game, "ui-ic-info", 17, 17);
+                else
+                    CampaignScreen.NationBanner(game, entry.Nation, 27, 18);
+                string world = entry?.Map switch
+                {
+                    "earth1836" => "Earth 1836",
+                    "aurelith" => "Aurelith",
+                    _ => entry?.Map ?? "Unknown world"
+                };
+                var identity = Text(game, entry == null ? "Empty" : Nation(entry) + "\n" + world, 13);
                 identity.style.flexGrow = 1;
                 identity.style.flexBasis = 0;
                 identity.style.marginLeft = 5;
@@ -250,7 +259,7 @@ namespace Ledger.Player
                     return (key, id, n, auto, entry);
                 });
                 if (sort == "")
-                    rows = rows.OrderBy(r => r.auto).ThenByDescending(r => r.auto ? r.entry?.SavedAt ?? -1 : 0);
+                    rows = rows.OrderByDescending(r => r.entry?.SavedAt);
                 else
                 {
                     IComparable Value(int key, SaveSlot entry)
