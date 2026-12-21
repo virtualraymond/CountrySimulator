@@ -657,13 +657,18 @@ namespace Ledger.Player
                 if(canExpand)
                 {
                     const string toggle="population-chart-disclosure";
+                    bool restoreFocus=false;
                     var more=ReportLink(body,visit.chartDetails?"Show less":"Show more",()=>{
                         visit.chartDetails=!visit.chartDetails;
                         Draw();
+                        if(!restoreFocus)return;
                         if(visit.chartDetails)body.Q<VisualElement>(className:"population-chart-detail")?.Focus();
                         else body.Q<Button>(toggle)?.Focus();
                     });
                     more.name=toggle;
+                    // A forced focus after a pointer click opens the first entry's hint over the chart.
+                    more.RegisterCallback<NavigationSubmitEvent>(_=>restoreFocus=true,TrickleDown.TrickleDown);
+                    more.RegisterCallback<PointerDownEvent>(_=>restoreFocus=false,TrickleDown.TrickleDown);
                     more.style.color=BarIvory;
                     more.style.marginTop=4;
                 }
