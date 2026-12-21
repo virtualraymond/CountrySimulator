@@ -15,7 +15,7 @@ For authorized checks, stay within the approved scope. Start with the remaining 
 | Construction · Reopen National Queue | Two consecutive removals from twelve waiting rows left ten on reopening. The estimate showed Pending settlement. | Paused player, synthetic report rows |
 | Construction · Clear queue | One click submitted the ten remaining orders from last to first. The list and count went to zero. | Paused player, dispatch only |
 | Construction · Page size | Only ten project rows mounted with one active and twelve waiting. Page navigation was not exercised. | Paused player |
-| Construction · Move active government projects | Up and Down crossed the page boundary both ways. Ctrl moved the project first and last with progress intact. The outward arrow was disabled at each end. | `23365ff3` + queue patch, `construction-active`, paused 4K player, 12 synthetic sites. Paused Earth 1836 USA opening at `d31ef688` reconfirmed active moves and Ctrl shortcuts across two pages. Weekly settlement and matching Victoria 3 queue comparison unverified. |
+| Construction · Move active government projects | Up and Down crossed the page boundary both ways. Ctrl moved the project first and last with progress intact. The outward arrow was disabled at each end. | `23365ff3` + queue patch, `construction-active`, paused 4K player, 12 synthetic sites. Paused Earth 1836 USA opening at `a2b51bd8` reconfirmed active moves and Ctrl shortcuts across two pages. Weekly settlement and matching Victoria 3 queue comparison unverified. |
 | Saves · Save here and Replace save | A new slot appeared and replacement completed on one click. | Isolated slots |
 | Saves · Load | One click read the save and returned its campaign and map to the load callback. Full campaign restoration was outside this check. | Isolated slots |
 | Saves · Delete | One click removed the save. The isolated store was empty afterward. | Isolated slots |
@@ -60,7 +60,7 @@ Windows IL2CPP candidate `ee9a95ae` · Earth 1836 USA · paused at 3840 × 2160 
 20 Dec 2026 · Windows IL2CPP on `7406b63a` with the Debug mode changes, Earth 1836 USA at 3840 × 2160. The subsequent worker count update did not change the interface.
 
 - Settings · Debug mode started off. After the six orders settled, pointer clicks switched technical results on and off. No raw receipt was visible in the normal map capture or the Construction report. The rejected licence had a plain-language explanation in Alerts. Layout checks deliberately skip saving preferences. Verify persistence across ordinary launches separately.
-- Construction · `construction-move` used twelve synthetic waiting orders. Pointer clicks moved orders down and up across pages and then first and last. Page navigation stopped at the last page. Queue order, cancellation, reopening and clearing checks passed without advancing time. At `d31ef688` the paused Earth 1836 USA opening log confirmed four moves across two pages without panel reload and immediate active, waiting and bulk cancellations with reopening. Settlement of the rearranged queue remains open.
+- Construction · `construction-move` used twelve synthetic waiting orders. Pointer clicks moved orders down and up across pages and then first and last. Page navigation stopped at the last page. Queue order, cancellation, reopening and clearing checks passed without advancing time. At `a2b51bd8` the paused Earth 1836 USA opening log confirmed four moves across two pages without panel reload and immediate active, waiting and bulk cancellations with reopening. Settlement of the rearranged queue remains open.
 
 **State Buildings, 20 Dec 2026** (`7a58b664`, Windows IL2CPP, 3840 × 2160). All three paused checks passed in Kandahar, Afghanistan on Earth. `state-buildings` showed 60 types on 60 cards by sector. In `state-blocked`, hovering over the gray disabled Build button showed “Food industry has no construction unlock.” In `state-order`, the planner selected Tenements in Kandahar and submitted the correct five-level order without layout errors after the forecast fix. Settlement and a matching Victoria 3 capture of the same state were not verified.
 
@@ -90,14 +90,27 @@ Windows IL2CPP candidate `06d11106` · Earth 1836 USA · 3840 × 2160. Buttons u
 - Events · Back returned from the empty list to the desk. Decisions with active events remain untested.
 - Log and Gazette · Notes, Yours only and Everything changed the Log filters. Gazette switched to Causes and back to News.
 
+### Combined paused checks
+
+Private `a2b51bd8` · Windows Mono · Earth 1836 USA · opening paused at 3840 × 2160. Pointer checks and direct field changes establish immediate responses only. No weekly settlement was checked.
+
+- Buildings · The Search placeholder is legible again. Filter folding, search and clearing worked. Domestic selected the expected sites in Registry. Returning to Everywhere preserved the planner location. The corrected Building Type selector reached the button and reversed order. Pin and unpin, location selection, blocked sale explanation, eligible sale acknowledgement and nationwide subsidy on/off checks passed before the Build failure below. State Buildings showed 60 cards for 60 types and explained the unavailable Food industry unlock on hover.
+- Registry · Grain search, no matches, land sector, reserve filters, folded reset, grouped and individual views and Grain detail expansion restored the initial 258 sites and 400 levels across 20 types without orders.
+- Markets and Trade · Three staples filtered and all categories returned. Price sorting cycled across 20 goods, all with the same ratio. Five tariff headings fit, sort cycles reset and Good reversed across 64 rows.
+- Population and Workforce · Census and Charts reopened. Food selectors changed and returned. A profession legend opened Workforce. The wage state survived a tab change. Next and Previous restored the original choice. The selector covered 53 locations and restored Maryland and the District.
+- Construction · With three synthetic active projects and one waiting order, the priority limits matched row positions. The middle project’s cost and payer details opened and closed without an order. Queue movement and cancellation results are recorded above.
+
 ## Visual evidence only
 
-Private `d31ef688` · Earth 1836 USA · opening paused. All 41 PNGs measured 3840 × 2160. The 37 `combined4k` captures cover Buildings, Registry, state construction, the planner, Markets, Trade, Budget, Politics, Research, Population and Workforce. The four `queue4k` captures show the active queue, movement, cancellation after reopening and planner refresh. These images alone establish neither action results nor Victoria 3 parity. Politics ratings, queue and picker layout and Population still await review.
+Private `d31ef688` · Earth 1836 USA · opening paused. All 41 PNGs measured 3840 × 2160. The 37 `combined4k` captures cover Buildings, Registry, state construction, the planner, Markets, Trade, Budget, Politics, Research, Population and Workforce. The four `queue4k` captures show the active queue, movement, cancellation after reopening and planner refresh. These images alone establish neither action results nor Victoria 3 parity. See the later paused checks for refreshed coverage.
+
+At `a2b51bd8`, all 59 PNGs measured 3840 × 2160. The 46 screen captures include the above areas, Research, Budget and Politics. Thirteen more images came from action runs. A capture alone does not confirm controls, hidden or disabled states, or matching Victoria 3 screen and state. Full visual equivalence remains unverified.
 
 ## Remaining fixes and regression checks
 
-- Buildings · At `d31ef688` the directory Search placeholder was clipped to a few pixels. Confirm the entire placeholder is legible after correction.
-- Buildings actions · Both paused runs at `d31ef688` stopped before the first directory click. `CheckDirectoryButtons` looked for `Sort by Building Type`, but the tooltip read `Sort by group, then sector`. The missing match in `First` leaves the directory actions unverified. Repeat the pointer check after correcting the selector and confirm each visible result.
+- Buildings · At `a2b51bd8`, `buildings-actions` stopped at “Missing one-level acknowledgement” after clicking Grain farm +. Confirm the queued level and visible acknowledgement, then exercise outstanding modifiers. Earlier actions succeeded. The run does not establish whether the order itself failed.
+- Politics · At `a2b51bd8`, the national review stopped at “invisible Politics”. Retest entry and rating controls. Earth Institutions still shows an Aurelith label. Correct it and verify the Earth text.
+- Markets · Verify the missing goods glyphs after correction. Price ordering with unequal ratios and Unfilled results after week zero remain untested.
 
 Check selection, scroll, focus and exact read and redraw counts. The earlier `72fc6a8a` baseline had three report reads on planner + and one each elsewhere. Outliner redraws were three for planner and pause, two elsewhere. No latency or Windows hang diagnosis is established.
 
