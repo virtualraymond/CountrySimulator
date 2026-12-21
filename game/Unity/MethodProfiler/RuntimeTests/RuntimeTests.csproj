@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <LangVersion>9</LangVersion>
+    <DefineConstants Condition="'$(CleanCheck)' != 'true'">LEDGER_PROFILE;LEDGER_PROBE_TEST</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Program.cs" Condition="'$(CleanCheck)' == 'true'" />
+    <Compile Remove="CleanCheck.cs" Condition="'$(CleanCheck)' != 'true'" />
+    <Compile Include="../../Assets/Simulation/LedgerProfiling.cs" />
+  </ItemGroup>
+</Project>

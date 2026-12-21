@@ -1,0 +1,169 @@
+"""Synthetic fixtures only. No player or game time required."""
+import csv
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import report
+
+
+class ReportTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.main = self.fixture("main")
+
+    def fixture(self, name, **changes):
+        path = self.root / name
+        path.mkdir()
+        run = dict(schema=1, revision="main", mode="deep", backend="IL2CPP", configuration="Release",
+                   scenario="Earth", seed=1, weeks=1, complete=True, world_hash="abc", elapsed_ms=120)
+        run.update(changes)
+        (path / "run.json").write_text(json.dumps(run), encoding="utf8")
+        if run["mode"] == "clean":
+            return path
+        manifest = [dict(id=1, key="貨物.Tick</script>", included=True, file="a.cs", line=1, reason="forced"),
+                    dict(id=-1, key="A.Tiny", included=False, file="a.cs", line=2, reason="small")]
+        (path / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf8")
+        for table, data in {
+            "weeks": "week,wall_ns,gc0,gc1,gc2,deep,allocated_bytes,dropped_paths,dropped_slow\n1,300,0,0,0,1,0,0,0",
+            "methods": "week,thread,id,calls,total_ns,self_ns,max_ns,allocated_bytes,suspensions\n"
+                       "1,0,1,1,200,150,200,-1,1\n1,1,1,1,70,50,70,0,0",
+            "metrics": "week,thread,id,metric,count\n1,0,1,Rows,4\n1,1,1,Skipped,0",
+            "histogram": "week,thread,id,upper_ns,count\n1,0,1,256,1\n1,1,1,128,1",
+            "paths": "week,thread,path,calls,total_ns\n1,0,1>1,1,200",
+            "slow": "week,thread,id,total_ns,path\n1,0,1,200,1>1",
+        }.items():
+            (path / (table + ".csv")).write_text(data, encoding="utf-8-sig")
+        return path
+
+    def saved(self):
+        return json.loads((self.main / "report.json").read_text(encoding="utf8"))
+
+    def test_totals(self):
+        report.export(self.main)
+        summary = self.saved()
+        hot = summary["hotspots"][0]
+        self.assertEqual((hot["self_ns"], hot["total_ns"], hot["peak_to_mean"]), (200, 270, 1.5))
+        self.assertEqual((hot["p50_upper_ns"], hot["p95_upper_ns"]), (128, 256))
+        self.assertIsNone(hot["allocated_bytes"])
+        self.assertIsNone(summary["overhead_pct"])
+        self.assertEqual(summary["work"][0]["self_ns_per_unit"], 50)
+        self.assertIsNone(summary["work"][-1]["self_ns_per_unit"])
+        self.assertEqual(summary["paths"][0]["path"], "1>1")
+        html = (self.main / "report.html").read_text(encoding="utf8")
+        self.assertNotIn("Tick</script>", html)
+        with (self.main / "hotspots.csv").open(encoding="utf-8-sig") as stream:
+            self.assertEqual(next(csv.DictReader(stream))["method"], "貨物.Tick</script>")
+
+    def test_matched(self):
+        clean = self.fixture("clean", mode="clean", elapsed_ms=100)
+        repeat = self.fixture("repeat", elapsed_ms=130)
+        ref = self.fixture("reference", revision="earlier")
+        report.export(self.main, ref, [clean], [repeat])
+        self.assertEqual(self.saved()["overhead_pct"], 25)
+        self.assertEqual(self.saved()["timing_ms"]["profile"]["maximum"], 130)
+        self.assertEqual(self.saved()["comparison"][0]["delta_self_ns"], 0)
+
+    def test_unmatched(self):
+        for field, value in (("revision", "other"), ("source_sha256", "different"), ("world_hash", "xyz"), ("complete", False)):
+            baseline = self.fixture(field, mode="clean", **{field: value})
+            report.export(self.main, baselines=[baseline])
+            self.assertIsNone(self.saved()["overhead_pct"])
+            self.assertTrue(self.saved()["warnings"])
+        with self.assertRaises(ValueError):
+            report.export(self.main, self.fixture("mismatch", world_hash="different"))
+
+    def test_growth_and_unsupported_gc(self):
+        run = self.fixture("longer", weeks=2)
+        with (run / "weeks.csv").open("a", encoding="utf8") as stream:
+            stream.write("\n2,500,0,-1,-1,1,-1,0,0")
+        with (run / "methods.csv").open("a", encoding="utf8") as stream:
+            stream.write("\n2,0,1,1,400,300,400,0,0")
+        summary = report.summarize(run)
+        self.assertEqual(summary["growth"][0]["change_ns"], 100)
+        paired = next(r for r in summary["work"] if not r["week"] and r["metric"] == "Rows")
+        self.assertEqual(paired["self_ns_per_unit"], 50)
+        self.assertEqual(paired["units_per_call"], 2)
+        self.assertEqual(paired["weeks_seen"], 1)
+        self.assertIsNone(summary["weeks"][1]["gc1"])
+        self.assertIsNone(summary["weeks"][1]["allocated_bytes"])
+        self.assertEqual(summary["weeks"][1]["gc0"], 0)
+
+    def test_kinds_and_thread_percentages(self):
+        self.assertEqual([report.week_kind(w) for w in (1, 4, 8, 13, 17, 26, 52, 104)],
+                         ["ordinary"] + ["month-end"] * 5 + ["year-end"] * 2)
+        run = self.fixture("mixed", weeks=52, complete=False)
+        for table, data in {
+            "weeks": "4,500,0,0,0,1,0,0,0\n52,700,0,0,0,1,0,0,0",
+            "methods": "4,0,1,1,300,300,300,0,0\n52,0,1,1,600,600,600,0,0",
+            "histogram": "4,0,1,512,1\n52,0,1,1024,1"
+        }.items():
+            with (run / (table + ".csv")).open("a", encoding="utf8") as stream:
+                stream.write("\n" + data)
+        summary = report.summarize(run)
+        self.assertEqual(len(summary["growth"]), 3)
+        self.assertTrue(all(r["change_ns"] is None for r in summary["growth"]))
+        percentages = {(r["week"], r["thread"]): r["self_wall_pct"] for r in summary["workers"]}
+        self.assertEqual(percentages[1, 0], 50)
+        self.assertEqual(percentages[0, 0], 70)
+        self.assertEqual(percentages[4, 0], 60)
+
+    def test_partial_repeat(self):
+        clean = self.fixture("clean", mode="clean", elapsed_ms=100)
+        partial = self.fixture("partial", weeks=1, complete=True)
+        (partial / "methods.csv").write_text("week,thread,id,calls,total_ns,self_ns,max_ns,allocated_bytes,suspensions")
+        for current, repeats in ((partial, []), (self.main, [partial])):
+            report.export(current, baselines=[clean], repeats=repeats)
+            summary = json.loads((current / "report.json").read_text(encoding="utf8"))
+            self.assertIsNone(summary["overhead_pct"])
+            self.assertTrue(summary["warnings"])
+
+    def test_chunked_paths_and_bounded_loss(self):
+        week = self.main / "weeks.csv"
+        week.write_text(week.read_text(encoding="utf-8-sig").replace("1,300,0,0,0,1,0,0,0",
+                                                                  "1,300,0,0,0,1,0,1800000,987"),
+                        encoding="utf8")
+        with (self.main / "paths.csv").open("a", encoding="utf8") as stream:
+            stream.write("\n1,2,1>1,3,500")
+            for i in range(2, 2052):
+                stream.write(f"\n1,2,{i}>1,1,500")
+        report.export(self.main)
+        summary = self.saved()
+        self.assertFalse(summary["warnings"])
+        self.assertEqual(summary["weeks"][0]["dropped_paths"], 1800000)
+        self.assertEqual(summary["weeks"][0]["dropped_slow"], 987)
+        self.assertEqual(summary["hotspots"][0]["calls"], 2)
+        html = (self.main / "report.html").read_text(encoding="utf8")
+        blocks = [json.loads(text.split("</script>", 1)[0]) for text in html.split(" data-block>")[1:]]
+        names = [name for key, rows in blocks if key == "routeNames" for name in rows]
+        self.assertEqual(len(names), 2051)
+        values = [v for key, rows in blocks if key == "paths" for v in rows]
+        self.assertEqual(len(values), 4 * len(summary["paths"]))
+        for i, row in enumerate(summary["paths"]):
+            w, index, calls, total = values[i*4:i*4+4]
+            self.assertEqual([w, *names[index], calls, total],
+                             [row[k] for k in ("week", "path", "id", "calls", "total_ns")])
+        self.assertEqual(summary["paths"][0]["calls"], 4)
+
+    def test_correctness_only(self):
+        run = self.fixture("correctness", purpose="correctness only", elapsed_ms=None)
+        report.export(run)
+        summary = json.loads((run / "report.json").read_text(encoding="utf8"))
+        self.assertFalse(summary["warnings"])
+        self.assertIsNone(summary["overhead_pct"])
+        self.assertNotIn("timing_ms", summary)
+
+    def test_interrupted(self):
+        failed = self.fixture("failed", complete=False, weeks=2)
+        summary = report.summarize(failed)
+        self.assertEqual(summary["missing_weeks"], [2])
+        self.assertTrue(summary["warnings"])
+        with self.assertRaises(ValueError):
+            report.export(self.main, failed)
+
+
+if __name__ == "__main__":
+    unittest.main()

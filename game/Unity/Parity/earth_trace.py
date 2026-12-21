@@ -11,8 +11,8 @@ if not dry and (root not in u.parents or (u/'Temp/UnityLockfile').exists()):
 mode=sys.argv[2]
 if mode not in ('trace','clean'): raise SystemExit("Choose trace or clean")
 compiler = sys.argv[3] if len(sys.argv)>3 else ('Master' if mode=='clean' else 'Release')
-if compiler not in ('Release','Master') or (mode=='clean' and compiler!='Master'):
-    raise SystemExit('Use Master for clean, Release or Master for trace')
+if compiler not in ('Release','Master'):
+    raise SystemExit('Use Release or Master')
 r=u/'Assets'
 n=r/'Simulation/Native'
 pending={}
