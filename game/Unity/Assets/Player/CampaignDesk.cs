@@ -100,6 +100,7 @@ namespace Ledger.Player
 
         void CancelNavigation()
         {
+            ClearEarlyRequest(false);
             navigationVersion++;
             nextAction=null;
             goingBack=false;
@@ -130,6 +131,7 @@ namespace Ledger.Player
             if (!busy) return false;
             // Yield at the next atomic day boundary without changing the gear.
             if (stepping) stopPlayback = true;
+            ClearEarlyRequest(false);
             nextAction = action;
             Opening(destination);
             return true;
@@ -139,6 +141,7 @@ namespace Ledger.Player
         {
             if (!busy) return false;
             if (stepping) stopPlayback = true;
+            ClearEarlyRequest(true);
             queuedActions.Enqueue(action);
             if (orderDebug && feedback?.panel != null) feedback.text = "Action queued…";
             return true;
@@ -146,6 +149,7 @@ namespace Ledger.Player
 
         void Ready()
         {
+            ClearEarlyRequest(true);
             busy = stepping = readingReport = false;
             if (this == null || session == null) return;
             while (!busy && queuedActions.Count > 0) queuedActions.Dequeue()();
@@ -158,6 +162,7 @@ namespace Ledger.Player
 
         void OnDestroy()
         {
+            ClearEarlyRequest(false);
             navigationVersion++;
             Pause();
             // Join only the worker, never the continuation on Unity's main thread.
@@ -270,7 +275,7 @@ namespace Ledger.Player
                 if(speed!=0 || barRun.text!="(Paused)")throw new InvalidOperationException("Late pause feedback");
                 ClickClock("Run");
                 if(speed==0 || barRun.text=="(Paused)")throw new InvalidOperationException("Late run feedback");
-                Open("budget");
+                Press(actions.Query<Button>().ToList().First(b=>b.tooltip=="Budget"));
                 while((openPanel!="budget" || !stepping) && Time.realtimeSinceStartupAsDouble<deadline)await Task.Yield();
                 if(!stepping || openPanel!="budget")throw new InvalidOperationException("Budget did not open during playback");
                 Button TreasuryButton()=>activeVisit.content.Query<Button>().ToList().First(b=>b.text=="Take control" || b.text=="Hand it over");
@@ -898,10 +903,85 @@ namespace Ledger.Player
             feedback.style.backgroundColor = string.IsNullOrEmpty(feedback.text) ? Color.clear : (Color)new Color32(25,34,43,235);
         }
 
+        sealed class PendingEarlyReport
+        {
+            internal CampaignSession owner;
+            internal CampaignSession.EarlyRequest request;
+            internal Task step;
+            internal int orders,version;
+            internal Action fallback;
+            internal Action<JObject> show;
+            internal PaintingBatch art;
+        }
+        PendingEarlyReport pendingEarlyReport;
+        bool automaticStep;
+        int stepOrders,stepPending;
+
+        bool EarlyOrdersMatch(string source)
+        {
+            int added=session.OrderVersion-stepOrders;
+            var orders=session.PendingOrders;
+            if(added<0 || orders.Count-stepPending!=added)return false;
+            if(added==0)return true;
+            // Orders accepted during the step are still outside the published inbox.
+            // Market reads pending tariffs, but Treasury automation cannot change its report.
+            if(source!="market-panel")return false;
+            for(int i=stepPending;i<orders.Count;i++)
+                if((string)orders[i]["kind"]!="set_auto_budget")return false;
+            return true;
+        }
+
+        void ClearEarlyRequest(bool retry)
+        {
+            var pending=pendingEarlyReport;
+            if(pending==null)return;
+            pendingEarlyReport=null;
+            pending.owner.earlyRequest=null;
+            pending.art?.Dispose();
+            if(retry && session==pending.owner && navigationVersion==pending.version)
+                nextAction??=pending.fallback;
+        }
+
+        void TryShowEarlyReport()
+        {
+            var pending=pendingEarlyReport;
+            if(pending==null)return;
+            if(!stepping || !automaticStep || pending.step!=activeStep || session!=pending.owner ||
+                navigationVersion!=pending.version || session.OrderVersion!=pending.orders ||
+                session.DisplayDay.Index!=pending.request.day || session.DisplayDay.WeekEnd ||
+                queuedActions.Count!=0 || nextAction!=null || refreshVisit!=null || goingBack ||
+                session.earlyRequest!=pending.request || pending.request.failed || activeStep.IsCompleted)
+            {
+                ClearEarlyRequest(true);
+                return;
+            }
+            var report=pending.request.result;
+            if(report==null || !session.earlyWindow || activeStep.IsCompleted)return;
+            var prior=mountingArt;
+            mountingArt=pending.art;
+            try
+            {
+                pending.show(report);
+                if(pending.art!=null)preparedRoutes.Add(pending.request.source);
+                if(pendingEarlyReport==pending)opening=null;
+            }
+            catch(Exception error)
+            {
+                Debug.LogException(error);
+                if(pendingEarlyReport==pending)ClearEarlyRequest(true);
+            }
+            finally
+            {
+                mountingArt=prior;
+                if(pendingEarlyReport==pending)ClearEarlyRequest(false);
+            }
+        }
+
         void Update()
         {
             DrawAtlas();
             if (session == null) return;
+            TryShowEarlyReport();
             if (shownOrders != session.OrderVersion)
             {
                 shownOrders = session.OrderVersion;
@@ -932,6 +1012,9 @@ namespace Ledger.Player
                 var active = session;
                 int openingWeek = active.Clock.Next.Week;
                 int openingOrders = active.OrderVersion;
+                automaticStep=!week && automaticDays>0;
+                stepOrders=openingOrders;
+                stepPending=active.PendingOrders.Count;
                 activeStep = active.StartStep(week, automaticDays, () => stopPlayback);
                 try { await activeStep; }
                 finally { if (this != null && active == session) active.AcceptStep(); }
@@ -977,7 +1060,25 @@ namespace Ledger.Player
         // Keep the current report mounted while the next one is being read.
         async void ReadReport(string source,Action<JObject> show,Func<JObject,string> detail=null,bool readOnlyReport=false,bool omitHouseholds=false)
         {
-            if(session==null || Defer(()=>ReadReport(source,show,detail,readOnlyReport,omitHouseholds),source))return;
+            if(session==null)return;
+            if(Defer(()=>ReadReport(source,show,detail,readOnlyReport,omitHouseholds),source))
+            {
+                if((source is "budget-overview" or "market-panel") && stepping && automaticStep && !activeStep.IsCompleted &&
+                   detail==null && refreshVisit==null && !goingBack && queuedActions.Count==0 &&
+                   EarlyOrdersMatch(source) && !session.DisplayDay.WeekEnd)
+                {
+                    // Own the deferred navigation while preparing its normal artwork.
+                    // Ready restores the original action if the worker misses this frame.
+                    var request=new CampaignSession.EarlyRequest(session.DisplayDay.Index,source);
+                    pendingEarlyReport=new PendingEarlyReport{owner=session,request=request,step=activeStep,
+                        orders=session.OrderVersion,version=++navigationVersion,fallback=nextAction,show=show};
+                    nextAction=null;
+                    session.earlyRequest=request;
+                    pendingEarlyReport.art=PreparePaintings(source,navigationVersion);
+                    pendingEarlyReport.art?.Start(false);
+                }
+                return;
+            }
             var active=session;
             int version=++navigationVersion;
             var reload=refreshVisit;
