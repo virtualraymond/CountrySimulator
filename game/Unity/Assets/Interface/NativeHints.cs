@@ -93,6 +93,13 @@ namespace Ledger.Player
                 var b=root.WorldToLocal(bounds.max);
                 float w=box.layout.width,h=box.layout.height;
                 float x=depth==0?a.x:b.x+8,y=depth==0?b.y+6:a.y-6;
+                // The national frame and its two rows scale independently on narrow screens.
+                if(depth==0 && box.ClassListContains("upper-status-hint") &&
+                    barMetrics?.parent is VisualElement frame && barMetrics.Contains(layer.anchor))
+                {
+                    float bottom=Mathf.Max(barMetrics.worldBound.yMax,frame.worldBound.yMax);
+                    y=Mathf.Max(y,root.WorldToLocal(new Vector2(bounds.xMin,bottom)).y+6);
+                }
                 // Keep directory controls and the first matching result visible during focus and hover.
                 if(depth==0 && layer.anchor.GetFirstAncestorOfType<ReportPanel>() is ReportPanel directory &&
                     directory.ClassListContains("building-directory"))
@@ -293,6 +300,7 @@ namespace Ledger.Player
             var status=barView?["statusUI"];
             var display=status?["display"];
             if(display==null)return false;
+            if(!literacy)box.AddToClassList("upper-status-hint");
             string Figure(string key)=>(string)display[key]??"—";
             Color Signed(double? value)=>value>0?BarGreen:value<0?BarRed:BarIvory;
             box.style.width=310;

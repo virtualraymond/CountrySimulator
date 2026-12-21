@@ -104,7 +104,7 @@ namespace Ledger.Player
             if (string.IsNullOrEmpty(path)) return;
             string capture=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")??"state";
             var batch=Environment.GetEnvironmentVariable("LEDGER_UI_BATCH");
-            static string EndPanel(string route) => route switch { "map-modes" or "hud-map-review" or "hud-review" or "hud-controls-review" or "hud-outliner-review"=>"desk", "title-actions"=>"setup", _=>route };
+            static string EndPanel(string route) => route switch { "map-modes" or "hud-map-review" or "hud-review" or "hud-clock-review" or "hud-controls-review" or "hud-outliner-review"=>"desk", "title-actions"=>"setup", _=>route };
             if(string.IsNullOrEmpty(batch)){
                 await CapturePage(capture,path,population);
                 verifyBackdrop(EndPanel(capture));
@@ -666,6 +666,7 @@ namespace Ledger.Player
             else if(capture=="buildings-method-orders") { RequirePausedUsa(); await CheckDirectoryMethods(path); return; }
             else if(capture=="industry-orders") { RequirePausedUsa(); await CheckIndustryOrders(); }
             else if(capture=="check-government") { RequirePausedUsa(); await CheckGovernmentInteractions(); }
+            else if(capture=="hud-clock-review") { RequirePausedUsa(); await CheckHudControlsReview(path,clockOnly:true); return; }
             else if(capture=="hud-controls-review") { RequirePausedUsa(); await CheckHudControlsReview(path); return; }
             else if(capture=="hud-outliner-review") { RequirePausedUsa(); await CheckHudOutlinerReview(path); }
             else if(capture=="hud-review") { RequirePausedUsa(); await CheckHudReview(path); }

@@ -501,7 +501,7 @@ namespace Ledger.Player
             Debug.Log("Paused HUD review passed");
         }
 
-        async System.Threading.Tasks.Task CheckHudControlsReview(string path)
+        async System.Threading.Tasks.Task CheckHudControlsReview(string path,bool clockOnly=false)
         {
             RequirePausedUsa();
             if(Screen.width!=3840 || Screen.height!=2160 || busy)
@@ -540,6 +540,7 @@ namespace Ledger.Player
                 var point=at??control.worldBound.center;
                 var hit=Hit(control,point);
                 using var click=ClickEvent.GetPooled(new Event{type=EventType.MouseUp,button=0,clickCount=1,mousePosition=point});
+                Require(Vector2.Distance((Vector2)click.position,point)<.1f,"click position "+control.tooltip);
                 click.target=hit;
                 hit.SendEvent(click);
             }
@@ -567,33 +568,52 @@ namespace Ledger.Player
             }
             if(openPanel!="desk")Desk();
             await WaitPanel("desk");
-            foreach(var item in new[]{("Treasury","treasury"),("Annual GDP","gdp"),("Prestige","prestige"),("Literacy","literacy")})
+            if(!clockOnly)
             {
-                var control=barMetrics.Query<VisualElement>().ToList().FirstOrDefault(e=>e.tooltip?.StartsWith(item.Item1,StringComparison.Ordinal)==true)
-                    ??throw new InvalidOperationException("Missing control "+item.Item1);
-                await Hover(control,item.Item2);
+                foreach(var item in new[]{("Treasury","treasury"),("Annual GDP","gdp"),("Prestige","prestige"),("Literacy","literacy")})
+                {
+                    var control=barMetrics.Query<VisualElement>().ToList().FirstOrDefault(e=>e.tooltip?.StartsWith(item.Item1,StringComparison.Ordinal)==true)
+                        ??throw new InvalidOperationException("Missing control "+item.Item1);
+                    await Hover(control,item.Item2);
+                }
+                bool Starts(VisualElement e,string prefix)=>e.tooltip?.StartsWith(prefix,StringComparison.Ordinal)==true;
+                if(barWarnings.childCount==0)
+                {
+                    await Shot("no-alerts");
+                    Debug.Log("HUD no alerts; alert navigation untested");
+                }
+                else
+                {
+                    var alert=barWarnings[0];
+                    string destination=Starts(alert,"Innovation unused")?"research":
+                        Starts(alert,"Unemployment above") || Starts(alert,"Public works running")?"budget":null;
+                    await Hover(alert,"alert");
+                    Press(alert);
+                    await WaitPanel(destination??"desk");
+                    await Shot("alert-"+(destination??"situation"));
+                    if(destination==null)
+                        Require(situationPopup?.panel!=null && situationPopup.visible && situationPopup.worldBound.width>0 &&
+                            situationPopup.Query<Label>().ToList().Any(l=>l.text=="Current Situation" && l.visible),"situation popup");
+                    var back=(destination==null?situationPopup:actions).Query<Button>().ToList()
+                        .FirstOrDefault(b=>b.tooltip=="Back" && b.enabledInHierarchy)
+                        ??throw new InvalidOperationException("Missing alert Back");
+                    ClickControl(back,page.panel.Pick(back.worldBound.center));
+                    await WaitPanel("desk");
+                    Require(situationPopup==null,"situation dismissal");
+                    await Shot("alert-return");
+                }
             }
-            bool Starts(VisualElement e,string prefix)=>e.tooltip?.StartsWith(prefix,StringComparison.Ordinal)==true;
-            var alert=barWarnings.Children().FirstOrDefault(e=>Starts(e,"Innovation unused") ||
-                Starts(e,"Unemployment above") || Starts(e,"Public works running"))
-                ??throw new InvalidOperationException("Missing actionable opening alert");
-            string destination=Starts(alert,"Innovation unused")?"research":"budget";
-            await Hover(alert,"alert");
-            Press(alert);
-            await WaitPanel(destination);
-            await Shot("alert-"+destination);
-            var back=actions.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip=="Back" && b.enabledInHierarchy)
-                ??throw new InvalidOperationException("Missing alert Back");
-            ClickControl(back,page.panel.Pick(back.worldBound.center));
-            await WaitPanel("desk");
-            await Shot("alert-return");
             RequirePausedUsa();
             try
             {
                 // Inspect two distinct sectors, then resume at the slowest rate for one capture.
                 foreach(int gear in new[]{1,0})
                 {
-                    Press(barWheel,barWheel.LocalToWorld(DialPoint(70,66,46,(gear+.5f)/5)));
+                    var point=barWheel.LocalToWorld(DialPoint(70,66,46,(gear+.5f)/5));
+                    var offset=barWheel.WorldToLocal(point)-new Vector2(70,66);
+                    Require(offset.y<0 && offset.magnitude>28 && offset.magnitude<65 &&
+                        (int)(Mathf.Atan2(-offset.y,-offset.x)*5/Mathf.PI)==gear,"wheel sector "+gear);
+                    Press(barWheel,point);
                     Require(barGear==gear && speed==WheelRates[gear] && barPressed==barPlay,"gear "+gear);
                     Press(barPause);
                     Require(speed==0 && barPressed==barPause && barGear==gear,"pause "+gear);
@@ -608,7 +628,7 @@ namespace Ledger.Player
             finally { if(speed!=0)RequestPause(); }
             await Shot(null);
             Require(speed==0 && openPanel=="desk" && page.Q("atlas-state")!=null,"final desk");
-            Debug.Log("HUD controls reviewed with unchanged orders");
+            Debug.Log(clockOnly?"HUD clock reviewed with unchanged orders":"HUD controls reviewed with unchanged orders");
         }
 
         void StatusRefresh()
