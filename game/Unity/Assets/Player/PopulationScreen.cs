@@ -551,6 +551,7 @@ namespace Ledger.Player
                     slot.style.minWidth=0;slot.style.flexShrink=0;
                     var tile=ReportLink(slot,"",()=>ToggleChoice(job,key));
                     tile.name="census-"+field+"-"+key;
+                    tile.AddToClassList("census-filter-tile");
                     if(job)tile.style.height=51;
                     else
                     {

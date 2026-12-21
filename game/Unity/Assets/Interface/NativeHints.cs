@@ -104,7 +104,13 @@ namespace Ledger.Player
                 if(depth==0)
                 {
                     // Keep warnings clear of the next slot and the directory beneath the campaign links.
-                    if(layer.anchor.parent?.ClassListContains("save-slot-actions")==true)
+                    if(layer.anchor.ClassListContains("census-filter-tile") &&
+                       layer.anchor.GetFirstAncestorOfType<ScrollView>() is ScrollView sidebar && sidebar.name=="census-sidebar")
+                    {
+                        float right=root.WorldToLocal(sidebar.worldBound.max).x+8;
+                        if(right+w<=root.layout.width-4){x=right;y=a.y;}
+                    }
+                    else if(layer.anchor.parent?.ClassListContains("save-slot-actions")==true)
                     {
                         float left=root.WorldToLocal(layer.anchor.parent.worldBound.min).x-8-w;
                         if(left>=4){x=left;y=a.y;}
