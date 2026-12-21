@@ -16,7 +16,6 @@ namespace Ledger.Simulation.Markets
             using var source = new MemoryStream(Convert.FromBase64String((string)packet["data"]), false);
             using var input = new BinaryReader(source);
             int count = input.ReadInt32();
-            bool locked=(int?)packet["freightVersion"]==1;
             using var bytes = new MemoryStream();
             using var output = new BinaryWriter(bytes);
             bytes.Position = count * 4;
@@ -73,8 +72,7 @@ namespace Ledger.Simulation.Markets
                         double quantity = input.ReadDouble(), sales = input.ReadDouble(), anchor = input.ReadDouble();
                         book.AddSell(Holder.None, -1, quantity, sales: sales, anchor: anchor, output: input.ReadDouble());
                     }
-                    book.ClearUniform(basis, new PriceCurve(cover, eta, service), policy, current, cap, floor,
-                        bookedPrice:service && locked ? current : null);
+                    book.ClearUniform(basis, new PriceCurve(cover, eta, service), policy, current, cap, floor);
                 }
                 if (book.BuyCount != buyers || book.SellCount != sellers)
                     throw new InvalidDataException("Nonpositive posted market order");

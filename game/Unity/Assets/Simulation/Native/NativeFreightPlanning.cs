@@ -27,12 +27,10 @@ namespace Ledger.Simulation
                 internal RouteUnits.Route[] Paths;
                 internal RouteUnits.Steps[] Units;
                 internal readonly Dictionary<int,double> ExportBids=new Dictionary<int,double>();
-                internal RouteCosts.Breakdown[] Quotes;
-                internal DeliveryMargin[] Margins;
-                internal double[] Bids,Surplus;
-                internal double[] Needed,Capacity;
+                internal double[] Needed,FundingRates,Capacity;
                 internal bool[] Closed,Legacy;
                 internal byte[] Open;
+                internal readonly List<int> Pending=new List<int>();
                 internal FreightCapacity.Book Allocation;
 
                 internal static T[] References<T>(ref T[] values,int count)
@@ -42,6 +40,8 @@ namespace Ledger.Simulation
                     return Reset(ref values,count);
                 }
                 internal FreightCapacity.Route[] CapacityRows;
+                internal double[] Paid;
+                internal List<int>[] Countries;
                 internal readonly NativeTraders.FreightOrders Freight=new NativeTraders.FreightOrders();
                 internal readonly Dictionary<string,TradeRow> Arrivals=new Dictionary<string,TradeRow>();
                 internal readonly Dictionary<string,double> Queued=new Dictionary<string,double>();
@@ -137,9 +137,6 @@ namespace Ledger.Simulation
                 var sequence=Cells.Reset(ref workspace.Sequence,solo.Count+plan.Count);
                 solo.CopyTo(sequence); Array.Copy(order,0,sequence,solo.Count,plan.Count);
                 var routes=Cells.Reset(ref cells.Targets,activeCount);
-                var requests=Cells.Reset(ref cells.Margins,activeCount);
-                var bids=Cells.Reset(ref cells.Bids,activeCount);
-                var surplus=Cells.Reset(ref cells.Surplus,activeCount);
                 for(int k=0;k<activeCount;k++)
                 {
                     var r=rows[k];
@@ -147,9 +144,6 @@ namespace Ledger.Simulation
                     ref var route=ref routes[k];
                     route.Src=cells.Index(src*G+g); route.Dst=cells.Index(dst*G+g);
                     route.Kept=Kept(r); route.Blocked=Blocked(r); route.Guaranteed=guarantees[k]>=0;
-                    route.Current=src>=0 && dst>=0 && route.Kept && !route.Blocked && !route.Guaranteed;
-                    r.OriginBid=null;
-                    r.SharedNeed=0;
                     route.New=route.Kept && r.Age==0 && r.Margin>0;
                     if(route.Kept) { route.Margin=margin[k]; route.Conv=r.Conv; }
                     route.Flow=flows[k]; route.Waiting=waitingQty[k];
@@ -194,28 +188,6 @@ namespace Ledger.Simulation
                 // Solo decisions set direction flags before any open booking.
                 // Each remaining range owns disjoint (endpoint, good) cells.
                 var curves=FlowPlanning.Prices(tables);
-                var wanted=(markets["localWanted"]??markets["buyLocal"]) is JObject local ? A(local) : null;
-                var exports=markets["exportAvg"] is JObject foreign ? A(foreign) : null;
-                var cash=A(w.State["nations"]["ownersCash"]);
-                DeliveryMargin.Market Forecast(int key)
-                {
-                    double sales=Math.Max(0,averages[key]-(exports?[key]??0));
-                    return new DeliveryMargin.Market {
-                        Curve=curves[key%G], Stock=shelf[key], Basis=bases[key], Expected=prices[key],
-                        Sales=sales, Use=Math.Max(0,wanted?[key]??sales)
-                    };
-                }
-                foreach(int k in plan)
-                {
-                    if(!routes[k].Current)continue;
-                    var r=rows[k];
-                    requests[k]=new DeliveryMargin {
-                        Source=Forecast(r.Src*G+r.Good), Destination=Forecast(r.Dst*G+r.Good),
-                        SourceShare=1,DestinationShare=1,Cost=cells.Quotes[k],Cash=cash[r.Nation],
-                        Waiting=Math.Max(0,waitingQty[k])
-                    };
-                }
-                FlowPlanning.Compete(requests,data,routes,order,plan.Count);
                 int offset=solo.Count;
                 FlowPlanning.Allocate(curves,data,routes,sequence,offset,0,offset);
                 EachGood(g=>FlowPlanning.Allocate(curves,data,routes,sequence,offset,
@@ -224,20 +196,6 @@ namespace Ledger.Simulation
                 {
                     var r=rows[k];
                     ref var route=ref routes[k];
-                    var cost=cells.Quotes[k];
-                    double destination=data[route.Dst].Price;
-                    if(route.Current)
-                    {
-                        ref var request=ref requests[k];
-                        destination=request.Value(route.Target);
-                        route.Waiting=waitingQty[k]=Math.Min(route.Target,request.Waiting);
-                        r.SharedNeed=data[route.Dst].Imports;
-                        r.OriginBid=cost.MaxBid(destination);
-                        surplus[k]=(destination-cost.Landed-cost.Conversion*
-                            (request.Ask(route.Target)-cost.SrcPrice))*cost.ToTrader;
-                    }
-                    else surplus[k]=margin[k]*cost.ToTrader;
-                    bids[k]=r.Src<0 ? cost.SrcPrice : cost.MaxBid(destination);
                     var result=route.Result(data);
                     r.SeedAnchor = result.Seed;
                     r.Anchor = route.Anchor;
@@ -248,7 +206,7 @@ namespace Ledger.Simulation
                     if (result.Unship)
                     {
                         int i=(rows[k].Nation*S+rows[k].Src)*G+rows[k].Good;
-                        NativeTraders.AddStock(w,i,waitingQty[k],-1);
+                        w.TradeValues(trade["held"])[i]+=waitingQty[k];
                         Reason(k,"unship",waitingQty[k],r.Blocked);
                         waitingQty[k]=0;
                         r.Waiting=0; r.Unpaid = 0;

@@ -12,9 +12,9 @@ namespace Ledger.Simulation
         {
             static readonly string[] Modes={"road","river","canal","rail","coast","sea"};
             // Keep decisions in route order. Export before the next phase can append events.
-            readonly List<(int Route,string Action,double Amount,string Block)> changes=new();
-            void Reason(int k,string act,double amount,string block=null) =>
-                changes.Add((k,act,amount,block));
+            readonly List<(int Route,string Action,double Amount,string Block,double Paid)> changes=new();
+            void Reason(int k,string act,double amount,string block=null,double paid=0) =>
+                changes.Add((k,act,amount,block,paid));
 
             void FlushReasons()
             {
@@ -26,7 +26,7 @@ namespace Ledger.Simulation
                         Target="good",Item=Scalar.Text(tables["goods"][rows[k].Good]["id"]),
                         From=NativeRoutes.End(tables,rows[k].Src),To=NativeRoutes.End(tables,rows[k].Dst),
                         Act=change.Action,Amount=change.Amount,Block=change.Block,
-                        A=rows[k].Margin,B=rows[k].Target
+                        A=rows[k].Margin,B=rows[k].Target,C=change.Paid
                     }.Emit(reasons);
                 }
                 changes.Clear();
@@ -166,44 +166,67 @@ namespace Ledger.Simulation
                 }
             }
 
-            // Quote funding without holding it. Only complete bundles compete
-            // for the national balance, including during redistribution.
-            void Funding(NativeClearing.Bookings bookings)
+            double[] Pay()
             {
                 var cash=A(w.State["nations"]["ownersCash"]);
                 var noCash=B(trade["noCash"]);
                 var needed=Cells.Reset(ref workspace.Needed,N);
-                bookings.UnitCash=Cells.Reset(ref workspace.Need,activeCount);
-                bookings.Cash=(double[])cash.Clone();
-                bookings.Origin=workspace.Bids;
-                bookings.Margins=workspace.Margins;
-                for(int k=0;k<activeCount;k++)
+                if(workspace.Countries?.Length!=N)workspace.Countries=new List<int>[N];
+                var countryRows=workspace.Countries;
+                foreach(var list in countryRows)list?.Clear();
+                var need=Cells.Reset(ref workspace.Need,activeCount);
+                var share=Cells.Reset(ref workspace.Paid,activeCount);
+                Array.Fill(share,1d,0,activeCount);
+                for (int k=0;k<activeCount;k++)
                 {
                     var r=rows[k];
-                    var quote=workspace.Quotes[k];
-                    if(bookings.Margins[k].SourceShare>0) bookings.Margins[k].Cost=quote;
-                    double waiting=r.Src>=0?Math.Max(0,waitingQty[k]):0;
-                    double quantity=orders[k]+waiting;
-                    if(!(quantity>0)) continue;
-                    double amount=orders[k]>0?orders[k]*quote.GrossN(workspace.Bids[k]):0;
-                    if(waiting>0) amount+=waiting*quote.GrossN(quote.SrcPrice,true);
-                    // Paid cargo goes first. The blended bound therefore
-                    // also covers every prefix of a partially filled order.
-                    bookings.UnitCash[k]=amount/quantity;
-                    needed[r.Nation]+=amount;
+                    int n=rows[k].Nation;
+                    (countryRows[n]??=new List<int>()).Add(k);
+                    if (orders[k]>0) need[k]=orders[k]*r.CostN;
+                    if (rows[k].Src>=0 && waitingQty[k]>0)
+                        need[k]+=waitingQty[k]*(r.FreightUnit*Tariffs.FxRate(book.Par,costs.NationOfEnd(rows[k].Dst),n));
+                    needed[n]+=need[k];
+                    if (!Kept(r)) margin[k]=r.Margin;
                 }
-                for(int n=0;n<N;n++)
+                for (int n=0;n<N;n++)
                 {
-                    byte no=(byte)(needed[n]>0 && !(cash[n]>0)?1:0);
-                    if(no==noCash[n]) continue;
-                    noCash[n]=no;
-                    new ReportEvent { Kind="trade",Freight=true,Actor=Scalar.Text(tables["nations"][n]["id"]),
-                        Act=no!=0?"no_cash":"cash_ok",Amount=cash[n],A=needed[n] }.Emit(reasons);
+                    double scale=FlowPlanning.CashScale(cash[n],needed[n]);
+                    byte no=(byte)(needed[n]>0 && scale==0?1:0);
+                    if (no!=noCash[n])
+                    {
+                        noCash[n]=no;
+                        new ReportEvent { Kind="trade",Freight=true,Actor=Scalar.Text(tables["nations"][n]["id"]),
+                            Act=no!=0?"no_cash":"cash_ok",Amount=cash[n],A=needed[n] }.Emit(reasons);
+                    }
+                    if (scale>=1 || countryRows[n]==null) continue;
+                    var pending=workspace.Pending;
+                    pending.Clear();
+                    var rates=workspace.FundingRates;
+                    if(rates==null || rates.Length<activeCount)
+                        rates=Cells.Reset(ref workspace.FundingRates,activeCount);
+                    foreach(int k in countryRows[n])
+                    {
+                        if (need[k]>0) { pending.Add(k); rates[k]=Rate(k); } else share[k]=scale;
+                    }
+                    double left=Math.Max(0,cash[n]);
+                    pending.Sort((a,b)=>{
+                        int priority=(guarantees[b]>=0).CompareTo(guarantees[a]>=0);
+                        if(priority!=0)return priority;
+                        int rate=rates[b].CompareTo(rates[a]);
+                        return rate!=0 ? rate : a.CompareTo(b);
+                    });
+                    foreach (int k in pending)
+                    {
+                        share[k]=left>=need[k] ? 1 : left/need[k];
+                        left=Math.Max(0,left-need[k]);
+                    }
                 }
+                return share;
             }
+
             void Orders()
             {
-
+                var paid=Pay();
                 var services=tables.Has("services") ? tables.Rows("services") :
                     tables.Rows("goods").Where((_,i)=>MarketOrder.ServiceSlot(tables,i));
                 var ids=services.Select(s=>Scalar.Text(s["id"])).ToArray();
@@ -214,9 +237,6 @@ namespace Ledger.Simulation
                 // Network pooling groups across routes, so it uses one list per cell.
                 int blocks=Scalar.OptionalFlag(trade["network"])==true ? 1 : Blocks;
                 freight.Reset(S*ids.Length,activeCount,blocks);
-                var bookings=freight.Reservations??=new NativeClearing.Bookings();
-                Funding(bookings);
-                if(bookings.Gain==null || bookings.Gain.Length<activeCount) bookings.Gain=new double[activeCount];
                 scratch.RemoveAnnotations<NativeTraders.FreightOrders>();
                 scratch.AddAnnotation(freight);
                 if(blocks==1)PostRange(0);
@@ -228,17 +248,16 @@ namespace Ledger.Simulation
                     for(int k=activeCount*block/blocks;k<end;k++)
                     {
                         var r=rows[k]; var path=paths[k]; var u=units[k];
-                        double order=orders[k], waiting=waitingQty[k];
+                        double order=orders[k]*paid[k], waiting=waitingQty[k];
                         r.Order = order; r.SeedFlow = freight.Seeds[k]=Math.Min(order,r.SeedAnchor);
-                        r.Unpaid = Math.Max(0,r.Waiting-waiting);
-                        bookings.Gain[k]=workspace.Surplus[k]*Tariffs.FxRate(book.Par,r.Nation,Tariffs.Gold);
+                        r.Unpaid = waiting-waiting*paid[k];
                         int count=path.Legs.Length;
                         // The weekly fork owns these buffers. Every slot is
                         // overwritten below, including a possible sea extension.
                         int size=count+(path.Sea==null?0:1);
                         var fill=r.Fill?.Length==size?r.Fill:new double[size];
-                        double[] overflow=null,rail=null;
-                        r.SecondaryLength=count;
+                        var overflow=r.FillRoad?.Length==count?r.FillRoad:new double[count];
+                        var rail=r.FillRail2?.Length==count?r.FillRail2:new double[count];
                         void Post(int state,int service,int slot,double a,double b)
                         {
                             if (service<0 || !(order>0 || waiting>0)) return;
@@ -250,8 +269,7 @@ namespace Ledger.Simulation
                             double unitsHere=RouteUnits.StepUnits(u,path,i,mode), share=path.LegShare[i];
                             bool buy=unitsHere>0 && service>=0, second=false;
                             fill[i]=buy?0:1;
-                            if(share<1 && u.Road[i]>0 && road>=0)
-                                (overflow??=TradeRow.FullVector(count,r.FillRoad))[i]=0;
+                            overflow[i]=share<1 && u.Road[i]>0 && road>=0 ? 0 : 1;
                             if (mode==RouteUnits.Rail && book.LegacyRail[l]==0 && book.RailCapacity[l]>0)
                             {
                                 var edge=graph.GetLeg(l);
@@ -261,7 +279,7 @@ namespace Ledger.Simulation
                                 if (second) Post(b>a ? edge.From : edge.To,service,32+i,share*Math.Min(a,b),unitsHere);
                             }
                             else Post(start,service,i,share,unitsHere);
-                            if(buy && second) (rail??=TradeRow.FullVector(count,r.FillRail2))[i]=0;
+                            rail[i]=buy && second ? 0 : 1;
                             if (share<1) Post(start,road,16+i,1-share,u.Road[i]);
                         }
                         if (path.Sea!=null)
@@ -283,7 +301,7 @@ namespace Ledger.Simulation
                         noted>0 && Math.Abs(flow-noted)>=.25*noted ? (flow>noted ? "raise" : "cut") : null;
                     if (act==null) continue;
                     r.Noted = flow;
-                    Reason(k,act,flow);
+                    Reason(k,act,flow,paid:paid[k]);
                 }
             }
         }

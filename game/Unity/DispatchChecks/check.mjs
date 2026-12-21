@@ -33,6 +33,9 @@ for (const { id } of JSON.parse(read('catalog.json'))) {
   function add(src,dst,good,path) {
     const i = routes.length;
     routes.push({ key:'fixture'+i, nation:owner[dst<0?src:dst], src, dst, good,
+      // Synthetic inputs use the complete saved route shape on both sides of dispatch.
+      blocked:null, sea:null, age:0, kept:0, landed:0, margin:0, flow:0, target:0,
+      bought:0, unpaid:0, arrived:0, firstOrder:0, anchor:0,
       order:7.3, waiting:3.7, carry:8, freightWait:99, shipped:-1, guaranteed:i%3===1?0:-1,
       border:2.47, srcPrice:1.22, tariff:.07, expTariff:.21, subsidy:.09, impSub:.12,
       costUnit:301.7, seaUnits:.861, ...path });
@@ -47,7 +50,7 @@ for (const { id } of JSON.parse(read('catalog.json'))) {
     if (i%13===0) {
       add(src,dst,g,{legs:[i],modes:[1],dir:[1],fill:[0]});
       add(src,dst,g,{legs:[i],modes:[0],dir:[1],fill:[1],unpaid:5});
-      add(dst,src,g,{legs:[i],modes:[3],dir:[-1],legMode:[0],fill:[1],waiting:1e-13});
+      add(dst,src,g,{legs:[i],modes:[3],dir:[-1],legMode:Int8Array.of(0),fill:[1],waiting:1e-13});
       add(src,dst,g,{legs:[src,-1,dst],modes:[4,5,4],dir:[0,0,0],fill:[1,.4,.4]});
     }
   }

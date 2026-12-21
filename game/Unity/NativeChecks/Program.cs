@@ -14,11 +14,6 @@ internal static class Program
         var catalog = JArray.Parse(File.ReadAllText(Path.Combine(args[1],"catalog.json")));
         var setup = new CampaignSetup(args[1], catalog.OfType<JObject>().Single(row => (string)row["id"] == args[2]));
         var tables = NativeData.Load(args[1],setup);
-        if(args[0]=="--spot")
-        {
-            SameWeekFreight.Run(args[1],setup,tables);
-            return;
-        }
         NativeWorld Load(string name) => new NativeWorld(new SaveEnvelope(File.ReadAllText(FileAt(name))), tables);
         var world = Load("opening");
         void Capture(string name) => File.WriteAllText(FileAt(name), world.Capture().Serialize());
@@ -53,20 +48,7 @@ internal static class Program
                 if ((bool)options["trace"]) Capture("phase-" + trace.Count);
                 trace.Add(id);
             }
-            var audit=options["freightAudit"] as JObject;
-            if(audit!=null)world.FreightAudit=new NativeFreightAudit((string)audit["run"],
-                (audit["routes"] as JArray??new JArray()).Values<string>());
-            try
-            {
-                foreach (var label in NativeWeek.Run(world, reasons, Boundary)) Boundary("yield:" + label);
-                if(audit!=null)
-                {
-                    var result=world.FreightAudit.Result;
-                    FreightAuditFixture.Check(result,audit);
-                    File.WriteAllText(FileAt("freight-audit"),result.ToString(Formatting.None));
-                }
-            }
-            finally { world.FreightAudit=null; }
+            foreach (var label in NativeWeek.Run(world, reasons, Boundary)) Boundary("yield:" + label);
             var alerts = (JArray)world.State["alerts"];
             File.WriteAllText(FileAt("events"), new JObject {
                 ["reasons"] = reasons, ["alerts"] = alerts, ["trace"] = trace

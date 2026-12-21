@@ -20,7 +20,7 @@ namespace Ledger.Simulation
             var tables = NativeData.Tables(w.Data);
             int n = tables["states"].Count, goods = tables["goods"].Count, week = Scalar.Integer(w.State["week"]);
             int stride = week == 0 && TradeRows.Get(w).Count == 0 ? 1 : Math.Max(1, Math.Min(4, (n + 15) / 16));
-            int first = n<=16 ? 0 : week % 4;
+            int first = week % 4;
             if (first >= stride) return;
 
             var book = NativeRoutes.Book(w);
@@ -90,7 +90,7 @@ namespace Ledger.Simulation
             {
                 var r = item.Value;
                 int src = r.Src, dst = r.Dst, g = r.Good, nation = r.Nation;
-                if (!NativeRoutes.Active(r) || src < 0 || dst < 0 || nation != book.Nation[dst] ||
+                if (!(r.Flow > 0) || src < 0 || dst < 0 || nation != book.Nation[dst] ||
                     item.Key != NativeRoutes.Key(tables, nation, src, dst, g)) continue;
                 var path = r.Path;
                 bool valid = true;

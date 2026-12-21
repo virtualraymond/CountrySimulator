@@ -70,8 +70,7 @@ namespace Ledger.Simulation
         {
             public static global::Ledger.Simulation.NativeClearing.Workspace Buffers(NativeWorld w,JObject scratch) =>
                 global::Ledger.Simulation.NativeClearing.Buffers(w,scratch);
-            public static RationPolicy Policy(NativeWorld w,JArray r,JObject a,OrderBook b) =>
-                global::Ledger.Simulation.NativeClearing.Policy(w,r,a,b);
+            public static RationPolicy Policy(NativeWorld w,JArray r,JObject a,OrderBook b) => new RationPolicy();
             public static void SettleBook(NativeWorld w,JArray r,JObject a,OrderBook b,double price)
             {
                 if(b.Item!=ServiceOf(w))
@@ -85,37 +84,6 @@ namespace Ledger.Simulation
         }
         public static void Main(string[] args)
         {
-            foreach(double speed in new[]{.05,.10,.20})
-            {
-                // Independent supply schedule S=10P, demand=100. The unique
-                // equilibrium is 10 before and after the eight-week shock.
-                double price=8;
-                for(int week=0;week<164;week++)
-                {
-                    double offer=price*(week>=104 && week<112 ? 5 : 10);
-                    double next=FreightRates.Step(price,offer,100,2.5,17.5,speed);
-                    if((week>=78 && week<104 || week>=151) &&
-                       (Math.Abs(next-10)>.5 || Math.Abs(next-price)>.02*price))
-                        throw new Exception("Carrier price recovery");
-                    price=next;
-                }
-            }
-            if(FreightRates.Step(10,0,0,7,17.5)!=10 || FreightRates.Step(10,20,0,7,17.5)!=9 ||
-               FreightRates.Step(10,0,1,7,17.5)!=11 || FreightRates.Step(17,0,1,7,17.5)!=17.5)
-                throw new Exception("Idle, missing or capped service");
-            var empty=new OrderBook();
-            empty.Reset(0,0,true);
-            empty.ClearUniform(10,new PriceCurve(.2,4,true),default,bookedPrice:10);
-            var scarce=new FreightRates.Schedule(empty,7,17.5);
-            scarce.Extra.Add((5,10.25));
-            if(Math.Abs(scarce.Next(5)-10.25)>1e-10)throw new Exception("Marginal freight limit");
-            var spare=new OrderBook();
-            spare.Reset(0,0,true);
-            spare.AddSell(Holder.Building,0,5,sales:0);
-            spare.ClearUniform(10,new PriceCurve(.2,4,true),default,bookedPrice:10);
-            var late=new FreightRates.Schedule(spare,7,17.5);
-            late.Extra.Add((10,12));
-            if(Math.Abs(late.Next(10)-10.5)>1e-10)throw new Exception("Residual demand exceeds opening spare");
             string directory = args[0];
             foreach (var map in args.Skip(1))
             {

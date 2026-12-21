@@ -52,34 +52,10 @@ namespace Ledger.Simulation
             }
         }
 
-        // Invert the landed quote including its required margin exactly once.
-        public static double MaximumBid(double destination,double landed,double source,double conversion)
-        {
-            if (!(conversion>0 && conversion<double.PositiveInfinity && destination>0 &&
-                  source>=0 && landed>=0)) return 0;
-            double bid=source+(destination-landed)/conversion;
-            return bid>0 && bid<double.PositiveInfinity ? bid : 0;
-        }
-
         public struct Breakdown
         {
             public double SrcPrice, Before, After, SeaUnits, Fx;
             public double Tariff, Subsidy, ExpTariff, ImpSub, Border, Landed, CostUnit, CostN;
-            public double Conversion, ToTrader;
-
-            public double MaxBid(double destination) =>
-                MaximumBid(destination,Landed,SrcPrice,Conversion);
-
-            // Border is assessed on the posted source quote in NativeDispatch.
-            // Repricing the purchase must not also reprice that tax basis.
-            public double GrossN(double sourcePrice,bool paid=false)
-            {
-                double freight=Before*Fx+After;
-                double duty=Tariff*Border+ExpTariff*SrcPrice*Fx;
-                double purchase=paid ? 0 : sourcePrice*Fx;
-                double gross=(purchase+freight+duty)*ToTrader;
-                return gross>=0 ? gross : double.PositiveInfinity;
-            }
         }
 
         readonly Book book;
@@ -213,11 +189,7 @@ namespace Ledger.Simulation
                 margin = parts.margin;
             }
             quote.CostUnit = quote.Landed - margin;
-            quote.ToTrader = Tariffs.FxRate(book.Par, dstN, trader);
-            quote.CostN = quote.CostUnit * quote.ToTrader;
-            // NativeDispatch fixes both duty bases when the route is quoted.
-            quote.Conversion = srcN==dstN ? 1+MinimumMargin :
-                fx*(1/(1-Tariffs.ExchangeFee)+MinimumMargin);
+            quote.CostN = quote.CostUnit * Tariffs.FxRate(book.Par, dstN, trader);
             return quote;
         }
     }

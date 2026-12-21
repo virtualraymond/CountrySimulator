@@ -109,21 +109,6 @@ namespace Ledger.Simulation
             }
             result["ranking"]=ranking;
             result["excluded"]=new JArray(source["excluded"].Where(Fits));
-            if(w.State["services"]?["freightOpportunities"] is JArray groups && groups.Count>0)
-            {
-                var names=NativeServices.Names(NativeData.Tables(w.Data));
-                var evidence=CarrierNeeds.Opportunities(groups,names.Length*(int)w.State["dims"]["nStates"],names);
-                foreach(var row in ranking.Concat(result["excluded"]))
-                {
-                    string service=(string)row["type"] switch {
-                        "wagonyard"=>"haulage","port"=>"shipping","railway"=>"railfreight",_=>null
-                    };
-                    if(service==null || w.Data["states"]["index"][(string)row["state"]] is not JValue state)continue;
-                    int k=Array.IndexOf(names,service);
-                    if(k>=0 && evidence.TryGetValue((int)state*names.Length+k,out var opportunity))
-                        row["freight"]=opportunity.DeepClone();
-                }
-            }
             var date=new GameDate((int)source["week"],(int?)w.State["startYear"]??1836);
             result["date"]=JObject.FromObject(new {week=date.Week,year=date.Year,month=date.Month,weekOfYear=date.WeekOfYear,
                 weekOfMonth=date.WeekOfMonth,monthEnd=date.MonthEnd});

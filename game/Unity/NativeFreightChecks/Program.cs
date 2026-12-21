@@ -3,13 +3,6 @@ using Ledger.Simulation;
 using Ledger.Simulation.Markets;
 using Newtonsoft.Json.Linq;
 
-if(args.Length>=1 && args[0]=="--coupled")
-{
-    CoupledFreightChecks.Run(args.Length>1?args[1]:null,args.Length>2 && args[2]=="--coordinated");
-    return;
-}
-BundleChecks.Run();
-OpeningChecks.Run();
 var data=NativeData.Load(args[0],args[1]);
 var world=new NativeWorld(new SaveEnvelope(File.ReadAllText(args[2])),data);
 var reasons=new JArray();
@@ -17,7 +10,6 @@ var scratch=new JObject();
 using(TradeRows.Open(world))
 {
     NativeFreight.Land(world,reasons,scratch);
-    NativeServices.OpenFreightRates(world);
     scratch["inventory"]=NativeTraders.Inventory(world,true);
     var planner=new NativeFreight.Planner(world,reasons,scratch);
     planner.Prepare();

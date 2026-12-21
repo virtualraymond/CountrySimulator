@@ -165,15 +165,6 @@ namespace Ledger.Simulation
             if (state["trade"] is JObject trade)
             {
                 var next=(JObject)fresh["trade"].DeepClone();
-                // Older packaged templates counted the start flow as an arrival.
-                // Only real lots contribute receipts on the remapped axis.
-                if(next["routes"] is JArray routes)
-                    foreach(var route in routes)
-                        if(route["seed"]!=null)
-                        {
-                            route["arrived"]=0;
-                            route["seedWeeks"]=0;
-                        }
                 foreach (string key in new[]{"cash","noCash"})
                 {
                     if (!Typed(trade[key])) continue;
@@ -195,35 +186,21 @@ namespace Ledger.Simulation
                 foreach (var r in trade["routes"] as JArray ?? new JArray())
                     if ((double?)r["waiting"]>0 && (int?)r["src"]>=0)
                         Add(mn[(int)r["nation"]],ms[(int)r["src"]],mg[(int)r["good"]],(double)r["waiting"]);
-                if(trade["deliveryVersion"]!=null) next["deliveryVersion"]=trade["deliveryVersion"];
-                var pending=new JArray();
-                next["lots"]=pending;
+                var stocks=state["stocks"];
+                var transit=(double[])Read(stocks["inTransit"]);
+                var qty=(double[])Read(stocks["qty"]);
                 foreach (var lot in trade["lots"] as JArray ?? new JArray())
                 {
-                    if (!((double?)lot["qty"]>0)) continue;
-                    int n=mn[(int)lot["nation"]],dst=(int)lot["dst"],g=mg[(int)lot["good"]];
-                    if (g<0 || (dst>=0 && ms[dst]<0)) continue;
-                    if(n<0) throw new InvalidOperationException("Outstanding cargo has no remapped owner");
-                    var copy=(JObject)lot.DeepClone();
-                    copy["nation"]=n; copy["good"]=g;
-                    if(dst>=0) copy["dst"]=ms[dst];
-                    if((int?)lot["src"]>=0) copy["src"]=ms[(int)lot["src"]];
-                    pending.Add(copy);
+                    if (!((int?)lot["dst"]>=0 && (double?)lot["qty"]>0)) continue;
+                    int n=mn[(int)lot["nation"]],s=ms[(int)lot["dst"]],g=mg[(int)lot["good"]];
+                    if (s<0 || g<0) continue;
+                    double amount=(double)lot["qty"];
+                    transit[s*ng+g]-=amount;
+                    if (n>=0) { qty[s*ng+g]+=amount; Add(n,s,g,amount); }
                 }
                 next["held"]=SaveArrays.Encode("Float64Array",held);
-                if(Typed(trade["heldBasis"]))
-                {
-                    var costs=(double[])Read(trade["heldBasis"]);
-                    var remapped=new double[held.Length];
-                    for(int n=0;n<mn.Length;n++)if(mn[n]>=0)
-                        for(int s=0;s<ms.Length;s++)if(ms[s]>=0)
-                            for(int g=0;g<mg.Length;g++)if(mg[g]>=0)
-                            {
-                                int i=(n*ms.Length+s)*mg.Length+g,j=(mn[n]*ns+ms[s])*ng+mg[g];
-                                remapped[j]=held[j]>saved[i] ? -1 : costs[i];
-                            }
-                    next["heldBasis"]=SaveArrays.Encode("Float64Array",remapped);
-                }
+                stocks["inTransit"]=SaveArrays.Encode("Float64Array",transit);
+                stocks["qty"]=SaveArrays.Encode("Float64Array",qty);
                 bool Exists(string table,JToken id) => (string)id==null || tables.Find(table,(string)id)!=null;
                 bool Valid(JToken o) => Exists("goods",o["good"]) && Exists("nations",o["nation"]);
                 next["exceptions"]=new JArray((trade["exceptions"] as JArray ?? new JArray()).Where(Valid));

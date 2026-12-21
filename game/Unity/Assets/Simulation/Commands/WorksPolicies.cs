@@ -66,8 +66,7 @@ namespace Ledger.Simulation
                 case "set_auto_build":
                     if (!(bool)packet["ai"]) return Reject("no_ai");
                     string field = kind == "set_auto_budget" ? "autoBudget" : "autoBuild";
-                    if (on == 1 || (bool)packet[field]) result[field] =
-                        field=="autoBuild" && on==1 && (bool?)packet["args"]?["transportOnly"]==true ? 2 : on;
+                    if (on == 1 || (bool)packet[field]) result[field] = on;
                     break;
                 case "set_repay":
                     var keep = packet["keep"];

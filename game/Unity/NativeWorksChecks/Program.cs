@@ -41,7 +41,6 @@ while((line=Console.ReadLine())!=null)
         w.State["legs"]["held"]=w.AddColumn(new double[(int)w.State["dims"]["nStates"]*4]);
         Array.Fill(w.Column<double>(w.State["services"]["demand"]),1e6);
         foreach(var b in w.State["buildings"]) if((string)b["type"]=="construction") b["mothballed"]=true;
-        if((bool?)test["transportOnly"]==true) a["autoBuild"]=w.AddColumn(Enumerable.Repeat((byte)2,nn).ToArray());
         NativeWorks.Auto(w,reasons,scratch,n,d);
         Console.WriteLine(new JObject { ["reasons"]=reasons,["inbox"]=w.Inbox }.ToString(Formatting.None));
         continue;

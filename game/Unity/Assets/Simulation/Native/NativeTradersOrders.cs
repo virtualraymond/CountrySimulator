@@ -31,10 +31,9 @@ namespace Ledger.Simulation
                 // with averages to decay or scheduled arrivals to initialise.
                 IEnumerable<int> Active()
                 {
-                    if (!Held.ZeroDefault || Sold!=null && !Sold.Sparse || Inflow!=null && (!Inflow.ZeroDefault || !Landed.ZeroDefault))
+                    if (!Held.ZeroDefault || Inflow!=null && (!Inflow.ZeroDefault || !Landed.ZeroDefault))
                         return Enumerable.Range(0,Held.Length);
                     var indices=new HashSet<int>(Held.Keys);
-                    if(Sold!=null)indices.UnionWith(Sold.Keys);
                     if (Inflow!=null) { indices.UnionWith(Inflow.Keys); indices.UnionWith(Landed.Keys); }
                     var sorted=new int[indices.Count];
                     indices.CopyTo(sorted);
@@ -43,7 +42,7 @@ namespace Ledger.Simulation
                 }
                 foreach(int k in Active())
                 {
-                    if (!(Held[k]>0) && !(Sold?[k]>0) && (Inflow==null || (Inflow[k]==0 && !(Landed[k]>0)))) continue;
+                    if (!(Held[k]>0) && (Inflow==null || (Inflow[k]==0 && !(Landed[k]>0)))) continue;
                     (Sellers[k % area] ??= new List<int>()).Add(k);
                 }
                 var routes=TradeRows.Get(w);
@@ -90,13 +89,7 @@ namespace Ledger.Simulation
         public static void PostSells(NativeWorld w, JArray reasons, JObject scratch, OrderBook book)
             => PostSells(OrdersFor(w,scratch),book);
 
-        internal static void PostSells(Orders orders,OrderBook book,bool commit=true)
-            => SellersFor(orders,book,commit,true);
-
-        internal static void CommitHistory(Orders orders,OrderBook book)
-            => SellersFor(orders,book,true,false);
-
-        static void SellersFor(Orders orders,OrderBook book,bool commit,bool post)
+        internal static void PostSells(Orders orders,OrderBook book)
         {
             var sellers = orders.Sellers[book.State * orders.Goods + book.Item];
             if (sellers == null) return;
@@ -114,52 +107,29 @@ namespace Ledger.Simulation
                     plan.TryGetValue(k, out double scheduled);
                     double amount = Math.Max(inflow[k], scheduled);
                     if (amount > 0) normal = amount;
-                    if (commit && (landed[k] > 0 || inflow[k] > 0))
+                    if (landed[k] > 0 || inflow[k] > 0)
                     {
                         inflow[k] += (landed[k] - inflow[k]) / 13;
                         landed[k] = 0;
                     }
-                    if (commit && inflow[k] < 1e-12) inflow[k] = 0;
+                    if (inflow[k] < 1e-12) inflow[k] = 0;
                 }
-                // Inflow describes throughput only. Even a large first receipt
-                // cannot stand in for evidence of this owner's sales.
-                double sales = SalesHistory(sold,k);
-                // No shelf means RecordSales cannot see this owner. Decay
-                // once on commit, including weeks after inflow reaches zero.
-                if(commit && !(held[k]>0) && sales>0)UpdateSales(sold,k,0);
-                if (post && held[k] > 0) book.AddSell(Holder.Trader, k / area, held[k], -3, sales, 0, 0, normal);
+                double sales = normal;
+                if (sold != null)
+                {
+                    if (!(sold[k] >= 0) && normal >= 0) sold[k] = normal;
+                    if (sold[k] >= 0) sales = sold[k];
+                }
+                if (held[k] > 0) book.AddSell(Holder.Trader, k / area, held[k], -3, sales, 0, 0, normal);
             }
         }
-
-        internal static double SalesHistory(NativeWorld.TradeColumn sold,int k) =>
-            sold!=null && sold[k]>=0 ? sold[k] : 0;
 
         public static void NoteSold(NativeWorld w, int id, int state, int good, double got)
         {
             var sold = w.TradeValues(w.State["trade"]["soldAvg"]);
             if (sold == null) return;
             int k = id * Area(w) + state * Width(w) + good;
-            UpdateSales(sold,k,got);
-        }
-
-        internal static void UpdateSales(NativeWorld.TradeColumn sold,int k,double got)
-        {
             sold[k] = sold[k] >= 0 ? sold[k] + (got - sold[k]) / 13 : got;
-        }
-
-        // Total acquisition cost in destination currency. A legacy shelf
-        // without a recorded cost stays unknown (-1) until fully sold.
-        internal static void AddStock(NativeWorld w,int index,double quantity,double unitCost)
-        {
-            var trade=w.State["trade"];
-            var held=w.TradeValues(trade["held"]);
-            if(trade["heldBasis"] is not JObject)
-                trade["heldBasis"]=w.SparseDoubles(held.Length);
-            var basis=w.TradeValues(trade["heldBasis"]);
-            double prior=basis[index];
-            basis[index]=unitCost<0 || prior<0 || (held[index]>0 && prior==0)
-                ? -1 : prior+quantity*unitCost;
-            held[index]+=quantity;
         }
 
         public static void TakeHeld(NativeWorld w, int id, int state, int good, double qty)
@@ -169,12 +139,6 @@ namespace Ledger.Simulation
             var held = w.TradeValues(w.State["trade"]["held"]);
             double left = held[j] - qty;
             if (left < -1e-9 * Math.Max(1, qty)) throw new InvalidOperationException("Trader stock underflow");
-            var basis=w.TradeValues(w.State["trade"]["heldBasis"]);
-            if(basis!=null)
-            {
-                if(left<=0)basis[j]=0;
-                else if(basis[j]>0)basis[j]*=left/held[j];
-            }
             held[j] = Math.Max(0, left);
             Values(w, w.State["stocks"]["qty"])[i] -= qty;
         }
@@ -195,7 +159,7 @@ namespace Ledger.Simulation
         public static void PostBuys(NativeWorld w, JArray reasons, JObject scratch, OrderBook book)
             => PostBuys(w,OrdersFor(w,scratch),book);
 
-        internal static void PostBuys(NativeWorld w,Orders orders,OrderBook book,bool full=false)
+        internal static void PostBuys(NativeWorld w,Orders orders,OrderBook book)
         {
             int first=orders.FirstRoute[book.State*orders.Goods+book.Item];
             if(first==0)return;
@@ -204,10 +168,9 @@ namespace Ledger.Simulation
             {
                 var r=routes[i];
                 if (!(r.Order > 0)) continue;
-                double bid = RouteCosts.MaximumBid(Destination(w,r.Dst,book.Item),r.Landed,r.SrcPrice,r.Conv);
-                if(r.OriginBid.HasValue) bid=Math.Min(bid,r.OriginBid.Value);
-                double limit=!full && r.Booked.HasValue ? Math.Max(0,r.Booked.Value-Math.Max(0,r.Waiting-r.Unpaid)) : r.Order;
-                if (bid > 0 && limit>0) book.AddBuy(Holder.Trader, r.Nation, Math.Min(r.Order,limit), bid, BuyerClass.Trader, tag: i);
+                double conv = r.Conv > 0 ? r.Conv : 1.03;
+                double bid = (Destination(w, r.Dst, book.Item) - (r.Landed - conv * r.SrcPrice)) / conv;
+                if (bid > 0) book.AddBuy(Holder.Trader, r.Nation, r.Order, bid, BuyerClass.Trader, tag: i);
             }
         }
 
@@ -217,13 +180,10 @@ namespace Ledger.Simulation
         {
             internal List<(int Route,int Tag,double Share,double Units)>[] Cells;
             internal int Width, Blocks;
-            internal NativeClearing.Bookings Reservations;
-            internal bool BookedThisWeek;
             internal void Reset(int count,int routes,int blocks=1)
             {
                 Width=count;
                 Blocks=blocks;
-                BookedThisWeek=false;
                 count*=blocks;
                 if(Cells==null || Cells.Length!=count)Cells=new List<(int,int,double,double)>[count];
                 else foreach(var list in Cells)list?.Clear();
@@ -258,13 +218,11 @@ namespace Ledger.Simulation
         }
 
         // Goods purchases can change the paid quantity after booking.
-        static double FreightBasis(TradeRow r) => r.Confirmed ?? Math.Min(r.Booked??double.PositiveInfinity,
-            r.Src<0 ? r.Order : Math.Max(0,r.Waiting-r.Unpaid));
+        static double FreightBasis(TradeRow r) => r.Src<0 ? r.Order : Math.Max(0,r.Waiting-r.Unpaid);
 
         internal static void PostFreightBuys(NativeWorld w,OrderBook book,FreightOrders freight,double[] prices,int key)
         {
             if(freight==null || (uint)key>=(uint)freight.Width)return;
-            if(freight.BookedThisWeek && !(freight.Reservations.Grant[key]>0))return;
             var list=freight.Cells[key];
             double bid = prices[key] * 1.75;
             // Each block owns a consecutive range of route IDs. Read blocks in
@@ -364,7 +322,8 @@ namespace Ledger.Simulation
                 {
                     int slot = t % 64;
                     var row = routes[t / 64];
-                    row.SetFill(slot,fill);
+                    var values = slot>=32 ? row.FillRail2 : slot>=16 ? row.FillRoad : row.Fill;
+                    values[slot % 16]=fill;
                 }
                 if (tag < -1)
                 {

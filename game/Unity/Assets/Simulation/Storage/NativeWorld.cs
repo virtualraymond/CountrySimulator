@@ -295,7 +295,7 @@ namespace Ledger.Simulation
         {
             if (!(State["trade"] is JObject trade)) yield break;
             var book=trade["book"] as JObject;
-            foreach (var token in new[]{trade["held"],trade["heldBasis"],trade["inAvg"],trade["landed"],trade["soldAvg"],
+            foreach (var token in new[]{trade["held"],trade["inAvg"],trade["landed"],trade["soldAvg"],
                                          book?["month"],book?["ring"]})
                 if (token is JObject matrix) yield return matrix;
         }

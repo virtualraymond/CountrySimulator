@@ -38,13 +38,13 @@ namespace Ledger.Simulation
                 ?D(w,o,"price")[i]:0;
         }
 
-        public static double PlanBid(NativeWorld w,int r,int g,double pending=0)
+        public static double PlanBid(NativeWorld w,int r,int g)
         {
             int i=r*Goods(w)+g;
             if(!(w.State["continent"]?["overseas"] is JObject o) || At(w,o["side"],i)!=1) return 0;
             double pf=Purse(w,o,r);
             if(pf==0) return 0;
-            double volume=Volume(D(w,o,"shipped"),i)+Math.Max(0,D(w,o,"inbound")[i])+pending;
+            double volume=Volume(D(w,o,"shipped"),i)+Math.Max(0,D(w,o,"inbound")[i]);
             return D(w,o,"ref")[i]*D(w,o,"cycle")[i]*Simulation.Overseas.DepthFactor(volume,D(w,o,"normal")[i])*pf;
         }
 
@@ -72,21 +72,6 @@ namespace Ledger.Simulation
             if(paid>0) PayAcross(w,reasons,scratch,7,r,5,nation,paid);
             if(o["soldCum"] is JObject) { D(w,o,"soldCum")[i]+=qty; D(w,o,"paidCum")[i]+=paid; }
             return paid;
-        }
-
-        // Legacy SellTo alone consumes in-flight volume. New exports settle against
-        // the common purse and binding bid reserved before any spot sale.
-        internal static void SellSpot(NativeWorld w,JArray reasons,JObject scratch,int r,int g,double qty,int nation,double bid)
-        {
-            var o=w.State["continent"]["overseas"];
-            double due=qty*bid,available=D(w,o,"purse")[r];
-            if(!(bid>0 && due>0 && due<=double.MaxValue && (due<=available || NativeFreightAudit.Equal(due,available))))
-                throw new InvalidOperationException("Unfunded regional export");
-            int i=r*Goods(w)+g;
-            Record(w,reasons,r,g,qty,nation,true);
-            D(w,o,"wkSold")[i]+=qty;
-            PayAcross(w,reasons,scratch,7,r,5,nation,due);
-            if(o["soldCum"] is JObject) { D(w,o,"soldCum")[i]+=qty; D(w,o,"paidCum")[i]+=due; }
         }
 
         public static double BuyFrom(NativeWorld w,JArray reasons,JObject scratch,int r,int g,double qty,int nation)

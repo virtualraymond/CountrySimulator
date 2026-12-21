@@ -133,17 +133,16 @@ namespace Ledger.Simulation
             return got;
         }
 
-        public static double ChargeTariff(NativeWorld w,JArray reasons,JObject scratch,int nation,double borderValue,double rate,int? good=null,int? trader=null)
+        public static double ChargeTariff(NativeWorld w,JArray reasons,JObject scratch,int nation,double borderValue,double rate,int? good=null)
         {
             if(!(rate>0 && borderValue>0)) return 0;
-            int payer=trader??nation;
-            double charged=Convert(w,rate*borderValue,nation,payer);
-            double duty=PayAcross(w,reasons,scratch,5,payer,4,nation,charged);
+            double duty=rate*borderValue;
+            PayAcross(w,reasons,scratch,5,nation,4,nation,duty);
             var n=w.State["nations"];
             D(w,n,"tariffWeek")[nation]+=duty;
             if(good.HasValue && n["dutyImp"] is JObject) D(w,n,"dutyImp")[nation*Goods(w)+good.Value]+=duty;
             if(w.State["diplo"] is JObject d) D(w,d,"tariffMonth")[nation]+=duty;
-            return charged;
+            return duty;
         }
 
         public static double PaySubsidy(NativeWorld w,JArray reasons,JObject scratch,int payer,int traderNation,

@@ -1,9 +1,12 @@
 import sys
 from pathlib import Path
 import os,re
+# earth_trace.py Unity trace [Master] --preflight verifies all edits in memory.
+dry=sys.argv[-1]=='--preflight'
+if dry: sys.argv.pop()
 u=Path(sys.argv[1]).resolve()
 root=(Path(os.environ['TEMP'])/os.environ['CODEX_THREAD_ID']).resolve()
-if root not in u.parents or (u/'Temp/UnityLockfile').exists():
+if not dry and (root not in u.parents or (u/'Temp/UnityLockfile').exists()):
     raise SystemExit("Expected closed staging project in thread TEMP")
 mode=sys.argv[2]
 if mode not in ('trace','clean'): raise SystemExit("Choose trace or clean")
@@ -12,13 +15,26 @@ if compiler not in ('Release','Master') or (mode=='clean' and compiler!='Master'
     raise SystemExit('Use Master for clean, Release or Master for trace')
 r=u/'Assets'
 n=r/'Simulation/Native'
+pending={}
+def finish():
+ if dry:
+  print(f"Verified {mode} {compiler}: {len(pending)} files, no writes")
+ else:
+  for file,source in pending.items():
+   file.write_text(source,encoding='utf8')
+
+def unique(file,s,a):
+ count=s.count(a)
+ if count!=1: raise ValueError(f"{file}: expected one {a!r}, found {count}")
+ return s.index(a)
+
 def put(file,edits):
  s=file.read_text(encoding="utf-8-sig")
  for a,b in edits:
-  if a not in s: raise Exception(a)
+  unique(file,s,a)
   s=s.replace(a,b,1)
- file.write_text(s,encoding='utf8')
-put(r/'Player/CampaignDesk.cs',[('            if(isolatedEarthSlots &&','''            if (Environment.GetEnvironmentVariable("CHECK_PLAY") is string folder)
+ pending[file]=s
+put(r/'Player/CampaignDesk.cs',[('            if(isolatedEarthSlots && (!fresh ||','''            if (Environment.GetEnvironmentVariable("CHECK_PLAY") is string folder)
             {
                 try {
                     await Task.Delay(700);
@@ -37,16 +53,16 @@ put(r/'Player/CampaignDesk.cs',[('            if(isolatedEarthSlots &&','''     
                 }catch(Exception error){Debug.LogException(error);Application.Quit(1);}
                 return;
             }
-            if(isolatedEarthSlots &&'''.replace('DRIVER_COMPILER',compiler))])
+            if(isolatedEarthSlots && (!fresh ||'''.replace('DRIVER_COMPILER',compiler))])
 
 
-if mode=='clean' and (n/'SpeedTrace.cs').exists(): raise SystemExit('Use a fresh stage without tracing files')
+if (n/'SpeedTrace.cs').exists(): raise SystemExit('Use a fresh stage without tracing files')
 put(r/'Editor/DesktopBuild.cs',[('            Prepare();',"""            Prepare();
             var target=UnityEditor.Build.NamedBuildTarget.Standalone;
             PlayerSettings.SetIl2CppCompilerConfiguration(target,Il2CppCompilerConfiguration.COMPILER);
             Debug.Log("Trial IL2CPP configuration "+PlayerSettings.GetIl2CppCompilerConfiguration(target));""".replace("COMPILER",compiler))])
-if mode=='clean': sys.exit(0)
-(n/'SpeedTrace.cs').write_text(r"""using System;
+if mode=='clean': finish(); sys.exit(0)
+pending[n/'SpeedTrace.cs']=r"""using System;
 using System.IO;
 using System.Diagnostics;
 using System.Text;
@@ -77,42 +93,44 @@ public static class SpeedTrace {
   File.AppendAllText(Path.Combine(Environment.GetEnvironmentVariable("CHECK_PLAY"),"stages.txt"),output.ToString()+"heap "+GC.GetTotalMemory(false)+"\n");
  }
 }
-}""")
+}"""
 put(r/'Player/CampaignSession.cs',[('int before = Clock.Next.Week;', 'SpeedTrace.Start(); int before = Clock.Next.Week;'),('if (AutosaveEnabled && before != Clock.Next.Week','SpeedTrace.Finish(); if (AutosaveEnabled && before != Clock.Next.Week'),('Action<string> boundary = null;','Action<string> boundary = phase => SpeedTrace.Mark(phase);'),('var w = transaction.Published;', 'SpeedTrace.Mark("publish"); var w = transaction.Published;')])
 put(n/'Transactions.cs',[('working = Published.Fork(spareColumns,copy,retired);','SpeedTrace.Mark("clone"); working = Published.Fork(spareColumns,copy,retired); SpeedTrace.Mark("prepare");')])
 put(n/'WeeklySchedule.cs',[('if (late != null)','boundary?.Invoke("ledger"); if (late != null)'),('NativeInvestment.Prepare(w','boundary?.Invoke("prepareInvestment"); NativeInvestment.Prepare(w')])
 put(n/'NativeFreight.cs',[('NativeRoutes.Run(w','SpeedTrace.Mark("routes"); NativeRoutes.Run(w'),('var p = new Planner','SpeedTrace.Mark("shipping"); var p = new Planner')])
-put(n/'NativeClearing.cs',[('var c = Get(w, scratch);','SpeedTrace.Mark("markets"); var c = Get(w, scratch);'),('NativeTraders.Spoil(w','SpeedTrace.Mark("settlement"); NativeTraders.Spoil(w')])
+put(n/'NativeClearing.cs',[('var c = Get(w, scratch);','SpeedTrace.Mark("markets"); var c = Get(w, scratch);'),('yield return "goods";','yield return "goods"; SpeedTrace.Mark("settlement");')])
 put(n/'NativeLabourDecisions.cs',[(s,'SpeedTrace.Mark("'+k+'"); '+s) for k,s in [('allocation','NativeAllocation.Separate(w'),('wages','NativeWages.Pay(w')]])
 
 
 
 i=0
 for file,keys in {
- 'NativeClearing':'NativeHouseholds.SetBudgets NativePosting.PostSells NativeTraders.PostSells Stores NativePosting.PostBuys NativeHouseholds.Post NativeTraders.PostBuys PostSites book.ClearUniform observe SettleBook RecordSales grid.RecordMarket grid.UpdatePrice NativeTraders.Spoil NativeServices.Run NativeFreight.Dispatch NativePosting.Settle NativeTraders.Settle',
+ 'NativeClearing':'NativeHouseholds.SetBudgets NativePosting.PostSells NativeTraders.PostSells Stores NativePosting.PostBuys NativeHouseholds.Post NativeTraders.PostBuys PostSites book.ClearUniform observe SettleBook RecordSales grid.RecordMarket grid.UpdatePrice NativeServices.Run NativeFreight.Dispatch NativePosting.Settle NativeTraders.Settle',
  'NativeLabourDecisions':'PrepareNeeds Decide NativeAllocation.Separate NativeAllocation.Match NativeAllocation.Plots NativeAllocation.Groups NativeWages.Pay NativeWages.Update',
  'NativeFreight':'Land NativeRoutes.Run p.Prepare p.Book NativeServices.MonthEnd'
 }.items():
- p=n/(file+'.cs');s=p.read_text()
+ p=n/(file+'.cs');s=pending[p] if p in pending else p.read_text(encoding='utf-8-sig')
  for key in keys.split():
   def insert(m):
    global i
    i+=1
    k=key if key!='Stores' else ('Stores.buy' if 'true' in m[0] else 'Stores.sell')
    k={'NativeHouseholds.Post':'NativeHouseholds.PostBuys','PrepareNeeds':'Needs'}.get(k,k)
+   if i>=70: raise ValueError("Timer slot collision")
    print(i,k)
    return '{long _tick=System.Diagnostics.Stopwatch.GetTimestamp(); '+m[0]+' SpeedTrace.Meter('+str(i)+',"'+k+'",_tick);}'
   s,found=re.subn(r'(?<![\w.])'+re.escape(key)+r'\((?:w,|book,|grid\.Base|s,|\))?[^\n;{}]*?\);',insert,s)
   if found!=(2 if key=="Stores" else 1):raise ValueError(f"Unexpected call count {file} {key} {found}")
- p.write_text(s)
+ pending[p]=s
 
 
 # Include early returns in the candidate scan, outside individual scoring loops.
 p=n/'NativeInvestmentCandidates.cs'
-s=p.read_text()
-start=s.index('{',s.index('static List<Bid> ScanCandidates('))+1
+s=pending[p] if p in pending else p.read_text(encoding='utf-8-sig')
+start=s.index('{',unique(p,s,'static List<Bid> ScanCandidates('))+1
 end=s.index('\n        }',start)
-p.write_text(s[:start]+"""
+pending[p]=s[:start]+"""
             long scanStart=System.Diagnostics.Stopwatch.GetTimestamp();
             try {"""+s[start:end]+"""
-            } finally { SpeedTrace.Meter(70,"candidates",scanStart); }"""+s[end:])
+            } finally { SpeedTrace.Meter(70,"candidates",scanStart); }"""+s[end:]
+finish()

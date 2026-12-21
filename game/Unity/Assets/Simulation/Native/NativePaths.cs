@@ -39,7 +39,6 @@ namespace Ledger.Simulation
         internal sealed class RouteStorage
         {
             internal NativeFreight.Planner.Cells Freight;
-            internal NativeDispatch.ReceiptBuffers Receipts;
             internal double[] BoughtVolume;
             internal NativeTraders.InventoryScratch Inventory;
             internal readonly Dictionary<(int,int,int,int),TradeRow> ByKey=new();
@@ -122,7 +121,7 @@ namespace Ledger.Simulation
         int columnCount;
         public NativePaths(NativeWorld w, RouteCosts.Book book) : this(w,book,false) { }
 
-        internal NativePaths(NativeWorld w, RouteCosts.Book book,bool costsOnly,RouteStorage storage=null,bool surfaceOnly=false,bool[] wagonSellers=null)
+        internal NativePaths(NativeWorld w, RouteCosts.Book book,bool costsOnly,RouteStorage storage=null)
         {
             this.costsOnly=costsOnly;
             this.storage=storage;
@@ -144,21 +143,21 @@ namespace Ledger.Simulation
             for (int g = 0; g < tables["goods"].Count; g++)
             {
                 int kind = Kind(g);
-                if (!graphs.ContainsKey(kind)) graphs.Add(kind, Read(transport,kind,storage,surfaceOnly,wagonSellers));
+                if (!graphs.ContainsKey(kind)) graphs.Add(kind, Read(transport,kind,storage));
             }
         }
 
         // Bulk, general and fine share the same unit multipliers.
         internal int Kind(int good) => units.ClassAt(good) < Local ? Bulk : units.ClassAt(good);
 
-        Graph Read(TransportEdges transport,int kind,RouteStorage storage,bool surfaceOnly,bool[] wagonSellers)
+        Graph Read(TransportEdges transport,int kind,RouteStorage storage)
         {
             var graph = new List<Edge>[gold.Length];
             for (int i=0;i<graph.Length;i++) graph[i]=new List<Edge>();
             var ports = new List<(int state, bool steam, double arrival, double price, double par)>();
             transport.Visit(kind,(s,to,leg,cost,mode) =>
                 graph[s].Add(new Edge { To=to, Leg=leg, Cost=cost, Mode=mode }),
-                (s,steam,arrival,price,par) => ports.Add((s,steam,arrival,price,par)),surfaceOnly,wagonSellers);
+                (s,steam,arrival,price,par) => ports.Add((s,steam,arrival,price,par)));
             var result=new Graph(graph,storage?.Begin(kind,graph.Length));
             // All ports in a zone have the same sailing time from a given source.
             // The only destination-specific term left is the inbound coast price.

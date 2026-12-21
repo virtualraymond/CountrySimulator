@@ -245,88 +245,8 @@ namespace Ledger.Simulation.Markets
             return total;
         }
 
-        // After Supply has recorded the trial offers, subtract every new
-        // receipt before counting what that seller could export at this price.
-        double Exportable(Sell[] opening)
-        {
-            double total=0;
-            for(int i=0;i<opening.Length;i++)
-                total+=Math.Max(0,sellers[i].Offered-(sellers[i].Quantity-opening[i].Quantity));
-            return total;
-        }
-
-        // At a mixed market, only orders that can use this price's offers
-        // may press the price upward. Keep original bids for legal rationing.
-        double CompatibleDemand(double p,in PriceCurve curve,Sell[] opening,out double supply)
-        {
-            supply=Supply(p,curve,true);
-            double local=0,exports=0;
-            for(int i=0;i<BuyCount;i++)
-            {
-                ref readonly var b=ref buyers[i];
-                if(b.Type==Holder.Trader)exports+=b.Demand(p);
-                else local+=b.Demand(p);
-            }
-            return local+Math.Min(exports,Exportable(opening));
-        }
-
-        // Cheap local-only receipts can meet all local demand before an
-        // opening seller releases a single unit. Within the same price search,
-        // find the cheapest additional opening offers the exporters can buy.
-        // Stop at the first price that would reduce any eligible local order.
-        double OpeningPrice(double price,double ceiling,in PriceCurve curve,Sell[] opening)
-        {
-            if(!(ceiling>price) || opening.Length==0)return price;
-            double exports=0,local=0;
-            for(int i=0;i<BuyCount;i++)
-            {
-                ref readonly var b=ref buyers[i];
-                double q=b.Demand(price);
-                if(!(q>0))continue;
-                if(b.Type==Holder.Trader)exports+=q;
-                else
-                {
-                    local+=q;
-                    ceiling=Math.Min(ceiling,b.Bid);
-                }
-            }
-            if(!(ceiling>price && exports>0))return price;
-            double supply=Supply(price,curve,true);
-            double eligible=Exportable(opening);
-            if(exports<=eligible || supply<local+eligible)return price;
-            // Opening offers increase with price and affordable export bids
-            // only decrease. Their crossing or the last affordable bid gives
-            // the maximum compatible quantity. Do not run another allocation.
-            double lo=price,hi=ceiling;
-            for(int step=0;step<60;step++)
-            {
-                double mid=Math.Sqrt(lo*hi);
-                if(mid==lo || mid==hi)break;
-                Supply(mid,curve,true);
-                if(Exportable(opening)>=ExportDemand(mid))hi=mid;
-                else lo=mid;
-            }
-            double candidate=hi;
-            for(int i=0;i<BuyCount;i++)
-            {
-                ref readonly var b=ref buyers[i];
-                if(b.Type==Holder.Trader && b.Bid>=lo && b.Bid<hi)candidate=b.Bid;
-            }
-            double offered=Supply(candidate,curve,true);
-            double executable=Math.Min(Exportable(opening),ExportDemand(candidate));
-            return executable>eligible+1e-12 && offered>=local+executable ? candidate : price;
-        }
-
-        double ExportDemand(double price)
-        {
-            double total=0;
-            for(int i=0;i<BuyCount;i++)
-                if(buyers[i].Type==Holder.Trader)total+=buyers[i].Demand(price);
-            return total;
-        }
-
         public double ClearUniform(double basis, PriceCurve curve, RationPolicy policy,
-            double current = 0, double cap = double.PositiveInfinity, double floor = 0, double? bookedPrice = null, Sell[] openingOffers = null)
+            double current = 0, double cap = double.PositiveInfinity, double floor = 0)
         {
             if (IsService && curve.Cover != PriceCurve.ServiceCover)
                 curve = new PriceCurve(curve.Cover, curve.Eta, true);
@@ -337,7 +257,7 @@ namespace Ledger.Simulation.Markets
                 BuyerFill=SellerFill=NormalTotal=Rationed=SoldTotal=ShelfLeft=0;
                 OfferAtPrice=0;
                 UniformFills=true;
-                return Price=bookedPrice??Math.Min(cap,Math.Max(floor,basis));
+                return Price=Math.Min(cap,Math.Max(floor,basis));
             }
             double minAnchor = double.PositiveInfinity, lowAsk = double.PositiveInfinity, top = 0;
             NormalTotal = 0;
@@ -352,34 +272,31 @@ namespace Ledger.Simulation.Markets
                 lowAsk = Math.Min(lowAsk, curve.ShelfPrice(s.Price, s.Quantity, s.Normal));
             }
             if (!(top > 0)) top = basis * curve.Top;
-            bool mixed=false;
-            if(openingOffers!=null)
-                for(int i=0;i<BuyCount && !mixed;i++)mixed=buyers[i].Type==Holder.Trader;
             double p;
-            if (bookedPrice.HasValue) p=bookedPrice.Value;
+            // Equal effective bounds pin the price. All orders still enter ordinary rationing.
+            if (floor == cap && current == floor && floor > 0 && floor < double.PositiveInfinity &&
+                basis > 0 && top < double.PositiveInfinity && lowAsk < double.PositiveInfinity) p = floor;
             else if (BuyCount == 0 && SellTotal <= 0) p = basis;
             else if (SellTotal <= 0)
             {
                 double maxBid=highestBid;
                 p = maxBid > 0 ? Math.Min(top, maxBid) : current > 0 ? current : basis;
             }
-            else if ((mixed?CompatibleDemand(top,curve,openingOffers,out _):Demand(top)) > SellTotal * (1 + 1e-12) + 1e-12) p = top;
+            else if (Demand(top) > SellTotal * (1 + 1e-12) + 1e-12) p = top;
             else
             {
                 double lo = Math.Max(floor, minAnchor * .001), hi = top;
                 if (lo >= hi) p = hi;
-                else if (mixed ? CompatibleDemand(lo,curve,openingOffers,out double lowSupply)<=lowSupply :
-                    Supply(lo, curve) >= Demand(lo)) p = lo;
+                else if (Supply(lo, curve) >= Demand(lo)) p = lo;
                 else
                 {
-                    if(!mixed)PrepareSearch(curve);
+                    PrepareSearch(curve);
                     for (int step = 0; step < 60; step++)
                     {
                         double mid = Math.Sqrt(lo * hi);
                         // Once rounding leaves both bounds unchanged, all
                         // remaining iterations would compare the same orders.
-                        if (mixed ? CompatibleDemand(mid,curve,openingOffers,out double midSupply)<=midSupply :
-                            SearchSupply(mid, curve) >= SearchDemand(mid))
+                        if (SearchSupply(mid, curve) >= SearchDemand(mid))
                         {
                             if (mid == hi) break;
                             hi = mid;
@@ -401,49 +318,18 @@ namespace Ledger.Simulation.Markets
                 }
                 p = Math.Max(p, lowAsk);
             }
-            Price = p = bookedPrice ?? Math.Min(cap, Math.Max(floor, p));
-            if(mixed)p=Price=OpeningPrice(p,Math.Min(top,cap),curve,openingOffers);
-            double offered = Supply(p, curve, true), wanted = 0, committed = 0;
+            Price = p = Math.Min(cap, Math.Max(floor, p));
+            double offered = Supply(p, curve, true), wanted = 0;
             OfferAtPrice = offered;
             for (int i = 0; i < BuyCount; i++)
             {
                 ref Buy b = ref buyers[i];
-                if (bookedPrice.HasValue && b.Type==Holder.Trader)
-                {
-                    committed+=b.Quantity;
-                    b.Got=b.Wanted=0;
-                    continue;
-                }
                 b.Got = b.Wanted = b.Demand(p);
                 wanted += b.Wanted;
             }
             double sold = wanted;
-            double free=Math.Max(0,offered-committed);
-            if (committed>offered*(1+1e-9)+1e-12) throw new InvalidOperationException("Freight overbooked");
-            double exportLimit=double.PositiveInfinity;
-            bool constrained=false;
-            if(openingOffers!=null)
-            {
-                double requested=0;
-                for(int i=0;i<BuyCount;i++)if(buyers[i].Type==Holder.Trader)requested+=buyers[i].Wanted;
-                if(requested>0)
-                {
-                    exportLimit=Exportable(openingOffers);
-                    constrained=requested>exportLimit;
-                }
-            }
-            if (constrained || wanted > free * (1 + 1e-12) + 1e-12)
-                sold = Allocate(policy, free, wanted,exportLimit);
+            if (wanted > offered * (1 + 1e-12) + 1e-12) sold = Allocate(policy, offered, wanted);
             Rationed = wanted - sold;
-            if (committed>0)
-            {
-                sold=0;
-                for(int i=0;i<BuyCount;i++)
-                {
-                    if(buyers[i].Type==Holder.Trader) buyers[i].Got=buyers[i].Wanted=buyers[i].Quantity;
-                    sold+=buyers[i].Got;
-                }
-            }
             SoldTotal = Math.Min(sold, offered);
             double ratio = offered > 0 ? SoldTotal / offered : 0;
             BuyerFill = sold;
@@ -458,49 +344,6 @@ namespace Ledger.Simulation.Markets
             }
             UniformFills = true;
             return Price;
-        }
-
-        // Newly received lots can serve local buyers only. When ordinary
-        // proportional fills would export a receipt, shift the seller mix to
-        // opening offers, then scale tied export awards to executable supply.
-        internal void ProtectOpeningLots(int opening, Sell[] prior=null)
-        {
-            if((opening>=SellCount && prior==null) || !(SellerFill>0 && BuyerFill>0))return;
-            double Eligible(int i) => i>=opening ? 0 : prior==null ? sellers[i].Offered :
-                Math.Max(0,sellers[i].Offered-(sellers[i].Quantity-prior[i].Quantity));
-            double exports=0,available=0,used=0;
-            for(int i=0;i<BuyCount;i++)if(buyers[i].Type==Holder.Trader)exports+=buyers[i].Got;
-            if(!(exports>0))return;
-            for(int i=0;i<opening;i++)
-            {
-                double eligible=Eligible(i);
-                available+=eligible;
-                used+=Math.Min(eligible,sellers[i].Got);
-            }
-            double required=exports*(SellerFill/BuyerFill);
-            if(required<=used)return;
-            double assigned=Math.Min(available,required);
-            double local=Math.Max(0,SellerFill-required);
-            double ratio=assigned/required;
-            double imported=SellerFill-used;
-            BuyerFill=SellerFill=ShelfLeft=0;
-            for(int i=0;i<BuyCount;i++)
-            {
-                if(buyers[i].Type==Holder.Trader)buyers[i].Got*=ratio;
-                BuyerFill+=buyers[i].Got;
-            }
-            for(int i=0;i<SellCount;i++)
-            {
-                ref var a=ref sellers[i];
-                double eligible=Eligible(i);
-                double incoming=Math.Max(0,a.Got-eligible);
-                a.Got=(available>0?eligible*(assigned/available):0) +
-                    (imported>0?incoming*(local/imported):0);
-                SellerFill+=a.Got;
-                ShelfLeft+=a.Quantity-a.Got;
-            }
-            Rationed+=exports*(1-ratio);
-            SoldTotal=SellerFill;
         }
 
         public int Band(double cover, double basis)
@@ -527,7 +370,7 @@ namespace Ledger.Simulation.Markets
             return rank < 0 ? order.Length : rank;
         }
 
-        double Allocate(RationPolicy policy, double supply, double demand,double exportLimit)
+        double Allocate(RationPolicy policy, double supply, double demand)
         {
             int count = 0;
             bool sorted = true;
@@ -559,32 +402,6 @@ namespace Ledger.Simulation.Markets
                     total += buyers[queue[end++]].Wanted;
                 bool full = total <= left;
                 double share = full ? 1 : left / total, sum = 0;
-                // Apply the export ceiling within each legal priority tier.
-                // Any incompatible units stay available to local bids in this
-                // tier and then lower tiers, at the same clearing price.
-                if(!double.IsPositiveInfinity(exportLimit))
-                {
-                    double exports=0,local=0;
-                    for(int k=start;k<end;k++)
-                    {
-                        ref var b=ref buyers[queue[k]];
-                        if(b.Type==Holder.Trader)exports+=b.Wanted;
-                        else local+=b.Wanted;
-                    }
-                    double granted=Math.Min(exportLimit,exports*share);
-                    double exportShare=exports>0?granted/exports:0;
-                    double localShare=local>0?Math.Min(1,Math.Max(0,left-granted)/local):0;
-                    for(int k=start;k<end;k++)
-                    {
-                        ref var b=ref buyers[queue[k]];
-                        b.Got=b.Wanted*(b.Type==Holder.Trader?exportShare:localShare);
-                        sum+=b.Got;
-                    }
-                    left=Math.Max(0,left-sum);
-                    exportLimit=Math.Max(0,exportLimit-granted);
-                    start=end;
-                    continue;
-                }
                 for (int k = start; k < end; k++)
                 {
                     ref Buy b = ref buyers[queue[k]];
@@ -606,8 +423,7 @@ namespace Ledger.Simulation.Markets
                 max = Math.Max(max, fill);
             }
             if (got > supply * (1 + 1e-9) + 1e-12) throw new InvalidOperationException("Rations exceed offers");
-            double shortage=demand-(double.IsPositiveInfinity(exportLimit)?supply:got);
-            if(shortage>0)policy.OnRation?.Invoke(policy.ReportContext, this, policy.Law, shortage, min, max);
+            policy.OnRation?.Invoke(policy.ReportContext, this, policy.Law, demand - supply, min, max);
             return got;
         }
     }

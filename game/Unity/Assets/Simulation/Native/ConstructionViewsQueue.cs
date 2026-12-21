@@ -86,11 +86,9 @@ namespace Ledger.Simulation
             var values=Series("ownersCash",n,2);
             var pool=new JObject {["cash"]=At(w,world["nations"]["ownersCash"],n),
                 ["change"]=values.Count==2?(double?)values[1]-(double?)values[0]:null};
-            var result=new JObject {["week"]=world["week"],["eff"]=eff,["points"]=points,["queue"]=queue,["spend"]=spend,
+            return new JObject {["week"]=world["week"],["eff"]=eff,["points"]=points,["queue"]=queue,["spend"]=spend,
                 ["goods"]=goods,["pool"]=pool,["treasuryEmpty"]=empty,["paused"]=paused,["cashHold"]=!manual&&paused,
                 ["autoPause"]=auto,["autoBuild"]=At(w,world["ai"]?["autoBuild"],n)!=0,["privateBan"]=Yes(world["invest"]?["banPrivate"]),["sites"]=sites};
-            if(At(w,world["ai"]?["autoBuild"],n)==2) result["transportOnly"]=true;
-            return result;
         }
 
         JObject Goods(NativeWorld w,int n,IEnumerable<JObject> receipts)

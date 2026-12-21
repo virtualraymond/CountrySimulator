@@ -119,7 +119,6 @@ namespace Ledger.Simulation
             var spare = work.Take(ref work.Spare,cells,false);
             for (int i = 0; i < cells; i++)
             {
-                // Discovery hints only. Targets prices the physical shelf separately.
                 gap[i] = flow[i] - (wait?[i] ?? 0) - own[i];
                 double excess = Math.Max(0, shelf[i] - c.Cover[i % width] * flow[i]) / 8;
                 spare[i] = excess + Math.Max(0, own[i] - Math.Max(0, flow[i] - (exports?[i] ?? 0))) + idle[i];

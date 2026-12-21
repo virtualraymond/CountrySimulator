@@ -22,7 +22,6 @@ namespace Ledger.Simulation
             if (w.State["continent"]?["overseas"] is JObject) NativeTrade.Overseas(w,reasons,scratch);
             Land(w,reasons,scratch);
             scratch["inventory"] = NativeTraders.Inventory(w,true);
-            NativeServices.OpenFreightRates(w);
             var pricing=NativeRoutes.Book(w);
             NativeRoutes.Run(w,reasons,scratch,pricing);
             scratch.Remove("openingPacket");
@@ -49,21 +48,17 @@ namespace Ledger.Simulation
             var transit=A(s["stocks"]["inTransit"]);
             var cargo=w.Dispatched;
             var cells=w.RouteBuffers==null ? null : w.RouteBuffers.Freight??=new Planner.Cells();
-            // Version the dispatch rule, not the lots. Outstanding lots of either
-            // representation retain their original dates even after promotion.
-            trade["deliveryVersion"]=1;
+            var routes=cells?.Arrivals??new Dictionary<string,TradeRow>();
+            routes.Clear();
             bool delivering=lots.Count>0 || cargo?.Count>0;
-            var routes=delivering ? (cells?.Arrivals??new Dictionary<string,TradeRow>()) : null;
-            routes?.Clear();
             foreach (var r in TradeRows.Get(w))
             {
-                // A baseline flow is a planning hint, never a physical receipt.
-                r.Arrived=0;
-                if(r.SeedWeeks>0) r.SeedWeeks=0;
+                int weeks=r.SeedWeeks;
+                r.Arrived = weeks>0 ? r.Seed ?? 0 : 0;
+                if (weeks>0) r.SeedWeeks=weeks-1;
                 if(delivering)routes[r.Key]=r;
             }
-            if(!delivering) return;
-            void Deliver(int g,int dst,int n,double q,string key,double unitCost)
+            void Deliver(int g,int dst,int n,double q,string key)
             {
                 if(q>0 && key!=null && routes.TryGetValue(key,out var route))
                     route.Arrived = route.Arrived+q;
@@ -75,7 +70,7 @@ namespace Ledger.Simulation
                 int i=dst*G+g, t=n*S*G+i;
                 transit[i]-=q;
                 if (q<=0) return;
-                NativeTraders.AddStock(w,t,q,unitCost);
+                w.TradeValues(trade["held"])[t]+=q;
                 A(s["stocks"]["qty"])[i]+=q;
                 if (trade["landed"] is JObject landed) w.TradeValues(landed)[t]+=q;
             }
@@ -85,7 +80,7 @@ namespace Ledger.Simulation
             {
                 if(Scalar.Integer(lot["arrive"])>week){remaining.Add(lot);continue;}
                 Deliver(Scalar.Integer(lot["good"]),Scalar.Integer(lot["dst"]),Scalar.Integer(lot["nation"]),
-                    Scalar.Real(lot["qty"]),lot["route"]?.Type==JTokenType.String ? Scalar.Text(lot["route"]) : null,(double?)lot["unitCost"]??-1);
+                    Scalar.Real(lot["qty"]),lot["route"]?.Type==JTokenType.String ? Scalar.Text(lot["route"]) : null);
             }
             if(cargo!=null)
             {
@@ -94,7 +89,7 @@ namespace Ledger.Simulation
                 {
                     var lot=cargo[k];
                     if(lot.Arrival>week) cargo[keep++]=lot;
-                    else Deliver(lot.Good,lot.Destination,lot.Nation,lot.Quantity,lot.Route,lot.Cost);
+                    else Deliver(lot.Good,lot.Destination,lot.Nation,lot.Quantity,lot.Route);
                 }
                 cargo.RemoveRange(keep,cargo.Count-keep);
             }
@@ -184,7 +179,6 @@ namespace Ledger.Simulation
                 plan=workspace.Plan; solo=workspace.Solo;
                 plan.Clear();solo.Clear();
                 guarantees=Cells.Reset(ref workspace.Guarantees,count);
-                Cells.Reset(ref workspace.Quotes,count);
                 landed=Cells.Reset(ref workspace.Landed,count);
                 flows=Cells.Reset(ref workspace.Flows,count);
                 waitingQty=Cells.Reset(ref workspace.Waiting,count);
@@ -231,8 +225,6 @@ namespace Ledger.Simulation
                 var r=rows[k];
                 int dst=rows[k].Dst, g=rows[k].Good;
                 var c=costs.Quote(rows[k].Nation,rows[k].Src,dst,paths[k],units[k]);
-                workspace.Quotes[k]=c;
-                r.Conv=c.Conversion;
                 NativeRoutes.StoreCosts(r,c,dst<0 ? NativeRoutes.Bid(w,~dst,g) : book.Expected[dst*G+g]);
                 landed[k]=r.Landed;
             }
@@ -257,10 +249,11 @@ namespace Ledger.Simulation
                     Quote(k);
                     double flow=flows[k], avg=r.Avg??flow;
                     r.Avg = avg+.25*((r.Shipped??flow)-avg);
-                    double previous=r.Shipped??r.Seed??flow;
                     r.Shipped=0;
                     r.FirstOrder = 0;
-                    basis[k]=(dst<0 ? r.Avg52 : src<0 ? previous : r.Avg)??flow;
+                    basis[k]=(dst<0 ? r.Avg52 : src<0 ? r.Arrived : r.Avg)??flow;
+                    r.Conv = from==to ? 1+RouteCosts.MinimumMargin : Tariffs.FxRate(book.Par,from,to)*
+                        ((1+r.Tariff-r.ImpSub)/(1-Tariffs.ExchangeFee)+RouteCosts.MinimumMargin-r.Subsidy+r.ExpTariff);
                     int guarantee=Guarantee(r);
                     r.Guaranteed=guarantees[k]=guarantee==from ? guarantee : -1;
                     if(Kept(r))margin[k]=dst<0 ? workspace.ExportBids[(~dst)*G+g]-landed[k] : r.Margin;

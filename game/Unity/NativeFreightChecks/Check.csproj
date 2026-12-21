@@ -5,6 +5,8 @@
     <LangVersion>9.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Historical same-week probe. offline.py verifies its original bytes. -->
+    <Compile Remove="CoupledFreightChecks.cs" />
     <Compile Include="../Assets/Simulation/**/*.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>

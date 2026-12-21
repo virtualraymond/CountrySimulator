@@ -153,7 +153,7 @@ namespace Ledger.Simulation
         }
 
         static void PostSites(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, MarketState grid, int cell,
-            Context c, JArray sites, List<int> indices, double[] commitments=null)
+            Context c, JArray sites, List<int> indices)
         {
             double price = Math.Max(grid.Price[cell], grid.Expected[cell]);
             if (!(price > 0)) return;
@@ -174,13 +174,7 @@ namespace Ledger.Simulation
                 double bid = price * (Scalar.OptionalFlag(site["priority"]) == true ? 1.2 : 1);
                 double cash = Scalar.Real(site["cash"]);
                 bool gov = StateFunded(w, site);
-                if (!gov)
-                {
-                    double credit=Scalar.Real(site["credit"]);
-                    if(commitments!=null && credit>0 && lookup.Find(w,Scalar.OptionalInteger(site["loanId"])??-1)==null)
-                        credit=0;
-                    q = SiteQuantity(q,cash,credit,commitments?[i]??0,bid);
-                }
+                if (!gov) q = Math.Min(q, Math.Max(0, cash + Scalar.Real(site["credit"])) / bid);
                 else
                 {
                     int n = Scalar.Integer(site["owner"]);
@@ -192,12 +186,6 @@ namespace Ledger.Simulation
                     }
                 }
                 if (!(q > 1e-9)) continue;
-                if(!gov && commitments!=null)
-                {
-                    commitments[i]+=q*bid;
-                    book.AddBuy(Holder.Site,i,q,bid,BuyerClass.Site);
-                    continue;
-                }
                 if (!gov && q * bid > cash) NativeFinance.Draw(w, reasons, scratch, i, q * bid - cash,ref lookup);
                 if (!gov) q = Math.Min(q, Math.Max(0, Scalar.Real(site["cash"])) / bid);
                 book.AddBuy(Holder.Site, i, q, bid, BuyerClass.Site);

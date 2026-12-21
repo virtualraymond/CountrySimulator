@@ -168,16 +168,6 @@ namespace Ledger.Simulation
                 var partners = new Dictionary<string,JObject>();
                 var perGood = goods.Select(_ => new Dictionary<string,JObject>()).ToArray();
                 var live = new JArray();
-                var pendingCargo=new Dictionary<string,double>();
-                void Pending(string key,double quantity)
-                {
-                    if(key==null || !(quantity>0)) return;
-                    pendingCargo.TryGetValue(key,out double q);
-                    pendingCargo[key]=q+quantity;
-                }
-                if(trade["lots"] is JArray lots)
-                    foreach(var lot in lots) Pending((string)lot["route"],Num(lot,"qty"));
-                if(w.Dispatched!=null) foreach(var lot in w.Dispatched) Pending(lot.Route,lot.Quantity);
                 int count=0, interrupted=0;
                 for(int index=0;index<routeCount;index++)
                 {
@@ -186,22 +176,10 @@ namespace Ledger.Simulation
                     int src=route?.Src??(int)r["src"],dst=route?.Dst??(int)r["dst"],g=route?.Good??(int)r["good"];
                     bool from=Own(src),to=Own(dst);
                     bool blocked=!string.IsNullOrEmpty(route!=null?route.Blocked:(string)r["blocked"]);
-                    pendingCargo.TryGetValue((route!=null?route.Key:(string)r["key"])??"",out double transit);
-                    double arrived=route?.Arrived??Num(r,"arrived");
-                    if((route?.Flow??Num(r,"flow"))>0 || transit>0 || arrived>0 || (route?.Waiting??Num(r,"waiting"))>0)
+                    if((route?.Flow??Num(r,"flow"))>0 && !blocked)
                     {
                         int owner=route?.Nation??(int)r["nation"];
-                        var detail=Live((JObject)r,route,src,dst,g,owner,from||to||owner==n);
-                        detail["delivered"]=arrived;
-                        detail["legacyTransit"]=transit;
-                        detail["blocked"]=blocked;
-                        detail["waiting"]=route?.Waiting??Num(r,"waiting");
-                        if(dst>=0 && trade["held"]!=null)
-                        {
-                            int cell=(owner*(int)w.State["dims"]["nStates"]+dst)*width+g;
-                            detail["ownerDestinationStock"]=w.TradeValues(trade["held"])[cell];
-                        }
-                        live.Add(detail);
+                        live.Add(Live((JObject)r,route,src,dst,g,owner,from||to||owner==n));
                     }
                     if (!from && !to) continue;
                     var row=goods[g];

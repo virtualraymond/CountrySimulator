@@ -226,7 +226,9 @@ namespace Ledger.Simulation
             var sv = w.State["services"];
             int first = states[0]*recipes.ServiceCount+k;
             book.Reset(states[0],k,true);
-            var offer = new double[states.Length];
+            var buffers=NativeClearing.Buffers(w,scratch);
+            buffers.BeginConstruction(states.Length);
+            var offer=buffers.ConstructionOffers;
             for (int j = 0; j < states.Length; j++)
             {
                 int start = book.SellCount;
@@ -243,37 +245,46 @@ namespace Ledger.Simulation
             int goods = t["goods"].Count;
             double sum = 0, weighted = 0, total = 0;
             var bill = new JObject();
-            var qty = states.Select(s => PointQty(w,s)).ToArray();
-            for (int j = 0; j < states.Length; j++)
+            var qty=buffers.ConstructionInputs;
+            double price;
+            try
             {
-                double cost = 0;
-                foreach (var item in qty[j]) cost += item.qty*prices[states[j]*goods+item.g];
-                sum += cost;
-                total += offer[j];
-                weighted += offer[j]*cost;
-            }
-            double price = n < 0 ? sum : total > 0 ? weighted/total : sum/states.Length;
-            if (n < 0)
-            {
-                w.Column<double>(sv["base"])[first] = price;
-                w.Column<double>(sv["lastPrice"])[first] = w.Column<double>(sv["price"])[first];
-                w.Column<double>(sv["price"])[first] = price;
-            }
-            PostSites(w,reasons,scratch,book,sites,price);
-            if (n >= 0)
-            {
+                for(int j=0;j<states.Length;j++) qty[j]=PointQty(w,states[j]);
                 for (int j = 0; j < states.Length; j++)
                 {
-                    double f = total > 0 ? offer[j]/total : 1.0/states.Length;
-                    foreach (var item in qty[j])
-                    {
-                        string id = Scalar.Text(t["goods"][item.g]["id"]);
-                        NativeWorld.Put(bill,id,(Scalar.OptionalReal(bill[id]) ?? 0)+f*item.qty*prices[states[j]*goods+item.g]);
-                    }
+                    double cost = 0;
+                    foreach (var item in qty[j]) cost += item.qty*prices[states[j]*goods+item.g];
+                    sum += cost;
+                    total += offer[j];
+                    weighted += offer[j]*cost;
                 }
-                if (scratch["cpBill"] == null) scratch["cpBill"] = new JObject();
-                scratch["cpBill"][n.ToString()] = new JObject { ["wage"]=0, ["goods"]=bill };
-                w.Column<double>(sv["base"])[first] = price;
+                price = n < 0 ? sum : total > 0 ? weighted/total : sum/states.Length;
+                if (n < 0)
+                {
+                    w.Column<double>(sv["base"])[first] = price;
+                    w.Column<double>(sv["lastPrice"])[first] = w.Column<double>(sv["price"])[first];
+                    w.Column<double>(sv["price"])[first] = price;
+                }
+                PostSites(w,reasons,scratch,book,sites,price);
+                if (n >= 0)
+                {
+                    for (int j = 0; j < states.Length; j++)
+                    {
+                        double f = total > 0 ? offer[j]/total : 1.0/states.Length;
+                        foreach (var item in qty[j])
+                        {
+                            string id = Scalar.Text(t["goods"][item.g]["id"]);
+                            NativeWorld.Put(bill,id,(Scalar.OptionalReal(bill[id]) ?? 0)+f*item.qty*prices[states[j]*goods+item.g]);
+                        }
+                    }
+                    if (scratch["cpBill"] == null) scratch["cpBill"] = new JObject();
+                    scratch["cpBill"][n.ToString()] = new JObject { ["wage"]=0, ["goods"]=bill };
+                    w.Column<double>(sv["base"])[first] = price;
+                }
+            }
+            finally
+            {
+                Array.Clear(qty,0,states.Length);
             }
             book.ClearFixed();
             var share = w.State["lawFx"]?["stateBuild"];

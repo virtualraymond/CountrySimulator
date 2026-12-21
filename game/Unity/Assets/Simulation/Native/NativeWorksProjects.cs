@@ -171,11 +171,10 @@ namespace Ledger.Simulation
             foreach(var b in NativeAi.Hosts(w,scratch).Firms[n])
             {
                 int s=Scalar.Integer(b["state"]);
-                if(!(Scalar.OptionalReal(b["capacity"])>0) || Owner(w,s)!=n || Scalar.OptionalInteger(b["into"])>=0) continue;
+                if(Flag(b["closed"]) || !(Scalar.OptionalReal(b["capacity"])>0) || Owner(w,s)!=n) continue;
                 if(!recipes.ForBuilding(b).Outputs.Any(o=>o.IsService && services.Contains(o.Index))) continue;
                 firms.Add(new JObject { ["s"]=s, ["type"]=b["type"], ["method"]=b["method"],
                     ["capacity"]=b["capacity"],["moth"]=Scalar.OptionalReal(b["moth"])??0,
-                    ["closed"]=Flag(b["closed"]),["mothballed"]=Flag(b["mothballed"]),["hold"]=Flag(b["hold"]),
                     ["bloc"]=Bloc(w,n,Scalar.Text(b["type"])),["scale"]=input.EconomyOfScale(b) });
             }
             var ports=NativeAi.Hosts(w,scratch).Ports(w);
@@ -187,50 +186,7 @@ namespace Ledger.Simulation
                 row.Add(ports[s]); row.Add(At(w,x["legs"]["portUsed"],s)); row.Add(At(w,x["legs"]["held"],s*4+3));
                 rows.Add(row);
             }
-            var review=w.FreightAudit==null ? null : new Dictionary<int,CarrierNeeds.Capacity>();
-            var needs=(JArray)CarrierNeeds.Run(new JObject { ["states"]=rows,["firms"]=firms },t,review)["needs"];
-            // Only qualified individual demand enters the 1.2 target. Joint
-            // opportunities are displayed alongside private returns separately.
-            if(w.FreightAudit!=null)
-            {
-                var log=w.FreightAudit.Result;
-                if(log["publicCarrierNeeds"]==null)log["publicCarrierNeeds"]=new JArray();
-                if(log["carrierRestoration"]==null)log["carrierRestoration"]=new JArray();
-                foreach(var pair in review)
-                {
-                    int cell=pair.Key;
-                    var c=pair.Value;
-                    double offered=At(w,x["services"]["supply"],cell);
-                    double demand=At(w,x["services"]["demand"],cell);
-                    if(!(demand>offered))continue;
-                    ((JArray)log["carrierRestoration"]).Add(new JObject {
-                        ["nation"]=n,["cell"]=cell,["installed"]=c.Installed,["offered"]=offered,
-                        ["closed"]=c.Closed,["reopenable"]=c.Reopenable,["held"]=c.Held,
-                        ["openUnservedCapacity"]=Math.Max(0,c.Installed-c.Closed-c.Reopenable-c.Held-offered),
-                        ["demandBeyondInstalled"]=Math.Max(0,demand-c.Installed)
-                    });
-                }
-                foreach(var need in needs)
-                {
-                    int state=(int)need["s"];
-                    string type=(string)need["type"];
-                    int service=services[type=="wagonyard"?0:type=="port"?1:2];
-                    if(service<0)continue;
-                    int key=state*recipes.ServiceCount+service;
-                    double demand=At(w,x["services"]["demand"],key);
-                    double supply=At(w,x["services"]["supply"],key);
-                    review.TryGetValue(key,out var installed);
-                    var recipe=recipes.ForBuilding(new JObject { ["type"]=type });
-                    double expansion=(double)need["size"]*(Array.Find(recipe.Outputs,
-                        o=>o.IsService && o.Index==service)?.PerCapacity??0);
-                    ((JArray)log["publicCarrierNeeds"]).Add(new JObject {
-                        ["nation"]=n,["request"]=need.DeepClone(),["qualified"]=demand,["offered"]=supply,
-                        ["additionalService"]=CarrierNeeds.Additional(demand,Math.Max(supply,installed.Installed),expansion),
-                        ["labourAvailable"]=Hands(w,state)>0,["access"]=type=="port" && !(ports[state]>0)
-                    });
-                }
-            }
-            return needs;
+            return (JArray)CarrierNeeds.Run(new JObject { ["states"]=rows,["firms"]=firms },t)["needs"];
         }
 
         static bool Paused(NativeWorld w,int n)
@@ -327,8 +283,7 @@ namespace Ledger.Simulation
         public static void Auto(NativeWorld w,JArray reasons,JObject scratch,int n,JObject d)
         {
             if(Paused(w,n)) return;
-            // Auto-build mode 2 leaves only the regular four-week carrier check enabled.
-            if(At(w,w.State["ai"]?["autoBuild"],n)!=2) Project(w,reasons,scratch,n,"construction");
+            Project(w,reasons,scratch,n,"construction");
             Project(w,reasons,scratch,n,"freight");
         }
     }

@@ -1,5 +1,7 @@
 # Weekly freight trace
 
+> Historical record of the same-week freight experiment through 23365ff3. The restored delayed-delivery checks omit this trace. The commands below describe the archived revision only.
+
 Control HEAD, master and merge base were fef1e825 before the port. The planning reference is 95d82029. The integration uses bd5fa8f9 for reservations and d4001050 for the transport toggle. The current private port retains the worker settings of its stable target. See [control inputs](../NativeFreightChecks/Control/manifest.json). Compare the same opening and orders with tracing off and on after clearance. Save and events must match byte for byte.
 
 Add "freightAudit":{"run":"control-01","routes":[]} to a NativeChecks weekly input. Empty selection still emits aggregates. Supplying route keys enables those rows only. Each observed week replaces freight-audit.json. State and service indices use the service matrix layout. Balance arrays follow the save indices. Building cash includes carriers. Owners include traders. Trader flows, held stock and bank cross entries are memorandum items and must not be counted again.

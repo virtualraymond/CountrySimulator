@@ -42,7 +42,6 @@ namespace Ledger.Simulation
         {
             internal int Good;
             internal bool Region, In, Out;
-            internal double Exports, Imports, Sales, Use;
             internal double Base, Avg, Shelf, Price, Net, BuySlope, SellSlope;
 
             internal void Offer(double normal,double price)
@@ -64,14 +63,13 @@ namespace Ledger.Simulation
                 Cell c=default;
                 c.Good=input.ReadInt32();
                 int side=input.ReadByte();
-                c.Region=side!=0 && side!=3;
+                c.Region=side!=0;
                 if (!c.Region)
                 {
                     c.Base=input.ReadDouble();
                     c.Avg=input.ReadDouble();
                     c.Shelf=input.ReadDouble();
                     c.Price=input.ReadDouble();
-                    if(side==3){c.Sales=input.ReadDouble(); c.Use=input.ReadDouble();}
                     return c;
                 }
                 double normal=input.ReadDouble(), price=input.ReadDouble();
@@ -91,11 +89,11 @@ namespace Ledger.Simulation
         internal struct Route
         {
             internal int Src, Dst;
-            internal bool Kept, Blocked, Guaranteed, New, Current;
+            internal bool Kept, Blocked, Guaranteed, New;
             internal double Margin, Conv, Flow, Waiting, Anchor, Extra, Seed, First, Cost, Target;
             internal double? Average;
 
-            internal static Route Read(BinaryReader input, Cell[] cells,ref DeliveryMargin bid,PriceCurve[] curves)
+            internal static Route Read(BinaryReader input, Cell[] cells)
             {
                 Route r=default;
                 r.Src=input.ReadInt32();
@@ -114,23 +112,6 @@ namespace Ledger.Simulation
                 if ((f&1024)!=0) r.First=input.ReadDouble();
                 if ((f&2048)!=0) r.Average=input.ReadDouble();
                 if (cells[r.Src].Region || cells[r.Dst].Region) r.Cost=input.ReadDouble();
-                if ((f&4096)!=0)
-                {
-                    r.Current=true;
-                    DeliveryMargin.Market Market(Cell c) => new DeliveryMargin.Market {
-                        Stock=c.Shelf,Use=c.Use,Sales=c.Sales,Basis=c.Base,Expected=c.Price,Curve=curves[c.Good]
-                    };
-                    bid=new DeliveryMargin {
-                        Cash=input.ReadDouble(),Source=Market(cells[r.Src]),Destination=Market(cells[r.Dst]),
-                        SourceShare=1,DestinationShare=1,Waiting=r.Waiting,
-                        Cost=new RouteCosts.Breakdown {
-                            Conversion=r.Conv,SrcPrice=input.ReadDouble(),Landed=input.ReadDouble(),
-                            CostUnit=input.ReadDouble(),After=input.ReadDouble(),Tariff=input.ReadDouble(),
-                            Border=input.ReadDouble(),ExpTariff=input.ReadDouble(),Fx=input.ReadDouble(),
-                            ToTrader=input.ReadDouble()
-                        }
-                    };
-                }
                 if (r.Guaranteed) r.Target=input.ReadDouble()+input.ReadDouble();
                 return r;
             }
@@ -142,8 +123,7 @@ namespace Ledger.Simulation
                 bool losing=!domestic && !Guaranteed && cells[Dst].Price<Cost;
                 double seed=Guaranteed ? 0 : Math.Min(Anchor,Seed+.25*(First-Seed));
                 double flow;
-                if (Current) flow=Target;
-                else if (domestic && Kept && !Guaranteed && !Blocked)
+                if (domestic && Kept && !Guaranteed && !Blocked)
                 {
                     double f=New ? Math.Min(5,Target) : Target;
                     flow=f<Minimum ? 0 : f;
@@ -259,13 +239,11 @@ namespace Ledger.Simulation
             int solo=(int)packet["solo"], count=solo+(int)packet["order"];
             buffer.Position=4L*count;
             var routes=new Route[(int)packet["routes"]];
-            var bids=new DeliveryMargin[routes.Length];
-            for (int i=0;i<routes.Length;i++) routes[i]=Route.Read(input,cells,ref bids[i],curves);
+            for (int i=0;i<routes.Length;i++) routes[i]=Route.Read(input,cells);
             if (buffer.Position!=offset) throw new InvalidDataException("Flow route packet length mismatch");
             buffer.Position=0;
             var order=new int[count];
             for(int i=0;i<count;i++) order[i]=input.ReadInt32();
-            Compete(bids,cells,routes,order,count);
             Allocate(curves,cells,routes,order,solo);
             using var answer=new MemoryStream();
             using var output=new BinaryWriter(answer);
@@ -275,35 +253,6 @@ namespace Ledger.Simulation
 
         internal static PriceCurve[] Prices(GameTables tables) => Curves.GetValue(tables,BuildCurves);
 
-        // Freeze independent requests, then price each share against the
-        // aggregate change at both endpoints. A reduction only improves the
-        // other requests on those same sides of the market.
-        internal static void Compete(DeliveryMargin[] bids,Cell[] cells,Route[] routes,int[] order,int count)
-        {
-            for(int i=0;i<count;i++)
-            {
-                int k=order[i];
-                ref var r=ref routes[k];
-                if (!r.Current) continue;
-                double requested=bids[k].Solve();
-                r.Target=requested;
-                cells[r.Src].Exports+=Math.Max(0,requested-bids[k].Waiting);
-                cells[r.Dst].Imports+=requested;
-            }
-            for(int i=0;i<count;i++)
-            {
-                int k=order[i];
-                ref var r=ref routes[k];
-                if (!r.Current || !(r.Target>0)) continue;
-                ref var bid=ref bids[k];
-                double buy=r.Target-bid.Waiting;
-                bid.SourceShare=buy>0 ? cells[r.Src].Exports/buy : 1;
-                bid.DestinationShare=cells[r.Dst].Imports/r.Target;
-                if (bid.SourceShare>1 || bid.DestinationShare>1)
-                    r.Target=Math.Min(r.Target,bid.Solve());
-            }
-        }
-
         internal static void Allocate(PriceCurve[] curves,Cell[] cells,Route[] routes,int[] order,int solo,int start=0,int end=-1)
         {
             if(end<0)end=order.Length;
@@ -311,7 +260,6 @@ namespace Ledger.Simulation
             for (int i=start;i<end;i++)
             {
                 ref Route r=ref routes[order[i]];
-                if(r.Current) continue;
                 ref Cell src=ref cells[r.Src];
                 ref Cell dst=ref cells[r.Dst];
                 bool opposed=i>=solo && (dst.Out || src.In);

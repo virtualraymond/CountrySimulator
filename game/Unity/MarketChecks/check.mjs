@@ -69,6 +69,20 @@ function test(good, buy, sell, law, service, staple, basis, current, floor, cap,
   cases.push(JSON.stringify({good,buy,sell,law,service,staple,basis,current,floor,cap,plan,expected}));
 }
 const ordinary = ['tools','',0,0,0];
+// Pinned prices still ration traders. A trader just below the bid threshold must get zero.
+for (const law of [0,1,2,3]) {
+  const buyers = [[1,6,1,3,0],[1,3,1,3,0],[5,4,1,4,-1],[5,2,.9999999999999999,4,-1]];
+  // Slot zero is a trader seller in this harness. Skip it to post only building supply.
+  for (const quantity of [4,24])
+    test(['haulage','Never stored',0,0,0],[[1,6,1,3,0],[5,4,1.75,4,-1]],
+      [[0,0,1,0,-1],[quantity,quantity,1,0,-1]],law,true,false,1,1,1,1,null);
+  const scarce = [[6,6,1,0,-1]];
+  for (const sell of [scarce,[[40,40,1,0,-1]],[]])
+    test(ordinary,buyers,sell,law,false,false,1,1,1,1,null);
+  for (const [floor,cap] of [[.75,1],[1,1.25],[.75,1.25]])
+    test(ordinary,buyers,scarce,law,false,false,1,1,floor,cap,null);
+}
+test(ordinary,[],[],1,false,false,1,1,1,1,null);
 for (let law=0;law<4;law++) {
   const buyers = [[1,5,2,3,1],[2,3,2,2,-1],[4,2,2,0,-1],[3,8,2,1,-1],[5,3,2,4,-1],[6,2,2,5,-1]];
   for (const plan of [null,['state','industry'],['industry','other','hh_staple']])
