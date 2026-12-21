@@ -211,12 +211,19 @@ Private `dec8ddc134de23443ffb3f9ee727d80fd506d75b` · Earth USA · `validation13
 
 ### Map anchors, recovery, keyboard and loading feedback
 
-Private `485cc7692190006666cd25726311c7bf9b754325` · Earth USA · `validation14`. All 12 groups passed. The 58 local PNGs and one separate week 13 flow capture in `settled-review/run-35a679c6127f4097bfc7edb86221b680` measured 3840 × 2160. The [illustrated follow-up](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a295d8-527e-72c2-bcce-ed2e36451147/UI-review/latest/index.html) contains 24 byte-verified original images across passes 12–14. Earlier images show historical states. Passing these groups does not establish full parity.
+Private `485cc7692190006666cd25726311c7bf9b754325` · Earth USA · `validation14`. All 12 groups passed. The 58 local PNGs and one separate week 13 flow capture in `settled-review/run-35a679c6127f4097bfc7edb86221b680` measured 3840 × 2160. The [illustrated follow-up](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a295d8-527e-72c2-bcce-ed2e36451147/UI-review/latest/index.html) now contains 28 checksum-verified native 4K images across passes 12–15. Earlier images show historical states. Passing these groups does not establish full parity.
 
 - Map · Zoom return and label anchors passed, including Sandys Parish. Right-clicking the bare map and dismissing the political context with Escape passed. The week 13 view displayed 18 directions and retained all 769 state totals without changing time, orders or inbox.
 - Setup and recovery · The decorated menu showed the New Game warning. Replace, Delete and Load warnings left the buttons accessible. In the isolated title check Continue returned the exact Autosave 1 marker at the callback, distinct from Slot 1. Manual save actions and missing-file retry passed.
 - Market · Typing `gr` returned Grain and Groceries. Selecting a good in the popup and using Back passed. Grain covered four tabs and sorting, reversing and restoring 53 local prices.
 - Navigation · The first frame showed loading feedback before Buildings opened with orders unchanged. HUD folding checks preserved clock, speed and orders.
+
+### Menu return and selection feedback
+
+Stable changes through `993ce942`. Private `df31f9dde7335f63827dab6c33ae8814efa62340` · `validation15` · seven of eight groups passed with 70 native 4K images. The follow-up at `f7b42b581bdaa69e64e13c39fb64dda21a041521` · `validation16` · passed the corrected menu check with one native 4K capture.
+
+- Typing exactly `gr` returned Grain and Groceries. The caret and selection were gold. The goods popup kept Grain checked while Potatoes was hovered. Setup country switching passed. The campaign menu no longer showed the obsolete preview suffix.
+- Setup passed in the actual menu. The private campaign check incorrectly expected Earth behind a full-screen menu. The corrected check used Go to open the menu, returned with Back and verified the Earth overlay on the desk with orders unchanged.
 
 ## Visual evidence only
 
@@ -228,9 +235,9 @@ At `979f4804` all 54 follow-up PNGs measured 3840 × 2160 across `validation3` (
 
 ## Remaining fixes and regression checks
 
-- Saves · Warnings can briefly obscure the date. Recheck the date and stale campaign preview text when reopening the menu.
+- Saves · Warnings can briefly obscure the date. Check date visibility while warnings are open.
 - Diplomacy · Recheck the Clear tooltip that briefly crosses the heading.
-- Markets · Review popup colors separately from the passing selection and Back checks. Price history varies between observations. Compare matched dates and states before drawing conclusions.
+- Markets · Price history varies between observations. Compare matched dates and states before drawing conclusions.
 - Visual follow-up · Recheck lingering tooltips, pending payroll and horizontal scrolling in Market. Confirm the missing-file message omits local paths separately from the successful retry.
 - Construction · Correct the stretched picker check marks and inspect them again at 4K.
 - Site projects · Verify empty and live populated project states separately from the synthetic layout check.
@@ -256,6 +263,13 @@ The 4K review at `06d11106` compared Prices and Flows with the reference world m
 - Planned economy · `set_plan_order` records allocation priorities and `NativeClearing` reads them under a planned economy. Players have no control for changing that order.
 
 ## Remaining coverage
+
+The coordinator’s pass 14 inventory (`coordinator-combined-validation14-128.json`) lists 128 screen and state pairs. It identified 22 potential matches from pass 14 and 96 from historical runs. Ten pairs had no candidate. **None of the 128 pairs has full parity signoff.** The later menu and selection checks cover specific actions only.
+
+- Campaign frame (2) · Running and speed or step transitions. No time advancement was authorized for this review.
+- Site (3) · Loans, cancellation and confirmation. The available USA saves at weeks 13, 26, 39 and 52 showed construction loans only and private projects. None supplied the required site loan or cancellable public project.
+- Journal (3) · Completed events, notification and discovery. The available saves lacked matching domestic alerts.
+- National path and Verdict (2) · The path required 1851 and the saves were nonfinal. Neither an available path nor a final result was observed.
 
 The assigned scenario counts below are separate from passing test groups. The authorized saves lack the required game states. Keep these dependencies open without claiming the interactions passed. Exact Victoria 3 counterparts remain unavailable for Ledger-specific workflows.
 
