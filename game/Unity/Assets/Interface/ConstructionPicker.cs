@@ -33,7 +33,7 @@ namespace Ledger.Player
         Button BuildSeal(VisualElement row,string type,string state,string hint,int diameter)
         {
             bool ten=false,front=false;
-            var button=Seal(row,"ui-ic-crane",hint+" · Ctrl for ten levels · Alt for first in queue",diameter,()=>{
+            var button=Seal(row,session.Ended?"action-unavailable":"action-build",hint+" · Ctrl for ten levels · Alt for first in queue",diameter,()=>{
                 DirectBuild(type,state,ten?10:1,front);
                 ten=front=false;
             });

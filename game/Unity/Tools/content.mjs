@@ -107,6 +107,8 @@ if (!process.argv.includes('--simulation-only')) {
       index[id].push([path,item.width,item.height]);
     }
   }
+  // The source art uses the US spelling, while goods rows use sulphur.
+  index["g-sulphur"]=index["g-sulfur"];
   // Shared techniques use the same texture path so the player caches one copy.
   // Some legacy method IDs describe a different technique than their live label.
   const sharedMethods={

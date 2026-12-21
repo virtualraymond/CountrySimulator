@@ -434,6 +434,7 @@ namespace Ledger.Player
                     }
                 }
                 int num=0;
+                var pinnedSites=Pins.Where(x=>(string)x["route"]=="site").Select(x=>(string)x["id"]).ToHashSet();
                 foreach(var set in rows.Skip(offset).Take(page))
                 {
                     var first=set[0];
@@ -551,15 +552,17 @@ namespace Ledger.Player
                     Cell(statuses.Count==1?statuses[0]:"Mixed",11,string.Join(", ",statuses));
                     var tools=Line(entry);
                     tools.style.width=widths[12];
-                    Seal(tools,"ui-ic-pin","Pin highest earning site",23,()=>{
-                        var best=set.OrderByDescending(x=>(double?)x["profit"]).First();
-                        Pin("site",(string)best["id"],Title(best)+" · "+State(best));
-                    });
-                    Seal(tools,"ui-ic-grid","Select only these sites for bulk actions",23,()=>{
+                    var best=first;
+                    foreach(var candidate in set)
+                        if(Nullable.Compare((double?)candidate["profit"],(double?)best["profit"])>0)best=candidate;
+                    bool watched=pinnedSites.Contains((string)best["id"]);
+                    Seal(tools,watched?"action-pinned":"action-pin","Pin highest earning site",23,
+                        ()=>Pin("site",(string)best["id"],Title(best)+" · "+State(best)),watched);
+                    Seal(tools,"action-registry","Select only these sites for bulk actions",23,()=>{
                         selected.Clear();selected.UnionWith(set);SelectionChanged();Draw(offset);
                     });
                     BuildSeal(tools,type,set.Count==1?(string)first["state"]:null,"Build "+Title(first),23);
-                    Seal(tools,"ui-ic-menu","Open "+Title(first)+" in "+State(first),23,()=>Navigate("site",(string)first["id"]));
+                    Seal(tools,"action-manage","Open "+Title(first)+" in "+State(first),23,()=>Navigate("site",(string)first["id"]));
                     if(!open.Contains(key))continue;
                     foreach(var b in set)
                     {
@@ -1268,6 +1271,7 @@ namespace Ledger.Player
                         SyncBuildOrders(session.Clock.Next.Week);
                         void RenderCards(){
                             deck.Clear();
+                            var watchedSites=Pins.Where(x=>(string)x["route"]=="site").Select(x=>(string)x["id"]).ToHashSet();
                             void Grid(VisualElement parent,List<JObject> entries){
                                 VisualElement band=null;
                                 int count=0;
@@ -1329,8 +1333,9 @@ namespace Ledger.Player
                                         controls.style.position=Position.Absolute;
                                         controls.style.right=1;controls.style.top=23;
                                         plate.Add(controls);
-                                        Seal(controls,"ui-ic-gear-run","Open production methods\n"+methodNames,20,()=>Navigate("site",siteId));
-                                        Seal(controls,"ui-ic-pin","Pin "+building,20,()=>Pin("site",siteId,building+" · "+State(sid))).style.marginTop=3;
+                                        Seal(controls,"action-methods","Open production methods\n"+methodNames,20,()=>Navigate("site",siteId));
+                                        bool watched=watchedSites.Contains(siteId);
+                                        Seal(controls,watched?"action-pinned":"action-pin","Pin "+building,20,()=>Pin("site",siteId,building+" · "+State(sid)),watched).style.marginTop=3;
                                     }
                                     Label Figure(VisualElement parent,string value,int font,Color ink,int height)
                                     {
@@ -1403,6 +1408,10 @@ namespace Ledger.Player
                                     slot.style.justifyContent=Justify.FlexEnd;
                                     tile.Add(slot);
                                     var build=Small(slot,"Build",()=>Plan(type,sid));
+                                    var mark=Art(build,reason==null?"action-build":"action-unavailable",18,18);
+                                    mark.style.position=Position.Absolute;
+                                    mark.style.left=4;mark.style.top=4;
+                                    build.style.paddingLeft=23;
                                     build.name="state-build-"+type;
                                     build.tooltip=slot.tooltip;
                                     build.userData=((double?)option?["room"]??double.PositiveInfinity)-sent;

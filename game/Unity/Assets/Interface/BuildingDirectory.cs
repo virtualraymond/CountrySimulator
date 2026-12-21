@@ -67,7 +67,7 @@ namespace Ledger.Player
         sealed class DirectoryVisit
         {
             public string search="",area,type,sort="Size";
-            public bool filters=true,reverse,grouped=true;
+            public bool filters=true,reverse,grouped=true,domestic;
             public readonly Dictionary<string,string> picks=new();
             public readonly HashSet<string> opened=new(),selected=new();
         }
@@ -82,23 +82,24 @@ namespace Ledger.Player
             Open("buildings");
         }
 
-        int directoryQueuedLevels, directoryUnfunded;
+        double directoryQueuedLevels;
+        int directoryUnfunded;
 
         // One card per type. Expanding it exposes the exact sites and their orders.
         void BuildingDirectory(JObject view)
         {
-            directoryQueuedLevels=(int?)view["directory"]?["queuedLevels"]??0;
+            directoryQueuedLevels=(double?)view["directory"]?["queuedLevels"]??0;
             directoryUnfunded=(int?)view["directory"]?["unfunded"]??0;
             var panel=Panel();
             var tables=setup.Tables;
             int owner=tables["nations"].IndexOf((string)view["nation"]);
             var visit=DirectoryState();
-            string area=visit.area=(string)view["selectedState"]??visit.area;
+            visit.area=(string)view["selectedState"]??visit.area;
             JToken Facts(JObject b)=>view["directory"]?["byId"]?[(string)b["id"]]??b;
             double Staff(JObject b)=>(double?)Facts(b)["staff"]??(b["emp"] as JArray)?.Values<double>().Sum()??0;
             int Queued(JObject b)=>(int?)Facts(b)["queued"]??0;
-            var stateIds=view["states"].Values<string>().OrderBy(id=>(string)tables.Find("states",id)?["name"]).ToList();
-            var places=ReportStateNames(stateIds);
+            var places=ReportStateNames(view["states"].Values<string>());
+            if(visit.area!=null && !places.ContainsKey(visit.area))visit.area=null;
             string State(JObject b)
             {
                 var state=tables["states"][(int)b["state"]];
@@ -142,7 +143,7 @@ namespace Ledger.Player
             var sites=view["buildings"].OfType<JObject>()
                 .Where(b=>!Flag(b,"plot") && TypeId(b)!="plots" && b["into"]?.Type is null or JTokenType.Null).ToList();
             // Pins, subsidies and bulk methods always use national scope, even
-            // when the user narrows the directory to one state.
+            // when the user filters the displayed sites.
             var byType=new Dictionary<string,List<JObject>>();
             foreach(var site in sites)
             {
@@ -191,6 +192,21 @@ namespace Ledger.Player
                 label.style.whiteSpace=WhiteSpace.NoWrap;
                 return label;
             }
+            static void SingleLine(Button title,int preferred)
+            {
+                var style=title.style;
+                style.whiteSpace=WhiteSpace.NoWrap;
+                style.overflow=Overflow.Hidden;
+                style.textOverflow=TextOverflow.Ellipsis;
+                style.fontSize=preferred;
+                title.RegisterCallback<GeometryChangedEvent>(e=>{
+                    if(e.newRect.width==e.oldRect.width || title.contentRect.width<=0)return;
+                    float measured=title.MeasureTextSize(title.text,0,VisualElement.MeasureMode.Undefined,
+                        0,VisualElement.MeasureMode.Undefined).x;
+                    if(measured>0)style.fontSize=Mathf.Clamp(Mathf.Floor(title.resolvedStyle.fontSize*
+                        title.contentRect.width/measured),11,preferred);
+                });
+            }
             Button Key(VisualElement root,string caption,Action clicked,int height=24)
             {
                 var b=Control(root,caption,clicked);
@@ -215,33 +231,97 @@ namespace Ledger.Player
                 b.tooltip=description;
                 return b;
             }
-            var searchRow=Line(panel);
+            var searchBox=new VisualElement();
+            searchBox.style.backgroundImage=Lacquer(true);
+            Edge(searchBox,bronze,1,1);
+            panel.Add(searchBox);
+            var searchRow=Band(searchBox,30);
             searchRow.style.justifyContent=Justify.Center;
-            Art(searchRow,"ui-ic-search",21,21);
-            var query=new TextField { value=visit.search };
-            query.style.width=258;
+            var glass=Art(searchRow,"action-filter-magnifier",17,17);
+            glass.style.marginRight=8;
+            var well=new VisualElement();
+            well.style.width=Length.Percent(54);
+            well.style.height=26;
+            searchRow.Add(well);
+            var query=new TextField { name="directory-search",value=visit.search };
+            query.style.width=Length.Percent(100);
             query.style.height=26;
             query.style.paddingTop=query.style.paddingBottom=0;
-            // An empty field needs a full editable line even before its first value.
+            // The text element sits inside Unity's clipping viewport. Size every
+            // intermediate box, since a taller editor cannot enlarge its clip.
             var editor=(TextElement)query.textEdition;
-            editor.style.minHeight=20;
+            for(VisualElement line=editor;line!=null && line!=query;line=line.parent)
+            {
+                line.style.paddingTop=line.style.paddingBottom=0;
+                line.style.marginTop=line.style.marginBottom=0;
+                line.style.height=line.style.minHeight=22;
+                line.style.flexShrink=0;
+                line.style.alignSelf=Align.Stretch;
+            }
+            editor.style.fontSize=13;
             editor.style.unityTextAlign=TextAnchor.MiddleLeft;
             query.RegisterCallback<PointerDownEvent>(evt=>{
                 // Leave clicks on the text to Unity's caret and selection handling.
                 if(evt.button==0 && evt.target!=editor) editor.Focus();
             },TrickleDown.TrickleDown);
             query.style.marginTop=query.style.marginBottom=0;
-            query.style.fontSize=15;
+            query.style.marginLeft=query.style.marginRight=0;
+            query.style.fontSize=13;
             query.tooltip="Search by building, state or production method";
-            query.textEdition.placeholder="Search…";
-            searchRow.Add(query);
+            var input=query.Q<VisualElement>("unity-text-input")??query;
+            input.style.backgroundImage=StyleKeyword.None;
+            input.style.backgroundColor=(Color)new Color32(31,28,24,255);
+            input.style.color=Paper;
+            input.style.paddingLeft=7;
+            input.style.marginLeft=0;
+            Edge(input,bronze,1,3);
+            input.style.borderTopColor=(Color)new Color32(32,27,21,255);
+            query.RegisterCallback<FocusInEvent>(_=>Edge(input,Brass,1,3));
+            query.RegisterCallback<FocusOutEvent>(_=>Edge(input,bronze,1,3));
+            well.Add(query);
+            // Keep the empty prompt outside the scrolling edit viewport.
+            var prompt=Inscription(well,"Search…",13);
+            prompt.name="directory-search-prompt";
+            prompt.pickingMode=PickingMode.Ignore;
+            prompt.style.position=Position.Absolute;
+            prompt.style.top=prompt.style.bottom=0;
+            prompt.style.left=7;
+            prompt.style.right=3;
+            prompt.style.color=(Color)new Color32(187,178,163,255);
+            bool editing=false;
+            void ShowPrompt()=>prompt.style.display=!editing && string.IsNullOrEmpty(query.value)
+                ?DisplayStyle.Flex:DisplayStyle.None;
+            ShowPrompt();
+            query.RegisterCallback<FocusInEvent>(_=>{editing=true;ShowPrompt();});
+            query.RegisterCallback<FocusOutEvent>(_=>{editing=false;ShowPrompt();});
             Action Draw=null;
-            var typeLink=Key(panel,"",()=>{visit.type=null;Draw();});
-            var summary=Key(panel,"",()=>{},29);
+            var summary=Key(searchBox,"",()=>{},25);
+            summary.name="directory-filter-toggle";
+            summary.style.flexGrow=0;
             summary.style.flexBasis=25;
-            summary.style.backgroundImage=Lacquer(true);
-            summary.style.unityTextAlign=TextAnchor.MiddleLeft;
-            var filters=new VisualElement();
+            summary.style.flexDirection=FlexDirection.Row;
+            summary.style.marginLeft=summary.style.marginRight=0;
+            summary.style.paddingLeft=8;
+            summary.style.paddingRight=10;
+            summary.style.backgroundImage=Painting("bn-filter-gradient",true);
+            summary.style.backgroundColor=Color.clear;
+            Edge(summary,Color.clear,0,0);
+            var chevron=Art(summary,"action-filter-chevron",16,16);
+            chevron.style.marginRight=4;
+            var filterTitle=Inscription(summary,"Filters",13);
+            filterTitle.style.color=(Color)new Color32(187,174,155,255);
+            filterTitle.pickingMode=PickingMode.Ignore;
+            var filterValue=Inscription(summary,"",13,true);
+            filterValue.pickingMode=PickingMode.Ignore;
+            filterValue.style.flexGrow=1;
+            filterValue.style.flexBasis=0;
+            filterValue.style.minWidth=0;
+            filterValue.style.unityTextAlign=TextAnchor.MiddleRight;
+            filterValue.style.whiteSpace=WhiteSpace.NoWrap;
+            filterValue.style.overflow=Overflow.Hidden;
+            filterValue.style.textOverflow=TextOverflow.Ellipsis;
+            var typeLink=Key(panel,"",()=>{visit.type=null;Draw();});
+            var filters=new VisualElement {name="directory-filters"};
             filters.style.backgroundColor=(Color)dark;
             filters.style.marginBottom=5;
             filters.style.paddingTop=filters.style.paddingBottom=3;
@@ -261,11 +341,14 @@ namespace Ledger.Player
             void UpdateSummary()
             {
                 var current=picked.Values.Where(x=>x!="All").ToList();
-                string location=area==null ? "Everywhere" : places.TryGetValue(area,out var display)?display:area;
+                string location=visit.domestic?"Domestic":"Everywhere";
                 string text=current.Count==0?"All Buildings":string.Join(", ",current);
-                summary.text=(expanded?"▼":"▶")+"  Filters      "+text+", "+location;
-                summary.tooltip=summary.text;
+                chevron.style.rotate=new Rotate(Angle.Degrees(expanded?0:-90));
+                filterValue.text=text+", "+location;
+                summary.tooltip=(expanded?"Collapse":"Expand")+" filters · "+filterValue.text;
             }
+            var normalPlate=Painting("bn-filter-normal");
+            var selectedPlate=Painting("bn-filter-selected");
             void Chips(string title,Func<JObject,string> selector,params (string key,string icon)[] options)
             {
                 selectors[title]=selector;
@@ -274,14 +357,16 @@ namespace Ledger.Player
                 var label=CompactLabel(row,title);
                 label.style.width=91;
                 label.style.marginLeft=6;
-                var chips=new Dictionary<string,Button>();
+                string prefix=title switch {
+                    "Owners"=>"action-owners-","Status"=>"action-status-",_=>"action-filter-"
+                };
+                var chips=new Dictionary<string,VisualElement>();
                 void Highlight()
                 {
                     foreach(var pair in chips)
                     {
                         bool on=pair.Key==picked[title];
-                        Edge(pair.Value,on?Brass:(Color)bronze,1);
-                        pair.Value.style.opacity=on?1:.7f;
+                        pair.Value.style.backgroundImage=on?selectedPlate:normalPlate;
                     }
                 }
                 var matching=new Dictionary<string,HashSet<string>>();
@@ -295,11 +380,17 @@ namespace Ledger.Player
                 {
                     string value=option.key;
                     int count=value=="All"?byType.Count:matching.TryGetValue(value,out var matches)?matches.Count:0;
-                    var chip=Icon(row,"ui-ic-"+option.icon,value+" · "+count+" building types",()=>{
+                    void SelectFilter()
+                    {
                         picked[title]=value;
                         Highlight();
                         Draw();
-                    },gilded:true);
+                    }
+                    string tip=value+" · "+count+" building types";
+                    var chip=Key(row,"",SelectFilter);
+                    chip.tooltip=tip;
+                    string symbol=value=="All"?"action-location-everywhere":prefix+option.icon;
+                    FilterPlate(chip,symbol);
                     chips[value]=chip;
                 }
                 Highlight();
@@ -308,13 +399,45 @@ namespace Ledger.Player
             var locationLabel=CompactLabel(locationRow,"Location");
             locationLabel.style.width=91;
             locationLabel.style.marginLeft=6;
-            var locations=new DropdownField(new[]{"Everywhere"}.Concat(stateIds.Select(id=>places[id])).ToList(),stateIds.IndexOf(area)+1);
-            locations.style.marginTop=locations.style.marginBottom=0;
-            locations.style.flexGrow=1;
-            locations.style.minWidth=0;
-            locations.RegisterValueChangedCallback(_=>{visit.area=area=locations.index<=0?null:stateIds[locations.index-1];Draw();});
-            locationRow.Add(locations);
-            Chips("Group",b=>Group(TypeId(b)),("Development","bg-development"),("Rural","bg-rural"),("Urban","bg-urban"));
+            var everywhere=Key(locationRow,"",()=>{visit.domestic=false;Draw();});
+            everywhere.name="directory-everywhere";
+            everywhere.tooltip="Everywhere · Show all available locations";
+            var domestic=Key(locationRow,"",()=>{visit.domestic=true;Draw();});
+            domestic.name="directory-domestic";
+            domestic.tooltip="Domestic · All buildings in your states, including foreign-owned sites";
+            var foreignScope=new VisualElement {
+                name="directory-foreign-investments",
+                tooltip="Foreign investments unavailable · This directory only lists buildings in your own states."
+            };
+            locationRow.Add(foreignScope);
+            void FilterPlate(VisualElement control,string icon)
+            {
+                var style=control.style;
+                style.flexGrow=1;
+                style.flexBasis=0;
+                style.minWidth=0;
+                style.height=24;
+                style.marginLeft=style.marginRight=2;
+                style.marginTop=style.marginBottom=0;
+                style.paddingTop=style.paddingBottom=style.paddingLeft=style.paddingRight=0;
+                style.backgroundColor=Color.clear;
+                style.backgroundImage=normalPlate;
+                Edge(control,Color.clear,0,0);
+                // The 640px export has a 14px bevel and corner radius. Match
+                // the source height on every row while stretching the centre.
+                style.unitySliceLeft=style.unitySliceRight=14;
+                style.unitySliceTop=style.unitySliceBottom=14;
+                style.unitySliceScale=24f/107f;
+                style.justifyContent=Justify.Center;
+                style.alignItems=Align.Center;
+                var symbol=Art(control,icon,20,20);
+                if(symbol.image==null)symbol.image=Painting("ui-ic-grid");
+            }
+            FilterPlate(everywhere,"action-location-everywhere");
+            FilterPlate(domestic,"action-location-select-state-blue");
+            FilterPlate(foreignScope,"action-location-foreign-investments");
+            foreignScope.style.opacity=.43f;
+            Chips("Group",b=>Group(TypeId(b)),("Development","development"),("Rural","rural"),("Urban","urban"));
             string Sector(JObject b)
             {
                 string group=(string)tables.Find("buildings",TypeId(b))?["group"]??"";
@@ -324,17 +447,45 @@ namespace Ledger.Player
                 if(group.StartsWith("Public"))return "Public";
                 return group;
             }
-            Chips("Sector",Sector,("Farms and land","wheat"),("Extraction","g-raw"),("Factories","factory"),
-                ("Transport","rail"),("Town services","people"),("Public","capitol"));
-            Chips("Owners",Ownership,("Government","own-state"),("Private","own-private"),("Foreign","own-foreign"));
-            Chips("Status",Status,("Running","st-running"),("Short of inputs","st-short-inputs"),("Short of staff","st-short-staff"),
-                ("Losing money","st-losing"),("Mothballed","st-mothballed"));
+            Chips("Sector",Sector,("Farms and land","farms"),("Extraction","extraction"),("Factories","factories"),
+                ("Transport","transport"),("Town services","town-services"),("Public","public"));
+            Chips("Owners",Ownership,("Government","government"),("Private","private"),("Foreign","foreign"));
+            Chips("Status",Status,("Running","running"),("Short of inputs","short-inputs"),("Short of staff","short-staff"),
+                ("Losing money","losing"),("Mothballed","mothballed"));
+            var methodPicker=ReportMemory<MethodPickerState>(panel);
             var controls=Line(filters);
-            CompactLabel(controls,"Bulk actions").style.width=91;
-            Seal(controls,"ui-ic-grid","Select sites in the Building Registry",27,()=>Navigate("registry"));
-            Seal(controls,"ui-ic-crane","Construction queue",27,()=>Open("construction"));
+            var bulkLabel=CompactLabel(controls,"Bulk Actions");
+            bulkLabel.style.width=91;
+            bulkLabel.style.marginLeft=6;
+            List<IGrouping<string,JObject>> displayed=null;
+            Seal(controls,"action-registry","Open the Building Registry with your current selection",26,()=>Navigate("registry"));
+            var selectVisible=Seal(controls,"action-methods","Review filtered sites in the Building Registry",26,()=>{
+                visit.selected.Clear();
+                foreach(var set in displayed)
+                    foreach(var member in set)visit.selected.Add((string)member["id"]);
+                Navigate("registry");
+            });
+            selectVisible.name="directory-bulk-filtered";
+            selectVisible.style.marginLeft=9;
+            var foldAll=Seal(controls,"action-manage","Collapse all expanded building types",26,()=>{
+                opened.Clear();
+                methodPicker.type=null;
+                Draw();
+            });
+            foldAll.style.marginLeft=9;
+            var queue=Seal(controls,"action-construction-queue","Construction queue",26,()=>Open("construction"));
+            queue.style.marginLeft=9;
 
-            var headings=new Dictionary<string,Button>();
+            var construct=Key(controls,"+  Build",()=>Plan(null,visit.area),27);
+            construct.name="directory-build";
+            construct.tooltip="Choose a building and construction site";
+            construct.style.maxWidth=77;
+            construct.style.marginLeft=9;
+            construct.style.color=BarGold;
+
+            var headings=new Dictionary<string,(Button button,Image arrow)>();
+            var sortIdle=Painting("bn-directory-sort-normal");
+            var sortCurrent=Painting("bn-directory-sort-selected");
             foreach(string column in new[]{"Name","Size","Building Type","Productivity"})
             {
                 var heading=Key(sortBar,column,()=>{
@@ -342,29 +493,54 @@ namespace Ledger.Player
                     visit.sort=sorting=column;
                     Draw();
                 },24);
-                headings[column]=heading;
-                heading.style.backgroundImage=Lacquer(true);
+                heading.name="directory-sort-"+column.ToLowerInvariant().Replace(' ','-');
+                var arrow=Art(heading,"action-status-sort-up",10,10);
+                arrow.style.position=Position.Absolute;
+                arrow.style.right=3;
+                arrow.style.top=7;
+                headings[column]=(heading,arrow);
+                Edge(heading,Color.clear,0,0);
+                heading.style.backgroundColor=Color.clear;
+                heading.style.unitySliceLeft=heading.style.unitySliceRight=10;
+                heading.style.unitySliceTop=heading.style.unitySliceBottom=8;
+                heading.style.unitySliceScale=24f/52f;
                 heading.style.fontSize=12;
-                heading.tooltip=column=="Productivity"?"Annual output less inputs per 1,000 workers":"Sort by "+column;
+                heading.style.unityTextAlign=TextAnchor.MiddleLeft;
+                heading.style.paddingLeft=5;
+                heading.style.marginLeft=heading.style.marginRight=1;
+                heading.style.flexGrow=column switch {"Size"=>.78f,"Building Type"=>1.15f,"Productivity"=>1.12f,_=>.95f};
+                heading.tooltip=column switch {
+                    "Productivity"=>"Sort by productivity weighted by employment · annual output less inputs per 1,000 workers",
+                    "Size"=>"Sort by total built levels",
+                    "Building Type"=>"Sort by group, then sector",
+                    _=>"Sort by building name and state name"
+                };
             }
-            var methodPicker=ReportMemory<MethodPickerState>(panel);
             bool showFirst=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="buildings-methods";
             var retooling=new HashSet<string>(view["retooling"]?.Values<string>()??Enumerable.Empty<string>());
             void RenderDirectory()
             {
                 UpdateSummary();
+                everywhere.style.backgroundImage=visit.domestic?normalPlate:selectedPlate;
+                domestic.style.backgroundImage=visit.domestic?selectedPlate:normalPlate;
                 typeLink.style.display=visit.type==null?DisplayStyle.None:DisplayStyle.Flex;
                 typeLink.text=visit.type==null?"":Caption(visit.type)+"   ×";
                 visit.search=query.value;
                 foreach(var h in headings)
                 {
-                    h.Value.text=h.Key+(h.Key==sorting?((sorting=="Name")==reverse?" ▼":" ▲"):"");
-                    h.Value.style.color=h.Key==sorting?Brass:Color.white;
+                    bool current=h.Key==sorting;
+                    var (button,arrow)=h.Value;
+                    button.style.backgroundImage=current?sortCurrent:sortIdle;
+                    button.style.color=current?Brass:Color.white;
+                    button.style.paddingRight=current?14:2;
+                    arrow.style.display=current?DisplayStyle.Flex:DisplayStyle.None;
+                    if(current)arrow.image=Painting((sorting=="Name")==reverse?"action-status-sort-down":"action-status-sort-up");
                 }
                 list.Clear();
                 var pinned=Pins.Where(x=>(string)x["route"]=="site").Select(x=>(string)x["id"]).ToHashSet();
                 string[] words=query.value.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);
-                var groups=sites.Where(b=>visit.type==null||TypeId(b)==visit.type).Where(b=>area==null || (string)tables["states"][(int)b["state"]]["id"]==area)
+                var groups=sites.Where(b=>visit.type==null||TypeId(b)==visit.type)
+                    .Where(b=>!visit.domestic || places.ContainsKey((string)tables["states"][(int)b["state"]]["id"]))
                     .Where(b=>selectors.All(f=>picked[f.Key]=="All" || f.Value(b)==picked[f.Key]))
                     .Where(b=>{
                         if(words.Length==0)return true;
@@ -374,6 +550,11 @@ namespace Ledger.Player
                         return words.All(w=>hay.IndexOf(w,StringComparison.OrdinalIgnoreCase)>=0);
                     })
                     .GroupBy(TypeId).ToList();
+                displayed=groups;
+                int visibleSites=groups.Sum(g=>g.Count());
+                selectVisible.SetEnabled(visibleSites>0);
+                selectVisible.tooltip=$"Select only these {visibleSites:N0} sites in the Building Registry to review bulk actions";
+                foldAll.SetEnabled(opened.Count>0 || methodPicker.type!=null);
                 if(groups.Count==0) Text(list,"No sites match these filters.",14);
                 double? Weighted(IEnumerable<JObject> items)
                 {
@@ -427,17 +608,26 @@ namespace Ledger.Player
                     right.style.flexBasis=0; right.style.flexGrow=1; right.style.minWidth=0;
                     row.Add(right);
                     var top=Line(right);
-                    top.style.backgroundImage=Lacquer(true);
-                    var toggle=Key(top,(opened.Contains(type)?"▼  ":"▶  ")+Caption(type),()=>{
+                    top.style.backgroundImage=Painting("bn-directory-building-title",true);
+                    var toggle=Key(top,Caption(type),()=>{
                         if(!opened.Add(type))opened.Remove(type);
                         Draw();
-                    },32);
-                    toggle.style.backgroundImage=Lacquer(true);
+                    },28);
+                    Edge(toggle,Color.clear,0,0);
+                    toggle.style.backgroundImage=StyleKeyword.None;
+                    toggle.style.backgroundColor=Color.clear;
+                    toggle.style.paddingLeft=19;
+                    var disclosure=Art(toggle,"action-status-expand",13,13);
+                    disclosure.style.position=Position.Absolute;
+                    disclosure.style.left=2;
+                    disclosure.style.top=7;
+                    if(opened.Contains(type))disclosure.style.rotate=new Rotate(Angle.Degrees(90));
+                    toggle.RegisterCallback<PointerEnterEvent>(_=>top.style.unityBackgroundImageTintColor=new Color(1.2f,1.2f,1.2f));
+                    toggle.RegisterCallback<PointerLeaveEvent>(_=>top.style.unityBackgroundImageTintColor=Color.white);
                     toggle.style.unityTextAlign=TextAnchor.MiddleLeft;
-                    toggle.style.fontSize=16;
                     toggle.style.unityFontStyleAndWeight=FontStyle.Bold;
                     toggle.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
-                    toggle.style.whiteSpace=WhiteSpace.Normal;
+                    SingleLine(toggle,16);
                     toggle.tooltip=Caption(type);
                     ContextLink(toggle,"type",type);
                     int observations=0;
@@ -450,13 +640,16 @@ namespace Ledger.Player
                         totalProductivity+=value;
                         observations++;
                     }
-                    var range=CompactLabel(top,observations==0 ? "—" : low==high ? $"£{low:N2}" : $"£{low:N2} – {high:N2}");
+                    var range=CompactLabel(top,observations==0 ? "—" : low==high ? $"£{low:N1}" : $"£{low:N1} – £{high:N1}");
                     range.style.color=(Color)(low<0 ? new Color32(230,135,110,255) : new Color32(158,201,124,255));
                     range.style.fontSize=range.text.Length>15?13:15;
                     range.style.unityFontStyleAndWeight=FontStyle.Bold;
                     range.style.marginRight=5;
-                    range.tooltip="Productivity · (weekly revenue − inputs) × 52 ÷ staff in thousands";
+                    range.tooltip=(observations==0?"":low==high?$"£{low:N2} · ":$"£{low:N2} – £{high:N2} · ")+
+                        "Productivity · (weekly revenue − inputs) × 52 ÷ staff in thousands";
                     var tools=Line(right);
+                    tools.style.height=42;
+                    tools.style.alignItems=Align.Center;
                     var first=group.First();
                     var nationwide=byType[type];
                     var best=nationwide.OrderByDescending(x=>(double?)x["acct"]?["profit"]??double.NegativeInfinity).First();
@@ -480,26 +673,54 @@ namespace Ledger.Player
                     {
                         string target=aggregate?null:(string)site["id"];
                         var plates=Methods(site).ToArray();
+                        int side=Math.Min(aggregate?36:52,(aggregate?166:222)/Math.Max(1,plates.Length)-4);
+                        side=Math.Max(20,side);
                         foreach(var item in plates)
                         {
                             string slot=(string)item["group"];
-                            var choices=aggregate?group.SelectMany(Methods).Where(x=>(string)x["group"]==slot):new[]{item};
-                            var common=choices.GroupBy(x=>(string)x["id"]).OrderByDescending(g=>g.Count()).First();
+                            var choices=aggregate?group.SelectMany(Methods).Where(x=>(string)x["group"]==slot).ToArray():new[]{item};
+                            var variants=choices.GroupBy(x=>(string)x["id"]).ToArray();
+                            var common=variants.OrderByDescending(g=>g.Count()).First();
                             if(showFirst){methodPicker.type=type;methodPicker.group=slot;methodPicker.site=null;showFirst=false;}
                             bool active=methodPicker.type==type && methodPicker.site==target && methodPicker.group==slot;
                             var plate=Icon(container,IconKey(common.First()),item["label"]+" · "+common.First()["name"],()=>{
                                 methodPicker.type=active?null:type;methodPicker.site=target;methodPicker.group=slot;Draw();
-                            },aggregate?22:28);
-                            plate.style.backgroundImage=Lacquer(true);
-                            plate.style.height=aggregate?34:42;
-                            plate.style.maxWidth=aggregate?35:45;
-                            Edge(plate,active?Brass:(Color)bronze,active?2:1);
+                            },Mathf.RoundToInt(side*.72f));
+                            // A locked plate remains inspectable so players can read its requirements.
+                            bool available=!session.Ended && (aggregate?nationwide.AsEnumerable():new[]{site}).Any(b=>
+                                !retooling.Contains((string)b["id"]) && Methods(b).Any(m=>(string)m["group"]==slot &&
+                                    m["options"].OfType<JObject>().Any(o=>(string)o["id"]!=(string)m["id"] && (string)o["lock"]==null)));
+                            string finish=active?"selected":variants.Length>1?"mixed":available?"normal":"disabled";
+                            var surface=Painting("action-plates-"+finish,true);
+                            plate.style.backgroundImage=surface;
+                            plate.style.backgroundColor=Color.clear;
+                            plate.RegisterCallback<PointerEnterEvent>(_=>{
+                                if(!active && available)plate.style.backgroundImage=Painting("action-plates-hover",true);
+                            });
+                            plate.RegisterCallback<PointerLeaveEvent>(_=>plate.style.backgroundImage=surface);
+                            plate.style.height=plate.style.width=side;
+                            plate.style.flexGrow=0;
+                            plate.style.flexBasis=side;
+                            Edge(plate,Color.clear,0,0);
                             MarkEmptyStep(plate,common.Key);
+                            if(variants.Length>1)
+                            {
+                                var badge=new Label(variants.Length.ToString()){pickingMode=PickingMode.Ignore};
+                                plate.Add(badge);
+                                PlaceBox(badge,0,0,15,15);
+                                badge.style.left=StyleKeyword.Auto;
+                                badge.style.right=-1;
+                                badge.style.backgroundImage=Painting("action-plates-badge");
+                                badge.style.unityTextAlign=TextAnchor.MiddleCenter;
+                                badge.style.fontSize=10;
+                                badge.style.color=Paper;
+                                plate.tooltip+=$" · {variants.Length} different methods in use";
+                            }
                             var switching=choices.SelectMany(x=>x["options"].OfType<JObject>())
                                 .Where(x=>(double?)x["delivery"]!=null&&(string)x["id"]!=common.Key).ToList();
                             if(switching.Count>0)
                             {
-                                var wrench=Art(plate,"ui-ic-wrench",13,13);
+                                var wrench=Art(plate,"action-wrench",13,13);
                                 wrench.style.position=Position.Absolute;
                                 wrench.style.left=wrench.style.bottom=0;
                                 wrench.pickingMode=PickingMode.Ignore;
@@ -537,7 +758,7 @@ namespace Ledger.Player
                         var heading=Line(picker);
                         var title=Text(heading,slots[0].slot["label"]+" · "+(site==null?targets.Count+" sites nationwide":State(site)),14,true);
                         title.style.flexGrow=1;
-                        Seal(heading,"ui-ic-close","Close methods",24,()=>{methodPicker.type=null;Draw();});
+                        Seal(heading,"action-close","Close methods",24,()=>{methodPicker.type=null;Draw();});
                         foreach(var option in slots[0].slot["options"].OfType<JObject>())
                         {
                             string optionId=(string)option["id"],name=(string)option["name"];
@@ -641,26 +862,23 @@ namespace Ledger.Player
                         group.Any(x=>(bool?)x["sale"]?["forced"]==true)?"The law requires these levels to stay for sale.":
                         group.Any(x=>(bool?)x["sale"]?["blocked"]==true)?"Command Economy bars private purchases.":
                         "No government levels are eligible for sale in these sites.";
-                    var listing=Seal(tools,"ui-ic-own-private",blocked??(selling?"Withdraw filtered sites from sale":"Privatize eligible filtered sites"),28,
+                    var listing=Seal(tools,blocked!=null?"action-unavailable":selling?"action-withdraw":"action-sell",blocked??(selling?"Withdraw filtered sites from sale":"Privatize eligible filtered sites"),28,
                         ()=>{if(blocked!=null)Explain(blocked);else Order(true);},selling);
                     listing.name="directory-sale";
                     if(blocked!=null)listing.style.opacity=.55f;
-                    var subsidy=Seal(tools,"ui-ic-coin",subsidised?"Stop subsidy nationwide":"Subsidise every "+Caption(type)+" site nationwide",28,()=>Order(false),subsidised);
+                    var subsidy=Seal(tools,subsidised?"action-end-subsidy":"action-subsidize",subsidised?"Stop subsidy nationwide":"Subsidise every "+Caption(type)+" site nationwide",28,()=>Order(false),subsidised);
                     subsidy.name="directory-subsidy";
                     string bestId=(string)best["id"];
                     bool watched=pinned.Contains(bestId);
-                    var watch=Seal(tools,"ui-ic-pin",(watched?"Unpin ":"Pin ")+Caption(type)+" · "+State(best),28,()=>{
+                    var watch=Seal(tools,watched?"action-pinned":"action-pin",(watched?"Unpin ":"Pin ")+Caption(type)+" · "+State(best),28,()=>{
                         ToggleWatch("site",bestId,Caption(type)+" · "+State(best));
                         Explain((watched?"Unpinned ":"Pinned ")+State(best)+(watched?" from the Outliner.":" in the Outliner."));
                     },watched);
                     watch.name="directory-pin";
-                    var chooseState=Seal(tools,"ui-ic-flag","Choose a state to build "+Caption(type),28,()=>Plan(type));
+                    var chooseState=Seal(tools,"action-choose-state","Choose a state to build "+Caption(type),28,()=>Plan(type));
                     chooseState.name="directory-location";
                     var build=BuildSeal(tools,type,null,"Build one level of "+Caption(type)+" in the best state",30);
                     build.name="directory-add";
-                    build.Q<Image>()?.RemoveFromHierarchy();
-                    build.text="+";
-                    build.style.fontSize=22;
                     // Leave more air before the primary action than between toggles.
                     for(int j=tools.IndexOf(listing);j<tools.childCount;j++)
                         tools[j].style.marginLeft=tools[j]==build?6:2;
@@ -699,32 +917,45 @@ namespace Ledger.Player
                         var inset=new VisualElement();
                         list.Add(inset);
                         inset.style.backgroundColor=(Color)new Color32(24,24,21,255);
-                        inset.style.marginBottom=4;
-                        Edge(inset,bronze,1,3);
+                        inset.style.marginBottom=5;
+                        inset.style.paddingBottom=3;
+                        Edge(inset,new Color32(62,56,47,255),1,3);
                         var entry=Line(inset);
-                        var button=Key(entry,State(site),()=>Details(site),24);
+                        entry.style.height=31;
+                        entry.style.marginBottom=3;
+                        entry.style.alignItems=Align.Center;
+                        entry.style.backgroundImage=Painting("bn-directory-building-title",true);
+                        var button=Key(entry,State(site),()=>Details(site),22);
                         button.style.unityTextAlign=TextAnchor.MiddleLeft;
-                        button.style.whiteSpace=WhiteSpace.NoWrap;
-                        button.style.overflow=Overflow.Hidden;
-                        button.style.textOverflow=TextOverflow.Ellipsis;
+                        button.style.paddingLeft=5;
+                        button.style.marginRight=7;
+                        SingleLine(button,13);
                         button.tooltip=State(site)+" · "+Caption(type);
                         ContextLink(button,"site",(string)site["id"]);
                         string statusIcon=Status(site) switch {
-                            "Short of inputs"=>"st-short-inputs","Short of staff"=>"st-short-staff",
-                            "Losing money"=>"st-losing","Mothballed"=>"st-mothballed","Closed" or "On strike"=>"warning",_=>"st-running"};
+                            "Short of inputs"=>"short-inputs","Short of staff"=>"short-staff",
+                            "Losing money"=>"losing","Mothballed"=>"mothballed","Closed" or "On strike"=>"warning",_=>"running"};
                         var indicators=Line(entry);
                         indicators.tooltip=Status(site)+" · "+Ownership(site);
-                        Art(indicators,"ui-ic-"+statusIcon,20,20);
-                        Art(indicators,"ui-ic-own-"+(Ownership(site)=="Government"?"state":Ownership(site).ToLowerInvariant()),20,20);
+                        Art(indicators,"action-status-"+statusIcon,20,20);
+                        Art(indicators,"action-owners-"+Ownership(site).ToLowerInvariant(),20,20);
                         double? productivity=Productivity(site);
                         var metric=Text(entry,productivity.HasValue?$"£{productivity:N2}":"—",12,true);
-                        metric.style.width=60;
+                        metric.style.width=53;
+                        metric.style.marginTop=metric.style.marginBottom=0;
+                        metric.style.whiteSpace=WhiteSpace.NoWrap;
+                        metric.style.fontSize=metric.text.Length>8?10:12;
                         metric.style.unityTextAlign=TextAnchor.MiddleCenter;
-                        metric.tooltip=range.tooltip;
-                        if(observations>1 && productivity>totalProductivity/observations*1.05)metric.style.color=(Color)new Color32(144,214,114,255);
+                        metric.tooltip="Productivity · (weekly revenue − inputs) × 52 ÷ staff in thousands";
+                        if(productivity<0)metric.style.color=BarRed;
+                        else if(observations>1 && productivity>totalProductivity/observations*1.05)metric.style.color=(Color)new Color32(144,214,114,255);
                         var limit=(double?)Facts(site)["limit"];
                         var levelBox=new VisualElement();
-                        levelBox.style.width=80;
+                        levelBox.style.width=76;
+                        levelBox.style.backgroundColor=(Color)new Color32(45,45,43,255);
+                        levelBox.style.paddingTop=levelBox.style.paddingBottom=2;
+                        levelBox.style.marginRight=3;
+                        Edge(levelBox,new Color32(98,92,80,255),1,5);
                         levelBox.style.alignItems=Align.Center;
                         entry.Add(levelBox);
                         var levels=Text(levelBox,$"{Size(site):N0}"+(limit.HasValue?$"/{limit:N0}":"")+
@@ -734,7 +965,8 @@ namespace Ledger.Player
                         levels.style.whiteSpace=WhiteSpace.NoWrap;
                         int ticks=Math.Clamp((int)Math.Floor(Size(site)+.5),0,12);
                         int filled=(int)Math.Floor(((double?)Facts(site)["staffFill"]??1)*ticks+.5);
-                        levels.tooltip=$"Built levels / local level limit + levels under construction · {filled} of {ticks} staffed";
+                        levels.tooltip=levels.text+" · Built levels / local level limit + levels under construction"+
+                            ((double?)Facts(site)["staffFill"] is double staffingShare?$" · {staffingShare:P0} staffed":"");
                         var pips=new VisualElement{pickingMode=PickingMode.Ignore};
                         pips.style.marginTop=2;
                         pips.style.flexDirection=FlexDirection.Row;
@@ -752,53 +984,74 @@ namespace Ledger.Player
                             (bool)sale["forced"]?"Required by law":on?"Stop offering state levels":"Offer current and future state levels";
                         if(sale!=null)offerText+=$" · {sale["levels"]} state levels · £{(double?)sale["price"]:N2} each. {sale["wait"]}";
                         bool canOffer=eligible.Contains(site);
-                        var offerButton=Seal(entry,on?"ui-ic-coin":"ui-ic-own-private",offerText,25,
+                        var offerButton=Seal(entry,!canOffer?"action-unavailable":on?"action-withdraw":"action-sell",offerText,25,
                             ()=>{if(canOffer)Order(true,site);else Explain(offerText);},on);
                         if(!canOffer)offerButton.style.opacity=.55f;
                         BuildSeal(entry,type,sid,"Build in "+State(site),25);
-                        Seal(entry,"ui-ic-menu","Manage this site",25,()=>Details(site));
+                        Seal(entry,"action-manage","Manage this site",25,()=>Details(site));
                         var detail=Line(inset);
+                        detail.style.alignItems=Align.Center;
+                        detail.style.marginBottom=0;
+                        detail.style.paddingRight=3;
                         Plates(detail,site,false);
                         var books=new VisualElement();
                         books.style.flexGrow=1; books.style.flexBasis=0;
-                        books.style.marginLeft=6;
+                        books.style.marginLeft=7;
+                        books.style.minWidth=0;
                         detail.Add(books);
                         void Track(string caption,double? ratio,Color colour,string tip)
                         {
                             var band=new VisualElement();
-                            band.style.height=20;
-                            band.style.marginBottom=2;
+                            band.style.height=24;
+                            if(books.childCount>0)band.style.marginTop=3;
                             band.style.backgroundColor=(Color)new Color32(31,29,26,255);
+                            Edge(band,new Color32(99,87,67,255),1,3);
+                            band.style.overflow=Overflow.Hidden;
                             band.tooltip=tip;
                             books.Add(band);
                             var fill=new VisualElement{pickingMode=PickingMode.Ignore};
                             fill.style.height=Length.Percent(100);
                             fill.style.width=Length.Percent(Mathf.Clamp01((float)(ratio??0))*100);
                             fill.style.backgroundColor=colour;
+                            fill.style.backgroundImage=Lacquer();
+                            fill.style.unityBackgroundImageTintColor=new Color(1,1,1,.22f);
                             band.Add(fill);
-                            var label=Text(band,caption+(ratio.HasValue?$" · {ratio:P0}":""),12);
+                            var label=Inscription(band,caption,13,true);
                             label.style.whiteSpace=WhiteSpace.NoWrap;
                             label.style.overflow=Overflow.Hidden;
                             label.style.textOverflow=TextOverflow.Ellipsis;
-                            label.style.right=3;
-                            band.tooltip=label.text+" · "+tip;
+                            label.style.right=ratio.HasValue?42:3;
+                            if(ratio.HasValue)
+                            {
+                                var share=Inscription(band,$"{ratio:P0}",11);
+                                share.style.position=Position.Absolute;
+                                share.style.right=2;
+                                share.style.top=share.style.bottom=0;
+                                share.style.unityTextAlign=TextAnchor.MiddleRight;
+                                share.pickingMode=PickingMode.Ignore;
+                            }
+                            band.tooltip=label.text+(ratio.HasValue?$" · {ratio:P0}":"")+" · "+tip;
                             label.style.position=Position.Absolute;
-                            label.style.left=3;
-                            label.style.top=0;
-                            label.style.marginTop=0;
+                            label.style.left=6;
+                            label.style.unityTextAlign=TextAnchor.MiddleLeft;
+                            label.style.top=label.style.bottom=0;
+                            label.style.marginTop=label.style.marginBottom=0;
                             label.pickingMode=PickingMode.Ignore;
                         }
                         Track($"{Staff(site)*1000:N0} workers",(double?)Facts(site)["staffFill"],
-                            new Color32(25,83,98,255),"Workers employed and share of desired jobs filled");
+                            new Color32(25,108,130,255),"Workers employed and share of desired jobs filled");
                         double? reserve=(double?)Facts(site)["reserve"];
                         Track($"£{(double?)site["cash"]:N1} cash",reserve.HasValue?Math.Clamp(reserve.Value,0,1):null,
-                            new Color32(122,83,39,255),"Cash held and share of target reserves");
+                            new Color32(174,105,37,255),"Cash held and share of target reserves");
                         Picker(site);
                     }
                 }
             }
             Draw=RenderDirectory;
-            query.RegisterValueChangedCallback(_=>Draw());
+            query.RegisterValueChangedCallback(_=>{
+                ShowPrompt();
+                Draw();
+            });
             Draw();
         }
     }

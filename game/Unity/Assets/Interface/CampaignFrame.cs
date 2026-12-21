@@ -134,8 +134,14 @@ namespace Ledger.Player
             s.overflow=Overflow.Hidden;
             Edge(b,Color.clear,0,diameter/2f);
             s.backgroundColor=Color.clear;
-            s.backgroundImage=Medallion(selected);
             if(selected)b.AddToClassList("current-seal");
+            // Building actions are complete enamel buttons with their own rim.
+            if(key.StartsWith("action-",StringComparison.Ordinal) && Painting(key) is Texture2D disc)
+            {
+                s.backgroundImage=disc;
+                return b;
+            }
+            s.backgroundImage=Medallion(selected);
             if(key=="ui-ic-close"||key=="ui-ic-back")
             {
                 b.generateVisualContent+=context=>{
@@ -408,6 +414,65 @@ namespace Ledger.Player
             Frame("site",()=>Open("buildings","site:"+buildingId),buildingId);
         }
 
+        void DirectoryHeading(VisualElement box,Texture2D frame)
+        {
+            var heading=Band(box,84);
+            heading.name="directory-heading";
+            heading.style.backgroundImage=frame;
+            Button Hit(string name,string tip,Action action,float left,float top,float width,float height)
+            {
+                var button=new Button(action){name=name,tooltip=tip};
+                heading.Add(button);
+                button.AddToClassList("enamel");
+                PlaceBox(button,left,top,width,height);
+                var style=button.style;
+                style.paddingTop=style.paddingBottom=style.paddingLeft=style.paddingRight=0;
+                style.marginTop=style.marginBottom=style.marginLeft=style.marginRight=0;
+                style.backgroundImage=StyleKeyword.None;
+                style.backgroundColor=Color.clear;
+                Edge(button,Color.clear,0,height/2);
+                button.RegisterCallback<PointerEnterEvent>(_=>style.backgroundColor=(Color)new Color32(255,222,147,35));
+                button.RegisterCallback<PointerLeaveEvent>(_=>style.backgroundColor=Color.clear);
+                return button;
+            }
+            var back=Seal(heading,"ui-ic-back","Back",42,Back);
+            back.name="directory-back";
+            PlaceBox(back,4,25,42,42);
+            var close=Seal(heading,"ui-ic-close","Close",42,Desk);
+            close.name="directory-close";
+            PlaceBox(close,389,25,42,42);
+
+            var title=Inscription(heading,"<size=26>B</size>UILDINGS",21);
+            title.name="directory-title";
+            title.pickingMode=PickingMode.Ignore;
+            title.enableRichText=true;
+            title.style.position=Position.Absolute;
+            title.style.left=title.style.right=48;
+            title.style.top=21;
+            title.style.height=34;
+            title.style.unityTextAlign=TextAnchor.MiddleCenter;
+            title.style.unityFontDefinition=FontDefinition.FromFont(Resources.Load<Font>("PlayfairDisplay-Regular")??displayFace);
+            title.style.color=(Color)new Color32(255,246,222,255);
+            title.style.unityTextOutlineColor=(Color)new Color32(19,14,10,240);
+            title.style.unityTextOutlineWidth=.45f;
+            title.style.textShadow=new TextShadow{offset=new Vector2(0,1),blurRadius=1,color=Color.black};
+
+            string units=directoryQueuedLevels==1?"Level":"Levels";
+            string waiting=directoryUnfunded>0?$"  ·  {directoryUnfunded} unfunded":"";
+            var queue=Hit("directory-queue",$"Open construction queue · {directoryQueuedLevels:N2} levels{waiting}",
+                ()=>Open("construction"),56,54,326,25);
+            queue.style.flexDirection=FlexDirection.Row;
+            queue.style.justifyContent=Justify.Center;
+            queue.style.alignItems=Align.Center;
+            int size=waiting.Length>0?12:15;
+            var count=Inscription(queue,directoryQueuedLevels.ToString("#,0.##"),size,true);
+            count.pickingMode=PickingMode.Ignore;
+            var label=Inscription(queue,units+" Under Construction"+waiting,size,true);
+            label.pickingMode=PickingMode.Ignore;
+            label.style.color=(Color)new Color32(246,166,85,255);
+            Art(queue,"action-queue-arrow",22,22);
+        }
+
         void Frame(string route,Action reopen=null,string selection=null)
         {
             if(session==null)return;
@@ -517,84 +582,72 @@ namespace Ledger.Player
                     "laws" or "research" or "registry"=>68, "watch" or "alerts"=>52,
                     _=>62
                 };
-                var heading=Band(box,bandHeight);
-                heading.style.backgroundImage=Lacquer();
-                bool illustrated = route is "budget" or "population" or "research";
-                if (illustrated)
-                {
-                    var painting = route == "budget" ? "bn-bank" : route == "population" ? "bn-workers" : "bn-laboratory";
-                    ReportPainting(heading, painting, .46f);
-                }
-                if(!compact)Ornament(heading);
-                else Edge(heading,new Color32(157,132,84,255),1,0);
-                heading.style.borderBottomWidth=1;
-                heading.style.borderBottomColor=Brass;
-                heading.style.paddingLeft=heading.style.paddingRight=7;
                 BindBack(box,Previous);
-                Seal(heading,"ui-ic-back","Back",compact?27:39,Back);
-                var title=RailItems.FirstOrDefault(x=>x.route==route).title??route switch{
-                    "lens"=>"Map", "planner"=>"Construction","olmarket"=>"Market prices","olgoods"=>"Pinned goods",
-                    "oligs"=>"Interest Groups","interests"=>"Interest Groups","registry"=>"Building Registry",
-                    "site"=>"Building","watch"=>"Outliner","marketorders"=>"Market orders",
-                    "history"=>"National accounts","debt"=>"Debt and credit",
-                    _=>char.ToUpper(route[0])+route.Substring(1)};
-                if(route=="state"&&keyboardState!=null)
-                    title=(string)setup.Tables.Find("states",keyboardState)?["name"]??title;
-                var center=new VisualElement();
-                heading.Add(center);
-                center.style.flexGrow=1;center.style.alignItems=Align.Center;
-                if(route=="population"||route=="workforce"||route=="paths"||route=="budget"||route=="markets"||route=="marketorders"||route=="trade"||route=="research")
+                if(route=="buildings" && Painting("bg-directory-header",true) is Texture2D frameArt)
+                    DirectoryHeading(box,frameArt);
+                else
                 {
-                    center.style.flexDirection=FlexDirection.Row;
-                    center.style.justifyContent=Justify.Center;
-                    if(route=="markets"||route=="marketorders"||route=="trade")NationBanner(center,nation,39,26).style.marginRight=7;
-                    else if(route=="research")Art(center,"ui-ic-bulb",28,28).style.marginRight=6;
-                    else Art(center,route=="budget"?"ui-ic-coin":route=="paths"?"ui-nav-paths":route=="workforce"?"ui-ic-worker":"ui-ic-people",28,28).style.marginRight=6;
+                    var heading=Band(box,bandHeight);
+                    heading.style.backgroundImage=Lacquer();
+                    bool illustrated = route is "budget" or "population" or "research";
+                    if (illustrated)
+                    {
+                        var painting = route == "budget" ? "bn-bank" : route == "population" ? "bn-workers" : "bn-laboratory";
+                        ReportPainting(heading, painting, .46f);
+                    }
+                    if(!compact)Ornament(heading);
+                    else Edge(heading,new Color32(157,132,84,255),1,0);
+                    heading.style.borderBottomWidth=1;
+                    heading.style.borderBottomColor=Brass;
+                    heading.style.paddingLeft=heading.style.paddingRight=7;
+                    Seal(heading,"ui-ic-back","Back",compact?27:39,Back);
+                    var title=RailItems.FirstOrDefault(x=>x.route==route).title??route switch{
+                        "lens"=>"Map", "planner"=>"Construction","olmarket"=>"Market prices","olgoods"=>"Pinned goods",
+                        "oligs"=>"Interest Groups","interests"=>"Interest Groups","registry"=>"Building Registry",
+                        "site"=>"Building","watch"=>"Outliner","marketorders"=>"Market orders",
+                        "history"=>"National accounts","debt"=>"Debt and credit",
+                        _=>char.ToUpper(route[0])+route.Substring(1)};
+                    if(route=="state"&&keyboardState!=null)
+                        title=(string)setup.Tables.Find("states",keyboardState)?["name"]??title;
+                    var center=new VisualElement();
+                    heading.Add(center);
+                    center.style.flexGrow=1;center.style.alignItems=Align.Center;
+                    if(route=="population"||route=="workforce"||route=="paths"||route=="budget"||route=="markets"||route=="marketorders"||route=="trade"||route=="research")
+                    {
+                        center.style.flexDirection=FlexDirection.Row;
+                        center.style.justifyContent=Justify.Center;
+                        if(route=="markets"||route=="marketorders"||route=="trade")NationBanner(center,nation,39,26).style.marginRight=7;
+                        else if(route=="research")Art(center,"ui-ic-bulb",28,28).style.marginRight=6;
+                        else Art(center,route=="budget"?"ui-ic-coin":route=="paths"?"ui-nav-paths":route=="workforce"?"ui-ic-worker":"ui-ic-people",28,28).style.marginRight=6;
+                    }
+                    center.style.paddingTop=compact?0:5;
+                    int size=compact?17:title.Length>21?15:title.Length>15?18:23;
+                    var caption=Inscription(center,compact?"Construction Interaction":route=="research"?"Technology Tree":title,size);
+                    caption.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
+                    caption.style.unityTextOutlineColor=(Color)new Color32(25,19,17,210);
+                    caption.style.unityTextOutlineWidth=.11f;
+                    caption.style.unityFontStyleAndWeight=FontStyle.Bold;
+                    caption.style.unityTextAlign=TextAnchor.MiddleCenter;
+                    caption.style.color=(Color)new Color32(255,247,220,255);
+                    caption.style.textShadow=new TextShadow{offset=new Vector2(0,1.5f),blurRadius=1.1f,color=Color.black};
+                    caption.style.letterSpacing=.55f;
+                    if (illustrated && lesson == 0)
+                    {
+                        var summary = new Button(() => OpenOverview(route)) {
+                            name = "national-summary", text = "Summary",
+                            tooltip = route == "budget" ? "Compare national receipts and spending" :
+                                route == "population" ? "Compare strata and professions" : "Explore research paths"
+                        };
+                        heading.Add(summary);
+                        Enamel(summary);
+                        summary.style.fontSize = 14;
+                        summary.style.height = 32;
+                        summary.style.marginRight = 8;
+                        summary.style.borderTopColor = Brass;
+                        summary.style.color = BarIvory;
+                    }
+                    Seal(heading,"ui-ic-close","Close",compact?27:39,Desk);
                 }
-                center.style.paddingTop=compact?0:5;
-                int size=compact?17:title.Length>21?15:title.Length>15?18:23;
-                var caption=Inscription(center,compact?"Construction Interaction":route=="research"?"Technology Tree":title,size);
-                caption.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
-                caption.style.unityTextOutlineColor=(Color)new Color32(25,19,17,210);
-                caption.style.unityTextOutlineWidth=.11f;
-                caption.style.unityFontStyleAndWeight=FontStyle.Bold;
-                caption.style.unityTextAlign=TextAnchor.MiddleCenter;
-                caption.style.color=(Color)new Color32(255,247,220,255);
-                caption.style.textShadow=new TextShadow{offset=new Vector2(0,1.5f),blurRadius=1.1f,color=Color.black};
-                caption.style.letterSpacing=.55f;
-                if(route=="buildings")
-                {
-                    var construct=new Button(()=>Plan(null,DirectoryState().area)){
-                        name="directory-build",text="+  Build",tooltip="Choose a building and construction site"
-                    };
-                    heading.Add(construct);
-                    Enamel(construct);
-                    construct.style.width=77;
-                    construct.style.height=32;
-                    construct.style.marginRight=6;
-                    construct.style.fontSize=15;
-                    construct.style.color=BarGold;
-                    var waiting=directoryUnfunded>0?$"   ·   {directoryUnfunded} unfunded":"";
-                    var link=Inscription(center,$"{directoryQueuedLevels} levels under construction{waiting}   ›",13,true);
-                    link.style.color=(Color)new Color32(245,175,107,255);
-                    link.RegisterCallback<ClickEvent>(_=>Open("construction"));
-                }
-                if (illustrated && lesson == 0)
-                {
-                    var summary = new Button(() => OpenOverview(route)) {
-                        name = "national-summary", text = "Summary",
-                        tooltip = route == "budget" ? "Compare national receipts and spending" :
-                            route == "population" ? "Compare strata and professions" : "Explore research paths"
-                    };
-                    heading.Add(summary);
-                    Enamel(summary);
-                    summary.style.fontSize = 14;
-                    summary.style.height = 32;
-                    summary.style.marginRight = 8;
-                    summary.style.borderTopColor = Brass;
-                    summary.style.color = BarIvory;
-                }
-                Seal(heading,"ui-ic-close","Close",compact?27:39,Desk);
                 box.Add(content);
                 content.style.width=Length.Percent(100);
                 content.style.maxWidth=Length.Percent(100);
@@ -602,7 +655,17 @@ namespace Ledger.Player
                 content.style.flexGrow=1;content.style.minHeight=0;
                 content.style.paddingTop=route=="construction"?0:5;content.style.paddingBottom=6;
                 content.style.paddingLeft=content.style.paddingRight=7;
-                if(route=="buildings")Control(box,"Building Registry",()=>Navigate("registry"));
+                if(route=="buildings")
+                {
+                    var registry=Control(box,"Building Registry",()=>Navigate("registry"));
+                    Enamel(registry);
+                    registry.style.flexShrink=0;
+                    registry.style.marginLeft=registry.style.marginRight=6;
+                    registry.style.marginBottom=4;
+                    registry.style.backgroundColor=Color.clear;
+                    registry.style.backgroundImage=Painting("bn-directory-registry-footer",true);
+                    Edge(registry,Color.clear,0,0);
+                }
                 Decorate(box);
             }
             if(plans!=null){

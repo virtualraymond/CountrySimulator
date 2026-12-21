@@ -79,7 +79,7 @@ namespace Ledger.Player
             Text(summary,$"Under construction · 0 built + {levels:N0}",16,true).style.flexGrow=1;
             if(own)
             {
-                Seal(summary,"ui-ic-flag","Choose the location and number of levels",27,()=>Plan(type,sid));
+                Seal(summary,"action-choose-state","Choose the location and number of levels",27,()=>Plan(type,sid));
                 BuildSeal(summary,type,sid,"Build another level",27);
             }
             var header=Row(page);
@@ -253,11 +253,13 @@ namespace Ledger.Player
             facts.style.flexGrow=1;facts.style.flexBasis=0;hero.Add(facts);
             Text(facts,title,18,true);
             Link(facts,"Building in "+state,()=>Navigate("state",sid,1));
-            Seal(hero,"ui-ic-pin","Pin building",28,()=>Pin("site",id,title+" · "+state));
+            bool pinnedSite=IsPinned("site",id);
+            Seal(hero,pinnedSite?"action-pinned":"action-pin","Pin building",28,()=>Pin("site",id,title+" · "+state),pinnedSite);
             var build=BuildSeal(hero,type,sid,"Add a level in "+state,28);
             if((bool?)record["levels"]?["fixed"]==true)
             {
                 build.SetEnabled(false);
+                build.style.backgroundImage=Painting("action-unavailable");
                 build.tooltip="Capacity follows demand.";
             }
             var bar=Strip(page);

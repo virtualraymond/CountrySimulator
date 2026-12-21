@@ -54,6 +54,13 @@ test('art manifest matches the files on disk', { skip: !existsSync(join(ART, 'ma
       bytes += f.bytes;
     }
     for (const [use, s] of Object.entries(byUse)) {
+      if (use === 'nativeAction') {
+        assert.equal(img.category, 'buildingactions');
+        assert.equal(img.alpha, true, img.id + ' transparent corners');
+        assert.deepEqual(Object.values(s).map(f => [f.width, f.height]), [[48, 48], [96, 96]]);
+        for (const f of Object.values(s))
+          assert.equal(readFileSync(join(ART, f.file)).toString('ascii', 12, 16), 'VP8L');
+      }
       if (use === 'nativeBuilding') {
         assert.equal(img.category, 'bicons');
         assert.deepEqual(Object.values(s).map(f => f.width), [176, 236]);
@@ -70,6 +77,32 @@ test('art manifest matches the files on disk', { skip: !existsSync(join(ART, 'ma
 });
 
 const py = python();
+test('market goods and building actions are centred at every published size', { skip: !py && 'Python with Pillow WebP not found' }, () => {
+  const check = spawnSync(py, ['-c', `
+import json, sys
+from pathlib import Path
+from PIL import Image
+game = Path(sys.argv[1])
+art = game / 'art'
+images = json.loads((art / 'manifest.json').read_text(encoding='utf8'))['images']
+goods = json.loads((game / 'data/tables/goods.json').read_text(encoding='utf8'))['rows']
+expected = {'g-' + ('sulfur' if g['id'] == 'sulphur' else g['id']) for g in goods}
+assert {i['id'] for i in images if i.get('marketGood')} == expected
+for i in images:
+    if not i.get('marketGood') and i['category'] != 'buildingactions':
+        continue
+    for f in i['files']:
+        with Image.open(art / f['file']) as image:
+            mask = image.getchannel('A').point([0]*128 + [255]*128)
+            l, t, r, b = mask.getbbox()
+            assert image.width == image.height == l+r == t+b, f['file']
+            assert not mask.getpixel((0, 0)), f['file']
+            if i.get('marketGood'):
+                assert min(l, t) > 0, f['file']
+`, GAME], { encoding: 'utf8' });
+  assert.equal(check.status, 0, check.stderr);
+});
+
 test('make_web.py: sizes, no upscaling, re-run skips, masters untouched', { skip: !py && 'Python with Pillow WebP not found' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'lon-art-'));
   try {
@@ -95,9 +128,9 @@ Image.new('RGB', (1500, 900), (20, 40, 80)).save(r'${join(masters, 'title', 'tit
     const man = JSON.parse(m1);
     const g = man.images.find((i) => i.id === 'g-test');
     assert.equal(g.alpha, true);
-    // 200 px master: icon 48/96 made, card 320/640 capped at 200 (never upscaled).
+    // 200 px master: icon 48/96 made, card 150/300 capped at 200 (never upscaled).
     assert.deepEqual(g.files.map((f) => [f.use, f.width, f.capped ?? null]),
-      [['icon', 48, null], ['icon', 96, null], ['card', 200, 320], ['card', 200, 640]]);
+      [['icon', 48, null], ['icon', 96, null], ['card', 150, null], ['card', 200, 300]]);
     const t = man.images.find((i) => i.id === 'title');
     assert.deepEqual(t.files.map((f) => [f.width, f.height]), [[1280, 768], [1500, 900]]);
     assert.match(r1.stdout, /capped/);
