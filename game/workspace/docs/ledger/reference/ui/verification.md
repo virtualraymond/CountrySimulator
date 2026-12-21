@@ -4,6 +4,18 @@ Raymond authorizes autonomous UI implementation and validation throughout the cu
 
 For authorized checks, stay within the approved scope. Start with the remaining fixes, then choose an uncovered action. Move an item to verified only when the observed result supports it. Keep partial results and the untested part together. Reuse unrelated evidence only when the action, its readers and the shared refresh path are unchanged. Retest affected actions after a change or a new failure report. For affected screens compare current 3840 × 2160 Unity captures with matching reference states and verify player actions and visible results separately. Fix and recheck each UI discrepancy. Track missing mechanics separately.
 
+## Review standard and validation 32
+
+Keep all 128 coordinator pairs. Follow the [evidence categories](../../workflows/ledger-ui-check.md#evidence-categories) for exact counterparts and documented **Ledger-specific** designs. Unobserved counterparts remain exact obligations. The following checks provide partial evidence only.
+
+The [illustrated guide](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/VICTORIA-3-UI.md) adds 56 October originals and previews under prefix 25. Exclude mod UI. Review the [cleared Rural search](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/25-rural-grain-cleared.jpg), [Census return](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/25-census-pa-return.jpg) and [Oklahoma starvation view](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/25-food-oklahoma.jpg) for the corresponding states. The last view shows no relief button.
+
+Validation 32 at `5e87f2b0` produced 68 native 3840 × 2160 PNGs. Stable delivery and action observations are separate from parity signoff.
+
+- National · `0c8df61c` · [Traditionalism active in week one](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation32/national-licence-review/images/live-law-active.png). The [week four patent refusal](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation32/national-licence-review/images/licence-declined-alert.png) followed an assisted command. A genuine seller offer and crisis controls remain unobserved.
+- Population · `671e695d` · The [expanded state chart](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation32/population-detail-review/population-chart-states-b3916823230c45c4b1f4e30eeb3890b0.png) shows individual groups. The Maryland label still truncates and needs correction and another visual check.
+- Registry · `24734c4f` and `df0fb372` · Clearing the [Rural query](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation32/registry-review/images/registry-rural-search.png) restored [117 sites from 40](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation32/registry-review/images/registry-rural-search-cleared.png). The [expanded tooltip](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation32/registry-review/images/registry-expanded-tooltip.png) leaves the first site visible. No orders were issued.
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.
