@@ -103,7 +103,18 @@ namespace Ledger.Player
                 if(depth==0 && y+h>root.layout.height-4 && a.y>h+6)y=a.y-h-6;
                 if(depth==0)
                 {
-                    if(layer.anchor.parent?.name=="campaign-rail" && root.Q("rail-captions")!=null)
+                    // Keep warnings clear of the next slot and the directory beneath the campaign links.
+                    if(layer.anchor.parent?.ClassListContains("save-slot-actions")==true)
+                    {
+                        float left=root.WorldToLocal(layer.anchor.parent.worldBound.min).x-8-w;
+                        if(left>=4){x=left;y=a.y;}
+                    }
+                    else if(layer.anchor.ClassListContains("campaign-exit-warning") && b.x+8+w<=root.layout.width-4)
+                    {
+                        x=b.x+8;
+                        y=a.y;
+                    }
+                    else if(layer.anchor.parent?.name=="campaign-rail" && root.Q("rail-captions")!=null)
                     {
                         x=b.x+RailCaptionWidth+4;
                         y=a.y;
@@ -157,7 +168,13 @@ namespace Ledger.Player
                 root.Add(box);
                 var s=box.style;
                 s.position=Position.Absolute;
-                s.maxWidth=Mathf.Min(380,root.layout.width-8);
+                float limit=root.layout.width-8;
+                if(anchor.ClassListContains("campaign-exit-warning"))
+                {
+                    float available=root.layout.width-root.WorldToLocal(anchor.worldBound.max).x-13;
+                    if(available>=160)limit=available;
+                }
+                s.maxWidth=Mathf.Min(380,limit);
                 s.maxHeight=root.layout.height-8;
                 s.paddingLeft=s.paddingRight=9;
                 s.paddingTop=s.paddingBottom=6;

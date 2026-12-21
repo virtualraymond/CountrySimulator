@@ -829,7 +829,9 @@ namespace Ledger.Player
             Control(links, "National paths and verdict", () => Open("verdict"));
             if (setup.Map == "earth1836") Control(links, "World map", Desk);
             Control(links, "Save and load", ()=>SaveMenu());
-            Control(links, "New game", NewGame).tooltip="Leave this campaign and discard unsaved progress.";
+            var leave=Control(links, "New game", NewGame);
+            leave.AddToClassList("campaign-exit-warning");
+            leave.tooltip="Leave this campaign and discard unsaved progress.";
             DirectoryBar(actions);
             feedback = Text(panel, "", 17, true);
             if (setup.Map == "aurelith")

@@ -171,6 +171,7 @@ namespace Ledger.Player
                 Text(line, entry == null ? "" : DateCaption(entry.Date, entry.DayOfWeek), 13).style.width = Length.Percent(15);
                 Text(line, entry == null ? "" : DateTimeOffset.FromUnixTimeMilliseconds(entry.SavedAt).LocalDateTime.ToString("G"), 13).style.width = Length.Percent(19);
                 line = Row(line);
+                line.AddToClassList("save-slot-actions");
                 line.style.flexGrow = 1;
                 line.style.flexBasis = 0;
                 if (manual > 0 && current != null)
