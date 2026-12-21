@@ -559,6 +559,16 @@ namespace Ledger.Player
                 {
                     books["types"]=null;
                     books["returnsKnown"]=false;
+                    var cached=(JObject)entry.data["books"];
+                    void Omitted(JObject full,JObject overview,string key)
+                    {
+                        Require(full.Remove(key) && overview.Property(key)==null,"missing full or stale overview field "+key);
+                    }
+                    Omitted(books,cached,"coming");
+                    Omitted(books,cached,"sites");
+                    if(books["finance"] is JObject finance)
+                        foreach(string key in new[]{"banks","exchange","neighbours","pins","cards"})
+                            Omitted(finance,(JObject)cached["finance"],key);
                 }
                 Require(JToken.DeepEquals(entry.data,fresh),"cached report differs from fresh Budget");
                 Debug.Log($"Budget freshness matched full read tab={lastBudgetTab} orders={version}");

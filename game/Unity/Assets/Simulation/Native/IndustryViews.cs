@@ -150,15 +150,18 @@ namespace Ledger.Simulation
                     }
                     var options=new JObject();
                     view["stateConstruction"]=options;
-                    var snapshot=own.Contains(selected)?NativeInvestment.ReportFork(w):null;
+                    bool owned=own.Contains(selected);
                     foreach(var row in t.Rows("buildings"))
                     {
                         string type=(string)row["id"];
                         var entry=new JObject {["type"]=type,["levels"]=0};
                         Sector(entry,type,(string)row["group"]??"");
-                        if(snapshot!=null && type!="school" && type!="trade_centre" && ConstructionViews.Crew(row)>0)
+                        if(owned && type!="school" && type!="trade_centre" && ConstructionViews.Crew(row)>0)
                         {
-                            var quote=ConstructionViews.Choice(snapshot,n,selected,row);
+                            // Only legacy rail quotes can initialize columns. Never write them to the published world.
+                            var source=type=="railway" && NativeConstruction.LinesOn(w) && !(s["legs"]["railOwn"] is JObject)
+                                ? NativeInvestment.ReportFork(w) : w;
+                            var quote=ConstructionViews.Choice(source,n,selected,row);
                             entry["reason"]=(string)quote["reason"]??((double?)quote["cost"]==null?"no_quote":null);
                             if((string)entry["reason"]==null)
                             {
@@ -179,15 +182,26 @@ namespace Ledger.Simulation
                                     entry["requiredTech"]=t["techs"][tech]["id"];
                             }
                         }
-                        else entry["reason"]=snapshot==null?"not_own":"fixed";
+                        else entry["reason"]=owned?"fixed":"not_own";
                         options[type]=entry;
                     }
                     var directory=new IndustryDirectory(w,n);
+                    var totals=new (double output,double transport,double used)[nations.Length];
                     for(int index=0; index<buildings.Count; index++)
                     {
                         var b=(JObject)buildings[index];
                         int i=(int)b["state"];
-                        if ((!own.Contains(i) && i!=target) || Flag(b,"plot") || b["into"]?.Type is not (null or JTokenType.Null)) continue;
+                        if(!own.Contains(i) && i!=target)continue;
+                        // Books include plots and conversions too. Sum each state in original building order.
+                        var acct=b["acct"] as JObject;
+                        totals[i].output+=(WeeklyAccount.Read(acct,WeeklyAccount.Field.Revenue)-WeeklyAccount.Read(acct,WeeklyAccount.Field.Inputs))*52;
+                        if((string)t.Find("buildings",(string)b["type"])?["group"]=="Transport" && !(D(b,"levels")<=0))
+                        {
+                            double levels=D(b,"levels");
+                            totals[i].transport+=levels;
+                            totals[i].used+=levels*Math.Max(0,Math.Min(1,BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??1));
+                        }
+                        if (Flag(b,"plot") || b["into"]?.Type is not (null or JTokenType.Null)) continue;
                         var site=new JObject { ["state"]=State(i),["closed"]=Flag(b,"closed"),["short"]=Flag(b,"short") };
                         Copy(site,b,"id","type","method","levels","capacity");
                         BuildingMetrics.Project(b,site,BuildingMetrics.Field.StaffFill);
@@ -211,7 +225,7 @@ namespace Ledger.Simulation
                         sites.Add(site);
                     }
                     StateDetails(view,selected);
-                    view["books"]=Books();
+                    view["books"]=Books(totals);
                     view["land"]=Land(target<0?cap:target);
                     view["mood"]=Mood(target<0?cap:target);
                 }
