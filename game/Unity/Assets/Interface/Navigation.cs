@@ -478,9 +478,111 @@ namespace Ledger.Player
             await CheckBudgetTab("Overview",0,"National Revenue");
         }
 
+        async Task CheckBudgetFreshness()
+        {
+            RequirePausedUsa();
+            var original=session;
+            int version=session.OrderVersion,count=session.PendingOrders.Count;
+            void Require(bool ok,string detail)
+            {
+                if(!ok)throw new InvalidDataException($"Budget freshness: {detail}, panel={openPanel}, tab={lastBudgetTab}");
+            }
+            void Submit(Button button)
+            {
+                Require(button?.panel!=null && button.enabledInHierarchy,"missing or disabled control "+button?.text);
+                using var submit=NavigationSubmitEvent.GetPooled();
+                submit.target=button;
+                button.SendEvent(submit);
+            }
+            Button Find(string title)=>activeVisit.content.Query<Button>().ToList().FirstOrDefault(b=>b.text==title);
+            void Rail(string title)=>Submit(actions.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip==title));
+            async Task Wait(string destination)
+            {
+                double deadline=Time.realtimeSinceStartupAsDouble+30;
+                do
+                {
+                    await Awaitable.NextFrameAsync();
+                    Require(Time.realtimeSinceStartupAsDouble<deadline,"timeout opening "+destination);
+                }while(busy);
+                RequirePausedUsa();
+                Require(session==original && session.OrderVersion==version && session.PendingOrders.Count==count,
+                    "unexpected session or order change");
+                Require(openPanel==destination && activeVisit?.route==destination && activeVisit.orders==version &&
+                    nextAction==null,"expected "+destination);
+            }
+            async Task Compare(bool capital)
+            {
+                await Wait("budget");
+                var body=activeVisit.content;
+                Require(lastBudgetTab==(capital?3:0) && body.Q(capital?"Investors":"National Revenue")?.panel!=null,
+                    "wrong Budget tab");
+                var entry=reportCache[capital?0:1];
+                Require(entry.day==session.DisplayDay.Index && entry.orders==version && entry.data!=null,
+                    "stale report key");
+                var fresh=await Task.Run(()=>session.Inspect("budget"));
+                var books=(JObject)fresh["books"];
+                Require(books["types"] is JArray types && types.Count>0 && (bool)books["returnsKnown"],
+                    "missing full returns");
+                if(!capital)
+                {
+                    books["types"]=null;
+                    books["returnsKnown"]=false;
+                }
+                Require(JToken.DeepEquals(entry.data,fresh),"cached report differs from fresh Budget");
+                Debug.Log($"Budget freshness matched full read tab={lastBudgetTab} orders={version}");
+            }
+            void Pending(bool paused)
+            {
+                Require(Find("Pause All").enabledInHierarchy!=paused && Find("Resume All").enabledInHierarchy==paused &&
+                    activeVisit.content.Query<Label>().ToList().Any(l=>l.text==(paused?"Paused":"Running")+" · Pending"),
+                    "wrong pending construction state");
+            }
+            async Task Change(bool paused)
+            {
+                Submit(Find(paused?"Pause All":"Resume All"));
+                version++;
+                count++;
+                await Wait("budget");
+                var order=session.PendingOrders[count-1];
+                Require((string)order["kind"]=="set_works_pause" && (string)order["nation"]==nation &&
+                    (bool?)order["args"]?["paused"]==paused,"unexpected construction order");
+                Pending(paused);
+                Rail("Market");
+                await Wait("markets");
+                Rail("Budget");
+                await Compare(false);
+                Pending(paused);
+            }
+
+            Require(!busy && count==0 && version==0,"expected idle unmodified campaign");
+            Rail("Budget");
+            await Compare(false);
+            Submit(Find("Capital"));
+            Require(busy,"Capital did not request full Budget");
+            Submit(Find("Overview"));
+            await Compare(false);
+            Submit(Find("Capital"));
+            await Compare(true);
+            Submit(Find("Overview"));
+            await Wait("budget");
+            Require(lastBudgetTab==0,"Capital did not return to Overview");
+            Rail("Market");
+            Require(busy,"Market read did not start");
+            Rail("Budget");
+            await Compare(false);
+            await Change(true);
+            Submit(Find("Capital"));
+            await Compare(true);
+            Submit(Find("Overview"));
+            await Wait("budget");
+            await Change(false);
+            Debug.Log("Budget freshness checked interrupted navigation, Capital, Pause All and Resume All");
+        }
+
         async Task CapturePage(string capture,string path,JObject population)
         {
-            if(capture=="navigation-response")await CheckNavigationResponse();
+            if(capture=="budget-freshness")await CheckBudgetFreshness();
+            else if(capture=="navigation-response")await CheckNavigationResponse();
             else if(capture=="order-settlement")await CheckOrderSettlement();
             else if(capture=="economic-orders") { RequirePausedUsa(); await CheckEconomicOrders(); }
             else if(capture=="industry-orders") { RequirePausedUsa(); await CheckIndustryOrders(); }

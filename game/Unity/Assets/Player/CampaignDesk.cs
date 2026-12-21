@@ -166,7 +166,7 @@ namespace Ledger.Player
             CloseAtlas();
             Pause();
             session = next;
-            reportCache=new ReportSnapshot[4];
+            reportCache=new ReportSnapshot[2];
             shownOrders = 0;
             CancelNavigation();
             queuedActions.Clear();
@@ -975,12 +975,13 @@ namespace Ledger.Player
             long day=active.DisplayDay.Index;
             var cache=reportCache;
             int slot=detail!=null ? -1 : source switch {
-                "budget"=>0, "buildings"=>1, "market-panel"=>2, "budget-overview"=>3, _=>-1
+                "budget"=>0, "budget-overview"=>1, _=>-1
             };
             if(reload==null)Opening(source);
             busy=readingReport=true;
             try
             {
+                int requestedFrame=Time.frameCount;
                 JObject view;
                 try
                 {
@@ -998,6 +999,9 @@ namespace Ledger.Player
                         var selected=detail?.Invoke(report);
                         return selected==null?report:active.Inspect(selected);
                     });
+                    // Even a fast cache hit must let the initiating click and feedback paint first.
+                    if(requestedFrame==Time.frameCount && this!=null && session==active &&
+                        version==navigationVersion && nextAction==null)await Awaitable.NextFrameAsync();
                     if(this==null || session!=active || version!=navigationVersion || nextAction!=null)return;
                     if(view==null || queuedActions.Count>0 || active.OrderVersion!=orders || active.DisplayDay.Index!=day)
                     {
@@ -1109,7 +1113,8 @@ namespace Ledger.Player
                 VerdictScreen.Show(Panel(), setup.Tables, view, Issue, Back, Go, Navigate);
             }
             else Budget(view,Issue);
-            Frame(name,()=>Open(name,state));
+            // Budget switches tabs in place. Reopen the latest selection, not the original deep link.
+            Frame(name,()=>Open(name,name=="budget"?null:state));
         }
     }
 }
