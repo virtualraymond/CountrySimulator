@@ -34,7 +34,7 @@ namespace Ledger.Player
                 element.style.display=memory.open.Contains(key)?DisplayStyle.Flex:DisplayStyle.None;
             }
             if(!(view["laws"] is JObject model)||!(model["government"] is JObject data)){
-                LawsScreen.Show(panel,setup.Tables,view,issue,Previous);return;
+                LawsScreen.Show(panel,setup.Tables,view,issue,Previous,orders:session.PendingOrders);return;
             }
             string nation=(string)view["nation"];
             var country=setup.Tables.Find("nations",nation);
@@ -499,14 +499,38 @@ namespace Ledger.Player
                     if(s["research"] is JArray techs)foreach(var tech in techs)row.tooltip+="\n"+tech;
                     if(s["capLines"] is JArray caps)foreach(var capLine in caps)row.tooltip+="\n"+capLine["factor"].ToString().Replace('_',' ')+" +"+capLine["value"];
                     var description=ReportCopy(row,note,14);description.style.flexGrow=1;description.style.flexBasis=0;description.style.unityTextAlign=TextAnchor.MiddleLeft;
-                    void StepLevel(int delta,bool allowed){
-                        var button=Link(row,delta<0?"−":"+",()=>Submit(cmd,new{level=level+delta}));
+                    var pendingLevel=ReportCopy(heading,"",14,true);
+                    pendingLevel.name="pending-"+cmd;
+                    pendingLevel.style.color=BarGold;
+                    int minimum=(int?)s["min"]??0;
+                    Button lower=null,raise=null;
+                    void RefreshTarget(){
+                        int? target=null;
+                        // Later orders for this service supersede earlier targets at settlement.
+                        var orders=session.PendingOrders;
+                        for(int i=orders.Count-1;i>=0;i--){
+                            var order=orders[i];
+                            if((string)order["nation"]!=nation||(string)order["kind"]!=cmd)continue;
+                            target=(int?)order["args"]?["level"];
+                            break;
+                        }
+                        pendingLevel.text=target.HasValue?"Queued level "+target:"";
+                        pendingLevel.style.display=target.HasValue?DisplayStyle.Flex:DisplayStyle.None;
+                        lower.SetEnabled(level>minimum&&target!=level-1);
+                        raise.SetEnabled(level<max&&target!=level+1);
+                    }
+                    Button StepLevel(int delta,bool allowed){
+                        var button=Link(row,delta<0?"−":"+",()=>{
+                            Submit(cmd,new{level=level+delta});
+                            RefreshTarget();
+                        });
+                        button.name=cmd+(delta<0?"-lower":"-raise");
                         button.style.width=button.style.height=36;button.style.fontSize=21;
                         button.style.marginTop=0;Edge(button,allowed?Brass:FineRule,1,18);
                         button.tooltip=allowed?$"{name} · Set investment to level {level+delta}":delta<0?"Minimum investment reached":"Maximum investment reached";
-                        button.SetEnabled(allowed);
+                        return button;
                     }
-                    StepLevel(-1,level>((int?)s["min"]??0));
+                    lower=StepLevel(-1,level>minimum);
                     var investment=new VisualElement();row.Add(investment);
                     investment.style.width=Mathf.Max(80,max*18);
                     ReportCopy(investment,$"{level} of {max}",14,true);
@@ -517,7 +541,8 @@ namespace Ledger.Player
                         step.style.backgroundColor=index<=level?BarGold:(Color)new Color32(33,32,27,255);
                         Edge(step,index==level?Brass:FineRule,1,1);
                     }
-                    StepLevel(1,level<max);
+                    raise=StepLevel(1,level<max);
+                    RefreshTarget();
                     double cost=(double?)s["costNow"]??((double?)s["cost"]??0)*level;
                     ReportCopy(row,$"{cost:#,0.#} Bureaucracy",14).style.width=170;
                 }
@@ -670,10 +695,21 @@ namespace Ledger.Player
             }
             Button Enact(VisualElement parent,JToken group,JToken step)
             {
-                var button=Link(parent,"Enact",()=>{
-                    Submit("startCampaign",new{lawGroup=(string)group["id"],step=(string)step["id"]});
+                string groupId=(string)group["id"],stepId=(string)step["id"];
+                bool Queued()=>LawsScreen.CampaignQueued(session.PendingOrders,nation,groupId,stepId);
+                Button button=null;
+                void RefreshAction(){
+                    if(!Queued())return;
+                    button.text="Queued";
+                    button.tooltip="Enactment queued for weekly settlement.";
+                    button.SetEnabled(false);
+                }
+                button=Link(parent,"Enact",()=>{
+                    if(!Queued())Submit("startCampaign",new{lawGroup=groupId,step=stepId});
+                    RefreshAction();
                 });
                 button.tooltip="Start enactment. Three advances pass the law. Three setbacks defeat it. Failure or abandonment after a checkpoint locks the proposal for two years.";
+                RefreshAction();
                 return button;
             }
             string requestedLaw=tab.StartsWith("enact-")?tab.Substring(6):null;
@@ -1303,7 +1339,19 @@ namespace Ledger.Player
                         string.Join(", ", names.Values<string>()), 15);
         }
 
-        public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back,string selected=null,bool campaignOnly=false)
+        internal static bool CampaignQueued(System.Collections.Generic.IReadOnlyList<JObject> orders,string nation,string group,string step)
+        {
+            if(orders==null)return false;
+            for(int i=orders.Count-1;i>=0;i--){
+                var order=orders[i];
+                if((string)order["kind"]=="startCampaign"&&(string)order["nation"]==nation&&
+                    (string)order["args"]?["lawGroup"]==group&&(string)order["args"]?["step"]==step)return true;
+            }
+            return false;
+        }
+
+        public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back,string selected=null,bool campaignOnly=false,
+            System.Collections.Generic.IReadOnlyList<JObject> orders=null)
         {
             var page = new VisualElement();
             page.style.backgroundColor = Ink;
@@ -1424,8 +1472,19 @@ namespace Ledger.Player
                         continue;
                     }
                     Outlook(details, step["forecast"]);
-                    Order(details, "Start enacting " + step["name"], "startCampaign",
-                        new { lawGroup = (string)group["id"], step = (string)step["id"] });
+                    string groupId=(string)group["id"],stepId=(string)step["id"];
+                    bool Queued()=>CampaignQueued(orders,nation,groupId,stepId);
+                    Button enact=null;
+                    void MarkQueued(){
+                        enact.text="Queued";
+                        enact.SetEnabled(false);
+                    }
+                    enact=ActionButton(details,"Start enacting "+step["name"],()=>{
+                        if(!Queued())issue(new JObject { ["kind"]="startCampaign",["nation"]=nation,
+                            ["args"]=new JObject { ["lawGroup"]=groupId,["step"]=stepId } });
+                        MarkQueued();
+                    });
+                    if(Queued())MarkQueued();
                 }
             }
             picker.RegisterValueChangedCallback(_ => Draw(picker.index));
