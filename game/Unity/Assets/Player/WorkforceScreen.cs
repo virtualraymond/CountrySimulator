@@ -610,5 +610,111 @@ namespace Ledger.Player
             }
             Draw();
         }
+
+        void CensusCharts(VisualElement parent,List<CensusEntry> rows,Action<string> professionAction,Action<string> stateAction)
+        {
+            if(rows.Count==0)return;
+            var professions=new Dictionary<string,(string label,double heads)>(StringComparer.Ordinal);
+            var states=new Dictionary<string,(string label,double heads)>(StringComparer.Ordinal);
+            double total=0;
+            foreach(var entry in rows)
+            {
+                if(entry.Heads<=0)continue;
+                professions.TryGetValue(entry.Profession,out var job);
+                states.TryGetValue(entry.State,out var place);
+                professions[entry.Profession]=(entry.ProfessionName,job.heads+entry.Heads);
+                states[entry.State]=(entry.StateName,place.heads+entry.Heads);
+                total+=entry.Heads;
+            }
+            if(total<=0)return;
+            var pair=ReportLine(parent,212);
+            pair.name="census-chart-pair";
+            pair.style.flexShrink=0;
+            pair.style.justifyContent=Justify.Center;
+            Card("profession","Population by profession",professions,professionAction,true);
+            Card("state","State",states,stateAction,false);
+
+            void Card(string field,string title,Dictionary<string,(string label,double heads)> groups,Action<string> action,bool jobs)
+            {
+                string prefix="census-chart-"+field;
+                var card=new VisualElement{name=prefix};
+                pair.Add(card);
+                card.style.flexGrow=1;card.style.flexBasis=0;card.style.minWidth=0;
+                card.style.marginLeft=card.style.marginRight=3;card.style.height=208;
+                card.style.backgroundImage=Binding("inset");
+                Edge(card,new Color32(104,92,70,255),1,6);
+                card.style.borderTopColor=(Color)new Color32(56,48,38,255);
+                card.style.borderBottomColor=(Color)new Color32(154,129,87,255);
+                var heading=ReportCopy(card,title,13,true);
+                heading.style.height=22;heading.style.color=(Color)new Color32(235,187,129,255);
+                var map=new VisualElement{name=prefix+"-map"};
+                card.Add(map);
+                map.style.alignSelf=Align.Center;
+                map.style.width=map.style.height=108;map.style.maxWidth=Length.Percent(96);
+                map.style.marginBottom=2;map.style.overflow=Overflow.Hidden;
+                map.style.backgroundColor=(Color)new Color32(22,22,20,255);
+                Edge(map,new Color32(148,118,76,255),1,4);
+                map.style.borderTopColor=(Color)new Color32(71,57,40,255);
+                map.style.borderBottomColor=(Color)new Color32(202,170,115,255);
+                var ranked=groups.OrderByDescending(x=>x.Value.heads).ThenBy(x=>x.Key,StringComparer.Ordinal).ToArray();
+                // Split the longer side of the remaining rectangle. Keep the four largest groups individually selectable.
+                float left=0,top=0,width=100,height=100;
+                double remaining=total;
+                int count=Math.Min(5,ranked.Length);
+                for(int i=0;i<count;i++)
+                {
+                    bool other=i==4&&ranked.Length>5;
+                    string id=other?null:ranked[i].Key;
+                    string label=other?"Other "+(jobs?"professions":"states"):(ranked[i].Value.label??id);
+                    double heads=other?remaining:ranked[i].Value.heads;
+                    string tip=label+" · "+ReportHeads(heads)+" · "+ReportRate(heads/total);
+                    Color tint=i switch{
+                        0=>jobs?new Color32(103,128,151,255):new Color32(57,73,133,255),
+                        1=>jobs?new Color32(122,78,72,255):new Color32(73,107,145,255),
+                        2=>jobs?new Color32(146,123,78,255):new Color32(73,70,116,255),
+                        3=>jobs?new Color32(80,115,96,255):new Color32(61,108,121,255),
+                        _=>new Color32(84,84,93,255)
+                    };
+                    void Select()=>action(id);
+                    void Link(VisualElement target)
+                    {
+                        BarAction(target,tip,Select);
+                        target.focusable=true;
+                        target.RegisterCallback<NavigationSubmitEvent>(e=>{e.StopPropagation();Select();});
+                    }
+                    float fraction=i==count-1?1:Mathf.Clamp01((float)(heads/remaining));
+                    float w=width,h=height;
+                    if(width>=height)w*=fraction;else h*=fraction;
+                    var tile=new VisualElement{name=prefix+"-tile-"+(id??"other")};
+                    map.Add(tile);
+                    tile.style.position=Position.Absolute;
+                    tile.style.left=Length.Percent(left);tile.style.top=Length.Percent(top);
+                    tile.style.width=Length.Percent(w);tile.style.height=Length.Percent(h);
+                    tile.style.backgroundColor=tint;
+                    Edge(tile,new Color(0,0,0,.45f),.6f,0);
+                    tile.style.borderTopColor=tile.style.borderLeftColor=new Color(1,.94f,.8f,.19f);
+                    if(width>=height){left+=w;width-=w;}else{top+=h;height-=h;}
+                    remaining-=heads;
+                    if(other){tile.tooltip=tip;continue;}
+                    Link(tile);
+                    if(i>=4)continue;
+                    var line=ReportLine(card,18);
+                    line.name=prefix+"-legend-"+id;
+                    line.style.width=Length.Percent(94);line.style.maxWidth=300;line.style.alignSelf=Align.Center;
+                    var key=new VisualElement();line.Add(key);
+                    key.style.width=key.style.height=11;key.style.marginRight=4;key.style.backgroundColor=tint;
+                    Edge(key,FineRule,.6f,2);
+                    if(jobs&&Painting("pf-"+id)!=null)Art(line,"pf-"+id,14,14).style.marginRight=3;
+                    var caption=ReportCopy(line,label,12);
+                    caption.style.color=BarGold;caption.style.flexGrow=1;caption.style.flexBasis=0;caption.style.minWidth=0;
+                    caption.style.unityTextAlign=TextAnchor.MiddleLeft;
+                    caption.style.whiteSpace=WhiteSpace.NoWrap;
+                    caption.style.overflow=Overflow.Hidden;caption.style.textOverflow=TextOverflow.Ellipsis;
+                    var number=ReportCopy(line,ReportHeads(heads),12,true);
+                    number.style.color=BarIvory;number.style.flexShrink=0;
+                    Link(line);
+                }
+            }
+        }
     }
 }

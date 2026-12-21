@@ -232,6 +232,353 @@ namespace Ledger.Player
             });
         }
 
+        sealed class CensusEntry
+        {
+            public string Profession,ProfessionName,State,StateName;
+            public double Heads,Share;
+        }
+
+        sealed class CensusMemory
+        {
+            public readonly System.Collections.Generic.HashSet<string> professions=new(),states=new(),folded=new();
+            public bool allStates=true,allProfessions=true,descending=true;
+            public string search="",sort="population";
+        }
+
+        void CensusDirectory(JObject view)
+        {
+            var panel=Panel();
+            var memory=ReportMemory<CensusMemory>(panel);
+            var report=view["report"];
+            var names=ReportStateNames(view["states"].Values<string>().ToArray());
+            var entries=new System.Collections.Generic.List<CensusEntry>();
+            var states=new System.Collections.Generic.Dictionary<string,string>();
+            var professions=report["profList"].ToDictionary(p=>(string)p["id"],p=>(string)p["name"]);
+            foreach(var state in report["rows"])
+            {
+                string sid=(string)state["id"];
+                string name=names.TryGetValue(sid,out var local)?local:(string)state["name"];
+                states.Add(sid,name);
+                double people=(double)state["people"];
+                foreach(var job in state["profs"])
+                {
+                    if(!((double?)job["heads"] is double heads&&heads>0))continue;
+                    entries.Add(new CensusEntry{State=sid,StateName=name,Profession=(string)job["id"],
+                        ProfessionName=(string)job["name"],Heads=heads,Share=heads/people});
+                }
+            }
+            // Preserve All across roster changes without widening an explicit subset.
+            if(memory.allStates)memory.states.Clear();
+            else memory.states.IntersectWith(states.Keys);
+            if(memory.allStates)memory.states.UnionWith(states.Keys);
+            if(memory.allProfessions)memory.professions.Clear();
+            else memory.professions.IntersectWith(professions.Keys);
+            if(memory.allProfessions)memory.professions.UnionWith(professions.Keys);
+            var frame=ReportLine(panel);
+            frame.name="census-directory";
+            frame.style.alignItems=Align.Stretch;
+            frame.style.flexShrink=0;
+            frame.style.backgroundImage=Binding("census");
+            void Fit(GeometryChangedEvent evt)
+            {
+                float height=panel.contentViewport.layout.height-frame.layout.y-5;
+                if(height>0&&Mathf.Abs(frame.layout.height-height)>.5f)frame.style.height=height;
+            }
+            panel.contentViewport.RegisterCallback<GeometryChangedEvent>(Fit);
+            frame.RegisterCallback<GeometryChangedEvent>(Fit);
+            frame.RegisterCallback<DetachFromPanelEvent>(_=>panel.contentViewport.UnregisterCallback<GeometryChangedEvent>(Fit));
+            var left=new ScrollView(ScrollViewMode.Vertical){name="census-sidebar"};
+            left.style.width=Length.Percent(22);left.style.flexShrink=0;
+            left.style.borderRightWidth=1;left.style.borderRightColor=FineRule;
+            left.style.backgroundImage=Binding("stratum");
+            frame.Add(left);
+            var right=new VisualElement{name="census-results"};
+            right.style.flexGrow=right.style.flexShrink=1;right.style.flexBasis=0;
+            right.style.minWidth=right.style.minHeight=0;
+            frame.Add(right);
+
+            void Activate(VisualElement target,string tip,Action action)
+            {
+                BarAction(target,tip,action);
+                target.focusable=true;
+                target.RegisterCallback<NavigationSubmitEvent>(evt=>{
+                    if(evt.target!=target)return;
+                    evt.StopPropagation();action();
+                });
+            }
+            VisualElement Section(VisualElement parent,string key,string title)
+            {
+                var strip=ReportLine(parent,29);
+                strip.name="census-fold-"+key;
+                strip.style.backgroundImage=Painting("bn-directory-building-title",true);
+                strip.style.paddingLeft=7;
+                strip.style.borderBottomColor=FineRule;strip.style.borderBottomWidth=1;
+                var glyph=Art(strip,"action-filter-chevron",16,16);
+                glyph.style.marginRight=4;
+                ReportCopy(strip,title,14,true).style.color=BarIvory;
+                var content=new VisualElement();parent.Add(content);
+                void Apply()
+                {
+                    bool closed=memory.folded.Contains(key);
+                    glyph.style.rotate=new Rotate(Angle.Degrees(closed?-90:0));
+                    content.style.display=closed?DisplayStyle.None:DisplayStyle.Flex;
+                }
+                Activate(strip,title,()=>{if(!memory.folded.Add(key))memory.folded.Remove(key);Apply();});
+                Apply();
+                return content;
+            }
+            var filters=Section(left,"filters","Filters");
+            filters.style.paddingLeft=filters.style.paddingRight=7;
+            var reset=new Button{name="census-reset",text="Reset"};filters.Add(reset);Enamel(reset);
+            reset.style.height=34;
+            reset.style.marginTop=reset.style.marginBottom=6;
+            reset.style.backgroundImage=Painting("bn-directory-registry-footer",true);
+            var tools=ReportLine(filters,32);
+            var search=new TextField{name="census-search",value=memory.search};
+            tools.Add(search);
+            search.style.flexGrow=1;search.style.flexBasis=0;search.style.minWidth=0;
+            search.style.height=28;search.style.paddingTop=search.style.paddingBottom=0;
+            search.style.marginTop=search.style.marginBottom=0;
+            search.textEdition.placeholder="State or profession…";
+            var editor=(TextElement)search.textEdition;
+            for(VisualElement box=editor;box!=null&&box!=search;box=box.parent)
+            {
+                box.style.paddingTop=box.style.paddingBottom=0;
+                box.style.marginTop=box.style.marginBottom=0;
+                box.style.height=box.style.minHeight=24;
+                box.style.flexShrink=0;box.style.alignSelf=Align.Stretch;
+            }
+            editor.style.fontSize=13;editor.style.unityTextAlign=TextAnchor.MiddleLeft;
+            search.RegisterCallback<PointerDownEvent>(evt=>{
+                if(evt.button==0&&evt.target!=editor)editor.Focus();
+            },TrickleDown.TrickleDown);
+            var input=search.Q<VisualElement>("unity-text-input")??search;
+            IndustryInset(input,new Color32(24,26,24,255));
+            input.style.color=BarIvory;input.style.paddingLeft=25;
+            var glass=Art(search,"action-filter-magnifier",17,17);
+            glass.style.position=Position.Absolute;glass.style.left=6;
+            glass.style.top=Length.Percent(50);glass.style.marginTop=-8.5f;
+            var clear=ReportLink(tools,"×",()=>{search.value="";editor.Focus();});
+            clear.name="census-clear";clear.tooltip="Clear search";clear.style.width=26;
+
+            var charts=Section(right,"charts","Charts");
+            var chartContent=new VisualElement();
+            charts.Add(chartContent);
+            var table=new VisualElement();
+            right.Add(table);
+            table.style.flexGrow=table.style.flexShrink=1;table.style.flexBasis=0;
+            table.style.minWidth=table.style.minHeight=0;
+            table.style.marginLeft=table.style.marginRight=14;
+            var empty=ReportCopy(right,"No population matches the current filters",17,true);
+            empty.name="census-empty";empty.style.flexGrow=1;empty.style.color=MutedInk;
+            var headers=ReportLine(table,28);
+            var total=ReportCopy(table,"",14,true);
+            total.name="census-total";total.style.height=27;total.style.color=BarIvory;
+            total.style.unityTextAlign=TextAnchor.MiddleLeft;total.style.paddingLeft=8;
+            var visible=new System.Collections.Generic.List<CensusEntry>(entries.Count);
+            var list=new ListView{itemsSource=visible,fixedItemHeight=28,selectionType=SelectionType.None,name="census-table"};
+            list.showAlternatingRowBackgrounds=AlternatingRowBackground.None;
+            list.style.flexGrow=list.style.flexShrink=1;list.style.flexBasis=0;
+            list.style.minWidth=list.style.minHeight=0;
+            list.style.backgroundColor=Color.clear;
+            var viewport=list.Q<ScrollView>();
+            if(viewport!=null)
+            {
+                viewport.style.backgroundColor=Color.clear;
+                viewport.contentViewport.style.backgroundColor=Color.clear;
+                viewport.contentContainer.style.backgroundColor=Color.clear;
+            }
+            table.Add(list);
+            list.makeItem=()=>{
+                var row=new VisualElement();
+                row.style.flexDirection=FlexDirection.Row;row.style.alignItems=Align.Center;
+                row.style.borderBottomWidth=.5f;row.style.borderBottomColor=FineRule;
+                var amount=ReportCopy(row,"",13,true);amount.style.width=Length.Percent(18);
+                var profession=ReportLine(row,28);profession.style.width=Length.Percent(32);
+                var icon=new Image{scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
+                icon.style.width=icon.style.height=23;icon.style.marginRight=5;profession.Add(icon);
+                var job=ReportCopy(profession,"",13,true);job.style.color=BarGold;
+                var state=ReportCopy(row,"",13);state.style.width=Length.Percent(30);
+                state.style.color=BarGold;state.pickingMode=PickingMode.Position;
+                var share=ReportCopy(row,"",13);share.style.width=Length.Percent(20);
+                Activate(profession,"Open Workforce",()=>{
+                    var entry=(CensusEntry)row.userData;
+                    if(session!=null)workforceVisits.GetValue(session,_=>new WorkforceVisit()).State=entry.State;
+                    Open("workforce","profession:"+entry.Profession);
+                });
+                Activate(state,"Open state",()=>Navigate("state",((CensusEntry)row.userData).State,2));
+                return row;
+            };
+            list.bindItem=(row,index)=>{
+                var entry=visible[index];
+                row.userData=entry;
+                string suffix=entry.State+"-"+entry.Profession;
+                row.name="census-row-"+suffix;
+                row.style.backgroundImage=Binding(index%2==0?"census":"stratum");
+                ((Label)row[0]).text=ReportHeads(entry.Heads);
+                row[1].name="census-job-"+suffix;
+                row[1].tooltip=entry.ProfessionName+" in "+entry.StateName+" · Open Workforce";
+                ((Image)row[1][0]).image=Painting("pf-"+entry.Profession);
+                ((Label)row[1][1]).text=entry.ProfessionName;
+                row[2].name="census-location-"+suffix;
+                row[2].tooltip="Open "+entry.StateName;
+                ((Label)row[2]).text=entry.StateName;
+                ((Label)row[3]).text=ReportShare(entry.Share);
+            };
+            var headingCells=new System.Collections.Generic.List<(VisualElement cell,string field,string title)>();
+            void SortRows()
+            {
+                visible.Sort((a,b)=>{
+                    int order=memory.sort switch{
+                        "profession"=>string.Compare(a.ProfessionName,b.ProfessionName,StringComparison.OrdinalIgnoreCase),
+                        "state"=>string.Compare(a.StateName,b.StateName,StringComparison.OrdinalIgnoreCase),
+                        "share"=>a.Share.CompareTo(b.Share),
+                        _=>a.Heads.CompareTo(b.Heads)
+                    };
+                    if(order!=0)return memory.descending?-order:order;
+                    order=string.CompareOrdinal(a.State,b.State);
+                    return order!=0?order:string.CompareOrdinal(a.Profession,b.Profession);
+                });
+                foreach(var (cell,field,title) in headingCells)
+                {
+                    bool selected=memory.sort==field;
+                    cell.style.backgroundImage=Painting(selected?"bn-directory-sort-selected":"bn-directory-sort-normal");
+                    ((Label)cell[0]).text=title+(selected?memory.descending?" ▼":" ▲":"");
+                }
+                list.RefreshItems();
+                if(visible.Count>0)list.ScrollToItem(0);
+            }
+            foreach(var (field,title,width) in new[]{("population","Population",18),("profession","Profession",32),("state","State",30),("share","Share of state",20)})
+            {
+                var cell=ReportLine(headers,26);
+                cell.style.width=Length.Percent(width);cell.style.justifyContent=Justify.Center;
+                cell.name="census-sort-"+field;
+                ReportCopy(cell,title,13,true).style.color=BarGold;
+                headingCells.Add((cell,field,title));
+                Activate(cell,field=="share"?"Occupation as a share of everyone in that state":"Sort by "+title,()=>{
+                    memory.descending=memory.sort==field?!memory.descending:field=="population"||field=="share";
+                    memory.sort=field;
+                    SortRows();
+                });
+            }
+            var buttons=new System.Collections.Generic.List<(Button tile,Label count,string key,bool job)>();
+            var choices=new System.Collections.Generic.List<(Button all,Button none,bool job)>();
+            var byState=new System.Collections.Generic.Dictionary<string,double>();
+            var byJob=new System.Collections.Generic.Dictionary<string,double>();
+            void ToggleChoice(bool job,string key)
+            {
+                var selected=job?memory.professions:memory.states;
+                if(selected.Count==(job?professions.Count:states.Count))selected.Clear();
+                if(!selected.Add(key))selected.Remove(key);
+                if(job)memory.allProfessions=selected.Count==professions.Count;
+                else memory.allStates=selected.Count==states.Count;
+                Refresh();
+            }
+            void Refresh()
+            {
+                visible.Clear();byJob.Clear();byState.Clear();
+                string query=memory.search.Trim();
+                double sum=0;
+                foreach(var entry in entries)
+                {
+                    if(query.Length!=0&&entry.StateName.IndexOf(query,StringComparison.OrdinalIgnoreCase)<0&&
+                        entry.ProfessionName.IndexOf(query,StringComparison.OrdinalIgnoreCase)<0)continue;
+                    bool job=memory.professions.Contains(entry.Profession),place=memory.states.Contains(entry.State);
+                    if(job)
+                    {
+                        byState.TryGetValue(entry.State,out double previous);
+                        byState[entry.State]=previous+entry.Heads;
+                    }
+                    if(place)
+                    {
+                        byJob.TryGetValue(entry.Profession,out double previous);
+                        byJob[entry.Profession]=previous+entry.Heads;
+                    }
+                    if(!job||!place)continue;
+                    visible.Add(entry);sum+=entry.Heads;
+                }
+                foreach(var (tile,count,key,job) in buttons)
+                {
+                    bool selected=(job?memory.professions:memory.states).Contains(key);
+                    (job?byJob:byState).TryGetValue(key,out double value);
+                    count.text=ReportHeads(value);
+                    tile.style.opacity=value<=0?.35f:selected?1:.58f;
+                    Edge(tile,selected?Brass:FineRule,1,2);
+                    tile.tooltip=(job?professions:states)[key]+" · "+count.text+(selected?" · Selected":" · Add to filter");
+                }
+                foreach(var (all,none,job) in choices)
+                {
+                    int n=(job?memory.professions:memory.states).Count;
+                    Edge(all,n==(job?professions.Count:states.Count)?Brass:FineRule,1,2);
+                    Edge(none,n==0?Brass:FineRule,1,2);
+                }
+                clear.SetEnabled(memory.search.Length>0);
+                reset.SetEnabled(memory.search.Length>0||memory.professions.Count!=professions.Count||memory.states.Count!=states.Count);
+                empty.style.display=visible.Count==0?DisplayStyle.Flex:DisplayStyle.None;
+                table.style.display=visible.Count==0?DisplayStyle.None:DisplayStyle.Flex;
+                total.text=ReportHeads(sum)+" people · "+visible.Count+(visible.Count==1?" entry":" entries");
+                chartContent.Clear();
+                CensusCharts(chartContent,visible,id=>ToggleChoice(true,id),id=>ToggleChoice(false,id));
+                SortRows();
+            }
+            void Grid(bool job)
+            {
+                string field=job?"profession":"state";
+                var group=Section(filters,field,job?"Profession":"State");
+                var actions=ReportLine(group,30);
+                var options=job?professions:states;
+                var selected=job?memory.professions:memory.states;
+                void SelectAll(bool include)
+                {
+                    if(job)memory.allProfessions=include;else memory.allStates=include;
+                    if(include)selected.UnionWith(options.Keys);else selected.Clear();
+                    Refresh();
+                }
+                var all=ReportLink(actions,"All",()=>SelectAll(true));
+                var none=ReportLink(actions,"None",()=>SelectAll(false));
+                all.name="census-"+field+"-all";none.name="census-"+field+"-none";
+                all.style.flexGrow=none.style.flexGrow=1;all.style.flexBasis=none.style.flexBasis=0;
+                choices.Add((all,none,job));
+                var grid=ReportLine(group);grid.style.flexWrap=Wrap.Wrap;
+                var totals=entries.GroupBy(e=>job?e.Profession:e.State).ToDictionary(g=>g.Key,g=>g.Sum(e=>e.Heads));
+                foreach(string key in options.Keys.OrderByDescending(k=>totals.TryGetValue(k,out var n)?n:0))
+                {
+                    var slot=new VisualElement();
+                    grid.Add(slot);slot.style.width=Length.Percent(job?14.28f:50);
+                    slot.style.minWidth=0;slot.style.flexShrink=0;
+                    var tile=ReportLink(slot,"",()=>ToggleChoice(job,key));
+                    tile.name="census-"+field+"-"+key;
+                    tile.style.height=job?51:26;
+                    tile.style.paddingLeft=tile.style.paddingRight=job?0:3;
+                    tile.style.marginTop=tile.style.marginBottom=1;
+                    tile.style.flexDirection=job?FlexDirection.Column:FlexDirection.Row;
+                    tile.style.alignItems=Align.Center;tile.style.justifyContent=Justify.Center;
+                    if(job)Art(tile,"pf-"+key,28,28);
+                    else
+                    {
+                        var caption=ReportCopy(tile,options[key],11);
+                        caption.style.flexGrow=caption.style.flexShrink=1;caption.style.minWidth=0;
+                        caption.style.whiteSpace=WhiteSpace.NoWrap;caption.style.overflow=Overflow.Hidden;
+                        caption.style.textOverflow=TextOverflow.Ellipsis;caption.style.unityTextAlign=TextAnchor.MiddleLeft;
+                    }
+                    var count=ReportCopy(tile,"",job?10:11,true);
+                    count.style.whiteSpace=WhiteSpace.NoWrap;count.style.color=BarIvory;
+                    buttons.Add((tile,count,key,job));
+                }
+            }
+            Grid(true);Grid(false);
+            reset.clicked+=()=>{
+                memory.search="";
+                search.SetValueWithoutNotify("");
+                memory.allProfessions=memory.allStates=true;
+                memory.professions.UnionWith(professions.Keys);
+                memory.states.UnionWith(states.Keys);
+                Refresh();
+            };
+            search.RegisterValueChangedCallback(evt=>{memory.search=evt.newValue;Refresh();});
+            Refresh();
+        }
+
         void Population(JObject view,int tab=0,PopulationVisit visit=null)
         {
             var panel=Panel();
