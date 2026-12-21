@@ -1,0 +1,208 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
+using UnityEngine.UIElements;
+
+namespace Ledger.Player
+{
+    public sealed partial class CampaignScreen
+    {
+        // Disposable layout player only. Submit through keyboard events and inspect
+        // pending commands, without advancing to settlement.
+        async Task CheckIndustryOrders()
+        {
+            void Require(bool valid,string reason)
+            {
+                if(!valid)throw new InvalidDataException("Industry orders: "+reason);
+            }
+            Require(Environment.GetEnvironmentVariable("LEDGER_UI_STATIC")=="1" && speed==0 &&
+                session.Clock.Next.Index==0 && setup.Map=="earth1836" && nation=="usa" &&
+                session.PendingOrders.Count==0,"expected a fresh paused USA opening");
+            async Task Layout()
+            {
+                for(int frame=0;frame<6;frame++)await Task.Yield();
+            }
+            bool Shown(VisualElement element)
+            {
+                for(var p=element;p!=null;p=p.parent)
+                    if(p.resolvedStyle.display==DisplayStyle.None)return false;
+                return element.visible && element.worldBound.height>0 && element.worldBound.width>0;
+            }
+            Button Find(string text)=>activeVisit.content.Query<Button>().ToList().FirstOrDefault(b=>b.text==text && Shown(b));
+            bool Copy(string text)=>activeVisit.content.Query<Label>().ToList().Any(l=>l.text==text && Shown(l));
+            async Task<JObject> Submit(Button button,string label,string kind=null)
+            {
+                Require(button!=null && Shown(button) && button.enabledInHierarchy,"unavailable "+label);
+                int version=session.OrderVersion,count=session.PendingOrders.Count;
+                using(var ev=NavigationSubmitEvent.GetPooled())
+                {
+                    ev.target=button;
+                    button.SendEvent(ev);
+                }
+                await Layout();
+                int expected=kind==null?0:1;
+                Require(session.OrderVersion==version+expected && session.PendingOrders.Count==count+expected &&
+                    session.Clock.Next.Index==0 && speed==0,"unexpected command count or time change after "+label);
+                if(kind==null)return null;
+                var cmd=session.PendingOrders.Last();
+                Require((string)cmd["kind"]==kind && (string)cmd["nation"]==nation,"wrong order for "+label);
+                return (JObject)cmd["args"];
+            }
+
+            var construction=await Task.Run(()=>session.Inspect("construction"));
+            Render("construction",construction);
+            await Layout();
+            await Submit(Find("Returns"),"Returns");
+            if(construction["construction"]?["returns"] is JObject plan)
+            {
+                int chosen=plan["ranking"].Count(x=>(bool?)x["selected"]==true);
+                await Submit(Find("Chosen · "+chosen),"chosen projects");
+                Require(chosen!=0 || Copy("No matching projects"),"missing empty chosen list");
+                await Submit(Find("+75% goods"),"ceiling goods");
+                await Submit(Find("Owner return"),"owner return");
+                Require(Find("Owner return ↓")!=null,"missing return sort indicator");
+                await Submit(Find("All projects"),"all projects");
+                UnityEngine.Debug.Log("Industry orders: checked Returns filters and sorting");
+            }
+            else Require(Copy("Investment estimates unavailable."),"missing Returns explanation");
+
+            var research=await Task.Run(()=>session.Inspect("research"));
+            Render("research",research);
+            await Layout();
+            var r=research["research"];
+            bool methods=(bool)r["methods"];
+            string Auto(bool on)=> "Auto-upgrade methods: "+(on?"On":"Off");
+            var automatic=await Submit(Find(Auto(methods)),"automatic methods","setAutoMethods");
+            Require((bool)automatic["on"]!=methods && Find(Auto(!methods))!=null &&
+                Copy("Automatic method change submitted."),"automatic methods feedback");
+            var queue=r["queue"].Values<string>().ToList();
+            async Task Select(string id)
+            {
+                string branch=(string)setup.Tables.Find("techs",id)["branch"];
+                await Submit(page.Q<Button>("branch-"+branch),branch);
+                await Submit(page.Q<Button>("technology-"+id),id);
+            }
+            async Task Change(string label)
+            {
+                var args=await Submit(Find(label),label,"researchQueue");
+                Require(args["ids"].Values<string>().SequenceEqual(queue) &&
+                    Copy("New research queue submitted for weekly settlement."),"queue after "+label);
+            }
+            int limit=(int)r["limit"];
+            if(queue.Count==limit)
+            {
+                await Select(queue.Last());
+                queue.RemoveAt(queue.Count-1);
+                await Change("Remove from queue");
+            }
+            var tech=r["techs"].Where(t=>(bool)t["open"] && !(bool)t["known"] && !queue.Contains((string)t["id"]))
+                .OrderByDescending(t=>t["sellers"].Any()).First();
+            string selected=(string)tech["id"];
+            await Select(selected);
+            string add=$"Add to research queue ({queue.Count}/{limit})";
+            queue.Add(selected);
+            await Change(add);
+            queue.Remove(selected);
+            queue.Insert(0,selected);
+            await Change("Study next");
+            queue.RemoveAt(0);
+            await Change("Remove from queue");
+            Require(Find(add)?.enabledInHierarchy==true,"queue slot did not reopen");
+            if(tech["sellers"].Any())
+            {
+                double price=(double)tech["price"];
+                Require(Find($"Pay £{price:N0}")?.enabledInHierarchy==((double)r["treasury"]>=price),"licence affordability");
+                string royalty=$"{(double)r["royalty"]:P0} for {r["years"]} years";
+                var licence=await Submit(Find(royalty),royalty,"buyLicence");
+                Require((string)licence["tech"]==selected && (string)licence["mode"]=="royalty" &&
+                    (string)licence["seller"]==(string)tech["sellers"][0] && Find(royalty)==null &&
+                    Copy("Licence ordered for month end."),"licence details");
+                UnityEngine.Debug.Log("Industry orders: royalty licence "+selected);
+            }
+            else Require(Copy("No nation offers a licence."),"missing seller explanation");
+            var check=(await Task.Run(()=>session.Inspect("research")))["research"];
+            Require((bool)check["methods"]!=methods && check["queue"].Values<string>().SequenceEqual(queue) &&
+                (bool)check["techs"].First(t=>(string)t["id"]==selected)["pending"]==tech["sellers"].Any(),"pending research report");
+            UnityEngine.Debug.Log("Industry orders: checked queue and automatic methods");
+
+            var buildings=await Task.Run(()=>session.Inspect("buildings"));
+            bool Flag(JObject b,string key)=>b[key]?.Type switch
+            {
+                JTokenType.Boolean=>(bool)b[key],JTokenType.Integer=>(int)b[key]!=0,
+                JTokenType.String=>!string.IsNullOrEmpty((string)b[key]),_=>false
+            };
+            var sites=buildings["buildings"].OfType<JObject>().Where(b=>!Flag(b,"plot") &&
+                (string)b["type"]!="plots" && (b["into"]?.Type is null or JTokenType.Null)).ToList();
+            async Task<JObject> Site(JObject b)
+            {
+                string id=(string)b["id"];
+                var report=await Task.Run(()=>session.Inspect("ui/site|"+id));
+                var record=(JObject)report["record"];
+                ShowSite(buildings,id,record);
+                await Layout();
+                return record;
+            }
+            async Task<JObject> Order(JObject b,string label,string kind)
+            {
+                var args=await Submit(Find(label),label,kind);
+                Require((string)args["building"]==(string)b["id"] &&
+                    Copy("Order submitted. Check the next settlement for results."),"site feedback for "+label);
+                UnityEngine.Debug.Log("Industry orders: "+label+" "+b["id"]);
+                return args;
+            }
+            var sale=sites.Where(b=>b["sale"] is JObject).OrderBy(b=>(bool)b["sale"]["blocked"] || (bool)b["sale"]["forced"]).FirstOrDefault();
+            if(sale!=null)
+            {
+                await Site(sale);
+                var offer=sale["sale"];
+                bool listed=(bool)offer["on"];
+                string label=listed?"Withdraw from sale":"Privatise";
+                bool allowed=!(bool)offer["blocked"] && !(bool)offer["forced"];
+                Require(Find(label)?.enabledInHierarchy==allowed,"sale eligibility");
+                if(allowed)
+                {
+                    var args=await Order(sale,label,"nudge");
+                    Require((string)args["kind"]=="privatize" && (bool)args["on"]!=listed,"sale direction");
+                }
+            }
+            var privateSite=sites.First(b=>(int?)b["nat"]?["levels"]>0);
+            await Site(privateSite);
+            if((string)privateSite["nat"]["code"]=="law")
+                Require(Find("Nationalise")==null && Copy("Market Economy forbids nationalisation"),"nationalisation restriction");
+            else
+            {
+                var args=await Order(privateSite,"Nationalise","nationalize");
+                Require((bool)args["paid"] && (int)args["levels"]==(int)privateSite["nat"]["levels"],"nationalisation terms");
+            }
+            bool reduced=false,disabled=false;
+            foreach(var b in sites.Where(b=>((int?)b["ownerType"]==4 || (bool?)setup.Tables.Find("buildings",(string)b["type"])?["public"]==true)
+                && (string)b["type"] is not ("school" or "trade_centre")).GroupBy(b=>(double?)b["levels"]>=2).Select(g=>g.First()))
+            {
+                var record=await Site(b);
+                if((bool?)record["levels"]?["canChange"]!=true)continue;
+                bool allowed=(double?)b["levels"]>=2 && !Flag(b,"bankHeld");
+                Require(Find("Downsize")?.enabledInHierarchy==allowed,"downsize eligibility "+b["id"]);
+                if(allowed){await Order(b,"Downsize","downsize");reduced=true;}
+                else disabled=true;
+            }
+            Require(reduced || disabled,"no government levels checked");
+            UnityEngine.Debug.Log($"Industry orders: downsize ordered={reduced} disabled={disabled}");
+            foreach(var b in sites.Where(b=>!Flag(b,"bankHeld")).GroupBy(b=>(string)b["type"]).Select(g=>g.First()))
+            {
+                var record=await Site(b);
+                var data=record["methods"];
+                if(data is not JObject || (bool?)data["canSwitch"]!=true || data["switching"] is JObject)continue;
+                var card=data["groups"].SelectMany(g=>g["cards"]).FirstOrDefault(c=>(bool?)c["open"]==true &&
+                    (bool?)c["current"]!=true && (bool?)c["switchTo"]!=true);
+                if(card==null)continue;
+                await Submit(Find("Compare methods"),"compare methods");
+                var args=await Order(b,"Switch","set_method");
+                Require((string)args["method"]==((string)card["send"]??(string)card["id"]),"wrong method");
+                return;
+            }
+            throw new InvalidDataException("No switchable opening method");
+        }
+    }
+}

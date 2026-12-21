@@ -64,6 +64,10 @@ namespace Ledger.Player
             await Submit(page.Query<Button>().ToList().FirstOrDefault(b => b.tooltip == "Saves"), "Saves");
             await WaitFor(() => page.Q("save-list-ready") != null && Find("Save here")?.enabledInHierarchy == true, "save list");
             Require(Find("Load") == null && storage.List().Count == 0, "refusing to replace a save");
+            var destinations = page.Query<Button>().ToList().Where(b => b.text == "Save here")
+                .Select(b => b.tooltip).ToArray();
+            Require(destinations.SequenceEqual(Enumerable.Range(1, 20).Select(i => "Save in Slot " + i)),
+                "expected exactly 20 manual save destinations in slot order");
             Require(!active.AutosaveEnabled,"autosave enabled at campaign start");
             await Submit(Find("Autosave off (this session)"),"enable autosave");
             Require(active.AutosaveEnabled,"autosave did not opt in");
@@ -71,6 +75,12 @@ namespace Ledger.Player
             // The ready marker survives redraws. Wait for the newly populated row and success text.
             await WaitFor(() => Find("Load")?.enabledInHierarchy == true &&
                 page.Query<Label>().ToList().Any(x => x.text == "Saved in Slot 1."), "manual save");
+            long originalStamp = storage.List().Single().SavedAt;
+            await Submit(Find("Replace save"), "Replace slot 1");
+            await WaitFor(() => Find("Load")?.enabledInHierarchy == true &&
+                page.Query<Label>().ToList().Any(x => x.text == "Saved in Slot 1, replacing the earlier save."),
+                "manual replacement");
+            Require(storage.List().Single().SavedAt != originalStamp, "replacement did not rewrite the slot");
             await Submit(Find("Back"), "Back");
             await Task.Yield();
             await WaitFor(() => page.Q("earth-surface") == backdrop && openPanel == "desk", "map return");
@@ -82,10 +92,57 @@ namespace Ledger.Player
                 var entry = storage.List().Single();
                 Require(entry.Slot == "manual-01" && entry.Map == "earth1836" && entry.Nation == "usa" &&
                     entry.Week == cursor.Week && entry.DayOfWeek == cursor.DayOfWeek, "incorrect slot metadata");
+                // Exercise transfer failures without opening a system picker or touching player files.
+                var snapshot = active.Snapshot();
+                bool rejected = false;
+                try
+                {
+                    storage.Import(new byte[] { (byte)'{' }, snapshot);
+                }
+                catch (InvalidDataException) { rejected = true; }
+                Require(rejected, "accepted incomplete JSON");
+                try
+                {
+                    storage.Export("manual-20");
+                    Require(false, "exported an empty slot");
+                }
+                catch (FileNotFoundException) { }
+                Require(storage.List().Single().SavedAt == entry.SavedAt, "failed transfer changed the slot");
+                // Import validates a campaign without saving it. Reuse that one decoded
+                // campaign for every manual write, just as Save here does after import.
+                var exported = storage.Export(entry.Slot);
+                var imported = storage.Import(exported, snapshot);
+                try
+                {
+                    for (int i = 2; i <= 20; i++)
+                        storage.SaveManual(i, imported, entry.Map);
+                    var full = storage.List().ToDictionary(s => s.Slot);
+                    Require(full.Count == 20 && Enumerable.Range(1, 20).All(i =>
+                        full.TryGetValue($"manual-{i:00}", out var item) && item.Nation == entry.Nation &&
+                        item.Map == entry.Map && item.Week == entry.Week), "incomplete imported slot list");
+                    try
+                    {
+                        storage.SaveManual(21, imported, entry.Map);
+                        Require(false, "accepted a twenty-first manual slot");
+                    }
+                    catch (ArgumentOutOfRangeException) { }
+                    var replaced = storage.SaveManual(20, imported, entry.Map);
+                    var after = storage.List();
+                    Require(replaced.Slot == "manual-20" && replaced.SavedAt != full[replaced.Slot].SavedAt &&
+                        after.Count == 20 && after.All(s => s.SavedAt ==
+                            (s.Slot == replaced.Slot ? replaced : full[s.Slot]).SavedAt),
+                        "full-list replacement changed the wrong slot");
+                }
+                finally
+                {
+                    for (int i = 2; i <= 20; i++)
+                        storage.Delete($"manual-{i:00}");
+                }
+                Require(storage.List().Single().Slot == entry.Slot, "isolated slot cleanup failed");
                 // Export verifies the file through the native reader. Compare the entire
                 // decompressed payload without keeping two full Earth JSON strings alive.
                 using var actual = new GZipStream(new MemoryStream(storage.Export(entry.Slot)), CompressionMode.Decompress);
-                using var expected = new GZipStream(new MemoryStream(SaveSlots.Pack(active.Snapshot())), CompressionMode.Decompress);
+                using var expected = new GZipStream(new MemoryStream(SaveSlots.Pack(snapshot)), CompressionMode.Decompress);
                 var a = new byte[65536];
                 var b = new byte[a.Length];
                 int count;
