@@ -301,6 +301,7 @@ namespace Ledger.Player
             summary.style.flexBasis=25;
             summary.style.flexDirection=FlexDirection.Row;
             summary.style.marginLeft=summary.style.marginRight=0;
+            summary.style.paddingTop=summary.style.paddingBottom=0;
             summary.style.paddingLeft=8;
             summary.style.paddingRight=10;
             summary.style.backgroundImage=Painting("bn-filter-gradient",true);
@@ -316,6 +317,8 @@ namespace Ledger.Player
             filterValue.style.flexGrow=1;
             filterValue.style.flexBasis=0;
             filterValue.style.minWidth=0;
+            filterValue.style.height=22;
+            filterValue.style.paddingTop=filterValue.style.paddingBottom=0;
             filterValue.style.unityTextAlign=TextAnchor.MiddleRight;
             filterValue.style.whiteSpace=WhiteSpace.NoWrap;
             filterValue.style.overflow=Overflow.Hidden;
@@ -685,7 +688,7 @@ namespace Ledger.Player
                             bool active=methodPicker.type==type && methodPicker.site==target && methodPicker.group==slot;
                             var plate=Icon(container,IconKey(common.First()),item["label"]+" · "+common.First()["name"],()=>{
                                 methodPicker.type=active?null:type;methodPicker.site=target;methodPicker.group=slot;Draw();
-                            },Mathf.RoundToInt(side*.72f));
+                            },Mathf.RoundToInt(side*.88f));
                             // A locked plate remains inspectable so players can read its requirements.
                             bool available=!session.Ended && (aggregate?nationwide.AsEnumerable():new[]{site}).Any(b=>
                                 !retooling.Contains((string)b["id"]) && Methods(b).Any(m=>(string)m["group"]==slot &&
@@ -701,7 +704,10 @@ namespace Ledger.Player
                             plate.style.height=plate.style.width=side;
                             plate.style.flexGrow=0;
                             plate.style.flexBasis=side;
-                            Edge(plate,Color.clear,0,0);
+                            plate.style.paddingLeft=plate.style.paddingRight=0;
+                            plate.style.paddingTop=plate.style.paddingBottom=0;
+                            // Keep locked methods legible and distinguish an open slot from an available one.
+                            Edge(plate,active?Brass:(Color)(available?new Color32(137,117,81,255):new Color32(65,58,49,255)),1,3);
                             MarkEmptyStep(plate,common.Key);
                             if(variants.Length>1)
                             {
@@ -743,6 +749,25 @@ namespace Ledger.Player
                             if(aggregate)
                                 plate.tooltip+=" · "+common.Count()+" sites using this method";
                         }
+                    }
+                    string MethodRequirement(string reason)
+                    {
+                        const string prefix="needs ";
+                        if(reason==null || !reason.StartsWith(prefix,StringComparison.Ordinal))return reason;
+                        // Resolve the IDs in technology requirements without discarding site or law conditions.
+                        var terms=reason.Substring(prefix.Length).Split(new[]{" + "},StringSplitOptions.None);
+                        for(int i=0;i<terms.Length;i++)
+                        {
+                            string term=terms[i];
+                            int end=term.IndexOf(' ');
+                            string id=end<0?term:term.Substring(0,end);
+                            if((string)tables.Find("techs",id)?["name"] is string technology)
+                            {
+                                string rest=end<0?"":term.Substring(end+1);
+                                terms[i]=rest.Length==0?technology:rest;
+                            }
+                        }
+                        return prefix+string.Join(" + ",terms);
                     }
                     void Picker(JObject site)
                     {
@@ -790,7 +815,7 @@ namespace Ledger.Player
                             var required=eligibleOffers.SelectMany(x=>x.offer["requires"]?.Values<string>()??Enumerable.Empty<string>()).Distinct();
                             int active=offers.Count(x=>x.same);
                             string reason=offers.Where(x=>!x.same).Select(x=>(string)x.offer["lock"]).FirstOrDefault(x=>x!=null);
-                            string note=eligibleOffers.Count>0?"Switch "+eligibleOffers.Count+" sites":active==offers.Count?"In use":reason??"Switching";
+                            string note=eligibleOffers.Count>0?"Switch "+eligibleOffers.Count+" sites":active==offers.Count?"In use":MethodRequirement(reason)??"Switching";
                             var deliveries=offers.Where(x=>!x.same&&(double?)x.offer["delivery"]!=null).ToList();
                             if(deliveries.Count>0)
                                 note+=$" · {deliveries.Count} switching · {deliveries.Average(x=>(double)x.offer["delivery"]):P0} equipment delivered";
@@ -799,14 +824,15 @@ namespace Ledger.Player
                             var delta=offers.Average(x=>(double)x.offer["delta"]);
                             var price=Text(line,$"{delta:+£0.00;-£0.00;±0}/wk",12,true);
                             price.tooltip="Change per level at current local prices and wages, averaged across sites";
-                            var lines=new List<string>{$"{active}/{offers.Count} active",note};
+                            var lines=new List<string>();
                             if((double?)option["bureaucracy"]>0)lines.Add("Bureaucracy +"+option["bureaucracy"]);
                             foreach(var groupEffects in option["effects"].OfType<JObject>().GroupBy(x=>(string)x["field"]))
                             {
                                 string label=groupEffects.Key switch {"staff"=>"Jobs (thousands)","inputs"=>"Inputs",_=>"Outputs"};
-                                lines.Add(label+" "+string.Join(", ",groupEffects.Select(x=>x["name"]+" "+((double)x["qty"]).ToString("0.###"))));
+                                lines.Add(label+" "+string.Join(", ",groupEffects.Select(x=>x["name"]+"\u00a0"+((double)x["qty"]).ToString("0.###"))));
                             }
-                            Text(picker,string.Join(" · ",lines),12).style.whiteSpace=WhiteSpace.Normal;
+                            string statusLine=$"{active}/{offers.Count} active · {note}";
+                            Text(picker,lines.Count==0?statusLine:statusLine+"\n"+string.Join(" · ",lines),12).style.whiteSpace=WhiteSpace.Normal;
                         }
                     }
                     Plates(tools,first,true);
@@ -1005,17 +1031,43 @@ namespace Ledger.Player
                             band.style.height=24;
                             if(books.childCount>0)band.style.marginTop=3;
                             band.style.backgroundColor=(Color)new Color32(31,29,26,255);
-                            Edge(band,new Color32(99,87,67,255),1,3);
+                            var track=Painting("queue-progress-track",true);
+                            if(track!=null)
+                            {
+                                band.style.backgroundImage=track;
+                                band.style.unitySliceLeft=band.style.unitySliceRight=64;
+                                band.style.unitySliceScale=24f/track.height;
+                            }
+                            else Edge(band,new Color32(99,87,67,255),1,3);
                             band.style.overflow=Overflow.Hidden;
                             band.tooltip=tip;
                             books.Add(band);
+                            // Clip all fills inside the same inset well, including a full reserve.
+                            var well=new VisualElement{pickingMode=PickingMode.Ignore};
+                            well.style.position=Position.Absolute;
+                            well.style.left=well.style.right=3;
+                            well.style.top=well.style.bottom=4;
+                            well.style.overflow=Overflow.Hidden;
+                            Edge(well,Color.clear,0,2);
+                            band.Add(well);
                             var fill=new VisualElement{pickingMode=PickingMode.Ignore};
-                            fill.style.height=Length.Percent(100);
+                            fill.style.flexGrow=1;
                             fill.style.width=Length.Percent(Mathf.Clamp01((float)(ratio??0))*100);
                             fill.style.backgroundColor=colour;
                             fill.style.backgroundImage=Lacquer();
-                            fill.style.unityBackgroundImageTintColor=new Color(1,1,1,.22f);
-                            band.Add(fill);
+                            fill.style.unityBackgroundImageTintColor=new Color(1,1,1,.34f);
+                            if(ratio>0)
+                            {
+                                fill.style.borderTopWidth=fill.style.borderBottomWidth=1;
+                                fill.style.borderTopColor=Color.Lerp(colour,Color.white,.36f);
+                                fill.style.borderBottomColor=Color.Lerp(colour,Color.black,.48f);
+                                if(ratio<1)
+                                {
+                                    fill.style.borderRightWidth=1;
+                                    fill.style.borderRightColor=Color.Lerp(colour,Color.white,.55f);
+                                }
+                            }
+                            well.Add(fill);
                             var label=Inscription(band,caption,13,true);
                             label.style.whiteSpace=WhiteSpace.NoWrap;
                             label.style.overflow=Overflow.Hidden;
@@ -1025,7 +1077,7 @@ namespace Ledger.Player
                             {
                                 var share=Inscription(band,$"{ratio:P0}",11);
                                 share.style.position=Position.Absolute;
-                                share.style.right=2;
+                                share.style.right=6;
                                 share.style.top=share.style.bottom=0;
                                 share.style.unityTextAlign=TextAnchor.MiddleRight;
                                 share.pickingMode=PickingMode.Ignore;
@@ -1039,10 +1091,10 @@ namespace Ledger.Player
                             label.pickingMode=PickingMode.Ignore;
                         }
                         Track($"{Staff(site)*1000:N0} workers",(double?)Facts(site)["staffFill"],
-                            new Color32(25,108,130,255),"Workers employed and share of desired jobs filled");
+                            new Color32(23,114,137,255),"Workers employed and share of desired jobs filled");
                         double? reserve=(double?)Facts(site)["reserve"];
                         Track($"£{(double?)site["cash"]:N1} cash",reserve.HasValue?Math.Clamp(reserve.Value,0,1):null,
-                            new Color32(174,105,37,255),"Cash held and share of target reserves");
+                            new Color32(185,122,48,255),"Cash held and share of target reserves");
                         Picker(site);
                     }
                 }
