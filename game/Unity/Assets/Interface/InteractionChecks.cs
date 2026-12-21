@@ -174,14 +174,14 @@ namespace Ledger.Player
                     probe.RegisterCallback<PointerMoveEvent>(TraceMove,TrickleDown.TrickleDown);
                     Vector2 point=bounds.center;
                     Event Mouse(EventType type)=>new Event{type=type,button=0,clickCount=1,mousePosition=point};
-                    void Down()
+                    void Down(bool enabled=true)
                     {
                         point=bounds.center;
                         using var down=PointerDownEvent.GetPooled(Mouse(EventType.MouseDown));
                         pointer=down.pointerId;
                         down.target=probe;
                         probe.SendEvent(down);
-                        Require(Lit(),"Missing immediate press");
+                        Require(Lit()==enabled,enabled?"Missing immediate press":"Disabled button lit");
                     }
                     void Move(Vector2 destination)
                     {
@@ -208,14 +208,43 @@ namespace Ledger.Player
                     Up();
                     Require(clicks==1,"Held click count");
                     await Released();
+                    double tapStart=Time.realtimeSinceStartupAsDouble;
                     Down();
                     Up();
+                    // A stalled frame can consume the full 85 ms pulse during dispatch.
+                    if(Time.realtimeSinceStartupAsDouble-tapStart<.085)
+                        Require(Lit(),"Quick tap vanished on release");
+                    else Debug.Log("Press probe tap exceeded the pulse window");
                     Require(clicks==2,"Quick click count");
                     await Released();
                     Down();
                     Move(bounds.max+Vector2.one*12);
                     Up();
                     Require(!Lit() && clicks==2,"Outside release activated");
+                    probe.SetEnabled(false);
+                    Down(false);
+                    Up();
+                    Require(pressFeedback.face==null && clicks==2,"Disabled button activated");
+                    probe.SetEnabled(true);
+                    Down();
+                    using(var cancel=PointerCancelEvent.GetPooled(Mouse(EventType.MouseUp)))
+                    {
+                        Require(cancel.pointerId==pointer,"Wrong cancel pointer");
+                        cancel.target=probe;
+                        probe.SendEvent(cancel);
+                    }
+                    Require(pressFeedback.face==null && clicks==2,"Pointer cancellation failed");
+                    Up();
+                    Require(clicks==2,"Release after cancel activated");
+                    probe.Focus();
+                    using(var held=KeyDownEvent.GetPooled((char)0,KeyCode.Return,EventModifiers.None))
+                    {
+                        held.target=probe;
+                        probe.SendEvent(held);
+                    }
+                    Require(Lit(),"Missing press before blur");
+                    probe.Blur();
+                    Require(pressFeedback.face==null && clicks==2,"Blur failed to cancel");
                     probe.Focus();
                     foreach(var key in new[]{KeyCode.Return,KeyCode.Space})
                     {
