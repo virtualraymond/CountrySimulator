@@ -123,7 +123,7 @@ namespace Ledger.Simulation
             else if(sells<amount) result["hint"]=$"Over the credit limit: only {Math.Floor(100*sells/amount+.5)}% of it can sell.";
             return result;
         }
-        JObject Debt(NativeWorld w,int n)
+        JObject Debt(NativeWorld w,int n,bool omitCapital=false)
         {
             var s=w.State; var c=s["central"] as JObject; var f=s["fiscal"] as JObject; var cr=s["credit"] as JObject;
             if(!(s["fin"] is JObject) || c==null || cr==null || !(s["nations"]["debt"] is JObject)) return null;
@@ -136,7 +136,8 @@ namespace Ledger.Simulation
             double Nat(string k)=>N(w,k,n);
             double Timer(int i,string k)=>Math.Max(0,B(w,k,i)-Week(w));
             var banks=new JArray(); var exchange=new JArray(); var bonds=new JArray();
-            for(int i=0;i<rows.Count;i++)
+            // Only Capital and standalone Debt display international banking and exchange tables.
+            if(!omitCapital) for(int i=0;i<rows.Count;i++)
             {
                 if((bool?)rows[i]["playable"]==false) continue;
                 var h=health?[i]??BankHealth(w,i);
@@ -200,7 +201,12 @@ namespace Ledger.Simulation
                     controls=V(w,cr["controls"],n)!=0,par=Nat("par")},
                 pending=w.Inbox.Where(x=>(string)x["nation"]==Id(n) && (string)x["src"]!="ai" && DebtCommands.Contains((string)x["kind"])).Select(x=>x["kind"])
             });
-            CreditDetail(w,n,result,reserveRatio??0);
+            if(omitCapital)
+            {
+                result.Remove("banks");
+                result.Remove("exchange");
+            }
+            CreditDetail(w,n,result,reserveRatio??0,omitCapital);
             return result;
         }
     }
