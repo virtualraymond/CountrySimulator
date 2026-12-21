@@ -12,7 +12,7 @@ Reachability checks prove inclusion only. Review correctness and stability separ
 
 ## Simulation notices
 
-Read the desktop STATUS.md before work. It is the sole schedule. Never send start, exit, ETA, clearance, wait or acknowledgement messages or broadcasts. For Unity integration, Codex invokes `unity_integrator` once with the base, production commits, exclusions, files, checks and unresolved conflicts. Wait for review. The requesting session owns combined checks and guarded delivery unless reassigned. Other clients follow the same checklist locally. Never route work to an archived chat. Verify delivery on master.
+Read the desktop STATUS.md before work. It is the sole schedule. Direct messages to the active coordinator are always allowed by default without asking Raymond. Keep scheduling in STATUS. No broadcasts or coordination messages to other chats. For Unity integration, Codex invokes `unity_integrator` once with the base, production commits, exclusions, files, checks and unresolved conflicts. Wait for review. The requesting session owns combined checks and guarded delivery unless reassigned. Other clients follow the same checklist locally. Never route work to an archived chat. Verify delivery on master.
 
 Use the desktop skill directory as $skill. Supply --session FULL_ID if CODEX_THREAD_ID is unset.
 
