@@ -4,6 +4,21 @@ Raymond authorizes autonomous UI implementation and validation throughout the cu
 
 For authorized checks, stay within the approved scope. Start with the remaining fixes, then choose an uncovered action. Move an item to verified only when the observed result supports it. Keep partial results and the untested part together. Reuse unrelated evidence only when the action, its readers and the shared refresh path are unchanged. Retest affected actions after a change or a new failure report. For affected screens compare current 3840 × 2160 Unity captures with matching reference states and verify player actions and visible results separately. Fix and recheck each UI discrepancy. Track missing mechanics separately.
 
+## Button feedback · validation 83 · open
+
+The coordinator supplied and the button owner reviewed 56 Unity frames at 3840 × 2160 from `a6ff1499`. The captures and event checks document Unity behavior only. Matched Victoria 3 held-button references are missing, so visual signoff remains open. Settings covers dismissal and focus changes. A confirmation and cancel pair and feedback during a pending action still need separate evidence.
+
+Run each route separately with `-ledgerLayoutCheck -ledgerEarthCheck`. Set `LEDGER_UI_ROUTE` to the route below, `LEDGER_ATLAS_CAPTURE` to a fresh image directory and `LEDGER_SAVE_CAPTURE` to an isolated temporary directory. Set `LEDGER_EARTH_BUTTONS=1` and `LEDGER_UI_NATION=usa` for both campaign routes. Leave `LEDGER_CHECK_PRESS` unset. Set `LEDGER_PRESS_DRY=1` for checks without image writes and unset it for coordinator captures.
+
+| Route | Frames | Reviewed states |
+| --- | ---: | --- |
+| [`press-title`](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-title/images/) · [log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-title/check.log) | 7 | New game and setup Back at rest, hover and press, then return to title |
+| [`press-dialog`](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-dialog/images/) · [log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-dialog/check.log) | 12 | Settings Close and Back, Space held on Close, focus transfer and map selector release outside |
+| [`press-earth`](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-earth/images/) · [log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-earth/check.log) | 16 | Budget sidebar hover, press, hold, drag out and back, cancellation, focus, Enter, release and post-tap navigation. Selected Overview tab, cancelled press and disabled Budget control |
+| [`press-controls`](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-controls/images/) · [log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-controls/check.log) | 21 | Help icon, dialog close, Map tools, state dropdown, Treasury action and numeric stepper at rest, held and cancelled. Map release outside, keyboard press and focus loss |
+
+The campaign checks assert a paused clock, unchanged date and unchanged order version. The post-tap frame records navigation and cannot establish the duration of a brief press.
+
 ## Technology trading removal · 21 December 2026
 
 The paused USA [opening](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a2997b-961c-7641-98cb-5ccb6833a8e5/opening-3b0fd80cc99a4173a7d5d18307721015/research-available.png) and [week 13](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a2997b-961c-7641-98cb-5ccb6833a8e5/week13-bf0d04f291074d0090f13000d71f974d/research-available.png) show the domestic queue and unlocks. Ten assisted captures per save at 3840 × 2160 left the date, inbox and pending orders unchanged. Neither save contained a pending purchase or active contract. Native fixtures cover those cases separately. Earlier purchase and refusal results below are historical. No player-action or visual parity signoff.
