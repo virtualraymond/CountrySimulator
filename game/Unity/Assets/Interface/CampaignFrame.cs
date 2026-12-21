@@ -778,8 +778,8 @@ namespace Ledger.Player
                     registry.style.marginBottom=4;
                     registry.style.height=37;
                     registry.style.fontSize=14;
-                    registry.style.backgroundColor=(Color)new Color32(79,87,118,255);
-                    var blueGrain=new Color(1,1,1,.63f);
+                    registry.style.backgroundColor=(Color)new Color32(105,114,146,255);
+                    var blueGrain=new Color(1,1,1,.78f);
                     registry.style.unityBackgroundImageTintColor=blueGrain;
                     registry.RegisterCallback<PointerEnterEvent>(_=>registry.style.unityBackgroundImageTintColor=new Color(1,1,1,.41f));
                     registry.RegisterCallback<PointerLeaveEvent>(_=>registry.style.unityBackgroundImageTintColor=blueGrain);

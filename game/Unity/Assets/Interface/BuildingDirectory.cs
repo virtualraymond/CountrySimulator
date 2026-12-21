@@ -91,6 +91,7 @@ namespace Ledger.Player
             directoryQueuedLevels=(double?)view["directory"]?["queuedLevels"]??0;
             directoryUnfunded=(int?)view["directory"]?["unfunded"]??0;
             var panel=Panel();
+            panel.AddToClassList("building-directory");
             var tables=setup.Tables;
             int owner=tables["nations"].IndexOf((string)view["nation"]);
             var visit=DirectoryState();
@@ -115,10 +116,19 @@ namespace Ledger.Player
             }
             static double Size(JObject b) => (double?)b["levels"]??(double?)b["built"]??0;
             // As on the browser's Registry, staffing is in thousands and output is weekly.
+            bool openingWeek=(int?)view["week"]==0;
+            const string awaiting="Awaiting first weekly report";
+            bool Unreported(JObject b)
+            {
+                if(!openingWeek)return false;
+                var account=b["acct"] as JObject;
+                return ((double?)account?["revenue"]??0)==0 && ((double?)account?["inputs"]??0)==0 &&
+                    ((double?)account?["wages"]??0)==0 && ((double?)account?["profit"]??0)==0;
+            }
             double? Productivity(JObject b)
             {
                 double staff=Staff(b);
-                if(staff<=0 || !(b["acct"] is JObject a))return null;
+                if(staff<=0 || !(b["acct"] is JObject a) || Unreported(b))return null;
                 return (((double?)a["revenue"]??0)-((double?)a["inputs"]??0))*52/staff;
             }
             string Group(string type)
@@ -351,7 +361,7 @@ namespace Ledger.Player
             panel.Add(list);
             // Start the thumb beside the first row. Folded filters and small windows need less inset.
             sortBar.RegisterCallback<GeometryChangedEvent>(evt=>{
-                float top=Mathf.Min(evt.newRect.yMax+2,panel.contentRect.height*.44f);
+                float top=Mathf.Min(evt.newRect.yMax-24,panel.contentRect.height*.44f);
                 panel.verticalScroller.style.marginTop=Mathf.Max(0,top);
             });
             void UpdateSummary()
@@ -361,7 +371,8 @@ namespace Ledger.Player
                 string text=current.Count==0?"All Buildings":string.Join(", ",current);
                 chevron.style.rotate=new Rotate(Angle.Degrees(expanded?0:-90));
                 filterValue.text=text+", "+location;
-                summary.tooltip=(expanded?"Collapse":"Expand")+" filters · "+filterValue.text;
+                // The live chevron and summary already describe the fold state.
+                // A tooltip opened on focus would describe the state before the click.
             }
             var normalPlate=Painting("bn-filter-normal");
             var selectedPlate=Painting("bn-filter-selected");
@@ -439,14 +450,16 @@ namespace Ledger.Player
                 style.marginLeft=style.marginRight=2;
                 style.marginTop=style.marginBottom=0;
                 style.paddingTop=style.paddingBottom=style.paddingLeft=style.paddingRight=0;
-                style.backgroundColor=(Color)new Color32(80,86,107,255);
+                style.backgroundColor=(Color)new Color32(92,98,123,255);
                 style.backgroundImage=normalPlate;
                 // Blend the painted grain over a lighter slate base. Restore it after Enamel hover.
-                var grain=new Color(1,1,1,.65f);
+                var grain=new Color(1,1,1,.73f);
                 style.unityBackgroundImageTintColor=grain;
                 control.RegisterCallback<PointerEnterEvent>(_=>style.unityBackgroundImageTintColor=new Color(1,1,1,.43f));
                 control.RegisterCallback<PointerLeaveEvent>(_=>style.unityBackgroundImageTintColor=grain);
-                Edge(control,Color.clear,0,0);
+                Edge(control,new Color32(58,54,49,255),1,3);
+                style.borderTopColor=(Color)new Color32(105,97,79,255);
+                style.borderBottomColor=(Color)new Color32(17,16,15,255);
                 // The 640px export has a 14px bevel and corner radius. Match
                 // the source height on every row while stretching the centre.
                 style.unitySliceLeft=style.unitySliceRight=14;
@@ -596,8 +609,15 @@ namespace Ledger.Player
                 if(groups.Count==0) Text(list,"No sites match these filters.",14);
                 double? Weighted(IEnumerable<JObject> items)
                 {
-                    double workers=items.Sum(Staff);
-                    return workers>0?items.Sum(b=>(Productivity(b)??0)*Staff(b))/workers:null;
+                    double workers=0,total=0;
+                    foreach(var item in items)
+                    {
+                        if(!(Productivity(item) is double value))continue;
+                        double count=Staff(item);
+                        workers+=count;
+                        total+=value*count;
+                    }
+                    return workers>0?total/workers:null;
                 }
                 var order=sorting switch {
                     "Size"=>groups.OrderByDescending(g=>g.Sum(Size)),
@@ -612,6 +632,7 @@ namespace Ledger.Player
                     if(expandFirst){opened.Add(type);expandFirst=false;}
                     var row=Line(list);
                     row.name="directory-row-"+type;
+                    row.style.marginBottom=0;
                     row.style.backgroundColor=(Color)new Color32(38,40,37,255);
                     Edge(row,new Color32(54,51,45,255));
                     bool luxury=type is ("garment" or "furniture") && byType[type].All(site=>
@@ -619,7 +640,7 @@ namespace Ledger.Player
                             (int?)tables.Find("methodsteps",(string)slot["id"])?["step"]>0));
                     string illustration=BuildingVariant(type,luxury);
                     bool dedicated=illustration.StartsWith("bi-",StringComparison.Ordinal);
-                    var cover=Art(row,illustration,76,76,directoryTile:dedicated);
+                    var cover=Art(row,illustration,75,75,directoryTile:dedicated);
                     if(!dedicated)
                     {
                         var primary=tables.Find("methods",((string)group.First()["method"]??"").Split('+')[0]);
@@ -678,12 +699,13 @@ namespace Ledger.Player
                         totalProductivity+=value;
                         observations++;
                     }
-                    var range=CompactLabel(top,observations==0 ? "—" : low==high ? $"£{low:N1}" : $"£{low:N1} – £{high:N1}");
-                    range.style.color=(Color)(low<0 ? new Color32(230,135,110,255) : new Color32(158,201,124,255));
+                    bool pendingReport=observations==0 && openingWeek && group.All(Unreported);
+                    var range=CompactLabel(top,pendingReport?"Pending":observations==0 ? "—" : low==high ? $"£{low:N1}" : $"£{low:N1} – £{high:N1}");
+                    range.style.color=observations==0?(Color)new Color32(194,184,164,255):(Color)(low<0 ? new Color32(230,135,110,255) : new Color32(158,201,124,255));
                     range.style.fontSize=range.text.Length>15?13:15;
                     range.style.unityFontStyleAndWeight=FontStyle.Bold;
                     range.style.marginRight=5;
-                    range.tooltip=(observations==0?"":low==high?$"£{low:N2} · ":$"£{low:N2} – £{high:N2} · ")+
+                    range.tooltip=pendingReport?awaiting:(observations==0?"":low==high?$"£{low:N2} · ":$"£{low:N2} – £{high:N2} · ")+
                         "Productivity · (weekly revenue − inputs) × 52 ÷ staff in thousands";
                     var tools=Line(right);
                     tools.style.height=42;
@@ -1004,13 +1026,14 @@ namespace Ledger.Player
                         Art(indicators,"action-status-"+statusIcon,20,20);
                         Art(indicators,"action-owners-"+Ownership(site).ToLowerInvariant(),20,20);
                         double? productivity=Productivity(site);
-                        var metric=Text(entry,productivity.HasValue?$"£{productivity:N2}":"—",12,true);
+                        bool unread=Unreported(site);
+                        var metric=Text(entry,unread?"Pending":productivity.HasValue?$"£{productivity:N2}":"—",12,true);
                         metric.style.width=53;
                         metric.style.marginTop=metric.style.marginBottom=0;
                         metric.style.whiteSpace=WhiteSpace.NoWrap;
                         metric.style.fontSize=metric.text.Length>8?10:12;
                         metric.style.unityTextAlign=TextAnchor.MiddleCenter;
-                        metric.tooltip="Productivity · (weekly revenue − inputs) × 52 ÷ staff in thousands";
+                        metric.tooltip=unread?awaiting:"Productivity · (weekly revenue − inputs) × 52 ÷ staff in thousands";
                         if(productivity<0)metric.style.color=BarRed;
                         else if(observations>1 && productivity>totalProductivity/observations*1.05)metric.style.color=(Color)new Color32(144,214,114,255);
                         var limit=(double?)Facts(site)["limit"];

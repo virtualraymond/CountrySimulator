@@ -92,6 +92,13 @@ namespace Ledger.Player
                 var b=root.WorldToLocal(bounds.max);
                 float w=box.layout.width,h=box.layout.height;
                 float x=depth==0?a.x:b.x+8,y=depth==0?b.y+6:a.y-6;
+                // Keep directory controls and the first matching result visible during focus and hover.
+                if(depth==0 && layer.anchor.GetFirstAncestorOfType<ReportPanel>() is ReportPanel directory &&
+                    directory.ClassListContains("building-directory"))
+                {
+                    float right=root.WorldToLocal(directory.worldBound.max).x+12;
+                    if(right+w<=root.layout.width-4){x=right;y=a.y;}
+                }
                 if(depth>0 && x+w>root.layout.width-4)x=a.x-w-8;
                 if(depth==0 && y+h>root.layout.height-4 && a.y>h+6)y=a.y-h-6;
                 if(depth==0)
