@@ -4,11 +4,11 @@ Raymond authorizes autonomous UI implementation and validation throughout the cu
 
 For authorized checks, stay within the approved scope. Start with the remaining fixes, then choose an uncovered action. Move an item to verified only when the observed result supports it. Keep partial results and the untested part together. Reuse unrelated evidence only when the action, its readers and the shared refresh path are unchanged. Retest affected actions after a change or a new failure report. For affected screens compare current 3840 × 2160 Unity captures with matching reference states and verify player actions and visible results separately. Fix and recheck each UI discrepancy. Track missing mechanics separately.
 
-## Button feedback · validation 83 · open
+## Button feedback · validations 83 and 93 · open
 
-The coordinator supplied and the button owner reviewed 56 Unity frames at 3840 × 2160 from `a6ff1499`. The captures and event checks document Unity behavior only. Matched Victoria 3 held-button references are missing, so visual signoff remains open. Settings covers dismissal and focus changes. A confirmation and cancel pair and feedback during a pending action still need separate evidence.
+The coordinator supplied and the button owner reviewed 56 Unity frames at 3840 × 2160 from `a6ff1499`. The captures and event checks document Unity behavior only. Matched Victoria 3 held-button references are missing, so visual signoff remains open. Settings covers dismissal and focus changes. The button changes reached `master` in `77f35857`.
 
-Run each route separately with `-ledgerLayoutCheck -ledgerEarthCheck`. Set `LEDGER_UI_ROUTE` to the route below, `LEDGER_ATLAS_CAPTURE` to a fresh image directory and `LEDGER_SAVE_CAPTURE` to an isolated temporary directory. Set `LEDGER_EARTH_BUTTONS=1` and `LEDGER_UI_NATION=usa` for both campaign routes. Leave `LEDGER_CHECK_PRESS` unset. Set `LEDGER_PRESS_DRY=1` for checks without image writes and unset it for coordinator captures.
+For validation 83, run each route separately with `-ledgerLayoutCheck -ledgerEarthCheck`. Set `LEDGER_UI_ROUTE` to the route below, `LEDGER_ATLAS_CAPTURE` to a fresh image directory and `LEDGER_SAVE_CAPTURE` to an isolated temporary directory. Set `LEDGER_EARTH_BUTTONS=1` and `LEDGER_UI_NATION=usa` for both campaign routes. Leave `LEDGER_CHECK_PRESS` unset. Set `LEDGER_PRESS_DRY=1` for checks without image writes and unset it for coordinator captures.
 
 | Route | Frames | Reviewed states |
 | --- | ---: | --- |
@@ -17,7 +17,9 @@ Run each route separately with `-ledgerLayoutCheck -ledgerEarthCheck`. Set `LEDG
 | [`press-earth`](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-earth/images/) · [log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-earth/check.log) | 16 | Budget sidebar hover, press, hold, drag out and back, cancellation, focus, Enter, release and post-tap navigation. Selected Overview tab, cancelled press and disabled Budget control |
 | [`press-controls`](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-controls/images/) · [log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-controls/check.log) | 21 | Help icon, dialog close, Map tools, state dropdown, Treasury action and numeric stepper at rest, held and cancelled. Map release outside, keyboard press and focus loss |
 
-The campaign checks assert a paused clock, unchanged date and unchanged order version. The post-tap frame records navigation and cannot establish the duration of a brief press.
+The validation 83 campaign checks assert a paused clock, unchanged date and unchanged order version. The post-tap frame records navigation and cannot establish the duration of a brief press.
+
+**Validation 93 · Registry subsidy preview.** The button owner reviewed [10 Unity frames at 3840 × 2160](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation93/press-controls/images/) and the [check log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation93/press-controls/check.log). A private probe based on `ed55b131` replaced `press-controls` for this run. In the inline Registry preview, cancelling a press on Start subsidy and then holding and releasing Back left the farm selected with no new order. Reopening and confirming queued exactly one in-memory `nudge` to start a subsidy for `ore:farm`. The receipt read “Queued · Start subsidy × 1”. Reopening the pending review showed Start subsidy disabled. The clock stayed paused and no save was made. This evidence covers the inline preview only. A standalone confirmation modal and matched Victoria 3 held states remain unverified.
 
 ## Technology trading removal · 21 December 2026
 
