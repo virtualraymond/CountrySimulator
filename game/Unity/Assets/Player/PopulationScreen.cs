@@ -216,6 +216,7 @@ namespace Ledger.Player
             public readonly ListSort.State hungerOrder=new ListSort.State();
             public readonly System.Collections.Generic.Dictionary<string,ListSort.State> purchases=new System.Collections.Generic.Dictionary<string,ListSort.State>();
             public string sort;
+            public string stateSearch="";
             public bool desc;
             public readonly System.Collections.Generic.HashSet<string> states=new();
             public readonly System.Collections.Generic.HashSet<string> strata=new();
@@ -328,7 +329,7 @@ namespace Ledger.Player
             var footer=new VisualElement();
             panel.hierarchy.Add(footer);
             footer.style.flexShrink=0;
-            var census=ReportLink(footer,"Census Data",()=>{tab=2;Draw();panel.scrollOffset=Vector2.zero;});
+            var census=ReportLink(footer,"Census Data",()=>{folded.Remove("Your states");tab=2;Draw();panel.scrollOffset=Vector2.zero;});
             census.style.height=43;census.style.fontSize=18;
             census.style.marginLeft=census.style.marginRight=0;
             var footerArt=Painting("bn-directory-registry-footer",true);
@@ -613,6 +614,53 @@ namespace Ledger.Player
             void States()
             {
                 if(!Fold(body,"Your states","ui-nav-state",report["rows"].Count()+" states"))return;
+                var tools=ReportLine(body,34);
+                var search=new TextField{name="population-state-search",value=visit.stateSearch};
+                tools.Add(search);
+                search.style.flexGrow=1;search.style.flexBasis=0;
+                search.textEdition.placeholder="Search states…";
+                search.tooltip="Filter by state name";
+                var input=search.Q<VisualElement>("unity-text-input");
+                if(input!=null)
+                {
+                    IndustryInset(input,new Color32(24,26,24,255));
+                    input.style.color=BarIvory;
+                    var magnifier=Painting("action-filter-magnifier");
+                    input.style.paddingLeft=magnifier==null?6:25;
+                    if(magnifier!=null)
+                    {
+                        var glass=new Image{image=magnifier,pickingMode=PickingMode.Ignore};
+                        glass.style.position=Position.Absolute;
+                        glass.style.width=glass.style.height=17;
+                        glass.style.left=6;glass.style.top=Length.Percent(50);glass.style.marginTop=-8.5f;
+                        search.Add(glass);
+                    }
+                }
+                var clear=ReportLink(tools,"×",()=>{search.value="";search.Focus();});
+                clear.name="population-state-clear";
+                clear.tooltip="Clear state search";
+                clear.style.width=28;
+                var count=ReportCopy(tools,"",12,true);
+                count.name="population-state-count";
+                count.style.width=78;count.style.unityTextAlign=TextAnchor.MiddleRight;
+                var empty=ReportCopy(body,"No matching states. Clear the search to see all states.",13);
+                empty.name="population-state-empty";
+                empty.style.color=BarGold;
+                var groups=new System.Collections.Generic.List<(string title,VisualElement group)>();
+                void FilterStates()
+                {
+                    string query=visit.stateSearch.Trim();
+                    int matches=0;
+                    foreach(var (title,group) in groups)
+                    {
+                        bool show=query.Length==0||title.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0;
+                        group.style.display=show?DisplayStyle.Flex:DisplayStyle.None;
+                        if(show)matches++;
+                    }
+                    count.text=$"{matches} / {groups.Count}";
+                    empty.style.display=matches==0&&query.Length>0?DisplayStyle.Flex:DisplayStyle.None;
+                    clear.SetEnabled(visit.stateSearch.Length>0);
+                }
                 var fields=new[]{("name","State"),("people","People"),("living","Living"),("fed","Fed"),("jobless","Jobless")};
                 var opened=visit.states;
                 string sort=visit.sort;
@@ -645,13 +693,17 @@ namespace Ledger.Player
                 foreach(var row in sorted)
                 {
                     string id=(string)row["id"];
-                    var line=ReportLine(body);
+                    var group=new VisualElement{name="population-state-group-"+id};
+                    body.Add(group);
+                    var line=ReportLine(group);
+                    line.name="population-state-"+id;
                     line.style.minHeight=31;line.style.marginBottom=2;
                     line.style.backgroundImage=Lacquer();
                     var name=ReportLine(line);name.style.width=Length.Percent(30);
                     ReportCopy(name,opened.Contains(id)?" − ":" › ",15,true).style.color=BarGold;
                     Art(name,"ui-nav-state",16,16);
                     string stateName=labelsByState.TryGetValue(id,out string labelName)?labelName:(string)row["name"];
+                    groups.Add((stateName,group));
                     var state=ReportCopy(name,stateName,13,true);
                     state.style.flexShrink=1;
                     state.pickingMode=PickingMode.Position;
@@ -680,9 +732,11 @@ namespace Ledger.Player
                             cell.pickingMode=PickingMode.Position;
                         }
                     }
-                    line.RegisterCallback<ClickEvent>(_=>{if(!opened.Add(id))opened.Remove(id);Draw();});
+                    void ToggleState(){if(!opened.Add(id))opened.Remove(id);Draw();}
+                    BarAction(line,"Show or hide details for "+stateName,ToggleState);
+                    Submit(line,ToggleState);
                     if(!opened.Contains(id))continue;
-                    var facts=ReportLine(body);facts.style.flexWrap=Wrap.Wrap;
+                    var facts=ReportLine(group);facts.style.flexWrap=Wrap.Wrap;
                     foreach(var (key,title) in new[]{("literacy","Literacy"),("city","In cities"),("disease","Disease"),("fed","Fed")})
                     {
                         string reading=key=="disease"?(double?)row[key] is double disease?disease>0?"cholera":"none":"—":ReportRate(row[key]);
@@ -691,11 +745,11 @@ namespace Ledger.Player
                         fact.style.width=Length.Percent(50);
                     }
                     if(starving||declared){
-                        var alert=ReportCopy(body,severity,13,true);
+                        var alert=ReportCopy(group,severity,13,true);
                         alert.style.color=declared?BarRed:BarGold;
                         alert.style.backgroundImage=Binding("summary");
                     }
-                    var stack=ReportLine(body,12);
+                    var stack=ReportLine(group,12);
                     foreach(var prof in row["profs"] as JArray??new JArray())
                     {
                         if((double)prof["heads"]<=0)continue;
@@ -706,16 +760,30 @@ namespace Ledger.Player
                         bit.style.backgroundColor=tint;
                         bit.tooltip=prof["name"]+" "+ReportHeads(prof["heads"]);
                     }
-                    var jobs=ReportLine(body);jobs.style.flexWrap=Wrap.Wrap;
-                    foreach(var prof in row["profs"].Where(p=>(double)p["heads"]>0).OrderByDescending(p=>(double)p["heads"]).Take(4)){
-                        var key=ReportLine(jobs);key.style.width=Length.Percent(50);key.style.minHeight=21;
+                    var jobs=ReportLine(group);jobs.style.flexWrap=Wrap.Wrap;
+                    foreach(var prof in row["profs"].Where(p=>(double)p["heads"]>0).OrderByDescending(p=>(double)p["heads"]))
+                    {
+                        string profId=(string)prof["id"];
+                        var key=ReportLine(jobs);key.style.width=Length.Percent(50);key.style.minHeight=24;
+                        key.name="population-state-profession-"+id+"-"+profId;
+                        void ShowProfession()
+                        {
+                            if(session!=null)workforceVisits.GetValue(session,_=>new WorkforceVisit()).State=id;
+                            Open("workforce","profession:"+profId);
+                        }
+                        BarAction(key,prof["name"]+" in "+stateName+" · Open Workforce",ShowProfession);
+                        Submit(key,ShowProfession);
                         var swatch=new VisualElement();key.Add(swatch);
                         ColorUtility.TryParseHtmlString((string)report["palette"][(int)prof["p"]],out var tint);
                         swatch.style.width=swatch.style.height=10;swatch.style.backgroundColor=tint;
                         swatch.style.marginRight=5;
-                        ReportCopy(key,prof["name"]+" "+ReportHeads(prof["heads"]),12).style.flexShrink=1;
+                        if(Painting("pf-"+profId)!=null)Art(key,"pf-"+profId,16,16).style.marginRight=3;
+                        var job=ReportCopy(key,(string)prof["name"],12);
+                        job.style.flexGrow=job.style.flexShrink=1;
+                        job.style.color=BarBlue;
+                        ReportCopy(key,ReportHeads(prof["heads"]),12,true).style.marginRight=6;
                     }
-                    var details=ReportLine(body);details.style.flexWrap=Wrap.Wrap;
+                    var details=ReportLine(group);details.style.flexWrap=Wrap.Wrap;
                     details.style.marginTop=details.style.marginBottom=6;
                     details.style.backgroundImage=Binding("summary");
                     foreach(var (key,title,icon,why) in new[]{("onPlot","On plots","plot","plots"),("housing","Housing","building",null),
@@ -731,12 +799,14 @@ namespace Ledger.Player
                             value.style.color=BarBlue;
                         }
                     }
-                    var links=Row(body);
+                    var links=Row(group);
                     ReportLink(links,"See workers",()=>Open("workforce",id));
                     if((double?)row["famine"]["share"]>0||(bool?)row["famine"]["famine"]==true)
                         ReportLink(links,"Food Security: causes and relief",()=>{tab=3;Draw();});
                     Relief(links,id);
                 }
+                FilterStates();
+                search.RegisterValueChangedCallback(e=>{visit.stateSearch=e.newValue;FilterStates();});
             }
             void Food()
             {
