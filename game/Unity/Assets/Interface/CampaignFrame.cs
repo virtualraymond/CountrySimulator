@@ -143,7 +143,7 @@ namespace Ledger.Player
                 {
                     Edge(b,selected?Brass:(Color)new Color32(118,111,95,255),1,diameter/2f);
                     s.borderTopColor=selected?Brass:(Color)new Color32(184,168,135,255);
-                    s.borderBottomColor=(Color)new Color32(45,39,32,255);
+                    s.borderBottomColor=(Color)new Color32(122,99,68,255);
                 }
                 return b;
             }
