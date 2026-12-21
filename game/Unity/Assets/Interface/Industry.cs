@@ -1377,23 +1377,32 @@ namespace Ledger.Player
             }
             void Trend(VisualElement body,JToken history)
             {
-                var prices=history.Values<double>().ToArray();
-                if(prices.Length<2)Text(body,"GDP history starts when you open the campaign. The chart needs two weekly readings.",13);
+                var readings=history.Values<double>().ToArray();
+                string title="GDP per week";
+                if(readings.Length>=2)
+                {
+                    if(readings[0]>0)
+                        title+="   ·   "+(readings[readings.Length-1]/readings[0]-1).ToString("+0.#%;-0.#%;0%");
+                    title+=$"   ·   {readings.Length} weekly readings";
+                }
+                Text(body,title,14,true);
+                if(readings.Length<2)Text(body,"GDP history starts when you open the campaign. The chart needs two weekly readings.",13);
                 else
                 {
                     var chart=new VisualElement();
                     chart.style.height=93;
                     chart.style.backgroundColor=(Color)new Color32(22,32,38,255);
                     body.Add(chart);
-                    double bottom=prices.Min(), top=prices.Max();
-                    chart.tooltip=$"Low £{bottom:N2}   ·   High £{top:N2}   ·   {prices.Length} weeks";
+                    double bottom=readings.Min(), top=readings.Max();
+                    chart.AddToClassList("construction-side-hint");
+                    chart.tooltip=$"First £{readings[0]:N2}   ·   Latest £{readings[readings.Length-1]:N2}\nLow £{bottom:N2}   ·   High £{top:N2}";
                     chart.generateVisualContent+=ctx=>{
                         var pen=ctx.painter2D;
                         pen.lineWidth=2;
                         pen.strokeColor=new Color32(225,196,120,255);
                         pen.BeginPath();
-                        for(int j=0;j<prices.Length;j++) {
-                            var point=new Vector2(4+(chart.contentRect.width-8)*j/(prices.Length-1),top==bottom ? 46 : 85-76*(float)((prices[j]-bottom)/(top-bottom)));
+                        for(int j=0;j<readings.Length;j++) {
+                            var point=new Vector2(4+(chart.contentRect.width-8)*j/(readings.Length-1),top==bottom ? 46 : 85-76*(float)((readings[j]-bottom)/(top-bottom)));
                             if(j==0)pen.MoveTo(point);else pen.LineTo(point);
                         }
                         pen.Stroke();
@@ -1614,9 +1623,6 @@ namespace Ledger.Player
                             gauge.Add(fill);
                         }
                         Text(plots,crowd.HasValue?Math.Round(100*crowd.Value)+"%":"—",15).pickingMode=PickingMode.Ignore;
-                        var output=book["history"].Values<double>().Where(y=>y>0).ToArray();
-                        string delta=output.Length<2?"":"   ·   "+(output.Last()/output.First()-1).ToString("+0.#%;-0.#%;0%")+" over "+book["history"].Count()+" weeks";
-                        Text(body,"GDP per week"+delta,14,true);
                         Trend(body,book["history"]);
                         if(headsAvailable)Professions(body,currentHeads,"professions");
                         var staple=goods.FirstOrDefault(x=>Id(x)==(string)view["staple"]);

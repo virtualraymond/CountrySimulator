@@ -117,7 +117,7 @@ namespace Ledger.Player
         sealed class MarketSelection
         {
             public int mode, goodsMode;
-            public string place, category, sort, query, foodSort;
+            public string place, category, sort, query, exactGood, foodSort;
             public bool foodDescending;
             public bool expanded, output, descending;
             public HashSet<string> folded, dead, open;
@@ -329,6 +329,14 @@ namespace Ledger.Player
             string sortKey=null;
             bool descending=true;
             var search=new TextField{name="market-search"};
+            // Chart links identify one good even when its display name also matches other rows.
+            string exactGood=null;
+            void SelectGood(MarketLine item)
+            {
+                exactGood=item.Id;
+                open.Add(item.Id);
+                search.SetValueWithoutNotify(item.Name);
+            }
             Action repaint=null;
             void Switch(int next)
             {
@@ -340,7 +348,8 @@ namespace Ledger.Player
             if(selectedGood?.StartsWith("good:",StringComparison.Ordinal)==true)
             {
                 string id=selectedGood.Substring(5);
-                if(catalog.Any(x=>x.Id==id)){open.Add(id);search.SetValueWithoutNotify(id);}
+                var linked=catalog.FirstOrDefault(x=>x.Id==id);
+                if(linked!=null)SelectGood(linked);
             }
             var all=ButtonAt(tabs,"Goods",61,()=>Switch(goodsMode));
             all.name="market-goods-tab";
@@ -436,8 +445,7 @@ namespace Ledger.Player
                 // Drill into the displayed market without losing the state selector.
                 category=null;
                 folded.Remove(item.Category);
-                open.Add(item.Id);
-                search.SetValueWithoutNotify(item.Id);
+                SelectGood(item);
                 Switch(0);
             }
             int summaryPlace=int.MinValue;
@@ -589,7 +597,7 @@ namespace Ledger.Player
                 panel.userData=new MarketSelection {
                     mode=mode,goodsMode=goodsMode,place=place<0?null:states[place],
                     category=category,expanded=expanded,output=outputOpen,
-                    sort=sortKey,descending=descending,query=search.value,foodSort=foodSort,foodDescending=foodDescending,
+                    sort=sortKey,descending=descending,query=search.value,exactGood=exactGood,foodSort=foodSort,foodDescending=foodDescending,
                     folded=folded,dead=deadOpen,open=open
                 };
                 tools.style.display=goodsTab?DisplayStyle.Flex:DisplayStyle.None;
@@ -660,10 +668,11 @@ namespace Ledger.Player
                 {
                     string label=mode switch{3=>"Shortages",4=>"Gluts",5=>"Exports",6=>"Imports",_=>"Market"};
                     if(category!=null)label+=" · "+Category(category);
-                    ButtonAt(table,label+"  ·  Clear filters",419,()=>{locations.SetValueWithoutNotify(names[0]);place=-1;category=null;search.SetValueWithoutNotify("");Read();Switch(0);});
+                    ButtonAt(table,label+"  ·  Clear filters",419,()=>{locations.SetValueWithoutNotify(names[0]);place=-1;category=null;exactGood=null;search.SetValueWithoutNotify("");Read();Switch(0);});
                 }
                 var matches=marketLines.Where(x=>(!goodsTab||category==null||category==x.Category) &&
-                    (x.Name.IndexOf(keyword,StringComparison.OrdinalIgnoreCase)>=0 || x.Id.IndexOf(keyword,StringComparison.OrdinalIgnoreCase)>=0)
+                    (!goodsTab || (exactGood!=null ? x.Id==exactGood :
+                        x.Name.IndexOf(keyword,StringComparison.OrdinalIgnoreCase)>=0 || x.Id.IndexOf(keyword,StringComparison.OrdinalIgnoreCase)>=0))
                     && (mode switch{1=>x.Category=="staple",2=>!x.Service && x.Lost>0 && x.Lost>=x.Buy*.005,
                         3=>x.Short,4=>x.Glut,5=>x.Exports>0,6=>x.Imports>0,_=>true})).ToList();
                 if(goodsTab)Summary(matches);
@@ -1095,10 +1104,11 @@ namespace Ledger.Player
                 expanded=prior.expanded;outputOpen=prior.output;
                 folded=prior.folded;deadOpen=prior.dead;open=prior.open;
                 sortKey=prior.sort;descending=prior.descending;
+                exactGood=prior.exactGood;
                 search.SetValueWithoutNotify(prior.query);
             }
             locations.RegisterValueChangedCallback(_=>{place=locations.index-1;Read();Draw();});
-            search.RegisterValueChangedCallback(_=>Draw());
+            search.RegisterValueChangedCallback(_=>{exactGood=null;Draw();});
             Draw();
             Decorate(panel);
         }
