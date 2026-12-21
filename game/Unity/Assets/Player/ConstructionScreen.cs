@@ -1438,10 +1438,23 @@ namespace Ledger.Player
 
             var projects = new VisualElement();
             var debug=new VisualElement();
+            bool privateTab=false;
             bool banned=(bool?)q["privateBan"]==true;
             var ban=Click(debug,banned?"Debug · Allow private construction (all nations)":"Debug · Ban private construction (all nations)",()=>{});
             ban.tooltip="Private investors start no new construction in any nation while the ban is on. Existing projects finish.";
+            bool CanShowBan()=>privateTab && desktop?.OrderDebugEnabled==true;
+            void SyncBan()=>debug.style.display=CanShowBan()?DisplayStyle.Flex:DisplayStyle.None;
+            // Cached visits reattach without rebuilding the queue. Listen only while mounted.
+            if(desktop!=null)
+            {
+                ban.RegisterCallback<AttachToPanelEvent>(_=>{
+                    desktop.OrderDebugChanged+=SyncBan;
+                    SyncBan();
+                });
+                ban.RegisterCallback<DetachFromPanelEvent>(_=>desktop.OrderDebugChanged-=SyncBan);
+            }
             ban.clicked+=()=>{
+                if(!CanShowBan() || choices.returns==true || ban.panel==null || !ban.enabledInHierarchy)return;
                 if(!Send("set_private_ban",new {on=!banned}))return;
                 ban.text=banned?"Private construction allowed next week":"Private construction banned next week";
                 ban.SetEnabled(false);
@@ -1450,7 +1463,8 @@ namespace Ledger.Player
             void ShowProjects(int category,string kind=null,int page=0)
             {
                 projects.Clear();
-                debug.style.display=category==2?DisplayStyle.Flex:DisplayStyle.None;
+                privateTab=category==2;
+                SyncBan();
                 typeFilters.Clear();
                 pager.Clear();
                 for(int k=0;k<tabs.childCount;k++)Tab((Button)tabs[k],k==category);
