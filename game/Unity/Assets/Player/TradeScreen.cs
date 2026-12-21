@@ -1403,9 +1403,23 @@ namespace Ledger.Player
                     head.style.justifyContent=Justify.SpaceBetween;
                     Text(head,title,12,true);
                     bool awaitingWeek=rows.Count==0 && (int?)view["week"]==0;
-                    if(!awaitingWeek)Text(head,Money(sum),12);
-                    if(rows.Count==0){
-                        var none=Text(card,awaitingWeek?"After week 1":"None this week",12);
+                    string qty=field=="gapValue"?"gap":field=="exportValue"?"exports":"imports";
+                    string total=Money(sum);
+                    bool belowCent=sum>0 && total=="£0.00";
+                    if(!awaitingWeek && !belowCent)Text(head,total,12);
+                    if(rows.Count==0 || belowCent){
+                        var none=Text(card,belowCent?"Below £0.01":awaitingWeek?"After week 1":"None this week",12);
+                        if(belowCent)
+                        {
+                            string Detail(JToken item)
+                            {
+                                string id=(string)item["good"];
+                                string label=id==null?(string)item["name"]:Good(id);
+                                string units=id==null?"":$"   {Math.Abs((double)item[qty]):G3} units";
+                                return $"{label}{units}   £{sign*(double)item[field]:G3}   {sign*(double)item[field]/sum:P1}";
+                            }
+                            none.tooltip=$"{title}   £{sum:G3}\n"+string.Join("\n",rows.Select(Detail));
+                        }
                         none.style.unityTextAlign=TextAnchor.MiddleCenter;
                         none.style.backgroundColor=(Color)new Color32(14,17,16,150);
                         none.style.minHeight=44;
@@ -1435,10 +1449,13 @@ namespace Ledger.Player
                         bool rest=i==4&&rows.Count>5;
                         var item=rows[i];
                         string id=(string)item["good"];
-                        double amount=rest?left:sign*(double)item[field];
+                        // Subtracting the largest tiles can erase a small positive remainder.
+                        double amount=rest?rows.Skip(i).Sum(row=>sign*(double)row[field]):sign*(double)item[field];
                         string name=rest?$"+{rows.Count-4} more":id==null?(string)item["name"]:Good(id);
                         var tile=new VisualElement();
-                        tile.tooltip=$"{name}   {Money(amount)}   {amount/sum:P1}";
+                        string value=Money(amount);
+                        if(amount>0 && value=="£0.00")value="<£0.01";
+                        tile.tooltip=$"{name}   {value}   {amount/sum:P1}";
                         var style=tile.style;
                         style.position=Position.Absolute;style.left=x;style.top=y;
                         style.backgroundColor=palette[i];
@@ -1455,7 +1472,7 @@ namespace Ledger.Player
                         left-=amount;
 
                         var line=Row(legend);
-                        line.style.width=113;line.style.height=19;line.style.marginBottom=1;
+                        line.style.width=113;line.style.minHeight=19;line.style.marginBottom=1;
                         CampaignScreen.MarketSurface(line);
                         line.style.borderLeftColor=palette[i];line.style.borderLeftWidth=3;
                         line.style.flexWrap=Wrap.NoWrap;
@@ -1466,15 +1483,21 @@ namespace Ledger.Player
                             CampaignScreen.GoodsPicture(line,id,17);
                             CampaignScreen.ContextLink(line,"good",id);
                             CampaignScreen.ContextLink(tile,"good",id);
-                            string qty=field=="gapValue"?"gap":field=="exportValue"?"exports":"imports";
-                            Column(line,Amount(Math.Abs((double)item[qty])),40);
+                            double units=Math.Abs((double)item[qty]);
+                            Column(line,units>0 && units<.005?"<0.01":Amount(units),40);
+                            tile.tooltip+=$"   {(units>0 && units<.01?units.ToString("G3",CultureInfo.InvariantCulture):Amount(units))} units";
+                            line.tooltip=tile.tooltip;
                             void Select(){open?.Invoke("markets","good:"+id);}
                             line.RegisterCallback<ClickEvent>(_=>Select());
                             tile.RegisterCallback<ClickEvent>(_=>Select());
                         }
                         else
                         {
-                            Column(line,name,57,true);
+                            var partner=Text(line,name,11);
+                            partner.style.width=57;
+                            partner.style.flexShrink=0;
+                            partner.style.marginBottom=0;
+                            partner.tooltip=tile.tooltip;
                             if((string)item["panel"]=="diplomacy")
                             {
                                 CampaignScreen.ContextLink(line,"diplomacy",(string)item["id"]);
@@ -1483,7 +1506,7 @@ namespace Ledger.Player
                             line.RegisterCallback<ClickEvent>(_=>Partner(item));
                             tile.RegisterCallback<ClickEvent>(_=>Partner(item));
                         }
-                        Column(line,Money(amount),50).style.color=Gold;
+                        Column(line,value,50).style.color=Gold;
                     }
                     CampaignScreen.FrameMarketChart(area,true);
                 }

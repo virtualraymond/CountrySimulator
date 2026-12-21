@@ -1247,10 +1247,15 @@ namespace Ledger.Player
             }
             Divide(0,items.Count,total,0,0,chartWidth,chartHeight);
             FrameMarketChart(chart,false);
-            var legend=new ScrollView();
+            const int legendHeight=132,rowHeight=22,headerHeight=legendHeight-5*rowHeight;
+            var legend=new ScrollView(ScrollViewMode.Vertical);
+            legend.horizontalScrollerVisibility=ScrollerVisibility.Hidden;
+            legend.style.paddingTop=legend.style.paddingBottom=0;
+            legend.contentViewport.style.paddingTop=legend.contentViewport.style.paddingBottom=0;
+            legend.contentContainer.style.paddingTop=legend.contentContainer.style.paddingBottom=0;
             legend.style.marginLeft=16;
             legend.style.backgroundColor=(Color)new Color32(19,26,31,158);
-            legend.style.width=265;legend.style.height=132;
+            legend.style.width=265;legend.style.height=legendHeight;
             card.Add(legend);
             var legendOrder=MarketOrder(root,"legend");
             var rows=new List<(MarketLine item,VisualElement row)>();
@@ -1259,10 +1264,17 @@ namespace Ledger.Player
                 foreach(var entry in legendOrder.Apply(rows,(x,key)=>x.item.Name,(x,key)=>x.item.Made))
                     entry.row.BringToFront();
             }
-            legendOrder.Strip(legend,OrderLegend,("name","Good",false),("made","Share / value",true));
+            var legendHeader=BarBox(legend,248,headerHeight);
+            var goodHeading=BarText(legendHeader,"Good",14,BarGold);
+            goodHeading.style.marginLeft=6;
+            goodHeading.style.width=137;
+            var valueHeading=BarText(legendHeader,"Share / value",14,BarGold);
+            goodHeading.style.height=valueHeading.style.height=headerHeight;
+            legendOrder.Bind(goodHeading,"name",false,OrderLegend);
+            legendOrder.Bind(valueHeading,"made",true,OrderLegend);
             foreach(var item in items)
             {
-                var row=BarBox(legend,248,22);
+                var row=BarBox(legend,248,rowHeight);
                 row.style.borderBottomWidth=1;row.style.borderBottomColor=(Color)new Color32(89,99,102,90);
                 rows.Add((item,row));
                 var tile=BarBox(row,10,10);tile.style.marginLeft=6;tile.style.backgroundColor=MarketTone(item.Category);
