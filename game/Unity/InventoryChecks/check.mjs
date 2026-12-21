@@ -75,7 +75,7 @@ for (const {id,hash} of JSON.parse(read('catalog.json'))) {
   // technology extremes. No week, production, trade settlement or clock run.
   const variants=id==='aurelith' ? ['opening','idle','legacy','locked'] : ['opening','idle'];
   const worlds=variants.map(mode=>{
-    const world=decodeValue(id==='test5'||id==='aurelith' ? w : {
+    const world=decodeValue(id==='aurelith' ? w : {
       week:w.week,dims:w.dims,states:w.states,nations:w.nations,markets:w.markets,
       mods:w.mods,diplo:w.diplo,buildings:w.buildings,trade:{held:w.trade.held}
     });
@@ -119,14 +119,12 @@ for (const {id,hash} of JSON.parse(read('catalog.json'))) {
       assert.equal(mismatch,-1,id+' '+variants[i]+' '+key+' '+mismatch+' JS '+array[mismatch]+' C# '+inventory[key][mismatch]);
       values+=array.length;
     }
-    if (i===0 && (id==='test5'||id==='aurelith')) {
+    if (i===0 && id==='aurelith') {
       checkSearch(world,tables,inventory);
       searches++;
-      if (id==='test5') {
-        const skipped={...world,week:1};
-        checkSearch(skipped,tables,inventory);
-        searches++;
-      }
+      const skipped={...world,week:1};
+      checkSearch(skipped,tables,inventory);
+      searches++;
     }
     cases++;
   }

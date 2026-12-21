@@ -9,7 +9,7 @@ import {stepSize} from '../../core/fiscal/socialSecurity.js';
 import {makeEnvelope} from '../../saves/envelope.js';
 
 const dll = fileURLToPath(new URL('./bin/Release/net8.0/TransactionChecks.dll', import.meta.url));
-for (const source of MAPS.filter(x => ['test5','aurelith'].includes(x.id))) {
+for (const source of MAPS.filter(x => x.id==='aurelith')) {
   const {tables} = await loadTables([source.tables, source.map].map(path => new URL('../../' + path, import.meta.url)));
   const data = Object.fromEntries(['nations','techs','startNations','professions']
     .filter(name => tables[name]).map(name => [name,{rows:tables[name].rows}]));

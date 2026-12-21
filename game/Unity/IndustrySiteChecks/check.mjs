@@ -15,7 +15,7 @@ function diff(a,b,path) {
     for(const k of new Set([...Object.keys(a),...Object.keys(b)])) diff(a[k],b[k],path+'.'+k);
   throw Error(path+' expected '+JSON.stringify(a)?.slice(0,150)+' received '+JSON.stringify(b)?.slice(0,150));
 }
-for(const map of ['test5','mid12','aurelith']) {
+for(const map of ['aurelith']) {
   const tables=JSON.parse(readFileSync(join(root,map+'.runtime.json')));
   for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
   const opening=JSON.parse(gunzipSync(readFileSync(join(root,map+'.opening.gz'))));

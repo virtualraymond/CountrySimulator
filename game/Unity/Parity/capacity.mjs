@@ -13,7 +13,7 @@ const read=name=>readFileSync(join(dir,name));
 const opts={cwd:import.meta.dirname,windowsHide:true,encoding:'utf8',maxBuffer:16*1024*1024};
 execFileSync('dotnet',['build','-c','Release'],opts);
 let count=0;
-for(const id of ['test5','mid12','aurelith']) {
+for(const id of ['aurelith']) {
   const tables=JSON.parse(read(id+'.runtime.json'));
   for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
   const {state}=JSON.parse(gunzipSync(read(id+'.opening.gz')));

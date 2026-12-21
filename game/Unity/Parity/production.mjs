@@ -17,9 +17,7 @@ import { clearingOrder } from '../../core/market/clearing.js';
 const dir = resolve(process.argv[2]);
 const checks = [];
 const flows = arr => arr.map(f => [f.item.kind === 'service', f.item.idx, f.perCap, f.costShare ?? 0, !!f.minor]);
-const preview = process.argv.includes('--campaign-preview');
 for (const map of MAPS) {
-  if (preview && !['aurelith','mid12','test5'].includes(map.id)) continue;
   const {tables:t} = await loadTables([map.tables, map.map].map(p => new URL('../../' + p, import.meta.url)));
   const ids = new Set(compileRecipes(t).list.map(r => r.id));
   for (const b of t.buildings.rows) for (const mix of legalMixes(t,b.id)) ids.add(idOf(t,mix));

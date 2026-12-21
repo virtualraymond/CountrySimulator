@@ -114,7 +114,7 @@ async function drive(g,map) {
 
 try {
   const acts=new Set();
-  for(const map of ['test5','aurelith','earth']) {
+  for(const map of ['aurelith','earth1836']) {
     const tables=JSON.parse(read(map+'.runtime.json'));
     for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
     const {state}=JSON.parse(gunzipSync(read(map+'.opening.gz')));

@@ -87,7 +87,7 @@ async function check(id, root) {
   console.log(id, 'browser slots, gzip and plain exports, six partial weeks, legacy fields and late orders matched');
 }
 
-for (const id of ['mid12','aurelith']) {
+for (const id of ['aurelith']) {
   const root = mkdtempSync(join(parent, 'save-exports-'));
   try { await check(id, root); }
   finally { rmSync(root, {recursive:true, force:true}); }

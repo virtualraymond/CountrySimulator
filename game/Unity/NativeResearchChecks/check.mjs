@@ -14,7 +14,7 @@ const root=mkdtempSync(join(tmpdir(),'research-'));
 const file=name=>join(root,name);
 const dll=join(import.meta.dirname,'bin/Release/net8.0/NativeResearchChecks.dll');
 try {
-for (const id of process.argv.slice(3).length?process.argv.slice(3):['test5','mid12','aurelith','earth','earth1836']) {
+for (const id of process.argv.slice(3).length?process.argv.slice(3):['aurelith','earth1836']) {
   const tables=JSON.parse(readFileSync(join(dir,id+'.runtime.json')));
   for (const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
   const opening=JSON.parse(gunzipSync(readFileSync(join(dir,id+'.opening.gz'))));

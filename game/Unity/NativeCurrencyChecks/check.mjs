@@ -14,7 +14,7 @@ const root=fileURLToPath(new URL('.',import.meta.url));
 const exe=process.argv[2]??root+'bin/Release/net8.0/NativeCurrencyChecks.dll';
 if(!process.argv[2]) execFileSync('dotnet',['build','-c','Release'],{cwd:root,stdio:'inherit'});
 let count=0;
-for(const map of ['test5','mid12','aurelith']) {
+for(const map of ['aurelith']) {
   const loaded=await loadTables((map==='aurelith'?['data/tables','data/aurelith']:['maps/testmodel','maps/'+map]).map(id=>new URL('../../'+id+'/',import.meta.url)));
   const {tables}=loaded;
   const data=Object.fromEntries(Object.entries(tables).map(([table,t])=>[table,{
@@ -26,7 +26,7 @@ for(const map of ['test5','mid12','aurelith']) {
     if(week===3) { w.nations.treasury[0]=-100; w.nations.standard[0]=3; }
     if(week===7) { w.nations.treasury[0]=-1e8; w.nations.unpaid[0]=1; }
     if(week===13) { w.banks.gold.fill(0); w.continent.bullion.owed.fill(1); }
-    if(map==='mid12' && week===3) {
+    if(week===3) {
       w.nations.par[1]*=1.25;
       for(const [bank,bId,principal,arrears] of [[0,2,4,.5],[2,0,0,0],[1,0,2,0]])
         w.credit.loans.push({id:w.credit.nextId++,bank,bId,bType:8,cur:1,kind:'interbank',

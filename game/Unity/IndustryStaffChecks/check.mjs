@@ -9,7 +9,7 @@ import { explain } from '../../worker/explain/index.js';
 const cwd=import.meta.dirname,root=resolve(process.argv[2]);
 const read=name=>readFileSync(resolve(root,name));
 execFileSync('dotnet',['build','-c','Release','-p:NuGetAudit=false'],{cwd,stdio:'inherit'});
-for(const id of process.argv.length>3?process.argv.slice(3):['test5','mid12','aurelith','earth1836','earth']){
+for(const id of process.argv.length>3?process.argv.slice(3):['aurelith','earth1836']){
   const tables=JSON.parse(read(id+'.runtime.json'));
   for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
   const save=JSON.parse(gunzipSync(read(id+'.opening.gz')));

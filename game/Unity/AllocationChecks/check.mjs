@@ -20,10 +20,10 @@ function compare(a,b,path) {
   assert.fail(path+' native '+a+' expected '+b);
 }
 execFileSync('dotnet',['build','-c','Release','-p:NuGetAudit=false'],{cwd,stdio:'inherit'});
-for (const id of process.argv.length>3?process.argv.slice(3):['test5','mid12','aurelith','earth1836','earth']) {
+for (const id of process.argv.length>3?process.argv.slice(3):['aurelith','earth1836']) {
   const tables=JSON.parse(read(id+'.runtime.json'));
   for (const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
-  for (const mode of id==='test5'?['weekly','fit','absent','stale','axis']:['weekly','fit']) {
+  for (const mode of id==='aurelith'?['weekly','fit','absent','stale','axis']:['weekly','fit']) {
     const save=JSON.parse(gunzipSync(read(id+'.opening.gz')));
     const world=decodeValue(save.state), reasons=[], scratch={};
     const ctx={world,tables,scratch,reason:r=>reasons.push({week:world.week,...r}),alert:a=>world.alerts.push({week:world.week,...a})};

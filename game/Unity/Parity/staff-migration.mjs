@@ -52,5 +52,5 @@ function check(id,legacy) {
   compare(w,ref,id);
   console.log(id,legacy?'missing optional columns':'existing columns','OK');
 }
-check('test5',true);
+check('aurelith',true);
 for(const {id} of JSON.parse(read('catalog.json')))check(id,false);

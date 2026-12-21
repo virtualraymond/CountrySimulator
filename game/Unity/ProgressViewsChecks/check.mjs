@@ -7,7 +7,7 @@ import {gunzipSync} from 'node:zlib';
 import {encodeValue,decodeValue} from '../../saves/codec.js';
 
 // Pass simulation content generated with the refreshed journal and event UI readers.
-const root=process.argv[2], map=process.argv[3]??'test5';
+const root=process.argv[2], map=process.argv[3]??'aurelith';
 const load=name=>import(pathToFileURL(join(root,'Runtime/views',name+'.mjs')));
 const {events,eventStatus,recordEvents}=await load('events');
 const {offeredChoices}=await import(pathToFileURL(join(root,'Runtime/core/events/cards.js')));

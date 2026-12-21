@@ -11,7 +11,7 @@ import '../../core/tick.js';
 const dir = resolve(process.argv[2]);
 const opts = { cwd: import.meta.dirname, windowsHide: true };
 if(!process.argv.includes('--no-build')) execFileSync('dotnet',['build','-c','Release'],opts);
-for (const id of ['test5','aurelith']) {
+for (const id of ['aurelith']) {
   const read = suffix => readFileSync(join(dir,id+suffix));
   const tables = JSON.parse(read('.runtime.json'));
   for(const t of Object.values(tables)) t.index = new Map(t.rows.map((r,i)=>[r.id,i]));
