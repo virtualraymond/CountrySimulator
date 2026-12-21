@@ -156,7 +156,8 @@ At `979f4804` all 54 follow-up PNGs measured 3840 × 2160 across `validation3` (
 - Politics · Compare the same election and movement states against Victoria 3.
 - Buildings and Construction review · Correct the clipped summary label and meter rims. Replace exposed production method identifiers with player-facing names. Recheck the affected states at 4K.
 - Markets and Trade · Verify Unfilled immediately after the first weekly report. The populated check used week 13.
-- Registry · Matching Victoria 3 references remain missing for folded, ungrouped, reserve-filtered and no-match states.
+- Registry · The illustrated guide’s July 1836 state index now includes folded, ungrouped, no-match, full and non-full reserve views under `Victoria-3/23-registry-*`. Compare the matching Unity states. Separate Empty and Partial reserves and a folded active-filter summary still need matching evidence. Ignore mod-specific overlays.
+- Food Security · `23-food-pennsylvania.jpg` documents hover only. Confirm an actual selection and its visible result separately.
 
 Check selection, scroll, focus and exact read and redraw counts. The earlier `72fc6a8a` baseline had three report reads on planner + and one each elsewhere. Outliner redraws were three for planner and pause, two elsewhere. No latency or Windows hang diagnosis is established.
 
