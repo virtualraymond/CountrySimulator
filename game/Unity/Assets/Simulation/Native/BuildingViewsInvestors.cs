@@ -7,6 +7,9 @@ namespace Ledger.Simulation
 {
     public sealed partial class BuildingViews
     {
+        // Pending public orders share the same slot family as the settled room quote.
+        public static string RoomGroup(string type)=>Slot(type)??type;
+
         static JObject Expansion(GameTables t,JObject detail)
         {
             if(detail==null) return null;
@@ -97,6 +100,8 @@ namespace Ledger.Simulation
                 "silvermine"=>"silver","sulfurpit"=>"sulphur","derrick"=>"oil","coppermine"=>"copper",_=>null };
             string kind=type is "port" or "shipyard"?"harbour":mineral!=null?"deposit":slot!=null?"land":null;
             var states=new JArray();
+            // Match Population's state total. The staffing estimate below covers one profession.
+            var jobless=w.State["households"]?["jobless"] is JObject field?w.Column(field):null;
             for(int s=0;s<t["states"].Count;s++)
             {
                 if(Nation(w,s)!=n) continue;
@@ -126,6 +131,7 @@ namespace Ledger.Simulation
                         ["potential"]=dep["potential"] }, ["expand"]=Expansion(t,NativeInvestment.Detail(c)) };
                 foreach(string key in new[]{"ret","raw","rev","bal","hurdle","signal","coming","exp","cost"}) view[key]=u?[key];
                 if(c!=null) view["funding"]=c["funding"];
+                if(jobless?.Length==t["states"].Count)view["jobless"]=Finite(NativeWorld.NumberAt(jobless,s));
                 states.Add(view);
             }
             return new JObject { ["type"]=type,["public"]=Flag(row,"public"),["fixed"]=Fixed(type),

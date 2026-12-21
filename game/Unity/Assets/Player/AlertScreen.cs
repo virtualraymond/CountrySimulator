@@ -103,6 +103,7 @@ namespace Ledger.Player
                     "method_locked"=>"Research the required technology first.",
                     "nothing_idle"=>"All levels are already open.",
                     "nothing_open"=>"All levels are already idle.",
+                    "no_room" when (string)a["command"]=="state_build"=>"This state has too little room for that many levels. Order fewer levels or choose another state.",
                     "no_project"=>"This project is no longer waiting in the queue.",
                     "stale"=>"The queue changed. Review it and try again.",
                     "edge"=>"The project is already at that end of the queue.",
