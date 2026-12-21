@@ -71,6 +71,29 @@ namespace Ledger.Simulation
                 a >= 1 ? Num(v,a < 10 ? 1 : 0)+"k" : Num(Math.Floor(v*1000+.5),0);
         }
 
+        // These cards originate in diplomacy and politics without an events table row.
+        internal static string DecisionTitle(string id) => id switch {
+            "BLOC_INVITE"=>"Trade League invitation",
+            "BLOC_ASK"=>"Request to join your Trade League",
+            "BLOC_IMPOSE"=>"Foreign legislative demand",
+            "P5_AGREE"=>"Diplomatic proposal",
+            "P5_DEFAULT"=>"Foreign debt default",
+            "P5_PETITION"=>"Petition for reform",
+            _=>null
+        };
+
+        internal static string DecisionChoice(string id,string choice) => (id,choice) switch {
+            ("P5_AGREE","A")=>"Accept",
+            ("P5_AGREE","B")=>"Decline",
+            ("P5_DEFAULT","A")=>"Forgive the default",
+            ("P5_DEFAULT","B")=>"Reschedule the debt",
+            ("P5_DEFAULT","C")=>"Establish a debt commission",
+            ("P5_DEFAULT","D")=>"Take land for debt",
+            ("P5_PETITION","A")=>"Hear the petition",
+            ("P5_PETITION","B")=>"Reject the petition",
+            _=>null
+        };
+
         public static string Name(NativeWorld w,string type,JToken x)
         {
             if (Missing(x)) return "";
@@ -92,11 +115,23 @@ namespace Ledger.Simulation
             }
             if (type == "place") return Label("states",x) ?? Label("overseas_regions",x) ?? plain;
             if (type == "lawGroup") return (string)w.Data["laws"]?["rows"]?.FirstOrDefault(r => (string)r["group"] == id)?["groupName"] ?? plain;
+            if (type == "event") return Label("events",x) ?? (string)w.Data["eventCopy"]?["CARD_TITLES"]?[id]
+                ?? (string)Row("enact_events",x)?["title"] ?? DecisionTitle(id) ?? plain;
             if (type == "choice")
             {
                 var parts = id.Split(':');
                 if (parts.Length < 2 || parts[1] == "") return id;
                 string letter = parts[1];
+                var copy=w.Data["eventCopy"];
+                var options=(copy?["CODE_CHOICES"]?[parts[0]]?["default"] ?? copy?["rows"]?[parts[0]]) as JArray;
+                string caption=(string)options?.FirstOrDefault(o=>(string)o["id"]==letter)?["label"] ?? DecisionChoice(parts[0],letter);
+                if(!string.IsNullOrWhiteSpace(caption))return caption;
+                // Historical records carry no enactment roles. Keep the authored action
+                // without assigning a party or law from a different, later campaign.
+                if(letter.Length==1 && Row("enact_events",parts[0])?["options"] is JArray enact &&
+                    letter[0]>='A' && letter[0]-'A'<enact.Count && (string)enact[letter[0]-'A']["text"] is string action)
+                    return action.Replace("{A}","the group").Replace("{B}","the group").Replace("{law}","the proposed law")
+                        .Replace("{A:its|their}","their").Replace("{B:its|their}","their").Replace("{B:it|them}","them");
                 var choices = Row("events",parts[0])?["choices"];
                 if (choices?.Type != JTokenType.String) return letter;
                 var match = Regex.Match((string)choices,@"(?:^|\s)"+Regex.Escape(letter)+@"\)\s*(.+?)\s*(?:[:.;]|(?=\s[A-E]\))|$)");

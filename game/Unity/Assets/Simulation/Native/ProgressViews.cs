@@ -85,9 +85,8 @@ namespace Ledger.Simulation
                 if (kind=="event" && Mine(Obj(r["actor"])?["id"]) && new[]{"choose","default","auto"}.Contains((string)r["act"]))
                 {
                     string id=(string)r["target"]["id"], choice=(string)Rows(r["because"]).FirstOrDefault(b=>(string)b["factor"]=="choice")?["value"];
-                    var opt=Options(id,null).FirstOrDefault(o=>(string)o["id"]==choice);
                     var notice=new JObject { ["nation"]=nation,["event"]=Title(id),["week"]=r["week"],["act"]=r["act"] };
-                    if (choice!=null) notice["choice"]=(string)opt?["label"]??choice;
+                    if (choice!=null) notice["choice"]=ProgressText.Name(world,"choice",id+":"+choice);
                     notice["ref"]=Reference(r);
                     notices.Add(notice);
                 }

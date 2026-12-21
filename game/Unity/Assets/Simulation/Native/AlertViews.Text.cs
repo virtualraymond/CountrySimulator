@@ -30,7 +30,13 @@ namespace Ledger.Simulation
             string Other()=>Nation("with");
             string State()=>Name("states",a["state"]);
             string Good()=>Name("goods",a["good"]);
-            string EventName()=>Has(a["event"])?Name("events",a["event"]):"an event";
+            string EventName()
+            {
+                if(!Has(a["event"]))return "an event";
+                string id=(string)a["event"];
+                return (string)t.Find("events",id)?["name"] ?? (string)t.Find("enact_events",id)?["title"]
+                    ?? ProgressText.DecisionTitle(id) ?? Name("events",a["event"]);
+            }
             bool Rival()=>me!=null && Has(a["nation"]) && nation!=Name("nations",me);
             string Where()=>Rival()?" in "+nation:"";
             string Buildings()
