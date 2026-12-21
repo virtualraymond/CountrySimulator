@@ -45,7 +45,7 @@ namespace Ledger.Player
         {
             public readonly HashSet<string> open=new();
             public int offset,sort=-1;
-            public bool descending=true;
+            public bool descending=true,filtersOpen=true;
             public string review;
         }
 
@@ -132,8 +132,28 @@ namespace Ledger.Player
                 else {key.style.flexBasis=0;key.style.flexGrow=1;}
                 return key;
             }
-            Text(rail,"Filters",16,true);
-            var typeChip=Key(rail,visit.type==null?"":Name("buildings",visit.type)+" ×",()=>{visit.type=null;Navigate("registry");},211);
+            var registry=ReportMemory<RegistryState>(parent);
+            Action toggleFilters=null;
+            var heading=Key(rail,"",()=>toggleFilters(),211);
+            heading.style.flexDirection=FlexDirection.Row;
+            heading.style.justifyContent=Justify.FlexStart;
+            heading.style.alignItems=Align.Center;
+            heading.style.paddingLeft=7;
+            var gradient=Painting("bn-filter-gradient",true);
+            if(gradient!=null)
+            {
+                heading.style.backgroundImage=gradient;
+                heading.style.backgroundColor=Color.clear;
+                Edge(heading,Color.clear,0,0);
+            }
+            var chevron=Art(heading,"action-filter-chevron",16,16);
+            chevron.style.display=chevron.image==null?DisplayStyle.None:DisplayStyle.Flex;
+            chevron.style.marginRight=4;
+            var caption=Text(heading,"Filters",15,true);
+            caption.pickingMode=PickingMode.Ignore;
+            var searchTools=new VisualElement();
+            rail.Add(searchTools);
+            var typeChip=Key(searchTools,visit.type==null?"":Name("buildings",visit.type)+" ×",()=>{visit.type=null;Navigate("registry");},211);
             typeChip.style.display=visit.type==null?DisplayStyle.None:DisplayStyle.Flex;
             var search=new TextField{value=visit.search};
             search.tooltip="Search by building, state, owner, status or production method";
@@ -156,9 +176,8 @@ namespace Ledger.Player
                     input.Add(glass);
                 }
             }
-            rail.Add(search);
+            searchTools.Add(search);
             var summary=Text(rail,"",13,true);
-            var registry=ReportMemory<RegistryState>(parent);
             bool grouped=capture!="registry-table" && visit.grouped,desc=registry.descending;
             int sort=registry.sort>=0?registry.sort:grouped?2:7;
             var open=registry.open;
@@ -166,6 +185,8 @@ namespace Ledger.Player
             var matches=new List<Func<JObject,bool>>();
             var refresh=new List<Action>();
             Action redraw=null;
+            var titleSurface=Painting("bn-directory-building-title",true)??Lacquer(true);
+            var expandIcon=Painting("action-status-expand");
             var slot=Painting("action-plates-normal",true);
             var idleBase=Painting("bn-filter-normal");
             var litBase=Painting("bn-filter-selected");
@@ -192,7 +213,7 @@ namespace Ledger.Player
                 button.style.flexDirection=FlexDirection.Column;
                 return button;
             }
-            var layout=Line(rail);
+            var layout=Line(searchTools);
             Text(layout,"Grouping",12).style.width=56;
             var byType=Symbol(layout,()=>{visit.grouped=grouped=true;sort=2;desc=true;redraw();});
             var flat=Symbol(layout,()=>{visit.grouped=grouped=false;sort=7;desc=true;redraw();});
@@ -216,10 +237,23 @@ namespace Ledger.Player
             }
             var ids=sites.Select(b=>(string)b["state"]).Distinct().OrderBy(id=>Name("states",id)).ToList();
             var location=new DropdownField(new[]{"Everywhere"}.Concat(ids.Select(id=>Name("states",id))).ToList(),ids.IndexOf(visit.area)+1);
-            rail.Add(location);
+            var stack=new VisualElement();
+            stack.Add(location);
+            toggleFilters=()=>{registry.filtersOpen=!registry.filtersOpen;RefreshHeading();};
+            void RefreshHeading()
+            {
+                bool expanded=registry.filtersOpen;
+                searchTools.style.display=stack.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
+                chevron.style.rotate=new Rotate(Angle.Degrees(expanded?0:-90));
+                int active=choices.Count(pair=>pair.Value!="All")+(visit.type==null?0:1)+
+                    (location.index>0?1:0)+(string.IsNullOrWhiteSpace(search.value)?0:1);
+                string arrow=chevron.image!=null?"":expanded?"▼ ":"▶ ";
+                caption.text=arrow+"Filters"+(active>0?$" · {active} active":"");
+                heading.tooltip=expanded?"Collapse filters":"Show filters";
+            }
             void Filter(string title,Func<JObject,string> get,params (string label,string icon)[] items)
             {
-                var line=Line(rail);
+                var line=Line(stack);
                 Text(line,title,12).style.width=56;
                 choices.TryAdd(title,"All");
                 matches.Add(b=>choices[title]=="All" || choices[title]==get(b));
@@ -267,6 +301,7 @@ namespace Ledger.Player
                 foreach(var id in choices.Keys.ToList())choices[id]="All";
                 redraw();
             },211);
+            rail.Add(stack);
             Text(rail,"Bulk actions",15,true);
             var bulk=Line(rail);
             var filtered=sites;
@@ -316,6 +351,7 @@ namespace Ledger.Player
                 52*(Sum(set,"revenue")-Sum(set,"inputs"))/Sum(set,"staff"):double.NegativeInfinity;
             void Draw(int offset=0)
             {
+                RefreshHeading();
                 foreach(var repaint in refresh)repaint();
                 Highlight(byType,grouped);
                 Highlight(flat,!grouped);
@@ -396,14 +432,33 @@ namespace Ledger.Player
                     });
                     entry.Add(tick);
                     Art(entry,BuildingPaintingKey(type),36,36);
-                    if(!grouped)Key(entry,open.Contains(key)?"▼":"▶",()=>{if(!open.Add(key))open.Remove(key);Draw(offset);},18).tooltip="Show production process";
-                    var name=Key(entry,(grouped?(open.Contains(key)?"▼ ":"▶ "):"")+Title(first),()=>{
+                    bool expanded=open.Contains(key);
+                    string marker=expandIcon!=null?"":expanded?"▼":"▶";
+                    Button disclosure=null;
+                    if(!grouped)
+                    {
+                        disclosure=Key(entry,marker,()=>{if(!open.Add(key))open.Remove(key);Draw(offset);},18);
+                        disclosure.tooltip="Show production process";
+                    }
+                    var name=Key(entry,(grouped&&expandIcon==null?marker+" ":"")+Title(first),()=>{
                         if(!grouped){Navigate("site",(string)first["id"]);return;}
                         if(!open.Add(key))open.Remove(key);
                         Draw(offset);
                     });
                     name.style.height=39;
-                    name.style.backgroundImage=Lacquer(true);
+                    name.style.backgroundImage=titleSurface;
+                    if(expandIcon!=null)
+                    {
+                        var arrow=new Image{image=expandIcon,pickingMode=PickingMode.Ignore};
+                        arrow.style.width=arrow.style.height=13;
+                        arrow.style.position=Position.Absolute;
+                        arrow.style.left=grouped?4:1;
+                        arrow.style.top=Length.Percent(50);
+                        arrow.style.marginTop=-6.5f;
+                        if(expanded)arrow.style.rotate=new Rotate(Angle.Degrees(90));
+                        if(grouped)name.style.paddingLeft=21;
+                        (disclosure??name).Add(arrow);
+                    }
                     name.style.fontSize=14;
                     name.style.unityTextAlign=TextAnchor.MiddleLeft;
                     name.tooltip=Title(first)+(grouped?" · Show sites and production":" · Open building");
