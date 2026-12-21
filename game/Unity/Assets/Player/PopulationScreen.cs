@@ -701,7 +701,6 @@ namespace Ledger.Player
                     if(evt.button==0&&evt.target!=editor)editor.Focus();
                 },TrickleDown.TrickleDown);
                 search.textEdition.placeholder="Search states…";
-                search.tooltip="Filter by state name";
                 var input=search.Q<VisualElement>("unity-text-input");
                 if(input!=null)
                 {
