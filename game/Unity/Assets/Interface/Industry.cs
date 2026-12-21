@@ -1049,13 +1049,43 @@ namespace Ledger.Player
                 controls.Add(sorter);
                 var table=new VisualElement();
                 body.Add(table);
+                const int priceWidth=88,volumeWidth=109,stockWidth=68;
+                var bronze=Painting("bn-directory-sort-normal");
+                void Column(Label label,int width,bool left=false)
+                {
+                    label.style.marginLeft=label.style.marginRight=0;
+                    label.style.paddingLeft=label.style.paddingRight=4;
+                    label.style.unityTextAlign=left?TextAnchor.MiddleLeft:TextAnchor.MiddleRight;
+                    if(width==0)return;
+                    label.style.width=width;
+                    label.style.flexShrink=0;
+                }
                 void Paint(){
                     table.Clear();
                     var header=Strip(table);
-                    Cell(header,"Good",0,true);
-                    Cell(header,"Price",84,true);
-                    Cell(header,"Offered / wanted",111,true);
-                    Cell(header,"Stock",68,true);
+                    header.style.backgroundColor=Color.clear;
+                    header.style.paddingTop=header.style.paddingBottom=0;
+                    header.style.paddingLeft=header.style.paddingRight=1;
+                    void Heading(string title,int width,bool left=false)
+                    {
+                        var label=Cell(header,title,width,true);
+                        Column(label,width,left);
+                        label.style.marginTop=label.style.marginBottom=0;
+                        label.style.height=25;
+                        label.style.fontSize=12;
+                        if(bronze==null)IndustryInset(label,new Color32(54,46,38,255));
+                        else
+                        {
+                            label.style.backgroundImage=bronze;
+                            label.style.unitySliceLeft=label.style.unitySliceRight=10;
+                            label.style.unitySliceTop=label.style.unitySliceBottom=8;
+                            label.style.unitySliceScale=25f/52f;
+                        }
+                    }
+                    Heading("Good",0,true);
+                    Heading("Price",priceWidth,true);
+                    Heading("Offered / wanted",volumeWidth);
+                    Heading("Stock",stockWidth);
                     retained.filter=search.value??"";
                     retained.priceSort=sorter.index;
                     string query=retained.filter.Trim();
@@ -1071,12 +1101,17 @@ namespace Ledger.Player
                         string field=sorter.index<=4?"price":sorter.index<=6?"stock":sorter.index<=8?"supply":"demand";
                         rows=rows.OrderBy(r=>(double?)r.local[field]*(sorter.index%2==1?1:-1)??double.PositiveInfinity).ToList();
                     }
+                    int stripe=0;
                     foreach(var (item,x) in rows){
                         string id=Id(item);
                         bool service=(bool?)item["service"]==true;
                         string why=(service?"sprice:":"price:")+sid+":"+id;
                         var line=Strip(table);
                         line.style.marginBottom=0;
+                        line.style.paddingTop=line.style.paddingBottom=1;
+                        line.style.backgroundColor=(Color)(stripe++%2==0?new Color32(43,48,53,248):new Color32(34,40,46,248));
+                        Edge(line,new Color32(25,23,21,255),1,2);
+                        line.style.borderTopColor=(Color)new Color32(78,73,63,255);
                         if(!service&&choice!=null&&item==goods[choice.index])Edge(line,Brass,1,2);
                         Art(line,"g-"+id,22,22);
                         VisualElement link=service ? Readout(line,Good(item)) : Small(line,Good(item),()=>{
@@ -1089,8 +1124,8 @@ namespace Ledger.Player
                         link.style.fontSize=12;
                         if(!service)ContextLink(link,"good",id,sid);
                         var quote=Readout(line,$"£{(double)x["price"]:N2}\n{Vs(x):+0%;-0%;0%}  {x["band"]}");
-                        quote.style.height=32;
-                        quote.style.width=88;
+                        Column(quote,priceWidth,true);
+                        quote.style.minHeight=32;
                         quote.style.fontSize=11;
                         quote.tooltip="Price against local base";
                         if((double?)item["change"] is double change&&Math.Abs(change)>=.005){
@@ -1102,13 +1137,15 @@ namespace Ledger.Player
                         bool pendingOrders=opening && supply==0 && demand==0;
                         bool showFill=(string)x["band"]=="Short" && (!opening || demand>0);
                         var volume=Cell(line,pendingOrders?"—":Units(supply)+" / "+Units(demand)+
-                            (showFill?$"\n{(double)x["fill"]:P0} filled":""),109);
+                            (showFill?$"\n{(double)x["fill"]:P0} filled":""),volumeWidth);
+                        Column(volume,volumeWidth);
                         if(pendingOrders)volume.tooltip="Supply, demand and fill await the first weekly report.";
                         volume.style.fontSize=12;
-                        if(service){Cell(line,"—",68);continue;}
+                        if(service){Column(Cell(line,"—",stockWidth),stockWidth);continue;}
                         double stock=(double)x["stock"];
                         double weeks=demand>0?stock/demand:double.PositiveInfinity;
-                        var cover=Cell(line,(double.IsInfinity(weeks)?"—":weeks>=99?"99+ wk":weeks.ToString("0.#")+" wk")+"\n"+Units(stock),68);
+                        var cover=Cell(line,(double.IsInfinity(weeks)?"—":weeks>=99?"99+ wk":weeks.ToString("0.#")+" wk")+"\n"+Units(stock),stockWidth);
+                        Column(cover,stockWidth);
                         cover.style.fontSize=12;
                         double shippedIn=(double)x["imp"],shippedOut=(double)x["exp"];
                         cover.tooltip=$"Shelf {(double)x["shelf"]:N1} · Inputs {(double)x["inputs"]:N1} · Stores {(double)x["store"]:N1}\n"+
