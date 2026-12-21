@@ -577,13 +577,22 @@ namespace Ledger.Player
                 await Pass(current);
                 current="technology-density";
                 var density=Body().Q<Button>("technology-density");
-                var originalHeight=Body().Q("technology-canvas").layout.height;
+                Require(density.text=="Large cards","Campaign should start with compact technology cards");
+                var compactCanvas=Body().Q("technology-canvas");
+                float originalHeight=compactCanvas.layout.height;
+                var compactNodes=compactCanvas.Query<Button>().ToList();
+                Require(compactNodes.Count>0 && compactNodes.All(b=>b.layout.height>=40),"Technology target too small");
                 await Activate(density);
-                var small=Body().Q("technology-canvas");
-                Require(small.layout.height<originalHeight*.55f,"Compact tree did not fit more eras");
-                Require(small.Query<Button>().ToList().All(b=>b.layout.height>=40),"Technology target too small");
+                Require(density.text=="Compact tree","Large technology view did not offer compact mode");
+                float largeHeight=Body().Q("technology-canvas").layout.height;
+                // The graph scales its row pitch only. The top inset and last card are fixed.
+                float expectedLarge=32+74+(originalHeight-32-42)*1.21f/.72f;
+                Require(largeHeight>originalHeight && Mathf.Abs(largeHeight-expectedLarge)<2,"Large technology row pitch incorrect");
                 await Activate(density);
-                Require(Mathf.Abs(Body().Q("technology-canvas").layout.height-originalHeight)<1,"Tree did not restore");
+                float restoredHeight=Body().Q("technology-canvas").layout.height;
+                float expectedCompact=32+42+(largeHeight-32-74)*.72f/1.21f;
+                Require(density.text=="Large cards" && Mathf.Abs(restoredHeight-expectedCompact)<2 &&
+                    Mathf.Abs(restoredHeight-originalHeight)<1,"Compact tree did not restore");
                 await Pass(current);
                 current="technology-search";
                 var search=Body().Q<TextField>("technology-search");
