@@ -139,6 +139,8 @@ namespace Ledger.Player
 
         void CloseAtlas()
         {
+            lensValues=null;
+            projectLens=null;
             earthInput?.Dispose();
             earthInput = null;
             selectAtlasState=null;

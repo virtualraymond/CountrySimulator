@@ -178,15 +178,48 @@ namespace Ledger.Player
                         {
                             var week=session.DisplayDay.Week;
                             var item=(string)setup.Tables.Find("goods",good)?["name"]??good;
-                            var guarantee=Control(line,"Guarantee",()=>{
+                            bool Queued()
+                            {
+                                foreach(var order in session.PendingOrders)
+                                {
+                                    if((string)order["kind"]!="override" || (string)order["nation"]!=nation)continue;
+                                    var args=order["args"];
+                                    if((string)args?["kind"]=="guarantee" && (string)args["state"]==sid &&
+                                        (string)args["good"]==good)return true;
+                                }
+                                return false;
+                            }
+                            Button guarantee=null;
+                            var receipt=new Label{name="map-guarantee-receipt-"+sid};
+                            receipt.style.whiteSpace=WhiteSpace.Normal;
+                            receipt.style.width=Length.Percent(100);
+                            receipt.style.fontSize=14;
+                            receipt.style.color=Paper;
+                            receipt.style.display=DisplayStyle.None;
+                            void Received()
+                            {
+                                guarantee.SetEnabled(false);
+                                guarantee.text="Queued";
+                                receipt.text=$"{item} guarantee in {name} · 26 weeks · Pending settlement";
+                                receipt.style.display=DisplayStyle.Flex;
+                            }
+                            guarantee=Control(line,"Guarantee",()=>{
+                                if(Queued()){Received();return;}
                                 if(session.Ended || week!=session.DisplayDay.Week)return;
                                 try{
                                     session.Issue(JObject.FromObject(new {kind="override",nation,args=new {kind="guarantee",state=sid,good,weeks=26}}));
-                                    pending=feedback.text=$"{item} guarantee in {name} queued for settlement.";
-                                }catch(Exception e){feedback.text=e.Message;}
+                                    Received();
+                                    pending=feedback.text=receipt.text;
+                                }catch(Exception e){
+                                    receipt.text=orderDebug?e.Message:$"Could not queue the {item} guarantee in {name}.";
+                                    receipt.style.display=DisplayStyle.Flex;
+                                }
                             });
+                            guarantee.name="map-guarantee-"+sid;
                             guarantee.tooltip=$"Treasury guarantee for {item} in {name} for 26 weeks";
-                            guarantee.SetEnabled(!session.Ended);
+                            line.Add(receipt);
+                            if(Queued())Received();
+                            else guarantee.SetEnabled(!session.Ended);
                         }
                     }
                 }
@@ -201,6 +234,7 @@ namespace Ledger.Player
         void MapLayer(VisualElement panel,string mode,Color32[] palette,string[] values,JArray links)
         {
             // The visit owns its overlay. Back reattaches the same card and picker.
+            if(setup.Map!="earth1836")return;
             var layer=new VisualElement{name="map-values",pickingMode=PickingMode.Ignore};
             layer.StretchToParentSize();
             var labels=new List<Label>();
@@ -287,6 +321,8 @@ namespace Ledger.Player
                 lensValues=values;
                 projectLens=Project;
                 if(mode is not ("political" or "flows" or "railways"))terrain.SetOverlay(palette);
+                // Invalidate the cached draw, retaining the player's camera position and zoom.
+                lastFrame=default;
                 Project();
             });
             panel.RegisterCallback<DetachFromPanelEvent>(_=>{
@@ -295,6 +331,7 @@ namespace Ledger.Player
                 lensValues=null;
                 projectLens=null;
                 if(mode!="political")terrain?.SetOverlay(null);
+                lastFrame=default;
             });
         }
 
@@ -324,6 +361,16 @@ namespace Ledger.Player
             await Ready(()=>page.Q("map-menu")!=null,"dock");
             await Click(page.Q<Button>("map-menu"));
             await Ready(()=>openPanel=="map","menu");
+            if(terrain==null)
+            {
+                await Click(page.Q<Button>("map-prices"));
+                await Ready(()=>page.Q("map-card-prices")!=null,"prices without Earth");
+                if(lensValues!=null || page.Q("map-values")!=null || page.Q("map-picker")==null)
+                    throw new InvalidDataException("Expected a price card without an Earth overlay");
+                Desk();
+                await Ready(()=>openPanel=="desk","return without Earth");
+                return;
+            }
             if(MapModes.Length!=27 || MapModes.Any(m=>page.Q<Button>("map-"+m.id)==null))
                 throw new InvalidDataException("Incomplete map menu");
             var path=Environment.GetEnvironmentVariable("LEDGER_UI_CAPTURE");
