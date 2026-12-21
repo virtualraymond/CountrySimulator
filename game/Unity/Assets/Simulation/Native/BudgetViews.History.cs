@@ -14,7 +14,7 @@ namespace Ledger.Simulation
         static readonly string[] LineLabels={"Administration","Universities and trade schools","Health","Police","Subsidies",
             "Infrastructure","Government Construction","Relief payments","Works programme","Interest on bonds","Debt repayment",
             "Food guarantees","Subventions","Politics: campaigns, patronage, press, settlements",
-            "Nationalisation: compensation to private owners","Bank rescues","Patent licences","Embassies"};
+            "Nationalisation: compensation to private owners","Bank rescues","Past patent payments","Embassies"};
         static double[] Slice(NativeWorld w,JToken field,int n,int width)=>Enumerable.Range(0,width).Select(i=>V(w,field,n*width+i)).ToArray();
         static bool TaxOpen(NativeWorld w,int n,int i)=>w.Data["techs"]!=null?
             Knows(w,n,new[]{"S-AD1","S-AD1","T-28","T-36","T-42"}[i]):

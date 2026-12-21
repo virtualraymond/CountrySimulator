@@ -151,9 +151,6 @@ namespace Ledger.Simulation
             string Nation(int i) => (string)nations[i]["id"];
             double Number(JToken column, int index, double fallback=0) => column is JObject
                 ? NativeWorld.NumberAt(w.Column(column), index) : column is JArray list && index<list.Count ? (double?)list[index] ?? fallback : fallback;
-            var pending = new HashSet<string>();
-            foreach (var order in r["orders"] as JArray ?? new JArray())
-                if ((int)order["nation"] == n) pending.Add(Id((int)order["tech"]));
             var queue = new JArray();
             for (int i=0; i<4; i++) if (q[4*n+i]>=0) queue.Add(Id(q[4*n+i]));
             string studying = q[4*n] >= 0 ? Id(q[4*n]) : null;
@@ -170,7 +167,6 @@ namespace Ledger.Simulation
                         break;
                     case "setResearchAuto": auto = (bool?)args?["on"] == true; break;
                     case "setAutoMethods": methods = (bool?)args?["on"] == true; break;
-                    case "buyLicence": pending.Add((string)args?["tech"]); break;
                     default: continue;
                 }
                 submitted = true;
@@ -178,7 +174,6 @@ namespace Ledger.Simulation
 
             int year = new GameDate((int)state["week"],(int?)state["startYear"] ?? 1836).Year;
             var colours = new JArray(nations.Rows.Select((row,i)=>(string)row["colour"] ?? Colours[i%Colours.Length]));
-            var par = Number(state["nations"]["par"],n,1);
             var rows = new JArray();
             var economy=Economy(w,n,tables,known);
             var now=new HashSet<string>();
@@ -196,15 +191,12 @@ namespace Ledger.Simulation
                 }
                 var holders = new JArray();
                 var rivals = new JArray();
-                var sellers = new JArray();
                 for (int m=0; m<nations.Count; m++)
                 {
                     if (!Knows(m,i)) continue;
                     holders.Add(Nation(m));
                     if (m==n) continue;
                     rivals.Add(Nation(m));
-                    if (!Knows(n,i) && Number(state["nations"]["patents"],m,1)!=0 && Number(r["sells"],m,1)!=0)
-                        sellers.Add(Nation(m));
                 }
                 var needs = (row["needs"] as JArray ?? new JArray()).Select(id=>techs.IndexOf((string)id)).Where(j=>j>=0).ToArray();
                 int k = n*techs.Count+i;
@@ -213,8 +205,7 @@ namespace Ledger.Simulation
                     ["id"]=Id(i), ["rivals"]=rivals, ["ahead"]=studying==Id(i) && year<(int?)row["decade"],
                     ["known"]=Knows(n,i), ["open"]=Innovation.Researchable(techs,known,n,i),
                     ["needs"]=new JArray(needs.Select(Id)), ["missing"]=new JArray(needs.Where(j=>!Knows(n,j)).Select(Id)),
-                    ["base"]=basis, ["cost"]=cost[k], ["progress"]=prog[k], ["price"]=.4*basis*3/(par==0?1:par),
-                    ["pending"]=pending.Contains(Id(i)), ["sellers"]=sellers
+                    ["base"]=basis, ["cost"]=cost[k], ["progress"]=prog[k]
                 });
             }
             var owners = w.Column(state["states"]["nation"]);
@@ -243,8 +234,7 @@ namespace Ledger.Simulation
                 ["recent"]=new JArray(recent),
                 ["techs"]=rows, ["queue"]=queue, ["studying"]=studying, ["colours"]=colours,
                 ["auto"]=auto, ["methods"]=methods, ["submitted"]=submitted, ["limit"]=4,
-                ["rate"]=Number(r["rate"],n), ["cap"]=cap, ["pool"]=Number(r["pool"],n),
-                ["royalty"]=.01, ["years"]=10, ["treasury"]=Number(state["nations"]["treasury"],n)
+                ["rate"]=Number(r["rate"],n), ["cap"]=cap, ["pool"]=Number(r["pool"],n)
             };
         }
     }

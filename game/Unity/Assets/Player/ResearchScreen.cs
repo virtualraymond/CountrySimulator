@@ -538,23 +538,6 @@ namespace Ledger.Player
                 if(tech["holders"] is JArray rivals&&rivals.Count>0)
                     Type(detail,string.Join(", ",rivals.Values<string>().Select(id=>(string)tables.Find("nations",id)?["name"]??id)),13,Dim);
                 else Type(detail,"Nobody else yet.",13,Dim);
-                if (known) return;
-                Text(detail, "Licence", 17, true).name="licence-heading";
-                var sellers = tech["sellers"].Values<string>().ToList();
-                if ((bool)tech["pending"]) { Text(detail, "Licence ordered for month end."); return; }
-                if (sellers.Count == 0) { Text(detail, "No nation offers a licence."); return; }
-                if (!open) { Text(detail, "Learn its prerequisites first. A licence cannot skip the tree."); return; }
-                var seller = Control(detail, new DropdownField(sellers.Select(s =>
-                    ((string)tables.Find("nations", s)?["name"] ?? s) + " · " + s).ToList(), 0));
-                double price = (double)tech["price"], treasury = (double)r["treasury"];
-                Text(detail, $"Treasury £{treasury:N0}. Settled at month end. A licence replaces any progress. Royalties are a share of revenue from buildings using the technology.", 14);
-                void Buy(string mode) => Send("buyLicence", new JObject { ["tech"] = selected,
-                    ["seller"] = sellers[seller.index], ["mode"] = mode }, "Licence submitted for month end.",
-                    () => tech["pending"] = true);
-                var licence = Row(detail);
-                ButtonFor(licence, $"Pay £{price:N0}", () => Buy("sum"), active && treasury >= price);
-                ButtonFor(licence, $"{(double)r["royalty"]:P0} for {r["years"]} years", () => Buy("royalty"), active);
-                if (treasury < price) Text(detail, "Insufficient treasury for a lump sum.", 14);
             }
 
             void Refresh(float scrollScale=1)
@@ -822,7 +805,7 @@ namespace Ledger.Player
                         var modifiers=info["modifiers"] is JArray mods?string.Join(" ",mods.Values<string>()):"";
                         var numbers=Type(words,$"{modifiers} {price}  ·  {countText}",10,Gold);
                         numbers.pickingMode=PickingMode.Position;
-                        numbers.tooltip=readOnly?$"Era {info["tier"]} · {rp:N0} base Innovation":$"Era {info["tier"]} · {rp:N0} base Innovation. Missing earlier technologies raise the cost by 25% per era apart. Experience, spread and licences reduce it.";
+                        numbers.tooltip=readOnly?$"Era {info["tier"]} · {rp:N0} base Innovation":$"Era {info["tier"]} · {rp:N0} base Innovation. Missing earlier technologies raise the cost by 25% per era apart. Experience and spread reduce it.";
                         numbers.style.unityTextAlign=TextAnchor.MiddleLeft;
                         var awards=Box(words,true);
                         awards.style.height=15;
@@ -1004,26 +987,14 @@ namespace Ledger.Player
                     "research-known" or "research-hover"=>State(pair.Key)=="Known",
                     "research-locked"=>State(pair.Key)=="Locked",
                     "research-available"=>State(pair.Key)=="Available",
-                    "research-licence"=>State(pair.Key)=="Available"&&pair.Value["sellers"].Any(),
                     _=>false
                 }).Key;
-                // A market with no seller still has a licence section and a reason.
-                if(target==null&&route=="research-licence")
-                    target=techs.FirstOrDefault(pair=>State(pair.Key)=="Available").Key;
                 if(target==null)return;
                 string branch=(string)Info(target)["branch"];
                 if(lane!=branch)Submit(lanes.Q<Button>("branch-"+branch));
                 var card=list.Q<Button>("technology-"+target);
                 if(route=="research-hover")card.schedule.Execute(card.Focus);
-                else {
-                    Submit(card);
-                    if(route=="research-licence"){
-                        var heading=infoPanel.Q<Label>("licence-heading");
-                        heading?.RegisterCallback<GeometryChangedEvent>(_=>{
-                            detail.schedule.Execute(()=>detail.scrollOffset=new Vector2(0,heading.layout.y));
-                        });
-                    }
-                }
+                else Submit(card);
             }
         }
     }

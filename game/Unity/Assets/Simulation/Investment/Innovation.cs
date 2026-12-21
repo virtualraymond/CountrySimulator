@@ -5,7 +5,7 @@ using Newtonsoft.Json.Linq;
 namespace Ledger.Simulation
 {
     // Between monthly reviews the first project can accumulate its full cost.
-    // Learning the technology, distributing excess and licences stay monthly.
+    // Learning the technology and distributing excess stay monthly.
     public static class Innovation
     {
         internal struct Nation

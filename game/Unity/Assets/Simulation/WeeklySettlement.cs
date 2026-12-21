@@ -293,8 +293,6 @@ namespace Ledger.Simulation
                 if ((string)result["phase"] == "researchBegin")
                 {
                     Resume("researchBegin",ResearchPoints.Begin(Packet("researchBegin")));
-                    if ((string)result["phase"] == "licences") Resume("licences",Licences.Orders(Packet("licences"),tables));
-                    if ((string)result["phase"] == "royalties") Resume("royalties",Licences.Royalties(Packet("royalties")));
                     Resume("experience",Experience.Run(Packet("experience"),tables));
                     Resume("monthlySources",Innovation.Run(Packet("monthlySources"),tables));
                     Resume("researchCosts",ResearchCosts.Run(Packet("researchCosts"),tables));

@@ -78,7 +78,7 @@ namespace Ledger.Player
             {
                 string action=(string)a["command"] switch
                 {
-                    "buyLicence"=>"Technology licence", "setResearchAuto" or "researchQueue"=>"Research order",
+                    "setResearchAuto" or "researchQueue"=>"Research order",
                     "state_build" or "state_build_move" or "state_build_cancel"=>"Construction order",
                     "improveRelations"=>"Improve relations", "nudge"=>"Investment decision",
                     "set_method"=>"Production method change", "set_idle"=>"Building operation",
@@ -88,16 +88,9 @@ namespace Ledger.Player
                     "setTariff" or "setTariffLevel"=>"Tariff change",
                     _=>"Order"
                 };
-                bool licence=(string)a["command"]=="buyLicence";
                 string reason=(string)a["code"] switch
                 {
-                    "patents" when licence=>"The seller’s country has no patent protection and cannot sell the licence.",
-                    "refused" when licence=>"The seller is unwilling to license its technology.",
-                    "known" when licence=>"We already know this technology.",
-                    "needs" when licence=>"We do not meet the research requirements for this technology.",
-                    "cash" when licence=>"The treasury could not cover the upfront licence payment.",
                     "tech"=>"The technology is unavailable or already known.",
-                    "seller"=>"Choose another country to supply the licence.",
                     "range"=>"Choose a value within the allowed range.",
                     "duplicate"=>"This is already in effect.",
                     "quarter"=>"This was already changed this quarter.",

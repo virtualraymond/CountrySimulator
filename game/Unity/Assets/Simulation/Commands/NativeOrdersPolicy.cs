@@ -82,7 +82,6 @@ namespace Ledger.Simulation
                     p["known"]=w.Column<byte>(s["nations"]["tech"]).AsSpan(n*width,width).ToArray();
                 }
                 p["hasAutoPM"]=Truthy(research["autoPM"]);
-                p["seq"]=research["orderSeq"];
             }
             var r=ResearchOrders.Run(p,tables);
             if (r["alert"]!=null) { OrderAlert(w,r["alert"]); return; }
@@ -96,11 +95,6 @@ namespace Ledger.Simulation
             {
                 research["autoPM"] ??= w.AddColumn(new byte[Scalar.Integer(s["dims"]["nNations"])]);
                 Put(w,research["autoPM"],n,r["autoPM"]);
-            }
-            if (r["order"]!=null)
-            {
-                research["orderSeq"]=r["next"];
-                ((JArray)research["orders"]).Add(r["order"]);
             }
         }
 
