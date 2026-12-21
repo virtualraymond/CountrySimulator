@@ -360,3 +360,19 @@ A passing action, a screenshot or delivery to `master` establishes only that mil
 Keep one entry per action and scenario. When a check fails, record the observed problem and the remaining acceptance check. When it passes, move the result to verified controls and remove the matching open item. Preserve unrelated entries from other sessions.
 
 Other sessions may have additional evidence. Check existing tests before marking a gap as untested across the project. Replace the relevant row when evidence changes. Record the revision, input method, visible result and whether settlement was checked.
+
+## Validation 73b · Campaign HUD and map
+
+21 Dec 2026 · Unity revision `d56c967a` includes `312787ce`. Fresh paused Earth 1836, seed 1, week 0, day 0. All three runs explicitly set `LEDGER_UI_NATION=usa`. Day and order version stayed unchanged. No settlement was tested.
+
+Evidence lives under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation73b/`. Each folder contains `check.log` and the corresponding PNGs.
+
+| Screen and control | Verified behavior | Evidence |
+|---|---|---|
+| Prestige unavailable at 3840 × 2160 | A synthetic click at the picked Prestige target opened Verdict. Clicking Back returned to the desk. | `hud-review/hud-verdict.png` and `hud-verdict-return.png` |
+| Literacy at 3840 × 2160 | A synthetic click at the picked Literacy target opened Population. Clicking Back returned to the desk. | `hud-review/hud-population.png` and `hud-population-return.png` |
+| Navigation rail at 3840 × 2160 | Synthetic pointer enter and leave events expanded and folded the captions. Physical pointer travel remains unverified. | `hud-review/hud-rail-expanded.png` and `hud-rail-folded.png` |
+| Map tools and Turmoil at 1024 × 768 | Picked button presses showed and hid tools, opened the dock menu and selected Turmoil. Tools cleared the outliner and the menu cleared the dock. The check counted 23 visible figures. Back returned through the menu to the desk and cleared the overlay. | `hud-map-small/hud-map-review-1024x768-*.png` |
+| Map tools and Turmoil at 3840 × 2160 | The same button and Back sequence passed both clearance checks and returned to the desk with the overlay cleared. The check counted 28 visible figures. | `hud-map-review/hud-map-review-3840x2160-*.png` |
+
+**Partial evidence only.** Scored Prestige, live clock controls, tooltips and alerts remain untested in these runs. Matching reference states are still missing. No visual parity or assignment signoff.
