@@ -146,11 +146,25 @@ namespace Ledger.Player
                 StartPage("Nations");
                 Overview();
                 var find=BarBox(body,422,36);
-                Art(find,"ui-ic-search",20,20);
+                find.style.justifyContent=Justify.Center;
+                Art(find,"ui-ic-search",18,18).style.marginRight=5;
                 var search=new TextField{value=query};
-                search.style.width=383;search.style.fontSize=13;
+                search.style.width=304;search.style.fontSize=13;
+                search.style.height=26;
+                search.style.paddingTop=search.style.paddingBottom=0;
+                var editor=(TextElement)search.textEdition;
+                for(VisualElement line=editor;line!=null && line!=search;line=line.parent)
+                {
+                    line.style.paddingTop=line.style.paddingBottom=0;
+                    line.style.marginTop=line.style.marginBottom=0;
+                    line.style.height=line.style.minHeight=22;
+                    line.style.flexShrink=0;
+                    line.style.alignSelf=Align.Stretch;
+                }
+                editor.style.unityTextAlign=TextAnchor.MiddleLeft;
                 search.textEdition.placeholder="Search nations";
                 find.Add(search);
+                var clear=Act(find,"Clear",()=>{search.value="";search.Focus();});
                 var list=BarBox(body,422,0,false);
                 int Pacts(JToken c)
                 {
@@ -161,6 +175,7 @@ namespace Ledger.Player
                 {
                     choices.sort=sort;
                     choices.query=query;
+                    clear.SetEnabled(query.Length>0);
                     choices.reverse=reverse;
                     list.Clear();
                     var heading=BarBox(list,422,25);
@@ -178,8 +193,13 @@ namespace Ledger.Player
                             Draw();
                         });
                     }
-                    Head("Nation",218);Head("Relation",75);Head("Pacts",57);Head("Credit",72);
-                    var matches=Enumerable.Range(0,countries.Length).Where(i=>((string)countries[i]["name"]).IndexOf(query.Trim(),StringComparison.OrdinalIgnoreCase)>=0);
+                    var rankHeading=BarBox(heading,32,25);
+                    rankHeading.style.justifyContent=Justify.Center;
+                    Art(rankHeading,"ui-ic-crown",16,16);
+                    rankHeading.tooltip="Continental output rank";
+                    Head("Nation",186);Head("Relation",75);Head("Pacts",57);Head("Credit",72);
+                    string term=query.Trim();
+                    var matches=Enumerable.Range(0,countries.Length).Where(i=>((string)countries[i]["name"]).IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0);
                     if(sort!=null){
                         object Key(int i)=>sort switch{"Nation"=>(string)countries[i]["name"],"Relation"=>(double)countries[i]["relations"],
                             "Pacts"=>Pacts(countries[i]),_=>(int)countries[i]["phaseOrder"]};
@@ -194,14 +214,19 @@ namespace Ledger.Player
                         row.style.minHeight=31;
                         row.style.marginTop=1;row.style.borderBottomWidth=1;
                         row.style.borderBottomColor=(Color)new Color32(117,100,67,130);
-                        var country=BarBox(row,218,0);
+                        var position=BarBox(row,32,24);
+                        position.style.justifyContent=Justify.Center;
+                        int? outputRank=(int?)c["rank"];
+                        BarText(position,outputRank?.ToString()??"—",12,BarGold);
+                        position.tooltip=outputRank.HasValue?"Continental output rank #"+outputRank:"Output not counted yet";
+                        var country=BarBox(row,186,0);
                         country.style.minHeight=28;
                         MarketSurface(country);
-                        BarText(country,"›",15,BarGold).style.marginLeft=4;
+                        country.style.backgroundImage=Lacquer();
                         var flag=Flag(country,id,26,18);
                         flag.style.marginLeft=4;flag.style.marginRight=4;
                         var name=BarText(country,(string)c["name"],twoLines?12:13,Paper);
-                        name.style.whiteSpace=WhiteSpace.Normal;name.style.width=165;
+                        name.style.whiteSpace=WhiteSpace.Normal;name.style.width=148;
                         name.style.marginTop=name.style.marginBottom=2;
                         double r=(double)c["relations"];
                         var rel=BarBox(row,75,25);rel.style.justifyContent=Justify.Center;
