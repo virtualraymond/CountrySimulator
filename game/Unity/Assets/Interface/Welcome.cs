@@ -211,18 +211,43 @@ namespace Ledger.Player
             var row = WelcomeLine(box,"ui-ic-info");
             row.style.marginTop = 12;
             Text(row,"Interface size",15);
-            var minus = Control(row,"−",()=>SetWelcomeSize(sizeStep-1));
+            Button Step(int direction)
+            {
+                var button = Control(row,direction < 0 ? "−" : "+",()=>SetWelcomeSize(sizeStep+direction));
+                Enamel(button);
+                button.style.width = 32;
+                button.style.paddingLeft = button.style.paddingRight = 0;
+                button.style.alignItems = Align.Center;
+                button.style.justifyContent = Justify.Center;
+                var arrow = Art(button,"action-status-sort-up",16,16);
+                if (arrow.image != null)
+                {
+                    button.text = "";
+                    arrow.style.rotate = new Rotate(Angle.Degrees(direction*90));
+                }
+                else arrow.RemoveFromHierarchy();
+                return button;
+            }
+            var minus = Step(-1);
             var slider = new SliderInt(8,16) { value = sizeStep };
             slider.style.flexGrow = 1;
             slider.style.minWidth = 120;
             row.Add(slider);
+            var track = slider.Q("unity-tracker");
+            if (track != null)
+            {
+                track.style.backgroundImage = StyleKeyword.None;
+                track.style.backgroundColor = Dark;
+                Edge(track,new Color32(98,83,59,255),1,2);
+            }
             var thumb = slider.Q("unity-dragger");
             if (thumb != null)
             {
+                thumb.style.backgroundImage = StyleKeyword.None;
                 thumb.style.backgroundColor = (Color)new Color32(43,85,88,255);
                 Edge(thumb,Brass,1,3);
             }
-            var plus = Control(row,"+",()=>SetWelcomeSize(sizeStep+1));
+            var plus = Step(1);
             var value = Text(row,"",15,true);
             value.style.width = 57;
             var reset = Control(row,"Reset",()=>SetWelcomeSize(10));
@@ -249,6 +274,7 @@ namespace Ledger.Player
             Text(box,"Show technical order details on the campaign map.",14);
             var close = WelcomeAction(box,"ui-ic-check","Close",Close);
             close.style.alignSelf = Align.FlexEnd;
+            close.style.marginTop = 10;
             Edge(close,Brass,1,4);
             syncWelcomeSize = () =>
             {
