@@ -86,6 +86,15 @@ The [202-entry evidence index](file:///C:/Users/virtu.RAYMONDPC/.codex/visualiza
 - **48** · `50ddf639` · Four checks passed. Padding kept the waiting caption clear of the frame and preserved priority. The [Registry check](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation48/registry-links-review/check.log) pinned and unpinned an in-memory watchlist entry, returned from child state and site views, and opened the planner from fixed group and fixed site Build links. Direct Build was never clicked.
 - **49** · `accb1867` · State hover and card checks passed with 15 named 4K captures. The [portrait tooltip](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation49/state-review/images/state-review-portrait-hover.png) named Peasants, Laborers and Machinists but covered part of the plot row. Build and Expand hints appeared to the side. The GDP sampling notice was visible.
 
+## Validations 50–53 · Waiting orders, State and Trade
+
+- **50** · Private `9e768edf` showed and dismissed both [pointer hints](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation50/queue-edge-waiting-hints/check.log), “Construction sector × 1 · Colorado · Waiting to start” and “Cancel order”. State and site pin, unpin and return checks used an in-memory watchlist. No orders were issued. The waiting labels reached master at `7c802ff0` after 1,560 checks with the same six known failures.
+- **51** · The first revised Trade preview passed the action checks but truncated the selected location.
+- **52** · Private `d9064045` moved the [State portrait hint](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation52/state-review/images/state-review-portrait-hover.png) to the side. The 1% plot gauge remained visible. No orders were issued.
+- **53** · Private `5155ef96` showed Maryland and the District in full for both Timber and Fabric when selection switched. The [day 0 preview](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation53/trade-fresh/check.log) produced 12 native 4K images and the [day 364 preview](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation53/trade-populated/check.log) produced 25. One level 2 Furniture tariff remained pending in memory. Neither clock advanced. The original week 52 save and both Trade input copies retained the same SHA-256 as pass 44.
+
+Review the split Foreign and Domestic Trade summaries separately as a **Ledger-specific** design. Retain the existing Markets and Trade obligations. These observations grant no approval or evidence waiver. Document the closest references, compare every layer and verify the player actions independently.
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.
