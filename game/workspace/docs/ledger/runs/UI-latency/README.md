@@ -898,7 +898,7 @@ print("FastRead overlap and changed order version verified")
 
 On populated USA the median first open rose from **63.89 ms** with the picker to **112.47 ms** with inline goods before prefetch. The prefetch experiment measured **32.33 ms**. Repeat medians were **13.31**, **38.90** and **21.78 ms** respectively. These are separate diagnostic builds. The earlier legacy desk comparison used a different baseline.
 
-The [timing logs](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29970-c32f-79a2-8783-5c23b7be3939/Trade-inline/timings/) cover three optimized Windows players. All logged `baseline=False`. File prefixes identify each build.
+The 12 logs in the timings folder, including [Warmpop1.log](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/Trade-inline-6236db3f/timings/Warmpop1.log), cover three optimized Windows players. All logged `baseline=False`. File prefixes identify each build.
 
 - **Old** used the reviewed picker (hash prefix `64F73C`, before `2660fb5b`).
 - **New** used inline rows on `196ee909` without prefetch (prefix `5A4607`).
@@ -925,9 +925,11 @@ The populated view grew from 150 elements and 84 artwork calls to 589 and 222. F
 
 ### Inline control checks
 
+The combined revision `fccfa146` passed both paused checks (`VfreshInline5.log` on day 0 and `VpopInline5.log` on day 364). The changes reached master in `6236db3f`.
+
 The owner checked `dce383c6` separately from the timings. Goods now expand in place under their category. Each tab keeps its own selection and table position. Back reads the latest tab and good when an order invalidates the cached report. Re-entering an open submenu preserves its scroll position.
 
-The [fresh run](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29970-c32f-79a2-8783-5c23b7be3939/Trade-inline/controls/VfreshInline3.log) kept the first-week guidance on day zero. The [populated run](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29970-c32f-79a2-8783-5c23b7be3939/Trade-inline/controls/VpopInline3.log) counted 64 Foreign and 58 Domestic goods. Furniture matched 34 partners across six pages and 51 domestic rows across nine. Grain matched zero rows in both. The original five-entry Other list ended with Beer and spirits at £0.03.
+The [fresh run](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/Trade-inline-6236db3f/controls/VfreshInline3.log) kept the first-week guidance on day zero. The [populated run](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/Trade-inline-6236db3f/controls/VpopInline3.log) counted 64 Foreign and 58 Domestic goods. Furniture matched 34 partners across six pages and 51 domestic rows across nine. Grain matched zero rows in both. The original five-entry Other list ended with Beer and spirits at £0.03.
 
 The populated run recorded 33 destination-and-Back checks on campaign data, including goods, orders, tariffs, charts, partner diplomacy, local prices, freight, railways and construction. Sugar import level +2 raised the in-memory order count from zero to one. Back restored expanded Sugar and reopening retained one pending order on day 364. Neither campaign advanced through settlement.
 
