@@ -375,7 +375,7 @@ namespace Ledger.Player
 
             void TradeLists(bool inline)
             {
-                var goodsSection=Fold(body,"Goods",!inline&&!filterSelection);
+                var goodsSection=Fold(body,"Goods",inline||!filterSelection);
                 Action reveal=null;
                 var selected=Fold(body,"Trade routes",!inline,"The 20 largest live routes by shipped value. Choose Yours for routes touching your states or traders.",callback=>reveal=callback);
                 Text(goodsSection,"Imports and exports exclude traffic between your own states.",12);
@@ -879,7 +879,7 @@ namespace Ledger.Player
             void BestMoves()
             {
                 var list=(JArray)data["moves"];
-                var moves=Fold(body,"Best moves this week   ·   "+list.Count,entry[0]!="expanded","Trade actions ranked by potential weekly profit.",emblem:"check");
+                var moves=Fold(body,"Best moves this week   ·   "+list.Count,false,"Trade actions ranked by potential weekly profit.",emblem:"check");
                 if(list.Count==0)Text(moves,"No tariff, embargo or order of yours stops a profitable route this week. Unfold a good for freight and building moves.");
                 foreach(var move in list)
                 {
@@ -989,7 +989,7 @@ namespace Ledger.Player
             {
                 var stopped=(JArray)data["stopped"];
                 var c=data["counts"];
-                var groups=Fold(body,"Blocked trade   ·   "+stopped.Count,true,"Routes with the largest weekly price gaps, before costs.",emblem:"barred-gate");
+                var groups=Fold(body,"Blocked trade   ·   "+stopped.Count,false,"Routes with the largest weekly price gaps, before costs.",emblem:"barred-gate");
                 var reasons=Row(groups);
                 void Obstacle(string name,string symbol)
                 {
@@ -1022,7 +1022,7 @@ namespace Ledger.Player
                 {
                     bool imp=dir=="imp";
                     var items=desk.Where(item=>(string)item["dir"]==dir).ToList();
-                    var side=Fold(body,(imp?"Short goods":"Surplus goods")+"    ·    "+items.Count,emblem:imp?"basket":"crate");
+                    var side=Fold(body,(imp?"Short goods":"Surplus goods")+"    ·    "+items.Count,preview && items.Any(item=>keys[(int)item["g"]]=="grain"),emblem:imp?"basket":"crate");
                     if(items.Count==0){Text(side,imp?"No good is short in your states.":"No good is in surplus in your states.");continue;}
                     var heading=Row(side);
                     Column(heading,"Good",170,true).tooltip="Unfold for up to six quotes";
