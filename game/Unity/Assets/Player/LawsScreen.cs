@@ -11,7 +11,16 @@ namespace Ledger.Player
     {
         sealed class PoliticsMemory
         {
+            public readonly ListSort.State movementOrder=new ListSort.State();
+            public readonly ListSort.State memberOrder=new ListSort.State();
+            public readonly ListSort.State traitsOrder=new ListSort.State();
+            public readonly ListSort.State peopleOrder=new ListSort.State();
+            public readonly ListSort.State leadersOrder=new ListSort.State();
+            public readonly ListSort.State interestOrder=new ListSort.State();
             public int? draft;
+            public int sorting=-1;
+            public string govtSort;
+            public bool descending,govtDescending;
             public readonly System.Collections.Generic.HashSet<string> open=new System.Collections.Generic.HashSet<string>();
         }
 
@@ -134,6 +143,13 @@ namespace Ledger.Player
                 int index=((JArray)data["groups"]).IndexOf(g);
                 return index>=0&&index<colors.Length&&ColorUtility.TryParseHtmlString(colors[index],out Color pigment)?pigment:Brass;
             }
+            var movementOrder=new ListSort(memory.movementOrder);
+            var memberOrder=new ListSort(memory.memberOrder);
+            var interestOrder=new ListSort(memory.interestOrder);
+            var traitsOrder=new ListSort(memory.traitsOrder);
+            var peopleOrder=new ListSort(memory.peopleOrder);
+            var leadersOrder=new ListSort(memory.leadersOrder);
+            void RefreshOverview()=>Draw("overview");
             void Overview()
             {
                 var strip=ReportLine(body,65);
@@ -187,7 +203,8 @@ namespace Ledger.Player
                 ReportStrip(government,"Active Interest Group Traits","ui-ic-ig");
                 var traits=groups.Where(g=>new[]{"Happy","Loyal","Angry"}.Contains((string)g["mood"])).ToList();
                 if(traits.Count==0)ReportCopy(government,"No active traits").style.marginTop=6;
-                foreach(var g in traits)Link(government,g["name"]+" · "+g["mood"],()=>Draw("board",(string)g["id"]));
+                if(traits.Count>1)traitsOrder.Strip(government,RefreshOverview,("name","Group",false),("moodCode","Mood",true));
+                foreach(var g in traitsOrder.Apply(traits,(x,k)=>(string)x[k],(x,k)=>(int)x[k]))Link(government,g["name"]+" · "+g["mood"],()=>Draw("board",(string)g["id"]));
                 var people=Box(line,"Loyalists and Radicals");
                 var counts=ReportLine(people,166);counts.style.justifyContent=Justify.SpaceAround;
                 var figures=new VisualElement();counts.Add(figures);
@@ -212,7 +229,10 @@ namespace Ledger.Player
                     Slice(loyal,loyal+(double)allegiance["total"]["rad"]/total,BarRed);
                     p.lineWidth=2;p.strokeColor=Brass;p.BeginPath();p.Arc(new Vector2(54,54),50,Angle.Degrees(0),Angle.Degrees(360));p.Stroke();
                 };
-                foreach(var group in allegiance["groups"].Where(g=>(double)g["people"]>0).OrderByDescending(g=>(double)g["people"]))Membership(people,group,false);
+                var memberships=allegiance["groups"].Where(g=>(double)g["people"]>0).OrderByDescending(g=>(double)g["people"]);
+                peopleOrder.Strip(people,RefreshOverview,("name","Group",false),("people","People",true),("loy","Loyal %",true),("rad","Radical %",true));
+                foreach(var group in peopleOrder.Apply(memberships,(x,k)=>(string)x[k],
+                    (x,k)=>k=="people"?(double)x[k]:(double)x[k]/(double)x["people"]))Membership(people,group,false);
                 Link(people,"Inspect changes",()=>Navigate("radicals"));
                 var centre=new VisualElement();line.Add(centre);
                 centre.style.flexGrow=1;centre.style.flexBasis=0;centre.style.minWidth=0;
@@ -252,7 +272,9 @@ namespace Ledger.Player
                 }
                 var right=new VisualElement();line.Add(right);right.style.flexGrow=1;right.style.flexBasis=0;
                 var leaders=Box(right,"Interest Group Leaders");leaders.style.flexBasis=StyleKeyword.Auto;
-                foreach(var g in groups.Where(g=>(string)g["role"]!="Marginal"))Membership(leaders,g,true);
+                leadersOrder.Strip(leaders,RefreshOverview,("name","Group",false),("clout","Clout",true),("role","Role",false));
+                foreach(var g in leadersOrder.Apply(groups.Where(g=>(string)g["role"]!="Marginal"),
+                    (x,k)=>k=="role"&&(string)x[k]=="Ruling"?"Government":(string)x[k],(x,k)=>(double)x[k]))Membership(leaders,g,true);
                 Link(leaders,"Interest Groups",()=>Draw("board"));
                 var election=Box(right,"Election");election.style.flexBasis=StyleKeyword.Auto;
                 int delay=(int)data["election"]-(int)view["week"];
@@ -274,8 +296,9 @@ namespace Ledger.Player
                 if(m["movements"]?.HasValues!=true){
                     ReportCopy(parent,summary?"No political movements have formed.":"No movement has formed yet. Society technologies such as Democracy, Egalitarianism, Labor Movement and Socialism let them organise.").style.marginTop=21;return;
                 }
+                movementOrder.Strip(parent,()=>Draw(tab),("name","Movement",false),("support","Support",true),("activism","Activism",true));
                 var grid=ReportLine(parent);grid.style.flexWrap=Wrap.Wrap;grid.style.alignItems=Align.Stretch;
-                foreach(var movement in m["movements"]){
+                foreach(var movement in movementOrder.Apply(m["movements"], (x,k)=>(string)x[k], (x,k)=>(double?)x[k]??double.NaN)){
                     var card=new VisualElement();grid.Add(card);
                     card.style.width=Length.Percent(summary?99:49);
                     card.style.marginLeft=4;card.style.marginBottom=7;card.style.paddingBottom=9;
@@ -619,8 +642,8 @@ namespace Ledger.Player
                 }
             }
 
-            int sorting=-1;
-            bool descending=false;
+            int sorting=memory.sorting;
+            bool descending=memory.descending;
             void Laws(string group)
             {
                 if(model["campaign"] is JObject||model["demand"] is JObject){
@@ -632,6 +655,7 @@ namespace Ledger.Player
                     var button=Link(sort,new[]{"Group","Law in force","Level","Can be enacted"}[i],()=>{
                         if(sorting==i&&descending!=(i>=2))sorting=-1;
                         else{descending=sorting==i?!descending:i>=2;sorting=i;}
+                        memory.sorting=sorting;memory.descending=descending;
                         Draw("laws");
                     });
                     if(sorting==i)button.text+=descending?"  ↓":"  ↑";
@@ -691,8 +715,8 @@ namespace Ledger.Player
                 }
             }
             int? draft=memory.draft;
-            string govtSort=null;
-            bool govtDescending=false;
+            string govtSort=memory.govtSort;
+            bool govtDescending=memory.govtDescending;
             void Coalition(VisualElement parent)
             {
                 var incumbent=(int)current["mask"];
@@ -855,6 +879,7 @@ namespace Ledger.Player
                         var button=Link(sort,option,()=>{
                             if(govtSort==option&&govtDescending!=(option!="Name"))govtSort=null;
                             else{govtDescending=govtSort==option?!govtDescending:option!="Name";govtSort=option;}
+                            memory.govtSort=govtSort;memory.govtDescending=govtDescending;
                             Draw("government");
                         });
                         if(govtSort==option)button.text+=govtDescending?" ↓":" ↑";button.style.flexGrow=1;
@@ -951,7 +976,8 @@ namespace Ledger.Player
                 }else{
                     var line=ReportLine(body);line.style.alignItems=Align.FlexStart;
                     var list=Box(line,"Interest Groups");list.style.flexGrow=.75f;
-                    foreach(var g in groups)Membership(list,g,true);
+                    interestOrder.Strip(list,()=>Draw(key,selected),("name","Group",false),("clout","Clout",true),("moodCode","Mood",true));
+                    foreach(var g in interestOrder.Apply(groups, (x,k)=>(string)x[k], (x,k)=>(double?)x[k]??double.NaN))Membership(list,g,true);
                     var group=groups.FirstOrDefault(x=>(string)x["id"]==selected)??groups.First();
                     var info=Box(line,(string)group["name"],"bn-parliament");
                     var portraitRow=ReportLine(info,89);portraitRow.style.justifyContent=Justify.SpaceAround;
@@ -966,7 +992,8 @@ namespace Ledger.Player
                     var stances=Box(line,"Stance on the laws");
                     stances.style.flexGrow=1.3f;
                     var jobs=Box(line,"Members by profession");
-                    foreach(var job in group["members"]??new JArray()){
+                    memberOrder.Strip(jobs,()=>Draw(key,selected),("name","Job",false),("lean","Lean",true),("people","People",true));
+                    foreach(var job in memberOrder.Apply(group["members"]??new JArray(), (x,k)=>(string)x[k], (x,k)=>(double?)x[k]??double.NaN)){
                         var row=ReportLine(jobs,39);row.style.backgroundImage=Binding("row");
                         Art(row,"pf-"+job["id"],29,29);
                         var jobName=ReportCopy(row,(string)job["name"],13,true);

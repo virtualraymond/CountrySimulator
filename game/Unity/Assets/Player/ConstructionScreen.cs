@@ -335,7 +335,8 @@ namespace Ledger.Player
             public bool filters, spending;
             public bool? returns;
             public int? category;
-            public int page, returnPage, sort, filter;
+            public int page, returnPage, sort, filter, projectSort;
+            public bool ascending, descendingProjects;
             public string kind, building, good;
             public readonly Dictionary<(string state,string type,string to,int? id,int? started,int ordinal),bool> details
                 =new Dictionary<(string,string,string,int?,int?,int),bool>();
@@ -354,6 +355,7 @@ namespace Ledger.Player
             string[] Goods(JToken x)=>x["goods"] is JArray list?list.Values<string>().ToArray():new[]{(string)x["good"]};
             var types=all.Select(x=>(string)x["type"]).Distinct().OrderBy(Building).ToArray();
             var goods=all.SelectMany(Goods).Where(g=>g!=null).Distinct().OrderBy(Good).ToArray();
+            bool ascending=choices.ascending;
             int sort=choices.sort,filter=choices.filter,page=choices.returnPage;
             int building=Array.IndexOf(types,choices.building)+1,good=Array.IndexOf(goods,choices.good)+1;
             void Paint()
@@ -368,8 +370,9 @@ namespace Ledger.Player
                     ((string)plan["why"]!=null?"Private construction was disabled.":preview?"Local estimates until the next monthly decision. Funding and competing projects can change the result.":
                     picks.Length>0?"Numbers reflect each decision. Earlier starts can change later forecasts.":"Owners started no projects this month."),13);
                 var controls=Row(root);
-                void SetSort(int key){sort=key;page=0;Paint();}
-                Click(controls,"Priority"+(sort==0?" ↓":""),()=>SetSort(0));
+                string Mark(int key)=>sort==key?(ascending?" ↑":" ↓"):"";
+                void SetSort(int key){ascending=sort==key?!ascending:key==3||key==4;sort=key;page=0;Paint();}
+                Click(controls,"Priority"+Mark(0),()=>SetSort(0));
                 foreach(var label in new[]{"All projects","Chosen · "+picks.Length,"+75% goods"}){
                     int k=controls.childCount-1;
                     Click(controls,label,()=>{filter=k;page=0;Paint();}).style.opacity=k==filter?1:.68f;
@@ -378,22 +381,30 @@ namespace Ledger.Player
                 if(filter==2 && goods.Length>0)Choice(root,"Good at the price ceiling",new[]{"All +75% goods"}.Concat(goods.Select(Good)).ToArray(),i=>{good=i;page=0;Paint();},good);
                 string Score(JToken x)=>x["priority"] is JObject pr?$" {pr["score"]:N0} pts":"";
                 if(picks.Length>0)Text(root,"Chosen · "+string.Join(" · ",picks.Select(x=>Building((string)x["type"])+" "+Rate(sort==1?Raw(x):(double?)x["ret"])+Score(x))),13,true);
-                double? Rank(JToken x)=>sort==1?Raw(x):sort==0 && x["priority"] is JObject pr?(double?)pr["score"]:(double?)x["ret"];
-                var rows=(filter==2?all:ranking).Where(x=>building==0 || (string)x["type"]==types[building-1])
-                    .Where(x=>filter==0 || (filter==1?(bool?)x["selected"]==true:good==0?Goods(x).Length>0:Goods(x).Contains(goods[good-1])))
-                    .OrderByDescending(Rank).ToArray();
+                double? Rank(JToken x)=>sort==5?(double?)x["exp"]:sort==6?(double?)x["cost"]:sort==1?Raw(x):sort==0 && x["priority"] is JObject pr?(double?)pr["score"]:(double?)x["ret"];
+                var matches=(filter==2?all:ranking).Where(x=>building==0 || (string)x["type"]==types[building-1])
+                    .Where(x=>filter==0 || (filter==1?(bool?)x["selected"]==true:good==0?Goods(x).Length>0:Goods(x).Contains(goods[good-1])));
+                var rows=sort==3||sort==4?
+                    (ascending?matches.OrderBy(ProjectName):matches.OrderByDescending(ProjectName)).ToArray():
+                    matches.OrderByDescending(x=>ascending?-Rank(x):Rank(x)).ToArray();
+                string ProjectName(JToken x)=>sort==3?Building((string)x["type"]):State(x);
                 page=Math.Min(page,Math.Max(0,(rows.Length-1)/10));
                 choices.returnPage=page;
                 choices.sort=sort;
+                choices.ascending=ascending;
                 choices.filter=filter;
                 choices.building=building==0?null:types[building-1];
                 choices.good=good==0?null:goods[good-1];
                 var header=Row(root);
                 header.style.backgroundColor=Ink;
-                Text(header,"Building · State",13,true).style.flexGrow=1;
-                Text(header,"Profit/yr\nBuild cost",12,true).style.width=80;
-                Click(header,"Profit ÷ cost"+(sort==1?" ↓":""),()=>SetSort(1));
-                Click(header,"Owner return"+(sort==2?" ↓":""),()=>SetSort(2));
+                Click(header,"Building"+Mark(3),()=>SetSort(3)).style.flexGrow=1;
+                Click(header,"State"+Mark(4),()=>SetSort(4));
+                var cashSort=new VisualElement();
+                header.Add(cashSort);
+                Click(cashSort,"Profit/yr"+Mark(5),()=>SetSort(5));
+                Click(cashSort,"Build cost"+Mark(6),()=>SetSort(6));
+                Click(header,"Profit ÷ cost"+Mark(1),()=>SetSort(1));
+                Click(header,"Owner return"+Mark(2),()=>SetSort(2));
                 if(rows.Length==0)Text(root,"No matching projects");
                 foreach(var x in rows.Skip(10*page).Take(10))
                 {
@@ -751,6 +762,9 @@ namespace Ledger.Player
             tabs.style.marginBottom=3;
             var waiting=new VisualElement();
             var typeFilters=Row(filters);
+            var ordering=Row(filters);
+            int projectSort=choices.projectSort;
+            bool descendingProjects=choices.descendingProjects;
             var waitingHeader=Row(waiting);
             var waitingCount=Text(waitingHeader,"",16,true);
             waitingCount.style.flexGrow=1;
@@ -869,19 +883,41 @@ namespace Ledger.Player
                         chip.style.opacity=kind==null||kind==id?1:.5f;
                         CampaignScreen.QueueArt(chip,id,24);
                     }
-                var active=filtered.Where(s=>kind==null || (string)s["type"]==kind).ToArray();
+                ordering.Clear();
+                foreach(var label in new[]{"Queue order","Building","State","Size"})
+                {
+                    int key=ordering.childCount;
+                    Click(ordering,label+(key==projectSort?(descendingProjects?" ↓":" ↑"):""),()=>{
+                        descendingProjects=key==projectSort&&!descendingProjects;
+                        projectSort=key;
+                        ShowProjects(category,kind);
+                    }).tooltip="Display order within active and waiting projects. Queue priority stays unchanged.";
+                }
+                IEnumerable<int> DisplayOrder(IEnumerable<int> indices,Func<int,JToken> item)
+                {
+                    IEnumerable<int> ordered=projectSort switch {
+                        1=>indices.OrderBy(i=>Building(item(i)["type"])),
+                        2=>indices.OrderBy(i=>State(item(i)["state"])),
+                        3=>indices.OrderBy(i=>(double?)item(i)["size"]??1),
+                        _=>indices
+                    };
+                    return descendingProjects?ordered.Reverse():ordered;
+                }
+                var active=DisplayOrder(Enumerable.Range(0,filtered.Length).Where(i=>kind==null||(string)filtered[i]["type"]==kind),i=>filtered[i]).Select(i=>filtered[i]).ToArray();
                 int count=active.Length;
                 commands.Clear();
                 waitingCount.text=$"Waiting orders · {queue.Count}";
                 int governmentCount=sites.Count(s=>(bool)s["public"]);
                 if(category!=2)
-                    for(int i=0;i<queue.Count;i++){
+                    foreach(int i in DisplayOrder(Enumerable.Range(0,queue.Count),j=>queue[j])){
                         if(kind!=null && (string)queue[i]["type"]!=kind)continue;
                         if(count/10==page)WaitingRow(i,governmentCount);
                         count++;
                     }
                 if(kind!=null && count==0){ShowProjects(category);return;}
                 if(page>0 && count<=page*10){ShowProjects(category,kind,(count-1)/10);return;}
+                choices.projectSort=projectSort;
+                choices.descendingProjects=descendingProjects;
                 choices.category=category;
                 choices.kind=kind;
                 choices.page=page;

@@ -239,15 +239,24 @@ namespace Ledger.Player
             if ((bool)card["done"])
             {
                 Text(body,(bool)card["success"] ? "Chapter complete" : "Chapter finished, goal not reached",15,true);
-                void Metric(string caption,string then,string now)
+                var metrics = new SortRows<JToken>((item,k)=>(string)item[k],null);
+                if (card["table"].HasValues)
+                {
+                    var metricHead = WelcomeLine(body,null);
+                    var name = Text(metricHead,"Measure",13);
+                    name.style.width = Length.Percent(48);
+                    metrics.Bind(name,"label",false);
+                    Text(metricHead,"At step 1",13).style.width = Length.Percent(25);
+                    Text(metricHead,"Now",13).style.width = Length.Percent(25);
+                }
+                foreach (var item in card["table"])
                 {
                     var row = WelcomeLine(body,null);
-                    Text(row,caption,13).style.width = Length.Percent(48);
-                    Text(row,then,13).style.width = Length.Percent(25);
-                    Text(row,now,13).style.width = Length.Percent(25);
+                    metrics.Add(item,row);
+                    Text(row,(string)item["label"],13).style.width = Length.Percent(48);
+                    Text(row,(string)item["before"],13).style.width = Length.Percent(25);
+                    Text(row,(string)item["now"],13).style.width = Length.Percent(25);
                 }
-                if (card["table"].HasValues) Metric("","At step 1","Now");
-                foreach (var row in card["table"]) Metric((string)row["label"],(string)row["before"],(string)row["now"]);
                 Text(body,"What you learned",15,true);
                 foreach (var point in card["learned"] ?? new JArray()) Text(body,"• "+point,13);
                 Control(body,"Close the tutorial",LeaveLesson);

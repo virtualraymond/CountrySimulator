@@ -184,6 +184,10 @@ namespace Ledger.Player
         // Replacing the food report should preserve sorting, folds and expanded rows.
         sealed class PopulationVisit
         {
+            public readonly ListSort.State foodOrder=new ListSort.State();
+            public readonly ListSort.State harvestOrder=new ListSort.State();
+            public readonly ListSort.State hungerOrder=new ListSort.State();
+            public readonly System.Collections.Generic.Dictionary<string,ListSort.State> purchases=new System.Collections.Generic.Dictionary<string,ListSort.State>();
             public string sort;
             public bool desc;
             public readonly System.Collections.Generic.HashSet<string> states=new();
@@ -289,6 +293,10 @@ namespace Ledger.Player
                 ReportLink(parent,"Build tenements",()=>Plan("tenements"));
                 ReportLink(parent,"Health System",()=>Open("laws","institutions")).tooltip="The Health System institution lowers deaths in every state";
             }
+            var foodOrder=new ListSort(visit.foodOrder);
+            var harvestOrder=new ListSort(visit.harvestOrder);
+            var hungerOrder=new ListSort(visit.hungerOrder);
+            var purchases=new System.Collections.Generic.Dictionary<string,ListSort>();
             void Overview()
             {
                 var strata=report["strata"] as JArray;
@@ -413,7 +421,12 @@ namespace Ledger.Player
                     extra.style.color=double.IsNaN(excess)?MutedInk:excess<0?BarRed:BarGreen;
                     extra.style.marginBottom=8;
                     if(!books["goods"].Any())ReportCopy(card,"Bought nothing this week");
-                    foreach(var item in books["goods"])
+                    if(!purchases.TryGetValue(id,out var purchaseOrder)){
+                        if(!visit.purchases.TryGetValue(id,out var choice))visit.purchases[id]=choice=new ListSort.State();
+                        purchases[id]=purchaseOrder=new ListSort(choice);
+                    }
+                    if(books["goods"].Count()>1)purchaseOrder.Strip(card,Draw,("name","Good",false),("px","Price",true),("cost","Cost",true));
+                    foreach(var item in purchaseOrder.Apply(books["goods"], (x,k)=>(string)x[k], (x,k)=>(double?)x[k]??double.NaN))
                     {
                         string key=(string)item["id"];
                         bool good=(string)item["kind"]=="good";
@@ -744,15 +757,16 @@ namespace Ledger.Player
                 }
                 const string sellHint="Sell orders · goods offered for sale a week";
                 const string buyHint="Buy orders · goods wanted a week";
-                FoodCell(head,0,"Good","Staple good",true);
-                FoodCell(head,1,"Avg price","Average price per unit weighted by demand",true);
-                FoodCell(head,2,"Shortage","Whether buyers can fill their orders",true);
-                FoodCell(head,3,"Balance","Sell minus buy orders",true);
-                FoodCell(head,4,"Sell",sellHint,true);
-                FoodCell(head,5,"Buy",buyHint,true);
+                foodOrder.Bind(FoodCell(head,0,"Good","Staple good",true),"name",false,Draw);
+                foodOrder.Bind(FoodCell(head,1,"Avg price","Average price per unit weighted by demand",true),"price",true,Draw);
+                foodOrder.Bind(FoodCell(head,2,"Shortage","Whether buyers can fill their orders",true),"short",true,Draw);
+                foodOrder.Bind(FoodCell(head,3,"Balance","Sell minus buy orders",true),"balance",true,Draw);
+                foodOrder.Bind(FoodCell(head,4,"Sell",sellHint,true),"sell",true,Draw);
+                foodOrder.Bind(FoodCell(head,5,"Buy",buyHint,true),"buy",true,Draw);
                 if(!food["rows"].Any())ReportCopy(body,"No staple goods.");
                 double peak=Math.Max(.00001,food["rows"].Select(g=>Math.Abs((double)g["balance"])).DefaultIfEmpty().Max());
-                foreach(var good in food["rows"])
+                foreach(var good in foodOrder.Apply(food["rows"],(x,k)=>(string)x[k],
+                    (x,k)=>k=="short"?((bool)x["short"]?2:(bool)x["priced"]?1:0):(double?)x[k]??double.NaN))
                 {
                     string id=(string)good["id"];
                     var line=ReportLine(body);line.style.minHeight=36;
@@ -803,7 +817,8 @@ namespace Ledger.Player
                 var harvest=new VisualElement();pair.Add(harvest);harvest.style.width=Length.Percent(49);
                 ReportCopy(harvest,"Harvest Conditions",14,true).style.marginTop=10;
                 if(!food["harvest"].Any())ReportCopy(harvest,"None");
-                foreach(var h in food["harvest"])
+                if(food["harvest"].Count()>1)harvestOrder.Strip(harvest,Draw,("name","Harvest",false),("intensity","Yield",true));
+                foreach(var h in harvestOrder.Apply(food["harvest"], (x,k)=>(string)x[k], (x,k)=>(double?)x[k]??double.NaN))
                 {
                     var item=WelcomeLine(harvest,"ui-ic-"+h["icon"],16);
                     item.style.backgroundImage=Lacquer();
@@ -844,7 +859,8 @@ namespace Ledger.Player
                     ReportCopy(entry,(double)d["people"]>0?ReportRate((double)d[key]/(double)d["people"]):"—",11);
                 }
                 if(food["starving"].Any())ReportStrip(body,"Starving states","ui-ic-warning");
-                foreach(var x in food["starving"])
+                if(food["starving"].Count()>1)hungerOrder.Strip(body,Draw,("name","State",false),("starve","Starving",true),("severe","Severe",true));
+                foreach(var x in hungerOrder.Apply(food["starving"],(s,k)=>PlaceName(s),(s,k)=>(double)s[k]))
                 {
                     string id=(string)x["id"];
                     var row=ReportLine(body);row.style.minHeight=35;

@@ -744,24 +744,39 @@ namespace Ledger.Player
             var ownership=Strip(info);
             ownership.style.height=20;
             var columns=Strip(info);
-            foreach(var column in new[]{"Owner","Levels owned","Dividends"})Caption(columns,column,true);
-            foreach(var share in record["shares"])
+            var shareSort=new ListSort(ReportMemory<ListSort.State>(page));
+            var shareRows=new VisualElement();
+            info.Add(shareRows);
+            string OwnerName(JToken share)
             {
-                int owner=(int?)share["nation"]??-1;
-                string country=owner>=0?(string)t["nations"][owner]["name"]:"";
-                var stake=new VisualElement();
-                stake.style.width=Length.Percent((float)share["pct"]*100);
-                stake.style.height=18;
-                stake.style.backgroundColor=(Color)((string)share["kind"]=="state"?new Color32(78,123,167,255):
-                    (string)share["kind"]=="bank"?new Color32(167,122,67,255):new Color32(55,142,144,255));
-                Edge(stake,new Color32(32,40,41,255));
-                stake.tooltip=$"{country} {share["kind"]} · {(double?)share["pct"]:P1} · Book value £{(double?)share["book"]:N2}";
-                ownership.Add(stake);
-                var line=Strip(info);
-                Caption(line,$"{country} {share["kind"]}",true);
-                Caption(line,$"{share["lv"]} · {(double?)share["pct"]:P1}");
-                Caption(line,$"£{(double?)share["div"]:N2}");
+                int id=(int?)share["nation"]??-1;
+                return (id>=0?(string)t["nations"][id]["name"]:"")+" "+share["kind"];
             }
+            void PaintShares()
+            {
+                shareRows.Clear();
+                ownership.Clear();
+                foreach(var share in shareSort.Apply(record["shares"].Children(),(x,k)=>OwnerName(x),(x,k)=>(double?)x[k]??0))
+                {
+                    int owner=(int?)share["nation"]??-1;
+                    string country=owner>=0?(string)t["nations"][owner]["name"]:"";
+                    var stake=new VisualElement();
+                    stake.style.width=Length.Percent((float)share["pct"]*100);
+                    stake.style.height=18;
+                    stake.style.backgroundColor=(Color)((string)share["kind"]=="state"?new Color32(78,123,167,255):
+                        (string)share["kind"]=="bank"?new Color32(167,122,67,255):new Color32(55,142,144,255));
+                    Edge(stake,new Color32(32,40,41,255));
+                    stake.tooltip=$"{country} {share["kind"]} · {(double?)share["pct"]:P1} · Book value £{(double?)share["book"]:N2}";
+                    ownership.Add(stake);
+                    var line=Strip(shareRows);
+                    Caption(line,$"{country} {share["kind"]}",true);
+                    Caption(line,$"{share["lv"]} · {(double?)share["pct"]:P1}");
+                    Caption(line,$"£{(double?)share["div"]:N2}");
+                }
+            }
+            foreach(var (column,key) in new[]{("Owner","owner"),("Levels owned","lv"),("Dividends","div")})
+                shareSort.Bind(Caption(columns,column,true),key,key!="owner",PaintShares);
+            PaintShares();
             var finances=Strip(info);
             Caption(finances,$"Cash £{cashHeld:N2}");
             var loans=record["loans"].OfType<JObject>().ToList();
@@ -997,16 +1012,19 @@ namespace Ledger.Player
                 filter.style.color = Ink;
                 page.Add(filter);
                 var list = new VisualElement();
-                page.Add(list);
+                var directorySort=new CampaignScreen.ListSort(CampaignScreen.ReportMemory<CampaignScreen.ListSort.State>(page));
+
                 var items = buildings.Select(b => new {
                     building = b, name = Name(b), state = Caption(State(b)),
                     method = Caption(tables.Find("methods", ((string)b["method"] ?? "").Split('+')[0]))
                 }).OrderBy(x => x.name, StringComparer.Ordinal).ThenBy(x => x.state, StringComparer.Ordinal).ToArray();
 
+                directorySort.Strip(page,()=>{offset=0;DrawRows();},("name","Building",false),("state","State",false),("method","Method",false));
+                page.Add(list);
                 void DrawRows()
                 {
                     list.Clear();
-                    var visible = items.Where(x => $"{x.name} {x.state} {x.method} {x.building["method"]}"
+                    var visible = directorySort.Apply(items,(x,k)=>k=="name"?x.name:k=="state"?x.state:x.method,(x,k)=>0).Where(x => $"{x.name} {x.state} {x.method} {x.building["method"]}"
                         .IndexOf(search.Trim(), StringComparison.OrdinalIgnoreCase) >= 0).ToArray();
                     if (visible.Length == 0) { Text(list, "No matching buildings."); return; }
                     offset = Math.Min(offset, (visible.Length - 1) / count * count);

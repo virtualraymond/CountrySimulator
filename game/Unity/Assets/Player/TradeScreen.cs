@@ -139,11 +139,82 @@ namespace Ledger.Player
             return field;
         }
 
+        static void SortLink(Label label,DropdownField mode,int asc,int desc,bool numeric=true)
+        {
+            string title=label.text;
+            label.pickingMode=PickingMode.Position;
+            label.tooltip=(string.IsNullOrEmpty(label.tooltip)?"":label.tooltip+"\n")+"Sort by "+title+". Click again to reverse.";
+            void Paint()
+            {
+                label.text=(mode.index==asc?"↑ ":mode.index==desc?"↓ ":"")+title;
+                label.style.color=Gold;
+            }
+            label.RegisterCallback<ClickEvent>(evt=>{
+                if(evt.button!=0)return;
+                evt.StopPropagation();
+                mode.index=mode.index==asc?desc:mode.index==desc?asc:numeric?desc:asc;
+            });
+            mode.RegisterValueChangedCallback(_=>Paint());
+            Paint();
+        }
+
+        // Keep expanded details and controls attached to the same entry.
+        static IEnumerable<T> Sortable<T>(VisualElement parent,IEnumerable<T> source,CampaignScreen.ListSort sort,
+            params (string title,int width,Func<T,IComparable> key,bool numeric)[] fields)
+        {
+            var header=Row(parent);
+            var entries=new List<(T item,List<VisualElement> parts)>();
+            var selectors=new Dictionary<string,Func<T,IComparable>>();
+            void Refresh()
+            {
+                var previous=header;
+                var ordered=sort.Apply(entries,(e,k)=>(string)selectors[k](e.item),
+                    (e,k)=>Convert.ToDouble(selectors[k](e.item)));
+                foreach(var entry in ordered)
+                    foreach(var part in entry.parts)
+                    {
+                        part.PlaceInFront(previous);
+                        previous=part;
+                    }
+            }
+            foreach(var field in fields)
+            {
+                selectors.Add(field.title,field.key);
+                var label=Column(header,field.title,field.width,header.childCount==0);
+                if(fields.Length==4 && fields[3].title=="Route")
+                    label.tooltip=field.title switch {
+                        "Good"=>"Unfold for up to six quotes",
+                        "Short" or "Surplus"=>"Units per week",
+                        "Profit"=>"Revenue less cost per unit",
+                        _=>""
+                    };
+                sort.Bind(label,field.title,field.numeric,Refresh);
+            }
+            foreach(var item in source)
+            {
+                int start=parent.childCount;
+                yield return item;
+                var parts=new List<VisualElement>(parent.childCount-start);
+                for(int i=start;i<parent.childCount;i++)parts.Add(parent.ElementAt(i));
+                entries.Add((item,parts));
+            }
+            if(entries.Count==0)header.style.display=DisplayStyle.None;
+            else if(sort.Key!=null)Refresh();
+        }
+
         sealed class TradeMemory
         {
             public string tab,good,category,query,tariffQuery,region;
             public bool all,filter;
             public int sort,goodsSort,orderSort;
+            readonly Dictionary<string,CampaignScreen.ListSort.State> sorts=new();
+
+            public CampaignScreen.ListSort Sort(string id)
+            {
+                if(!sorts.TryGetValue(id,out var state))
+                    sorts.Add(id,state=new CampaignScreen.ListSort.State());
+                return new CampaignScreen.ListSort(state);
+            }
             public readonly Dictionary<string,bool> folds=new();
         }
 
@@ -323,7 +394,10 @@ namespace Ledger.Player
                 {
                     var section=Fold(body,title+"    ·    "+list.Count,emblem:list==wars?"barred-gate":list==risk?"warning":"scroll");
                     if(list.Count==0)Text(section,empty).style.marginBottom=12;
-                    foreach(var x in list)
+                    foreach(var x in Sortable(section,list,memory.Sort(list==wars?"wars":list==risk?"risk":"agreements"),
+                    ("Country",190,t=>Country((string)(t["with"]??t["nation"])),false),
+                    (list==wars?"Rounds":list==risk?"Share":"Type",143,t=>list==wars?(IComparable)(int)t["rounds"]:
+                        list==risk?(IComparable)(double)t["share"]:(string)t["kind"]??"pact",list!=treaties)))
                     {
                         string id=(string)(x["with"]??x["nation"]);
                         string kind=(string)x["kind"];
@@ -399,15 +473,20 @@ namespace Ledger.Player
                         ButtonFor(options,"Tariffs",Tariffs);
                         EmbargoButton(options,keys[chosen]);
                         LevelPair(selected,chosen);
-                        var makers=Row(selected);
-                        foreach(var maker in goods[chosen]["makers"])
+                        var makers=new VisualElement();
+                        selected.Add(makers);
+                        string Producer(JToken t)=>(string)t["type"]=="plots"?"Subsistence Farming":Name("buildings",(string)t["type"]);
+                        foreach(var maker in Sortable(makers,goods[chosen]["makers"],memory.Sort("makers"),
+                            ("Producer",175,Producer,false),("Sites",85,t=>(int)t["count"],true)))
                         {
                             string type=(string)maker["type"];
-                            string producer=type=="plots"?"Subsistence Farming":Name("buildings",type);
+                            string producer=Producer(maker);
                             ButtonFor(makers,producer+"   "+maker["count"],()=>plan(type,null),plan!=null).tooltip=
                                 producer+" · "+maker["count"]+" of your sites making "+Good(keys[chosen])+". Open construction.";
                         }
-                        foreach(var p in goods[chosen]["partners"])
+                        foreach(var p in Sortable(selected,goods[chosen]["partners"],memory.Sort("partners"),
+                    ("Partner",175,t=>(string)t["name"],false),("Exports",105,t=>(double)t["exports"],true),
+                    ("Imports",105,t=>(double)t["imports"],true)))
                         {
                             var trade=Row(selected);
                             ButtonFor(trade,(string)p["name"],()=>Partner(p));
@@ -429,9 +508,13 @@ namespace Ledger.Player
                     var shown=live.Take(20).ToList();
                     if(shown.Count==0)Text(selected,all?"No live routes this week.":"No live route touches your states or traders. Select All to see the continent.");
                     var routeHeader=Row(selected);
-                    Column(routeHeader,"Good   ·   up to 20 live routes",255,true);
-                    Column(routeHeader,"Shipped",75).tooltip="Smoothed shipments per week";
-                    Column(routeHeader,"Value",75).tooltip="Shipped each week × landed cost";
+                    SortLink(Column(routeHeader,"Good   ·   up to 20 live routes",255,true),routeMode,4,5,false);
+                    var shippedHeader=Column(routeHeader,"Shipped",75);
+                    shippedHeader.tooltip="Smoothed shipments per week";
+                    SortLink(shippedHeader,routeMode,3,2);
+                    var valueHeader=Column(routeHeader,"Value",75);
+                    valueHeader.tooltip="Shipped each week × landed cost";
+                    SortLink(valueHeader,routeMode,1,0);
                     foreach(var r in shown)
                     {
                         string id=keys[(int)r["g"]];
@@ -489,7 +572,7 @@ namespace Ledger.Player
                     "industrial"=>"Industrial goods","consumer"=>"Consumer goods",
                     "luxury"=>"Luxury goods","military"=>"Military goods","service"=>"Services",_=>id
                 };
-                var mode = Choice(filters, new[] { "Trade value", "Most routes", "Most blocked", "Name", "Exports", "Imports", "Name Z–A", "Fewest exports", "Fewest imports" },memory.goodsSort);
+                var mode = Choice(filters, new[] { "Trade value", "Most routes", "Most blocked", "Name", "Exports", "Imports", "Name Z–A", "Fewest exports", "Fewest imports", "Lowest trade value", "Fewest routes", "Fewest blocked", "Internal, highest", "Internal, lowest" },memory.goodsSort);
                 mode.style.width=219;
                 var list = new VisualElement();
                 var medallions=Row(goodsSection);
@@ -519,9 +602,12 @@ namespace Ledger.Player
                 }
                 PaintCategories();
                 var header=Row(goodsSection);
-                Column(header,"Good",147,true);
-                Column(header,"Exports",62);Column(header,"Imports",62);Column(header,"Internal",63);
-                Column(header,"Routes",43);Column(header,"Blocked",44);
+                SortLink(Column(header,"Good",147,true),mode,3,6,false);
+                SortLink(Column(header,"Exports",62),mode,7,4);
+                SortLink(Column(header,"Imports",62),mode,8,5);
+                SortLink(Column(header,"Internal",63),mode,13,12);
+                SortLink(Column(header,"Routes",43),mode,10,1);
+                SortLink(Column(header,"Blocked",44),mode,11,2);
                 goodsSection.Add(list);
                 void Populate()
                 {
@@ -539,6 +625,11 @@ namespace Ledger.Player
                         6=>matches.OrderByDescending(i=>Good(keys[i])),
                         7=>matches.OrderBy(i=>(double)goods[i]["exports"]),
                         8=>matches.OrderBy(i=>(double)goods[i]["imports"]),
+                        9=>matches.OrderBy(i=>(double)goods[i]["exportValue"]+(double)goods[i]["importValue"]).ThenBy(i=>Good(keys[i])),
+                        10=>matches.OrderBy(i=>(int)goods[i]["count"]),
+                        11=>matches.OrderBy(i=>(int)goods[i]["blocked"]),
+                        12=>matches.OrderByDescending(i=>(double)goods[i]["internal"]),
+                        13=>matches.OrderBy(i=>(double)goods[i]["internal"]),
                         _=>matches.OrderByDescending(i=>(double)goods[i]["exportValue"]+(double)goods[i]["importValue"]).ThenBy(i=>Good(keys[i]))
                     };
                     foreach (int i in sorted)
@@ -859,7 +950,9 @@ namespace Ledger.Player
                 }
                 var savings=(JArray)data["savings"];
                 if(savings.Count==0)Text(target,"No domestic road shows a saving from new track at current prices.");
-                foreach(var item in savings)
+                foreach(var item in Sortable(target,savings,memory.Sort("rail:"+memory.tab),
+                    ("From",115,t=>State((string)t["from"]),false),("To",115,t=>State((string)t["to"]),false),
+                    ("Routes",65,t=>(int)t["routes"],true),("Savings",90,t=>(double)t["perYear"],true)))
                 {
                     var row=Row(target);CampaignScreen.MarketSurface(row);
                     CampaignScreen.Art(row,"ui-ic-rail",22,22);
@@ -881,7 +974,9 @@ namespace Ledger.Player
                 var list=(JArray)data["moves"];
                 var moves=Fold(body,"Best moves this week   ·   "+list.Count,false,"Trade actions ranked by potential weekly profit.",emblem:"check");
                 if(list.Count==0)Text(moves,"No tariff, embargo or order of yours stops a profitable route this week. Unfold a good for freight and building moves.");
-                foreach(var move in list)
+                foreach(var move in Sortable(moves,list,memory.Sort("moves"),
+                    ("Good",135,t=>Good(keys[(int)t["g"]]),false),("Route",130,t=>(string)t["from"]+" → "+t["to"],false),
+                    ("Profit",116,t=>(double)t["action"]["weekly"],true)))
                 {
                     int i=(int)move["g"];
                     var action=move["action"];
@@ -1001,7 +1096,9 @@ namespace Ledger.Player
                 Obstacle("Freight","wagon");Obstacle("Tariff","coin");
                 Obstacle("Blocked","barred-gate");Obstacle("No price gap","scales");
                 if(stopped.Count==0)Text(groups,"No route with a price gap is stopped by freight, tariffs or an order.");
-                foreach(var obstacle in stopped)
+                foreach(var obstacle in Sortable(groups,stopped,memory.Sort("blocked"),
+                    ("Good",150,t=>Good(keys[(int)t["g"]]),false),("Status",145,t=>(string)t["report"]["status"],false),
+                    ("Gap",90,t=>(double)t["gain"],true)))
                 {
                     int i=(int)obstacle["g"];
                     var report=obstacle["report"];
@@ -1024,12 +1121,11 @@ namespace Ledger.Player
                     var items=desk.Where(item=>(string)item["dir"]==dir).ToList();
                     var side=Fold(body,(imp?"Short goods":"Surplus goods")+"    ·    "+items.Count,preview && items.Any(item=>keys[(int)item["g"]]=="grain"),emblem:imp?"basket":"crate");
                     if(items.Count==0){Text(side,imp?"No good is short in your states.":"No good is in surplus in your states.");continue;}
-                    var heading=Row(side);
-                    Column(heading,"Good",170,true).tooltip="Unfold for up to six quotes";
-                    Column(heading,imp?"Short":"Surplus",68).tooltip="Units per week";
-                    Column(heading,"Profit",70).tooltip="Revenue less cost per unit";
-                    Column(heading,"Route",98);
-                    foreach(var item in items)
+                    double QuoteProfit(JToken q)=>(double)q["pay"]+(double)q["parts"]["margin"];
+                    foreach(var item in Sortable(side,items,memory.Sort("desk:"+dir),
+                        ("Good",170,t=>Good(keys[(int)t["g"]]),false),(imp?"Short":"Surplus",68,t=>(double)t["qty"],true),
+                        ("Profit",70,t=>t["routes"].First is JToken q?QuoteProfit(q):double.NegativeInfinity,true),
+                        ("Route",98,t=>(string)t["routes"].First?["status"]??"Not traded",false)))
                     {
                         int index=(int)item["g"];
                         string id=keys[index];
@@ -1055,13 +1151,14 @@ namespace Ledger.Player
                             ButtonFor(links,"Shipments",()=>{chosen=index;memory.good=keys[chosen];memory.filter=filterSelection=true;Routes();});
                             if(quotes.Count==0)Text(details,"No route reaches this market by road, river, rail or port.");
                             if((string)item["at"] is string at)Text(details,(imp?"Into ":"Out of ")+State(at),13,true);
-                            var head=Row(details);
-                            Column(head,imp?"Seller":"Buyer",178,true);
-                            foreach(string h in new[]{"Revenue","Cost","Profit"})Column(head,h,76);
-                            foreach(var q in quotes)
+                            string Party(JToken q)=>(string)q["partner"] is string partner && partner!=nation
+                                ?Country(partner):(string)q[imp?"from":"to"];
+                            foreach(var q in Sortable(details,quotes,memory.Sort(detailKey),
+                                (imp?"Seller":"Buyer",178,Party,false),("Revenue",76,t=>(double)t["buyer"],true),
+                                ("Cost",76,t=>(double)t["landed"]-(double)t["parts"]["margin"],true),
+                                ("Profit",76,t=>QuoteProfit(t),true)))
                             {
-                                string label=(string)q[imp?"from":"to"];
-                                if((string)q["partner"] is string partner && partner!=nation)label=Country(partner);
+                                string label=Party(q);
                                 var line=Row(details);
                                 var report=new VisualElement();
                                 details.Add(report);
@@ -1330,7 +1427,14 @@ namespace Ledger.Player
                 search.SetValueWithoutNotify(memory.tariffQuery??"");
                 search.textEdition.placeholder="Search goods";
                 var list=new VisualElement();
+                var tariffSort=memory.Sort("tariffs");
+                var headings=Row(section);
                 section.Add(list);
+                tariffSort.Bind(Column(headings,"Good",105,true),"good",false,Draw);
+                tariffSort.Bind(Column(headings,"Import level",80),"importLevel",true,Draw);
+                tariffSort.Bind(Column(headings,"Import duty",80),"importDuty",true,Draw);
+                tariffSort.Bind(Column(headings,"Export level",80),"exportLevel",true,Draw);
+                tariffSort.Bind(Column(headings,"Export duty",80),"exportDuty",true,Draw);
                 void Draw()
                 {
                     list.Clear();
@@ -1339,7 +1443,12 @@ namespace Ledger.Player
                         .OrderByDescending(i=>filterSelection&&i==chosen)
                         .ThenByDescending(i=>Math.Abs((double)goods[i]["import"]["net"])+Math.Abs((double)goods[i]["export"]["net"]))
                         .ThenByDescending(i=>goods[i]["partners"].Any()).ThenBy(i=>Good(keys[i]));
-                    foreach(int i in rows)
+                    foreach(int i in tariffSort.Apply(rows,(t,_)=>Good(keys[t]),(t,key)=>key switch {
+                        "importLevel"=>(int)goods[t]["import"]["level"],
+                        "importDuty"=>(double)goods[t]["import"]["net"],
+                        "exportLevel"=>(int)goods[t]["export"]["level"],
+                        _=>(double)goods[t]["export"]["net"]
+                    }))
                     {
                         string id=keys[i];
                         var group=new VisualElement();
@@ -1357,7 +1466,8 @@ namespace Ledger.Player
                 Draw();
                 var exceptions=Fold(body,"Embargoes in force   ·   "+embargoes.Count);
                 if(embargoes.Count==0)Text(exceptions,"No embargoes in force.");
-                foreach(string id in embargoes)
+                foreach(string id in Sortable(exceptions,embargoes,memory.Sort("embargoes"),
+                    ("Good",180,t=>Good(t),false)))
                 {
                     var row=Row(exceptions);
                     Icon(row,id);
