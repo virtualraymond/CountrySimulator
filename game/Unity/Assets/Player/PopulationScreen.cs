@@ -156,6 +156,29 @@ namespace Ledger.Player
             label.pickingMode=PickingMode.Ignore;
             return label;
         }
+        static void StyleReportPicker(DropdownField pick)
+        {
+            pick.style.fontSize=13;pick.style.height=32;
+            pick.style.paddingTop=pick.style.paddingBottom=0;
+            pick.tooltip=pick.value+"\n"+pick.tooltip;
+            var input=pick.Q<VisualElement>(className:"unity-base-field__input");
+            pick.style.marginTop=pick.style.marginBottom=0;
+            if(input==null)return;
+            input.style.marginTop=input.style.marginBottom=0;
+            input.style.paddingTop=input.style.paddingBottom=0;
+            input.style.paddingLeft=5;input.style.paddingRight=3;
+            input.Query<TextElement>().ForEach(label=>{
+                label.style.marginTop=label.style.marginBottom=0;
+                label.style.paddingTop=label.style.paddingBottom=0;
+                label.style.marginLeft=label.style.marginRight=0;
+                label.style.paddingLeft=label.style.paddingRight=0;
+                label.style.flexGrow=label.style.flexShrink=1;label.style.minWidth=0;
+                label.style.height=24;label.style.unityTextAlign=TextAnchor.MiddleLeft;
+                label.style.fontSize=12;label.style.whiteSpace=WhiteSpace.NoWrap;
+                label.style.overflow=Overflow.Hidden;label.style.textOverflow=TextOverflow.Ellipsis;
+                label.tooltip=pick.tooltip;
+            });
+        }
         static Button ReportLink(VisualElement parent,string label,Action click)
         {
             var b=new Button(click){text=label};
@@ -554,7 +577,7 @@ namespace Ledger.Player
                         }
                         BarAction(tile,tip,Inspect);
                         var legend=ReportLine(column);
-                        legend.style.minHeight=19;legend.style.marginBottom=1;
+                        legend.style.height=legend.style.minHeight=19;legend.style.marginBottom=1;
                         legend.style.backgroundImage=Binding("stratum");
                         legend.style.paddingLeft=legend.style.paddingRight=3;
                         var swatch=new VisualElement();legend.Add(swatch);
@@ -563,6 +586,8 @@ namespace Ledger.Player
                         if(field=="byProfession"&&id!=null&&Painting("pf-"+id)!=null)
                             Art(legend,"pf-"+id,14,14).style.marginRight=2;
                         var label=ReportCopy(legend,caption,11);
+                        label.style.whiteSpace=WhiteSpace.NoWrap;
+                        label.style.overflow=Overflow.Hidden;label.style.textOverflow=TextOverflow.Ellipsis;
                         label.style.minWidth=0;
                         label.style.unityTextAlign=TextAnchor.MiddleLeft;
                         label.style.flexGrow=1;label.style.flexBasis=0;label.style.color=BarGold;
@@ -735,25 +760,8 @@ namespace Ledger.Player
                 var state=new DropdownField(new[]{"All States"}.Concat(places.Select(PlaceName)).ToList(),1+Array.FindIndex(places,x=>(string)x["id"]==(string)filter["state"]));
                 tools.Add(state);state.style.width=Length.Percent(37);
                 state.tooltip="Show one state of the chosen country or all its states";
-                // Reclaim the popup label's unused end margin for long country and state names.
-                foreach(var pick in new[]{country,state})
-                {
-                    pick.style.fontSize=13;pick.style.height=32;
-                    pick.style.paddingTop=pick.style.paddingBottom=0;
-                    pick.tooltip=pick.value+"\n"+pick.tooltip;
-                    var input=pick.Q<VisualElement>(className:"unity-base-field__input");
-                    if(input==null)continue;
-                    input.style.paddingLeft=5;input.style.paddingRight=3;
-                    input.Query<TextElement>().ForEach(label=>{
-                        label.style.marginLeft=label.style.marginRight=0;
-                        label.style.paddingLeft=label.style.paddingRight=0;
-                        label.style.flexGrow=label.style.flexShrink=1;label.style.minWidth=0;
-                        label.style.height=24;label.style.unityTextAlign=TextAnchor.MiddleLeft;
-                        label.style.fontSize=12;label.style.whiteSpace=WhiteSpace.NoWrap;
-                        label.style.overflow=Overflow.Hidden;label.style.textOverflow=TextOverflow.Ellipsis;
-                        label.tooltip=pick.tooltip;
-                    });
-                }
+                StyleReportPicker(country);
+                StyleReportPicker(state);
                 state.RegisterValueChangedCallback(_=>FoodScope(scope,state.index==0?null:(string)places[state.index-1]["id"],visit));
                 ReportCopy(body,"Staple Food consists of the following substitutable goods",12).style.unityTextAlign=TextAnchor.MiddleLeft;
                 var head=ReportLine(body,27);

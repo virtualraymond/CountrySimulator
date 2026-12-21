@@ -231,8 +231,8 @@ namespace Ledger.Player
                         var choice=new DropdownField(Enumerable.Range(0,states.Length).Select(LocalName).ToList(),at)
                             {name="workforce-state"};
                         choice.style.flexGrow=1;choice.style.flexBasis=0;choice.style.minWidth=0;
-                        choice.style.height=27;choice.style.fontSize=13;
-                        picker.Add(choice);
+                        choice.tooltip=picker.tooltip;
+                        picker.Add(choice);StyleReportPicker(choice);
                         choice.RegisterValueChangedCallback(_=>PickState(choice.index));
                         var next=ReportLink(picker,"›",()=>PickState((at+1)%states.Length));
                         previous.style.width=next.style.width=32;
