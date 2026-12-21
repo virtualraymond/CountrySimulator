@@ -104,9 +104,10 @@ namespace Ledger.Player
             if (string.IsNullOrEmpty(path)) return;
             string capture=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")??"state";
             var batch=Environment.GetEnvironmentVariable("LEDGER_UI_BATCH");
+            static string EndPanel(string route) => route is "map-modes" or "onboarding" ? "desk" : route;
             if(string.IsNullOrEmpty(batch)){
                 await CapturePage(capture,path,population);
-                verifyBackdrop(capture);
+                verifyBackdrop(EndPanel(capture));
                 return;
             }
             try{
@@ -114,17 +115,22 @@ namespace Ledger.Player
                     if(route.Length==0||route.Any(c=>!char.IsLetterOrDigit(c)&&c!='-'&&c!='_'&&c!='.'))throw new InvalidDataException("Unexpected capture route");
                     Environment.SetEnvironmentVariable("LEDGER_UI_ROUTE",route);
                     await CapturePage(route,Path.Combine(Path.GetDirectoryName(path),route+".png"),population);
-                    verifyBackdrop(route);
+                    verifyBackdrop(EndPanel(route));
                     Debug.Log("Captured native interface "+route);
                 }
             }finally{Environment.SetEnvironmentVariable("LEDGER_UI_ROUTE",capture);}
         }
 
-        async Task CheckOrderRefresh(string route)
+        void RequirePausedUsa()
         {
             if(Environment.GetEnvironmentVariable("LEDGER_UI_STATIC")!="1" || speed!=0 ||
                 session.Clock.Next.Index!=0 || setup.Map!="earth1836" || nation!="usa")
                 throw new InvalidOperationException("Order checks require a fresh paused USA layout player.");
+        }
+
+        async Task CheckOrderRefresh(string route)
+        {
+            RequirePausedUsa();
             string source=route switch{"planner"=>"construction","outline"=>"research",_=>route};
             async Task Show()
             {
@@ -326,6 +332,12 @@ namespace Ledger.Player
         async Task CapturePage(string capture,string path,JObject population)
         {
             if(capture=="order-settlement")await CheckOrderSettlement();
+            else if(capture=="economic-orders") { RequirePausedUsa(); await CheckEconomicOrders(); }
+            else if(capture=="industry-orders") { RequirePausedUsa(); await CheckIndustryOrders(); }
+            else if(capture=="check-government") { RequirePausedUsa(); await CheckGovernmentInteractions(); }
+            else if(capture=="map-modes") { RequirePausedUsa(); await CheckMapModes(); }
+            else if(capture=="people-actions") { RequirePausedUsa(); await CheckPeopleInteractions(); }
+            else if(capture=="onboarding") { RequirePausedUsa(); await CheckOnboarding(); }
             else if(capture=="urgent-warning")await CheckWarnings();
             else if(capture.StartsWith("refresh-"))await CheckOrderRefresh(capture.Substring(8));
             else if(capture=="buildings-actions")await CheckDirectoryButtons();
