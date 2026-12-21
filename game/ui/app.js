@@ -2,7 +2,7 @@
 // fixed interface: id, mount(el, ctx), update(snap, ctx), unmount()). The shell never shows a sim number itself
 // except the date and the run state; everything else is a screen's job.
 //
-// URL options: ?map=aurelith|test5|mid12 (default aurelith), ?tables=<url> (default maps/testmodel/), ?nation=<id>, ?seed=,
+// URL options: ?map=earth1836|aurelith (default earth1836), ?nation=<id>, ?seed=,
 //   ?mode=main|worker, ?checks=0 (no weekly ledger checks: dev only), ?screen=<id> (first screen; default title, or map with ?nation), ?selfcheck=1 (G1-G6 report; &weeks=N steps first).
 // Keys (R7, no others): Space pause/run, Escape close (dialog, then drawer), ? / H help, V / Shift+V overlay cycle,
 //   + / − zoom, [ / ] previous / next own state, Enter on a focused item. Space pauses everywhere except while typing in a text field.
@@ -18,7 +18,7 @@ import { dateText } from './kit/fmt.js';
 import { attachTips } from './kit/tooltip.js';
 import { openDialog, closeTop } from './kit/dialog.js';
 import { setStrict } from './kit/tone.js';
-import { MAPS, DEFAULT_MAP, claimPlayer } from './session.js';
+import { currentMap, sourcesOf, claimPlayer } from './session.js';
 import { applyScale, uiSize, setUiSize, SIZE_STEP, SIZE_MIN, SIZE_MAX, scaleFor } from './kit/scale.js';
 import { applyBanners } from './screens/laws.js';
 import { createOrders } from './orders.js';
@@ -29,15 +29,6 @@ const $ = (sel) => document.querySelector(sel);
 
 /** Speeds in weeks per second (0 = paused). */
 export const SPEEDS = Object.freeze([1, 2, 5, 20, 'max']);
-
-function pickSources() {
-  const map = (params.get('map') || DEFAULT_MAP).replace(/[^a-z0-9_-]/gi, '');
-  // seam-2: a named map (ui/session.js MAPS, e.g. aurelith = data/tables + data/aurelith) loads from its own folders
-  const m = MAPS.find((x) => x.id === map);
-  if (m) return [params.get('tables') || m.tables, m.map];
-  const tablesUrl = params.get('tables') || 'maps/testmodel/';
-  return [tablesUrl, `maps/${map}/`];
-}
 
 /** The speed dial (V3 clock): a half wheel of five maroon segments I–V round a blue centre, pause on a red plate, play on a green one. */
 function speedDial() {
@@ -133,14 +124,14 @@ async function boot() {
   const app = $('#app');
   const status = (text, err = false) => { const b = $('#boot'); if (b) { b.textContent = text; b.className = err ? 'error' : ''; } };
   status('Loading tables…');
-  const sources = pickSources();
+  const map = currentMap();
   const base = location.href;
-  const abs = sources.map((s) => new URL(s, base).href);
+  const abs = sourcesOf(map);
   let tables, sim;
   try {
     [{ tables }] = await Promise.all([loadTables(abs.map((s) => new URL(s))), loadArt(new URL('art/manifest.json', base).href).catch(() => 0)]);
     status('Starting the simulation…');
-    sim = await startSim({ network: params.get('map') === 'earth1836' && params.get('network') === '1', seed: params.get('seed') || '1', sources: abs, mode: params.get('mode') || 'auto', nation: params.get('nation') || null, checks: params.get('checks') !== '0' });
+    sim = await startSim({ network: map === 'earth1836' && params.get('network') === '1', seed: params.get('seed') || '1', sources: abs, mode: params.get('mode') || 'auto', nation: params.get('nation') || null, checks: params.get('checks') !== '0' });
   } catch (e) {
     status(`Could not start: ${e.message}`, true);
     console.error(e);

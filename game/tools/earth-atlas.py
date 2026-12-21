@@ -1,5 +1,5 @@
 """Build the expanded scenario from cached public geography. See maps/earth.md."""
-import runpy
+import subprocess
 import json, math, sys, shapefile
 from collections import defaultdict
 from pathlib import Path
@@ -48,9 +48,105 @@ def polygons(g):
 def largest(g):
     return max(polygons(g),key=lambda a:a.area)
 
-old = {r['id']:r for r in read('data/earth/states.json')['rows']}
-countries = read('data/earth/nations.json')['rows']
-base = {r['properties']['id']:shape(r['geometry']) for r in read('maps/earth.geojson')['features']}
+def regional_inputs(spec):
+    countries = spec['countries']
+    profiles = read('data/aurelith/nations.json')['rows']
+    law_groups = {r['id']:r['group'] for r in read('data/tables/laws.json')['rows']}
+    types = {r['id'] for r in read('data/tables/buildings.json')['rows']}
+    states, nations, buildings = [], [], []
+    geoms = {}
+    for f in spec['features']:
+        p = f['properties']
+        sid = p['id']
+        g = shape(f['geometry'])
+        if sid in geoms or not g.is_valid or g.area <= 0 or p['population'] <= 0:
+            raise ValueError(sid)
+        geoms[sid] = g
+    land = union_all(list(geoms.values()))
+    if sum(g.area for g in geoms.values())-land.area > .001:
+        raise ValueError('Overlapping states')
+    factors = {'Highlands':(2.5,3),'Forest':(1.3,1.3),'Steppe':(1.2,1.2),'Plains':(1,1)}
+    terrain = {f['properties']['id']:f['properties'].get('terrain','Plains') for f in spec['features']}
+    for f in spec['features']:
+        p = f['properties']
+        sid, n, pop = p['id'],p['nation'],p['population']/1000
+        c = countries[n]
+        parts = sorted((g for g in get_parts(geoms[sid]) if g.area),key=lambda g:-g.area)
+        pt = parts[0].representative_point()
+        rings = [[[round(x,4),round(-y,4)] for x,y in r.coords]
+                 for g in parts for r in [g.exterior,*g.interiors]]
+        coast = p.get('coast',geoms[sid].boundary.intersection(land.boundary).length > .01)
+        capital = sid == c.get('capital',n)
+        tropical = abs(pt.y) < 29
+        warm = abs(pt.y) < 40
+        mineral = p.get('minerals',c.get('minerals',False) and capital)
+        level = pop/1000
+        industry = c['industry']
+        shares = {'hands':.016,'farmers':.006,'servants':.003,'gentry':.005,'proprietors':.002,
+                  'operatives':.005*industry,'mechanics':.002*industry,'bookkeepers':.002*industry,
+                  'professionals':.001*industry,'merchants':.004,'bureaucrats':.002,'clergymen':.002,'officers':.001}
+        shares['cottagers'] = 1-sum(shares.values())
+        if not 0 < industry <= 10 or not 0 <= c['literacy'] <= 1: raise ValueError(n)
+        states.append(dict(id=sid,num=len(states),name=p['name'],nation=n,capital=capital,
+            kind='capital' if capital else 'rural',pop=pop,hhCash=pop*1.5,profShares=shares,
+            x=pt.x,y=-pt.y,poly=rings[0],rings=rings,terrain=p.get('terrain','Plains'),
+            roadFactor=factors[terrain[sid]][0],railFactor=factors[terrain[sid]][1],fertility=1,
+            climate='Subtropical humid' if tropical else 'Warm dry' if warm else 'Cold north' if abs(pt.y)>56 else 'Temperate',
+            risks=dict(flood=1,drought=int(warm),frost=int(not warm)),
+            harbour=int(coast),coast='long' if coast else None,seaZone=f'ocean{int((pt.x+180)//60)}' if coast else None,
+            slots=dict(arable=math.ceil(6870*level),forest=1000,fish=math.ceil(6+2*level) if coast else 0),
+            crops=['pasture']+(['cotton','sugar','tea','coffee','silk','tobacco'] if tropical else ['cotton','vine','tobacco'] if warm else []),
+            deposits=[dict(good=k,known=1000,total=1000,kind='seam',reserve=30000000) for k in ('coal','iron')] if mineral else []))
+        rates = dict(farm=2,stock=.8,timbercamp=.5,government_offices=.3,construction=.15,
+                     furniture=.12,garment=.23,brewery=.15,pottery=.15)
+        if coast: rates.update(port=.22,fishery=.4)
+        if mineral: rates.update(ironmine=.16,coalmine=.22)
+        if industry >= 2: rates.update(toolworks=.16,papermill=.12,glasshouse=.07)
+        if industry >= 3: rates.update(steelworks=.08,machineworks=.04)
+        if warm: rates.update(cottonp=.2)
+        if tropical: rates.update(sugarp=.15)
+        amounts = {k:min(950,round(rate*level*industry)) for k,rate in rates.items()}
+        for k in ['farm']+(['port'] if coast else [])+(['government_offices','construction'] if capital else []):
+            amounts[k] = max(1,amounts[k])
+        if coast: amounts['fishery'] = min(amounts['fishery'],states[-1]['slots']['fish'])
+        amounts.update(p.get('buildings',{}))
+        for k,v in amounts.items():
+            if k not in types or not isinstance(v,int) or v<0: raise ValueError((sid,k,v))
+            if v: buildings.append(dict(id=f'{sid}:{k}',state=sid,type=k,levels=v,foundingLevels=v,cash=v*40))
+    for n,c in sorted(countries.items(),key=lambda item:item[1]['name']):
+        rows = [s for s in states if s['nation']==n]
+        cap, = [s for s in rows if s['capital']]
+        base = profiles[c['profile']]
+        laws = base['laws'].copy()
+        republic = c.get('republic',False)
+        if republic or c['industry']>=3: laws['franchise']='franchise.property_franchise'
+        if c['industry']>=3:
+            laws.update(land_reform='land_reform.tenant_farmers',economic_system='economic_system.mixed_economy')
+        for law in c.get('laws',[]): laws[law_groups[law]]=law
+        pop = sum(s['pop'] for s in rows)
+        nations.append(dict(id=n,num=len(nations),name=c['name'],pop=pop,capital=cap['id'],stateCount=len(rows),
+            governance=c.get('governance','presidential_republic' if republic else 'monarchy'),
+            literacy=c['literacy'],archetype=base['archetype'],techs=c.get('techs',base['techs']),
+            colour=f'hsl({(len(nations)*137.508)%360:.1f},42%,58%)',currency=c.get('currency',n),rate=1,par0=1,goldPar=1,treasury=pop*.6,treasuryGbp=pop*.6,
+            ownersCash=pop*.4,playable=True,laws=laws,monetaryStandard=laws['monetary_standard'],
+            economicSystem=laws['economic_system'],tariff=laws['tariff'],banking=laws['banking']))
+    # Use the same wage bill as the map converter, without changing household or treasury balances.
+    people = [dict(nation=s['nation'], people={p:s['pop']*f for p,f in s['profShares'].items()}) for s in states]
+    script = '''
+import { readFileSync } from 'node:fs';
+import { convertSeedMoney } from './tools/map-convert.js';
+const [states, nations] = JSON.parse(readFileSync(0, 'utf8'));
+const { rows } = JSON.parse(readFileSync('data/tables/professions.json', 'utf8'));
+const seeds = convertSeedMoney(states, nations, rows);
+console.log(JSON.stringify(Object.fromEntries(seeds.filter(s => s.nation).map(s => [s.nation, s.ownersCash]))));
+'''
+    pools = json.loads(subprocess.check_output(['node','--input-type=module','-e',script],
+        input=json.dumps([people,nations]).encode()))
+    for n in nations:
+        n['ownersCash'] = pools[n['id']]
+    return {s["id"]:s for s in states}, nations, geoms, buildings
+
+old, countries, base, starts = regional_inputs(read('maps/earth.geojson'))
 families = {}
 for group in ('can','rus sib','chn xin man canx','ind hyd myso awd raj pun','pak snd','deu bav sax han bad wur hes hol','pol gal pos','ukr lvv','rou tra mol','ita sic sar venx tus','zaf zul','nga oyo','dza alg','fra guf occ','bra amz','gbr sco','jpn kyu'):
     families[group[:3]]=group.split()
@@ -112,7 +208,6 @@ def split(total,weights):
     counts=[int(x) for x in raw]
     for i in sorted(range(len(raw)),key=lambda i:counts[i]-raw[i])[:total-sum(counts)]: counts[i]+=1
     return counts
-starts=read('data/earth/startBuildings.json')['rows']
 targets=dict(usa=50,mid=50,sou=50,ore=50,cal=50,can=13,rus=32,sib=25,chn=28,ind=28,bra=22,aus=10,occ=12,fra=13,gbr=14,sco=5,jpn=15,esp=14,idn=18,mex=18)
 capitals=dict(usa=(-77.03,38.9),gbr=(-.12,51.5),fra=(2.35,48.85),rus=(30.3,59.94),chn=(116.4,39.9),ind=(88.36,22.57),deu=(13.4,52.52),jpn=(139.7,35.7),bra=(-43.2,-22.91),mex=(-99.13,19.43),can=(-71.2,46.81))
 def quota(k):
@@ -208,7 +303,6 @@ tables=dict(states=states,nations=countries,legs=legs,startBuildings=buildings)
 for k,rows in tables.items():
     save(k,dict(table=k,rows=rows,schemaVersion=1))
 save('manifest',dict(schemaVersion=1,generatedBy='tools/earth-atlas.py',name='Real Earth · 1836',tables=list(tables)))
-runpy.run_path('tools/custom-map.py')['registry_maps']()
 print({k:len(v) for k,v in tables.items()})
 water=[]
 for theme in ('rivers_lake_centerlines','lakes'):

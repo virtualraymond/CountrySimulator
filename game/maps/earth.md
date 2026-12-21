@@ -1,13 +1,6 @@
-# Custom maps and Real Earth
+# Earth 1836
 
-Run from the game folder with Python 3 and Shapely 2.2. Real Earth also uses Node.js for the investment pool. The game itself only reads the generated files.
-
-```powershell
-python tools/custom-map.py maps/earth.geojson earth
-node --test tests/earth.test.js
-```
-
-For another map copy the GeoJSON file, change its name and geography, and pass a new lowercase ID as the second argument. The compiler writes data under that ID and refreshes the New Game list in data/custom-maps.js. Existing saves depend on the table hash, so give incompatible revisions new IDs.
+New games default to Earth 1836. Aurelith is the other playable map. Run the atlas generator from the game folder with Python 3, Shapely 2.2 and Node.js. It derives regional inputs from `maps/earth.geojson` in memory and writes only the expanded scenario. Existing saves depend on the table hash.
 
 ## Input
 
@@ -25,15 +18,15 @@ This is a cold start. Real Earth gives owners six months of the estimated nation
 
 ## Real Earth · 1836
 
-New games use the expanded Earth choice. The legacy Earth choice still reads its original tables. The two sets of state IDs and hashes are separate. Both use the Earth camera. Scroll or pinch to zoom, drag the land or sea to pan, and click to inspect a state. Town frames the selected settlement or the player capital. The 3D button toggles terrain rendering. In expanded Earth, select Indiana and use Town to see the Indianapolis prototype or Street to inspect three houses southwest of the square. These views illustrate the same state. The individual addresses, shopfronts, landscaped square and chapel are decorative. The local indy-block.png material sheet contains generated brick, slate, clapboard and paving textures for the block and nearby houses. The local indy-surfaces.png sheet adds grass, dirt, stone and wood. The camera and lighting operate on geometry. The detailed block loads on approach. A smaller instanced version covers distant views and failed model loads.
+Scroll or pinch to zoom, drag the land or sea to pan, and click to inspect a state. Town frames the selected settlement or the player capital. The 3D button toggles terrain rendering. Select Indiana and use Town to see the Indianapolis prototype or Street to inspect three houses southwest of the square. These views illustrate the same state. The individual addresses, shopfronts, landscaped square and chapel are decorative. The local indy-block.png material sheet contains generated brick, slate, clapboard and paving textures for the block and nearby houses. The local indy-surfaces.png sheet adds grass, dirt, stone and wood. The camera and lighting operate on geometry. The detailed block loads on approach. A smaller instanced version covers distant views and failed model loads.
 
 To regenerate the street in the game folder, run Blender 5.3 with `--background --factory-startup --python-exit-code 1 --python tools/earth-street.py`. Append `-- PATH_TO_BLEND` for an editable scene. The script writes `data/earth1836/indy.glb` in metres, with vertex colors and baked contact shading. The renderer applies the two material sheets to Masonry and Surfaces and draws alpha-tested leaves on Foliage. The editable Blender file contains the geometry and baked vertex colors. The game does not require Blender.
 
-This scenario uses contemporary geographic boundaries as building blocks for approximate 1836 regions. It inherits the legacy country groupings. Names and settlement locations can reflect later geography. Population weights use the area of each district adjusted for latitude. Buildings use integer allocations, ports require coasts, mines stay with their deposits, and the national endowments come from legacy Earth. Roads illustrate connections between centres. Building clusters represent state totals. The industry and terrain art carries no independent simulation effects.
+This scenario uses contemporary geographic boundaries as building blocks for approximate 1836 regions. It inherits the GeoJSON country groupings. Names and settlement locations can reflect later geography. Population weights use the area of each district adjusted for latitude. Buildings use integer allocations, ports require coasts, mines stay with their deposits, and the national endowments come from the regional inputs. Roads illustrate connections between centres. Building clusters represent state totals. The industry and terrain art carries no independent simulation effects.
 
 ### Regeneration
 
-Use a separate source directory. Install Shapely 2.2, pyshp 3.2, NumPy, SciPy and Pillow. Start with the existing generated legacy map. The expanded generator reads its opening tables and the legacy input GeoJSON.
+Use a separate source directory. Install Shapely 2.2, pyshp 3.2, NumPy, SciPy and Pillow. Use the checked-in GeoJSON as the regional input.
 
 - Download the Natural Earth 1:10m [administrative divisions](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-1-states-provinces/), populated places simple, rivers and lake centerlines, and lakes. Keep the last three in their original ZIPs. Unpack the administrative shapefile into adm.
 - Run the following command from the source directory using Mapshaper 0.8.24. Simplification operates on shared boundaries.
