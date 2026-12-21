@@ -17,7 +17,7 @@ import { gzipSync } from 'node:zlib';
 // Build the player content from the same ordered, migrated rows the browser uses.
 import { readFile, readdir, mkdir, writeFile, copyFile, cp } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DIFFS } from '../../ui/screens/setup.js';
 import { FORK_NAMES, START } from '../../ui/screens/paths.js';
 import { saveContent } from './save-content.mjs';
@@ -39,6 +39,13 @@ if (MAPS.length !== 2 || MAPS[0].id !== 'earth1836' || MAPS[1].id !== 'aurelith'
 const catalog = [];
 for (const {id, name, tables, map} of MAPS) {
   const sources = [tables, map].map(path => new URL('../../' + path, import.meta.url));
+  const earthInput=process.argv.find(arg=>arg.startsWith('--earth-input='));
+  if (earthInput && id==='earth1836') {
+    if (!campaignPreview) throw Error('Earth candidates require --campaign-preview');
+    const directory=earthInput.slice('--earth-input='.length);
+    if (!directory) throw Error('Missing Earth candidate directory');
+    sources[1]=pathToFileURL(directory);
+  }
   const loaded = await loadTables(sources);
   await writeNativeData(target, id, loaded);
   if (!process.argv.includes('--simulation-only') || process.argv.includes('--interface-check')) {
