@@ -190,6 +190,15 @@ Private `34d0269e6e6347a8963098f9c4f0386369625977` · Earth USA · `validation11
 - Maryland and the District · Overview and Population agreed at 590.7k on opening and 619.6k in week 13. Both week 13 profession breakdowns also showed 619.6k.
 - State construction · Hovering over Government offices in Maryland and the District showed £3,869.14 construction cost, five weeks and 16.57 Furniture per level, with a link to the planner. The state review left orders unchanged.
 
+### Map, warnings and player actions
+
+Private `ce7b5910618372473383e0ffdfa111b5c555670f` · Earth USA · `validation12`. 11 of 14 groups passed. All 58 PNGs in this run and seven in week 13 `settled-review/run-0df0447d131d4bfbb2a86dd61bfcc232` measured 3840 × 2160. These scoped results leave the visual and interaction gaps below open.
+
+- The HUD check preserved clock, speed and orders. A separate outliner action left one government pause pending. Missing-file retry restored nation, map, week and inbox at the callback. Replacement and setup warnings remain separate checks.
+- Site ownership sorting reversed and reset. Subsidy, downsizing and a production adjustment left three orders pending. No suitable loan or cancellable public project was available. In an isolated Grain farm check, Build All submitted one level in each of 53 eligible states. Settlement was not checked.
+- History reached Budget, Debt and credit and the National Queue. Journal paths and all four Verdict tabs were exercised. Reopening diplomacy showed one pending US embargo of Mexico without advancing time.
+- Market displayed the full Ready-made clothes label across lines. The week 13 flow legend accounted for all 769 states, with 335 exporters, 21 balanced and 413 importers. Overlapping lines still obscure the map.
+
 ## Visual evidence only
 
 Private `d31ef688` · Earth 1836 USA · opening paused. All 41 PNGs measured 3840 × 2160. The 37 `combined4k` captures cover Buildings, Registry, state construction, the planner, Markets, Trade, Budget, Politics, Research, Population and Workforce. The four `queue4k` captures show the active queue, movement, cancellation after reopening and planner refresh. These images alone establish neither action results nor Victoria 3 parity. See the later paused checks for refreshed coverage.
@@ -199,6 +208,9 @@ At `a2b51bd8`, all 59 PNGs measured 3840 × 2160. The 46 screen captures include
 At `979f4804` all 54 follow-up PNGs measured 3840 × 2160 across `validation3` (12), `validation4` (38) and `validation5` (4). In the shared screen batch, Earth Colonial Affairs correctly reported that it was unavailable with no Bureaucracy charge. The earlier Aurelith reference was gone. Four Unfilled and five tariff sort arrows were visible again, as were the expanded Staple goods and Grain chevrons. Unfilled indicated that the first weekly report was pending.
 
 ## Remaining fixes and regression checks
+
+- Map · After reversing wheel zoom the `can_1` label was displaced. Recheck its position after zooming back and verify that flow lines leave the map readable.
+- Setup and saves · Unsaved setup and save replacement timed out waiting for warnings. Restore the hint host used by the real menu and check both warnings and their responses there.
 
 - Visual follow-up · Recheck lingering tooltips, pending payroll and horizontal scrolling in Market. Confirm the missing-file message omits local paths separately from the successful retry.
 - Construction and Markets · Correct the stretched picker check marks and clipped Stock run label in Applications. Inspect both again at 4K.
