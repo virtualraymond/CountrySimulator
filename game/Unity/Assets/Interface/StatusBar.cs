@@ -14,6 +14,7 @@ namespace Ledger.Player
         static readonly Color BarRed = new Color32(255,127,108,255);
         static readonly double[] WheelRates = {1,2,5,20,double.PositiveInfinity};
         VisualElement barMetrics, barDayFill, barWheel, barWarnings;
+        VisualElement barPause, barPlay, barPressed;
         Label barMonth, barDay, barRun;
         Image dayIcon;
         int barGear = 2;
@@ -195,23 +196,30 @@ namespace Ledger.Player
             barDay.style.flexGrow=1;
             dayIcon=Art(rail,"ui-ic-sun",14,14);dayIcon.style.marginRight=7;
             barRun=BarText(calendar,"",12,new Color32(185,174,146,255));
-            var pause=BarBox(clock,33,30);
-            var play=BarBox(clock,33,30);
+            var pause=barPause=BarBox(clock,33,30);
+            var play=barPlay=BarBox(clock,33,30);
             foreach(var b in new[]{pause,play})
             {
                 b.style.marginTop=39;b.style.marginRight=2;b.style.justifyContent=Justify.Center;
-                BarRim(b,BarGold,3);
-            }
-            foreach(var b in new[]{pause,play}){
+                BarRim(b,new Color32(117,96,61,255),3);
                 b.style.backgroundImage=Lacquer();
-                b.style.unityBackgroundImageTintColor=b==pause?new Color(1.3f,.58f,.45f):new Color(.59f,1.04f,.5f);
                 b.generateVisualContent+=ctx=>{
                     var p=ctx.painter2D;
+                    if(b==barPressed){
+                        p.strokeColor=new Color32(255,216,125,255);
+                        p.lineWidth=2;
+                        p.BeginPath();p.MoveTo(new Vector2(1,1));p.LineTo(new Vector2(30,1));
+                        p.LineTo(new Vector2(30,27));p.LineTo(new Vector2(1,27));p.ClosePath();p.Stroke();
+                        p.strokeColor=new Color32(22,12,6,190);
+                        p.lineWidth=3;
+                        p.BeginPath();p.MoveTo(new Vector2(3.5f,26));p.LineTo(new Vector2(3.5f,3.5f));
+                        p.LineTo(new Vector2(29,3.5f));p.Stroke();
+                    }
                     p.fillColor=BarIvory;
                     if(b==play){
                         p.BeginPath();p.MoveTo(new Vector2(10,6));p.LineTo(new Vector2(24,14));
                         p.LineTo(new Vector2(10,22));p.ClosePath();p.Fill();
-                    }else foreach(int x in new[]{10,18}){
+                    }else for(int x=10;x<=18;x+=8){
                         p.BeginPath();p.MoveTo(new Vector2(x,7));p.LineTo(new Vector2(x+4,7));
                         p.LineTo(new Vector2(x+4,21));p.LineTo(new Vector2(x,21));p.ClosePath();p.Fill();
                     }
@@ -427,6 +435,14 @@ namespace Ledger.Player
                 :"This week is in progress. New orders enter next week. Construction results post at the end of day 7.";
             dayIcon.image=Painting(day.DayOfWeek==6?"ui-ic-moon":"ui-ic-sun");
             barDayFill.style.width=Length.Percent((day.DayOfWeek+1)*100f/7);
+            var pressed=speed==0?barPause:barPlay;
+            if(barPressed!=pressed){
+                barPressed=pressed;
+                barPause.style.unityBackgroundImageTintColor=pressed==barPause?new Color(1.3f,.58f,.45f):new Color(.76f,.42f,.36f);
+                barPlay.style.unityBackgroundImageTintColor=pressed==barPlay?new Color(.59f,1.04f,.5f):new Color(.40f,.65f,.36f);
+                barPause.MarkDirtyRepaint();
+                barPlay.MarkDirtyRepaint();
+            }
             barRun.text=speed==0?"(Paused)":double.IsInfinity(speed)?"Maximum":$"{speed} weeks per second";
             barWheel.MarkDirtyRepaint();
             if (barView==session.View) return;
