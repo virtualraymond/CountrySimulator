@@ -53,6 +53,8 @@ namespace Ledger.Player
             if(textures.TryGetValue(cacheKey,out var tex))return tex;
             int w=(int)file[1],h=(int)file[2];
             var pixels=Ledger.RealEarth.EarthImages.Decode(Path.Combine(Application.streamingAssetsPath,"Ledger","Paintings",path),w,h);
+            if(key.StartsWith("pm-",StringComparison.Ordinal))
+                pixels=CenterMethodIcon(pixels,ref w,ref h);
             // Filter emblems share the painted alpha and relief of the original
             // icon. Cache the brass variant separately from full-colour goods.
             if(gilded)
@@ -74,6 +76,51 @@ namespace Ledger.Player
             tex.SetPixelData(flip,0);
             tex.Apply(!native,true);
             return textures[cacheKey]=tex;
+        }
+
+        static byte[] CenterMethodIcon(byte[] pixels,ref int w,ref int h)
+        {
+            int Luma(int i)=>(54*pixels[i]+183*pixels[i+1]+19*pixels[i+2])>>8;
+            bool opaque=true;
+            for(int i=3;i<pixels.Length;i+=4)
+                if(pixels[i]!=255){opaque=false;break;}
+
+            // Some method paintings use a dark matte in place of transparency.
+            int left=w,right=-1,top=h,bottom=-1;
+            for(int y=0,i=0;y<h;y++)
+            for(int x=0;x<w;x++,i+=4)
+            {
+                if(opaque ? Luma(i)<65 : pixels[i+3]<128)continue;
+                left=Math.Min(left,x);right=Math.Max(right,x);
+                top=Math.Min(top,y);bottom=Math.Max(bottom,y);
+            }
+            if(right<0)return pixels;
+            int dx=w-1-left-right,dy=h-1-top-bottom;
+            int pad=Math.Max(Math.Abs(dx),Math.Abs(dy));
+            if(pad==0)return pixels;
+
+            // Keep the entire original and split the extra space around its subject.
+            int width=w+pad,height=h+pad,x0=(pad+dx)/2,y0=(pad+dy)/2;
+            var canvas=new byte[width*height*4];
+            if(opaque)
+            {
+                int corner=0;
+                for(int y=0;y<2;y++)
+                for(int x=0;x<2;x++)
+                {
+                    int i=(y*(h-1)*w+x*(w-1))*4;
+                    if(Luma(i)<Luma(corner))corner=i;
+                }
+                for(int i=0;i<canvas.Length;i+=4)
+                {
+                    canvas[i]=pixels[corner];canvas[i+1]=pixels[corner+1];
+                    canvas[i+2]=pixels[corner+2];canvas[i+3]=255;
+                }
+            }
+            for(int y=0;y<h;y++)
+                Buffer.BlockCopy(pixels,y*w*4,canvas,((y+y0)*width+x0)*4,w*4);
+            w=width;h=height;
+            return canvas;
         }
 
         // One cached illustration for the US opening standard. It is an identity
