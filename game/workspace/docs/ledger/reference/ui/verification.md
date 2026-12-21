@@ -546,3 +546,7 @@ The [destination and return checks](file:///C:/Users/virtu.RAYMONDPC/.codex/visu
 - Domestic Trade · View freight capacity opened Freight. Back restored Domestic Trade with Fabric selected. The check then applied Only Fabric, opened Market and returned with Back. The filter remained active with six Fabric rows.
 
 Both returns left the order count at zero. All checks stayed paused. Settlement was not tested.
+
+## Inline goods in Foreign and Domestic Trade
+
+[Owner checks and diagnostic timings](../../runs/UI-latency/README.md#inline-trade-goods-diagnostics) support the expanded 36-state assignment. The paused USA checks on `dce383c6` exercised grouped goods, inline expansion and collapse, filtered tables, empty rows, menus, button and submenu destinations, Back, tab retention, interrupted navigation and a queued Sugar import tariff. The [populated log](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29970-c32f-79a2-8783-5c23b7be3939/Trade-inline/controls/VpopInline3.log) distinguishes 33 campaign destination returns from two UI-only links. Scrolling a 61-entry Other list also used a fixture. The [fresh log](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29970-c32f-79a2-8783-5c23b7be3939/Trade-inline/controls/VfreshInline3.log) records day-zero guidance and navigation without orders. The owner verified the controls without advancing through settlement. Screenshot comparison and coordinator review are separate. Earlier picker approval does not cover the inline design.

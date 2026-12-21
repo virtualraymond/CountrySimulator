@@ -14,9 +14,21 @@ namespace Ledger.Player
         sealed class Choices
         {
             public bool? domestic;
-            public bool selectedOnly;
-            public string foreignGood, domesticGood, state, country;
-            public int partnerPage, shortagePage;
+            public readonly Tab foreign=new Tab(), home=new Tab();
+        }
+
+        sealed class Tab
+        {
+            public string selected;
+            public Vector2 scroll;
+            public readonly Dictionary<string,Detail> goods=new Dictionary<string,Detail>();
+        }
+
+        sealed class Detail
+        {
+            public bool expanded;
+            public string selected;
+            public int page;
         }
 
         static readonly Color Brass = new Color32(173,142,87,255);
@@ -98,6 +110,7 @@ namespace Ledger.Player
         static void Figures(VisualElement parent,params (string title,string value,string tip)[] cells)
         {
             var band=Strip(parent,48);
+            band.style.backgroundImage=CampaignScreen.Lacquer(true);
             foreach(var item in cells)
             {
                 var cell=new VisualElement {tooltip=item.tip};
@@ -174,12 +187,13 @@ namespace Ledger.Player
             if(panel!=root){root.Add(panel);panel.style.flexGrow=1;}
             var memory=CampaignScreen.ReportMemory<Choices>(root);
             string[] entry=((string)view["selectedState"]??"").Split(':');
+            bool firstVisit=memory.domestic==null;
             memory.domestic??=entry[0]=="domestic";
-            if(entry.Length>1)
-            {
-                if(entry[0]=="domestic")memory.domesticGood??=entry[1];
-                if(entry[0]=="foreign")memory.foreignGood??=entry[1];
-            }
+            Tab Current()=>memory.domestic==true?memory.home:memory.foreign;
+            string jump=firstVisit && entry.Length>1 && entry[1]!=""?entry[1]:null;
+            if(jump!=null)Current().selected=jump;
+            var reveal=new Dictionary<string,Action>();
+            var tileBorders=new List<Action>();
             var data=view["trade"] as JObject;
             string Name(string type,string id)=>string.IsNullOrEmpty(id)?"—":(string)tables.Find(type,id)?["name"]??id;
             string State(JToken r)=>(string)r?["state"];
@@ -190,11 +204,9 @@ namespace Ledger.Player
             double Value(JToken r,string field)=>(double?)r?[field]??0;
             double Total(JToken r)=>Value(r,"exportValue")+Value(r,"importValue");
             var goods=(data?["goods"] as JArray??new JArray()).ToArray();
-            JToken[] rankedShortages=null,filteredShortages=null;
-            string filteredGood=null;
-            bool restoreShortage=true;
-            JToken[] shipmentGoods=null;
-            int stateCount=0,goodCount=0,heldCount=0;
+            var flows=(data?["domesticGoods"] as JArray??new JArray()).ToArray();
+            var shortages=(data?["domestic"] as JArray??new JArray()).ToLookup(Key);
+            bool Held(JToken r)=>(double?)r["freight"] is double sent && sent<1;
             int week=(int?)data?["week"]??(int?)view["week"]??0;
             var banner=Strip(panel,60);
             CampaignScreen.ReportPainting(banner,"bn-port",.62f);
@@ -213,20 +225,22 @@ namespace Ledger.Player
             body.style.flexShrink=0;
             void Switch(bool local)
             {
+                if(memory.domestic==local)return;
+                Current().scroll=panel.scrollOffset;
                 memory.domestic=local;
-                panel.scrollOffset=Vector2.zero;
                 Draw();
+                var target=Current();
+                panel.schedule.Execute(()=>{if(Current()==target)panel.scrollOffset=target.scroll;});
             }
             void Select(string id)
             {
-                if(memory.domestic==true)
-                {
-                    memory.domesticGood=id;
-                    memory.state=null;
-                    if(memory.selectedOnly)memory.shortagePage=0;
-                }
-                else {memory.foreignGood=id;memory.country=null;}
-                Draw();
+                if(reveal.TryGetValue(id,out var show))show();
+            }
+            void Remember(string id)
+            {
+                Current().selected=id;
+                root.userData=(memory.domestic==true?"domestic:":"foreign:")+id;
+                foreach(var paint in tileBorders)paint();
             }
             void VisitPartner(JToken partner)
             {
@@ -239,8 +253,8 @@ namespace Ledger.Player
             void ForeignMenu(VisualElement row,JToken r,string field,string summary)
             {
                 string id=Key(r);
-                var links=new List<(string,string,Action)> {
-                    ("","Good information",()=>navigate?.Invoke("good",id))
+                var links=new List<(string,string,Action,string)> {
+                    ("","Good information",()=>navigate?.Invoke("good",id),null)
                 };
                 var bars=new List<(string,string,double)>(4);
                 double total=Value(r,field);
@@ -252,26 +266,27 @@ namespace Ledger.Player
                     string name=Partner(partner);
                     if(bars.Count<4)bars.Add((name,Cash(amount),amount/total));
                     if(!string.IsNullOrEmpty((string)partner["id"]))
-                        links.Add(("Trading partners",name+"   "+share,()=>VisitPartner(partner)));
+                        links.Add(("Trading partners",name+"   "+share,()=>VisitPartner(partner),(string)partner["panel"]=="overseas"?null:(string)partner["id"]));
                 }
-                links.Add(("","Trade orders",()=>open?.Invoke("trade","orders:"+id)));
-                links.Add(("","Tariffs",()=>open?.Invoke("trade","tariffs:"+id)));
+                links.Add(("","Trade orders",()=>open?.Invoke("trade","orders:"+id),null));
+                links.Add(("","Tariffs",()=>open?.Invoke("trade","tariffs:"+id),null));
                 bool export=field=="exportValue";
                 string footer=(export?"Export policy   ":"Import policy   ")+Policy(r[export?"export":"import"]);
-                string detail=Quantity(r[export?"exports":"imports"])+" units   ·   Leading partners by value";
-                Interactions(row,row.Q<Image>()?.image as Texture2D,Good(r),summary,detail,
+                string detail=Quantity(r["exports"])+" units exported   ·   "+Quantity(r["imports"])+" units imported";
+                footer+="\n"+(export?"Import policy   ":"Export policy   ")+Policy(r[export?"import":"export"]);
+                Interactions(row,(row.Q<Image>("TradeGoodArt")??row.Q<Image>())?.image as Texture2D,Good(r),summary,detail,
                     new HoverData(bars.ToArray(),footer),links.ToArray());
             }
 
             void DomesticMenu(VisualElement row,JToken r,string summary,string detail)
             {
                 string id=Key(r);
-                var links=new List<(string,string,Action)> {
-                    ("","Good information",()=>navigate?.Invoke("good",id)),
-                    ("","Local prices",()=>open?.Invoke("markets",State(r))),
-                    ("Transport","View freight capacity",()=>navigate?.Invoke("freight",null)),
-                    ("Transport","Inspect railways",()=>open?.Invoke("trade","railways")),
-                    ("Transport","Open construction",()=>open?.Invoke("construction",null))
+                var links=new List<(string,string,Action,string)> {
+                    ("","Good information",()=>navigate?.Invoke("good",id),null),
+                    ("","Local prices",()=>open?.Invoke("markets",State(r)),null),
+                    ("Transport","View freight capacity",()=>navigate?.Invoke("freight",null),null),
+                    ("Transport","Inspect railways",()=>open?.Invoke("trade","railways"),null),
+                    ("Transport","Open construction",()=>open?.Invoke("construction",null),null)
                 };
                 string source=(string)r["source"];
                 string footer="No domestic surplus reported.";
@@ -279,9 +294,9 @@ namespace Ledger.Player
                 {
                     string name=Name("states",source);
                     footer=name+" has "+Quantity(r["surplus"])+" surplus units. Potential supplier.";
-                    links.Add(("","Supplying state · "+name,()=>navigate?.Invoke("state",source)));
+                    links.Add(("","Supplying state · "+name,()=>navigate?.Invoke("state",source),null));
                 }
-                links.Add(("","Orders",()=>open?.Invoke("trade","orders:"+id)));
+                links.Add(("","Orders",()=>open?.Invoke("trade","orders:"+id),null));
                 var bars=(double?)r["freight"] is double sent
                     ? new[]{("Inbound cargo sent","",sent)}
                     : Array.Empty<(string,string,double)>();
@@ -294,6 +309,31 @@ namespace Ledger.Player
                 CampaignScreen.MarketTab(foreign,!local);
                 CampaignScreen.MarketTab(domestic,local);
                 body.Clear();
+                reveal.Clear();
+                tileBorders.Clear();
+                Remember(Current().selected);
+                if(open!=null && data!=null && goods.Length>0)
+                {
+                    string Suffix()=>string.IsNullOrEmpty(Current().selected)?"":":"+Current().selected;
+                    var actions=Strip(body,34);
+                    actions.style.backgroundImage=CampaignScreen.Lacquer(true);
+                    void Tool(string text,string icon,Action click)
+                    {
+                        var button=Command(actions,text,click);
+                        button.style.paddingLeft=18;
+                        var art=CampaignScreen.Art(button,icon,17,17);
+                        art.style.position=Position.Absolute;
+                        art.style.left=2;
+                        art.style.top=Length.Percent(50);
+                        art.style.marginTop=-8.5f;
+                    }
+                    Tool("Trade desk","ui-nav-trade",()=>open("trade","quotes"));
+                    Tool("Tariffs","ui-nav-laws",()=>open("trade","tariffs"+Suffix()));
+                    Tool("Orders","ui-nav-log",()=>open("trade","orders"+Suffix()));
+                    Tool("Charts","ui-nav-market",()=>open("trade","charts"));
+                    int pending=(int?)data["pending"]??0;
+                    if(pending>0)Explain(body,(pending==1?"1 pending trade order":pending+" pending trade orders")+" · Awaiting settlement");
+                }
                 if(data==null || goods.Length==0)Explain(body,"Trade is unavailable on this map.");
                 else if(week<=0)
                 {
@@ -311,32 +351,7 @@ namespace Ledger.Player
                 }
                 else if(local)Domestic();
                 else Foreign();
-                string selected=local?memory.domesticGood:memory.foreignGood;
-                root.userData=(local?"domestic:":"foreign:")+selected;
-                if(open==null || data==null || goods.Length==0)return;
-                string suffix=string.IsNullOrEmpty(selected)?"":":"+selected;
-                int pending=(int?)data?["pending"]??0;
-                if(pending>0)Explain(body,(pending==1?"1 pending trade order":pending+" pending trade orders")+" · Awaiting settlement");
-                var actions=Strip(body,32);
-                Command(actions,"Trade desk",()=>open("trade","quotes"));
-                Command(actions,"Tariffs",()=>open("trade","tariffs"+suffix));
-                Command(actions,"Orders",()=>open("trade","orders"+suffix));
-                Command(actions,"Charts",()=>open("trade","charts"));
-            }
-            void Picker(JToken[] list,JToken selected)
-            {
-                if(selected==null || list.Length==0)return;
-                int index=Array.IndexOf(list,selected);
-                var row=Strip(body,34);
-                CampaignScreen.MarketSurface(row);
-                void Move(int delta)=>Select(Key(list[(index+delta+list.Length)%list.Length]));
-                var prev=Command(row,"‹",()=>Move(-1));
-                CampaignScreen.GoodsPicture(row,Key(selected),28);
-                Share(Caption(row,Good(selected),14,Wheat),5);
-                Caption(row,$"{index+1} / {list.Length}",11);
-                var next=Command(row,"›",()=>Move(1));
-                prev.SetEnabled(list.Length>1);
-                next.SetEnabled(list.Length>1);
+                if(week>0 && jump!=null){Select(jump);jump=null;}
             }
 
             void Map(VisualElement pair,string title,string field,double total)
@@ -345,7 +360,7 @@ namespace Ledger.Player
                 pair.Add(column);
                 Share(column);
                 Heading(column,title,"By value");
-                var surface=Strip(column,134);
+                var surface=Strip(column,106);
                 surface.style.alignItems=Align.Stretch;
                 if(total<=0){Share(Caption(surface,"No "+title.ToLowerInvariant()));return;}
                 var ranked=goods.Where(r=>Value(r,field)>0).OrderByDescending(r=>Value(r,field)).ToArray();
@@ -362,10 +377,15 @@ namespace Ledger.Player
                         parent.style.backgroundColor=TileColors[first];
                         parent.style.justifyContent=Justify.Center;
                         parent.style.alignItems=Align.Center;
-                        bool on=memory.country==null && (other
-                            ? ranked.Skip(first).Any(g=>Key(g)==memory.foreignGood)
-                            : memory.foreignGood==Key(r));
-                        CampaignScreen.Edge(parent,on?Wheat:Color.black,on?2:1);
+                        parent.name="TradeTile-"+field+"-"+(other?"other":Key(r));
+                        void Border()
+                        {
+                            bool on=other?ranked.Skip(first).Any(g=>Key(g)==memory.foreign.selected)
+                                :memory.foreign.selected==Key(r);
+                            CampaignScreen.Edge(parent,on?Wheat:Color.black,on?2:1);
+                        }
+                        tileBorders.Add(Border);
+                        Border();
                         if(!other)CampaignScreen.GoodsPicture(parent,Key(r),23);
                         var name=Caption(parent,titleText,11);
                         var value=Caption(parent,Cash(sum),11,Wheat);
@@ -386,14 +406,11 @@ namespace Ledger.Player
                         {
                             var rest=ranked.Skip(first).ToArray();
                             double tailValue=rest.Sum(x=>Value(x,field));
-                            parent.AddManipulator(new Clickable(()=>{
-                                int index=Array.FindIndex(rest,x=>Key(x)==memory.foreignGood);
-                                Select(Key(rest[(index+1)%rest.Length]));
-                            }));
-                            Interactions(parent,null,"Other goods",summary,"Select to cycle through these goods.",
+                            parent.AddManipulator(new Clickable(()=>Select(Key(rest[0]))));
+                            Interactions(parent,null,"Other goods",summary,"Open "+Good(rest[0])+" or right-click for all goods.",
                                 new HoverData(rest.Take(4).Select(x=>(Good(x),Cash(Value(x,field)),Value(x,field)/tailValue)).ToArray(),
                                     "Right-click to choose any of the "+rest.Length+" goods."),
-                                rest.Select(x=>("Goods",Good(x)+"   "+Cash(Value(x,field)),(Action)(()=>Select(Key(x))))).ToArray());
+                                rest.Select(x=>("Goods",Good(x)+"   "+Cash(Value(x,field)),(Action)(()=>Select(Key(x))),Key(x))).ToArray());
                         }
                         else
                         {
@@ -431,150 +448,94 @@ namespace Ledger.Player
             void Foreign()
             {
                 double x=goods.Sum(g=>Value(g,"exportValue")),m=goods.Sum(g=>Value(g,"importValue"));
-                var selected=goods.FirstOrDefault(r=>Key(r)==memory.foreignGood)??goods.OrderByDescending(Total).First();
-                memory.foreignGood=Key(selected);
                 Figures(body,("Exports",Cash(x),"Weekly value of goods sold abroad"),
                     ("Imports",Cash(m),"Weekly value of goods bought abroad"),
                     ("Balance",Cash(x-m),Cash(x)+" exports less "+Cash(m)+" imports"),
                     ("Tariff revenue",(double?)data["income"] is double duty?Cash(duty):"—",
                         "Gross tariff receipts. Subventions: "+((double?)data["subsidy"] is double cost?Cash(cost):"—")));
-                var pair=Strip(body,164);
+                var pair=Strip(body,134);
                 Map(pair,"Exports","exportValue",x);
                 Map(pair,"Imports","importValue",m);
-                var partners=(data["partners"] as JArray??new JArray()).Where(r=>Total(r)>0 && !string.IsNullOrEmpty((string)r["id"])).OrderByDescending(Total).ToArray();
-                var bar=Heading(body,"Trading partners","By total value");
-                memory.partnerPage=Math.Min(memory.partnerPage,Math.Max(0,(partners.Length-1)/PageSize));
-                Pages(bar,memory.partnerPage,partners.Length,i=>{memory.partnerPage=i;memory.country=null;Draw();});
-                if(partners.Length==0)Explain(body,"No foreign trade recorded this week.");
-                else Columns(Strip(body,22),"Partner","Exports","Imports","Balance","Total");
-                JToken active=null;
-                foreach(var r in partners.Skip(memory.partnerPage*PageSize).Take(PageSize))
+                Directory(goods,false);
+            }
+
+            void Partners(VisualElement host,JToken item,Detail detail,Action refresh)
+            {
+                string good=Key(item);
+                var partners=(item["partners"] as JArray??new JArray()).Where(r=>Total(r)>0 && !string.IsNullOrEmpty((string)r["id"])).OrderByDescending(Total).ToArray();
+                int index=Array.FindIndex(partners,r=>(string)r["id"]==detail.selected);
+                if(index>=0)detail.page=index/PageSize;
+                Explain(host,"Import policy   "+Policy(item["import"])+"     ·     Export policy   "+Policy(item["export"]));
+                var bar=Heading(host,"Trading partners","By total value");
+                detail.page=Math.Min(detail.page,Math.Max(0,(partners.Length-1)/PageSize));
+                Pages(bar,detail.page,partners.Length,i=>{detail.page=i;detail.selected=null;refresh();});
+                if(partners.Length==0)Explain(host,"No foreign trade recorded for "+Good(item)+" this week.");
+                else {var header=Strip(host,22);header.style.paddingLeft=36;header.style.paddingRight=4;Columns(header,"Partner","Exports","Imports","Balance","Total");}
+                foreach(var r in partners.Skip(detail.page*PageSize).Take(PageSize))
                 {
                     string id=(string)r["id"];
-                    bool chosen=memory.country==id;
-                    if(chosen)active=r;
-                    var row=Record(body,chosen,()=>{memory.country=chosen?null:id;Draw();});
+                    bool chosen=detail.selected==id;
+                    var row=Record(host,chosen,()=>{detail.selected=chosen?null:id;refresh();});
                     double sold=Value(r,"exportValue"),bought=Value(r,"importValue");
+                    row.name="TradePartner-"+good+"-"+id;
+                    if((string)r["panel"]=="overseas")CampaignScreen.Art(row,"ui-nav-trade",28,18);
+                    else CampaignScreen.NationBanner(row,id,28,18);
+                    row[0].style.marginRight=4;
                     Columns(row,Partner(r),Cash(sold),Cash(bought),Cash(sold-bought),Cash(sold+bought));
-                    row[3].style.color=sold>=bought?Green:Coral;
-                    Interactions(row,null,Partner(r),"Total trade   "+Cash(sold+bought),
-                        "Exports   "+Cash(sold)+"\nImports   "+Cash(bought)+"\nBalance   "+Cash(sold-bought),
-                        ("",(string)r["panel"]=="overseas"?"View overseas region":"View country",()=>VisitPartner(r)),
-                        ("","Trade desk",()=>open?.Invoke("trade","quotes")),
-                        ("Trade","Agreements",()=>open?.Invoke("trade","agreements")),
-                        ("Trade","Orders",()=>open?.Invoke("trade","orders")));
+                    row[4].style.color=sold>=bought?Green:Coral;
+                    Interactions(row,null,Partner(r),Good(item)+"   ·   "+Cash(sold+bought),
+                        "Exports   "+Cash(sold)+"   ·   "+Quantity(r["exports"])+" units\nImports   "+Cash(bought)+"   ·   "+Quantity(r["imports"])+" units"+"\nBalance   "+Cash(sold-bought),
+                        ("",(string)r["panel"]=="overseas"?"View overseas region":"View country",()=>VisitPartner(r),null),
+                        ("","Trade desk",()=>open?.Invoke("trade","quotes"),null),
+                        ("Trade","Agreements",()=>open?.Invoke("trade","agreements"),null),
+                        ("Trade","Orders",()=>open?.Invoke("trade","orders:"+good),null));
                 }
-                if(active!=null)
-                {
-                    Heading(body,Partner(active),"By good");
-                    var breakdown=new List<string>();
-                    foreach(var item in goods)
-                    {
-                        var match=(item["partners"] as JArray)?.FirstOrDefault(p=>(string)p["id"]==memory.country);
-                        if(match!=null && Total(match)>0)breakdown.Add(Good(item)+" "+Cash(Total(match)));
-                    }
-                    Explain(body,string.Join("   ·   ",breakdown));
-                }
-                Picker(goods,selected);
-                var top=(selected["partners"] as JArray)?.OrderByDescending(Total).FirstOrDefault();
-                Explain(body,"Exports "+Cash(Value(selected,"exportValue"))+"   ·   Imports "+Cash(Value(selected,"importValue"))+
-                    (top!=null && Total(top)>0?"\nLargest partner   "+Partner(top)+"   ·   "+Cash(Total(top)):"")+
-                    "\nImport policy   "+Policy(selected["import"])+"   ·   Export policy   "+Policy(selected["export"]));
             }
 
             void Domestic()
             {
-                double ShareMissing(JToken r)=>Value(r,"shortfall")/Math.Max(1e-12,Value(r,"demand"));
-                bool Held(JToken r)=>(double?)r["freight"] is double sent && sent<1;
-                if(rankedShortages==null)
-                {
-                    rankedShortages=(data["domestic"] as JArray??new JArray()).OrderByDescending(Held)
-                        .ThenByDescending(r=>Value(r,"shortfallValue")).ThenByDescending(ShareMissing).ToArray();
-                    stateCount=rankedShortages.Select(State).Distinct().Count();
-                    goodCount=rankedShortages.Select(Key).Distinct().Count();
-                    heldCount=rankedShortages.Count(Held);
-                }
-                var rows=rankedShortages;
-                var flows=shipmentGoods??=(data["domesticGoods"] as JArray??new JArray()).ToArray();
-                var selected=flows.FirstOrDefault(r=>Key(r)==memory.domesticGood) ??
-                    flows.FirstOrDefault(r=>Key(r)==Key(rows.FirstOrDefault())) ??
-                    flows.OrderByDescending(r=>Value(r,"sent")+Value(r,"arrived")+Value(r,"transit")).FirstOrDefault();
-                memory.domesticGood=Key(selected)??memory.domesticGood??Key(rows.FirstOrDefault());
-                Figures(body,("States",stateCount.ToString(),"States with shortages"),
-                    ("Goods",goodCount.ToString(),"Goods with shortages"),
+                var rows=shortages.SelectMany(group=>group).ToArray();
+                Figures(body,("States",rows.Select(State).Distinct().Count().ToString(),"States with shortages"),
+                    ("Goods",shortages.Count.ToString(),"Goods with shortages"),
                     ("Shortfalls",rows.Length.ToString(),"State and good pairs with demand above supply"),
-                    ("Freight held",heldCount.ToString(),"Shortfalls with inbound cargo waiting for freight"));
-                Heading(body,"Domestic shipments","National totals");
-                Picker(flows,selected);
-                if(selected!=null)
-                {
-                    var flow=new VisualElement();
-                    body.Add(flow);
-                    CampaignScreen.ReportPainting(flow,"ev-railway",.32f);
-                    Figures(flow,("Sent this week",Quantity(selected["sent"]),"Units dispatched between home states"),
-                        ("Arrived this week",Quantity(selected["arrived"]),"Units received, including earlier dispatches"),
-                        ("In transit now",Quantity(selected["transit"]),"Units currently travelling between home states"));
-                }
-                else Explain(body,"No shipment figures available.");
-                if(selected!=null && rankedShortages.Length>0)
-                {
-                    var controls=Strip(body,30);
-                    void Filter(bool enabled)
-                    {
-                        if(memory.selectedOnly==enabled)return;
-                        memory.selectedOnly=enabled;
-                        memory.shortagePage=0;
-                        restoreShortage=true;
-                        Draw();
-                    }
-                    CampaignScreen.MarketTab(Command(controls,"All goods",()=>Filter(false)),!memory.selectedOnly);
-                    CampaignScreen.MarketTab(Command(controls,"Only "+Good(selected),()=>Filter(true)),memory.selectedOnly);
-                    if(memory.selectedOnly)
-                    {
-                        if(filteredGood!=memory.domesticGood || filteredShortages==null)
-                        {
-                            filteredGood=memory.domesticGood;
-                            filteredShortages=rankedShortages.Where(r=>Key(r)==filteredGood).ToArray();
-                        }
-                        rows=filteredShortages;
-                    }
-                }
-                if(restoreShortage)
-                {
-                    restoreShortage=false;
-                    if(memory.state!=null)
-                    {
-                        int index=Array.FindIndex(rows,r=>State(r)==memory.state && Key(r)==memory.domesticGood);
-                        if(index>=0)memory.shortagePage=index/PageSize;
-                        else memory.state=null;
-                    }
-                }
-                var bar=Heading(body,"Regional shortfalls","Freight delays first");
+                    ("Freight held",rows.Count(Held).ToString(),"Shortfalls with inbound cargo waiting for freight"));
+                Heading(body,"Domestic shipments","National totals by good");
+                if(flows.Length==0)Explain(body,"No shipment figures available.");
+                Directory(flows,true);
+            }
+
+            void Shortfalls(VisualElement host,JToken item,Detail detailState,Action refresh)
+            {
+                string good=Key(item);
+                var rows=shortages[good].OrderByDescending(Held).ThenByDescending(r=>Value(r,"shortfallValue"))
+                    .ThenByDescending(r=>Value(r,"shortfall")/Math.Max(1e-12,Value(r,"demand"))).ToArray();
+                int index=Array.FindIndex(rows,r=>State(r)==detailState.selected);
+                if(index>=0)detailState.page=index/PageSize;
+                var bar=Heading(host,"Regional shortfalls","Freight delays first");
                 bar.tooltip="Cargo waiting for freight comes first. Within each group, rank by shortfall × local price, then share of demand unmet.";
-                memory.shortagePage=Math.Min(memory.shortagePage,Math.Max(0,(rows.Length-1)/PageSize));
-                Pages(bar,memory.shortagePage,rows.Length,i=>{
-                    memory.shortagePage=i;
-                    memory.state=State(rows[i*PageSize]);
-                    memory.domesticGood=Key(rows[i*PageSize]);
-                    Draw();
+                detailState.page=Math.Min(detailState.page,Math.Max(0,(rows.Length-1)/PageSize));
+                Pages(bar,detailState.page,rows.Length,i=>{
+                    detailState.page=i;
+                    detailState.selected=State(rows[i*PageSize]);
+                    refresh();
                 });
-                if(rows.Length==0)Explain(body,memory.selectedOnly && selected!=null?
-                    "No regional shortfalls reported for "+Good(selected)+".":"No regional shortfalls reported.");
+                if(rows.Length==0)Explain(host,"No regional shortfalls reported for "+Good(item)+".");
                 else
                 {
-                    var header=Strip(body,23);
+                    var header=Strip(host,23);
                     header.style.paddingLeft=27;
                     header.style.paddingRight=4;
                     ShortageColumns(header,"Destination","Good","Surplus in","Shortfall","Sent");
                 }
-                var visible=rows.Skip(memory.shortagePage*PageSize).Take(PageSize);
-                var focus=visible.FirstOrDefault(r=>Key(r)==memory.domesticGood && (memory.state==null || State(r)==memory.state));
+                var visible=rows.Skip(detailState.page*PageSize).Take(PageSize);
+                var focus=visible.FirstOrDefault(r=>State(r)==detailState.selected);
                 foreach(var r in visible)
                 {
                     string state=State(r),source=Name("states",(string)r["source"]);
                     bool chosen=r==focus;
-                    var row=Record(body,chosen,()=>{memory.state=state;memory.domesticGood=Key(r);Draw();});
+                    var row=Record(host,chosen,()=>{detailState.selected=state;refresh();});
                     string sent=(double?)r["freight"] is double ratio?(ratio>.995 && ratio<1?">99%":Number(100*ratio)+"%"):"—";
+                    row.name="TradeShortage-"+good+"-"+state;
                     CampaignScreen.GoodsPicture(row,Key(r),23);
                     ShortageColumns(row,Place(r),Good(r),source,Quantity(r["shortfall"]),sent);
                     row[4].style.color=Coral;
@@ -584,11 +545,137 @@ namespace Ledger.Player
                     DomesticMenu(row,r,"Shortfall "+Quantity(r["shortfall"])+"   ·   Sent "+sent,detail);
                 }
                 if(focus==null)return;
-                Heading(body,Place(focus)+"   ·   "+Good(focus));
-                Explain(body,"Demand "+Quantity(focus["demand"])+"   ·   Supply "+Quantity(focus["available"])+
+                Heading(host,Place(focus)+"   ·   "+Good(focus));
+                Explain(host,"Demand "+Quantity(focus["demand"])+"   ·   Supply "+Quantity(focus["available"])+
                     "   ·   Shortfall "+Quantity(focus["shortfall"])+"\n"+
                     ((string)focus["source"] is string sourceId?Name("states",sourceId)+" has "+Quantity(focus["surplus"])+" surplus units. ":"No domestic surplus reported. ")+
                     (Held(focus)?"Some inbound cargo is waiting for freight.":"Review local supply and incoming shipments."));
+            }
+            void Directory(JToken[] items,bool local)
+            {
+                var tab=Current();
+                var labels=local?new[]{"Sent","Arrived","In transit","Shortfall"}:new[]{"Exports","Imports","Balance"};
+                string Category(JToken item)=>((string)tables.Find("goods",Key(item))?["category"]) switch {
+                    "staple"=>"Staple goods","raw"=>"Raw materials","energy"=>"Energy",
+                    "industrial"=>"Industrial goods","consumer"=>"Consumer goods","luxury"=>"Luxury goods",
+                    "military"=>"Military goods","service"=>"Services",_=>"Goods"};
+                double Activity(JToken item)=>local?
+                    Value(item,"sent")+Value(item,"arrived")+Value(item,"transit")+shortages[Key(item)].Sum(r=>Value(r,"shortfall")):Total(item);
+                foreach(var group in items.GroupBy(Category))
+                {
+                    var bar=Strip(body,28);
+                    bar.style.backgroundImage=CampaignScreen.Lacquer(true);
+                    CampaignScreen.Edge(bar,Brass);
+                    bar.style.paddingLeft=bar.style.paddingRight=5;
+                    // The catalog order is stable even as the most active good changes.
+                    CampaignScreen.GoodsPicture(bar,Key(group.First()),23);
+                    bar[0].style.marginRight=6;
+                    var category=Caption(bar,group.Key,12,Wheat,TextAnchor.MiddleLeft);
+                    category.style.marginRight=13;
+                    Share(category,2);
+                    foreach(string label in labels)Share(Caption(bar,label,11,Wheat,TextAnchor.MiddleRight));
+                    foreach(var item in group.OrderByDescending(Activity))
+                    {
+                        string id=Key(item);
+                        if(!tab.goods.TryGetValue(id,out var state))tab.goods[id]=state=new Detail();
+                        var row=Strip(body,36);
+                        row.name="TradeGood-"+id;
+                        CampaignScreen.MarketSurface(row);
+                        row.style.backgroundImage=CampaignScreen.Lacquer();
+                        row.style.paddingLeft=row.style.paddingRight=6;
+                        var chevron=CampaignScreen.Art(row,"action-status-expand",16,16);
+                        chevron.tintColor=Wheat;
+                        row.RegisterCallback<PointerEnterEvent>(_=>row.style.unityBackgroundImageTintColor=Wheat);
+                        row.RegisterCallback<PointerLeaveEvent>(_=>row.style.unityBackgroundImageTintColor=Color.white);
+                        CampaignScreen.GoodsPicture(row,id,26);
+                        row[1].name="TradeGoodArt";
+                        var name=Caption(row,Good(item),12,Ivory,TextAnchor.MiddleLeft);
+                        name.style.whiteSpace=WhiteSpace.Normal;
+                        Share(name,2);
+                        void Amount(string amount,Color? ink=null)=>Share(Caption(row,amount,12,ink,TextAnchor.MiddleRight));
+                        if(local)
+                        {
+                            double missing=shortages[id].Sum(r=>Value(r,"shortfall"));
+                            Amount(Quantity(item["sent"]));
+                            Amount(Quantity(item["arrived"]));
+                            Amount(Quantity(item["transit"]));
+                            Amount(Quantity(missing),missing>0?Coral:Ivory);
+                            Interactions(row,row.Q<Image>("TradeGoodArt")?.image as Texture2D,Good(item),
+                                "Sent "+Quantity(item["sent"])+"   ·   Arrived "+Quantity(item["arrived"]),
+                                "In transit now   "+Quantity(item["transit"])+" units\nRegional shortfalls   "+Quantity(missing)+" units",
+                                ("","Good information",()=>navigate?.Invoke("good",id),null),
+                                ("","Freight capacity",()=>navigate?.Invoke("freight",null),null),
+                                ("","Orders",()=>open?.Invoke("trade","orders:"+id),null));
+                        }
+                        else
+                        {
+                            double sold=Value(item,"exportValue"),bought=Value(item,"importValue");
+                            Amount(Cash(sold));
+                            Amount(Cash(bought));
+                            Amount(Cash(sold-bought),sold==bought?Ivory:sold>bought?Green:Coral);
+                            ForeignMenu(row,item,sold>=bought?"exportValue":"importValue",
+                                "Exports "+Cash(sold)+"   ·   Imports "+Cash(bought));
+                        }
+                        VisualElement host=null;
+                        void Refresh()
+                        {
+                            Remember(id);
+                            Render();
+                        }
+                        void Render()
+                        {
+                            chevron.style.rotate=new Rotate(Angle.Degrees(state.expanded?90:0));
+                            name.style.color=state.expanded?Wheat:Ivory;
+                            if(!state.expanded)
+                            {
+                                host?.RemoveFromHierarchy();
+                                host=null;
+                                return;
+                            }
+                            if(host==null)
+                            {
+                                host=new VisualElement {name="TradeDetail-"+id};
+                                host.style.flexShrink=0;
+                                host.style.marginLeft=12;
+                                host.style.borderLeftWidth=2;
+                                host.style.borderLeftColor=Brass;
+                                body.Insert(body.IndexOf(row)+1,host);
+                            }
+                            host.Clear();
+                            if(local)Shortfalls(host,item,state,Refresh);
+                            else Partners(host,item,state,Refresh);
+                        }
+                        row.AddManipulator(new Clickable(()=>{
+                            state.expanded=!state.expanded;
+                            Remember(state.expanded?id:tab.selected==id?null:tab.selected);
+                            Render();
+                            if(!state.expanded)return;
+                            // Wait for the inserted table to lay out. Keep its heading row in view
+                            // when the complete table is taller than the viewport.
+                            void RevealDetail(GeometryChangedEvent evt)
+                            {
+                                var detail=(VisualElement)evt.target;
+                                detail.UnregisterCallback<GeometryChangedEvent>(RevealDetail);
+                                if(host!=detail || row.panel==null)return;
+                                var viewport=panel.contentViewport;
+                                float below=detail.ChangeCoordinatesTo(viewport,new Rect(Vector2.zero,detail.layout.size)).yMax-viewport.contentRect.yMax;
+                                float above=row.ChangeCoordinatesTo(viewport,new Rect(Vector2.zero,row.layout.size)).yMin-viewport.contentRect.yMin;
+                                float delta=Mathf.Min(below,above);
+                                if(delta>0)panel.scrollOffset+=new Vector2(0,delta);
+                            }
+                            host.RegisterCallback<GeometryChangedEvent>(RevealDetail);
+                        }));
+                        reveal[id]=()=>{
+                            Remember(id);
+                            if(!state.expanded){state.expanded=true;Render();}
+                            row.schedule.Execute(()=>{
+                                if(row.panel!=null && state.expanded)
+                                    panel.scrollOffset=new Vector2(0,Mathf.Max(0,row.layout.y+body.layout.y));
+                            });
+                        };
+                        if(state.expanded)Render();
+                    }
+                }
             }
             Draw();
         }
