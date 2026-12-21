@@ -24,7 +24,7 @@ Ground rules
 | `core/` | Simulation core: `tick.js` (the weekly stages), `state.js`, `rng.js`, `hash.js`, `ledger.js`, `hooks.js`; one folder per system (`market`, `trade`, `labour`, `pop`, `finance`, `fiscal`, `politics`, `progress`, `research`, `ai`, `events`, `map`, `commands`, `stages`) |
 | `data/` | `load.js` (loader + tables hash); generated JSON in `data/tables/` (content tables, `manifest.json`) and `data/aurelith/` (the full map and the 1836 start: `start*.json`). Rebuilt by tools, never edited by hand |
 | `tables/` | `schema.js`, `schemas/<table>.js`, `check.js` (table checker), `CHECK-REPORT.md` (generated) |
-| `maps/` | Test maps in the `tables/` format: `testmodel/`, `test5/` (5 states), `mid12/` (12 states); written by `tools/make-test-maps.js` |
+| `maps/` | Map resources and test model tables. Unit scenarios use temporary data from `tests/economy-fixture.js`. |
 | `worker/` | `worker.js` (Web Worker entry), `host.js` (answers the protocol; runs on the worker or the main thread), `client.js` (main-thread side), `protocol.js`, `snapshot.js`, `detail.js` and `explain/` (hover and Why? replies), `overlays.js` (map modes), `playlog.js` |
 | `ui/` | Browser screens and shell: `app.js`, `screens.js` (registry; panel kinds side / wide / full), `screens/`, `kit/`, `map/`, `tutorial/`, `audio/`, `theme.css`. Map: `docs/ledger/map/code-ui.md` in the Kingdom Simulator folder |
 | `saves/` | `envelope.js`, `codec.js`, `migrations.js`, `storage.js`, `idb-storage.js`, `file-storage.js`, `golden/` saves |
@@ -53,7 +53,7 @@ loadTables(sources = [DEFAULT_TABLES_URL], { check }) -> Promise<{ tables, hash,
 // check(tables) -> string[]: the table checker; any error throws. Test builds always pass it.
 ```
 
-The game loads `[data/tables/, maps/<map>/]` (full map: `data/aurelith/`); the map source supplies `states`, `nations`, later `legs`. A table name may appear in only one source. The hash is written into every save and every harness report. Converters (`tools/md2json.js`) must be re-runnable and must not edit `lon\design\tables\*.md`.
+The reference game loads `data/tables/` alongside `data/earth1836/` (default) or `data/aurelith/`. The map source supplies `states`, `nations`, later `legs`. A table name may appear in only one source. The hash is written into every save and every harness report. Converters (`tools/md2json.js`) must be re-runnable and must not edit `lon\design\tables\*.md`.
 
 ## 3. World state (`core/state.js`)
 
@@ -227,12 +227,13 @@ node tools/scenario.js <file> [--seed N] [--years Y]    # defaults: 1 year, the 
 
 Exit 0 = every expectation PASS and the ledger held; 1 = a FAIL or a ledger break; 2 = bad file or crash. Reuses `harness/lib` (`resolveSources`, the Phase 1 measures as `metric.*`) and runs the real `STAGES` with `PHASE1_CHECKS` every week. The `harness/` scenarios and golden traces are unchanged and still run with `npm run harness`.
 
-File (JSON, or `.js` / `.mjs` with a default export). Every key except `map` is optional:
+File (JSON, or `.js` / `.mjs` with a default export). Choose a campaign with `map` or temporary test data with `fixture`:
 
 | key | meaning |
 | --- | --- |
 | `about` | one line, printed |
-| `map`, `tables`, `startYear`, `seed`, `years` | default `test5`, `maps/testmodel`, 1836, 1, 1 |
+| `map` or `fixture` | Campaign ID or test fixture (`chain` or `network`) |
+| `tables`, `startYear`, `seed`, `years` | scenario tables, 1836, 1, 1 |
 | `start` | a change block applied before week 0 (the starting point; not counted as injected) |
 | `events` | `[{ week, ...change block }]`, applied before week `week` runs |
 | `measure` | harness Phase 1 measures (`{ "ration": true }`, `shock`, `settle`); their results are `metric.<name>` |
@@ -270,4 +271,4 @@ Examples: `grain_shock.json` (shock price path), `rationing_{planned,market,mixe
 
 **Other wave 0 stores**: card store `core/events/cards.js` (`openCard`, command `event_choose`, overdue default, 6 cards a nation a year), trade book `core/trade/book.js` (`noteTrade` at the tariff charge, `roll` at month end), gates `core/research/gates.js` (P6-research s.6 + test-model rules), `flows.treasuryOut[n]` (TREASURY payments that are not redemptions), `bonds.redeemBond` / `redeemEarly`. Stub stage files (`core/stages/{labour,population,politics,research,progress,ai}.js`, `core/fiscal/index.js`) export `init*` / `run*` no-ops and `COMMANDS = {}`; `core/labour/checks.js` holds the `labour-groups` ledger check (stub: household shape and finite cash).
 
-**Test model tables** (`maps/testmodel`, written by `tools/make-test-maps.js`): also `professions`, `laws`, `interest_groups` (rows copied from `data/tables`), P4-labour's test `needs` (staple {grain}, clothing {cloth}, fine goods {cloth}), `staffProf` on each test building, and 7 public building rows (`public: true`, `line`, `jobsPerLevel`, no output). The Phase 1-3 code tells the test model by the missing `methods` table and keeps its rules (one worker per job at the state's `wageWeek`, the model3 basket, crews of one worker).
+**Test model tables** (`maps/testmodel`): also `professions`, `laws`, `interest_groups` (rows copied from `data/tables`), P4-labour's test `needs` (staple {grain}, clothing {cloth}, fine goods {cloth}), `staffProf` on each test building, and 7 public building rows (`public: true`, `line`, `jobsPerLevel`, no output). The Phase 1-3 code tells the test model by the missing `methods` table and keeps its rules (one worker per job at the state's `wageWeek`, the model3 basket, crews of one worker).
