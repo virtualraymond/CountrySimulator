@@ -176,6 +176,65 @@ Each cell shows the median before and after in ms, then the median paired differ
 | repeat | all Close | 2.688 → 2.865 (+0.177, 2/0/3) ↑ | 2.688 → 2.865 (+0.177, 2/0/3) ↑ |
 | repeat | all Back | 2.875 → 2.730 (-0.204, 3/0/2) | 2.875 → 2.730 (-0.204, 3/0/2) |
 
+## Buildings and Population reader experiments
+
+Two standalone .NET 8 probes used standard new games with seed 1, Earth USA and Aurelith Yorsevholm. The probes recorded opening reports with no settlement. A concurrent compile makes the elapsed times unsuitable for speed comparisons. These checks cover generated diagnostic readers only. The logs do not establish exact production revisions, Unity behavior or savings during gameplay.
+
+The [Buildings records](buildings-probe.md) cover four rounds per map, alternating mode order 0/1/2 and 2/1/0. Mode 0 used the original directory, mode 1 added counters, and mode 2 reused requirement lookups within a directory by method, group and row ID. Each result received a separate cloned requirements array. All 24 compact UTF-8 JSON reports matched their map's first result byte for byte. Each read preserved the captured world hash. Earth reused 1,688 of 1,835 lookups per instrumented cache round and Aurelith reused 324 of 571. These counts do not prove the key sufficient for every campaign. Calls and Hits count requirement lookups and reuse. Count measures distinct array references. PlateCalls counts enclosing method-plate calls. The platesMs and reachMs timers overlap. Mode 0 has no internal counters. The alloc field counts current-thread allocated bytes during the read and bytes measures serialized output length.
+
+The [Population records](population-probe.md) cover one warm-up and six measured pairs per map, alternating full and compact order. The compact reader omitted the households array. The probe checked food and unemployment data and required the array only in full responses. After removing households from the full response, the remaining compact JSON matched exactly in every pair. This is conditional equality. A consumer needing households would receive different data. The world capture hashes matched before and after each map's series. Here bytes measures current-thread allocations during the read. The offline check excludes warm-up from allocation medians. In both probes ms is elapsed reader time in milliseconds and sha256 identifies the compared JSON.
+
+The [implemented Population reader check](population-actual.md) called the default report and the omitHouseholds option directly on the same two opening fixtures. It repeated the same warm-up and six alternating pairs per map. After household removal, all 28 read hashes matched the corresponding generated-probe records, with unchanged captured worlds for both maps. This establishes equivalence of retained fields on those fixtures only.
+
+A separate simulated dispatch test returned “PASS Population omission, refresh, filters, census, deferred dispatch and order retries”. This checks routing with stand-ins for session and rendering. It does not establish Unity frame latency, physical input behavior or visual equivalence.
+
+## Population follow-up paired measurements
+
+Five pairs of private Windows IL2CPP Master players ran on 21 December 2026 in alternating AB, BA, AB, BA, AB order. A used 8ed878e6 and B used b636f174. These pairs compare all candidate changes against the original base. The earlier four-pair and Workforce series used separate launches. Their baselines and runtime conditions can differ, so comparing candidate medians across those series cannot isolate the separate effects of report scheduling and Population changes. There was no separate priority-only timing series. No samples were pooled. Each fresh launch used paused Earth 1836 USA at 3840 × 2160, seed 1, difficulty 1, no network, week and day zero. The [action records and log hashes](population-actions.md) retain all 680 actions in launch order. Each Run header gives pair, role, local start with offset and original player log SHA-256. The player logs themselves are outside this extract. The second Verdict entry in each pass is the rank shortcut.
+
+Each cell shows the median before and after in ms, then the median paired difference (after minus before) and faster/tied/slower pair counts. ↑ flags any positive median paired difference for investigation, including very small differences. The difference of the two displayed medians can differ from the paired median. Each Close or Back group first takes the median across matching actions within one launch, so a launch contributes one observation. The largest frame gap covers the interval from dispatch through the settled frame. First and repeat visits share the same player. Five pairs cannot establish tail latency or statistical certainty. This comparison excludes live settlement, image equality checks and the earlier functional runs.
+
+| Visit | Destination or return | Settled frame, ms | Largest gap, ms |
+|---|---|---:|---:|
+| first | laws | 234.063 → 106.254 (-127.809, 5/0/0) | 118.603 → 58.211 (-59.715, 5/0/0) |
+| first | state | 499.240 → 146.976 (-352.240, 5/0/0) | 33.847 → 34.432 (+0.012, 2/0/3) ↑ |
+| first | buildings | 171.288 → 130.761 (-46.053, 5/0/0) | 96.177 → 51.548 (-47.845, 5/0/0) |
+| first | markets | 45.227 → 33.256 (-11.971, 4/0/1) | 36.878 → 24.781 (-12.097, 5/0/0) |
+| first | freight | 7.186 → 7.058 (+0.018, 2/0/3) ↑ | 6.787 → 6.649 (-0.032, 3/0/2) |
+| first | overseas | 26.183 → 26.078 (-0.316, 3/0/2) | 25.758 → 25.660 (-0.305, 3/0/2) |
+| first | budget | 48.121 → 130.828 (+77.873, 1/0/4) ↑ | 18.903 → 12.855 (-5.176, 4/0/1) |
+| first | workforce | 50.112 → 54.267 (+3.452, 1/0/4) ↑ | 16.737 → 16.956 (+0.264, 2/0/3) ↑ |
+| first | population | 76.656 → 57.643 (-9.850, 5/0/0) | 51.639 → 36.821 (-5.636, 4/0/1) |
+| first | radicals | 14.717 → 12.004 (-1.913, 4/0/1) | 9.722 → 7.806 (-1.916, 4/0/1) |
+| first | research | 145.451 → 38.327 (-107.124, 5/0/0) | 89.549 → 25.768 (-61.622, 5/0/0) |
+| first | verdict | 15.309 → 9.572 (-6.517, 4/0/1) | 11.117 → 9.191 (-2.678, 4/0/1) |
+| first | log | 10.851 → 8.495 (-2.316, 5/0/0) | 10.256 → 8.120 (-2.042, 5/0/0) |
+| first | gazette | 11.144 → 9.536 (-2.348, 5/0/0) | 10.614 → 9.168 (-2.162, 5/0/0) |
+| first | saves | 514.699 → 13.585 (-501.090, 5/0/0) | 63.260 → 12.881 (-50.684, 5/0/0) |
+| first | menu | 2.360 → 2.233 (-0.181, 4/0/1) | 2.360 → 2.233 (-0.181, 4/0/1) |
+| first | rank | 8.267 → 7.948 (-0.599, 5/0/0) | 7.818 → 7.535 (-0.552, 5/0/0) |
+| first | all Close | 2.810 → 2.846 (+0.036, 2/0/3) ↑ | 2.810 → 2.846 (+0.036, 2/0/3) ↑ |
+| first | all Back | 2.844 → 2.534 (-0.342, 5/0/0) | 2.844 → 2.534 (-0.342, 5/0/0) |
+| repeat | laws | 105.355 → 38.132 (-67.223, 5/0/0) | 9.495 → 8.936 (-0.301, 5/0/0) |
+| repeat | state | 439.927 → 75.373 (-375.289, 5/0/0) | 16.417 → 8.769 (-7.648, 5/0/0) |
+| repeat | buildings | 20.153 → 21.221 (+1.068, 1/0/4) ↑ | 19.792 → 20.784 (+0.992, 1/0/4) ↑ |
+| repeat | markets | 29.989 → 28.703 (-2.918, 4/0/1) | 21.659 → 20.311 (-2.932, 4/0/1) |
+| repeat | freight | 7.121 → 6.692 (-0.629, 4/0/1) | 6.707 → 6.274 (-0.538, 5/0/0) |
+| repeat | overseas | 8.729 → 8.467 (-0.202, 4/0/1) | 8.354 → 8.064 (-0.113, 4/0/1) |
+| repeat | budget | 10.451 → 12.503 (+2.052, 1/0/4) ↑ | 10.020 → 12.173 (+1.110, 1/0/4) ↑ |
+| repeat | workforce | 39.158 → 11.557 (-27.723, 5/0/0) | 9.940 → 10.701 (+0.618, 2/0/3) ↑ |
+| repeat | population | 28.758 → 25.009 (-3.600, 3/0/2) | 7.829 → 7.962 (+0.193, 2/0/3) ↑ |
+| repeat | radicals | 11.767 → 11.795 (-0.085, 3/0/2) | 7.571 → 7.598 (-0.047, 3/0/2) |
+| repeat | research | 27.865 → 28.290 (+1.099, 1/0/4) ↑ | 15.387 → 15.241 (-0.146, 3/0/2) |
+| repeat | verdict | 8.867 → 9.073 (+0.092, 2/0/3) ↑ | 8.471 → 8.317 (-0.289, 3/0/2) |
+| repeat | log | 7.067 → 7.148 (+0.081, 2/0/3) ↑ | 6.675 → 6.610 (-0.045, 3/0/2) |
+| repeat | gazette | 7.257 → 7.308 (+0.131, 2/0/3) ↑ | 6.871 → 6.923 (+0.111, 2/0/3) ↑ |
+| repeat | saves | 446.352 → 6.415 (-439.830, 5/0/0) | 51.912 → 5.755 (-46.244, 5/0/0) |
+| repeat | menu | 2.314 → 2.072 (-0.242, 4/0/1) | 2.314 → 2.072 (-0.242, 4/0/1) |
+| repeat | rank | 7.971 → 7.767 (-0.204, 3/0/2) | 7.541 → 7.446 (-0.095, 3/0/2) |
+| repeat | all Close | 2.724 → 2.637 (-0.087, 3/0/2) | 2.724 → 2.637 (-0.087, 3/0/2) |
+| repeat | all Back | 2.784 → 2.521 (-0.444, 5/0/0) | 2.784 → 2.521 (-0.444, 5/0/0) |
+
 ## Offline check
 
 Use Python 3.10 or later from this report directory. This reads only the extracts. It checks sample counts, completion and report equality. Expect two sets of 68 actions, eight matching report reads, 110 matching images, nine live actions, 15 panel events before timeout, 18 on the successful retry and 44 storage checks. A missing or malformed sample should stop the check.
@@ -361,6 +420,78 @@ def table():
             yield "| "+visit+" | "+name+" | "+cell(keys,"settledFrameMs")+" | "+cell(keys,"maxGapMs")+" |"
 print("Verified 10 launches, 680 navigation actions")
 print("\n".join(table()))
+import statistics
+actual = [json.loads(r) for r in rows("population-actual")]
+assert len(actual)==30
+build = [json.loads(r) for r in rows("buildings-probe")]
+pop = [json.loads(r) for r in rows("population-probe")]
+assert len(build)==24 and len(pop)==30
+for world,player,count,hits in [("earth1836","usa",1835,1688),("aurelith","yorsevholm",571,324)]:
+    b = [r for r in build if r["map"]==world and r["player"]==player]
+    assert [(r["round"],r["mode"]) for r in b]==[(i,m) for i in range(4) for m in ([0,1,2] if i%2==0 else [2,1,0])]
+    assert len({(r["sha256"],r["bytes"],r["before"]) for r in b})==1
+    for r in b:
+        assert r["exact"] and r["before"]==r["after"] and r["Count"]==count
+        assert r["Calls"]==(count if r["mode"] else 0)
+        assert r["Hits"]==(hits if r["mode"]==2 else 0)
+        assert r["ms"]>=0 and r["alloc"]>0 and r["bytes"]>0
+    p = [r for r in pop if r["map"]==world and r["player"]==player]
+    assert len(p)==15 and p[-1]["unchanged"] and p[-1]["before"]==p[-1]["after"]
+    p = p[:-1]
+    assert [(r["pair"],r["compact"]) for r in p]==[(i,c) for i in range(7) for c in ([False,True] if i%2==0 else [True,False])]
+    assert len({r["sha256"] for r in p})==1
+    assert all(r["warmup"]==(r["pair"]==0) and r["ms"]>=0 and r["bytes"]>0 for r in p)
+    follow = [r for r in actual if r["map"]==world and r["player"]==player]
+    assert len(follow)==15 and follow[-1]["unchanged"] and follow[-1]["before"]==follow[-1]["after"]
+    for x,y in zip(p,follow[:-1]):
+        assert all(x[k]==y[k] for k in ("pair","warmup","compact","sha256"))
+        assert y["ms"]>=0 and y["bytes"]>0
+    alloc = [statistics.median(r["bytes"] for r in p if not r["warmup"] and r["compact"]==c) for c in [False,True]]
+    print(world,"Buildings repeated lookups",hits,"of",count,"Population median allocated bytes",alloc)
+import hashlib, statistics as stats, re
+def require(ok):
+    if not ok: raise ValueError("Invalid paired navigation data")
+paired = Path("population-actions.md").read_bytes().replace(b"\r\n", b"\n")
+require(hashlib.sha256(paired).hexdigest() == "c9f07792b4b6f67ef1b494646bcbf038b5f0debd44c4024b8f1779da69b6276c")
+lines = paired.decode("utf-8").splitlines()[3:-1]
+require(len(lines)==690)
+routes = "laws state buildings markets freight overseas budget workforce population radicals research verdict log gazette saves menu rank".split()
+events = [(v,r,a) for v in ("first","repeat") for r in routes for a in ("open","back" if r in ("menu","saves") else "close")]
+metrics = "firstFrameMs visibleMs settledFrameMs dispatchMs maxGapMs".split()
+data, hashes = {}, set()
+for i,role in enumerate("ABBAABBAAB"):
+    pair = 1+i//2
+    header = lines[i*69].split()
+    require(header[:3]==["Run",str(pair),role] and len(header)==5 and re.fullmatch("[0-9a-f]{64}",header[4]))
+    hashes.add(header[4])
+    for j,key in enumerate(events):
+        v,r,a = key
+        parts = lines[i*69+j+1].split()
+        require(parts[:2]==["Navigation",v+"-"+("verdict" if r=="rank" else r)+"-"+a])
+        fields = dict(s.split("=") for s in parts[2:])
+        require(len(parts)==8 and set(fields)==set(metrics+["frames"]) and int(fields["frames"])>=1)
+        values = [float(fields[m].replace(",",".")) for m in metrics]
+        first,visible,ready,dispatch,gap = values
+        require(0<=dispatch<=first<=visible<=ready<=30000 and first<=gap<=ready)
+        data[pair,role,key] = values
+require(len(hashes)==10)
+def values(keys,metric):
+    j = metrics.index(metric)
+    return [[stats.median(data[p,k,e][j] for e in keys) for p in range(1,6)] for k in "AB"]
+def summarize(a,b):
+    d = [round(y-x,3) for x,y in zip(a,b)]
+    wins = lambda z: sum(x<0 for x in z)
+    return [stats.median(a),stats.median(b),stats.median(d),wins(d),d.count(0),sum(x>0 for x in d),wins(d[::2]),wins(d[1::2]),*d]
+def cell(keys,metric):
+    a,b,delta,w,t,l,*rest = summarize(*values(keys,metric))
+    return f"{a:.3f} → {b:.3f} ({delta:+.3f}, {w}/{t}/{l})" + (" ↑" if delta>0 else "")
+def table():
+    for visit in ("first","repeat"):
+        for name in routes+["all Close","all Back"]:
+            keys = [e for e in events if e[0]==visit and ((e[1]==name and e[2]=="open") or name=="all "+e[2].title())]
+            yield "| "+visit+" | "+name+" | "+cell(keys,"settledFrameMs")+" | "+cell(keys,"maxGapMs")+" |"
+print("Verified 10 launches, 680 navigation actions")
+print("\n".join(table()))
 ```
 
 <!-- offline-input: before.md -->
@@ -384,3 +515,7 @@ print("\n".join(table()))
 <!-- offline-input: four-pair-actions.md -->
 <!-- offline-input: buildings-outlier.md -->
 <!-- offline-input: workforce-actions.md -->
+<!-- offline-input: buildings-probe.md -->
+<!-- offline-input: population-probe.md -->
+<!-- offline-input: population-actual.md -->
+<!-- offline-input: population-actions.md -->
