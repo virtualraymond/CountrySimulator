@@ -2297,16 +2297,27 @@ namespace Ledger.Player
                     },("name","Need",false));
                     return;
                 }
-                if(tab==0)Banner(body,"bn-port");
                 if(tab==1&&localState!=null){
                     var here=good["local"][localState];
                     Text(body,"In "+State(localState)+"   ·   "+here["levels"]+" maker levels",16,true);
                     var line=Strip(body);
                     Readout(line,$"£{(double)here["price"]:N2}   {Vs(here):+0%;-0%;0%}");
                     Cell(line,$"Made {LocalFlow((double)here["made"])}  ·  Used {LocalFlow((double)here["used"])} per week");
-                    var priced=states.Where(s=>(double)good["local"][s]["price"]>0).OrderBy(s=>(double)good["local"][s]["price"]).ToList();
-                    if(priced.Count>0)foreach(var sid in new[]{priced.First(),priced.Last()}.Distinct())
-                        Text(body,(sid==priced.First()?"Cheapest":"Most expensive")+"  ·  "+State(sid)+(sid==localState?" (here)":"")+$"   £{(double)good["local"][sid]["price"]:N2}",13);
+                    string cheapest=null,dearest=null;
+                    double lowest=double.PositiveInfinity,highest=0;
+                    foreach(var sid in states){
+                        double localPrice=(double)good["local"][sid]["price"];
+                        if(!(localPrice>0))continue;
+                        if(localPrice<lowest){lowest=localPrice;cheapest=sid;}
+                        if(localPrice>=highest){highest=localPrice;dearest=sid;}
+                    }
+                    if(cheapest!=null){
+                        if(lowest==highest)Text(body,$"All quoted states   £{lowest:N2}",13);
+                        else {
+                            Text(body,"Cheapest  ·  "+State(cheapest)+(cheapest==localState?" (here)":"")+$"   £{lowest:N2}",13);
+                            Text(body,"Most expensive  ·  "+State(dearest)+(dearest==localState?" (here)":"")+$"   £{highest:N2}",13);
+                        }
+                    }
                     var tools=Strip(body);
                     if((bool?)here["host"]==true)Small(tools,"Build "+Name("buildings",(string)good["maker"]),()=>DirectBuild((string)good["maker"],localState)).SetEnabled(!session.Ended);
                     Small(tools,"Compare your states",()=>chooseTab(2));
@@ -2412,7 +2423,37 @@ namespace Ledger.Player
                     if((bool)policy["locked"])Text(body,$"{direction} level locked until week {policy["until"]}",13);
                 }
                 Text(body,"Market Price   ·   "+State(cap),16,true);
-                Trend(body,good["history"]);
+                var samples=(JArray)good["history"];
+                if(samples.Count>=2)Trend(body,samples);
+                else
+                {
+                    var emptyChart=BarBox(body,415,65);
+                    emptyChart.style.justifyContent=Justify.Center;
+                    emptyChart.style.marginBottom=5;
+                    emptyChart.style.backgroundColor=(Color)new Color32(39,35,32,245);
+                    Edge(emptyChart,new Color32(56,49,43,255),1,1);
+                    emptyChart.style.borderTopColor=emptyChart.style.borderLeftColor=(Color)new Color32(22,19,17,255);
+                    emptyChart.style.borderBottomColor=(Color)new Color32(107,91,70,210);
+                    emptyChart.tooltip=(samples.Count==0?"No weekly prices recorded.":$"One weekly price recorded: £{(double)samples[0]:N2}.")+
+                        " At least two observations are needed to draw the price history.";
+                    emptyChart.generateVisualContent+=ctx=>{
+                        var rect=emptyChart.contentRect;
+                        var pen=ctx.painter2D;
+                        pen.lineWidth=1;
+                        pen.strokeColor=new Color32(139,125,104,35);
+                        pen.BeginPath();
+                        for(float x=rect.xMin+12;x<rect.xMax;x+=12){
+                            pen.MoveTo(new Vector2(x,rect.yMin));
+                            pen.LineTo(new Vector2(x,rect.yMax));
+                        }
+                        for(float y=rect.yMin+12;y<rect.yMax;y+=12){
+                            pen.MoveTo(new Vector2(rect.xMin,y));
+                            pen.LineTo(new Vector2(rect.xMax,y));
+                        }
+                        pen.Stroke();
+                    };
+                    BarText(emptyChart,"No price history yet",14,Paper);
+                }
                 var links=Strip(body);
                 Small(links,"Trade",()=>Open("trade","routes:"+Id(good)));
                 Small(links,"Market movers",()=>Navigate("olmarket"));
