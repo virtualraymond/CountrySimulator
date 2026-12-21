@@ -13,12 +13,15 @@ Claim before editing. Before coding run `python "$HOME/lon/.ledger/guard.py" sta
 
 **`master` is the sole source of truth for the latest stable game.** Start there. Unity integration stages changes privately. Submit each confirmed stable commit immediately through the guard and verify it on `master`. See [integration rules](docs/ledger/SETUP.md#unity-integration).
 
+Submit documentation, skill and Markdown changes normally. The guard skips game simulations when the entire change qualifies. Mixed game changes still require the suite. See [guard scope](docs/ledger/SETUP.md#documentation-and-skills).
+
 Before running a simulation, follow the simulation notice procedure in `ledger-coordination`. Warn active chats before starting and clear the notice on exit. Unrelated UI work and builds can proceed.
 
 ## Automatic skill selection
 After required reading, automatically follow matching `.claude/skills/<name>/SKILL.md` relative to this file before each phase, even in separate checkouts. Check local descriptions for missing routes. Skills grant no permissions.
 
 - Rules, dependencies, reader changes, standing docs and model or economic judgment → `ledger-context`. Claims, overlaps and branches → `ledger-coordination`.
+- Trade, freight, merchant inventory, transport technology and the standalone Market lab → `trade-market-lab`.
 - Independent audits → `ledger-audit`. Before proposing or building model rules quote installed sources → `ledger-victoria`. Formulas, actors and household needs → `ledger-economics`.
 - Country and goods outcomes → `ledger-economy-audit`. Currency reconciliation → `ledger-money-audit`. Production dependencies → `ledger-supply-chain`.
 - Stability and recovery → `ledger-convergence`. Permitted simulations → `ledger-scenario`. Approved reforms → `ledger-reform`. Counterexamples and independent review → `ledger-review`.
