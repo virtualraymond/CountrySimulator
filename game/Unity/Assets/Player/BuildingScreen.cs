@@ -668,7 +668,10 @@ namespace Ledger.Player
                     Art(row,icon.StartsWith("g-")?icon:"ui-ic-"+icon,18,18);
                     var label=Caption(row,(string)line["label"]);
                     label.style.flexGrow=3;
-                    var value=Caption(row,Figure(line["value"],(string)line["unit"]??(string)ledger["unit"]),true);
+                    // Scale caps count levels even when the parent utilization ledger reports a percentage.
+                    var unit=(string)line["unit"]??(((string)line["key"])?.StartsWith("eos_cap_",StringComparison.Ordinal)==true
+                        ?"levels":(string)ledger["unit"]);
+                    var value=Caption(row,Figure(line["value"],unit),true);
                     value.style.unityTextAlign=TextAnchor.MiddleRight;
                 }
                 Heading(modifiers,ledger["title"]+" · "+Figure(ledger["value"],(string)ledger["unit"]));
