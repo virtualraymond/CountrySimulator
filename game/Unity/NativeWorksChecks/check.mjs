@@ -44,7 +44,7 @@ for(const {id} of JSON.parse(read('catalog.json'))) {
     fillGovernment({world,tables,scratch:{},reason:x=>reasons.push({week:world.week,...x})},n);
     expected.push({reasons,sites:world.sites.slice(before).map(b=>[b.state,b.type,b.size,b.cost])});
   }
-  if(id==='aurelith') for(const paused of [false,true]){
+  if(id==='aurelith') for(const transportOnly of [false,true]) for(const paused of [false,true]){
     const world=decodeValue(save.state), reasons=[], inbox=[];
     const n=3; // Open queue with room for both a sector and a carrier.
     world.week=10;
@@ -55,9 +55,9 @@ for(const {id} of JSON.parse(read('catalog.json'))) {
     for(const b of world.buildings) if(b.type==='construction') b.mothballed=true;
     const {worksConstruction,worksFreight}=await import('../../core/ai/gaps.js');
     const ctx={world,tables,scratch:{},handlers:{state_build:1},issue:x=>inbox.push(x),reason:x=>reasons.push({week:10,...x})};
-    if(!paused) { worksConstruction(ctx,n); worksFreight(ctx,n); }
-    assert.equal(inbox.length,paused?0:2);
-    tests.push({auto:true,paused,n});
+    if(!paused) { if(!transportOnly) worksConstruction(ctx,n); worksFreight(ctx,n); }
+    assert.equal(inbox.length,paused?0:transportOnly?1:2);
+    tests.push({auto:true,paused,n,transportOnly});
     expected.push({reasons,inbox});
   }
   const out=execFileSync('dotnet',[resolve(output,'NativeWorksChecks.dll'),dir,id],

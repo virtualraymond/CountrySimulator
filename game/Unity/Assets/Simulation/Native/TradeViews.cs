@@ -109,6 +109,16 @@ namespace Ledger.Simulation
                 var partners = new Dictionary<string,JObject>();
                 var perGood = goods.Select(_ => new Dictionary<string,JObject>()).ToArray();
                 var live = new JArray();
+                var pendingCargo=new Dictionary<string,double>();
+                void Pending(string key,double quantity)
+                {
+                    if(key==null || !(quantity>0)) return;
+                    pendingCargo.TryGetValue(key,out double q);
+                    pendingCargo[key]=q+quantity;
+                }
+                if(trade["lots"] is JArray lots)
+                    foreach(var lot in lots) Pending((string)lot["route"],Num(lot,"qty"));
+                if(w.Dispatched!=null) foreach(var lot in w.Dispatched) Pending(lot.Route,lot.Quantity);
                 int count=0, interrupted=0;
                 static bool Blocked(JToken r) => !string.IsNullOrEmpty((string)r["blocked"]);
                 static double Shipped(JToken r) => Blocked(r) ? 0 : Num(r,"avg");
@@ -116,7 +126,21 @@ namespace Ledger.Simulation
                 {
                     int src=(int)r["src"],dst=(int)r["dst"],g=(int)r["good"];
                     bool from=Own(src),to=Own(dst);
-                    if(Num(r,"flow")>0 && !Blocked(r)) live.Add(Live((JObject)r,from||to||(int)r["nation"]==n));
+                    pendingCargo.TryGetValue((string)r["key"]??"",out double transit);
+                    if(Num(r,"flow")>0 || transit>0 || Num(r,"arrived")>0 || Num(r,"waiting")>0)
+                    {
+                        var detail=Live((JObject)r,from||to||(int)r["nation"]==n);
+                        detail["delivered"]=Num(r,"arrived");
+                        detail["legacyTransit"]=transit;
+                        detail["blocked"]=Blocked(r);
+                        detail["waiting"]=Num(r,"waiting");
+                        if(dst>=0 && trade["held"]!=null)
+                        {
+                            int cell=((int)r["nation"]*(int)w.State["dims"]["nStates"]+dst)*width+g;
+                            detail["ownerDestinationStock"]=w.TradeValues(trade["held"])[cell];
+                        }
+                        live.Add(detail);
+                    }
                     if (!from && !to) continue;
                     var row=goods[g];
                     double shipped=Shipped(r);

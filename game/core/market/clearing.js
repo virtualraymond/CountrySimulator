@@ -54,7 +54,7 @@ const BISECT = 60;
 
 // the shelf price curve and its parameters live in curve.js (the building page's price forecast reads them without the clearing)
 export { ETA, SHELF_RATIO, SERVICE_COVER, COVER, PRICE, OUTPUT_WINDOW, coverOf, etaOf, shelfPrice } from './curve.js';
-import { taperOf, reserveRatio, SHELF_RATIO, PRICE, OUTPUT_WINDOW, coverOf, etaOf, shelfPrice } from './curve.js';
+import { ETA, SERVICE_COVER, taperOf, reserveRatio, SHELF_RATIO, PRICE, OUTPUT_WINDOW, coverOf, etaOf, shelfPrice } from './curve.js';
 
 
 /**
@@ -65,6 +65,35 @@ import { taperOf, reserveRatio, SHELF_RATIO, PRICE, OUTPUT_WINDOW, coverOf, etaO
  * A sell entry is a SHELF: sQty = the units on it, sF = the seller's normal weekly output (-1 = not known: the shelf is
  * taken as its normal cover), sA = its normal price (0 = the state's local base), sT = its shelf trend (weeks of output).
  */
+// A residual bid can consume spare capacity before meeting a bottleneck. The goods pass
+// supplies funded gap and winning bid limits after all services settle.
+export function nextFreightRate(schedule, extras, winners) {
+  const { price, supply, floor, cap, buyers, sellers, top } = schedule;
+  let pressure = schedule.pressure;
+  if (buyers && extras) for (const x of extras) pressure += x.qty;
+  const scale = Math.max(supply, pressure);
+  const proposal = scale > 0 ? price * (1 + .1 * ((pressure - supply) / scale)) : price;
+  let lo = price, hi = Math.min(cap, Math.max(floor, proposal));
+  const supported = rate => {
+    let q = 0, offer = 0;
+    for (const [type, qty, bid] of buyers) q += wantedAt(type, qty, bid, rate);
+    if (winners) for (const x of winners) if (rate <= x.limit) q += x.qty;
+    if (extras) for (const x of extras) if (rate <= x.limit) q += x.qty;
+    for (const [qty, anchor, normal] of sellers) {
+      const keep = rate < anchor * top ? normal * SERVICE_COVER * reserveRatio(rate / anchor, ETA, null) : 0;
+      offer += Math.max(0, qty - keep);
+    }
+    return q > offer + 1e-12;
+  };
+  if (!buyers || hi <= lo || supported(hi)) return hi;
+  for (let step = 0; step < 48; step++) {
+    const mid = (lo + hi) * .5;
+    if (supported(mid)) lo = mid;
+    else hi = mid;
+  }
+  return Math.max(floor, lo);
+}
+
 export class Book {
   constructor(cap = 64) { this._alloc(cap, cap); this.reset(-1, -1, false); }
   _alloc(nb, ns) {
@@ -218,7 +247,7 @@ export function clearingOrder(tables) {
  * No sellers and no buyers: the base price, as Victoria 3 (its price moves only with the gap between buy and sell orders).
  * Also records book.soldTotal, book.shelfLeft (shelves after the sale) and book.normalTotal (their normal weekly output).
  */
-export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover, eta }) {
+export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover, eta, bookedPrice, freightExtras, freightWinners, opening }) {
   const nB = book.nBuy, nS = book.nSell;
   // Victoria 3's price range: p* lies in [FLOOR, CEIL] x base (a service's own higher floor and a law's lower cap still apply)
   floor = Math.max(floor, base * PRICE.FLOOR); cap = Math.min(cap, base * PRICE.CEIL);
@@ -264,7 +293,21 @@ export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover
     }
     return t;
   };
-  const demand = (p) => { let t = 0; for (let i = 0; i < nB; i++) t += want(i, p); return t; };
+  const eligible = p => {
+    let q = 0;
+    for (let j = 0; j < opening.nSell; j++) q += Math.max(0, offer(j,p) - (sQty[j] - opening.sQty[j]));
+    return q;
+  };
+  const exportsAt = p => {
+    let q = 0;
+    for (let i = 0; i < nB; i++) if (bType[i] === HOLDER.TRADER) q += want(i,p);
+    return q;
+  };
+  const demand = p => {
+    let t = 0;
+    for (let i = 0; i < nB; i++) t += want(i,p);
+    return opening ? t - Math.max(0, exportsAt(p) - eligible(p)) : t;
+  };
 
   const sv = ctx.world.services;
   const cur = book.isService
@@ -273,7 +316,8 @@ export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover
   if (!(top > 0)) top = base * tmin;       // no seller: the top ask of the local base
   if (!(aMin < Infinity)) aMin = base;
   let p, rationing = false;
-  if (nB === 0 && !(total > 0)) p = base;      // nothing on either side: base, as Victoria 3 (price moves only with the buy-sell gap, 00_defines PRICE_RANGE)
+  if (bookedPrice != null) p = bookedPrice;
+  else if (nB === 0 && !(total > 0)) p = base;      // nothing on either side: base, as Victoria 3 (price moves only with the buy-sell gap, 00_defines PRICE_RANGE)
   else if (!(total > 0)) {
     // every shelf empty: shortage at what the most eager buyer offers, at most the top ask (review 18 Dec 2026: a market with
     // nothing to sell showed the top ask even when nobody bid that high, and pe and route plans chased a price no one paid)
@@ -316,22 +360,50 @@ export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover
   }
   if (p < floor) p = floor;
   if (p > cap) { p = cap; }
-  book.pStar = p;
+  if (opening && opening.nSell && exportsAt(p) > eligible(p)) {
+    let hi = Math.min(top,cap), lo = p, local = 0;
+    for (let i = 0; i < nB; i++) if (bType[i] !== HOLDER.TRADER && want(i,p) > 0) {
+      local += want(i,p);
+      hi = Math.min(hi,bBid[i]);
+    }
+    if (hi > lo && supply(p) >= local + eligible(p)) {
+      for (let step = 0; step < 60; step++) {
+        const mid = Math.sqrt(lo * hi);
+        if (mid === lo || mid === hi) break;
+        if (eligible(mid) >= exportsAt(mid)) hi = mid;
+        else lo = mid;
+      }
+      let trial = hi;
+      for (let i = 0; i < nB; i++)
+        if (bType[i] === HOLDER.TRADER && bBid[i] >= lo && bBid[i] < hi) trial = bBid[i];
+      const q = Math.min(eligible(trial), exportsAt(trial));
+      if (q > eligible(p) + 1e-12 && supply(trial) >= local + q) p = trial;
+    }
+  }
+  book.pStar = p = bookedPrice ?? p;
 
   // trades at p*
   let So = 0, Dw = 0;
   for (let j = 0; j < nS; j++) { const o = offer(j, p); sGot[j] = o; So += o; }
   ctx.observe?.offers?.(ctx, book);   // sGot still holds individual offers before scaling to actual sales
   book.offerAtP = So;   // what sellers would sell at p* this week (markets.supply: a weekly flow, not the whole shelf)
-  for (let i = 0; i < nB; i++) { const w = want(i, p); bGot[i] = w; Dw += w; }
+  let committed = 0;
+  for (let i = 0; i < nB; i++) {
+    if (bookedPrice != null && bType[i] === HOLDER.TRADER) {
+      committed += bQty[i]; bGot[i] = 0;
+    } else { bGot[i] = want(i, p); Dw += bGot[i]; }
+  }
+  if (committed > So * (1 + 1e-9) + 1e-12) throw new Error('Freight overbooked');
+  const free = Math.max(0, So - committed);
   let sold = Dw;
-  if (Dw > So * (1 + 1e-12) + 1e-12) {
+  const exportLimit = opening ? eligible(p) : Infinity;
+  if ((opening && exportsAt(p) > exportLimit) || Dw > free * (1 + 1e-12) + 1e-12) {
     // wants exceed every offer: the Economic system law decides who gets the units (allocate reads bQty, bBid, sellTotal)
     const nation = ctx.world.states.nation[book.state];
     const q0 = bQty.slice(0, nB), sell0 = book.sellTotal, buy0 = book.buyTotal;
     for (let i = 0; i < nB; i++) bQty[i] = bGot[i];
-    book.sellTotal = So; book.buyTotal = Dw;
-    allocate(ctx, book, nation);
+    book.sellTotal = free; book.buyTotal = Dw;
+    allocate(ctx, book, nation, exportLimit);
     ctx.observe?.ration?.(ctx, book, nation);
     let got = 0;
     for (let i = 0; i < nB; i++) {
@@ -341,17 +413,46 @@ export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover
       }
       got += v;
     }
-    if (got > So * (1 + 1e-9) + 1e-12) throw new Error(`clearing: rationing gave ${got} but only ${So} offered`);
+    if (got > free * (1 + 1e-9) + 1e-12) throw new Error(`clearing: rationing gave ${got} but only ${So} offered`);
     for (let i = 0; i < nB; i++) bQty[i] = q0[i];
     book.sellTotal = sell0; book.buyTotal = buy0;
     book.rationed = Dw - got; sold = got;
   } else book.rationed = 0;
+  if (committed > 0) {
+    sold = 0;
+    for (let i = 0; i < nB; i++) {
+      if (bType[i] === HOLDER.TRADER) bGot[i] = bQty[i];
+      sold += bGot[i];
+    }
+  }
   if (sold > So) sold = So;
   const r = So > 0 ? sold / So : 0;
   let left = 0;
   for (let j = 0; j < nS; j++) { sGot[j] = r === 1 ? sGot[j] : sGot[j] * r; left += sQty[j] - sGot[j]; }
   book.soldTotal = sold; book.shelfLeft = left;
+  if (bookedPrice != null) recordFreightSchedule(book, base, floor, cap, freightExtras, freightWinners);
   return p;
+}
+
+// Both packet replay and the JS solver have the same posted orders and fills.
+export function recordFreightSchedule(book, base, floor, cap, freightExtras, freightWinners) {
+  const { bType, bQty, bBid, bGot, sQty, sA, sF, pStar: price } = book;
+  let pressure = book.soldTotal;
+  for (let i = 0; i < book.nBuy; i++) {
+    if (bType[i] !== HOLDER.TRADER) pressure += Math.max(0, wantedAt(bType[i], bQty[i], bBid[i], price) - bGot[i]);
+  }
+  book.freightLocalPressure = pressure;
+  const schedule = book.freightSchedule = { price, supply: book.offerAtP, floor, cap, pressure };
+  if (price > 0) {
+    schedule.buyers = [];
+    schedule.sellers = [];
+    schedule.top = Math.min(PRICE.CEIL, pow(SHELF_RATIO.MIN, -1 / ETA));
+    for (let i = 0; i < book.nBuy; i++) if (bType[i] !== HOLDER.TRADER)
+      schedule.buyers.push([bType[i], bQty[i], bBid[i]]);
+    for (let j = 0; j < book.nSell; j++) schedule.sellers.push([sQty[j], sA[j] > 0 ? sA[j] : base,
+      sF[j] >= 0 ? sF[j] : sQty[j] / SERVICE_COVER]);
+  }
+  book.nextFreightPrice = nextFreightRate(schedule, freightExtras, freightWinners);
 }
 
 /**
@@ -612,30 +713,47 @@ function sellerUpdates(ctx, book, p) {
 function noteSales(ctx, book) {
   const { world, tables } = ctx;
   const g = book.item, id = tables.goods.rows[g].id;
+  let sales;
   for (let j = 0; j < book.nSell; j++) {
     if (book.sType[j] === HOLDER.BUILDING) production.noteSold(world.buildings[book.sId[j]], id, book.sGot[j]);
-    else if (book.sType[j] === HOLDER.TRADER) traders.noteTraderSold(world, book.sId[j], book.state, g, book.sGot[j]);
+    else if (book.sType[j] === HOLDER.TRADER) {
+      sales ??= new Map();
+      sales.set(book.sId[j], (sales.get(book.sId[j]) ?? 0) + book.sGot[j]);
+    }
   }
+  if (sales) for (const [id, qty] of sales) traders.noteTraderSold(world, id, book.state, g, qty);
 }
 
 /** clearGood(ctx, book, s, g): one state x good, steps 1-6 above. The order of calls is fixed here. */
-export function clearGood(ctx, book, s, g) {
+export function collectGood(ctx, book, s, g, commitments = null) {
   const { world, tables } = ctx;
   const i = at(world, s, g);
   book.reset(s, g, false);
   production.postSells(ctx, book, s, g);
-  traders.postSells(ctx, book, s, g);          // landed goods are shelves with their own normal inflow (Phase 2)
+  traders.postSells(ctx, book, s, g, !commitments);          // landed goods are shelves with their own normal inflow (Phase 2)
   stores.postSells(ctx, book, s, g);           // release orders: the treasury sells from its state stores
   production.postBuys(ctx, book, s, g, false);
   households.postBuys(ctx, book, s, g);
   stores.postBuys(ctx, book, s, g);
-  traders.postBuys(ctx, book, s, g);           // route orders at their source state (Phase 2)
-  if (world.fin) investment.postSiteBuys(ctx, book, s, g); // building sites' materials (Phase 3)
+  traders.postBuys(ctx, book, s, g, !!commitments);           // route orders at their source state (Phase 2)
+  if (world.fin) investment.postSiteBuys(ctx, book, s, g, commitments); // building sites' materials (Phase 3)
   const base = world.markets.base ? world.markets.base[i] : (tables.goods.rows[g].basePrice ?? 1); // P8 s.8.4 local base
   const cover = coverOf(tables)[g];
   book.cover = cover;
   // a P5 price cap caps p*: wants over the offers at the cap are rationed by the law
-  clearUniform(ctx, book, { base, cap: HOOKS.priceCap(world, s, g), cover, eta: etaOf(tables)[g] });
+  return { base, cap: HOOKS.priceCap(world, s, g), cover, eta: etaOf(tables)[g] };
+}
+
+export function clearGood(ctx, book, s, g, staged = null) {
+  const { world } = ctx;
+  if (staged) {
+    book.reset(s, g, false);
+    traders.postSells(ctx, book, s, g, true);
+    book = staged.result;
+    for (let i = 0; i < book.nBuy; i++) if (book.bType[i] === HOLDER.SITE && book.bGot[i] > 0)
+      investment.drawForAward(ctx, book.bId[i], book.bGot[i] * book.pStar);
+    for (const record of staged.reasons) ctx.reason?.(record);
+  } else clearUniform(ctx, book, collectGood(ctx, book, s, g));
   settleBook(ctx, book, book.pStar);
   noteSales(ctx, book);
   sellerUpdates(ctx, book, book.pStar);

@@ -109,7 +109,7 @@ namespace Ledger.Simulation
             var x=w.State;
             var t=NativeData.Tables(w.Data);
             if(x["fiscal"] is not JObject || x["invest"] is not JObject || Scalar.OptionalInteger(x["setup"]?["player"])!=n ||
-                At(w,x["ai"]?["autoBuild"],n)==0 || Scalar.OptionalFlag(t["nations"][n]["playable"])==false || Paused(w,n)) return;
+                At(w,x["ai"]?["autoBuild"],n)!=1 || Scalar.OptionalFlag(t["nations"][n]["playable"])==false || Paused(w,n)) return;
             double cash=At(w,x["nations"]["treasury"],n), spend=Spend(w,n);
             if(cash<13*spend*Scalar.Real(NativeAi.Dials(w,n)["B"]) || cash< -1e-9) return;
             double gap=NativePublicServices.GovernmentGap(w,n);

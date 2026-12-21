@@ -1,5 +1,5 @@
 import { bookInputs, applyBook } from './book-batch.mjs';
-import { listServices, floorMult, recordService, updateServicePrice, noteCpBill, atS, nServicesOf } from '../core/services.js';
+import { beginServiceRecording, FREIGHT_SERVICES, listServices, floorMult, recordService, updateServicePrice, noteCpBill, atS, nServicesOf } from '../core/services.js';
 import * as clearing from '../core/market/clearing.js';
 import * as production from '../core/production.js';
 import * as households from '../core/households.js';
@@ -19,6 +19,7 @@ function postLocal(ctx,b,s,k) {
 // prior purchases and input fills. Keep production reasons beside their book.
 export function* serviceClearing(ctx,book) {
   const {world:w,tables}=ctx, sv=w.services, list=listServices(tables);
+  beginServiceRecording(ctx);
   const count=w.dims.nStates, pool=[], posting=Object.create(ctx);
   const scratch=i=>pool[i]??=new clearing.Book(8);
   for(let k=0;k<nServicesOf(w);k++) {
@@ -26,6 +27,7 @@ export function* serviceClearing(ctx,book) {
       yield* construction(ctx,book,k,scratch);
       continue;
     }
+    const freight=FREIGHT_SERVICES.includes(list[k]?.id);
     const books=[], reasons=[];
     for(let s=0;s<count;s++) {
       const b=s===count-1?book:scratch(s);
@@ -41,18 +43,27 @@ export function* serviceClearing(ctx,book) {
       b.cover=clearing.SERVICE_COVER;
       b.eta=clearing.ETA;
     }
-    const result=yield {phase:'serviceClearing',packet:bookInputs(ctx,books)};
+    const packet=bookInputs(ctx,books);
+    if(freight) packet.freightVersion=1;
+    const result=yield {phase:'serviceClearing',packet};
     const totals=Buffer.from(result.services,'base64');
     for(let s=0;s<count;s++) {
       const b=books[s], i=atS(w,s,k);
       if(reasons[s]) for(const r of reasons[s]) ctx.reason(r);
       applyBook(ctx,b,result,s);
+      if(freight) {
+        clearing.recordFreightSchedule(b,b.basis,Math.max(b.floor,clearing.PRICE.FLOOR*b.basis),clearing.PRICE.CEIL*b.basis);
+        ctx.scratch.freightSchedules[i]=b.freightSchedule;
+        sv.freightRaw[i]=b.buyTotal;
+        b.buyTotal=b.freightLocalPressure;
+        b.rationed=Math.max(b.rationed,b.buyTotal-b.offerAtP);
+      }
       clearing.settleBook(ctx,b,b.pStar);
       sv.supply[i]=b.offerAtP;
       (sv.sellOrd??=new Float64Array(sv.supply.length))[i]=b.normalTotal;
       sv.demand[i]=b.buyTotal;
       sv.sold[i]=totals.readDoubleLE(s*16);
-      sv.fill[i]=totals.readDoubleLE(s*16+8);
+      sv.fill[i]=freight ? (b.buyTotal>0?sv.sold[i]/b.buyTotal:1) : totals.readDoubleLE(s*16+8);
       updateServicePrice(ctx,s,k,null,b);
     }
   }

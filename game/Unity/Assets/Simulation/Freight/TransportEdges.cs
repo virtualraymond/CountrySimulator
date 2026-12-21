@@ -139,9 +139,9 @@ namespace Ledger.Simulation
             };
         }
 
-        internal void Visit(int kind, Action<int,int,int,double,sbyte> land, Action<int,bool,double,double,double> port)
+        internal void Visit(int kind, Action<int,int,int,double,sbyte> land, Action<int,bool,double,double,double> port,bool surfaceOnly=false,bool[] wagonSellers=null)
         {
-            Visit(kind,land,port,null);
+            Visit(kind,land,port,null,surfaceOnly,wagonSellers);
         }
 
         public byte[] Build(int kind)
@@ -170,7 +170,7 @@ namespace Ledger.Simulation
             return stream.ToArray();
         }
 
-        void Visit(int kind, Action<int,int,int,double,sbyte> land, Action<int,bool,double,double,double> port, Action beforePorts)
+        void Visit(int kind, Action<int,int,int,double,sbyte> land, Action<int,bool,double,double,double> port, Action beforePorts,bool surfaceOnly=false,bool[] wagonSellers=null)
         {
             for (int s = 0; s < nations.Length; s++)
             {
@@ -181,9 +181,9 @@ namespace Ledger.Simulation
                     double best = double.PositiveInfinity;
                     sbyte choice = -1;
                     bool pass = map.NeedsPass[leg] && (bits & 4) != 0;
-                    if ((bits & 1) == 0)
+                    if ((bits & 1) == 0 && (wagonSellers==null || wagonSellers[s]))
                     {
-                        for (int mode = RouteUnits.Road; mode <= RouteUnits.Rail; mode++)
+                        for (int mode = RouteUnits.Road; mode <= (wagonSellers!=null?RouteUnits.Road:surfaceOnly?RouteUnits.Canal:RouteUnits.Rail); mode++)
                         {
                             if (mode == RouteUnits.River && edge.River == 0) continue;
                             if (mode == RouteUnits.Canal && (bits & 2) == 0) continue;
@@ -198,6 +198,7 @@ namespace Ledger.Simulation
                     land(s,map.To[j],leg,best,choice);
                 }
             }
+            if(surfaceOnly || wagonSellers!=null)return;
             beforePorts?.Invoke();
             foreach (int s in portList)
             {

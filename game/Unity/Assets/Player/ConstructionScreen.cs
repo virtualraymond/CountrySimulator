@@ -249,6 +249,14 @@ namespace Ledger.Player
 
         static string ReturnTip(JToken x,string title,string reason)
         {
+            if(x["freight"] is JObject freight)
+            {
+                if((double)freight["single"]>0)
+                    reason+=$"\nThis week · up to {freight["single"]:N2} additional cargo units · {freight["budget"]:N2} gold margin";
+                if((double)freight["joint"]>0)
+                    reason+=$"\nWith {string.Join(", ",freight["complements"].Values<string>())} · up to {freight["joint"]:N2} cargo units"+
+                        $"\nShared margin {freight["jointBudget"]:N2} gold before expansion costs";
+            }
             if(Raw(x)==null)return reason;
             var tip=title+$"\nExpected annual profit £{x["exp"]:N2} ÷ building cost £{x["cost"]:N2} = {Rate(Raw(x))}";
             if(x["funding"] is JObject f)
@@ -555,9 +563,21 @@ namespace Ledger.Player
                 "set_works_pause",new {paused=!paused}).SetEnabled(!(bool)q["cashHold"]);
             Policy("reserve",auto,auto?"Stop auto-pause":"Auto-pause","Pause government construction when the treasury is empty.",
                 "set_works_autopause",new {on=!auto});
-            bool automatic=(bool?)q["autoBuild"]==true;
+            bool transportOnly=(bool?)q["transportOnly"]==true;
+            bool automatic=(bool?)q["autoBuild"]==true && !transportOnly;
             Policy("gear-run",automatic,automatic?"Stop auto-build":"Auto-build","Automatically queue government projects after existing orders, subject to cash, room and labour.",
                 "set_auto_build",new {on=!automatic});
+            var transport=Click(controls,transportOnly?"Transport only · On":"Transport only · Off",()=>{});
+            transport.name="debug-transport-only";
+            transport.tooltip="Debug · Replaces auto-build. Every four weeks, check for wagon, port and railway shortages. Existing orders and private investment continue. Switching off returns to manual construction.";
+            if(transportOnly)CampaignScreen.Edge(transport,Gold,1,12);
+            transport.clicked+=()=>{
+                if(Send("set_auto_build",new {on=!transportOnly,transportOnly=true}))
+                {
+                    transport.text="Queued";
+                    transport.SetEnabled(false);
+                }
+            };
             if(desktop!=null) Click(controls,"Order construction",desktop.QueuePlanner).style.marginLeft=12;
             else if (states.Length > 0 && states[0]["choices"].HasValues)
             {

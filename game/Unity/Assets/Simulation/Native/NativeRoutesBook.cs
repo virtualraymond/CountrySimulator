@@ -10,6 +10,11 @@ namespace Ledger.Simulation
     internal sealed class TradeRow
     {
         internal string Key, Blocked;
+        // Ephemeral clearing state. Never serialized or copied into the next week's fork.
+        internal double? Booked, OriginBid, Confirmed;
+        internal double SharedNeed;
+        internal double ReceiptCost=-1;
+        internal int Bottleneck;
         internal int Nation, Good, Src, Dst, Age, Guaranteed;
         // An imported boolean stays boolean until route search assigns a numeric flag.
         int kept;
@@ -19,6 +24,27 @@ namespace Ledger.Simulation
         internal double? Avg, Avg52, Shipped, Noted, Seed;
         internal RouteUnits.Route Path;
         internal double[] Fill, FillRoad, FillRail2;
+        // Unused secondary carriers have fill 1 on every step. Store the length
+        // only. A negative length preserves absent fields in older saves.
+        internal int SecondaryLength=-1;
+        internal static double[] FullVector(int count,double[] spare=null)
+        {
+            var values=spare?.Length==count ? spare : new double[count];
+            Array.Fill(values,1d);
+            return values;
+        }
+        internal void SetFill(int slot,double value)
+        {
+            int i=slot%16;
+            if(slot<16) { Fill[i]=value; return; }
+            ref var vector=ref (slot<32 ? ref FillRoad : ref FillRail2);
+            if(vector==null && SecondaryLength>=0)
+            {
+                if(value==1 && i<SecondaryLength) return;
+                vector=FullVector(SecondaryLength);
+            }
+            vector[i]=value;
+        }
         internal JToken Carry;
         JObject extensions;
 
@@ -58,7 +84,7 @@ namespace Ledger.Simulation
             // Storage is positional. A recycled slot can describe an entirely
             // different route, including which optional prices were present.
             var c=spare==null || ReferenceEquals(this,spare)?new TradeRow():spare;
-            c.Key=Key; c.Blocked=Blocked;
+            c.Key=Key; c.Blocked=Blocked; c.Booked=c.OriginBid=c.Confirmed=null; c.SharedNeed=0; c.Bottleneck=-1;
             c.Nation=Nation; c.Good=Good; c.Src=Src; c.Dst=Dst;
             c.Age=Age; c.Guaranteed=Guaranteed; c.Kept=Kept; c.booleanKept=booleanKept;
             c.Landed=Landed; c.Margin=Margin; c.Flow=Flow; c.Target=Target; c.Order=Order;
@@ -78,6 +104,7 @@ namespace Ledger.Simulation
             c.Path.Good=Good; c.Path.Legs=Path.Legs; c.Path.Modes=Path.Modes; c.Path.Dir=Path.Dir;
             c.Path.Sea=Path.Sea; c.Path.LegMode=Path.LegMode;
             c.Path.LegShare=Path.LegShare; c.Path.Cached=Path.Cached;
+            c.SecondaryLength=SecondaryLength;
             c.Fill=buffers.Copy(Fill,c.Fill);
             c.FillRoad=buffers.Copy(FillRoad,c.FillRoad);
             c.FillRail2=buffers.Copy(FillRail2,c.FillRail2);
@@ -197,7 +224,9 @@ namespace Ledger.Simulation
             if (storedSeedWeeks.HasValue) r["seedWeeks"]=storedSeedWeeks.Value;
             if (Fill!=null) r["fill"]=new JArray(Fill);
             if (FillRoad!=null) r["fillRoad"]=new JArray(FillRoad);
+            else if(SecondaryLength>=0) r["fillRoad"]=new JArray(Enumerable.Repeat(1d,SecondaryLength));
             if (FillRail2!=null) r["fillRail2"]=new JArray(FillRail2);
+            else if(SecondaryLength>=0) r["fillRail2"]=new JArray(Enumerable.Repeat(1d,SecondaryLength));
             JToken Column(Array a) => save ? SaveArrays.Encode(SaveArrays.NameOf(a,null),a) : legacy.AddColumn(a);
             if (p.LegMode!=null) r["legMode"]=save || legacy!=null
                 ? Column(Array.ConvertAll(p.LegMode,x=>(sbyte)x)) : new JArray(p.LegMode);

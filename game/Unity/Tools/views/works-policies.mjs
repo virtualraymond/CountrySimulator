@@ -7,7 +7,7 @@ export function* worksPolicies(ctx,cmd) {
   // ensureState replaces mis-sized legacy pause arrays. Read the effective
   // value without allocating any fields until the order is accepted.
   const previous=f?.worksPaused && f.worksPaused.length===w.dims?.nNations?f.worksPaused[n]??0:0;
-  const packet={kind:cmd.kind,nation:cmd.nation,on:!!a.on,paused:!!a.paused,level:a.level,pace:a.pace,keep:a.keep,
+  const packet={kind:cmd.kind,nation:cmd.nation,args:a,on:!!a.on,paused:!!a.paused,level:a.level,pace:a.pace,keep:a.keep,
     fiscal:!!f,invest:!!w.invest,ai:!!ai,autoBudget:!!ai?.autoBudget,autoBuild:!!ai?.autoBuild,
     forced:!!f?.forced?.[n],spending:w.nations?.publicSpending?.[n]??0,previous,treasury:w.nations?.treasury?.[n]??0,
     caps:FISCAL.CAP,paceMax:FISCAL.PACE_MAX,bufferWeeks:FISCAL.BUFFER_WEEKS};

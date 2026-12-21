@@ -165,6 +165,7 @@ namespace Ledger.Simulation
             if(summary!=null)
             {
                 summary.Why=why;
+                w.FreightAudit?.Investment(summary.View());
                 scratch.RemoveAnnotations<Summary>();
                 scratch.AddAnnotation(summary);
                 scratch.RemoveAnnotations<NativeInvestmentAudit>();
@@ -173,6 +174,7 @@ namespace Ledger.Simulation
             var result=new JObject {["week"]=w.State["week"],["ranking"]=ranking,["excluded"]=excluded};
             if (why!=null) result["why"]=why;
             if (preview) result["preview"]=true; else result["nation"]=n;
+            if(!preview)w.FreightAudit?.Investment(result);
             scratch["ownerPlan"]=result;
             scratch.RemoveAnnotations<NativeInvestmentAudit>();
         }

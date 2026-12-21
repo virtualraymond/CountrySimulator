@@ -71,7 +71,7 @@ namespace Ledger.Simulation
                     for(int j=0;j<4;j++)
                     {
                         double goods=amounts[s*4+j];
-                        if(!(goods>=.5)) continue;
+                        if(!(goods>=.5) && !(j<3 && points?[s*3+j]>=.5)) continue;
                         if(!Own(w,n,s)) { foreign.Add(goods);continue; }
                         string build=Builds[j],kind=Kinds[j];
                         int k=recipes.ServiceIndex(kind);

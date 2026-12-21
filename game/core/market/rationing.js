@@ -102,13 +102,26 @@ function decreeBlocked(ctx, book, nation) {
  * supply lasts; the group where supply runs out shares pro rata to order (the last entry takes the rounding
  * remainder, clamped to its order). Later groups get 0. Deterministic: stable sort on (key, entry index).
  */
-function fillByKey(book, idx, key, supply) {
+function fillByKey(book, idx, key, supply, exportLimit) {
   idx.sort((a, b) => (key[a] - key[b]) || (a - b));
   let left = supply, given = 0;
   for (let p = 0; p < idx.length;) {
     let q = p, total = 0;
     while (q < idx.length && key[idx[q]] === key[idx[p]]) total += book.bQty[idx[q++]];
-    if (left <= 0) { for (let r = p; r < q; r++) book.bGot[idx[r]] = 0; }
+    if (Number.isFinite(exportLimit) && left > 0 && total > 0) {
+      let exports = 0;
+      for (let r = p; r < q; r++) if (book.bType[idx[r]] === HOLDER.TRADER) exports += book.bQty[idx[r]];
+      const fraction = Math.min(1, left / total);
+      const exportShare = exports > 0 ? Math.min(fraction, exportLimit / exports) : 0;
+      const localShare = total > exports ? Math.min(1, Math.max(0, left - exports * exportShare) / (total - exports)) : 0;
+      for (let r = p; r < q; r++) {
+        const i = idx[r], trader = book.bType[i] === HOLDER.TRADER;
+        const fill = book.bGot[i] = book.bQty[i] * (trader ? exportShare : localShare);
+        if (trader) exportLimit = Math.max(0, exportLimit - fill);
+        given += fill;
+      }
+      left = Math.max(0, supply - given);
+    } else if (left <= 0) { for (let r = p; r < q; r++) book.bGot[idx[r]] = 0; }
     else if (total <= left) {
       for (let r = p; r < q; r++) book.bGot[idx[r]] = book.bQty[idx[r]];
       left -= total; given += total;
@@ -139,7 +152,7 @@ function fillByKey(book, idx, key, supply) {
  *    pro rata within a rank ('hh_staple' is equal per head: households posted per state, so pro rata to order).
  * sold = sum of bGot = min(sellTotal, eligible orders). Emits exactly one reason record (CONTRACTS.md s.6).
  */
-export function allocate(ctx, book, nation) {
+export function allocate(ctx, book, nation, exportLimit = Infinity) {
   const { world, tables } = ctx;
   const law = world.nations.econ[nation];
   const n = book.nBuy;
@@ -162,7 +175,7 @@ export function allocate(ctx, book, nation) {
       key[i] = Number.isFinite(bid) ? -bid : Infinity;   // MARKET, MIXED (and any unknown step): by bid
     }
   }
-  const sold = fillByKey(book, idx, key, Math.max(0, book.sellTotal));
+  const sold = fillByKey(book, idx, key, Math.max(0, book.sellTotal), exportLimit);
 
   // Summary and the one reason record.
   const served = [];

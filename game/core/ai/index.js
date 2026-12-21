@@ -259,7 +259,7 @@ export function runAiStage(ctx) {
     if (!ai.autoBudget?.[n]) ai.band[n] = treasury.bandNow(world, n, dials(n));
     if (worksPaused(world, n) || world.fiscal?.forced[n]) continue;
     // Profitable levels already filled the player's points in the investment stage.
-    worksConstruction(ctx, n);
+    if (ai.autoBuild[n] !== 2) worksConstruction(ctx, n);
     worksFreight(ctx, n);
   }
   ai.deferred = later;

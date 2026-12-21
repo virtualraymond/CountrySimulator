@@ -94,6 +94,107 @@ namespace Ledger.Simulation
             }
         }
 
+        // The scratch ledger lives only on the unpublished weekly fork. A route key
+        // already includes its owner. The same row must reconcile at service close.
+        internal sealed class ReceiptBuffers
+        {
+            internal readonly Dictionary<(string Route,int Owner),double> Quantities=new Dictionary<(string,int),double>();
+            internal readonly Dictionary<int,double> ExportPrices=new Dictionary<int,double>();
+            internal readonly Dictionary<int,double> Pending=new Dictionary<int,double>();
+            internal readonly Dictionary<int,double> Bills=new Dictionary<int,double>();
+        }
+
+        sealed class Receipts
+        {
+            internal readonly int Week;
+            internal bool Closed;
+            internal readonly ReceiptBuffers Buffers;
+            internal Receipts(NativeWorld w,int week)
+            {
+                Week=week;
+                Buffers=w.RouteBuffers==null ? new ReceiptBuffers() : w.RouteBuffers.Receipts??=new ReceiptBuffers();
+                Buffers.Quantities.Clear();
+                Buffers.ExportPrices.Clear();
+                Buffers.Pending.Clear();
+                Buffers.Bills.Clear();
+            }
+        }
+
+        static void Receive(NativeWorld w,TradeRow row,double quantity,int goods,int states)
+        {
+            int cell=row.Dst*goods+row.Good,owner=row.Nation*states*goods+cell;
+            var trade=w.State["trade"];
+            NativeTraders.AddStock(w,owner,quantity,row.ReceiptCost);
+            w.Column<double>(w.State["stocks"]["qty"])[cell]+=quantity;
+            if(trade["landed"] is JObject landed)w.TradeValues(landed)[owner]+=quantity;
+        }
+
+        internal static void CreditInbound(NativeWorld w,JArray reasons,JObject scratch,IReadOnlyList<TradeRow> routes)
+        {
+            int week=Scalar.Integer(w.State["week"]);
+            if(scratch.Annotation<Receipts>()?.Week==week)throw new InvalidOperationException("Repeated freight credit");
+            var ledger=new Receipts(w,week);
+            int goods=Scalar.Integer(w.State["dims"]["nGoods"]),states=Scalar.Integer(w.State["dims"]["nStates"]);
+            var exports=ledger.Buffers.Pending;
+            var bills=ledger.Buffers.Bills;
+            foreach(var row in routes)
+            {
+                double q=row.Confirmed??0;
+                if(!(q>=0 && q<=double.MaxValue && (q<=(row.Booked??0) || NativeFreightAudit.Equal(q,row.Booked??0))))
+                    throw new InvalidOperationException("Invalid freight confirmation "+row.Key);
+                if(q==0)continue;
+                ledger.Buffers.Quantities.Add((row.Key,row.Nation),q);
+                if(row.Dst>=0)
+                {
+                    if(row.Dst>=states || (uint)row.Good>=(uint)goods ||
+                       (uint)row.Nation>=(uint)Scalar.Integer(w.State["dims"]["nNations"]))
+                        throw new InvalidOperationException("Invalid receipt destination "+row.Key);
+                }
+                else
+                {
+                    int region=~row.Dst,i=region*goods+row.Good;
+                    exports.TryGetValue(i,out double pending);
+                    exports[i]=pending+q;
+                    double price=NativeTrade.BidPrice(w,region,row.Good);
+                    ledger.Buffers.ExportPrices[i]=price;
+                    bills.TryGetValue(region,out double bill);
+                    bills[region]=bill+q*price;
+                }
+            }
+            var purse=exports.Count==0?null:w.Column<double>(w.State["continent"]["overseas"]["purse"]);
+            foreach(var bill in bills)
+                if(!(bill.Value>=0 && bill.Value<=double.MaxValue &&
+                    (bill.Value<=purse[bill.Key] || NativeFreightAudit.Equal(bill.Value,purse[bill.Key]))))
+                    throw new InvalidOperationException("Regional export exceeds reserved purse");
+            foreach(var entry in exports)
+            {
+                int region=entry.Key/goods,g=entry.Key%goods;
+                double next=NativeTrade.PlanBid(w,region,g,entry.Value);
+                if(!(next>=0 && next<=double.MaxValue))throw new InvalidOperationException("Invalid regional volume");
+                if(w.FreightAudit!=null)
+                {
+                    var detail=w.FreightAudit.Result["regionalBids"] as JArray;
+                    if(detail==null)w.FreightAudit.Result["regionalBids"]=detail=new JArray();
+                    detail.Add(new JObject { ["region"]=region,["good"]=g,["pending"]=entry.Value,["postPlan"]=next });
+                }
+            }
+            // Only publish receipts after checking the last route and all purses.
+            scratch.RemoveAnnotations<Receipts>();
+            scratch.AddAnnotation(ledger);
+            for(int i=0;i<routes.Count;i++)
+            {
+                var row=routes[i];
+                if(row.Dst>=0 && row.Confirmed>0)Receive(w,row,row.Confirmed.Value,goods,states);
+            }
+        }
+
+        internal static void ValidateReceipt(TradeRow row,double quantity,double ready,double fill)
+        {
+            if(!(quantity>=0 && quantity<=double.MaxValue && (quantity<=ready || NativeFreightAudit.Equal(quantity,ready))
+                && (quantity==0 || NativeFreightAudit.Equal(fill,1))))
+                throw new InvalidOperationException("Unpaid goods or incomplete freight receipt "+row.Key);
+        }
+
         public static void Run(NativeWorld w, JArray reasons, JObject scratch)
         {
             using var routeScope = TradeRows.Open(w);
@@ -112,38 +213,55 @@ namespace Ledger.Simulation
             var owner = w.Column<int>(world["states"]["nation"]);
             var par = w.Column<double>(world["nations"]["par"]);
             double[] Col(string obj, string key) => w.Column<double>(world[obj][key]);
-            var trade = world["trade"];
-            var lots = (JArray)trade["lots"];
+            var ledger=scratch.Annotation<Receipts>();
+            if(ledger!=null && (ledger.Closed || ledger.Week!=Scalar.Integer(world["week"])))
+                throw new InvalidOperationException("Invalid freight settlement week");
             foreach (var r in TradeRows.Get(w))
             {
                 int src = r.Src, dst = r.Dst;
                 double basis = src < 0 ? r.Order : Math.Max(0, r.Waiting - r.Unpaid);
                 r.FreightWait = 0;
-                if (!(basis > 0)) continue;
+                if (!(basis > 0) && !(r.Confirmed>0)) continue;
                 var path = r.Path;
-                double fill = Fill(w, r, path, graph, carriers, out int index);
-                if (fill < 1)
+                double fill=Fill(w,r,path,graph,carriers,out int index);
+                double q=r.Confirmed??(r.Booked.HasValue?Math.Min(basis,r.Booked.Value):basis*fill);
+                if(r.Booked.HasValue || r.Confirmed.HasValue)ValidateReceipt(r,q,basis,fill);
+                if(ledger!=null && q>0)
                 {
-                    double wait = basis * (1 - fill);
-                    r.FreightWait = wait;
-                    if (held != null && index >= 0) held[index] += wait;
+                    if(!ledger.Buffers.Quantities.TryGetValue((r.Key,r.Nation),out double credited) || credited!=q)
+                        throw new InvalidOperationException("Freight receipt changed "+r.Key);
+                    ledger.Buffers.Quantities.Remove((r.Key,r.Nation));
                 }
-                r.Carry = null;
-                if (!(fill > 0)) continue;
+                if(q<basis && (r.Bottleneck>=0 || !r.Booked.HasValue))
+                {
+                    // Standalone dispatch still derives the shortage from the
+                    // physical fill. Booked journeys use the confirmed receipt.
+                    r.FreightWait=r.Booked.HasValue || r.Confirmed.HasValue ? basis-q : basis*(1-fill);
+                    if(r.Booked.HasValue && r.Bottleneck>=0)
+                    {
+                        r.SetFill(r.Bottleneck,q/basis);
+                        Fill(w,r,path,graph,carriers,out index);
+                    }
+                    if (held != null && index >= 0) held[index] += r.FreightWait;
+                }
+                r.Carry=null;
+                if(!(q>0))continue;
                 int g = r.Good, n = r.Nation;
                 int a = src < 0 ? Gold : owner[src], b = dst < 0 ? Gold : owner[dst];
-                double q = basis * fill;
                 if (src < 0)
                 {
                     double ask = NativeTrade.AskPrice(w, -1-src, g);
-                    q = NativeTrade.BuyFrom(w, reasons, scratch, -1-src, g, q, n);
-                    if (!(q > 0)) continue;
+                    double drawn=NativeTrade.BuyFrom(w,reasons,scratch,~src,g,q,n);
+                    if(!NativeFreightAudit.Equal(drawn,q))throw new InvalidOperationException("Regional draw changed "+r.Key);
                     spent[n] += NativeTrade.Convert(w, q * ask, Gold, n);
                 }
                 else
                 {
                     int i = src * goods + g;
-                    Col("stocks", "qty")[i] -= q;
+                    var stock=Col("stocks","qty");
+                    if(ledger!=null && stock[i]<q && !NativeFreightAudit.Equal(stock[i],q))
+                        throw new InvalidOperationException("Missing paid origin stock "+r.Key);
+                    stock[i]-=q;
                     double remaining = r.Waiting - q;
                     r.Waiting = remaining < 1e-12 ? 0 : remaining;
                     Col("flows", "shippedOut")[i] += q;
@@ -152,14 +270,15 @@ namespace Ledger.Simulation
                 {
                     var ocean = world["continent"]["overseas"];
                     int i = (-1-dst) * goods + g;
-                    w.Column<double>(ocean["inbound"])[i] += q;
+                    double bid=ledger!=null?ledger.Buffers.ExportPrices[i]:NativeTrade.BidPrice(w,~dst,g);
+                    NativeTrade.SellSpot(w,reasons,scratch,~dst,g,q,n,bid);
                     w.Column<double>(ocean["wkSent"])[i] += q;
                 }
                 else
                 {
                     int i = dst * goods + g;
                     Col("flows", "shippedIn")[i] += q;
-                    Col("stocks", "inTransit")[i] += q;
+                    if(ledger==null)Receive(w,r,q,goods,states);
                 }
 
                 double duty = 0;
@@ -167,7 +286,7 @@ namespace Ledger.Simulation
                 {
                     double border = q * r.Border, value = q * r.SrcPrice;
                     if (dst >= 0 && r.Tariff > 0)
-                        duty = NativeTrade.ChargeTariff(w, reasons, scratch, n, border, r.Tariff, g);
+                        duty = NativeTrade.ChargeTariff(w, reasons, scratch, b, border, r.Tariff, g, n);
                     if (dst >= 0 && r.ImpSub > 0)
                         NativeTrade.PaySubsidy(w, reasons, scratch, b, n, border, r.ImpSub, g, "import");
                     if (a != Gold && b != Gold) NativeTrade.NoteTrade(w, b, a, g, border * par[b]);
@@ -215,10 +334,12 @@ namespace Ledger.Simulation
                     }
                 }
                 r.Shipped = q;
-                var lot=new ShipmentLedger.Shipment { Route=r.Key,Nation=n,Good=g,Source=src,Destination=dst,
-                    Quantity=q,Arrival=Scalar.Integer(world["week"])+graph.LagOf(path),Cost=r.CostUnit };
-                if(w.LiveAccounts)(w.Dispatched??=new System.Collections.Generic.List<ShipmentLedger.Shipment>()).Add(lot);
-                else lots.Add(lot.Export());
+                r.Arrived+=q;
+            }
+            if(ledger!=null)
+            {
+                if(ledger.Buffers.Quantities.Count!=0)throw new InvalidOperationException("Unsettled freight receipts");
+                ledger.Closed=true;
             }
             if (held != null) FoldHeld(w, legs, held, states, services);
         }

@@ -41,6 +41,7 @@ function add(kind,args,settings={},nation='B') {
   COMMANDS[kind](expected,cmd);
   tests.push({gen,expected,actual,packet});
 }
+for(const on of [true,false]) add('set_auto_build',{on,transportOnly:true},{mode:'enabled'},'A');
 const kinds=['set_works_pause','set_private_ban','set_works_autopause','set_works','set_auto_budget','set_auto_build','set_repay'];
 for (const kind of kinds) {
   add(kind);

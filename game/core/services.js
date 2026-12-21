@@ -10,6 +10,7 @@
 // no goods flows (the goods ledger never sees services). Test-model service goods keep their goods cells
 // untouched (price = base, stock 0) and are skipped by clearingOrder.
 
+import { fxRate, GOLD } from './trade/tariffs.js';
 import { listServices } from './state.js';
 import * as clearing from './market/clearing.js';
 import * as production from './production.js';
@@ -25,6 +26,28 @@ export { listServices };
 export const SERVICE_FLOOR = 0.25;
 export const FREIGHT_SERVICES = Object.freeze(['haulage', 'railfreight', 'shipping']);
 export const FREIGHT_FLOOR = 0.7;
+
+// Pending prices live alongside the paid price. Old saves have no due week.
+export function openFreightRates({ world, tables }) {
+  const sv = world.services, week = world.week ?? 0;
+  if (sv.freightOpenedWeek === week) return;
+  sv.lastPrice ??= sv.price.slice();
+  sv.pe ??= sv.price.slice();
+  sv.base ??= sv.price.slice();
+  if (sv.nextFreightPrice && sv.nextFreightPrice.length !== sv.price.length) delete sv.nextFreightPrice;
+  const due = sv.freightDueWeek != null && sv.freightDueWeek <= week;
+  const list = listServices(tables), width = nServicesOf(world);
+  for (let i = 0; i < sv.price.length; i++) {
+    const k = i % width;
+    if (!FREIGHT_SERVICES.includes(list[k]?.id)) continue;
+    sv.lastPrice[i] = sv.price[i];
+    const p = due && sv.nextFreightPrice?.[i] > 0 ? sv.nextFreightPrice[i] : sv.price[i];
+    const floor = Math.max(clearing.PRICE.FLOOR, floorMult(tables, k, world, Math.floor(i / width))) * sv.base[i];
+    sv.pe[i] = sv.price[i] = Math.min(clearing.PRICE.CEIL * sv.base[i], Math.max(floor, p > 0 ? p : sv.base[i]));
+  }
+  sv.freightOpenedWeek = week;
+  if (due) delete sv.freightDueWeek;
+}
 /** Services whose floor is the makers' running cost (freight, and construction points: specs/CONSTRUCTION-SECTOR.md s.2). */
 export const RUNNING_COST_SERVICES = Object.freeze([...FREIGHT_SERVICES, CONSTRUCTION]);
 
@@ -135,19 +158,66 @@ export function updateServicePrice(ctx, s, k, base0 = null, book = null) {
     return;
   }
   const band = book.rationed > 1e-12 && clearing.atCeiling(book.pStar, sv.base[i]) ? 1 : (book.sellTotal > 0 && book.soldTotal <= 0 ? -1 : 0);
-  clearing.stepPrice(ctx, sv, i, book.pStar, band, { type: 'service', id: listServices(tables)[k].id }, s, sv.demand[i], sv.supply[i]);
+  const id = listServices(tables)[k].id, last = sv.lastPrice[i];
+  clearing.stepPrice(ctx, sv, i, book.pStar, band, { type: 'service', id }, s, sv.demand[i], sv.supply[i]);
+  if (FREIGHT_SERVICES.includes(id)) {
+    sv.lastPrice[i] = last;
+    sv.pe[i] = book.pStar;
+    sv.nextFreightPrice ??= new Float64Array(sv.price.length);
+    sv.nextFreightPrice[i] = book.nextFreightPrice ?? book.pStar;
+    sv.freightDueWeek = (world.week ?? 0) + 1;
+  }
 }
 
-/** clearService(ctx, book, s, k): one state x service, in the contract order (CONTRACTS.md s.2 step 4). */
+/** Freight carriers produce before goods purchases. The quote has no payments or ration events. */
+export function bookTransport(ctx, book) {
+  const { world, tables } = ctx, sv = world.services, width = nServicesOf(world);
+  // Post once before purchases. Service settlement replays the frozen offers.
+  const offers = ctx.scratch.carrierOffers = new Array(sv.price.length);
+  const list = listServices(tables);
+  for (let k = 0; k < width; k++) {
+    if (!FREIGHT_SERVICES.includes(list[k]?.id)) continue;
+    for (let s = 0; s < world.dims.nStates; s++) {
+      book.reset(s, k, true);
+      production.postServiceSells(ctx, book, s, k);
+      const rows = offers[s * width + k] = [];
+      for (let j = 0; j < book.nSell; j++) rows.push(book.sType[j], book.sId[j], book.sQty[j]);
+    }
+  }
+  // Household service posting sets a phase flag. Keep it off the live goods budget.
+  const scratch = { ...ctx.scratch, hh: ctx.scratch.hh && { ...ctx.scratch.hh } };
+  const preview = { ...ctx, scratch, observe: null, reason: null };
+  traders.reserveFreight(ctx, (cell, qty, bid, holder, cls) => {
+    const s = Math.floor(cell / width), k = cell % width;
+    book.reset(s, k, true);
+    replayOffers(book, offers[cell]);
+    production.postBuys(preview, book, s, k, true, true);
+    households.postServiceBuys(preview, book, s, k);
+    book.addBuyAt(holder, 0, qty, bid, cls, -1, -1, -1);
+    const base = sv.base[cell];
+    clearing.clearUniform(preview, book, { base, floor: sv.price[cell], cap: sv.price[cell],
+      cover: clearing.SERVICE_COVER, eta: clearing.ETA });
+    return book;
+  });
+}
+
+function replayOffers(book, rows) {
+  for (let i = 0; i < rows.length; i += 3) book.addSellAt(rows[i], rows[i+1], rows[i+2], -1, rows[i+2]);
+}
+
 export function clearService(ctx, book, s, k) {
   const { world } = ctx;
   const list = listServices(ctx.tables);
   const i = atS(world, s, k), sv = world.services;
   book.reset(s, k, true);
-  production.postServiceSells(ctx, book, s, k);
+  const offers = ctx.scratch?.carrierOffers?.[i];
+  if (offers) replayOffers(book, offers);
+  else production.postServiceSells(ctx, book, s, k);
   production.postBuys(ctx, book, s, k, true);
   households.postServiceBuys(ctx, book, s, k);
   const con = list[k]?.id === CONSTRUCTION;
+  const local = book.buyTotal, bookings = ctx.scratch?.bookings;
+  const booked = bookings?.demand[i] > 0;
   traders.postFreightBuys(ctx, book, s, k);   // Phase 2: freight for goods waiting on legs that start in s
   if (con) {
     sv.base[i] = pointCost(world, ctx.tables, s); sv.lastPrice[i] = sv.price[i]; sv.price[i] = sv.base[i];
@@ -158,12 +228,21 @@ export function clearService(ctx, book, s, k) {
   } else {
     // lodging: the Housing law's rent cap caps the clearing price (P4-population); freight: the running cost is the floor
     const base = sv.base[i], rc = list[k]?.id === 'lodging' ? HOOKS.rentCap(world, s) : 0;
-    clearing.clearUniform(ctx, book, { base, cap: rc > 0 ? rc : Infinity, floor: floorMult(ctx.tables, k, world, s) * base,
+    clearing.clearUniform(ctx, book, { base, bookedPrice: FREIGHT_SERVICES.includes(list[k]?.id) ? sv.price[i] : undefined,
+      cap: rc > 0 ? rc : Infinity, floor: floorMult(ctx.tables, k, world, s) * base,
       cover: clearing.SERVICE_COVER, eta: clearing.ETA });
     clearing.settleBook(ctx, book, book.pStar); // money only: services never touch stocks or goods flows
   }
+  const freight = FREIGHT_SERVICES.includes(list[k]?.id);
+  if (freight) {
+    if (sv.freightRaw) sv.freightRaw[i] = booked ? local + bookings.demand[i] : book.buyTotal;
+    book.buyTotal = book.freightLocalPressure;
+    book.rationed = Math.max(book.rationed, book.buyTotal - book.offerAtP);
+  }
   recordService(world, book, s, k);
   updateServicePrice(ctx, s, k, null, book);
+  if (freight && book.freightSchedule?.buyers && ctx.scratch?.freightSchedules)
+    ctx.scratch.freightSchedules[i] = book.freightSchedule;
 }
 
 /**
@@ -174,10 +253,63 @@ export function clearService(ctx, book, s, k) {
  */
 export function clearServices(ctx, book) {
   const nK = nServicesOf(ctx.world), nS = ctx.world.dims.nStates;
+  beginServiceRecording(ctx);
   const list = listServices(ctx.tables);
   for (let k = 0; k < nK; k++) {
     if (list[k]?.id === CONSTRUCTION) { clearConstruction(ctx, book, k); continue; }
     for (let s = 0; s < nS; s++) clearService(ctx, book, s, k);
+  }
+}
+
+export function beginServiceRecording(ctx) {
+  const { world } = ctx, scratch = ctx.scratch ??= {}, sv = world.services;
+  for (const field of ['freightRaw', 'freightSingle', 'freightJoint']) {
+    if (sv[field]?.length !== sv.price.length) sv[field] = new Float64Array(sv.price.length);
+    else sv[field].fill(0);
+  }
+  scratch.freightSchedules = [];
+  sv.freightOpportunities = [];
+}
+
+export function applyFreightEvidence(ctx) {
+  const { world, scratch } = ctx, sv = world.services, nK = nServicesOf(world);
+  const schedules = scratch.freightSchedules;
+  if (!schedules) return;
+  delete scratch.freightSchedules;
+  const winners = [];
+  const accepted = scratch.bookings?.winners;
+  if (accepted) for (let i = 0; i < sv.price.length; i++) {
+    if (!accepted[i]) continue;
+    const fx = fxRate(world, world.states.nation[Math.floor(i / nK)], GOLD);
+    if (!(fx > 0)) continue;
+    for (const { quantity, additionalBudget } of accepted[i]) {
+      if (quantity > 0) (winners[i] ??= []).push({ qty: quantity,
+        limit: sv.price[i] + Math.max(0, additionalBudget) / (quantity * fx) });
+    }
+  }
+  const extras = [];
+  for (const gap of scratch.bookings?.gaps ?? []) {
+    if (!(gap.additionalBudget > 0)) continue;
+    const missing = [];
+    for (const [i, qty] of gap.missing) {
+      if (i < 0 || i >= sv.price.length || !(qty > 0)) continue;
+      missing.push({ cell: i, units: qty });
+      if (gap.missing.size !== 1) { sv.freightJoint[i] += qty; continue; }
+      const fx = fxRate(world, world.states.nation[Math.floor(i / nK)], GOLD);
+      if (fx > 0) (extras[i] ??= []).push({ qty, limit: sv.price[i] + gap.additionalBudget / (qty * fx) });
+    }
+    if (missing.length === gap.missing.size) sv.freightOpportunities.push({
+      cargo: gap.cargo, budget: gap.additionalBudget, missing
+    });
+  }
+  for (let i = 0; i < schedules.length; i++) {
+    if (!schedules[i]) continue;
+    if (extras[i]) {
+      for (const x of extras[i]) sv.freightSingle[i] += x.qty;
+      sv.demand[i] += sv.freightSingle[i];
+      sv.fill[i] = sv.sold[i] / sv.demand[i];
+    }
+    sv.nextFreightPrice[i] = clearing.nextFreightRate(schedules[i], extras[i], winners[i]);
   }
 }
 

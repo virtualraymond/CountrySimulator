@@ -81,21 +81,20 @@ namespace Ledger.Simulation
                 double flow=(flags&4)!=0 ? input.ReadDouble() : 0;
                 double shipped=(flags&8)!=0 ? input.ReadDouble() : flow;
                 double prior=(flags&16)!=0 ? input.ReadDouble() : flow;
-                double arrived=(flags&128)!=0 ? input.ReadDouble() : flow;
+                if((flags&128)!=0)input.ReadDouble(); // Legacy arrival belongs to the old pipeline.
+                double seed=(flags&16384)!=0 ? input.ReadDouble() : flow;
                 double avg52=(flags&256)!=0 ? input.ReadDouble() : flow;
-                double tariff=(flags&512)!=0 ? input.ReadDouble() : 0;
-                double importSubsidy=(flags&1024)!=0 ? input.ReadDouble() : 0;
-                double subsidy=(flags&2048)!=0 ? input.ReadDouble() : 0;
-                double exportTariff=(flags&4096)!=0 ? input.ReadDouble() : 0;
+                // Consume old optional tax fields without differentiating fixed customs values.
+                for(int bit=512;bit<=4096;bit<<=1)if((flags&bit)!=0)input.ReadDouble();
                 double landed=kept ? input.ReadDouble() : 0;
                 double margin=!kept ? 0 : cell<0 ? bids[-1-cell]-landed : input.ReadDouble();
 
                 // State routes follow actual shipments. Exports use the annual
-                // average and imports use arrivals to avoid counting goods at sea.
+                // average and imports use completed shipments, then opening seed.
                 double avg=prior+.25*(shipped-prior);
-                double basis=cell<0 ? avg52 : overseasSource ? arrived : avg;
+                double basis=cell<0 ? avg52 : overseasSource ? ((flags&8)!=0 ? shipped : seed) : avg;
                 double conv=src==dst ? Standard : Tariffs.FxRate(par,src,dst)*
-                    ((1+tariff-importSubsidy)/(1-Tariffs.ExchangeFee)+Minimum-subsidy+exportTariff);
+                    (1/(1-Tariffs.ExchangeFee)+Minimum);
                 int guaranteed=-1;
                 if (cell>=0 && guarantees.Count>0)
                 {

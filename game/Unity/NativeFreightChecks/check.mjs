@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import { openEnvelope, makeEnvelope } from '../../saves/envelope.js';
+import { openFreightRates } from '../../core/services.js';
 import { arrive, spoilTransit, planFlows, findRoutes } from '../../core/trade/traders.js';
 const root=resolve(process.argv[2]);
 const runner=process.argv[3]??join(import.meta.dirname,'bin/Release/net8.0/Check.dll');
@@ -45,7 +46,7 @@ for(const [map,stress] of [['test5'],['mid12'],['aurelith'],['aurelith',true]]) 
   }
   const envelope=()=>makeEnvelope(sim,{nation,gameVersion:opening.gameVersion});
   write(input,JSON.stringify(envelope()));
-  spoilTransit(ctx); arrive(ctx); planFlows(ctx);
+  spoilTransit(ctx); arrive(ctx); openFreightRates(ctx); planFlows(ctx);
   execFileSync('dotnet',[runner,root,map,input,output],{stdio:'inherit'});
   const actual=JSON.parse(read(output));
   const expected=JSON.parse(JSON.stringify({state:envelope().state,reasons,

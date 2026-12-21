@@ -258,6 +258,7 @@ namespace Ledger.Simulation
             bool finance=state["fin"] is JObject, defaultBases=markets["base"]==null;
             var seeds=scratch.Annotation<NativeTraders.FreightOrders>()?.Seeds;
             var routes=TradeRows.Get(w);
+            var bookings=ReserveFreight(w,reasons,scratch,routes);
             Func<int,double> seed=tag => seeds!=null && tag<seeds.Length ? seeds[tag] :
                 routes!=null && tag<routes.Count ? routes[tag].SeedFlow : 0;
             var curves=FlowPlanning.Prices(c.Tables);
@@ -311,11 +312,38 @@ namespace Ledger.Simulation
             NativeTraders.Orders traders=null;
             NativePosting.Week production=null;
             NativeHouseholds.Orders households=null;
+            var freight=scratch.Annotation<NativeTraders.FreightOrders>();
+            bool[] connected=new bool[states];
+            bool capture=false;
+            if(bookings!=null)
+                for(int k=0;k<routes.Count;k++)
+                {
+                    var r=routes[k];
+                    r.Confirmed=null;
+                    if(!(bookings.Desired[k]>0))continue;
+                    if(r.Src>=0)connected[r.Src]=true;
+                    if(r.Dst>=0)connected[r.Dst]=true;
+                    capture=true;
+                }
+            var cells=capture?new GoodsInput[states*c.Goods.Id.Length]:null;
+            var commitments=capture && sites!=null?new double[sites.Count]:null;
+            double[] residual=null;
             if (!end && order.Length == 0) yield return "first markets";
             using var balances=w.LiveAccounts?new Balances(w):null;
+            // Production is posted exactly once on the private transaction.
+            // Only connected states need retained books. Within such a state
+            // every good shares its households' remaining purchase budgets.
+            for(int pass=capture?0:1;pass<=1;pass++)
+            {
+            if(pass==1 && capture)
+            {
+                residual=FinalizeQuantities(w,reasons,scratch,routes,c.Goods.Id.Length,cells,traders,freight,order,states,households);
+                capture=false;
+                Array.Clear(stamps,0,stamps.Length);
+            }
             for (int o = 0; o < order.Length; o++)
             {
-                if (!end && o == order.Length / 2) { balances?.Flush(); yield return "first markets"; }
+                if (!capture && !end && o == order.Length / 2) { balances?.Flush(); yield return "first markets"; }
                 int g = order[o];
                 var curve = curves[g];
                 var limits=caps?[g];
@@ -325,27 +353,46 @@ namespace Ledger.Simulation
                 for (int s = 0; s < states; s++)
                 {
                     int i = s * c.Goods.Id.Length + g;
-                    book.Reset(s, g, false);
-                    production??=NativePosting.Active(w,reasons,scratch);
-                    if(production.Plan.GoodSellers[i]?.Count>0) NativePosting.PostSells(production,book);
-                    NativeTraders.PostSells(traders??=NativeTraders.OrdersFor(w,scratch),book);
-                    var localOrders=orders?[s];
-                    if(localOrders!=null) Stores(localOrders, c, book, curve.Cover, false);
-                    if(production.Plan.GoodBuyers[i]?.Count>0) NativePosting.PostBuys(production,book,s,g,false);
-                    NativeHouseholds.Post(w,households??=NativeHouseholds.OrdersFor(w,scratch),book,s,g,false);
-                    if(localOrders!=null) Stores(localOrders, c, book, curve.Cover, true);
-                    NativeTraders.PostBuys(w,traders,book);
-                    if (siteOrders?[s] is List<int> indices && indices.Count>0)
-                        PostSites(w, reasons, scratch, book, grid, i, c, sites, indices);
-                    if (defaultBases) grid.Base[i] = basis;
-                    double cap=limits?[s]??double.PositiveInfinity;
-                    int owner=owners[s], slot=(uint)owner<(uint)laws.Length ? owner : laws.Length;
-                    if(book.BuyCount>0 && stamps[slot]!=o+1)
+                    if(capture && !connected[s])continue;
+                    var cell=cells?[i];
+                    if(cell!=null)
                     {
-                        policies[slot]=Policy(w,reasons,scratch,book);
-                        stamps[slot]=o+1;
+                        book=cell.Result;
+                        if(defaultBases)grid.Base[i]=basis;
+                        NativeTraders.CommitHistory(traders,book);
+                        CommitSiteDraws(w,reasons,scratch,book);
+                        cell.Report();
                     }
-                    book.ClearUniform(grid.Base[i], curve, policies[slot], grid.Price[i], cap);
+                    else
+                    {
+                        book=buffers.Book;
+                        book.Reset(s, g, false);
+                        production??=NativePosting.Active(w,reasons,scratch);
+                        if(production.Plan.GoodSellers[i]?.Count>0) NativePosting.PostSells(production,book);
+                        NativeTraders.PostSells(traders??=NativeTraders.OrdersFor(w,scratch),book,!capture);
+                        var localOrders=orders?[s];
+                        if(localOrders!=null) Stores(localOrders, c, book, curve.Cover, false);
+                        if(production.Plan.GoodBuyers[i]?.Count>0) NativePosting.PostBuys(production,book,s,g,false);
+                        NativeHouseholds.Post(w,households??=NativeHouseholds.OrdersFor(w,scratch),book,s,g,false);
+                        if(localOrders!=null) Stores(localOrders, c, book, curve.Cover, true);
+                        NativeTraders.PostBuys(w,traders,book,capture);
+                        if (siteOrders?[s] is List<int> indices && indices.Count>0)
+                            PostSites(w, reasons, scratch, book, grid, i, c, sites, indices,capture?commitments:null);
+                        if (defaultBases && !capture) grid.Base[i] = basis;
+                        double cap=limits?[s]??double.PositiveInfinity;
+                        int owner=owners[s], slot=(uint)owner<(uint)laws.Length ? owner : laws.Length;
+                        if(book.BuyCount>0 && stamps[slot]!=o+1)
+                        {
+                            policies[slot]=Policy(w,reasons,scratch,book);
+                            stamps[slot]=o+1;
+                        }
+                        if(capture)
+                        {
+                            cells[i]=new GoodsInput(book,policies[slot],curve,defaultBases?basis:grid.Base[i],grid.Price[i],cap);
+                            continue;
+                        }
+                        book.ClearUniform(grid.Base[i], curve, policies[slot], grid.Price[i], cap);
+                    }
                     if(player>=0 && owners[s]==player)observe(book);
                     if(book.SellCount!=0)
                     {
@@ -356,15 +403,29 @@ namespace Ledger.Simulation
                     grid.UpdatePrice(book, curve.Cover);
                 }
                 // Legacy saves may predate these reporting columns.
-                if(o==0) foreach (var pair in arrays)
+                if(!capture && o==0) foreach (var pair in arrays)
                     if (markets[pair.Key] == null && pair.Key != "base" && pair.Key != "flowAvg" && pair.Key != "buyLocal")
                         markets[pair.Key] = w.AddColumn(pair.Value);
             }
+            }
             balances?.Flush();
+            w.FreightAudit?.Capture(w,"goods");
             yield return "goods";
-            NativeServices.Run(w, reasons, scratch);
+            if(bookings!=null && bookings.Alternatives.Count!=0)
+                ReconcileAlternativeDemand(routes,freight,state["legs"]?["heldWk"] is JObject blockedMarker ?
+                    w.Column<double>(blockedMarker) : null);
+            NativeServices.Run(w, reasons, scratch, bookings?.Price, bookings?.Demand, bookings?.Sellers);
             balances?.Dispose();
+            if(residual!=null)DiagnoseFreight(w,routes,freight,residual);
+            w.FreightAudit?.Capture(w,"services");
             NativeFreight.Dispatch(w, reasons, scratch);
+            if(bookings!=null)FoldAlternatives(routes,bookings,w.FreightAudit);
+            w.FreightAudit?.Capture(w,"dispatch",bookings);
+            if(bookings!=null)
+            {
+                scratch.Annotation<NativeTraders.FreightOrders>().BookedThisWeek=false;
+                foreach(var row in routes) row.Booked=row.Confirmed=null;
+            }
             NativePosting.Settle(w, reasons, scratch);
             NativeTraders.Settle(w, reasons, scratch);
             if (!end) yield break;
@@ -377,10 +438,17 @@ namespace Ledger.Simulation
 
         static void RecordSales(NativeWorld w, OrderBook book, string good)
         {
+            Dictionary<int,double> traderSales=null;
             foreach (ref readonly var seller in book.Sellers)
                 if (seller.Type == Holder.Building) NativePosting.NoteSold(w, seller.Id, good, seller.Got);
                 else if (seller.Type == Holder.Trader)
-                    NativeTraders.NoteSold(w, seller.Id, book.State, book.Item, seller.Got);
+                {
+                    traderSales??=new Dictionary<int,double>();
+                    traderSales.TryGetValue(seller.Id,out double sold);
+                    traderSales[seller.Id]=sold+seller.Got;
+                }
+            if(traderSales!=null)foreach(var pair in traderSales)
+                NativeTraders.NoteSold(w,pair.Key,book.State,book.Item,pair.Value);
         }
 
         static void Stores(List<(int Nation,double Quantity)> orders, Context c, OrderBook book, double cover, bool buying)

@@ -765,7 +765,7 @@ const isSector = (tables, bd) => bd.type === CONSTRUCTION && serviceOf(tables) >
  * itself, as nothing extra was shipped to a building that ordered less; a shortage now costs throughput only). Sets inFill[slot] = 0 when ordered; settleBook's noteBuy then writes got / ordered, so an input
  * that finds no seller (no noteBuy call) counts as unfilled.
  */
-export function postBuys(ctx, book, s, idx, isService) {
+export function postBuys(ctx, book, s, idx, isService, preview = false) {
   const { world } = ctx;
   const P = prep(ctx);
   const list = isService ? P.buyK[s * P.nK + idx] : P.buyG[s * world.dims.nGoods + idx];
@@ -773,12 +773,14 @@ export function postBuys(ctx, book, s, idx, isService) {
   for (const [b, tag, perCap] of list) {
     const bd = world.buildings[b], r = P.recipes[b];
     if (tag !== -2 && stopped(world, b)) {
+      if (preview) continue;
       if (tag >= 0) bd.inFill[tag] = 1;
       else if (tag <= RUN_TAG(0)) (bd.runFill ??= [])[RUN_SLOT(tag)] = 0;
       continue;
     }
     const running = bd.capacity * bd.run * eosMult(world, ctx.tables, bd);   // x economy of scale (scale.js): inputs scale with throughput
-    let qty = tag === -2 ? ctx.scratch.carting[b] : perCap * running;
+    let qty = tag === -2 ? (preview ? (bd.lastCarting ?? 0) : ctx.scratch.carting[b]) : perCap * running;
+    if (tag === -2 && !preview) delete bd.lastCarting;
     const sec = tag >= 0 && isSector(ctx.tables, bd);
     if (sec) qty *= cpUse(ctx, P, s);                    // the construction sector buys materials only for the points wanted from it
     const currentUse = qty;   // exclude stock replenishment from investment demand
@@ -786,6 +788,7 @@ export function postBuys(ctx, book, s, idx, isService) {
       qty = Math.max(0, qty + (INPUT_WEEKS * qty - stocks.inOf(ctx.tables, bd, idx)) / INPUT_REFILL);
     }
     if (!(qty > 0)) {                                    // nothing ordered, nothing missing
+      if (preview) continue;
       if (tag >= 0) bd.inFill[tag] = 1;
       else if (tag <= RUN_TAG(0)) (bd.runFill ??= [])[RUN_SLOT(tag)] = 1;
       continue;
@@ -804,8 +807,8 @@ export function postBuys(ctx, book, s, idx, isService) {
     // treasury for state buildings, the owners for the trade centre (markets-trade.md "Traders do the routing").
     else if (P.pub[r.typeIdx]) bid = PRICE.CEIL * baseOf(world, P, s, idx, isService);
     if (!(bid > 0)) bid = 0;
-    if (tag <= RUN_TAG(0)) (bd.runFill ??= [])[RUN_SLOT(tag)] = 0;   // a material counts as missing until noteBuy says what came
-    if (tag >= 0 && isService) bd.inFill[tag] = 0;   // a service input counts as unfilled until noteBuy
+    if (!preview && tag <= RUN_TAG(0)) (bd.runFill ??= [])[RUN_SLOT(tag)] = 0;   // a material counts as missing until noteBuy says what came
+    if (!preview && tag >= 0 && isService) bd.inFill[tag] = 0;   // a service input counts as unfilled until noteBuy
     if (sec && !isService) noteSectorBid(world, s, idx, bid);   // sites bid the same for this good (investment.postSiteBuys)
     book.addBuyAt(HOLDER.BUILDING, b, qty, bid, CLS.BUILDING, -1, r.typeIdx, tag, currentUse);
   }
@@ -832,6 +835,7 @@ export function postServiceSells(ctx, book, s, k) {
  *  the stock share inputFactor sets); acct.inputs (inputs, running goods, carting) += cost. */
 export function noteBuy(ctx, b, tag, ordered, got, cost) {
   const bd = ctx.world.buildings[b];
+  if (tag === -2 && got > 0) bd.lastCarting = got;
   if (tag >= 0 && prep(ctx).recipes[b].inputs[tag]?.item.kind === 'service') bd.inFill[tag] = ordered > 0 ? Math.min(1, got / ordered) : 1;
   else if (tag <= RUN_TAG(0)) (bd.runFill ??= [])[RUN_SLOT(tag)] = ordered > 0 ? Math.min(1, got / ordered) : 1;
   bd.acct.inputs += cost;

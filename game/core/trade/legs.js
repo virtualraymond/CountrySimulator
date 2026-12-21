@@ -533,8 +533,8 @@ function railPrice(world, tables, l, fromState) {
  * (lower leg index wins ties): deterministic. Unreachable: cost Infinity, prevLeg -1, prevMode -1.
  * pathOf(paths, nS, src, dst) turns the arrays into route lists.
  */
-export function cheapestPaths(world, tables, cls, maxLegs = 8) {
-  return searchPaths(world, tables, cls, maxLegs, false);
+export function cheapestPaths(world, tables, cls, maxLegs = 8, surfaceOnly = false) {
+  return searchPaths(world, tables, cls, maxLegs, false, surfaceOnly);
 }
 
 // Investment needs only the bounded costs. Freeze edge prices and exchange rates
@@ -543,7 +543,7 @@ export function freightCostRows(world, tables, cls, maxLegs = 8) {
   return searchPaths(world, tables, cls, maxLegs, true);
 }
 
-function transportEdges(world, tables, cls) {
+function transportEdges(world, tables, cls, surfaceOnly = false) {
   const G = legGraph(tables), nS = world.dims.nStates, L = world.legs;
   const par = world.nations.par, nationOf = world.states.nation;
   const gold = (s) => (par ? par[nationOf[s]] : 1);
@@ -553,7 +553,7 @@ function transportEdges(world, tables, cls) {
     for (let j = G.adjStart[u]; j < G.adjStart[u + 1]; j++) {
       const l = G.adjLeg[j];
       if (L?.closed[l]) continue;
-      for (let m = MODE.ROAD; m <= MODE.RAIL; m++) {
+      for (let m = MODE.ROAD; m <= (surfaceOnly ? MODE.CANAL : MODE.RAIL); m++) {
         // A mode full last week stays a choice (integration fix): allocateCapacity sends the overflow by road and
         // traders buy that part from haulage. Skipping it moved every route off a full railway at the next search
         // and back a month later (a monthly flip-flop at capacity).
@@ -564,7 +564,7 @@ function transportEdges(world, tables, cls) {
   }
   // Sea hops: ports with coast capacity free last week.
   const P = ports(world, tables), portList = [];
-  for (let s = 0; s < nS; s++) if (G.seaZone[s] >= 0 && P.levels[s] > 0 && !L?.portFull[s]) portList.push(s);
+  if (!surfaceOnly) for (let s = 0; s < nS; s++) if (G.seaZone[s] >= 0 && P.levels[s] > 0 && !L?.portFull[s]) portList.push(s);
   // seaOut[iu x nP + iv] = coast at port u + the sail from u to v, in gold (per port pair: sail weeks by zones)
   // Without a sailing table every port has one outbound cost to all other
   // ports. Only a strict improvement on the best departure can relax a port.
@@ -683,9 +683,9 @@ export function relayOffers(packet, part = 0, parts = 1) {
   return Int32Array.from(result);
 }
 
-function searchPaths(world, tables, cls, maxLegs, rowsOnly) {
+function searchPaths(world, tables, cls, maxLegs, rowsOnly, surfaceOnly = false) {
   const nS = world.dims.nStates;
-  const { G, eCost, eMode, gold, P, portList, coastIn, portAt, uniformSea, nP } = transportEdges(world, tables, cls);
+  const { G, eCost, eMode, gold, P, portList, coastIn, portAt, uniformSea, nP } = transportEdges(world, tables, cls, surfaceOnly);
   const seaOut = new Float64Array(nP * nP).fill(Infinity);
   for (let i = 0; i < nP; i++) {
     const p = portList[i], coastOut = priceLeg(world, tables, p, MODE.COAST, p, 1, cls, -1, P.steam[p] === 1);
@@ -853,8 +853,10 @@ function routePorts(route) {
  *    `full` changes, amount = overflow to road (or goods waiting at the port).
  * Route lists as pathOf: modes[i] COAST -> legs[i] = port state; SEA -> skipped.
  */
-const freightReq = (r) => (r.order > 0 ? r.order : 0) + (r.waiting > 0 ? r.waiting : 0);
-export function allocateCapacity(world, tables, routes, reason = null) {
+export function allocateCapacity(world, tables, routes, reason = null, carried = r => r.waiting) {
+  // Physical waiting stock can exceed the amount worth shipping at this rate.
+  const waiting = r => Math.max(0, carried(r) ?? 0);
+  const freightReq = r => (r.order > 0 ? r.order : 0) + waiting(r);
   const L = world.legs, G = legGraph(tables), nS = world.dims.nStates;
   const P = ports(world, tables);
   L.used.fill(0); L.portUsed.fill(0);
@@ -897,7 +899,7 @@ export function allocateCapacity(world, tables, routes, reason = null) {
     if (!(q > 0)) continue;
     let sh = 1;
     for (let j = 0; j < ps.length; j++) sh = Math.min(sh, portShare[ps[j]]);
-    const w = r.waiting > 0 ? r.waiting : 0;
+    const w = waiting(r);
     if (sh < 1 && r.order > 0) r.order = Math.max(0, Math.min(r.order, q * sh - w));
     for (let j = 0; j < ps.length; j++) L.portUsed[ps[j]] += w + (r.order > 0 ? r.order : 0);
   }

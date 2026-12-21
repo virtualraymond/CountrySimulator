@@ -51,6 +51,8 @@ for (const count of [0,1,32,100,1000,2500]) {
   if(count%3===1)markets.localWait=numbers();
   for(let i=0;i<n;i+=11)markets.flowAvg[i]=0;
   const world={dims:{nStates:states,nGoods:G},markets,continent:{overseas:o,bullion:{goldStock:80,goldStock0:65}},
+    states:{nation:Int32Array.from({length:states},(_,i)=>i%2)},
+    nations:{ownersCash:Float64Array.of(320,40),par:Float64Array.of(1,.8)},
     trade:{held:new Float64Array(n*2),routes:[]}};
   const shelf=numbers(),order=[],solo=[],margins=[],bases=[],anchors=[],extras=[];
   for(let k=0;k<count;k++){
@@ -64,6 +66,12 @@ for (const count of [0,1,32,100,1000,2500]) {
     world.trade.routes.push({src,dst,good,kept,blocked,guaranteed,margin,nation:k%2,flow:k%5?random.range(0,8):0,
       waiting:k%4?0:1.7,firstOrder:k%10===0?.7:0,seedAnchor:k%5?.35:0,unpaid:0,
       costUnit:random.range(3,12),age:k%3,avg52:k%5?undefined:1.2,conv:random.range(.5,2)});
+    const r=world.trade.routes[k];
+    r.srcPrice=src<0?9:markets.pe[src*G+good];
+    r.landed=r.costUnit+.03*r.srcPrice;
+    r.freightUnit=1.5;
+    r.tariff=.05;
+    r.border=2;
     if(kept)(blocked==null && guaranteed<0?order:solo).push(k);
     margins.push(k%11===0?0:margin);
     bases.push(random.range(0,3));

@@ -2307,7 +2307,16 @@ export function fundSitePurchase(ctx, i, cost) {
   if (cost > site.cash && stateFunded(ctx, site)) payShortfall(ctx, i, cost - site.cash);
 }
 
-export function postSiteBuys(ctx, book, s, g) {
+export const siteQuantity = (want, cash, credit, committed, bid) => Math.min(want, Math.max(0, cash + credit - committed) / bid);
+
+export function drawForAward(ctx, i, cost) {
+  const site = ctx.world.sites[i];
+  if (stateFunded(ctx, site)) return;
+  const need = cost - site.cash;
+  if (need > EPS && draw(ctx, i, need) + EPS < need) throw new Error('Site credit changed during clearing');
+}
+
+export function postSiteBuys(ctx, book, s, g, commitments = null) {
   const { world, tables } = ctx;
   const sites = world.sites;
   if (!sites?.length) return;
@@ -2326,7 +2335,14 @@ export function postSiteBuys(ctx, book, s, g) {
     const gov = stateFunded(ctx, site);   // a government site: the treasury pays what its cash is short of, at this week's price
     // review 18 Dec 2026: budgeted at its own bid, the most it can pay (the clearing price is never above it), so it can't overdraw
     const b = bid * (site.priority ? INVEST.PRIORITY_BID : 1);
-    const qty = gov ? governmentOrder(world, site, w, b, reserved) : Math.min(w, Math.max(0, site.cash + site.credit) / b);
+    const credit = commitments && site.credit > 0 && !loanById(ctx, site.loanId) ? 0 : site.credit;
+    const qty = gov ? governmentOrder(world, site, w, b, reserved) :
+      siteQuantity(w, site.cash, credit, commitments?.[i] ?? 0, b);
+    if (!gov && commitments && qty > EPS) {
+      commitments[i] += qty * b;
+      book.addBuyAt(HOLDER.SITE, i, qty, b, CLS.SITE, -1, -1, -1);
+      continue;
+    }
     if (!(qty > EPS)) continue;
     const short = qty * b - site.cash;
     if (!gov && short > 0) draw(ctx, i, short);

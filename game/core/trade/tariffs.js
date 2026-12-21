@@ -286,13 +286,15 @@ export function payAcross(ctx, fromType, fromId, toType, toId, amountFrom, purpo
  * TRADER[nation] -> TREASURY[nation], same currency (the importer's own trade sector pays its own treasury);
  * nations.tariffWeek[nation] += duty. Charged at dispatch on the units dispatched (traders.dispatch).
  */
-export function chargeTariff(ctx, nation, borderValue, rate, good) {
+export function chargeTariff(ctx, nation, borderValue, rate, good, trader = nation) {
   const duty = rate > 0 && borderValue > 0 ? rate * borderValue : 0;
   if (duty > 0) {
-    pay(ctx.world, HOLDER.TRADER, nation, HOLDER.TREASURY, nation, duty);
-    ctx.world.nations.tariffWeek[nation] += duty;
-    const di = ctx.world.nations.dutyImp; if (di && good != null) di[nation * ctx.world.dims.nGoods + good] += duty;
-    HOOKS.tariffMonth(ctx.world, nation, duty);   // P5-politics diplo.tariffMonth
+    const amount = convert(ctx.world, duty, nation, trader);
+    const received = payAcross(ctx, HOLDER.TRADER, trader, HOLDER.TREASURY, nation, amount);
+    ctx.world.nations.tariffWeek[nation] += received;
+    const di = ctx.world.nations.dutyImp; if (di && good != null) di[nation * ctx.world.dims.nGoods + good] += received;
+    HOOKS.tariffMonth(ctx.world, nation, received);
+    return amount;   // P5-politics diplo.tariffMonth
   }
   return duty;
 }

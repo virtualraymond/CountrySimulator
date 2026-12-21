@@ -2,6 +2,23 @@ using System;
 using Ledger.Simulation;
 using Ledger.Simulation.Markets;
 using Newtonsoft.Json.Linq;
+// A sales spike cannot displace protected bookings. Do not sell the unused
+// capacity of a short goods purchase to another trader after clearing.
+foreach(double committed in new double[]{0,8,10})
+{
+    var service=new OrderBook();
+    service.Reset(0,0,true);
+    service.AddSell(Holder.Building,0,10,-1,10);
+    service.AddBuy(Holder.Building,1,3,2,BuyerClass.Building,tag:-2);
+    service.AddBuy(Holder.Trader,0,committed,1.75,BuyerClass.Trader,tag:0);
+    service.ClearUniform(1,new PriceCurve(PriceCurve.ServiceCover,4,true),
+        new RationPolicy { Law=EconomicSystem.Market },bookedPrice:1.75);
+    double delivered=Math.Min(3,10-committed);
+    if (service.Buyers[0].Got!=delivered || (committed>0 && service.Buyers[1].Got!=committed) ||
+        service.Sellers[0].Got!=delivered+committed || service.BuyerFill!=service.SellerFill)
+        throw new Exception("Freight receipt or capacity mismatch");
+}
+GoodsChecks.Run();
 var cases = JArray.Parse(Console.In.ReadToEnd());
 var output = new JArray();
 var workspace = new NativeClearing.Workspace();

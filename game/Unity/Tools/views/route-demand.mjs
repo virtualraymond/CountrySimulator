@@ -52,12 +52,13 @@ export function routeDemandInputs({world:w},routes,mayGuarantee) {
     const flags=(r.kept?1:0)|(r.blocked!=null?2:0)|(r.flow?4:0)|(r.shipped!=null?8:0)|
       (r.avg!=null?16:0)|
       (r.src<0 && r.arrived!=null?128:0)|(cell<0 && r.avg52!=null?256:0)|
-      (r.tariff?512:0)|(r.impSub?1024:0)|(r.subsidy?2048:0)|(r.expTariff?4096:0)|(r.src<0?8192:0);
+      (r.tariff?512:0)|(r.impSub?1024:0)|(r.subsidy?2048:0)|(r.expTariff?4096:0)|(r.src<0?8192:0)|(r.src<0 && r.seed!=null?16384:0);
     p=bytes.writeUInt16LE(flags,p);
     if(flags&4)num(r.flow);
     if(flags&8)num(r.shipped);
     if(flags&16)num(r.avg);
     if(flags&128)num(r.arrived);
+    if(flags&16384)num(r.seed);
     if(flags&256)num(r.avg52);
     if(flags&512)num(r.tariff);
     if(flags&1024)num(r.impSub);

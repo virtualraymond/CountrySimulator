@@ -9,6 +9,9 @@ namespace Ledger.Simulation
     public sealed partial class NativeWorld
     {
         internal NativePaths.RouteStorage RouteBuffers,ForecastBuffers;
+        internal NativeFreightAudit FreightAudit;
+        // Explicit experimental harness option. Never serialized in campaigns.
+        internal bool TestCoordinatedFreight;
         internal NativeClearing.Workspace ClearingBuffers;
         internal HouseholdBudget.Workspace BudgetBuffers;
         internal LabourMatching.Workspace Matching;
@@ -34,6 +37,7 @@ namespace Ledger.Simulation
         }
         partial void ForkCampaign(NativeWorld source)
         {
+            TestCoordinatedFreight=source?.TestCoordinatedFreight??false;
             Origins=source?.Origins?.Fork();
             if(source?.Dispatched!=null)Dispatched=new List<ShipmentLedger.Shipment>(source.Dispatched);
             if(source?.LiveAccounts==true)
@@ -499,7 +503,6 @@ namespace Ledger.Simulation
                 {
                     factors.Add(Factor("margin",A));
                     factors.Add(Factor("target_flow",B));
-                    factors.Add(Factor("cash_scale",C));
                 }
             }
             else if (Kind=="trade")
@@ -753,6 +756,8 @@ namespace Ledger.Simulation
             void Start(string phase)
             {
                 Stamp();
+                if(phase=="freight" || phase=="clearing" || phase=="households")
+                    w.FreightAudit?.Capture(w,phase);
                 boundary?.Invoke(phase);
             }
             var reports=w.Reports??new ReportEvent.Buffer();

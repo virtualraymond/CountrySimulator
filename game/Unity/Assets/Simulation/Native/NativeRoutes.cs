@@ -13,10 +13,24 @@ namespace Ledger.Simulation
         const int KeepCount = 3;
         static double Cut(double bound) => bound * (1 - 1e-9);
 
+        internal static bool MissingPort(Route path,bool[] shipping)
+        {
+            if(shipping==null)return false;
+            for(int i=0;i<path.Modes.Length;i++)
+                if(path.Modes[i]==RouteUnits.Coast && !shipping[path.Legs[i]])return true;
+            return false;
+        }
+
+        internal static bool Active(TradeRow r) => r.Shipped>0 || (!r.Shipped.HasValue && r.Seed>0) || r.Waiting>0 ||
+            r.Arrived>0 || r.SeedWeeks>0 || r.Guaranteed>=0;
+
+        // One focus slot per sweep across all stocked sources and reachable
+        // regions. Price leaders and actual incumbents compete independently.
+        internal static int Focus(int count,int week) => count>0 ? week/4%count : -1;
+
         sealed class Candidate
         {
             public int Src, Dst, Nation;
-            public double Spare,Prefix;
             public Route Path;
             public Quote Cost;
         }
@@ -27,18 +41,13 @@ namespace Ledger.Simulation
             return price != 0 ? price : a.Src.CompareTo(b.Src);
         }
 
-        static int Covered(List<Candidate> sorted, double gap,ref int valid)
+        // The save already persists the week. Each destination returns once per four
+        // weeks, so its cursor must advance by sweep, independent of the slice.
+        internal static bool Explore(int index,int count,int week,int states)
         {
-            double sum = valid==0 ? 0 : sorted[valid-1].Prefix;
-            if(valid>0 && sum>=gap)return valid-1;
-            while(valid<sorted.Count)
-            {
-                var item=sorted[valid++];
-                sum+=item.Spare;
-                item.Prefix=sum;
-                if(sum>=gap)return valid-1;
-            }
-            return -1;
+            if(states<=16 || count<=KeepCount) return true;
+            int start=(int)((long)(week/4)*KeepCount%count);
+            return (index-start+count)%count<KeepCount;
         }
 
         // Most searches stop after a prefix. Use the original tuple comparison
@@ -79,14 +88,6 @@ namespace Ledger.Simulation
                 return true;
             }
 
-            public void KeepStocked(double[] spare,int goods,int good)
-            {
-                int retained = 0;
-                for (int i = 0; i < count; i++)
-                    if (spare[entries[i].Src*goods+good] != 0) entries[retained++] = entries[i];
-                count = retained;
-                Build();
-            }
         }
 
         static string ClosedLandLeg(byte[] closed,Route path)
@@ -111,6 +112,7 @@ namespace Ledger.Simulation
             int states = t["states"].Count, goods = t["goods"].Count;
             int week = Scalar.Integer(w.State["week"]), slice = ((week % 4) + 4) % 4;
             int stride = Math.Max(1, Math.Min(4, (states + 15) / 16));
+            if (stride==1) slice=0;
             if (slice >= stride) return;
             var prior = TradeRows.Get(w);
             bool all = stride == 1 || (week == 0 && prior.Count == 0);
@@ -128,7 +130,7 @@ namespace Ledger.Simulation
             {
                 var old=prior[read];
                 bool active = InSlice(old.Dst);
-                if (active && old.Kept == 0 && !(old.Flow > 0 || old.Waiting > 0)) continue;
+                if (active && old.Kept == 0 && !Active(old)) continue;
                 if(write!=read)routes[write]=old;
                 write++;
                 if (!active) continue;
@@ -174,7 +176,7 @@ namespace Ledger.Simulation
                 else
                 {
                     row.Path=new Route { Good=path.Good,Legs=path.Legs,Dir=path.Dir,Modes=path.Modes,
-                        Sea=path.Sea,LegShare=priorPath?.LegShare };
+                        Sea=path.Sea };
                 }
                 int size=path.Legs.Length + (path.Sea != null ? 1 : 0);
                 if (row.Fill?.Length==size) Array.Clear(row.Fill,0,size);
@@ -197,7 +199,7 @@ namespace Ledger.Simulation
                 // Keep only changes prices, paths and flags. New rows start
                 // with zero flow, so the route index also answers this query.
                 bool Flowing(int n,int src,int dst,int g) =>
-                    byKey.TryGetValue((n,src,dst,g),out var route) && route.Flow>0;
+                    byKey.TryGetValue((n,src,dst,g),out var route) && Active(route);
                 var paths = new NativePaths(w,book,false,w.RouteBuffers);
                 var bounds = new OfferHeap(states);
                 // A path class shares the same frozen graph across goods. Include
@@ -211,7 +213,20 @@ namespace Ledger.Simulation
                     columns.Add(key,column);
                     return column;
                 }
-                var spare = w.Column<double>(scratch["inventory"]["spare"]);
+                var shelf = w.Column<double>(scratch["inventory"]["shelf"]??scratch["inventory"]["spare"]);
+                var frontier=new int[states+ports.Length];
+                NativePaths surface=null;
+                bool[] shippingOpen=null;
+                if(!book.Free && scratch.Annotation<ProductionPlan>()!=null)
+                {
+                    shippingOpen=new bool[states];
+                    foreach(var (state,port) in Transport(w).Ports)
+                        if(Open(port)>0 && BuildingMetrics.Read(port,BuildingMetrics.Field.Run)>0)
+                            shippingOpen[state]=true;
+                }
+                long deferred=0,inspected=0,selected=0,selectedFallbacks=0;
+                double deferredGap=0;
+                int staticDelay=0;
                 var gap = w.Column<double>(scratch["inventory"]["gap"]);
                 int Law(int n) => book.Law?[n] ?? 0;
                 int Level(int n,int g,sbyte[] levels) => levels != null ? levels[n*goods+g] : Law(n) == 0 ? 0 : 1;
@@ -228,11 +243,26 @@ namespace Ledger.Simulation
                     var offer=offers[used];
                     var path = a == b ? new Route { Good = g } : paths.Path(g,a,b,offer.Path);
                     if (path == null) return null;
+                    // A failed sea/rail itinerary gets a fresh surface-only quote.
+                    // Keep the stable route key and replace the whole itinerary,
+                    // never count the two paths as independent destination needs.
+                    if(sea==null && graph.ClassAt(g)!=RouteUnits.Self && (MissingPort(path,shippingOpen) ||
+                        byKey.TryGetValue((n,src,dst,g),out var previous) &&
+                        previous.FreightWait>0 && (Array.IndexOf(path.Modes,RouteUnits.Sea)>=0 ||
+                        Array.IndexOf(path.Modes,RouteUnits.Rail)>=0)))
+                    {
+                        surface??=new NativePaths(w,book,false,surfaceOnly:true);
+                        var other=surface.Path(g,a,b);
+                        if(other!=null && !Blocked(src,dst,other))
+                        {
+                            var alternate=costs.Quote(n,src,dst,other,graph.StepUnitsNow(other,book.Steam,book.Free,steps));
+                            if(alternate.Landed<Price(dst,g))path=other;
+                        }
+                    }
                     path.Sea=sea;
                     used++;
                     offer.Nation=n; offer.Src=src; offer.Dst=dst; offer.Path=path;
                     offer.Cost=costs.Quote(n,src,dst,path,graph.StepUnitsNow(path,book.Steam,book.Free,steps));
-                    offer.Spare=src<0?double.PositiveInfinity:spare[src*goods+g];
                     return offer;
                 }
                 bool Worth(Candidate c,double price) => c != null && (c.Cost.Landed < price ||
@@ -287,12 +317,13 @@ namespace Ledger.Simulation
                             foreach (var port in ports[r])
                             {
                                 var c = Offer(dn,~r,d,g,port);
-                                if (c != null && (best == null || c.Cost.Landed < best.Cost.Landed)) best = c;
+                                if (Worth(c,pd) && (best == null || c.Cost.Landed < best.Cost.Landed)) best = c;
                             }
                             if (Worth(best,pd)) top.Add(best);
                         }
                         top.Sort(ordering);
-                        int valid=0;
+                        seen.Clear();
+                        int eligible=0;
                         bounds.Reset();
                         double subvention=Tariffs.ImportSubventionRate(dn,Law(dn),Level(dn,g,book.ImportLevel));
                         double bulk=graph.BulkAt(g);
@@ -302,7 +333,6 @@ namespace Ledger.Simulation
                             int sn = book.Nation[s];
                             double x = sourcePrice[s] * rates[sn];
                             double cut = sn == dn ? 0 : subvention;
-                            if (x * (1-cut) >= pd) continue;
                             if (double.IsPositiveInfinity(floor)) continue;
                             double shipping = bulk * floor;
                             double minimum = (x * (1 - (sn == dn ? 0 : subsidy[sn])) + shipping) * (1-cut);
@@ -313,7 +343,7 @@ namespace Ledger.Simulation
                                 {
                                     if(stamps[sn]!=g+1)
                                     {
-                                        double duty=Math.Max(0,costs.ImportTariff(dn,sn,g));
+                                        double duty=costs.ImportTariff(dn,sn,g);
                                         double export=Tariffs.ExportTariffRate(sn,Law(sn),Level(sn,g,book.ExportLevel));
                                         factors[sn]=(1+duty-cut)/(1-Tariffs.ExchangeFee)+export-subsidy[sn];
                                         stamps[sn]=g+1;
@@ -322,33 +352,71 @@ namespace Ledger.Simulation
                                 }
                                 if (Cut(minimum) >= pd || (Cut(minimum + RouteCosts.MinimumMargin*x) >= pd && !Flowing(dn,s,d,g))) continue;
                             }
+                            if(shelf[s*goods+g]>0)frontier[eligible++]=s;
                             bounds.Add(minimum + RouteCosts.MinimumMargin*x,s);
                         }
-                        bounds.Build();
-                        double need = Math.Max(0,gap[d*goods+g]);
-                        while (bounds.Pop(out double bound,out int s))
+                        // Neither shelf stock nor estimated production guarantees delivery.
+                        // Retain the price leaders plus an independent window in source order.
+                        int available=eligible;
+                        foreach(var c in top)frontier[available++]=c.Src;
+                        int reviewed=0;
+                        void Inspect(int source)
                         {
-                            int cover = Covered(top,need,ref valid), limit = Math.Max(cover,KeepCount-1);
-                            if (cover >= 0 && limit < top.Count && Cut(bound) > top[limit].Cost.Landed) break;
-                            if (plain && spare[s*goods+g] == 0 && top.Count >= KeepCount && Cut(bound) > top[KeepCount-1].Cost.Landed)
+                            if(!seen.Add(source))return;
+                            if(shelf[source*goods+g]>0)reviewed++;
+                            var candidate=Offer(dn,source,d,g);
+                            if(Worth(candidate,pd))top.Insert(~top.BinarySearch(candidate,ordering),candidate);
+                        }
+                        for(int i=0;i<eligible;i++)
+                            if(Explore(i,eligible,week,states))Inspect(frontier[i]);
+                        bounds.Build();
+                        while(bounds.Pop(out double bound,out int source))
+                        {
+                            if(states>16 && top.Count>=KeepCount && Cut(bound)>top[KeepCount-1].Cost.Landed)break;
+                            Inspect(source);
+                        }
+                        // Remove leaders and active incumbents BEFORE rotating.
+                        // A cheap but blocked leader cannot consume the fallback slot.
+                        int alternatives=0;
+                        if(states>16)
+                        {
+                            for(int i=0;i<available;i++)
                             {
-                                // The retained price can only fall. Later empty
-                                // sources cannot enter the top three or fill a gap.
-                                bounds.KeepStocked(spare,goods,g);
-                                continue;
-                            }
-                            var candidate = Offer(dn,s,d,g);
-                            if (Worth(candidate,pd))
-                            {
-                                int position=~top.BinarySearch(candidate,ordering);
-                                valid=Math.Min(valid,position);
-                                top.Insert(position,candidate);
+                                int src=frontier[i];
+                                bool leader=false;
+                                for(int j=0;j<KeepCount && j<top.Count;j++)
+                                    if(top[j].Src==src){leader=true;break;}
+                                if(!leader && !Flowing(dn,src,d,g))frontier[alternatives++]=src;
                             }
                         }
-                        int last = Covered(top,need,ref valid);
-                        if (last < 0) last = top.Count-1;
-                        for (int i = 0; i < top.Count && (i < KeepCount || i <= last); i++)
-                            if (i < KeepCount || top[i].Spare > 0) Commit(top[i]);
+                        int focus=Focus(alternatives,week);
+                        int fallback=int.MinValue;
+                        for(int i=0;i<KeepCount && i<alternatives && fallback==int.MinValue;i++)
+                        {
+                            int src=frontier[(focus+i)%alternatives];
+                            if(src>=0)Inspect(src);
+                            for(int j=KeepCount;j<top.Count;j++)
+                                if(top[j].Src==src){fallback=src;break;}
+                        }
+                        long before=deferred;
+                        deferred+=eligible-reviewed;
+                        inspected+=seen.Count+available-eligible;
+                        for(int i=0;i<top.Count;i++)
+                        {
+                            var c=top[i];
+                            if(states<=16 || i<KeepCount || c.Src==fallback)
+                            {
+                                Commit(c);
+                                selected++;
+                                if(c.Src==fallback)selectedFallbacks++;
+                            }
+                            else if(!Flowing(dn,c.Src,d,g))deferred++;
+                        }
+                        if(deferred>before)
+                        {
+                            deferredGap+=Math.Max(0,gap[d*goods+g]);
+                            staticDelay=Math.Max(staticDelay,4*Math.Max(0,alternatives-1));
+                        }
                     }
                     for (int r = 0; r < ports.Length; r++)
                     {
@@ -382,7 +450,7 @@ namespace Ledger.Simulation
                             {
                                 if (best != null && Cut(bound) > best.Cost.Landed) break;
                                 var c = Offer(book.Nation[s],s,~r,g,port);
-                                if (c != null && (best == null || Compare(c,best) < 0)) best = c;
+                                if (Worth(c,bid) && (best == null || Compare(c,best) < 0)) best = c;
                             }
                             if (Worth(best,bid)) exports.Add(best);
                         }
@@ -391,12 +459,19 @@ namespace Ledger.Simulation
                             if (seen.Add(c.Src)) Commit(c);
                     }
                 }
+                if(w.FreightAudit!=null)w.FreightAudit.Result["search"]=new JObject {
+                    ["inspectedSources"]=inspected,["selectedSources"]=selected,["selectedFallbacks"]=selectedFallbacks,
+                    ["deferred"]=deferred,["maxStaticDelayWeeks"]=staticDelay,["destinationGap"]=deferredGap };
             }
 
             foreach (var (row,wasKept) in changed)
             {
                 int n = row.Nation, g = row.Good, src = row.Src, dst = row.Dst;
-                if (row.Kept == 0 && row.Flow > 0)
+                // A desired order can stay positive forever behind a missing
+                // carrier. Only movement, owned cargo or a protected commitment
+                // justifies retaining it outside this sweep's discovery window.
+                if(row.Kept==0 && !Active(row)) row.Flow=0;
+                if (row.Kept == 0 && Active(row))
                 {
                     var path = row.Path;
                     if (!Blocked(src,dst,path))
@@ -435,7 +510,7 @@ namespace Ledger.Simulation
             var levels = new double[book.Nation.Length];
             foreach (JObject building in w.State["buildings"])
                 if (recipes.ForBuilding(building).Outputs.Any(o => o.IsService && o.Index == shipping))
-                    levels[Scalar.Integer(building["state"])] += Scalar.Real(building["capacity"]);
+                    levels[Scalar.Integer(building["state"])] += Open(building);
             for (int s = 0; s < levels.Length; s++)
             {
                 string zone = Scalar.Text(t["states"][s]["seaZone"]);

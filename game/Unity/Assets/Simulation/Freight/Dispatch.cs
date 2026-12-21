@@ -91,6 +91,8 @@ namespace Ledger.Simulation
         public static JObject Run(JObject packet, GameTables tables)
         {
             int week = (int)packet["week"];
+            int version=(int?)packet["deliveryVersion"]??0;
+            if(version!=0 && version!=1)throw new InvalidDataException("Unsupported delivery packet");
             var par = packet["par"].ToObject<double[]>();
             double share = (double)packet["share"];
             var graph = Graphs.GetValue(tables, t => new RouteUnits(t));
@@ -183,9 +185,11 @@ namespace Ledger.Simulation
                 }
                 if (amount > 0) w.Write(amount);
                 if (loss > 0) { w.Write(loss); w.Write(loss * Fx(b, guarantor)); }
-                w.Write(week + graph.LagOf(path.Route));
+                if(version==0) w.Write(week + graph.LagOf(path.Route));
             }
-            return new JObject { ["data"] = Convert.ToBase64String(output.GetBuffer(), 0, (int)output.Length) };
+            var result=new JObject { ["data"] = Convert.ToBase64String(output.GetBuffer(), 0, (int)output.Length) };
+            if(version==1) result["deliveryVersion"]=version;
+            return result;
         }
     }
 }

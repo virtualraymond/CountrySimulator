@@ -142,7 +142,7 @@ namespace Ledger.Simulation
             PostBuys(Active(w,reasons,scratch),book,s,idx,service);
         }
 
-        internal static void PostBuys(Week p,OrderBook book,int s,int idx,bool service)
+        internal static void PostBuys(Week p,OrderBook book,int s,int idx,bool service,bool preview=false)
         {
             var w = p.W;
             var list = service ? p.Plan.ServiceBuyers[s*p.K+idx] : p.Plan.GoodBuyers[s*p.G+idx];
@@ -153,15 +153,18 @@ namespace Ledger.Simulation
                 var bd = p.Building(b);
                 var recipe = p.Plan.Methods[b];
                 ref readonly var producer=ref p.GetProducer(b,bd);
-                if (tag != -2 && producer.Stopped) { Fill(bd,tag,tag >= 0 ? 1 : 0); continue; }
+                if (tag != -2 && producer.Stopped) { if(!preview) Fill(bd,tag,tag >= 0 ? 1 : 0); continue; }
                 double running = producer.Capacity * producer.Run * producer.Scale;
-                double qty = tag == -2 ? p.Plan.Carting[b] : order.Quantity * running;
+                double qty = tag == -2 ? (preview ? (Scalar.OptionalReal(bd["lastCarting"])??0) : p.Plan.Carting[b]) : order.Quantity * running;
+                // A rejected carting order earns no protection next week.
+                // Clear even when no seller exists and settlement is skipped.
+                if (!preview && tag==-2) bd.Remove("lastCarting");
                 bool sector = tag >= 0 && producer.Sector;
                 if (sector) qty *= p.Inputs.ConstructionUse(s);
                 double current = qty;
                 if (tag >= 0 && !service && qty > 0 && p.Store[idx])
                     qty = Math.Max(0,qty + (4 * qty - p.Inputs.Stocks.InOf(bd,idx)) / 4);
-                if (!(qty > 0)) { Fill(bd,tag,1); continue; }
+                if (!(qty > 0)) { if(!preview) Fill(bd,tag,1); continue; }
                 double bid;
                 if ((sector && !service) || producer.Public)
                 {
@@ -177,7 +180,7 @@ namespace Ledger.Simulation
                                           : (revenue - cost) * running / qty;
                 }
                 if (!(bid > 0)) bid = 0;
-                if (tag <= -3 || (tag >= 0 && service)) Fill(bd,tag,0);
+                if (!preview && (tag <= -3 || (tag >= 0 && service))) Fill(bd,tag,0);
                 if (sector && !service)
                 {
                     if (!(w.State["scratchSectorBid"] is JObject))
@@ -203,6 +206,7 @@ namespace Ledger.Simulation
         {
             var p = Active(w,reasons,scratch);
             var bd = p.Building(b);
+            if (tag==-2 && got>0) NativeWorld.Put(bd,"lastCarting",got);
             if (tag <= -3 || (tag >= 0 && p.Plan.Methods[b].Inputs[tag].IsService))
                 Fill(bd,tag,ordered > 0 ? Math.Min(1,got / ordered) : 1);
             WeeklyAccount.Add(p.Account(b,bd),WeeklyAccount.Field.Inputs,cost);

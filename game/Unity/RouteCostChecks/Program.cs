@@ -4,6 +4,19 @@ using System.Linq;
 using Ledger.Simulation;
 using Newtonsoft.Json.Linq;
 
+var sample = new RouteCosts.Breakdown {
+    SrcPrice=26, Landed=31, Before=5, Conversion=1, Fx=1, ToTrader=1
+};
+if(sample.MaxBid(30)!=25 || sample.MaxBid(30)>=sample.SrcPrice ||
+   sample.GrossN(75)!=80 || sample.GrossN(75,true)!=5 ||
+   2*sample.GrossN(75)<=100 ||
+   RouteCosts.MaximumBid(30,31,26,0)!=0 || RouteCosts.MaximumBid(double.NaN,31,26,1)!=0)
+    throw new Exception("Origin bid or gross reservation");
+var taxed = Tariffs.LandedInto(20,3,2,2,.1,.04,RouteCosts.MinimumMargin,.02,.01);
+double conversion = 2*(1/(1-Tariffs.ExchangeFee)+RouteCosts.MinimumMargin);
+if(Math.Abs(RouteCosts.MaximumBid(taxed.landed+conversion, taxed.landed,20,conversion)-21)>1e-10)
+    throw new Exception("Taxed foreign bid");
+
 string id = args[1];
 var catalog = JArray.Parse(File.ReadAllText(Path.Combine(args[0], "catalog.json")));
 var tables = new GameTables(File.ReadAllText(Path.Combine(args[0], id + ".json")),
