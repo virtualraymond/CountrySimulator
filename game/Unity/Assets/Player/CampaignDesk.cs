@@ -797,7 +797,7 @@ namespace Ledger.Player
             DisplayButton(top);
             WelcomeSettings(top);
             Text(panel, (string)maps[map]["name"] + "   ·   " + labels["difficulties"][level]["name"] +
-                "   ·   Seed " + seed + "   ·   Unity preview with local JS economy", 15);
+                "   ·   Seed " + seed, 15);
             balance = Text(panel, "", 22);
             population = Text(panel, "");
             var clock = Row(panel);
