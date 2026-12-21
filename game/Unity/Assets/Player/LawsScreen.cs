@@ -521,7 +521,7 @@ namespace Ledger.Player
                     ReportCopy(row,$"{cost:#,0.#} Bureaucracy",14).style.width=170;
                 }
                 ReportStrip(body,"Colonial Affairs","ui-ic-flag");
-                ReportCopy(body,"Disabled · Aurelith has no colonial territories or settlement projects. No Bureaucracy is charged.");
+                ReportCopy(body,"Colonial Affairs is unavailable. No Bureaucracy is charged.");
             }
             string LawIcon(JToken step)
             {
