@@ -38,8 +38,9 @@ namespace Ledger.Player
         {
             var step=setup.Tables.Find("methodsteps",id);
             if((int?)step?["step"]!=0||(string)step["group"]=="power")return;
-            // Traditional looms are active. Disabled luxury and automation artwork has its own bar.
-            if(((string)step["group"]=="luxury" || (string)step["v3pm"] is "pm_no_steam_automation" or "pm_automation_disabled" or "pm_traditional_looms")
+            // Traditional looms are active. Disabled luxury, radio and automation artwork has its own bar.
+            if(((string)step["group"] is "luxury" or "radios_category"
+                || (string)step["v3pm"] is "pm_no_steam_automation" or "pm_automation_disabled" or "pm_traditional_looms")
                 && paintings?["pm-"+id]!=null)return;
             var art=plate as Image??plate.Q<Image>();
             if(art!=null)art.style.opacity=.18f;
