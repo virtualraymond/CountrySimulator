@@ -97,6 +97,10 @@ namespace Ledger.Player
             var visit=DirectoryState();
             visit.area=(string)view["selectedState"]??visit.area;
             JToken Facts(JObject b)=>view["directory"]?["byId"]?[(string)b["id"]]??b;
+            // Paint the accepted mix now. Report refresh recalculates locks and deltas.
+            var previews=new Dictionary<string,JObject>();
+            JToken Selection(JObject b)=>previews.TryGetValue((string)b["id"],out var preview)?preview:Facts(b);
+            string SelectedMethod(JObject b)=>(string)(Selection(b)["method"]??b["method"]);
             double Staff(JObject b)=>(double?)Facts(b)["staff"]??(b["emp"] as JArray)?.Values<double>().Sum()??0;
             int Queued(JObject b)=>(int?)Facts(b)["queued"]??0;
             var places=ReportStateNames(view["states"].Values<string>());
@@ -595,7 +599,7 @@ namespace Ledger.Player
                     .Where(b=>selectors.All(f=>picked[f.Key]=="All" || f.Value(b)==picked[f.Key]))
                     .Where(b=>{
                         if(words.Length==0)return true;
-                        string methods=string.Join(" ",((string)b["method"]??"").Split('+').Select(m=>
+                        string methods=string.Join(" ",(SelectedMethod(b)??"").Split('+').Select(m=>
                             (string)(tables.Find("methods",m)??tables.Find("methodsteps",m))?["name"]??m));
                         string hay=Caption(TypeId(b))+" "+State(b)+" "+Ownership(b)+(Ownership(b)=="Government"?" state ":" ")+Status(b)+" "+methods;
                         return words.All(w=>hay.IndexOf(w,StringComparison.OrdinalIgnoreCase)>=0);
@@ -643,7 +647,7 @@ namespace Ledger.Player
                     var cover=Art(row,illustration,75,75,directoryTile:dedicated);
                     if(!dedicated)
                     {
-                        var primary=tables.Find("methods",((string)group.First()["method"]??"").Split('+')[0]);
+                        var primary=tables.Find("methods",(SelectedMethod(group.First())??"").Split('+')[0]);
                         string product=(string)primary?["outputs"]?.First?["good"];
                         if(product!=null && paintings?["g-"+product]!=null)
                         {
@@ -714,7 +718,7 @@ namespace Ledger.Player
                     var nationwide=byType[type];
                     var best=nationwide.OrderByDescending(x=>(double?)x["acct"]?["profit"]??double.NegativeInfinity).First();
                     void Details(JObject site)=>OpenSite(view,(string)site["id"]);
-                    IEnumerable<JObject> Methods(JObject b)=>Facts(b)["plates"]?.OfType<JObject>()??Enumerable.Empty<JObject>();
+                    IEnumerable<JObject> Methods(JObject b)=>Selection(b)["plates"]?.OfType<JObject>()??Enumerable.Empty<JObject>();
                     string IconKey(JObject item)
                     {
                         string id=(string)item["id"];
@@ -746,6 +750,7 @@ namespace Ledger.Player
                             var plate=Icon(container,IconKey(common.First()),item["label"]+" · "+common.First()["name"],()=>{
                                 methodPicker.type=active?null:type;methodPicker.site=target;methodPicker.group=slot;Draw();
                             },Mathf.RoundToInt(side*.88f));
+                            if(aggregate)plate.name="method-"+type+"-"+slot;
                             // A locked plate remains inspectable so players can read its requirements.
                             bool available=!session.Ended && (aggregate?nationwide.AsEnumerable():new[]{site}).Any(b=>
                                 !retooling.Contains((string)b["id"]) && Methods(b).Any(m=>(string)m["group"]==slot &&
@@ -844,7 +849,7 @@ namespace Ledger.Player
                         foreach(var option in slots[0].slot["options"].OfType<JObject>())
                         {
                             string optionId=(string)option["id"],name=(string)option["name"];
-                            var offers=slots.Select(x=>(id:(string)x.building["id"],same:(string)x.slot["id"]==optionId,
+                            var offers=slots.Select(x=>(building:x.building,id:(string)x.building["id"],same:(string)x.slot["id"]==optionId,
                                 offer:x.slot["options"].OfType<JObject>().First(o=>(string)o["id"]==optionId))).ToList();
                             var eligibleOffers=offers.Where(x=>!x.same && (string)x.offer["lock"]==null && !retooling.Contains(x.id)).ToList();
                             var line=Line(picker);
@@ -857,9 +862,23 @@ namespace Ledger.Player
                                         throw new InvalidOperationException("Refresh Buildings before placing orders.");
                                     foreach(var x in eligibleOffers)
                                     {
-                                        var args=new {building=x.id,method=(string)x.offer["method"],methodName=name,buildingName=Caption(type)};
+                                        string target=(string)x.offer["method"];
+                                        // Send the default step explicitly when removing the final modifier.
+                                        string send=!target.Contains("+") && methodPicker.group!="technique"?optionId:target;
+                                        var args=new {building=x.id,method=send,methodName=name,buildingName=Caption(type)};
                                         session.Issue(JObject.FromObject(new {kind="set_method",nation,args}));
-                                        retooling.Add(x.id);
+                                        var parts=Ledger.Simulation.NativeMethodGates.Parts(tables,target);
+                                        var plates=new JArray();
+                                        foreach(var source in Methods(x.building))
+                                        {
+                                            var preview=(JObject)source.DeepClone();
+                                            string selectedId=(string)parts[(string)preview["group"]];
+                                            var selectedRow=preview["options"].First(o=>(string)o["id"]==selectedId);
+                                            preview["id"]=selectedId;
+                                            preview["name"]=selectedRow["name"];
+                                            plates.Add(preview);
+                                        }
+                                        previews[x.id]=new JObject{["method"]=target,["plates"]=plates};
                                         sent++;
                                     }
                                     pending=messages[type]=$"{sent} orders queued for {name}.";
@@ -867,8 +886,9 @@ namespace Ledger.Player
                                 catch(Exception e){messages[type]=$"{sent} orders queued. "+e.Message;}
                                 methodPicker.type=null;Draw();
                             },35);
+                            choose.name="choose-method-"+optionId;
                             choose.style.whiteSpace=WhiteSpace.Normal;
-                            choose.SetEnabled(eligibleOffers.Count>0&&!session.Ended);
+                            choose.SetEnabled(eligibleOffers.Count>0&&!session.Ended && previews.Count==0);
                             var required=eligibleOffers.SelectMany(x=>x.offer["requires"]?.Values<string>()??Enumerable.Empty<string>()).Distinct();
                             int active=offers.Count(x=>x.same);
                             string reason=offers.Where(x=>!x.same).Select(x=>(string)x.offer["lock"]).FirstOrDefault(x=>x!=null);

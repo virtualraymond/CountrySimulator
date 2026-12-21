@@ -653,6 +653,7 @@ namespace Ledger.Player
             else if(capture=="navigation-response")await CheckNavigationResponse();
             else if(capture=="order-settlement")await CheckOrderSettlement();
             else if(capture=="economic-orders") { RequirePausedUsa(); await CheckEconomicOrders(); }
+            else if(capture=="buildings-method-orders") { RequirePausedUsa(); await CheckDirectoryMethods(path); return; }
             else if(capture=="industry-orders") { RequirePausedUsa(); await CheckIndustryOrders(); }
             else if(capture=="check-government") { RequirePausedUsa(); await CheckGovernmentInteractions(); }
             else if(capture=="map-modes") { RequirePausedUsa(); await CheckMapModes(); }
