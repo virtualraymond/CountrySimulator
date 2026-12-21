@@ -1683,7 +1683,31 @@ namespace Ledger.Player
                     CampaignScreen.Edge(pip,Gold,1,6);
                 }
             }
-            Pips("Phase",(int)campaign["phase"],(int)campaign["phases"],Gold);
+            if(stacked&&(int)campaign["phases"]==3){
+                int completed=(int)campaign["phase"];
+                var stages=CampaignRow(progress);
+                stages.style.paddingLeft=stages.style.paddingRight=0;
+                stages.style.flexWrap=Wrap.Wrap;
+                var count=Caption(stages,$"{completed} of 3 complete",false,13);
+                count.name="law-stages-completed";
+                count.style.flexGrow=1;
+                var names=new[]{"Sponsorship","Study","Voting"};
+                for(int i=0;i<names.Length;i++){
+                    bool current=i==completed;
+                    var stage=Caption(stages,names[i],current,13);
+                    stage.name="law-stage-"+i;
+                    stage.pickingMode=PickingMode.Ignore;
+                    stage.style.paddingLeft=stage.style.paddingRight=6;
+                    stage.style.marginLeft=3;
+                    stage.style.unityTextAlign=TextAnchor.MiddleCenter;
+                    if(current){
+                        stage.AddToClassList("law-stage-current");
+                        stage.style.backgroundImage=CampaignScreen.Lacquer();
+                        stage.style.borderBottomWidth=2;
+                        stage.style.borderBottomColor=Gold;
+                    }
+                }
+            }else Pips("Phase",(int)campaign["phase"],(int)campaign["phases"],Gold);
             Pips("Setbacks",(int)campaign["setbacks"],(int)campaign["limit"],new Color32(205,94,73,255));
             var funding=Cell(17);
             Caption(funding,$"Enactment {Money(model["cost"])} per week",true);
