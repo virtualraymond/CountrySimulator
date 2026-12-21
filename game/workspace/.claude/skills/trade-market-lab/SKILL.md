@@ -5,12 +5,18 @@ description: Trace Ledger of Nations trade, freight pricing, reservations, merch
 
 # Ledger trade and freight
 
+## Approved delivery rule
+
+Use delayed freight from native Unity 4b8b7053. Purchases can wait at origin. The lowest required service fill limits dispatch. Cargo stays in transit until its scheduled arrival at least one week later. Verify current master separately. A private timing reversal does not establish a shipped rollback.
+
+The same-week work order, shared Pages, reservation experiments, CPU hierarchy and standalone solver are historical research. Do not apply their acceptance gates to delayed freight. For a live diagnosis track waiting goods, dispatched lots, due weeks, landed stock and actual sales separately. Keep independent fixes and 16-worker settings.
+
 ## Find the record
 
 In Kingdom Simulator resolve the project root containing docs/ledger/design/markets-trade.md. From a protected game checkout or Perf use the desktop project under $HOME/OneDrive/Desktop/Kingdom Simulator. The installed user copy also works outside the project. Follow the project's current instructions and permissions.
 
-- Start with [standing decisions](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Desktop/Kingdom%20Simulator/docs/ledger/design/markets-trade.md#freight), then [algorithm and proofs](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Desktop/Kingdom%20Simulator/docs/ledger/reference/trade-clearing.md).
-- Read [the shared design](https://chatgpt.com/space/page_b49c3ba102a48191a36c716c012c2347) for the current discussion. [Implementation sections 03A–03B, 06A–06B, 08–09A and 11](https://chatgpt.com/space/page_cd73d935d880819186471de0fca4deb3) define the fractional proof, staging order and acceptance checks. The saved earlier implementation plan is in docs/ledger/runs/freight-2026-12-20. Its Earth data covers earlier rules.
+- Start with [standing decisions](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Desktop/Kingdom%20Simulator/docs/ledger/design/markets-trade.md#freight), then [delayed sequence and historical proofs](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Desktop/Kingdom%20Simulator/docs/ledger/reference/trade-clearing.md).
+- Read [the shared design](https://chatgpt.com/space/page_b49c3ba102a48191a36c716c012c2347) as a superseded proposal. [Implementation sections 03A–03B, 06A–06B, 08–09A and 11](https://chatgpt.com/space/page_cd73d935d880819186471de0fca4deb3) define the fractional proof, staging order and acceptance checks. The saved earlier implementation plan is in docs/ledger/runs/freight-2026-12-20. Its Earth data covers earlier rules.
 - Open [Market lab](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Desktop/Kingdom%20Simulator/docs/ledger/runs/market-lab/README.md), [later experiments](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Desktop/Kingdom%20Simulator/docs/ledger/runs/market-lab/RESULTS.md) and [stress failures](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Desktop/Kingdom%20Simulator/docs/ledger/runs/market-lab/STRESS.md). The working lab lives in $HOME/OneDrive/Documents/ChatGPT/Perf/Freight evidence/Market lab. Compare revisions before mixing observations.
 
 ## Choose the right experiment
@@ -21,7 +27,7 @@ Use a disposable copy of the entire market-lab folder when regenerating reports.
 - Run python verify.py with Node 20+, Python 3.10+ and SciPy for the original 520 comparisons and stock checks. Use node cases.js for quote thresholds, capital, legacy arrivals, ledger invariants, shock pairs and productivity. Use node networks.js for overlapping integer routes, repeated clearing, quote history and path-order reversal.
 - For the wider suite run node stress-net.js and node stress-routes.js. Run python probe.py last to compare a temporary rounding fix with the saved control. Never describe that candidate as installed. Preserve a failing seed, exact settings, raw series, units, exclusions and control revision. An excerpt is not a full replay.
 
-## Diagnose before recommending a rule
+## Historical same-week diagnostics only
 
 1. Separate aggregate production minus use, opening shelf inventory, actual offers, funded local orders, eligible opening exports and imports already confirmed. A positive aggregate stock says little about local delivery.
 2. Rebuild one candidate from its owner, source, destination, good, legs, work per unit, FX, tariff, fees and hurdle. Reprice the full uniform quantity and all affected incumbents. Check budgets before receipts. A negative next-unit gain can justify no trade even with ample transport.
