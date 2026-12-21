@@ -95,6 +95,13 @@ The [202-entry evidence index](file:///C:/Users/virtu.RAYMONDPC/.codex/visualiza
 
 Review the split Foreign and Domestic Trade summaries separately as a **Ledger-specific** design. Retain the existing Markets and Trade obligations. These observations grant no approval or evidence waiver. Document the closest references, compare every layer and verify the player actions independently.
 
+## Validations 54–56 · Scoped Trade approval and private checks
+
+- **54** · The [supplemental populated Trade preview](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation54/trade-populated/check.log) produced 25 native 4K images with 24 distinct hashes. One level 2 Sugar tariff remained pending on day 364. The source save and input copy retained identical SHA-256 hashes.
+- **Trade approval** · Coordinator `ui-approve` passed at master `7b6b2357` for the 26 registered Trade states only. The coordinator checked submenu destinations and Back in `VpopDest.log` (Sugar to Dutch East Indies diplomacy, Fabric to Freight Bottlenecks) and corrected the refreshed report evidence to day 364, order version 1. The Trade owner must use the [unchanged reviewed JSON for ui-verify](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/trade-reviewed-53-54.json). This approval excludes Markets and the overall coordinator scope. The [202-entry coordinator index through pass 53](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a295d8-527e-72c2-bcce-ed2e36451147/review-53/coordinator-202-v53.csv) remains separate.
+- **55** · Private `ebe15fc7` checked 311 USA sites at [opening](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation55/site-ownership-review/check.log) and [week 13](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation55/13-site-ownership-review/check.log). Both showed 252 guarantee actions, 186 offers with zero currently state-owned levels, 199 compensated nationalisation actions and 45 level pickers. Selection changed from 12 levels to one without ordering. Neither snapshot supplied bank-held sites, stop-guarantee, withdrawal or uncompensated nationalisation cases.
+- **56** · Private `deb1fbb2` verified [State quotes](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation56/state-review/check.log) above the dock. No orders were issued.
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.
