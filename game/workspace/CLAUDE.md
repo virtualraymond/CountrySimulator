@@ -47,9 +47,20 @@ One task per session. Suggest fresh sessions for unrelated work. Overnight follo
 
 All code must use the most efficient correct algorithms and data structures for the expected workload. Evaluate time and space complexity, memory layout and access patterns. Follow project C# conventions and Unity runtime rules, including thread affinity, object lifetimes and deterministic simulation order. Eliminate avoidable allocations, boxing, copies and repeated work in hot paths. Verify optimizations with correctness checks and matched before-and-after measurements on the target runtime. Label unmeasured gains as estimates.
 
-**UI standard.** Aim for full visual and functional parity with the matching Victoria 3 screen and state using original artwork. Preserve approved art and render it sharply at native 3840 × 2160. Match layout, visual hierarchy, proportions, alignment, spacing, information density, icon scale and centering, typography and decorative capitals, ornamentation, sculpted gold trim, textured materials, recessed controls and their interaction states. Match player actions and visible results. Track missing game mechanics as separate dependencies.
+**UI standard.** Aim for full visual and functional parity with the matching Victoria 3 screen and state. Ignore mod-specific elements. Track missing game mechanics as separate dependencies. Never claim parity while known discrepancies remain.
 
-**UI approval.** Present one difference at a time in chat. Show actual screenshots inline, labeled “Our game” and “Victoria 3”, using the same screen and state. Show the proposed change visually and clearly label any mockup. Wait for Raymond’s explicit approval of each change before implementing it. Use existing images for design proposals. Ask Raymond for missing captures.
+**Before implementation**, decompose the reference layer by layer. Inventory every visible element, however small, and the surfaces underneath. Account for omissions before proceeding. Never assume existing assets or default Unity controls are close enough. Include all of the following.
+
+- Backgrounds, textures, gradients, lighting and materials.
+- Frames, borders, sculpted gold trim, ornamental corners, dividers and shadows.
+- Recessed button bases, bevels, inner rims, highlights and interaction states.
+- Icons, their scale and centering, arrows, chevrons, search fields, scrollbars and selection indicators.
+- Typography, decorative capitals, visual hierarchy, layout, alignment, dimensions, proportions, spacing and information density.
+- Every control, player interaction, visible result and resulting game state.
+
+**UI artwork.** Preserve approved original art. Use image generation as needed for original, reusable, production-quality assets. Keep backgrounds, button bases, decorations, icons and live text on independent layers. Save full-resolution originals, preserve transparency where appropriate and render sharply at native 3840 × 2160.
+
+**UI approval.** Present one difference at a time in chat. Show actual screenshots inline, labeled “Our game” and “Victoria 3”, using the same screen and state. Use existing captures and ask Raymond for any missing ones. Show the proposed change and production assets inline. Avoid disposable mockups and clearly label any mockup. Wait for Raymond’s explicit approval of each change before implementing it.
 
 **UI testing.** Raymond handles all UI testing. Design approval does not authorize testing. Unless Raymond explicitly authorizes specific checks, spend no tokens planning, writing, running or reviewing UI tests, including automated checks, new screenshots and visual verification. Stay within the authorized scope. For authorized visual review, compare the 3840 × 2160 Unity capture with the matching Victoria 3 reference and report unverified differences. This overrides automatic testing instructions in all skills. UI testing does not block submission or completion.
 
