@@ -61,6 +61,8 @@ Windows IL2CPP candidate `ee9a95ae` · Earth 1836 USA · paused at 3840 × 2160 
 
 ### Paused orders and navigation
 
+20 Dec 2026 · Windows IL2CPP · Earth 1836 USA · 3840 × 2160 · base `23365ff3` with the dock fix. While paused, clicking Construction on the bottom dock opened the building picker and tray. Sidebar Buildings opened the directory, where + Build returned to the picker. Captures `dock-construction`, `open-buildings` and `directory-build`. The picker still includes a left panel alongside the tray, unlike the reference dock view.
+
 Windows IL2CPP candidate `06d11106` · Earth 1836 USA · 3840 × 2160. Buttons used pointer clicks except in `industry-orders`, which used submit events. Checks set field values directly. These checks cover navigation, queued orders and feedback while paused. They do not establish settlement.
 
 | Check | Observed outcome |
