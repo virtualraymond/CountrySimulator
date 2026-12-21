@@ -785,6 +785,13 @@ namespace Ledger.Player
                     Require(hint!=null && hint.visible && hint.resolvedStyle.opacity>0 &&
                         page.worldBound.Contains(hint.worldBound.min) && page.worldBound.Contains(hint.worldBound.max) &&
                         hint.Query<Label>().ToList().Any(l=>l.visible && l.worldBound.width>0 && l.worldBound.height>0 && l.text==probe.expected),id+" hint");
+                    if(barMetrics.Contains(probe.owner) || probe.owner==barDay.parent)
+                    {
+                        float bottom=probe.owner==barDay.parent
+                            ? Mathf.Max(barWheel.worldBound.yMax,Mathf.Max(barPause.worldBound.yMax,barPlay.worldBound.yMax))
+                            : Mathf.Max(barMetrics[0].worldBound.yMax,barMetrics[1].worldBound.yMax);
+                        Require(hint.worldBound.yMin+.5f>=bottom,$"{id} hint top {hint.worldBound.yMin} overlaps HUD bottom {bottom}");
+                    }
                     string key=probe.name switch{"treasury"=>"cash","gdp"=>"gdp","literacy"=>"literacy",_=>null};
                     if(key!=null)
                     {
