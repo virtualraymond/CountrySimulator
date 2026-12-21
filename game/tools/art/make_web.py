@@ -36,7 +36,7 @@ DEFAULT_OUT = os.path.join(GAME, "art")
 
 # Use -> (1x width, 2x width). build_plan.md 6.6.
 USES = {
-    "nativeBuilding": (176,),  # One physical size for the 4K building list, lossless WebP.
+    "nativeBuilding": (176, 236),  # Physical widths for building lists and state panels, lossless WebP.
     "icon":    (48, 96),      # goods, buildings, emblems in lists and tooltips
     "card":    (320, 640),    # building / good pictures on pages and cards, nation vignettes
     "emblem":  (128, 256),    # interest-group and tech-category emblems

@@ -100,8 +100,8 @@ if (!process.argv.includes('--simulation-only')) {
     const small=sorted.find(x=>x.width>=96)??sorted.at(-1);
     const large=sorted.at(-1);
     index[id]=[];
-    const native=sorted.find(x=>x.use==='nativeBuilding');
-    for(const item of new Set([small,native??small,large])) {
+    const native=sorted.filter(x=>x.use==='nativeBuilding');
+    for(const item of new Set([small,...native,large])) {
       const path=id+'-'+item.width+'.webp';
       await copyFile(new URL(item.file,artRoot),join(paintings,path));
       index[id].push([path,item.width,item.height]);
