@@ -483,9 +483,9 @@ namespace Ledger.Player
             using(var leave=PointerLeaveEvent.GetPooled()){leave.target=rail;rail.SendEvent(leave);}
             await Shot("desk","rail-folded");
             if(page.Q("rail-captions")!=null)throw new InvalidOperationException("Rail failed to fold");
-            foreach(string route in new[]{"verdict","population"})
+            foreach(var (prefix,route,frame) in new[]{("Prestige","verdict","verdict"),("Literacy","population","population"),
+                ("Authority","laws","authority"),("Bureaucracy","laws","bureaucracy"),("Standard of living","population","living")})
             {
-                string prefix=route=="verdict"?"Prestige":"Literacy";
                 var cell=barMetrics.Query<VisualElement>().ToList().FirstOrDefault(e=>e.tooltip?.StartsWith(prefix,StringComparison.Ordinal)==true)
                     ??throw new InvalidOperationException("Missing HUD "+prefix);
                 var point=cell.worldBound.center;
@@ -496,8 +496,12 @@ namespace Ledger.Player
                     click.target=hit;
                     hit.SendEvent(click);
                 }
-                await Shot(route,route);
-                await Return(route);
+                await Shot(route,frame);
+                if(frame=="authority" && !actions.Query<Label>().ToList().Any(l=>l.visible && l.text?.StartsWith("Authority ",StringComparison.Ordinal)==true && l.text.Contains(" free of ")))
+                    throw new InvalidOperationException("Authority did not open Laws movements");
+                if(frame=="bureaucracy" && !actions.Query<Label>().ToList().Any(l=>l.visible && l.text=="Bureaucracy" && l.tooltip?.StartsWith("Produced",StringComparison.Ordinal)==true))
+                    throw new InvalidOperationException("Bureaucracy did not open Laws institutions");
+                await Return(frame);
             }
             Press(page.Q<Button>("map-menu"));
             await Shot("map","map-menu");
@@ -778,20 +782,20 @@ namespace Ledger.Player
             string F(string key)=>(string)fmt[key]??"—";
             bool Has(JToken x)=>x!=null && x.Type!=JTokenType.Null;
             Color Sign(JToken x)=>(double?)x>0?BarGreen:(double?)x<0?BarRed:BarIvory;
-            VisualElement Meter(string key,string title,string pageName,string value,JToken actual,JToken best,Color color)
+            VisualElement Meter(string key,string title,string pageName,string value,JToken actual,JToken best,Color color,string tab=null)
             {
                 var cell=BarBox(upper,0,43);
-                cell.style.marginRight=23;
-                BarAction(cell,title,()=>Open(pageName));
+                cell.style.marginRight=12;
+                BarAction(cell,title,()=>Open(pageName,tab));
                 if(key=="ui-treasury" || key=="ui-gdp" || key=="ui-ic-laurel")
                     cell.AddToClassList("status-hint-"+key);
                 Art(cell,key,30,30).style.marginRight=5;
                 var stack=BarBox(cell,0,35,false);
                 var line=BarBox(stack,0,25);
                 if(key=="ui-treasury") SetContextKey(line,"balance:"+nation);
-                BarText(line,value,19,key=="ui-research"?BarBlue:BarIvory);
+                BarText(line,value,19,key=="ui-research"?BarBlue:tab=="movements"?color:BarIvory);
                 line.style.alignSelf=Align.Center;
-                var track=BarBox(stack,77,9);
+                var track=BarBox(stack,tab=="movements"?56:77,9);
                 track.style.alignSelf=Align.Center;
                 BarRim(track,new Color32(145,120,77,255),4);
                 track.style.backgroundColor=(Color)new Color32(17,24,30,255);
@@ -817,6 +821,12 @@ namespace Ledger.Player
             string prestigeTip=hasPrestige?"Prestige against the leading nation":"Prestige unavailable · First assessment at the end of the first year";
             string prestige=hasPrestige?F("standing")+(Has(m["standingRank"])?" #"+m["standingRank"]:""):"—";
             Meter("ui-ic-laurel",prestigeTip+" · Open the Verdict","verdict",prestige,m["standing"],m["standingBest"],BarGold);
+            if(m["authority"] is JObject authority)
+            {
+                var free=authority["free"];
+                Meter("ui-ic-crown",$"Authority · {(double)free:N0} free of {(double)authority["capacity"]:N0} · {(double)authority["usage"]:N0} held · Open Movements",
+                    "laws",((double)free).ToString("+0;-0;0"),free,authority["capacity"],Sign(free),"movements");
+            }
             var creditCell=BarBox(upper,0,43);
             var gauge=BarBox(creditCell,43,30);
             gauge.generateVisualContent+=ctx=>{
@@ -854,6 +864,18 @@ namespace Ledger.Player
             Minor("ui-population",F("people"),"Population · Literacy "+F("literacy"),()=>Open("population"),BarIvory);
             Minor("ui-literacy",F("literacy"),"Literacy · Open Population",()=>Open("population"),BarIvory)
                 .AddToClassList("status-hint-ui-literacy");
+            if((double?)m["people"]?["living"] is double living)
+                Minor("ui-ic-level",living.ToString("N1"),"Standard of living · Population-weighted average · Open Population",()=>Open("population"),BarIvory);
+            string bureauValue="—",bureauTip="Bureaucracy · No service assessment yet";
+            Color bureauColor=BarIvory;
+            if(m["bureaucracy"] is JObject bureau)
+            {
+                double net=(double)bureau["balance"];
+                bureauValue=Math.Abs(net)>=1000 ? (net/1000).ToString("+0.#k;-0.#k;0") : net.ToString("+0.#;-0.#;0");
+                bureauColor=Sign(bureau["balance"]);
+                bureauTip=$"Bureaucracy · Last service assessment · {(double)bureau["produced"]:N1} produced · {(double)bureau["used"]:N1} used · {net:+0.0;-0.0;0} balance";
+            }
+            Minor("ui-ic-capitol",bureauValue,bureauTip+" · Open Institutions",()=>Open("laws","institutions"),bureauColor);
             var job=m["jobless"];
             double unemployment=(double?)job["rate"]??0;
             string jobsTip="Unemployed · "+F("rate")+" of the labour force";
@@ -879,7 +901,7 @@ namespace Ledger.Player
                 BarBox(ratio,0,6).style.width=Length.Percent((float)people["loy"]*100);
                 ratio[0].style.backgroundColor=BarRed;ratio[1].style.backgroundColor=BarGreen;
             }
-            Minor("ui-ic-crane",$"{m["works"]["underway"]} active · {m["works"]["waiting"]} queued","Construction queue",()=>Open("construction"),BarIvory);
+            Minor("ui-ic-crane",$"{m["works"]["underway"]} / {m["works"]["waiting"]}",$"Construction queue · {m["works"]["underway"]} active · {m["works"]["waiting"]} queued",()=>Open("construction"),BarIvory);
             var hud=barView["outliner"];
             if(hud?["binding"] is JObject binding)
             {
