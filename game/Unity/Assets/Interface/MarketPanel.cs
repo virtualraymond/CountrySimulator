@@ -63,6 +63,31 @@ namespace Ledger.Player
             ReportTab(b,active);
         }
 
+        static void MarketDisclosure(Label marker,bool expanded,int width,int size=13,int hitHeight=0)
+        {
+            var icon=Painting("action-status-expand");
+            if(icon==null)return;
+            // Retain the marker text for readers and the original label as the pointer target.
+            marker.style.color=Color.clear;
+            marker.style.textShadow=default(TextShadow);
+            marker.style.width=width;
+            if(expanded && hitHeight>0)
+            {
+                // Rotating the 18 x 28 hit box would steal clicks from the neighbouring icon.
+                var arrow=new Image{image=icon,pickingMode=PickingMode.Ignore};
+                arrow.style.width=arrow.style.height=size;
+                BarPlace(arrow,(width-size)*.5f,(hitHeight-size)*.5f);
+                arrow.style.rotate=new Rotate(Angle.Degrees(90));
+                marker.Add(arrow);
+                return;
+            }
+            marker.style.backgroundImage=icon;
+            marker.style.backgroundSize=new BackgroundSize(size,size);
+            marker.style.backgroundPositionX=marker.style.backgroundPositionY=new BackgroundPosition(BackgroundPositionKeyword.Center);
+            marker.style.backgroundRepeat=new BackgroundRepeat(Repeat.NoRepeat,Repeat.NoRepeat);
+            marker.style.rotate=new Rotate(Angle.Degrees(expanded?90:0));
+        }
+
         internal static void MarketFold(VisualElement row)
         {
             row.style.backgroundColor=(Color)new Color32(64,61,57,185);
@@ -436,6 +461,7 @@ namespace Ledger.Player
                     void ShowOutput()
                     {
                         arrow.text=outputOpen?"˅":"›";
+                        MarketDisclosure(arrow,outputOpen,23);
                         output.style.display=outputOpen?DisplayStyle.Flex:DisplayStyle.None;
                         if(outputOpen&&output.childCount==0)MarketComposition(output,marketLines,PickOutput);
                     }
@@ -493,7 +519,7 @@ namespace Ledger.Player
                 strip.style.marginTop=5;
                 MarketFold(strip);
                 var closed=folded.Contains("foodStates");
-                BarText(strip,closed?"   ›   ":"   ˅   ",14,BarGold);
+                MarketDisclosure(BarText(strip,closed?"   ›   ":"   ˅   ",14,BarGold),!closed,25);
                 Art(strip,"ui-ic-basket",20,20);
                 BarText(strip,"  How well each state eats",15,Paper);
                 BarAction(strip,"State food security",()=>{if(!folded.Add("foodStates"))folded.Remove("foodStates");repaint();});
@@ -554,6 +580,7 @@ namespace Ledger.Player
                 pricesAndOrders.style.display=goodsTab?DisplayStyle.Flex:DisplayStyle.None;
                 filter.style.display=goodsTab && expanded?DisplayStyle.Flex:DisplayStyle.None;
                 chevron.text=expanded?"  ˅ ":"  › ";
+                MarketDisclosure(chevron,expanded,18);
                 foreach(var b in new[]{all,food,unmet})
                 {
                     bool selected=b==all?mode!=1 && mode!=2:b==food?mode==1:mode==2;
@@ -626,7 +653,7 @@ namespace Ledger.Player
                     var staples=BarBox(table,422,28);
                     MarketFold(staples);
                     bool closed=folded.Contains("foodStaples");
-                    BarText(staples,closed?"   ›   ":"   ˅   ",14,BarGold);
+                    MarketDisclosure(BarText(staples,closed?"   ›   ":"   ˅   ",14,BarGold),!closed,25);
                     if(matches.Count>0)MarketIcon(staples,matches[0],18);
                     BarText(staples,$"  Staple goods   ·   {matches.Count(x=>x.Short)} short",14,Paper);
                     BarAction(staples,"Staples short in at least one state",()=>{
@@ -684,6 +711,7 @@ namespace Ledger.Player
                         header.style.marginTop=5;header.style.marginBottom=2;
                         MarketFold(header);
                         var marker=BarText(header,shut?"›":"˅",15,BarGold);
+                        MarketDisclosure(marker,!shut,13);
                         marker.style.marginLeft=7;marker.style.marginRight=6;
                         MarketIcon(header,group.First(),19);
                         var title=BarText(header,Category(key),15,Paper);title.style.marginLeft=4;title.style.flexGrow=1;
@@ -699,7 +727,8 @@ namespace Ledger.Player
                     fold.style.marginTop=2;
                     fold.style.backgroundColor=(Color)new Color32(21,22,19,150);
                     bool show=keyword.Length>0 || deadOpen.Contains(key);
-                    BarText(fold,(show?"    ˅   ":"    ›   ")+(awaitingReport?"Awaiting first report":"Not traded"),13,dim).style.flexGrow=1;
+                    MarketDisclosure(BarText(fold,show?"    ˅   ":"    ›   ",13,BarGold),show,25,11);
+                    BarText(fold,(awaitingReport?"Awaiting first report":"Not traded"),13,dim).style.flexGrow=1;
                     Count(fold,dead);
                     BarAction(fold,string.Join(", ",group.Where(x=>x.Dormant).Select(x=>x.Name)),()=>{if(!deadOpen.Add(key))deadOpen.Remove(key);Draw();});
                     if(show)foreach(var x in group.Where(x=>x.Dormant))Line(x);
@@ -818,7 +847,7 @@ namespace Ledger.Player
                     line.style.marginTop=2;
                     line.style.borderLeftWidth=3;line.style.borderLeftColor=MarketTone(x.Category);
                     bool showing=open.Contains(x.Id);
-                    Cell(line,showing?"▼":"▶",16,10,BarGold);
+                    MarketDisclosure(Cell(line,showing?"▼":"▶",16,10,BarGold),showing,16,11);
                     MarketIcon(line,x,28);
                     var title=BarBox(line,160,42,false);
                     var name=Cell(title,x.Name,160,14,Paper,TextAnchor.MiddleLeft);
@@ -892,6 +921,7 @@ namespace Ledger.Player
                 var expand=Cell(identity,details?"˅":"›",18,15,BarGold,TextAnchor.MiddleCenter);
                 expand.name="market-expand-"+x.Id;
                 expand.style.height=28;
+                MarketDisclosure(expand,details,18,12,28);
                 expand.tooltip=(details?"Collapse ":"Expand ")+x.Name;
                 if(!x.Service)BarAction(expand,expand.tooltip,ToggleDetails);
                 MarketIcon(identity,x,23);
@@ -1109,7 +1139,9 @@ namespace Ledger.Player
                     var band=BarBox(list,404,27);
                     MarketFold(band);band.style.marginTop=4;
                     bool folded=closed.Contains(heading);
-                    BarText(band,folded?"›":"˅",13,BarGold).style.marginLeft=5;
+                    var marker=BarText(band,folded?"›":"˅",13,BarGold);
+                    marker.style.marginLeft=5;
+                    MarketDisclosure(marker,!folded,13);
                     var label=BarText(band,heading,14,Paper);label.style.flexGrow=1;label.style.marginLeft=6;
                     BarText(band,items.Count.ToString(),13,BarGold).style.marginRight=8;
                     BarAction(band,heading,()=>{if(!closed.Add(heading))closed.Remove(heading);Rebuild();});
