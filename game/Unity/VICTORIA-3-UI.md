@@ -82,12 +82,32 @@ First seven rows sampled from Buildings in sRGB. Use as gradient anchors. Remain
 | Working surface | `#33302A` → `#24231F` | Warm charcoal with subtle grain. Let long lists recede behind the figures. |
 | Recess | `#21201B` | Search fields, empty progress tracks and inset control groups. |
 | Section strip | `#403D39`, `#3B3734` | Quiet smoky brown across names and fold headers. Separate with a hairline. |
-| Action surface | `#374051`, `#343C4C`, `#283647` | Blue steel on buttons and purchase rows. Keep the edge darker than the face. |
+| Action surface | `#374051`, `#343C4C`, `#283647` | Blue painted wood on buttons and purchase rows. Keep the edge darker than the face. |
 | Aged brass | `#7C6535` → `#D5C891` | Shadow and glint. Catch the light on a small part of the rim. |
 | Porcelain ornament | `#838DA4` over pale warm ivory | Sparse blue leafwork on the title surround. Leave the title field clear. |
 | Main and secondary text | `#F5EDD1`, `#CAC1AB` | Warm ivory for names and amounts. Muted stone for units, context and inactive labels. |
 | Economic result | `#90D672`, `#FF7F6C`, `#D7B664` | Green for benefit, red for harm, amber for caution. Pair colour with a sign, icon or explicit word. |
 | Price versus normal | `#FFA56D`, `#80CBD7` | Orange plus for dearer, teal minus for cheaper. A price movement alone does not establish who benefits. |
+
+### Documented art direction
+
+[Paradox, Victoria 3 Dev Diary #30 — User Interface Overview](https://store.steampowered.com/news/posts/?enddate=1642698202&feed=steam_community_announcements) describes wood grain on buttons to suggest age. The original design used different emerald shades for navigation and action buttons, with a thin gold edge on actions. Panels combined faded fabric, decorative patterns and touches of gold. The richest detail belongs on frames, borders and headers so information stays legible.
+
+### Buildings materials — visual interpretation
+
+These are working interpretations of the Buildings directory and expanded rows in the screenshot atlas. Paradox did not identify these specific finishes in the diary. In particular, the painted buttons read as blue in these captures.
+
+| Surface | Treatment for original artwork |
+| --- | --- |
+| Buttons and sort bars | Use fine blue painted wood grain on buttons. Give sort bars darker stained wood with a narrow bronze edge. |
+| Building names | Lay a faded burgundy textile strip under each name, with a fine gold rule and subdued weave. |
+| Search and filters | Recess the search field into dark leather. Set filter controls against near-black velvet with a soft nap. |
+| Glyphs and round actions | Emboss polished brass and gold symbols. Seat each round painted wood button inside a brass ring with a narrow contact shadow. |
+| Production methods | Recess each square slot in dark bronze. Shade the inner upper edge and catch a little light on the lower lip. |
+| Frames and ornament | Let the gold frame tarnish in the recesses. Reserve porcelain insets and gilded ornaments for the header and corners. |
+| Lettering | Set live ivory text over a short dark shadow. Keep the texture quiet behind small type. |
+
+Keep saturation restrained. Distinguish directional wood grain, woven fabric and polished metal by how they catch light. Raised edges take an upper highlight and a lower shadow. Use small contact shadows where layers meet. Keep backgrounds, frames, ornaments, button bases, state treatments, glyphs and live text independent so each can scale or change without flattening the others.
 
 ## Lettering and decoration
 
