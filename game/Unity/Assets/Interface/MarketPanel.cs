@@ -903,7 +903,9 @@ namespace Ledger.Player
                 void OpenGood()=>Navigate("good",place<0?x.Id:x.Id+"|"+states[place]);
                 bool details=open.Contains(x.Id);
                 bool pendingOrders=awaitingReport && x.Buy==0 && x.Sell==0;
-                var line=BarBox(table,422,28);
+                // Let the rendered name set the height when it wraps at the column edge.
+                var line=BarBox(table,422,0);
+                line.style.minHeight=28;
                 if(!x.Service)
                 {
                     ContextLink(line,"good",x.Id,place<0?null:states[place]);
@@ -918,26 +920,29 @@ namespace Ledger.Player
                 line.style.borderTopColor=(Color)new Color32(103,125,141,185);
                 line.style.borderBottomColor=(Color)new Color32(17,25,33,255);
                 line.style.borderLeftWidth=3;line.style.borderLeftColor=MarketTone(x.Category);
-                var identity=BarBox(line,153,28);
+                var identity=BarBox(line,153,0);
+                identity.style.minHeight=26;
                 var wash=BarBox(identity,44,26);
                 BarPlace(wash,0,0);
+                wash.style.height=Length.Percent(100);
                 var tint=MarketTone(x.Category);tint.a=details?.55f:.36f;
                 wash.style.backgroundColor=tint;
                 wash.pickingMode=PickingMode.Ignore;
                 var expand=Cell(identity,details?"˅":"›",18,15,BarGold,TextAnchor.MiddleCenter);
                 expand.name="market-expand-"+x.Id;
                 expand.style.height=28;
+                // The hit area includes both one-pixel row borders.
+                expand.style.marginTop=expand.style.marginBottom=-1;
                 MarketDisclosure(expand,details,18,12,28);
                 expand.tooltip=(details?"Collapse ":"Expand ")+x.Name;
                 if(!x.Service)BarAction(expand,expand.tooltip,ToggleDetails);
                 MarketIcon(identity,x,23);
-                var name=BarBox(identity,105,25);name.style.marginLeft=3;
-                var caption=Cell(name,x.Name,105,x.Name.Length>15?11:14,details?BarGold:Paper,TextAnchor.MiddleLeft);
-                if(x.Name.Length>14)
-                {
-                    caption.style.whiteSpace=WhiteSpace.Normal;
-                    caption.style.height=27;
-                }
+                var name=BarBox(identity,105,0);name.style.marginLeft=3;
+                name.style.minHeight=25;
+                var caption=Cell(name,x.Name,105,x.Name.Length>13?12:14,details?BarGold:Paper,TextAnchor.MiddleLeft);
+                caption.style.whiteSpace=WhiteSpace.Normal;
+                caption.style.textOverflow=TextOverflow.Clip;
+                caption.tooltip=x.Name;
                 if(!x.Service)
                 {
                     caption.style.borderBottomWidth=1;caption.style.borderBottomColor=outline;
