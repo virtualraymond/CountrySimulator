@@ -1891,3 +1891,433 @@ EarlyRail Interrupt mode=Market destination=markets budgetMounts=0
 ]
 audit([text.encode('utf-8') for sha,text in records])
 ```
+
+## Follow-up on the rapid Treasury-to-Market regression
+
+**The additional labour callbacks failed the Market criterion and remain experimental.** After two Treasury toggles, Market was slower in four of five pairs. Its median rose from 50.958 to 64.032 ms, a 13.074 ms increase against the 10 ms limit. The shorter Budget and whole-sequence medians do not clear that failure. No production code changed as a result of this experiment.
+
+### Delivery record for the earlier stage-boundary change
+
+The earlier candidate reached master through `7dcb5002`, integrated in `a77b41b5`. Its full suite recorded 1,553 passes, six known failures and three skips. The first release-player check at 14:07:25 on 2026-12-21 encountered a long-path error at Buildings. Through a shorter directory junction, the 4K checks completed 15 navigation actions at 14:08:20, nine Budget freshness comparisons at 14:08:41 and live playback at 14:09:05, including two Treasury toggles, Food through weekly refresh and paused Goods. These were functional checks. They do not establish visual parity or measure the subsequent experiment.
+
+### What the private experiment measured
+
+EarlyLab used an isolated IL2CPP Master player based on `9b74e95a` with USA Earth at 3840 × 2160. The enabled switch combined stage-boundary delivery with extra callbacks in the labour pass after `BeginOpenings`, `Separate`, `Match`, `Plots`, `Groups` and `Pay`. The disabled switch turned off both. There was no randomized arm with stage-boundary delivery alone. The experiment cannot isolate the incremental effect of the labour callbacks or show a gain over the integrated version.
+
+Two enabled interruptions at 14:20:32 and 14:20:48 returned to the desk and reached Market, respectively, with zero Budget mounts. Compiler activity disqualified the pilot pair at 14:23:42 and 14:23:56. Only the five alternating pairs from 14:26:15 through 14:28:14 enter the summary.
+
+- `EarlyLab Interrupt mode=Back destination=desk budgetMounts=0` (log SHA-256 prefix `7dc6db4f9185`)
+- `EarlyLab Interrupt mode=Market destination=markets budgetMounts=0` (log SHA-256 prefix `f91480672385`)
+
+Enabled Market reads began a median 2.917 ms after submission. Time from mount completion to the observed end frame was 13.974 ms enabled and 3.821 ms disabled. In all five enabled cases the associated step 3 worker finished 5.89–29.31 ms **after** the Market end frame. In all five controls the step 4 worker finished 45.21–64.76 ms **before** it. These timestamps show overlap. They do not distinguish resource contention from where the work fell within the frame or otherwise explain the remaining interval.
+
+The source manifest below identifies the private inputs and instrumented copies by SHA-256. The replay checks the recorded observations only. It cannot rebuild the private player or reproduce host scheduling. The verifier's gain message addresses Budget and sequence criteria only. The Market regression remains open.
+
+| Source | Input SHA-256 | Instrumented SHA-256 |
+|---|---|---|
+| `CampaignSession.cs` | `3ced139ed251ae7186f69575112f6fcbe182255ce3847d2f44f34b9352398552` | `763ae5b064106b0b6c1b413e5a28f137c7152111e95959cf971f74415b52a117` |
+| `CampaignDesk.cs` | `37782e9a39d2412b65e54484c92350082e842d8e5c7da87c5b396fff93dd88b3` | `073c30307063f4e2c1e1d403e8e0410ea974f295e309a42c82010baebd41c1cd` |
+| `CampaignFrame.cs` | `cceea0440d1d9ee9d8fc391430db63aca6ecf840884dc10a1d631de8de93f1c1` | `12ce0cfb2f505854636d8056d27e82720f5cef4f6e6de63b6b8925a4af27e494` |
+| `NativeWorld.cs` | `b255f62265bc3923ac2979479013bb197f2bd91e1718bd472c75b71270e289af` | `8c1d3e8358af17bbc4444272015a0516887f8130763302e46b94cf0b70f10f56` |
+| `NativeLabourDecisions.cs` | `08377189ec1d32a85339902cbf988b301da1dbe623cc6a3f1e2be54616f4bc11` | `df4579c7d831855b51309d5904a4ca1a1468daf8477a0b0cb763acda0d23ca85` |
+
+### EarlyLab diagnostic with additional labour read opportunities
+
+Five Live pairs compare early delivery disabled and enabled in one instrumented player. Roles alternate off/on, on/off, off/on, on/off, off/on. This was not a randomized comparison with EarlyRail. No production speed or deployment claim follows. The action sequence includes Budget, two Treasury toggles, Market, Food through weekly refresh, pause and Goods. Positive deltas mean slower. Review Market separately from the Budget criterion.
+
+Each interval uses original stopwatch ticks. First input is the submit event. No separate timestamp exists for registering the read request. Inputs to early read start are therefore measured from button submission. Only existing read intervals enter those two rows. All fallback runs enter the response and whole-sequence medians. The boundary identifies when a read began, not which stage caused delay. Intervals overlap and medians are not additive. Unity end frame does not measure physical display latency.
+
+| Median milliseconds (observations) | Disabled | Enabled |
+|---|---:|---:|
+| Budget input to early read start | absent | 21.863 (5/5) |
+| Budget early read duration | absent | 14.637 (5/5) |
+| Budget input to first feedback frame | 1.003 (5/5) | 1.775 (5/5) |
+| Budget input to mount start | 132.308 (5/5) | 40.596 (5/5) |
+| Budget mount duration | 15.179 (5/5) | 15.857 (5/5) |
+| Budget mount completion to end frame | 3.831 (5/5) | 10.527 (5/5) |
+| Budget input to end frame | 151.429 (5/5) | 67.052 (5/5) |
+| Budget worker step | 3 × 5 | 3 × 5 |
+| Budget boundary | none × 5 | production × 5 |
+| Budget consumed | False × 5 | True × 5 |
+| Market input to early read start | absent | 2.917 (5/5) |
+| Market early read duration | absent | 13.646 (5/5) |
+| Market input to first feedback frame | 2.834 (5/5) | 4.327 (5/5) |
+| Market input to mount start | 24.661 (5/5) | 25.283 (5/5) |
+| Market mount duration | 24.366 (5/5) | 24.586 (5/5) |
+| Market mount completion to end frame | 3.821 (5/5) | 13.974 (5/5) |
+| Market input to end frame | 50.958 (5/5) | 64.032 (5/5) |
+| Market worker step | 4 × 5 | 3 × 5 |
+| Market boundary | none × 5 | labour-after-BeginOpenings × 2, labour-after-Match × 2, labour-after-Separate × 1 |
+| Market consumed | False × 5 | True × 5 |
+| Budget input through Market end frame | 215.577 (5/5) | 131.524 (5/5) |
+
+```text
+Market consumed off/on 0 5
+consumed off/on 0 5 distinct observed states 1
+Budget off=151.429 on=67.052 delta=-84.377 (-55.72%) paired median=-80.772 slower=0/5  pair deltas -67.7 -80.772 -58.135 -124.196 -136.598
+Market off=50.958 on=64.032 delta=+13.074 (+25.66%) paired median=+11.590 slower=4/5 FLAG >10ms pair deltas 16.417 8.873 22.261 11.59 -29.017
+sequence off=215.577 on=131.524 delta=-84.053 (-38.99%) paired median=-87.331 slower=0/5  pair deltas -72.177 -87.331 -56.091 -127.983 -230.291
+Budget-first off=1.003 on=1.775 delta=+0.772 (+76.94%) paired median=+0.775 slower=5/5  pair deltas 6.805 0.27 0.775 0.772 1.025
+Market-first off=2.834 on=4.327 delta=+1.493 (+52.67%) paired median=+1.106 slower=4/5  pair deltas 1.985 -0.664 2.543 0.559 1.106
+Meaningful observed gain
+```
+
+Save the block below as `lab.py` and run `python -B lab.py` with Python 3.10 or newer. It includes the diagnostic verifier with embedded input instead of file reads. Each tuple contains the SHA-256 of the original log and selected exact lines. The verifier prints independent extract hashes. The original verifier SHA-256 was `f1e54fed9253aed477a9f738e528be70b4ed7ffbf4278d4126ce1fddadd03f75`.
+
+```python
+import sys,re,hashlib
+from pathlib import Path
+from statistics import median
+
+def check(ok,why):
+    if not ok: raise ValueError(why)
+
+def read(raw,on):
+    lines=raw.decode('utf-8-sig').splitlines()
+    def rows(label):
+        return [dict(re.findall(r'(\w+)=([^ ]*)',x.partition(' firstFeedback=')[0]))
+                for x in lines if x.startswith('EarlyLab '+label)]
+    def ints(d,fields):
+        return [int(d[k]) for k in fields.split()]
+    def ordered(t):
+        check(0<t[0] and t==sorted(t),str(t))
+    def boolean(d,k):
+        return {'True':True,'False':False}[d[k]]
+    check(not any(re.match(r'^\w*Exception:',s) for s in lines),'exception')
+    for text in ('Display check Windowed 3840x2160 monitor 3840x2160',
+                 'Treasury toggled twice during one live step',
+                 'Earth drag, live pause/run, Market, weekly refresh, Food and paused Goods passed'):
+        check(lines.count(text)==1,text)
+    drag,=[s for s in lines if s.startswith('Earth live drag ')]
+    check(' week=1 ' in drag,'initial week')
+    f,=rows('frequency=')
+    hz=int(f['frequency'])
+    check(hz>0,'frequency')
+    def ms(a,b): return 1000*(b-a)/hz
+    def verify(d,k,a,b):
+        check(abs(float(d[k+'Ms'])-ms(a,b))<0.00051,k)
+    steps={}
+    for d in rows('Step '):
+        i=int(d['id'])
+        t=ints(d,'queued entered locked done resume accepted')
+        ordered(t)
+        check(i not in steps,'step')
+        steps[i]=t
+        for k,a,b in zip('queue lock work resume accept'.split(),t,t[1:]): verify(d,k,a,b)
+    def report(d,name):
+        check(d['route']==d['finalPanel']==name,name)
+        a,s,h,u,v,z=ints(d,'input assigned first mount mounted painted')
+        dispatch=int(d['dispatched'])
+        ordered([a,s,dispatch,h])
+        verify(d,'dispatch',a,dispatch)
+        ordered([a,s,u,v,z])
+        ordered([a,h])
+        j,l,m,n=map(int,d['frames'].split('/'))
+        ordered([j,l,n])
+        ordered([j,m,n])
+        for k,p,q in [('assignment',a,s),('firstFrame',a,h),('toMount',a,u),
+                      ('mount',u,v),('content',a,v),('endFrame',a,z)]: verify(d,k,p,q)
+        i=int(d['step'])
+        active=boolean(d,'active')
+        if i: check(steps[i][0]<=a<=steps[i][-1],name+' step')
+        if active: check(i and a<=steps[i][3],name+' active')
+        if name=='budget': check(active,'inactive Budget')
+        return a,h,u,v,z,i,active
+    b,m=rows('Report ')
+    a,h,u,v,z,i,_=report(b,'budget')
+    x,y,marketMount,_,w,j,active=report(m,'markets')
+    tr,=rows('Treasury ')
+    before,after=ints(tr,'orderBefore orderAfter')
+    check(after==before+2,'versions')
+    p,q,r,s=ints(tr,'changeStart changeEnd revertStart revertEnd')
+    ordered([v,p,q,r,s,x,w])
+    verify(tr,'change',p,q)
+    verify(tr,'revert',r,s)
+    o,=rows('Outcome ')
+    check(o['mode']=='Live' and boolean(o,'enabled')==on and o['budgetMounts']=='1','outcome')
+    req,prep,used,fail=[boolean(o,k) for k in 'requested prepared consumed failed'.split()]
+    start,end=ints(o,'readStart readEnd')
+    check(not req or on,'disabled request')
+    check(not (prep or used or fail or start or end) or req,'missing request')
+    check(not used or prep,'missing result')
+    check(not prep or (start and end and not fail),'bad result')
+    check(not end or start,'missing start')
+    if start:
+        ordered([a,start,end or start,steps[i][3]])
+        if used: ordered([end,u])
+    market,=rows('MarketOutcome ')
+    check(market['mode']=='Live' and boolean(market,'enabled')==on,'market mode')
+    mr,mp,mu,mf=[boolean(market,k) for k in 'requested prepared consumed failed'.split()]
+    ms0,ms1=ints(market,'readStart readEnd')
+    check(not mr or (on and j>0),'invalid Market request')
+    check(not (mp or mu or mf or ms0 or ms1) or mr,'missing Market request')
+    check(not mu or mp,'missing Market result')
+    check(not mp or (ms0 and ms1 and not mf),'bad Market result')
+    check(not ms1 or ms0,'missing Market read start')
+    if ms0:
+        ordered([x,ms0,ms1 or ms0,steps[j][3]])
+        if mu: ordered([ms1,marketMount])
+    print('Market req/prep/used/failed',mr,mp,mu,mf,market['phase'],'readMs',round(ms(ms0,ms1),3) if ms1 else None)
+    labels=[k.partition(' firstFeedback=')[2] for k in lines if k.startswith('EarlyLab Report ')]
+    state=(i,before,after,b['firstPanel'],m['firstPanel'],*labels)
+    print('Budget',i,'Market',j,'active',active,'req/prep/used/failed',req,prep,used,fail,
+          o['phase'],'versions',before,after,'feedback',labels)
+    return state,used,[ms(a,z),ms(x,w),ms(a,w),ms(a,h),ms(x,y)]
+
+def main(paths):
+    check(len(paths)==10,'pass ten Player.log paths in off/on on/off off/on on/off off/on order')
+    states=set()
+    counts=[0,0]
+    marketCounts=[0,0]
+    seen=set()
+    pairs=[{} for _ in range(5)]
+    names=['Budget','Market','sequence','Budget-first','Market-first']
+    print('ms',*names)
+    for n,(path,mode) in enumerate(zip(paths,'0110011001')):
+        raw=path.encode("utf-8")
+        sha=hashlib.sha256(raw).hexdigest()
+        check(sha not in seen,'duplicate log')
+        seen.add(sha)
+        on=mode=='1'
+        print(n//2+1,'on' if on else 'off',sha,end=' ')
+        state,used,data=read(raw,on)
+        states.add(state)
+        counts[on]+=int(used)
+        marketCounts[on]+=int(any(line.startswith(b'EarlyLab MarketOutcome ') and b' consumed=True ' in line for line in raw.splitlines()))
+        pairs[n//2][on]=data
+        print(*(round(v,3) for v in data))
+    print('Market consumed off/on',*marketCounts)
+    print('consumed off/on',*counts,'distinct observed states',len(states))
+    changes=[]
+    for k,name in enumerate(names):
+        off,on=([pair[mode][k] for pair in pairs] for mode in (False,True))
+        a,b=median(off),median(on)
+        change=(b-a)/a
+        changes.append(change)
+        delta=[y-x for x,y in zip(off,on)]
+        print(f'{name} off={a:.3f} on={b:.3f} delta={b-a:+.3f} ({change:+.2%})',
+              f'paired median={median(delta):+.3f} slower={sum(d>0 for d in delta)}/5',
+              'FLAG >10ms' if k in (1,3,4) and b-a>10 else '',
+              'pair deltas',*(round(d,3) for d in delta))
+    ok=changes[0]<=-0.15 and changes[2]<=0.10 and len(states)==1 and counts[1]>0
+    print('Meaningful observed gain' if ok else 'No meaningful gain established')
+
+
+def phase_summary(logs):
+    from collections import Counter
+    data=[]
+    for i,raw in enumerate(logs):
+        lines=raw.decode('utf-8-sig').splitlines()
+        def row(prefix):
+            s,=[x for x in lines if x.startswith('EarlyLab '+prefix)]
+            return dict(re.findall(r'(\w+)=([^ ]+)',s))
+        hz=int(row('frequency=')['frequency'])
+        def ms(x,y):return (y-x)*1000/hz
+        run={}
+        for name,label in [('budget','Outcome '),('markets','MarketOutcome ')]:
+            r=row('Report route='+name+' ')
+            o=row(label)
+            a,t,u,v,w=[int(r[k]) for k in ['input','first','mount','mounted','painted']]
+            x,y=[int(o[k]) for k in ('readStart','readEnd')]
+            if name=='budget':start=a
+            run[name]=(r['step'],o['phase'],o['consumed'],
+                       [ms(a,x) if x else None,ms(x,y) if y else None,ms(a,t),ms(a,u),ms(u,v),ms(v,w),ms(a,w)])
+        run['sequence']=ms(start,w)
+        data.append(run)
+    roles=[[d for d,k in zip(data,'0110011001') if k==role] for role in '01']
+    def fmt(vals):
+        good=[v for v in vals if v is not None]
+        return f'{median(good):.3f} ({len(good)}/5)' if good else 'absent'
+    print('| Median milliseconds (observations) | Disabled | Enabled |')
+    print('|---|---:|---:|')
+    for key,label in [('budget','Budget'),('markets','Market')]:
+        for i,name in enumerate(['input to early read start','early read duration','input to first feedback frame','input to mount start','mount duration','mount completion to end frame','input to end frame']):
+            print('| '+label+' '+name+' | '+' | '.join(fmt([d[key][3][i] for d in group]) for group in roles)+' |')
+        for i,name in enumerate(['worker step','boundary','consumed']):
+            print('| '+label+' '+name+' | '+' | '.join(', '.join(f'{k} × {v}' for k,v in sorted(Counter(d[key][i] for d in group).items())) for group in roles)+' |')
+    print('| Budget input through Market end frame | '+' | '.join(fmt([d['sequence'] for d in group]) for group in roles)+' |')
+
+records=[
+    ('7c3e4675f6660d95752d935639db7dbf0ce182ba8091000700315b62328fcc61', '''Display check Windowed 3840x2160 monitor 3840x2160
+Earth live drag frames=128 week=1 samples=136 p99=11.5ms max=15.5ms
+Treasury toggled twice during one live step
+Earth drag, live pause/run, Market, weekly refresh, Food and paused Goods passed
+EarlyLab frequency=10000000
+EarlyLab Step id=1 queued=975152659803 entered=975152660066 locked=975152660070 done=975154847513 resume=975154882413 accepted=975154882418 queueMs=0.026 lockMs=0.000 workMs=218.744 resumeMs=3.490 acceptMs=0.001
+EarlyLab Step id=2 queued=975154912315 entered=975154912594 locked=975154912598 done=975158252041 resume=975158285592 accepted=975158285660 queueMs=0.028 lockMs=0.000 workMs=333.944 resumeMs=3.355 acceptMs=0.007
+EarlyLab Step id=3 queued=975158317345 entered=975158317515 locked=975158317518 done=975159463368 resume=975159484811 accepted=975159484816 queueMs=0.017 lockMs=0.000 workMs=114.585 resumeMs=2.144 acceptMs=0.001
+EarlyLab Step id=4 queued=975159844320 entered=975159844588 locked=975159844591 done=975160025308 resume=975160033536 accepted=975160033755 queueMs=0.027 lockMs=0.000 workMs=18.072 resumeMs=0.823 acceptMs=0.022
+EarlyLab Step id=5 queued=975160485349 entered=975160485558 locked=975160485561 done=975162443107 resume=975162469464 accepted=975162469576 queueMs=0.021 lockMs=0.000 workMs=195.755 resumeMs=2.636 acceptMs=0.011
+EarlyLab Step id=6 queued=975162863850 entered=975162864062 locked=975162864066 done=975163917515 resume=975163948222 accepted=975163948228 queueMs=0.021 lockMs=0.000 workMs=105.345 resumeMs=3.071 acceptMs=0.001
+EarlyLab Report route=budget step=3 active=True input=975158328351 dispatched=975158330147 dispatchMs=0.180 assigned=975158330005 first=975158340868 mount=975159651429 mounted=975159804329 painted=975159842641 frames=1696/1696/1728/1728 firstPanel=desk finalPanel=budget assignmentMs=0.165 firstFrameMs=1.252 toMountMs=132.308 mountMs=15.290 contentMs=147.598 endFrameMs=151.429 firstFeedback=Opening Budget…
+EarlyLab Report route=markets step=4 active=True input=975160007970 dispatched=975160008221 dispatchMs=0.025 assigned=975160008200 first=975160031754 mount=975160199429 mounted=975160443089 painted=975160484121 frames=1729/1729/1734/1734 firstPanel=budget finalPanel=markets assignmentMs=0.023 firstFrameMs=2.378 toMountMs=19.146 mountMs=24.366 contentMs=43.512 endFrameMs=47.615 firstFeedback=Opening Market…
+EarlyLab Outcome mode=Live enabled=False requested=False prepared=False consumed=False failed=False phase=none readStart=0 readEnd=0 budgetMounts=1
+EarlyLab MarketOutcome mode=Live enabled=False requested=False prepared=False consumed=False failed=False phase=none readStart=0 readEnd=0
+EarlyLab Treasury orderBefore=0 orderAfter=2 changeStart=975159845239 changeEnd=975159904759 revertStart=975159905562 revertEnd=975160003583 changeMs=5.952 revertMs=9.802
+'''),
+    ('6bbf9fdcc2da7af0bf8a78ebd0134cfae18e8403a7d19285e93d601a037dab4f', '''Display check Windowed 3840x2160 monitor 3840x2160
+Earth live drag frames=115 week=1 samples=123 p99=7.2ms max=12.5ms
+Treasury toggled twice during one live step
+Earth drag, live pause/run, Market, weekly refresh, Food and paused Goods passed
+EarlyLab frequency=10000000
+EarlyLab Step id=1 queued=975287032179 entered=975287032459 locked=975287032464 done=975289085320 resume=975289104569 accepted=975289104576 queueMs=0.028 lockMs=0.001 workMs=205.286 resumeMs=1.925 acceptMs=0.001
+EarlyLab Step id=2 queued=975289130263 entered=975289130458 locked=975289130461 done=975291940858 resume=975291982233 accepted=975291982292 queueMs=0.020 lockMs=0.000 workMs=281.040 resumeMs=4.138 acceptMs=0.006
+EarlyLab Step id=3 queued=975292031195 entered=975292031384 locked=975292031387 done=975293765326 resume=975293792612 accepted=975293792902 queueMs=0.019 lockMs=0.000 workMs=173.394 resumeMs=2.729 acceptMs=0.029
+EarlyLab Step id=4 queued=975293834174 entered=975293834385 locked=975293834388 done=975296169176 resume=975296210365 accepted=975296210552 queueMs=0.021 lockMs=0.000 workMs=233.479 resumeMs=4.119 acceptMs=0.019
+EarlyLab Step id=5 queued=975296684094 entered=975296684312 locked=975296684316 done=975297978805 resume=975298017528 accepted=975298017535 queueMs=0.022 lockMs=0.000 workMs=129.449 resumeMs=3.872 acceptMs=0.001
+EarlyLab Report route=budget step=3 active=True input=975292065586 dispatched=975292078094 dispatchMs=1.251 assigned=975292067178 first=975292146154 mount=975292609314 mounted=975292793534 painted=975292902881 frames=1714/1714/1724/1724 firstPanel=desk finalPanel=budget assignmentMs=0.159 firstFrameMs=8.057 toMountMs=54.373 mountMs=18.422 contentMs=72.795 endFrameMs=83.730 firstFeedback=Opening Budget…
+EarlyLab Report route=markets step=3 active=True input=975292859272 dispatched=975292861122 dispatchMs=0.185 assigned=975292859434 first=975292902905 mount=975293112102 mounted=975293359847 painted=975293499591 frames=1724/1724/1730/1730 firstPanel=budget finalPanel=markets assignmentMs=0.016 firstFrameMs=4.363 toMountMs=25.283 mountMs=24.775 contentMs=50.058 endFrameMs=64.032 firstFeedback=Opening Market…
+EarlyLab Outcome mode=Live enabled=True requested=True prepared=True consumed=True failed=False phase=production readStart=975292434592 readEnd=975292580963 budgetMounts=1
+EarlyLab MarketOutcome mode=Live enabled=True requested=True prepared=True consumed=True failed=False phase=labour-after-Separate readStart=975292885412 readEnd=975293028587
+EarlyLab Treasury orderBefore=0 orderAfter=2 changeStart=975292794208 changeEnd=975292828649 revertStart=975292829462 revertEnd=975292856598 changeMs=3.444 revertMs=2.714
+'''),
+    ('7399fbcb9fd990cdf588e7e5fd8a81687dc18f3aa026ff00485e88214e1b89bc', '''Display check Windowed 3840x2160 monitor 3840x2160
+Earth live drag frames=123 week=1 samples=131 p99=11.4ms max=14.1ms
+Treasury toggled twice during one live step
+Earth drag, live pause/run, Market, weekly refresh, Food and paused Goods passed
+EarlyLab frequency=10000000
+EarlyLab Step id=1 queued=975418475157 entered=975418475471 locked=975418475474 done=975420782470 resume=975420820975 accepted=975420820980 queueMs=0.031 lockMs=0.000 workMs=230.700 resumeMs=3.851 acceptMs=0.001
+EarlyLab Step id=2 queued=975420851848 entered=975420852147 locked=975420852150 done=975423920050 resume=975423929057 accepted=975423929112 queueMs=0.030 lockMs=0.000 workMs=306.790 resumeMs=0.901 acceptMs=0.006
+EarlyLab Step id=3 queued=975423959847 entered=975423960018 locked=975423960020 done=975425485580 resume=975425526693 accepted=975425526980 queueMs=0.017 lockMs=0.000 workMs=152.556 resumeMs=4.111 acceptMs=0.029
+EarlyLab Step id=4 queued=975425568229 entered=975425568406 locked=975425568408 done=975427651116 resume=975427651826 accepted=975427651939 queueMs=0.018 lockMs=0.000 workMs=208.271 resumeMs=0.071 acceptMs=0.011
+EarlyLab Step id=5 queued=975428117973 entered=975428118390 locked=975428118393 done=975429429847 resume=975429440391 accepted=975429440397 queueMs=0.042 lockMs=0.000 workMs=131.145 resumeMs=1.054 acceptMs=0.001
+EarlyLab Report route=budget step=3 active=True input=975423970373 dispatched=975423979452 dispatchMs=0.908 assigned=975423971773 first=975423987766 mount=975424376333 mounted=975424535620 painted=975424640894 frames=1709/1709/1719/1719 firstPanel=desk finalPanel=budget assignmentMs=0.140 firstFrameMs=1.739 toMountMs=40.596 mountMs=15.929 contentMs=56.525 endFrameMs=67.052 firstFeedback=Opening Budget…
+EarlyLab Report route=markets step=3 active=True input=975424597649 dispatched=975424599470 dispatchMs=0.182 assigned=975424597813 first=975424640916 mount=975424850208 mounted=975425096069 painted=975425233755 frames=1719/1719/1725/1725 firstPanel=budget finalPanel=markets assignmentMs=0.016 firstFrameMs=4.327 toMountMs=25.256 mountMs=24.586 contentMs=49.842 endFrameMs=63.611 firstFeedback=Opening Market…
+EarlyLab Outcome mode=Live enabled=True requested=True prepared=True consumed=True failed=False phase=production readStart=975424209106 readEnd=975424361761 budgetMounts=1
+EarlyLab MarketOutcome mode=Live enabled=True requested=True prepared=True consumed=True failed=False phase=labour-after-BeginOpenings readStart=975424626824 readEnd=975424763284
+EarlyLab Treasury orderBefore=0 orderAfter=2 changeStart=975424536426 changeEnd=975424567645 revertStart=975424568098 revertEnd=975424595092 changeMs=3.122 revertMs=2.699
+'''),
+    ('16af65b9ca51cfbcced8d13ebe7c69f674b5a5a729943edc535fa07cd1f4a8fb', '''Display check Windowed 3840x2160 monitor 3840x2160
+Earth live drag frames=133 week=1 samples=141 p99=10.9ms max=11.4ms
+Treasury toggled twice during one live step
+Earth drag, live pause/run, Market, weekly refresh, Food and paused Goods passed
+EarlyLab frequency=10000000
+EarlyLab Step id=1 queued=975549564516 entered=975549564805 locked=975549564809 done=975552109305 resume=975552138800 accepted=975552138805 queueMs=0.029 lockMs=0.000 workMs=254.450 resumeMs=2.950 acceptMs=0.001
+EarlyLab Step id=2 queued=975552168306 entered=975552168502 locked=975552168504 done=975555456909 resume=975555461280 accepted=975555461463 queueMs=0.020 lockMs=0.000 workMs=328.841 resumeMs=0.437 acceptMs=0.018
+EarlyLab Step id=3 queued=975555491255 entered=975555491440 locked=975555491442 done=975556582835 resume=975556616304 accepted=975556616310 queueMs=0.019 lockMs=0.000 workMs=109.139 resumeMs=3.347 acceptMs=0.001
+EarlyLab Step id=4 queued=975556981106 entered=975556981353 locked=975556981355 done=975557165999 resume=975557183670 accepted=975557183943 queueMs=0.025 lockMs=0.000 workMs=18.464 resumeMs=1.767 acceptMs=0.027
+EarlyLab Step id=5 queued=975557639570 entered=975557639780 locked=975557639782 done=975559724750 resume=975559731312 accepted=975559731431 queueMs=0.021 lockMs=0.000 workMs=208.497 resumeMs=0.656 acceptMs=0.012
+EarlyLab Step id=6 queued=975560113510 entered=975560113734 locked=975560113737 done=975561304226 resume=975561321976 accepted=975561321984 queueMs=0.022 lockMs=0.000 workMs=119.049 resumeMs=1.775 acceptMs=0.001
+EarlyLab Report route=budget step=3 active=True input=975555501636 dispatched=975555506193 dispatchMs=0.456 assigned=975555506002 first=975555516329 mount=975556782957 mounted=975556934745 painted=975556979873 frames=1706/1706/1737/1737 firstPanel=desk finalPanel=budget assignmentMs=0.437 firstFrameMs=1.469 toMountMs=128.132 mountMs=15.179 contentMs=143.311 endFrameMs=147.824 firstFeedback=Opening Budget…
+EarlyLab Report route=markets step=4 active=True input=975557090947 dispatched=975557091292 dispatchMs=0.035 assigned=975557091254 first=975557140857 mount=975557351215 mounted=975557600915 painted=975557638327 frames=1738/1738/1744/1744 firstPanel=budget finalPanel=markets assignmentMs=0.031 firstFrameMs=4.991 toMountMs=26.027 mountMs=24.970 contentMs=50.997 endFrameMs=54.738 firstFeedback=Opening Market…
+EarlyLab Outcome mode=Live enabled=False requested=False prepared=False consumed=False failed=False phase=none readStart=0 readEnd=0 budgetMounts=1
+EarlyLab MarketOutcome mode=Live enabled=False requested=False prepared=False consumed=False failed=False phase=none readStart=0 readEnd=0
+EarlyLab Treasury orderBefore=0 orderAfter=2 changeStart=975556981668 changeEnd=975557039062 revertStart=975557039844 revertEnd=975557085392 changeMs=5.739 revertMs=4.555
+'''),
+    ('93e06ca16e102b50b4f81a60cb726f3922b7267e4927237e6d94c8ca22c4cb30', '''Display check Windowed 3840x2160 monitor 3840x2160
+Earth live drag frames=147 week=1 samples=155 p99=12.2ms max=21.2ms
+Treasury toggled twice during one live step
+Earth drag, live pause/run, Market, weekly refresh, Food and paused Goods passed
+EarlyLab frequency=10000000
+EarlyLab Step id=1 queued=975680411854 entered=975680412097 locked=975680412101 done=975683604689 resume=975683623364 accepted=975683623368 queueMs=0.024 lockMs=0.000 workMs=319.259 resumeMs=1.868 acceptMs=0.000
+EarlyLab Step id=2 queued=975683653636 entered=975683653880 locked=975683653882 done=975686916587 resume=975686919257 accepted=975686919307 queueMs=0.024 lockMs=0.000 workMs=326.271 resumeMs=0.267 acceptMs=0.005
+EarlyLab Step id=3 queued=975686950203 entered=975686950383 locked=975686950385 done=975687825917 resume=975687867251 accepted=975687867255 queueMs=0.018 lockMs=0.000 workMs=87.553 resumeMs=4.133 acceptMs=0.000
+EarlyLab Step id=4 queued=975688215594 entered=975688215817 locked=975688215819 done=975688383457 resume=975688392562 accepted=975688392737 queueMs=0.022 lockMs=0.000 workMs=16.764 resumeMs=0.911 acceptMs=0.018
+EarlyLab Step id=5 queued=975688837057 entered=975688837338 locked=975688837342 done=975691643273 resume=975691644829 accepted=975691644954 queueMs=0.028 lockMs=0.000 workMs=280.593 resumeMs=0.156 acceptMs=0.013
+EarlyLab Step id=6 queued=975692027182 entered=975692027391 locked=975692027394 done=975693007489 resume=975693026782 accepted=975693026786 queueMs=0.021 lockMs=0.000 workMs=98.010 resumeMs=1.929 acceptMs=0.000
+EarlyLab Report route=budget step=3 active=True input=975686959375 dispatched=975686960744 dispatchMs=0.137 assigned=975686960656 first=975686969340 mount=975688033848 mounted=975688179276 painted=975688214181 frames=1726/1726/1752/1752 firstPanel=desk finalPanel=budget assignmentMs=0.128 firstFrameMs=0.997 toMountMs=107.447 mountMs=14.543 contentMs=121.990 endFrameMs=125.481 firstFeedback=Opening Budget…
+EarlyLab Report route=markets step=4 active=True input=975688367764 dispatched=975688367957 dispatchMs=0.019 assigned=975688367936 first=975688390939 mount=975688560697 mounted=975688797313 painted=975688835527 frames=1753/1753/1758/1758 firstPanel=budget finalPanel=markets assignmentMs=0.017 firstFrameMs=2.318 toMountMs=19.293 mountMs=23.662 contentMs=42.955 endFrameMs=46.776 firstFeedback=Opening Market…
+EarlyLab Outcome mode=Live enabled=False requested=False prepared=False consumed=False failed=False phase=none readStart=0 readEnd=0 budgetMounts=1
+EarlyLab MarketOutcome mode=Live enabled=False requested=False prepared=False consumed=False failed=False phase=none readStart=0 readEnd=0
+EarlyLab Treasury orderBefore=0 orderAfter=2 changeStart=975688216414 changeEnd=975688271211 revertStart=975688272038 revertEnd=975688364091 changeMs=5.480 revertMs=9.205
+'''),
+    ('01cd2855b4547797c8cf703198c6e3547a6f003b8955a83c2a7c37427fdf2309', '''Display check Windowed 3840x2160 monitor 3840x2160
+Earth live drag frames=127 week=1 samples=135 p99=11.6ms max=12.5ms
+Treasury toggled twice during one live step
+Earth drag, live pause/run, Market, weekly refresh, Food and paused Goods passed
+EarlyLab frequency=10000000
+EarlyLab Step id=1 queued=975812414970 entered=975812415244 locked=975812415248 done=975814805763 resume=975814842211 accepted=975814842216 queueMs=0.027 lockMs=0.000 workMs=239.052 resumeMs=3.645 acceptMs=0.001
+EarlyLab Step id=2 queued=975814872015 entered=975814872208 locked=975814872211 done=975817999574 resume=975818027164 accepted=975818027225 queueMs=0.019 lockMs=0.000 workMs=312.736 resumeMs=2.759 acceptMs=0.006
+EarlyLab Step id=3 queued=975818057874 entered=975818058058 locked=975818058060 done=975819441429 resume=975819466771 accepted=975819467012 queueMs=0.018 lockMs=0.000 workMs=138.337 resumeMs=2.534 acceptMs=0.024
+EarlyLab Step id=4 queued=975819508428 entered=975819508603 locked=975819508605 done=975821683354 resume=975821864803 accepted=975821865022 queueMs=0.018 lockMs=0.000 workMs=217.475 resumeMs=18.145 acceptMs=0.022
+EarlyLab Step id=5 queued=975822223344 entered=975822223531 locked=975822223534 done=975823616406 resume=975823626750 accepted=975823626755 queueMs=0.019 lockMs=0.000 workMs=139.287 resumeMs=1.034 acceptMs=0.001
+EarlyLab Report route=budget step=3 active=True input=975818067299 dispatched=975818075900 dispatchMs=0.860 assigned=975818068523 first=975818085017 mount=975818474370 mounted=975818632936 painted=975818740758 frames=1691/1691/1701/1701 firstPanel=desk finalPanel=budget assignmentMs=0.122 firstFrameMs=1.772 toMountMs=40.707 mountMs=15.857 contentMs=56.564 endFrameMs=67.346 firstFeedback=Opening Budget…
+EarlyLab Report route=markets step=3 active=True input=975818692171 dispatched=975818693866 dispatchMs=0.170 assigned=975818692348 first=975818740780 mount=975818991996 mounted=975819229031 painted=975819382539 frames=1701/1701/1708/1708 firstPanel=budget finalPanel=markets assignmentMs=0.018 firstFrameMs=4.861 toMountMs=29.983 mountMs=23.704 contentMs=53.686 endFrameMs=69.037 firstFeedback=Opening Market…
+EarlyLab Outcome mode=Live enabled=True requested=True prepared=True consumed=True failed=False phase=production readStart=975818285929 readEnd=975818427819 budgetMounts=1
+EarlyLab MarketOutcome mode=Live enabled=True requested=True prepared=True consumed=True failed=False phase=labour-after-Match readStart=975818763628 readEnd=975818896211
+EarlyLab Treasury orderBefore=0 orderAfter=2 changeStart=975818633603 changeEnd=975818663130 revertStart=975818663732 revertEnd=975818689755 changeMs=2.953 revertMs=2.602
+'''),
+    ('ae68ed2c43afba109476971fedbfa916cd7a0c30ce7cd94d9b8e0e30769b2110', '''Display check Windowed 3840x2160 monitor 3840x2160
+Earth live drag frames=127 week=1 samples=135 p99=10.4ms max=12.7ms
+Treasury toggled twice during one live step
+Earth drag, live pause/run, Market, weekly refresh, Food and paused Goods passed
+EarlyLab frequency=10000000
+EarlyLab Step id=1 queued=975945493473 entered=975945493728 locked=975945493731 done=975947955425 resume=975947983091 accepted=975947983096 queueMs=0.026 lockMs=0.000 workMs=246.169 resumeMs=2.767 acceptMs=0.001
+EarlyLab Step id=2 queued=975948012198 entered=975948012446 locked=975948012449 done=975951061132 resume=975951078645 accepted=975951078713 queueMs=0.025 lockMs=0.000 workMs=304.868 resumeMs=1.751 acceptMs=0.007
+EarlyLab Step id=3 queued=975951110734 entered=975951110911 locked=975951110913 done=975952494643 resume=975952535220 accepted=975952535501 queueMs=0.018 lockMs=0.000 workMs=138.373 resumeMs=4.058 acceptMs=0.028
+EarlyLab Step id=4 queued=975952576910 entered=975952577156 locked=975952577159 done=975954699054 resume=975954709060 accepted=975954709198 queueMs=0.025 lockMs=0.000 workMs=212.190 resumeMs=1.001 acceptMs=0.014
+EarlyLab Step id=5 queued=975955100386 entered=975955100642 locked=975955100646 done=975956278831 resume=975956310590 accepted=975956310597 queueMs=0.026 lockMs=0.000 workMs=117.819 resumeMs=3.176 acceptMs=0.001
+EarlyLab Report route=budget step=3 active=True input=975951119329 dispatched=975951128484 dispatchMs=0.916 assigned=975951120665 first=975951137083 mount=975951485763 mounted=975951641682 painted=975951743321 frames=1701/1701/1710/1710 firstPanel=desk finalPanel=budget assignmentMs=0.134 firstFrameMs=1.775 toMountMs=36.643 mountMs=15.592 contentMs=52.235 endFrameMs=62.399 firstFeedback=Opening Budget…
+EarlyLab Report route=markets step=3 active=True input=975951700445 dispatched=975951702118 dispatchMs=0.167 assigned=975951700563 first=975951743348 mount=975951952651 mounted=975952189563 painted=975952325931 frames=1710/1710/1716/1716 firstPanel=budget finalPanel=markets assignmentMs=0.012 firstFrameMs=4.290 toMountMs=25.221 mountMs=23.691 contentMs=48.912 endFrameMs=62.549 firstFeedback=Opening Market…
+EarlyLab Outcome mode=Live enabled=True requested=True prepared=True consumed=True failed=False phase=production readStart=975951337649 readEnd=975951480826 budgetMounts=1
+EarlyLab MarketOutcome mode=Live enabled=True requested=True prepared=True consumed=True failed=False phase=labour-after-BeginOpenings readStart=975951706490 readEnd=975951844832
+EarlyLab Treasury orderBefore=0 orderAfter=2 changeStart=975951642299 changeEnd=975951672598 revertStart=975951672915 revertEnd=975951698390 changeMs=3.030 revertMs=2.548
+'''),
+    ('06972502734a1018be09a52e743fda0ab40ebae0a8236c77545a83a7263c1537', '''Display check Windowed 3840x2160 monitor 3840x2160
+Earth live drag frames=116 week=1 samples=124 p99=11.9ms max=14.0ms
+Treasury toggled twice during one live step
+Earth drag, live pause/run, Market, weekly refresh, Food and paused Goods passed
+EarlyLab frequency=10000000
+EarlyLab Step id=1 queued=976076350028 entered=976076350286 locked=976076350290 done=976078779077 resume=976078792623 accepted=976078792628 queueMs=0.026 lockMs=0.000 workMs=242.879 resumeMs=1.355 acceptMs=0.001
+EarlyLab Step id=2 queued=976078821893 entered=976078822147 locked=976078822151 done=976081467049 resume=976081499812 accepted=976081499870 queueMs=0.025 lockMs=0.000 workMs=264.490 resumeMs=3.276 acceptMs=0.006
+EarlyLab Step id=3 queued=976081530761 entered=976081530957 locked=976081530960 done=976083049568 resume=976083055995 accepted=976083056001 queueMs=0.020 lockMs=0.000 workMs=151.861 resumeMs=0.643 acceptMs=0.001
+EarlyLab Step id=4 queued=976083407238 entered=976083407508 locked=976083407512 done=976083568734 resume=976083596794 accepted=976083597007 queueMs=0.027 lockMs=0.000 workMs=16.122 resumeMs=2.806 acceptMs=0.021
+EarlyLab Step id=5 queued=976084027841 entered=976084028102 locked=976084028106 done=976086172313 resume=976086183516 accepted=976086183640 queueMs=0.026 lockMs=0.000 workMs=214.421 resumeMs=1.120 acceptMs=0.012
+EarlyLab Step id=6 queued=976086556815 entered=976086557024 locked=976086557027 done=976087809331 resume=976087850499 accepted=976087850506 queueMs=0.021 lockMs=0.000 workMs=125.230 resumeMs=4.117 acceptMs=0.001
+EarlyLab Report route=budget step=3 active=True input=976081539926 dispatched=976081541444 dispatchMs=0.152 assigned=976081541327 first=976081549960 mount=976083222912 mounted=976083368244 painted=976083405881 frames=1695/1695/1734/1734 firstPanel=desk finalPanel=budget assignmentMs=0.140 firstFrameMs=1.003 toMountMs=168.299 mountMs=14.533 contentMs=182.832 endFrameMs=186.596 firstFeedback=Opening Budget…
+EarlyLab Report route=markets step=4 active=True input=976083516776 dispatched=976083517963 dispatchMs=0.119 assigned=976083517926 first=976083554089 mount=976083763387 mounted=976083990892 painted=976084026359 frames=1735/1735/1741/1741 firstPanel=budget finalPanel=markets assignmentMs=0.115 firstFrameMs=3.731 toMountMs=24.661 mountMs=22.751 contentMs=47.412 endFrameMs=50.958 firstFeedback=Opening Market…
+EarlyLab Outcome mode=Live enabled=False requested=False prepared=False consumed=False failed=False phase=none readStart=0 readEnd=0 budgetMounts=1
+EarlyLab MarketOutcome mode=Live enabled=False requested=False prepared=False consumed=False failed=False phase=none readStart=0 readEnd=0
+EarlyLab Treasury orderBefore=0 orderAfter=2 changeStart=976083408071 changeEnd=976083466850 revertStart=976083467594 revertEnd=976083507805 changeMs=5.878 revertMs=4.021
+'''),
+    ('b9c508602e529a40cdd5ef39f69087c75658605a5c4434a14eacddeb329a1342', '''Display check Windowed 3840x2160 monitor 3840x2160
+Earth live drag frames=123 week=1 samples=131 p99=10.3ms max=21.8ms
+Treasury toggled twice during one live step
+Earth drag, live pause/run, Market, weekly refresh, Food and paused Goods passed
+EarlyLab frequency=10000000
+EarlyLab Step id=1 queued=976206057938 entered=976206058213 locked=976206058216 done=976208523742 resume=976208553363 accepted=976208553368 queueMs=0.028 lockMs=0.000 workMs=246.553 resumeMs=2.962 acceptMs=0.001
+EarlyLab Step id=2 queued=976208583138 entered=976208583382 locked=976208583384 done=976211414110 resume=976211431971 accepted=976211432026 queueMs=0.024 lockMs=0.000 workMs=283.073 resumeMs=1.786 acceptMs=0.006
+EarlyLab Step id=3 queued=976211462462 entered=976211462604 locked=976211462607 done=976212394947 resume=976212424159 accepted=976212424165 queueMs=0.014 lockMs=0.000 workMs=93.234 resumeMs=2.921 acceptMs=0.001
+EarlyLab Step id=4 queued=976213506911 entered=976213507124 locked=976213507126 done=976214971159 resume=976214978708 accepted=976214979329 queueMs=0.021 lockMs=0.000 workMs=146.403 resumeMs=0.755 acceptMs=0.062
+EarlyLab Step id=5 queued=976215620258 entered=976215620472 locked=976215620475 done=976217341885 resume=976217355657 accepted=976217355749 queueMs=0.021 lockMs=0.000 workMs=172.141 resumeMs=1.377 acceptMs=0.009
+EarlyLab Step id=6 queued=976217742831 entered=976217743038 locked=976217743041 done=976218874908 resume=976218909888 accepted=976218909893 queueMs=0.021 lockMs=0.000 workMs=113.187 resumeMs=3.498 acceptMs=0.001
+EarlyLab Report route=budget step=3 active=True input=976211473024 dispatched=976211474724 dispatchMs=0.170 assigned=976211474618 first=976211482842 mount=976213179748 mounted=976213453033 painted=976213495245 frames=1700/1700/1740/1740 firstPanel=desk finalPanel=budget assignmentMs=0.159 firstFrameMs=0.982 toMountMs=170.672 mountMs=27.329 contentMs=198.001 endFrameMs=202.222 firstFeedback=Opening Budget…
+EarlyLab Report route=markets step=4 active=True input=976214102624 dispatched=976214102868 dispatchMs=0.024 assigned=976214102848 first=976214130964 mount=976215323558 mounted=976215574810 painted=976215618752 frames=1741/1741/1769/1769 firstPanel=budget finalPanel=markets assignmentMs=0.022 firstFrameMs=2.834 toMountMs=122.093 mountMs=25.125 contentMs=147.219 endFrameMs=151.613 firstFeedback=Opening Market…
+EarlyLab Outcome mode=Live enabled=False requested=False prepared=False consumed=False failed=False phase=none readStart=0 readEnd=0 budgetMounts=1
+EarlyLab MarketOutcome mode=Live enabled=False requested=False prepared=False consumed=False failed=False phase=none readStart=0 readEnd=0
+EarlyLab Treasury orderBefore=0 orderAfter=2 changeStart=976213507475 changeEnd=976214027041 revertStart=976214028052 revertEnd=976214099500 changeMs=51.957 revertMs=7.145
+'''),
+    ('9a5b6004800f8e4259eeac4498545a8fb9cb0523fa485cfa24ec8becf1a7e64d', '''Display check Windowed 3840x2160 monitor 3840x2160
+Earth live drag frames=114 week=1 samples=122 p99=7.1ms max=15.2ms
+Treasury toggled twice during one live step
+Earth drag, live pause/run, Market, weekly refresh, Food and paused Goods passed
+EarlyLab frequency=10000000
+EarlyLab Step id=1 queued=976340038947 entered=976340039222 locked=976340039225 done=976342204457 resume=976342232991 accepted=976342232995 queueMs=0.028 lockMs=0.000 workMs=216.523 resumeMs=2.853 acceptMs=0.000
+EarlyLab Step id=2 queued=976342263795 entered=976342264038 locked=976342264040 done=976344964321 resume=976344983985 accepted=976344984036 queueMs=0.024 lockMs=0.000 workMs=270.028 resumeMs=1.966 acceptMs=0.005
+EarlyLab Step id=3 queued=976345015579 entered=976345015750 locked=976345015752 done=976347162618 resume=976347172741 accepted=976347173131 queueMs=0.017 lockMs=0.000 workMs=214.687 resumeMs=1.012 acceptMs=0.039
+EarlyLab Step id=4 queued=976347214363 entered=976347214538 locked=976347214540 done=976350559130 resume=976350588357 accepted=976350588489 queueMs=0.018 lockMs=0.000 workMs=334.459 resumeMs=2.923 acceptMs=0.013
+EarlyLab Step id=5 queued=976350958980 entered=976350959174 locked=976350959176 done=976351940988 resume=976351960565 accepted=976351960569 queueMs=0.019 lockMs=0.000 workMs=98.181 resumeMs=1.958 acceptMs=0.000
+EarlyLab Report route=budget step=3 active=True input=976345026736 dispatched=976345035720 dispatchMs=0.898 assigned=976345027838 first=976345046807 mount=976345431991 mounted=976345586392 painted=976345682977 frames=1697/1697/1707/1707 firstPanel=desk finalPanel=budget assignmentMs=0.110 firstFrameMs=2.007 toMountMs=40.526 mountMs=15.440 contentMs=55.966 endFrameMs=65.624 firstFeedback=Opening Budget…
+EarlyLab Report route=markets step=3 active=True input=976345643595 dispatched=976345645244 dispatchMs=0.165 assigned=976345643723 first=976345682997 mount=976346183768 mounted=976346541998 painted=976346869549 frames=1707/1707/1720/1720 firstPanel=budget finalPanel=markets assignmentMs=0.013 firstFrameMs=3.940 toMountMs=54.017 mountMs=35.823 contentMs=89.840 endFrameMs=122.595 firstFeedback=Opening Market…
+EarlyLab Outcome mode=Live enabled=True requested=True prepared=True consumed=True failed=False phase=production readStart=976345240450 readEnd=976345387747 budgetMounts=1
+EarlyLab MarketOutcome mode=Live enabled=True requested=True prepared=True consumed=True failed=False phase=labour-after-Match readStart=976345712488 readEnd=976345848668
+EarlyLab Treasury orderBefore=0 orderAfter=2 changeStart=976345586985 changeEnd=976345616108 revertStart=976345616685 revertEnd=976345641559 changeMs=2.912 revertMs=2.487
+'''),
+]
+logs=[s for h,s in records]
+main(logs)
+phase_summary([s.encode('utf-8') for s in logs])
+
+# Signed worker completion relative to the Market end frame.
+def worker_offset(log):
+    hz,=re.findall(r'^EarlyLab frequency=(\d+)',log,re.M)
+    step,painted=re.findall(r'^EarlyLab Report route=markets step=(\d+) .*?painted=(\d+)',log,re.M)[0]
+    done,=re.findall(r'^EarlyLab Step id='+step+r' .*?done=(\d+)',log,re.M)
+    return int(step),1000*(int(done)-int(painted))/int(hz)
+for role,step,limits in [('0',4,(-64.76,-45.21)),('1',3,(5.89,29.31))]:
+    points=[worker_offset(log) for log,r in zip(logs,'0110011001') if r==role]
+    assert len(points)==5 and all(j==step for j,_ in points)
+    offsets=[v for _,v in points]
+    assert (round(min(offsets),2),round(max(offsets),2))==limits
+    print('Market step',step,'worker done minus end frame, ms',offsets)
+```
