@@ -80,10 +80,20 @@ namespace Ledger.Player
         }
 
         // The national price uses the capital unless a different state is rationed.
+        sealed class MarketListOrders : Dictionary<string,ListSort.State> { }
+
+        static ListSort MarketOrder(VisualElement root,string key)
+        {
+            var orders=ReportMemory<MarketListOrders>(root);
+            if(!orders.TryGetValue(key,out var state))orders[key]=state=new ListSort.State();
+            return new ListSort(state);
+        }
+
         sealed class MarketSelection
         {
             public int mode, goodsMode;
-            public string place, category, sort, query;
+            public string place, category, sort, query, foodSort;
+            public bool foodDescending;
             public bool expanded, output, descending;
             public HashSet<string> folded, dead, open;
         }
@@ -280,13 +290,20 @@ namespace Ledger.Player
             }
 
             var orderRow=BarBox(filter,422,32);
-            var ranking=new DropdownField(new List<string>{"By category","Highest premium","Most unfilled","Lowest price","Name"},0);
+            var ranks=new (string title,string key,bool high)[]{
+                ("By category",null,false),("Highest premium","price",true),("Most unfilled","lost",true),
+                ("Lowest price","absolute",false),("Name","name",false),("Lowest premium","price",false),
+                ("Least unfilled","lost",false),("Highest price","absolute",true),("Name Z–A","name",true),
+                ("Highest balance","balance",true),("Lowest balance","balance",false),
+                ("Most sold","sell",true),("Least sold","sell",false),("Most bought","buy",true),("Least bought","buy",false)};
+            var ranking=new DropdownField(ranks.Select(r=>r.title).ToList(),0);
             ranking.style.width=213;
             orderRow.Add(ranking);
             Cell(orderRow,"  "+(string)nationRow["name"]+" Market",197,12,BarIvory,TextAnchor.MiddleLeft);
             ranking.RegisterValueChangedCallback(_=>{
-                sortKey=ranking.index switch{1=>"price",2=>"lost",3=>"absolute",4=>"name",_=>null};
-                descending=ranking.index==1 || ranking.index==2;
+                if(ranking.index<0)return;
+                sortKey=ranks[ranking.index].key;
+                descending=ranks[ranking.index].high;
                 repaint();
             });
 
@@ -365,8 +382,15 @@ namespace Ledger.Player
                 badge.style.backgroundColor=BarGold;
                 Cell(badge,count.ToString(),22,12,Dark,TextAnchor.MiddleCenter).style.textShadow=default(TextShadow);
             }
-            string foodSort=null;
-            bool foodDescending=true;
+            var unmetOrder=MarketOrder(panel,"unmet");
+            var stateOrders=new Dictionary<string,ListSort>();
+            ListSort StateOrder(string id)
+            {
+                if(!stateOrders.TryGetValue(id,out var order))stateOrders[id]=order=MarketOrder(panel,"state:"+id);
+                return order;
+            }
+            string foodSort=prior?.foodSort;
+            bool foodDescending=prior?.foodDescending??true;
             void FoodStates()
             {
                 if(!extra["food"].Any())return;
@@ -424,7 +448,7 @@ namespace Ledger.Player
                 panel.userData=new MarketSelection {
                     mode=mode,goodsMode=goodsMode,place=place<0?null:states[place],
                     category=category,expanded=expanded,output=outputOpen,
-                    sort=sortKey,descending=descending,query=search.value,
+                    sort=sortKey,descending=descending,query=search.value,foodSort=foodSort,foodDescending=foodDescending,
                     folded=folded,dead=deadOpen,open=open
                 };
                 tools.style.display=goodsTab?DisplayStyle.Flex:DisplayStyle.None;
@@ -444,7 +468,7 @@ namespace Ledger.Player
                 }
                 if(goodsTab)Summary();
                 table.Clear();
-                ranking.SetValueWithoutNotify(ranking.choices[sortKey switch{"price"=>1,"lost"=>2,"absolute"=>3,"name"=>4,_=>0}]);
+                ranking.SetValueWithoutNotify(ranks[Math.Max(0,Array.FindIndex(ranks,r=>r.key==sortKey && r.high==descending))].title);
                 string keyword=goodsTab?(search.value??"").Trim():"";
                 if(mode==1)
                 {
@@ -576,6 +600,13 @@ namespace Ledger.Player
             {
                 var makers=Producers(x).ToList();
                 if(makers.Count==0)return;
+                var producerOrder=StateOrder("makers:"+x.Id);
+                if(makers.Count>1)
+                {
+                    producerOrder.Strip(card,Draw,("name","Producer",false),("sites","Sites",true));
+                    if(producerOrder.Key!=null)makers=producerOrder.Apply(makers,(item,key)=>ProducerName((string)item["type"]),
+                        (item,key)=>(double)item["sites"]).ToList();
+                }
                 var tiles=BarBox(card,410,38);
                 Cell(tiles,"Produced by",100,13,dim,TextAnchor.MiddleLeft);
                 foreach(var m in makers.Take(4))
@@ -620,12 +651,14 @@ namespace Ledger.Player
                 Cell(totals,Affected("No route")+" no import route",163,13,BarGold,TextAnchor.MiddleCenter);
                 var head=BarBox(table,422,24);
                 MarketFold(head);
-                Cell(head,"  Good",207,12,dim,TextAnchor.MiddleLeft);
-                Cell(head,"Unfilled",67,12,dim);
-                Cell(head,"Filled",63,12,dim);
-                Cell(head,"Worth",77,12,dim);
+                unmetOrder.Bind(Cell(head,"  Good",207,12,dim,TextAnchor.MiddleLeft),"Good",false,Draw);
+                unmetOrder.Bind(Cell(head,"Unfilled",67,12,dim),"Unfilled",true,Draw);
+                unmetOrder.Bind(Cell(head,"Filled",63,12,dim),"Filled",true,Draw);
+                unmetOrder.Bind(Cell(head,"Worth",77,12,dim),"Worth",true,Draw);
                 if(matches.Count==0)Text(table,"Every buy order in your states was filled this week.");
-                foreach(var x in matches.OrderByDescending(x=>x.LostValue).ThenByDescending(x=>x.Lost))
+                var original=matches.OrderByDescending(x=>x.LostValue).ThenByDescending(x=>x.Lost);
+                foreach(var x in unmetOrder.Apply(original,(item,key)=>item.Name,(item,key)=>
+                    key=="Unfilled"?item.Lost:key=="Filled"?1-item.Lost/item.Buy:item.LostValue))
                 {
                     var main=losses[x.Index].FirstOrDefault();
                     if(main==null)continue;
@@ -649,11 +682,14 @@ namespace Ledger.Player
                     var card=BarBox(table,422,0,false);
                     card.style.backgroundColor=(Color)new Color32(30,32,30,240);
                     var labels=BarBox(card,422,23);
-                    Cell(labels,"  State",134,12,dim,TextAnchor.MiddleLeft);
-                    Cell(labels,"Unmet",58,12,dim);
-                    Cell(labels,"Filled",58,12,dim);
-                    Cell(labels,"     Why",162,12,dim,TextAnchor.MiddleLeft);
-                    foreach(var q in losses[x.Index])
+                    var stateOrder=StateOrder(x.Id);
+                    stateOrder.Bind(Cell(labels,"  State",134,12,dim,TextAnchor.MiddleLeft),"State",false,Draw);
+                    stateOrder.Bind(Cell(labels,"Unmet",58,12,dim),"Unmet",true,Draw);
+                    stateOrder.Bind(Cell(labels,"Filled",58,12,dim),"Filled",true,Draw);
+                    stateOrder.Bind(Cell(labels,"     Why",162,12,dim,TextAnchor.MiddleLeft),"Why",false,Draw);
+                    foreach(var q in stateOrder.Apply(losses[x.Index],
+                        (item,key)=>key=="State"?State((int)item["state"]):Why(item),
+                        (item,key)=>key=="Unmet"?(double)item["lost"]:(double)data["fill"][(int)item["state"]*goods.Count+x.Index]))
                     {
                         int s=(int)q["state"],i=s*goods.Count+x.Index;
                         var row=BarBox(card,422,27);
@@ -781,8 +817,12 @@ namespace Ledger.Player
                         string explanation="coming:"+(place<0?(string)nationRow["id"]:states[place])+":"+x.Id;
                         SetContextKey(coming,explanation);
                     }
-                    foreach(var loss in extra["losses"].Where(q=>(int)q["g"]==x.Index && (place<0 || (int)q["state"]==place))
-                        .OrderByDescending(q=>(double)q["lost"]))
+                    var reports=extra["losses"].Where(q=>(int)q["g"]==x.Index && (place<0 || (int)q["state"]==place))
+                        .OrderByDescending(q=>(double)q["lost"]).ToList();
+                    var reportOrder=StateOrder("detail:"+x.Id);
+                    if(reports.Count>1)reportOrder.Strip(card,Draw,("state","State",false),("lost","Unfilled",true),("cause","Cause",false));
+                    foreach(var loss in reportOrder.Apply(reports,(item,key)=>key=="state"?State((int)item["state"]):(string)item["cause"],
+                        (item,key)=>(double)item["lost"]))
                     {
                         int s=(int)loss["state"];
                         var report=BarBox(card,410,23);
@@ -870,6 +910,7 @@ namespace Ledger.Player
             Key(controls,"Browse all goods",()=>Navigate("good"),137);
             Key(controls,pinned?"Market prices":"Pinned goods",()=>Navigate(pinned?"olmarket":"olgoods"),121);
             Key(controls,"Outliner",()=>Navigate("watch"),98);
+            var outlineOrder=MarketOrder(panel,pinned?"pinned":"outline");
             string edit=null;
             var closed=ReportMemory<GoodsOutlineFolds>(panel);
             double Premium(JToken g)=>(double)g["base"]>0?(double)g["price"]/(double)g["base"]-1:0;
@@ -877,6 +918,15 @@ namespace Ledger.Player
             {
                 list.Clear();
                 var pins=Pins;
+                outlineOrder.Strip(list,Rebuild,("name","Good",false),("price","Price",true),("premium","vs base",true),
+                    ("supply","Supply",true),("demand","Orders",true));
+                double OutlineNumber(JObject item,string field)
+                {
+                    if(field=="premium")return Premium(item);
+                    if(field=="price" && pinned && pins[(int)item["pinIndex"]] is JObject pin && (string)pin["state"]!=null)
+                        return WatchValue(session.View,pin)??double.NaN;
+                    return (double)item[field];
+                }
                 void Group(string heading,List<JObject> items)
                 {
                     var band=BarBox(list,404,27);
@@ -888,7 +938,7 @@ namespace Ledger.Player
                     BarAction(band,heading,()=>{if(!closed.Add(heading))closed.Remove(heading);Rebuild();});
                     if(folded)return;
                     if(items.Count==0)Text(list,pinned?"Open a good and pin it to follow its price here.":"No prices beyond 0.5% in this direction.",13);
-                    foreach(var item in items)
+                    foreach(var item in outlineOrder.Apply(items,(entry,key)=>(string)entry["name"],OutlineNumber))
                     {
                         string id=(string)item["id"],name=(string)item["name"];
                         var pin=pinned?pins[(int)item["pinIndex"]] as JObject:null;
@@ -1011,9 +1061,18 @@ namespace Ledger.Player
             var legend=new ScrollView();
             legend.style.width=267;legend.style.height=132;
             card.Add(legend);
+            var legendOrder=MarketOrder(root,"legend");
+            var rows=new List<(MarketLine item,VisualElement row)>();
+            void OrderLegend()
+            {
+                foreach(var entry in legendOrder.Apply(rows,(x,key)=>x.item.Name,(x,key)=>x.item.Made))
+                    entry.row.BringToFront();
+            }
+            legendOrder.Strip(legend,OrderLegend,("name","Good",false),("made","Share / value",true));
             foreach(var item in items)
             {
                 var row=BarBox(legend,248,22);
+                rows.Add((item,row));
                 var tile=BarBox(row,10,10);tile.style.marginLeft=6;tile.style.backgroundColor=MarketTone(item.Category);
                 MarketIcon(row,item,19);
                 var name=BarText(row,item.Name,13,Paper);
@@ -1025,6 +1084,7 @@ namespace Ledger.Player
                 row.name="market-output-"+item.Id;
                 BarAction(row,$"{item.Name} · {item.Made/total:P1} at local prices · Show orders",()=>pick(item));
             }
+            if(legendOrder.Key!=null)OrderLegend();
         }
     }
 }

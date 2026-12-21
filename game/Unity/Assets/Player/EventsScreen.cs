@@ -219,12 +219,15 @@ namespace Ledger.Player
                         Text(panic,line["label"]+" · "+line["text"],15);
                 }
             }
+            var cards = new CampaignScreen.SortRows<JToken>((x,k)=>(string)x[k],(x,k)=>(double?)x[k]??double.NaN,CampaignScreen.ReportOrder(root,"cards"));
+            if (events["cards"].Count()>1) cards.Strip(page,("title","Event",false),("remaining","Weeks left",true),("state","State",false));
             foreach (var card in events["cards"])
             {
                 int id = (int)card["id"];
                 string key = "card:"+id;
                 if (closed.Contains(key)) continue;
                 var box = Panel(page);
+                cards.Add(card,box);
                 var title = Heading(box,(string)card["title"],(bool)card["enactment"] ? "ui-ic-scales" : "ui-ic-cards");
                 if ((int?)card["remaining"] is int remaining)
                     Text(box,remaining == 0 ? "Due at the next settlement" :
@@ -295,17 +298,21 @@ namespace Ledger.Player
                 }
                 Paint();
             }
+            cards.Restore();
             if (events["notices"] is JArray notices && notices.Any(r=>!closed.Contains((string)r["ref"])))
             {
                 var history = Panel(page);
                 Heading(history,"Recent outcomes","ui-ic-scroll");
                 if (visit!=null) Button(history,"Log",()=>visit("log",null));
+                var outcomes = new CampaignScreen.SortRows<JToken>((x,k)=>(string)x[k],(x,k)=>(double)x[k],CampaignScreen.ReportOrder(root,"outcomes"));
+                outcomes.Strip(history,("week","Week",true),("event","Event",false),("choice","Choice",false));
                 foreach (var record in notices)
                 {
                     string key = (string)record["ref"];
                     if (closed.Contains(key)) continue;
                     var note = new VisualElement();
                     history.Add(note);
+                    outcomes.Add(record,note);
                     string result = (string)record["act"] switch { "default" => "Time expired", "auto" => "Automatic", _ => "Chosen" };
                     Text(note,$"Week {record["week"]} · {record["event"]} · {result} · {record["choice"]}");
                     Button(note,"Close",()=>{
@@ -313,6 +320,7 @@ namespace Ledger.Player
                         if (notices.All(r=>closed.Contains((string)r["ref"]))) history.RemoveFromHierarchy();
                     });
                 }
+                outcomes.Restore();
             }
             if (page.childCount > 1)
             {

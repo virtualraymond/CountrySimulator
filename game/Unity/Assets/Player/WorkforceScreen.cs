@@ -11,6 +11,10 @@ namespace Ledger.Player
     {
         sealed class WorkforceVisit
         {
+            public readonly ListSort.State detailOrder=new ListSort.State();
+            public readonly ListSort.State employerOrder=new ListSort.State();
+            public readonly ListSort.State needsOrder=new ListSort.State();
+            public readonly ListSort.State goodsOrder=new ListSort.State();
             public readonly HashSet<string> Folded=new(), Expanded=new();
             public readonly string[] Sort=new string[2];
             public readonly bool[] Descending=new bool[2];
@@ -174,6 +178,10 @@ namespace Ledger.Player
                 ContextLink(link,"laws");
             }
             if(refreshVisit?.content?.userData is int priorTab)tab=priorTab;
+            var detailOrder=new ListSort(visit.detailOrder);
+            var employerOrder=new ListSort(visit.employerOrder);
+            var needsOrder=new ListSort(visit.needsOrder);
+            var goodsOrder=new ListSort(visit.goodsOrder);
             void Draw()
             {
                 panel.userData=tab;
@@ -381,8 +389,9 @@ namespace Ledger.Player
                 ReportStrip(body,"Works in","ui-rail-building");
                 if(!d["employers"].HasValues)ReportCopy(body,"no buildings employ them");
                 if(d["employers"].HasValues){
+                    employerOrder.Strip(body,Draw,("type","Building",false),("employed","Workers",true),("full","Capacity",true));
                     var employers=ReportLine(body);employers.style.flexWrap=Wrap.Wrap;
-                    foreach(var e in d["employers"].Take(6)){
+                    foreach(var e in employerOrder.Apply(d["employers"],(x,k)=>(string)setup.Tables.Find("buildings",(string)x[k])?["name"]??(string)x[k],(x,k)=>(double)x[k]).Take(6)){
                         string type=(string)e["type"];
                         string name=(string)setup.Tables.Find("buildings",type)?["name"]??type;
                         string full=(double)e["full"]>(double)e["employed"]*1.1?" / "+ReportHeads(e["full"]):"";
@@ -393,10 +402,11 @@ namespace Ledger.Player
                 }
                 string Good(JToken g)=>(string)setup.Tables.Find("goods",(string)g["good"])?["name"]??(string)g["good"];
                 if(d["needs"]?.HasValues==true){
+                    needsOrder.Strip(body,Draw,("name","Need",false),("fill","Met",true));
                     var needs=ReportLine(body);needs.style.flexWrap=Wrap.Wrap;
                     var title=Cell(needs,25,null,true);
                     ReportCopy(title,"Needs met",13,true);
-                    foreach(var x in d["needs"]){
+                    foreach(var x in needsOrder.Apply(d["needs"], (x,k)=>(string)x[k], (x,k)=>(double?)x[k]??double.NaN)){
                         var first=x["goods"]?.First;
                         string text=x["name"]+" "+ReportRate(x["fill"]);
                         if(first!=null)text+="  "+Good(first)+" "+ReportRate(first["share"]);
@@ -419,8 +429,9 @@ namespace Ledger.Player
                 ReportStrip(body,"Buys","ui-ic-basket").tooltip=ReportMoney(d["value"])+" last week";
                 if(d["rows"]?.HasValues!=true)ReportCopy(body,"nothing bought last week");
                 else{
+                    goodsOrder.Strip(body,Draw,("good","Good",false),("share","Share",true));
                     var goods=ReportLine(body);goods.style.flexWrap=Wrap.Wrap;
-                    foreach(var item in d["rows"].Take(6)){
+                    foreach(var item in goodsOrder.Apply(d["rows"],(x,k)=>Good(x),(x,k)=>(double)x[k]).Take(6)){
                         string id=(string)item["good"];
                         var good=ReportLine(goods);good.style.width=Length.Percent(32.5f);
                         good.style.marginRight=2;good.style.marginBottom=2;good.style.minHeight=39;
@@ -434,13 +445,14 @@ namespace Ledger.Player
                     }
                 }
                 var head=ReportLine(body,23);
-                foreach(var title in new[]{"By state","People","Jobless","Wage"})
-                    ReportCopy(Cell(head,25,null,title=="By state"),title,12,true);
+                foreach(var (field,title) in new[]{("name","By state"),("heads","People"),("jobless","Jobless"),("wage","Wage")})
+                    detailOrder.Bind(ReportCopy(Cell(head,25,null,field=="name"),title,12,true),field,field!="name",Draw);
                 var order=Enumerable.Range(0,states.Length);
                 if(sort[0]!=null&&sort[0]!="name"){
                     order=Ordered(order,i=>r["byState"][i][sort[0]]);
                 }
-                foreach(int i in order){
+                foreach(int i in detailOrder.Apply(order,(index,k)=>LocalName(index),
+                    (index,k)=>k=="wage"&&(double?)r["byState"][index]["heads"]<.05?double.NaN:(double?)r["byState"][index][k]??double.NaN)){
                     var state=r["byState"][i];
                     var line=ReportLine(body);line.style.minHeight=31;
                     line.style.backgroundImage=Binding("row");line.style.marginBottom=1;

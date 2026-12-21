@@ -230,6 +230,10 @@ namespace Ledger.Player
 
         sealed class AllegianceView
         {
+            public readonly ListSort.State turmoilOrder=new ListSort.State();
+            public readonly ListSort.State radOrder=new ListSort.State();
+            public readonly ListSort.State loyOrder=new ListSort.State();
+            public readonly ListSort.State weekOrder=new ListSort.State();
             public int tab;
             public readonly System.Collections.Generic.HashSet<string> opened=new System.Collections.Generic.HashSet<string>();
             public readonly string[] keys=new string[5];
@@ -355,6 +359,10 @@ namespace Ledger.Player
                 note.style.flexShrink=1;
                 note.style.color=MutedInk;
             }
+            var turmoilOrder=new ListSort(stateView.turmoilOrder);
+            var radOrder=new ListSort(stateView.radOrder);
+            var loyOrder=new ListSort(stateView.loyOrder);
+            var weekOrder=new ListSort(stateView.weekOrder);
             void Overview(){
                 if((int?)data["points"] is int points){
                     double gain=(double)data["gain"];
@@ -367,7 +375,8 @@ namespace Ledger.Player
                 var hot=data["states"].Where(x=>(int)x["step"]>0).OrderByDescending(x=>(double)x["turmoil"]).ToList();
                 if(Section("ui-ic-warning","States in turmoil",hot.Count>0?hot.Count.ToString():"")){
                     if(hot.Count==0)Quiet($"No state is in turmoil (radicals under {data["threshold"]}% everywhere).");
-                    foreach(var state in hot){
+                    if(hot.Count>1)turmoilOrder.Strip(body,Draw,("name","State",false),("turmoil","Turmoil",true));
+                    foreach(var state in turmoilOrder.Apply(hot, (x,k)=>(string)x[k], (x,k)=>(double?)x[k]??double.NaN)){
                         ReportLink(body,(string)state["name"],()=>Navigate("state",(string)state["id"]));
                         Effects(state);
                     }
@@ -379,7 +388,9 @@ namespace Ledger.Player
                 if(entries.Count==0){
                     Quiet(red?"No one turned radical last month.":"No change among loyalists last month.",red);
                 }
-                foreach(var cause in entries){
+                var causeOrder=red?radOrder:loyOrder;
+                if(entries.Count>1)causeOrder.Strip(body,Draw,("name","Cause",false),("change","Change",true));
+                foreach(var cause in causeOrder.Apply(entries,(x,k)=>ChangeDescription(x.Name,red).Item2,(x,k)=>(double)x.Value[side])){
                     string key=side+cause.Name;
                     double change=(double)cause.Value[side];
                     var (icon,name,help,actions)=ChangeDescription(cause.Name,red);
@@ -404,8 +415,10 @@ namespace Ledger.Player
                 ReportCopy(body,$"Change over {(int)last["week"]-(int)first["week"]} weeks",14,true);
                 Pair("Radicals",Signed((double)last["rad"]-(double)first["rad"]));
                 Pair("Loyalists",Signed((double)last["loy"]-(double)first["loy"]));
-                if(Section("ui-ic-timer","Weekly totals"))
-                    foreach(var x in weeks.Reverse())Pair("Week "+x["week"],ReportHeads(x["rad"])+" radicals       "+ReportHeads(x["loy"])+" loyalists");
+                if(Section("ui-ic-timer","Weekly totals")){
+                    weekOrder.Strip(body,Draw,("week","Week",true),("rad","Radicals",true),("loy","Loyalists",true));
+                    foreach(var x in weekOrder.Apply(weeks.Reverse(),null,(x,k)=>(double)x[k]))Pair("Week "+x["week"],ReportHeads(x["rad"])+" radicals       "+ReportHeads(x["loy"])+" loyalists");
+                }
             }
             void Groups(){
                 string group=new[]{"","professions","groups","states"}[tab];
