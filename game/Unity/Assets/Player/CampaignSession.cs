@@ -262,6 +262,8 @@ namespace Ledger.Player
             industry.Read(w, nation, panel, view);
             laws.Read(w, nation, panel, view);
             progress.Read(w, nation, panel, view);
+            if(panel!=null && panel.StartsWith("map/",StringComparison.Ordinal))
+                view["mapMode"]=PopulationViews.MapMode(w,nation,panel);
             return view;
         }
 
