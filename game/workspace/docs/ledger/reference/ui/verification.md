@@ -129,6 +129,16 @@ Private `786e941568ab6a74cc0e1eb030b583e50040de47` · Earth 1836 USA · `validat
 - Buildings and Construction · Directory filters and actions passed across the paused USA check. Project detail and priority checks passed in the synthetic queue. Visual issues remain below. These results do not establish settlement.
 - Markets and Trade · The week 13 replay sorted 26 goods with 15 distinct price ratios both ways and reset the list. It verified 22 Unfilled rows, two populated goods charts and expansion and collapse of a live route. All five views left time, orders and inbox unchanged.
 
+### Expanded screen and action review
+
+Private `2eb1fe582ed1c95dbbc754d3b816d452d56bc621` · Earth USA · `validation8`. The 11 assignment files listed 173 pairs, or 163 distinct screen and state combinations after trimming and ignoring case. The inventory now includes the front end, map and HUD, events and alerts, diplomacy, freight, shipping and site details. All 252 opening PNGs and 39 week 13 PNGs in `settled-review/run-f7ceaaddd8c84dde8ba3eec5ac11c3d0` measured 3840 × 2160. Image counts do not establish inventory coverage or matched Victoria 3 parity.
+
+- Map and diplomacy · All 27 map legends, state counts, overlay cleanup, comparison, Back and political reset passed. HUD actions preserved speed, clock and orders. Diplomacy covered 129 nations without orders or time changes.
+- Buildings and Construction · Directory filters covered 258 sites across 53 states. Registry and state checks passed without orders. Four queue moves crossed two pages. Repeating the queue setup in the combined run failed the ten-row expectation. Separate runs passed active, waiting and bulk cancellation with reopening, planner refresh after submitting a state build and pointer navigation to the state forecast. No settlement was established.
+- Population and national management · Census search, reset, retention and the Pennsylvania bookkeepers link passed. Workforce comparison, return, Food Security reset and allegiance tabs passed. The national orders check ended with ten pending orders. Licence purchase lacked a seller. Coalition confirmation and settlement remain unverified.
+- Markets and Trade · Grain covered four tabs and 53 local prices. Trade covered six tabs, filtering from 64 goods to six and resetting, and five tariff sort cycles. The paused command check queued four changes covering tariff, revision, embargo and a two-week closure. Zero weeks was rejected.
+- Week 13 · The paused replay repeated two-way price sorting and reset for 26 goods with 15 ratios, verified 22 Unfilled rows, displayed two populated trade charts and expanded and collapsed a live route. The settled Population check passed. The log records 28 paused captures with unchanged inbox, orders and time, including diplomacy, freight and overseas views.
+
 ## Visual evidence only
 
 Private `d31ef688` · Earth 1836 USA · opening paused. All 41 PNGs measured 3840 × 2160. The 37 `combined4k` captures cover Buildings, Registry, state construction, the planner, Markets, Trade, Budget, Politics, Research, Population and Workforce. The four `queue4k` captures show the active queue, movement, cancellation after reopening and planner refresh. These images alone establish neither action results nor Victoria 3 parity. See the later paused checks for refreshed coverage.
@@ -138,6 +148,9 @@ At `a2b51bd8`, all 59 PNGs measured 3840 × 2160. The 46 screen captures include
 At `979f4804` all 54 follow-up PNGs measured 3840 × 2160 across `validation3` (12), `validation4` (38) and `validation5` (4). In the shared screen batch, Earth Colonial Affairs correctly reported that it was unavailable with no Bureaucracy charge. The earlier Aurelith reference was gone. Four Unfilled and five tariff sort arrows were visible again, as were the expanded Staple goods and Grain chevrons. Unfilled indicated that the first weekly report was pending.
 
 ## Remaining fixes and regression checks
+
+- Site projects · At `2eb1fe58`, six site views through production methods were captured before the project check failed on an empty sequence. Fix and recheck the empty project state, then verify a populated project separately.
+- Construction and Census · Resolve queue tooltip and sector heading overlap, then inspect both again at 4K. Correct and recheck the Census tooltip. Keep these visual checks open despite passing actions.
 
 - Buildings · Exercise the remaining Build modifiers and verify settlement separately.
 - Politics · Compare the same election and movement states against Victoria 3.
