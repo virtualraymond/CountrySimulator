@@ -971,22 +971,35 @@ namespace Ledger.Player
                     }
                 }
                 bool canExpand=false;
+                ReportStrip(body,"Profession","ui-ic-worker");
+                string Strength(double value)=>value<.005?"<0.01":value<10?value.ToString("0.##"):
+                    value<1000?value.ToString("0.#"):value<1e6?(value/1000).ToString("0.#")+"k":(value/1e6).ToString("0.#")+"M";
                 var pair=ReportLine(body);
+                var stateChart=new VisualElement();
+                var paletteIndex=visit.chartDetails?report["profList"].ToDictionary(p=>(string)p["id"],p=>(int)p["p"]):null;
                 pair.style.alignItems=Align.FlexStart;
                 pair.style.justifyContent=Justify.SpaceBetween;
-                foreach(var (field,title,icon) in new[]{("byProfession","Professions","ui-ic-worker"),("byState","States","ui-nav-state")})
+                foreach(var (field,title,icon) in new[]{("byProfession","Population","ui-ic-people"),
+                    ("byStrength","Political Strength","ui-nav-laws"),("byState","States","ui-nav-state")})
                 {
-                    var column=new VisualElement{name="population-"+field};
-                    column.style.width=Length.Percent(49);
+                    bool political=field=="byStrength",jobs=field!="byState";
+                    var column=jobs?new VisualElement():stateChart;
+                    column.name="population-"+field;
+                    column.style.width=Length.Percent(jobs?49:100);
                     column.style.backgroundColor=(Color)new Color32(38,38,35,220);
                     Edge(column,new Color32(99,86,65,255),1,4);
                     column.style.borderTopColor=(Color)new Color32(22,21,19,255);
                     column.style.borderBottomColor=(Color)new Color32(149,122,80,255);
                     column.style.paddingBottom=3;
-                    pair.Add(column);
+                    if(jobs)pair.Add(column);
                     if(!Fold(column,title,icon))continue;
+                    if(political&&report[field] is not JArray)
+                    {
+                        ReportCopy(column,"Available after the next political update.");
+                        continue;
+                    }
                     double size=report[field].Sum(x=>(double)x["value"]);
-                    if(size<=0){ReportCopy(column,title+" · nothing to show");continue;}
+                    if(size<=0){ReportCopy(column,political?"Political Strength · 0":title+" · nothing to show");continue;}
                     // The frame extends 5.5% beyond each edge. Keep both painted layers behind the live tiles.
                     var surround=new VisualElement{pickingMode=PickingMode.Ignore};
                     column.Add(surround);
@@ -1003,10 +1016,14 @@ namespace Ledger.Player
                     canExpand|=grouped;
                     if(visit.chartDetails)
                     {
-                        bool jobs=field=="byProfession";
                         var groups=new System.Collections.Generic.Dictionary<string,(string label,double heads)>(StringComparer.Ordinal);
-                        foreach(var row in report["rows"])
+                        foreach(var row in report[political?"strengthRows":"rows"])
                         {
+                            if(political)
+                            {
+                                groups[(string)row["id"]]=((string)row["label"],(double)row["value"]);
+                                continue;
+                            }
                             if(!jobs)
                             {
                                 double people=(double)row["people"];
@@ -1048,15 +1065,23 @@ namespace Ledger.Player
                     }
                     void Inspect(string id)
                     {
-                        if(field=="byProfession"){Open("workforce",id==null?null:"profession:"+id);return;}
+                        if(jobs){Open("workforce",id==null?null:"profession:"+id);return;}
                         if(id!=null){Navigate("state",id);return;}
                         ShowCensus();
                     }
                     void Legend(string id,string caption,double value,VisualElement tile,bool detail=false,bool keyboardTile=false)
                     {
-                        var share=ReportRate(value/size);
+                        double ratio=value/size;
+                        bool tiny=ratio>0&&ratio<.0005;
+                        var share=tiny?"<0.1%":ReportRate(ratio);
+                        if(jobs&&id!=null&&paletteIndex!=null&&paletteIndex.TryGetValue(id,out int index)&&
+                           report["palette"] is JArray palette&&index>=0&&index<palette.Count&&
+                           ColorUtility.TryParseHtmlString((string)palette[index],out var professionTint))
+                            tile.style.backgroundColor=Color.Lerp(professionTint,new Color32(22,28,37,255),.35f);
                         if(field=="byState"&&id!=null&&labelsByState.TryGetValue(id,out string local))caption=local;
-                        string tip=caption+" · "+ReportHeads(value)+" · "+share+" of "+ReportHeads(size);
+                        string tip=political?caption+" · "+Strength(value)+" political strength · "+share+" of "+Strength(size)+
+                            "\nAt the last political update, summed across all interest groups.":
+                            caption+" · "+ReportHeads(value)+" · "+share+" of "+ReportHeads(size);
                         void SelectEntry()=>Inspect(id);
                         BarAction(tile,tip,SelectEntry);
                         if(keyboardTile)Submit(tile,SelectEntry);
@@ -1069,7 +1094,7 @@ namespace Ledger.Player
                         var swatch=new VisualElement();legend.Add(swatch);
                         swatch.style.width=swatch.style.height=10;swatch.style.backgroundColor=tile.style.backgroundColor;
                         swatch.style.marginRight=4;Edge(swatch,FineRule,.6f,2);
-                        if(field=="byProfession"&&id!=null&&Painting("pf-"+id)!=null)
+                        if(jobs&&id!=null&&Painting("pf-"+id)!=null)
                             Art(legend,"pf-"+id,14,14).style.marginRight=2;
                         var label=ReportCopy(legend,caption,11);
                         label.style.whiteSpace=WhiteSpace.NoWrap;
@@ -1078,8 +1103,9 @@ namespace Ledger.Player
                         label.style.unityTextAlign=TextAnchor.MiddleLeft;
                         label.style.flexGrow=1;label.style.flexBasis=0;label.style.color=BarGold;
                         var fraction=ReportCopy(legend,share,12,true);
-                        fraction.style.color=BarIvory;fraction.style.width=42;fraction.style.unityTextAlign=TextAnchor.MiddleRight;
-                        var count=ReportCopy(legend,ReportHeads(value),11);
+                        fraction.style.color=BarIvory;fraction.style.width=tiny?50:42;fraction.style.unityTextAlign=TextAnchor.MiddleRight;
+                        if(tiny){fraction.style.whiteSpace=WhiteSpace.NoWrap;fraction.style.flexShrink=0;}
+                        var count=ReportCopy(legend,political?Strength(value):ReportHeads(value),11);
                         count.style.color=MutedInk;count.style.width=43;count.style.unityTextAlign=TextAnchor.MiddleRight;
                         BarAction(legend,tip,SelectEntry);
                         Submit(legend,SelectEntry);
@@ -1103,6 +1129,7 @@ namespace Ledger.Player
                     more.style.color=BarIvory;
                     more.style.marginTop=4;
                 }
+                body.Add(stateChart);
                 ReportLink(body,"Laws: housing and migration",()=>Open("laws")).tooltip="Housing and migration laws decide where people live and how freely they move";
             }
             void States()
