@@ -287,7 +287,7 @@ namespace Ledger.Player
             }
             rail.RegisterCallback<GeometryChangedEvent>(_=>Align());
             rail.RegisterCallback<PointerEnterEvent>(ev=>{
-                if(ev.pointerType==PointerType.touch || captions?.parent!=null)return;
+                if(ev.pointerType==UnityEngine.UIElements.PointerType.touch || captions?.parent!=null)return;
                 if(captions==null)
                 {
                     captions=new VisualElement{name="rail-captions",pickingMode=PickingMode.Ignore};
