@@ -9,6 +9,99 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
+        // Keep suggestions in the report's clipped content, above the grid but outside its layout.
+        internal static Action SearchSuggestions(ScrollView panel,VisualElement host,VisualElement anchor,TextField search,
+            string emptyText,Func<string,Func<string,string,string,Action,Button>,bool> collect)
+        {
+            var popup=new ScrollView(ScrollViewMode.Vertical){name=search.name+"-suggestions"};
+            host.Add(popup);
+            popup.style.position=Position.Absolute;
+            popup.style.display=DisplayStyle.None;
+            popup.style.backgroundColor=(Color)new Color32(27,32,39,255);
+            popup.style.overflow=Overflow.Hidden;
+            Edge(popup,Brass,1,2);
+            popup.horizontalScrollerVisibility=ScrollerVisibility.Hidden;
+            popup.verticalScrollerVisibility=ScrollerVisibility.Auto;
+            void PositionList(){
+                var rect=anchor.ChangeCoordinatesTo(host,new Rect(Vector2.zero,anchor.layout.size));
+                float width=Mathf.Min(278,host.layout.width);
+                popup.style.width=width;
+                popup.style.left=Mathf.Clamp(rect.xMax-width,0,Mathf.Max(0,host.layout.width-width));
+                popup.style.top=rect.yMax+2;
+            }
+            void Dismiss(){
+                if(popup.style.display.value==DisplayStyle.None)return;
+                popup.style.display=DisplayStyle.None;
+                popup.Clear();
+            }
+            Button Add(string id,string label,string icon,Action choose){
+                var button=new Button(()=>{Dismiss();choose();}){name=search.name+"-result-"+id,tooltip=label};
+                popup.Add(button);Enamel(button);
+                button.style.flexShrink=0;button.style.flexDirection=FlexDirection.Row;
+                button.style.alignItems=Align.Center;button.style.justifyContent=Justify.FlexStart;
+                button.style.height=32;button.style.marginTop=button.style.marginBottom=0;
+                button.style.marginLeft=button.style.marginRight=0;
+                button.style.backgroundColor=(Color)new Color32(32,43,60,255);
+                button.style.unityBackgroundImageTintColor=new Color(.72f,.77f,.92f);
+                button.RegisterCallback<PointerLeaveEvent>(_=>button.style.unityBackgroundImageTintColor=new Color(.72f,.77f,.92f));
+                Art(button,icon,24,24,true).style.marginRight=7;
+                var title=ReportCopy(button,label,14);
+                title.style.flexShrink=1;title.style.whiteSpace=WhiteSpace.NoWrap;
+                title.style.overflow=Overflow.Hidden;title.style.textOverflow=TextOverflow.Ellipsis;
+                title.style.unityTextAlign=TextAnchor.MiddleLeft;title.style.color=Paper;
+                return button;
+            }
+            void Show(){
+                Dismiss();
+                string query=(search.value??"").Trim();
+                if(query.Length==0||!collect(query,Add))return;
+                int count=popup.contentContainer.childCount;
+                if(count==0)ReportCopy(popup,emptyText,13).style.height=30;
+                popup.style.height=Mathf.Clamp(count,1,7)*32+2;
+                PositionList();
+                popup.style.display=DisplayStyle.Flex;
+                popup.scrollOffset=Vector2.zero;
+            }
+            void Outside(PointerDownEvent evt){
+                if(evt.target is VisualElement target&&!anchor.Contains(target)&&!popup.Contains(target)&&target!=anchor&&target!=popup)
+                    Dismiss();
+            }
+            void Leave(FocusOutEvent evt){
+                if(evt.relatedTarget is VisualElement next&&next!=anchor&&!anchor.Contains(next)&&
+                    next!=popup&&!popup.Contains(next))Dismiss();
+            }
+            void Keys(KeyDownEvent evt){
+                if(popup.style.display.value==DisplayStyle.None)return;
+                if(evt.keyCode==KeyCode.Escape){
+                    Dismiss();search.Focus();
+                }else if(evt.target is VisualElement target&&(target==search||search.Contains(target))&&
+                    (evt.keyCode==KeyCode.DownArrow||evt.keyCode==KeyCode.Return||evt.keyCode==KeyCode.KeypadEnter)&&popup.contentContainer.Q<Button>() is Button first){
+                    if(evt.keyCode==KeyCode.DownArrow)first.Focus();
+                    else{
+                        using var submit=NavigationSubmitEvent.GetPooled();
+                        submit.target=first;first.SendEvent(submit);
+                    }
+                }else return;
+                evt.StopPropagation();
+            }
+            search.RegisterValueChangedCallback(_=>Show());
+            search.RegisterCallback<PointerDownEvent>(_=>Show(),TrickleDown.TrickleDown);
+            anchor.RegisterCallback<GeometryChangedEvent>(_=>PositionList());
+            void Bind(){
+                panel.RegisterCallback<PointerDownEvent>(Outside,TrickleDown.TrickleDown);
+                panel.RegisterCallback<KeyDownEvent>(Keys,TrickleDown.TrickleDown);
+                panel.RegisterCallback<FocusOutEvent>(Leave,TrickleDown.TrickleDown);
+            }
+            if(popup.panel!=null)Bind();
+            popup.RegisterCallback<AttachToPanelEvent>(_=>Bind());
+            popup.RegisterCallback<DetachFromPanelEvent>(_=>{
+                panel.UnregisterCallback<PointerDownEvent>(Outside,TrickleDown.TrickleDown);
+                panel.UnregisterCallback<KeyDownEvent>(Keys,TrickleDown.TrickleDown);
+                panel.UnregisterCallback<FocusOutEvent>(Leave,TrickleDown.TrickleDown);
+            });
+            return Dismiss;
+        }
+
         sealed class PoliticsMemory
         {
             public readonly ListSort.State movementOrder=new ListSort.State();
@@ -878,7 +971,7 @@ namespace Ledger.Player
                 var well=ReportLine(tools,28);well.style.width=240;well.style.flexShrink=1;
                 well.style.backgroundColor=(Color)new Color32(33,32,27,255);
                 Edge(well,FineRule,1,2);well.style.borderTopColor=Color.black;well.style.borderBottomColor=Brass;
-                var search=new TextField{name="laws-search",value=memory.lawSearch,tooltip="Search by law group or law in force"};
+                var search=new TextField{name="laws-search",value=memory.lawSearch,tooltip="Search law groups, current laws and alternatives"};
                 well.Add(search);search.style.flexGrow=1;search.style.flexBasis=0;search.style.minWidth=0;
                 search.style.fontSize=14;search.style.marginTop=search.style.marginBottom=0;
                 search.textEdition.placeholder="Search…";
@@ -902,8 +995,12 @@ namespace Ledger.Player
                 clear.style.marginTop=clear.style.marginBottom=0;
                 clear.style.backgroundImage=StyleKeyword.None;clear.style.backgroundColor=Color.clear;
                 clear.style.color=BarGold;clear.style.fontSize=16;Edge(clear,Color.clear,0,0);
-                var empty=ReportCopy(body,"No matching laws.",15,true);
-                var targets=new System.Collections.Generic.List<(VisualElement element,string groupName,string law)>(model["groups"].Count());
+                void Remember(string value){
+                    memory.lawSearch=value;
+                    clear.style.display=value.Length>0?DisplayStyle.Flex:DisplayStyle.None;
+                }
+                Remember(search.value);
+                search.RegisterValueChangedCallback(evt=>Remember(evt.newValue));
                 var line=ReportLine(body);line.style.alignItems=Align.Stretch;
                 int Ready(JToken g)=>g["steps"].Count(x=>!(bool)x["active"]&&!(bool)x["running"]&&!x["blocked"].HasValues);
                 JToken Active(JToken g)=>g["steps"].First(x=>(bool)x["active"]);
@@ -925,26 +1022,25 @@ namespace Ledger.Player
                         if(groupRow!=null)LawCard(card,groupRow);
                     }
                 }
-                void Filter(string value){
-                    memory.lawSearch=value;
-                    string query=value.Trim();
-                    int count=0;
-                    foreach(var target in targets){
-                        bool match=query.Length==0||target.groupName.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0||
-                            target.law.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0;
-                        if(match)count++;
-                        target.element.style.display=match?DisplayStyle.Flex:DisplayStyle.None;
+                SearchSuggestions(panel,body,well,search,"No matching laws.",(query,add)=>{
+                    bool Matches(string value)=>value?.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0;
+                    foreach(var g in model["groups"]){
+                        string groupId=(string)g["id"];
+                        if(Matches((string)g["name"]))
+                            add("group-"+groupId,(string)g["name"],LawIcon(Active(g)),()=>Draw("laws",groupId));
+                        foreach(var step in g["steps"]){
+                            if(!Matches((string)step["name"]))continue;
+                            string id=(string)step["id"];
+                            add("law-"+id,(string)step["name"],LawIcon(step),()=>{
+                                requestedLaw=id;
+                                Draw("laws",groupId);
+                            });
+                        }
                     }
-                    clear.style.display=value.Length>0?DisplayStyle.Flex:DisplayStyle.None;
-                    line.style.display=count>0?DisplayStyle.Flex:DisplayStyle.None;
-                    empty.style.display=count==0?DisplayStyle.Flex:DisplayStyle.None;
-                }
-                Filter(search.value);
-                search.RegisterValueChangedCallback(evt=>Filter(evt.newValue));
+                    return true;
+                });
                 void LawCard(VisualElement card,JToken g){
                         var row=ReportLine(card);
-                        // Sorted cards occupy individual grid cells. Grouped cards share their column.
-                        targets.Add((sorting>=0?card:row,(string)g["name"]??"",(string)g["current"]??""));
                         row.style.minHeight=70;row.style.backgroundImage=Lacquer();row.style.marginBottom=2;
                         row.style.unityBackgroundImageTintColor=new Color(.76f,.81f,.9f);
                         row.style.marginLeft=row.style.marginRight=6;
