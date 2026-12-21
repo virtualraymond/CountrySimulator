@@ -175,6 +175,8 @@ namespace Ledger.Player
             void Column(VisualElement host, string title, string[] keys, double[] values, bool paid)
             {
                 GLabel(host, title, "subhead");
+                var ordering = new SortRows<int>((j,k)=>j<keys.Length?keys[j]:"Line "+(j+1),(j,k)=>values[j]);
+                ordering.Strip(host,("name","Entry",false),("amount","Amount",true));
                 var list = GScroll(host);
                 double total = values.Sum();
                 foreach (int j in Enumerable.Range(0, values.Length))
@@ -182,6 +184,7 @@ namespace Ledger.Player
                     string key = j < keys.Length ? keys[j] : "Line " + (j + 1);
                     double amount = values[j];
                     var row = GButton(list, "", () => { });
+                    ordering.Add(j,row);
                     row.AddToClassList("amount");
                     row.name = (paid ? "expense-" : "income-") + j;
                     var top = GBox(row, "amountline");
@@ -223,13 +226,15 @@ namespace Ledger.Player
                 register.Clear();
                 GLabel(register, "PROFESSIONS", "overline");
                 GLabel(register, group["name"] + " strata", "subhead");
-                GLabel(register, "People and reported wage", "muted");
+                var professions = new SortRows<JToken>((x,k)=>(string)x[k],(x,k)=>(double?)x[k]??double.NaN);
+                professions.Strip(register,("name","Profession",false),("heads","People",true),("wage","Wage",true));
                 var list = GScroll(register);
                 var jobs = group["profs"].OrderByDescending(x => (double?)x["heads"]).ToList();
                 if (jobs.Count == 0) GLabel(list, "No professions recorded.", "copy");
                 foreach (var job in jobs)
                 {
                     var line = GBox(list, "job");
+                    professions.Add(job,line);
                     Art(line, "pf-" + job["id"], 38, 38);
                     var text = GBox(line, "words");
                     GLabel(text, (string)job["name"], "key");

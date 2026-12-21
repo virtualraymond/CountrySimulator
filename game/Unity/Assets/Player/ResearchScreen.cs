@@ -304,25 +304,34 @@ namespace Ledger.Player
                 var caption=Type(line,title,15,Cream,true);
                 caption.style.marginLeft=7;caption.style.flexShrink=1;
             }
-            Type(recent,"LATEST RESEARCH",11,Gold,true);
+            var recentOrder=new CampaignScreen.ListSort();
+            var recentHeading=Box(recent,true);
+            Type(recentHeading,"LATEST RESEARCH   ",11,Gold,true);
             var grid=Box(recent,true);
             grid.style.flexWrap=Wrap.Wrap;
             var latest=r["recent"].Values<string>().ToList();
             var knownRows=rows.Where(x=>(bool)x["known"]).Reverse()
                 .OrderBy(x=>{var rank=latest.IndexOf((string)x["id"]);return rank<0?int.MaxValue:rank;})
-                .ThenByDescending(x=>(int)Info((string)x["id"])["decade"]).Take(6);
-            foreach(var item in knownRows){
-                string key=(string)item["id"];
-                var line=Box(grid,true);
-                line.tooltip=$"{Name(key)} ({Info(key)["decade"]}s)";
-                line.style.width=Length.Percent(50);
-                line.style.height=27;
-                Medal(line,tables,key,(string)Info(key)["branch"],23);
-                Type(line,Name(key),12,Cream).style.flexShrink=1;
-                CampaignScreen.Art(line,"ui-ic-check",12,12);
-                line.RegisterCallback<ClickEvent>(_=>Select(key));
+                .ThenByDescending(x=>(int)Info((string)x["id"])["decade"]).Take(6).ToArray();
+            recentOrder.Bind(Type(recentHeading,"Name",11,Gold,true),"name",false,DrawRecent);
+            recentOrder.Bind(Type(recentHeading,"   Era",11,Gold,true),"era",true,DrawRecent);
+            DrawRecent();
+            void DrawRecent()
+            {
+                grid.Clear();
+                foreach(var item in recentOrder.Apply(knownRows,(x,k)=>Name((string)x["id"]),(x,k)=>(int)Info((string)x["id"])["decade"])){
+                    string key=(string)item["id"];
+                    var line=Box(grid,true);
+                    line.tooltip=$"{Name(key)} ({Info(key)["decade"]}s)";
+                    line.style.width=Length.Percent(50);
+                    line.style.height=27;
+                    Medal(line,tables,key,(string)Info(key)["branch"],23);
+                    Type(line,Name(key),12,Cream).style.flexShrink=1;
+                    CampaignScreen.Art(line,"ui-ic-check",12,12);
+                    line.RegisterCallback<ClickEvent>(_=>Select(key));
+                }
+                if(grid.childCount==0)Type(grid,"Nothing known yet.",13,Dim);
             }
-            if(grid.childCount==0)Type(grid,"Nothing known yet.",13,Dim);
 
             void Send(string kind, JObject args, string notice, Action commit)
             {

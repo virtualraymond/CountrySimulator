@@ -198,10 +198,10 @@ namespace Ledger.Player
             }
         }
 
-        void Alerts(int offset = -1)
+        void Alerts(int offset = -1, ListSort newsSort = null)
         {
             var panel = Panel();
-            void Refresh(int start = -1) { Alerts(start); Frame("alerts"); }
+            void Refresh(int start = -1) { Alerts(start,newsSort); Frame("alerts"); }
             var top = Row(panel);
             AlertButton(top, offset < 0 ? "Recent news" : "Active alerts", () => Refresh(offset < 0 ? 0 : -1));
             AlertButton(top,"Log",()=>Navigate("log"));
@@ -209,9 +209,13 @@ namespace Ledger.Player
             if (offset >= 0)
             {
                 var news=feed.Where(VisibleNote).ToList();
-                if (offset > 0) AlertButton(top,"Newer",()=>Refresh(offset-50));
-                if (news.Count > offset + 50) AlertButton(top,"Older",()=>Refresh(offset+50));
-                foreach (var a in news.AsEnumerable().Reverse().Skip(offset).Take(50))
+                newsSort ??= new ListSort();
+                newsSort.Strip(panel,()=>Refresh(0),("week","Week",true),("title","Title",false),("subject","Subject",false));
+                if (offset > 0) AlertButton(top,"Previous",()=>Refresh(offset-50));
+                if (news.Count > offset + 50) AlertButton(top,"Next",()=>Refresh(offset+50));
+                var ordered = newsSort.Apply(news.AsEnumerable().Reverse(),
+                    (a,k)=>k=="subject"?Subject(a):(string)(a["info"]?["title"]??a["kind"]),(a,k)=>(double?)a[k]??0);
+                foreach (var a in ordered.Skip(offset).Take(50))
                 {
                     Text(panel,$"Week {a["week"]}   ·   {a["info"]?["title"] ?? a["kind"]}",15,true);
                     Text(panel,Subject(a),14);
@@ -319,6 +323,8 @@ namespace Ledger.Player
                 scene.style.opacity = .72f;
                 Text(panel,"No active alerts.",17).style.unityTextAlign = TextAnchor.MiddleCenter;
             }
+            var order = new SortRows<(string title,int severity,int count)>((x,k)=>x.title,(x,k)=>k=="count"?x.count:x.severity);
+            if (groups.Count>1) order.Strip(panel,("title","Alert",false),("severity","Priority",true),("count","Count",true));
             int red = 0;
             foreach (var group in groups)
             {
@@ -338,6 +344,7 @@ namespace Ledger.Player
                 box.RegisterCallback<PointerDownEvent>(e=>{ if(e.button==1){ e.StopPropagation(); Snooze(); } });
                 var rows = group.Reverse().GroupBy(AlertKey).Select(g=>g.First()).ToList();
                 string title = (string)info?["title"] ?? kind.Replace('-',' ');
+                order.Add((title,severity=="red"?2:severity=="amber"?1:0,rows.Count>1?rows.Count:group.Count()),box);
                 bool folded = !preview && foldedAlerts.Contains(kind);
                 string count = compact ? $" ({rows.Count})" : rows.Count > 1 ? $" ({rows.Count})" : group.Count() > 1 ? $" ×{group.Count()}" : "";
                 var head = AlertButton(box,(folded ? "› " : "▼ ") + priority + " · " + title + count,()=>{

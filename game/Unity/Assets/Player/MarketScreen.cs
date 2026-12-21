@@ -171,16 +171,31 @@ namespace Ledger.Player
             search.textEdition.placeholder="Search goods";
             var ranking=Row(panel);
             Text(ranking,"Rank by",13,true).style.marginRight=8;
-            var sort = Control(ranking, new DropdownField(new List<string> { "Highest premium", "Lowest fill", "Lowest price vs base", "Name", "Shortages first" }, 0), 3);
-            sort.tooltip="Rank by price, orders filled, name or shortage";
+            var sort = Control(ranking, new DropdownField(new List<string> { "Highest premium", "Lowest fill", "Lowest price vs base", "Name", "Shortages first",
+                "Name Z–A", "Highest fill", "Highest price", "Lowest price", "Highest supply", "Lowest supply",
+                "Highest demand", "Lowest demand", "Shortages last" }, 0), 3);
+            sort.tooltip="Rank by any column or shortage";
             Text(panel,"Supply and demand are weekly orders. Fill is the share received.",12);
 
             var summary = Text(panel, "", 15, true);
             var header = Row(panel);
             header.style.backgroundImage=CampaignScreen.Lacquer(true);
-            Cell(header,"Good",136,true).style.unityTextAlign=TextAnchor.MiddleLeft;
-            Cell(header,"Price",50,true);Cell(header,"vs base",54,true);
-            Cell(header,"Supply",58,true);Cell(header,"Demand",59,true);Cell(header,"Fill",51,true);
+            void MarketHeading(string title,int width,int primary,int reverse)
+            {
+                var label=Cell(header,title,width,true);
+                if(primary==3)label.style.unityTextAlign=TextAnchor.MiddleLeft;
+                label.style.fontSize=11;
+                label.pickingMode=PickingMode.Position;
+                label.tooltip="Sort by "+title+" · click again to reverse";
+                void Refresh()=>label.text=title+(sort.index==primary?(primary==3?" ↑":" ↓"):sort.index==reverse?(primary==3?" ↓":" ↑"):" ↕");
+                label.RegisterCallback<ClickEvent>(evt=>{
+                    if(evt.button==0)sort.index=sort.index==primary?reverse:primary;
+                });
+                sort.RegisterValueChangedCallback(_=>Refresh());
+                Refresh();
+            }
+            MarketHeading("Good",136,3,5);MarketHeading("Price",50,7,8);MarketHeading("vs base",54,0,2);
+            MarketHeading("Supply",58,9,10);MarketHeading("Demand",59,11,12);MarketHeading("Fill",51,6,1);
             var list=new ScrollView();
             list.style.height=192;
             list.style.flexShrink=0;
@@ -304,6 +319,15 @@ namespace Ledger.Player
                     2 => matches.OrderBy(g => double.IsNaN(Premium(g))).ThenBy(Premium),
                     3 => matches.OrderBy(Name, StringComparer.OrdinalIgnoreCase),
                     4 => matches.OrderByDescending(Shortage).ThenBy(g => Value("fill", g)),
+                    5 => matches.OrderByDescending(Name, StringComparer.OrdinalIgnoreCase),
+                    6 => matches.OrderByDescending(g => Value("fill", g)),
+                    7 => matches.OrderByDescending(g => Value("price", g)),
+                    8 => matches.OrderBy(g => Value("price", g)),
+                    9 => matches.OrderByDescending(g => Value("supply", g)),
+                    10 => matches.OrderBy(g => Value("supply", g)),
+                    11 => matches.OrderByDescending(g => Value("demand", g)),
+                    12 => matches.OrderBy(g => Value("demand", g)),
+                    13 => matches.OrderBy(Shortage).ThenByDescending(g => Value("fill", g)),
                     _ => matches.OrderByDescending(Premium)
                 };
                 int rank = 0;

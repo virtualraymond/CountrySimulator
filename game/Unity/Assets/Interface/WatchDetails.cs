@@ -212,7 +212,19 @@ namespace Ledger.Player
             WatchMenu(panel,Redraw);
             var pins=Pins;
             if(!pins.Any())Text(panel,"Pin a price or a building to follow it in the Outliner.",14);
-            foreach(var p in pins.OfType<JObject>())WatchLine(panel,session.View,pins,p,false,Redraw);
+            WatchRows(panel,session.View,pins,pins.OfType<JObject>().ToArray(),false,Redraw);
+        }
+
+        void WatchRows(VisualElement parent,JObject view,JArray pins,JObject[] entries,bool compact,Action redraw)
+        {
+            var order=new SortRows<JObject>((p,k)=>(string)p[k],(p,k)=>k=="limit"?(double?)p[k]??double.NaN:WatchValue(view,p)??double.NaN);
+            if(entries.Length>1)order.Strip(parent,("label","Name",false),("value","Value",true),("limit","Alert",true));
+            foreach(var p in entries){
+                int index=parent.contentContainer.childCount;
+                WatchLine(parent,view,pins,p,compact,redraw);
+                var host=parent.contentContainer;
+                order.Add(p,host[index],host.childCount>index+1?host[index+1]:null);
+            }
         }
         void WatchDetails(VisualElement parent,JObject view,bool beforeMarkets)
         {
@@ -242,7 +254,7 @@ namespace Ledger.Player
             var menu=WatchButton(head,"+ Pin to Outliner",()=>{addingWatch=!addingWatch;RedrawOutline();},"Watch the treasury or credit");
             menu.style.flexShrink=0;
             if(addingWatch)WatchMenu(parent,RedrawOutline);
-            foreach(var p in metrics)WatchLine(parent,view,pins,p,true,RedrawOutline);
+            WatchRows(parent,view,pins,metrics.ToArray(),true,RedrawOutline);
             if(metrics.Count==0){
                 var hint=Inscription(parent,"Pin a price or a building to follow it in the Outliner.",12);
                 hint.style.whiteSpace=WhiteSpace.Normal;

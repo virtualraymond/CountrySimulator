@@ -400,13 +400,20 @@ namespace Ledger.Player
                     bool buys=side=="buys";
                     var line=BarBox(body,422,0);
                     Art(line,buys?"ui-ic-basket":"ui-ic-crate",18,18);
-                    ShippingText(line,buys?" Buys":" Sells",58,14,false,BarGold);
+                    var sideLabel=ShippingText(line,buys?" Buys":" Sells",58,13,false,BarGold);
                     var goods=BarBox(line,344,0);
                     goods.style.flexWrap=Wrap.Wrap;
+                    var chipOrder=new ListSort();
+                    var chips=new List<(string title,VisualElement chip)>();
+                    void OrderChips()
+                    {
+                        foreach(var entryChip in chipOrder.Apply(chips,(x,key)=>x.title,null))entryChip.chip.BringToFront();
+                    }
                     foreach(var item in (entry["trade"] as JArray??new JArray()).Where(t=>(string)t["side"]==side))
                     {
                         string id=(string)item["good"],title=Name("goods",item["good"]);
                         var chip=BarBox(goods,0,24);
+                        chips.Add((title,chip));
                         chip.style.marginRight=4;chip.style.marginBottom=3;
                         chip.style.paddingLeft=3;chip.style.paddingRight=5;
                         chip.style.backgroundColor=(Color)new Color32(28,28,24,205);
@@ -416,6 +423,7 @@ namespace Ledger.Player
                         BarAction(chip,"Open "+title,()=>Navigate("good",id));
                         ContextLink(chip,"good",id);
                     }
+                    if(chips.Count>1)chipOrder.Bind(sideLabel,"name",false,OrderChips);
                     if(goods.childCount==0)BarText(goods,"None",13,ShippingMuted);
                 }
                 BarText(body,"— Not yet: overseas market",13,ShippingMuted).style.marginBottom=5;
@@ -447,6 +455,16 @@ namespace Ledger.Player
                 sailLabel.pickingMode=PickingMode.Position;
                 sailLabel.tooltip=(int)r["sail"]<0?"No sea route from your ports":"Weeks by sea from your nearest port";
                 OverseasTrend(body,r["quarter"]);
+                var portOrder=new ListSort();
+                var portChips=new List<(JToken port,VisualElement chip)>();
+                void OrderPorts()
+                {
+                    foreach(var entry in portOrder.Apply(portChips,(x,key)=>key=="port"?Name("states",x.port["state"]):
+                        (bool)x.port["steam"]?"Steam":"Sail",(x,key)=>(double?)x.port[key]??double.NaN))
+                        entry.chip.BringToFront();
+                }
+                if(r["ports"].Count()>1)portOrder.Strip(body,OrderPorts,("port","Port",false),("sailWeeks","Weeks",true),
+                    ("mode","Mode",false),("freight","Freight",true));
                 var ports=Row(body);
                 ports.style.flexWrap=Wrap.Wrap;ports.style.width=422;ports.style.marginBottom=2;
                 Art(ports,"ui-ic-ship",17,17);
@@ -456,6 +474,7 @@ namespace Ledger.Player
                 {
                     string cost=(double?)port["freight"] is double f?MarketMoney(f):"—";
                     var chip=BarBox(ports,0,24);
+                    portChips.Add((port,chip));
                     chip.style.marginRight=4;
                     chip.style.marginBottom=3;
                     BarRim(chip,ShippingMuted,3);
@@ -515,9 +534,9 @@ namespace Ledger.Player
                             ShippingText(line,group.total.ToString("N0"),105,14,true);
                             ShippingText(line,group.traders.ToString(),89,14,true);
                         },detail=>{
-                            foreach(var x in group.routes)
+                            ShippingTable(detail,group.routes,(parent,x)=>
                             {
-                                var band=BarBox(detail,422,29);
+                                var band=BarBox(parent,422,29);
                                 Art(band,"ui-ic-flag",17,17);
                                 string trader=(string)x["trader"]??"Trader";
                                 ShippingText(band," "+trader,151);
@@ -526,7 +545,9 @@ namespace Ledger.Player
                                 bool blocked=(bool)x["blocked"];
                                 ShippingText(band,blocked?"Blocked":$"{(double)x["flow"]:N1} /wk",105,13,true,blocked?BarRed:BarGold);
                                 band.tooltip=trader+" · "+x["state"];
-                            }
+                            },("   Trader",168,false,"Trader",x=>(string)x["trader"]??"Trader"),
+                                ("   State",134,false,"State",x=>(string)x["state"]),
+                                ("A week",105,true,"Weekly flow",x=>(bool)x["blocked"]?(double?)null:(double)x["flow"]));
                         });
                     },("      Good",214,false,"Good",x=>Name("goods",x.good)),("A week",105,true,"Goods a week on live routes",x=>x.total),("Traders",89,true,"Distinct traders",x=>x.traders));
                 });
@@ -536,10 +557,15 @@ namespace Ledger.Player
                 if(index==0)
                 {
                     if(regionCount==0)Text(body,"This map has no overseas markets.",15);
-                    foreach(var r in regions)
-                        ShippingFold(body,"ui-rail-overseas",(string)r["name"],MarketMoney((double)r["purse"]),true,group=>Region(group,r));
-                    foreach(var entry in catalogue)
-                        ShippingFold(body,"ui-rail-overseas",(string)entry["name"]??(string)entry["id"],"—",true,group=>Catalogue(group,entry));
+                    if(regionCount==0)return;
+                    var entries=regions.Select(r=>(region:r,live:true)).Concat(catalogue.Select(r=>(region:(JToken)r,live:false)));
+                    ShippingTable(body,entries,(parent,item)=>{
+                        var r=item.region;
+                        if(!item.live)
+                            ShippingFold(parent,"ui-rail-overseas",(string)r["name"]??(string)r["id"],"—",true,group=>Catalogue(group,(JObject)r));
+                        else ShippingFold(parent,"ui-rail-overseas",(string)r["name"],MarketMoney((double)r["purse"]),true,group=>Region(group,r));
+                    },("      Region",270,false,"Region",x=>(string)x.region["name"]??(string)x.region["id"]),
+                        ("Purse",130,true,"Purse",x=>x.live?(double?)x.region["purse"]:null));
                     return;
                 }
                 if(!emigration){Text(body,"Nobody emigrates · Population is off on this map.",15);return;}

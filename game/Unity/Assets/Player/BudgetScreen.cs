@@ -499,11 +499,16 @@ namespace Ledger.Player
                 var head=ReportLine(body,34);
                 head.style.backgroundImage=Binding("tab");
                 head.style.marginBottom=3;
-                void Title(string title,int width)=>ReportCopy(head,title,13,true).style.width=Length.Percent(width);
-                Title("State",waste?40:33);
-                Title(waste?"Tax Waste":"Collection",waste?30:23);
-                if(!waste)Title("Expenses",22);
-                Title(waste?"Uncollected":"Taxes",waste?30:22);
+                var ordering=new SortRows<JToken>((r,k)=>stateNames[(string)r["id"]],(r,k)=>(double?)r[k]??double.NaN);
+                void Title(string title,int width,string field){
+                    var label=ReportCopy(head,title,13,true);
+                    label.style.width=Length.Percent(width);
+                    ordering.Bind(label,field,field!="id");
+                }
+                Title("State",waste?40:33,"id");
+                Title(waste?"Tax Waste":"Collection",waste?30:23,waste?"waste":"collect");
+                if(!waste)Title("Expenses",22,"spend");
+                Title(waste?"Uncollected":"Taxes",waste?30:22,waste?"owed":"tax");
                 if(waste&&rows.Length==0)ReportCopy(body,"No state lost taxes this week.");
                 foreach(var r in rows){
                     var line=ReportLine(body);line.style.minHeight=35;
@@ -536,6 +541,7 @@ namespace Ledger.Player
                         if(due>0)sum.text+=$" (−{100*(double)r["owed"]/due:0.0}%)";
                     }
                     var details=new VisualElement();body.Add(details);
+                    ordering.Add(r,line,details);
                     details.style.backgroundImage=Binding("row");
                     string key=(waste?"sw:":"st:")+id;
                     void Toggle(){

@@ -194,17 +194,26 @@ namespace Ledger.Player
                     var help=Inscription(outline,"Pin a good to follow its price here.",12);
                     help.style.marginTop=help.style.marginBottom=7;help.style.color=Brass;
                 }
-                foreach(var pin in watched)
+                var prices=new SortRows<JObject>((p,k)=>(string)p[k],(p,k)=>k=="limit"?(double?)p[k]??double.NaN:WatchValue(v,p)??double.NaN);
+                if(watched.Count>1)prices.Strip(outline,("label","Good",false),("price","Price",true),("limit","Alert",true));
+                foreach(var pin in watched){
+                    var host=outline.contentContainer;
+                    int index=host.childCount;
                     OutlineGood(pins,pin,goods.FirstOrDefault(g=>(string)g["id"]==(string)pin["id"]));
+                    prices.Add(pin,host[index],host.childCount>index+1?host[index+1]:null);
+                }
             }
             WatchDetails(outline,v,false);
             var groups=data["groups"].Where(x=>(double?)x["clout"]>0).OrderByDescending(x=>(double)x["clout"]).ToList();
             if(Expanded("interests","Interest Groups","ui-nav-laws",groups.Count))
             {
                 if(groups.Count==0)Inscription(outline,"No interest groups yet.",12);
+                var interests=new SortRows<JToken>((g,k)=>(string)g[k],(g,k)=>(double)g[k]);
+                if(groups.Count>1)interests.Strip(outline,("name","Group",false),("mood","Mood",false),("clout","Clout",true));
                 foreach(var g in groups)
                 {
                     var row=Band(outline,25);
+                    interests.Add(g,row);
                     row.style.borderBottomWidth=1;row.style.borderBottomColor=(Color)new Color32(111,102,88,100);
                     row.style.borderLeftWidth=2.5f;row.style.borderLeftColor=GroupInk(g);
                     row.style.paddingLeft=2;row.style.paddingRight=4;

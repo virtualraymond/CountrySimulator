@@ -523,8 +523,11 @@ namespace Ledger.Player
                 if(d["neighbours"].Any()){
                     Section("Neighbours","flag",true);
                     Copy(content,"The largest other economies by output.",13);
+                    var peers=new SortRows<JToken>((x,k)=>(string)x[k],(x,k)=>(double)x[k]);
+                    peers.Strip(content,("name","Nation",false),("conf","Confidence",true),("phase","Phase",false),("rate","Bank rate",true));
                     foreach(var peer in d["neighbours"]){
                         var row=Line(content);
+                        peers.Add(peer,row);
                         Dial(row,peer,58,(string)peer["id"]);
                         Copy(row,$"{peer["name"]}  ·  {(double)peer["conf"]:N1}  ·  {peer["phase"]}\nBank rate {(double)peer["rate"]:P2}",13);
                     }

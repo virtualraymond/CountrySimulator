@@ -571,9 +571,12 @@ namespace Ledger.Player
                 }
                 var gap=Strip(panel,"Gap to Expected Standard of Living","ui-ic-worker");
                 gap.tooltip="Living standard compared with what workers expect. A negative gap means workers live below the level they remember.";
+                var gaps=new CampaignScreen.SortRows<JToken>((x,k)=>Name("professions",x["prof"]),(x,k)=>(double)x[k]);
+                gaps.Bind(Text(gap,"Profession",12),"prof",false);
                 foreach(var title in new[]{"Actual","Expected","Difference"}){
                     var column=Text(gap,title,12);
-                    column.style.width=title=="Difference"?84:59;
+                    gaps.Bind(column,title=="Difference"?"gap":title=="Actual"?"wl":"expect",true);
+                    column.style.width=title=="Difference"?96:75;
                     column.style.unityTextAlign=TextAnchor.MiddleRight;
                 }
                 var entries=risk["gap"].ToArray();
@@ -584,6 +587,7 @@ namespace Ledger.Player
                 foreach(var x in entries){
                     double d=(double)x["gap"];
                     var row=Row(panel);row.style.minHeight=22;row.style.flexWrap=Wrap.NoWrap;
+                    gaps.Add(x,row);
                     row.style.backgroundColor=new Color(0,0,0,.14f);
                     row.style.marginBottom=.7f;
                     CampaignScreen.Art(row,"pf-"+x["prof"],20,20).style.marginRight=5;
@@ -603,11 +607,11 @@ namespace Ledger.Player
                     foreach(string field in new[]{"wl","expect"}){
                         var value=Text(row,((double)x[field]).ToString("0.0"),12);
                         value.style.marginTop=value.style.marginBottom=0;
-                        value.style.width=59;value.style.unityTextAlign=TextAnchor.MiddleRight;
+                        value.style.width=75;value.style.unityTextAlign=TextAnchor.MiddleRight;
                     }
                     var delta=Text(row,(d<0?"▼ −":"▲ +")+Math.Abs(d).ToString("0.0"),13);
                     delta.style.marginTop=delta.style.marginBottom=0;
-                    delta.style.width=84;delta.style.unityTextAlign=TextAnchor.MiddleRight;
+                    delta.style.width=96;delta.style.unityTextAlign=TextAnchor.MiddleRight;
                     delta.style.marginRight=7;delta.style.color=d<0?red:green;
                     Explain(row,"egap:"+nation+":"+x["prof"],"Explain "+Name("professions",x["prof"])+" living standards");
                 }
