@@ -297,8 +297,33 @@ namespace Ledger.Player
             button.AddToClassList("construction-side-hint");
             if(key!="up-arrow" && key!="down-arrow")return button;
             var image=button.Q<Image>();
-            if(glyph!="⇈" && glyph!="⇊" && image!=null &&
-                Painting(key=="up-arrow"?"action-status-sort-up":"action-status-sort-down") is Texture2D arrow)
+            bool up=key=="up-arrow";
+            var arrow=Painting(up?"action-status-sort-up":"action-status-sort-down");
+            if(glyph is "⇈" or "⇊")
+            {
+                // The queue font lacks double arrows. Mark the destination end of the rail instead.
+                if(image==null || (arrow==null && image.image==null))
+                {
+                    image?.RemoveFromHierarchy();
+                    button.text=up?"F":"L";
+                    button.style.fontSize=13;
+                    return button;
+                }
+                button.text="";
+                if(arrow!=null)image.image=arrow;
+                image.style.position=Position.Absolute;
+                image.style.width=image.style.height=14;
+                image.style.left=5;
+                image.style.top=up?7:3;
+                var cap=new VisualElement{pickingMode=PickingMode.Ignore};
+                cap.style.position=Position.Absolute;
+                cap.style.left=cap.style.right=6;
+                cap.style.height=2;
+                cap.style.top=up?4:18;
+                cap.style.backgroundColor=(Color)new Color32(233,194,124,255);
+                button.Add(cap);
+            }
+            else if(image!=null && arrow!=null)
             {
                 image.image=arrow;
                 button.text="";
