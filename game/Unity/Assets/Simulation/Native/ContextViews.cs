@@ -85,12 +85,7 @@ namespace Ledger.Simulation
                 else if(p[0]=="bprofit"&&p.Length==2) Building(Bid(p[1]));
                 foreach(var item in items.OfType<JObject>())
                     if(item["act"] is JObject action) seen.Add(action.ToString());
-                if(!string.IsNullOrEmpty((string)hit["why"])) Group(Item("Why? follow the cause","why",Action("why",hit["why"])));
-                if(!string.IsNullOrEmpty(explain))
-                {
-                    Group(Item("Explain this number","info",Action("pin",explain)),Item("Why? its causes","why",Action("why","explain:"+explain)),
-                        watch==null?null:Item("Watch it in the Outliner","pin",Action("watch",watch)));
-                }
+                if(watch!=null) Group(Item("Watch it in the Outliner","pin",Action("watch",watch)));
                 if(Flag(hit["inPanel"])) Group(Flag(hit["canBack"])?Item("Back","back",Action("back",true)):null,
                     Item("Close the panel","close",Action("close",true)));
                 return new JObject {["title"]=title,["icon"]=icon,["items"]=new JArray(items.Where(i=>!(i["act"] is JObject act) || (string)act["open"]?[0]!="map"))};
@@ -101,7 +96,7 @@ namespace Ledger.Simulation
                 ["trade"]=("Trade","trade"),["freight"]=("Freight","wagon"),["overseas"]=("Overseas","overseas"),["money"]=("Budget","money"),
                 ["workforce"]=("Workforce","worker"),["population"]=("Population","people"),["laws"]=("Politics","laws"),["interests"]=("Politics","interests"),
                 ["diplomacy"]=("Diplomacy","diplomacy"),["techtree"]=("Technology","tech"),["verdict"]=("Verdict","verdict"),["paths"]=("National paths","paths"),
-                ["why"]=("Why?","why"),["log"]=("Ledger log","log"),["gazette"]=("The Gazette","gazette"),["saves"]=("Saves","save"),["setup"]=("New game","setup")};
+                ["log"]=("Ledger log","log"),["gazette"]=("The Gazette","gazette"),["saves"]=("Saves","save"),["setup"]=("New game","setup")};
             void Subject(string open,JObject a)
             {
                 string sid=(string)a["state"],type=(string)a["type"],prof=(string)a["prof"];
@@ -172,7 +167,6 @@ namespace Ledger.Simulation
                 }
                 items.Add(Mine(sid)?Item("Expand it…","crane",Open("planner",new JObject {["type"]=type,["state"]=sid,["plan"]=true}))
                     :Item("Expand it","crane",null,"your buildings only"));
-                items.Add(Item("Explain its profit","info",Action("pin","bprofit:"+bid)));
                 items.Add(Item("Watch its profit","pin",Action("watch",new JObject {["kind"]="building",["building"]=bid})));
             }
         }

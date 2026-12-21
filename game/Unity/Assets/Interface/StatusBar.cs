@@ -449,13 +449,12 @@ namespace Ledger.Player
             {
                 var cell=BarBox(upper,0,43);
                 cell.style.marginRight=23;
-                string prefix=key switch {"ui-treasury"=>"balance","ui-gdp"=>"gdp","ui-research"=>"rp",_=>"standing"};
                 BarAction(cell,title,()=>Open(pageName));
                 Art(cell,key,30,30).style.marginRight=5;
                 var stack=BarBox(cell,0,35,false);
                 var line=BarBox(stack,0,25);
+                if(key=="ui-treasury") SetContextKey(line,"balance:"+nation);
                 BarText(line,value,19,key=="ui-research"?BarBlue:BarIvory);
-                ContextLink(line,"drawer",null,null,prefix+":"+nation);
                 var track=BarBox(stack,77,9);
                 BarRim(track,new Color32(145,120,77,255),4);
                 track.style.backgroundColor=(Color)new Color32(17,24,30,255);
@@ -498,22 +497,17 @@ namespace Ledger.Player
             };
             var bankRate=BarText(creditCell,F("bank"),19,BarIvory);
             if((int?)cr["strain"]>0)Art(creditCell,"ui-ic-warning",14,14);
+            SetContextKey(bankRate,"conf:"+nation);
             string credit=Has(cr["conf"])?$"Confidence {(double)cr["conf"]:0} of 100 · {cr["phase"]} · Bank rate {F("bank")}":"Credit";
             if((int?)cr["panic"]>0)credit+=" · Bank panic";
             if((int?)cr["strain"]>0)credit+=$" · Strain for {cr["strain"]} weeks";
-            ContextLink(bankRate,"drawer",null,null,"conf:"+nation);
             BarAction(creditCell,credit+" · Open credit and central bank",()=>Open("debt"));
             VisualElement Minor(string icon,string value,string tip,Action click,Color tint)
             {
                 var cell=BarBox(lower,0,33);
-                string explanation=icon switch {
-                    "ui-ic-scroll"=>"debt:"+nation,"ui-population"=>"pop:"+nation,
-                    "ui-rail-workforce"=>"jobless:"+nation,"ui-unrest"=>"unrest:"+nation,
-                    "ui-food" when Has(m["food"]?["state"])=>"fed:"+m["food"]["state"],_=>null};
                 BarAction(cell,tip,click);
                 Art(cell,icon,20,20).style.marginRight=3;
                 var figure=BarText(cell,value,13,tint);
-                if(explanation!=null)ContextLink(figure,"drawer",null,null,explanation);
                 cell.style.marginRight=7;
                 return cell;
             }
@@ -534,7 +528,6 @@ namespace Ledger.Player
                     (double)people["rad"]>=.25?BarRed:(double)people["rad"]>=.1?BarGold:BarIvory);
                 Art(radicals,"ui-ic-crown",12,12).style.marginLeft=5;
                 var loyal=BarText(radicals,F("loy")+" loyal",13,BarGreen);
-                ContextLink(loyal,"drawer",null,null,"unrest:"+nation);
                 var ratio=BarBox(radicals,43,6);
                 ratio.style.marginLeft=5;
                 ratio.style.backgroundColor=(Color)new Color32(78,88,91,255);
@@ -563,14 +556,6 @@ namespace Ledger.Player
             {
                 if(hud?["groups"] is JArray entries)
                     ring.tooltip="Clout and approval\n"+string.Join("\n",entries.Select(x=>$"{x["name"]} · {(double)x["clout"]:P1} · {x["mood"]}"));
-                var strongest=groups.OrderByDescending(g=>(double?)g["voice"]??0).FirstOrDefault();
-                if(strongest!=null)
-                {
-                    var core=BarBox(ring,12,12);
-                    BarPlace(core,4,4);
-                    string id="voice:"+nation+":"+strongest["id"];
-                    ContextLink(core,"drawer",null,null,id);
-                }
                 ring.generateVisualContent+=ctx=>{
                     var p=ctx.painter2D;
                     float angle=-90;

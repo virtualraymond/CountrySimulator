@@ -481,7 +481,6 @@ namespace Ledger.Player
                             bool loss=(double)nat[key]<0;
                             value.text=(loss?"▼ ":"▲ ")+value.text;
                             value.style.color=loss?BarRed:BarGreen;
-                            BarAction(cell,hint+"\nExplain growth",()=>Navigate("drawer","vital:"+report["nid"]+":natural"));
                         }
                     }
                 }
@@ -621,7 +620,6 @@ namespace Ledger.Player
                         }
                         if(key=="living"||key=="jobless"){
                             cell.pickingMode=PickingMode.Position;
-                            BarAction(cell,"Explain "+title,()=>Navigate("drawer",(key=="living"?"needs:":"jobless:")+id));
                         }
                     }
                     line.RegisterCallback<ClickEvent>(_=>{if(!opened.Add(id))opened.Remove(id);Draw();});
@@ -633,7 +631,6 @@ namespace Ledger.Player
                         var fact=ReportCopy(facts,title+"   "+reading);
                         if(reading=="cholera")fact.style.color=BarRed;
                         fact.style.width=Length.Percent(50);
-                        if(key!="city"){fact.pickingMode=PickingMode.Position;BarAction(fact,"Explain "+title,()=>Navigate("drawer",key+":"+id));}
                     }
                     if(starving||declared){
                         var alert=ReportCopy(body,severity,13,true);
@@ -674,7 +671,6 @@ namespace Ledger.Player
                         var value=ReportCopy(item,quantity,12,true);value.style.marginRight=6;
                         if(why!=null){
                             value.style.color=BarBlue;
-                            BarAction(item,"Explain "+title,()=>Navigate("drawer",why+":"+id));
                         }
                     }
                     var links=Row(body);
@@ -913,7 +909,6 @@ namespace Ledger.Player
                         count++;
                     }
                     if(count==0)ReportCopy(body,"No order available.");
-                    ReportLink(body,"Why? (full chain)",()=>Navigate("drawer","fed:"+triage["state"]));
                 }
                 else
                 {

@@ -176,6 +176,9 @@ namespace Ledger.Simulation
             ReserveRows(spare,politics);
         }
 
+        JProperty[] forkFields;
+        JToken[] forkValues;
+
         void ReserveRows(JArray spare,JObject politics,Dictionary<string,JToken> sections=null)
         {
             copyState=source=>
@@ -183,8 +186,13 @@ namespace Ledger.Simulation
                 // Source fields are independent reads. Never add children to
                 // the same JObject from two workers. Publish in source order
                 // only after all copies have joined, including exceptional exits.
-                var fields=new JProperty[source.Count];
-                var values=new JToken[fields.Length];
+                if(forkFields?.Length!=source.Count)
+                {
+                    forkFields=new JProperty[source.Count];
+                    forkValues=new JToken[source.Count];
+                }
+                var fields=forkFields;
+                var values=forkValues;
                 int index=0;
                 foreach(var field in source.Properties())fields[index++]=field;
                 void Copy(int i)
@@ -205,6 +213,8 @@ namespace Ledger.Simulation
                 else for(int i=0;i<fields.Length;i++)Copy(i);
                 var copy=new JObject();
                 for(int i=0;i<fields.Length;i++)copy.Add(fields[i].Name,values[i]);
+                Array.Clear(fields,0,fields.Length);
+                Array.Clear(values,0,values.Length);
                 return copy;
             };
         }
@@ -356,6 +366,8 @@ namespace Ledger.Simulation
             experienceBuffers=null;
             matching=null;
             reports=null;
+            forkFields=null;
+            forkValues=null;
         }
     }
 
@@ -589,7 +601,7 @@ namespace Ledger.Simulation
         internal sealed class Buffer : List<(int At,ReportEvent Event)>
         {
             internal Buffer(int capacity=0):base(capacity) { }
-            void Publish(JArray output,int week)
+            internal void Publish(JArray output,int week,TradeHistory routes=null)
             {
                 // Only trade has a separate per-route history. For other
                 // kinds neither view can reach an event outside both windows.
@@ -601,7 +613,7 @@ namespace Ledger.Simulation
                 foreach(var entry in this)
                 {
                     var kind=entry.Event.Kind;
-                    if(kind=="trade"){capacity++;continue;}
+                    if(kind=="trade"){if(routes==null)capacity++;continue;}
                     remaining.TryGetValue(kind,out int total);
                     remaining[kind]=total+1;
                     if(total<1000)capacity++;
@@ -609,7 +621,16 @@ namespace Ledger.Simulation
                 var journal=new Journal(Math.Min(capacity,output.Count+Count));
                 output.AddAnnotation(journal);
                 int cursor=0,index=0;
-                void Ordinary()=>journal.Add(new Entry((JObject)output[cursor++],index++));
+                void Add(Entry item)
+                {
+                    if(routes!=null && item.Index<cutoff && item.Kind=="trade")
+                    {
+                        if(item.Record!=null) item.Record["i"]=item.Index;
+                        routes.Remember(item);
+                    }
+                    else journal.Add(item);
+                }
+                void Ordinary()=>Add(new Entry((JObject)output[cursor++],index++));
                 foreach(var entry in this)
                 {
                     while(cursor<entry.At)Ordinary();
@@ -619,7 +640,7 @@ namespace Ledger.Simulation
                         index++;
                         continue;
                     }
-                    journal.Add(new Entry(entry.Event,week,index++));
+                    Add(new Entry(entry.Event,week,index++));
                 }
                 while(cursor<output.Count)Ordinary();
             }
@@ -661,10 +682,26 @@ namespace Ledger.Simulation
             NativeClearing.Days, NativeHouseholds.Run, NativeFinance.Run, NativeInvestment.Days,
             NativePopulation.Run, NativeTrade.Month, NativeResearch.Run, NativePolitics.Run, NativeAi.Run);
 
+        internal sealed class PendingJournal
+        {
+            readonly ReportEvent.Buffer reports;
+            readonly int week;
+            internal PendingJournal(ReportEvent.Buffer reports,int week)
+            {
+                this.reports=reports;
+                this.week=week;
+            }
+            internal void Publish(JArray reasons,ReportEvent.TradeHistory routes)
+            {
+                try { reports.Publish(reasons,week,routes); }
+                finally { reports.Clear(); reasons.RemoveAnnotations<PendingJournal>(); }
+            }
+        }
+
         static NativeWeek() => NativeEvents.DispatchCommand = NativeOrders.Dispatch;
 
         public static IEnumerable<string> Run(NativeWorld w, JArray reasons,
-            Action<string> boundary = null, JObject scratch = null,bool journalOnly=false)
+            Action<string> boundary = null, JObject scratch = null,bool journalOnly=false,bool deferJournal=false)
         {
             using var routeScope = TradeRows.Open(w);
             int week = Scalar.Integer(w.State["week"]), seen = reasons.Count;
@@ -707,6 +744,7 @@ namespace Ledger.Simulation
                 boundary?.Invoke(phase);
             }
             var reports=w.Reports??new ReportEvent.Buffer();
+            reports.Clear();
             reasons.AddAnnotation(reports);
             try
             {
@@ -720,12 +758,19 @@ namespace Ledger.Simulation
                     yield return label;
                 }
                 Stamp();
-                reports.Flush(reasons,week,journalOnly);
                 if (pauses != 6) throw new InvalidOperationException("Expected six settlement breaks");
+                if(journalOnly && deferJournal)
+                {
+                    // The campaign consumes this buffer after the transaction commits,
+                    // before BeginBuffers can lend it to the next settlement.
+                    reasons.AddAnnotation(new PendingJournal(reports,week));
+                    reports=null;
+                }
+                else reports.Flush(reasons,week,journalOnly);
             }
             finally
             {
-                reports.Clear();
+                reports?.Clear();
                 reasons.RemoveAnnotations<ReportEvent.Buffer>();
             }
         }

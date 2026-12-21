@@ -199,7 +199,6 @@ namespace Ledger.Player
             {
                 Type(points,Math.Floor((double)r["rate"]+.5).ToString("0"),23,Cream,true);
                 points.tooltip=$"{(double)r["rate"]:N1} per week · {(double)r["pool"]:N1} research points banked";
-                if(navigate!=null)points.RegisterCallback<ClickEvent>(_=>navigate("drawer","rp:"+nation));
                 Type(innovation,$"Innovation a week, cap {(double)r["cap"]:0}",12,Dim);
             }
             Type(innovation,$"{rows.Count(x=>(bool)x["known"])} / {rows.Count} known",12,Dim);
@@ -384,7 +383,6 @@ namespace Ledger.Player
                 {
                     double cost = (double)tech["cost"], done = (double)tech["progress"];
                     Type(detail, $"{done:N1} / {cost:N1} RP  ·  Base {(double)tech["base"]:N0}",14,Cream);
-                    if(navigate!=null)ButtonFor(detail,"Explain innovation cost",()=>navigate("drawer",$"techcost:{nation}:{selected}"));
                     var bar=new VisualElement();
                     detail.Add(bar);
                     bar.style.height=10;
@@ -738,12 +736,7 @@ namespace Ledger.Player
                         var modifiers=info["modifiers"] is JArray mods?string.Join(" ",mods.Values<string>()):"";
                         var numbers=Type(words,$"{info["tier"]} {modifiers} {price}  ·  {countText}",10,Gold);
                         numbers.pickingMode=PickingMode.Position;
-                        numbers.tooltip=readOnly?$"Era {info["tier"]} · {rp:N0} base Innovation":$"Era {info["tier"]} · {rp:N0} base Innovation. Missing earlier technologies raise the cost by 25% per era apart. Experience, spread and licences reduce it. Click for your cost.";
-                        if(!readOnly&&navigate!=null)numbers.RegisterCallback<PointerDownEvent>(evt=>evt.StopPropagation());
-                        if(!readOnly&&navigate!=null)numbers.RegisterCallback<ClickEvent>(evt=>{
-                            evt.StopPropagation();
-                            navigate("drawer",$"techcost:{nation}:{id}");
-                        },TrickleDown.TrickleDown);
+                        numbers.tooltip=readOnly?$"Era {info["tier"]} · {rp:N0} base Innovation":$"Era {info["tier"]} · {rp:N0} base Innovation. Missing earlier technologies raise the cost by 25% per era apart. Experience, spread and licences reduce it.";
                         numbers.style.unityTextAlign=TextAnchor.MiddleLeft;
                         var awards=Box(words,true);
                         awards.style.height=15;

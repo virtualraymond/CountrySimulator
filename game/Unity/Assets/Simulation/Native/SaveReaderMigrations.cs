@@ -171,8 +171,14 @@ namespace Ledger.Simulation
             }
             var scratch=new JObject();
             NativeLabour.Needs(w,scratch);
+            // Legacy staffing starts fully employed and bypasses hiring decisions.
+            var staffing=scratch["emp"].Annotation<NativeLabour.Staffing>();
             for (int i=0;i<rows.Count;i++)
-                if (!Flag(rows[i]["plot"])) rows[i]["emp"]=scratch["emp"]["need"][i];
+            {
+                if (Flag(rows[i]["plot"])) continue;
+                rows[i]["emp"]=scratch["emp"]["need"][i];
+                staffing.Request[i]??=new double[staffing.Need[i].Length];
+            }
             var reasons=new JArray();
             NativeAllocation.Match(w,reasons,scratch);
             NativeAllocation.Groups(w,reasons,scratch);
@@ -185,13 +191,13 @@ namespace Ledger.Simulation
             w.State["labour"]["p10"]=3;
         }
 
-        static void Sites(JObject state,GameTables tables)
+        static void Sites(JObject state,GameTables tables,NativeWorld world)
         {
             if (!(state["sites"] is JArray sites) || sites.Count==0) return;
             var rows=new JArray();
             var known=new JObject();
-            var owners=Read(state["states"]["nation"]);
-            var tech=Typed(state["nations"]["tech"]) ? Read(state["nations"]["tech"]) : null;
+            var owners=world.Column(state["states"]["nation"]);
+            var tech=Typed(state["nations"]["tech"]) ? world.Column(state["nations"]["tech"]) : null;
             for (int i=0;i<sites.Count;i++)
             {
                 var site=sites[i];

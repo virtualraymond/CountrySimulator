@@ -16,9 +16,9 @@ namespace Ledger.Player
         readonly Transactions transaction;
         readonly HashSet<string> commands = new HashSet<string>(NativeOrders.Kinds, StringComparer.Ordinal);
         readonly NativeForecast forecast = new NativeForecast();
+        readonly Dictionary<string,int> activityCategories=new Dictionary<string,int>(StringComparer.Ordinal);
         readonly MarketViews markets = new MarketViews();
         readonly ProgressViews progress = new ProgressViews();
-        readonly ExplanationViews explanations = new ExplanationViews();
         readonly SocietyViews society = new SocietyViews();
         readonly DiplomacyViews diplomacy = new DiplomacyViews();
         readonly ResearchViews research;
@@ -131,14 +131,14 @@ namespace Ledger.Player
             map = setup.Map;
             var data = NativeData.Load(content, setup);
             var notes = new JArray();
-            if (!fresh) save = NativeSaveReader.Open(save, content, setup, data, notes);
+            var restored = fresh ? null : NativeSaveReader.OpenWorld(save, content, setup, data, notes);
 #if !LEDGER_PARITY
             NativeData.CompactPlayerMap(data);
 #endif
             result = string.Join(" · ", notes.Select(x => (string)x["kind"]));
             nation = setup.Tables["nations"].IndexOf(save.Nation);
             if (nation < 0) throw new InvalidDataException("Nation absent from selected map");
-            var world = new NativeWorld(save, data);
+            var world = restored ?? new NativeWorld(save, data);
             NativeRoutes.EnableTable(world);
             NativeMigration.EnableOrigins(world);
             world.EnableAccountRows();
@@ -165,13 +165,9 @@ namespace Ledger.Player
             buildings = new BuildingViews(construction);
             industry = new IndustryViews(markets) { Population = population };
             status = new StatusViews(construction);
-            explanations.Journal = progress;
-            explanations.WhyPopulation = population;
-            progress.WhyTrail = explanations.WhyTrail;
-            forecast.Seed(world);
             reasons = new JArray();
             scratch = new JObject();
-            Publish(world, new JArray());
+            Publish(world, true);
         }
 
         internal Action<JArray,JArray> Observe;
@@ -192,14 +188,16 @@ namespace Ledger.Player
                 boundary=phase => BeforeStage(world,phase);
             }
 #endif
-            return NativeWeek.Run(world, reasons, boundary, scratch, journalOnly: journalOnly);
+            return NativeWeek.Run(world, reasons, boundary, scratch, journalOnly: journalOnly, deferJournal:true);
         }
 
-        void Publish(NativeWorld w, JArray warnings)
+        void Publish(NativeWorld w, bool opening)
         {
             if (scratch["receipts"] is JArray receipts && receipts.Count > 0)
                 result = "Week " + w.State["week"] + " · " + string.Join(" · ", receipts.Values<string>());
             markets.Record(w, nation, scratch, reasons);
+            if (opening) forecast.Seed(w, markets.LatestPrices);
+            var warnings = opening ? new JArray() : forecast.Update(w, nation, scratch, reasons, markets.LatestPrices);
             progress.Record(w, nation, scratch, reasons);
             diplomacy.Record(w, nation, scratch, reasons);
             society.Record(w, nation, scratch, reasons);
@@ -214,7 +212,6 @@ namespace Ledger.Player
             industry.Record(w, nation, scratch, reasons);
             laws.Record(w, nation, scratch, reasons);
             status.Record(w, nation, scratch, reasons);
-            explanations.Record(w, nation, scratch, reasons, markets.LatestPrices, industry.LatestOutput);
             // All readers have reduced this week's work to their own records.
             // Detach retained subtrees (such as construction bills) from siblings.
             scratch.RemoveAll();
@@ -235,8 +232,8 @@ namespace Ledger.Player
 
         JObject Describe(NativeWorld w, string panel)
         {
-            var view = CampaignOverview.Read(w, nation, result, map == "earth1836" && panel == null);
-            status.Read(w, nation, panel, view);
+            var view = CampaignOverview.Read(w, nation, result, map == "earth1836" && panel == null, typedActivity: true, categories: activityCategories);
+            status.Read(w, nation, panel, view, compact:true);
             markets.Read(w, nation, panel, view);
             society.Read(w, nation, panel, view);
             research.Read(w, nation, panel, view);
@@ -250,7 +247,6 @@ namespace Ledger.Player
             context.Read(w, nation, panel, view);
             industry.Read(w, nation, panel, view);
             laws.Read(w, nation, panel, view);
-            explanations.Read(w, nation, panel, view);
             progress.Read(w, nation, panel, view);
             return view;
         }
@@ -332,7 +328,7 @@ namespace Ledger.Player
             var w = transaction.Published;
             if ((int)w.State["week"] != week + 1) throw new InvalidDataException("Missing final settlement");
             Observe?.Invoke(reasons, (JArray)w.State["alerts"]);
-            Publish(w, forecast.Update(w, nation, scratch, reasons));
+            Publish(w, false);
         }
 
         public void PrepareStates(SimulationDay day, int first, int end) { }

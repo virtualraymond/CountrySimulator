@@ -96,16 +96,6 @@ namespace Ledger.Player
                 if(icon!=null)Art(cell,icon,14,14).style.marginRight=2;
                 return cell;
             }
-            void ExplainCell(VisualElement cell,string tip,string why)
-            {
-                var amount=cell.Q<Label>();
-                if(amount!=null){
-                    amount.style.borderBottomWidth=.6f;
-                    amount.style.borderBottomColor=BarBlue;
-                }
-                ExplainHint(cell,why);
-                BarAction(cell,tip,()=>Navigate("drawer",why));
-            }
             // Chrome sorts missing readings last in both directions.
             IEnumerable<T> Ordered<T>(IEnumerable<T> source,Func<T,JToken> get)
             {
@@ -291,7 +281,6 @@ namespace Ledger.Player
                         Trend(population,r["headChange"],"People in this profession across your states");
                         var jobless=Cell(line,17,"ui-ic-worker");
                         ReportCopy(jobless,ReportHeads(r["jobless"]),12);
-                        ExplainCell(jobless,"Explain unemployment","jobless:"+sid);
                         if((double?)local["heads"]<.05){
                             var absent=Cell(line,32,"ui-ic-info");
                             absent.tooltip="Unfold the row for each state.";
@@ -303,14 +292,12 @@ namespace Ledger.Player
                             if(owner)pay.tooltip="No wage. "+r["name"]+" live on "+(((string)r["education"]).Contains("land")?"rent from their land.":"dividends from what they own.");
                             ReportCopy(pay,owner?((string)r["education"]).Contains("land")?"rent":"dividends":ReportMoney(local["wage"]),12);
                             if(!owner){
-                                ExplainCell(pay,"Explain wage",$"wage:{sid}:{r["p"]}");
                                 Trend(pay,local["wageChange"],"Wage in "+LocalName(at));
                             }
                             var living=Cell(line,15);
                             double? level=(double?)local["living"];
                             bool decimalValue=(bool?)data["levels"]==false||(level<10&&level%1!=0);
                             ReportCopy(living,level?.ToString(decimalValue?"0.00":"0")??"—",12);
-                            ExplainCell(living,"Explain living standard",$"needs:{sid}:{r["p"]}");
                         }
                         if(expanded.Contains(id))Details(r,local);
                     }
@@ -342,10 +329,6 @@ namespace Ledger.Player
                     Art(cell,icon,15,15);
                     var key=ReportCopy(cell,label,12);key.style.flexGrow=key.style.flexShrink=1;
                     var value=ReportCopy(cell,text,12,true);value.style.color=colour??(why==null?Paper:BarBlue);
-                    if(why!=null){
-                        ExplainHint(cell,why);
-                        BarAction(cell,"Explain "+label,()=>Navigate("drawer",why));
-                    }
                     if(tip!=null)cell.tooltip=tip;
                 }
                 string where=states[at]["id"]+":"+r["p"];
@@ -413,8 +396,6 @@ namespace Ledger.Player
                     var needs=ReportLine(body);needs.style.flexWrap=Wrap.Wrap;
                     var title=Cell(needs,25,null,true);
                     ReportCopy(title,"Needs met",13,true);
-                    ExplainHint(title,"mix:"+states[at]["id"]);
-                    BarAction(title,"Explain purchases",()=>Navigate("drawer","mix:"+states[at]["id"]));
                     foreach(var x in d["needs"]){
                         var first=x["goods"]?.First;
                         string text=x["name"]+" "+ReportRate(x["fill"]);
@@ -470,14 +451,12 @@ namespace Ledger.Player
                     ReportCopy(Cell(line,25),ReportHeads(state["heads"]));
                     var count=Cell(line,25);
                     ReportCopy(count,ReportHeads(state["jobless"]));
-                    ExplainCell(count,"Explain unemployment","jobless:"+id);
                     var wage=Cell(line,25);
                     if((double?)state["heads"]<.05)ReportCopy(wage,"none here");
                     else if((bool)r["owner"]&&!((double?)state["wage"]>0))
                         ReportCopy(wage,((string)r["education"]).Contains("land")?"rent":"dividends");
                     else{
                         ReportCopy(wage,ReportMoney(state["wage"]));
-                        ExplainCell(wage,"Explain wage",$"wage:{id}:{r["p"]}");
                     }
                 }
             }

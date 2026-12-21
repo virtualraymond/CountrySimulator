@@ -487,8 +487,6 @@ namespace Ledger.Player
                         var cost=BarBox(detail,422,29);
                         BarText(cost,"Price  "+MarketMoney(price),14,BarGold);
                         if(changes)BarText(cost,$"   {(delta>0?"▲":"▼")} {Math.Abs(delta):P0} vs normal",13,tint);
-                        BarAction(cost,(buys?"Higher prices benefit your exporters":"Lower prices benefit your importers")+" · Explain price",
-                            ()=>Navigate("drawer",$"oprice:{r["id"]}:{id}"));
                         switch((string)g["status"]){
                             case "glut": Text(detail,"Glut · Shipments exceed normal purchases.",13,true);break;
                             case "thin": Text(detail,"Short of gold · Below half its usual purse, it bids less.",13,true);break;
@@ -528,7 +526,6 @@ namespace Ledger.Player
                                 bool blocked=(bool)x["blocked"];
                                 ShippingText(band,blocked?"Blocked":$"{(double)x["flow"]:N1} /wk",105,13,true,blocked?BarRed:BarGold);
                                 band.tooltip=trader+" · "+x["state"];
-                                if(!blocked && (string)x["key"] is string key)BarAction(band,band.tooltip+" · Explain route",()=>Navigate("drawer","route:"+key));
                             }
                         });
                     },("      Good",214,false,"Good",x=>Name("goods",x.good)),("A week",105,true,"Goods a week on live routes",x=>x.total),("Traders",89,true,"Distinct traders",x=>x.traders));

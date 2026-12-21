@@ -129,6 +129,16 @@ namespace Ledger.Simulation
         {
             double[] dense;
             Dictionary<int,double> entries;
+            // Published slot arrays are immutable. Only the outer index is forked.
+            int[][] monthKeys;
+            bool shared;
+
+            void OwnEntries()
+            {
+                if(!shared) return;
+                entries=new Dictionary<int,double>(entries);
+                shared=false;
+            }
             readonly double empty;
             internal readonly int Length;
             internal bool Sparse => entries!=null;
@@ -144,7 +154,13 @@ namespace Ledger.Simulation
             internal void Clear()
             {
                 if(dense!=null)Array.Clear(dense,0,Length);
-                else if(empty==0)entries.Clear();
+                else if(empty==0)
+                {
+                    if(shared) entries=new Dictionary<int,double>();
+                    else entries.Clear();
+                    shared=false;
+                    monthKeys=null;
+                }
                 else Array.Clear(Materialize(),0,Length);
             }
 
@@ -171,7 +187,9 @@ namespace Ledger.Simulation
             TradeColumn(TradeColumn source)
             {
                 Length=source.Length; empty=source.empty;
-                entries=new Dictionary<int,double>(source.entries);
+                entries=source.entries;
+                shared=source.shared=true;
+                monthKeys=(int[][])source.monthKeys?.Clone();
             }
             internal TradeColumn Fork() => new TradeColumn(this);
 
@@ -187,6 +205,8 @@ namespace Ledger.Simulation
                 {
                     if (dense!=null) { dense[i]=value; return; }
                     if ((uint)i>=(uint)Length) throw new IndexOutOfRangeException();
+                    OwnEntries();
+                    monthKeys=null;
                     if (value==empty && (value!=0 || BitConverter.DoubleToInt64Bits(value)==0)) entries.Remove(i);
                     else entries[i]=value;
                 }
@@ -218,11 +238,31 @@ namespace Ledger.Simulation
                 {
                     // Traverse months in the same order as the browser, even
                     // when a prior year's slot is being replaced.
-                    foreach (int i in Positions())
-                        if (i>=start && i<start+month.Length) entries.Remove(i);
-                    foreach (var pair in month.entries) entries[start+pair.Key]=pair.Value;
-                    month.entries.Clear();
-                    foreach (int i in Positions()) year[i%month.Length]+=entries[i];
+                    OwnEntries();
+                    if(monthKeys==null)
+                    {
+                        var keys=(int[])Positions();
+                        monthKeys=new int[12][];
+                        int cursor=0;
+                        for(int m=0;m<12;m++)
+                        {
+                            int first=cursor;
+                            while(cursor<keys.Length && keys[cursor]<(m+1)*month.Length) cursor++;
+                            var slice=monthKeys[m]=new int[cursor-first];
+                            Array.Copy(keys,first,slice,0,slice.Length);
+                        }
+                    }
+                    foreach(int i in monthKeys[slot]) entries.Remove(i);
+                    var incoming=monthKeys[slot]=(int[])month.Positions();
+                    for(int i=0;i<incoming.Length;i++)
+                    {
+                        int cell=incoming[i];
+                        incoming[i]=start+cell;
+                        entries[start+cell]=month.entries[cell];
+                    }
+                    month.Clear();
+                    foreach(var keys in monthKeys)
+                        foreach(int i in keys) year[i%month.Length]+=entries[i];
                     return;
                 }
 
@@ -341,6 +381,11 @@ namespace Ledger.Simulation
             }
             row[key] = value;
         }
+
+        // Only the migration reader may transfer its detached root. General
+        // callers retain their envelope and must still receive an isolated copy.
+        internal static NativeWorld TakeMigration(JObject owned,JObject data) =>
+            new NativeWorld(owned,data,null);
 
         public NativeWorld(SaveEnvelope save, JObject data = null)
             : this(save.Snapshot(), data ?? new JObject(), null) { }
@@ -606,7 +651,7 @@ namespace Ledger.Simulation
         {
             var buffers=new Dictionary<long,Array>(columns.Count);
             foreach(var pair in columns)
-                if(pair.Value.Length>=1024 && next.columns.ContainsKey(pair.Key) &&
+                if(pair.Value.Length>0 && next.columns.ContainsKey(pair.Key) &&
                     !next.identities.ContainsKey(pair.Value))buffers.Add(pair.Key,pair.Value);
             return buffers;
         }
@@ -748,7 +793,12 @@ namespace Ledger.Simulation
         {
             var copy = envelope.Snapshot();
             foreach (var marker in Markers(copy))
-                marker.Replace(SaveArrays.Encode((string)marker["$ta"], SparseTrade(marker)?.Expand() ?? Column(marker)));
+            {
+                var trade=SparseTrade(marker);
+                var pages=trade!=null && trade.ZeroDefault && trade.Length>=524288
+                    ? SaveArrays.SparsePages(trade.Length,(int[])trade.Positions(),i=>trade[i]) : null;
+                marker.Replace(pages ?? SaveArrays.Encode((string)marker["$ta"],trade?.Expand() ?? Column(marker)));
+            }
             if (State["trade"]?["routes"]?.Annotation<ITradeRows>() is ITradeRows routes)
                 copy["state"]["trade"]["routes"] = routes.Export(true);
             ExportCampaign(copy);

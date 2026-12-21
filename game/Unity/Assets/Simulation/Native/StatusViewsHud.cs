@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -11,16 +12,29 @@ namespace Ledger.Simulation
             static bool Active(JToken x) => x != null && x.Type != JTokenType.Null &&
                 (x is JContainer || (x.Type == JTokenType.String ? (string)x != "" : (bool)x));
 
-            public void Outliner(JObject o, JObject works)
+            public void Outliner(JObject o, JObject works,bool compact)
             {
-                var prices = new JObject();
-                var profits = new JObject();
+                var prices = compact ? null : new JObject();
+                var profits = compact ? null : new JObject();
+                var sites = compact ? new Dictionary<string,double?>() : null;
+                var rows = compact ? new Dictionary<string,double[]>() : null;
+                var goods = compact ? new Dictionary<string,int>() : null;
+                if(compact)
+                    for(int i=0;i<t["goods"].Count;i++) goods[(string)t["goods"][i]["id"]]=i;
                 int vacancies = 0, shortages = 0, losses = 0, quota = 0;
                 double[] cells = world.Column<double>(state["markets"]["price"]);
                 int[] owner = world.Column<int>(state["states"]["nation"]);
                 foreach (int s in own)
                 {
                     if (At("labour","quotaHit",s) > 0) quota++;
+                    if(compact)
+                    {
+                        int width=t["goods"].Count;
+                        var samples=new double[width];
+                        Array.Copy(cells,s*width,samples,0,width);
+                        rows[(string)t["states"][s]["id"]]=samples;
+                        continue;
+                    }
                     var row = new JObject();
                     for (int i=0; i<t["goods"].Count; i++)
                         row[(string)t["goods"][i]["id"]] = cells[s*t["goods"].Count+i];
@@ -30,15 +44,26 @@ namespace Ledger.Simulation
                 {
                     if (owner[(int)b["state"]] != n) continue;
                     var account = b["acct"] as JObject;
-                    profits[(string)b["id"]] = WeeklyAccount.Optional(account,WeeklyAccount.Field.Profit);
+                    var profit=WeeklyAccount.Optional(account,WeeklyAccount.Field.Profit);
+                    if(compact) sites[(string)b["id"]]=profit;
+                    else profits[(string)b["id"]]=profit;
                     if (Active(b["plot"]) || Active(b["closed"])) continue;
                     if ((BuildingMetrics.Read(b,BuildingMetrics.Field.Vacancies)??0) >= 4) vacancies++;
                     if (Active(b["short"])) shortages++;
                     else if (WeeklyAccount.Optional(account,WeeklyAccount.Field.Profit) < 0 && WeeklyAccount.Optional(account,WeeklyAccount.Field.Revenue) > 0) losses++;
                 }
                 double unfunded = At("invest","unfunded",n) ?? 0;
-                o["statePrices"] = prices;
-                o["profits"] = profits;
+                if(compact)
+                {
+                    o.AddAnnotation(rows);
+                    o.AddAnnotation(goods);
+                    o.AddAnnotation(sites);
+                }
+                else
+                {
+                    o["statePrices"] = prices;
+                    o["profits"] = profits;
+                }
                 o["confidence"] = At("banks","conf",n);
                 o["binding"] = JObject.FromObject(new {
                     kind = unfunded > 0 ? "capital" : vacancies > 0 ? "labour" : "resources",

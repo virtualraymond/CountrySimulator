@@ -91,7 +91,7 @@ namespace Ledger.Simulation
             using var buffer = new MemoryStream();
             using (var gzip = new GZipStream(buffer, CompressionLevel.Fastest, true))
             using (var writer = new StreamWriter(gzip, Utf8))
-                writer.Write(save.Serialize());
+                save.WriteTo(writer);
             return buffer.ToArray();
         }
 

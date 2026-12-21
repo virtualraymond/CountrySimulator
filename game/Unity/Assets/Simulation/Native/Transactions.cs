@@ -1,9 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Collections.Concurrent;
-using System.Threading;
-using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -24,50 +21,32 @@ namespace Ledger.Simulation
         partial void RetireBuffers(NativeWorld previous);
         partial void FinishBuffers(NativeWorld world);
         partial void ReleaseBuffers();
-        CheckpointWorker checkpoints;
-
-        // One request per day, joined before publication. Only this worker reads
-        // the stable opening while the simulation writes its private week.
-        sealed class CheckpointWorker : IDisposable
+        // Record scalar writes before settlement can change the private world.
+        // A newly created service needs its complete day-one shape.
+        sealed class Day
         {
-            readonly BlockingCollection<Action> jobs = new BlockingCollection<Action>(1);
-            readonly Thread thread;
+            public readonly List<(string service, string field, int index, double value)> Writes = new();
+            public readonly List<(string key, JToken value)> Created = new();
 
-            public CheckpointWorker()
+            public void Apply(JObject state)
             {
-                thread = new Thread(() =>
+                foreach (var item in Created) state[item.key] = item.value;
+                foreach (var item in Writes)
                 {
-                    foreach (var job in jobs.GetConsumingEnumerable()) job();
-                }) { IsBackground = true, Name = "Ledger daily checkpoints" };
-                thread.Start();
+                    var parent = item.service == "police" || item.service == "home_affairs"
+                        ? state["security"] : state;
+                    parent[item.service][item.field][item.index] = item.value;
+                }
+                Clear();
             }
 
-            public Task<Dictionary<string,JToken>> Prepare(NativeWorld source, int day)
+            public void Clear()
             {
-                var result = new TaskCompletionSource<Dictionary<string,JToken>>();
-                jobs.Add(() =>
-                {
-                    try
-                    {
-                        var state = source.State;
-                        int days = day - ((int?)state["institutionDays"] ?? 0);
-                        var changes = new Dictionary<string,JToken>();
-                        AdvanceServices(source, days, false, changes);
-                        AdvanceServices(source, days, true, changes);
-                        result.SetResult(changes);
-                    }
-                    catch (Exception error) { result.SetException(error); }
-                });
-                return result.Task;
-            }
-
-            public void Dispose()
-            {
-                jobs.CompleteAdding();
-                thread.Join();
-                jobs.Dispose();
+                Writes.Clear();
+                Created.Clear();
             }
         }
+        readonly Day[] days = new Day[6];
         IEnumerator<string> stages;
         bool stepping, disposed;
         int count;
@@ -117,7 +96,11 @@ namespace Ledger.Simulation
             count = working.OpeningCount ?? working.Inbox.Count;
             working.OpeningCount = null;
             while (working.Inbox.Count > count) working.Inbox.RemoveAt(working.Inbox.Count - 1);
-            for (int day = Next.DayOfWeek; day < 6; ++day) interim(working);
+            for (int day = Next.DayOfWeek; day < 6; ++day)
+            {
+                if (interimIsDefaultAdvance) AdvanceInterim(working, days[day] ??= new Day());
+                else interim(working);
+            }
             stages = settle(working).GetEnumerator();
             for (int day = 0; day < Next.DayOfWeek; ++day) Pause();
         }
@@ -147,16 +130,8 @@ namespace Ledger.Simulation
                         var state = Published.State;
                         if (((int?)state["dayOfWeek"] ?? 0) != day - 1 || (int?)state["week"] != Next.Week)
                             throw new InvalidDataException("Wrong interim date");
-                        var job = (checkpoints ??= new CheckpointWorker()).Prepare(Published, day);
-                        try { label = Pause(); }
-                        catch
-                        {
-                            // Drain the reader before allowing a retry or disposal.
-                            try { job.GetAwaiter().GetResult(); } catch { }
-                            throw;
-                        }
-                        var changes = job.GetAwaiter().GetResult();
-                        foreach (var entry in changes) state[entry.Key] = entry.Value;
+                        label = Pause();
+                        days[day - 1].Apply(state);
                         state["institutionDays"] = state["dayOfWeek"] = day;
                         Published.OpeningCount = count;
                     }
@@ -204,6 +179,7 @@ namespace Ledger.Simulation
 
         void Discard()
         {
+            foreach (var day in days) day?.Clear();
             var pending = stages;
             working = null;
             stages = null;
@@ -219,27 +195,26 @@ namespace Ledger.Simulation
             spareColumns=null;
             copyState=null;
             ReleaseBuffers();
-            checkpoints?.Dispose();
+
             Discard();
         }
 
-        public static void AdvanceInterim(NativeWorld world)
+        public static void AdvanceInterim(NativeWorld world) => AdvanceInterim(world, null);
+
+        static void AdvanceInterim(NativeWorld world, Day capture)
         {
             var state = world.State;
             int day = ((int?)state["dayOfWeek"] ?? 0) + 1;
             if (day > 6) throw new InvalidOperationException("Weekly settlement required");
             int days = day - ((int?)state["institutionDays"] ?? 0);
-            AdvanceServices(world, days, false);
-            AdvanceServices(world, days, true);
+            AdvanceServices(world, days, false, capture);
+            AdvanceServices(world, days, true, capture);
             state["institutionDays"] = state["dayOfWeek"] = day;
         }
 
         public static void AdvanceServices(NativeWorld world, int days, bool welfare) =>
             AdvanceServices(world, days, welfare, null);
 
-        // Both the checkpoint worker and the live week use the same immutable
-        // definitions. The ownership of each technology still comes from the
-        // particular world's column, including on a replayed opening.
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<JArray,Dictionary<string,int>> TechRows =
             new System.Runtime.CompilerServices.ConditionalWeakTable<JArray,Dictionary<string,int>>();
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<JArray,Dictionary<string,int>>.CreateValueCallback
@@ -263,7 +238,7 @@ namespace Ledger.Simulation
             return ids;
         }
 
-        static void AdvanceServices(NativeWorld world, int days, bool welfare, Dictionary<string,JToken> changes)
+        static void AdvanceServices(NativeWorld world, int days, bool welfare, Day capture)
         {
             var state = world.State;
             if (!(state[welfare ? "fiscal" : "progress"] is JObject)) return;
@@ -345,11 +320,12 @@ namespace Ledger.Simulation
                 return levels;
             }
             // Avoid boxing and replacing settled values. Preserve conversions from other numeric types.
-            static void Store(JArray values, int index, double value)
+            void Store(string name, string field, JArray values, int index, double value)
             {
                 if (values[index] is JValue token && token.Value is double prior &&
                     BitConverter.DoubleToInt64Bits(prior) == BitConverter.DoubleToInt64Bits(value)) return;
                 values[index] = value;
+                capture?.Writes.Add((name, field, index, value));
             }
             void Grow(JObject parent, string name, string law, string field, string[] caps)
             {
@@ -394,40 +370,23 @@ namespace Ledger.Simulation
                     }
                     double target = initial == null ? (double)level[n] : initial[n];
                     target = active > 0 ? Math.Max(1, Math.Min(Math.Min(5, cap), target)) : 0;
-                    Store(level, n, target);
+                    Store(name, "level", level, n, target);
                     double prior = active <= 0 || initial != null ? target : (double)size[n];
                     double limit = step * (rated ? Rate(n) : 1);
                     double delta = target - prior;
-                    Store(size, n, prior + (Math.Abs(delta) <= limit ? delta : Math.Sign(delta) * limit));
+                    Store(name, "size", size, n, prior + (Math.Abs(delta) <= limit ? delta : Math.Sign(delta) * limit));
+                }
+                if (fresh && capture != null)
+                {
+                    string key = security ? "security" : name;
+                    capture.Created.Add((key, state[key].DeepClone()));
                 }
             }
-            // Detach only the service records this pass can write. All law,
-            // technology, nation and diplomacy inputs remain read-only.
             var output = state;
-            if (changes != null)
-            {
-                output = new JObject();
-                void Detach(string key)
-                {
-                    if (state[key] != null) output[key] = state[key].DeepClone();
-                }
-                if (welfare) Detach("socsec");
-                else { Detach("schools"); Detach("workplace"); Detach("health"); Detach("security"); }
-            }
-            void Collect()
-            {
-                if (changes == null) return;
-                foreach (var property in output.Properties())
-                {
-                    var value = property.Value;
-                    property.Value = JValue.CreateNull();
-                    changes.Add(property.Name, value);
-                }
-            }
             if (welfare)
             {
                 Grow(output, "socsec", "poorRelief", "socialSecurity", ServiceCapsSocsec);
-                Collect();
+
                 return;
             }
             Grow(output, "schools", "education", "schools", ServiceCapsNone);
@@ -496,7 +455,7 @@ namespace Ledger.Simulation
             if (!(output["security"] is JObject security)) output["security"] = security = new JObject();
             Grow(security, "police", "policing", null, ServiceCapsPolice);
             Grow(security, "home_affairs", "internalSecurity", null, ServiceCapsHomeAffairs);
-            Collect();
+
         }
     }
 }

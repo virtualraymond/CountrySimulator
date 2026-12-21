@@ -332,7 +332,7 @@ namespace Ledger.Player
                     double ratio=Premium(g);
                     var amount=Cell(row,"£"+Number(Value("price",g)),50);
                     amount.style.fontSize=11;
-                    CampaignScreen.ExplainHint(amount,"price:"+states[state.index]+":"+id);
+                    CampaignScreen.SetContextKey(amount,"price:"+states[state.index]+":"+id);
                     var price=Cell(row,double.IsNaN(ratio)?"—":ratio.ToString("+0%;−0%;±0%"),54);
                     price.style.color=ratio>=.15?(Color)new Color32(240,161,93,255):ratio<-.10?(Color)new Color32(99,200,216,255):Cream;
                     Cell(row,Count(Value("supply",g)),58);

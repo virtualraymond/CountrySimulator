@@ -81,7 +81,6 @@ namespace Ledger.Simulation
             var crises=new JArray(records.Where(r=>crisisKinds.Contains(Key(r))).Select(r=>new JObject {
                 ["week"]=r["week"],["ref"]=Reference(r),["text"]=ProgressText.Format(world,r)["text"],["rec"]=r
             }));
-            foreach (var crisis in crises) if (Exists(crisis["ref"])) crisis["trail"]=WhyTrail((string)crisis["ref"]);
             string name=null;
             if (records.Any(r=>Key(r)=="bank.crisis"))
             {
