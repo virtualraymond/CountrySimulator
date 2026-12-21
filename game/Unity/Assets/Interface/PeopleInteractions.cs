@@ -46,11 +46,21 @@ namespace Ledger.Player
 
             Go("population");
             await Ready("population");
-            // Before week one the profession caption is a child label on the card button.
-            var profession=Body().Query<Button>().ToList().FirstOrDefault(b=>
-                b.name?.StartsWith("population-profession-",StringComparison.Ordinal)==true)
-                ??throw new InvalidDataException("No opening census profession link");
-            await Click(profession,"workforce");
+            // Earth starts with household books. Expand the card to reveal its profession rows.
+            const string lower="Lower strata · ";
+            var card=Body().Query<VisualElement>().ToList().FirstOrDefault(e=>
+                e.tooltip?.StartsWith(lower,StringComparison.Ordinal)==true && e.focusable)
+                ??throw new InvalidDataException("Missing Lower Strata card");
+            string profession=card.tooltip.Substring(lower.Length).Split(',', '\n')[0];
+            var hit=page.panel.Pick(card.worldBound.center);
+            if(hit==null || hit!=card&&!card.Contains(hit))
+                throw new InvalidDataException("Lower Strata card obstructed");
+            using(var submit=NavigationSubmitEvent.GetPooled()){
+                submit.target=card;
+                card.SendEvent(submit);
+            }
+            await Ready("population");
+            await Click(Named(profession),"workforce");
             Expect("By state");
             var picker=Picker();
             int first=picker.index;
