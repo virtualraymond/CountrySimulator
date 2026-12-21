@@ -249,10 +249,18 @@ namespace Ledger.Player
             }
             var filters=Box(panel,true);
             filters.style.height=35;
-            var status=Type(filters,readOnly?"This map has no research yet. Explore the technologies and their prerequisites.":!active?"Orders are unavailable.":(bool)r["submitted"]?
+            // Share the flexible status area without replacing order feedback or moving filters.
+            var messages=Box(filters,true);
+            messages.style.flexGrow=1;
+            messages.style.flexBasis=0;
+            messages.style.minWidth=0;
+            var status=Type(messages,readOnly?"This map has no research yet. Explore the technologies and their prerequisites.":!active?"Orders are unavailable.":(bool)r["submitted"]?
                 "Research orders await weekly settlement.":"Select a technology for unlock details.",13,Dim);
             status.style.flexGrow=1;
             status.style.flexBasis=0;
+            status.style.minWidth=0;
+            var noResults=Type(messages,"",13,Dim);
+            noResults.style.marginRight=6;
             var filter = Control(filters, new DropdownField(new List<string>
                 { "All technologies", "Available", "Locked", "Known" }, 0));
             filter.style.width = 204;
@@ -336,7 +344,7 @@ namespace Ledger.Player
             body.RegisterCallback<DetachFromPanelEvent>(_=>panel.contentViewport.UnregisterCallback<GeometryChangedEvent>(FitTree));
             Action applyFilter=null;
             Func<string,Func<string,string,string,Action,Button>,bool> suggest=null;
-            var dismiss=CampaignScreen.SearchSuggestions(panel,panel.contentContainer,search,search,
+            var dismiss=CampaignScreen.SearchSuggestions(panel,panel.contentContainer,search,search,noResults,
                 "No matches in this branch.",(query,add)=>suggest!=null&&suggest(query,add));
             void SearchState(string value){
                 memory.query=value;

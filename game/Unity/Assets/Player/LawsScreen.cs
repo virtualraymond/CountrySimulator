@@ -11,7 +11,7 @@ namespace Ledger.Player
     {
         // Keep suggestions in the report's clipped content, above the grid but outside its layout.
         internal static Action SearchSuggestions(ScrollView panel,VisualElement host,VisualElement anchor,TextField search,
-            string emptyText,Func<string,Func<string,string,string,Action,Button>,bool> collect)
+            Label noResults,string emptyText,Func<string,Func<string,string,string,Action,Button>,bool> collect)
         {
             var popup=new ScrollView(ScrollViewMode.Vertical){name=search.name+"-suggestions"};
             host.Add(popup);
@@ -30,6 +30,7 @@ namespace Ledger.Player
                 popup.style.top=rect.yMax+2;
             }
             void Dismiss(){
+                noResults.text="";
                 if(popup.style.display.value==DisplayStyle.None)return;
                 popup.style.display=DisplayStyle.None;
                 popup.Clear();
@@ -56,7 +57,10 @@ namespace Ledger.Player
                 string query=(search.value??"").Trim();
                 if(query.Length==0||!collect(query,Add))return;
                 int count=popup.contentContainer.childCount;
-                if(count==0)ReportCopy(popup,emptyText,13).style.height=30;
+                if(count==0){
+                    noResults.text=emptyText;
+                    return;
+                }
                 popup.style.height=Mathf.Clamp(count,1,7)*32+2;
                 PositionList();
                 popup.style.display=DisplayStyle.Flex;
@@ -1077,7 +1081,10 @@ namespace Ledger.Player
                         if(groupRow!=null)LawCard(card,groupRow);
                     }
                 }
-                SearchSuggestions(panel,body,well,search,"No matching laws.",(query,add)=>{
+                var noResults=ReportCopy(right,"",13);
+                noResults.style.marginLeft=9;
+                noResults.style.unityTextAlign=TextAnchor.MiddleLeft;
+                SearchSuggestions(panel,body,well,search,noResults,"No matching laws.",(query,add)=>{
                     bool Matches(string value)=>value?.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0;
                     foreach(var g in model["groups"]){
                         string groupId=(string)g["id"];
