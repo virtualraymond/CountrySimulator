@@ -139,7 +139,7 @@ namespace Ledger.Simulation
             }
             return JObject.FromObject(new {kind="cash",in5=treasury+260*bal});
         }
-        void Budget(NativeWorld w,int n,JObject view)
+        void Budget(NativeWorld w,int n,JObject view,bool omitReturns=false)
         {
             var s=w.State; var f=s["fiscal"]; var flows=s["flows"];
             var taxWeek=Slice(w,flows["taxWeek"],n,6); var spendWeek=Slice(w,flows["spendWeek"],n,18);
@@ -153,13 +153,13 @@ namespace Ledger.Simulation
             if(held!=null) { held=(JObject)held.DeepClone(); held["why"]??=JValue.CreateNull(); }
             double spendTotal=spendWeek.Sum();
             var books=JObject.FromObject(new {assetRate=NativeFinance.BankRateOf(w,n)+N(w,"premium",n),funding=BuildingViews.Plan(w,n,null),
-                week=Week(w),growth=.03,hot=B(w,"phase",n)==2,returnsKnown=true,history=History(w,n,taxWeek,spendWeek),
+                week=Week(w),growth=.03,hot=B(w,"phase",n)==2,returnsKnown=!omitReturns,history=History(w,n,taxWeek,spendWeek),
                 states=StateBooks(w,n,taxWeek.Sum(),spendTotal,duty),forecast=Outlook(w,n,spendTotal),coming=Coming(w,n),
                 mint=V(w,flows["mintWeek"],n),levy=V(w,flows["levyWeek"],n),levies=Levies(w,n),
                 lines=Enumerable.Range(0,18).Select(i=>Line(i,level[i])),
                 bands=new[]{"lower","middle","upper"}.Select((band,i)=>new {band,min=new[]{0,.03,.05}[i],max=new[]{.05,.1,.2}[i]}),
                 duties=new[]{"sugar","tea","coffee","tobacco","liquor","wine"}.Select(good=>new {good,min=0,max=.5}),
-                finance=Debt(w,n),pool=N(w,"ownersCash",n),held,types=Returns(w,n),sites=Sites(w,n)});
+                finance=Debt(w,n),pool=N(w,"ownersCash",n),held,types=omitReturns?null:Returns(w,n),sites=Sites(w,n)});
             if(s["politics"] is JObject p && p["taxPressure"]!=null)
             {
                 int tier=(int)V(w,p["taxPressure"],n);

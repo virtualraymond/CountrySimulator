@@ -91,12 +91,12 @@ namespace Ledger.Simulation
             cycle.Add((week,(float)B(w,"conf",n),(float)Reserves(w,n),(float?)Price(w,n)));
             if(cycle.Count>1000) cycle.RemoveAt(0);
         }
-        public void Read(NativeWorld w,int n,string panel,JObject view)
+        public void Read(NativeWorld w,int n,string panel,JObject view,bool omitReturns=false)
         {
             if(panel=="debt") view["debt"]=Debt(w,n);
             if(panel?.StartsWith("debt|",StringComparison.Ordinal)==true)
                 view["quote"]=Quote(w,n,double.Parse(panel.Substring(5),CultureInfo.InvariantCulture));
-            if(panel=="budget") Budget(w,n,view);
+            if(panel=="budget") Budget(w,n,view,omitReturns);
         }
         static JObject Info(string key,string label,string icon,double? value,string unit=null)
         {

@@ -313,12 +313,12 @@ namespace Ledger.Player
             if(e.keyCode==KeyCode.Escape && !e.ctrlKey && !e.commandKey && !e.altKey)
             {
                 var back=CurrentBack();
-                if(back==null)return;
+                if(back==null && opening==null)return;
                 // Let Unity-owned popups such as dropdowns consume their own keys.
                 if(e.target is VisualElement focus && focus!=page.panel.visualTree &&
                     focus!=page && !page.Contains(focus))return;
                 e.StopImmediatePropagation();
-                if(!Defer(()=>{ if(CurrentBack()==back)back(); }))back();
+                HandleBack(back);
                 return;
             }
             if(session==null || actions?.parent!=page || e.ctrlKey || e.commandKey || e.altKey)return;

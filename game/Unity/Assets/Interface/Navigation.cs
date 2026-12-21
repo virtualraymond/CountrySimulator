@@ -362,9 +362,296 @@ namespace Ledger.Player
             Debug.Log("Title actions checked");
         }
 
+        async Task CheckNavigationResponse()
+        {
+            RequirePausedUsa();
+            bool baseline=Environment.GetEnvironmentVariable("LEDGER_UI_RESPONSE_BASELINE")=="1";
+            if(busy)throw new InvalidDataException("Navigation check requires an idle campaign");
+            if(openPanel!="desk")Desk();
+            await Awaitable.EndOfFrameAsync();
+            var surface=page.Q("earth-surface")??throw new InvalidDataException("Missing campaign map");
+            var orders=session.OrderVersion;
+            void Require(bool ok,string message)
+            {
+                if(!ok)throw new InvalidDataException($"Navigation {message}, panel={openPanel}, busy={busy}");
+            }
+            string folder=Environment.GetEnvironmentVariable("LEDGER_UI_RESPONSE_CAPTURES");
+            bool visual=!string.IsNullOrWhiteSpace(folder);
+            (double x,double south,double zoom) Position()=>(terrain.Camera.X,terrain.Camera.South,terrain.Camera.Zoom);
+            var expectedPosition=visual?Position():default;
+            async Task CaptureResponse(string name)
+            {
+                Require(Position()==expectedPosition && page.Q("earth-surface")==surface,"camera moved before "+name);
+                Require((page.Q("atlas-state")!=null)==(openPanel=="desk"),"wrong map controls "+name);
+                await CaptureInterface(Path.Combine(folder,name+".png"));
+                Require(Position()==expectedPosition,"camera moved during "+name);
+                Debug.Log($"Navigation capture {name} camera={expectedPosition}");
+            }
+            if(visual)
+            {
+                Directory.CreateDirectory(folder);
+                await CaptureResponse("initial-desk");
+            }
+            double Press(string title)
+            {
+                var button=actions.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip==title && b.enabledInHierarchy)
+                    ??throw new InvalidDataException("Missing navigation button "+title);
+                var hit=page.panel.Pick(button.worldBound.center);
+                double start=Time.realtimeSinceStartupAsDouble;
+                ClickControl(button,hit);
+                return start;
+            }
+            double Request(string title)
+            {
+                var frame=actions;
+                double start=Press(title);
+                Require(busy && actions==frame && feedback.panel!=null &&
+                    (baseline || feedback.text=="Opening "+title+"…"),"missing feedback for "+title);
+                return start;
+            }
+            async Task Finish(double start,string input,string destination,bool returning=false)
+            {
+                var previous=actions;
+                string source=openPanel;
+                string expected=feedback.text;
+                string firstText=null,firstPanel=null;
+                double first=-1;
+                if(returning && !baseline)Require(source==destination,"deferred return after "+input);
+                do
+                {
+                    await Awaitable.EndOfFrameAsync();
+                    double elapsed=(Time.realtimeSinceStartupAsDouble-start)*1000;
+                    bool visible=feedback.panel!=null && feedback.visible && feedback.worldBound.height>0 &&
+                        feedback.worldBound.Overlaps(page.worldBound) && feedback.resolvedStyle.opacity>0;
+                    if(first<0)
+                    {
+                        first=elapsed;
+                        firstPanel=openPanel;
+                        firstText=busy && visible && !string.IsNullOrEmpty(feedback.text)?feedback.text:"(none)";
+                    }
+                    Require(elapsed<30000 && actions.parent==page && page.Q("earth-surface")==surface,
+                        "timeout or missing frame after "+input);
+                    if(returning && !baseline)Require(openPanel==destination && actions==previous,
+                        "late or replaced return after "+input);
+                    if(!busy)
+                    {
+                        Require(openPanel==destination && nextAction==null &&
+                            (destination=="desk"?activeVisit==null:activeVisit?.route==destination),
+                            "wrong destination after "+input);
+                        Debug.Log($"Navigation {input} firstFrameMs={first:F3} settledFrameMs={elapsed:F3} panel={destination} firstPanel={firstPanel} firstFeedback={firstText}");
+                        break;
+                    }
+                    Require(actions==previous && openPanel==source,"stale report after "+input);
+                    if(!returning && !baseline)Require(visible && feedback.text==expected,
+                        "hidden loading feedback after "+input);
+                    await Awaitable.NextFrameAsync();
+                }while(true);
+                RequirePausedUsa();
+                Require(session.OrderVersion==orders,"unexpected order");
+                if(visual && input is ("first-Market" or "first-Budget" or "first-Buildings" or
+                    "Budget-Market-Buildings" or "Back during Budget" or "Close during Buildings"))
+                    await CaptureResponse(input.Replace(' ','-'));
+                await Awaitable.NextFrameAsync();
+            }
+
+            await Awaitable.NextFrameAsync();
+            foreach(string pass in new[]{"first","repeat"})
+            {
+                await Finish(Request("Market"),pass+"-Market","markets");
+                await Finish(Request("Budget"),pass+"-Budget","budget");
+                await Finish(Request("Buildings"),pass+"-Buildings","buildings");
+                await Finish(Press("Back"),pass+"-Back","budget",true);
+                await Finish(Press("Close"),pass+"-Close","desk",true);
+            }
+            if(visual)
+            {
+                terrain.Camera.Focus(new Ledger.RealEarth.EarthCamera.Point(-86,-40),38,0);
+                DrawAtlas();
+                await Awaitable.NextFrameAsync();
+                DrawAtlas();
+                await Awaitable.EndOfFrameAsync();
+                Require(Position()!=expectedPosition,"map focus did not change");
+                expectedPosition=Position();
+                await Awaitable.NextFrameAsync();
+            }
+            await Finish(Request("Market"),"Market","markets");
+            Request("Budget");
+            Request("Market");
+            await Finish(Request("Buildings"),"Budget-Market-Buildings","buildings");
+            Request("Budget");
+            await Finish(Press("Back"),"Back during Budget","markets",true);
+            Request("Buildings");
+            await Finish(Press("Close"),"Close during Buildings","desk",true);
+            await Finish(Request("Budget"),"Budget","budget");
+            async Task CheckBudgetTab(string title,int tab,string heading)
+            {
+                var button=activeVisit.content.Query<Button>().ToList().FirstOrDefault(b=>b.text==title && b.enabledInHierarchy)
+                    ??throw new InvalidDataException("Missing Budget tab "+title);
+                ClickControl(button,page.panel.Pick(button.worldBound.center));
+                double deadline=Time.realtimeSinceStartupAsDouble+30;
+                do
+                {
+                    await Awaitable.EndOfFrameAsync();
+                    Require(Time.realtimeSinceStartupAsDouble<deadline,"timeout opening "+title);
+                    if(!busy)break;
+                    await Awaitable.NextFrameAsync();
+                }while(true);
+                Require(activeVisit?.route=="budget" && lastBudgetTab==tab &&
+                    activeVisit.content.Q(heading)?.panel!=null,"missing Budget section "+heading);
+                if(tab==3)Require(activeVisit.content.Query<Label>().ToList().Any(l=>l.text=="Investment pool"),
+                    "missing Capital investment pool row");
+                RequirePausedUsa();
+                Require(session.OrderVersion==orders,"unexpected Budget order");
+                if(visual && tab==3)await CaptureResponse("Capital");
+                Debug.Log("Budget tab checked "+title+" section "+heading);
+                await Awaitable.NextFrameAsync();
+            }
+            await CheckBudgetTab("Capital",3,"Investors");
+            await CheckBudgetTab("Overview",0,"National Revenue");
+        }
+
+        async Task CheckBudgetFreshness()
+        {
+            RequirePausedUsa();
+            var original=session;
+            int version=session.OrderVersion,count=session.PendingOrders.Count;
+            void Require(bool ok,string detail)
+            {
+                if(!ok)throw new InvalidDataException($"Budget freshness: {detail}, panel={openPanel}, tab={lastBudgetTab}");
+            }
+            void Submit(Button button)
+            {
+                Require(button?.panel!=null && button.enabledInHierarchy,"missing or disabled control "+button?.text);
+                using var submit=NavigationSubmitEvent.GetPooled();
+                submit.target=button;
+                button.SendEvent(submit);
+            }
+            Button Find(string title)=>activeVisit.content.Query<Button>().ToList().FirstOrDefault(b=>b.text==title);
+            void Rail(string title)=>Submit(actions.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip==title));
+            async Task Wait(string destination)
+            {
+                double deadline=Time.realtimeSinceStartupAsDouble+30;
+                do
+                {
+                    await Awaitable.NextFrameAsync();
+                    Require(Time.realtimeSinceStartupAsDouble<deadline,"timeout opening "+destination);
+                }while(busy);
+                RequirePausedUsa();
+                Require(session==original && session.OrderVersion==version && session.PendingOrders.Count==count,
+                    "unexpected session or order change");
+                Require(openPanel==destination && activeVisit?.route==destination && activeVisit.orders==version &&
+                    nextAction==null,"expected "+destination);
+            }
+            async Task Compare(bool capital)
+            {
+                await Wait("budget");
+                var body=activeVisit.content;
+                Require(lastBudgetTab==(capital?3:0) && body.Q(capital?"Investors":"National Revenue")?.panel!=null,
+                    "wrong Budget tab");
+                var entry=reportCache[capital?0:1];
+                Require(entry.day==session.DisplayDay.Index && entry.orders==version && entry.data!=null,
+                    "stale report key");
+                var fresh=await Task.Run(()=>session.Inspect("budget"));
+                var books=(JObject)fresh["books"];
+                Require(books["types"] is JArray types && types.Count>0 && (bool)books["returnsKnown"],
+                    "missing full returns");
+                if(!capital)
+                {
+                    books["types"]=null;
+                    books["returnsKnown"]=false;
+                }
+                Require(JToken.DeepEquals(entry.data,fresh),"cached report differs from fresh Budget");
+                Debug.Log($"Budget freshness matched full read tab={lastBudgetTab} orders={version}");
+            }
+            void Pending(bool paused)
+            {
+                Require(Find("Pause All").enabledInHierarchy!=paused && Find("Resume All").enabledInHierarchy==paused &&
+                    activeVisit.content.Query<Label>().ToList().Any(l=>l.text==(paused?"Paused":"Running")+" · Pending"),
+                    "wrong pending construction state");
+            }
+            async Task Change(bool paused)
+            {
+                Submit(Find(paused?"Pause All":"Resume All"));
+                version++;
+                count++;
+                await Wait("budget");
+                var order=session.PendingOrders[count-1];
+                Require((string)order["kind"]=="set_works_pause" && (string)order["nation"]==nation &&
+                    (bool?)order["args"]?["paused"]==paused,"unexpected construction order");
+                Pending(paused);
+                Rail("Market");
+                await Wait("markets");
+                Rail("Budget");
+                await Compare(false);
+                Pending(paused);
+            }
+
+            Require(!busy && count==0 && version==0,"expected idle unmodified campaign");
+            Rail("Budget");
+            await Compare(false);
+            Submit(Find("Capital"));
+            Require(busy,"Capital did not request full Budget");
+            Submit(Find("Overview"));
+            await Compare(false);
+            Submit(Find("Capital"));
+            await Compare(true);
+            Submit(Find("Overview"));
+            await Wait("budget");
+            Require(lastBudgetTab==0,"Capital did not return to Overview");
+            Rail("Market");
+            Require(busy,"Market read did not start");
+            Rail("Budget");
+            await Compare(false);
+            await Change(true);
+            Submit(Find("Capital"));
+            await Compare(true);
+            Submit(Find("Overview"));
+            await Wait("budget");
+            await Change(false);
+
+            Rail("Buildings");
+            await Wait("buildings");
+            var directory=reportCache[2].data;
+            Require(directory!=null && activeVisit.content.Q("directory-row-farm")!=null,"missing directory");
+            var freshDirectory=await Task.Run(()=>session.Inspect("buildings"));
+            void CheckDirectory()
+            {
+                var entry=reportCache[2];
+                Require(entry.day==session.DisplayDay.Index && entry.orders==version &&
+                    ReferenceEquals(entry.data,directory) && directory["selectedBuilding"]==null &&
+                    JToken.DeepEquals(directory,freshDirectory),"directory replaced, stale or mutated by site selection");
+            }
+            CheckDirectory();
+            var farm=directory["buildings"].OfType<JObject>().First(b=>(string)b["type"]=="farm" &&
+                b["into"]?.Type is null or JTokenType.Null);
+            string id=(string)farm["id"];
+            var content=activeVisit.content;
+            OpenSite(directory,id);
+            await Wait("site");
+            Require(activeVisit.selection==id && !string.IsNullOrEmpty(id),"wrong site");
+            CheckDirectory();
+            Rail("Back");
+            await Wait("buildings");
+            Require(activeVisit.content==content,"lost directory on Back");
+            CheckDirectory();
+            Rail("Budget");
+            await Compare(false);
+            Rail("Buildings");
+            await Wait("buildings");
+            CheckDirectory();
+            Require(activeVisit.content.Q("directory-row-farm")!=null,"missing farm after reopening directory");
+            Rail("Budget");
+            await Compare(false);
+            Pending(false);
+            Debug.Log("Building directory reused unchanged after site, Back and reopen");
+            Debug.Log("Budget freshness checked interrupted navigation, Capital, Pause All and Resume All");
+        }
+
         async Task CapturePage(string capture,string path,JObject population)
         {
-            if(capture=="order-settlement")await CheckOrderSettlement();
+            if(capture=="budget-freshness")await CheckBudgetFreshness();
+            else if(capture=="navigation-response")await CheckNavigationResponse();
+            else if(capture=="order-settlement")await CheckOrderSettlement();
             else if(capture=="economic-orders") { RequirePausedUsa(); await CheckEconomicOrders(); }
             else if(capture=="industry-orders") { RequirePausedUsa(); await CheckIndustryOrders(); }
             else if(capture=="check-government") { RequirePausedUsa(); await CheckGovernmentInteractions(); }

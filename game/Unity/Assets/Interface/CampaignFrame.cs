@@ -291,7 +291,7 @@ namespace Ledger.Player
 
         void Go(string route)
         {
-            if(Defer(()=>Go(route)))return;
+            if(route!="desk" && Defer(()=>Go(route),route=="markets"?"market-panel":route))return;
             switch(route)
             {
                 case "desk": Desk();break;
@@ -327,7 +327,22 @@ namespace Ledger.Player
             return null;
         }
 
-        void Back()=>CurrentBack()?.Invoke();
+        void Back()=>HandleBack(CurrentBack());
+
+        void HandleBack(Action back)
+        {
+            if(Exclusive)
+            {
+                if(back!=null)Defer(()=>{ if(CurrentBack()==back)back(); });
+                return;
+            }
+            if(opening!=null && back!=Previous && back!=Desk)
+            {
+                CancelNavigation();
+                Refresh();
+            }
+            back?.Invoke();
+        }
 
         void Remember(string route,string selection=null)
         {
@@ -342,7 +357,8 @@ namespace Ledger.Player
 
         void Previous()
         {
-            if(Defer(Previous))return;
+            if(Exclusive && Defer(Previous))return;
+            CancelNavigation();
             if(visits.Count==0){Desk();return;}
             var previous=visits[visits.Count-1];
             visits.RemoveAt(visits.Count-1);
@@ -353,7 +369,6 @@ namespace Ledger.Player
                 previous.reopen();
                 return;
             }
-            navigationVersion++;
             page.Clear();
             page.Add(previous.content);
             if(previous.plans!=null)page.Add(previous.plans);
@@ -365,10 +380,9 @@ namespace Ledger.Player
 
         void Desk()
         {
-            if(Defer(Desk))return;
+            if(Exclusive && Defer(Desk))return;
+            CancelNavigation();
             page.Clear();
-            navigationVersion++;
-            goingBack=false;
             visits.Clear();
             activeVisit=null;
             Frame("desk");
@@ -392,11 +406,10 @@ namespace Ledger.Player
         void ShowSite(JObject view,string buildingId,JObject record)
         {
             LessonEvent("open",new {screen="building"});
-            view["selectedBuilding"]=buildingId;
             var panel=Panel();
             // The site shows settled levels and ownership. Keep the local
             // confirmation until publication or another report invalidation.
-            BuildingScreen.Show(panel,setup.Tables,view,cmd=>{IssueLocal(cmd,"site");pending="Order queued for settlement.";},Previous,this,record);
+            BuildingScreen.Show(panel,setup.Tables,view,cmd=>{IssueLocal(cmd,"site");pending="Order queued for settlement.";},Previous,this,record,buildingId:buildingId);
             Frame("site",()=>Open("buildings","site:"+buildingId),buildingId);
         }
 

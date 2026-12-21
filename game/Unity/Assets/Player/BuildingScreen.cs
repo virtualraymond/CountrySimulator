@@ -963,7 +963,7 @@ namespace Ledger.Player
         static readonly Color Gold = new Color32(229, 190, 121, 255);
         static readonly Color Ink = new Color32(22, 35, 46, 255);
 
-        public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back, CampaignScreen desktop=null,JObject record=null)
+        public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back, CampaignScreen desktop=null,JObject record=null,string buildingId=null)
         {
             root.Clear();
             var page = root as ScrollView;
@@ -1221,7 +1221,8 @@ namespace Ledger.Player
                 sheet.Add(preview);
                 Preview();
             }
-            var selectedBuilding = buildings.FirstOrDefault(x => (string)x["id"] == (string)view["selectedBuilding"]);
+            buildingId ??= (string)view["selectedBuilding"];
+            var selectedBuilding = buildings.FirstOrDefault(x => (string)x["id"] == buildingId);
             if (selectedBuilding != null) Details(selectedBuilding);
             else List();
         }

@@ -248,6 +248,8 @@ namespace Ledger.Player
         {
             bool marketPanel=panel=="market-panel";
             if(marketPanel)panel="markets";
+            bool budgetOverview=panel=="budget-overview";
+            if(budgetOverview)panel="budget";
             var view = CampaignOverview.Read(w, nation, result, map == "earth1836" && panel == null, typedActivity: true, categories: activityCategories);
             status.Read(w, nation, panel, view, compact:true);
             markets.Read(w, nation, panel, view, includeWeekly: !marketPanel);
@@ -257,7 +259,7 @@ namespace Ledger.Player
             diplomacy.Read(w, nation, panel, view);
             construction.Read(w, nation, panel, view);
             buildings.Read(w, nation, panel, view);
-            budget.Read(w, nation, panel, view);
+            budget.Read(w, nation, panel, view, omitReturns: budgetOverview);
             trade.Read(w, nation, panel, view);
             population.Read(w, nation, panel, view);
             context.Read(w, nation, panel, view);

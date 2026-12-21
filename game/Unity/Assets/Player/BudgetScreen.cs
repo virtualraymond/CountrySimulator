@@ -309,7 +309,7 @@ namespace Ledger.Player
                 if(off.Count>0||Flag(advice["raisable"]))ReportLink(links,off.Count>0?"Switch on "+off[0]:"Set another rate",()=>JumpTo(revenueAnchor));
                 if(Flag(advice["cuttable"]))ReportLink(links,"Cut a spending line",()=>JumpTo(spendingAnchor));
                 else ReportCopy(links,"No spending lines left to cut.",12);
-                ReportLink(links,Flag(books["finance"]?["spell"])?"Assets · no bonds sell in default":"Assets · issue bonds",()=>{tab=2;Draw();});
+                ReportLink(links,Flag(books["finance"]?["spell"])?"Assets · no bonds sell in default":"Assets · issue bonds",()=>SelectBudgetTab(2));
                 if((bool?)Choice("set_works")?["on"]??Flag(f["works"]))ReportLink(links,"Stop the works programme",()=>Submit("set_works",new{on=false}));
                 ReportLink(links,"Open Laws to add taxes",()=>Open("laws","laws"));
             }
@@ -746,7 +746,7 @@ namespace Ledger.Player
                                 ReportLink(links,"See workforce",()=>Open("workforce"));break;
                             case "mothballed":ReportLink(links,"See buildings",()=>Open("buildings"));break;
                         }
-                        if(stalled.Count>0)ReportLink(links,"Open government construction funding",()=>{tab=0;Draw();JumpTo(spendingAnchor);});
+                        if(stalled.Count>0)ReportLink(links,"Open government construction funding",()=>{SelectBudgetTab(0);JumpTo(spendingAnchor);});
                     }
                     Heading("Investors");
                     Item("Investment pool","",(double?)books["pool"],0,null,"pool:"+nation);
@@ -911,14 +911,29 @@ namespace Ledger.Player
                     });
                 }
                 page.Add(creditPanel);
-                Debt(view,creditPanel,tab,i=>{tab=i;Draw();});
+                Debt(view,creditPanel,tab,SelectBudgetTab);
+            }
+            void SelectBudgetTab(int next)
+            {
+                if(activeVisit?.content!=panel)return;
+                // Keep this visit's tab intact while Capital loads, even after Back restored an older visit.
+                if(next==3 && !(books["types"] is JArray)){
+                    Open("budget","capital");
+                    return;
+                }
+                if(opening!=null){
+                    CancelNavigation();
+                    Refresh();
+                }
+                tab=next;
+                Draw();
             }
             void Draw(bool preserveScroll=false)
             {
                 lastBudgetTab=tab;page.Clear();body=page;tabs.Clear();
                 if(!preserveScroll)panel.scrollOffset=Vector2.zero;
                 foreach(int i in new[]{0,1,2,3}){
-                    var button=ReportLink(tabs,new[]{"Overview","States","Assets","Capital"}[i],()=>{tab=i;Draw();});
+                    var button=ReportLink(tabs,new[]{"Overview","States","Assets","Capital"}[i],()=>SelectBudgetTab(i));
                     button.style.width=Length.Percent(24.4f);button.style.height=31;
                     button.style.fontSize=14;
                     ReportTab(button,tab==i);
@@ -934,6 +949,7 @@ namespace Ledger.Player
                 }else if(tab==1)States(false);
                 else Finance();
             }
+            if(tab==3 && !(books["types"] is JArray))tab=0;
             Draw();
         }
     }
