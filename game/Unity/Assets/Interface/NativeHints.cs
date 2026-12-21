@@ -405,13 +405,46 @@ namespace Ledger.Player
             for(int i=3;i<lines.Length;i++)
             {
                 bool action=i==lines.Length-1;
-                var label=HintLabel(box,lines[i],i==7 && !action?13:14,action);
-                label.style.marginTop=action?6:3;
+                VisualElement row=null;
+                if(i<=5 && tile.userData is JObject card)
+                {
+                    var entries=card[i==3?"outputs":i==4?"inputs":"staff"];
+                    if(entries!=null && entries.HasValues)
+                    {
+                        row=BarBox(box,0,0);
+                        row.pickingMode=PickingMode.Ignore;
+                        foreach(var entry in entries)
+                        {
+                            string key;
+                            if(entry is JProperty job)key="pf-"+job.Name;
+                            else if(entry["good"]?.Value<string>() is string good)
+                                key="g-"+(good.StartsWith("service:",StringComparison.Ordinal)?good.Substring(8):good);
+                            else continue;
+                            var symbol=Art(row,key,18,18);
+                            if(symbol.image==null && !VectorGood(key))
+                            {
+                                symbol.RemoveFromHierarchy();
+                                continue;
+                            }
+                            symbol.style.marginRight=4;
+                            if(row.childCount==3)break;
+                        }
+                    }
+                }
+                var label=HintLabel(row??box,lines[i],i==7 && !action?13:14,action);
+                if(row!=null)
+                {
+                    label.style.minWidth=0;
+                    label.style.flexGrow=1;
+                    label.style.flexBasis=0;
+                }
+                var line=row??label;
+                line.style.marginTop=action?6:3;
                 if(i==3 || i==6 || action)
                 {
-                    label.style.paddingTop=4;
-                    label.style.borderTopWidth=1;
-                    label.style.borderTopColor=action?Brass:(Color)new Color32(112,88,73,255);
+                    line.style.paddingTop=4;
+                    line.style.borderTopWidth=1;
+                    line.style.borderTopColor=action?Brass:(Color)new Color32(112,88,73,255);
                 }
                 if(action)label.style.color=(Color)new Color32(135,220,200,255);
                 else if(i==7)label.style.color=(Color)new Color32(201,183,159,255);
