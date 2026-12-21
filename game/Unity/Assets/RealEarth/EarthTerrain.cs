@@ -375,6 +375,15 @@ namespace Ledger.RealEarth
             material.SetFloat("_Selected",state<0?-1:state+1);
             labels?.Draw(Camera,chosen,hovered);
         }
+        // The palette alpha encodes ownership for the shader, not swatch opacity.
+        public Color32 PoliticalSwatch(int state)
+        {
+            var color=political[state+1];
+            color.a=255;
+            return color;
+        }
+        public Point LabelCenter(int state)=>Geography.LabelCenters[state];
+
         public void SetOverlay(Color32[] stateColors)
         {
             if(stateColors!=null && stateColors.Length!=Geography.Ids.Count)throw new ArgumentException("State count");

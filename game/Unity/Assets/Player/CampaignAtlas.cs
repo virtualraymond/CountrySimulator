@@ -107,6 +107,7 @@ namespace Ledger.Player
                 hoverTitle.text = (string)state["name"];
                 hoverCountry.text = AtlasCountry(owner);
                 hoverPeople.text = lensValues[index];
+                hoverPeople.style.display = hoverPeople.text == hoverCountry.text ? DisplayStyle.None : DisplayStyle.Flex;
                 cardState = index;
                 hoverCard.style.display = DisplayStyle.Flex;
             }

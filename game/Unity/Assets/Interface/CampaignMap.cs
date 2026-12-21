@@ -78,10 +78,16 @@ namespace Ledger.Player
                     var labels=options.Select(o=>(string)o["name"]??(string)o["id"]).ToArray();
                     if(labels.Distinct().Count()!=labels.Length)
                         for(int i=0;i<labels.Length;i++)labels[i]+=" · "+options[i]["id"];
-                    Choice(panel,price?"Good":"Building",labels,Array.FindIndex(options,o=>(string)o["id"]==choice),
-                        i=>MapReport(id,(string)options[i]["id"],reference)).name="map-picker";
-                    if(price)Choice(panel,"Compare with",new[]{"Continent median","Your capital"},reference=="capital"?1:0,
-                        i=>MapReport(id,choice,i==1?"capital":"median")).name="map-reference";
+                    void MapPicker(DropdownField picker,string name)
+                    {
+                        picker.name=name;
+                        var arrow=picker.Q<VisualElement>(className:"unity-base-popup-field__arrow");
+                        if(arrow!=null)arrow.style.unityBackgroundImageTintColor=BarGold;
+                    }
+                    MapPicker(Choice(panel,price?"Good":"Building",labels,Array.FindIndex(options,o=>(string)o["id"]==choice),
+                        i=>MapReport(id,(string)options[i]["id"],reference)),"map-picker");
+                    if(price)MapPicker(Choice(panel,"Compare with",new[]{"Continent median","Your capital"},reference=="capital"?1:0,
+                        i=>MapReport(id,choice,i==1?"capital":"median")),"map-reference");
                 }
                 if(!string.IsNullOrEmpty((string)data["note"]))Text(panel,(string)data["note"],14);
                 var fixes=Row(panel);
@@ -110,16 +116,33 @@ namespace Ledger.Player
                     .GroupBy(i=>(string)states[i]["nation"]).Select(g=>g.First());
                 var counts=all.GroupBy(i=>(string)states[i]["band"]??"").ToDictionary(g=>g.Key,g=>g.Count());
                 var colors=new Dictionary<string,Color32>();
+                if(id=="political" && terrain!=null)
+                    for(int i=0;i<states.Count;i++)
+                        if(states[i]["band"] is JValue key && (string)states[i]["nation"]==terrain.Geography.Owners[i])
+                            colors[(string)key]=terrain.PoliticalSwatch(i);
+                bool awaitingFlows=id=="flows" && (int?)view["week"]==0 &&
+                    !(data["links"] is JArray links && links.Count>0) &&
+                    states.All(state=>(double?)state["value"]==0);
+                var neutral=new Color32(110,116,115,255);
                 Text(panel,nations?"Key · nations":"Key · states",16,true);
-                foreach(var entry in data["legend"])
+                if(awaitingFlows)
+                {
+                    var pendingRow=Row(panel);
+                    Text(pendingRow,"Trade flows available after week 1",14).style.flexGrow=1;
+                    Text(pendingRow,states.Count.ToString("N0"),14,true).name="map-count-pending";
+                }
+                else foreach(var entry in data["legend"])
                 {
                     var band=(string)entry["band"]??"";
-                    ColorUtility.TryParseHtmlString((string)entry["color"],out var color);
-                    colors[band]=color;
+                    if(!colors.TryGetValue(band,out var color))
+                    {
+                        ColorUtility.TryParseHtmlString((string)entry["color"],out color);
+                        colors[band]=color;
+                    }
                     counts.TryGetValue(band,out int count);
                     var line=Row(panel);
                     line.style.marginBottom=0;
-                    var swatch=new VisualElement();
+                    var swatch=new VisualElement{name="map-swatch-"+band};
                     swatch.style.width=swatch.style.height=14;
                     swatch.style.marginRight=9;
                     swatch.style.backgroundColor=color;
@@ -133,8 +156,8 @@ namespace Ledger.Player
                 var values=new string[states.Count];
                 for(int i=0;i<states.Count;i++)
                 {
-                    palette[i]=colors.TryGetValue((string)states[i]["band"]??"",out var c)?c:new Color32(110,116,115,255);
-                    values[i]=(string)states[i]["text"];
+                    palette[i]=colors.TryGetValue((string)states[i]["band"]??"",out var c)?c:neutral;
+                    values[i]=awaitingFlows?"Awaiting report":(string)states[i]["text"];
                 }
                 MapLayer(panel,id,palette,values,data["links"] as JArray);
                 var ranked=all.Where(i=>nations || (bool)states[i]["mine"]);
@@ -286,8 +309,11 @@ namespace Ledger.Player
                 for(int i=0;i<values.Length;i++)
                 {
                     if(string.IsNullOrEmpty(values[i]))continue;
-                    var pos=PositionOf(i);
+                    // Route endpoints remain at ports, while text uses the atlas interior anchors.
+                    var center=camera.Project(terrain.LabelCenter(i));
+                    var pos=new Vector2((float)center.X,(float)center.Y);
                     if(pos.x<590 || pos.y<89 || pos.x>camera.Width-107 || pos.y>camera.Height-70)continue;
+                    if(outline?.layout.x>0 && pos.x>outline.layout.x-110)continue;
                     int x=(int)(pos.x/215), y=(int)(pos.y/26);
                     if(occupied.Contains((x,y)))continue;
                     for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++)occupied.Add((x+dx,y+dy));
@@ -295,7 +321,10 @@ namespace Ledger.Player
                     {
                         var label=new Label{pickingMode=PickingMode.Ignore};
                         label.style.position=Position.Absolute;
-                        label.style.width=212;
+                        label.style.maxWidth=212;
+                        label.style.paddingLeft=label.style.paddingRight=5;
+                        label.style.marginLeft=label.style.marginRight=0;
+                        label.style.translate=new Translate(Length.Percent(-50),0,0);
                         label.style.overflow=Overflow.Hidden;
                         label.style.textOverflow=TextOverflow.Ellipsis;
                         label.style.whiteSpace=WhiteSpace.NoWrap;
@@ -310,7 +339,7 @@ namespace Ledger.Player
                     var value=labels[count++];
                     value.text=values[i];
                     value.style.display=DisplayStyle.Flex;
-                    value.style.left=pos.x-106;
+                    value.style.left=pos.x;
                     value.style.top=pos.y-11;
                 }
                 for(int i=count;i<labels.Count;i++)labels[i].style.display=DisplayStyle.None;
@@ -320,7 +349,7 @@ namespace Ledger.Player
                 mapSurface.Insert(0,layer);
                 lensValues=values;
                 projectLens=Project;
-                if(mode is not ("political" or "flows" or "railways"))terrain.SetOverlay(palette);
+                if(mode!="political")terrain.SetOverlay(palette);
                 // Invalidate the cached draw, retaining the player's camera position and zoom.
                 lastFrame=default;
                 Project();
