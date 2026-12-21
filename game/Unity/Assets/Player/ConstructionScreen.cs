@@ -28,6 +28,57 @@ namespace Ledger.Player
                 line.style.color=(Color)new Color32(123,208,193,255);
                 line.style.unityFontStyleAndWeight=FontStyle.Italic;
             }
+            if(anchor.ClassListContains("construction-spending-hint"))
+            {
+                if(!(anchor.userData is ValueTuple<JObject,GameTables> purchases))
+                {
+                    HintLabel(box,text,14);
+                    return;
+                }
+                var (goods,tables)=purchases;
+                Heading("Goods for Construction");
+                void Amount(string caption,double value,bool total,string good=null)
+                {
+                    var row=new VisualElement {pickingMode=PickingMode.Ignore};
+                    box.Add(row);
+                    row.style.flexDirection=FlexDirection.Row;
+                    row.style.alignItems=Align.Center;
+                    if(good!=null)GoodsPicture(row,good,16);
+                    var label=HintLabel(row,caption,13,total);
+                    label.style.flexGrow=1;
+                    if(total)label.style.color=BarGold;
+                    var amount=HintLabel(row,$"£{value:N2}",13,total);
+                    amount.style.flexShrink=0;
+                    amount.style.marginLeft=8;
+                    if(value>0)amount.style.color=(Color)new Color32(242,153,122,255);
+                }
+                Amount("Total this week",(double)goods["gov"]["total"]+(double)goods["priv"]["total"],true);
+                void Purchases(string caption,JToken side)
+                {
+                    var divider=new VisualElement {pickingMode=PickingMode.Ignore};
+                    box.Add(divider);
+                    divider.style.height=1;
+                    divider.style.marginTop=divider.style.marginBottom=4;
+                    divider.style.backgroundColor=FineRule;
+                    Amount(caption,(double)side["total"],true);
+                    var items=(JArray)side["lines"];
+                    // The ledger always lists every purchase. Bound the non-scrolling hover.
+                    const int limit=8;
+                    foreach(var item in items.Take(limit))
+                    {
+                        string id=(string)item["good"];
+                        Amount((string)tables.Find("goods",id)?["name"]??id,(double)item["value"],false,id);
+                    }
+                    if(items.Count>limit)HintLabel(box,$"{items.Count-limit} more in the ledger",12);
+                    Amount("Wages",(double)side["wage"],false);
+                }
+                Purchases("Government construction",goods["gov"]);
+                Purchases("Private construction",goods["priv"]);
+                if(goods["chart"]?["values"] is JArray series)
+                    ConstructionHistory(box,series.Values<double?>().ToArray(),"Weekly construction spending","construction-spending-history");
+                Shortcut("Click for weekly purchases, treasury and reserve");
+                return;
+            }
             if(anchor is Button && !anchor.ClassListContains("construction-project-title"))
             {
                 bool up=text.StartsWith("Up · ",StringComparison.Ordinal);
@@ -63,10 +114,10 @@ namespace Ledger.Player
                 else if(lines[i].StartsWith("Change since last week · −",StringComparison.Ordinal))
                     figure.style.color=(Color)new Color32(242,153,122,255);
             }
-            if(anchor.userData is double?[] values)PoolHistory(box,values);
+            if(anchor.userData is double?[] values)ConstructionHistory(box,values,"Investment Pool","construction-pool-history");
         }
 
-        static void PoolHistory(VisualElement box,double?[] values)
+        static void ConstructionHistory(VisualElement box,double?[] values,string caption,string chartName)
         {
             var frame=new VisualElement {pickingMode=PickingMode.Ignore};
             box.Add(frame);
@@ -75,7 +126,7 @@ namespace Ledger.Player
             frame.style.paddingLeft=frame.style.paddingRight=6;
             frame.style.paddingBottom=5;
             Edge(frame,FineRule);
-            var title=HintLabel(frame,"Investment Pool",14,true);
+            var title=HintLabel(frame,caption,14,true);
             title.style.color=BarGold;
             title.style.unityTextAlign=TextAnchor.MiddleCenter;
             var row=new VisualElement {pickingMode=PickingMode.Ignore};
@@ -85,7 +136,7 @@ namespace Ledger.Player
             row.Add(scale);
             scale.style.width=58;
             scale.style.justifyContent=Justify.SpaceBetween;
-            var chart=new VisualElement {name="construction-pool-history",pickingMode=PickingMode.Ignore};
+            var chart=new VisualElement {name=chartName,pickingMode=PickingMode.Ignore};
             row.Add(chart);
             chart.style.flexGrow=1;
             chart.style.height=98;
@@ -908,7 +959,16 @@ namespace Ledger.Player
                 choices.spending=ledger.style.display.value==DisplayStyle.None;
                 ledger.style.display=choices.spending?DisplayStyle.Flex:DisplayStyle.None;
             }
-            if(desktop!=null)CampaignScreen.QueueSeal(funding,"coin","Spending · Weekly purchases, treasury and reserve",Spending);
+            if(desktop!=null)
+            {
+                var coin=CampaignScreen.QueueSeal(funding,"coin","Spending · Weekly purchases, treasury and reserve",Spending);
+                if(q["goods"] is JObject purchases && purchases["gov"]!=null && purchases["priv"]!=null)
+                {
+                    coin.userData=(purchases,tables);
+                    coin.AddToClassList("construction-detail-hint");
+                    coin.AddToClassList("construction-spending-hint");
+                }
+            }
             else Click(funding,"Spending",Spending);
             var fundingLabel=Text(funding,eta,14);
             fundingLabel.style.marginLeft=6;
