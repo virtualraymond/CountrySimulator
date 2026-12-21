@@ -78,7 +78,7 @@ namespace Ledger.Player
             {
                 string action=(string)a["command"] switch
                 {
-                    "buyLicence"=>"Technology licence", "setResearchAuto" or "researchQueue"=>"Research order",
+                    "setResearchAuto" or "researchQueue"=>"Research order",
                     "state_build" or "state_build_move" or "state_build_cancel"=>"Construction order",
                     "improveRelations"=>"Improve relations", "nudge"=>"Investment decision",
                     "set_method"=>"Production method change", "set_idle"=>"Building operation",
@@ -91,7 +91,6 @@ namespace Ledger.Player
                 string reason=(string)a["code"] switch
                 {
                     "tech"=>"The technology is unavailable or already known.",
-                    "seller"=>"Choose another country to supply the licence.",
                     "range"=>"Choose a value within the allowed range.",
                     "duplicate"=>"This is already in effect.",
                     "quarter"=>"This was already changed this quarter.",
@@ -104,6 +103,7 @@ namespace Ledger.Player
                     "method_locked"=>"Research the required technology first.",
                     "nothing_idle"=>"All levels are already open.",
                     "nothing_open"=>"All levels are already idle.",
+                    "no_room" when (string)a["command"]=="state_build"=>"This state has too little room for that many levels. Order fewer levels or choose another state.",
                     "no_project"=>"This project is no longer waiting in the queue.",
                     "stale"=>"The queue changed. Review it and try again.",
                     "edge"=>"The project is already at that end of the queue.",

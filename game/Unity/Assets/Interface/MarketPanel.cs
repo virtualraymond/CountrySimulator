@@ -499,7 +499,10 @@ namespace Ledger.Player
                     "Sell orders less buy orders at local prices. Select for unfilled goods.",2);
                 Tile("ui-ic-warning","goods short",count.ToString(),count>0?BarGold:Paper,"Goods and services rationed at the ceiling.",3);
                 Tile("ui-ic-pallet","goods in glut",marketLines.Count(x=>x.Glut&&!x.Service).ToString(),Paper,"Goods with excess stock.",4);
-                Tile("ui-ic-scales","price level",double.IsNaN(level)?"—":level.ToString("▲ 0%;▼ 0%;±0%"),Paper,"Demand at current prices against base prices.",0);
+                string basis=place<0?"National goods demand":"State goods demand";
+                string ratio=double.IsNaN(level)?"No base value available.":$"{1+level:N2}× the base value.";
+                Tile("ui-ic-scales","price level",double.IsNaN(level)?"—":level.ToString("▲ 0%;▼ 0%;±0%"),Paper,
+                    $"{basis} at current prices in {State(Reference())} compared with that state’s 1836 base prices. {ratio}",0);
             }
             void Count(VisualElement band,int count)
             {

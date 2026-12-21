@@ -77,20 +77,26 @@ namespace Ledger.Player
             var summary=Row(page);
             Art(summary,"ui-ic-crane",30,30);
             // Pending edits already hide cancelled rows. The last one may still await settlement.
+            // Pending public submissions are separate from published sites and waiting orders.
+            SyncBuildOrders(session.DisplayDay.Week);
+            submittedLevels.TryGetValue((type,sid),out double submitted);
+            string receipt=$"Pending settlement · {submitted:#,0.##} "+(submitted==1?"level":"levels");
             bool cancelling=levels<=0 && (q["sites"].Any(Match) || q["queue"].Any(Match));
             string status=levels>0
                 ? (sites.Length>0?"Under construction":"Waiting in queue")+$" · 0 built + {levels:N0}"
-                : cancelling?"Cancellation pending":"No construction planned";
+                : cancelling?"Cancellation pending":submitted>0?receipt:"No construction planned";
             Text(summary,status,16,true).style.flexGrow=1;
             if(own)
             {
                 Seal(summary,"action-choose-state","Choose the location and number of levels",27,()=>Plan(type,sid));
+                RememberBuildRoom(q);
                 BuildSeal(summary,type,sid,"Build another level",27);
             }
             var header=Row(page);
             Text(header,"Construction",16,true).style.flexGrow=1;
             ActionButton(header,"Open queue",()=>Open("construction"));
-            if(levels<=0 && !cancelling)Text(page,$"No {title} is being built in {state} now.",14);
+            if(submitted>0 && (levels>0 || cancelling))Text(page,receipt,14,true);
+            if(levels<=0 && !cancelling && submitted<=0)Text(page,$"No {title} is being built in {state} now.",14);
             var feedback=Text(page,cancelling?"Cancellation queued for weekly settlement.":notice,14,true);
             var orders=new VisualElement();page.Add(orders);
             void IssueProject(string kind,object args)
@@ -128,7 +134,8 @@ namespace Ledger.Player
                 var missing=site["shortages"].Any()?site["shortages"]:site["needs"];
                 double? weeks=ConstructionScreen.ProjectForecast((double?)site["workLeft"]??(double?)site["left"]??0,
                     (double?)site["got"]??0,site["weeklyWork"] as JArray);
-                string progress=(bool?)site["waiting"]==true?"Earlier projects used all construction points":
+                string progress=(bool?)site["firstAllocation"]==true?"Waiting for the first weekly allocation of construction points.":
+                    (bool?)site["waiting"]==true?"Earlier projects used all construction points":
                     missing.Any()?"Waiting for "+string.Join(", ",missing.Select(x=>Name("goods",(string)x))):
                     (bool?)site["stalled"]==true?"Stalled · work has stopped":
                     (weeks.HasValue?$"About {weeks:N0} weeks left":"Under way")+

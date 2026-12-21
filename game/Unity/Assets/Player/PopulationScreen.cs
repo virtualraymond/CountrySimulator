@@ -461,7 +461,7 @@ namespace Ledger.Player
                     SortRows();
                 });
             }
-            var buttons=new System.Collections.Generic.List<(Button tile,Label count,string key,bool job)>();
+            var buttons=new System.Collections.Generic.List<(Button tile,Label count,string key,bool job,double unfiltered)>();
             var choices=new System.Collections.Generic.List<(Button all,Button none,bool job)>();
             var byState=new System.Collections.Generic.Dictionary<string,double>();
             var byJob=new System.Collections.Generic.Dictionary<string,double>();
@@ -497,14 +497,16 @@ namespace Ledger.Player
                     if(!job||!place)continue;
                     visible.Add(entry);sum+=entry.Heads;
                 }
-                foreach(var (tile,count,key,job) in buttons)
+                foreach(var (tile,count,key,job,unfiltered) in buttons)
                 {
                     bool selected=(job?memory.professions:memory.states).Contains(key);
                     (job?byJob:byState).TryGetValue(key,out double value);
-                    count.text=ReportHeads(value);
+                    bool showTotal=!job&&value==0;
+                    count.text=ReportHeads(showTotal?unfiltered:value);
                     tile.style.opacity=value<=0?.35f:selected?1:.58f;
                     Edge(tile,selected?Brass:FineRule,1,2);
-                    tile.tooltip=(job?professions:states)[key]+" · "+count.text+(selected?" · Selected":" · Add to filter");
+                    tile.tooltip=(job?professions:states)[key]+(showTotal?" · No matches · Total population: ":" · ")
+                        +count.text+(selected?" · Selected":" · Add to filter");
                 }
                 foreach(var (all,none,job) in choices)
                 {
@@ -540,6 +542,7 @@ namespace Ledger.Player
                 all.style.flexGrow=none.style.flexGrow=1;all.style.flexBasis=none.style.flexBasis=0;
                 choices.Add((all,none,job));
                 var grid=ReportLine(group);grid.style.flexWrap=Wrap.Wrap;
+                if(!job)grid.style.alignItems=Align.Stretch;
                 var totals=entries.GroupBy(e=>job?e.Profession:e.State).ToDictionary(g=>g.Key,g=>g.Sum(e=>e.Heads));
                 foreach(string key in options.Keys.OrderByDescending(k=>totals.TryGetValue(k,out var n)?n:0))
                 {
@@ -548,7 +551,12 @@ namespace Ledger.Player
                     slot.style.minWidth=0;slot.style.flexShrink=0;
                     var tile=ReportLink(slot,"",()=>ToggleChoice(job,key));
                     tile.name="census-"+field+"-"+key;
-                    tile.style.height=job?51:26;
+                    if(job)tile.style.height=51;
+                    else
+                    {
+                        tile.style.height=StyleKeyword.Auto;tile.style.flexGrow=1;
+                        tile.style.paddingTop=tile.style.paddingBottom=0;
+                    }
                     tile.style.paddingLeft=tile.style.paddingRight=job?0:3;
                     tile.style.marginTop=tile.style.marginBottom=1;
                     tile.style.flexDirection=job?FlexDirection.Column:FlexDirection.Row;
@@ -557,13 +565,19 @@ namespace Ledger.Player
                     else
                     {
                         var caption=ReportCopy(tile,options[key],11);
+                        caption.style.paddingTop=caption.style.paddingBottom=0;
                         caption.style.flexGrow=caption.style.flexShrink=1;caption.style.minWidth=0;
-                        caption.style.whiteSpace=WhiteSpace.NoWrap;caption.style.overflow=Overflow.Hidden;
-                        caption.style.textOverflow=TextOverflow.Ellipsis;caption.style.unityTextAlign=TextAnchor.MiddleLeft;
+                        caption.style.unityTextAlign=TextAnchor.MiddleLeft;
                     }
                     var count=ReportCopy(tile,"",job?10:11,true);
                     count.style.whiteSpace=WhiteSpace.NoWrap;count.style.color=BarIvory;
-                    buttons.Add((tile,count,key,job));
+                    if(!job)
+                    {
+                        count.style.paddingTop=count.style.paddingBottom=0;
+                        count.style.flexShrink=0;count.style.marginLeft=4;
+                    }
+                    totals.TryGetValue(key,out var unfiltered);
+                    buttons.Add((tile,count,key,job,unfiltered));
                 }
             }
             Grid(true);Grid(false);
@@ -863,8 +877,9 @@ namespace Ledger.Player
                 }
                 foreach(var group in strata.Where(x=>opened.Contains((string)x["id"])))
                 {
-                    ReportStrip(body,(string)group["name"],"ui-ic-"+group["icon"]);
+                    var heading=ReportStrip(body,(string)group["name"],"ui-ic-"+group["icon"]);
                     if(!group["profs"].Any())ReportCopy(body,"Nobody");
+                    else ReportCopy(heading,"  ·  Average weekly wages across all states",12);
                     foreach(var p in group["profs"])
                     {
                         var row=ReportLine(body,28);
@@ -926,6 +941,34 @@ namespace Ledger.Player
                     chart.style.overflow=Overflow.Hidden;
                     Edge(chart,new Color32(112,87,58,255),1,5);
                     chart.style.borderBottomColor=(Color)new Color32(171,139,89,255);
+                    bool grouped=report[field].Any(x=>x["id"]==null);
+                    canExpand|=grouped;
+                    if(visit.chartDetails)
+                    {
+                        bool jobs=field=="byProfession";
+                        var groups=new System.Collections.Generic.Dictionary<string,(string label,double heads)>(StringComparer.Ordinal);
+                        foreach(var row in report["rows"])
+                        {
+                            if(!jobs)
+                            {
+                                double people=(double)row["people"];
+                                if(people>0&&!double.IsInfinity(people))groups[(string)row["id"]]=((string)row["name"],people);
+                                continue;
+                            }
+                            foreach(var job in row["profs"])
+                            {
+                                double heads=(double)job["heads"];
+                                if(!(heads>0)||double.IsInfinity(heads))continue;
+                                string key=(string)job["id"];
+                                groups.TryGetValue(key,out var priorGroup);
+                                groups[key]=((string)job["name"],priorGroup.heads+heads);
+                            }
+                        }
+                        var named=new System.Collections.Generic.HashSet<string>(report[field].Select(x=>(string)x["id"]));
+                        PopulationTreemap(chart,"population-tile-"+field+"-",jobs,groups,(_,id,label,heads,tile,keyboardTile)=>
+                            Legend(id,label,heads,tile,!named.Contains(id),keyboardTile));
+                        continue;
+                    }
                     foreach(var r in report[field].OrderBy(x=>x["id"]==null))
                     {
                         string id=(string)r["id"];
@@ -943,25 +986,7 @@ namespace Ledger.Player
                         tile.style.borderTopColor=tile.style.borderLeftColor=new Color(1,.96f,.85f,.25f);
                         tile.style.borderBottomWidth=tile.style.borderRightWidth=.8f;
                         tile.style.borderBottomColor=tile.style.borderRightColor=new Color(0,0,0,.42f);
-                        if(id==null)
-                        {
-                            canExpand=true;
-                            if(visit.chartDetails)
-                            {
-                                BarAction(tile,(string)r["label"]+" · "+ReportHeads(r["value"])+" · "+ReportRate((double)r["value"]/size)+" of "+ReportHeads(size),()=>Inspect(null));
-                                var named=new System.Collections.Generic.HashSet<string>(report[field].Select(x=>(string)x["id"]));
-                                var rows=report["rows"];
-                                var remaining=field=="byState"
-                                    ?rows.Where(x=>(double)x["people"]>0&&!named.Contains((string)x["id"]))
-                                        .Select(x=>(item:x,value:(double)x["people"]))
-                                    :rows.SelectMany(x=>x["profs"]).Where(x=>(double)x["heads"]>0&&!named.Contains((string)x["id"]))
-                                        .GroupBy(x=>(string)x["id"]).Select(g=>(item:g.First(),value:g.Sum(x=>(double)x["heads"])));
-                                foreach(var (item,value) in remaining.OrderByDescending(x=>x.value))
-                                    Legend((string)item["id"],(string)item["name"],value,tile.style.backgroundColor);
-                                continue;
-                            }
-                        }
-                        Legend(id,(string)r["label"],(double)r["value"],tile.style.backgroundColor,tile);
+                        Legend(id,(string)r["label"],(double)r["value"],tile);
                     }
                     void Inspect(string id)
                     {
@@ -969,21 +994,22 @@ namespace Ledger.Player
                         if(id!=null){Navigate("state",id);return;}
                         ShowCensus();
                     }
-                    void Legend(string id,string caption,double value,StyleColor fill,VisualElement tile=null)
+                    void Legend(string id,string caption,double value,VisualElement tile,bool detail=false,bool keyboardTile=false)
                     {
                         var share=ReportRate(value/size);
                         if(field=="byState"&&id!=null&&labelsByState.TryGetValue(id,out string local))caption=local;
                         string tip=caption+" · "+ReportHeads(value)+" · "+share+" of "+ReportHeads(size);
                         void SelectEntry()=>Inspect(id);
-                        if(tile!=null)BarAction(tile,tip,SelectEntry);
+                        BarAction(tile,tip,SelectEntry);
+                        if(keyboardTile)Submit(tile,SelectEntry);
                         var legend=ReportLine(column);
-                        if(tile==null)legend.AddToClassList("population-chart-detail");
+                        if(detail)legend.AddToClassList("population-chart-detail");
                         legend.name="population-chart-"+field+"-"+(id??"aggregate");
                         legend.style.height=legend.style.minHeight=19;legend.style.marginBottom=1;
                         legend.style.backgroundImage=Binding("stratum");
                         legend.style.paddingLeft=legend.style.paddingRight=3;
                         var swatch=new VisualElement();legend.Add(swatch);
-                        swatch.style.width=swatch.style.height=10;swatch.style.backgroundColor=fill;
+                        swatch.style.width=swatch.style.height=10;swatch.style.backgroundColor=tile.style.backgroundColor;
                         swatch.style.marginRight=4;Edge(swatch,FineRule,.6f,2);
                         if(field=="byProfession"&&id!=null&&Painting("pf-"+id)!=null)
                             Art(legend,"pf-"+id,14,14).style.marginRight=2;

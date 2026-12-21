@@ -111,6 +111,9 @@ export async function loadTables(sources = [DEFAULT_TABLES_URL], { check } = {})
         index.set(row.id, i);
       });
       tables[name] = { table: name, schemaVersion: json.schemaVersion, rows: deepFreeze(json.rows), index };
+      // Keep map provenance on the runtime table, outside the hashed raw data.
+      if (name === 'nations' && toDirUrl(src).href === new URL('./earth1836/', import.meta.url).href)
+        tables[name].mapId = 'earth1836';
       allRaw[name] = json;
     }
     info.push({ url: toDirUrl(src).href, names: s.names, hash: s.hash });

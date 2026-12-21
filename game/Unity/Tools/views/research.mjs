@@ -6,7 +6,6 @@ import { staticOf } from '../worker/snapshot.js';
 import { readFileSync, existsSync } from 'node:fs';
 import { TIER, treeOf } from '../core/research/tree.js';
 import { researchable, innovationCapOf, QUEUE } from '../core/research/research.js';
-import { licencePrice, ROYALTY, ROYALTY_W } from '../core/research/licences.js';
 
 // Chrome still displays the catalog on maps without a running research system.
 // The Aurelith package contains the same techs.json and its native layout.
@@ -36,7 +35,6 @@ export function research(sim, n) {
   const nation = t.nations.rows[n].id;
   const id = i => t.techs.rows[i].id;
   const known = (m,i) => w.nations.tech[m*tr.nT+i] === 1;
-  const pending = new Set((r.orders ?? []).filter(o => o.nation === n).map(o => id(o.tech)));
   let queue = Array.from(r.queue.subarray(n*QUEUE,(n+1)*QUEUE)).filter(i=>i>=0).map(id);
   // The live study stays visible when orders edit the next settlement's queue.
   const studying = r.queue[n*QUEUE] >= 0 ? id(r.queue[n*QUEUE]) : null;
@@ -50,7 +48,6 @@ export function research(sim, n) {
       case 'researchQueue': queue = [...cmd.args.ids]; break;
       case 'setResearchAuto': auto = !!cmd.args.on; break;
       case 'setAutoMethods': methods = !!cmd.args.on; break;
-      case 'buyLicence': pending.add(cmd.args.tech); break;
       default: continue;
     }
     submitted = true;
@@ -68,16 +65,14 @@ export function research(sim, n) {
       seen.add(id(i));
       if (previous && !previous.seen.has(id(i))) recent.unshift(id(i));
     }
-    const {known:holders,economy,licence} = answerDetail({sim,me:n},{what:'tech',id:id(i)});
+    const {known:holders,economy} = answerDetail({sim,me:n},{what:'tech',id:id(i)});
     const rivals = holders.filter(key=>key!==nation);
-    const sellers = licence?.sellers ?? [];
     const items = techUnlocks(t,id(i)).items;
     techs.push({ id:id(i), rivals, holders, items, economy:economy.filter(x=>x.sites>0), ahead:studying===id(i) && year<t.techs.rows[i].decade, known:known(n,i), open:researchable(w,t,n,i),
-      needs:Array.from(tr.needs[i],id), missing:Array.from(tr.needs[i]).filter(j=>!known(n,j)).map(id), base:tr.baseCost[i], cost:r.cost[k], progress:r.prog[k],
-      price:licencePrice(t,i)/(w.nations.par?.[n] || 1), pending:pending.has(id(i)), sellers });
+      needs:Array.from(tr.needs[i],id), missing:Array.from(tr.needs[i]).filter(j=>!known(n,j)).map(id), base:tr.baseCost[i], cost:r.cost[k], progress:r.prog[k] });
   }
   recent.length = Math.min(6,recent.length);
   history.set(n,{seen,recent});
   return { techs, recent, queue, studying, colours, auto, methods, submitted, limit:QUEUE, rate:r.rate[n], cap:innovationCapOf(w,n),
-    pool:r.pool[n], royalty:ROYALTY, years:ROYALTY_W/52, treasury:w.nations.treasury[n] };
+    pool:r.pool[n] };
 }

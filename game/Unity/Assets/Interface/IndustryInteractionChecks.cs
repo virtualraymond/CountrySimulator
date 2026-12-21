@@ -9,6 +9,70 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
+        async Task CheckDirectoryMethods(string path)
+        {
+            void Require(bool ok,string reason)
+            {
+                if(!ok)throw new InvalidDataException("Paused Buildings: "+reason);
+            }
+            Button Find(string key)=>activeVisit.content.Q<Button>(key);
+            void Press(string key)
+            {
+                var button=Find(key);
+                Require(button!=null && button.enabledInHierarchy,"unavailable "+key);
+                using var ev=NavigationSubmitEvent.GetPooled();
+                ev.target=button;
+                button.SendEvent(ev);
+            }
+            async Task Refresh()
+            {
+                for(int i=0;i<600 && (busy || NeedsReport());i++)await Task.Yield();
+                Require(!busy && !NeedsReport(),"report did not refresh");
+                RequirePausedUsa();
+            }
+            var view=await Task.Run(()=>session.Inspect("buildings"));
+            var facts=(JObject)view["directory"]["byId"];
+            var types=view["buildings"].OfType<JObject>().Where(b=>facts[(string)b["id"]]!=null)
+                .GroupBy(b=>(string)b["type"]).OrderBy(g=>g.Count());
+            foreach(var group in types)
+            foreach(var slot in facts[(string)group.First()["id"]]["plates"])
+            {
+                string key=(string)slot["group"], original=(string)slot["id"];
+                var slots=group.Select(b=>facts[(string)b["id"]]["plates"].First(x=>(string)x["group"]==key)).ToList();
+                if(slots.Any(x=>(string)x["id"]!=original))continue;
+                var change=slot["options"].FirstOrDefault(o=>(string)o["id"]!=original &&
+                    slots.All(x=>x["options"].Any(y=>(string)y["id"]==(string)o["id"] &&
+                        y["lock"]==null && !y["requires"].Any())));
+                if(change==null)continue;
+                DirectoryState().type=group.Key;
+                Render("buildings",view);
+                for(int i=0;i<6;i++)await Task.Yield();
+                string plate="method-"+group.Key+"-"+key, choice="choose-method-"+change["id"];
+                string folder=Path.GetDirectoryName(path);
+                Press(plate);
+                await CaptureInterface(Path.Combine(folder,"methods-before.png"));
+                int count=session.PendingOrders.Count;
+                Press(choice);
+                Require(session.PendingOrders.Count==count+slots.Count && Find(plate).tooltip.Contains((string)change["name"]),
+                    "selection did not update on submit");
+                await CaptureInterface(Path.Combine(folder,"methods-immediate.png"));
+                await Refresh();
+                var rebuilt=await Task.Run(()=>session.Inspect("buildings"));
+                Render("buildings",rebuilt);
+                for(int i=0;i<6;i++)await Task.Yield();
+                Press(plate);
+                Require(Find(choice)?.tooltip=="In use" && !Find(choice).enabledInHierarchy,"lost selection on reopen");
+                await CaptureInterface(path);
+                Press("choose-method-"+original);
+                await Refresh();
+                Require(session.PendingOrders.Count==count+2*slots.Count && Find(plate).tooltip.Contains((string)slot["name"]),
+                    "reversal failed");
+                UnityEngine.Debug.Log("Paused Buildings method selection, reopen and reversal passed");
+                return;
+            }
+            throw new InvalidDataException("No reversible opening method");
+        }
+
         // Disposable layout player only. Submit through keyboard events and inspect
         // pending commands, without advancing to settlement.
         async Task CheckIndustryOrders()
@@ -100,8 +164,7 @@ namespace Ledger.Player
                 queue.RemoveAt(queue.Count-1);
                 await Change("Remove from queue");
             }
-            var tech=r["techs"].Where(t=>(bool)t["open"] && !(bool)t["known"] && !queue.Contains((string)t["id"]))
-                .OrderByDescending(t=>t["sellers"].Any()).First();
+            var tech=r["techs"].First(t=>(bool)t["open"] && !(bool)t["known"] && !queue.Contains((string)t["id"]));
             string selected=(string)tech["id"];
             await Select(selected);
             string add=$"Add to research queue ({queue.Count}/{limit})";
@@ -113,21 +176,9 @@ namespace Ledger.Player
             queue.RemoveAt(0);
             await Change("Remove from queue");
             Require(Find(add)?.enabledInHierarchy==true,"queue slot did not reopen");
-            if(tech["sellers"].Any())
-            {
-                double price=(double)tech["price"];
-                Require(Find($"Pay £{price:N0}")?.enabledInHierarchy==((double)r["treasury"]>=price),"licence affordability");
-                string royalty=$"{(double)r["royalty"]:P0} for {r["years"]} years";
-                var licence=await Submit(Find(royalty),royalty,"buyLicence");
-                Require((string)licence["tech"]==selected && (string)licence["mode"]=="royalty" &&
-                    (string)licence["seller"]==(string)tech["sellers"][0] && Find(royalty)==null &&
-                    Copy("Licence ordered for month end."),"licence details");
-                UnityEngine.Debug.Log("Industry orders: royalty licence "+selected);
-            }
-            else Require(Copy("No nation offers a licence."),"missing seller explanation");
+            Require(!Copy("Licence"),"unexpected licence controls");
             var check=(await Task.Run(()=>session.Inspect("research")))["research"];
-            Require((bool)check["methods"]!=methods && check["queue"].Values<string>().SequenceEqual(queue) &&
-                (bool)check["techs"].First(t=>(string)t["id"]==selected)["pending"]==tech["sellers"].Any(),"pending research report");
+            Require((bool)check["methods"]!=methods && check["queue"].Values<string>().SequenceEqual(queue),"pending research report");
             UnityEngine.Debug.Log("Industry orders: checked queue and automatic methods");
 
             var buildings=await Task.Run(()=>session.Inspect("buildings"));

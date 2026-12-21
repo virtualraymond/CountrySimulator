@@ -50,11 +50,11 @@ export async function monthAdapters(runtime) {
     [/yield '(early investment|investment)';/g,"yield {phase:'day',label:'$1'};"]
   ]);
   await adapt('research/research','monthly',
-    "import {researchCosts} from '../../views/research-costs.mjs';\nimport {experience} from '../../views/experience.mjs';\nimport {monthlySources} from '../../views/innovation.mjs';\nimport {beginPoints as beginDesktopPoints,spendPoints} from '../../views/research-points.mjs';\nimport {licences} from '../../views/licences.mjs';",[
+    "import {researchCosts} from '../../views/research-costs.mjs';\nimport {experience} from '../../views/experience.mjs';\nimport {monthlySources} from '../../views/innovation.mjs';\nimport {beginPoints as beginDesktopPoints,spendPoints} from '../../views/research-points.mjs';",[
     ['const before = snapshotCosts(world, tables, date.year);','const before = yield* researchCosts(ctx);'],
     ['snapshotCosts(world, tables, date.year, before);','yield* researchCosts(ctx,before);'],
     ['const credit = beginPoints(world, date);','const credit = yield* beginDesktopPoints(ctx);'],
-    [/processOrders\(ctx\);[^\n]*\n\s*payRoyalties\(ctx, w\);/,'yield* licences(ctx,w,learn);'],
+    [/processOrders\(ctx\);[^\n]*\n\s*payRoyalties\(ctx, w\);/,''],
     ['for (let n = 0; n < nN; n++) spend(ctx, n, credit);','yield* spendPoints(ctx,credit);'],
     [/refreshLiteracy\(world, tables\);[^\n]*\n\s*computeSources\(world, tables\);\s*updateExperience\(world, tables\);/,
       'yield* experience(ctx,()=>monthlySources(ctx));']

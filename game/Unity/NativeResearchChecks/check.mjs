@@ -54,11 +54,16 @@ for (const id of process.argv.slice(3).length?process.argv.slice(3):['aurelith',
       }
     }
     writeFileSync(file('input'),JSON.stringify({...opening,state:encodeValue(world)}));
+    // Retire legacy contracts before running the historical JS reference.
+    if (r) {
+      r.orders.length=r.licences.length=0;
+      r.royaltyMonth.fill(0);
+    }
     const ctx={world,tables,date:dateOf(week),scratch:{},alert(a){world.alerts.push({week,...a});},reason(r){reasons.push({week,...r});}};
     if (ctx.date.monthEnd) runResearch(ctx); else weeklyInnovation(ctx);
     if (week===12 && r && id==='aurelith') {
-      assert.ok(reasons.some(x=>x.act==='licence'));
-      assert.ok(r.royaltyMonth[0]>0);
+      assert.ok(!reasons.some(x=>x.act==='licence'));
+      assert.equal(r.royaltyMonth[0],0);
     }
     execFileSync('dotnet',[dll,dir,id,file('input'),file('output'),file('log')]);
     const actual=decodeValue(JSON.parse(readFileSync(file('output'))).state);

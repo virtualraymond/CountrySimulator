@@ -31,6 +31,7 @@ for(const map of ['aurelith']) {
   world.banks.capital[0]=-world.banks.deposits[0];
   world.flows.taxWeek[0]=234;
   world.flows.spendWeek[0]=123;
+  world.flows.spendWeek[LINE_IDS.indexOf('licences')]=35; // historical spending in a migrated save
   world.flows.treasuryOut[0]=150;
   (world.flows.mintWeek??=new Float64Array(world.dims.nNations))[0]=10;
   world.week=save.week=13;
@@ -49,7 +50,10 @@ for(const map of ['aurelith']) {
   const result=JSON.parse(execFileSync('dotnet',[join(import.meta.dirname,'bin/Release/net8.0/MoneyViewChecks.dll'),dir,map],{
     input:JSON.stringify({save,ids,reasons})+'\n',encoding:'utf8',maxBuffer:8*1024*1024}));
   for(const id of ids) {
-    const expected=JSON.parse(JSON.stringify(explain({sim:{world,tables},hist},id)));
+    const expected=JSON.parse(JSON.stringify(explain({sim:{world,tables},hist},id))
+      .replaceAll('Patent licences bought from another nation (the seller books it as income): paid at once, ahead of the sliders.',
+        'This payment was recorded before technology trading ended.')
+      .replaceAll('Patent licences','Past patent payments'));
     assert.deepEqual(JSON.parse(JSON.stringify(result[id])),expected,map+' '+id);
   }
   console.log(map,ids.length,'explanations match');

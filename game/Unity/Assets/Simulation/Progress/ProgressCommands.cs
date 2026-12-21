@@ -32,7 +32,7 @@ namespace Ledger.Simulation
                 var player = args?["player"];
                 bool takeover = difficulty == null && player != null && player.Type != JTokenType.Null &&
                                 ((int?)setup["player"] ?? -1) < 0;
-                if ((int)state["week"] != 0 && !takeover) return Reject("late");
+                if ((int)state["week"] > 0 && !takeover) return Reject("late");
                 double d = -1;
                 if (difficulty != null)
                 {

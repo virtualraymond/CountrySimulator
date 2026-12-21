@@ -656,48 +656,9 @@ namespace Ledger.Player
                 Edge(map,new Color32(148,118,76,255),1,4);
                 map.style.borderTopColor=(Color)new Color32(71,57,40,255);
                 map.style.borderBottomColor=(Color)new Color32(202,170,115,255);
-                var ranked=groups.OrderByDescending(x=>x.Value.heads).ThenBy(x=>x.Key,StringComparer.Ordinal).ToArray();
-                // Accumulate from the smallest group so narrow leaves retain precision beside a dominant group.
-                var suffix=new double[ranked.Length+1];
-                for(int k=ranked.Length-1;k>=0;k--)suffix[k]=suffix[k+1]+ranked[k].Value.heads;
-                Partition(0,ranked.Length,0,0,100,100);
-                void Partition(int start,int end,float left,float top,float width,float height)
-                {
-                    if(end-start>1)
-                    {
-                        double weight=suffix[start]-suffix[end];
-                        double midpoint=weight*.5;
-                        int cut=start+1;
-                        while(cut<end-1&&suffix[start]-suffix[cut+1]<=midpoint)cut++;
-                        double first=suffix[start]-suffix[cut];
-                        if(cut<end-1&&Math.Abs(first+ranked[cut].Value.heads-midpoint)<Math.Abs(first-midpoint))
-                            first+=ranked[cut++].Value.heads;
-                        float fraction=weight>0?Mathf.Clamp01((float)(first/weight)):.5f;
-                        if(width>=height)
-                        {
-                            float split=width*fraction;
-                            Partition(start,cut,left,top,split,height);
-                            Partition(cut,end,left+split,top,width-split,height);
-                        }
-                        else
-                        {
-                            float split=height*fraction;
-                            Partition(start,cut,left,top,width,split);
-                            Partition(cut,end,left,top+split,width,height-split);
-                        }
-                        return;
-                    }
-                    string id=ranked[start].Key;
-                    string label=ranked[start].Value.label??id;
-                    double heads=ranked[start].Value.heads;
+                PopulationTreemap(map,prefix+"-tile-",jobs,groups,(start,id,label,heads,tile,keyboardTile)=>{
+                    var tint=tile.style.backgroundColor;
                     string tip=label+" · "+ReportHeads(heads)+" · "+ReportRate(heads/total);
-                    // Stable identity colours across filtering and rank changes, independent of the runtime string hash.
-                    uint seed=2166136261u;
-                    foreach(char c in id)seed=unchecked((seed^c)*16777619u);
-                    float hue=jobs?(seed%360)/360f:(204+(seed%43))/360f;
-                    float saturation=(jobs ? .31f : .48f)+((seed>>12)%17)*.01f;
-                    float value=(jobs ? .49f : .39f)+((seed>>20)%19)*.01f;
-                    Color tint=Color.HSVToRGB(hue,saturation,value);
                     void Select()=>action(id);
                     void Link(VisualElement target,bool keyboard=true)
                     {
@@ -706,18 +667,7 @@ namespace Ledger.Player
                         target.focusable=true;
                         target.RegisterCallback<NavigationSubmitEvent>(e=>{e.StopPropagation();Select();});
                     }
-                    var tile=new VisualElement{name=prefix+"-tile-"+id};
-                    map.Add(tile);
-                    tile.style.position=Position.Absolute;
-                    tile.style.left=Length.Percent(left);tile.style.top=Length.Percent(top);
-                    tile.style.width=Length.Percent(width);tile.style.height=Length.Percent(height);
-                    tile.style.backgroundColor=tint;
-                    if(Math.Min(width,height)>=2)
-                    {
-                        Edge(tile,new Color(0,0,0,.45f),.6f,0);
-                        tile.style.borderTopColor=tile.style.borderLeftColor=new Color(1,.94f,.8f,.19f);
-                    }
-                    Link(tile,Math.Min(width,height)>=6);
+                    Link(tile,keyboardTile);
                     if(start>=4)return;
                     var line=ReportLine(card,18);
                     line.name=prefix+"-legend-"+id;
@@ -734,7 +684,68 @@ namespace Ledger.Player
                     var number=ReportCopy(line,ReportHeads(heads),12,true);
                     number.style.color=BarIvory;number.style.flexShrink=0;
                     Link(line);
+                });
+            }
+        }
+
+        void PopulationTreemap(VisualElement map,string tilePrefix,bool jobs,
+            Dictionary<string,(string label,double heads)> groups,
+            Action<int,string,string,double,VisualElement,bool> bind)
+        {
+            if(groups.Count==0)return;
+            var ranked=groups.OrderByDescending(x=>x.Value.heads).ThenBy(x=>x.Key,StringComparer.Ordinal).ToArray();
+            // Accumulate from the smallest group so narrow leaves retain precision beside a dominant group.
+            var suffix=new double[ranked.Length+1];
+            for(int k=ranked.Length-1;k>=0;k--)suffix[k]=suffix[k+1]+ranked[k].Value.heads;
+            Partition(0,ranked.Length,0,0,100,100);
+            void Partition(int start,int end,float left,float top,float width,float height)
+            {
+                if(end-start>1)
+                {
+                    double weight=suffix[start]-suffix[end];
+                    double midpoint=weight*.5;
+                    int cut=start+1;
+                    while(cut<end-1&&suffix[start]-suffix[cut+1]<=midpoint)cut++;
+                    double first=suffix[start]-suffix[cut];
+                    if(cut<end-1&&Math.Abs(first+ranked[cut].Value.heads-midpoint)<Math.Abs(first-midpoint))
+                        first+=ranked[cut++].Value.heads;
+                    float fraction=weight>0?Mathf.Clamp01((float)(first/weight)):.5f;
+                    if(width>=height)
+                    {
+                        float split=width*fraction;
+                        Partition(start,cut,left,top,split,height);
+                        Partition(cut,end,left+split,top,width-split,height);
+                    }
+                    else
+                    {
+                        float split=height*fraction;
+                        Partition(start,cut,left,top,width,split);
+                        Partition(cut,end,left,top+split,width,height-split);
+                    }
+                    return;
                 }
+                string id=ranked[start].Key;
+                string label=ranked[start].Value.label??id;
+                double heads=ranked[start].Value.heads;
+                // Stable identity colours across filtering and rank changes, independent of the runtime string hash.
+                uint seed=2166136261u;
+                foreach(char c in id)seed=unchecked((seed^c)*16777619u);
+                float hue=jobs?(seed%360)/360f:(204+(seed%43))/360f;
+                float saturation=(jobs ? .31f : .48f)+((seed>>12)%17)*.01f;
+                float value=(jobs ? .49f : .39f)+((seed>>20)%19)*.01f;
+                Color tint=Color.HSVToRGB(hue,saturation,value);
+                var tile=new VisualElement{name=tilePrefix+id};
+                map.Add(tile);
+                tile.style.position=Position.Absolute;
+                tile.style.left=Length.Percent(left);tile.style.top=Length.Percent(top);
+                tile.style.width=Length.Percent(width);tile.style.height=Length.Percent(height);
+                tile.style.backgroundColor=tint;
+                if(Math.Min(width,height)>=2)
+                {
+                    Edge(tile,new Color(0,0,0,.45f),.6f,0);
+                    tile.style.borderTopColor=tile.style.borderLeftColor=new Color(1,.94f,.8f,.19f);
+                }
+                bind(start,id,label,heads,tile,Math.Min(width,height)>=6);
             }
         }
     }

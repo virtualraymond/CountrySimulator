@@ -63,7 +63,7 @@ namespace Ledger.Simulation
                 for(int n=0;n<nn;n++) for(int k=0;k<8;k++)
                 {
                     int b=n*32+k*4,i=n*18+obligations[k];
-                    ring[b+week%4]=V(fl,"spendWeek",i);
+                    ring[b+GameDate.Slot(week, 4)]=V(fl,"spendWeek",i);
                     D(f,"need")[i]=(ring[b]+ring[b+1]+ring[b+2]+ring[b+3])/4;
                 }
             }
@@ -158,7 +158,7 @@ namespace Ledger.Simulation
                 var set=w.Column<byte>(f[prefix+"Set"]);
                 var avg=D(f,prefix+"Avg");
                 var total=D(f,year);
-                D(f,prefix+"Ring")[n*52+week%52]=value;
+                D(f,prefix+"Ring")[n*52+GameDate.Slot(week, 52)]=value;
                 if(set[n]!=0) avg[n]+=(value-avg[n])/13;
                 else { avg[n]=total[n]>0?total[n]/52:value; set[n]=1; }
                 total[n]=52*avg[n];

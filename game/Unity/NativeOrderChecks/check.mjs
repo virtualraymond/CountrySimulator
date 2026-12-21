@@ -5,7 +5,8 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { gunzipSync } from 'node:zlib';
 import { decodeValue } from '../../saves/codec.js';
-import { COMMAND_HANDLERS } from '../../core/tick.js';
+import { COMMAND_HANDLERS as historicalHandlers } from '../../core/tick.js';
+const {buyLicence: retiredPurchase, ...COMMAND_HANDLERS}=historicalHandlers;
 import { dateOf } from '../../core/state.js';
 const openingKinds=Object.keys(COMMAND_HANDLERS);
 
@@ -36,7 +37,7 @@ try {
     ['set_tax',{tax:'head',rate:.25}],['set_tax_on',{tax:'head',on:false}],['set_tax',{tax:'head',rate:.1}],['set_duty',{good,rate:.1}],
     ['set_spending',{line:'admin',level:.75}],['set_stamp',{kind:'invalid',rate:0}],
     ['setStandard',{standard:'silver'}],['suspendGold',{}],['researchQueue',{ids:[]}],
-    ['setAutoMethods',{on:true}],['setResearchAuto',{on:true}],['buyLicence',{tech:'missing'}],
+    ['setAutoMethods',{on:true}],['setResearchAuto',{on:true}],
     ...['schools','health','workplace_safety','social_security','home_affairs','police'].map(k=>['set_'+k,{level:1}]),
     ['set_stamp',{kind:'building',rate:.01}],['set_duty',{good:'sugar',rate:.1}],
     ['set_works',{on:false}],['set_repay',{pace:.01}],['set_store_order',{state,good,qtyWeek:0}],

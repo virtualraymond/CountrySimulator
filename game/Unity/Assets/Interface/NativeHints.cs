@@ -147,6 +147,22 @@ namespace Ledger.Player
                         }
                     }
                 }
+                if(depth==0 && layer.anchor.name=="registry-search")
+                {
+                    // The full-width Registry has room above the filters, beyond the title's back button.
+                    var heading=layer.anchor.GetFirstAncestorOfType<ReportPanel>()?.Q<Button>("registry-filter-toggle");
+                    float top=heading==null?a.y:root.WorldToLocal(heading.worldBound.min).y;
+                    x=Mathf.Min(a.x+48,root.layout.width*.5f-w-80);
+                    y=top-h-16;
+                }
+                if(depth==0 && layer.anchor.ClassListContains("registry-expanded-type"))
+                {
+                    // Prefer the space before the whole row, clear of its portrait and first site.
+                    float left=root.WorldToLocal(layer.anchor.parent.worldBound.min).x-w-8;
+                    if(left>=4){x=left;y=a.y;}
+                    else if(a.x-w-8>=4){x=a.x-w-8;y=a.y;}
+                    else if(b.x+8+w<=root.layout.width-4){x=b.x+8;y=a.y;}
+                }
                 box.style.left=Mathf.Clamp(x,4,Mathf.Max(4,root.layout.width-w-4));
                 box.style.top=Mathf.Clamp(y,4,Mathf.Max(4,root.layout.height-h-4));
             }
@@ -187,6 +203,7 @@ namespace Ledger.Player
                 {
                     if(anchor.ClassListContains("technology-hint"))TechnologyHint(box,anchor,layer.plain);
                     else if(anchor.ClassListContains("construction-detail-hint"))ConstructionDetailHint(box,anchor,layer.plain);
+                    else if(anchor.ClassListContains("registry-expanded-type"))RegistryTypeHint(box,anchor,layer.plain);
                     else HintLabel(box,layer.plain,14);
                 }
             }
@@ -228,6 +245,60 @@ namespace Ledger.Player
             label.style.whiteSpace=WhiteSpace.Normal;
             label.style.flexShrink=1;
             return label;
+        }
+
+        static void RegistryTypeHint(VisualElement box,VisualElement anchor,string text)
+        {
+            var lines=text.Split('\n');
+            int separator=lines[0].IndexOf(" · ",StringComparison.Ordinal);
+            if(lines.Length!=6 || separator<0){HintLabel(box,text,14);return;}
+            box.style.width=264;
+            box.style.backgroundColor=(Color)new Color32(48,35,40,255);
+            box.style.unityBackgroundImageTintColor=new Color(1.08f,.82f,.94f,1);
+            var heading=BarBox(box,0,0);
+            heading.pickingMode=PickingMode.Ignore;
+            heading.style.backgroundColor=(Color)new Color32(97,62,76,125);
+            heading.style.paddingTop=heading.style.paddingBottom=5;
+            heading.style.paddingLeft=4;
+            heading.style.borderBottomWidth=1;
+            heading.style.borderBottomColor=Brass;
+            heading.style.marginBottom=6;
+            var portrait=anchor.parent.Q<Image>("registry-type-portrait");
+            if(portrait?.image!=null)
+            {
+                var image=new Image{image=portrait.image,pickingMode=PickingMode.Ignore};
+                image.style.width=image.style.height=38;
+                image.style.marginRight=5;
+                image.style.flexShrink=0;
+                Edge(image,Brass,1,2);
+                heading.Add(image);
+            }
+            var title=new VisualElement{pickingMode=PickingMode.Ignore};
+            title.style.flexGrow=1;
+            title.style.flexBasis=0;
+            heading.Add(title);
+            HintLabel(title,lines[0].Substring(0,separator),17,true).style.color=BarIvory;
+            HintLabel(title,lines[0].Substring(separator+3),12).style.color=BarGold;
+            HintLabel(box,lines[1],13);
+            HintLabel(box,lines[2],14,true).style.color=BarGold;
+            for(int i=3;i<lines.Length;i++)
+            {
+                var section=BarBox(box,0,0);
+                section.pickingMode=PickingMode.Ignore;
+                section.style.marginTop=5;
+                section.style.paddingTop=4;
+                section.style.borderTopWidth=1;
+                section.style.borderTopColor=(Color)new Color32(112,88,73,255);
+                int split=lines[i].IndexOf("   ",StringComparison.Ordinal);
+                if(split<0){HintLabel(section,lines[i],13);continue;}
+                var label=HintLabel(section,lines[i].Substring(0,split),13);
+                label.style.width=72;
+                label.style.flexShrink=0;
+                label.style.color=BarGold;
+                var value=HintLabel(section,lines[i].Substring(split+3),13,true);
+                value.style.flexBasis=0;
+                value.style.flexGrow=1;
+            }
         }
 
         static void TechnologyHint(VisualElement box,VisualElement anchor,string text)

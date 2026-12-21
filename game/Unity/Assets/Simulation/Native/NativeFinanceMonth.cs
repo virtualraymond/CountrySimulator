@@ -119,7 +119,7 @@ namespace Ledger.Simulation
                 for(int n=0;n<banks.Length;n++)
                 {
                     var row=banks[n]=Inputs(n);
-                    if(!(row.Capital<0 && Week>=row.NoFail))continue;
+                    if(!BankMonth.NeedsHolders(row,Week))continue;
                     row.Bailout=S["central"]?["card"] is JObject cards && I(cards,n)==2;
                     groups??=new List<(int,int)>[banks.Length];
                     groups[n]=new List<(int,int)>();

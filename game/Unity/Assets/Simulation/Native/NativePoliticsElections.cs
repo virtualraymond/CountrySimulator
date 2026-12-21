@@ -46,7 +46,12 @@ namespace Ledger.Simulation
                 int a=Scalar.Text(m["typeId"]) switch {
                     "royalist_absolutist"=>0,"royalist_constitutional"=>0,"liberal"=>1,"land_reform"=>2,
                     "corporatist"=>4,"socialist"=>6,"radical"=>7,"communist"=>8,"fascist"=>9,"anarchist"=>10,"nihilist"=>10,_=>-1};
-                if(a>=0)scores[a]+=10*Scalar.Real(m["igSupport"][g])+10*Scalar.Real(m["activism"]);
+                if(a>=0)
+                {
+                    var support=m["igSupport"];
+                    double influence=support is JArray list ? Scalar.Real(list[g]) : NativeWorld.NumberAt(w.Column(support),g);
+                    scores[a]+=10*influence+10*Scalar.Real(m["activism"]);
+                }
                 if(Scalar.OptionalReal(m["revProgress"])>=1)scores[11]=10000;
             }
             string[] needs={null,"S-PT1",null,"T-31",null,null,"S-PT8","S-PT4","S-PT8","S-PT12","S-PT9",null};

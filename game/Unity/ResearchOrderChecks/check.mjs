@@ -53,7 +53,7 @@ try {
   for(const map of ['aurelith','earth1836']) {
     const tables=JSON.parse(read(map+'.runtime.json'));
     for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
-    const id=tables.nations.rows[1].id, seller=tables.nations.rows[0].id;
+    const id=tables.nations.rows[1].id;
     const techs=tables.techs?.rows??[];
     const [known,x,y,z]=techs.filter(r=>r.tier!=='retired').map(r=>r.id);
     const retired=techs.find(r=>r.tier==='retired')?.id;
@@ -70,7 +70,7 @@ try {
         assert.deepEqual(w,b.world);
         checks++;rejected+=a.events.length-before;
       }
-      for(const kind of ['researchQueue','setResearchAuto','setAutoMethods','buyLicence']) {
+      for(const kind of ['researchQueue','setResearchAuto','setAutoMethods']) {
         await check(kind,null,'unknown');
         await check(kind,null,1);
         await check(kind,null);
@@ -86,12 +86,6 @@ try {
         await check('setResearchAuto',{on});
         await check('setAutoMethods',{on});
       }
-      for(const args of [{tech:'missing',seller:id},{tech:retired,seller},{tech:x,seller:id,mode:'invalid'},
-        {tech:x,seller:0},{tech:0,seller},{tech:x},{tech:x,seller,mode:'invalid'},
-        {tech:x,seller,mode:false},{tech:x,seller,mode:['sum']},{tech:x,seller},
-        {tech:known,seller,mode:null},{tech:x,seller,mode:'royalty'},{tech:x,seller,mode:'sum'}])
-        await check('buyLicence',args);
-      if(active&&x) assert.equal(w.research.orderSeq,31);
     }
     console.log(map,checks,'commands,',rejected,'rejections, exact state and ordered alerts matched');
   }

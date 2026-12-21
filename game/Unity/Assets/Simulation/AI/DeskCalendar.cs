@@ -21,7 +21,7 @@ namespace Ledger.Simulation
             var plan=new Plan();
             for(int n=0;n<count;n++)
             {
-                int slot=(week+n)%4;
+                int slot=GameDate.Slot((week+n), 4);
                 if(active(n))
                 {
                     void Add(string desk)=>plan.Jobs.Add((n,desk));
