@@ -36,7 +36,15 @@ namespace Ledger.Player
             return (value<0 && body!="0.00"?"−£":"£")+body;
         }
         static string SignedMoney(double value)=>(value<0?"−":"+")+Money(Math.Abs(value));
-        static string Profit(double value)=>(value<0?"▼ ":"▲ ")+Money(Math.Abs(value));
+        static Label ProfitColumn(VisualElement row,double value,int width)
+        {
+            if(value==0)return Column(row,"£0.00",width);
+            double magnitude=Math.Abs(value);
+            string amount=magnitude<.005?"<£0.01":Money(magnitude);
+            var cell=Column(row,(value<0?"▼ ":"▲ ")+amount,width);
+            cell.style.color=value<0?Deficit:Surplus;
+            return cell;
+        }
         static string TariffName(int level)=>level switch
         {
             -3=>"Maximum Subventions",-2=>"High Subventions",-1=>"Low Subventions",
@@ -1349,7 +1357,7 @@ namespace Ledger.Player
                             double margin=(double)q["parts"]["margin"], profit=(double)q["pay"]+margin;
                             Column(line,Money((double)q["buyer"]),76);
                             Column(line,Money((double)q["landed"]-margin),76);
-                            Column(line,Profit(profit),76).style.color=profit<0?Deficit:Surplus;
+                            ProfitColumn(line,profit,76);
                             QuoteReport(report,q,index);
                         }
                         CampaignScreen.Decorate(details);
@@ -1361,8 +1369,7 @@ namespace Ledger.Player
                     if(rationed)CampaignScreen.Art(band,"ui-ic-warning",13,13);
                     Column(band,Amount((double)item["qty"]),rationed?55:68).tooltip=rationed?"Rationed":"Units per week";
                     double gain=best==null?0:(double)best["pay"]+(double)best["parts"]["margin"];
-                    var profitCell=Column(band,best==null?"—":Profit(gain),70);
-                    profitCell.style.color=best==null?Cream:gain<0?Deficit:Surplus;
+                    var profitCell=best==null?Column(band,"—",70):ProfitColumn(band,gain,70);
                     if(best!=null)profitCell.tooltip=$"Profit per unit after costs. Traders open a new route at {Money((double)best["parts"]["margin"])} profit (3%) or more.";
                     var state=Column(band,(string)best?["status"]??"Not traded",98);
                     state.style.color=Gold;
