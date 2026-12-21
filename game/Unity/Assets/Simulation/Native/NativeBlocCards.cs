@@ -50,13 +50,15 @@ namespace Ledger.Simulation
             internal readonly ILookup<(string,string),JObject> Steps, Fallbacks;
             internal GateIndex(GameTables tables)
             {
-                Rows=tables.Rows("methods").Concat(tables.Rows("methodsteps").Where(x=>Scalar.Text(x["group"])!="alias"&&Scalar.Text(x["group"])!="retired"))
+                // Alias and retired records resolve old IDs but have no numeric step to rank.
+                var steps=tables.Rows("methodsteps").Where(r=>Scalar.Text(r["group"]) is not ("alias" or "retired")).ToArray();
+                Rows=tables.Rows("methods").Concat(steps)
                     .Where(x=>x["principle"] is JObject).ToLookup(x=>Scalar.Text(x["building"]));
                 if(Rows.Count==0)return;
-                Fallbacks=tables.Rows("methodsteps").Where(r=>!(r["principle"] is JObject))
+                Fallbacks=steps.Where(r=>!(r["principle"] is JObject))
                     .OrderByDescending(r=>Scalar.Integer(r["step"]))
                     .ToLookup(r=>(Scalar.Text(r["building"]),Scalar.Text(r["group"])));
-                Steps=tables.Rows("methodsteps").ToLookup(r=>(Scalar.Text(r["building"]),Scalar.Text(r["group"])));
+                Steps=steps.ToLookup(r=>(Scalar.Text(r["building"]),Scalar.Text(r["group"])));
             }
         }
         public static int PrincipleMethods(NativeWorld w,JArray reasons,JObject scratch)
