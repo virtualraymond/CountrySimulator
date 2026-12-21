@@ -39,8 +39,8 @@ namespace Ledger.Player
             var lines=text.Split('\n');
             if(anchor.ClassListContains("construction-project-title"))
             {
-                // The live name can itself contain separators. Use the rendered caption as the boundary.
-                string name=anchor.Q<Label>()?.text;
+                // The live name can itself contain separators. Use the full caption even when the row splits it.
+                string name=anchor.userData as string ?? anchor.Q<Label>()?.text;
                 const string action="Click for spending and materials";
                 int at=lines[0].LastIndexOf(" · "+action,StringComparison.Ordinal);
                 if(string.IsNullOrEmpty(name) || !lines[0].StartsWith(name+" · ",StringComparison.Ordinal) || at<name.Length+3)
@@ -445,14 +445,14 @@ namespace Ledger.Player
             style.unitySliceScale=23f/track.height;
         }
 
-        static void ProjectFill(VisualElement title,float fraction,Texture2D fill,Texture2D edge)
+        static void ProjectFill(VisualElement title,float fraction,Texture2D fill,Texture2D edge,bool stacked=false)
         {
             var well=new VisualElement{pickingMode=PickingMode.Ignore};
             well.style.position=Position.Absolute;
             well.style.left=well.style.right=3;
             // Leave space for the painted shadow below the lower rail.
-            well.style.top=3;
-            well.style.bottom=5;
+            well.style.top=stacked?2:3;
+            well.style.bottom=stacked?2:5;
             well.style.backgroundColor=(Color)new Color32(2,6,9,174);
             well.style.overflow=Overflow.Hidden;
             CampaignScreen.Edge(well,Color.clear,0,3);
@@ -1232,8 +1232,10 @@ namespace Ledger.Player
                     }
                     if(positionInList++<page*10)continue;
                     var detailKey=(route.Item1,route.Item2,route.Item3,(int?)identity?["site"],(int?)identity?["started"],ordinal);
-                    string name = Building(site["type"]) + " · " + State(site["state"]);
-                    if ((string)site["to"] != null) name += " to " + State(site["to"]);
+                    string buildingName=Building(site["type"]);
+                    string location=State(site["state"]);
+                    if(route.Item3!=null)location+=" to "+State(site["to"]);
+                    string name=buildingName+" · "+location;
                     var siteRow=Row(projects);
                     siteRow.AddToClassList("construction-project-row");
                     QueueLine(siteRow,Array.IndexOf(filtered,site)+1);
@@ -1268,7 +1270,28 @@ namespace Ledger.Player
                     title.style.alignItems=Align.Center;
                     title.style.marginTop=title.style.marginBottom=0;
                     title.style.paddingLeft=title.style.paddingRight=0;
-                    title.style.overflow=Overflow.Hidden;
+                    bool stacked=track!=null && name.Length>26;
+                    title.style.overflow=stacked?Overflow.Visible:Overflow.Hidden;
+                    VisualElement surface=title;
+                    if(stacked)
+                    {
+                        // Extend only the artwork into the row gutters, keeping the button at 23.
+                        title.style.backgroundImage=StyleKeyword.None;
+                        surface=new VisualElement{pickingMode=PickingMode.Ignore};
+                        surface.style.position=Position.Absolute;
+                        surface.style.left=surface.style.right=0;
+                        surface.style.top=surface.style.bottom=-2.5f;
+                        surface.style.overflow=Overflow.Hidden;
+                        title.Add(surface);
+                        var frame=new VisualElement{pickingMode=PickingMode.Ignore};
+                        ProjectTrack(frame,track);
+                        frame.style.position=Position.Absolute;
+                        frame.style.marginRight=0;
+                        frame.style.left=frame.style.right=0;
+                        frame.style.top=-3;
+                        frame.style.bottom=-4;
+                        surface.Add(frame);
+                    }
                     if(track==null)
                     {
                         title.style.backgroundColor=(Color)new Color32(17,29,33,255);
@@ -1277,25 +1300,48 @@ namespace Ledger.Player
                     title.tooltip=name+" · "+((bool)site["public"]?"Government":"Private")+" · "+pace+" · Click for spending and materials";
                     if ((double?)site["work"] is double progress) {
                         float fraction=Mathf.Clamp01((float)progress);
-                        ProjectFill(title,fraction,track==null?null:fill,leadingEdge);
+                        ProjectFill(surface,fraction,track==null?null:fill,leadingEdge,stacked);
                         title.tooltip+=$" · {progress:P1} complete";
                     }
-                    else ProjectFill(title,0,null,null);
+                    else ProjectFill(surface,0,null,null,stacked);
                     var shadow=new TextShadow{offset=new Vector2(0,1),blurRadius=1.5f,color=Color.black};
-                    var label=Text(title,name,name.Length>40?9:name.Length>34?10:name.Length>26?11:13);
-                    label.style.flexBasis=0;label.style.flexGrow=1;label.style.minWidth=0;
-                    label.style.whiteSpace=WhiteSpace.NoWrap;
-                    label.style.overflow=Overflow.Hidden;
-                    label.style.textOverflow=TextOverflow.Ellipsis;
-                    label.style.marginLeft=7;
-                    label.style.marginRight=3;
-                    label.style.paddingTop=label.style.paddingBottom=0;
-                    label.style.marginTop=label.style.marginBottom=0;
-                    label.style.alignSelf=Align.Stretch;
-                    label.style.unityTextAlign=TextAnchor.MiddleLeft;
-                    label.style.textShadow=shadow;
-                    label.style.color=(Color)new Color32(249,237,208,255);
-                    label.pickingMode=PickingMode.Ignore;
+                    title.userData=name;
+                    var captionBox=stacked?new VisualElement{pickingMode=PickingMode.Ignore}:null;
+                    if(stacked)
+                    {
+                        captionBox.style.height=22;
+                        captionBox.style.alignSelf=Align.Center;
+                        title.Add(captionBox);
+                    }
+                    for(int line=0;line<(stacked?2:1);line++)
+                    {
+                        var label=Text(captionBox??title,stacked?(line==0?buildingName:location):name,stacked?10:13);
+                        if(stacked)
+                        {
+                            label.style.height=label.style.minHeight=label.style.maxHeight=11;
+                            label.style.marginLeft=label.style.marginRight=0;
+                            label.style.paddingLeft=label.style.paddingRight=0;
+                        }
+                        var column=captionBox??label;
+                        if(line==0)
+                        {
+                            column.style.flexBasis=0;
+                            column.style.flexGrow=1;
+                            column.style.minWidth=0;
+                            column.style.marginLeft=7;
+                            column.style.marginRight=3;
+                        }
+                        label.style.whiteSpace=WhiteSpace.NoWrap;
+                        label.style.overflow=Overflow.Hidden;
+                        label.style.textOverflow=TextOverflow.Ellipsis;
+                        label.style.paddingTop=label.style.paddingBottom=0;
+                        label.style.marginTop=label.style.marginBottom=0;
+                        label.style.alignSelf=Align.Stretch;
+                        label.style.unityTextAlign=TextAnchor.MiddleLeft;
+                        label.style.textShadow=shadow;
+                        label.style.color=(Color)new Color32(249,237,208,255);
+                        label.pickingMode=PickingMode.Ignore;
+                    }
                     var needs = site["needs"].Concat(site["shortages"]).Select(Good).Distinct().ToArray();
                     bool waitingOnPoints=(bool)site["waiting"],government=(bool)site["public"],stalled=(bool)site["stalled"];
                     bool held=government && paused && stalled && !waitingOnPoints && needs.Length==0;
