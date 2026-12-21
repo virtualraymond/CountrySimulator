@@ -183,6 +183,7 @@ namespace Ledger.Player
                 }
             }
             var summary=Text(rail,"",13,true);
+            summary.style.marginTop=summary.style.marginBottom=2;
             bool grouped=capture!="registry-table" && visit.grouped,desc=registry.descending;
             int sort=registry.sort>=0?registry.sort:grouped?2:7;
             var open=registry.open;
@@ -292,28 +293,19 @@ namespace Ledger.Player
                 foreach(var (label,icon) in new[]{("All","filter-all")}.Concat(items))
                 {
                     var chip=Symbol(line,()=>{choices[title]=label;redraw();});
-                    if(title=="Reserves")
-                    {
-                        chip.text=label;
-                        chip.style.fontSize=10;
-                        chip.style.whiteSpace=WhiteSpace.NoWrap;
-                    }
-                    else
-                    {
-                        string symbol=label=="All"?"action-location-everywhere":title switch {
-                            "Owners"=>"action-owners-"+label.ToLowerInvariant(),
-                            "Status"=>"action-status-"+icon.Substring(3),
-                            "Group"=>"action-filter-"+icon.Substring(3),
-                            _=>"action-filter-"+(icon switch {
-                                "wheat"=>"farms","g-raw"=>"extraction","factory"=>"factories",
-                                "rail"=>"transport","people"=>"town-services",_=>"public"
-                            })
-                        };
-                        int size=title=="Sector"?14:18;
-                        var glyph=Art(chip,symbol,size,size);
-                        if(glyph.image==null)glyph.image=Painting("ui-ic-"+icon);
-                        glyph.pickingMode=PickingMode.Ignore;
-                    }
+                    string symbol=label=="All"?"action-location-everywhere":title switch {
+                        "Owners"=>"action-owners-"+label.ToLowerInvariant(),
+                        "Status"=>"action-status-"+icon.Substring(3),
+                        "Group"=>"action-filter-"+icon.Substring(3),
+                        _=>"action-filter-"+(icon switch {
+                            "wheat"=>"farms","g-raw"=>"extraction","factory"=>"factories",
+                            "rail"=>"transport","people"=>"town-services",_=>"public"
+                        })
+                    };
+                    int size=title=="Sector"?14:18;
+                    var glyph=Art(chip,symbol,size,size);
+                    if(glyph.image==null)glyph.image=Painting("ui-ic-"+icon);
+                    glyph.pickingMode=PickingMode.Ignore;
                     int total=sites.Where(b=>label=="All"||get(b)==label).Select(Type).Distinct().Count();
                     chip.tooltip=label+" · "+total+" building types";
 
@@ -325,8 +317,43 @@ namespace Ledger.Player
             Filter("Owners",b=>(string)b["owner"],("Government","own-state"),("Private","own-private"),("Foreign","own-foreign"));
             Filter("Status",Status,("Running","st-running"),("Short of inputs","st-short-inputs"),("Short of staff","st-short-staff"),("Losing money","st-losing"),("Mothballed","st-mothballed"));
             double ReserveRatio(JObject site)=>Math.Clamp((double?)site["reserve"]??0,0,1);
-            Filter("Reserves",b=>ReserveRatio(b) switch {0=>"Empty",1=>"Full",_=>"Partial"},
-                ("Empty",""),("Partial",""),("Full",""));
+            choices.TryAdd("Reserves","All");
+            bool ReserveMatch(JObject site,string mode)
+            {
+                if(mode=="All")return true;
+                double ratio=ReserveRatio(site);
+                return mode switch {
+                    "Full"=>ratio==1,"Not full"=>ratio<1,"Empty"=>ratio==0,"Partial"=>ratio>0 && ratio<1,
+                    _=>false
+                };
+            }
+            matches.Add(site=>ReserveMatch(site,choices["Reserves"]));
+            var reserves=Line(stack);
+            reserves.style.marginBottom=0;
+            var reserveLabel=Text(reserves,"Reserves",12);
+            reserveLabel.style.width=56;
+            reserveLabel.style.marginTop=reserveLabel.style.marginBottom=0;
+            var refinements=Line(stack);
+            refinements.style.marginLeft=56;
+            void ReserveButton(VisualElement host,string label)
+            {
+                var chip=Key(host,label,()=>{choices["Reserves"]=label;redraw();});
+                chip.name="registry-reserve-"+label.ToLowerInvariant().Replace(' ','-');
+                chip.style.height=host==reserves?23:21;
+                chip.style.fontSize=11;
+                chip.style.whiteSpace=WhiteSpace.NoWrap;
+                int total=sites.Where(site=>ReserveMatch(site,label)).Select(Type).Distinct().Count();
+                chip.tooltip=label+" · "+total+" building types"+(label=="Not full"?" · Empty or partial cash reserves":"");
+                refresh.Add(()=>{
+                    string mode=choices["Reserves"];
+                    Highlight(chip,mode==label || (label=="Not full" && (mode=="Empty" || mode=="Partial")));
+                });
+            }
+            ReserveButton(reserves,"All");
+            ReserveButton(reserves,"Full");
+            ReserveButton(reserves,"Not full");
+            ReserveButton(refinements,"Empty");
+            ReserveButton(refinements,"Partial");
             Key(rail,"Reset filters",()=>{
                 visit.type=null;typeChip.style.display=DisplayStyle.None;
                 registry.goodsSearch=false;
@@ -357,7 +384,8 @@ namespace Ledger.Player
                 child.style.marginBottom=1;
                 if(child is Button button)button.style.height=26;
             }
-            Text(rail,"Selections carry across filters and pages. Subsidies cover weekly losses from the treasury.",12);
+            var guidance=Text(rail,"Selections carry across filters and pages. Subsidies cover weekly losses from the treasury.",12);
+            guidance.style.marginTop=guidance.style.marginBottom=2;
             var pager=Line(right);
             var scroll=new ScrollView(ScrollViewMode.Horizontal);
             scroll.style.flexShrink=0;
