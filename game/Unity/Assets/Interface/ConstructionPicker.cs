@@ -980,8 +980,24 @@ namespace Ledger.Player
                     {
                         double? need=(double?)r.inv?["staffPerUnit"];
                         bool known=need>0&&r.workers.HasValue;
-                        var staff=Cell(line,Heads(r.workers)+(known?(r.workers>=need?" ✓":" ×"):""),68);
-                        if(known)staff.style.color=(Color)(r.workers>=need?new Color32(143,211,138,255):new Color32(244,139,116,255));
+                        if(known && r.workers>=need)
+                        {
+                            // Keep the indicator independent of font fallback and inside the Labour column.
+                            var labour=new VisualElement{pickingMode=PickingMode.Ignore};
+                            labour.style.width=68;
+                            labour.style.flexShrink=0;
+                            labour.style.flexDirection=FlexDirection.Row;
+                            labour.style.alignItems=Align.Center;
+                            labour.style.overflow=Overflow.Hidden;
+                            line.Add(labour);
+                            Cell(labour,Heads(r.workers),52).style.color=(Color)new Color32(143,211,138,255);
+                            Art(labour,"ui-ic-check",14,14);
+                        }
+                        else
+                        {
+                            var staff=Cell(line,Heads(r.workers)+(known?" ×":""),68);
+                            if(known)staff.style.color=(Color)new Color32(244,139,116,255);
+                        }
 
                         Cell(line,r.productivity.HasValue?ConstructionScreen.DisplayMoney(r.productivity.Value):"—",72);
                         var gain=Cell(line,r.earn.HasValue?(r.earn>=0?"▲ +":"▼ ")+ConstructionScreen.DisplayMoney(r.earn.Value):"—",72);
