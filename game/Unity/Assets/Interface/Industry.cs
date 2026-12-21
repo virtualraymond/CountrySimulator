@@ -852,12 +852,25 @@ namespace Ledger.Player
                 var count = Text(batch, "0 selected   ");
                 // A later reversal supersedes the earlier request, without changing settled site data.
                 var intents=new Dictionary<(string site,string kind),bool>();
+                ILookup<string,JObject> subsidySites=null;
                 foreach(var cmd in session.PendingOrders)
-                    if((string)cmd["nation"]==nation && (string)cmd["kind"]=="nudge" &&
-                        cmd["args"] is JObject payload && (string)payload["building"] is string siteId &&
-                        (string)payload["kind"] is string intent && (intent=="privatize" || intent=="subsidy") &&
-                        payload["on"]?.Type==JTokenType.Boolean)
-                        intents[(siteId,intent)]=(bool)payload["on"];
+                {
+                    if((string)cmd["nation"]!=nation || (string)cmd["kind"]!="nudge" ||
+                        !(cmd["args"] is JObject payload) || payload["on"]?.Type!=JTokenType.Boolean)continue;
+                    string intent=(string)payload["kind"];
+                    if(intent!="privatize" && intent!="subsidy")continue;
+                    bool requested=(bool)payload["on"];
+                    if((string)payload["building"] is string siteId)
+                        intents[(siteId,intent)]=requested;
+                    else if(intent=="subsidy" && (string)payload["type"] is string targetType)
+                    {
+                        // A national order rewrites all local sites of this type at settlement.
+                        // Later site orders can still reverse individual requests.
+                        subsidySites??=sites.ToLookup(site=>(string)site["type"]);
+                        foreach(var target in subsidySites[targetType])
+                            intents[((string)target["id"],intent)]=requested;
+                    }
+                }
                 bool? Queued(JObject b,string kind)=>intents.TryGetValue(((string)b["id"],kind),out bool value)?value:(bool?)null;
                 bool Listed(JObject b)=>Queued(b,"privatize")??(bool)b["sale"]["on"];
                 if(intents.Count>0)
