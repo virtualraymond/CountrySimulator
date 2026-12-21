@@ -658,6 +658,7 @@ namespace Ledger.Player
                     Button lower=null,raise=null;
                     int? target=null;
                     double perLevel=(double?)(s["costLevel"]??s["cost"])??0;
+                    bool RevisionPending()=>target.HasValue&&target.Value!=level;
                     bool CanChoose(int value)=>value>=minimum&&value<=max&&value!=(target??level);
                     void SelectLevel(int value){
                         if(!CanChoose(value))return;
@@ -685,8 +686,14 @@ namespace Ledger.Player
                         }
                         pendingLevel.text=target.HasValue?"Queued level "+target:"";
                         pendingLevel.style.display=target.HasValue?DisplayStyle.Flex:DisplayStyle.None;
-                        Describe(lower,level-1);
-                        Describe(raise,level+1);
+                        if(RevisionPending()){
+                            lower.SetEnabled(false);
+                            raise.SetEnabled(false);
+                            lower.tooltip=raise.tooltip=$"Level {target} queued. Choose a level directly to revise it.";
+                        }else{
+                            Describe(lower,level-1);
+                            Describe(raise,level+1);
+                        }
                         for(int i=0;i<choices.Length;i++){
                             int value=i+1;
                             Describe(choices[i],value);
@@ -696,7 +703,9 @@ namespace Ledger.Player
                         }
                     }
                     Button StepLevel(int delta){
-                        var button=Link(row,delta<0?"−":"+",()=>SelectLevel(level+delta));
+                        var button=Link(row,delta<0?"−":"+",()=>{
+                            if(!RevisionPending())SelectLevel(level+delta);
+                        });
                         button.name=cmd+(delta<0?"-lower":"-raise");
                         button.style.width=button.style.height=32;button.style.fontSize=20;
                         button.style.marginTop=0;Edge(button,Brass,1,16);
