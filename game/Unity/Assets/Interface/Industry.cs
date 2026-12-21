@@ -2213,6 +2213,7 @@ namespace Ledger.Player
                                 if(count++%4==0){
                                     band=BarBox(tiles,415,0);
                                     band.style.justifyContent=Justify.Center;
+                                    band.style.alignItems=Align.Stretch;
                                     band.style.marginBottom=4;
                                 }
                                 string type=group.Key;
@@ -2243,8 +2244,8 @@ namespace Ledger.Player
                                 var note=BarText(tile,caption,11,BarGold);
                                 note.style.width=95;
                                 note.style.unityTextAlign=TextAnchor.MiddleCenter;
-                                note.style.overflow=Overflow.Hidden;
-                                note.style.textOverflow=TextOverflow.Ellipsis;
+                                note.style.whiteSpace=WhiteSpace.Normal;
+                                note.style.flexGrow=1;
                                 note.style.marginBottom=3;
                             }
                         }
