@@ -484,13 +484,25 @@ namespace Ledger.Player
                 var places=Body().Q("population-byState");
                 Require(jobs!=null&&places!=null&&jobs.worldBound.xMax<=places.worldBound.xMin+1 &&
                     Mathf.Abs(jobs.worldBound.yMin-places.worldBound.yMin)<1,"Population charts overlap or stack");
-                await Tab("States");
                 await Tab("Food Security");
                 await Tab("Overview");
+                var overview=Body();
+                string overviewText=Copy();
                 current="population-census";
                 await Activate(Named("Census Data"));
-                Require(Copy().Contains("Your states"),"Missing state list");
+                await Destination("census");
+                var directory=Body().Q("census-directory");
+                Require(directory!=null&&directory.visible&&directory.worldBound.width>0&&directory.worldBound.height>0,
+                    "Census directory is not visible");
+                Require(directory.Q<TextField>("census-search")!=null&&directory.Q<ListView>("census-table")!=null,
+                    "Census search or table missing");
+                current="population-census-back";
+                Back();
+                await Layout();
+                Require(openPanel=="population"&&Body()==overview&&Copy()==overviewText,"Back lost the Population overview");
                 await Pass(current);
+                await Tab("States");
+                Require(Copy().Contains("Your states"),"Missing state list");
             });
             await Sequence("budget",async ()=>{
                 await Switch("Budget","budget");

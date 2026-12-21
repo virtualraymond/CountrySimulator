@@ -1059,6 +1059,7 @@ namespace Ledger.Player
         }
 
         static string PanelSource(string name,string state=null)=>name switch{
+            "census"=>"population",
             "markets"=>"market-panel",
             "trade" when (state is "tariffs" or "agreements") || state?.StartsWith("tariffs:",StringComparison.Ordinal)==true=>"trade-policy",
             "marketorders"=>"markets","paths"=>"verdict",_=>name
@@ -1101,6 +1102,7 @@ namespace Ledger.Player
                 });
             else if (name == "construction") ConstructionScreen.Show(Panel(), setup.Tables, view, Issue, Back);
             else if (name == "population") Population(view);
+            else if (name == "census") CensusDirectory(view);
             else if (name == "events") ShowEvents(view, Issue);
             else if (name == "trade") TradeScreen.Show(Panel(), setup.Tables, view, Issue, Back, Open, (r,id)=>Navigate(r,id), Plan, BuildSeal);
             else if (name == "history") History(view);

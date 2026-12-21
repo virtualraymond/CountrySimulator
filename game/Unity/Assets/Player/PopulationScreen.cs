@@ -689,7 +689,7 @@ namespace Ledger.Player
                 Draw();
                 panel.scrollOffset=Vector2.zero;
             }
-            var census=ReportLink(footer,"Census Data",ShowCensus);
+            var census=ReportLink(footer,"Census Data",()=>Open("census"));
             census.style.height=43;census.style.fontSize=18;
             census.style.marginLeft=census.style.marginRight=0;
             var footerArt=Painting("bn-directory-registry-footer",true);

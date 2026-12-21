@@ -560,7 +560,8 @@ namespace Ledger.Player
             outline.style.position=Position.Absolute;
             outline.style.right=6;outline.style.top=70;outline.style.bottom=plans==null?8:142;
             outline.style.width=268;
-            if(route=="laws"||route=="research"||route=="registry")outline.style.display=DisplayStyle.None;
+            bool wide=route is "laws" or "research" or "registry" or "census";
+            if(wide)outline.style.display=DisplayStyle.None;
             outline.style.backgroundColor=(Color)new Color32(35,34,31,232);
             Edge(outline,new Color32(133,111,74,255));
             lastOutline=null;
@@ -578,13 +579,13 @@ namespace Ledger.Player
                 var s=box.style;
                 s.position=Position.Absolute;s.top=64;s.left=41;s.bottom=plans==null?6:140;
                 bool side=new[]{"map","lens","budget","paths","population","workforce","state","good","site","buildings","construction","markets","marketorders","trade","diplomacy","freight","overseas","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","events","debt","log","gazette"}.Contains(route);
-                if(side)s.width=route is "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas"?456:440;else s.right=route=="laws"||route=="research"||route=="registry"?30:280;
+                if(side)s.width=route is "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas"?456:440;else s.right=wide?30:280;
                 s.backgroundImage=Lacquer(true);
                 Edge(box,new Color32(121,95,59,255),1,1);
                 bool compact=route=="planner";
                 int bandHeight=route switch {
                     "planner"=>36, "buildings" or "population" or "workforce"=>80,
-                    "laws" or "research" or "registry"=>68, "watch" or "alerts"=>52,
+                    "laws" or "research" or "registry" or "census"=>68, "watch" or "alerts"=>52,
                     _=>62
                 };
                 BindBack(box,Previous);
@@ -608,7 +609,7 @@ namespace Ledger.Player
                     Seal(heading,"ui-ic-back","Back",compact?27:39,Back);
                     var title=RailItems.FirstOrDefault(x=>x.route==route).title??route switch{
                         "lens"=>"Map", "planner"=>"Construction","olmarket"=>"Market prices","olgoods"=>"Pinned goods",
-                        "oligs"=>"Interest Groups","interests"=>"Interest Groups","registry"=>"Building Registry",
+                        "oligs"=>"Interest Groups","interests"=>"Interest Groups","registry"=>"Building Registry","census"=>"Census Data",
                         "site"=>"Building","watch"=>"Outliner","marketorders"=>"Market orders",
                         "history"=>"National accounts","debt"=>"Debt and credit",
                         _=>char.ToUpper(route[0])+route.Substring(1)};
