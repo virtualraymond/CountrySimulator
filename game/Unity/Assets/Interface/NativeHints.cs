@@ -108,6 +108,21 @@ namespace Ledger.Player
                             y=edge.y;
                         }
                     }
+                    else if(layer.anchor.ClassListContains("construction-side-hint"))
+                    {
+                        // ReportBox attaches the entire queue panel directly to the hint root.
+                        var panel=layer.anchor;
+                        while(panel.parent!=null && panel.parent!=root)panel=panel.parent;
+                        if(panel.parent==root)
+                        {
+                            float right=root.WorldToLocal(panel.worldBound.max).x+8;
+                            if(right+w<=root.layout.width-4)
+                            {
+                                x=right;
+                                y=a.y;
+                            }
+                        }
+                    }
                 }
                 box.style.left=Mathf.Clamp(x,4,Mathf.Max(4,root.layout.width-w-4));
                 box.style.top=Mathf.Clamp(y,4,Mathf.Max(4,root.layout.height-h-4));

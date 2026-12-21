@@ -143,6 +143,7 @@ namespace Ledger.Player
             line.style.flexWrap=Wrap.NoWrap;
             line.style.marginTop=line.style.marginBottom=4;
             var tile=Art(line,"bi-construction",73,73);
+            tile.AddToClassList("construction-side-hint");
             tile.style.marginRight=7;
             if(tile.image==null)tile.image=Painting("ui-ic-crane",true);
             Edge(tile,Brass,1,4);
@@ -157,7 +158,11 @@ namespace Ledger.Player
             var main=new VisualElement();
             main.style.flexGrow=1;main.style.flexBasis=0;
             line.Add(main);
-            var title=Text(main,"Construction Sector · "+levels.text,16,true);
+            var title=Text(main,"Construction Sector",16,true);
+            title.AddToClassList("construction-side-hint");
+            title.style.minHeight=title.style.height=27;
+            title.style.flexShrink=0;
+            title.style.unityTextAlign=TextAnchor.MiddleLeft;
             title.style.backgroundImage=Painting("bn-directory-building-title",true)??Lacquer(true);
             title.style.color=Paper;
             title.style.paddingLeft=5;
@@ -199,20 +204,20 @@ namespace Ledger.Player
                 var arrow=Art(title,"action-status-expand",13,13);
                 arrow.style.position=Position.Absolute;
                 arrow.style.left=5;
-                arrow.style.top=6;
+                arrow.style.top=7;
                 if(arrow.image!=null)title.style.paddingLeft=22;
                 void Fold()
                 {
                     choices.expanded=expanded;
                     sectors.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
                     if(arrow.image!=null)arrow.style.rotate=new Rotate(Angle.Degrees(expanded?90:0));
-                    else title.text=(expanded?"▾ ":"▸ ")+"Construction Sector · "+q["eff"]["levels"];
+                    else title.text=(expanded?"▾ ":"▸ ")+"Construction Sector";
                 }
                 Fold();
                 title.tooltip="Show sector levels, production methods and weekly points by state";
                 title.RegisterCallback<ClickEvent>(_=>{expanded=!expanded;Fold();});
                 tile.pickingMode=PickingMode.Position;
-                tile.tooltip=title.tooltip;
+                tile.tooltip="Construction Sector · "+levels.text+" levels\n"+title.tooltip;
                 tile.RegisterCallback<ClickEvent>(_=>{expanded=!expanded;Fold();});
                 title.focusable=true;
                 title.RegisterCallback<NavigationSubmitEvent>(e=>{expanded=!expanded;Fold();e.StopPropagation();});
@@ -483,17 +488,23 @@ namespace Ledger.Player
                 Button SortButton(VisualElement parent,string caption,int key)
                 {
                     var button=Click(parent,caption+Mark(key),()=>SetSort(key));
+                    button.style.whiteSpace=WhiteSpace.NoWrap;
+                    button.style.paddingLeft=button.style.paddingRight=2;
+                    button.style.marginLeft=button.style.marginRight=1;
+                    button.style.minWidth=0;
+                    button.style.flexGrow=1;
+                    button.style.flexBasis=0;
                     var strip=CampaignScreen.QueueLayer(sort==key?"bn-directory-sort-selected":"bn-directory-sort-normal");
                     if(strip!=null)button.style.backgroundImage=strip;
                     return button;
                 }
-                SortButton(controls,"Priority",0);
+                SortButton(controls,"Priority",0).style.minWidth=80;
                 foreach(var label in new[]{"All projects","Chosen · "+picks.Length,"+75% goods"}){
                     int k=controls.childCount-1;
                     Click(controls,label,()=>{filter=k;page=0;Paint();}).style.opacity=k==filter?1:.68f;
                 }
-                Choice(root,"Building type",new[]{"All buildings"}.Concat(types.Select(Building)).ToArray(),i=>{building=i;page=0;Paint();},building);
-                if(filter==2 && goods.Length>0)Choice(root,"Good at the price ceiling",new[]{"All +75% goods"}.Concat(goods.Select(Good)).ToArray(),i=>{good=i;page=0;Paint();},good);
+                Choice(root,"Building type",new[]{"All buildings"}.Concat(types.Select(Building)).ToArray(),i=>{building=i;page=0;Paint();},building,true);
+                if(filter==2 && goods.Length>0)Choice(root,"Good at the price ceiling",new[]{"All +75% goods"}.Concat(goods.Select(Good)).ToArray(),i=>{good=i;page=0;Paint();},good,true);
                 string Score(JToken x)=>x["priority"] is JObject pr?$" {pr["score"]:N0} pts":"";
                 if(picks.Length>0)Text(root,"Chosen · "+string.Join(" · ",picks.Select(x=>Building((string)x["type"])+" "+Rate(sort==1?Raw(x):(double?)x["ret"])+Score(x))),13,true);
                 double? Rank(JToken x)=>sort==5?(double?)x["exp"]:sort==6?(double?)x["cost"]:sort==1?Raw(x):sort==0 && x["priority"] is JObject pr?(double?)pr["score"]:(double?)x["ret"];
@@ -512,14 +523,16 @@ namespace Ledger.Player
                 choices.good=good==0?null:goods[good-1];
                 var header=Row(root);
                 header.style.backgroundColor=Ink;
-                SortButton(header,"Building",3).style.flexGrow=1;
+                header.style.flexWrap=Wrap.NoWrap;
+                SortButton(header,"Building",3);
                 SortButton(header,"State",4);
-                var cashSort=new VisualElement();
-                header.Add(cashSort);
-                SortButton(cashSort,"Profit/yr",5);
+                SortButton(header,"Profit/yr",5);
+                var cashSort=Row(root);
+                cashSort.style.backgroundColor=Ink;
+                cashSort.style.flexWrap=Wrap.NoWrap;
                 SortButton(cashSort,"Build cost",6);
-                SortButton(header,"Profit ÷ cost",1);
-                SortButton(header,"Owner return",2);
+                SortButton(cashSort,"Profit ÷ cost",1);
+                SortButton(cashSort,"Owner return",2);
                 if(rows.Length==0)Text(root,"No matching projects");
                 foreach(var x in rows.Skip(10*page).Take(10))
                 {
@@ -527,6 +540,7 @@ namespace Ledger.Player
                     int pick=Array.IndexOf(picks,x);
                     string reason=pick>=0?"✓ Chosen #"+(pick+1):Reason((string)x["why"]);
                     var strip=new VisualElement();
+                    strip.AddToClassList("construction-side-hint");
                     strip.style.backgroundColor=(Color)(pick>=0?new Color32(34,63,43,244):new Color32(35,46,55,255));
                     strip.style.marginBottom=3;
                     root.Add(strip);
@@ -534,15 +548,25 @@ namespace Ledger.Player
                     if((string)x["why"]=="site_limit" && picks.Length>0)strip.tooltip+="\nChosen this round · "+string.Join(", ",picks.Take(3).Select(y=>Building((string)y["type"])+" in "+State(y)));
                     var line=Row(strip);
                     line.style.flexWrap=Wrap.NoWrap;
-                    CampaignScreen.QueueArt(line,type);
+                    CampaignScreen.QueueArt(line,type,29);
                     var name=Click(line,Building(type)+"\n"+State(x),()=>desktop.OpenBuildingProject(type,sid));
                     name.style.whiteSpace=WhiteSpace.Normal;
                     name.style.flexGrow=1;name.style.flexBasis=0;
+                    name.style.minWidth=0;
+                    name.style.paddingLeft=name.style.paddingRight=2;
+                    name.style.marginLeft=name.style.marginRight=1;
                     name.style.minHeight=38;
                     string Cash(string key)=>(double?)x[key] is double amount?DisplayMoney(amount):"—";
-                    Text(line,Cash("exp")+"\n"+Cash("cost"),12).style.width=76;
-                    Text(line,Rate(Raw(x)),12).style.width=70;
-                    Text(line,Rate((double?)x["ret"])+"\n"+Score(x),12,true).style.width=76;
+                    void Figure(string value,int width,bool gold=false)
+                    {
+                        var figure=Text(line,value,12,gold);
+                        figure.style.width=width;
+                        figure.style.marginLeft=figure.style.marginRight=0;
+                        figure.style.unityTextAlign=TextAnchor.MiddleRight;
+                    }
+                    Figure(Cash("exp")+"\n"+Cash("cost"),62);
+                    Figure(Rate(Raw(x)),56);
+                    Figure(Rate((double?)x["ret"])+"\n"+Score(x),67,true);
                     var order=new VisualElement();line.Add(order);order.style.width=29;
                     if((bool?)x["full"]!=true && (int?)x["leg"]==null && (double?)x["cost"]>0)desktop.QueueBuild(order,type,sid);
                     double ordered=levels(type,sid);
@@ -704,7 +728,8 @@ namespace Ledger.Player
                 choices.spending=ledger.style.display.value==DisplayStyle.None;
                 ledger.style.display=choices.spending?DisplayStyle.Flex:DisplayStyle.None;
             }
-            if(desktop!=null)CampaignScreen.QueueSeal(funding,"coin","Spending · Weekly purchases, treasury and reserve",Spending);
+            if(desktop!=null)CampaignScreen.QueueSeal(funding,"coin","Spending · Weekly purchases, treasury and reserve",Spending)
+                .AddToClassList("construction-side-hint");
             else Click(funding,"Spending",Spending);
             var fundingLabel=Text(funding,eta,14);
             fundingLabel.style.marginLeft=6;
@@ -849,6 +874,7 @@ namespace Ledger.Player
 
             var filterBar=Click(body,"",()=>{});
             filterBar.name="queue-filters";
+            filterBar.AddToClassList("construction-side-hint");
             filterBar.style.backgroundImage=CampaignScreen.QueueLayer("bn-directory-building-title")??CampaignScreen.Lacquer(true);
             filterBar.style.flexDirection=FlexDirection.Row;
             filterBar.style.alignItems=Align.Center;
@@ -1261,13 +1287,29 @@ namespace Ledger.Player
             return button;
         }
 
-        static void Choice(VisualElement parent, string label, string[] options, Action<int> choose, int initial = 0)
+        static void Choice(VisualElement parent, string label, string[] options, Action<int> choose, int initial = 0, bool returnsPicker=false)
         {
             Text(parent, label, 15, true);
             var select = new DropdownField(options.ToList(), initial);
             select.style.color = Ink;
             select.style.fontSize = 16;
             select.style.height = 32;
+            if(returnsPicker && select.Q<VisualElement>(className:"unity-base-field__input") is VisualElement input)
+            {
+                select.style.color=Cream;
+                input.style.backgroundColor=Ink;
+                input.style.backgroundImage=CampaignScreen.Lacquer(true);
+                input.style.unityBackgroundImageTintColor=new Color(.6f,.65f,.7f);
+                input.style.paddingLeft=6;
+                CampaignScreen.Edge(input,new Color32(125,105,74,255),1,3);
+                input.Query<TextElement>().ForEach(text=>{
+                    text.style.color=Cream;
+                    text.style.fontSize=14;
+                    text.style.unityTextAlign=TextAnchor.MiddleLeft;
+                });
+                var arrow=input.Q<VisualElement>(className:"unity-base-popup-field__arrow");
+                if(arrow!=null)arrow.style.unityBackgroundImageTintColor=Gold;
+            }
             select.RegisterValueChangedCallback(_ => choose(select.index));
             parent.Add(select);
         }
