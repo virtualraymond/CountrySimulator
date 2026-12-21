@@ -130,6 +130,8 @@ if (!process.argv.includes('--simulation-only')) {
     "farm.secondary.none": ["plots.secondary.none"],
     "cottonp.exploitation.none": ["sugarp.exploitation.none", "teap.exploitation.none", "coffeep.exploitation.none", "rubberp.exploitation.none", "orchard.banana_exploitation.none"],
     "cottonp.secondary.worker_exploitation": ["sugarp.secondary.worker_exploitation", "teap.secondary.worker_exploitation", "coffeep.secondary.worker_exploitation", "rubberp.secondary.worker_exploitation", "orchard.banana_exploitation.exploitative_practices"],
+    "stock.refrigeration.none": ["fishery.refrigeration.none"],
+    "coalmine.explosives.none": ["ironmine.explosives.none", "goldmine.explosives.none", "sulfurpit.explosives.none", "coppermine.explosives.none"],
   };
   for(const [source,targets] of Object.entries(sharedMethods)){
     const art=index['pm-'+source];
