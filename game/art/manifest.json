@@ -51,10 +51,10 @@
   ]
  },
  "totals": {
-  "images": 785,
-  "files": 2242,
-  "bytes": 39486442,
-  "firstScreenBytes": 6255502
+  "images": 800,
+  "files": 2272,
+  "bytes": 39509756,
+  "firstScreenBytes": 6278816
  },
  "images": [
   {
@@ -15750,6 +15750,70 @@
    ]
   },
   {
+   "id": "pm-cannery.canning.none",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-cannery.canning.none.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "83bd037172c2349923ba40edbeac58201fbe86cbed450fac324ce100c0f5ebda",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cannery.canning.none-32.webp",
+     "bytes": 468,
+     "hash": "d52a38b742916e2435063bf3488285aaedab8cf8ae0d940c922478d63345bbd3"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cannery.canning.none-64.webp",
+     "bytes": 1102,
+     "hash": "0474df320bf9f13ebf3b547bb48193c9281ab00d1c8b7293cf370c709f27c800"
+    }
+   ]
+  },
+  {
+   "id": "pm-cannery.distillery.none",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-cannery.distillery.none.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "aba0317ac94902a4e872b76a1c686cb2500dd352ec2fe2eaddaf0b9436f321b5",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cannery.distillery.none-32.webp",
+     "bytes": 502,
+     "hash": "20c1dd4345f1677a16373d8e2e15ef957c3ff8c1ca55f59422ff2af2e86854c4"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cannery.distillery.none-64.webp",
+     "bytes": 1254,
+     "hash": "3d8925a7c5b54f509a65ea7ce5b9844b66bc6998da48771241380a18c05984f2"
+    }
+   ]
+  },
+  {
    "id": "pm-cannery.machine_cans_and_retorts",
    "category": "pmicons",
    "alpha": true,
@@ -17286,6 +17350,38 @@
    ]
   },
   {
+   "id": "pm-cottonp.exploitation.none",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-cottonp.exploitation.none.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "8f29d65f2232d8ab8a783d3bb81912cf80f7bcfc764a4c367599bdb63e166b8f",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cottonp.exploitation.none-32.webp",
+     "bytes": 496,
+     "hash": "37ea7cb6d06fa88bb03504f837a72ab511bbdb9881de3367d3f4d8c1596cd2a7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cottonp.exploitation.none-64.webp",
+     "bytes": 1270,
+     "hash": "f5152cf3ad91548fcec47766cfa4a4997f680ffed6e7e85a07e0dbb0661269ab"
+    }
+   ]
+  },
+  {
    "id": "pm-cottonp.ginned_bales",
    "category": "pmicons",
    "alpha": true,
@@ -17346,6 +17442,38 @@
      "file": "pmicons/pm-cottonp.hand_picked_rows-64.webp",
      "bytes": 914,
      "hash": "71c9f49884da7d08564e2c801fd5a6e7f3b32b723220ac93e331e445c0464490"
+    }
+   ]
+  },
+  {
+   "id": "pm-cottonp.secondary.worker_exploitation",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-cottonp.secondary.worker_exploitation.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "f543c9c19ed33a057f486df478f7401f435b93946cbf0a27b310e34047756f48",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cottonp.secondary.worker_exploitation-32.webp",
+     "bytes": 394,
+     "hash": "25c157f1f9b74f3835e784fb8f51383e4131ec3449b3d4f8b3bd0d2d6c73d906"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cottonp.secondary.worker_exploitation-64.webp",
+     "bytes": 934,
+     "hash": "49e29aba689a735caf5f751fac47a13cd53a0be23ec67145402a5071a1b185b5"
     }
    ]
   },
@@ -18118,6 +18246,38 @@
    ]
   },
   {
+   "id": "pm-farm.harvesting_process.none",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-farm.harvesting_process.none.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "290dc50cde4eea851503d8ffef1a43ebe8fc7e5eb486f66af39ad088cd2bc2bd",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-farm.harvesting_process.none-32.webp",
+     "bytes": 554,
+     "hash": "f56d9452e52b4706309b35fd8d434ca00d09b4a51700f586f9a681751469f5d0"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-farm.harvesting_process.none-64.webp",
+     "bytes": 1244,
+     "hash": "3fe406458591f1e1c567b7aa4863726a477d07dbc687ee0edb55ebec70037163"
+    }
+   ]
+  },
+  {
    "id": "pm-farm.harvesting_process.steam_powered_thresher_machines",
    "category": "pmicons",
    "alpha": false,
@@ -18338,6 +18498,38 @@
      "file": "pmicons/pm-farm.secondary.apple_orchards-64.webp",
      "bytes": 642,
      "hash": "c98cbf55a61025a83a755cd3bf93c0e702c086b2225d6c24aa59b37ec3154b47"
+    }
+   ]
+  },
+  {
+   "id": "pm-farm.secondary.none",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-farm.secondary.none.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "2088d9e1025627319cc349421bcd27b7d1f6ee8c3dec8dbd79e7e909e584d5eb",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-farm.secondary.none-32.webp",
+     "bytes": 492,
+     "hash": "cdbacd5ef31df3eaf120e9f325f81bdab39c63fc510574a6578072917b8989c3"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-farm.secondary.none-64.webp",
+     "bytes": 1170,
+     "hash": "638f0d20c2d2217c2f1a5f6bdd935d9c286451ed6db71d25b5ba6f922e041b8a"
     }
    ]
   },
@@ -23334,6 +23526,102 @@
    ]
   },
   {
+   "id": "pm-sugarp.refinement.centrifugal_machines",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-sugarp.refinement.centrifugal_machines.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "c99322e8ea14e27e64572731c436417485951b7ed9a68ed2d5df676cfd868be0",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-sugarp.refinement.centrifugal_machines-32.webp",
+     "bytes": 442,
+     "hash": "d799bb0ad8cf63eb60c42638d92d8adad5bd27b096ee247b0e79a800b757eb6a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-sugarp.refinement.centrifugal_machines-64.webp",
+     "bytes": 1146,
+     "hash": "e0e7f1fdea46b2c310c2c24515f560535fb67a6ddb06d92319d94dbf59b42cd0"
+    }
+   ]
+  },
+  {
+   "id": "pm-sugarp.refinement.steam_powered_mills",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-sugarp.refinement.steam_powered_mills.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "757b0e4b96a5e6e8ecd10d9aa8bdaefe700c204e2682488a63db98c00781cce9",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-sugarp.refinement.steam_powered_mills-32.webp",
+     "bytes": 498,
+     "hash": "097f4521cc0521adcc1a2c3dde5bb48ff5e05bbb73e1beb7bf94ec75b4e2c1ea"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-sugarp.refinement.steam_powered_mills-64.webp",
+     "bytes": 1198,
+     "hash": "47b3ffd42e62ca50b5d98ed50cd2c1bda5b96d395d35c03bee33d385d834771f"
+    }
+   ]
+  },
+  {
+   "id": "pm-sugarp.refinement.vacuum_pans",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-sugarp.refinement.vacuum_pans.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "d740cce8741f05723b9db20ac72c4e4b311c7906eb4626aa98f8e1a84e76a927",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-sugarp.refinement.vacuum_pans-32.webp",
+     "bytes": 424,
+     "hash": "d38dec805fd55b394e3b405a474c923dc1f50da675ee51466fd9eee6ce15f7b4"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-sugarp.refinement.vacuum_pans-64.webp",
+     "bytes": 1062,
+     "hash": "cb349a120d1f42eec3b4e77273ec6f4e271ed3cb921be80a7c6ab916de1cc05b"
+    }
+   ]
+  },
+  {
    "id": "pm-sugarp.steam_cane_mill",
    "category": "pmicons",
    "alpha": true,
@@ -24226,6 +24514,198 @@
      "file": "pmicons/pm-tobaccop.flue_curing-64.webp",
      "bytes": 3150,
      "hash": "618f35cc6cecb87e8127728984ff1aca533353b38198ac582a248ca3d06bd50e"
+    }
+   ]
+  },
+  {
+   "id": "pm-tobaccop.manufacture.electric_rollers",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-tobaccop.manufacture.electric_rollers.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "6e11af2090acc50f4b8c9fe678c11718b83fff2a9e993b8237c937f5e62f5785",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-tobaccop.manufacture.electric_rollers-32.webp",
+     "bytes": 456,
+     "hash": "354408c5e7425df26c9aa6e602e5b946f6edb0c169757bea5bfd108364cbc31a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-tobaccop.manufacture.electric_rollers-64.webp",
+     "bytes": 952,
+     "hash": "f7b7bce0e01292c34c5b740d0ecccc28f390880dab1b31f2efea60c7fca6ffad"
+    }
+   ]
+  },
+  {
+   "id": "pm-tobaccop.manufacture.hand_rolled",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-tobaccop.manufacture.hand_rolled.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "80e5b342fcda37c681390f3ba6ce3b87410134fd4e7619ed81eb6f164c10e522",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-tobaccop.manufacture.hand_rolled-32.webp",
+     "bytes": 422,
+     "hash": "158536a31d305588c42ff387a9c9a74fe64e6d98f80811074403e56f53a5542a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-tobaccop.manufacture.hand_rolled-64.webp",
+     "bytes": 1034,
+     "hash": "cc3df917ddf8206c624754787ee3cb592b53bb0fbc6b971381dc49f355828bb4"
+    }
+   ]
+  },
+  {
+   "id": "pm-tobaccop.manufacture.molds",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-tobaccop.manufacture.molds.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "d8197f183b965e6ce30b67537f03483a85fa35ce10cd20449d65789ffdb4c698",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-tobaccop.manufacture.molds-32.webp",
+     "bytes": 454,
+     "hash": "db912509280dd8a60b06966882f97eddd17e69dbced1072ff51793943c4b7b4a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-tobaccop.manufacture.molds-64.webp",
+     "bytes": 1080,
+     "hash": "f10b7ae7d5fdc50f0279914bf52161ddb3772068893aaa233d5776ac7c2b5d29"
+    }
+   ]
+  },
+  {
+   "id": "pm-tobaccop.secondary.worker_exploitation",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-tobaccop.secondary.worker_exploitation.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "b5a391c8ee5ed054401ea0357aae6510d7e6a01d2250507b03fe2d052f647413",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-tobaccop.secondary.worker_exploitation-32.webp",
+     "bytes": 338,
+     "hash": "05613b317ed586246317c635f2c1f8195ddd8a1cdf8793ab4d02956eca584722"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-tobaccop.secondary.worker_exploitation-64.webp",
+     "bytes": 738,
+     "hash": "2961f75e1b14bb225d6613969b9bc694d0be52af965178efb70586802369f95a"
+    }
+   ]
+  },
+  {
+   "id": "pm-tobaccop.working_conditions.factory_radios",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-tobaccop.working_conditions.factory_radios.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "04ea37eaa77a8970a2a6c58cc13ca6e64241d8086775c01276159ebfdbbbfe84",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-tobaccop.working_conditions.factory_radios-32.webp",
+     "bytes": 452,
+     "hash": "099d4ade16d7b023e64dd0997f9ee40c91af8eb7102aa6c94be95ad696e4bf8e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-tobaccop.working_conditions.factory_radios-64.webp",
+     "bytes": 1104,
+     "hash": "22a9abe1ec13b0d7751dc00235fcc19201fc5046a28fe9e245f2cef337392591"
+    }
+   ]
+  },
+  {
+   "id": "pm-tobaccop.working_conditions.none",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-tobaccop.working_conditions.none.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "88cd0afca4ccaa595f8e2a2b567cdff8c89acc8d1d1a45a64ae26db034159b5b",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-tobaccop.working_conditions.none-32.webp",
+     "bytes": 484,
+     "hash": "74d32c911d1b691c96982080c83ba6894bb3df68f42fc02c23821f0f007280ba"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-tobaccop.working_conditions.none-64.webp",
+     "bytes": 1150,
+     "hash": "7657953d45f32254218a82e733218ebd7cb5c4a1031a74b92ac3a110045f859f"
     }
    ]
   },

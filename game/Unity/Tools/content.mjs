@@ -127,6 +127,9 @@ if (!process.argv.includes('--simulation-only')) {
     "brewery.patent_stills": ["cannery.distillery.patent_stills"],
     "furniture.automation.assembly_lines": ["toolworks.automation.assembly_lines", "machineworks.automation.assembly_lines", "motorworks.automation.assembly_lines", "armory.automation.assembly_lines"],
     "cottonp.train_automation.none": ["sugarp.train_automation.none", "tobaccop.train_automation.none", "teap.train_automation.none", "coffeep.train_automation.none", "silkp.train_automation.none", "vineyard.train_automation.none", "rubberp.train_automation.none", "timbercamp.transportation.none", "coalmine.train_automation.none", "ironmine.train_automation.none", "goldmine.train_automation.none", "sulfurpit.train_automation.none", "derrick.transportation.none", "coppermine.train_automation.none", "opiump.train_automation.none", "orchard.train_automation.none"],
+    "farm.secondary.none": ["plots.secondary.none"],
+    "cottonp.exploitation.none": ["sugarp.exploitation.none", "teap.exploitation.none", "coffeep.exploitation.none", "rubberp.exploitation.none", "orchard.banana_exploitation.none"],
+    "cottonp.secondary.worker_exploitation": ["sugarp.secondary.worker_exploitation", "teap.secondary.worker_exploitation", "coffeep.secondary.worker_exploitation", "rubberp.secondary.worker_exploitation", "orchard.banana_exploitation.exploitative_practices"],
   };
   for(const [source,targets] of Object.entries(sharedMethods)){
     const art=index['pm-'+source];
