@@ -504,8 +504,10 @@ namespace Ledger.Player
             var research=Meter("ui-research","Weekly innovation · "+((string)r["studying"]??"Nothing being researched"),
                 "research",Has(r["rp"])?"+"+F("research"):"—",r["rp"],r["best"],BarBlue);
             BarText(research,"/wk",11,BarIvory);
-            if(Has(m["standing"]))
-                Meter("ui-ic-laurel","Prestige · Opens the Verdict","verdict",F("standing")+(Has(m["standingRank"])?" #"+m["standingRank"]:""),m["standing"],m["standingBest"],BarGold);
+            bool hasPrestige=Has(m["standing"]);
+            string prestigeTip=hasPrestige?"Prestige against the leading nation":"Prestige unavailable · First assessment at the end of the first year";
+            string prestige=hasPrestige?F("standing")+(Has(m["standingRank"])?" #"+m["standingRank"]:""):"—";
+            Meter("ui-ic-laurel",prestigeTip+" · Open the Verdict","verdict",prestige,m["standing"],m["standingBest"],BarGold);
             var creditCell=BarBox(upper,0,43);
             var gauge=BarBox(creditCell,43,30);
             gauge.generateVisualContent+=ctx=>{

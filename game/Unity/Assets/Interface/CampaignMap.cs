@@ -81,6 +81,8 @@ namespace Ledger.Player
                     void MapPicker(DropdownField picker,string name)
                     {
                         picker.name=name;
+                        picker.style.flexShrink=0;
+                        picker.style.minWidth=0;
                         var arrow=picker.Q<VisualElement>(className:"unity-base-popup-field__arrow");
                         if(arrow!=null)arrow.style.unityBackgroundImageTintColor=BarGold;
                     }
@@ -287,7 +289,16 @@ namespace Ledger.Player
             var layer=new VisualElement{name="map-values",pickingMode=PickingMode.Ignore};
             layer.StretchToParentSize();
             var labels=new List<Label>();
-            var occupied=new HashSet<(int x,int y)>();
+            // Cache the measured footprint per state for the lifetime of this report.
+            // Adjacent 24-unit rows contain every possible vertical collision.
+            var widths=new float[values.Length];
+            var occupied=new List<List<Rect>>();
+            Label measure=null;
+            void MeasureReady(GeometryChangedEvent ev)
+            {
+                measure.UnregisterCallback<GeometryChangedEvent>(MeasureReady);
+                if(lensValues==values)Project();
+            }
             var routes=new List<(int from,int to,float width,Color color)>();
             var flows=mode=="flows" && links?.Count>0?DirectedFlows(links):null;
             var ports=flows!=null?new Vector2[values.Length]:null;
@@ -368,7 +379,11 @@ namespace Ledger.Player
                 if(flows!=null)ProjectFlows();
                 if(flows!=null || routes.Count>0)layer.MarkDirtyRepaint();
                 int count=0;
-                occupied.Clear();
+                foreach(var row in occupied)row.Clear();
+                float right=(float)terrain.Camera.Width-278;
+                if(outline?.layout.x>0)right=Mathf.Min(right,outline.layout.x-4);
+                const float left=485; // 41 rail + 440 report + 4 gap
+                bool canMeasure=measure!=null && measure.layout.width>0;
                 var camera=terrain.Camera;
                 for(int i=0;i<values.Length;i++)
                 {
@@ -376,11 +391,25 @@ namespace Ledger.Player
                     // Route endpoints remain at ports, while text uses the atlas interior anchors.
                     var center=camera.Project(terrain.LabelCenter(i));
                     var pos=new Vector2((float)center.X,(float)center.Y);
-                    if(pos.x<590 || pos.y<89 || pos.x>camera.Width-107 || pos.y>camera.Height-77)continue;
-                    if(outline?.layout.x>0 && pos.x>outline.layout.x-110)continue;
-                    int x=(int)(pos.x/215), y=(int)(pos.y/26);
-                    if(occupied.Contains((x,y)))continue;
-                    for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++)occupied.Add((x+dx,y+dy));
+                    if(pos.x<left || pos.x>right || pos.y<89 || pos.y>camera.Height-77)continue;
+                    if(widths[i]==0 && canMeasure)
+                    {
+                        float textWidth=measure.MeasureTextSize(values[i],0,VisualElement.MeasureMode.Undefined,
+                            0,VisualElement.MeasureMode.Undefined).x;
+                        if(textWidth>0)widths[i]=Mathf.Ceil(textWidth)+14;
+                    }
+                    float width=Mathf.Min(212,widths[i]>0?widths[i]:14+10*values[i].Length);
+                    if(width>right-left)continue;
+                    pos.x=Mathf.Clamp(pos.x,left+width*.5f,right-width*.5f);
+                    var bounds=new Rect(pos.x-width*.5f-2,pos.y-12,width+4,24);
+                    int y=(int)(pos.y/24);
+                    bool blocked=false;
+                    for(int j=y-1;j<=y+1 && j<occupied.Count && !blocked;j++)
+                        foreach(var prior in occupied[j])
+                            if(bounds.Overlaps(prior)){blocked=true;break;}
+                    if(blocked)continue;
+                    while(occupied.Count<=y)occupied.Add(new List<Rect>());
+                    occupied[y].Add(bounds);
                     if(count==labels.Count)
                     {
                         var label=new Label{pickingMode=PickingMode.Ignore};
@@ -398,10 +427,16 @@ namespace Ledger.Player
                         label.style.unityTextAlign=TextAnchor.MiddleCenter;
                         label.style.color=Paper;
                         label.style.backgroundColor=(Color)new Color32(21,31,37,210);
+                        if(measure==null)
+                        {
+                            measure=label;
+                            measure.RegisterCallback<GeometryChangedEvent>(MeasureReady);
+                        }
                         layer.Add(label);
                         labels.Add(label);
                     }
                     var value=labels[count++];
+                    value.style.width=width;
                     value.text=values[i];
                     value.style.display=DisplayStyle.Flex;
                     value.style.left=pos.x;
