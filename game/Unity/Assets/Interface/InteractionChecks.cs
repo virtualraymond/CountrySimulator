@@ -38,8 +38,9 @@ namespace Ledger.Player
             var location=page.Q<DropdownField>("market-location");
             string place=location.value;
             await Click(entry);
-            if(page.Q<TextField>("market-search").value!=good || location.value!=place ||
-                page.Q<Label>("market-expand-"+good)?.tooltip?.StartsWith("Collapse ")!=true)
+            string displayed=page.Q<TextField>("market-search").value;
+            if(string.IsNullOrWhiteSpace(displayed) || !entry.tooltip.StartsWith(displayed+" · ",StringComparison.Ordinal) ||
+                location.value!=place || page.Q<Label>("market-expand-"+good)?.tooltip!="Collapse "+displayed)
                 throw new InvalidDataException("Output selection lost the market or good");
             Debug.Log("Market output selected "+good+" in "+place);
         }
