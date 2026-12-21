@@ -154,6 +154,11 @@ namespace Ledger.Simulation
                         {
                             var quote=ConstructionViews.Choice(snapshot,n,selected,row);
                             entry["reason"]=(string)quote["reason"]??((double?)quote["cost"]==null?"no_quote":null);
+                            if((string)entry["reason"]==null)
+                            {
+                                entry["cost"]=quote["cost"];
+                                entry["weeks"]=quote["weeks"];
+                            }
                             entry["room"]=quote["room"];
                             if((string)quote["reason"]=="locked" && !Flag(row,"start") && row["unlockTechs"] is JArray unlock && unlock.Count>0)
                             {

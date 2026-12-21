@@ -1724,7 +1724,18 @@ namespace Ledger.Player
                                     if(siteId==null)
                                         plate.style.unityBackgroundImageTintColor=reason==null?
                                             (Color)new Color32(188,185,178,255):(Color)new Color32(112,108,102,255);
-                                    var slot=new VisualElement {tooltip=reason??"Plan construction in "+State(sid)};
+                                    string buildHint=reason;
+                                    if(reason==null)
+                                    {
+                                        string details="";
+                                        if((double?)option?["cost"] is double cost && (double?)option?["weeks"] is double duration)
+                                        {
+                                            string basis=type=="railway"?"railway project":"construction per level";
+                                            details=$"£{cost:N2} {basis} · {duration:0} weeks\n";
+                                        }
+                                        buildHint=$"{(siteId==null?"Build":"Expand")} {building} in {State(sid)}\n{details}Open planner";
+                                    }
+                                    var slot=new VisualElement {tooltip=buildHint};
                                     slot.style.flexGrow=1;
                                     slot.style.justifyContent=Justify.FlexEnd;
                                     tile.Add(slot);
