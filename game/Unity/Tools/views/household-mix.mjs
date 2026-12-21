@@ -1,8 +1,8 @@
 import { labourParams } from '../core/labour/params.js';
 import { makeable } from '../core/households.js';
 
-// A bit per cell followed by nonzero orders in market order.
-function ordersOf(values) {
+// A bit per cell followed by nonzero values in market order.
+function packed(values) {
   if (!values) return null;
   const length = Math.ceil(values.length/8);
   const bytes = Buffer.allocUnsafe(length + 8*values.length);
@@ -16,17 +16,15 @@ function ordersOf(values) {
   return bytes.toString('base64',0,pos);
 }
 
-export function* householdMix(ctx,snap=false,orders=null) {
+export function* householdMix(ctx,snap=false) {
   const { world:w, tables } = ctx, { needs } = labourParams(tables);
   if (!snap && !needs.packages && !ctx.date?.monthEnd) return;
   const mix = w.households.mix, target = Buffer.from(mix.buffer,mix.byteOffset,mix.byteLength);
-  const owners = Buffer.allocUnsafe(w.dims.nStates*2);
-  for (let i=0;i<w.dims.nStates;i++) owners.writeInt16LE(w.states.nation[i],2*i);
   const result = yield { phase:'householdMix', packet:{
-    snap, owners:owners.toString('base64'), mix:target.toString('base64'),
+    snap, mix:target.toString('base64'),
     can:Buffer.from(ctx.scratch?.hh?.can ?? makeable(w,tables)).toString('base64'),
-    goods:ordersOf(w.markets.sellOrd ?? w.markets.supply),
-    services:ordersOf(w.services.sellOrd ?? w.services.supply), orders:ordersOf(orders)
+    goodsPrices:packed(w.markets.pe ?? w.markets.price), goodsBase:packed(w.markets.base),
+    servicePrices:packed(w.services.pe ?? w.services.price), serviceBase:packed(w.services.base)
   } };
   const data = Buffer.from(result.data,'base64');
   if (data.length!==target.length) throw Error('Household mix packet size mismatch');
