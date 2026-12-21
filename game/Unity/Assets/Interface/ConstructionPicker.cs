@@ -565,16 +565,19 @@ namespace Ledger.Player
             // The 140-unit dock must fit the 30-unit tab row, rim, 91-unit cards and scrollbar.
             var bar=tiles.horizontalScroller;
             bar.style.marginTop=bar.style.marginBottom=0;
+            bar.style.paddingTop=bar.style.paddingBottom=0;
             bar.style.minHeight=bar.style.height=bar.style.maxHeight=14;
             // Native arrows and slider parts default to a taller row. Keep their target widths.
             bar.Query<VisualElement>().ForEach(part=>{
+                part.style.top=part.style.bottom=0;
+                part.style.paddingTop=part.style.paddingBottom=0;
                 part.style.marginTop=part.style.marginBottom=0;
                 part.style.minHeight=part.style.height=part.style.maxHeight=14;
             });
-            // Keep the native scroller and its hit regions. Tint the built-in arrow plates
-            // so the dark triangles remain legible even without the directory artwork.
+            // Retain the native arrow glyphs and hit regions on dark plates.
             bar.style.backgroundImage=StyleKeyword.None;
             bar.style.backgroundColor=(Color)new Color32(25,22,19,255);
+            bar.lowButton.style.backgroundColor=bar.highButton.style.backgroundColor=(Color)new Color32(46,39,31,255);
             bar.lowButton.style.unityBackgroundImageTintColor=bar.highButton.style.unityBackgroundImageTintColor=Brass;
             var groove=bar.Q("unity-tracker");
             if(groove!=null)
