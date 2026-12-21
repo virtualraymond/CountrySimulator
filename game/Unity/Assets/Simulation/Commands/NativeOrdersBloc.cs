@@ -12,7 +12,7 @@ namespace Ledger.Simulation
 
     public static partial class NativeBlocs
     {
-        static string Check(NativeWorld w,string kind,int n,int t,JObject args,GameTables tables)
+        static string Check(NativeWorld w,string kind,int n,int t,JObject args,GameTables tables,Decision batch=null)
         {
             if(n<0) return "unknown_nation";
             if(!(w.State["politics"] is JObject)) return "politics";
@@ -49,7 +49,7 @@ namespace Ledger.Simulation
             if(Scalar.Text(r["observe"])=="leverage")
             {
                 int leader=Scalar.Integer(r["leader"]),member=Scalar.Integer(r["member"]);
-                double adv=Advantage(w,leader,member);
+                double adv=Advantage(w,leader,member,batch);
                 if(kind=="leaveBloc"?adv>30:adv<200) return "leverage";
                 if(kind=="inviteToBloc"&&d["declined"].Any(x=>Scalar.Integer(x["leader"])==leader&&Scalar.Integer(x["target"])==member&&Week(w)-Scalar.Integer(x["week"])<104))
                     return "declined";

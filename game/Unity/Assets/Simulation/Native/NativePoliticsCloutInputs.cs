@@ -40,26 +40,41 @@ namespace Ledger.Simulation
                 else NativeWorld.SetNumber(a, i, value);
             }
             int Country(int s)=>s<0 ? 0 : (int)nations.At(s);
+            sealed class HeadTotals
+            {
+                internal readonly double[] Values;
+                internal HeadTotals(int count)=>Values=new double[count];
+            }
+            NativeWorld.NumericColumn taxOn,taxRate,taxBand,taxDuty;
+            bool taxesBound;
             double[] Taxes(int n,out byte tier)
             {
                 var f=state["fiscal"]; var r=new double[5]; tier=2;
                 if(n<0 || f?["on"]==null) return r;
-                for(int j=0;j<5;j++) if(At(f["on"],n*5+j)!=0) r[j]=At(f["rate"],n*5+j);
-                double level=Math.Max(r[0]/1.5,r[1]);
-                if(At(f["on"],n*5+4)!=0)
+                if(!taxesBound)
                 {
-                    double[] cap={.05,.1,.2};
-                    for(int j=0;j<3;j++) level=Math.Max(level,At(f["band"],3*n+j)/cap[j]);
-                    r[4]=At(f["band"],3*n+2,r[4]);
+                    taxOn=new NativeWorld.NumericColumn(world,f["on"]);
+                    taxRate=new NativeWorld.NumericColumn(world,f["rate"]);
+                    taxBand=new NativeWorld.NumericColumn(world,f["band"]);
+                    taxDuty=new NativeWorld.NumericColumn(world,f["duty"]);
+                    taxesBound=true;
                 }
-                if(At(f["on"],n*5+2)!=0)
+                for(int j=0;j<5;j++) if(taxOn.At(n*5+j)!=0) r[j]=taxRate.At(n*5+j);
+                double level=Math.Max(r[0]/1.5,r[1]);
+                if(taxOn.At(n*5+4)!=0)
+                {
+                    for(int j=0;j<3;j++) level=Math.Max(level,taxBand.At(3*n+j)/(j==0?.05:j==1?.1:.2));
+                    r[4]=taxBand.At(3*n+2,r[4]);
+                }
+                if(taxOn.At(n*5+2)!=0)
                 {
                     double sum=0; int count=0;
-                    for(int g=0;g<K;g++) { var d=At(f["duty"],n*K+g); if(d>0){sum+=d;count++;} }
+                    for(int g=0;g<K;g++) { var d=taxDuty.At(n*K+g); if(d>0){sum+=d;count++;} }
                     r[2]=count==0?0:sum/count;
                 }
-                tier=(byte)Math.Max(new[]{.475,.625,.775,.925}.Count(x=>level>=x),
-                    Math.Max(new[]{.0375,.075,.125,.175}.Count(x=>r[3]>=x),new[]{.175,.225,.275,.325}.Count(x=>r[2]>=x)));
+                static int Tier(double x,double a,double b,double c,double d)=>x>=d?4:x>=c?3:x>=b?2:x>=a?1:0;
+                tier=(byte)Math.Max(Tier(level,.475,.625,.775,.925),
+                    Math.Max(Tier(r[3],.0375,.075,.125,.175),Tier(r[2],.175,.225,.275,.325)));
                 return r;
             }
             public JObject Inputs(bool typed=false)
@@ -117,6 +132,8 @@ namespace Ledger.Simulation
                 var incomeFix=Bind(overrides?["income"]);
                 var lsrFix=Bind(overrides?["lsr"]);
                 var headsOut=a["heads"];
+                var totals=typed?new HeadTotals(S):null;
+                if(typed)q.AddAnnotation(totals);
                 var incOut=a["inc"];
                 var litOut=a["lit"];
                 var savingsOut=a["savings"];
@@ -141,6 +158,7 @@ namespace Ledger.Simulation
                     {
                         int i=s*P+j; var id=ids[j]; var raw=headsIn.At(i);
                         headsOut[i]=Fixed(headsFix,i,raw);
+                        if(typed)totals.Values[s]+=headsOut[i];
                         double income=raw>0?incomeIn.At(i)/raw:0;
                         if(hands<0 && j==0) a["wFarm"][s]=income;
                         incOut[i]=Fixed(incomeFix,i,income);
