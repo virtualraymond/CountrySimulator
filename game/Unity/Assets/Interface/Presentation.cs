@@ -33,10 +33,15 @@ namespace Ledger.Player
             page.style.unityFontDefinition=FontDefinition.FromFont(face);
             page.style.color=Paper;
         }
-        static Texture2D Painting(string key,bool large=false,bool gilded=false)
+        static Texture2D Painting(string key,bool large=false,bool gilded=false,bool directoryTile=false)
         {
             if(string.IsNullOrEmpty(key) || !(paintings?[key] is JArray choices)) return null;
-            var file=large ? choices.Last : choices.First;
+            // At 3840 wide a 76-unit directory tile spans 175 pixels. Use
+            // the native export without a mip chain, retaining the large
+            // fallback for catalogs without the intermediate size.
+            bool native=directoryTile && choices.Count==3 &&
+                (int)choices[1][1]==176 && (int)choices[1][2]==176;
+            var file=native ? choices[1] : large ? choices.Last : choices.First;
             string path=(string)file[0];
             string cacheKey=gilded?"gilded/"+path:path;
             if(textures.TryGetValue(cacheKey,out var tex))return tex;
@@ -58,10 +63,10 @@ namespace Ledger.Player
             }
             var flip=new byte[pixels.Length];
             for(int y=0;y<h;y++) Buffer.BlockCopy(pixels,y*w*4,flip,(h-1-y)*w*4,w*4);
-            tex=new Texture2D(w,h,TextureFormat.RGBA32,true);
+            tex=new Texture2D(w,h,TextureFormat.RGBA32,!native);
             tex.wrapMode=TextureWrapMode.Clamp;
             tex.SetPixelData(flip,0);
-            tex.Apply(true,true);
+            tex.Apply(!native,true);
             return textures[cacheKey]=tex;
         }
 
@@ -155,9 +160,9 @@ namespace Ledger.Player
             return flag;
         }
 
-        internal static Image Art(VisualElement parent,string key,int width,int height,bool gilded=false)
+        internal static Image Art(VisualElement parent,string key,int width,int height,bool gilded=false,bool directoryTile=false)
         {
-            var img=new Image{image=Painting(key,width>42,gilded),scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
+            var img=new Image{image=Painting(key,width>42,gilded,directoryTile),scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
             img.style.width=width;
             img.style.height=height;
             img.style.flexShrink=0;

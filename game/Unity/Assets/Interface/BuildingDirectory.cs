@@ -384,14 +384,19 @@ namespace Ledger.Player
                     bool luxury=type is ("garment" or "furniture") && byType[type].All(site=>
                         Methods(site).Any(slot=>(string)slot["group"]=="luxury" &&
                             (int?)tables.Find("methodsteps",(string)slot["id"])?["step"]>0));
-                    var cover=Art(row,BuildingVariant(type,luxury),74,74);
-                    var primary=tables.Find("methods",((string)group.First()["method"]??"").Split('+')[0]);
-                    string product=(string)primary?["outputs"]?.First?["good"];
-                    if(product!=null && paintings?["g-"+product]!=null)
+                    string illustration=BuildingVariant(type,luxury);
+                    bool dedicated=illustration.StartsWith("bi-",StringComparison.Ordinal);
+                    var cover=Art(row,illustration,76,76,directoryTile:dedicated);
+                    if(!dedicated)
                     {
-                        var badge=Art(row,"g-"+product,31,31);
-                        badge.style.position=Position.Absolute;
-                        badge.style.left=40;badge.style.bottom=1;
+                        var primary=tables.Find("methods",((string)group.First()["method"]??"").Split('+')[0]);
+                        string product=(string)primary?["outputs"]?.First?["good"];
+                        if(product!=null && paintings?["g-"+product]!=null)
+                        {
+                            var badge=Art(row,"g-"+product,31,31);
+                            badge.style.position=Position.Absolute;
+                            badge.style.left=40;badge.style.bottom=1;
+                        }
                     }
                     if(cover.image==null)cover.image=Painting("b-"+type,true);
                     cover.scaleMode=ScaleMode.ScaleAndCrop;
