@@ -40,8 +40,17 @@ The repeatable layout checks are `construction-cancel` and `saves-actions` in `U
 |---|---|---|
 | All six paused actions followed by `order-settlement` with explicit settlement enabled | All six accepted after one week. An invalid licence was declined. The pending list emptied and Auto-pause unlocked. | See the Debug mode checks below. |
 | `urgent-warning` with detached samples | Routine and foreign news stayed quiet. A later routine message did not hide an urgent warning. Hover held it past eight seconds, leaving resumed expiry, right-click dismissed it and left-click opened credit without an order. | Natural alerts, matching reference state and research discovery. |
-| Earth save buttons | Save here wrote Slot 1. Back kept the map. Export matched the campaign. Load restored USA, date, treasury and a paused Earth map. Autosave started off, stayed on within the session after opt-in and reset on load. | File dialog import and export, invalid files and failed writes. |
 | Aurelith Yorsevholm · opening day | 191 pointer and navigation checks passed on `9c8a1f86` and again with Debug mode off. | Repeat affected cases after shared changes. |
+
+### Title and campaign recovery
+
+Windows IL2CPP candidate `ee9a95ae` · Earth 1836 USA · paused at 3840 × 2160 · isolated saves. Raymond disabled the title tutorial.
+
+- Title · Saves opened with Export current available. Reversing the slot sort put autosaves first. Escape returned to the title.
+- Manual save · All 20 manual destinations appeared in order. Save here wrote Slot 1 and Replace save rewrote it. Back preserved the map and paused clock.
+- Transfers · Storage rejected malformed JSON and export from an empty slot. Slot 1 remained intact. Its export matched the campaign and imported successfully. Native file pickers and failed destination writes remain untested.
+- Capacity · Saving the imported campaign into slots 2–20 filled all 20 slots. Storage rejected slot 21 and replaced slot 20 without changing other timestamps. Cleanup left only Slot 1.
+- Load · Slot 1 restored the paused USA map, date and treasury. Autosave started off, stayed on after opting in and reopening Saves, then reset to off on load.
 
 ### Settings and construction priority
 
@@ -60,6 +69,12 @@ The 4K captures still differ from the reference in map treatment, information de
 
 Government reform, Laws, Debt and credit, National paths, Verdict and Construction Returns were captured at `b558b94b`. Their individual actions still need functional evidence.
 
+## Controls with separate dependencies
+
+- Debt and credit · Print money is marked unavailable. There is no player action to verify.
+- Population · The cut-harvest explanation marks granary release unavailable. A separate food shortage diagnosis can suggest a store release through `set_store_order` when reserves suffice. That path still needs player verification.
+- Planned economy · `set_plan_order` records allocation priorities and `NativeClearing` reads them under a planned economy. Players have no control for changing that order.
+
 ## Remaining coverage
 
 - Construction queue movement through settlement, priority modifiers, canceling all active levels, planner modifiers and nationwide orders.
@@ -67,7 +82,7 @@ Government reform, Laws, Debt and credit, National paths, Verdict and Constructi
 - Budget, taxation, borrowing, repayment, market orders, trade routes, tariffs and embargoes.
 - Laws, coalition changes, institutions and remaining diplomacy actions.
 - Population, workforce, states, alerts, events, journal and notifications.
-- Map actions, Back navigation, filters, sorting, settings, autosave, restoration, import and export.
+- Other map actions, Back navigation, filters, sorting, settings, scheduled autosaves and recovery from disk errors.
 
 ## Maintaining this file
 
