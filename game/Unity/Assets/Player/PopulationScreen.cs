@@ -386,9 +386,28 @@ namespace Ledger.Player
                 ("radicals","Radicals",9),("loyalists","Loyalists",9),("living","Standard of Living",12),("strength","Political Strength",13)};
             const string strengthTip="Political strength at the last political update, summed across interest groups for this profession in this state.";
             var headers=ReportLine(table,38);
-            var total=ReportCopy(table,"",14,true);
+            var summary=ReportLine(table,27);
+            var total=ReportCopy(summary,"",14,true);
+            total.style.width=Length.Percent(columns[0].width+columns[1].width+columns[2].width+columns[3].width);
             total.name="census-total";total.style.height=27;total.style.color=BarIvory;
             total.style.unityTextAlign=TextAnchor.MiddleLeft;total.style.paddingLeft=8;
+            Label SummaryCell(int index,string tip)
+            {
+                var cell=ReportCopy(summary,"",13,true);
+                cell.name="census-total-"+columns[index].field;
+                cell.style.width=Length.Percent(columns[index].width);
+                cell.style.color=BarIvory;cell.pickingMode=PickingMode.Position;cell.tooltip=tip;
+                return cell;
+            }
+            var radicalTotal=SummaryCell(4,"Radicals in the filtered population");
+            var loyalistTotal=SummaryCell(5,"Loyalists in the filtered population");
+            var livingMean=SummaryCell(6,"Average standard of living weighted by the filtered population");
+            var strengthTotal=SummaryCell(7,"Political strength of the filtered population at the last political update");
+            string MetricText(string field,double? metric)=>metric is double value?field switch{
+                "living"=>value.ToString("0.#"),
+                "strength"=>PoliticalAmount(value),
+                _=>value>0&&value<.0005?"<1":ReportHeads(value)
+            }:"—";
             var visible=new System.Collections.Generic.List<CensusEntry>(entries.Count);
             var list=new ListView{itemsSource=visible,fixedItemHeight=34,selectionType=SelectionType.None,name="census-table"};
             list.showAlternatingRowBackgrounds=AlternatingRowBackground.None;
@@ -446,12 +465,7 @@ namespace Ledger.Player
                     var cell=(Label)row[i];
                     string field=columns[i].field;
                     cell.name="census-"+field+"-"+suffix;
-                    var metric=entry.Value(field);
-                    cell.text=metric is double value?field switch{
-                        "living"=>value.ToString("0.#"),
-                        "strength"=>PoliticalAmount(value),
-                        _=>value>0&&value<.0005?"<1":ReportHeads(value)
-                    }:"—";
+                    cell.text=MetricText(field,entry.Value(field));
                 }
                 row[7].tooltip=entry.Strength.HasValue?strengthTip:"Available after the next political update.";
             };
@@ -513,6 +527,8 @@ namespace Ledger.Player
                 visible.Clear();byJob.Clear();byState.Clear();
                 string query=memory.search.Trim();
                 double sum=0;
+                // A missing observation invalidates only its own total.
+                double? radicals=0,loyalists=0,living=0,strength=0;
                 foreach(var entry in entries)
                 {
                     if(query.Length!=0&&entry.StateName.IndexOf(query,StringComparison.OrdinalIgnoreCase)<0&&
@@ -530,6 +546,8 @@ namespace Ledger.Player
                     }
                     if(!job||!place)continue;
                     visible.Add(entry);sum+=entry.Heads;
+                    radicals+=entry.Radicals;loyalists+=entry.Loyalists;
+                    living+=entry.Heads*entry.Living;strength+=entry.Strength;
                 }
                 foreach(var (tile,count,key,job,unfiltered) in buttons)
                 {
@@ -553,8 +571,12 @@ namespace Ledger.Player
                 empty.style.display=visible.Count==0?DisplayStyle.Flex:DisplayStyle.None;
                 table.style.display=visible.Count==0?DisplayStyle.None:DisplayStyle.Flex;
                 total.text=ReportHeads(sum)+" people · "+visible.Count+(visible.Count==1?" entry":" entries");
+                radicalTotal.text=MetricText("radicals",sum>0?radicals:null);
+                loyalistTotal.text=MetricText("loyalists",sum>0?loyalists:null);
+                livingMean.text=MetricText("living",sum>0?living/sum:null);
+                strengthTotal.text=MetricText("strength",sum>0?strength:null);
                 chartContent.Clear();
-                CensusCharts(chartContent,visible,id=>ToggleChoice(true,id),id=>ToggleChoice(false,id));
+                CensusCharts(chartContent,visible,strength,id=>ToggleChoice(true,id),id=>ToggleChoice(false,id));
                 SortRows();
             }
             void Grid(bool job)
