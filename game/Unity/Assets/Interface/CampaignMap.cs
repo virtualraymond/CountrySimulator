@@ -385,6 +385,13 @@ namespace Ledger.Player
                 const float left=485; // 41 rail + 440 report + 4 gap
                 bool canMeasure=measure!=null && measure.layout.width>0;
                 var camera=terrain.Camera;
+                // EarthLabels.StateName prints at LabelCenter on paper. Reserve the
+                // larger hover/selection face so moving the pointer never shifts figures.
+                // Terrain uses a separate town anchor. World zoom has no state names.
+                float paper=1-(float)camera.TerrainMix;
+                float unit=Mathf.Clamp((float)camera.Height/1080,.8f,3);
+                float fade=paper*Mathf.InverseLerp(4,10,(float)camera.Zoom);
+                float offset=paper>=.5f && .88f*fade>=.025f ? 11+3+Mathf.Ceil(22*unit*.65f) : 0;
                 for(int i=0;i<values.Length;i++)
                 {
                     if(string.IsNullOrEmpty(values[i]))continue;
@@ -392,6 +399,9 @@ namespace Ledger.Player
                     var center=camera.Project(terrain.LabelCenter(i));
                     var pos=new Vector2((float)center.X,(float)center.Y);
                     if(pos.x<left || pos.x>right || pos.y<89 || pos.y>camera.Height-77)continue;
+                    // Prefer the space above the name, away from the hover card.
+                    pos.y+=pos.y-offset>=89?-offset:offset;
+                    if(pos.y>camera.Height-77)continue;
                     if(widths[i]==0 && canMeasure)
                     {
                         float textWidth=measure.MeasureTextSize(values[i],0,VisualElement.MeasureMode.Undefined,
@@ -533,6 +543,14 @@ namespace Ledger.Player
             }
             await Shot("lens","hover",()=>cardState==state && hoverPeople.text==lensValues[state] &&
                 hoverCard.resolvedStyle.display==DisplayStyle.Flex);
+            var anchor=camera.Project(terrain.LabelCenter(state));
+            var nameCenter=mapSurface.LocalToWorld(new Vector2((float)anchor.X,(float)anchor.Y));
+            var figure=page.Q("map-values").Query<Label>().ToList().FirstOrDefault(l=>
+                l.resolvedStyle.display==DisplayStyle.Flex && l.text==lensValues[state] &&
+                Math.Abs(l.worldBound.center.x-nameCenter.x)<2 && Math.Abs(l.worldBound.center.y-nameCenter.y)<48);
+            float halfName=11*Mathf.Clamp((float)camera.Height/1080,.8f,3);
+            if(figure==null || figure.worldBound.yMax>nameCenter.y-halfName && figure.worldBound.yMin<nameCenter.y+halfName)
+                throw new InvalidDataException("Missing map figure or overlapping selected state name "+expected);
             if(hoverCard.worldBound.Overlaps(outline.worldBound) || page.panel.Pick(hoverCard.worldBound.center)!=mapSurface)
                 throw new InvalidDataException("Lens hint blocks the map or outliner");
             using(var leave=PointerLeaveEvent.GetPooled()){leave.target=mapSurface;mapSurface.SendEvent(leave);}

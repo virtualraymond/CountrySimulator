@@ -13,7 +13,7 @@ namespace Ledger.Player
         static readonly Color BarGreen = new Color32(144,214,114,255), BarBlue = new Color32(141,206,246,255);
         static readonly Color BarRed = new Color32(255,127,108,255);
         static readonly double[] WheelRates = {1,2,5,20,double.PositiveInfinity};
-        VisualElement barMetrics, barDayFill, barWheel, barWarnings;
+        VisualElement barMetrics, barDayFill, barWheel, barWarnings, barSituationAnchor;
         VisualElement barPause, barPlay, barPressed;
         Label barMonth, barDay, barRun;
         Image dayIcon;
@@ -152,7 +152,8 @@ namespace Ledger.Player
             }
             metrics.RegisterCallback<GeometryChangedEvent>(FitFigures);
             nationBox.RegisterCallback<GeometryChangedEvent>(FitFigures);
-            var center=BarBox(national,150,92,false);
+            // Anchor the popup below both national rows.
+            var center=barSituationAnchor=BarBox(national,150,92,false);
             center.pickingMode=PickingMode.Ignore;
             var ribbon=BarBox(center,150,15);
             ribbon.style.backgroundImage=Binding("summary");
@@ -597,7 +598,8 @@ namespace Ledger.Player
                 else
                 {
                     var alert=barWarnings[0];
-                    string destination=Starts(alert,"Innovation unused")?"research":
+                    string destination=alert.tooltip.EndsWith(" · Open Current Situation",StringComparison.Ordinal)?null:
+                        Starts(alert,"Innovation unused")?"research":
                         Starts(alert,"Unemployment above") || Starts(alert,"Public works running")?"budget":null;
                     await Hover(alert,"alert");
                     Press(alert);
@@ -605,7 +607,8 @@ namespace Ledger.Player
                     await Shot("alert-"+(destination??"situation"));
                     if(destination==null)
                         Require(situationPopup?.panel!=null && situationPopup.visible && situationPopup.worldBound.width>0 &&
-                            situationPopup.Query<Label>().ToList().Any(l=>l.text=="Current Situation" && l.visible),"situation popup");
+                            situationPopup.worldBound.yMin>=barMetrics.parent.worldBound.yMax &&
+                            situationPopup.Query<Label>().ToList().Any(l=>l.text=="Current Situation" && l.visible),"situation popup below national figures");
                     var back=(destination==null?situationPopup:actions).Query<Button>().ToList()
                         .FirstOrDefault(b=>b.tooltip=="Back" && b.enabledInHierarchy)
                         ??throw new InvalidOperationException("Missing alert Back");
@@ -913,8 +916,14 @@ namespace Ledger.Player
             if((int?)job["works"]>0)Warning("Public works running · Open Budget",()=>Open("budget"),"ui-ic-crane");
             foreach(var alert in ActiveAlerts().Take(4-barWarnings.childCount))
             {
-                string severity=(string)labels["alerts"][alert.Key]?["sev"];
-                Warning(alert.Key.Replace('-',' '),()=>ToggleSituation(barWarnings,severity));
+                var info=alert.Last()["info"];
+                var meta=labels["alerts"][alert.Key];
+                string severity=(string)info?["sev"]??(string)meta?["sev"];
+                string title=(string)info?["title"];
+                if(string.IsNullOrWhiteSpace(title))title=(string)meta?["title"];
+                if(string.IsNullOrWhiteSpace(title))title="National alert";
+                int count=alert.Select(AlertKey).Distinct().Count();
+                Warning($"{title} ({count}) · Open Current Situation",()=>ToggleSituation(barSituationAnchor,severity));
             }
         }
     }

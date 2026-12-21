@@ -209,6 +209,24 @@ Revision `6ae82098` · Earth 1836, seed 1, day 0. Evidence under `%TEMP%/01a295d
 | USA market hint and clock at 3840 × 2160 | The synthetic pointer opened the market hint left of the outliner, clear of the goods figures. The running clock displayed “1 week per second” after resuming at speed I. Orders stayed unchanged. | `hud-outliner-review/hud-outliner-market-hint.png`, `hud-clock-review/hud-running.png` and both logs |
 | Opening alerts | Argentina, Afghanistan and Denmark had no actionable alert on day zero. Alert navigation remains untested. | `arg-alert/check.log`, `afg-alert/check.log` and `dnk-alert/check.log` |
 
+## Validation 101 · Map figures and state selection
+
+Revision `24bcf467` · Paused Earth 1836 USA, seed 1, day 0. Evidence under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation101/`.
+
+| Screen and control | Verified behavior and open issues | Evidence |
+|---|---|---|
+| Assisted map details at 3840 × 2160 | After camera setup, synthetic input selected Pennsylvania and returned, opened the active Map dock and Turmoil, showed and dismissed the lens card, switched modes and zoomed out via World. The price choice changed programmatically. Orders and day stayed unchanged. Turmoil figures obscured Pennsylvania, Connecticut and other printed names. Recheck clearance after repositioning. | `hud-map-details/check.log` and `hud-map-details/hud-map-details-hover.png` |
+| Map at 1024 × 768 | The picked tools, menu, Turmoil and Back sequence passed with 23 visible figures. This count does not prove clearance from printed names. Repeat at this size after the placement change. | `hud-map-small/check.log` and `hud-map-small/hud-map-review-1024x768-turmoil.png` |
+
+## Validation 103 · Opening year alerts and Prestige
+
+Revision `3ee8f197` · Earth 1836 USA, seed 1 · 3840 × 2160. Evidence under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation103/hud-year-review/` with week and score checks in `check.log`.
+
+| Screen and control | Verified behavior and open issues | Evidence |
+|---|---|---|
+| Week 5 shortage forecast | Synthetic hover showed the shortage forecast hint. The alert opened Current Situation with three coming shortages. Back returned to the desk. The popup covered lower-row figures. Move it below both rows and recheck clearance. | `hud-alert-hint.png`, `hud-alert-situation.png`, `hud-alert-return.png` |
+| Week 52 scored Prestige | Four alerts fit in the strip. The Prestige hint showed 36 and world rank 9. The picked Prestige target opened Verdict and Back returned to the desk. | `hud-year-scored.png`, `hud-year-prestige-hint.png`, `hud-year-verdict.png`, `hud-year-return.png` |
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.
