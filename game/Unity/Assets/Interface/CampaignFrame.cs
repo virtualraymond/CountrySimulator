@@ -369,7 +369,9 @@ namespace Ledger.Player
             LessonEvent("open",new {screen="building"});
             view["selectedBuilding"]=buildingId;
             var panel=Panel();
-            BuildingScreen.Show(panel,setup.Tables,view,cmd=>{session.Issue(cmd);pending="Order queued for settlement.";},Previous,this,record);
+            // The site shows settled levels and ownership. Keep the local
+            // confirmation until publication or another report invalidation.
+            BuildingScreen.Show(panel,setup.Tables,view,cmd=>{IssueLocal(cmd,"site");pending="Order queued for settlement.";},Previous,this,record);
             Frame("site",()=>Open("buildings","site:"+buildingId),buildingId);
         }
 

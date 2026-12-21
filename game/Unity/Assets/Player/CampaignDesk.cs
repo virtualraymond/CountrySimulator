@@ -1002,7 +1002,10 @@ namespace Ledger.Player
                 else if(name=="laws" && (string)cmd["kind"] is "startCampaign" or "reform_government" or
                     "set_police" or "set_home_affairs" or "set_schools" or "set_health" or "set_workplace_safety" or "set_social_security")
                     IssueLocal(cmd,name);
-                else if(name=="research" && (string)cmd["kind"]=="setResearchAuto")IssueLocal(cmd,name);
+                // Research redraws the selected card, queue, switches and licence
+                // notice itself. Reloading here discards the order acknowledgement.
+                else if(name=="research" && (string)cmd["kind"] is
+                    ("setResearchAuto" or "setAutoMethods" or "researchQueue" or "buyLicence"))IssueLocal(cmd,name);
                 // These controls already repaint the queued choice and receipt in place.
                 else if(name=="marketorders" && (string)cmd["kind"]=="setTariffLevel" ||
                     name=="trade" && (string)cmd["kind"] is "setTariffLevel" or "tariffException" or "override")

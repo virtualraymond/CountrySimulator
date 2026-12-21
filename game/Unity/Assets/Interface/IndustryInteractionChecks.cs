@@ -35,6 +35,7 @@ namespace Ledger.Player
             async Task<JObject> Submit(Button button,string label,string kind=null)
             {
                 Require(button!=null && Shown(button) && button.enabledInHierarchy,"unavailable "+label);
+                var visit=activeVisit;
                 int version=session.OrderVersion,count=session.PendingOrders.Count;
                 using(var ev=NavigationSubmitEvent.GetPooled())
                 {
@@ -46,6 +47,7 @@ namespace Ledger.Player
                 Require(session.OrderVersion==version+expected && session.PendingOrders.Count==count+expected &&
                     session.Clock.Next.Index==0 && speed==0,"unexpected command count or time change after "+label);
                 if(kind==null)return null;
+                Require(activeVisit==visit && visit.orders==session.OrderVersion && !busy,"unexpected report reload after "+label);
                 var cmd=session.PendingOrders.Last();
                 Require((string)cmd["kind"]==kind && (string)cmd["nation"]==nation,"wrong order for "+label);
                 return (JObject)cmd["args"];
@@ -75,8 +77,9 @@ namespace Ledger.Player
             bool methods=(bool)r["methods"];
             string Auto(bool on)=> "Auto-upgrade methods: "+(on?"On":"Off");
             var automatic=await Submit(Find(Auto(methods)),"automatic methods","setAutoMethods");
-            Require((bool)automatic["on"]!=methods && Find(Auto(!methods))!=null &&
-                Copy("Automatic method change submitted."),"automatic methods feedback");
+            Require((bool)automatic["on"]!=methods,"automatic method direction");
+            Require(Find(Auto(!methods))!=null,"automatic method switch label");
+            Require(Copy("Automatic method change submitted."),"automatic method submission notice");
             var queue=r["queue"].Values<string>().ToList();
             async Task Select(string id)
             {
