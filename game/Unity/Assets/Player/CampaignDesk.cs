@@ -1223,7 +1223,7 @@ namespace Ledger.Player
                 else if(name=="construction")IssueConstructionEdit(cmd);
                 // Politics shows a receipt in place. These reports change at settlement,
                 // so reopening now would discard the receipt and rebuild the same rows.
-                else if(name=="laws" && (string)cmd["kind"] is "startCampaign" or "reform_government" or
+                else if(name=="laws" && (string)cmd["kind"] is "startCampaign" or "reform_government" or "concede" or
                     "set_police" or "set_home_affairs" or "set_schools" or "set_health" or "set_workplace_safety" or "set_social_security")
                     IssueLocal(cmd,name);
                 // Research redraws its controls and notice locally.
