@@ -13,7 +13,7 @@ namespace Ledger.Player
         static readonly Color BarGreen = new Color32(144,214,114,255), BarBlue = new Color32(141,206,246,255);
         static readonly Color BarRed = new Color32(255,127,108,255);
         static readonly double[] WheelRates = {1,2,5,20,double.PositiveInfinity};
-        VisualElement barMetrics, barDayFill, barWheel, barWarnings;
+        VisualElement barMetrics, barDayFill, barWheel, barWarnings, barSituationAnchor;
         VisualElement barPause, barPlay, barPressed;
         Label barMonth, barDay, barRun;
         Image dayIcon;
@@ -114,7 +114,8 @@ namespace Ledger.Player
             strip.style.right=0;
             strip.pickingMode=PickingMode.Ignore;
             var national=BarBox(strip,0,92);
-            national.style.width=938;
+            const int nationWidth=970, clockWidth=417;
+            national.style.width=nationWidth;
             national.style.transformOrigin=new TransformOrigin(0,0);
             national.style.scale=new Scale(new Vector3(.69f,.69f,1));
             BarPlace(national,0,0);
@@ -127,13 +128,13 @@ namespace Ledger.Player
             nationBox.style.borderRightColor=BarGold;
             nationBox.style.borderBottomRightRadius=26;
             BarEnamel(nationBox);
-            var flag=BarBox(nationBox,94,89);
+            var flag=BarBox(nationBox,122,89);
             flag.style.overflow=Overflow.Hidden;
-            var image=NationBanner(flag,nation,94,89);
+            var image=NationBanner(flag,nation,122,89);
             if(image.image!=null)
             {
                 image.scaleMode=ScaleMode.StretchToFill;
-                image.style.width=Mathf.Max(94f,89f*image.image.width/image.image.height);
+                image.style.width=Mathf.Max(122f,89f*image.image.width/image.image.height);
             }
             BarAction(flag,(string)setup.Tables["nations"][nation]["name"],()=>Navigate("state"));
             barMetrics=BarBox(nationBox,0,84,false);
@@ -151,7 +152,8 @@ namespace Ledger.Player
             }
             metrics.RegisterCallback<GeometryChangedEvent>(FitFigures);
             nationBox.RegisterCallback<GeometryChangedEvent>(FitFigures);
-            var center=BarBox(national,150,92,false);
+            // Anchor the popup below both national rows.
+            var center=barSituationAnchor=BarBox(national,150,92,false);
             center.pickingMode=PickingMode.Ignore;
             var ribbon=BarBox(center,150,15);
             ribbon.style.backgroundImage=Binding("summary");
@@ -172,9 +174,18 @@ namespace Ledger.Player
                 }
                 pen.fillColor=BarGold;pen.BeginPath();pen.Arc(new Vector2(74,7),4,Angle.Degrees(0),Angle.Degrees(360));pen.Fill();
             };
-            barWarnings=BarBox(center,150,40);
-            barWarnings.style.justifyContent=Justify.FlexEnd;
-            var clock=BarBox(strip,417,92);
+            var tray=BarBox(center,150,44);
+            tray.style.borderBottomRightRadius=18;
+            BarEnamel(tray);
+            barWarnings=BarBox(tray,150,40);
+            barWarnings.style.justifyContent=Justify.Center;
+            var clock=BarBox(strip,clockWidth,92);
+            strip.RegisterCallback<GeometryChangedEvent>(ev=>{
+                float available=ev.newRect.width;
+                if(available<=0)return;
+                float scale=Mathf.Min(.69f,available/(nationWidth+clockWidth+12));
+                national.style.scale=clock.style.scale=new Scale(new Vector3(scale,scale,1));
+            });
             clock.style.position=Position.Absolute;
             clock.style.right=clock.style.top=0;
             clock.style.transformOrigin=new TransformOrigin(Length.Percent(100),0);
@@ -183,7 +194,7 @@ namespace Ledger.Player
             clock.style.borderBottomLeftRadius=26;clock.style.paddingLeft=12;
             BarEnamel(clock);
             var calendar=BarBox(clock,148,69,false);
-            barMonth=BarText(calendar,"",19,BarIvory);
+            barMonth=BarText(calendar,"",16,BarIvory);
             var rail=BarBox(calendar,143,21);
             rail.style.backgroundColor=(Color)new Color32(27,35,43,255);
             rail.style.overflow=Overflow.Hidden;
@@ -246,7 +257,7 @@ namespace Ledger.Player
             foreach(int x in new[]{-11,139})
             {
                 var jewel=BarBox(center,22,22);
-                BarPlace(jewel,x,77);BarRim(jewel,new Color32(139,108,49,255),11);
+                BarPlace(jewel,x,46);BarRim(jewel,new Color32(139,108,49,255),11);
                 jewel.style.backgroundImage=Medallion(false);
                 jewel.style.backgroundColor=Brass;
                 jewel.style.justifyContent=Justify.Center;
@@ -426,6 +437,313 @@ namespace Ledger.Player
             });
         }
 
+        async System.Threading.Tasks.Task CheckHudReview(string path)
+        {
+            RequirePausedUsa();
+            if(Screen.width!=3840 || Screen.height!=2160 || busy)
+                throw new InvalidOperationException("HUD review requires an idle 3840 × 2160 player");
+            var campaign=session;
+            var orders=session.OrderVersion;
+            var week=session.Clock.Next.Week;
+            void Verify(string route)
+            {
+                RequirePausedUsa();
+                if(session!=campaign || session.OrderVersion!=orders || session.Clock.Next.Week!=week ||
+                    busy || openPanel!=route || (route=="desk" && page.Q("atlas-state")==null))
+                    throw new InvalidOperationException($"HUD expected paused {route}, got {openPanel}");
+            }
+            async System.Threading.Tasks.Task Shot(string route,string name)
+            {
+                double until=Time.realtimeSinceStartupAsDouble+30;
+                do {
+                    await Awaitable.NextFrameAsync();
+                } while((busy || openPanel!=route) && Time.realtimeSinceStartupAsDouble<until);
+                await Awaitable.EndOfFrameAsync();
+                Verify(route);
+                await CaptureInterface(name==null?path:System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path),"hud-"+name+".png"));
+                Verify(route);
+            }
+            void Press(Button button)
+            {
+                if(button==null || !button.enabledInHierarchy)throw new InvalidOperationException("Missing HUD button");
+                ClickControl(button,page.panel.Pick(button.worldBound.center));
+            }
+            async System.Threading.Tasks.Task Return(string route)
+            {
+                Press(actions.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip=="Back" && b.enabledInHierarchy));
+                await Shot("desk",route+"-return");
+            }
+            if(openPanel!="desk")Desk();
+            await Shot("desk",null);
+            var rail=page.Q("campaign-rail")??throw new InvalidOperationException("Missing HUD rail");
+            if(page.Q("rail-captions")!=null)throw new InvalidOperationException("Move pointer off the rail before review");
+            using(var enter=PointerEnterEvent.GetPooled()){enter.target=rail;rail.SendEvent(enter);}
+            await Shot("desk","rail-expanded");
+            if(page.Q("rail-captions")==null)throw new InvalidOperationException("Rail failed to expand");
+            using(var leave=PointerLeaveEvent.GetPooled()){leave.target=rail;rail.SendEvent(leave);}
+            await Shot("desk","rail-folded");
+            if(page.Q("rail-captions")!=null)throw new InvalidOperationException("Rail failed to fold");
+            foreach(var (prefix,route,frame) in new[]{("Prestige","verdict","verdict"),("Literacy","population","population"),
+                ("Authority","laws","authority"),("Bureaucracy","laws","bureaucracy"),("Standard of living","population","living")})
+            {
+                var cell=barMetrics.Query<VisualElement>().ToList().FirstOrDefault(e=>e.tooltip?.StartsWith(prefix,StringComparison.Ordinal)==true)
+                    ??throw new InvalidOperationException("Missing HUD "+prefix);
+                var point=cell.worldBound.center;
+                var hit=page.panel.Pick(point);
+                if(hit==null || (hit!=cell && !cell.Contains(hit)))throw new InvalidOperationException("Blocked HUD "+prefix);
+                using(var click=ClickEvent.GetPooled(new Event{type=EventType.MouseUp,button=0,clickCount=1,mousePosition=point}))
+                {
+                    click.target=hit;
+                    hit.SendEvent(click);
+                }
+                await Shot(route,frame);
+                if(frame=="authority" && !actions.Query<Label>().ToList().Any(l=>l.visible && l.text?.StartsWith("Authority ",StringComparison.Ordinal)==true && l.text.Contains(" free of ")))
+                    throw new InvalidOperationException("Authority did not open Laws movements");
+                if(frame=="bureaucracy" && !actions.Query<Label>().ToList().Any(l=>l.visible && l.text=="Bureaucracy" && l.tooltip?.StartsWith("Produced",StringComparison.Ordinal)==true))
+                    throw new InvalidOperationException("Bureaucracy did not open Laws institutions");
+                await Return(frame);
+            }
+            Press(page.Q<Button>("map-menu"));
+            await Shot("map","map-menu");
+            await Return("map");
+            Debug.Log("Paused HUD review passed");
+        }
+
+        async System.Threading.Tasks.Task CheckHudControlsReview(string path,bool clockOnly=false,bool alertOnly=false,bool yearReview=false)
+        {
+            var country=nation;
+            var reviewDay=session.Clock.Next.Index;
+            void RequireOpening()
+            {
+                if(yearReview)
+                {
+                    if(!isolatedHudYear || session.AutosaveEnabled || speed!=0 || session.PendingOrders.Count!=0 ||
+                        nation!=country || session.Clock.Next.Index!=reviewDay || busy)
+                        throw new InvalidOperationException("Annual HUD review requires an idle, paused campaign with autosave off and no orders");
+                }
+                else if(!alertOnly)RequirePausedUsa();
+                else if(Environment.GetEnvironmentVariable("LEDGER_UI_STATIC")!="1" || speed!=0 ||
+                    session.Clock.Next.Index!=0 || setup.Map!="earth1836" || string.IsNullOrEmpty(country) ||
+                    nation!=country || session.PendingOrders.Count!=0)
+                    throw new InvalidOperationException("Alert review requires a fresh paused Earth nation without orders");
+            }
+            RequireOpening();
+            if(Screen.width!=3840 || Screen.height!=2160 || busy)
+                throw new InvalidOperationException("HUD controls require an idle 3840 × 2160 player");
+            var campaign=session;
+            int orders=session.OrderVersion;
+            var week=session.Clock.Next.Week;
+            void Require(bool ok,string what)
+            {
+                if(!ok || session!=campaign || session.OrderVersion!=orders)
+                    throw new InvalidOperationException($"HUD controls failed at {what}, panel={openPanel}, speed={speed}");
+            }
+            async System.Threading.Tasks.Task Shot(string name)
+            {
+                await CaptureInterface(name==null?path:System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path),"hud-"+name+".png"));
+                if(alertOnly || yearReview)RequireOpening();
+                Require(true,name);
+            }
+            async System.Threading.Tasks.Task WaitPanel(string route)
+            {
+                double until=Time.realtimeSinceStartupAsDouble+30;
+                do { await Awaitable.NextFrameAsync(); }
+                while((busy || openPanel!=route) && Time.realtimeSinceStartupAsDouble<until);
+                await Awaitable.EndOfFrameAsync();
+                RequireOpening();
+                Require(!busy && openPanel==route && session.Clock.Next.Week==week &&
+                    (route!="desk" || page.Q("atlas-state")!=null),route);
+            }
+            VisualElement Hit(VisualElement control,Vector2 point)
+            {
+                var hit=page.panel.Pick(point);
+                Require(hit!=null && (hit==control || control.Contains(hit)),"hit "+control.tooltip);
+                return hit;
+            }
+            void Press(VisualElement control,Vector2? at=null)
+            {
+                var point=at??control.worldBound.center;
+                var hit=Hit(control,point);
+                using var click=ClickEvent.GetPooled(new Event{type=EventType.MouseUp,button=0,clickCount=1,mousePosition=point});
+                Require(Vector2.Distance((Vector2)click.position,point)<.1f,"click position "+control.tooltip);
+                click.target=hit;
+                hit.SendEvent(click);
+            }
+            void Move(VisualElement target)
+            {
+                using var move=PointerMoveEvent.GetPooled();
+                move.target=target;
+                target.SendEvent(move);
+            }
+            async System.Threading.Tasks.Task Hover(VisualElement control,string name)
+            {
+                Require(page.Q("native-hint")==null,"previous hint before "+name);
+                Move(Hit(control,control.worldBound.center));
+                await Shot(name+"-hint");
+                var hint=page.Q("native-hint");
+                Require(hint!=null && hint.visible && hint.resolvedStyle.opacity>0 &&
+                    hint.worldBound.width>0 && hint.worldBound.height>0 &&
+                    page.worldBound.Contains(hint.worldBound.min) && page.worldBound.Contains(hint.worldBound.max) &&
+                    hint.Query<Label>().ToList().Any(l=>l.visible && l.worldBound.width>0 && !string.IsNullOrEmpty(l.text)),name+" hint");
+                Move(barMetrics);
+                double until=Time.realtimeSinceStartupAsDouble+2;
+                while(hint.panel!=null && Time.realtimeSinceStartupAsDouble<until)await Awaitable.NextFrameAsync();
+                Require(hint.panel==null && page.Q("native-hint")==null,name+" dismissal");
+                await Shot(name+"-dismissed");
+            }
+            async System.Threading.Tasks.Task ReviewAlert()
+            {
+                bool Starts(VisualElement e,string prefix)=>e.tooltip?.StartsWith(prefix,StringComparison.Ordinal)==true;
+                if(barWarnings.childCount==0)
+                {
+                    await Shot("no-alerts");
+                    Debug.Log("HUD no alerts; alert navigation untested");
+                }
+                else
+                {
+                    var alert=barWarnings[0];
+                    string destination=alert.tooltip.EndsWith(" · Open Current Situation",StringComparison.Ordinal)?null:
+                        Starts(alert,"Innovation unused")?"research":
+                        Starts(alert,"Unemployment above") || Starts(alert,"Public works running")?"budget":null;
+                    await Hover(alert,"alert");
+                    Press(alert);
+                    await WaitPanel(destination??"desk");
+                    await Shot("alert-"+(destination??"situation"));
+                    if(destination==null)
+                        Require(situationPopup?.panel!=null && situationPopup.visible && situationPopup.worldBound.width>0 &&
+                            situationPopup.worldBound.yMin>=barMetrics.parent.worldBound.yMax &&
+                            situationPopup.Query<Label>().ToList().Any(l=>l.text=="Current Situation" && l.visible),"situation popup below national figures");
+                    var back=(destination==null?situationPopup:actions).Query<Button>().ToList()
+                        .FirstOrDefault(b=>b.tooltip=="Back" && b.enabledInHierarchy)
+                        ??throw new InvalidOperationException("Missing alert Back");
+                    ClickControl(back,page.panel.Pick(back.worldBound.center));
+                    await WaitPanel("desk");
+                    Require(situationPopup==null,"situation dismissal");
+                    await Shot("alert-return");
+                }
+            }
+            if(openPanel!="desk")Desk();
+            await WaitPanel("desk");
+            if(yearReview)
+            {
+                bool firstAlertOnly=Environment.GetEnvironmentVariable("LEDGER_HUD_FIRST_ALERT_ONLY")=="1";
+                int limit=firstAlertOnly?5:53;
+                bool checkedAlert=false,checkedScore=false;
+                for(int settled=0;settled<=limit;settled++)
+                {
+                    RequireOpening();
+                    Require(session.DisplayDay.Week==week && barView==session.View,"accepted weekly publication");
+                    if(page.Q("discovery-dialog")!=null || page.Q("campaign-help")!=null ||
+                        page.Q("context-menu")!=null || situationPopup!=null || openPanel!="desk")
+                    {
+                        await Shot("year-modal");
+                        Debug.Log($"HUD year stopped at week {week}, panel {openPanel}, discovery {session.View["eventStatus"]?["tech"]}. Modal left open.");
+                        break;
+                    }
+                    if(!checkedAlert && barWarnings.childCount>0)
+                    {
+                        await Shot("year-first-alert");
+                        bool opensSituation=barWarnings[0].tooltip.EndsWith(" · Open Current Situation",StringComparison.Ordinal);
+                        await ReviewAlert();
+                        if(firstAlertOnly)
+                        {
+                            await Shot(null);
+                            Debug.Log($"HUD short review week {week}, situation popup reached={opensSituation}");
+                            Require(opensSituation,$"first alert did not open Current Situation in week {week}");
+                            return;
+                        }
+                        checkedAlert=true;
+                        Debug.Log($"HUD first alert checked in week {week}");
+                    }
+                    var status=firstAlertOnly?null:session.View["statusUI"];
+                    if((double?)status?["standing"]>0)
+                    {
+                        var cell=barMetrics.Query<VisualElement>().ToList().FirstOrDefault(e=>e.tooltip?.StartsWith("Prestige",StringComparison.Ordinal)==true)
+                            ??throw new InvalidOperationException("Missing scored prestige control");
+                        string score=(string)status["display"]["standing"];
+                        int rank=(int?)status["standingRank"]??0;
+                        Require(rank>0 && (double?)status["standingBest"]>0 && !string.IsNullOrEmpty(score) &&
+                            cell.Query<Label>().ToList().Any(l=>l.visible && l.text==score+" #"+rank),"scored prestige and rank");
+                        await Shot("year-scored");
+                        await Hover(cell,"year-prestige");
+                        Press(cell);
+                        await WaitPanel("verdict");
+                        await Shot("year-verdict");
+                        var back=actions.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip=="Back" && b.enabledInHierarchy)
+                            ??throw new InvalidOperationException("Missing scored Verdict Back");
+                        ClickControl(back,page.panel.Pick(back.worldBound.center));
+                        await WaitPanel("desk");
+                        await Shot("year-return");
+                        checkedScore=true;
+                        Debug.Log($"HUD prestige {score} rank {rank} checked in week {week}");
+                        break;
+                    }
+                    if(settled==limit || session.Ended || (double?)status?["standingBest"]>0)break;
+                    RequireOpening();
+                    Step(true);
+                    double deadline=Time.realtimeSinceStartupAsDouble+180;
+                    while(busy && Time.realtimeSinceStartupAsDouble<deadline)await Awaitable.NextFrameAsync();
+                    Require(!busy && !stepping && session.Clock.Next.Week==week+1 &&
+                        session.Clock.Next.Index==reviewDay+7,"weekly settlement "+settled);
+                    week=session.Clock.Next.Week;
+                    reviewDay=session.Clock.Next.Index;
+                    await Awaitable.EndOfFrameAsync();
+                }
+                if(firstAlertOnly)
+                {
+                    await Shot(null);
+                    throw new InvalidOperationException($"HUD short review week {week}, situation popup reached=false. No actionable alert available.");
+                }
+                if(!checkedAlert)Debug.Log("HUD annual review did not reach an actionable alert; alert navigation untested");
+                if(!checkedScore)Debug.Log("HUD annual review did not reach positive prestige; scored Verdict untested");
+                await Shot(null);
+                return;
+            }
+            if(!clockOnly && !alertOnly)
+            {
+                foreach(var item in new[]{("Treasury","treasury"),("Annual GDP","gdp"),("Prestige","prestige"),("Literacy","literacy")})
+                {
+                    var control=barMetrics.Query<VisualElement>().ToList().FirstOrDefault(e=>e.tooltip?.StartsWith(item.Item1,StringComparison.Ordinal)==true)
+                        ??throw new InvalidOperationException("Missing control "+item.Item1);
+                    await Hover(control,item.Item2);
+                }
+            }
+            if(!clockOnly)await ReviewAlert();
+            RequireOpening();
+            if(alertOnly)
+            {
+                await Shot(null);
+                Require(openPanel=="desk" && situationPopup==null && page.Q("atlas-state")!=null,"alert desk");
+                Debug.Log("HUD alert review finished for "+country+" with unchanged orders and day");
+                return;
+            }
+            try
+            {
+                // Inspect two distinct sectors, then resume at the slowest rate for one capture.
+                foreach(int gear in new[]{1,0})
+                {
+                    var point=barWheel.LocalToWorld(DialPoint(70,66,46,(gear+.5f)/5));
+                    var offset=barWheel.WorldToLocal(point)-new Vector2(70,66);
+                    Require(offset.y<0 && offset.magnitude>28 && offset.magnitude<65 &&
+                        (int)(Mathf.Atan2(-offset.y,-offset.x)*5/Mathf.PI)==gear,"wheel sector "+gear);
+                    Press(barWheel,point);
+                    Require(barGear==gear && speed==WheelRates[gear] && barPressed==barPlay,"gear "+gear);
+                    Press(barPause);
+                    Require(speed==0 && barPressed==barPause && barGear==gear,"pause "+gear);
+                    await Shot("gear-"+(gear+1)+"-paused");
+                }
+                Press(barPlay);
+                Require(speed==WheelRates[0] && barPressed==barPlay && barRun.text=="1 week per second","resume");
+                await Shot("running");
+                Press(barPause);
+                Require(speed==0 && barPressed==barPause && barRun.text=="(Paused)","final pause");
+            }
+            finally { if(speed!=0)RequestPause(); }
+            await Shot(null);
+            Require(speed==0 && openPanel=="desk" && page.Q("atlas-state")!=null,"final desk");
+            Debug.Log(clockOnly?"HUD clock reviewed with unchanged orders":"HUD controls reviewed with unchanged orders");
+        }
+
         void StatusRefresh()
         {
             if (barMonth==null || session==null) return;
@@ -446,7 +764,7 @@ namespace Ledger.Player
                 barPause.MarkDirtyRepaint();
                 barPlay.MarkDirtyRepaint();
             }
-            barRun.text=speed==0?"(Paused)":double.IsInfinity(speed)?"Maximum":$"{speed} weeks per second";
+            barRun.text=speed==0?"(Paused)":speed==1?"1 week per second":double.IsInfinity(speed)?"Maximum":$"{speed} weeks per second";
             barWheel.MarkDirtyRepaint();
             if (barView==session.View) return;
             barView=session.View;
@@ -464,17 +782,21 @@ namespace Ledger.Player
             string F(string key)=>(string)fmt[key]??"—";
             bool Has(JToken x)=>x!=null && x.Type!=JTokenType.Null;
             Color Sign(JToken x)=>(double?)x>0?BarGreen:(double?)x<0?BarRed:BarIvory;
-            VisualElement Meter(string key,string title,string pageName,string value,JToken actual,JToken best,Color color)
+            VisualElement Meter(string key,string title,string pageName,string value,JToken actual,JToken best,Color color,string tab=null)
             {
                 var cell=BarBox(upper,0,43);
-                cell.style.marginRight=23;
-                BarAction(cell,title,()=>Open(pageName));
+                cell.style.marginRight=12;
+                BarAction(cell,title,()=>Open(pageName,tab));
+                if(key=="ui-treasury" || key=="ui-gdp" || key=="ui-ic-laurel")
+                    cell.AddToClassList("status-hint-"+key);
                 Art(cell,key,30,30).style.marginRight=5;
                 var stack=BarBox(cell,0,35,false);
                 var line=BarBox(stack,0,25);
                 if(key=="ui-treasury") SetContextKey(line,"balance:"+nation);
-                BarText(line,value,19,key=="ui-research"?BarBlue:BarIvory);
-                var track=BarBox(stack,77,9);
+                BarText(line,value,19,key=="ui-research"?BarBlue:tab=="movements"?color:BarIvory);
+                line.style.alignSelf=Align.Center;
+                var track=BarBox(stack,tab=="movements"?56:77,9);
+                track.style.alignSelf=Align.Center;
                 BarRim(track,new Color32(145,120,77,255),4);
                 track.style.backgroundColor=(Color)new Color32(17,24,30,255);
                 var fill=BarBox(track,0,7);
@@ -487,17 +809,26 @@ namespace Ledger.Player
             }
             var t=m["treasury"];var e=m["econ"];var r=m["research"];var cr=m["credit"];
             var money=Meter("ui-treasury","Treasury and weekly balance · Cash against annual revenue","budget",F("cash"),t["cash"],e["rev"],(double)t["cash"]<0?BarRed:BarGold);
-            BarText(money," ("+F("week"),16,Sign(t["week"]));
+            BarText(money,"("+F("week"),15,Sign(t["week"])).style.marginLeft=6;
             BarText(money,"/wk)",11,BarIvory);
             var gdp=Meter("ui-gdp","Annual GDP against the largest economy · "+(Has(e["gReal"])?"Real annual growth "+F("growth"):"Growth appears after a quarter"),"budget",F("gdp"),e["gdp"],e["gdpBest"],BarGreen);
             BarText(gdp,"/yr",11,BarIvory);
-            if(Has(e["gReal"]))BarText(gdp," "+F("growth"),12,Sign(e["gReal"]));
+            if(Has(e["gReal"]))BarText(gdp,F("growth"),12,Sign(e["gReal"])).style.marginLeft=5;
             var research=Meter("ui-research","Weekly innovation · "+((string)r["studying"]??"Nothing being researched"),
                 "research",Has(r["rp"])?"+"+F("research"):"—",r["rp"],r["best"],BarBlue);
             BarText(research,"/wk",11,BarIvory);
-            if(Has(m["standing"]))
-                Meter("ui-ic-laurel","Prestige · Opens the Verdict","verdict",F("standing")+(Has(m["standingRank"])?" #"+m["standingRank"]:""),m["standing"],m["standingBest"],BarGold);
+            bool hasPrestige=Has(m["standing"]);
+            string prestigeTip=hasPrestige?"Prestige against the leading nation":"Prestige unavailable · First assessment at the end of the first year";
+            string prestige=hasPrestige?F("standing")+(Has(m["standingRank"])?" #"+m["standingRank"]:""):"—";
+            Meter("ui-ic-laurel",prestigeTip+" · Open the Verdict","verdict",prestige,m["standing"],m["standingBest"],BarGold);
+            if(m["authority"] is JObject authority)
+            {
+                var free=authority["free"];
+                Meter("ui-ic-crown",$"Authority · {(double)free:N0} free of {(double)authority["capacity"]:N0} · {(double)authority["usage"]:N0} held · Open Movements",
+                    "laws",((double)free).ToString("+0;-0;0"),free,authority["capacity"],Sign(free),"movements");
+            }
             var creditCell=BarBox(upper,0,43);
+            creditCell.style.marginRight=10;
             var gauge=BarBox(creditCell,43,30);
             gauge.generateVisualContent+=ctx=>{
                 var p=ctx.painter2D;
@@ -532,6 +863,20 @@ namespace Ledger.Player
             }
             if((double?)e["debt"]>0)Minor("ui-ic-scroll",F("debt"),"National debt",()=>Open("debt"),BarGold);
             Minor("ui-population",F("people"),"Population · Literacy "+F("literacy"),()=>Open("population"),BarIvory);
+            Minor("ui-literacy",F("literacy"),"Literacy · Open Population",()=>Open("population"),BarIvory)
+                .AddToClassList("status-hint-ui-literacy");
+            if((double?)m["people"]?["living"] is double living)
+                Minor("ui-ic-level",living.ToString("N1"),"Standard of living · Population-weighted average · Open Population",()=>Open("population"),BarIvory);
+            string bureauValue="—",bureauTip="Bureaucracy · No service assessment yet";
+            Color bureauColor=BarIvory;
+            if(m["bureaucracy"] is JObject bureau)
+            {
+                double net=(double)bureau["balance"];
+                bureauValue=Math.Abs(net)>=1000 ? (net/1000).ToString("+0.#k;-0.#k;0") : net.ToString("+0.#;-0.#;0");
+                bureauColor=Sign(bureau["balance"]);
+                bureauTip=$"Bureaucracy · Last service assessment · {(double)bureau["produced"]:N1} produced · {(double)bureau["used"]:N1} used · {net:+0.0;-0.0;0} balance";
+            }
+            Minor("ui-ic-capitol",bureauValue,bureauTip+" · Open Institutions",()=>Open("laws","institutions"),bureauColor);
             var job=m["jobless"];
             double unemployment=(double?)job["rate"]??0;
             string jobsTip="Unemployed · "+F("rate")+" of the labour force";
@@ -543,10 +888,12 @@ namespace Ledger.Player
             var people=m["people"];
             if(Has(people["rad"]))
             {
-                var radicals=Minor("ui-unrest",F("rad")+" radical","Radicals and Loyalists",()=>Navigate("radicals"),
+                var radicals=Minor("ui-unrest",F("rad"),"Radicals "+F("rad")+" · Loyalists "+F("loy"),()=>Navigate("radicals"),
                     (double)people["rad"]>=.25?BarRed:(double)people["rad"]>=.1?BarGold:BarIvory);
-                Art(radicals,"ui-ic-crown",12,12).style.marginLeft=5;
-                var loyal=BarText(radicals,F("loy")+" loyal",13,BarGreen);
+                var crown=Art(radicals,"ui-ic-crown",16,16);
+                crown.style.marginLeft=7;
+                crown.style.marginRight=3;
+                BarText(radicals,F("loy"),13,BarGreen);
                 var ratio=BarBox(radicals,43,6);
                 ratio.style.marginLeft=5;
                 ratio.style.backgroundColor=(Color)new Color32(78,88,91,255);
@@ -555,7 +902,7 @@ namespace Ledger.Player
                 BarBox(ratio,0,6).style.width=Length.Percent((float)people["loy"]*100);
                 ratio[0].style.backgroundColor=BarRed;ratio[1].style.backgroundColor=BarGreen;
             }
-            Minor("ui-ic-crane",$"{m["works"]["underway"]} under way · {m["works"]["waiting"]} waiting","Construction queue",()=>Open("construction"),BarIvory);
+            Minor("ui-ic-crane",$"{m["works"]["underway"]} / {m["works"]["waiting"]}",$"Construction queue · {m["works"]["underway"]} active · {m["works"]["waiting"]} queued",()=>Open("construction"),BarIvory);
             var hud=barView["outliner"];
             if(hud?["binding"] is JObject binding)
             {
@@ -595,20 +942,26 @@ namespace Ledger.Player
             void Warning(string tip,Action go,string art="ui-ic-warning")
             {
                 var button=BarBox(barWarnings,28,28);
-                button.style.marginRight=5;
+                button.style.marginLeft=button.style.marginRight=2;
                 button.style.backgroundColor=(Color)new Color32(32,21,15,255);
                 BarRim(button,BarGold,14);
                 button.style.justifyContent=Justify.Center;
                 Art(button,art,17,17);
                 BarAction(button,tip,go);
             }
-            if(r["studying"]?.Type==JTokenType.Null)Warning("Innovation unused · Choose a technology",()=>Open("research"));
+            if(r["studying"]?.Type==JTokenType.Null)Warning("Innovation unused · Choose a technology",()=>Open("research"),"ui-research");
             if((double?)job["rate"]>.07 && (int?)job["works"]==0)Warning("Unemployment above 7% · Review public works",()=>Open("budget"));
             if((int?)job["works"]>0)Warning("Public works running · Open Budget",()=>Open("budget"),"ui-ic-crane");
             foreach(var alert in ActiveAlerts().Take(4-barWarnings.childCount))
             {
-                string severity=(string)labels["alerts"][alert.Key]?["sev"];
-                Warning(alert.Key.Replace('-',' '),()=>ToggleSituation(barWarnings,severity));
+                var info=alert.Last()["info"];
+                var meta=labels["alerts"][alert.Key];
+                string severity=(string)info?["sev"]??(string)meta?["sev"];
+                string title=(string)info?["title"];
+                if(string.IsNullOrWhiteSpace(title))title=(string)meta?["title"];
+                if(string.IsNullOrWhiteSpace(title))title="National alert";
+                int count=alert.Select(AlertKey).Distinct().Count();
+                Warning($"{title} ({count}) · Open Current Situation",()=>ToggleSituation(barSituationAnchor,severity));
             }
         }
     }

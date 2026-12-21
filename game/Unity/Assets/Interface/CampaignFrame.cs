@@ -638,6 +638,7 @@ namespace Ledger.Player
                     var button=rail[i];
                     if(button.style.width.value.value==diameter)continue;
                     button.style.width=button.style.height=diameter;
+                    if(i==0)button.style.fontSize=Mathf.Min(16,diameter*.48f);
                     if(button.childCount>0 && button[0] is Image icon)
                         icon.style.width=icon.style.height=Mathf.Floor(diameter*.73f);
                 }
@@ -673,6 +674,7 @@ namespace Ledger.Player
             outline.style.backgroundColor=(Color)new Color32(35,34,31,232);
             Edge(outline,new Color32(133,111,74,255));
             lastOutline=null;
+            VisualElement sidePanel=null;
             if(route!="desk" && content!=null) ReportBox(route,content,reopen);
             void ReportBox(string route,VisualElement content,Action reopen)
             {
@@ -687,6 +689,7 @@ namespace Ledger.Player
                 var s=box.style;
                 s.position=Position.Absolute;s.top=64;s.left=41;s.bottom=plans==null?6:140;
                 bool side=new[]{"map","lens","budget","paths","population","workforce","state","good","site","buildings","construction","markets","marketorders","trade","diplomacy","freight","overseas","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","events","debt","log","gazette"}.Contains(route);
+                if(side)sidePanel=box;
                 if(side)s.width=route is "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas"?456:440;else s.right=wide?30:280;
                 s.backgroundImage=Lacquer(true);
                 Edge(box,new Color32(121,95,59,255),1,1);
@@ -790,13 +793,16 @@ namespace Ledger.Player
                 }
                 Decorate(box);
             }
+            VisualElement lensDock=null;
             if(plans!=null){
                 root.Add(plans);plans.style.position=Position.Absolute;plans.style.bottom=0;
                 plans.style.width=Length.Percent(100);plans.style.height=140;Decorate(plans);
             }
             else if(route is "desk" or "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas" || root.Children().Last().style.width.value.value==440)
-                Dock(root);
+                lensDock=Dock(root,sidePanel,outline);
             StatusBar(root);
+            if(route=="desk" && lensDock!=null)
+                DeskTrim(root,rail,lensDock,barWarnings.parent,barWheel.parent);
             feedback=Inscription(root,"",13,true);
             feedback.style.position=Position.Absolute;
             feedback.style.top=75;feedback.style.left=Length.Percent(40);feedback.style.maxWidth=430;
@@ -824,11 +830,73 @@ namespace Ledger.Player
         }
 
 
-        void Dock(VisualElement root)
+        static void DeskTrim(VisualElement root,VisualElement rail,VisualElement dock,VisualElement tray,VisualElement clock)
+        {
+            var trim=new VisualElement{pickingMode=PickingMode.Ignore};
+            trim.style.position=Position.Absolute;
+            trim.style.left=trim.style.top=trim.style.right=trim.style.bottom=0;
+            root.Insert(root.IndexOf(rail),trim);
+            // Layout changes invalidate the engraving even if only the dock moved.
+            void Redraw(GeometryChangedEvent _) => trim.MarkDirtyRepaint();
+            dock.RegisterCallback<GeometryChangedEvent>(Redraw);
+            tray.RegisterCallback<GeometryChangedEvent>(Redraw);
+            clock.RegisterCallback<GeometryChangedEvent>(Redraw);
+            trim.generateVisualContent+=ctx=>{
+                var p=ctx.painter2D;
+                float w=trim.layout.width,h=trim.layout.height;
+                if(!(w>0 && h>0))return;
+                void EdgeStrip(float left,float right,bool top)
+                {
+                    float span=right-left;
+                    if(!(span>=64 && left>=0 && right<=w))return;
+                    Vector2 At(float x,float y)=>new Vector2(left+x,top?y:h-y);
+                    void Rule(float y,float width,Color32 color)
+                    {
+                        p.strokeColor=color;p.lineWidth=width;
+                        p.BeginPath();p.MoveTo(At(0,y));p.LineTo(At(span,y));p.Stroke();
+                    }
+                    Rule(3.5f,7,new Color32(62,44,29,255));
+                    Rule(3.2f,5.4f,new Color32(182,141,82,255));
+                    Rule(3.1f,3.6f,new Color32(52,72,94,255));
+                    Rule(5.2f,.7f,new Color32(246,217,155,255));
+                    int count=Mathf.FloorToInt(span/24);
+                    float pitch=span/count;
+                    p.lineWidth=.85f;p.strokeColor=new Color32(188,201,210,255);
+                    p.BeginPath();
+                    for(int i=0;i<count;i++){
+                        float x=i*pitch;
+                        p.MoveTo(At(x+2,3.1f));
+                        p.QuadraticCurveTo(At(x+pitch*.5f,.6f),At(x+pitch-2,3.1f));
+                        p.QuadraticCurveTo(At(x+pitch*.5f,5.6f),At(x+2,3.1f));
+                    }
+                    p.Stroke();
+                    float mid=span*.5f;
+                    p.fillColor=BarGold;p.strokeColor=new Color32(86,56,29,255);
+                    p.BeginPath();p.MoveTo(At(mid-9,3.5f));p.LineTo(At(mid,.5f));
+                    p.LineTo(At(mid+9,3.5f));p.LineTo(At(mid,6.5f));p.ClosePath();p.Fill();p.Stroke();
+                }
+                EdgeStrip(trim.WorldToLocal(tray.worldBound.max).x,trim.WorldToLocal(clock.worldBound.min).x,true);
+                EdgeStrip(0,trim.WorldToLocal(dock.worldBound.min).x,false);
+                EdgeStrip(trim.WorldToLocal(dock.worldBound.max).x,w,false);
+            };
+        }
+
+        VisualElement Dock(VisualElement root,VisualElement sidePanel,VisualElement outliner)
         {
             var dock=Band(root,62);
             dock.style.position=Position.Absolute;dock.style.bottom=0;
-            dock.style.left=Length.Percent(50);dock.style.marginLeft=-178;dock.style.width=356;
+            const float width=356;
+            dock.style.width=width;
+            // Centre the lenses where possible. Reserve a strip below panels
+            // only when the gap between them cannot accommodate the dock.
+            root.RegisterCallback<GeometryChangedEvent>(ev=>{
+                float left=sidePanel==null?45:45+sidePanel.style.width.value.value;
+                float right=ev.newRect.width-outliner.style.width.value.value-10-width;
+                if(sidePanel!=null)sidePanel.style.bottom=right<left?66:6;
+                outliner.style.bottom=right<45?66:8;
+                dock.style.left=Mathf.Clamp((ev.newRect.width-width)*.5f,right<left?45:left,
+                    right<45?Mathf.Max(45,ev.newRect.width-width):right);
+            });
             dock.style.justifyContent=Justify.SpaceAround;
             dock.style.backgroundImage=Lacquer();
             Edge(dock,new Color32(115,87,50,255),1,25);
@@ -854,11 +922,12 @@ namespace Ledger.Player
                 }
             };
             Seal(dock,"ui-ic-flag","Map",45,MapMenu,openPanel is "map" or "lens").name="map-menu";
-            Seal(dock,"ui-nav-paths","National paths",34,()=>Open("paths"));
-            Seal(dock,"ui-dock-construction","Construction",51,()=>Plan(null)).name="dock-construction";
+            Seal(dock,"ui-nav-paths","National paths",34,()=>Open("paths"),openPanel=="paths");
+            Seal(dock,"ui-dock-construction","Construction",51,()=>Plan(null),openPanel is "planner" or "construction").name="dock-construction";
             Seal(dock,"ui-dock-laws","Politics",51,()=>Open("laws","overview"));
-            Seal(dock,"ui-dock-diplomacy","Diplomacy",51,()=>Open("diplomacy"));
-            Seal(dock,"ui-dock-trade","Trade",51,()=>Open("trade"));
+            Seal(dock,"ui-dock-diplomacy","Diplomacy",51,()=>Open("diplomacy"),openPanel=="diplomacy");
+            Seal(dock,"ui-dock-trade","Trade",51,()=>Open("trade"),openPanel=="trade");
+            return dock;
         }
     }
 }

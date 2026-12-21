@@ -42,8 +42,20 @@ namespace Ledger.Player
         };
 
         static string Number(double n) => n.ToString(Math.Abs(n)<10?"0.##":"N0", CultureInfo.InvariantCulture);
-        static string Quantity(JToken value) => (double?)value is double n ?
-            (n>0 && n<.01?"<0.01":Number(n)) : "—";
+        static string Quantity(JToken value) => (double?)value is double n ? Units(n) : "—";
+        static string Units(double n,bool signed=false)
+        {
+            double a=Math.Abs(n);
+            return (n<0?"−":signed && n>0?"+":"")+(a>0 && a<.01?"<0.01":Number(a));
+        }
+        static string Unmet(double missing,JToken demand)
+        {
+            if(!((double?)demand is double total) || total<=0)return "—";
+            double percent=100*missing/total;
+            if(percent>0 && percent<.1)return "<0.1%";
+            if(percent>99.9 && percent<100)return ">99.9%";
+            return percent.ToString("0.#",CultureInfo.InvariantCulture)+"%";
+        }
         static string Cash(double n)
         {
             double a=Math.Abs(n);
@@ -123,25 +135,31 @@ namespace Ledger.Player
             }
         }
 
-        static void Columns(VisualElement band,params string[] values)
+        static readonly Color Muted=new Color32(194,205,216,255);
+        const string Valuation="Estimated £ totals use average weekly shipments at home prices. Exports use the origin price and imports the destination price.";
+
+        static void Metric(VisualElement parent,string key,string primary,Color ink,
+            string secondaryKey=null,string secondary=null)
         {
-            for(int i=0;i<values.Length;i++)
-            {
-                var label=Caption(band,values[i],11,null,i==0?TextAnchor.MiddleLeft:TextAnchor.MiddleRight);
-                Share(label,i==0?1.6f:1);
-                label.style.whiteSpace=WhiteSpace.Normal;
-            }
+            var cell=new VisualElement {pickingMode=PickingMode.Ignore};
+            parent.Add(cell);
+            Share(cell);
+            var amount=Caption(cell,primary,14,ink,TextAnchor.MiddleRight);
+            amount.name="Trade-"+key;
+            amount.style.unityFontStyleAndWeight=FontStyle.Bold;
+            if(secondaryKey!=null)
+                Caption(cell,secondary,11,Muted,TextAnchor.MiddleRight).name="Trade-"+secondaryKey;
         }
 
-        static void ShortageColumns(VisualElement band,params string[] values)
+        static void ForeignFigures(VisualElement row,JToken item)
         {
-            for(int i=0;i<values.Length;i++)
-            {
-                var label=Caption(band,values[i],11,null,i<3?TextAnchor.MiddleLeft:TextAnchor.MiddleRight);
-                Share(label,i switch {0=>1.35f,1=>1.18f,2=>1.45f,3=>.85f,_=>.68f});
-                label.style.marginLeft=label.style.marginRight=3;
-                label.style.whiteSpace=WhiteSpace.Normal;
-            }
+            double exports=(double?)item["exports"]??0,imports=(double?)item["imports"]??0;
+            double sold=(double?)item["exportValue"]??0,bought=(double?)item["importValue"]??0;
+            double net=exports-imports,balance=sold-bought;
+            Metric(row,"exports",Units(exports),Ivory,"exportValue",Cash(sold));
+            Metric(row,"imports",Units(imports),Ivory,"importValue",Cash(bought));
+            Metric(row,"net",Units(net,true),net==0?Ivory:net>0?Green:Coral,
+                "netValue",(balance>0?"+":"")+Cash(balance));
         }
 
         static void Explain(VisualElement host,string text)
@@ -153,7 +171,7 @@ namespace Ledger.Player
 
         static VisualElement Record(VisualElement parent,bool selected,Action click)
         {
-            var row=Strip(parent,40);
+            var row=Strip(parent,46);
             CampaignScreen.MarketSurface(row);
             row.style.paddingLeft=row.style.paddingRight=selected?2:4;
             if(selected)CampaignScreen.Edge(row,Wheat,2);
@@ -272,7 +290,7 @@ namespace Ledger.Player
                 links.Add(("","Tariffs",()=>open?.Invoke("trade","tariffs:"+id),null));
                 bool export=field=="exportValue";
                 string footer=(export?"Export policy   ":"Import policy   ")+Policy(r[export?"export":"import"]);
-                string detail=Quantity(r["exports"])+" units exported   ·   "+Quantity(r["imports"])+" units imported";
+                string detail=Quantity(r["exports"])+" units exported   ·   "+Quantity(r["imports"])+" units imported\n"+Valuation;
                 footer+="\n"+(export?"Import policy   ":"Export policy   ")+Policy(r[export?"import":"export"]);
                 Interactions(row,(row.Q<Image>("TradeGoodArt")??row.Q<Image>())?.image as Texture2D,Good(r),summary,detail,
                     new HoverData(bars.ToArray(),footer),links.ToArray());
@@ -448,8 +466,8 @@ namespace Ledger.Player
             void Foreign()
             {
                 double x=goods.Sum(g=>Value(g,"exportValue")),m=goods.Sum(g=>Value(g,"importValue"));
-                Figures(body,("Exports",Cash(x),"Weekly value of goods sold abroad"),
-                    ("Imports",Cash(m),"Weekly value of goods bought abroad"),
+                Figures(body,("Exports",Cash(x),Valuation),
+                    ("Imports",Cash(m),Valuation),
                     ("Balance",Cash(x-m),Cash(x)+" exports less "+Cash(m)+" imports"),
                     ("Tariff revenue",(double?)data["income"] is double duty?Cash(duty):"—",
                         "Gross tariff receipts. Subventions: "+((double?)data["subsidy"] is double cost?Cash(cost):"—")));
@@ -470,7 +488,15 @@ namespace Ledger.Player
                 detail.page=Math.Min(detail.page,Math.Max(0,(partners.Length-1)/PageSize));
                 Pages(bar,detail.page,partners.Length,i=>{detail.page=i;detail.selected=null;refresh();});
                 if(partners.Length==0)Explain(host,"No foreign trade recorded for "+Good(item)+" this week.");
-                else {var header=Strip(host,22);header.style.paddingLeft=36;header.style.paddingRight=4;Columns(header,"Partner","Exports","Imports","Balance","Total");}
+                else
+                {
+                    var header=Strip(host,23);
+                    header.style.paddingLeft=34;
+                    header.style.paddingRight=6;
+                    Share(Caption(header,"Partner",11,Wheat,TextAnchor.MiddleLeft),2);
+                    foreach(string title in new[]{"Exports","Imports","Net units"})
+                        Share(Caption(header,title,11,Wheat,TextAnchor.MiddleRight));
+                }
                 foreach(var r in partners.Skip(detail.page*PageSize).Take(PageSize))
                 {
                     string id=(string)r["id"];
@@ -478,13 +504,16 @@ namespace Ledger.Player
                     var row=Record(host,chosen,()=>{detail.selected=chosen?null:id;refresh();});
                     double sold=Value(r,"exportValue"),bought=Value(r,"importValue");
                     row.name="TradePartner-"+good+"-"+id;
-                    if((string)r["panel"]=="overseas")CampaignScreen.Art(row,"ui-nav-trade",28,18);
-                    else CampaignScreen.NationBanner(row,id,28,18);
+                    row.style.paddingRight=chosen?4:6;
+                    if((string)r["panel"]=="overseas")CampaignScreen.Art(row,"ui-nav-trade",26,18);
+                    else CampaignScreen.NationBanner(row,id,26,18);
                     row[0].style.marginRight=4;
-                    Columns(row,Partner(r),Cash(sold),Cash(bought),Cash(sold-bought),Cash(sold+bought));
-                    row[4].style.color=sold>=bought?Green:Coral;
+                    var name=Caption(row,Partner(r),12,Ivory,TextAnchor.MiddleLeft);
+                    name.style.whiteSpace=WhiteSpace.Normal;
+                    Share(name,2);
+                    ForeignFigures(row,r);
                     Interactions(row,null,Partner(r),Good(item)+"   ·   "+Cash(sold+bought),
-                        "Exports   "+Cash(sold)+"   ·   "+Quantity(r["exports"])+" units\nImports   "+Cash(bought)+"   ·   "+Quantity(r["imports"])+" units"+"\nBalance   "+Cash(sold-bought),
+                        "Exports   "+Cash(sold)+"   ·   "+Quantity(r["exports"])+" units\nImports   "+Cash(bought)+"   ·   "+Quantity(r["imports"])+" units\nBalance   "+Cash(sold-bought)+"\n"+Valuation,
                         ("",(string)r["panel"]=="overseas"?"View overseas region":"View country",()=>VisitPartner(r),null),
                         ("","Trade desk",()=>open?.Invoke("trade","quotes"),null),
                         ("Trade","Agreements",()=>open?.Invoke("trade","agreements"),null),
@@ -525,27 +554,35 @@ namespace Ledger.Player
                     var header=Strip(host,23);
                     header.style.paddingLeft=27;
                     header.style.paddingRight=4;
-                    ShortageColumns(header,"Destination","Good","Surplus in","Shortfall","Sent");
+                    Share(Caption(header,"Destination",11,Wheat,TextAnchor.MiddleLeft),2);
+                    foreach(string title in new[]{"Demand","Supply","Shortfall","Unit price"})
+                        Share(Caption(header,title,11,Wheat,TextAnchor.MiddleRight));
                 }
                 var visible=rows.Skip(detailState.page*PageSize).Take(PageSize);
                 var focus=visible.FirstOrDefault(r=>State(r)==detailState.selected);
                 foreach(var r in visible)
                 {
-                    string state=State(r),source=Name("states",(string)r["source"]);
+                    string state=State(r);
                     bool chosen=r==focus;
                     var row=Record(host,chosen,()=>{detailState.selected=state;refresh();});
                     string sent=(double?)r["freight"] is double ratio?(ratio>.995 && ratio<1?">99%":Number(100*ratio)+"%"):"—";
                     row.name="TradeShortage-"+good+"-"+state;
                     CampaignScreen.GoodsPicture(row,Key(r),23);
-                    ShortageColumns(row,Place(r),Good(r),source,Quantity(r["shortfall"]),sent);
-                    row[4].style.color=Coral;
+                    var destination=Caption(row,Place(r),12,Ivory,TextAnchor.MiddleLeft);
+                    destination.style.whiteSpace=WhiteSpace.Normal;
+                    Share(destination,2);
+                    Metric(row,"demand",Quantity(r["demand"]),Ivory);
+                    Metric(row,"available",Quantity(r["available"]),Ivory);
+                    Metric(row,"shortfall",Quantity(r["shortfall"]),Coral,"unmet",Unmet(Value(r,"shortfall"),r["demand"]));
+                    Metric(row,"price",(double?)r["price"] is double price?Cash(price):"—",Ivory);
                     string detail=((double?)r["shortfallValue"] is double cost?"Shortfall at local prices   "+Cash(cost)+"\n":"")+
-                        "Demand "+Quantity(r["demand"])+"   ·   Supply "+Quantity(r["available"])+
+                        "Demand "+Quantity(r["demand"])+"   ·   Supply "+Quantity(r["available"])+"   ·   Unmet "+Unmet(Value(r,"shortfall"),r["demand"])+
                         "\nSent = inbound dispatches ÷ (dispatches + units waiting for freight). A dash means no cargo.";
                     DomesticMenu(row,r,"Shortfall "+Quantity(r["shortfall"])+"   ·   Sent "+sent,detail);
                 }
                 if(focus==null)return;
-                Heading(host,Place(focus)+"   ·   "+Good(focus));
+                Heading(host,Place(focus)+"   ·   "+Good(focus),
+                    "Inbound sent   "+((double?)focus["freight"] is double fill?Number(100*fill)+"%":"—"));
                 Explain(host,"Demand "+Quantity(focus["demand"])+"   ·   Supply "+Quantity(focus["available"])+
                     "   ·   Shortfall "+Quantity(focus["shortfall"])+"\n"+
                     ((string)focus["source"] is string sourceId?Name("states",sourceId)+" has "+Quantity(focus["surplus"])+" surplus units. ":"No domestic surplus reported. ")+
@@ -554,13 +591,15 @@ namespace Ledger.Player
             void Directory(JToken[] items,bool local)
             {
                 var tab=Current();
-                var labels=local?new[]{"Sent","Arrived","In transit","Shortfall"}:new[]{"Exports","Imports","Balance"};
+                var labels=local?new[]{"Sent","Arrived","In transit","Shortfall"}:new[]{"Exports","Imports","Net units"};
                 string Category(JToken item)=>((string)tables.Find("goods",Key(item))?["category"]) switch {
                     "staple"=>"Staple goods","raw"=>"Raw materials","energy"=>"Energy",
                     "industrial"=>"Industrial goods","consumer"=>"Consumer goods","luxury"=>"Luxury goods",
                     "military"=>"Military goods","service"=>"Services",_=>"Goods"};
                 double Activity(JToken item)=>local?
                     Value(item,"sent")+Value(item,"arrived")+Value(item,"transit")+shortages[Key(item)].Sum(r=>Value(r,"shortfall")):Total(item);
+                Heading(body,local?"Shipment units":"Foreign trade by good",
+                    local?"Shortfall · % of national demand":"Units above · Estimated £ below");
                 foreach(var group in items.GroupBy(Category))
                 {
                     var bar=Strip(body,28);
@@ -578,7 +617,7 @@ namespace Ledger.Player
                     {
                         string id=Key(item);
                         if(!tab.goods.TryGetValue(id,out var state))tab.goods[id]=state=new Detail();
-                        var row=Strip(body,36);
+                        var row=Strip(body,46);
                         row.name="TradeGood-"+id;
                         CampaignScreen.MarketSurface(row);
                         row.style.backgroundImage=CampaignScreen.Lacquer();
@@ -592,17 +631,16 @@ namespace Ledger.Player
                         var name=Caption(row,Good(item),12,Ivory,TextAnchor.MiddleLeft);
                         name.style.whiteSpace=WhiteSpace.Normal;
                         Share(name,2);
-                        void Amount(string amount,Color? ink=null)=>Share(Caption(row,amount,12,ink,TextAnchor.MiddleRight));
                         if(local)
                         {
                             double missing=shortages[id].Sum(r=>Value(r,"shortfall"));
-                            Amount(Quantity(item["sent"]));
-                            Amount(Quantity(item["arrived"]));
-                            Amount(Quantity(item["transit"]));
-                            Amount(Quantity(missing),missing>0?Coral:Ivory);
+                            Metric(row,"sent",Quantity(item["sent"]),Ivory);
+                            Metric(row,"arrived",Quantity(item["arrived"]),Ivory);
+                            Metric(row,"transit",Quantity(item["transit"]),Ivory);
+                            Metric(row,"shortfall",Units(missing),missing>0?Coral:Ivory,"unmet",Unmet(missing,item["demand"]));
                             Interactions(row,row.Q<Image>("TradeGoodArt")?.image as Texture2D,Good(item),
                                 "Sent "+Quantity(item["sent"])+"   ·   Arrived "+Quantity(item["arrived"]),
-                                "In transit now   "+Quantity(item["transit"])+" units\nRegional shortfalls   "+Quantity(missing)+" units",
+                                "In transit now   "+Quantity(item["transit"])+" units\nRegional shortfalls   "+Units(missing)+" units\nNational demand unmet   "+Unmet(missing,item["demand"]),
                                 ("","Good information",()=>navigate?.Invoke("good",id),null),
                                 ("","Freight capacity",()=>navigate?.Invoke("freight",null),null),
                                 ("","Orders",()=>open?.Invoke("trade","orders:"+id),null));
@@ -610,9 +648,7 @@ namespace Ledger.Player
                         else
                         {
                             double sold=Value(item,"exportValue"),bought=Value(item,"importValue");
-                            Amount(Cash(sold));
-                            Amount(Cash(bought));
-                            Amount(Cash(sold-bought),sold==bought?Ivory:sold>bought?Green:Coral);
+                            ForeignFigures(row,item);
                             ForeignMenu(row,item,sold>=bought?"exportValue":"importValue",
                                 "Exports "+Cash(sold)+"   ·   Imports "+Cash(bought));
                         }

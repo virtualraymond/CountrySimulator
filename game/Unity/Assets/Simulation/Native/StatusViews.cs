@@ -28,7 +28,7 @@ namespace Ledger.Simulation
             }
             if (!string.IsNullOrEmpty(panel)) return;
             var reader = new Reader(w, n);
-            view["statusUI"] = reader.Status();
+            view["statusUI"] = reader.Status(compact);
             view["watch"] = reader.Watch();
             view["outliner"] ??= new JObject();
             reader.Outliner((JObject)view["outliner"],construction.WorksQueue(w,n),compact);
@@ -87,7 +87,7 @@ namespace Ledger.Simulation
                 return result;
             }
 
-            public JObject Status()
+            public JObject Status(bool compact)
             {
                 var m = new JObject { ["nid"] = t["nations"][n]["id"] };
                 var treasury = new JObject { ["cash"] = At("nations","treasury",n), ["week"] = null };
@@ -161,7 +161,23 @@ namespace Ledger.Simulation
                 Put(econ,"rev",At("nations","revenueYear",n));
                 Growth(econ);
                 m["econ"] = econ;
-                Population(m);
+                Population(m,compact);
+                if(compact && state["politics"] is JObject politics && world.Data["movements"]?["rows"] is JArray rows && rows.Count>0)
+                {
+                    // Match LawDetails.Movements without building and sorting the report.
+                    double capacity=NativeMovements.Capacity(world,n);
+                    int held=0;
+                    if(politics["mov"]?["list"] is JArray movements)
+                        foreach(var item in movements)
+                            if(item is JObject movement && (int)movement["nation"]==n && movement["action"] is JObject)held++;
+                    int usage=200*held;
+                    m["authority"]=new JObject {["capacity"]=capacity,["usage"]=usage,["free"]=capacity-usage};
+                }
+                // NativeBudgetBureau starts with 100/0 until Public Services publishes an assessment.
+                if(compact && state["bureau"] is JObject bureau && bureau["produced"] is JArray produced &&
+                    bureau["used"] is JArray used && n>=0 && n<produced.Count && n<used.Count &&
+                    Scalar.OptionalReal(used[n]) is double spent && spent>0 && Scalar.OptionalReal(produced[n]) is double supplied)
+                    m["bureaucracy"]=new JObject {["produced"]=supplied,["used"]=spent,["balance"]=supplied-spent};
                 m["display"] = Display(m);
                 int rank = (int)(At("verdict","rank",n) ?? 0);
                 m["rank"] = rank < 0 && Col("verdict","rank") is sbyte[] ? rank + 256 : rank;
@@ -204,7 +220,7 @@ namespace Ledger.Simulation
                 }
             }
 
-            void Population(JObject m)
+            void Population(JObject m,bool compact)
             {
                 var jobs = new JObject { ["works"] = At("fiscal","works",n) > 0 ? 1 : 0 };
                 if (Col("households","jobless") != null) jobs["count"] = own.Sum(s => At("households","jobless",s) ?? 0);
@@ -230,6 +246,14 @@ namespace Ledger.Simulation
                 var heads = Col("households","heads");
                 if (heads == null || own.Length == 0) return;
                 int width = heads.Length / (int)state["dims"]["nStates"];
+                // PopulationViews.Living clamps each household before weighting by heads.
+                var levels=compact?Col("households","wl"):null;
+                var additions=compact?Col("health","solAdd"):null;
+                var levelList=compact?state["households"]?["wl"] as JArray:null;
+                var additionList=compact?(state["health"] as JObject)?["solAdd"] as JArray:null;
+                static double LivingValue(Array column,JArray list,int i) =>
+                    list!=null && i<list.Count ? (double?)list[i]??0 : Value(column,i)??0;
+                double living=0;
                 bool pop = state["pop"] is JObject;
                 bool lit = pop && (bool?)state["pop"]["on"] == true && Col("pop","lit")?.Length == heads.Length;
                 bool political = Col("politics","rad")?.Length == heads.Length && Col("politics","loy")?.Length == heads.Length;
@@ -252,6 +276,8 @@ namespace Ledger.Simulation
                             loy += count * (At("politics","loy",i) ?? 0);
                         }
                         if (count <= 0) continue;
+                        if(compact)living+=count*Math.Max(0,Math.Min(99,
+                            LivingValue(levels,levelList,i)+LivingValue(additions,additionList,i)));
                         if ((At("households","fE",i) ?? 1) + bonus < .4) hungry += count;
                         educated += count * (lit ? At("pop","lit",i).Value : At("households","lit0",s) ?? .30);
                     }
@@ -264,6 +290,7 @@ namespace Ledger.Simulation
                     unrest += h * (At("politics","unrest",s) ?? 0);
                 }
                 people["pop"] = total;
+                if(compact && total>0)people["living"]=living/total;
                 if (pop)
                 {
                     food["starving"] = total > 0 ? starving / total : 0;

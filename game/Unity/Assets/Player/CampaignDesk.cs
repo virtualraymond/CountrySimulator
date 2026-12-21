@@ -179,6 +179,8 @@ namespace Ledger.Player
 
         async Task Connect(SaveEnvelope save, CampaignSetup selected, bool fresh)
         {
+            if(isolatedHudYear && (!fresh || selected.Map!="earth1836" || save.Nation!="usa"))
+                throw new InvalidOperationException("Annual HUD review requires a new USA Earth campaign");
             string temp = Application.temporaryCachePath;
             var next = await Task.Run(() => new CampaignSession(directory, temp, slots, selected, save, fresh, consumeOpeningRows:fresh));
             if (this == null) { next.Dispose(); return; }
@@ -588,6 +590,12 @@ namespace Ledger.Player
                     }
                 }
                 await CheckInterface(direct,VerifyBackdrop);
+                if(isolatedHudYear)
+                {
+                    Debug.Log("Isolated annual HUD review finished");
+                    Application.Quit(0);
+                    return;
+                }
                 if(isolatedEarthSlots)
                 {
                     Desk();
