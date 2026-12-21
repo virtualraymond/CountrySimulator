@@ -103,15 +103,23 @@ namespace Ledger.Player
             try
             {
                 SyncBuildOrders(active.Clock.Next.Week);
-                var plan=await System.Threading.Tasks.Task.Run(()=>active.Inspect("plan/"+type)["plan"]);
+                JToken plan=null;
+                JToken choices;
+                if(type=="construction")
+                    choices=await System.Threading.Tasks.Task.Run(()=>active.SectorChoices(state));
+                else
+                {
+                    plan=await System.Threading.Tasks.Task.Run(()=>active.Inspect("plan/"+type)["plan"]);
+                    choices=plan["states"];
+                }
                 if(this==null || session!=active || active.Ended || active.Clock.Next.Week!=pickerWeek)return;
-                var investors=(plan["investors"] as JObject)?["states"] as JArray??new JArray();
+                var investors=(plan?["investors"] as JObject)?["states"] as JArray??new JArray();
                 var estimates=investors.ToDictionary(x=>(string)x["state"]);
-                var rows=plan["states"].Select(x=>{
+                var rows=choices.Select(x=>{
                     string id=(string)x["state"];
                     estimates.TryGetValue(id,out var estimate);
                     submittedLevels.TryGetValue((type,id),out var sent);
-                    double room=Math.Floor(((double?)estimate?["room"]??double.PositiveInfinity)+1e-9)-sent;
+                    double room=Math.Floor(((double?)estimate?["room"]??(double?)x["room"]??double.PositiveInfinity)+1e-9)-sent;
                     double existing=((double?)x["built"]??0)+((double?)x["queued"]??0)+((double?)x["building"]??0)+sent;
                     double earn=ExpansionEarnings(estimate?["expand"] as JObject,existing)??(double?)estimate?["bal"]??double.NegativeInfinity;
                     string why=(string)x["reason"];
@@ -130,6 +138,7 @@ namespace Ledger.Player
                 if(front)args["front"]=true;
                 session.Issue(JObject.FromObject(new {kind="state_build",nation,args}));
                 submittedLevels[(type,best.id)]=best.sent+count;
+                if(type=="construction")SectorSubmitted?.Invoke();
                 lastOutline=null;UpdateOutline();
                 pending=$"{title} × {count:0} in {best.name} submitted for settlement.";
                 Note(pending,false);

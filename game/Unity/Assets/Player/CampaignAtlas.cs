@@ -54,8 +54,6 @@ namespace Ledger.Player
         VisualElement hoverCard;
         Label hoverTitle, hoverCountry, hoverPeople;
         int cardState = -1, cardOwner;
-        float cardPopulation;
-        bool deskVisible;
 
         void CreateHoverCard(VisualElement surface)
         {
@@ -95,23 +93,21 @@ namespace Ledger.Player
                 plannerPreview(index);
                 return;
             }
-            if ((!deskVisible && lensValues==null) || index < 0 || !cursor.HasValue)
+            if (lensValues == null || index < 0 || !cursor.HasValue)
             {
                 if (cardState >= 0) hoverCard.style.display = DisplayStyle.None;
                 cardState = -1;
                 return;
             }
-            float people = activity[index].PopulationThousands;
             int owner = atlasOwners[index];
-            if (cardState != index || people != cardPopulation || owner != cardOwner)
+            if (cardState != index || hoverPeople.text != lensValues[index] || owner != cardOwner)
             {
                 var state = setup.Tables["states"][index];
                 cardOwner = owner;
                 hoverTitle.text = (string)state["name"];
                 hoverCountry.text = AtlasCountry(owner);
-                hoverPeople.text = lensValues?[index] ?? $"Population   {people * 1000d:N0}";
+                hoverPeople.text = lensValues[index];
                 cardState = index;
-                cardPopulation = people;
                 hoverCard.style.display = DisplayStyle.Flex;
             }
             var bounds = mapSurface.contentRect;
@@ -214,7 +210,6 @@ namespace Ledger.Player
         {
             if (terrain == null) CreateAtlas(root);
             page.style.backgroundColor = Color.clear;
-            deskVisible = desk;
             terrain.Hover(null);
             UpdateHoverCard();
             root.Add(mapSurface);

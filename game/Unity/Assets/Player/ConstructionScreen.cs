@@ -88,7 +88,28 @@ namespace Ledger.Player
             QueueArt(button,type,25);
         }
         internal void QueuePlanner() => Plan(null);
-        internal void QueueSector(VisualElement root,JObject q,Func<string,string,double> ordered,ref Action refreshSectors)
+        internal event Action SectorSubmitted;
+
+        internal double PendingSectors(string nation,Dictionary<string,double> byState)
+        {
+            byState.Clear();
+            double total=0;
+            foreach(var cmd in session.PendingOrders)
+            {
+                if((string)cmd["kind"]!="state_build" || (string)cmd["nation"]!=nation ||
+                    !(cmd["args"] is JObject args) || (string)args["type"]!="construction" ||
+                    args["state"]?.Type!=JTokenType.String)continue;
+                string state=(string)args["state"];
+                double size=(double?)args["size"]??1;
+                byState.TryGetValue(state,out double previous);
+                byState[state]=previous+size;
+                total+=size;
+            }
+            return total;
+        }
+
+        internal void QueueSector(VisualElement root,JObject q,Func<string,string,double> ordered,
+            Dictionary<string,double> pendingByState,ref Action refreshSectors)
         {
             var line=Row(root);
             line.style.flexWrap=Wrap.NoWrap;
@@ -156,7 +177,9 @@ namespace Ledger.Player
                     void UpdateLevel()
                     {
                         double added=ordered("construction",state);
-                        open.text=$"{name} · {r["levels"]} levels"+(added>0?$" +{added:0.#} building":"")+output;
+                        pendingByState.TryGetValue(state,out double submitted);
+                        open.text=$"{name} · {r["levels"]} levels"+(added>0?$" +{added:0.#} building":"")+
+                            (submitted>0?$" +{submitted:0.#} pending":"")+output;
                         open.tooltip=open.text+"\nOpen production methods";
                     }
                     UpdateLevel();
@@ -487,7 +510,9 @@ namespace Ledger.Player
             var p = q["points"];
             string eta = (int?)p["weeks"] is int weeks ? $"About {weeks} weeks left" :
                 (double)p["queued"] > .05 ? "No construction points available" : "Queue empty";
-            desktop?.QueueSector(body,q,Ordered,ref refreshSectors);
+            var pendingByState=new Dictionary<string,double>();
+            double submittedSectors=desktop?.PendingSectors(nation,pendingByState)??0;
+            desktop?.QueueSector(body,q,Ordered,pendingByState,ref refreshSectors);
             var summary=Row(body);
             summary.style.backgroundColor=(Color)new Color32(30,47,49,255);
             summary.style.justifyContent=Justify.SpaceAround;
@@ -543,19 +568,31 @@ namespace Ledger.Player
             {
                 bool empty=sites.Count+queue.Count==0;
                 bool edited=sites.Count!=((JArray)q["sites"]).Count || queue.Count!=((JArray)q["queue"]).Count;
-                if(edited)
+                if(edited || (empty && submittedSectors>0))
                 {
-                    fundingLabel.text=empty?"Queue empty":"Pending settlement";
+                    fundingLabel.text=empty && submittedSectors==0?"Queue empty":"Pending settlement";
                     pointsLeft.text=empty?"0.0":"—";
                     pointsLeft.tooltip="Remaining points and completion dates update at weekly settlement.";
                 }
                 int waitingForPoints=sites.Count(s=>(bool?)s["waiting"]==true);
-                pointsNotice.style.display=waitingForPoints>0?DisplayStyle.Flex:DisplayStyle.None;
-                pointsNotice.text=$"{waitingForPoints} waiting for construction points";
-                heading.tooltip=waitingForPoints==0 && !paused && queue.Count==0
+                pointsNotice.style.display=waitingForPoints>0 || submittedSectors>0?DisplayStyle.Flex:DisplayStyle.None;
+                pointsNotice.text=(waitingForPoints>0?$"{waitingForPoints} waiting for construction points":"")+
+                    (submittedSectors>0?(waitingForPoints>0?" · ":"")+$"Construction Sector +{submittedSectors:0.#} pending weekly settlement":"");
+                heading.tooltip=submittedSectors==0 && waitingForPoints==0 && !paused && queue.Count==0
                     ? sites.Count==0?"Nothing under construction":"Every project has its construction points" : "";
             }
             UpdateQueueSummary();
+            if(desktop!=null)
+            {
+                void RefreshSubmitted()
+                {
+                    submittedSectors=desktop.PendingSectors(nation,pendingByState);
+                    UpdateQueueSummary();
+                    refreshSectors?.Invoke();
+                }
+                desktop.SectorSubmitted+=RefreshSubmitted;
+                body.RegisterCallback<DetachFromPanelEvent>(_=>desktop.SectorSubmitted-=RefreshSubmitted);
+            }
             var controls = Row(body);
             controls.style.justifyContent=Justify.Center;
             controls.style.marginBottom=4;
