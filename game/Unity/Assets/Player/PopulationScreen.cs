@@ -274,14 +274,6 @@ namespace Ledger.Player
             var response=Text(panel,"",14,true);
             response.style.display=DisplayStyle.None;
             var body=new VisualElement();panel.Add(body);body.style.marginTop=7;
-            // Keep the action outside the scrolling content while retaining the visit's ScrollView.
-            var footer=new VisualElement();
-            panel.hierarchy.Add(footer);
-            footer.style.flexShrink=0;
-            var census=ReportLink(footer,"Census Data",()=>{tab=2;Draw();panel.scrollOffset=Vector2.zero;});
-            census.style.height=43;census.style.fontSize=18;
-            census.style.marginLeft=census.style.marginRight=0;
-            Edge(census,Brass,.7f,3);
             void Order(string kind,JObject args,string notice)
             {
                 response.style.display=DisplayStyle.Flex;
@@ -305,6 +297,14 @@ namespace Ledger.Player
             var harvestOrder=new ListSort(visit.harvestOrder);
             var hungerOrder=new ListSort(visit.hungerOrder);
             var purchases=new System.Collections.Generic.Dictionary<string,ListSort>();
+            // Keep the action outside the scrolling content while retaining the visit's ScrollView.
+            var footer=new VisualElement();
+            panel.hierarchy.Add(footer);
+            footer.style.flexShrink=0;
+            var census=ReportLink(footer,"Census Data",()=>{tab=2;Draw();panel.scrollOffset=Vector2.zero;});
+            census.style.height=43;census.style.fontSize=18;
+            census.style.marginLeft=census.style.marginRight=0;
+            Edge(census,Brass,.7f,3);
             void Overview()
             {
                 var strata=report["strata"] as JArray;
