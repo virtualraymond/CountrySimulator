@@ -121,6 +121,61 @@ Each cell shows the median before and after in ms, then the median paired differ
 | repeat | all Close | 2.912 → 2.969 (+0.057, 1/0/3) ↑ | 2.912 → 2.969 (+0.057, 1/0/3) ↑ |
 | repeat | all Back | 3.242 → 2.868 (-0.136, 2/0/2) | 3.242 → 2.868 (-0.136, 2/0/2) |
 
+## Workforce follow-up
+
+Revision bae4efda followed the four preliminary pairs. Repeat Workforce visits took longer to settle in all four candidate runs, with a median paired increase of 8.011 ms. This prompted a review of repeated work. The reader rebuilt the same unfiltered report even when the campaign, displayed day and orders were unchanged. The follow-up reuses a read-only report for that case. Selected states and automatic refreshes still take the fresh read path. Each session receives its own cache.
+
+The isolated check used an extracted CampaignDesk reader with simulated campaign data and rendering. The source file had SHA-256 24575290f35437ea4ec2fd5d9df0818bb2b56f9c4bfa2024c2ec48714e63f8f5. The recorded result was “PASS workforce reuse, selection, day, orders, session replacement, stale retries and cancellation”. This tests reader behavior only. The four pairs predate the follow-up and cannot show its effect on player latency. Unity rendering, visual checks and matched follow-up measurements require separate evidence.
+
+A separate Workforce functional run at 08:47:52.225 Pacific on 21 December 2026 completed all 68 navigation actions in order, including both Workforce visits, and reached the static interface completion marker. The original player log SHA-256 was 0a1759a81c6dd8f40d4d20926caa1184ddf8f5adec88421c88dcfae59fe214ef. The 3840 × 2160 final PNG matched the earlier Master baseline SHA-256 4a1ff8ef1b8d1b0997e5c2cb64327273a4f36d41d1ef984f429f597ea0f84e01. This confirms the final frame only. No speed claim follows from this single launch.
+
+## Workforce follow-up paired measurements
+
+Five pairs of private Windows IL2CPP Master players ran on 21 December 2026 in alternating AB, BA, AB, BA, AB order. A used 8ed878e6 and B used bae4efda including the Workforce change. This comparison includes all candidate changes and cannot isolate the effect of Workforce reuse alone. These five pairs are independent of the preliminary four-pair sample above and are not pooled with it. Each fresh launch used paused Earth 1836 USA at 3840 × 2160, seed 1, difficulty 1, no network, week and day zero. The [action records and log hashes](workforce-actions.md) retain all 680 actions in launch order. Each Run header gives pair, role, local start with offset and original player log SHA-256. The player logs themselves are outside this extract. The second Verdict entry in each pass is the rank shortcut.
+
+Each cell shows the median before and after in ms, then the median paired difference (after minus before) and faster/tied/slower pair counts. ↑ flags any positive median paired difference for investigation, including very small differences. The difference of the two displayed medians can differ from the paired median. Each Close or Back group first takes the median across matching actions within one launch, so a launch contributes one observation. The largest frame gap covers the interval from dispatch through the settled frame. First and repeat visits share the same player. Five pairs cannot establish tail latency or statistical certainty. This comparison excludes live settlement, image equality checks and the earlier functional runs.
+
+| Visit | Destination or return | Settled frame, ms | Largest gap, ms |
+|---|---|---:|---:|
+| first | laws | 236.426 → 117.498 (-117.180, 5/0/0) | 115.861 → 57.775 (-57.390, 5/0/0) |
+| first | state | 484.869 → 118.744 (-375.234, 5/0/0) | 33.708 → 34.698 (+0.049, 2/0/3) ↑ |
+| first | buildings | 165.505 → 193.267 (+28.908, 1/0/4) ↑ | 93.543 → 49.284 (-44.613, 5/0/0) |
+| first | markets | 45.241 → 33.621 (-8.704, 5/0/0) | 36.869 → 25.295 (-12.810, 5/0/0) |
+| first | freight | 7.616 → 7.649 (+0.097, 2/0/3) ↑ | 7.198 → 7.192 (+0.101, 2/0/3) ↑ |
+| first | overseas | 26.153 → 25.807 (+1.334, 1/0/4) ↑ | 25.744 → 25.427 (+1.233, 1/0/4) ↑ |
+| first | budget | 48.151 → 46.759 (-1.306, 3/0/2) | 18.866 → 13.286 (-5.452, 5/0/0) |
+| first | workforce | 50.778 → 51.369 (-0.031, 3/0/2) | 17.434 → 17.249 (-0.185, 4/0/1) |
+| first | population | 65.162 → 62.168 (-4.700, 4/0/1) | 40.070 → 37.142 (-4.671, 4/0/1) |
+| first | radicals | 34.338 → 12.585 (-0.055, 3/0/2) | 9.289 → 8.301 (-0.092, 3/0/2) |
+| first | research | 101.822 → 91.220 (-10.602, 4/0/1) | 58.979 → 48.541 (-11.925, 5/0/0) |
+| first | verdict | 10.104 → 9.320 (-0.372, 4/0/1) | 9.633 → 8.919 (-0.279, 4/0/1) |
+| first | log | 9.427 → 8.903 (-0.805, 4/0/1) | 8.997 → 8.504 (-0.764, 4/0/1) |
+| first | gazette | 10.463 → 9.782 (-0.371, 4/0/1) | 10.065 → 9.388 (-0.354, 4/0/1) |
+| first | saves | 565.194 → 14.584 (-550.494, 5/0/0) | 57.587 → 13.408 (-44.179, 5/0/0) |
+| first | menu | 2.227 → 2.406 (+0.067, 2/0/3) ↑ | 2.227 → 2.406 (+0.067, 2/0/3) ↑ |
+| first | rank | 8.256 → 8.258 (+0.459, 1/0/4) ↑ | 7.815 → 7.813 (+0.461, 1/0/4) ↑ |
+| first | all Close | 3.010 → 2.986 (+0.040, 2/0/3) ↑ | 3.010 → 2.986 (+0.040, 2/0/3) ↑ |
+| first | all Back | 2.814 → 3.102 (+0.273, 1/0/4) ↑ | 2.814 → 3.102 (+0.273, 1/0/4) ↑ |
+| repeat | laws | 113.320 → 42.632 (-70.911, 5/0/0) | 9.486 → 9.239 (-0.035, 3/0/2) |
+| repeat | state | 590.922 → 71.269 (-519.653, 5/0/0) | 16.894 → 8.766 (-7.821, 5/0/0) |
+| repeat | buildings | 20.917 → 22.175 (+1.334, 0/0/5) ↑ | 20.461 → 21.741 (+1.349, 0/0/5) ↑ |
+| repeat | markets | 29.695 → 29.616 (-0.344, 3/0/2) | 21.355 → 21.168 (-0.353, 3/0/2) |
+| repeat | freight | 6.818 → 7.360 (+0.575, 1/0/4) ↑ | 6.400 → 6.899 (+0.526, 1/0/4) ↑ |
+| repeat | overseas | 8.608 → 8.636 (+0.112, 1/0/4) ↑ | 8.186 → 8.223 (+0.079, 1/0/4) ↑ |
+| repeat | budget | 9.574 → 9.577 (-0.135, 3/0/2) | 9.204 → 9.045 (-0.367, 3/0/2) |
+| repeat | workforce | 39.053 → 9.347 (-29.803, 5/0/0) | 10.067 → 8.956 (-0.933, 4/0/1) |
+| repeat | population | 28.938 → 33.743 (+0.709, 1/0/4) ↑ | 7.924 → 8.170 (+0.166, 1/0/4) ↑ |
+| repeat | radicals | 12.086 → 12.532 (+0.662, 2/0/3) ↑ | 7.839 → 7.933 (+0.094, 2/0/3) ↑ |
+| repeat | research | 28.499 → 28.497 (-0.002, 3/0/2) | 15.909 → 15.757 (-0.468, 3/0/2) |
+| repeat | verdict | 9.065 → 9.634 (+0.565, 1/0/4) ↑ | 8.633 → 9.185 (+0.535, 1/0/4) ↑ |
+| repeat | log | 7.482 → 7.658 (+0.323, 1/0/4) ↑ | 7.156 → 7.236 (+0.172, 2/0/3) ↑ |
+| repeat | gazette | 7.566 → 7.707 (+0.194, 2/0/3) ↑ | 7.065 → 7.276 (+0.183, 2/0/3) ↑ |
+| repeat | saves | 790.382 → 6.778 (-783.632, 5/0/0) | 31.092 → 5.975 (-25.263, 5/0/0) |
+| repeat | menu | 2.514 → 2.171 (-0.368, 3/0/2) | 2.514 → 2.171 (-0.368, 3/0/2) |
+| repeat | rank | 8.017 → 8.327 (-0.052, 3/0/2) | 7.590 → 7.847 (-0.005, 3/0/2) |
+| repeat | all Close | 2.688 → 2.865 (+0.177, 2/0/3) ↑ | 2.688 → 2.865 (+0.177, 2/0/3) ↑ |
+| repeat | all Back | 2.875 → 2.730 (-0.204, 3/0/2) | 2.875 → 2.730 (-0.204, 3/0/2) |
+
 ## Offline check
 
 Use Python 3.10 or later from this report directory. This reads only the extracts. It checks sample counts, completion and report equality. Expect two sets of 68 actions, eight matching report reads, 110 matching images, nine live actions, 15 panel events before timeout, 18 on the successful retry and 44 storage checks. A missing or malformed sample should stop the check.
@@ -262,6 +317,50 @@ print("Verified 8 launches, 544 navigation actions")
 print("\n".join(table()))
 separate = rows("buildings-outlier")
 assert len(separate)==2 and "settledFrameMs=4834.754" in separate[0] and "settledFrameMs=203.666" in separate[1]
+import hashlib, statistics as stats, re
+def require(ok):
+    if not ok: raise ValueError("Invalid paired navigation data")
+paired = Path("workforce-actions.md").read_bytes().replace(b"\r\n", b"\n")
+require(hashlib.sha256(paired).hexdigest() == "2fb273607243ef1da0829e8a1d3250676b29670b9c69c60ad2c01ec4bd8f66cb")
+lines = paired.decode("utf-8").splitlines()[3:-1]
+require(len(lines)==690)
+routes = "laws state buildings markets freight overseas budget workforce population radicals research verdict log gazette saves menu rank".split()
+events = [(v,r,a) for v in ("first","repeat") for r in routes for a in ("open","back" if r in ("menu","saves") else "close")]
+metrics = "firstFrameMs visibleMs settledFrameMs dispatchMs maxGapMs".split()
+data, hashes = {}, set()
+for i,role in enumerate("ABBAABBAAB"):
+    pair = 1+i//2
+    header = lines[i*69].split()
+    require(header[:3]==["Run",str(pair),role] and len(header)==5 and re.fullmatch("[0-9a-f]{64}",header[4]))
+    hashes.add(header[4])
+    for j,key in enumerate(events):
+        v,r,a = key
+        parts = lines[i*69+j+1].split()
+        require(parts[:2]==["Navigation",v+"-"+("verdict" if r=="rank" else r)+"-"+a])
+        fields = dict(s.split("=") for s in parts[2:])
+        require(len(parts)==8 and set(fields)==set(metrics+["frames"]) and int(fields["frames"])>=1)
+        values = [float(fields[m].replace(",",".")) for m in metrics]
+        first,visible,ready,dispatch,gap = values
+        require(0<=dispatch<=first<=visible<=ready<=30000 and first<=gap<=ready)
+        data[pair,role,key] = values
+require(len(hashes)==10)
+def values(keys,metric):
+    j = metrics.index(metric)
+    return [[stats.median(data[p,k,e][j] for e in keys) for p in range(1,6)] for k in "AB"]
+def summarize(a,b):
+    d = [round(y-x,3) for x,y in zip(a,b)]
+    wins = lambda z: sum(x<0 for x in z)
+    return [stats.median(a),stats.median(b),stats.median(d),wins(d),d.count(0),sum(x>0 for x in d),wins(d[::2]),wins(d[1::2]),*d]
+def cell(keys,metric):
+    a,b,delta,w,t,l,*rest = summarize(*values(keys,metric))
+    return f"{a:.3f} → {b:.3f} ({delta:+.3f}, {w}/{t}/{l})" + (" ↑" if delta>0 else "")
+def table():
+    for visit in ("first","repeat"):
+        for name in routes+["all Close","all Back"]:
+            keys = [e for e in events if e[0]==visit and ((e[1]==name and e[2]=="open") or name=="all "+e[2].title())]
+            yield "| "+visit+" | "+name+" | "+cell(keys,"settledFrameMs")+" | "+cell(keys,"maxGapMs")+" |"
+print("Verified 10 launches, 680 navigation actions")
+print("\n".join(table()))
 ```
 
 <!-- offline-input: before.md -->
@@ -284,3 +383,4 @@ assert len(separate)==2 and "settledFrameMs=4834.754" in separate[0] and "settle
 <!-- offline-input: capture-hashes.md -->
 <!-- offline-input: four-pair-actions.md -->
 <!-- offline-input: buildings-outlier.md -->
+<!-- offline-input: workforce-actions.md -->
