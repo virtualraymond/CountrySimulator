@@ -10,7 +10,7 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
-        internal static Texture MethodPainting(string id)=>Painting("pm-"+id);
+        internal static Texture MethodPainting(string key)=>Painting(key);
 
         // An order for a building without a finished level has no building record yet.
         // Re-read both desks on entry so a completed level always opens the operating site.
@@ -241,7 +241,11 @@ namespace Ledger.Player
                 parent.Add(track);
             }
             var hero=Strip(page);
-            var picture=Art(hero,BuildingPaintingKey(type),79,79);
+            bool luxury=type is ("garment" or "furniture") && record["methods"] is JObject reportMethods &&
+                reportMethods["groups"] is JArray slots &&
+                slots.Any(slot=>(string)slot["group"]=="luxury" &&
+                    slot["cards"].Any(card=>(bool?)card["current"]==true && (int?)card["step"]>0));
+            var picture=Art(hero,BuildingVariant(type,luxury),79,79);
             Edge(picture,Brass,1,4);
             var facts=new VisualElement();
             facts.style.flexGrow=1;facts.style.flexBasis=0;hero.Add(facts);
@@ -393,6 +397,7 @@ namespace Ledger.Player
                 }));
                 string Icon(JToken card)
                 {
+                    if(LuxuryChoice(type,card) is string variant)return variant;
                     string method=(string)card["id"];
                     if(Painting("pm-"+method)!=null)return "pm-"+method;
                     if((string)card["group"]=="technique")
@@ -1162,7 +1167,8 @@ namespace Ledger.Player
                     var group = groups[i];
                     var line=Row(sheet);
                     line.style.flexWrap=Wrap.NoWrap;
-                    var plate=CampaignScreen.Art(line,"pm-"+selected[pos]["id"],32,32);
+                    string PlateKey()=>CampaignScreen.LuxuryChoice(type,selected[pos])??"pm-"+selected[pos]["id"];
+                    var plate=CampaignScreen.Art(line,PlateKey(),32,32);
                     Text(line,i==0?"Technique":(string)group[0]["groupName"]??(string)group[0]["group"],13,true).style.width=96;
                     var field = new DropdownField(group.Select(Caption).ToList(), Array.IndexOf(group, selected[i]));
                     field.style.color = Cream;
@@ -1172,7 +1178,7 @@ namespace Ledger.Player
                     field.SetEnabled(own && !Flag(b,"bankHeld") && !retooling.Contains(id));
                     field.RegisterValueChangedCallback(_ => {
                         selected[pos] = group[field.index];
-                        plate.image=CampaignScreen.MethodPainting((string)selected[pos]["id"]);
+                        plate.image=CampaignScreen.MethodPainting(PlateKey());
                         Preview(pos);
                     });
                     line.Add(field);
