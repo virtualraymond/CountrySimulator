@@ -41,14 +41,15 @@ namespace Ledger.Player
             var allegiance=model["allegiance"];
             var current=data["current"];
             var head=data["groups"].ElementAtOrDefault((int?)model["head"]??0);
-            // Earth openings have no country-specific ruler paintings. Use the
-            // same representative group portrait as subsequent officeholders.
-            string openingPortrait="ru-"+nation;
+            int gov=(int?)model["governance"]??0;
+            const string officePainting="bn-usa-1836-office";
+            bool jackson=setup.Map=="earth1836"&&nation=="usa"&&gov==2&&
+                (int?)model["ruler"]?["serial"]==1&&paintings?["ru-usa-1836"] is JArray&&paintings?[officePainting] is JArray;
+            string openingPortrait=jackson?"ru-usa-1836":"ru-"+nation;
             bool namedPortrait=!((int?)model["ruler"]?["serial"]>1)&&paintings?[openingPortrait]!=null;
             string portraitKey=namedPortrait?openingPortrait:"pt-"+head?["id"];
             bool hasPortrait=paintings?[portraitKey]!=null;
             if(!hasPortrait)portraitKey="ig-"+head?["id"];
-            int gov=(int?)model["governance"]??0;
             string role=gov switch{1=>"Monarch",2=>"President",3=>"Prime Minister",_=>"Head of state"};
             string form=gov switch{1=>"Monarchy",2=>"Presidential Republic",3=>"Parliamentary Republic",_=>"Government"};
             string tab=(string)view["politicsTab"]??"laws";
@@ -181,7 +182,7 @@ namespace Ledger.Player
                 var government=Box(line,form);
                 Legitimacy(government);
                 var portrait=ReportLine(government,330);
-                portrait.style.backgroundImage=Painting(paintings?["bn-parliament"]!=null?"bn-parliament":"bg-politics",true);
+                portrait.style.backgroundImage=Painting(jackson?officePainting:paintings?["bn-parliament"]!=null?"bn-parliament":"bg-politics",true);
                 portrait.style.overflow=Overflow.Hidden;Edge(portrait,Brass,1,2);portrait.style.borderTopColor=BarGold;
                 portrait.style.alignItems=Align.FlexEnd;
                 var face=new Image{image=Painting(portraitKey,true),
@@ -191,20 +192,23 @@ namespace Ledger.Player
                 if(hasPortrait&&!namedPortrait)portrait.tooltip="Representative portrait · "+head?["name"];
                 face.style.left=Length.Percent(hasPortrait?0:33);
                 face.style.bottom=Length.Percent(hasPortrait?0:34);
-                face.style.width=Length.Percent(hasPortrait?100:34);
+                face.style.width=Length.Percent(jackson?56:hasPortrait?100:34);
                 face.style.height=Length.Percent(hasPortrait?100:58);
                 portrait.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
                 portrait.style.justifyContent=Justify.FlexEnd;
                 var plaque=new VisualElement();portrait.Add(plaque);
-                plaque.style.flexDirection=FlexDirection.Row;plaque.style.width=Length.Percent(100);plaque.style.paddingTop=plaque.style.paddingBottom=6;
+                plaque.style.flexDirection=jackson?FlexDirection.Column:FlexDirection.Row;plaque.style.width=Length.Percent(jackson?44:100);plaque.style.paddingTop=plaque.style.paddingBottom=6;
                 plaque.style.paddingLeft=plaque.style.paddingRight=4;plaque.style.backgroundColor=new Color(.09f,.08f,.065f,.68f);
                 void Fact(string key,string value){
                     var column=new VisualElement();plaque.Add(column);
-                    column.style.flexGrow=1;column.style.flexBasis=0;column.style.minWidth=0;
+                    if(jackson)column.style.marginTop=4;
+                    else{column.style.flexGrow=1;column.style.flexBasis=0;}
+                    column.style.minWidth=0;
                     column.style.paddingLeft=column.style.paddingRight=3;
                     ReportCopy(column,key,11).style.color=BarGold;
                     ReportCopy(column,value,13,true);
                 }
+                if(jackson)ReportCopy(plaque,"Andrew Jackson",16,true);
                 Fact("Office",role+(model["ruler"]?["serial"] is JValue serial?" #"+serial:""));
                 Fact("Interest Group",(string)head?["name"]??"—");
                 Fact("Ideology",System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(((string)model["ruler"]?["ideology"]??"—").Replace('_',' ')));
@@ -245,6 +249,12 @@ namespace Ledger.Player
                     Slice(loyal,loyal+(double)allegiance["total"]["rad"]/total,BarRed);
                     p.lineWidth=4;p.strokeColor=Brass;p.BeginPath();p.Arc(new Vector2(54,54),50,Angle.Degrees(0),Angle.Degrees(360));p.Stroke();
                 };
+                if(paintings?["ui-politics-brass-bezel"] is JArray){
+                    var bezel=Art(pie,"ui-politics-brass-bezel",120,120);
+                    bezel.style.position=Position.Absolute;
+                    bezel.style.left=bezel.style.top=-6;
+                    bezel.pickingMode=PickingMode.Ignore;
+                }
                 var memberships=allegiance["groups"].Where(g=>(double)g["people"]>0).OrderByDescending(g=>(double)g["people"]);
                 peopleOrder.Strip(people,RefreshOverview,("name","Group",false),("people","People",true),("loy","Loyal %",true),("rad","Radical %",true));
                 foreach(var group in peopleOrder.Apply(memberships,(x,k)=>(string)x[k],
@@ -891,22 +901,24 @@ namespace Ledger.Player
                     var cabinet=Box(line,country["name"]+"   ·   Government");
                     cabinet.style.flexGrow=1.45f;
                     var summary=ReportLine(cabinet,158);
-                    summary.style.backgroundImage=Painting("bn-parliament",true);
+                    summary.style.backgroundImage=Painting(jackson?officePainting:"bn-parliament",true);
                     summary.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
                     summary.style.unityBackgroundImageTintColor=new Color(.44f,.44f,.44f);
-                    var portrait=Art(summary,portraitKey,110,110);
+                    var portrait=Art(summary,portraitKey,jackson?84:110,jackson?154:110);
                     if(hasPortrait&&!namedPortrait){
                         portrait.tooltip="Representative portrait · "+head?["name"];
                         portrait.pickingMode=PickingMode.Position;
                         portrait.scaleMode=ScaleMode.ScaleAndCrop;
                     }
-                    portrait.style.marginLeft=10;portrait.style.overflow=Overflow.Hidden;Edge(portrait,Brass,2,60);
+                    portrait.style.marginLeft=10;
+                    if(!jackson){portrait.style.overflow=Overflow.Hidden;Edge(portrait,Brass,2,60);}
                     var identity=new VisualElement();summary.Add(identity);identity.style.flexGrow=1;
                     string countryName=(string)country["name"];
                     string kind=new[]{"Free City","Commonwealth","Grand Duchy","Electorate","Empire","Union","Republic","Principality","Kingdom"}.FirstOrDefault(x=>countryName.StartsWith(x,StringComparison.Ordinal));
                     identity.style.flexBasis=0;identity.style.minWidth=0;
                     ReportCopy(identity,kind switch{"Free City"=>"Free city: ruled by its council","Grand Duchy"=>"Grand duchy","Union"=>"Federal union",_=>kind??"Head of State"},13).style.color=BarGold;
                     ReportCopy(identity,(string)country["name"],16,true);
+                    if(jackson)ReportCopy(identity,"President Andrew Jackson",15,true);
                     ReportCopy(identity,"Ruler’s group   "+head?["name"],14);
                     var rating=new VisualElement();summary.Add(rating);rating.style.width=Length.Percent(42);
                     Legitimacy(rating);

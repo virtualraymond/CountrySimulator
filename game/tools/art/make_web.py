@@ -52,6 +52,7 @@ PROFILES = {
     "bicons":    ["icon", "card"],   # bi-<type>: one painted still-life per building type (Codex), used for b-<type> icons
     "emblems":   ["icon", "emblem"],
     "nations":   ["card"],
+    "politics":  ["card"],          # Independent panel layers, never loaded as first-screen icons.
     "events":    ["picture"],
     "title":     ["title"],
     # v3-UI set (art/gen_v3ui.py): law figurines, profession figures, IG leader portraits, wide banners.
@@ -171,6 +172,18 @@ def main(argv=None):
 
     with open(os.path.join(masters, "manifest.json"), "r", encoding="utf-8") as f:
         source = json.load(f)
+
+    # The approved 1836 layers live alongside the catalogued masters. Read
+    # their originals directly so a full export also retains them.
+    layers = [
+        {"category": "politics", "name": "ru-usa-1836", "master": "_original/politics/usa-1836/president.png"},
+        {"category": "politics", "name": "ui-politics-brass-bezel", "master": "_original/politics/sentiment/brass-bezel.png"},
+        {"category": "banners", "name": "bn-usa-1836-office", "master": "_original/politics/usa-1836/office.png"},
+    ]
+    catalogued = {rec["name"] for rec in source}
+    for layer in layers:
+        if layer["name"] not in catalogued and os.path.isfile(os.path.join(masters, layer["master"])):
+            source.append(layer)
 
     manifest_path = os.path.join(out_dir, "manifest.json")
     previous = load_previous(manifest_path)

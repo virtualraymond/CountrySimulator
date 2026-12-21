@@ -51,9 +51,9 @@
   ]
  },
  "totals": {
-  "images": 807,
-  "files": 2286,
-  "bytes": 39519304,
+  "images": 810,
+  "files": 2292,
+  "bytes": 39840818,
   "firstScreenBytes": 6288364
  },
  "images": [
@@ -860,6 +860,39 @@
      "file": "banners/bn-port-1280.webp",
      "bytes": 55802,
      "hash": "b8be070ef98782b2eadf43e149cb64e6f1dfa6b305842a2000e45fe5617fed2a"
+    }
+   ]
+  },
+  {
+   "id": "bn-usa-1836-office",
+   "category": "banners",
+   "alpha": false,
+   "source": "_original/politics/usa-1836/office.png",
+   "sourceSize": [
+    1196,
+    1315
+   ],
+   "sourceHash": "a5b49946246008143743f3050a1d111f743ac8832ee2e6f9041c5e9cfe3a0795",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 704,
+     "file": "banners/bn-usa-1836-office-640.webp",
+     "bytes": 37284,
+     "hash": "43e2e0eeeea4f39e9478888b32b6973ec7aa2a2d019b8dc7da9a0c2858656e10"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1196,
+     "height": 1315,
+     "file": "banners/bn-usa-1836-office-1196.webp",
+     "bytes": 122498,
+     "hash": "9cd1be1c5c5c8ffaef8dc82aaf7ebf449a4814982bd71ed7bdd0b8d7b74c8335",
+     "capped": 1280
     }
    ]
   },
@@ -25666,6 +25699,70 @@
      "file": "pmicons/pm-woolmill.steam_mules-64.webp",
      "bytes": 3790,
      "hash": "9b0db56bd53f4d47257968cac5084127651a749d767f6c774a739bdefd47192e"
+    }
+   ]
+  },
+  {
+   "id": "ru-usa-1836",
+   "category": "politics",
+   "alpha": true,
+   "source": "_original/politics/usa-1836/president.png",
+   "sourceSize": [
+    887,
+    1774
+   ],
+   "sourceHash": "e83a4e83c230456e0bb33fb8a5821c5c59bb205d3b8a515adf303da78e406ed6",
+   "settings": "dd60b534eb738be1",
+   "files": [
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 640,
+     "file": "politics/ru-usa-1836-320.webp",
+     "bytes": 21492,
+     "hash": "8063b85ceb76c6be1f4b0376270d9514390e3d4ee8e0ba01ee2d2612489d7b28"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 1280,
+     "file": "politics/ru-usa-1836-640.webp",
+     "bytes": 58674,
+     "hash": "bcea83efa0c89e4e9972e1063a2b14a10194d2d16e1871e83212ca4662766120"
+    }
+   ]
+  },
+  {
+   "id": "ui-politics-brass-bezel",
+   "category": "politics",
+   "alpha": true,
+   "source": "_original/politics/sentiment/brass-bezel.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "383931410cfa27a4a128b9bdb4a39d4e2cd767729b73a1795dd83ef7905ba2b2",
+   "settings": "dd60b534eb738be1",
+   "files": [
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "politics/ui-politics-brass-bezel-320.webp",
+     "bytes": 21480,
+     "hash": "de294a15ab75428fdb7d88f0dcb4ffc96695963f5b43f43c463cf5af4312dd00"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "politics/ui-politics-brass-bezel-640.webp",
+     "bytes": 60086,
+     "hash": "a1788e068b9e79186aacca4feb5963bafad311577300937fcb4d8d97e8b3c09d"
     }
    ]
   },
