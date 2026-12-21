@@ -38,6 +38,8 @@ Before each phase follow all matching local links even across checkouts. Check l
 For new or materially changed reusable tools, workflows, measurement methods or experimental findings, follow [evidence handoff](docs/ledger/map/REFERENCES.md#evidence-handoff) early. Register before writing, replace obsolete instructions and paired skill steps, verify and link the report in the final reply. Routine work and questions are exempt.
 
 ## Work
+Get Raymond's explicit approval for each item before adding it to any backlog. If approval is missing, ask Raymond and keep the item out of the backlog until he approves it.
+
 Own engineering, design, direction and UI/UX through acceptance. Research counterexamples and downstream effects before coding. Prove the game-wide cause before proposing fixes and show the change removes it. Admit uncertainty and keep investigating.
 
 Design with Opus medium. Always assign every implementation task, regardless of size, to GPT-6.3 Astra Light. Brief with design, files and batched tasks without pre-reading code. Request short reports. Use Explore for wide searches. While agents run, do separate work or end the turn. Workflows and multi-agent runs need Raymond’s approval of estimated cost first. Use Sonnet for other non-design, non-implementation work. Around 150k context start a fresh session yourself after the current step, briefing all outstanding work.
