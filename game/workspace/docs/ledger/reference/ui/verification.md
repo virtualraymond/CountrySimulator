@@ -295,6 +295,17 @@ Revision `2e16a67a` · The same 70 points passed with new placement assertions. 
 
 Each run saved 15 hover captures. All five speed sectors were probed, with one speed capture. Radicals and Loyalists share a hint. The month and playback status labels have no hints. The alert tray was empty, and Influence and Convoys have no controls. No visual parity signoff.
 
+## Validations 130 and 133 · Lower-left map trim
+
+The original `NavigatorCorner` in `Unity/Assets/Interface/CampaignFrame.cs` draws the compass and rail extension procedurally. Integrated at `03be7308`, with no standalone artwork. Compare `main.png` and `check.log` under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/` in the folders below.
+
+| Validation | Result | Evidence folders |
+|---|---|---|
+| 130 · `5cf176cf` | Rejected the bronze wedge extending from the compass up the rail. | `validation130/hud-map-review/`, `validation130/hud-map-small/` |
+| 133 · `8abf3739` | The wedge was gone and Map tools cleared the compass at both sizes. The paused USA tools, menu, Turmoil and Back checks passed with 28 visible figures at 3840 × 2160 and 23 at 1024 × 768. | `validation133/hud-map-review/`, `validation133/hud-map-small/` |
+
+The reference `Victoria-3/24-usa-paused.jpg` shows North Carolina hovered, with different map treatment and outliner contents. No visual parity signoff. The national Influence and convoy capacity gaps remain separate from trim verification.
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.
