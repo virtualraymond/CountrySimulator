@@ -130,6 +130,22 @@ namespace Ledger.Simulation
             };
         }
 
+        static double Dividend(Bank bank,out double lend)
+        {
+            lend=bank.Loans+bank.Foreign+bank.Bonds+bank.ForeignBonds;
+            double threshold=.10 * Math.Max(lend,.2 * bank.Deposits);
+            return bank.Capital>threshold ? .10 * (bank.Capital-threshold) : 0;
+        }
+
+        // Snapshot balances before posting, but test solvency after the dividend.
+        // A negative lending book and negative deposits can put the target below zero.
+        internal static bool NeedsHolders(Bank bank,int week)
+        {
+            if(week<bank.NoFail)return false;
+            if(bank.Capital<0)return true;
+            return bank.Deposits<0 && bank.Capital-Dividend(bank,out _)<0;
+        }
+
         internal static (Outcome[] Rows,double? Crisis) Calculate(int week,int last,Bank[] banks,
             IEnumerable<(int Debtor,int Lender,double Amount)> claims)
         {
@@ -157,9 +173,7 @@ namespace Ledger.Simulation
             for(int n=0;n<banks.Length;n++)
             {
                 var bank=banks[n];
-                double lend=bank.Loans+bank.Foreign+bank.Bonds+bank.ForeignBonds;
-                double threshold = .10 * Math.Max(lend, .2 * bank.Deposits);
-                double dividend = bank.Capital > threshold ? .10 * (bank.Capital - threshold) : 0;
+                double dividend = Dividend(bank,out double lend);
                 bank.Capital -= dividend;
                 bank.Deposits += dividend;
 
