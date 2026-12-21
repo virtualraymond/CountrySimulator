@@ -279,10 +279,12 @@ namespace Ledger.Player
             var location=new DropdownField(new[]{"Everywhere"}.Concat(ids.Select(id=>Name("states",id))).ToList(),ids.IndexOf(visit.area)+1);
             var stack=new VisualElement();
             stack.Add(location);
+            VisualElement guidance=null;
             toggleFilters=()=>{registry.filtersOpen=!registry.filtersOpen;RefreshHeading();};
             void RefreshHeading()
             {
                 bool expanded=registry.filtersOpen;
+                batch.style.display=guidance.style.display=expanded || selected.Count>0?DisplayStyle.Flex:DisplayStyle.None;
                 searchTools.style.display=stack.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
                 chevron.style.rotate=new Rotate(Angle.Degrees(expanded?0:-90));
                 int active=choices.Count(pair=>pair.Value!="All")+(visit.type==null?0:1)+
@@ -392,7 +394,7 @@ namespace Ledger.Player
                 child.style.marginBottom=1;
                 if(child is Button button)button.style.height=26;
             }
-            var guidance=Text(rail,"Selections carry across filters and pages. Subsidies cover weekly losses from the treasury.",12);
+            guidance=Text(rail,"Selections carry across filters and pages. Subsidies cover weekly losses from the treasury.",12);
             guidance.style.marginTop=guidance.style.marginBottom=2;
             var pager=Line(right);
             var scroll=new ScrollView(ScrollViewMode.Horizontal);
