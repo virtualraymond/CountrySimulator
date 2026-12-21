@@ -49,8 +49,8 @@
  "totals": {
   "images": 650,
   "files": 1828,
-  "bytes": 33188342,
-  "firstScreenBytes": 6241274
+  "bytes": 33102892,
+  "firstScreenBytes": 6239058
  },
  "images": [
   {
@@ -1500,7 +1500,7 @@
     1254,
     1254
    ],
-   "sourceHash": "f1525e94e911e4a4ea8ad22ed34fd43274afc5477b94b87471fe115be5fc93bf",
+   "sourceHash": "69c9d78708a9cc417b66bb29a577608301ad318327f9d975ca3a9a5cd857b974",
    "settings": "3b7065604fa4792d",
    "files": [
     {
@@ -1509,8 +1509,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-farm-48.webp",
-     "bytes": 1084,
-     "hash": "343defbcc291cac102f2992d2019f0ec314b943920005d6b5fa47546b2fa4052"
+     "bytes": 636,
+     "hash": "4d8557dd32fe4a267ebcbb0cb0a56aafafb1a65d41e4ffab2271a4dabb5b56c6"
     },
     {
      "use": "icon",
@@ -1518,8 +1518,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-farm-96.webp",
-     "bytes": 3548,
-     "hash": "f01f8b317e0f9d47e5cc29bdce4c553b3d7aa1e87b286d74ac1c62e08a55695e"
+     "bytes": 1780,
+     "hash": "a89e8bc40abf3d4beac8ccf8c9c2445a8adabdd144f43eb7afe7af108e57c6d8"
     },
     {
      "use": "card",
@@ -1527,8 +1527,8 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-farm-320.webp",
-     "bytes": 33632,
-     "hash": "6dbfa70bad0c42d569d2eccca63ff66a88081a155e92689eda05d5944f8df4d4"
+     "bytes": 13686,
+     "hash": "0368ef250990f6db53c3df00f7ecb9aad67d4a1921459ed9ce1d5bb4aae50b0e"
     },
     {
      "use": "card",
@@ -1536,8 +1536,8 @@
      "width": 640,
      "height": 640,
      "file": "bicons/bi-farm-640.webp",
-     "bytes": 111512,
-     "hash": "aab7d03a838ec9720be3b0087661c2dabda092ae85dbb9411785cfbbea9624d8"
+     "bytes": 48224,
+     "hash": "38e39e57323164f5b0b2d72945b66ebb44afabb6185d0b2b4faad0ff269887f8"
     }
    ]
   },
