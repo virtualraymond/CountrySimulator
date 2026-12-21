@@ -65,7 +65,7 @@ End every update and open reply including blockers and decisions with these stan
 - 🔄 **ONGOING** for active work, testing or monitoring.
 - ⏳ **PENDING** for unstarted work, suggestions and requested decisions.
 
-One owner per bullet like `- Codex — Verify save loading`. Use Codex or Claude for the assistant, Raymond only for decisions requested here, or [title](#local_...) for sessions started or answering. Start unowned assigned work immediately, move active items up and remove finished ones. Keep suggestions pending until adopted. Continue through acceptance unless blocked or awaiting a required decision.
+One owner per bullet like `- Codex — Verify save loading`. Use Codex or Claude for the assistant, Raymond only for decisions requested here, or [title](#local_...) for sessions started or answering. Start unowned assigned work immediately, move active items up and remove finished ones. Keep the chat open whenever a next step, suggestion, offer, check or decision remains, even an optional one after a recommendation. List it under ⏳ **PENDING** until addressed or explicitly declined. Never declare completion or suggest archiving while anything remains open. Continue through acceptance unless blocked or awaiting a required decision.
 
 Only for a clean session with every commit on `master` and nothing left to do, verify, watch or decide, replace both sections with this exact final line alone.
 
