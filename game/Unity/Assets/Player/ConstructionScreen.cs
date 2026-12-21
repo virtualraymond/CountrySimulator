@@ -371,7 +371,8 @@ namespace Ledger.Player
             points.style.paddingTop=points.style.paddingBottom=0;
             double full=(double?)eff["full"]??0,made=(double?)eff["made"]??0;
             points.tooltip=$"{made:N1} of {full:N1} points this week ({(full>0?made/full:1):P1})\nStaffing and open levels {eff["run"]:P1} · input throughput {eff["input"]:P1}\nPaid points advance projects at the end of Day 7.\n"+
-                ((bool?)eff["dry"]==true?"All points in use. Build sectors or fix inputs to build faster.":"Spare points can fund more projects.");
+                ((double?)eff["made"]==0?"No construction points were produced this week. Check construction sector staffing and inputs.":
+                 (bool?)eff["dry"]==true?"All points in use. Build sectors or fix inputs to build faster.":"Spare points can fund more projects.");
             double cost=(double)q["spend"]["gov"]["week"]+(double)q["spend"]["priv"]["week"];
             bool zeroCost=Math.Round(cost,1)==0;
             var expenses=Text(stats,zeroCost?"£0.0 /wk":$"−£{cost:N1} /wk",13,true);
