@@ -126,6 +126,7 @@ if (!process.argv.includes('--simulation-only')) {
     "furniture.automation.rotary_valve_engine": ["steelworks.automation.rotary_valve_engine", "toolworks.automation.rotary_valve_engine", "machineworks.automation.rotary_valve_engine", "papermill.automation.rotary_valve_engine", "armory.automation.rotary_valve_engine"],
     "brewery.patent_stills": ["cannery.distillery.patent_stills"],
     "furniture.automation.assembly_lines": ["toolworks.automation.assembly_lines", "machineworks.automation.assembly_lines", "motorworks.automation.assembly_lines", "armory.automation.assembly_lines"],
+    "cottonp.train_automation.none": ["sugarp.train_automation.none", "tobaccop.train_automation.none", "teap.train_automation.none", "coffeep.train_automation.none", "silkp.train_automation.none", "vineyard.train_automation.none", "rubberp.train_automation.none", "timbercamp.transportation.none", "coalmine.train_automation.none", "ironmine.train_automation.none", "goldmine.train_automation.none", "sulfurpit.train_automation.none", "derrick.transportation.none", "coppermine.train_automation.none", "opiump.train_automation.none", "orchard.train_automation.none"],
   };
   for(const [source,targets] of Object.entries(sharedMethods)){
     const art=index['pm-'+source];
