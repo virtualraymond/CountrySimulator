@@ -88,8 +88,12 @@ namespace Ledger.Simulation
 
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,
             System.Collections.Concurrent.ConcurrentDictionary<string,string[]>> Combinations = new();
-        static string[] Mixes(GameTables t,string type) =>
-            Combinations.GetOrCreateValue(t).GetOrAdd(type,id=>EnumerateMixes(t,id).ToArray());
+        static string[] Mixes(GameTables t,string type)
+        {
+            var catalog=Combinations.GetOrCreateValue(t);
+            return catalog.TryGetValue(type,out var found) ? found :
+                catalog.GetOrAdd(type,EnumerateMixes(t,type).ToArray());
+        }
 
         static IEnumerable<string> EnumerateMixes(GameTables t,string type)
         {
@@ -97,16 +101,87 @@ namespace Ledger.Simulation
             {
                 string id=Scalar.Text(m["id"]);
                 var groups=NativeMethodGates.ReadParts(t,id).Properties().Skip(2).Select(p=>p.Name).ToArray();
+                // Step order is independent of the prefix. Resolve each
+                // group once before traversing its Cartesian product.
+                var options=new JObject[groups.Length][];
                 IEnumerable<string> Enumerate(int i,string prefix)
                 {
                     if(i==groups.Length) { yield return prefix; yield break; }
-                    foreach(var step in t.Rows("methodsteps").Where(a=>Scalar.Text(a["building"])==type &&
-                        Scalar.Text(a["group"])==groups[i]).OrderBy(a=>Scalar.Integer(a["step"])))
+                    var steps=options[i]??=t.Rows("methodsteps").Where(a=>Scalar.Text(a["building"])==type &&
+                        Scalar.Text(a["group"])==groups[i]).OrderBy(a=>Scalar.Integer(a["step"])).ToArray();
+                    foreach(var step in steps)
                         foreach(var mix in Enumerate(i+1,Scalar.Integer(step["step"])==0 ? prefix : prefix+"+"+Scalar.Text(step["id"]))) yield return mix;
                 }
                 foreach(var mix in Enumerate(0,id)) yield return mix;
             }
         }
+        // NativeMethodGates.Inspect depends on the immutable recipe tables,
+        // the state's river flag, technology, laws and effective bloc rules.
+        // Retain option lists only, never prices, margins or world columns.
+        sealed class Eligibility
+        {
+            readonly byte[] tech;
+            readonly int[] laws;
+            readonly JObject rules;
+            internal readonly (string Id,Recipe Method)[][] Options;
+            internal readonly Dictionary<string,string[]> Switches=new();
+
+            internal Eligibility(int types,ReadOnlySpan<byte> known,Array law,int offset,JObject principles)
+            {
+                tech=known.ToArray();
+                laws=new int[21];
+                for(int i=0;i<laws.Length;i++)laws[i]=NativeWorld.IntegerAt(law,offset+i);
+                rules=(JObject)principles?.DeepClone();
+                Options=new (string,Recipe)[2*types][];
+            }
+
+            internal bool Matches(ReadOnlySpan<byte> known,Array law,int offset,JObject principles)
+            {
+                if(!known.SequenceEqual(tech) || !JToken.DeepEquals(rules,principles))return false;
+                for(int i=0;i<laws.Length;i++)
+                    if(laws[i]!=NativeWorld.IntegerAt(law,offset+i))return false;
+                return true;
+            }
+        }
+
+        // A campaign has one exclusive investment workspace. Other worlds
+        // using the same recipes must never mutate its eligibility cache.
+        sealed class GateCache
+        {
+            internal readonly System.Runtime.CompilerServices.ConditionalWeakTable<DemandPool,
+                Dictionary<int,Eligibility>> Campaigns=new();
+        }
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Recipes,GateCache> Gates=new();
+
+        static Eligibility CurrentEligibility(NativeWorld w,GameTables t,Recipes recipes,int host,int types)
+        {
+            if(!w.LiveAccounts || w.InvestmentBuffers==null || host<0 || !t.Has("techs") ||
+                !(w.State["nations"]?["tech"] is JObject tm) ||
+                !(w.State["politics"] is JObject politics) || !(politics["law"] is JObject lm))return null;
+            int width=t["techs"].Count,offset=host*21;
+            var known=w.Column<byte>(tm);
+            var laws=w.Column(lm);
+            if(known.Length<(host+1)*width || laws.Length<offset+21)return null;
+            JObject principles=null;
+            if(w.State["diplo"] is JObject diplo && diplo["union"] is JObject union)
+            {
+                int leader=w.Column<sbyte>(union)[host];
+                if(leader>=0)
+                {
+                    if(!(diplo["blocs"] is JArray blocs))return null;
+                    var bloc=blocs.FirstOrDefault(b=>Scalar.Integer(b["leader"])==leader);
+                    principles=bloc?["principles"] as JObject;
+                    if(principles==null)return null;
+                    foreach(var p in principles.Properties())if(p.Value.Type!=JTokenType.Integer)return null;
+                }
+            }
+            var rows=Gates.GetOrCreateValue(recipes).Campaigns.GetOrCreateValue(w.InvestmentBuffers);
+            var tech=known.AsSpan(host*width,width);
+            if(!rows.TryGetValue(host,out var cached) || !cached.Matches(tech,laws,offset,principles))
+                rows[host]=cached=new Eligibility(types,tech,laws,offset,principles);
+            return cached;
+        }
+
         // Host laws and technologies are fixed during the funding pass.
         // Hold column references, never margins, across repeat scans of a host.
         internal sealed class OpeningPrices
@@ -122,7 +197,7 @@ namespace Ledger.Simulation
             {
                 world=w;tables=NativeData.Tables(w.Data);
                 Host=host;
-                Options=new (string,Recipe)[2*types][];
+                Options=CurrentEligibility(w,tables,recipes,host,types)?.Options??new (string,Recipe)[2*types][];
                 var state=w.State;
                 ng=Scalar.Integer(state["dims"]["nGoods"]);nk=recipes.ServiceCount;
                 np=tables.Has("professions") ? tables["professions"].Count : 1;
@@ -212,6 +287,14 @@ namespace Ledger.Simulation
         static Recipe RecipeForLevel(NativeWorld w,Recipes recipes,int s,string type,JObject b,OpeningPrices allowed=null,int typeIndex=-1)
         {
             if(b!=null) return recipes.ForBuilding(b);
+            // Site staffing and queue additions can ask for the same
+            // opening method as the main scan. Re-evaluate local margins.
+            if(allowed==null && w.LiveAccounts && w.State.Annotation<BuildingIndex>() is BuildingIndex index &&
+                index.Planning && index.OpeningByHost!=null)
+            {
+                typeIndex=NativeData.Tables(w.Data)["buildings"].IndexOf(type);
+                if(typeIndex>=0)index.OpeningByHost.TryGetValue(Nation(w,s),out allowed);
+            }
             return recipes.Find(Opening(w,recipes,allowed?.Host??Nation(w,s),type,s,allowed,typeIndex)) ?? recipes.ForType(type);
         }
 
@@ -245,16 +328,35 @@ namespace Ledger.Simulation
             }
             var limits=new int[t["nations"].Count];
             var live=new Dictionary<(int State,string Type),JObject>();
+            Dictionary<int,OpeningPrices> opening=null;
             var buildings=(JArray)x["buildings"];
-            if(any)foreach(JObject b in buildings)
+            // Save active building indices in source order. Live columns
+            // are independent, so value only goods actually in the pipeline.
+            // Standalone packets keep the original order for aliased columns.
+            var pool=w.InvestmentBuffers;
+            int[] pending=any && w.LiveAccounts && pool!=null
+                ? DemandBuffers.Rent(ref pool.PipelineBuildings,buildings.Count,false) : null;
+            int count=0;
+            void Supply(JObject b,int s)
             {
+                var r=recipes.ForBuilding(b);
+                if(r.Outputs.Length==0)return;
+                var o=r.Outputs[0];
+                if(o==null || o.IsService)return;
+                int cell=s*G+o.Index;
+                if(pending!=null && !(pipeline[cell]>0))return;
+                current[cell]+=Open(b)*Scale(w,b,Scalar.OptionalReal(b["levels"])??0,limits)*Produced(s,r,o);
+            }
+            if(any)for(int i=0;i<buildings.Count;i++)
+            {
+                var b=(JObject)buildings[i];
                 int s=BuildingMetrics.StateOf(b);
                 if((uint)s>=(uint)active.Length || !active[s] || Yes(b["closed"]))continue;
                 if(!BuildingMetrics.Plot(b) && Scalar.OptionalInteger(b["into"])==null)
                     live.TryAdd((s,BuildingMetrics.KindOf(b)),b);
                 if(!(Scalar.OptionalReal(b["capacity"])>0)) continue;
-                var r=recipes.ForBuilding(b); var o=r.Outputs.FirstOrDefault();
-                if(o!=null && !o.IsService) current[s*G+o.Index]+=Open(b)*Scale(w,b,Scalar.OptionalReal(b["levels"])??0,limits)*Produced(s,r,o);
+                if(pending==null)Supply(b,s);
+                else pending[count++]=i;
             }
             foreach(var site in x["sites"])
             {
@@ -268,7 +370,16 @@ namespace Ledger.Simulation
                     if(pref>=0 && pref<buildings.Count && buildings[pref] is JObject target &&
                         !Yes(target["closed"]) && !Yes(target["plot"]) && Scalar.OptionalInteger(target["into"])==null &&
                         Scalar.Text(target["type"])==type && Scalar.Integer(target["state"])==s) building=target;
-                    var r=RecipeForLevel(w,recipes,s,type,building);
+                    OpeningPrices prices=null;
+                    int typeIndex=-1;
+                    if(building==null && w.LiveAccounts && (typeIndex=t["buildings"].IndexOf(type))>=0)
+                    {
+                        int nation=Nation(w,s);
+                        opening??=new Dictionary<int,OpeningPrices>();
+                        if(!opening.TryGetValue(nation,out prices))
+                            opening.Add(nation,prices=new OpeningPrices(w,recipes,t["buildings"].Count,nation));
+                    }
+                    var r=RecipeForLevel(w,recipes,s,type,building,prices,typeIndex);
                     var o=r.Outputs.FirstOrDefault();
                     if(o!=null && !o.IsService) pipeline[s*G+o.Index]+=Scalar.Real(site["size"])*Produced(s,r,o);
                 }
@@ -276,25 +387,62 @@ namespace Ledger.Simulation
                     owed[Scalar.Integer(site["owner"])*G+t["goods"].IndexOf(m.Name)]+=Math.Max(0,Scalar.Real(m.Value)-
                         Scalar.Real(site["got"][m.Name])-(Scalar.OptionalReal((site["skip"] as JObject)?[m.Name])??0));
             }
+            for(int i=0;i<count;i++)
+            {
+                var b=(JObject)buildings[pending[i]];
+                Supply(b,BuildingMetrics.StateOf(b));
+            }
             for(int s=0;s<active.Length;s++)if(active[s])
                 for(int i=s*G,end=i+G;i<end;i++)
                     coming[i]=pipeline[i]>0 ? current[i]>0 ? pipeline[i]/current[i] : 1 : 0;
         }
 
-        static bool ForeignOk(NativeWorld w,int m,int n)
+        // Only policy is fixed during PlanOwners. Loan balances, available
+        // credit and rates are still read as each new quote requires them.
+        internal sealed class LenderRules
+        {
+            readonly NativeWorld world;
+            readonly bool[] open,unrestricted,international;
+            readonly sbyte[] eligibility;
+            internal LenderRules(NativeWorld w)
+            {
+                world=w;
+                var x=w.State;
+                int count=Scalar.Integer(x["dims"]["nNations"]);
+                eligibility=new sbyte[count*count];
+                open=new bool[count];
+                unrestricted=new bool[count];
+                international=new bool[count];
+                for(int m=0;m<count;m++)
+                {
+                    open[m]=At(w,x["nations"]["banking"],m,2)!=0;
+                    unrestricted[m]=At(w,x["credit"]?["controls"],m)==0;
+                    international[m]=open[m] && unrestricted[m] && Knows(w,m,"T-43");
+                }
+            }
+            internal bool Open(int m)=>open[m];
+            internal bool Foreign(int m,int n)
+            {
+                if(!international[m] || !unrestricted[n])return false;
+                int i=m*open.Length+n;
+                if(eligibility[i]==0)eligibility[i]=DiplomacyAllows(world,m,n)?(sbyte)1:(sbyte)-1;
+                return eligibility[i]>0;
+            }
+        }
+        static LenderRules LendingFor(NativeWorld w)
         {
             var plan=w.State.Annotation<BuildingIndex>();
-            if(plan?.AllOwners!=true)return ForeignPolicy(w,m,n);
-            int count=Scalar.Integer(w.State["dims"]["nNations"]);
-            var flags=plan.ForeignEligibility??=new sbyte[count*count];
-            int i=m*count+n;
-            if(flags[i]==0)flags[i]=ForeignPolicy(w,m,n)?(sbyte)1:(sbyte)-1;
-            return flags[i]>0;
+            return plan?.AllOwners==true ? (plan.Lending??=new LenderRules(w)) : null;
         }
         static bool ForeignPolicy(NativeWorld w,int m,int n)
         {
             var x=w.State; var control=x["credit"]?["controls"];
             if(At(w,x["nations"]["banking"],m,2)==0 || At(w,control,m)!=0 || At(w,control,n)!=0 || !Knows(w,m,"T-43")) return false;
+            return DiplomacyAllows(w,m,n);
+        }
+        static bool DiplomacyAllows(NativeWorld w,int m,int n)
+        {
+            var x=w.State;
             if(!(x["diplo"] is JObject d)) return true;
             if(NativeWorld.NumberAt(w.Column(d["rel"]), m*Scalar.Integer(x["dims"]["nNations"])+n) < -25) return false;
             string a=Scalar.Text(d["ids"][m]), b=Scalar.Text(d["ids"][n]);
@@ -318,8 +466,9 @@ namespace Ledger.Simulation
         static double Cheapest(NativeWorld w,int n)
         {
             double r=Rate(w,n,false);
+            var rules=LendingFor(w);
             for(int m=0,count=Scalar.Integer(w.State["dims"]["nNations"]);m<count;m++)
-                if(m!=n && ForeignOk(w,m,n)) r=Math.Min(r,Rate(w,m,true));
+                if(m!=n && (rules?.Foreign(m,n)??ForeignPolicy(w,m,n))) r=Math.Min(r,Rate(w,m,true));
             return r;
         }
         public static JObject HeldReturn(NativeWorld w,JArray reasons,JObject scratch,int b,double price,double frac=1)

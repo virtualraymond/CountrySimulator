@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Ledger.Simulation.Markets;
 using Newtonsoft.Json.Linq;
 
@@ -14,7 +13,9 @@ namespace Ledger.Simulation
             public readonly Dictionary<int, double> Plan = new Dictionary<int, double>();
             public readonly int[] FirstRoute,NextRoute;
             public readonly NativeWorld.TradeColumn Held, Inflow, Landed, Sold;
-            public readonly List<int>[] Sellers;
+            internal readonly int[] FirstSeller;
+            internal (int Key,int Next)[] Sellers;
+            internal double[] Prices;
             public readonly int Stride, Goods;
             public Orders(NativeWorld w)
             {
@@ -26,24 +27,38 @@ namespace Ledger.Simulation
                 Inflow = w.TradeValues(trade["inAvg"]);
                 Landed = w.TradeValues(trade["landed"]);
                 Sold = w.TradeValues(trade["soldAvg"]);
-                Sellers = new List<int>[area];
-                // Clearing only consumes this cell's stock. Keep zero-stock entries
-                // with averages to decay or scheduled arrivals to initialise.
-                IEnumerable<int> Active()
+                // Only the order within a market matters. Merge sparse sources
+                // into short sorted chains, without sorting the whole world.
+                FirstSeller = new int[area];
+                Sellers = new (int,int)[256];
+                int count=0;
+                void Include(int key)
                 {
-                    if (!Held.ZeroDefault || Inflow!=null && (!Inflow.ZeroDefault || !Landed.ZeroDefault))
-                        return Enumerable.Range(0,Held.Length);
-                    var indices=new HashSet<int>(Held.Keys);
-                    if (Inflow!=null) { indices.UnionWith(Inflow.Keys); indices.UnionWith(Landed.Keys); }
-                    var sorted=new int[indices.Count];
-                    indices.CopyTo(sorted);
-                    Array.Sort(sorted);
-                    return sorted;
+                    int cell=key%area, previous=0, next=FirstSeller[cell];
+                    while(next!=0 && Sellers[next].Key<key)
+                    {
+                        previous=next;
+                        next=Sellers[next].Next;
+                    }
+                    if(next!=0 && Sellers[next].Key==key)return;
+                    if(++count==Sellers.Length)Array.Resize(ref Sellers,count*2);
+                    Sellers[count]=(key,next);
+                    if(previous==0)FirstSeller[cell]=count;
+                    else Sellers[previous].Next=count;
                 }
-                foreach(int k in Active())
+                if(Held.ZeroDefault && (Inflow==null || Inflow.ZeroDefault && Landed.ZeroDefault))
                 {
-                    if (!(Held[k]>0) && (Inflow==null || (Inflow[k]==0 && !(Landed[k]>0)))) continue;
-                    (Sellers[k % area] ??= new List<int>()).Add(k);
+                    foreach(int k in Held.Keys)if(Held[k]>0)Include(k);
+                    if(Inflow!=null)
+                    {
+                        foreach(int k in Inflow.Keys)if(Inflow[k]!=0)Include(k);
+                        foreach(int k in Landed.Keys)if(Landed[k]>0)Include(k);
+                    }
+                }
+                else
+                {
+                    for(int k=Held.Length-1;k>=0;k--)
+                        if(Held[k]>0 || Inflow!=null && (Inflow[k]!=0 || Landed[k]>0))Include(k);
                 }
                 var routes=TradeRows.Get(w);
                 FirstRoute=new int[area];
@@ -72,9 +87,7 @@ namespace Ledger.Simulation
                     foreach (int k in Plan.Keys)
                     {
                         if (Sold[k] >= 0) continue;
-                        var sellers = Sellers[k % area] ??= new List<int>();
-                        int at = sellers.BinarySearch(k);
-                        if (at < 0) sellers.Insert(~at, k);
+                        Include(k);
                     }
             }
         }
@@ -91,36 +104,42 @@ namespace Ledger.Simulation
 
         internal static void PostSells(Orders orders,OrderBook book)
         {
-            var sellers = orders.Sellers[book.State * orders.Goods + book.Item];
-            if (sellers == null) return;
+            int first = orders.FirstSeller[book.State * orders.Goods + book.Item];
+            if (first == 0) return;
+            var sellers=orders.Sellers;
             var plan = orders.Plan;
             var held = orders.Held;
             var inflow = orders.Inflow;
             var landed = orders.Landed;
             var sold = orders.Sold;
             int area = orders.Stride;
-            foreach (int k in sellers)
+            for(int i=first;i!=0;i=sellers[i].Next)
             {
+                int k=sellers[i].Key;
                 double normal = -1;
                 if (inflow != null)
                 {
                     plan.TryGetValue(k, out double scheduled);
-                    double amount = Math.Max(inflow[k], scheduled);
+                    double flow=inflow[k], arrived=landed[k];
+                    double amount = Math.Max(flow, scheduled);
                     if (amount > 0) normal = amount;
-                    if (landed[k] > 0 || inflow[k] > 0)
+                    if (arrived > 0 || flow > 0)
                     {
-                        inflow[k] += (landed[k] - inflow[k]) / 13;
+                        flow += (arrived - flow) / 13;
+                        inflow[k]=flow;
                         landed[k] = 0;
                     }
-                    if (inflow[k] < 1e-12) inflow[k] = 0;
+                    if (flow < 1e-12) inflow[k] = 0;
                 }
                 double sales = normal;
                 if (sold != null)
                 {
-                    if (!(sold[k] >= 0) && normal >= 0) sold[k] = normal;
-                    if (sold[k] >= 0) sales = sold[k];
+                    double average=sold[k];
+                    if (!(average >= 0) && normal >= 0) sold[k] = average = normal;
+                    if (average >= 0) sales = average;
                 }
-                if (held[k] > 0) book.AddSell(Holder.Trader, k / area, held[k], -3, sales, 0, 0, normal);
+                double stock=held[k];
+                if (stock > 0) book.AddSell(Holder.Trader, k / area, stock, -3, sales, 0, 0, normal);
             }
         }
 
@@ -143,10 +162,20 @@ namespace Ledger.Simulation
             Values(w, w.State["stocks"]["qty"])[i] -= qty;
         }
 
-        static double Destination(NativeWorld w, int dst, int g)
+        static double Destination(NativeWorld w, Orders orders, int dst, int g)
         {
-            if (dst >= 0) return Values(w, w.State["markets"]["pe"])[dst * Width(w) + g];
-            int region = -1 - dst, i = region * Width(w) + g;
+            if (dst >= 0)
+            {
+                // Read the live price at posting time, even for repeated destinations.
+                var prices=orders.Prices;
+                if(prices==null)
+                {
+                    prices=Values(w,w.State["markets"]["pe"]);
+                    if(w.LiveAccounts)orders.Prices=prices;
+                }
+                return prices[dst*orders.Goods+g];
+            }
+            int region = -1 - dst, i = region * orders.Goods + g;
             var continent = w.State["continent"];
             if (!(continent["overseas"] is JObject o) || w.Column<sbyte>(o["side"])[i] != 1) return 0;
             var bullion = continent["bullion"] as JObject;
@@ -169,14 +198,14 @@ namespace Ledger.Simulation
                 var r=routes[i];
                 if (!(r.Order > 0)) continue;
                 double conv = r.Conv > 0 ? r.Conv : 1.03;
-                double bid = (Destination(w, r.Dst, book.Item) - (r.Landed - conv * r.SrcPrice)) / conv;
+                double bid = (Destination(w, orders, r.Dst, book.Item) - (r.Landed - conv * r.SrcPrice)) / conv;
                 if (bid > 0) book.AddBuy(Holder.Trader, r.Nation, r.Order, bid, BuyerClass.Trader, tag: i);
             }
         }
 
         // One list per state/service. Posting and settlement share the same
         // integer tags in insertion order, including negative pooled tags.
-        internal sealed class FreightOrders
+        internal sealed class FreightOrders : ITiedServiceOrders
         {
             internal List<(int Route,int Tag,double Share,double Units)>[] Cells;
             internal int Width, Blocks;
@@ -191,6 +220,201 @@ namespace Ledger.Simulation
                 if(Seeds==null || Seeds.Length<routes)Seeds=new double[Math.Max(routes,(Seeds?.Length??0)*2)];
                 else if(Seeds.Length>routes)Array.Clear(Seeds,routes,Seeds.Length-routes);
             }
+            // A parallel booking block owns a contiguous route range. After
+            // goods settlement its paid quantities and nations are fixed, but
+            // the service price must still be read at the original posting site.
+            internal struct Ready
+            {
+                internal (int Nation,int Tag,double Quantity)[] Rows;
+                internal int Count;
+            }
+            internal Ready[] Prepared;
+            (int Count,double Total)[] totals;
+            internal Ready[] PrepareServices(NativeWorld w)
+            {
+                if(Blocks<=1 || !w.LiveAccounts)return null;
+                var routes=TradeRows.Get(w);
+                if(Prepared==null || Prepared.Length!=Cells.Length)Prepared=new Ready[Cells.Length];
+                if(totals==null || totals.Length!=Width)totals=new (int,double)[Width];
+                // Each worker owns whole service markets. Visit the original
+                // contiguous route blocks in order, never sum block subtotals.
+                System.Threading.Tasks.Parallel.For(0,Blocks,worker=>
+                {
+                    int end=(worker+1)*Width/Blocks;
+                    for(int key=worker*Width/Blocks;key<end;key++)
+                    {
+                        int count=0;
+                        double total=0;
+                        for(int i=key;i<Cells.Length;i+=Width)
+                        {
+                            ref var dst=ref Prepared[i];
+                            dst.Count=0;
+                            var items=Cells[i];
+                            if(items==null || items.Count==0)continue;
+                            if(dst.Rows==null || dst.Rows.Length<items.Count)
+                                dst.Rows=new (int,int,double)[items.Capacity];
+                            foreach(var order in items)
+                            {
+                                var r=routes[order.Route];
+                                double qty=FreightBasis(r)*order.Share*order.Units;
+                                if(!(qty>0))continue;
+                                dst.Rows[dst.Count++]=(r.Nation,order.Tag,qty);
+                                total+=qty;
+                            }
+                            count+=dst.Count;
+                        }
+                        totals[key]=(count,total);
+                    }
+                });
+                return Prepared;
+            }
+
+            // Cleared and settled serially before advancing to another cell.
+            // A trader has the same priority as every other trader at this
+            // bid under every law. No blocked-building rule applies.
+            internal int CompactCell,CompactCount;
+            internal double Share,LastFill;
+            internal bool TryCompact(NativeWorld w,OrderBook book,int key,double bid)
+            {
+                if((uint)key>=(uint)Width || book.SellCount>1 || !(bid>0 && bid<double.PositiveInfinity))return false;
+                var orders=totals[key];
+                if(orders.Count<8 || !(orders.Total<double.PositiveInfinity))return false;
+                if(book.BuyCount!=0)
+                {
+                    if(book.SellCount!=0)return false;
+                    CompactCell=key;
+                    double total=AddTo(book.BuyTotal);
+                    if(!(total<double.PositiveInfinity))return false;
+                    book.AppendUnservedFreight(total,orders.Total,bid);
+                    return true;
+                }
+                if(book.SellCount!=0)
+                {
+                    ref readonly var seller=ref book.Sellers[0];
+                    if(w.ClearingCash==null || seller.Type!=Holder.Building ||
+                        !(seller.Quantity<double.PositiveInfinity) ||
+                        BuildingMetrics.StateOf(w.State["buildings"][seller.Id])!=book.State)return false;
+                }
+                CompactCell=key;
+                CompactCount=orders.Count;
+                Share=1;
+                LastFill=-1;
+                book.AddBuy(Holder.Trader,-1,orders.Total,bid,BuyerClass.Trader);
+                return true;
+            }
+
+            public double AddTo(double prefix)
+            {
+                if(prefix==0)return totals[CompactCell].Total;
+                for(int i=CompactCell;i<Prepared.Length;i+=Width)
+                {
+                    ref readonly var cell=ref Prepared[i];
+                    for(int j=0;j<cell.Count;j++)prefix+=cell.Rows[j].Quantity;
+                }
+                return prefix;
+            }
+
+            (double Got,double Min,double Max) ITiedServiceOrders.Allocate(double supply,double demand)
+            {
+                Share=supply/demand;
+                int index=0;
+                double sum=0,min=1,max=0;
+                for(int i=CompactCell;i<Prepared.Length;i+=Width)
+                {
+                    ref readonly var cell=ref Prepared[i];
+                    for(int j=0;j<cell.Count;j++)
+                    {
+                        double wanted=cell.Rows[j].Quantity;
+                        double got=index==CompactCount-1 ? Math.Min(wanted,Math.Max(0,supply-sum)) : wanted*Share;
+                        if(!(got>=0) || got>wanted*(1+1e-9)+1e-12)
+                            throw new InvalidOperationException("Invalid ration for buyer "+index);
+                        sum+=got;
+                        double fill=got/wanted;
+                        min=Math.Min(min,fill);
+                        max=Math.Max(max,fill);
+                        LastFill=got;
+                        index++;
+                    }
+                }
+                return (sum,min,max);
+            }
+
+            internal void PostPrepared(OrderBook book,Ready[] data,double[] prices,int key)
+            {
+                if((uint)key>=(uint)Width)return;
+                double bid=prices[key]*1.75;
+                for(int i=key;i<data.Length;i+=Width)
+                {
+                    ref readonly var cell=ref data[i];
+                    for(int j=0;j<cell.Count;j++)
+                    {
+                        ref readonly var row=ref cell.Rows[j];
+                        book.AddBuy(Holder.Trader,row.Nation,row.Quantity,bid,BuyerClass.Trader,tag:row.Tag);
+                    }
+                }
+            }
+
+            // During service clearing no consumer reads the leg fills.
+            // Keep all payments and spending serial. Only the independent
+            // route writes can wait for the barrier before dispatch.
+            internal Receipts Batch;
+            internal IDisposable BeginReceipts(NativeWorld w)
+            {
+                var routes=TradeRows.Get(w);
+                if(!routes.OwnsFills || routes.Count<4096)return null;
+                Batch??=new Receipts();
+                Batch.Begin(routes);
+                return Batch;
+            }
+
+            internal sealed class Receipts : IDisposable
+            {
+                // Each stripe owns whole groups of 256 routes. A duplicate
+                // tag always lands on the same stripe, in posting order.
+                struct Stripe
+                {
+                    internal (int Tag,double Fill)[] Rows;
+                    internal int Count;
+                }
+                readonly Stripe[] stripes=new Stripe[16];
+                internal TradeRows Routes { get; private set; }
+                internal void Begin(TradeRows routes)
+                {
+                    if(Routes!=null)throw new InvalidOperationException("Nested service settlement");
+                    Routes=routes;
+                }
+                internal void Add(int tag,double fill)
+                {
+                    ref var stripe=ref stripes[(tag>>14)&15];
+                    if(stripe.Rows==null)stripe.Rows=new (int,double)[256];
+                    else if(stripe.Count==stripe.Rows.Length)Array.Resize(ref stripe.Rows,stripe.Count*2);
+                    stripe.Rows[stripe.Count++]=(tag,fill);
+                }
+                void Publish(int lane)
+                {
+                    var stripe=stripes[lane];
+                    var routes=Routes;
+                    for(int i=0;i<stripe.Count;i++)
+                    {
+                        ref readonly var item=ref stripe.Rows[i];
+                        int slot=item.Tag&63;
+                        var row=routes[item.Tag>>6];
+                        var values=slot>=32 ? row.FillRail2 : slot>=16 ? row.FillRoad : row.Fill;
+                        values[slot&15]=item.Fill;
+                    }
+                }
+                public void Dispose()
+                {
+                    try { System.Threading.Tasks.Parallel.For(0,stripes.Length,Publish); }
+                    finally
+                    {
+                        Routes=null;
+                        // The reusable rows contain only numbers.
+                        for(int i=0;i<stripes.Length;i++)stripes[i].Count=0;
+                    }
+                }
+            }
+
             public readonly List<List<int>> Pools=new();
             public double[] Seeds;
             public void Add(int key,int route,int tag,double share,double units)
@@ -281,6 +505,7 @@ namespace Ledger.Simulation
         internal sealed class Purchases
         {
             internal readonly TradeRows Routes;
+            internal readonly FreightOrders Freight;
             internal readonly int[] Nation;
             internal readonly double[] Par,Spent;
             internal double[] Stocks;
@@ -288,6 +513,7 @@ namespace Ledger.Simulation
             internal Purchases(NativeWorld w,JObject scratch)
             {
                 Routes=TradeRows.Get(w);
+                Freight=scratch.Annotation<FreightOrders>();
                 Nation=w.Column<int>(w.State["states"]["nation"]);
                 Par=Values(w,w.State["nations"]["par"]);
                 var spent=scratch["tradeSpent"]??=w.AddColumn(new double[Scalar.Integer(w.State["dims"]["nNations"])]);
@@ -314,38 +540,55 @@ namespace Ledger.Simulation
         internal static void NoteBuy(NativeWorld w,JObject scratch,Purchases data,int id,int tag,double qty,
             double units,double cost,bool service,int state)
         {
+            if(service)
+            {
+                NoteService(scratch,data,id,tag,qty,units,cost,state);
+                return;
+            }
+            var r = data.Routes[tag];
+            state = r.Src;
+            r.Bought = r.Bought + units;
+            r.Waiting = r.Waiting + units;
+            if(data.Stocks==null)
+            {
+                data.Stocks=Values(w,w.State["stocks"]["qty"]);
+                data.Width=Width(w);
+            }
+            data.Stocks[state*data.Width+r.Good]+=units;
+            NoteSpent(data,id,state,cost);
+        }
+
+        internal static void NoteService(JObject scratch,Purchases data,int id,int tag,double qty,
+            double units,double cost,int state)
+        {
             var routes=data.Routes;
-            if (service)
+            double fill = qty > 0 ? Math.Min(1, units / qty) : 1;
+            if(tag>=0 && data.Freight?.Batch is FreightOrders.Receipts batch &&
+                ReferenceEquals(batch.Routes,routes))
             {
-                double fill = qty > 0 ? Math.Min(1, units / qty) : 1;
-                void Apply(int t)
-                {
-                    int slot = t % 64;
-                    var row = routes[t / 64];
-                    var values = slot>=32 ? row.FillRail2 : slot>=16 ? row.FillRoad : row.Fill;
-                    values[slot % 16]=fill;
-                }
-                if (tag < -1)
-                {
-                    var tags = scratch.Annotation<FreightOrders>().Pools[-tag - 2];
-                    for (int j = 1; j < tags.Count; j++) Apply(tags[j]);
-                    tag = tags[0];
-                }
-                Apply(tag);
+                batch.Add(tag,fill);
+                NoteSpent(data,id,state,cost);
+                return;
             }
-            else
+            void Apply(int t)
             {
-                var r = routes[tag];
-                state = r.Src;
-                r.Bought = r.Bought + units;
-                r.Waiting = r.Waiting + units;
-                if(data.Stocks==null)
-                {
-                    data.Stocks=Values(w,w.State["stocks"]["qty"]);
-                    data.Width=Width(w);
-                }
-                data.Stocks[state*data.Width+r.Good]+=units;
+                int slot = t % 64;
+                var row = routes[t / 64];
+                var values = slot>=32 ? row.FillRail2 : slot>=16 ? row.FillRoad : row.Fill;
+                values[slot % 16]=fill;
             }
+            if (tag < -1)
+            {
+                var tags = scratch.Annotation<FreightOrders>().Pools[-tag - 2];
+                for (int j = 1; j < tags.Count; j++) Apply(tags[j]);
+                tag = tags[0];
+            }
+            Apply(tag);
+            NoteSpent(data,id,state,cost);
+        }
+
+        static void NoteSpent(Purchases data,int id,int state,double cost)
+        {
             int from=data.Nation[state];
             data.Spent[id]+=cost*(from==id || data.Par==null ? 1 : data.Par[from]/data.Par[id]);
         }

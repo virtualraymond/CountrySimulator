@@ -22,36 +22,66 @@ namespace Ledger.Simulation
         internal JToken Carry;
         JObject extensions;
 
-        double? storedSeedFlow;
-        internal double SeedFlow { get => storedSeedFlow ?? 0; set => storedSeedFlow = value; }
-        double? storedSeedAnchor;
-        internal double SeedAnchor { get => storedSeedAnchor ?? 0; set => storedSeedAnchor = value; }
-        double? storedCostUnit;
-        internal double CostUnit { get => storedCostUnit ?? 0; set => storedCostUnit = value; }
-        double? storedCostN;
-        internal double CostN { get => storedCostN ?? 0; set => storedCostN = value; }
-        double? storedBorder;
-        internal double Border { get => storedBorder ?? 0; set => storedBorder = value; }
-        double? storedSrcPrice;
-        internal double SrcPrice { get => storedSrcPrice ?? 0; set => storedSrcPrice = value; }
-        double? storedTariff;
-        internal double Tariff { get => storedTariff ?? 0; set => storedTariff = value; }
-        double? storedSubsidy;
-        internal double Subsidy { get => storedSubsidy ?? 0; set => storedSubsidy = value; }
-        double? storedExpTariff;
-        internal double ExpTariff { get => storedExpTariff ?? 0; set => storedExpTariff = value; }
-        double? storedImpSub;
-        internal double ImpSub { get => storedImpSub ?? 0; set => storedImpSub = value; }
-        double? storedSeaUnits;
-        internal double SeaUnits { get => storedSeaUnits ?? 0; set => storedSeaUnits = value; }
-        double? storedFreightUnit;
-        internal double FreightUnit { get => storedFreightUnit ?? 0; set => storedFreightUnit = value; }
-        double? storedConv;
-        internal double Conv { get => storedConv ?? 0; set => storedConv = value; }
-        double? storedFreightWait;
-        internal double FreightWait { get => storedFreightWait ?? 0; set => storedFreightWait = value; }
+        // Save files distinguish an absent field from a recorded zero.
+        // A new row has all-zero values and no bits. Each setter records
+        // presence even for zero. No field is cleared individually, so the
+        // numeric fast path can read its value without checking the mask.
+        [Flags]
+        enum Field : ushort
+        {
+            SeedFlow=1<<0,
+            SeedAnchor=1<<1,
+            CostUnit=1<<2,
+            CostN=1<<3,
+            Border=1<<4,
+            SrcPrice=1<<5,
+            Tariff=1<<6,
+            Subsidy=1<<7,
+            ExpTariff=1<<8,
+            ImpSub=1<<9,
+            SeaUnits=1<<10,
+            FreightUnit=1<<11,
+            Conv=1<<12,
+            FreightWait=1<<13,
+        }
+        struct Amounts
+        {
+            internal Field Present;
+            internal double SeedFlow,SeedAnchor,CostUnit,CostN,Border,SrcPrice,Tariff,Subsidy;
+            internal double ExpTariff,ImpSub,SeaUnits,FreightUnit,Conv,FreightWait;
+        }
+        Amounts amounts;
+        bool Has(Field field)=>(amounts.Present & field)!=0;
+
+        internal double SeedFlow { get => amounts.SeedFlow; set { amounts.SeedFlow=value; amounts.Present|=Field.SeedFlow; } }
+        internal double SeedAnchor { get => amounts.SeedAnchor; set { amounts.SeedAnchor=value; amounts.Present|=Field.SeedAnchor; } }
+        internal double CostUnit { get => amounts.CostUnit; set { amounts.CostUnit=value; amounts.Present|=Field.CostUnit; } }
+        internal double CostN { get => amounts.CostN; set { amounts.CostN=value; amounts.Present|=Field.CostN; } }
+        internal double Border { get => amounts.Border; set { amounts.Border=value; amounts.Present|=Field.Border; } }
+        internal double SrcPrice { get => amounts.SrcPrice; set { amounts.SrcPrice=value; amounts.Present|=Field.SrcPrice; } }
+        internal double Tariff { get => amounts.Tariff; set { amounts.Tariff=value; amounts.Present|=Field.Tariff; } }
+        internal double Subsidy { get => amounts.Subsidy; set { amounts.Subsidy=value; amounts.Present|=Field.Subsidy; } }
+        internal double ExpTariff { get => amounts.ExpTariff; set { amounts.ExpTariff=value; amounts.Present|=Field.ExpTariff; } }
+        internal double ImpSub { get => amounts.ImpSub; set { amounts.ImpSub=value; amounts.Present|=Field.ImpSub; } }
+        internal double SeaUnits { get => amounts.SeaUnits; set { amounts.SeaUnits=value; amounts.Present|=Field.SeaUnits; } }
+        internal double FreightUnit { get => amounts.FreightUnit; set { amounts.FreightUnit=value; amounts.Present|=Field.FreightUnit; } }
+        internal double Conv { get => amounts.Conv; set { amounts.Conv=value; amounts.Present|=Field.Conv; } }
+        internal double FreightWait { get => amounts.FreightWait; set { amounts.FreightWait=value; amounts.Present|=Field.FreightWait; } }
         int? storedSeedWeeks;
         internal int SeedWeeks { get => storedSeedWeeks ?? 0; set => storedSeedWeeks = value; }
+
+        // A complete quote always writes these ten optional fields together.
+        // Presence of seed, conversion and waiting data belongs to other stages.
+        internal void SetQuote(in RouteCosts.Breakdown c)
+        {
+            amounts.CostUnit=c.CostUnit; amounts.CostN=c.CostN;
+            amounts.Border=c.Border; amounts.SrcPrice=c.SrcPrice;
+            amounts.Tariff=c.Tariff; amounts.Subsidy=c.Subsidy;
+            amounts.ExpTariff=c.ExpTariff; amounts.ImpSub=c.ImpSub;
+            amounts.SeaUnits=c.SeaUnits; amounts.FreightUnit=c.Before*c.Fx+c.After;
+            amounts.Present|=Field.CostUnit|Field.CostN|Field.Border|Field.SrcPrice|
+                Field.Tariff|Field.Subsidy|Field.ExpTariff|Field.ImpSub|Field.SeaUnits|Field.FreightUnit;
+        }
 
         internal TradeRow Fork(TradeRow spare,TradeRows.FillBuffers buffers)
         {
@@ -66,13 +96,7 @@ namespace Ledger.Simulation
             c.FirstOrder=FirstOrder; c.Anchor=Anchor; c.Avg=Avg; c.Avg52=Avg52;
             c.Shipped=Shipped; c.Noted=Noted; c.Seed=Seed;
             c.Carry=Carry; c.extensions=extensions;
-            c.storedSeedFlow=storedSeedFlow; c.storedSeedAnchor=storedSeedAnchor;
-            c.storedCostUnit=storedCostUnit; c.storedCostN=storedCostN;
-            c.storedBorder=storedBorder; c.storedSrcPrice=storedSrcPrice;
-            c.storedTariff=storedTariff; c.storedSubsidy=storedSubsidy;
-            c.storedExpTariff=storedExpTariff; c.storedImpSub=storedImpSub;
-            c.storedSeaUnits=storedSeaUnits; c.storedFreightUnit=storedFreightUnit;
-            c.storedConv=storedConv; c.storedFreightWait=storedFreightWait;
+            c.amounts=amounts;
             c.storedSeedWeeks=storedSeedWeeks;
             if(c.Path==null || ReferenceEquals(c.Path,Path))c.Path=new RouteUnits.Route();
             c.Path.Good=Good; c.Path.Legs=Path.Legs; c.Path.Modes=Path.Modes; c.Path.Dir=Path.Dir;
@@ -114,23 +138,23 @@ namespace Ledger.Simulation
                 Avg52=Scalar.OptionalReal(r["avg52"]),
                 Shipped=Scalar.OptionalReal(r["shipped"]),
                 Seed=Scalar.OptionalReal(r["seed"]),
-                storedSeedFlow=Scalar.OptionalReal(r["seedFlow"]),
-                storedSeedAnchor=Scalar.OptionalReal(r["seedAnchor"]),
-                storedCostUnit=Scalar.OptionalReal(r["costUnit"]),
-                storedCostN=Scalar.OptionalReal(r["costN"]),
-                storedBorder=Scalar.OptionalReal(r["border"]),
-                storedSrcPrice=Scalar.OptionalReal(r["srcPrice"]),
-                storedTariff=Scalar.OptionalReal(r["tariff"]),
-                storedSubsidy=Scalar.OptionalReal(r["subsidy"]),
-                storedExpTariff=Scalar.OptionalReal(r["expTariff"]),
-                storedImpSub=Scalar.OptionalReal(r["impSub"]),
-                storedSeaUnits=Scalar.OptionalReal(r["seaUnits"]),
-                storedFreightUnit=Scalar.OptionalReal(r["freightUnit"]),
-                storedConv=Scalar.OptionalReal(r["conv"]),
-                storedFreightWait=Scalar.OptionalReal(r["freightWait"]),
-                Noted=Scalar.OptionalReal(r["noted"]),
-                storedSeedWeeks=Scalar.OptionalInteger(r["seedWeeks"]),
             };
+            if(Scalar.OptionalReal(r["seedFlow"]) is double seedFlow)row.SeedFlow=seedFlow;
+            if(Scalar.OptionalReal(r["seedAnchor"]) is double seedAnchor)row.SeedAnchor=seedAnchor;
+            if(Scalar.OptionalReal(r["costUnit"]) is double costUnit)row.CostUnit=costUnit;
+            if(Scalar.OptionalReal(r["costN"]) is double costN)row.CostN=costN;
+            if(Scalar.OptionalReal(r["border"]) is double border)row.Border=border;
+            if(Scalar.OptionalReal(r["srcPrice"]) is double srcPrice)row.SrcPrice=srcPrice;
+            if(Scalar.OptionalReal(r["tariff"]) is double tariff)row.Tariff=tariff;
+            if(Scalar.OptionalReal(r["subsidy"]) is double subsidy)row.Subsidy=subsidy;
+            if(Scalar.OptionalReal(r["expTariff"]) is double expTariff)row.ExpTariff=expTariff;
+            if(Scalar.OptionalReal(r["impSub"]) is double impSub)row.ImpSub=impSub;
+            if(Scalar.OptionalReal(r["seaUnits"]) is double seaUnits)row.SeaUnits=seaUnits;
+            if(Scalar.OptionalReal(r["freightUnit"]) is double freightUnit)row.FreightUnit=freightUnit;
+            if(Scalar.OptionalReal(r["conv"]) is double conv)row.Conv=conv;
+            if(Scalar.OptionalReal(r["freightWait"]) is double freightWait)row.FreightWait=freightWait;
+            row.Noted=Scalar.OptionalReal(r["noted"]);
+            row.storedSeedWeeks=Scalar.OptionalInteger(r["seedWeeks"]);
             foreach (var prop in r.Properties())
                 if (!Known.Contains(prop.Name)) (row.extensions ??= new JObject())[prop.Name]=prop.Value;
             return row;
@@ -179,20 +203,20 @@ namespace Ledger.Simulation
             if (Avg52.HasValue) r["avg52"]=Avg52.Value;
             if (Shipped.HasValue) r["shipped"]=Shipped.Value;
             if (Seed.HasValue) r["seed"]=Seed.Value;
-            if (storedSeedFlow.HasValue) r["seedFlow"]=storedSeedFlow.Value;
-            if (storedSeedAnchor.HasValue) r["seedAnchor"]=storedSeedAnchor.Value;
-            if (storedCostUnit.HasValue) r["costUnit"]=storedCostUnit.Value;
-            if (storedCostN.HasValue) r["costN"]=storedCostN.Value;
-            if (storedBorder.HasValue) r["border"]=storedBorder.Value;
-            if (storedSrcPrice.HasValue) r["srcPrice"]=storedSrcPrice.Value;
-            if (storedTariff.HasValue) r["tariff"]=storedTariff.Value;
-            if (storedSubsidy.HasValue) r["subsidy"]=storedSubsidy.Value;
-            if (storedExpTariff != 0 && storedExpTariff.HasValue) r["expTariff"]=storedExpTariff.Value;
-            if (storedImpSub != 0 && storedImpSub.HasValue) r["impSub"]=storedImpSub.Value;
-            if (storedSeaUnits.HasValue) r["seaUnits"]=storedSeaUnits.Value;
-            if (storedFreightUnit.HasValue) r["freightUnit"]=storedFreightUnit.Value;
-            if (storedConv.HasValue) r["conv"]=storedConv.Value;
-            if (storedFreightWait.HasValue) r["freightWait"]=storedFreightWait.Value;
+            if (Has(Field.SeedFlow)) r["seedFlow"]=SeedFlow;
+            if (Has(Field.SeedAnchor)) r["seedAnchor"]=SeedAnchor;
+            if (Has(Field.CostUnit)) r["costUnit"]=CostUnit;
+            if (Has(Field.CostN)) r["costN"]=CostN;
+            if (Has(Field.Border)) r["border"]=Border;
+            if (Has(Field.SrcPrice)) r["srcPrice"]=SrcPrice;
+            if (Has(Field.Tariff)) r["tariff"]=Tariff;
+            if (Has(Field.Subsidy)) r["subsidy"]=Subsidy;
+            if (ExpTariff != 0 && Has(Field.ExpTariff)) r["expTariff"]=ExpTariff;
+            if (ImpSub != 0 && Has(Field.ImpSub)) r["impSub"]=ImpSub;
+            if (Has(Field.SeaUnits)) r["seaUnits"]=SeaUnits;
+            if (Has(Field.FreightUnit)) r["freightUnit"]=FreightUnit;
+            if (Has(Field.Conv)) r["conv"]=Conv;
+            if (Has(Field.FreightWait)) r["freightWait"]=FreightWait;
             if (Noted.HasValue) r["noted"]=Noted.Value;
             if (storedSeedWeeks.HasValue) r["seedWeeks"]=storedSeedWeeks.Value;
             if (Fill!=null) r["fill"]=new JArray(Fill);
@@ -222,29 +246,39 @@ namespace Ledger.Simulation
             }
             internal double[] Copy(double[] source,double[] retired)
             {
-                if(retired!=null && !ReferenceEquals(source,retired))
+                if(ReferenceEquals(source,retired))retired=null;
+                if(source==null){if(retired!=null)Return(retired);return null;}
+                int n=source.Length;
+                if(retired==null || retired.Length!=n)
                 {
-                    if(source!=null && retired.Length==source.Length)
-                    {
-                        Array.Copy(source,retired,source.Length);
-                        return retired;
-                    }
-                    Return(retired);
+                    if(retired!=null)Return(retired);
+                    var bucket=n<byLength.Length ? byLength[n] : null;
+                    if(bucket==null || bucket.Count==0)return (double[])source.Clone();
+                    retired=bucket.Pop();
                 }
-                if(source==null)return null;
-                var bucket=source.Length<byLength.Length ? byLength[source.Length] : null;
-                if(bucket==null || bucket.Count==0)return (double[])source.Clone();
-                var target=bucket.Pop();
-                Array.Copy(source,target,source.Length);
-                return target;
+                // Most legs are short. Keep every fill bit, including signed
+                // zero, without invoking the runtime array copier three times
+                // per row. Long coastal paths retain the bulk copy.
+                if(n<=8)
+                {
+                    for(int i=0;i<n;i++)retired[i]=source[i];
+                }
+                else Array.Copy(source,retired,n);
+                return retired;
             }
         }
         readonly FillBuffers buffers=new FillBuffers();
+        // Each stripe borrows only its own detached fill vectors. Imported
+        // rows can refer to legacy columns, so retain the serial path for them.
+        readonly bool imported;
+        FillBuffers[] stripes;
         readonly NativeWorld legacy;
         readonly JArray original;
-        TradeRows(int count) : base(count) { }
+        internal bool OwnsFills => !imported && original==null;
+        TradeRows(int count,bool imported=false) : base(count) { this.imported=imported; }
         TradeRows(NativeWorld w,JArray rows,bool permanent) : base(rows.Count)
         {
+            imported=rows.Count!=0;
             foreach (JObject row in rows) Add(TradeRow.Read(w,row));
             if (!permanent) { legacy=w; original=rows; }
             else rows.Clear();
@@ -271,7 +305,9 @@ namespace Ledger.Simulation
             if (rows==null) return Empty;
             var table=rows.Annotation<TradeRows>();
             if (table!=null) return table;
-            table=new TradeRows(rows.Count);
+            // A plain marker can also be read outside Open. Its fill columns
+            // may alias just like rows imported by the permanent constructor.
+            table=new TradeRows(rows.Count,imported:true);
             foreach (JObject row in rows) table.Add(TradeRow.Read(w,row));
             return table;
         }
@@ -295,7 +331,32 @@ namespace Ledger.Simulation
             if(copy.Count>Count)copy.RemoveRange(Count,copy.Count-Count);
             if(copy.Capacity<Count)copy.Capacity=Count;
             int reused=copy.Count;
-            for(int i=0;i<reused;i++)copy[i]=this[i].Fork(copy[i],copy.buffers);
+            int blocks=copy.imported ? 1 : Math.Min(8,Math.Min(reused/4096,Environment.ProcessorCount/4));
+            if(blocks>1)
+            {
+                // Compaction keeps one distinct row per slot. Never write a
+                // List element (including its version) while readers run.
+                // Fork itself checks for an aliased slot. Defer only those
+                // replacements until the join, avoiding a serial table walk.
+                var replacements=new List<(int Index,TradeRow Row)>[blocks];
+                var pools=copy.stripes??=new FillBuffers[8];
+                pools[0]=copy.buffers;
+                System.Threading.Tasks.Parallel.For(0,blocks,block=>
+                {
+                    var pool=pools[block]??=new FillBuffers();
+                    int end=reused*(block+1)/blocks;
+                    for(int i=reused*block/blocks;i<end;i++)
+                    {
+                        var retired=copy[i];
+                        var updated=this[i].Fork(retired,pool);
+                        if(!ReferenceEquals(updated,retired))
+                            (replacements[block]??=new List<(int,TradeRow)>()).Add((i,updated));
+                    }
+                });
+                foreach(var batch in replacements)
+                    if(batch!=null)foreach(var item in batch)copy[item.Index]=item.Row;
+            }
+            else for(int i=0;i<reused;i++)copy[i]=this[i].Fork(copy[i],copy.buffers);
             for(int i=reused;i<Count;i++)copy.Add(this[i].Fork(null,copy.buffers));
             return copy;
         }
@@ -336,10 +397,8 @@ namespace Ledger.Simulation
 
         internal static void StoreCosts(TradeRow r, RouteCosts.Breakdown c, double destinationPrice)
         {
-            r.Landed=c.Landed; r.CostUnit=c.CostUnit; r.CostN=c.CostN;
-            r.Border=c.Border; r.SrcPrice=c.SrcPrice; r.Tariff=c.Tariff; r.Subsidy=c.Subsidy;
-            r.ExpTariff=c.ExpTariff; r.ImpSub=c.ImpSub;
-            r.SeaUnits=c.SeaUnits; r.FreightUnit=c.Before*c.Fx+c.After;
+            r.Landed=c.Landed;
+            r.SetQuote(c);
             r.Margin=destinationPrice-c.Landed;
         }
 

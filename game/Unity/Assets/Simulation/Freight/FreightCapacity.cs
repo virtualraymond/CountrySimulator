@@ -14,25 +14,137 @@ namespace Ledger.Simulation
             public double Quantity => (Order > 0 ? Order : 0) + Waiting;
         }
 
+        // A block owns a contiguous range of routes. Flatten the active
+        // contributions while the route and its vectors are in the worker's
+        // cache. Never sum across routes here: that would change rounding.
+        internal sealed class Batch
+        {
+            // Nonnegative indices are leg * 4 + mode. A complemented port
+            // stores its denied demand in Weight and final usage in Quantity.
+            internal (int Index,double Quantity,double Weight)[] Steps=Array.Empty<(int,double,double)>();
+            internal int Count;
+            internal bool Replay;
+
+            internal void Pack(ref double order,double waiting,double bulk,int port,
+                int[] path,int[] modes,byte[] closed,byte[] open)
+            {
+                // Neither a closed leg nor a denied port can affect an
+                // inactive route. The caller supplies nonnegative waiting.
+                if(!(order>0) && !(waiting>0))return;
+                bool coast=false,denied=false;
+                for(int j=0;j<modes.Length;j++)
+                {
+                    int mode=modes[j];
+                    if(mode<=3 && order>0 && closed[path[j]]!=0)order=0;
+                    if(mode==4)
+                    {
+                        coast=true;
+                        if(open[path[j]]==0)denied=true;
+                    }
+                }
+                double requested=(order>0?order:0)+waiting;
+                if(!(requested>0))return;
+                if(coast)port=-1;
+                if(port>=0 && open[port]==0)denied=true;
+                if(denied)order=0;
+                double q=denied ? 0d+waiting : requested;
+                double weight=q*bulk;
+                if(double.IsInfinity(q) || double.IsNaN(weight))Replay=true;
+                int end=Count+modes.Length+(port>=0?1:0);
+                if(end>Steps.Length)Array.Resize(ref Steps,Math.Max(end,Math.Max(256,Steps.Length*2)));
+                if(port>=0)Steps[Count++]=(~port,q,denied?requested:0);
+                for(int j=0;j<modes.Length;j++)
+                {
+                    int m=modes[j],l=path[j];
+                    if(m<=3)Steps[Count++]=(4*l+m,q,weight);
+                    else if(m==4)Steps[Count++]=(~l,q,open[l]==0?requested:0);
+                }
+            }
+        }
+
         internal sealed class Book
         {
             public readonly double[] Traffic, Request, Used, PortUsage, PortExcess, Share;
-            public Book(byte[] open,bool[] closed,bool[] legacy,double[] cap,Route[] routes,int count=-1)
+            internal Book(int legs,int states)
             {
-                Traffic=new double[closed.Length]; Request=new double[cap.Length]; Used=new double[cap.Length];
-                PortUsage=new double[open.Length]; PortExcess=new double[open.Length];
-                Share=new double[cap.Length];
+                Traffic=new double[legs]; Request=new double[legs*4]; Used=new double[legs*4];
+                PortUsage=new double[states]; PortExcess=new double[states];
+                Share=new double[legs*4];
+            }
+
+            public Book(byte[] open,bool[] closed,bool[] legacy,double[] cap,Route[] routes,int count=-1)
+                : this(closed.Length,open.Length)
+            {
                 Allocate(open,closed,legacy,cap,routes,count<0?routes.Length:count);
             }
 
-            internal void Reuse(byte[] open,bool[] closed,bool[] legacy,double[] cap,Route[] routes,int count)
+            void Clear()
             {
                 Array.Clear(Traffic,0,Traffic.Length);
                 Array.Clear(Request,0,Request.Length);
                 Array.Clear(Used,0,Used.Length);
                 Array.Clear(PortUsage,0,PortUsage.Length);
                 Array.Clear(PortExcess,0,PortExcess.Length);
+            }
+
+            internal void Reuse(byte[] open,bool[] closed,bool[] legacy,double[] cap,Route[] routes,int count)
+            {
+                Clear();
                 Allocate(open,closed,legacy,cap,routes,count);
+            }
+
+            internal void Fold(Batch[] batches,int blocks,bool[] legacy,double[] cap)
+            {
+                Clear();
+                bool replay=false;
+                for(int b=0;b<blocks;b++)
+                {
+                    var batch=batches[b];
+                    replay|=batch.Replay;
+                    for(int j=0;j<batch.Count;j++)
+                    {
+                        ref readonly var step=ref batch.Steps[j];
+                        int i=step.Index;
+                        if(i<0)
+                        {
+                            PortUsage[~i]+=step.Quantity;
+                            if(step.Weight>0)PortExcess[~i]+=step.Weight;
+                            continue;
+                        }
+                        int m=i&3,l=i>>2;
+                        if(m==0 || m==3)Traffic[l]+=step.Weight;
+                        if(m==0)Used[i]+=step.Quantity;
+                        else Request[i]+=m==3 && !legacy[l]?step.Weight:step.Quantity;
+                    }
+                }
+                // With unit shares the non-road sums equal Request, and
+                // road fallback adds only zero. Replay the packed sequence
+                // for constrained service or exceptional arithmetic.
+                for(int i=0;i<cap.Length;i++)
+                {
+                    Share[i]=Request[i]>cap[i]?cap[i]/Request[i]:1;
+                    if(Share[i]!=1)replay=true;
+                    if((i&3)!=0)Used[i]=Request[i];
+                }
+                if(!replay)return;
+                Array.Clear(Used,0,Used.Length);
+                for(int b=0;b<blocks;b++)
+                {
+                    var batch=batches[b];
+                    for(int j=0;j<batch.Count;j++)
+                    {
+                        ref readonly var step=ref batch.Steps[j];
+                        int i=step.Index;
+                        if(i<0 || !(step.Quantity>0))continue;
+                        int m=i&3;
+                        if(m==0)Used[i]+=step.Quantity;
+                        else
+                        {
+                            Used[i]+=(m==3 && !legacy[i>>2]?step.Weight:step.Quantity)*Share[i];
+                            Used[i-m]+=step.Quantity*(1-Share[i]);
+                        }
+                    }
+                }
             }
 
             void Allocate(byte[] open,bool[] closed,bool[] legacy,double[] cap,Route[] routes,int count)

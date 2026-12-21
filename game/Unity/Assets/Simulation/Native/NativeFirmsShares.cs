@@ -16,16 +16,51 @@ namespace Ledger.Simulation
         static JArray Loans(JToken b) => b["loanIds"] as JArray ?? new JArray();
         public static JObject LoanById(NativeWorld w,JToken id)
         {
-            if (!Has(id) || !(w.State["credit"]?["loans"] is JArray loans)) return null;
-            int lo=0, hi=loans.Count-1;
-            while (lo<=hi)
+            LoanLookup lookup=default;
+            return lookup.Find(w,id);
+        }
+
+        // Month-end operations can append loans and change balances and borrowers,
+        // but never reorder existing records or change IDs. Keep this proof local
+        // to the pass. An append or replacement requires another complete check.
+        struct LoanLookup
+        {
+            JArray sorted;
+            int verifiedCount;
+
+            internal JObject Find(NativeWorld w,JToken id)
             {
-                int m=(lo+hi)>>1;
-                long v=Scalar.Long(loans[m]["id"]);
-                if (v==Scalar.Long(id)) return (JObject)loans[m];
-                if (v<Scalar.Long(id)) lo=m+1; else hi=m-1;
+                if(!Has(id) || !(w.State["credit"]?["loans"] is JArray loans) || loans.Count==0)return null;
+                int lo=0,hi=loans.Count-1;
+                long key=Scalar.Long(id);
+                while(lo<=hi)
+                {
+                    int m=(lo+hi)>>1;
+                    long value=Scalar.Long(loans[m]["id"]);
+                    if(value==key)return (JObject)loans[m];
+                    if(value<key)lo=m+1; else hi=m-1;
+                }
+                if(ReferenceEquals(sorted,loans) && verifiedCount==loans.Count)return null;
+
+                // A restored ledger may be unordered or contain duplicates.
+                // Preserve binary hits first, then the first matching object.
+                bool ordered=true;
+                long previous=long.MinValue;
+                foreach(var token in loans)
+                {
+                    if(!(token is JObject row)){ordered=false;continue;}
+                    long value=Scalar.Long(row["id"]);
+                    if(value==key)return row;
+                    if(value<previous)ordered=false;
+                    previous=value;
+                }
+                if(ordered)
+                {
+                    sorted=loans;
+                    verifiedCount=loans.Count;
+                }
+                return null;
             }
-            return loans.OfType<JObject>().FirstOrDefault(l=>Scalar.Long(l["id"])==Scalar.Long(id));
         }
         public static JObject NewShare(int type,int id,double lv) => new JObject {
             ["type"]=type,["id"]=id,["lv"]=lv,["book"]=0,["cash"]=0,["loanIds"]=new JArray(),

@@ -290,6 +290,8 @@ namespace Ledger.Simulation
             internal LabourDecisions.Input[] Pool;
             internal int[] OriginStart,OriginIndex;
             internal int OriginCount;
+            internal static double[] Overwritten(double[] old,int size) =>
+                old!=null && old.Length==size ? old : new double[size];
             internal static double[] Row(double[] old,int size)
             {
                 if(old==null || old.Length!=size)return new double[size];
@@ -377,7 +379,9 @@ namespace Ledger.Simulation
             int week=Scalar.Integer(w.State["week"]);
             void Prepare(int i,bool isolated)
             {
-                var b=(JObject)bld[i]; BuildingMetrics.Put(b,BuildingMetrics.Field.RunPlan,(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0));
+                var b=(JObject)bld[i];
+                double run=BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0;
+                BuildingMetrics.Put(b,BuildingMetrics.Field.RunPlan,run);
                 if(BuildingMetrics.Plot(b))
                 {
                     plan.Full[i]=plan.Need[i]=plan.Got[i]=plan.Request[i]=null;
@@ -396,7 +400,7 @@ namespace Ledger.Simulation
                     if(b["opened"]==null || b["opened"].Type==JTokenType.Null)b["opened"]=week;
                 }
                 else EnsureStaff(w,b,lines,null,false,parameters);
-                double cap=Math.Max(0,Scalar.Real(b["capacity"])),run=(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0);
+                double cap=Math.Max(0,Scalar.Real(b["capacity"]));
                 bool active=IsActive(b);
                 if(typedJobs)plan.Flags[i]=new Staffing.Status {
                     Active=active,Public=active && Public(w,b),Cooperative=active && cooperative
@@ -405,8 +409,8 @@ namespace Ledger.Simulation
                 {
                     double total=cap;cap=OpenCap(b);run=cap>0?Math.Min(1,run*total/cap):0;
                 }
-                var full=plan.Full[i]=Staffing.Row(plan.Full[i],lines.Length);
-                var need=plan.Need[i]=Staffing.Row(plan.Need[i],lines.Length);
+                var full=plan.Full[i]=Staffing.Overwritten(plan.Full[i],lines.Length);
+                var need=plan.Need[i]=Staffing.Overwritten(plan.Need[i],lines.Length);
                 for(int j=0;j<lines.Length;j++)
                 {
                     double qty=full[j]=lines[j].PerCap*cap;

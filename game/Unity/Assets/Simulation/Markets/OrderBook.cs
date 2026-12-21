@@ -28,6 +28,14 @@ namespace Ledger.Simulation.Markets
         internal double Price, Normal;
     }
 
+    // Identical trader bids share one price probe. Sum original quantities
+    // in posting order and ration the original rows when supply is positive.
+    internal interface ITiedServiceOrders
+    {
+        double AddTo(double prefix);
+        (double Got,double Min,double Max) Allocate(double supply,double demand);
+    }
+
     // Policy is resolved by the caller for this nation and item. Only matching
     // decree building indices belong in BlockedBuildings.
     public struct RationPolicy
@@ -37,6 +45,7 @@ namespace Ledger.Simulation.Markets
         public string[] PlanOrder;
         public ISet<int> BlockedBuildings;
         public object ReportContext;
+        internal ITiedServiceOrders TiedService;
         public Action<object, OrderBook, EconomicSystem, double, double, double> OnRation;
     }
 
@@ -54,6 +63,7 @@ namespace Ledger.Simulation.Markets
         // Keep both sums. Rounding after pro-rating sellers can leave their
         // total a few ulps away from the sum of the buyer fills.
         internal bool UniformFills { get; private set; }
+        internal bool AllUnserved => SellCount==0 && Price<=lowestBid && BuyTotal>1e-12;
         internal double BuyerFill { get; private set; }
         internal double SellerFill { get; private set; }
         public double SoldTotal { get; private set; }
@@ -73,14 +83,23 @@ namespace Ledger.Simulation.Markets
         (double Quantity,double Bid,bool Household)[] bids;
         (double Quantity,double Normal,double Price,double Ceiling)[] asks;
 
+        // A packed book can be revisited dozens of times between the same
+        // two bids. Cache only intervals with no price-sensitive households.
+        double demandAbove, demandThrough, demandAtInterval, householdLimit;
+
         void PrepareSearch(in PriceCurve curve)
         {
-            if(BuyCount>=PackAt)
+            demandAbove=demandThrough=0;
+            // The extrema alone answer every query for a common industrial
+            // bid (including large freight batches). Keep the original rows.
+            if(BuyCount>=PackAt && (hasHouseholds || lowestBid!=highestBid))
             {
+                householdLimit=double.PositiveInfinity;
                 if(bids==null || bids.Length<BuyCount)bids=new (double,double,bool)[buyers.Length];
                 for(int i=0;i<BuyCount;i++)
                 {
                     ref readonly var b=ref buyers[i];
+                    if(b.Type==Holder.Households)householdLimit=Math.Min(householdLimit,b.Bid);
                     bids[i]=(b.Quantity,b.Bid,b.Type==Holder.Households);
                 }
             }
@@ -97,28 +116,49 @@ namespace Ledger.Simulation.Markets
 
         double SearchDemand(double p)
         {
-            if(BuyCount<PackAt)return Demand(p);
             if(p<=lowestBid)return BuyTotal;
-            if(!hasHouseholds && p>highestBid)return 0;
+            if(!hasHouseholds && (p>highestBid || lowestBid==highestBid))return 0;
+            if(BuyCount<PackAt)
+            {
+                double sum=0;
+                for(int i=0;i<BuyCount;i++)sum+=buyers[i].Demand(p);
+                return sum;
+            }
             double total=0;
+            if(!(p<=householdLimit))
+            {
+                for(int i=0;i<BuyCount;i++)
+                {
+                    ref readonly var b=ref bids[i];
+                    total+=p<=b.Bid ? b.Quantity : b.Household ? b.Quantity*b.Bid/p : 0;
+                }
+                return total;
+            }
+            if(p>demandAbove && p<=demandThrough)return demandAtInterval;
+            double above=double.NegativeInfinity, through=double.PositiveInfinity;
             for(int i=0;i<BuyCount;i++)
             {
                 ref readonly var b=ref bids[i];
-                total+=p<=b.Bid ? b.Quantity : b.Household ? b.Quantity*b.Bid/p : 0;
+                if(p<=b.Bid)
+                {
+                    total+=b.Quantity;
+                    if(b.Bid<through)through=b.Bid;
+                }
+                else if(b.Bid>above)above=b.Bid;
             }
+            demandAbove=above;
+            demandThrough=through;
+            demandAtInterval=total;
             return total;
         }
 
-        double SearchSupply(double p,in PriceCurve curve)
+        bool CoversDemand(double p,in PriceCurve curve,double wanted)
         {
-            if(SellCount==1)
-            {
-                ref readonly var a=ref sellers[0];
-                if(!(p<a.Price*curve.Top))return a.Quantity;
-                double keep=a.Normal*(curve.Cover*curve.ReserveRatio(p/a.Price));
-                return keep>0 ? Math.Max(0,a.Quantity-keep) : a.Quantity;
-            }
-            if(SellCount<PackAt)return Supply(p,curve);
+            // With finite positive quantities each offer is nonnegative, even
+            // if a reserve overflows. A later seller cannot undo coverage.
+            bool finite=SellTotal<double.PositiveInfinity;
+            if(finite && wanted==0)return true;
+            if(SellCount<PackAt)return Supply(p,curve)>=wanted;
             double total=0,last=double.NaN,reserve=0;
             for(int j=0;j<SellCount;j++)
             {
@@ -135,8 +175,9 @@ namespace Ledger.Simulation.Markets
                     if(keep>0)amount=Math.Max(0,amount-keep);
                 }
                 total+=amount;
+                if(finite && total>=wanted)return true;
             }
-            return total;
+            return total>=wanted;
         }
         static readonly string[] Plan = { "hh_staple", "state", "industry", "other" };
 
@@ -178,6 +219,14 @@ namespace Ledger.Simulation.Markets
             if(bid>highestBid)highestBid=bid;
             if(type==Holder.Households)hasHouseholds=true;
             return BuyCount++;
+        }
+
+        // With no seller, a mixed book needs the trader bid for its price
+        // extrema and eligibility, but there is no priority competition.
+        internal void AppendUnservedFreight(double total,double quantity,double bid)
+        {
+            AddBuy(Holder.Trader,-1,quantity,bid,BuyerClass.Trader);
+            BuyTotal=total; // Computed one order at a time, including the prefix.
         }
 
         public int AddSell(Holder type, int id, double quantity, int tag = -1, double sales = -1,
@@ -282,6 +331,13 @@ namespace Ledger.Simulation.Markets
                 double maxBid=highestBid;
                 p = maxBid > 0 ? Math.Min(top, maxBid) : current > 0 ? current : basis;
             }
+            // Finite positive sellers always cover zero demand at the lower
+            // probe. Preserve the same endpoint and shelf floor without a scan.
+            else if(BuyCount==0 && SellTotal<double.PositiveInfinity)
+            {
+                double lo=Math.Max(floor,minAnchor*.001);
+                p=Math.Max(lo>=top ? top : lo,lowAsk);
+            }
             else if (Demand(top) > SellTotal * (1 + 1e-12) + 1e-12) p = top;
             else
             {
@@ -291,12 +347,30 @@ namespace Ledger.Simulation.Markets
                 else
                 {
                     PrepareSearch(curve);
+                    // Single-seller searches use the same geometric probes and
+                    // rounding, with the fixed ask entirely outside the scans.
+                    bool single=SellCount==1;
+                    ref readonly var first=ref sellers[0];
+                    double ceiling=first.Price*curve.Top;
                     for (int step = 0; step < 60; step++)
                     {
                         double mid = Math.Sqrt(lo * hi);
                         // Once rounding leaves both bounds unchanged, all
                         // remaining iterations would compare the same orders.
-                        if (SearchSupply(mid, curve) >= SearchDemand(mid))
+                        double wantedAtMid=mid<=lowestBid ? BuyTotal : SearchDemand(mid);
+                        bool covered;
+                        if(single)
+                        {
+                            double amount=first.Quantity;
+                            if(mid<ceiling)
+                            {
+                                double keep=first.Normal*(curve.Cover*curve.ReserveRatio(mid/first.Price));
+                                if(keep>0)amount=Math.Max(0,amount-keep);
+                            }
+                            covered=amount>=wantedAtMid;
+                        }
+                        else covered=CoversDemand(mid,curve,wantedAtMid);
+                        if (covered)
                         {
                             if (mid == hi) break;
                             hi = mid;
@@ -309,7 +383,11 @@ namespace Ledger.Simulation.Markets
                     }
                     // Preserve a discontinuous industrial order at its exact bid.
                     double bid = -1;
-                    for (int i = 0; i < BuyCount; i++)
+                    if(!hasHouseholds && lowestBid==highestBid)
+                    {
+                        if(lowestBid>=lo && lowestBid<hi)bid=lowestBid;
+                    }
+                    else for (int i = 0; i < BuyCount; i++)
                     {
                         double x = buyers[i].Bid;
                         if (buyers[i].Type != Holder.Households && x >= lo && x < hi && x > bid) bid = x;
@@ -319,6 +397,25 @@ namespace Ledger.Simulation.Markets
                 p = Math.Max(p, lowAsk);
             }
             Price = p = Math.Min(cap, Math.Max(floor, p));
+            // Every posted quantity is positive. With all bids accepted,
+            // BuyTotal is the exact posting-order Wanted sum. If there is
+            // no seller and demand exceeds the ration epsilon, every fill
+            // fraction is zero, independent of policy or queue ordering.
+            if(AllUnserved)
+            {
+                OfferAtPrice=0;
+                for(int i=0;i<BuyCount;i++)
+                {
+                    ref Buy b=ref buyers[i];
+                    b.Wanted=b.Quantity;
+                    b.Got=0;
+                }
+                policy.OnRation?.Invoke(policy.ReportContext,this,policy.Law,BuyTotal,0,0);
+                Rationed=BuyTotal;
+                SoldTotal=BuyerFill=SellerFill=ShelfLeft=0;
+                UniformFills=true;
+                return Price;
+            }
             double offered = Supply(p, curve, true), wanted = 0;
             OfferAtPrice = offered;
             for (int i = 0; i < BuyCount; i++)
@@ -326,6 +423,14 @@ namespace Ledger.Simulation.Markets
                 ref Buy b = ref buyers[i];
                 b.Got = b.Wanted = b.Demand(p);
                 wanted += b.Wanted;
+            }
+            if(SellCount==0 && policy.TiedService!=null && BuyCount>1 && buyers[BuyCount-1].Wanted>0)
+            {
+                // Some earlier bids were rejected. The eligible sum must
+                // start at that smaller prefix, never add a block subtotal.
+                double prefix=0;
+                for(int i=0;i<BuyCount-1;i++)prefix+=buyers[i].Wanted;
+                wanted=policy.TiedService.AddTo(prefix);
             }
             double sold = wanted;
             if (wanted > offered * (1 + 1e-12) + 1e-12) sold = Allocate(policy, offered, wanted);
@@ -372,15 +477,19 @@ namespace Ledger.Simulation.Markets
 
         double Allocate(RationPolicy policy, double supply, double demand)
         {
+            if(SellCount!=0 && policy.TiedService!=null)
+            {
+                var result=policy.TiedService.Allocate(supply,demand);
+                if(result.Got>supply*(1+1e-9)+1e-12)throw new InvalidOperationException("Rations exceed offers");
+                policy.OnRation?.Invoke(policy.ReportContext,this,policy.Law,demand-supply,result.Min,result.Max);
+                return result.Got;
+            }
             int count = 0;
             bool sorted = true;
-            for (int i = 0; i < BuyCount; i++)
+            for (int i = 0; supply!=0 && i < BuyCount; i++)
             {
                 ref Buy b = ref buyers[i];
                 b.Got = 0;
-                // With no stock there is no priority contest. Still verify
-                // fills below and emit the usual ration report.
-                if(supply==0)continue;
                 if (policy.Law == EconomicSystem.Traditional)
                 {
                     if (b.Class == BuyerClass.Building && policy.BlockedBuildings?.Contains(b.Building) == true) continue;
@@ -398,7 +507,14 @@ namespace Ledger.Simulation.Markets
             {
                 int end = start;
                 double total = 0;
-                while (end < count && buyers[queue[end]].Priority == buyers[queue[start]].Priority)
+                // When the entire queue is one priority in posting order,
+                // demand already sums exactly this sequence of Wanted values.
+                if(start==0 && sorted && count==BuyCount && buyers[0].Priority==buyers[count-1].Priority)
+                {
+                    end=count;
+                    total=demand;
+                }
+                else while (end < count && buyers[queue[end]].Priority == buyers[queue[start]].Priority)
                     total += buyers[queue[end++]].Wanted;
                 bool full = total <= left;
                 double share = full ? 1 : left / total, sum = 0;
@@ -415,6 +531,9 @@ namespace Ledger.Simulation.Markets
             for (int i = 0; i < BuyCount; i++)
             {
                 ref Buy b = ref buyers[i];
+                // Empty offers have no priority contest. Clear fills in this
+                // validation pass and keep the ordinary ration report.
+                if(supply==0)b.Got=0;
                 if (!(b.Got >= 0) || b.Got > b.Wanted * (1 + 1e-9) + 1e-12)
                     throw new InvalidOperationException("Invalid ration for buyer " + i);
                 got += b.Got;

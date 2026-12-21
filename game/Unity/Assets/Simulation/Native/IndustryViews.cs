@@ -30,7 +30,13 @@ namespace Ledger.Simulation
                 output[BuildingMetrics.StateOf(b)]+=WeeklyAccount.Read(a,WeeklyAccount.Field.Revenue)-WeeklyAccount.Read(a,WeeklyAccount.Field.Inputs);
                 sites[i*3]=(float)WeeklyAccount.Read(a,WeeklyAccount.Field.Profit); sites[i*3+1]=(float)WeeklyAccount.Read(a,WeeklyAccount.Field.Made);
                 var staff=b["emp"];
-                for(int j=0,slots=Employment.Count(staff);j<slots;j++)sites[i*3+2]=(float)(sites[i*3+2]+Employment.At(staff,j));
+                // Preserve the historical single-precision rounding per job.
+                float total=0;
+                if(Employment.Data(staff) is double[] counts)
+                    for(int j=0;j<counts.Length;j++)total=(float)(total+counts[j]);
+                else
+                    for(int j=0,slots=Employment.Count(staff);j<slots;j++)total=(float)(total+Employment.At(staff,j));
+                sites[i*3+2]=total;
             }
             LatestOutput=output;
             history.Enqueue((week,output,sites));

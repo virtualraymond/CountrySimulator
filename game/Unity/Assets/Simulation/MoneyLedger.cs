@@ -67,8 +67,33 @@ namespace Ledger.Simulation
                 }
                 var nation=(live==null ? Column(r) : live.Nation);
                 int households=live==null ? r.ReadInt32() : live.Households.Length;
-                double professions=(double)households/nation.Length;
-                for (int g=0;g<households;g++) Add((int)nation[(int)(g/professions)],live==null ? r.ReadDouble() : live.Households[g]);
+                if(live!=null && Finance && households>0 && nation.Length>0 && households%nation.Length==0)
+                {
+                    // Each state owns a contiguous block. Keep household order
+                    // and every addition, including gross turnover at close.
+                    int width=households/nation.Length;
+                    var accounts=live.Households;
+                    for(int state=0;state<nation.Length;state++)
+                    {
+                        int n=(int)nation[state];
+                        if((uint)n>=(uint)Count)continue;
+                        int first=state*width,last=first+width;
+                        double balance=Cash[n],gross=end ? Gross[n] : 0;
+                        for(int g=first;g<last;g++)
+                        {
+                            double amount=accounts[g];
+                            balance+=amount;
+                            if(end)gross+=Math.Abs(amount);
+                        }
+                        Cash[n]=balance;
+                        if(end)Gross[n]=gross;
+                    }
+                }
+                else
+                {
+                    double professions=(double)households/nation.Length;
+                    for(int g=0;g<households;g++)Add((int)nation[(int)(g/professions)],live==null ? r.ReadDouble() : live.Households[g]);
+                }
                 var owners=(live==null ? Column(r) : live.Owners);
                 var treasury=(live==null ? Column(r) : live.Treasury);
                 for (int n=0;n<Count;n++)
@@ -138,11 +163,11 @@ namespace Ledger.Simulation
             for (int i=0;i<loans;i++)
             {
                 var row=live?.Loans[i];
-                int bank=live==null ? r.ReadInt32() : (int)row["bank"];
-                int currency=live==null ? r.ReadInt32() : (int)row["cur"];
+                int bank=live==null ? r.ReadInt32() : Scalar.Integer(row["bank"]);
+                int currency=live==null ? r.ReadInt32() : Scalar.Integer(row["cur"]);
                 int type=live==null ? r.ReadByte() : (byte)row["bType"];
-                int borrower=live==null ? r.ReadInt32() : (int)row["bId"];
-                double due=live==null ? r.ReadDouble()+r.ReadDouble() : (double)row["principal"]+(double)row["arrears"];
+                int borrower=live==null ? r.ReadInt32() : Scalar.Integer(row["bId"]);
+                double due=live==null ? r.ReadDouble()+r.ReadDouble() : Scalar.Real(row["principal"])+Scalar.Real(row["arrears"]);
                 if (bank==currency && type!=Interbank) home[bank]+=due;
                 else foreign[bank]+=due*s.Fx(currency,bank);
                 if (type==Interbank) foreign[borrower]-=due*s.Fx(currency,borrower);
@@ -153,10 +178,10 @@ namespace Ledger.Simulation
             for (int i=0;i<count;i++)
             {
                 var row=live?.Bonds[i];
-                bool owners=live==null ? r.ReadByte()!=0 : (string)row["holderType"]=="owners";
-                int holder=live==null ? r.ReadInt32() : (int)row["holder"];
-                int issuer=live==null ? r.ReadInt32() : (int)row["issuer"];
-                double face=live==null ? r.ReadDouble() : (double)row["face"];
+                bool owners=live==null ? r.ReadByte()!=0 : Scalar.Text(row["holderType"])=="owners";
+                int holder=live==null ? r.ReadInt32() : Scalar.Integer(row["holder"]);
+                int issuer=live==null ? r.ReadInt32() : Scalar.Integer(row["issuer"]);
+                double face=live==null ? r.ReadDouble() : Scalar.Real(row["face"]);
                 if (owners) continue;
                 if (holder==issuer) bonds[holder]+=face;
                 else abroad[holder]+=face*s.Fx(issuer,holder);

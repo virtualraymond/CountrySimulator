@@ -158,7 +158,11 @@ namespace Ledger.Simulation
         public int TopLevel(Basket c, double x)
         {
             // Sparse packages and local prices can make costs non-monotonic.
-            for (int l = Max; l > 0; l--) if (BasketAt(c, l) <= x) return l;
+            if(c.Curve!=null)
+            {
+                for(int l=Max;l>0;l--)if(c.Curve[c.Offset+l]<=x)return l;
+            }
+            else for (int l = Max; l > 0; l--) if (BasketAt(c, l) <= x) return l;
             return 0;
         }
 
@@ -194,7 +198,9 @@ namespace Ledger.Simulation
             Quantities group,Basket c,double heads,double x,double f,int? wealth,double[] qh)
         {
             int n = prices.Length;
-            Array.Clear(qh,0,n);
+            // A funded package writes every quantity. Legacy baskets may stop
+            // at a partially affordable need and still require a cleared tail.
+            if(packages==null || !(heads>0) || !(x>0))Array.Clear(qh,0,n);
             if (!(heads > 0) || !(x > 0)) return (0, qh, 0, 0);
             if (packages != null)
             {

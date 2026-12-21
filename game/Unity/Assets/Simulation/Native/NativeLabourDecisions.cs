@@ -63,7 +63,7 @@ namespace Ledger.Simulation
             var groups=new LabourSignals.Group[Scalar.Integer(w.State["dims"]["nStates"])*np];
             NativeWorld.NumericColumn Read(string key)=>new NativeWorld.NumericColumn(w,h[key]);
             var wl=Read("wlE");var payC=Read("payC");var payS=Read("payS");var payB=Read("payB");var rho=Read("rho");
-            var prices=new WagePrices(w);
+            var prices=new WagePrices(w,plan!=null && w.LiveAccounts ? groups.Length/np : 0);
             var floorByState=new double?[groups.Length/np];
             var exempt=new bool[np];
             var professions=w.State["labour"]["profIds"];
@@ -102,12 +102,15 @@ namespace Ledger.Simulation
                     rho.At(g,1),expected,saving,basic,baskets,costs,offset);
             }
             static double? Numeric(JToken t) => t?.Type==JTokenType.Integer || t?.Type==JTokenType.Float ? Scalar.OptionalReal(t) : null;
+            bool hasPins=w.State["labour"]?["pins"] is JArray pins && pins.Count!=0;
             var baseFloor=new NativeWorld.NumericColumn(w,w.State["labour"]["w0Fa"]);
             void Evaluate(Input row,int state)
             {
                 var b=row.Building;
-                var pin=Pin(w,b);
+                var pin=hasPins ? Pin(w,b) : null;
                 var employment=b["emp"];
+                var packed=row.Employed;
+                double Workers(int j)=>packed!=null && j<packed.Length ? packed[j] : Employment.OrZero(employment,j);
                 var lines=plan?.Lines[row.Index]??Staff(w,b);
                 double rev=BuildingMetrics.Read(b,BuildingMetrics.Field.Revenue)??0, cost=BuildingMetrics.Read(b,BuildingMetrics.Field.Cost)??0;
                 double reserve=4*Math.Max(0,cost), basePay=Scalar.OptionalReal(b["wage"])??0;
@@ -125,7 +128,7 @@ namespace Ledger.Simulation
                     var group=Group(state*np+line.Profession);
                     if(line.Ladder>0 && group.Law/line.Ladder>floor) floor=group.Law/line.Ladder;
                     if(pressure.HasValue) continue;
-                    double employed=Employment.OrZero(employment,j);
+                    double employed=Workers(j);
                     if(employed>0)
                     {
                         staff+=employed;
@@ -150,7 +153,7 @@ namespace Ledger.Simulation
                 var x=Price(w,b,lines,wage,under,!under && !(bool)row.Pinned,out double sold,prices,plan?.Methods[row.Index]);
                 row.Revenue=x.Revenue;row.Cost=x.Cost;row.Sold=sold;
                 double payroll=0;
-                for(int i=0;i<lines.Length;i++) payroll+=(under?lines[i].PerCap:Employment.OrZero(employment,i))*wage*lines[i].Ladder;
+                for(int i=0;i<lines.Length;i++) payroll+=(under?lines[i].PerCap:Workers(i))*wage*lines[i].Ladder;
                 double basis=rev;
                 row.Under=under; row.DecisionMargin=row.Margin;
                 if(under)
@@ -216,6 +219,8 @@ namespace Ledger.Simulation
             var e=scratch["emp"];var plan=e.Annotation<Staffing>();var lp=Parameters(w);int np=Scalar.Integer(lp["nP"]);
             var rows=plan?.Decisions??new List<Input>(w.State["buildings"].Count());
             var buildings=(JArray)w.State["buildings"];
+            bool hasPins=w.State["labour"]?["pins"] is JArray pins && pins.Count!=0;
+            var wageColumn=new NativeWorld.NumericColumn(w,w.State["labour"]?["wage"]);
             for(int i=0;i<buildings.Count;i++)
             {
                 var b=(JObject)buildings[i];if(!(plan?.Flags?[i].Active??IsActive(b)))continue;
@@ -230,10 +235,10 @@ namespace Ledger.Simulation
                     int p=staff.Length==0?Scalar.Integer(lp["generic"]):staff[0].Profession;
                     if(p==Scalar.Integer(lp["co"]))p=Scalar.Integer(lp["ha"]);
                     row.Ladder=staff.Length==0?1:staff[0].Ladder;
-                    row.StateWage=At(w,w.State["labour"]["wage"],s*np+p);
+                    row.StateWage=wageColumn.At(s*np+p);
                     if(BuildingMetrics.KindOf(b)=="construction")row.MeanIndex=Nation(w,s)*np+p;
                 }
-                else {row.Subsidised=Flag(b["subsidised"]);row.Tau=Pin(w,b)?["tau"];}
+                else {row.Subsidised=Flag(b["subsidised"]);row.Tau=hasPins ? Pin(w,b)?["tau"] : null;}
                 rows.Add(row);
             }
             Signals(w,rows,plan);

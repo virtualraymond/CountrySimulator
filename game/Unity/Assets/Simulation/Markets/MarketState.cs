@@ -98,6 +98,51 @@ namespace Ledger.Simulation.Markets
         // create just the columns they record, in the same order.
         double[] colExportAvg, colSeedWaitAvg, colRecurring, colUseWait, colBuildingUse, colLocalWanted, colLocalWait, colBudgetGap, colBidGap, colSellOrd, colBldWait, colExpWait, colBuyLocal, colHhFill, colFlowAvg;
 
+        // Empty non-player goods still update every rolling average and
+        // reset all demand columns. Use the ordinary path on first bind and
+        // when leaving a price band, so event construction stays in one place.
+        internal bool TryRecordEmpty(int i, double cap)
+        {
+            if(colFlowAvg==null || colHhFill==null || Band[i]!=0)return false;
+            double basis=Base[i];
+            double price=Math.Min(Math.Min(cap,basis*PriceCurve.Ceiling),
+                Math.Max(Math.Max(0,basis*PriceCurve.Floor),basis));
+            RecordNoBuyers(i,0,0);
+            LastPrice[i]=Price[i];
+            Price[i]=price;
+            Expected[i]+=.5*(price-Expected[i]);
+            Smooth(colFlowAvg,i,0);
+            return true;
+        }
+
+        // Every household bid was accepted, no seller posted and all fills
+        // are zero. CurrentUse equals Quantity for these native orders. Each
+        // positive sum is therefore exactly BuyTotal in original posting order.
+        internal bool TryRecordUnserved(int i,double total)
+        {
+            if(colHhFill==null || double.IsInfinity(total))return false;
+            Smooth(colExportAvg,i,0);
+            Smooth(colSeedWaitAvg,i,0);
+            colRecurring[i]=colUseWait[i]=colLocalWanted[i]=colLocalWait[i]=total;
+            colBuyLocal[i]=Demand[i]=total;
+            colBuildingUse[i]=colBudgetGap[i]=colBidGap[i]=0;
+            colBldWait[i]=colExpWait[i]=Supply[i]=colSellOrd[i]=0;
+            Fill[i]=colHhFill[i]=0;
+            return true;
+        }
+
+        void RecordNoBuyers(int i,double supply,double normal)
+        {
+            Smooth(colExportAvg,i,0);
+            Smooth(colSeedWaitAvg,i,0);
+            colRecurring[i]=colUseWait[i]=colBuildingUse[i]=0;
+            colLocalWanted[i]=colLocalWait[i]=colBudgetGap[i]=colBidGap[i]=0;
+            colBldWait[i]=colExpWait[i]=colBuyLocal[i]=Demand[i]=0;
+            Supply[i]=supply;
+            colSellOrd[i]=normal;
+            Fill[i]=colHhFill[i]=1;
+        }
+
         public void RecordMarket(OrderBook book, Func<int, double> routeSeed = null, double[] useOrSeed = null)
         {
             int i = single ? 0 : book.State * width + book.Item;
@@ -105,14 +150,7 @@ namespace Ledger.Simulation.Markets
             // the first call on the normal path to bind legacy columns in order.
             if(book.BuyCount==0 && colHhFill!=null)
             {
-                Smooth(colExportAvg,i,0);
-                Smooth(colSeedWaitAvg,i,0);
-                colRecurring[i]=colUseWait[i]=colBuildingUse[i]=0;
-                colLocalWanted[i]=colLocalWait[i]=colBudgetGap[i]=colBidGap[i]=0;
-                colBldWait[i]=colExpWait[i]=colBuyLocal[i]=Demand[i]=0;
-                Supply[i]=book.OfferAtPrice??book.SellTotal;
-                colSellOrd[i]=book.NormalTotal;
-                Fill[i]=colHhFill[i]=1;
+                RecordNoBuyers(i,book.OfferAtPrice??book.SellTotal,book.NormalTotal);
                 return;
             }
             double recurring = 0, useWait = 0, industrial = 0, filled = 0, households = 0, hhGot = 0;

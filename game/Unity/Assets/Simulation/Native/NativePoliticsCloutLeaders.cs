@@ -105,11 +105,19 @@ namespace Ledger.Simulation
                 double weightedJobs=0,imports=0,incoming=0,outgoing=0,heads=0,deaths=0,owe=0,own=0,service=0,shortRing=0,longRing=0;
                 bool arable=false;
                 var byGood=new double[K];
-                for(int g=0;g<K;g++)
+                if(state["trade"]?["book"]?["year"] is JObject marker &&
+                    world.Column(marker) is double[] values && (long)N*N*K<=values.Length)
                 {
-                    byGood[g]=Total(g,false);
-                    imports+=byGood[g];
+                    // Walk contiguous partner rows. Each good still accumulates
+                    // in ascending partner order before summing across goods.
+                    for(int m=0;m<N;m++)
+                    {
+                        int start=(n*N+m)*K;
+                        for(int g=0;g<K;g++)byGood[g]+=values[start+g];
+                    }
                 }
+                else for(int g=0;g<K;g++)byGood[g]=Total(g,false);
+                for(int g=0;g<K;g++)imports+=byGood[g];
                 foreach(int g in works){incoming+=byGood[g];outgoing+=Total(g,true);}
                 for(int s=0;s<S;s++)if(Country(s)==n)
                 {
@@ -117,9 +125,12 @@ namespace Ledger.Simulation
                     weightedJobs+=h*Scalar.Real(pin["jobless"][s]);
                     arable|=Scalar.Integer(pin["arable"][s])!=0;
                     double a=0,b=0;
+                    int pos=Scalar.Integer(p["grainPos"]);
+                    var ring=new NativeWorld.NumericColumn(world,p["grainRing"]);
                     for(int j=0;j<60;j++)
                     {
-                        double x=Get("grainRing",s*60+(Scalar.Integer(p["grainPos"])+599-j)%60);
+                        int slot=s*60+(pos+599-j)%60;
+                        double x=slot<0?0:ring.At(slot);
                         if(j<12)a+=x;b+=x;
                     }
                     if(h==0)h=1;shortRing+=h*a/12;longRing+=h*b/60;

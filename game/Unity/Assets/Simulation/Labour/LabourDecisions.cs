@@ -81,18 +81,22 @@ namespace Ledger.Simulation
             int coolBreaks = 0;
             foreach (var row in rows)
             {
-                int cool = Math.Max(0, ((int?)row.Building["cool"] ?? 0) - 1);
-                int wait = Math.Max(0, ((int?)row.Building["hireWait"] ?? 0) - 1);
+                var priorCool=row.Building["cool"];
+                var priorWait=row.Building["hireWait"];
+                int oldCool=(int?)priorCool??0,oldWait=(int?)priorWait??0;
+                int cool=Math.Max(0,oldCool-1),wait=Math.Max(0,oldWait-1);
                 var fields = apply ? row.Building : new JObject();
-                fields["cool"]=cool; fields["hireWait"]=wait;
+                // Newtonsoft already skips equivalent integer replacements.
+                // Avoid allocating replacement tokens for settled counters.
+                if(!apply || priorCool?.Type!=JTokenType.Integer || oldCool!=cool)fields["cool"]=cool;
+                if(!apply || priorWait?.Type!=JTokenType.Integer || oldWait!=wait)fields["hireWait"]=wait;
                 var patch = apply ? null : new JObject { ["b"] = row.Index, ["fields"] = fields, ["cut"] = null };
                 void Number(string key,double value)
                 {
                     if (apply && key=="revE") BuildingMetrics.Put(fields,BuildingMetrics.Field.Revenue,value);
                     else if (apply && key=="idleSales") BuildingMetrics.Put(fields,BuildingMetrics.Field.IdleSales,value);
                     else if (apply && key=="costE") BuildingMetrics.Put(fields,BuildingMetrics.Field.Cost,value);
-                    else if (fields[key] is JValue old && old.Type==JTokenType.Float) old.Value=value;
-                    else fields[key]=value;
+                    else NativeWorld.Put(fields,key,value);
                 }
                 var emp = (JArray)row.Building["emp"];
                 double Workers(int i)=>row.Employed!=null?row.Employed[i]:(double)emp[i];

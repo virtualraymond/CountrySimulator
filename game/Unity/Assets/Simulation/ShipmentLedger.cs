@@ -21,7 +21,7 @@ namespace Ledger.Simulation
         internal sealed class Columns
         {
             internal double[] Pool, Inbound, Refill, Bought, Sent, Sold;
-            internal double[] Transit, Incoming, Outgoing;
+            internal double[] Transit, Incoming, Outgoing, Scratch;
             internal JArray Lots;
             internal System.Collections.Generic.List<Shipment> Dispatched;
         }
@@ -49,8 +49,12 @@ namespace Ledger.Simulation
             return values;
         }
 
-        static bool Near(double a, double b) =>
-            Math.Abs(a - b) <= 1e-6 * Math.Max(1, Math.Max(Math.Abs(a), Math.Abs(b)));
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        static bool Near(double a, double b)
+        {
+            double delta=Math.Abs(a-b);
+            return delta<=1e-6 || delta<=1e-6*Math.Max(1,Math.Max(Math.Abs(a),Math.Abs(b)));
+        }
 
         static JObject Break(string check, int week, double expected, double actual, string holder) =>
             new JObject {
@@ -77,8 +81,10 @@ namespace Ledger.Simulation
             var breaks = new JArray();
             string Good(int g) => "good:" + (string)tables["goods"][g]["id"];
 
-            var want = new double[states * goods];
             var live=packet.Annotation<Columns>();
+            var want=live?.Scratch;
+            if(want==null || want.Length!=states*goods)want=new double[states*goods];
+            else Array.Clear(want,0,want.Length);
             if (live!=null)
             {
                 if (live.Lots!=null) foreach (var lot in live.Lots)

@@ -30,6 +30,14 @@ namespace Ledger.Simulation
 
         public static double BankOp(NativeWorld w, JArray reasons, JObject scratch, int n, int op, int holderType, int holderId, double amount, JObject loan = null)
             => new Book(w,reasons,scratch).Post(n,op,holderType,holderId,amount,loan);
+        // Only the ledger context is reused for this settlement. Every
+        // adjustment still resolves and updates the live bank columns in Post.
+        internal static Action<int,int,int,int,double> DividendPass(NativeWorld w,JArray reasons,JObject scratch)
+        {
+            var ledger=new Book(w,reasons,scratch);
+            return (n,op,type,id,amount)=>ledger.Post(n,op,type,id,amount);
+        }
+
         public static double WriteOff(NativeWorld w, JArray reasons, JObject scratch, JObject loan, double amount, string why)
             => loan["face"] != null
                 ? BankOp(w,reasons,scratch,Scalar.Integer(loan["holder"]),3,4,Scalar.Integer(loan["issuer"]),Math.Max(0,amount),loan)
@@ -50,18 +58,47 @@ namespace Ledger.Simulation
             JToken F => S["flows"];
             JToken C => S["credit"];
             JArray Loans => (JArray)C["loans"];
-            int Week => Scalar.Integer(S["week"]);
-            int Count => Scalar.Integer(S["dims"]["nNations"]);
+            // A batch lasts for exactly one service pass or bank close. No
+            // balances are copied. Reentrant credit issuance updates the same arrays.
+            sealed class Batch
+            {
+                internal readonly Dictionary<string,double[]> Banks=new(24);
+                internal NativeCurrency.ReserveColumns Shipping;
+                internal double[] Par;
+                internal readonly int Week,Count;
+                internal Batch(Book owner)
+                {
+                    Week=owner.Week;
+                    Count=owner.Count;
+                }
+            }
+            Batch batch;
+            int Week => batch?.Week??Scalar.Integer(S["week"]);
+            int Count => batch?.Count??Scalar.Integer(S["dims"]["nNations"]);
             int Professions => w.Column(S["households"]["cash"]).Length / w.Column(S["states"]["nation"]).Length;
             double[] D(JToken marker) => w.Column<double>(marker);
-            double[] Bank(string key) => D(B[key]);
+            double[] Bank(string key)
+            {
+                if(batch==null)return D(B[key]);
+                var columns=batch.Banks;
+                if(!columns.TryGetValue(key,out var column))columns[key]=column=D(B[key]);
+                return column;
+            }
             int I(JToken marker,int i) => NativeWorld.IntegerAt(w.Column(marker), i);
             void Set(JToken marker,int i,int value)
             {
                 var a = w.Column(marker);
                 NativeWorld.SetNumber(a, i, value);
             }
-            double Par(int n) => N["par"] == null ? 1 : D(N["par"])[n];
+            double Par(int n)
+            {
+                if(batch?.Par!=null)return batch.Par[n];
+                var marker=N["par"];
+                if(marker==null)return 1;
+                var values=D(marker);
+                if(batch!=null)batch.Par=values;
+                return values[n];
+            }
             double Fx(int from,int to) => from == to ? 1 : Par(from)/Par(to);
             double Silver => Scalar.OptionalReal(S["continent"]?["bullion"]?["silverPrice"]) ?? 1/15.5;
             double Reserves(int n) => (Bank("gold")[n]+Bank("silver")[n]*Silver)/Par(n);
@@ -85,15 +122,23 @@ namespace Ledger.Simulation
             {
                 NativeWorld.Put(row,field,value);
             }
-            double Ship(int from,int to,double gold) => NativeCurrency.ShipMetal(w,reasons,scratch,from,to,gold);
+            double Ship(int from,int to,double gold)
+            {
+                if(batch==null || !(gold>0) || from==to || !w.LiveAccounts || from<0 || to<0)
+                    return NativeCurrency.ShipMetal(w,reasons,scratch,from,to,gold);
+                if(batch.Shipping==null && N["par"] is JObject && N["standard"] is JObject)
+                    batch.Shipping=new NativeCurrency.ReserveColumns(w);
+                return NativeCurrency.ShipMetal(w,reasons,scratch,from,to,gold,-1,batch.Shipping);
+            }
 
             public double Post(int n,int op,int type,int id,double amount,JObject loan=null)
             {
                 if (op==13 ? amount==0 || double.IsNaN(amount) || double.IsInfinity(amount) : !(amount>0)) return 0;
                 var flows=D(F["bankOp"]);
-                if (flows.Length < Signs.Length*Count)
+                int count=Count;
+                if (flows.Length < Signs.Length*count)
                 {
-                    Array.Resize(ref flows,Signs.Length*Count);
+                    Array.Resize(ref flows,Signs.Length*count);
                     F["bankOp"]=w.AddColumn(flows);
                 }
                 bool bond=loan?["face"]!=null, inter=!bond && Scalar.OptionalInteger(loan?["bType"])==8;
@@ -110,7 +155,7 @@ namespace Ledger.Simulation
                     Bank("deposits")[h]+=sign*amount;
                     if (type==4 && (op==6 || op==1 || op==12) && F["treasuryOut"]!=null) D(F["treasuryOut"])[id]+=amount;
                 }
-                flows[op*Count+h]+=amount;
+                flows[op*count+h]+=amount;
                 void Asset(double delta)
                 {
                     if (loan!=null && !bond)

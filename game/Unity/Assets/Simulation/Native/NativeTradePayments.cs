@@ -69,6 +69,34 @@ namespace Ledger.Simulation
                     In=D(w,s["trade"],"moneyIn"); Out=D(w,s["trade"],"moneyOut");
                 }
             }
+            // One foreign trader paying a local service building. Keep
+            // PayAcross's individual debits, fee, conversions and bank entries
+            // in order. Its first funded payment binds every finance column.
+            internal void PayCarrier(NativeWorld w,JArray reasons,JObject scratch,
+                int buyer,int nation,int building,double amount)
+            {
+                if(!(amount>0))return;
+                if(Reserves==null || Par==null || buyer<0 || nation<0)
+                {
+                    PayAcross(w,reasons,scratch,5,buyer,1,building,amount,null,buyer,nation,this);
+                    return;
+                }
+                double rate=Par[buyer]/Par[nation],fee=Tariffs.ExchangeFee*amount;
+                double got=(1-Tariffs.ExchangeFee)*amount*rate;
+                Trader(buyer,-amount);
+                w.ClearingCash[building]+=got;
+                Owners[buyer]+=fee;
+                double value=(1-Tariffs.ExchangeFee)*amount*Par[buyer];
+                Gold[buyer]-=value;
+                Gold[nation]+=value;
+                Deposits[buyer]-=amount-fee;
+                Cross[Count+buyer]+=amount-fee;
+                Deposits[nation]+=got;
+                Cross[nation]+=got;
+                if(!Reserves.TryShipFirst(buyer,nation,value))
+                    NativeCurrency.ShipMetal(w,reasons,scratch,buyer,nation,value,-1,Reserves);
+            }
+
             internal void Trader(int id,double delta)
             {
                 Owners[id]+=delta;

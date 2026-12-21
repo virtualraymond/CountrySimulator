@@ -78,12 +78,29 @@ namespace Ledger.Simulation
 
         // Six dense temporary grids dominate the budget pass. A workspace
         // belongs to a single retired week, never the current publication.
+        // One bit per profession. Workers own complete state ranges and the
+        // posting pass reads only after every range has finished.
+        internal sealed class OrderMasks
+        {
+            internal uint[] Goods,Services;
+            internal void Begin(int goods,int services)
+            {
+                if(Goods?.Length!=goods)Goods=new uint[goods];
+                else Array.Clear(Goods,0,goods);
+                if(Services?.Length!=services)Services=new uint[services];
+                else Array.Clear(Services,0,services);
+            }
+        }
+
         internal sealed class Workspace
         {
+            internal OrderMasks Masks;
             internal HouseholdGroups OwnerGroups;
             internal byte[] Owners;
             internal double[] Dues,Tax,Fear,Sold,Subsist,Cottage,Grain,Literacy,Adults,StartAdult,StartTotal;
             internal double[] Pay,Curves,Slots,Goods,Services,Filled;
+            // SetBudgets copies these outputs into owned columns before return.
+            internal double[] Budget,Spend,Basic,Cpi,PlotWage,PayC,PayS,PayB,Rho,ExpectedLevel;
             internal static double[] Reset(ref double[] array,int size)
             {
                 if(array==null || array.Length!=size)array=new double[size];
@@ -132,16 +149,24 @@ namespace Ledger.Simulation
             var yield=Read("yield"); var cottage=Read("cottage"); var subsist=Read("subsist");
             var adults=Read("adults"); var startAdult=Read("startAdult"); var startTotal=Read("startTotal");
             var city=Read("city");
-            var budget=new double[count]; var spend=new double[count]; var basic=new double[ns];
-            var cpi=new double[ns]; var plotPrice=new double[ns]; var plotWage=new double[ns];
-            var payC=new double[count*4]; var payS=new double[count]; var payB=new double[count];
             var work=data.Buffers??new Workspace();
+            var budget=Workspace.Reset(ref work.Budget,count);
+            var spend=Workspace.Reset(ref work.Spend,count);
+            var basic=Workspace.Reset(ref work.Basic,ns);
+            var cpi=Workspace.Reset(ref work.Cpi,ns);
+            var plotPrice=new double[ns];
+            var plotWage=Workspace.Reset(ref work.PlotWage,ns);
+            var payC=Workspace.Reset(ref work.PayC,count*4);
+            var payS=Workspace.Reset(ref work.PayS,count);
+            var payB=Workspace.Reset(ref work.PayB,count);
             var payPackages=needs.Packages==null?null:data.PayDestination??Workspace.Reset(ref work.Pay,count*100);
             // Every active group overwrites levels 1..99. Level zero stays zero.
             if(needs.Packages!=null && work.Curves?.Length!=count*100)work.Curves=new double[count*100];
             var curves=needs.Packages==null?null:work.Curves;
-            var rho=new double[count]; var wlE=new double[count]; var costs=new double[count*4];
+            var rho=Workspace.Reset(ref work.Rho,count); var wlE=Workspace.Reset(ref work.ExpectedLevel,count); var costs=new double[count*4];
             var slots=Workspace.Reset(ref work.Slots,count*needs.NSlots);
+            var masks=work.Masks;
+            masks?.Begin(ns*goods,ns*nk);
             var qG=Workspace.Reset(ref work.Goods,count*goods);
             var qK=Workspace.Reset(ref work.Services,count*nk);
             var staple=new double[count]; var home=new double[count]; var eat=new double[count];
@@ -156,7 +181,9 @@ namespace Ledger.Simulation
             {
                 int first=ns*block/blocks,end=ns*(block+1)/blocks;
                 var events=notices[block]=new List<(int,bool,bool,double,double,double)>();
-                var quantities=new double[needs.NN*4];
+                // The package path consumes only Dc and Market from GroupQ.
+                // Staple demand comes directly from the wealth-one package.
+                var quantities=needs.Packages==null ? new double[needs.NN*4] : Array.Empty<double>();
                 var service=new double[4];
                 var values=new double[4];
                 var unit=needs.Packages==null?null:new double[100];
@@ -202,7 +229,7 @@ namespace Ledger.Simulation
                         var q=groups.GroupQ(p,(int)tier[s],heads,workers,eSv,city?[i],quantities,service);
                         var c=planner.Costs(q,heads,values,curves,100*i);
                         Array.Copy(c.Values,0,costs,4*i,4);
-                        stapleNeed[i]=needs.Staple>=0?heads*q.Q[needs.Staple*4]:0;
+                        if(needs.Packages==null)stapleNeed[i]=needs.Staple>=0?heads*q.Q[needs.Staple*4]:0;
                         double rate=p==co?(tier[s]==0?0:tier[s]==1?.03:.08):groups.Rate[p];
                         double line=(groups.Bline[p]==1?c[0]:groups.Bline[p]==2?c[1]:0)*q.Market;
                         double saving=rate*fear[s]*Math.Max(0,earned-line);
@@ -220,14 +247,14 @@ namespace Ledger.Simulation
                         var pin=pins!=null && pins.Count>0?pins[i.ToString()]:null;
                         int level=planner.LevelStep((int)levels[i],expected[i],c,(double?)pin?["target"],(bool?)pin?["deep"]??false);
                         levels[i]=level;
-                        double basket=planner.BasketAt(c,level);
+                        double basket=c.Curve!=null && (uint)level<=99 ? c.Curve[c.Offset+level] : planner.BasketAt(c,level);
                         double want=basket+(needs.Packages==null && level>=99?f*Math.Max(0,expected[i]-basket):0);
                         if(needs.Packages!=null)
                         {
-                            want=c.Curve[c.Offset+level]*q.Market;
+                            want=basket*q.Market;
                             if(q.Market<1)
                             {
-                                home[i]=c.Curve[c.Offset+level]*(1-q.Market);
+                                home[i]=basket*(1-q.Market);
                                 int pos=level*needs.NN;
                                 eat[i]=heads*q.Dc*(1-q.Market)*(needs.Packages[pos+needs.Staple]+
                                     needs.Packages[pos+needs.LuxuryFood]*food[needs.List[needs.LuxuryFood].Items[0].Index]);
@@ -243,7 +270,7 @@ namespace Ledger.Simulation
                         double adjustment=tax>=0 && tax<5?Tax[groups.Strata[p]=="upper"?2:groups.Strata[p]=="middle"?1:0][tax]:0;
                         double target=groups.ExpectedWl(p,literacy[i],sub)+adjustment;
                         rho[i]=target>0?levels[i]/(.67*target):1;
-                        wlE[i]=groups.ExpectedWl(p,literacy[i])+adjustment;
+                        wlE[i]=sub==0 ? target : groups.ExpectedWl(p,literacy[i])+adjustment;
                         for(int j=0;j<needs.NN;j++)
                         {
                             var need=needs.List[j];
@@ -256,17 +283,22 @@ namespace Ledger.Simulation
                                 double share=pr.Share[item.Slot];
                                 if(!(share>0)) continue;
                                 double part=qty*share;
-                                if(item.IsService) qK[i*nk+item.Index]+=part;
+                                if(item.IsService)
+                                {
+                                    qK[i*nk+item.Index]+=part;
+                                    if(masks!=null)masks.Services[s*nk+item.Index]|=1u<<p;
+                                }
                                 else
                                 {
                                     slots[i*needs.NSlots+item.Slot]=part;
                                     qG[i*goods+item.Index]+=part;
+                                    if(masks!=null)masks.Goods[s*goods+item.Index]|=1u<<p;
                                     if(j==needs.Staple || j==needs.LuxuryFood) staple[i]+=needs.Packages!=null?part*food[item.Index]:part;
                                 }
                             }
                         }
                         budget[i]=Math.Min(Math.Max(0,cash[i]),Math.Max(0,planned.Spend-paid[i]));
-                        double lam=planner.LamOfWl(level), floor=Math.Floor(lam);
+                        double lam=needs.Packages!=null && spend[i]>0 ? planned.Lam : planner.LamOfWl(level), floor=Math.Floor(lam);
                         if(floor!=notes[i])
                         {
                             events.Add((i,false,floor>notes[i],lam,expected[i],basket));

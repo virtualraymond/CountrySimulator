@@ -61,6 +61,34 @@ namespace Ledger.Simulation
             internal readonly double[] Gold,Silver,Par;
             internal readonly NativeWorld.NumericColumn Standard;
             internal readonly double Price;
+            // Service clearing holds standards and the silver price fixed.
+            // Cache the choice only. Vault balances change on every transfer.
+            sbyte[] firstMetal;
+            internal bool TryShipFirst(int from,int to,double gold)
+            {
+                // ShipMetal also leaves dust and nonpositive transfers alone.
+                // Positive infinity requires the full credit path.
+                if(!(gold>1e-12))return true;
+                if(double.IsInfinity(gold))return false;
+                firstMetal??=new sbyte[Gold.Length];
+                int first=firstMetal[from];
+                if(first==0)
+                {
+                    double standard=Standard.At(from);
+                    first=standard==0 || standard==1 && Price>1/15.5 ? 1 : 2;
+                    firstMetal[from]=(sbyte)first;
+                }
+                var stock=first==1 ? Silver : Gold;
+                double unit=first==1 ? Price : 1;
+                // On a shortage leave both stocks untouched so ShipMetal
+                // can consume the two metals in order and open any loan.
+                if(!(unit>0 && stock[from]>0 && stock[from]*unit>=gold))return false;
+                double amount=gold/unit;
+                stock[from]-=amount;
+                stock[to]+=amount;
+                return true;
+            }
+
             internal ReserveColumns(NativeWorld w)
             {
                 var b=w.State["banks"];var nat=w.State["nations"];

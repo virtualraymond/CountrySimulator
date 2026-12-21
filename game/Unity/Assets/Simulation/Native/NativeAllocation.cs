@@ -20,6 +20,12 @@ namespace Ledger.Simulation
         readonly byte[] wp;
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<JToken,byte[]> ProfessionFlags =
             new System.Runtime.CompilerServices.ConditionalWeakTable<JToken,byte[]>();
+        // Like the profession flags these rows are immutable campaign inputs.
+        // Matching reads donor order but never modifies the source arrays.
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<JToken,int[][]> DonorRows=new();
+        int[][] Donors(string key)=>w.LiveAccounts
+            ? DonorRows.GetValue(lp[key],row=>row.ToObject<int[][]>())
+            : lp[key].ToObject<int[][]>();
         readonly bool population;
 
         static double D(JToken x,double fallback=0) => Scalar.OptionalReal(x) ?? fallback;
@@ -179,10 +185,13 @@ namespace Ledger.Simulation
                 var lines=plan?.Lines[i]??NativeLabour.Staff(w,b);var cut=plan==null ? (emp["cut"][i] as JArray)?.ToObject<double[]>() : plan.Cut[i];
                 bool farm=rural[s]!=0, owner=(plan?.Flags?[i].Cooperative??NativeLabour.IsCoOwned(w,b)), reserve=false;
                 int start=next;
-                for(int j=0;j<Employment.Count(staff);j++)
+                var packed=Employment.Data(staff);
+                int count=packed?.Length??staff.Count;
+                double wage=D(b["wage"]);
+                for(int j=0;j<count;j++)
                 {
                     int p=lines[j].Profession;
-                    double x=Employment.At(staff,j),pay=D(b["wage"])*lines[j].Ladder,full=(plan?.Full[i][j] ?? D(emp["full"][i][j])),need=(plan?.Need[i][j] ?? D(emp["need"][i][j]));
+                    double x=packed!=null?packed[j]:Scalar.Real(staff[j]),pay=wage*lines[j].Ladder,full=(plan?.Full[i][j] ?? D(emp["full"][i][j])),need=(plan?.Need[i][j] ?? D(emp["need"][i][j]));
                     if(owner&&p==co)owned[s]+=x;
                     if(!(x>0)||(x<=full&&x<=need&&!((cut?[j]??0)>0)&&!(farm&&wp[p]!=0&&pay<=wages[s])))continue;
                     reserve|=x>need;
@@ -269,7 +278,7 @@ namespace Ledger.Simulation
             var wages=weights.Weight; var rates=weights.Rate;
             int sv=Scalar.Integer(lp["sv"]);
             var solver=new LabourMatching(S,P,co,ha,sv,skilled,adults!=null,test,wp,wages,rates,
-                lp["donors"].ToObject<int[][]>(),lp[population?"donors":"openingDonors"].ToObject<int[][]>());
+                Donors("donors"),Donors(population?"donors":"openingDonors"));
             var plotWage=Stock(l["plotWage"]); var coOwn=Stock(l["coOwnS"]); var svc=Stock(h["svcWant"]);
             var qualifications=skilled ? Stock(pop["qualifications"]) : null;
             var work=w.Matching??new LabourMatching.Workspace();
@@ -313,6 +322,7 @@ namespace Ledger.Simulation
                 plant.Vacancies=(int)(BuildingMetrics.Read(b,BuildingMetrics.Field.Vacancies)??-1);
                 solver.buildings.Add(plant);
                 var employed=b["emp"];
+                var packed=Employment.Data(employed);
                 for(int j=0;j<lines.Length;j++)
                 {
                     var line=work.NextLine();
@@ -320,7 +330,7 @@ namespace Ledger.Simulation
                     line.Slot=j;
                     line.P=lines[j].Profession;
                     line.Ladder=lines[j].Ladder;
-                    line.Staff=Employment.At(employed,j);
+                    line.Staff=packed!=null ? packed[j] : Scalar.Real(employed[j]);
                     line.Request=plan?.Request[i][j] ?? D(emp["req"][i][j]);
                     line.Need=plan?.Need[i][j] ?? D(emp["need"][i][j]);
                     line.Full=plan?.Full[i][j] ?? D(emp["full"][i][j]);
@@ -369,9 +379,12 @@ namespace Ledger.Simulation
                 int i=plant.Id;var b=buildings[i];
                 BuildingMetrics.Put(b,BuildingMetrics.Field.Quit,plant.Quit); BuildingMetrics.Put(b,BuildingMetrics.Field.Poached,plant.Poached);
                 BuildingMetrics.Put(b,BuildingMetrics.Field.From,plant.From);
+                var employed=b["emp"];
+                var packed=Employment.Data(employed);
                 foreach(var x in plant.Lines)
                 {
-                    Employment.Put(b["emp"],x.Slot,x.Staff);
+                    if(packed!=null)packed[x.Slot]=x.Staff;
+                    else NativeWorld.Put(employed,x.Slot,x.Staff);
                     if(plan!=null)plan.Got[i][x.Slot]=x.Got;else NativeWorld.Put(emp["got"][i],x.Slot,x.Got);
                 }
                 int flags=plant.Flags;
@@ -526,13 +539,14 @@ namespace Ledger.Simulation
                 double total=0,weighted=0,staff=0,lowest=double.PositiveInfinity;
                 int worst=-1;
                 var heldByLine=b["emp"];
+                var packed=Employment.Data(heldByLine);
                 for(int j=0;j<lines.Length;j++)
                 {
                     int p=lines[j].Profession,g=s*P+p;
                     double req=plan?.Request[i][j] ?? D((emp["req"][i] as JArray)?[j]);
                     double got=plan?.Got[i][j] ?? D((emp["got"][i] as JArray)?[j]);
                     double need=plan?.Need[i][j] ?? D(emp["need"][i][j]);
-                    double held=Employment.At(heldByLine,j),weight=lines[j].PerCap;
+                    double held=packed!=null?packed[j]:Scalar.Real(heldByLine[j]),weight=lines[j].PerCap;
                     if(owned && p==co)owners[s]+=held;
                     openings[g]+=need;
                     occupied[g]+=held;

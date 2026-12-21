@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Newtonsoft.Json.Linq;
@@ -47,8 +46,6 @@ namespace Ledger.Simulation
         };
 
         static bool Missing(JToken token) => token == null || token.Type == JTokenType.Null;
-        static IEnumerable<JObject> Rows(JToken token) =>
-            token is JArray rows ? rows.Children<JObject>() : Array.Empty<JObject>();
         double[] Values(JToken token)
         {
             if (Missing(token)) return null;
@@ -122,7 +119,15 @@ namespace Ledger.Simulation
                     var array=world.Column(marker);
                     if (array is double[] doubles)
                     {
-                        for (int i=0;i<doubles.Length;i++)
+                        // Test four independent values per branch. A failing
+                        // block is rescanned in order for the exact first cell.
+                        int i=0;
+                        for(;i<=doubles.Length-4;i+=4)
+                        {
+                            if(!(Math.Abs(doubles[i])<=double.MaxValue & Math.Abs(doubles[i+1])<=double.MaxValue &
+                                 Math.Abs(doubles[i+2])<=double.MaxValue & Math.Abs(doubles[i+3])<=double.MaxValue))break;
+                        }
+                        for(;i<doubles.Length;i++)
                         {
                             double x=doubles[i];
                             if (x>=double.MinValue && x<=double.MaxValue) continue;
@@ -169,8 +174,9 @@ namespace Ledger.Simulation
                     if (good>=0 && (uint)i<(uint)target.Length) target[i]+=Scalar.Real(p.Value);
                 }
             }
-            foreach (var b in Rows(State["buildings"]))
+            if(State["buildings"] is JArray buildings)foreach(var record in buildings)
             {
+                if(!(record is JObject b))continue;
                 int state=Scalar.OptionalInteger(b["state"]) ?? -1;
                 Inventory(b["held"],state,owned);
                 if (inside!=null) Inventory(b["inStock"],state,inside);
@@ -178,7 +184,10 @@ namespace Ledger.Simulation
             var held=world.TradeValues(State["trade"]?["held"]);
             if (owned.Length>0 && held!=null)
                 foreach (int i in held.Positions())
-                    if (held[i]!=0) owned[i%owned.Length]+=held[i];
+                {
+                    double amount=held[i];
+                    if(amount!=0)owned[i%owned.Length]+=amount;
+                }
             foreach (var route in TradeRows.Get(world))
             {
                 int i=route.Src*width+route.Good;
@@ -251,6 +260,9 @@ namespace Ledger.Simulation
                 }
             }
             if (!end) return result;
+            // WeeklyLedger.End completes goods ownership before checking
+            // shipments. Reuse only that private accumulator, never store data.
+            live.Scratch=world.ClearingBuffers?.Owned;
             live.Lots=State["trade"]?["lots"] as JArray;
             live.Dispatched=world.Dispatched;
             live.Transit=Values(State["stocks"]["inTransit"]);

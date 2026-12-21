@@ -37,6 +37,10 @@ namespace Ledger.Simulation
             internal List<Sites.Result> Construction;
             internal List<(int State,double Eaten)> Deductions;
             internal double[] Revenue,Production;
+            internal int[] PipelineBuildings,FirstProducer;
+            internal double[] MonthCapacity;
+            internal ProfitSample[] ProfitSamples;
+            internal PriceScan.Buffers MarketRows;
             int used;
             internal void NextInvestor()=>used=0;
             internal DemandBuffers Take()
@@ -50,6 +54,8 @@ namespace Ledger.Simulation
         {
             internal double[] Live,Reserved,Peasants,Employed,Full,Jobless,Local,Spare;
             internal bool[] Hired,JoblessKnown,LocalKnown;
+            internal double[] Spend,Orders,Waiting,Imports,ServiceWait,GoodSpend;
+            internal List<int>[] NeedsByGood;
             internal static T[] Rent<T>(ref T[] values,int count,bool clear=true)
             {
                 if(values==null || values.Length<count)values=new T[count];
@@ -62,8 +68,10 @@ namespace Ledger.Simulation
         public sealed class CandidateDemand
         {
             readonly NativeWorld w;
+            readonly DemandBuffers storage;
             readonly HostCells cells;
             readonly int host, ns, np, ng, nt, co, sv, ha;
+            readonly int[] owners;
             readonly GameTables tables;
             readonly Recipes recipes;
             readonly ForecastBook book;
@@ -95,6 +103,7 @@ namespace Ledger.Simulation
                 this.w=w; this.host=host; this.recipes=recipes; this.book=book;
                 tables=NativeData.Tables(w.Data);
                 var x=w.State;
+                owners=w.Column<int>(x["states"]["nation"]);
                 var history=x["invest"] as JObject;
                 seen=new NativeWorld.NumericColumn(w,history?["stSeen"]);
                 produced=Col(w,history?["stMade"]);
@@ -124,7 +133,7 @@ namespace Ledger.Simulation
                 // Labour supply is fixed for this host scan. Reservations and
                 // available peasants remain separate and are applied after lookup.
                 int jobs=this.cells.States.Count*np;
-                buffers??=new DemandBuffers();
+                storage=buffers??=new DemandBuffers();
                 jobless=DemandBuffers.Rent(ref buffers.Jobless,jobs,false);
                 local=DemandBuffers.Rent(ref buffers.Local,jobs,false);
                 joblessKnown=DemandBuffers.Rent(ref buffers.JoblessKnown,jobs);
@@ -139,7 +148,7 @@ namespace Ledger.Simulation
                 foreach(JObject site in SitesFor(w,host))
                 {
                     int s=Scalar.Integer(site["state"]);
-                    if(Nation(w,s)!=host || !NativeInvestment.Live(site) || site["retool"] is JObject) continue;
+                    if(owners[s]!=host || !NativeInvestment.Live(site) || site["retool"] is JObject) continue;
                     string type=Scalar.Text(site["type"]);
                     int t=tables["buildings"].IndexOf(type);
                     if(t>=0) live[this.cells.Offset[s]+t]++;
@@ -159,7 +168,7 @@ namespace Ledger.Simulation
                 foreach(var b in HostBuildings(w,host))
                 {
                     int s=BuildingMetrics.StateOf(b);
-                    if(Nation(w,s)!=host || Yes(b["plot"]) || Yes(b["closed"]) || Scalar.OptionalInteger(b["into"])!=null || !(Open(b)>0)) continue;
+                    if(owners[s]!=host || Yes(b["plot"]) || Yes(b["closed"]) || Scalar.OptionalInteger(b["into"])!=null || !(Open(b)>0)) continue;
                     var r=recipes.ForBuilding(b);
                     if(r.Outputs.Length==0 || r.Outputs[0].IsService) continue;
                     double planned=NativeLabour.SalesShare(w,b);
@@ -169,7 +178,7 @@ namespace Ledger.Simulation
                     double available=per>0 ? staff.Free/per : double.PositiveInfinity;
                     double idle=Math.Min(available,Open(b)*Math.Max(0,1-Math.Max(planned,BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0)));
                     double scale=idle*Scale(w,b)*(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1);
-                    foreach(var o in r.Outputs) if(!o.IsService) spare[o.Index]+=scale*Output(w,s,r,o);
+                    foreach(var o in r.Outputs) if(!o.IsService) spare[o.Index]+=scale*book.Produced(s,r,o);
                 }
             }
 
@@ -207,11 +216,12 @@ namespace Ledger.Simulation
             {
                 var x=w.State; var bld=(JArray)x["buildings"];
                 var staffing=emp?.Annotation<NativeLabour.Staffing>();
+                int week=Scalar.Integer(x["week"]);
                 var asked=emp?["req"] as JArray; var got=emp?["got"] as JArray;
                 foreach(int i in HostIndices(w,host))
                 {
                     var b=(JObject)bld[i]; int s=BuildingMetrics.StateOf(b);
-                    if(Nation(w,s)!=host || !NativeLabour.IsActive(b)) continue;
+                    if(owners[s]!=host || !NativeLabour.IsActive(b)) continue;
                     int t=tables["buildings"].IndexOf(BuildingMetrics.KindOf(b)), cell=cells.Offset[s]+t;
                     double cap=Scalar.Real(b["capacity"]), open=Open(b), share=open/cap;
                     double run=Math.Min(share,BuildingMetrics.Read(b,BuildingMetrics.Field.RunPlan)??share);
@@ -229,15 +239,16 @@ namespace Ledger.Simulation
                             asked!=null ? Line(Request(asked,i),l)-Line(Request(got,i),l) : per*cap*run-actual;
                         if(v>0) reserved[cells.Row[s]*np+p]+=v;
                     }
-                    if(t>=0 && (staff==null || (BuildingMetrics.Read(b,BuildingMetrics.Field.HiredWeek)??-9)>=Scalar.Integer(x["week"])-1)) hired[cell]=true;
+                    if(t>=0 && (staff==null || (BuildingMetrics.Read(b,BuildingMetrics.Field.HiredWeek)??-9)>=week-1)) hired[cell]=true;
                 }
                 if(test || co<0) return;
                 var lab=x["labour"];
                 var plotWage=Col(w,lab["plotWage"]);
+                var self=Col(w,lab["coOwnS"]); var crew=Col(w,lab["crewPeas"]);
                 foreach(int s in cells.States)
                 {
                     if(!(plotWage?[s]>0)) continue;
-                    double left=Math.Max(0,supply.At(s,co)-(Col(w,lab["coOwnS"])?[s]??0)-(Col(w,lab["crewPeas"])?[s]??0));
+                    double left=Math.Max(0,supply.At(s,co)-(self?[s]??0)-(crew?[s]??0));
                     for(int p=0;p<np && left>0;p++)
                     {
                         double jobs=reserved[cells.Row[s]*np+p];
@@ -288,8 +299,12 @@ namespace Ledger.Simulation
                 }
                 var x=w.State;var m=x["markets"];var h=x["households"] as JObject;
                 var svs=x["services"] as JObject;var flows=x["flows"] as JObject;
-                spend=new double[needs.NN];ord=new double[ng];wait=new double[ng];imports=new double[ng];
-                goodSpend=new double[ng];serviceWait=new double[needs.NK];
+                spend=DemandBuffers.Rent(ref storage.Spend,needs.NN);
+                ord=DemandBuffers.Rent(ref storage.Orders,ng);
+                wait=DemandBuffers.Rent(ref storage.Waiting,ng);
+                imports=DemandBuffers.Rent(ref storage.Imports,ng);
+                goodSpend=DemandBuffers.Rent(ref storage.GoodSpend,ng);
+                serviceWait=DemandBuffers.Rent(ref storage.ServiceWait,needs.NK);
                 var byGood=Col(w,h?["buyG"]); var byNeed=Col(w,h?["needSpend"]);
                 var soldOrders=Col(w,m["sellOrd"]); var buildingWait=Col(w,m["bldWait"]);
                 var exportWait=Col(w,m["expWait"]); var incoming=Col(w,flows?["shippedIn"]);
@@ -323,7 +338,8 @@ namespace Ledger.Simulation
                 }
                 for(int g=0;g<ng;g++) imports[g]=Math.Max(0,imports[g]);
                 foreign=ForeignNeed(w,host);
-                needsByGood=new List<int>[ng];
+                needsByGood=DemandBuffers.Rent(ref storage.NeedsByGood,ng,false);
+                for(int g=0;g<ng;g++)needsByGood[g]?.Clear();
                 for(int j=0;j<needs.NN;j++)
                 {
                     if(!(spend[j]>0)) continue;
@@ -336,9 +352,15 @@ namespace Ledger.Simulation
                 }
             }
 
+            internal bool DemandReady=>needs!=null;
+
             public (double st,double add) NewOrders(int s,Recipe r,Recipe.Flow x,ForecastBook book,bool withOwn,double scale)
+                =>NewOrders(s,r,x,book,withOwn,scale,false);
+
+            internal (double st,double add) NewOrders(int s,Recipe r,Recipe.Flow x,ForecastBook book,bool withOwn,double scale,bool unique)
             {
-                double q=scale*Output(w,s,r,x);
+                double produced=book?.Produced(s,r,x)??Output(w,s,r,x);
+                double q=scale*produced;
                 if(!(q>0)) return (0,0);
                 if(needs==null) Demand();
                 int g=x.Index;
@@ -362,17 +384,26 @@ namespace Ledger.Simulation
                 double more=Math.Max(0,money-goodSpend[g]);
                 double other=Math.Max(0,imports[g]-(pe>0?goodSpend[g]/pe:0));
                 double firm=wait[g]+foreign[g]+other, committed=(book?.Qs[g]??0)-(book?.Qb[g]??0);
-                (double st,double add) AtPrice(double p) =>
-                    (Math.Min(1,Math.Max(0,(firm+(p>0?money/p:0)-committed)/q)),p>0?more/p:0);
+                double Share(double p) =>
+                    Math.Min(1,Math.Max(0,(firm+(p>0?money/p:0)-committed)/q));
+                (double st,double add) AtPrice(double p) => (Share(p),p>0?more/p:0);
                 if(book==null) return AtPrice(pe);
-                var offer=new ForecastBook.Offer(book,r,s,g,withOwn);
-                double Quote(double p) => offer.Quote(scale,more/p,AtPrice(p).st);
-                if(!(more>0)) return AtPrice(offer.Quote(scale,0,AtPrice(pe).st));
-                double basis=BaseOf(w,s,g),lo=.25*basis,hi=1.75*basis;
+                var offer=new ForecastBook.Offer(book,r,s,g,withOwn,unique,produced);
+                double Quote(double p) => offer.Quote(scale,more/p,Share(p));
+                if(!(more>0)) return AtPrice(offer.Quote(scale,0,Share(pe)));
+                double lo=offer.Lower,hi=offer.Upper;
                 if(Quote(lo)<=lo) return AtPrice(lo);
                 if(Quote(hi)>=hi) return AtPrice(hi);
                 for(int i=0;i<30;i++) { double mid=(lo+hi)/2; if(Quote(mid)>mid) lo=mid; else hi=mid; }
                 return AtPrice((lo+hi)/2);
+            }
+
+            // Batch workers must not populate the shared path cache.
+            internal double? ReadyRemaining(int s,int g)
+            {
+                if(spare==null)return null;
+                if(bullion && (g==gold || g==silver))return double.PositiveInfinity;
+                return Math.Max(0,reachable[s*ng+g]+book.Qb[g]-book.Qs[g]);
             }
 
             public double? Remaining(int s,int g)

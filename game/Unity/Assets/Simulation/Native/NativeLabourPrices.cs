@@ -7,7 +7,7 @@ namespace Ledger.Simulation
 {
     public static partial class NativeLabour
     {
-        static double Scale(NativeWorld w,JObject b)
+        static double Scale(NativeWorld w,JObject b,int state,int[] limits)
         {
             double levels=Scalar.OptionalReal(b["levels"])??0;
             string type=Scalar.Text(b["type"]);
@@ -17,7 +17,9 @@ namespace Ledger.Simulation
             if(type!="tenements" && type!="university" && type!="government_offices" &&
                 !group.StartsWith("Mines",StringComparison.Ordinal) && !group.StartsWith("Land",StringComparison.Ordinal) &&
                 !group.StartsWith("Works",StringComparison.Ordinal)) return 1;
-            int n=Nation(w,Scalar.Integer(b["state"])),cap=20;
+            // Signals assigns every building in a given state to one worker.
+            if(limits!=null && limits[state]!=0)return 1+.01*(Math.Min(levels,limits[state])-1);
+            int n=Nation(w,state),cap=20;
             if(n>=0)
             {
                 bool Has(string tech)
@@ -35,6 +37,7 @@ namespace Ledger.Simulation
                     if(Scalar.OptionalInteger((bloc?["principles"] as JObject)?["transport"])>=3) cap+=10;
                 }
             }
+            if(limits!=null)limits[state]=cap;
             return 1+.01*(Math.Min(levels,cap)-1);
         }
 
@@ -56,10 +59,17 @@ namespace Ledger.Simulation
             internal readonly NativeWorld.NumericColumn Goods,Services,Output,Fertility,ServiceFill,Fill;
             internal readonly int NG,NK;
             internal readonly JToken States,Items;
-            internal WagePrices(NativeWorld w)
+            internal readonly int[] ScaleLimits;
+            internal readonly double[] Covers;
+            internal WagePrices(NativeWorld w,int states=0)
             {
                 var state=w.State;
                 NG=Scalar.Integer(state["dims"]["nGoods"]);
+                if(states>0)
+                {
+                    ScaleLimits=new int[states];
+                    Covers=new double[NG];
+                }
                 var services=state["services"] as JObject;
                 NK=services?["pe"] is JObject pe ? w.Column(pe).Length/Scalar.Integer(state["dims"]["nStates"]) : 0;
                 Goods=new NativeWorld.NumericColumn(w,state["markets"]?["pe"]);
@@ -76,7 +86,7 @@ namespace Ledger.Simulation
         {
             prices??=new WagePrices(w);
             var r=method??Method(w,b);int s=Scalar.Integer(b["state"]);
-            double cap=Scalar.Real(b["capacity"]),scale=Scale(w,b);
+            double cap=Scalar.Real(b["capacity"]),scale=Scale(w,b,s,prices.ScaleLimits);
             double fertility=1;
             if(r.YieldApplies)
             {
@@ -100,7 +110,14 @@ namespace Ledger.Simulation
                 any=true;
                 var g=prices.Items[f.Index];string id=Scalar.Text(g["id"]);
                 if(!(NativeWorld.Shelf.Read(b["soldAvg"] as JObject,id) is double sale)) { sold=1;continue; }
-                double cover=PriceCurve.ForGood(id,Scalar.Text(g["spoil"]),Scalar.OptionalReal(g["spoilWeek"])??0,Scalar.OptionalReal(g["cover"])??0).Cover;
+                // Goods are shared across state blocks. Publish only the immutable
+                // cover, and only after this output actually needs a sale estimate.
+                double cover=prices.Covers==null ? 0 : System.Threading.Volatile.Read(ref prices.Covers[f.Index]);
+                if(cover==0)
+                {
+                    cover=PriceCurve.ForGood(id,Scalar.Text(g["spoil"]),Scalar.OptionalReal(g["spoilWeek"])??0,Scalar.OptionalReal(g["cover"])??0).Cover;
+                    if(prices.Covers!=null)System.Threading.Volatile.Write(ref prices.Covers[f.Index],cover);
+                }
                 double held=NativeWorld.Shelf.Read(b["held"] as JObject,id)??0;
                 double plan=Math.Max(0,Math.Min(full,(double)sale+(cover*(double)sale-held)/4));
                 sold=Math.Max(sold,plan/full);
@@ -110,11 +127,12 @@ namespace Ledger.Simulation
             double limited=0;
             foreach(var f in r.Inputs)
             {
-                cost+=f.PerCapacity*Pe(f);
+                double price=Pe(f);
+                cost+=f.PerCapacity*price;
                 if(!shortage)continue;
                 if(f.PerCapacity<=0)continue;
                 double fill=(f.IsService?prices.ServiceFill:prices.Fill).At(Index(f),1);
-                fill=Math.Max(0,Math.Min(1,fill));low=Math.Min(low,fill);limited+=fill*f.PerCapacity*Pe(f);
+                fill=Math.Max(0,Math.Min(1,fill));low=Math.Min(low,fill);limited+=fill*f.PerCapacity*price;
             }
             double reduced=shortage?rev*(.5+.5*low):0;
             foreach(var f in r.Running)

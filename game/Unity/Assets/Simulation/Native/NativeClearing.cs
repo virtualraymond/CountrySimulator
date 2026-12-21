@@ -81,7 +81,8 @@ namespace Ledger.Simulation
                 else Array.Clear(ConstructionOffers,0,count);
             }
 
-            internal (JArray Shares,double Profit,double Revenue,double Cost)[] Prepared;
+            internal NativePosting.SettlementRow[] Prepared;
+            internal readonly List<(int Group,double Share)>[] DividendParts=new List<(int,double)>[6];
             internal double[] ShareTaxes;
             internal int PreparedCount;
             internal readonly OrderBook Book=new OrderBook();
@@ -342,49 +343,85 @@ namespace Ledger.Simulation
             for (int o = 0; o < order.Length; o++)
             {
                 if (!end && o == order.Length / 2) { balances?.Flush(); yield return "first markets"; }
+                ClearGood(o);
+                // Legacy saves may predate these reporting columns.
+                if(o==0) foreach (var pair in arrays)
+                    if (markets[pair.Key] == null && pair.Key != "base" && pair.Key != "flowAvg" && pair.Key != "buyLocal")
+                        markets[pair.Key] = w.AddColumn(pair.Value);
+            }
+            void ClearGood(int o)
+            {
                 int g = order[o];
                 var curve = curves[g];
                 var limits=caps?[g];
                 var orders=stores?[g];
                 var siteOrders=localSites?[g];
                 double basis=defaultBases ? Scalar.OptionalReal(c.Tables["goods"][g]["basePrice"])??1 : 0;
+                int width=c.Goods.Id.Length;
+                var basePrices=grid.Base;
+                var current=grid.Price;
+                // The first post binds these views and switches the service marker.
+                // Later goods can use the fixed order indices to skip book setup.
+                bool householdGood=households?.Service!=false || households.Needs.Uses[g].Length!=0;
                 for (int s = 0; s < states; s++)
                 {
-                    int i = s * c.Goods.Id.Length + g;
+                    int i = s * width + g;
+                    var localOrders=orders?[s];
+                    double cap=limits?[s]??double.PositiveInfinity;
+                    int owner=owners[s];
+                    bool watched=player>=0 && owner==player;
+                    if(!householdGood && !watched && localOrders==null && !(siteOrders?[s]?.Count>0)
+                        && !(production.Plan.GoodSellers[i]?.Count>0) && !(production.Plan.GoodBuyers[i]?.Count>0)
+                        && traders.FirstSeller[s*traders.Goods+g]==0 && traders.FirstRoute[s*traders.Goods+g]==0)
+                    {
+                        if(defaultBases)basePrices[i]=basis;
+                        if(grid.TryRecordEmpty(i,cap))continue;
+                    }
                     book.Reset(s, g, false);
                     production??=NativePosting.Active(w,reasons,scratch);
                     if(production.Plan.GoodSellers[i]?.Count>0) NativePosting.PostSells(production,book);
-                    NativeTraders.PostSells(traders??=NativeTraders.OrdersFor(w,scratch),book);
-                    var localOrders=orders?[s];
+                    traders??=NativeTraders.OrdersFor(w,scratch);
+                    int tradeCell=s*traders.Goods+g;
+                    if(traders.FirstSeller[tradeCell]!=0)NativeTraders.PostSells(traders,book);
                     if(localOrders!=null) Stores(localOrders, c, book, curve.Cover, false);
                     if(production.Plan.GoodBuyers[i]?.Count>0) NativePosting.PostBuys(production,book,s,g,false);
-                    NativeHouseholds.Post(w,households??=NativeHouseholds.OrdersFor(w,scratch),book,s,g,false);
+                    households??=NativeHouseholds.OrdersFor(w,scratch);
+                    int beforeHouseholds=book.BuyCount;
+                    if(householdGood)
+                    {
+                        NativeHouseholds.Post(w,households,book,s,g,false);
+                        if(s==0)householdGood=households.Needs.Uses[g].Length!=0;
+                    }
+                    int householdCount=book.BuyCount-beforeHouseholds;
                     if(localOrders!=null) Stores(localOrders, c, book, curve.Cover, true);
-                    NativeTraders.PostBuys(w,traders,book);
+                    if(traders.FirstRoute[tradeCell]!=0)NativeTraders.PostBuys(w,traders,book);
                     if (siteOrders?[s] is List<int> indices && indices.Count>0)
                         PostSites(w, reasons, scratch, book, grid, i, c, sites, indices);
-                    if (defaultBases) grid.Base[i] = basis;
-                    double cap=limits?[s]??double.PositiveInfinity;
-                    int owner=owners[s], slot=(uint)owner<(uint)laws.Length ? owner : laws.Length;
+                    if (defaultBases) basePrices[i] = basis;
+                    if(book.BuyCount==0 && book.SellCount==0 && !watched &&
+                        grid.TryRecordEmpty(i,cap))continue;
+                    int slot=(uint)owner<(uint)laws.Length ? owner : laws.Length;
                     if(book.BuyCount>0 && stamps[slot]!=o+1)
                     {
-                        policies[slot]=Policy(w,reasons,scratch,book);
+                        policies[slot]=Policy(c,w,reasons,week,book);
                         stamps[slot]=o+1;
                     }
-                    book.ClearUniform(grid.Base[i], curve, policies[slot], grid.Price[i], cap);
-                    if(player>=0 && owners[s]==player)observe(book);
+                    book.ClearUniform(basePrices[i], curve, policies[slot], current[i], cap);
+                    if(watched)observe(book);
+                    if(book.SellCount==0 && householdCount==book.BuyCount &&
+                        book.AllUnserved && grid.TryRecordUnserved(i,book.BuyTotal))
+                    {
+                        grid.UpdatePrice(book,curve.Cover);
+                        continue;
+                    }
                     if(book.SellCount!=0)
                     {
-                        if(book.BuyCount!=0)SettleBook(w, reasons, scratch, book, book.Price, c);
+                        if(book.SellerFill>0 && book.BuyerFill>0)SettleBook(w, reasons, scratch, book, book.Price, c);
                         RecordSales(w, book, c.Goods.Id[g]);
                     }
                     grid.RecordMarket(book, seed);
                     grid.UpdatePrice(book, curve.Cover);
                 }
-                // Legacy saves may predate these reporting columns.
-                if(o==0) foreach (var pair in arrays)
-                    if (markets[pair.Key] == null && pair.Key != "base" && pair.Key != "flowAvg" && pair.Key != "buyLocal")
-                        markets[pair.Key] = w.AddColumn(pair.Value);
             }
             balances?.Flush();
             yield return "goods";
@@ -497,8 +534,11 @@ namespace Ledger.Simulation
 
         public static RationPolicy Policy(NativeWorld w,JArray reasons,JObject scratch,OrderBook book)
         {
-            var c=Get(w,scratch);
-            int week=Scalar.Integer(w.State["week"]);
+            return Policy(Get(w,scratch),w,reasons,Scalar.Integer(w.State["week"]),book);
+        }
+
+        static RationPolicy Policy(Context c,NativeWorld w,JArray reasons,int week,OrderBook book)
+        {
             if(c.Policies==null || c.Policies.Week!=week || c.Policies.Reasons!=reasons)
                 c.Policies=new Rations(c,w,reasons,week);
             return c.Policies.For(book);

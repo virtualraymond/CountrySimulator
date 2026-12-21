@@ -14,6 +14,7 @@ namespace Ledger.Simulation
         internal sealed class BidRows
         {
             internal DemandPool Demand;
+            internal DemandBuffers QueueDemand;
             // Bids copy scalar results. Only the current host needs these grids.
             internal double[] Capacity,Total,Moth,National,Trend,Discount;
             internal int[] Live,Types;
@@ -88,7 +89,8 @@ namespace Ledger.Simulation
             internal int TypeIndex,Main;
             internal Recipe Recipe;
             internal JObject Current;
-            internal double CrewWeeks;
+            internal double CrewWeeks,PriorityRun;
+            internal double? BatchSellThrough;
             internal bool National,Existing,Ringed;
             internal void Update(JObject target)=>Score(this,target,Book);
             internal JObject Details()=>new JObject {
@@ -106,11 +108,17 @@ namespace Ledger.Simulation
         {
             ulong first,second;
             HashSet<int> extra;
+            bool repeated;
+            internal bool Unique=>!repeated && (first!=0 || second!=0 || extra!=null);
             public void Add(int id)
             {
-                if((uint)id<64) first|=1UL<<id;
-                else if((uint)id<128) second|=1UL<<(id-64);
-                else (extra??=new HashSet<int>()).Add(id);
+                if((uint)id<128)
+                {
+                    ulong mask=1UL<<(id&63);
+                    if(id<64){repeated|=(first&mask)!=0;first|=mask;}
+                    else {repeated|=(second&mask)!=0;second|=mask;}
+                }
+                else if(!(extra??=new HashSet<int>()).Add(id))repeated=true;
             }
             internal IEnumerable<int> Ids()
             {
@@ -298,7 +306,7 @@ namespace Ledger.Simulation
 
         // Repricing uses a shared host context and the original candidate
         // inputs. The funding quote can replace Bid.Hurdle after scoring.
-        static JObject Score(Bid bid,JObject target,ForecastBook book,bool withOwn=true,bool lines=false,bool detailOnly=false)
+        static JObject Score(Bid bid,JObject target,ForecastBook book,bool withOwn=true,bool lines=false,bool detailOnly=false,bool batch=false)
         {
             var inputs=bid.Inputs;
             var w=inputs.World;var demand=inputs.Demand;var priceScan=inputs.Prices;
@@ -321,14 +329,14 @@ namespace Ledger.Simulation
             int firstKey=-1;
             double firstExtra=0;
             Dictionary<int,double> extra=null;
-            bool remaining=hasLocal;
+            bool remaining=hasLocal,unique=bid.Keys.Unique;
             if(!test && sellOrders)
             {
-                double? st=bid.National?demand.SellThrough(j):null;
+                double? st=batch ? bid.BatchSellThrough : bid.National ? demand.SellThrough(j) : null;
                 foreach(var a in r.Outputs)
                 {
                     int k=Key(a);
-                    if(bid.National && !a.IsService && demand.Remaining(s,k) is double left)
+                    if(bid.National && !a.IsService && (batch ? demand.ReadyRemaining(s,k) : demand.Remaining(s,k)) is double left)
                     {
                         remaining=true;
                         double q=scale*(book?.Produced(s,r,a) ?? Output(w,s,r,a));
@@ -336,7 +344,7 @@ namespace Ledger.Simulation
                         continue;
                     }
                     if(st.HasValue) { if(k==main) sold=st.Value; continue; }
-                    var orders=demand.NewOrders(s,r,a,book,withOwn,scale);
+                    var orders=demand.NewOrders(s,r,a,book,withOwn,scale,unique);
                     if(k==main) sold=orders.st;
                     if(orders.add>0)
                     {
@@ -348,17 +356,20 @@ namespace Ledger.Simulation
             double run=Math.Min(1,Math.Max(0,sold));
             int priorKey=-1;
             double priorPrice=0;
-            double PriceOf(Recipe.Flow a,bool best=false,bool own=true)
+            double PriceOf(Recipe.Flow a,bool best=false,bool own=true,bool output=false)
             {
                 int key=Key(a);
                 bool localQuote=own && !best;
                 if(localQuote && key>=0 && key==priorKey)return priorPrice;
-                double price=best && !a.IsService && priceScan!=null ? priceScan.Price(s,a.Index) :
+                double price=best && !a.IsService && priceScan!=null ?
+                    (batch ? priceScan.ReadyPrice(s,a.Index) : priceScan.Price(s,a.Index)) :
                     book?.LocalPrice(s,a) ?? ItemPrice(w,s,a);
                 double add=0;
                 if(key==firstKey)add=firstExtra;
                 else extra?.TryGetValue(key,out add);
-                double quote=book?.Quote(r,s,key,own && withOwn,run*scale,add,price)??price;
+                double quote=book==null ? price : unique && own && withOwn
+                    ? book.SingleQuote(r,s,key,a,output,run*scale,add,price)
+                    : book.Quote(r,s,key,own && withOwn,run*scale,add,price);
                 if(localQuote){priorKey=key;priorPrice=quote;}
                 return quote;
             }
@@ -370,15 +381,15 @@ namespace Ledger.Simulation
                 double active=Math.Max(0,levels-(Scalar.OptionalReal(b?["levels"])??Scalar.OptionalReal(b?["capacity"])??0));
                 if(b!=null) active+=Open(b)*(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??1)*(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1);
                 double units=active*book.Mult(s,type,levels);
-                double Delta(Recipe.Flow a)=>PriceOf(a)-PriceOf(a,false,false);
-                foreach(var a in r.Outputs) impact+=units*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*Delta(a);
+                double Delta(Recipe.Flow a,bool output=false)=>PriceOf(a,output:output)-PriceOf(a,false,false);
+                foreach(var a in r.Outputs) impact+=units*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*Delta(a,true);
                 foreach(var a in r.Inputs) impact-=units*a.PerCapacity*Delta(a);
                 foreach(var a in r.Running) impact-=units*a.PerCapacity*Delta(a);
             }
             double Revenue(bool best)
             {
                 double sum=0;
-                foreach(var a in r.Outputs) sum+=scale*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*PriceOf(a,best);
+                foreach(var a in r.Outputs) sum+=scale*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*PriceOf(a,best,output:true);
                 return sum;
             }
             // Both valuations buy the same inputs and labour. Quote
@@ -411,7 +422,8 @@ namespace Ledger.Simulation
                         ["trend"]=bid.Trend,["hurdle"]=need };
                     target["place"]["own"]=new JObject { ["exp"]=own,["ret"]=Return(own),["ring"]=bid.Existing };
                 }
-                if(privateRank && book!=null) bid.Priority=Priority(book,s,crew,r,exp,scale*run,target,bid.Display);
+                if(batch) bid.PriorityRun=scale*run;
+                else if(privateRank && book!=null) bid.Priority=Priority(book,s,crew,r,exp,scale*run,target,bid.Display);
                 return null;
             }
             var detail=new JObject { ["exp"]=exp, ["ownExp"]=own, ["rev"]=rev, ["bal"]=bal,
@@ -421,7 +433,7 @@ namespace Ledger.Simulation
             {
                 double qty=scale*run*(produced?(book?.Produced(s,r,a) ?? Output(w,s,r,a)):a.PerCapacity);
                 return new JObject { ["item"]=new JObject { ["kind"]=a.IsService?"service":"good", ["idx"]=a.Index }, ["qty"]=qty,
-                    ["value"]=qty*PriceOf(a,produced && fresh) };
+                    ["value"]=qty*PriceOf(a,produced && fresh,output:produced) };
             }
             var outs=new JArray();var ins=new JArray();var staff=new JArray();
             foreach(var a in r.Outputs)outs.Add(Line(a,true));
@@ -431,6 +443,27 @@ namespace Ledger.Simulation
                 ["wage"]=run*job.PerCapacity*Wage(w,s,job.Profession) });
             detail["out"]=outs; detail["in"]=ins; detail["staff"]=staff;
             return detail;
+        }
+
+        static void ScoreBatch(List<Bid> rows,ForecastBook book,bool privateRank)
+        {
+            if(rows.Count<96)
+            {
+                foreach(var row in rows)Score(row,null,book);
+                return;
+            }
+            int blocks=Math.Min(16,Math.Min(Environment.ProcessorCount/2,rows.Count/32));
+            System.Threading.Tasks.Parallel.For(0,blocks,block=>
+            {
+                int end=rows.Count*(block+1)/blocks;
+                for(int i=rows.Count*block/blocks;i<end;i++)
+                    Score(rows[i],null,book,batch:true);
+            });
+            // Priority owns the book's flow scratch. Keep that reduction
+            // serial and join before any ranking or subsequent queue change.
+            if(privateRank)foreach(var bid in rows)
+                bid.Priority=Priority(book,bid.State,bid.CrewWeeks,bid.Recipe,
+                    bid.Project.Exp,bid.PriorityRun,null,bid.Display);
         }
 
         static List<Bid> ScanCandidates(NativeWorld w,JArray reasons,JObject scratch,int n,int host,
@@ -456,7 +489,7 @@ namespace Ledger.Simulation
                 plan.HostRows.Add(host,cells=new HostCells(w,host,ns,nt));
             PriceScan priceScan=null;
             if(x["legs"] is JObject)
-                priceScan=buildingsIndex?.Planning==true ? (buildingsIndex.Prices??=new PriceScan(w)) : new PriceScan(w);
+                priceScan=buildingsIndex?.Planning==true ? (buildingsIndex.Prices??=new PriceScan(w,plan!=null ? w.InvestmentBuffers : null)) : new PriceScan(w);
             var revisionKeys=plan==null ? new Dictionary<Recipe,Dependencies>() : plan.RecipeKeys??=new Dictionary<Recipe,Dependencies>();
             Dependencies Keys(Recipe recipe)
             {
@@ -521,8 +554,11 @@ namespace Ledger.Simulation
                 trend[j]=recent/12-old/24;
             }
             var fc=x["markets"]?["pe"] is JObject && x["flows"]?["made"] is JObject ?
-                new ForecastBook(w,host,recipes,scratch?["pending"] as JArray,report):null;
-            var demand=new CandidateDemand(w,host,recipes,fc,scratch,cells,priceScan,rows?.Demand?.Take());
+                new ForecastBook(w,host,recipes,scratch?["pending"] as JArray,report,cells):null;
+            // QueuedCheck consumes one non-report result before requesting
+            // another. Owner bids can be repriced and retain separate buffers.
+            var buffers=drain && !report ? (scan.QueueDemand??=new DemandBuffers()) : rows?.Demand?.Take();
+            var demand=new CandidateDemand(w,host,recipes,fc,scratch,cells,priceScan,buffers);
             // Laws, technology and bloc principles stay fixed for one host scan.
             // River access is the only state-dependent gate. Margins remain local.
             OpeningPrices allowed;
@@ -541,6 +577,12 @@ namespace Ledger.Simulation
                 SellOrders=sellOrders,HasLocal=hasLocal,PrivateRank=privateRank,Need=need,Confidence=conf };
             double[] railCapacity=null;
             var audit=scratch?.Annotation<NativeInvestmentAudit>();
+            // Unbuilt proposals avoid mutable building metrics. Resolve
+            // every lazy lookup before the join, including national demand.
+            // A deferred audit reads the priority fields only after ranking.
+            bool split=w.LiveAccounts && only==null && (audit==null || audit.Deferred) && !report &&
+                cells.States.Count>=4 && Environment.ProcessorCount>=4;
+            List<Bid> batchRows=null;
             var fillLast=Col(w,inv["fillLast"]);
             var buyLast=Col(w,inv["buyLast"]);
             var makeLast=Col(w,inv["makeLast"]);
@@ -554,7 +596,11 @@ namespace Ledger.Simulation
             if(ownerGates==null || !ownerGates.TryGetValue(n,out gates))
             {
                 gates=new (string Id,bool Test,bool Restricted,string Denied)[nt];
-                for(int j=0;j<nt;j++)
+                // A queue check asks about exactly one building. A shared
+                // owner gate table must still cover all subsequent scans.
+                int gateStart=ownerGates==null ? Math.Max(0,firstType) : 0;
+                int gateEnd=ownerGates==null ? endType : nt;
+                for(int j=gateStart;j<gateEnd;j++)
                 {
                     var row=t["buildings"][j];
                     string id=Scalar.Text(row["id"]),denied=null;
@@ -575,7 +621,7 @@ namespace Ledger.Simulation
             // only eligible types, in table order, for each of their states.
             var types=scan.Types;
             int typeCount=0;
-            for(int j=0;j<nt;j++)
+            for(int j=Math.Max(0,firstType);j<endType;j++)
             {
                 var gate=gates[j];
                 if(audit==null && gate.Denied!=null)continue;
@@ -587,7 +633,7 @@ namespace Ledger.Simulation
             // scoring this host. Only construction inputs depend on the state.
             var prices=Col(w,inv["avgPrice"])??Col(w,x["markets"]["pe"]);
             var principles=Bloc(w,host)?["principles"] as JObject;
-            var bills=plan==null ? new ProjectBill[nt] : plan.Bills??=new ProjectBill[nt];
+            var bills=buffer==null ? new ProjectBill[nt] : buffer.Bills??=new ProjectBill[nt];
             var discounts=scan.Discount;
             for(int k=0;k<typeCount;k++)
             {
@@ -662,6 +708,7 @@ namespace Ledger.Simulation
                     // A detailed report exposes its bid to subsequent UI requests.
                     var bid=report || rows==null ? new Bid() : rows.Take();
                     bid.ScanOrder=output.Count;
+                    bid.Keys=Keys(r);
                     bid.Inputs=inputs;bid.Recipe=r;bid.Current=current;
                     bid.TypeIndex=j;bid.Main=main;bid.CrewWeeks=crew;
                     bid.National=natCap[j]>0;bid.Existing=cap[i]>0;bid.Ringed=ringed;
@@ -672,7 +719,7 @@ namespace Ledger.Simulation
                     bid.Project=new PrivateQuotes.Project {
                         Cost=cost,Time=duration,Whole=!test,Local=cap[i]>0 || fresh,
                         Scale=cap[i]>0?cap[i]:Math.Max(5,.03*pop),
-                        Room=NativeConstruction.LimitRoom(w,s,type,placement),Moth=moth[i]>0,
+                        Room=placement.Room(w,s,type,j),Moth=moth[i]>0,
                         Employment=employment?.Share??1,Hired=employment?.Hired??false
                     };
                     if(report)
@@ -690,15 +737,24 @@ namespace Ledger.Simulation
                             ["scale"]=bid.Project.Scale,["place"]=place};
                         if(host!=n) bid.Report["host"]=host;
                     }
-                    Score(bid,bid.Report,forecast);
+                    if(split && forecast!=null && current==null && demand.DemandReady && forecast.CanScore(s))
+                    {
+                        bid.BatchSellThrough=bid.National && sellOrders ? demand.SellThrough(j) : null;
+                        if(bid.National && sellOrders)foreach(var flow in r.Outputs)
+                            if(!flow.IsService)demand.Remaining(s,flow.Index);
+                        if(priceScan!=null && !(ringed && bid.Existing))foreach(var flow in r.Outputs)
+                            if(!flow.IsService)priceScan.Price(s,flow.Index);
+                        (batchRows??=new List<Bid>()).Add(bid);
+                    }
+                    else Score(bid,bid.Report,forecast);
                     audit?.Inspect(s,type,r,bid.Report,null,bid.Display);
                     if(worksOnly && !report){output.Add(bid);continue;}
                     bid.Book=forecast;
-                    bid.Keys=Keys(r);
                     bid.Report?.AddAnnotation(bid);
                     output.Add(bid);
                 }
             }
+            if(batchRows!=null)ScoreBatch(batchRows,fc,privateRank);
             // Preserve scan order on equal returns. Random variations are drawn in this order.
             output.Sort((a,b)=>{
                 int rank=b.Return.CompareTo(a.Return);

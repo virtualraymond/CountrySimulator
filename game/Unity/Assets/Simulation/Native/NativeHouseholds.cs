@@ -42,6 +42,12 @@ namespace Ledger.Simulation
             return data;
         }
 
+        // Index of the lowest set bit, matching the path solver's Unity fallback.
+        static readonly byte[] ProfessionBit={
+            0,1,28,2,29,14,24,3,30,22,20,15,25,17,4,8,
+            31,27,13,23,21,19,16,7,26,12,18,6,11,5,10,9
+        };
+
         internal static void Post(NativeWorld w,Orders data,OrderBook book,int s,int k,bool service)
         {
             var hh=data.Source;
@@ -58,9 +64,21 @@ namespace Ledger.Simulation
             var orders=service ? data.ServiceOrders ??= w.Column<double>(hh["qK"]) : data.OrdersByGood;
             var budget=data.Budget;
             var owners=data.Owners;
-            for (int p = 0; p < needs.NP; p++)
+            // Masks skip only untouched quantities. Always reread the live
+            // budget and visit professions in the original ascending order.
+            var masks=data.Masks;
+            uint pending=masks==null ? 0 : (service ? masks.Services : masks.Goods)[s*width+k];
+            int first=s*needs.NP;
+            for(int p=0;p<needs.NP;p++)
             {
-                int g = s * needs.NP + p;
+                if(masks!=null)
+                {
+                    if(pending==0)break;
+                    uint lowest=pending & unchecked(0u-pending);
+                    p=ProfessionBit[unchecked(lowest*0x077CB531u)>>27];
+                    pending-=lowest;
+                }
+                int g=first+p;
                 double requested = orders[g * width + k];
                 if (!(requested > 0) || !(budget[g] > 0)) continue;
                 double left = budget[g];
@@ -73,6 +91,7 @@ namespace Ledger.Simulation
         internal sealed class Orders
         {
             internal readonly JToken Source;
+            internal readonly HouseholdBudget.OrderMasks Masks;
             internal readonly HouseholdPrices Needs;
             internal readonly int Width;
             internal readonly byte[] Owners;
@@ -82,6 +101,7 @@ namespace Ledger.Simulation
             internal Orders(NativeWorld w,JToken hh)
             {
                 Source=hh;
+                Masks=hh.Annotation<HouseholdBudget.OrderMasks>();
                 var tables=NativeData.Tables(w.Data);
                 Needs=HouseholdBudget.PricesFor(tables);
                 Width=tables["goods"].Count;
