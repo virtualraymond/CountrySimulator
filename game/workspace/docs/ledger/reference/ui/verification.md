@@ -109,6 +109,17 @@ Private Windows Mono build `979f4804` · Earth 1836 USA · opening paused. The l
 - Construction · In `validation3/queue` the synthetic three-project queue and one waiting order passed priority boundary checks. The middle bill opened, closed and reopened with £55 remaining and government payment visible beside the tooltip. The empty headline used live totals while the rows were synthetic. This does not verify a populated live queue.
 - Registry · In `validation5/registry` Empty, Partial and Full reserves returned 53, 74 and 131 sites. The folded summary showed one active filter, 74 sites and 90 levels. Reset restored 258 sites and 400 levels. Grain expansion and collapse, individual sites and grouped views passed without orders.
 
+### Combined review after Buildings integration
+
+Stable `0fd6a423` integrated Buildings and shared artwork. All 875 catalogue IDs have local masters and each source file matches its recorded SHA-256. Private `60c391a8` used the same artwork and Buildings directory, with further screen changes and review controls. Its results below apply to the tested revision. All seven `validation6` groups completed. The 53 opening captures and ten week 13 captures measured 3840 × 2160.
+
+- Buildings and Registry · Paused USA filters covered 258 sites across 53 states. Directory actions passed. Registry restored the original grouped list after search, reserve filtering, folded reset, individual sites and Grain expansion with no orders.
+- Census · Search, reset and retention passed. The Pennsylvania occupation link opened bookkeepers. Workforce restored Maryland and the District after checking 53 locations. The visual defects below remain open.
+- Politics · Overview and Government showed results for all five legitimacy bands. The government breakdown opened and closed. Partial law search found Wealth Voting. Clearing an empty result restored 21 laws. Law detail and return preserved search and sort. The Society search cleared back to 45 technologies. The Budget and Institutions checks passed again.
+- Construction · Paused synthetic priority limits, project details, movement across pages, Ctrl shortcuts, cancellations and reopening passed. The planner submitted a state build. This covers only those controls and the captured picker states. Neither live queue settlement nor an Ohio coal build was verified.
+- Markets · In the paused week 13 save, 26 goods with 15 distinct price ratios sorted both ways and reset. Unfilled showed 22 verified rows. Grain was selected in the national market output view.
+- Trade · The same save showed two populated goods charts. A live route expanded to show requested and shipped quantities and per-unit charges, then collapsed. The ten `settled-review` views left time, inbox and orders unchanged. These checks do not establish first-week behavior or subsequent delivery.
+
 ## Visual evidence only
 
 Private `d31ef688` · Earth 1836 USA · opening paused. All 41 PNGs measured 3840 × 2160. The 37 `combined4k` captures cover Buildings, Registry, state construction, the planner, Markets, Trade, Budget, Politics, Research, Population and Workforce. The four `queue4k` captures show the active queue, movement, cancellation after reopening and planner refresh. These images alone establish neither action results nor Victoria 3 parity. See the later paused checks for refreshed coverage.
@@ -120,8 +131,9 @@ At `979f4804` all 54 follow-up PNGs measured 3840 × 2160 across `validation3` (
 ## Remaining fixes and regression checks
 
 - Buildings · Exercise the remaining Build modifiers and verify settlement separately.
-- Politics · Verify the rating controls and compare the same election and movement states against Victoria 3.
-- Markets and Trade · Verify sorting with unequal price ratios, week-one Unfilled results and populated trade routes.
+- Politics · Fix the clipped Laws search text seen at `60c391a8` and recheck it. Compare the same election and movement states against Victoria 3.
+- Census · At `60c391a8`, expanded Pennsylvania showed clipped search text and missing Clergymen and Officers portraits. Recheck after correction.
+- Markets and Trade · Verify Unfilled immediately after the first weekly report. The populated check used week 13.
 - Registry · Matching Victoria 3 references remain missing for folded, ungrouped, reserve-filtered and no-match states.
 
 Check selection, scroll, focus and exact read and redraw counts. The earlier `72fc6a8a` baseline had three report reads on planner + and one each elsewhere. Outliner redraws were three for planner and pause, two elsewhere. No latency or Windows hang diagnosis is established.
@@ -129,6 +141,8 @@ Check selection, scroll, focus and exact read and redraw counts. The earlier `72
 The 4K review at `06d11106` compared Prices and Flows with the reference world map and reviewed Trade, a building site, Mexican diplomacy and Population against the corresponding reference screens. Map treatment, information density and census layout still differ. Exact matching states and full visual acceptance remain open. The earlier research inspector differences remain unresolved. Population has visual evidence only for this pass.
 
 ## Controls with separate dependencies
+
+- Ohio coal · The opening planner marks Ohio unavailable for coal. Investigate state eligibility separately before expecting a successful build there.
 
 - Debt and credit · Print money is marked unavailable. There is no player action to verify.
 - Population · The cut-harvest explanation marks granary release unavailable. A separate food shortage diagnosis can suggest a store release through `set_store_order` when reserves suffice. That path still needs player verification.
