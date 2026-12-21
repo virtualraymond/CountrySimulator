@@ -114,11 +114,20 @@ Private Windows Mono build `979f4804` · Earth 1836 USA · opening paused. The l
 Stable `0fd6a423` integrated Buildings and shared artwork. All 875 catalogue IDs have local masters and each source file matches its recorded SHA-256. Private `60c391a8` used the same artwork and Buildings directory, with further screen changes and review controls. Its results below apply to the tested revision. All seven `validation6` groups completed. The 53 opening captures and ten week 13 captures measured 3840 × 2160.
 
 - Buildings and Registry · Paused USA filters covered 258 sites across 53 states. Directory actions passed. Registry restored the original grouped list after search, reserve filtering, folded reset, individual sites and Grain expansion with no orders.
-- Census · Search, reset and retention passed. The Pennsylvania occupation link opened bookkeepers. Workforce restored Maryland and the District after checking 53 locations. The visual defects below remain open.
+- Census · Search, reset and retention passed. The Pennsylvania occupation link opened bookkeepers. Workforce restored Maryland and the District after checking 53 locations. The following review covers the search and portrait corrections.
 - Politics · Overview and Government showed results for all five legitimacy bands. The government breakdown opened and closed. Partial law search found Wealth Voting. Clearing an empty result restored 21 laws. Law detail and return preserved search and sort. The Society search cleared back to 45 technologies. The Budget and Institutions checks passed again.
 - Construction · Paused synthetic priority limits, project details, movement across pages, Ctrl shortcuts, cancellations and reopening passed. The planner submitted a state build. This covers only those controls and the captured picker states. Neither live queue settlement nor an Ohio coal build was verified.
 - Markets · In the paused week 13 save, 26 goods with 15 distinct price ratios sorted both ways and reset. Unfilled showed 22 verified rows. Grain was selected in the national market output view.
 - Trade · The same save showed two populated goods charts. A live route expanded to show requested and shipped quantities and per-unit charges, then collapsed. The ten `settled-review` views left time, inbox and orders unchanged. These checks do not establish first-week behavior or subsequent delivery.
+
+### Search, local cards and populated markets
+
+Private `786e941568ab6a74cc0e1eb030b583e50040de47` · Earth 1836 USA · `validation7`. All 29 opening images and five paused week 13 images in `settled-review/run-49d73e73f8df4157b7c62383605b5828` measured 3840 × 2160. These observations apply to the reviewed states only.
+
+- Census and Politics · Search text was readable in Census and Laws. Expanded Pennsylvania displayed portraits for all 14 occupations, including Clergymen and Officers. Census search, reset, retention and the bookkeepers link passed again. Clearing the Society search restored 45 cards.
+- Registry · The stale hint cleared. Partial reserves showed 74 sites and 90 levels. Folded reset restored 258 sites and 400 levels. Grouping, site view, Grain expansion and collapse passed without orders. Local captures include folding and reopening Urban, opening a site from a card and returning.
+- Buildings and Construction · Directory filters and actions passed across the paused USA check. Project detail and priority checks passed in the synthetic queue. Visual issues remain below. These results do not establish settlement.
+- Markets and Trade · The week 13 replay sorted 26 goods with 15 distinct price ratios both ways and reset the list. It verified 22 Unfilled rows, two populated goods charts and expansion and collapse of a live route. All five views left time, orders and inbox unchanged.
 
 ## Visual evidence only
 
@@ -131,8 +140,8 @@ At `979f4804` all 54 follow-up PNGs measured 3840 × 2160 across `validation3` (
 ## Remaining fixes and regression checks
 
 - Buildings · Exercise the remaining Build modifiers and verify settlement separately.
-- Politics · Fix the clipped Laws search text seen at `60c391a8` and recheck it. Compare the same election and movement states against Victoria 3.
-- Census · At `60c391a8`, expanded Pennsylvania showed clipped search text and missing Clergymen and Officers portraits. Recheck after correction.
+- Politics · Compare the same election and movement states against Victoria 3.
+- Buildings and Construction review · Correct the clipped summary label and meter rims. Replace exposed production method identifiers with player-facing names. Recheck the affected states at 4K.
 - Markets and Trade · Verify Unfilled immediately after the first weekly report. The populated check used week 13.
 - Registry · Matching Victoria 3 references remain missing for folded, ungrouped, reserve-filtered and no-match states.
 
