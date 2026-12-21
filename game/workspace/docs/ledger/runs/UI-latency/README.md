@@ -2321,3 +2321,39 @@ for role,step,limits in [('0',4,(-64.76,-45.21)),('1',3,(5.89,29.31))]:
     assert (round(min(offsets),2),round(max(offsets),2))==limits
     print('Market step',step,'worker done minus end frame, ms',offsets)
 ```
+
+## Treasury control visibility
+
+Restoring Treasury control could leave the button below the Budget viewport. The first fix kept its center reachable but still clipped the button. Candidate `76c4f68e` followed the row through refresh until the player scrolled. Only `BudgetScreen.cs` changed across the two fixes. These were private 3840 × 2160 Windows Mono checks on USA Earth. Approval, deployment and visual parity remain unconfirmed.
+
+| Revision | Visible button height after restoration, UI units | Center reachable |
+|---|---:|---|
+| `4a954005` baseline | 0.00 of 35.10 | No |
+| `a86d1052` first fix | 20.80 of 35.10 | Yes |
+| `76c4f68e` final candidate | 35.10 of 35.10 | Yes |
+
+The final run checked the button before and after the initial, changed and restored captures. All six observations showed the full 35.10 height and a center hit on the enabled button or a child. Order versions advanced from 0 to 1 to 2. Visual review confirmed **On · Pending** and **Off · Pending**. These labels show pending orders. They do not establish settlement. In a separate wheel check the player moved the viewport from 2236 to 2020 in week 2. It stayed at 2020 in week 3 even as the bottom moved to 2214.77.
+
+The 40-state inventory for `76c4f68e` had no missing logs or captures. Settings opened and closed twice. Both Capital repaints matched the initial capture byte for byte. The first Extras run at 15:09:58 timed out waiting for the final day. A fresh run of the same player at 15:12:14 completed all nine actions. These results do not cover subsequent independent HUD changes on master.
+
+Selected original log lines follow in revision order, then the deliberate wheel check.
+
+```text
+Focus40 Treasury restored after label=[Hand it over] worldBound=(x:377.00, y:923.43, width:81.03, height:35.10) viewport=(x:48.97, y:132.17, width:415.13, height:790.83) overlap=81.03x0.00 intersects=False reachable=False version=2 stepping=True
+Focus40 Treasury restored after label=[Hand it over] worldBound=(x:377.00, y:902.20, width:81.03, height:35.10) viewport=(x:48.97, y:132.17, width:415.13, height:790.83) overlap=81.03x20.80 intersects=True reachable=True version=2 stepping=True
+Focus40 Treasury restored after label=[Hand it over] worldBound=(x:377.00, y:882.27, width:81.03, height:35.10) viewport=(x:48.97, y:132.17, width:415.13, height:790.83) overlap=81.03x35.10 intersects=True reachable=True version=2 stepping=True
+Focus40 Wheel input week=2 from=2236.00 user=2020.00 bottom=2236.00 point=(256.53, 527.58)
+Focus40 Wheel refreshed week=3 user=2020.00 actual=2020.00 bottom=2214.77
+Focus40 Wheel passed
+```
+
+Evidence paths below are relative to `~/.codex/visualizations/2026/12/21/01a29771-d394-7b60-b630-b2035fe0b27e/verified-captures/`. See `focus-end/inventory.md` for the final grid and image hashes. The Treasury captures are under `proof/hud-02-treasury-{initial,changed,restored}.png` beside the final Treasury log.
+
+| Original log | SHA-256 |
+|---|---|
+| `focus-base/focus40-treasury-20261221-145210-683-live/Player.log` | `c7c07f8f4ca71b45c847cd9abcfe843da942fbe32cdd7105dad62e57d7b26017` |
+| `focus-fix/focus40-treasury-20261221-145657-018-live/Player.log` | `96bb926ee92117fd81350e0c85dc7b0fb5c4d065a444493b6879b8fe67de0ed3` |
+| `focus-end/focus40-treasuryfull-20261221-150405-999-live/Player.log` | `56bf34c7f4c4a62caaf4636c782d43b43363b8818988481ffc99c6eca294400d` |
+| `focus-end/focus40-wheel-20261221-150435-724-live/Player.log` | `2c930406d8422fb4512fcce5fbfcb7299f70845e2f8bb185656a9bce1949de30` |
+
+The earlier `response-3cd9a1f9/inventory.md` indexes the historical 40 states. In that directory `NavArtRecovered.json` records 22 matching source, archive and master SHA-256 triples. The originals under `assets/masters/_original/nav-uiicons/` were verified against those hashes. `NavArtAudit.json` records 22 matching runtime exports. Artwork was unchanged. The asset checks do not establish reference parity.
