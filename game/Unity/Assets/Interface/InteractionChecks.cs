@@ -288,6 +288,127 @@ namespace Ledger.Player
             }
         }
 
+        // Isolated Earth layout runner. Only Budget navigation can activate.
+        async Task CheckEarthPress()
+        {
+            void Require(bool ok,string stage)
+            {
+                if(!ok)throw new InvalidDataException("Earth button feedback: "+stage);
+            }
+            Require(setup.Map=="earth1836" && speed==0 && openPanel=="desk","Expected paused Earth desk");
+            int orders=session.OrderVersion;
+            var day=session.DisplayDay;
+            bool dry=Environment.GetEnvironmentVariable("LEDGER_PRESS_DRY")=="1";
+            string folder=Environment.GetEnvironmentVariable("LEDGER_ATLAS_CAPTURE");
+            if(!dry)Directory.CreateDirectory(folder);
+            async Task Layout()
+            {
+                for(int i=0;i<6;i++)await Task.Yield();
+            }
+            async Task Frame(string name)
+            {
+                if(dry)await Layout();
+                else await CaptureInterface(Path.Combine(folder,name+".png"));
+                Require(speed==0 && session.OrderVersion==orders && session.DisplayDay.Equals(day),name+" changed campaign");
+                Debug.Log("Earth button feedback "+name+" active="+pressFeedback.face?.tooltip+" inside="+pressFeedback.inside);
+            }
+            await Layout();
+            var target=page.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip=="Budget");
+            Require(target!=null && target.enabledInHierarchy,"Budget sidebar missing");
+            var bounds=target.worldBound;
+            var hit=page.panel.Pick(bounds.center);
+            Require(hit!=null && (target==hit || target.Contains(hit)),"Budget sidebar blocked");
+            bool Lit()=>pressFeedback.face==target && pressFeedback.inside;
+            Event Mouse(EventType type,Vector2 point)=>new Event{type=type,button=0,clickCount=1,mousePosition=point};
+            void Send(EventBase e)
+            {
+                e.target=target;
+                target.SendEvent(e);
+            }
+            void Move(Vector2 point,bool drag)
+            {
+                using var move=PointerMoveEvent.GetPooled(Mouse(drag?EventType.MouseDrag:EventType.MouseMove,point));
+                Send(move);
+            }
+            void Down()
+            {
+                using var down=PointerDownEvent.GetPooled(Mouse(EventType.MouseDown,target.worldBound.center));
+                Send(down);
+            }
+            void Up()
+            {
+                using var up=PointerUpEvent.GetPooled(Mouse(EventType.MouseUp,target.worldBound.center));
+                Send(up);
+            }
+            void Cancel()
+            {
+                using var cancel=PointerCancelEvent.GetPooled(Mouse(EventType.MouseUp,target.worldBound.center));
+                Send(cancel);
+                Require(pressFeedback.face==null,"Cancel left a pressed face");
+            }
+            await Frame("01-sidebar-rest");
+            Move(bounds.center,false);
+            await Frame("02-sidebar-hover");
+            Down();
+            Require(Lit(),"Sidebar down");
+            await Frame("03-sidebar-down");
+            await Frame("04-sidebar-held");
+            Require(Lit() && target.worldBound==bounds && openPanel=="desk","Hold moved or opened report");
+            Move(bounds.max+Vector2.one*12,true);
+            Require(!Lit(),"Drag out");
+            await Frame("05-sidebar-out");
+            Move(bounds.center,true);
+            Require(Lit(),"Drag back");
+            await Frame("06-sidebar-back");
+            Cancel();
+            await Frame("07-sidebar-cancel");
+            Require(openPanel=="desk","Cancel opened report");
+            target.Focus();
+            await Frame("08-sidebar-focus");
+            using(var key=KeyDownEvent.GetPooled((char)0,KeyCode.Return,EventModifiers.None))Send(key);
+            Require(Lit(),"Enter down");
+            await Frame("09-sidebar-enter");
+            using(var key=KeyUpEvent.GetPooled((char)0,KeyCode.Return,EventModifiers.None))Send(key);
+            await Task.Delay(100);
+            await Layout();
+            Require(pressFeedback.face==null && openPanel=="desk","Enter release");
+            await Frame("10-sidebar-released");
+            Down();
+            Require(Lit(),"Quick tap down");
+            Up();
+            // Record the real post-tap frame. A fast report replacement can detach the rail.
+            await Frame("11-budget-tap");
+            double deadline=Time.realtimeSinceStartupAsDouble+120;
+            while(openPanel!="budget" || busy || activeVisit?.content==null)
+            {
+                Require(Time.realtimeSinceStartupAsDouble<deadline,"Opening Budget");
+                await Task.Yield();
+            }
+            await Layout();
+            var buttons=page.Query<Button>().ToList();
+            target=buttons.FirstOrDefault(b=>b.text=="Overview" && b.worldBound.width>0);
+            Require(target!=null && lastBudgetTab==0,"Budget Overview missing");
+            await Frame("12-overview-selected");
+            Down();
+            Require(Lit(),"Selected tab down");
+            await Frame("13-overview-down");
+            Cancel();
+            Require(lastBudgetTab==0,"Cancel changed tab");
+            await Frame("14-overview-cancel");
+            target=activeVisit.content.Query<Button>().ToList().FirstOrDefault(b=>!b.enabledInHierarchy && b.worldBound.width>0);
+            Require(target!=null,"Disabled budget control missing");
+            for(var parent=target.parent;parent!=null;parent=parent.parent)
+                if(parent is ScrollView view && view.contentContainer.Contains(target))view.ScrollTo(target);
+            await Layout();
+            Require(page.worldBound.Contains(target.worldBound.center),"Disabled control outside page");
+            Down();
+            Require(pressFeedback.face==null,"Disabled button lit");
+            await Frame("15-budget-disabled");
+            Up();
+            await Frame("16-budget-rest");
+            Debug.Log("Earth button feedback passed dry="+dry);
+        }
+
         async Task CheckInteractions()
         {
             bool mouseInput=Environment.GetEnvironmentVariable("LEDGER_UI_CLICKS")=="1";

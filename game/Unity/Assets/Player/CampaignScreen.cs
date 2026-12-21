@@ -211,7 +211,9 @@ namespace Ledger.Player
                     CheckButtonFeedback();
                     return;
                 }
-                isolatedEarthSlots=flags.Contains("-ledgerLayoutCheck") && flags.Contains("-ledgerEarthCheck") &&
+                captureTitlePress=flags.Contains("-ledgerLayoutCheck") && flags.Contains("-ledgerEarthCheck") &&
+                    !flags.Contains("-ledgerAurelith") && Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="press-title";
+                isolatedEarthSlots=captureTitlePress || flags.Contains("-ledgerLayoutCheck") && flags.Contains("-ledgerEarthCheck") &&
                     (Environment.GetEnvironmentVariable("LEDGER_EARTH_BUTTONS")=="1" ||
                      Environment.GetEnvironmentVariable("LEDGER_EARTH_MONTHS")=="2" ||
                      Environment.GetEnvironmentVariable("LEDGER_EARTH_RESUME")=="1");
@@ -322,7 +324,8 @@ namespace Ledger.Player
                             throw new InvalidDataException("Unknown layout-check nation "+nation);
                     }
                     FrontPage();
-                    if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck")) Draw();
+                    if(captureTitlePress)CaptureTitlePress();
+                    else if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck")) Draw();
                 }
                 else Draw();
             }
@@ -447,12 +450,79 @@ namespace Ledger.Player
             var start = WelcomeAction(Row(right),"ui-ic-play","Start in 1836",()=>Begin(scroll));
             start.style.marginTop = 12;
             Decorate(page);
-            if (session==null && Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
+            if (!captureTitlePress && session==null && Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
                 StartCoroutine(CaptureSetup());
+        }
+
+        bool captureTitlePress;
+
+        async void CaptureTitlePress()
+        {
+            try
+            {
+                bool dry=Environment.GetEnvironmentVariable("LEDGER_PRESS_DRY")=="1";
+                var folder=Environment.GetEnvironmentVariable("LEDGER_ATLAS_CAPTURE");
+                if(!dry)
+                {
+                    if(string.IsNullOrWhiteSpace(folder))throw new InvalidDataException("Missing LEDGER_ATLAS_CAPTURE");
+                    Directory.CreateDirectory(folder);
+                }
+                async Task Frame(string name)
+                {
+                    if(dry){for(int i=0;i<6;i++)await Task.Yield();}
+                    else await CaptureInterface(Path.Combine(folder,name+".png"));
+                }
+                async Task Press(string caption,string prefix)
+                {
+                    await Frame(prefix+"-idle");
+                    var button=page.Query<Button>().ToList().Single(b=>b.text==caption);
+                    var bounds=button.worldBound;
+                    var hit=page.panel.Pick(bounds.center);
+                    if(hit==null || (hit!=button && !button.Contains(hit)))
+                        throw new InvalidOperationException("Unreachable "+caption);
+                    using(var enter=PointerEnterEvent.GetPooled()){
+                        enter.target=button;
+                        button.SendEvent(enter);
+                    }
+                    await Frame(prefix+"-hover");
+                    Event Mouse(EventType type)=>new Event{type=type,button=0,clickCount=1,mousePosition=bounds.center};
+                    using(var down=PointerDownEvent.GetPooled(Mouse(EventType.MouseDown))){
+                        down.target=button;
+                        button.SendEvent(down);
+                    }
+                    await Frame(prefix+"-held");
+                    if(pressFeedback.face!=button || !pressFeedback.inside || bounds!=button.worldBound)
+                        throw new InvalidOperationException("Missing or shifted press on "+caption);
+                    using(var up=PointerUpEvent.GetPooled(Mouse(EventType.MouseUp))){
+                        up.target=button;
+                        button.SendEvent(up);
+                    }
+                    for(int i=0;i<6;i++)await Task.Yield();
+                    if(button.panel!=null || pressFeedback.face!=null)
+                        throw new InvalidOperationException("Release failed to navigate from "+caption);
+                }
+                await Press("New game","press-title");
+                await Press("Back","press-setup");
+                await Frame("press-title-return");
+                Debug.Log("Title and setup press capture complete");
+                Application.Quit(0);
+            }
+            catch(Exception error)
+            {
+                Debug.LogException(error);
+                Application.Quit(1);
+            }
         }
 
         System.Collections.IEnumerator CaptureSetup()
         {
+            if(Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="press-earth" &&
+                Environment.GetEnvironmentVariable("LEDGER_PRESS_DRY")=="1")
+            {
+                for(int i=0;i<6;i++)yield return null;
+                Begin(page.Q<ScrollView>());
+                yield break;
+            }
             Debug.Log($"Display check {Screen.fullScreenMode} {Screen.width}x{Screen.height} monitor {Screen.mainWindowDisplayInfo.width}x{Screen.mainWindowDisplayInfo.height}");
             // Render directly to a texture so minimized CI players also paint.
             var panel = GetComponent<UIDocument>().panelSettings;

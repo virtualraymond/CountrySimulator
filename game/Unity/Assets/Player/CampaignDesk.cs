@@ -203,6 +203,20 @@ namespace Ledger.Player
             Desk();
             // A load from the isolated menu test returns to the waiting runner.
             if(isolatedEarthSlots && (!fresh || Environment.GetEnvironmentVariable("LEDGER_EARTH_RESUME")=="1")) return;
+            if(isolatedEarthSlots && Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="press-earth")
+            {
+                try
+                {
+                    await CheckEarthPress();
+                    Application.Quit(0);
+                }
+                catch(Exception error)
+                {
+                    Debug.LogException(error);
+                    Application.Quit(1);
+                }
+                return;
+            }
             if(isolatedEarthSlots && Environment.GetEnvironmentVariable("LEDGER_HUD_CHECK")=="1")
             {
                 await Task.Yield();
