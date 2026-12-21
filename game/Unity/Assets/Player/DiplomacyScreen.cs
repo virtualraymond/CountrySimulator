@@ -11,6 +11,10 @@ namespace Ledger.Player
     {
         sealed class DiplomacyChoices
         {
+            public readonly ListSort.State termOrder=new ListSort.State();
+            public readonly ListSort.State buyOrder=new ListSort.State();
+            public readonly ListSort.State sellOrder=new ListSort.State();
+            public readonly ListSort.State moveOrder=new ListSort.State();
             public string page,country,move,sort,query="";
             public bool reverse,fromCountry,descending;
             public bool? score,claimSort;
@@ -260,6 +264,10 @@ namespace Ledger.Player
             string capture=Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck")
                 ?Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE"):null;
 
+            var termOrder=new ListSort(choices.termOrder);
+            var buyOrder=new ListSort(choices.buyOrder);
+            var sellOrder=new ListSort(choices.sellOrder);
+            var moveOrder=new ListSort(choices.moveOrder);
             void Country()
             {
                 StartPage("Nations");
@@ -369,7 +377,8 @@ namespace Ledger.Player
                 }
                 Copy(body,"Why relations are "+Signed(rel),18,true);
                 if(!c["lines"].Any())Copy(body,"No term moves relations now.");
-                foreach(var line in c["lines"])
+                if(c["lines"].Count()>1)termOrder.Strip(body,Country,("label","Term",false),("v","Effect",true));
+                foreach(var line in termOrder.Apply(c["lines"], (x,k)=>(string)x[k], (x,k)=>(double?)x[k]??double.NaN))
                 {
                     var term=BarBox(body,418,0);
                     Art(term,"ui-ic-"+((string)line["icon"]??"info"),19,19);
@@ -400,7 +409,9 @@ namespace Ledger.Player
                 foreach(string direction in new[]{"buy","sell"})
                 {
                     if(!c[direction].Any())Copy(body,"You "+direction+" nothing.");
-                    foreach(var good in c[direction])
+                    var tradeOrder=direction=="buy"?buyOrder:sellOrder;
+                    if(c[direction].Count()>1)tradeOrder.Strip(body,Country,("good","Good",false),("value","Weekly value",true));
+                    foreach(var good in tradeOrder.Apply(c[direction], (x,k)=>(string)x[k], (x,k)=>(double?)x[k]??double.NaN))
                     {
                         var line=BarBox(body,420,33);
                         string gid=(string)good["gid"];
@@ -521,7 +532,8 @@ namespace Ledger.Player
                     var recent = all.Where((_,i) => j == 0 || j == i+1).SelectMany(c => c["moves"].Select(m => (c,m)))
                         .OrderByDescending(x => (int)x.m["week"]).Take(120);
                     if (!recent.Any()) Copy(feed,"No recorded moves yet.");
-                    foreach (var entry in recent) Move(feed,entry.c,entry.m);
+                    else moveOrder.Strip(feed,()=>Filter(j),("week","Week",true),("country","Country",false),("text","Move",false));
+                    foreach (var entry in moveOrder.Apply(recent,(x,k)=>k=="country"?(string)x.c["name"]:(string)x.m["text"],(x,k)=>(double)x.m["week"])) Move(feed,entry.c,entry.m);
                 }
                 Act(filters,"All",()=>Filter(0));
                 for(int j=0;j<all.Length;j++)

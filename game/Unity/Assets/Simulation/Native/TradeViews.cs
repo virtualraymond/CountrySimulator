@@ -45,7 +45,7 @@ namespace Ledger.Simulation
         }
         public void Read(NativeWorld w,int n,string panel,JObject view)
         {
-            if (panel == "trade") view["trade"] = w.State["trade"] is JObject ? new Report(w,n,this).Build() : null;
+            if (panel == "trade" || panel == "trade-policy") view["trade"] = w.State["trade"] is JObject ? new Report(w,n,this).Build(panel=="trade-policy") : null;
         }
 
         sealed partial class Report
@@ -104,73 +104,12 @@ namespace Ledger.Simulation
                 }
             }
 
-            public JObject Build()
+            public JObject Build(bool policy)
             {
-                var partners = new Dictionary<string,JObject>();
-                var perGood = goods.Select(_ => new Dictionary<string,JObject>()).ToArray();
-                var live = new JArray();
-                var pendingCargo=new Dictionary<string,double>();
-                void Pending(string key,double quantity)
-                {
-                    if(key==null || !(quantity>0)) return;
-                    pendingCargo.TryGetValue(key,out double q);
-                    pendingCargo[key]=q+quantity;
-                }
-                if(trade["lots"] is JArray lots)
-                    foreach(var lot in lots) Pending((string)lot["route"],Num(lot,"qty"));
-                if(w.Dispatched!=null) foreach(var lot in w.Dispatched) Pending(lot.Route,lot.Quantity);
-                int count=0, interrupted=0;
-                static bool Blocked(JToken r) => !string.IsNullOrEmpty((string)r["blocked"]);
-                static double Shipped(JToken r) => Blocked(r) ? 0 : Num(r,"avg");
-                foreach (var r in NativeWorld.RouteView(trade["routes"]))
-                {
-                    int src=(int)r["src"],dst=(int)r["dst"],g=(int)r["good"];
-                    bool from=Own(src),to=Own(dst);
-                    pendingCargo.TryGetValue((string)r["key"]??"",out double transit);
-                    if(Num(r,"flow")>0 || transit>0 || Num(r,"arrived")>0 || Num(r,"waiting")>0)
-                    {
-                        var detail=Live((JObject)r,from||to||(int)r["nation"]==n);
-                        detail["delivered"]=Num(r,"arrived");
-                        detail["legacyTransit"]=transit;
-                        detail["blocked"]=Blocked(r);
-                        detail["waiting"]=Num(r,"waiting");
-                        if(dst>=0 && trade["held"]!=null)
-                        {
-                            int cell=((int)r["nation"]*(int)w.State["dims"]["nStates"]+dst)*width+g;
-                            detail["ownerDestinationStock"]=w.TradeValues(trade["held"])[cell];
-                        }
-                        live.Add(detail);
-                    }
-                    if (!from && !to) continue;
-                    var row=goods[g];
-                    double shipped=Shipped(r);
-                    string field=from && to ? "internal" : from ? "exports" : "imports";
-                    row[field]=Num(row,field)+shipped;
-                    if (from != to && shipped>0)
-                    {
-                        int s=from ? dst : src;
-                        string key=s<0 ? "sea"+s : "nation"+book.Nation[s], side=from ? "exportValue" : "importValue";
-                        string name=s<0 ? End(s) : (string)t["nations"][book.Nation[s]]["name"] ?? End(s);
-                        string id=s<0?NativeRoutes.End(t,s):(string)t["nations"][book.Nation[s]]["id"];
-                        string panel=s<0?"overseas":"diplomacy";
-                        if(!perGood[g].TryGetValue(key,out var link))
-                            perGood[g][key]=link=new JObject {["id"]=id,["panel"]=panel,["name"]=name,["imports"]=0,["exports"]=0,["value"]=0};
-                        link[field]=Num(link,field)+shipped;
-                        if (!partners.TryGetValue(key,out var partner))
-                            partners[key]=partner=new JObject {["id"]=id,["panel"]=panel,["name"]=name,["exportValue"]=0,["importValue"]=0};
-                        double value=shipped*price[(from ? src : dst)*width+g];
-                        link["value"]=Num(link,"value")+value;
-                        row[side]=Num(row,side)+value; partner[side]=Num(partner,side)+value;
-                    }
-                    count++; row["count"]=(int)row["count"]+1;
-                    if (Blocked(r)) { interrupted++; row["blocked"]=(int)row["blocked"]+1; }
-                }
-                Catalogue(perGood,live);
                 var embargoes=(trade["exceptions"] as JArray ?? new JArray()).Where(x=>(string)x["nation"]==nation &&
                     (string)x["kind"]=="embargo").Select(x=>(string)x["good"]).Distinct().ToList();
                 bool canCancel=true;
                 int pending=0;
-                var desk=Desk();
                 foreach (var cmd in w.Inbox)
                 {
                     string kind=(string)cmd["kind"];
@@ -194,6 +133,102 @@ namespace Ledger.Simulation
                     }
                 }
                 double Money(string key) => w.State["nations"][key] is JObject col ? w.Column<double>(col)[n] : 0;
+                var native=trade["routes"]?.Annotation<TradeRows>();
+                var legacy=native==null?NativeWorld.RouteView(trade["routes"]):null;
+                int routeCount=native?.Count??legacy.Count;
+                if(policy)
+                {
+                    // Tariffs sorts traded goods first on equal duty income.
+                    var traded=new bool[width];
+                    for(int i=0;i<routeCount;i++)
+                    {
+                        if(native!=null)
+                        {
+                            var r=native[i];
+                            if(r.Avg>0 && string.IsNullOrEmpty(r.Blocked) && Own(r.Src)!=Own(r.Dst)) traded[r.Good]=true;
+                        }
+                        else
+                        {
+                            var r=legacy[i];
+                            if(Num(r,"avg")>0 && string.IsNullOrEmpty((string)r["blocked"]) && Own((int)r["src"])!=Own((int)r["dst"]))
+                                traded[(int)r["good"]]=true;
+                        }
+                    }
+                    var services=new HashSet<string>((t.Has("services")?t.Rows("services"):
+                        t.Rows("goods").Where((_,i)=>MarketOrder.ServiceSlot(t,i))).Select(r=>(string)r["id"]));
+                    for(int g=0;g<width;g++)
+                    {
+                        goods[g]["service"]=services.Contains((string)goods[g]["good"]);
+                        goods[g]["traded"]=traded[g];
+                    }
+                    return new JObject { ["policyOnly"]=true,["goods"]=new JArray(goods),["agreements"]=NativeDiplomacy.Agreements(w,n),
+                        ["law"]=law,["bands"]=bands,["income"]=Money("tariffWeek"),["subsidy"]=Money("subsidyWeek"),
+                        ["pending"]=pending,["embargoes"]=new JArray(embargoes) };
+                }
+                var partners = new Dictionary<string,JObject>();
+                var perGood = goods.Select(_ => new Dictionary<string,JObject>()).ToArray();
+                var live = new JArray();
+                var pendingCargo=new Dictionary<string,double>();
+                void Pending(string key,double quantity)
+                {
+                    if(key==null || !(quantity>0)) return;
+                    pendingCargo.TryGetValue(key,out double q);
+                    pendingCargo[key]=q+quantity;
+                }
+                if(trade["lots"] is JArray lots)
+                    foreach(var lot in lots) Pending((string)lot["route"],Num(lot,"qty"));
+                if(w.Dispatched!=null) foreach(var lot in w.Dispatched) Pending(lot.Route,lot.Quantity);
+                int count=0, interrupted=0;
+                for(int index=0;index<routeCount;index++)
+                {
+                    var route=native?[index];
+                    var r=legacy?[index];
+                    int src=route?.Src??(int)r["src"],dst=route?.Dst??(int)r["dst"],g=route?.Good??(int)r["good"];
+                    bool from=Own(src),to=Own(dst);
+                    bool blocked=!string.IsNullOrEmpty(route!=null?route.Blocked:(string)r["blocked"]);
+                    pendingCargo.TryGetValue((route!=null?route.Key:(string)r["key"])??"",out double transit);
+                    double arrived=route?.Arrived??Num(r,"arrived");
+                    if((route?.Flow??Num(r,"flow"))>0 || transit>0 || arrived>0 || (route?.Waiting??Num(r,"waiting"))>0)
+                    {
+                        int owner=route?.Nation??(int)r["nation"];
+                        var detail=Live((JObject)r,route,src,dst,g,owner,from||to||owner==n);
+                        detail["delivered"]=arrived;
+                        detail["legacyTransit"]=transit;
+                        detail["blocked"]=blocked;
+                        detail["waiting"]=route?.Waiting??Num(r,"waiting");
+                        if(dst>=0 && trade["held"]!=null)
+                        {
+                            int cell=(owner*(int)w.State["dims"]["nStates"]+dst)*width+g;
+                            detail["ownerDestinationStock"]=w.TradeValues(trade["held"])[cell];
+                        }
+                        live.Add(detail);
+                    }
+                    if (!from && !to) continue;
+                    var row=goods[g];
+                    double shipped=blocked?0:(route!=null?route.Avg??0:Num(r,"avg"));
+                    string field=from && to ? "internal" : from ? "exports" : "imports";
+                    row[field]=Num(row,field)+shipped;
+                    if (from != to && shipped>0)
+                    {
+                        int s=from ? dst : src;
+                        string key=s<0 ? "sea"+s : "nation"+book.Nation[s], side=from ? "exportValue" : "importValue";
+                        string name=s<0 ? End(s) : (string)t["nations"][book.Nation[s]]["name"] ?? End(s);
+                        string id=s<0?NativeRoutes.End(t,s):(string)t["nations"][book.Nation[s]]["id"];
+                        string panel=s<0?"overseas":"diplomacy";
+                        if(!perGood[g].TryGetValue(key,out var link))
+                            perGood[g][key]=link=new JObject {["id"]=id,["panel"]=panel,["name"]=name,["imports"]=0,["exports"]=0,["value"]=0};
+                        link[field]=Num(link,field)+shipped;
+                        if (!partners.TryGetValue(key,out var partner))
+                            partners[key]=partner=new JObject {["id"]=id,["panel"]=panel,["name"]=name,["exportValue"]=0,["importValue"]=0};
+                        double value=shipped*price[(from ? src : dst)*width+g];
+                        link["value"]=Num(link,"value")+value;
+                        row[side]=Num(row,side)+value; partner[side]=Num(partner,side)+value;
+                    }
+                    count++; row["count"]=(int)row["count"]+1;
+                    if (blocked) { interrupted++; row["blocked"]=(int)row["blocked"]+1; }
+                }
+                Catalogue(perGood,live);
+                var desk=Desk();
                 bool Barred(int m) => (int?)bloc?["principles"]?["market_unification"]>0 && bloc["members"].Values<int>().Contains(m);
                 var active=new JArray();
                 for(int i=0;i<orders.Count;i++) if((string)orders[i]["nation"]==nation)

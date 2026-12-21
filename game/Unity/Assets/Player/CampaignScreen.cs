@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -11,6 +12,129 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen : MonoBehaviour
     {
+        internal sealed class ListSort
+        {
+            // Only the choice survives report refreshes. Headers and actions belong to this draw.
+            internal sealed class State
+            {
+                internal string Key;
+                internal bool Descending, Numeric;
+            }
+
+            readonly State state;
+            internal ListSort(State state=null) => this.state = state ?? new State();
+            internal string Key => state.Key;
+            internal bool Descending => state.Descending;
+            readonly Dictionary<string,(Label label,string title,EventCallback<ClickEvent> click)> headers = new Dictionary<string,(Label,string,EventCallback<ClickEvent>)>();
+
+            internal void Bind(Label header, string key, bool numeric, Action refresh)
+            {
+                if (headers.TryGetValue(key, out var old))
+                    old.label.UnregisterCallback(old.click);
+                string title = old.label == header ? old.title : header.text;
+                if (old.label != header)
+                {
+                    string hint = "Sort by " + title + ". Click again to reverse, then restore the original order.";
+                    header.tooltip = string.IsNullOrEmpty(header.tooltip) ? hint : header.tooltip + "\n" + hint;
+                }
+                header.pickingMode = PickingMode.Position;
+                void ClickHeader(ClickEvent evt)
+                {
+                    if (evt.button != 0) return;
+                    evt.StopPropagation();
+                    if (Key != key) { state.Key = key; state.Numeric = numeric; state.Descending = numeric; }
+                    else if (Descending == numeric) state.Descending = !Descending;
+                    else { state.Key = null; state.Descending = false; }
+                    foreach (string field in headers.Keys) Mark(field);
+                    refresh();
+                }
+                headers[key] = (header,title,ClickHeader);
+                header.RegisterCallback<ClickEvent>(ClickHeader);
+                Mark(key);
+            }
+
+            void Mark(string key)
+            {
+                var item = headers[key];
+                item.label.text = item.title + (Key == key ? (Descending ? " ↓" : " ↑") : " ↕");
+            }
+
+            internal void Strip(VisualElement parent, Action refresh, params (string key,string title,bool numeric)[] fields)
+            {
+                var bar = Row(parent);
+                bar.style.marginBottom = 3;
+                bar.style.flexShrink = 0;
+                foreach (var field in fields)
+                {
+                    var label = new Label(field.title);
+                    label.style.color = BarGold;
+                    label.style.fontSize = 14;
+                    label.style.marginRight = 14;
+                    label.style.minHeight = 24;
+                    label.style.unityTextAlign = TextAnchor.MiddleLeft;
+                    bar.Add(label);
+                    Bind(label,field.key,field.numeric,refresh);
+                }
+            }
+
+            internal IEnumerable<T> Apply<T>(IEnumerable<T> rows, Func<T,string,string> text, Func<T,string,double> number)
+            {
+                string key = Key;
+                if (key == null) return rows;
+                if (state.Numeric)
+                    return Descending ? rows.OrderByDescending(x => number(x,key)) : rows.OrderBy(x => number(x,key));
+                return Descending ? rows.OrderByDescending(x => text(x,key), StringComparer.OrdinalIgnoreCase)
+                                  : rows.OrderBy(x => text(x,key), StringComparer.OrdinalIgnoreCase);
+            }
+        }
+
+        internal static ListSort.State ReportOrder(VisualElement root,string id)
+        {
+            var orders = ReportMemory<Dictionary<string,ListSort.State>>(root);
+            if (!orders.TryGetValue(id,out var state)) orders.Add(id,state = new ListSort.State());
+            return state;
+        }
+
+        // Move existing siblings together so expanded details and input state survive sorting.
+        internal sealed class SortRows<T>
+        {
+            readonly List<(T data,VisualElement row,VisualElement detail)> items =
+                new List<(T,VisualElement,VisualElement)>();
+            readonly Func<T,string,string> text;
+            readonly Func<T,string,double> number;
+            readonly ListSort sort;
+
+            internal SortRows(Func<T,string,string> text, Func<T,string,double> number, ListSort.State state=null)
+            {
+                sort = new ListSort(state);
+                this.text = text;
+                this.number = number;
+            }
+
+            internal void Add(T data, VisualElement row, VisualElement detail = null) => items.Add((data,row,detail));
+            internal void Bind(Label label,string key,bool numeric) => sort.Bind(label,key,numeric,Reorder);
+            internal void Strip(VisualElement parent, params (string key,string title,bool numeric)[] fields) =>
+                sort.Strip(parent,Reorder,fields);
+
+            // Restore once after all rows and their optional details have been added.
+            internal void Restore()
+            {
+                if (sort.Key != null && items.Count > 1) Reorder();
+            }
+
+            void Reorder()
+            {
+                VisualElement previous = null;
+                foreach (var item in sort.Apply(items,(x,k)=>text(x.data,k),(x,k)=>number(x.data,k)))
+                {
+                    if (item.row.parent == null) continue;
+                    if (previous != null) item.row.PlaceInFront(previous);
+                    if (item.detail != null) item.detail.PlaceInFront(item.row);
+                    previous = item.detail ?? item.row;
+                }
+            }
+        }
+
         // The controller is compiled across partial files. Bind its CLR type
         // directly because a serialized MonoScript may resolve to no class.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -215,11 +339,14 @@ namespace Ledger.Player
             right.style.flexBasis = 0;
             right.style.marginLeft = 16;
             var choices = WelcomeGroup(left,"ui-rail-map","Map");
+            var mapOrder = new SortRows<string>((name,k)=>name,null);
+            if (maps.Count > 1) mapOrder.Strip(choices,("name","Map name",false));
             for (int i=0; i<maps.Count; i++)
             {
                 int index = i;
                 string name = (string)maps[i]["id"] == "earth" ? "Real Earth (legacy · 216 states)" : (string)maps[i]["name"];
                 WelcomeOption(choices,"ui-rail-map",name,i==map,() => { map=index; LoadMap(); });
+                mapOrder.Add(name,choices[choices.childCount-1]);
             }
             var countries = WelcomeGroup(left,"ui-ic-flag","Nation");
             if (setup.Nations.Count == 0)
@@ -232,22 +359,35 @@ namespace Ledger.Player
             nation = (string)setup.Nations[selected]["id"];
             var info = new VisualElement();
             void Pick(string id) { nation=id; Describe(info); Decorate(info); }
-            if (setup.Nations.Count > 20)
+            var nationOrder = new ListSort();
+            var options = new VisualElement();
+            if (setup.Nations.Count > 1) nationOrder.Strip(countries,DrawOptions,("name","Nation name",false),("archetype","Archetype",false));
+            countries.Add(options);
+            void DrawOptions()
             {
-                var line = WelcomeLine(countries,null);
-                Text(line,"Play as   ",13);
-                var field = new DropdownField(setup.Nations.Select(n => (string)n["name"] ?? (string)n["id"]).ToList(),selected);
-                field.style.minWidth = 260;
-                field.RegisterValueChangedCallback(_ => Pick((string)setup.Nations[field.index]["id"]));
-                line.Add(field);
+                options.Clear();
+                var ordered = nationOrder.Apply(setup.Nations,(n,k)=>k=="name"?(string)(n["name"]??n["id"]):
+                    (string)setup.Tables.Find("archetypes",(string)n["archetype"])?["name"],null).ToList();
+                if (ordered.Count > 20)
+                {
+                    var line = WelcomeLine(options,null);
+                    Text(line,"Play as   ",13);
+                    var field = new DropdownField(ordered.Select(n => (string)n["name"] ?? (string)n["id"]).ToList(),
+                        ordered.FindIndex(n => (string)n["id"] == nation));
+                    field.style.minWidth = 260;
+                    field.RegisterValueChangedCallback(_ => Pick((string)ordered[field.index]["id"]));
+                    line.Add(field);
+                }
+                else foreach (var country in ordered)
+                {
+                    string id = (string)country["id"];
+                    var arch = setup.Tables.Find("archetypes",(string)country["archetype"]);
+                    string name = (string)country["name"] ?? id;
+                    WelcomeOption(options,"ui-ic-flag",name+(arch == null ? "" : "    ·    "+arch["name"]),nation==id,()=>Pick(id));
+                }
+                Decorate(options);
             }
-            else foreach (var country in setup.Nations)
-            {
-                string id = (string)country["id"];
-                var arch = setup.Tables.Find("archetypes",(string)country["archetype"]);
-                string name = (string)country["name"] ?? id;
-                WelcomeOption(countries,"ui-ic-flag",name+(arch == null ? "" : "    ·    "+arch["name"]),nation==id,()=>Pick(id));
-            }
+            DrawOptions();
             right.Add(info);
             Describe(info);
             if (setup.Map == "earth1836")

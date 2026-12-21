@@ -28,7 +28,7 @@ namespace Ledger.Simulation
             (tables.Has("services") ? tables.Rows("services") :
                 tables.Rows("goods").Where(x=>Scalar.Text(x["kind"]) is "freight" or "service")).ToArray();
 
-        public void Read(NativeWorld w,int n,string panel,JObject view)
+        public void Read(NativeWorld w,int n,string panel,JObject view,bool includeWeekly=true)
         {
             // Navigate appends a selection separator even when no item is selected.
             if (panel?.StartsWith("ui/",StringComparison.Ordinal)==true) panel=panel.Split('|')[0];
@@ -87,7 +87,7 @@ namespace Ledger.Simulation
             }
             var markets=new JObject();
             view["markets"]=markets;
-            markets["weekly"]=new JArray(states.SelectMany(state=>Enumerable.Range(0,width).Select(g=>Prices(state*width+g))));
+            if(includeWeekly)markets["weekly"]=new JArray(states.SelectMany(state=>Enumerable.Range(0,width).Select(g=>Prices(state*width+g))));
             string[] keys={"price","base","supply","demand","fill","band"};
             foreach (var field in keys) markets[field]=Local(w.Column(m[field]),width);
             var inventory=new JObject();
