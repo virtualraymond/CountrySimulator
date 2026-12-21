@@ -470,7 +470,11 @@ Keep one entry per action and scenario. When a check fails, record the observed 
 
 Other sessions may have additional evidence. Check existing tests before marking a gap as untested across the project. Replace the relevant row when evidence changes. Record the revision, input method, visible result and whether settlement was checked.
 
-## Trade overview opening times under review
+## Trade overview and opening times · Validations 53–54
+
+Trade was integrated on master at `7b6b2357`. The coordinator approved [verification of all 26 Ledger-specific states](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29970-c32f-79a2-8783-5c23b7be3939/Trade-7b6b2357/trade-reviewed-53-54.json) covering Foreign Trade, Domestic Trade and opening behavior. This approval covers the assigned Trade states only. General Market parity checks remain separate and open.
+
+The overview summarizes trade and leaves detailed controls in the Trade desk. Domestic Trade reports the share actually dispatched, calculated as units sent divided by units sent plus units held for freight. It does not assign dedicated freight capacity to a good. The layout fix removed name clipping. The diagnostic driver now releases the right mouse button after opening a context menu so the next action can be checked independently.
 
 The [Trade opening diagnostics](../../runs/UI-latency/README.md#trade-overview-opening-times) used one diagnostic binary based on `fc5c7d09`. A selector switched between the legacy default desk and the proposed overview with the same Trade production files on both paths. A hidden Windows player submitted the Trade button through `NavigationSubmit` and reached laid-out controls on paused USA day 0 and copied day 364. The requested resolution was 3840 × 2160. The populated first-open median fell from 1,175.38 to 46.82 ms across three launches per path. No game time elapsed.
 
@@ -481,4 +485,9 @@ The owner’s separate automated checks passed on both isolated USA states. The 
 - Fresh day 0 (`VfreshRev3.log`) exercised the empty Foreign and Domestic views. The order version remained zero.
 - Populated day 364 (`VpopRev3.log`) exercised Sugar in Foreign and the Fabric filter in Domestic, including hover cards, context menus and expanded submenus. Selecting Furniture import tariff level +2 added one pending order in memory and disabled the duplicate action. Back and reopening Trade both showed the pending order. The final order version was one.
 
-Neither run advanced game time or checked settlement. Visual comparison and UI signoff remain open.
+The [destination and return checks](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29970-c32f-79a2-8783-5c23b7be3939/Trade-7b6b2357/VpopDest.log) exercised two separate submenu actions on day 364.
+
+- Foreign Trade · Sugar’s Dutch East Indies partner opened Diplomacy. Back restored Foreign Trade with Sugar selected.
+- Domestic Trade · View freight capacity opened Freight. Back restored Domestic Trade with Fabric selected. The check then applied Only Fabric, opened Market and returned with Back. The filter remained active with six Fabric rows.
+
+Both returns left the order count at zero. All checks stayed paused. Settlement was not tested.
