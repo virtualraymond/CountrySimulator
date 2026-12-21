@@ -988,9 +988,14 @@ namespace Ledger.Player
                     FoodCell(line,4,Qty((double)good["sell"]),sellHint);
                     FoodCell(line,5,Qty((double)good["buy"]),buyHint);
                 }
-                ReportCopy(body,"Goods contribution to the Staple Food need",14,true).style.marginTop=11;
+                ReportCopy(body,"Staple purchases by quantity",14,true).style.marginTop=11;
                 var mix=ReportLine(body,35);
-                if(!(bool)food["haveBought"])ReportCopy(mix,"Nothing bought yet.");
+                if(!(bool)food["haveBought"])
+                {
+                    var noticeText=ReportCopy(mix,"No staple purchases recorded.");
+                    noticeText.pickingMode=PickingMode.Position;
+                    noticeText.tooltip="No staple purchase quantities were recorded for this selection. Household accounts may still show spending.";
+                }
                 foreach(var item in food["contribution"].Where(x=>(double)x["share"]>0))
                 {
                     var part=ReportLine(mix,34);part.style.justifyContent=Justify.Center;
@@ -998,7 +1003,7 @@ namespace Ledger.Player
                     part.style.backgroundImage=Lacquer();part.style.overflow=Overflow.Hidden;
                     Edge(part,Dark,.5f);
                     Art(part,"g-"+item["id"],20,20);
-                    part.tooltip=item["name"]+" · "+ReportRate(item["share"])+" of the staple need · "+Qty((double)item["qty"])+" bought last week";
+                    part.tooltip=item["name"]+" · "+ReportRate(item["share"])+" of recorded staple purchases by quantity · "+Qty((double)item["qty"])+" bought last week";
                 }
                 var pair=ReportLine(body);pair.style.alignItems=Align.FlexStart;
                 var harvest=new VisualElement();pair.Add(harvest);harvest.style.width=Length.Percent(49);
@@ -1117,7 +1122,7 @@ namespace Ledger.Player
                 else
                 {
                     ReportStrip(body,"What you can do","ui-ic-check");
-                    ReportCopy(body,(string)food["target"]!=null?"Nothing to do: this state is not short of food that an order of yours can fix.":"Nothing to do: none of your states is starving.");
+                    ReportCopy(body,"Nothing to do: no relief orders are listed here.");
                 }
             }
             void Draw()
