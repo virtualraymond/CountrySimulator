@@ -111,16 +111,21 @@ for file,keys in {
 }.items():
  p=n/(file+'.cs');s=pending[p] if p in pending else p.read_text(encoding='utf-8-sig')
  for key in keys.split():
+  # Unserved books take an early exit after updating the price. Count
+  # both branches in one timer, keeping the older single call compatible.
+  price=key=="grid.UpdatePrice"
+  expected=2 if key=="Stores" or (price and "grid.TryRecordUnserved(" in s) else 1
+  previous_slot=i
   def insert(m):
    global i
-   i+=1
+   i=previous_slot+1 if price else i+1
    k=key if key!='Stores' else ('Stores.buy' if 'true' in m[0] else 'Stores.sell')
    k={'NativeHouseholds.Post':'NativeHouseholds.PostBuys','PrepareNeeds':'Needs'}.get(k,k)
    if i>=70: raise ValueError("Timer slot collision")
    print(i,k)
    return '{long _tick=System.Diagnostics.Stopwatch.GetTimestamp(); '+m[0]+' SpeedTrace.Meter('+str(i)+',"'+k+'",_tick);}'
   s,found=re.subn(r'(?<![\w.])'+re.escape(key)+r'\((?:w,|book,|grid\.Base|s,|\))?[^\n;{}]*?\);',insert,s)
-  if found!=(2 if key=="Stores" else 1):raise ValueError(f"Unexpected call count {file} {key} {found}")
+  if found!=expected:raise ValueError(f"Unexpected call count {file} {key} {found}")
  pending[p]=s
 
 

@@ -28,12 +28,33 @@ class Workloads(unittest.TestCase):
         for name, metadata in metrics.items():
             self.assertIn(name, enum)
             code = (self.root / metadata["source"]).read_text(encoding="utf-8")
-            self.assertEqual(code.count(f"Metric.{name},"), 1)
+            expected = 2 if name == "GovernmentResults" and "RefreshLiveNation" in code else 1
+            self.assertEqual(code.count(f"Metric.{name},"), expected)
+            if expected == 2:
+                self.assertIn("Metric.GovernmentResults, 1);", code)
+                self.assertIn('Metric.GovernmentResults, ((JArray)result["rows"]).Count);', code)
         for path, data in original.items():
             self.assertEqual(data, b"".join(line for line in path.read_bytes().splitlines(True)
                                             if b"// LedgerProbe" not in line))
         with self.assertRaises(ValueError):
             workloads.inject(self.root)
+
+    def test_alternate_anchors_and_mixed_versions(self):
+        for (file, old), (new, _) in workloads.LOCAL_ALTERNATES.items():
+            path = self.root / workloads.source_path(file)
+            path.write_bytes(path.read_bytes().replace(new.encode(), old.encode()))
+        path = self.root / workloads.source_path("FinanceWeekly")
+        data = path.read_bytes().replace(b"for (int i=0;i<loans.Count;i++)", b"for (int i=0;i<Loans.Count;i++)")
+        path.write_bytes(data + b"\nfor (int i=0;i<loans.Count;i++)\n")
+        before = self.snapshot()
+        with self.assertRaises(ValueError):
+            workloads.inject(self.root)
+        self.assertEqual(before, self.snapshot())
+        path.write_bytes(data)
+        workloads.inject(self.root)
+        self.assertIn(b"Metric.FinanceLoans, Loans.Count);", path.read_bytes())
+        clearing = self.root / workloads.source_path("Clearing")
+        self.assertIn(b"if(book.BuyCount!=0)profileSettlements++;", clearing.read_bytes())
 
     def test_stale_or_ambiguous_anchor_does_not_partially_patch(self):
         _, file, statement, *_ = workloads.PROBES[-1]

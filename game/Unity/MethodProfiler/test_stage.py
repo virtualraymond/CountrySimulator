@@ -1,6 +1,7 @@
 """Source-only checks. No Unity, SDK build or game time."""
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -115,6 +116,9 @@ class StageTests(unittest.TestCase):
         clearing = (simulation / "Native/NativeClearing.cs").read_text(encoding="utf8")
         self.assertIn("profileSettlements++;", clearing)
         self.assertIn(',"book.ClearUniform",_tick)', clearing)
+        slots = re.findall(r'SpeedTrace.Meter\((\d+),"grid.UpdatePrice",_tick\)', clearing)
+        self.assertEqual(len(slots), 2 if "grid.TryRecordUnserved(" in clearing else 1)
+        self.assertEqual(len(set(slots)), 1)
         desk = target / "Assets/Player/CampaignDesk.cs"
         original = desk.read_bytes()
         for mode, deep in (("standard", "false"), ("deep", "true")):

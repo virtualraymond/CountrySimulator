@@ -38,7 +38,7 @@ PROBES = [
     (W, "Allocation", "foreach(var plant in solver.buildings)", "profileLines", "MatchingLines", "lines", "Job lines in the regional matching lists"),
     (W, "Clearing", "balances?.Flush();", "profileBuys", "GoodsBids", "orders", "Buy orders entering uniform goods clearing"),
     (W, "Clearing", "balances?.Flush();", "profileSells", "GoodsOffers", "orders", "Sell orders entering uniform goods clearing"),
-    (W, "Clearing", "balances?.Flush();", "profileSettlements", "GoodsSettlements", "books", "Two-sided books submitted to settlement"),
+    (W, "Clearing", "balances?.Flush();", "profileSettlements", "GoodsSettlements", "books", "Books submitted to SettleBook under the active clearing predicate"),
     (W, "Dispatch", "if (held != null) FoldHeld(w, legs, held, states, services);", "profileShipments", "DispatchedLots", "lots", "New shipments added to transit"),
     (W, "Freight", "if(remaining.Count!=lots.Count)", "lots.Count - remaining.Count", "DeliveredLots", "lots", "Lots removed from the transit array"),
     (W, "Freight", "cargo.RemoveRange(keep,cargo.Count-keep);", "cargo.Count - keep", "DeliveredCargo", "entries", "Delivered cargo removed from the live list"),
@@ -97,6 +97,21 @@ LOCAL = [
 ]
 
 
+# Older --source-unity checkouts use the original statements in LOCAL.
+# Select exactly one spelling across versions. A conditional call and
+# its counter must always use the same predicate.
+LOCAL_ALTERNATES = {
+    ("Clearing", "book.ClearUniform(grid.Base[i], curve, policies[slot], grid.Price[i], cap);"):
+        ("book.ClearUniform(basePrices[i], curve, policies[slot], current[i], cap);",
+         "profileBuys+=book.BuyCount; profileSells+=book.SellCount;"),
+    ("Clearing", "if(book.BuyCount!=0)SettleBook(w, reasons, scratch, book, book.Price, c);"):
+        ("if(book.SellerFill>0 && book.BuyerFill>0)SettleBook(w, reasons, scratch, book, book.Price, c);",
+         "if(book.SellerFill>0 && book.BuyerFill>0)profileSettlements++;"),
+    ("Dispatch", "foreach (var r in TradeRows.Get(w))"):
+        ("for(int k=0;k<routes.Count;k++)", "long profileShipments=0;"),
+}
+
+
 def source_path(file):
     return Path(file + ".cs") if "/" in file else Path("Native") / f"Native{file}.cs"
 
@@ -109,25 +124,40 @@ def inject(root: Path) -> dict:
     files = {}
     metrics = {}
 
-    def before(file, statement, code):
+    def before(file, statement, code, alternate=None):
         path = root / source_path(file)
         if path not in files:
             files[path] = path.read_bytes().decode("utf-8").splitlines(keepends=True)
         lines = files[path]
-        hits = [i for i, line in enumerate(lines) if line.strip() == statement]
+        choices = {statement: code}
+        if alternate:
+            choices[alternate[0]] = alternate[1]
+        hits = [i for i, line in enumerate(lines) if line.strip() in choices]
         if len(hits) != 1:
             raise ValueError(f"{path}: {statement} expected one unique anchor, found {len(hits)}")
         i = hits[0]
+        statement = lines[i].strip()
+        code = choices[statement]
         indent, newline = lines[i].split(statement)
         lines.insert(i, indent + code + " // LedgerProbe" + (newline or "\n"))
 
     for file, statement, code in LOCAL:
-        before(file, statement, code)
+        before(file, statement, code, LOCAL_ALTERNATES.get((file, statement)))
     for cadence, file, statement, size, name, unit, description in PROBES:
         if name in metrics:
             raise ValueError(f"Duplicate workload metric {name}")
-        call = f"global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.{name}, {size});"
-        before(file, statement, call)
+        counter = f"global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.{name}, "
+        alternate = None
+        if name == "FinanceLoans":
+            alternate = ("for (int i=0;i<loans.Count;i++)", counter + "loans.Count);")
+        before(file, statement, counter + size + ");", alternate)
+        if name == "GovernmentResults":
+            # The live single-nation shortcut bypasses the packet. Only a
+            # computed score produces a row. Early exits and fallback do not.
+            lines = files[root / source_path(file)]
+            if any("RefreshLiveNation" in line for line in lines):
+                before(file, 'w.Column<byte>(p["insurrection"])[n]=checked((byte)rebels);',
+                       counter + "1);")
         metrics[name] = dict(description=description, unit=unit, cadence=cadence,
                              source=source_path(file).as_posix())
     for path, lines in files.items():
