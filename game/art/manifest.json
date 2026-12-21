@@ -51,10 +51,10 @@
   ]
  },
  "totals": {
-  "images": 737,
-  "files": 2146,
-  "bytes": 39447962,
-  "firstScreenBytes": 6217022
+  "images": 745,
+  "files": 2162,
+  "bytes": 39440512,
+  "firstScreenBytes": 6209572
  },
  "images": [
   {
@@ -20038,15 +20038,79 @@
    ]
   },
   {
+   "id": "pm-motorworks.aeroplanes.aeroplane_production",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-motorworks.aeroplanes.aeroplane_production.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "572e684e0d8f9eed7558c0e597e823c949a5e88861a03b9b4f35c8272270e0c6",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-motorworks.aeroplanes.aeroplane_production-32.webp",
+     "bytes": 350,
+     "hash": "6283afaec234462a415ecaa6a0fcbc5e1f776fea423ef2859f36d0a870e5c720"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-motorworks.aeroplanes.aeroplane_production-64.webp",
+     "bytes": 832,
+     "hash": "43a07acb7f8ce82a8fca59c531e9590b43d243b19a72d79c46d84f5a8f348483"
+    }
+   ]
+  },
+  {
+   "id": "pm-motorworks.aeroplanes.none",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-motorworks.aeroplanes.none.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "e7bf5be28cc739d7e81ac94f66ef124fff5b0dc9b34b0b26eab4d5005c291779",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-motorworks.aeroplanes.none-32.webp",
+     "bytes": 508,
+     "hash": "e90baabcd483f8ce86cc8c0230e56000ecffce11bf81344038ba22238bf63fb8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-motorworks.aeroplanes.none-64.webp",
+     "bytes": 1212,
+     "hash": "2e0b913965f54ec6e62127f15b591f23a5ae6517bd79840b94f28968e0443ef4"
+    }
+   ]
+  },
+  {
    "id": "pm-motorworks.coach_built_motorcars",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-motorworks.coach_built_motorcars.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    313
    ],
-   "sourceHash": "902c6788907de29aa934badd4828b87544daa872d826df1c1f757e898e78232c",
+   "sourceHash": "7a173201b6b4f79d27c1025fe404e082d377a7157d6824a51b6da8df8b5e53f6",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -20055,8 +20119,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-motorworks.coach_built_motorcars-32.webp",
-     "bytes": 1274,
-     "hash": "1e0d33b8a65ced54e795772ae0a473b221bdec04a7a4578c4253662ab929294d"
+     "bytes": 444,
+     "hash": "e25f33b04a9dc5cf08aae617eecae0dd90dd271a9b924b1e48e792b7312ae5fd"
     },
     {
      "use": "icon",
@@ -20064,8 +20128,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-motorworks.coach_built_motorcars-64.webp",
-     "bytes": 3132,
-     "hash": "b310090fffe3822b7e1d3f8cb7bbc76bbe09ec3c126f0ed7ec321417876db862"
+     "bytes": 1178,
+     "hash": "1065d5c758bdc67a196cbbf404f6223405e6dd6e7116d8b85f6f28ae2a5102a4"
     }
    ]
   },
@@ -20806,6 +20870,70 @@
    ]
   },
   {
+   "id": "pm-railway.diesel_trains",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-railway.diesel_trains.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "d78c9ed986542ff366bd438519cc07e8c8be5f2634c4d406bb011ac660853889",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-railway.diesel_trains-32.webp",
+     "bytes": 390,
+     "hash": "a6eb092f37518de70798e8a3db67337566d34bd0a1bafa7255c185cc67383770"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-railway.diesel_trains-64.webp",
+     "bytes": 930,
+     "hash": "5b75829caa3ba12a4f62b0afa69bed4f581ef8d59b866bd2760a9300bf99de9a"
+    }
+   ]
+  },
+  {
+   "id": "pm-railway.electric_trains",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-railway.electric_trains.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "d0710879e1e39c7402348e8f1a53f62f4dadcf54a056df6cf23c3650a6e94495",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-railway.electric_trains-32.webp",
+     "bytes": 456,
+     "hash": "02eb2c121b68c57e60115ad8313a349a6dcba4f4f94744780ebb914c4d438ab7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-railway.electric_trains-64.webp",
+     "bytes": 1136,
+     "hash": "6a80c4cbbca6da4bf1df722bddd830b9ec26685316826ddc78e69d798b43238d"
+    }
+   ]
+  },
+  {
    "id": "pm-railway.heavy_trains",
    "category": "pmicons",
    "alpha": true,
@@ -20840,13 +20968,13 @@
   {
    "id": "pm-railway.iron_rails",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-railway.iron_rails.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    313
    ],
-   "sourceHash": "7c6031ebed25aba282afa1a9697523b50ebb12760dccf5b1e307e50a3f022907",
+   "sourceHash": "d215dd303cb3d3b7cf521e6d504e4f1625895620d6c78f7df7db097634728a29",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -20855,8 +20983,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-railway.iron_rails-32.webp",
-     "bytes": 1032,
-     "hash": "236c4949ae7dee02555febf4e84f625a6c5c90efc0480a259c08bc04be4e0454"
+     "bytes": 372,
+     "hash": "07414e2702d67a08fd2f45497d8df6e81cdae011b9d30b916af62adda1a9ff31"
     },
     {
      "use": "icon",
@@ -20864,21 +20992,85 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-railway.iron_rails-64.webp",
-     "bytes": 2192,
-     "hash": "87b6f544505f11e8c3660a5e20beb12d546ea82585ef0d4c3e1b03de49fa58ab"
+     "bytes": 916,
+     "hash": "b32f1a54e2be98258ce25bf1526d6a3eceef960f9bc65368810d0f76ff092ad3"
+    }
+   ]
+  },
+  {
+   "id": "pm-railway.passenger_trains.steel_passenger_carriages",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-railway.passenger_trains.steel_passenger_carriages.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "5a754eae6f3cc8114833a2179845bdb4a08c1e063ba1df4317bd7980d8f35a94",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-railway.passenger_trains.steel_passenger_carriages-32.webp",
+     "bytes": 320,
+     "hash": "0df0cc6779ea5ac08c4051b43a7c577e1d537a78f08a6548bae9818470337c97"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-railway.passenger_trains.steel_passenger_carriages-64.webp",
+     "bytes": 772,
+     "hash": "8cd84cee3226f59b03df50abafb2729ba035e91c928380dacbf40b9c3a3131fb"
+    }
+   ]
+  },
+  {
+   "id": "pm-railway.passenger_trains.wooden_passenger_carriages",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-railway.passenger_trains.wooden_passenger_carriages.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "ba3a0fc9612b7006823a43551fff64fe655e0f982a3f1767060dfdf319392e07",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-railway.passenger_trains.wooden_passenger_carriages-32.webp",
+     "bytes": 374,
+     "hash": "1dd57513b31c6fc2a5c47b3be40582c28e5d533951deba8c24cf5f41a0b24f90"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-railway.passenger_trains.wooden_passenger_carriages-64.webp",
+     "bytes": 946,
+     "hash": "b6809520efe2f8126ad1caef44cf7da4ca191c2f9b3c1c91ba4f5d3c3bd7cb60"
     }
    ]
   },
   {
    "id": "pm-railway.steel_rails",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-railway.steel_rails.png",
    "sourceSize": [
-    1254,
-    1254
+    313,
+    313
    ],
-   "sourceHash": "08c031bd97620acf501f3317c7a51b8b3bfc700ac7322374edd523a21f240688",
+   "sourceHash": "27e04d8f540de6e6c58071155a5a1d7abd15dad0cd0c216167b4a1e217831246",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -20887,8 +21079,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-railway.steel_rails-32.webp",
-     "bytes": 1020,
-     "hash": "2bf8eb99d4fe0b4b7a8e0a515a30976810fc46c46fe9e798b71a51f75fba93c3"
+     "bytes": 448,
+     "hash": "aeb2c8445fc956efb02bb27a924a8decf173657b2783f5777fae2c4b9d3ff857"
     },
     {
      "use": "icon",
@@ -20896,8 +21088,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-railway.steel_rails-64.webp",
-     "bytes": 2084,
-     "hash": "44a92167eb271659732cc8adfbacb055db35c55f4903a0b858da2ec3f517fe14"
+     "bytes": 1270,
+     "hash": "9242e8c0ead71beaa87d95dd9b05b739324ab3193be655e3e10884a2d8f974ec"
     }
    ]
   },
@@ -21062,34 +21254,98 @@
    ]
   },
   {
-   "id": "pm-shipyard.iron_steamers",
+   "id": "pm-shipyard.arc_welded_steamships",
    "category": "pmicons",
-   "alpha": true,
-   "source": "pmicons/pm-shipyard.iron_steamers.png",
+   "alpha": false,
+   "source": "pmicons/pm-shipyard.arc_welded_steamships.png",
    "sourceSize": [
-    1536,
-    1024
+    314,
+    314
    ],
-   "sourceHash": "073f94c9cf577c284ea6208bcf6f3a70dd11cb33e56645c0ce8ff03beb203000",
+   "sourceHash": "bf0ea3ea958ac5d7a9ce03352be8397481269309b3f0414e49107aa6c29d6e1f",
    "settings": "92014730fad4f7c0",
    "files": [
     {
      "use": "icon",
      "scale": 1,
      "width": 32,
-     "height": 21,
-     "file": "pmicons/pm-shipyard.iron_steamers-32.webp",
-     "bytes": 940,
-     "hash": "1de6c5e25a482520d09e6963549c8a2dd3a02171709fed4972e6db38d978ef71"
+     "height": 32,
+     "file": "pmicons/pm-shipyard.arc_welded_steamships-32.webp",
+     "bytes": 334,
+     "hash": "a71f998ef079f6e6790dc6d7505b762f8dcd7fc9b4405f30133511a0b74bb64f"
     },
     {
      "use": "icon",
      "scale": 2,
      "width": 64,
-     "height": 43,
+     "height": 64,
+     "file": "pmicons/pm-shipyard.arc_welded_steamships-64.webp",
+     "bytes": 848,
+     "hash": "9dc736327708147756a1dec36dabb1335689f8342c1e6ba37330ec01dabb408e"
+    }
+   ]
+  },
+  {
+   "id": "pm-shipyard.iron_steamers",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-shipyard.iron_steamers.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "6d3874c6c162e400aefc007f50b9dd04dc3c46bc196fce0765ca39751e1b01c7",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-shipyard.iron_steamers-32.webp",
+     "bytes": 466,
+     "hash": "9af177d58ddec855e5662dba46bb60e428f8b70319fa601af0de70a87f26dd2f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
      "file": "pmicons/pm-shipyard.iron_steamers-64.webp",
-     "bytes": 2172,
-     "hash": "3ee59b35139fa67620d26b83cc55a241668ca04510f6811b4ce5862fb84893a9"
+     "bytes": 1104,
+     "hash": "6441e94bd3b73a18a56519401c57f2588403d513b5ac0d952e79d0a39541aae4"
+    }
+   ]
+  },
+  {
+   "id": "pm-shipyard.metal_shipbuilding",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-shipyard.metal_shipbuilding.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "d48e0379d922ed6ce7b1506b45e5b52011cd73c03149297bc3512b6a5624a3e5",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-shipyard.metal_shipbuilding-32.webp",
+     "bytes": 340,
+     "hash": "2e8496f62d8976ae0901e05898c4a2c477ea5ea849e0f951bdf685d2b9861f8f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-shipyard.metal_shipbuilding-64.webp",
+     "bytes": 966,
+     "hash": "6b59fb998802d423c2979f9fd2e84d6250fb5cd3b6e5312a3a70502b9b372138"
     }
    ]
   },
@@ -21160,13 +21416,13 @@
   {
    "id": "pm-shipyard.wooden_sail",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-shipyard.wooden_sail.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    314
    ],
-   "sourceHash": "10ef2f4837ce05fc09a3fe74fe31ad2fce48dc21d3b839c71fca0b61827be105",
+   "sourceHash": "5c9586a3b61d6734e572cc3453a4cf21d42dcc158ca97d3d0b1a2b843d8f198f",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -21175,8 +21431,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-shipyard.wooden_sail-32.webp",
-     "bytes": 1308,
-     "hash": "eb58e595bf6fb6e760ffab86a39c67790914102661b7046dc9be64a74deb1f53"
+     "bytes": 488,
+     "hash": "c648aa0624d864e4ffd1730f5109577a57aa9ae8c1cbed5c86f7e21d39a60afc"
     },
     {
      "use": "icon",
@@ -21184,8 +21440,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-shipyard.wooden_sail-64.webp",
-     "bytes": 3290,
-     "hash": "090a7ac19105a81edbc3440995fa58ffad0f9222fa2ffec6798b87d7e16eb2c4"
+     "bytes": 1104,
+     "hash": "72638a781aaeb8b083dd97c57e7bd39a319a98ef6cb753513854b8ac9680e7fb"
     }
    ]
   },
@@ -23176,13 +23432,13 @@
   {
    "id": "pm-wagonyard.horse_wagons",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-wagonyard.horse_wagons.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    313
    ],
-   "sourceHash": "804776dfd1150eaf14b2b25ff35e643f486aa1b3965e39e963876d28d54acd45",
+   "sourceHash": "e6a6a19c0c55e4f0d25465dbdcf3d52b3a94d1dc1c34bcf87f37e8512ea12851",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -23191,8 +23447,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-wagonyard.horse_wagons-32.webp",
-     "bytes": 1064,
-     "hash": "50d5b3dc2e873d227d955cea1d94a92362341a5b26c8b1c2339509e367253833"
+     "bytes": 398,
+     "hash": "7e18fb9ae1d800779c4ac2bb873bb925bae77a03b28290600785b3d4b5754eda"
     },
     {
      "use": "icon",
@@ -23200,21 +23456,21 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-wagonyard.horse_wagons-64.webp",
-     "bytes": 2536,
-     "hash": "cece925b1f1c6fccb9905e27e11e092f8a9838e02844ebb2b47d1d7f9e344482"
+     "bytes": 1018,
+     "hash": "5d5efaa5b98c7c5d24f04ee002be1800cb3404b15c0815ee0bc481daa95d6921"
     }
    ]
   },
   {
    "id": "pm-wagonyard.motor_lorries",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-wagonyard.motor_lorries.png",
    "sourceSize": [
-    1254,
-    1254
+    313,
+    313
    ],
-   "sourceHash": "ffe7fa8ee60e2928b0ff0da23c8b551fb59b50387656d764728b038a6dc8750f",
+   "sourceHash": "86845b34d3271cc5833f5b0390549fbc18f6d6ad9193cfc2e99b2848f909adb6",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -23223,8 +23479,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-wagonyard.motor_lorries-32.webp",
-     "bytes": 1088,
-     "hash": "b4a744043656227c19a40fcaa18ac6c09f2bfda7f92e997c0dc06cb69cc7ef36"
+     "bytes": 434,
+     "hash": "e22806c0dde603f13823e0c26624e4fab59326ba6e8f077adb79db084c8d2a61"
     },
     {
      "use": "icon",
@@ -23232,21 +23488,21 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-wagonyard.motor_lorries-64.webp",
-     "bytes": 2324,
-     "hash": "6e11334d1979b06e2a7a781feb72c53ece11f9ae0327f17157e28ea6660ff83c"
+     "bytes": 964,
+     "hash": "6feae677231da542c0aae9a50c47b13de1de1c620e3345ee1d604a5554a05570"
     }
    ]
   },
   {
    "id": "pm-wagonyard.sprung_wagons",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-wagonyard.sprung_wagons.png",
    "sourceSize": [
-    1254,
-    1254
+    313,
+    313
    ],
-   "sourceHash": "9e2da08d8f932c1303274442c968c5c39d3cb71ae63e5bbad704d32765fa0701",
+   "sourceHash": "2dae294b93c82b5a1278f888c57fa0bc7e01d576d4d02130729b7af875c3e4f8",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -23255,8 +23511,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-wagonyard.sprung_wagons-32.webp",
-     "bytes": 1358,
-     "hash": "e2fa8b8f11c0e63dbc87d9044cc8449ba472c27bd67fc6aa9737569efe4a4b13"
+     "bytes": 398,
+     "hash": "cc5100039e5576abe40f88c059a4f0e19e459481911339f298b94983b5e3106b"
     },
     {
      "use": "icon",
@@ -23264,8 +23520,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-wagonyard.sprung_wagons-64.webp",
-     "bytes": 3314,
-     "hash": "656a63f0221c02757acf6c9a574e013ee039bde779ce7ea3f5a467ce4c3bc432"
+     "bytes": 962,
+     "hash": "a7f3e22715f4acb2d4d6802f7fe1562552d88c21f5f280309cbc5b58fbd3d42d"
     }
    ]
   },
