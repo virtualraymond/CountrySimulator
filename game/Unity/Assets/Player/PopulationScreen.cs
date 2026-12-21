@@ -243,13 +243,17 @@ namespace Ledger.Player
             string expanded=(string)view["selectedState"];
             visit??=new PopulationVisit();
             var folded=visit.folded;
-            if(expanded=="famine"||expanded=="food")tab=3;
-            else if(expanded=="charts")tab=1;
-            else if(expanded=="states")tab=2;
-            else if(expanded!=null&&ids.Contains(expanded)){tab=2;visit.states.Add(expanded);}
             if(refreshVisit?.content?.userData is ValueTuple<int,PopulationVisit> prior)
             {
                 tab=prior.Item1;visit=prior.Item2;folded=visit.folded;
+            }
+            else if(expanded=="famine"||expanded=="food")tab=3;
+            else if(expanded=="charts")tab=1;
+            else if(expanded=="states"||expanded!=null&&ids.Contains(expanded))
+            {
+                tab=2;
+                folded.Remove("Your states");
+                if(expanded!="states")visit.states.Add(expanded);
             }
             void Submit(VisualElement target,Action action)
             {
@@ -331,7 +335,14 @@ namespace Ledger.Player
             var footer=new VisualElement();
             panel.hierarchy.Add(footer);
             footer.style.flexShrink=0;
-            var census=ReportLink(footer,"Census Data",()=>{folded.Remove("Your states");tab=2;Draw();panel.scrollOffset=Vector2.zero;});
+            void ShowCensus()
+            {
+                folded.Remove("Your states");
+                tab=2;
+                Draw();
+                panel.scrollOffset=Vector2.zero;
+            }
+            var census=ReportLink(footer,"Census Data",ShowCensus);
             census.style.height=43;census.style.fontSize=18;
             census.style.marginLeft=census.style.marginRight=0;
             var footerArt=Painting("bn-directory-registry-footer",true);
@@ -609,7 +620,7 @@ namespace Ledger.Player
                     {
                         if(field=="byProfession"){Open("workforce",id==null?null:"profession:"+id);return;}
                         if(id!=null){Navigate("state",id);return;}
-                        tab=2;Draw();panel.scrollOffset=Vector2.zero;
+                        ShowCensus();
                     }
                     void Legend(string id,string caption,double value,StyleColor fill,VisualElement tile=null)
                     {
