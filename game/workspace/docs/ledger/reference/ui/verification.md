@@ -166,6 +166,14 @@ The 4K review at `06d11106` compared Prices and Flows with the reference world m
 - Remaining Population, Workforce and state actions, alerts, decisions with active events, journal and notifications.
 - Other map actions, Back navigation, filters, sorting, settings, scheduled autosaves and recovery from disk errors.
 
+## Assignment completion
+
+Use `ledger-ui-check` to register the full screen and state inventory from Raymond’s original assignment with `ui-assign` after `ui-start`. Check `ui-status` and add newly discovered states. Keep that inventory independent of individual artwork, search and layout tasks.
+
+For every pair in `assignment_states`, record a matching `screens` comparison of the current 3840 × 2160 Unity view with the same Victoria 3 state. Use original artwork and ignore mod-specific elements. Verify all layers from materials and shadows through control surfaces, icons, typography and layout. Follow every player path to its visible response and resulting game state. Preserve missing mechanics as separate dependencies and identify exactly what remains unavailable.
+
+A passing action, a screenshot or delivery to `master` establishes only that milestone. Missing evidence, mismatched comparisons, untested interactions and known discrepancies keep the assignment open. Require full visual and functional parity for the assigned UI and successful `ui-verify` before signoff. Record genuine blockers, required decisions and Raymond’s pauses or cancellations separately from completion.
+
 ## Maintaining this file
 
 Keep one entry per action and scenario. When a check fails, record the observed problem and the remaining acceptance check. When it passes, move the result to verified controls and remove the matching open item. Preserve unrelated entries from other sessions.

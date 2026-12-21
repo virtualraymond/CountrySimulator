@@ -17,15 +17,31 @@ Leave unrelated play-throughs to Raymond. Inspect affected screens for overlap, 
 
 Run these commands from the desktop workspace with the full session ID. Before UI implementation each implementing session runs `python -B .codex/archive_check.py ui-start SESSION_ID "scope"`. Use `python -B .codex/archive_check.py ui-status SESSION_ID` to check the exact registered scope, including automatic registration from the guarded task or unique STATUS claim. Repeating the same scope is safe. Verify it before starting another.
 
-Coordinate checks through the UI coordinator. Compare each affected Unity screen against the same Victoria 3 screen and state, ignoring mod overlays. Inspect every visual layer. Exercise each affected interaction including empty and disabled cases where applicable. Fix every UI discrepancy and repeat affected comparisons and actions after changes. Track missing mechanics separately. Follow simulation permissions and notices. During a timing hold pause only running the game, compiling and linking. Continue all other work including packaging alone, art, static checks, documentation and coordination. Split mixed commands by actual phase and defer only the affected phases.
+After `ui-start` and before dividing the work, the coordinator maps Raymond’s original request to the full inventory of assigned screens and states for each responsible UI session. Include tabs, detail views, filters, expanded and collapsed panels, populated and empty results, disabled and selected controls, hover, focus and return paths where applicable. A small art, search or layout task cannot replace this inventory. Register it with `python -B .codex/archive_check.py ui-assign SESSION_ID PATH.json`. For example, this file registers two Construction states.
 
-Save evidence in a thread-specific temporary folder. Verify using Python with Pillow via `python -B .codex/archive_check.py ui-verify SESSION_ID PATH.json`. Replace all illustrative values with distinct, concrete observations for each affected screen and state.
+```json
+{
+  "assignment_states": [
+    {"screen": "Construction", "state": "National queue"},
+    {"screen": "Construction", "state": "Project details"}
+  ]
+}
+```
+
+Check `assignment_states` in `ui-status` against the request. Registration is additive. Add missing and newly discovered states with the same command. Screen and state must match as a pair, ignoring only surrounding whitespace and case. Preserve the full assignment across handoffs.
+
+Coordinate checks through the UI coordinator. Compare every assigned state against the matching Victoria 3 screen and state. Ignore mod-specific elements. Use original art for visual and functional parity. Inspect the surfaces beneath controls, material, texture, gradient, lighting, borders, trim, bevels, shadows, icons, arrows, typography, spacing, centering and density. Walk each actual player path from entry through the action, visible response, underlying game result and return. Verify disabled reasons, persistence and recovery where applicable. Fix every UI discrepancy and repeat affected comparisons and actions after changes. Keep missing mechanics and their effects in `mechanical_dependencies`. Never simulate their presence, excuse a UI defect as a dependency or claim the missing behavior passed.
+
+Follow simulation permissions and notices. During a timing hold pause only running the game, compiling and linking. Continue all other work including packaging alone, art, static checks, documentation and coordination. Split mixed commands by actual phase and defer only the affected phases.
+
+Save evidence in a thread-specific temporary folder. Verify using Python with Pillow via `python -B .codex/archive_check.py ui-verify SESSION_ID PATH.json`. Include every registered pair and any additional states in `assignment_states`. Provide a matching `screens` entry with distinct observations and actual player results for each pair. This separate Buildings example shows one pair. Expand both lists for the full assignment.
 
 ```json
 {
   "scope": "exact registered scope",
   "checkout": "absolute guarded game folder that produced the captures",
   "revision": "full 40-character tested commit SHA",
+  "assignment_states": [{"screen": "Buildings", "state": "USA opening, expanded"}],
   "screens": [{
     "screen": "Buildings",
     "state": "USA opening, expanded",
@@ -46,4 +62,4 @@ Save evidence in a thread-specific temporary folder. Verify using Python with Pi
 }
 ```
 
-A clean coordinator checkout can cover team changes at the tested revision or a descendant without further UI edits. New UI edits require fresh evidence. A handoff, pending update or failed verification leaves the obligation active. Resolve failures and verify again. Avoid idle loops. Stop early only for a genuine blocker or required decision, or Raymond’s explicit pause or cancellation. Report the specific blocker and remaining work or use “Paused at Raymond’s request” or “Cancelled at Raymond’s request” as appropriate. Keep open status without archive signoff.
+A clean coordinator checkout can cover team changes at the tested revision or a descendant without further UI edits. New UI edits require fresh evidence. A handoff, partial check, pending update, successful delivery to `master` or failed verification leaves the obligation active. Withhold signoff for any omitted state, unmatched reference, unproven comparison, untested player path or known UI discrepancy. Keep unresolved UI issues in `open_ui` until fixed and rechecked. Resolve failures and verify again. Avoid idle loops. Stop early only for a genuine blocker or required decision, or Raymond’s explicit pause or cancellation. Report the specific blocker and remaining work or use “Paused at Raymond’s request” or “Cancelled at Raymond’s request” as appropriate. Keep open status without archive signoff.
