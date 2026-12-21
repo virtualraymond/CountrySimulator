@@ -233,6 +233,14 @@ The production title panel at `463064e5` uses original artwork with a patinated 
 - Private `58690b15` · `validation18/titlenav` · The corrected check observed atlas teardown, used Back to the game and confirmed the Earth overlay on the active USA campaign. Time and orders stayed unchanged.
 - Ten 3840 × 2160 captures cover the title with no save, Continue available from an isolated test save at 80%, 100% and 160% UI scale, focus, hover, Settings, Saves, New game and the restored campaign. Focus used a programmatic submit. Neither a physical keyboard nor loading a campaign through Continue was verified. These checks do not establish full parity.
 
+### Title controls and focus feedback
+
+The pass 18 focus image matched the idle title without a save. The hover image matched the idle title with Continue available. Those captures did not demonstrate visible feedback.
+
+- Private `a23dc22b` · `validation19` · Hover, press and focus became visible, but the Fullscreen button narrowed from 214 to 66 pixels at 100% UI scale.
+- Private `1f686ea3` · `validation20` · Fourteen 3840 × 2160 captures. The painted focus rim preserved the original layout. Idle title images at 80%, 100% and 160% matched pass 18 byte for byte, including the original Fullscreen control. Hover and press each produced a distinct image. Moving the pointer away restored idle appearance for an unfocused control and preserved the rim on a focused control. Removing focus restored the original idle image.
+- Back restored the Earth view with no time advance or order change. The [illustrated follow-up](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a295d8-527e-72c2-bcce-ed2e36451147/UI-review/latest/index.html) documents selected states. Display mode changes, physical Tab traversal and activating an enabled Continue remain unverified. These observations do not establish full parity.
+
 ## Visual evidence only
 
 Private `d31ef688` · Earth 1836 USA · opening paused. All 41 PNGs measured 3840 × 2160. The 37 `combined4k` captures cover Buildings, Registry, state construction, the planner, Markets, Trade, Budget, Politics, Research, Population and Workforce. The four `queue4k` captures show the active queue, movement, cancellation after reopening and planner refresh. These images alone establish neither action results nor Victoria 3 parity. See the later paused checks for refreshed coverage.
