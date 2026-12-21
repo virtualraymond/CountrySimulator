@@ -510,6 +510,34 @@ namespace Ledger.Player
                     if(atlasSelection!=setup.Tables["states"].IndexOf(state)||terrain.Camera.Moving||terrain.Camera.Zoom<2)
                         throw new InvalidOperationException("State locator failed");
                 }
+                if(capture=="state-blocked" || capture=="state-buildings"){
+                    await Task.Yield();
+                    await Task.Yield();
+                    var cards=page.Query<Button>().ToList().Where(b=>b.name?.StartsWith("state-build-")==true).ToList();
+                    var types=cards.Select(b=>b.name.Substring("state-build-".Length)).ToHashSet();
+                    if(page.Q<DropdownField>("state-building-sort")?.index!=0 ||
+                        !types.SetEquals(setup.Tables.Rows("buildings").Select(row=>(string)row["id"])))
+                        throw new InvalidOperationException("State sector list does not cover every building type");
+                    Debug.Log($"State Buildings verified {types.Count} types across {cards.Count} cards");
+                    if(capture=="state-blocked"){
+                        var blocked=cards.First(b=>!b.enabledSelf);
+                        blocked.GetFirstAncestorOfType<ScrollView>().ScrollTo(blocked);
+                        for(int frame=0;frame<6;frame++)await Task.Yield();
+                        var picked=page.panel.Pick(blocked.worldBound.center);
+                        if(picked!=blocked.parent || string.IsNullOrEmpty(picked.tooltip))
+                            throw new InvalidOperationException("Disabled Build has no accessible reason");
+                        using(var move=PointerMoveEvent.GetPooled()){
+                            move.target=picked;
+                            picked.SendEvent(move);
+                        }
+                        await Task.Yield();
+                        await Task.Yield();
+                        var hint=page.Q("native-hint");
+                        if(hint==null || !hint.Query<Label>().ToList().Any(label=>label.text==picked.tooltip && label.worldBound.width>0))
+                            throw new InvalidOperationException("Missing disabled Build hint for "+blocked.name);
+                        Debug.Log(blocked.name+" hover verified: "+picked.tooltip);
+                    }
+                }
                 if(capture=="state-construct"||capture=="state-forecast"||capture=="state-order"){
                     async Task ClickBuild(Button button){
                         await Task.Yield();
@@ -520,13 +548,13 @@ namespace Ledger.Player
                         while(busy)await Task.Yield();
                         await Task.Yield();
                     }
-                    await ClickBuild(page.Q<Button>("state-build"));
+                    var option=page.Query<Button>().ToList().First(x=>x.name?.StartsWith("state-build-")==true && x.enabledInHierarchy && (capture!="state-order" || (double)x.userData>=5));
+                    option.GetFirstAncestorOfType<ScrollView>()?.ScrollTo(option);
+                    await ClickBuild(option);
                     if(openPanel!="planner")throw new InvalidOperationException("State Build did not open construction");
-                    var option=page.Query<Button>().ToList().First(x=>x.name?.StartsWith("choose-building-")==true);
                     if(capture!="state-construct"){
-                        await ClickBuild(option);
                         await WaitForForecast();
-                        if(!(activeVisit.content.userData is ConstructionVisit selection)||selection.type==null)
+                        if(!(activeVisit.content.userData is ConstructionVisit selection)||option.name!="state-build-"+selection.type)
                             throw new InvalidOperationException("Construction choice did not register");
                         if(capture=="state-order"){
                             // Only the disposable, paused layout player may submit this test order.
