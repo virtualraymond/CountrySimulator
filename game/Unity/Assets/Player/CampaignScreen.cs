@@ -372,7 +372,21 @@ namespace Ledger.Player
                     Text(line,"Play as   ",13);
                     var field = new DropdownField(ordered.Select(n => (string)n["name"] ?? (string)n["id"]).ToList(),
                         ordered.FindIndex(n => (string)n["id"] == nation));
-                    field.style.minWidth = 260;
+                    field.style.minWidth = 0;
+                    field.style.flexGrow = 1;
+                    field.style.flexBasis = 0;
+                    field.style.height = 32;
+                    var face = field.Q<VisualElement>(className:"unity-base-field__input");
+                    if (face != null)
+                    {
+                        face.style.backgroundImage = Lacquer();
+                        face.style.paddingLeft = 8;
+                        face.style.paddingTop = face.style.paddingBottom = 0;
+                        var arrow = face.Q<VisualElement>(className:"unity-base-popup-field__arrow");
+                        if (arrow != null) arrow.style.unityBackgroundImageTintColor = Brass;
+                    }
+                    field.tooltip = field.value;
+                    field.RegisterValueChangedCallback(e => field.tooltip = e.newValue);
                     field.RegisterValueChangedCallback(_ => Pick((string)ordered[field.index]["id"]));
                     line.Add(field);
                 }
@@ -394,6 +408,13 @@ namespace Ledger.Player
                 var toggle = new Toggle("Living trade network (experimental)") { value=network };
                 toggle.labelElement.style.minWidth = 260;
                 toggle.style.color = (Color)new Color32(236,228,207,255);
+                var check = toggle.Q("unity-checkmark");
+                if (check != null)
+                {
+                    check.style.backgroundColor = (Color)new Color32(31,40,43,255);
+                    check.style.unityBackgroundImageTintColor = Brass;
+                    Edge(check,new Color32(149,123,76,255),1,2);
+                }
                 toggle.RegisterValueChangedCallback(e => network=e.newValue);
                 trade.Add(toggle);
                 Text(trade,"Merchants pass on nearby offers and share freight orders. Some suppliers may be missed, so local shortages can last longer.",12);
