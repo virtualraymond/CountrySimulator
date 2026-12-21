@@ -107,6 +107,28 @@ Check(PrivateQuotes.Calculate(project,banks,0,1).Lender?.Bank==1,"exhausted lend
 Check(PrivateQuotes.Calculate(project,banks,10000,1).Lender==null,"cash purchase");
 
 sites.Clear();
+for(int i=0;i<13;i++)sites.Add(new JObject {["id"]=i,["ownerType"]=i==4?3:4,["owner"]=0,["state"]=0,
+    ["purpose"]=i==4?"private":"state",["age"]=3,["type"]="farm",["workDone"]=i,["cash"]=9,["priority"]=i==0});
+void MoveSite(int id,string direction,int started=5) =>
+    Order("state_build_move",$"{{site:{id},state:'home',type:'farm',started:{started},dir:'{direction}'}}");
+int[] ProjectOrder()=>sites.Where(x=>(int)x["ownerType"]==4).OrderByDescending(x=>(double?)x["front"]??0)
+    .ThenByDescending(x=>(bool)x["priority"]).Select(x=>(int)x["id"]).ToArray();
+var original=ProjectOrder();
+MoveSite(10,"down");
+Check(ProjectOrder().SequenceEqual(new[]{0,1,2,3,5,6,7,8,9,11,10,12}),"step across page boundary");
+MoveSite(10,"up");
+Check(ProjectOrder().SequenceEqual(original),"return across page boundary");
+MoveSite(12,"top");
+Check(ProjectOrder().SequenceEqual(new[]{12}.Concat(original.Take(11))),"first ahead of priority project");
+MoveSite(12,"bottom");
+Check(ProjectOrder().SequenceEqual(original),"last across pages");
+MoveSite(4,"top");
+MoveSite(10,"top",4);
+Check(ProjectOrder().SequenceEqual(original) && sites[4]["front"]==null && (string)alerts.Last["code"]=="stale",
+    "private and stale moves denied");
+Check(sites.Select((x,i)=>(int)x["id"]==i && (int)x["workDone"]==i && (int)x["cash"]==9).All(x=>x),
+    "move retains identity, work and funding");
+sites.Clear();
 for(int i=0;i<6;i++)sites.Add(new JObject {["id"]=i,["done"]=i%2==0,["cash"]=i==4?1:0});
 var kept=sites[3];
 w.State["credit"]=JObject.Parse("{loans:[{bType:6,bId:2},{bType:6,bId:5}]}");

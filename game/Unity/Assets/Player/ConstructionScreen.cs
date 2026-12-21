@@ -24,6 +24,26 @@ namespace Ledger.Player
             if(kind!="state_site_cancel" && kind!="state_build_cancel" && kind!="state_build_move")return;
             var args=cmd["args"];
             bool Matches(JToken row)=>(string)row["type"]==(string)args["type"] && (string)row["state"]==(string)args["state"];
+            if(kind=="state_build_move" && args["site"]!=null)
+            {
+                int from=sites.FindIndex(row=>row["cancel"] is JObject c && Matches(c) &&
+                    (int?)c["site"]==(int?)args["site"] && (int?)c["started"]==(int?)args["started"]);
+                if(from<0)return;
+                string direction=(string)args["dir"];
+                int step=direction=="up" || direction=="top"?-1:1;
+                int target=from;
+                for(int i=from+step;(uint)i<(uint)sites.Count;i+=step)
+                {
+                    if(!(sites[i]["cancel"] is JObject))continue;
+                    target=i;
+                    if(direction=="up" || direction=="down")break;
+                }
+                if(target==from)return;
+                var project=sites[from];
+                sites.RemoveAt(from);
+                sites.Insert(target,project);
+                return;
+            }
             if(kind=="state_site_cancel")
             {
                 bool Selected(JObject row)=>row["cancel"] is JObject c && Matches(c) &&
@@ -684,6 +704,13 @@ namespace Ledger.Player
                 if(queue.Count==0)waitingHeader.RemoveFromHierarchy();
                 redraw();
             }).tooltip="Remove all waiting government orders. Active projects continue.";
+            // A Button's default primary-click activator excludes modified clicks.
+            void EnableCtrlClick(Button button)
+            {
+                button.clickable.activators.Add(new ManipulatorActivationFilter {
+                    button=MouseButton.LeftMouse, modifiers=EventModifiers.Control
+                });
+            }
             void WaitingRow(int index,int governmentCount)
             {
                 var item = queue[index];
@@ -711,11 +738,11 @@ namespace Ledger.Player
                 }
                 void Move(string label,string dir,bool enabled)
                 {
-                    bool alt=false;
+                    bool ctrl=false;
                     void Act()
                     {
-                        string direction=alt && dir=="up"?"top":alt && dir=="down"?"bottom":dir;
-                        alt=false;
+                        string direction=ctrl && dir=="up"?"top":ctrl && dir=="down"?"bottom":dir;
+                        ctrl=false;
                         SubmitQueue("state_build_move",new {index,state,type,dir=direction});
                     }
                     var control=desktop==null?Click(actions,label,Act):CampaignScreen.QueueSeal(actions,
@@ -728,9 +755,10 @@ namespace Ledger.Player
                     }
                     if(dir=="up" || dir=="down")
                     {
-                        control.tooltip=label+(dir=="up"?" · Alt to move first":" · Alt to move last");
-                        control.RegisterCallback<PointerDownEvent>(e=>alt=e.altKey,TrickleDown.TrickleDown);
-                        control.RegisterCallback<KeyDownEvent>(e=>alt=e.altKey,TrickleDown.TrickleDown);
+                        control.tooltip=label+(dir=="up"?" · Ctrl to move first":" · Ctrl to move last");
+                        EnableCtrlClick(control);
+                        control.RegisterCallback<PointerDownEvent>(e=>ctrl=e.ctrlKey,TrickleDown.TrickleDown);
+                        control.RegisterCallback<KeyDownEvent>(e=>ctrl=e.ctrlKey,TrickleDown.TrickleDown);
                     }
                     control.SetEnabled(enabled);
                 }
@@ -801,6 +829,8 @@ namespace Ledger.Player
                 activeHeader.text=source+(kind==null?"":" · "+Building(kind))+" · "+count;
                 filterBar.tooltip=$"Filters · Funding source and building type · {active.Length} under construction · {count-active.Length} waiting";
                 if (count == 0) Text(projects, "No projects for this funding source.");
+                var firstProject=sites.Find(s=>s["cancel"] is JObject);
+                var lastProject=sites.FindLast(s=>s["cancel"] is JObject);
                 foreach (var site in active.Skip(page*10).Take(10))
                 {
                     string name = Building(site["type"]) + " · " + State(site["state"]);
@@ -888,15 +918,31 @@ namespace Ledger.Player
                     timing.tooltip=title.tooltip;
                     Text(details,pace+points,13,true);
                     Text(details,bill,14);
-                    if(government && desktop!=null)
-                    {
-                        foreach(string direction in new[]{"up-arrow","down-arrow"})
-                            CampaignScreen.QueueSeal(siteRow,direction,"Already under construction. It keeps its place at the top of the queue.",()=>{}).SetEnabled(false);
-                    }
                     if (needs.Length > 0) Text(details, "Materials needed · " + string.Join(", ", needs), 16);
                     if ((bool)site["stalled"]) Text(details, $"Stalled for {site["stuck"]} weeks", 16, true);
                     if (!(site["cancel"] is JObject order)) continue;
                     var actions = Row(details);
+                    void MoveProject(bool up)
+                    {
+                        bool ctrl=false;
+                        void Act()
+                        {
+                            string dir=up?(ctrl?"top":"up"):(ctrl?"bottom":"down");
+                            ctrl=false;
+                            if(Send("state_build_move",new {site=(int)order["site"],started=(int)order["started"],
+                                state=(string)order["state"],type=(string)order["type"],dir}))redraw();
+                        }
+                        string tip=up?"Up · Ctrl to move first":"Down · Ctrl to move last";
+                        var button=desktop==null?Click(actions,up?"Up":"Down",Act):
+                            CampaignScreen.QueueSeal(siteRow,up?"up-arrow":"down-arrow",tip,Act);
+                        button.tooltip=tip;
+                        EnableCtrlClick(button);
+                        button.RegisterCallback<PointerDownEvent>(e=>ctrl=e.ctrlKey,TrickleDown.TrickleDown);
+                        button.RegisterCallback<KeyDownEvent>(e=>ctrl=e.ctrlKey,TrickleDown.TrickleDown);
+                        button.SetEnabled(site!=(up?firstProject:lastProject));
+                    }
+                    MoveProject(true);
+                    MoveProject(false);
                     void Cancel(bool all)
                     {
                         if(Send("state_site_cancel", new { site = (int)order["site"], started = (int)order["started"],

@@ -67,6 +67,9 @@ namespace Ledger.Simulation
             if ((double)p["index"] >= own.Count) return "no_project";
             int index = (int)p["index"];
             JToken row = own[index];
+            if (move && p["site"] != null && (!Integer(p["site"]) || !Integer(p["started"]) ||
+                (double)p["started"] != (double)p["week"] - ((double?)row["age"] ?? double.NaN) ||
+                p["type"] == null || p["state"] == null)) return "stale";
             if (p["type"] != null && Id(p["type"]) != Id(row["type"])) return "stale";
             if (p["state"] != null && state != (int)row["state"]) return "stale";
             if (!move)
@@ -81,6 +84,7 @@ namespace Ledger.Simulation
             foreach (JToken entry in own) order.Add(entry["i"]);
             order.RemoveAt(index);
             order.Insert(to,row["i"]);
+            if (p["site"] != null) r["destination"] = to;
             r["reorder"] = order;
             return null;
         }
