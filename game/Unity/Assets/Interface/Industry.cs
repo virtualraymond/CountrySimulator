@@ -434,7 +434,7 @@ namespace Ledger.Player
                 var activeGrouping=grouped?byType:flat;
                 Edge(activeGrouping,new Color32(241,219,162,255),1.5f);
                 activeGrouping.style.unityBackgroundImageTintColor=Color.white;
-                (grouped?flat:byType).style.unityBackgroundImageTintColor=new Color32(184,194,209,255);
+                (grouped?flat:byType).style.unityBackgroundImageTintColor=(Color)new Color32(184,194,209,255);
                 // The flexible name column yields space for full state names in site view.
                 widths[1]=grouped?81:146;
                 visit.search=search.value;
