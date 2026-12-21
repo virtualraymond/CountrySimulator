@@ -27,4 +27,55 @@ var later=new JObject();
 reader.ReadCore(w,n,"workforce",later);
 result["later"]=later["workforce"];
 result["purchases"]=JObject.FromObject(reader.Purchases);
+
+// Keep the historical output unchanged. Exercise both forms of the native clout scratch separately.
+if(result["report"]["byStrength"]!=null||result["report"]["strengthRows"]!=null)
+    throw new InvalidDataException("Opening report invented political strength");
+int nations=(int)w.State["dims"]["nNations"],jobs=result["report"]["profList"].Count();
+foreach(bool live in new[]{false,true})
+{
+    var check=new PopulationViews();
+    var weights=new double[nations*jobs*8];
+    var expected=new double[jobs];
+    for(int p=0;p<jobs;p++)for(int g=0;g<8;g++)
+    {
+        double value=p==0?0:p*10+g;
+        weights[(n*jobs+p)*8+g]=value;
+        expected[p]+=value;
+    }
+    if(nations>1)weights[((n+1)%nations)*jobs*8]=99999;
+    JObject Sample(int week,int nation,double[] input=null)
+    {
+        w.State["week"]=week;
+        var scratch=new JObject{["hh"]=new JObject()};
+        if(input!=null)scratch["politicsWPG"]=live?w.AddColumn(input):new JArray(input);
+        var before=w.Capture().Serialize();
+        check.Record(w,nation,scratch,new JArray());
+        var output=new JObject();
+        check.ReadCore(w,nation,"population",output,true);
+        if(w.Capture().Serialize()!=before)throw new InvalidDataException("Strength reporting changed world state");
+        return (JObject)output["report"];
+    }
+    var first=Sample(5,n,weights);
+    var full=(JArray)first["strengthRows"];
+    if(full.Count!=jobs-1||full.Any(r=>(int)r["p"]==0||(double)r["value"]!=expected[(int)r["p"]]||
+        (string)r["id"]!=(string)first["profList"][(int)r["p"]]["id"]||r["label"]==null)||
+        first["byStrength"].Sum(r=>(double)r["value"])!=expected.Sum())
+        throw new InvalidDataException("Incorrect political strength grouping");
+    System.Array.Clear(weights,0,weights.Length);
+    if(!JToken.DeepEquals(full,Sample(6,n)["strengthRows"]))throw new InvalidDataException("Lost published strength");
+    var zero=Sample(7,n,weights);
+    if(zero["strengthRows"].Any()||zero["byStrength"].Any())throw new InvalidDataException("Expected measured zero");
+    if(Sample(3,n)["strengthRows"]!=null)throw new InvalidDataException("Rewind retained strength");
+    if(nations>1)
+    {
+        Sample(5,n,weights);
+        if(Sample(6,(n+1)%nations)["strengthRows"]!=null)throw new InvalidDataException("Nation retained previous strength");
+    }
+    Sample(7,n,weights);
+    check.Record(w,n,null,new JArray());
+    var reopened=new JObject();
+    check.ReadCore(w,n,"population",reopened,true);
+    if(reopened["report"]["strengthRows"]!=null)throw new InvalidDataException("Opening retained strength");
+}
 File.WriteAllText(args[4],result.ToString(Newtonsoft.Json.Formatting.None));

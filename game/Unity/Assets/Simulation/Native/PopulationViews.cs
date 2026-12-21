@@ -9,6 +9,8 @@ namespace Ledger.Simulation
     {
         readonly Queue<(int week,float[] heads,float[] wages)> samples = new Queue<(int,float[],float[])>(52);
         int lastWeek;
+        double[] strength;
+        int strengthNation=-1;
         HashSet<string> farms;
         readonly SortedDictionary<int,double?[]> years = new SortedDictionary<int,double?[]>();
         readonly Dictionary<int,Queue<(int week,double price)>> channels = new Dictionary<int,Queue<(int,double)>>();
@@ -76,6 +78,23 @@ namespace Ledger.Simulation
         public void Record(NativeWorld w,int n,JObject scratch,JArray reasons)
         {
             Bind(w,n);
+            if(scratch?["hh"]==null||lastWeek>week||strengthNation!=n)strength=null;
+            // The clout pass publishes nation × profession × interest group only on political updates.
+            // Keep the player's totals, never the scratch array or a new save field.
+            if(scratch?["politicsWPG"] is JToken weights&&weights.Type!=JTokenType.Null)
+            {
+                var source=weights is JArray array?array.ToObject<double[]>():w.Column<double>(weights);
+                if(source.Length!=tables["nations"].Count*np*8)throw new InvalidOperationException("Unexpected political strength dimensions");
+                if(strength==null||strength.Length!=np)strength=new double[np];
+                for(int p=0;p<np;p++)
+                {
+                    int offset=(n*np+p)*8;
+                    double total=0;
+                    for(int g=0;g<8;g++)total+=source[offset+g];
+                    strength[p]=total;
+                }
+                strengthNation=n;
+            }
             if(scratch?["hh"] == null || samples.Count>0 && lastWeek>week)
             {
                 samples.Clear(); years.Clear(); channels.Clear(); purchases=null;
