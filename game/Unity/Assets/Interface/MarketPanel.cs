@@ -360,15 +360,22 @@ namespace Ledger.Player
             foreach(var opt in new[]{(0,"All",44),(5,"Exporting",88),(6,"Importing",88),(3,"Short",60),(4,"Glut",50)})
                 choices[opt.Item1]=ButtonAt(filters,opt.Item2,opt.Item3,()=>Switch(opt.Item1));
             var symbols=new Dictionary<string,VisualElement>();
-            var every=BarBox(categories,37,37);
-            every.style.marginRight=6;every.style.justifyContent=Justify.Center;
+            VisualElement CategoryButton()
+            {
+                var host=BarBox(categories,37,37);
+                host.style.marginRight=6;
+                host.style.justifyContent=Justify.Center;
+                host.style.borderTopLeftRadius=host.style.borderTopRightRadius=
+                    host.style.borderBottomLeftRadius=host.style.borderBottomRightRadius=Length.Percent(50);
+                host.style.overflow=Overflow.Hidden;
+                return host;
+            }
+            var every=CategoryButton();
             Art(every,"ui-rail-market",25,25);
             BarAction(every,"Every category",()=>{category=null;repaint();});
             foreach(var group in catalog.GroupBy(x=>x.Category))
             {
-                var icon=BarBox(categories,37,37);
-                icon.style.marginRight=6;
-                icon.style.justifyContent=Justify.Center;
+                var icon=CategoryButton();
                 symbols[group.Key]=icon;
                 MarketIcon(icon,group.First(),25);
                 BarAction(icon,Category(group.Key),()=>{category=category==group.Key?null:group.Key;repaint();});
@@ -549,7 +556,17 @@ namespace Ledger.Player
                 }
                 if(goodsTab && expanded)
                 {
-                    foreach(var kv in choices)kv.Value.style.color=kv.Key==mode?BarGold:Paper;
+                    foreach(var kv in choices)
+                    {
+                        var button=kv.Value;
+                        bool selected=kv.Key==mode;
+                        button.style.color=selected?BarGold:Paper;
+                        button.style.backgroundImage=Lacquer(selected);
+                        Edge(button,selected?outline:(Color)new Color32(33,29,25,255),1,3);
+                        button.style.borderTopColor=selected?Dark:(Color)new Color32(130,125,109,255);
+                        button.style.borderLeftColor=selected?Dark:(Color)new Color32(84,81,72,255);
+                        button.style.borderBottomColor=selected?BarGold:(Color)new Color32(12,15,17,255);
+                    }
                     every.style.backgroundImage=Medallion(category==null);
                     foreach(var kv in symbols)kv.Value.style.backgroundImage=Medallion(kv.Key==category);
                 }
@@ -614,11 +631,17 @@ namespace Ledger.Player
                     return;
                 }
                 var head=BarBox(table,422,23);
-                head.style.backgroundImage=Lacquer();
-                head.style.borderBottomWidth=1;head.style.borderBottomColor=outline;
+                head.style.backgroundImage=Lacquer(true);
+                head.style.borderTopWidth=head.style.borderBottomWidth=1;
+                head.style.borderTopColor=head.style.borderBottomColor=outline;
                 void Head(string name,int width,string key)
                 {
-                    var h=BarBox(head,width,23);
+                    var h=BarBox(head,width,21);
+                    if(sortKey==key)
+                    {
+                        h.style.borderBottomWidth=1;
+                        h.style.borderBottomColor=BarGold;
+                    }
                     var label=Cell(h,(sortKey==key?(key=="price"?"Price":name.Replace("/wk",""))+(descending?" ▼":" ▲"):name),width,
                         width<55||(key=="price"&&sortKey!=key)?10:11,sortKey==key?BarGold:dim,key=="name"?TextAnchor.MiddleLeft:key=="price"?TextAnchor.MiddleCenter:TextAnchor.MiddleRight);
                     if(width<55)label.style.unityFontStyleAndWeight=FontStyle.Normal;
@@ -729,9 +752,39 @@ namespace Ledger.Player
                 int Affected(string cause)=>matches.Count(x=>losses[x.Index].Any(q=>(string)q["cause"]==cause));
                 var plate=BarBox(table,422,35);
                 plate.style.backgroundImage=Lacquer();
-                Art(plate,"ui-ic-warning",24,24);
-                BarText(plate,"  "+MarketMoney(matches.Sum(x=>x.LostValue))+" of orders unfilled a week",15,Paper);
-                plate.tooltip="Unfilled buy orders valued at each state's price";
+                string emptyMessage=null;
+                if(matches.Count==0)
+                {
+                    string title;
+                    if(marketLines.Any(x=>!x.Service && x.Lost>0))
+                    {
+                        title="Below the reporting threshold";
+                        emptyMessage="Less than 0.5% of orders went unfilled for each good.";
+                    }
+                    else if((int?)view["week"]==0)
+                    {
+                        title="Awaiting the first weekly report";
+                        emptyMessage="Check unfilled orders after week 1.";
+                    }
+                    else if(!marketLines.Any(x=>!x.Service && x.Buy>0))
+                    {
+                        title="No buy orders";
+                        emptyMessage="No goods were ordered in this market this week.";
+                    }
+                    else
+                    {
+                        title="No unfilled orders recorded";
+                        emptyMessage="No shortfalls were reported for goods in this market.";
+                    }
+                    BarText(plate,"  "+title,15,Paper);
+                    plate.tooltip=emptyMessage;
+                }
+                else
+                {
+                    Art(plate,"ui-ic-warning",24,24);
+                    BarText(plate,"  "+MarketMoney(matches.Sum(x=>x.LostValue))+" of orders unfilled a week",15,Paper);
+                    plate.tooltip="Unfilled buy orders valued at each state's price";
+                }
                 var totals=BarBox(table,422,30);
                 Cell(totals,$"{matches.Count} goods unfilled",138,13,Paper,TextAnchor.MiddleCenter);
                 Cell(totals,Affected("Blocked")+" blocked",112,13,BarGold,TextAnchor.MiddleCenter);
@@ -742,7 +795,7 @@ namespace Ledger.Player
                 unmetOrder.Bind(Cell(head,"Unfilled",67,12,dim),"Unfilled",true,Draw);
                 unmetOrder.Bind(Cell(head,"Filled",63,12,dim),"Filled",true,Draw);
                 unmetOrder.Bind(Cell(head,"Worth",77,12,dim),"Worth",true,Draw);
-                if(matches.Count==0)Text(table,"Every buy order in your states was filled this week.");
+                if(emptyMessage!=null)Text(table,emptyMessage);
                 var original=matches.OrderByDescending(x=>x.LostValue).ThenByDescending(x=>x.Lost);
                 foreach(var x in unmetOrder.Apply(original,(item,key)=>item.Name,(item,key)=>
                     key=="Unfilled"?item.Lost:key=="Filled"?1-item.Lost/item.Buy:item.LostValue))
@@ -858,10 +911,11 @@ namespace Ledger.Player
                     bool missing=!x.Service && x.Lost>0 && MarketLine.Shown(x.Lost)>=MarketLine.Shown(x.Buy)*.005;
                     var unmetCell=Cell(line,(x.Short?"! ":"")+(missing?MarketQty(x.Lost):x.Service&&!x.Short?"":"—"),51,12,x.Short?BarGold:dim);
                     double gapUnits=Math.Max(0,-x.Gap);
-                    unmetCell.tooltip=(x.Short?"Price at ceiling and buyers rationed. ":"")+
+                    unmetCell.tooltip=(x.Short && x.Buy>0?"Price at ceiling and buyers rationed. ":"")+
                         (missing?$"{MarketQty(x.Lost)} of {MarketQty(x.Buy)} wanted went unfilled. {1-x.Lost/x.Buy:P1} filled."+
                         (gapUnits>0?$" {MarketQty(Math.Max(0,gapUnits-x.Lost))} bought from stocks beyond sell orders.":""):
-                        x.Service?"Local service":"Every buy order was filled.");
+                        x.Service?"Local service":x.Buy<=0?((int?)view["week"]==0?"Awaiting the first weekly report.":"No buy orders this week."):
+                        x.Lost>0?"Unfilled orders are below the display threshold.":"Every buy order was filled.");
                     var gap=BarBox(line,54,25);
                     bool even=Math.Abs(x.Gap)<.05;
                     var hue=even?dim:x.Gap<0?BarRed:BarGreen;
@@ -907,7 +961,7 @@ namespace Ledger.Player
                     Pair("Input stocks  "+MarketQty(x.Inputs),"");
                     Pair("Imports /wk  "+MarketQty(x.Imports),"Exports /wk  "+MarketQty(x.Exports));
                     var rank=extra["rank"][x.Index] as JObject;
-                    Pair(rank==null?"No domestic production":$"Rank #{rank["rank"]} · {(double)rank["share"]:P1}",
+                    Pair(rank==null?((int?)view["week"]==0?"Output after week 1":"No domestic production"):$"Rank #{rank["rank"]} · {(double)rank["share"]:P1}",
                         (x.Value<0?"Deficit  ":"Surplus  ")+MarketMoney(Math.Abs(x.Value))+"/wk");
                     if(x.Pipeline>0)
                     {
@@ -1115,6 +1169,35 @@ namespace Ledger.Player
             Rebuild();
         }
 
+        static Texture2D chartBacking,marketChartFrame,tradeChartFrame,marketChartCorner;
+
+        internal static void FrameMarketChart(VisualElement area,bool small)
+        {
+            // The visible opening spans 85% of the market frame and 91% of the trade frame.
+            float inset=small?5.5f:10f;
+            VisualElement Layer(ref Texture2D texture,string resource)
+            {
+                if(!texture)texture=Resources.Load<Texture2D>(resource);
+                var layer=new VisualElement{pickingMode=PickingMode.Ignore};
+                layer.style.position=Position.Absolute;
+                layer.style.left=layer.style.top=Length.Percent(-inset);
+                layer.style.backgroundImage=texture;
+                area.Add(layer);
+                return layer;
+            }
+            void Surround(VisualElement layer)
+            {
+                layer.style.right=layer.style.bottom=Length.Percent(-inset);
+            }
+            var backing=Layer(ref chartBacking,"chart-backing");
+            Surround(backing);
+            backing.SendToBack();
+            Surround(small?Layer(ref tradeChartFrame,"chart-trade-frame"):Layer(ref marketChartFrame,"chart-market-frame"));
+            if(small)return;
+            var corner=Layer(ref marketChartCorner,"chart-corner");
+            corner.style.width=26;corner.style.height=23;
+        }
+
         void MarketComposition(VisualElement root,List<MarketLine> all,Action<MarketLine> pick)
         {
             var items=all.Where(x=>x.Made>0).OrderByDescending(x=>x.Made).ToList();
@@ -1130,8 +1213,9 @@ namespace Ledger.Player
             card.style.backgroundColor=(Color)new Color32(25,32,34,226);
             Edge(card,(Color)new Color32(112,92,53,255),1,2);
             card.style.borderTopColor=Color.black;
-            var chart=BarBox(card,144,133);
-            chart.style.marginLeft=4;
+            const int chartWidth=124,chartHeight=114;
+            var chart=BarBox(card,chartWidth,chartHeight);
+            chart.style.marginLeft=15;
             void Divide(int first,int end,double amount,float x,float y,float w,float h)
             {
                 if(first+1==end)
@@ -1159,11 +1243,12 @@ namespace Ledger.Player
                 Divide(first,split,a,x,y,wide?w*f:w,wide?h:h*f);
                 Divide(split,end,amount-a,wide?x+w*f:x,wide?y:y+h*f,wide?w*(1-f):w,wide?h:h*(1-f));
             }
-            Divide(0,items.Count,total,0,0,144,133);
+            Divide(0,items.Count,total,0,0,chartWidth,chartHeight);
+            FrameMarketChart(chart,false);
             var legend=new ScrollView();
-            legend.style.marginLeft=4;
+            legend.style.marginLeft=16;
             legend.style.backgroundColor=(Color)new Color32(19,26,31,158);
-            legend.style.width=267;legend.style.height=132;
+            legend.style.width=265;legend.style.height=132;
             card.Add(legend);
             var legendOrder=MarketOrder(root,"legend");
             var rows=new List<(MarketLine item,VisualElement row)>();

@@ -11,6 +11,7 @@ namespace Ledger.Player
 {
     public static class TradeScreen
     {
+        static Texture2D exportIcon, importIcon;
         static readonly Color Rim = new Color32(107, 90, 61, 255);
         static readonly Color Cream = new Color32(236, 227, 202, 255);
         static readonly Color Gold = new Color32(229, 190, 121, 255);
@@ -334,7 +335,7 @@ namespace Ledger.Player
                 net.style.color=exports>=imports?Surplus:Deficit;
                 Text(plate,"Trade balance /wk",13).style.marginLeft=6;
                 Text(plate,$"·   {Money((double)data["subsidy"])} subventions",12).style.marginLeft=6;
-                void Tile(string title,string value,string key)
+                void Tile(string title,string value,string key,Texture2D direction=null)
                 {
                     var tile=new VisualElement();
                     stats.Add(tile);
@@ -343,12 +344,21 @@ namespace Ledger.Player
                     tile.style.width=102;tile.style.marginRight=3;
                     tile.style.alignItems=Align.Center;
                     var top=Row(tile);top.style.marginBottom=0;
-                    CampaignScreen.Art(top,key,16,16);
+                    if(direction)
+                    {
+                        var icon=new Image { image=direction, scaleMode=ScaleMode.ScaleToFit, pickingMode=PickingMode.Ignore };
+                        icon.style.width=icon.style.height=16;
+                        icon.style.flexShrink=0;
+                        top.Add(icon);
+                    }
+                    else CampaignScreen.Art(top,key,16,16);
                     Text(top,value,13,true).style.marginLeft=3;
                     Text(tile,title,12);
                 }
-                Tile("Exports",Money(exports),"ui-ic-pallet");
-                Tile("Imports",Money(imports),"ui-ic-wagon");
+                if(!exportIcon)exportIcon=Resources.Load<Texture2D>("trade-export");
+                if(!importIcon)importIcon=Resources.Load<Texture2D>("trade-import");
+                Tile("Exports",Money(exports),"ui-ic-pallet",exportIcon);
+                Tile("Imports",Money(imports),"ui-ic-wagon",importIcon);
                 Tile("Partners",data["partners"].Select(p=>(string)p["name"]).Distinct().Count().ToString(),"ui-ic-flag");
                 Tile("Tariffs",Money((double)data["income"]),"ui-ic-coin");
             }
@@ -688,7 +698,7 @@ namespace Ledger.Player
                     {
                         bool on=pair.Key==category;
                         CampaignScreen.Edge(pair.Value,on?Gold:Rim,on?2:1,16);
-                        pair.Value.style.backgroundImage=CampaignScreen.Lacquer(!on);
+                        pair.Value.style.backgroundImage=CampaignScreen.Lacquer();
                     }
                 }
                 foreach(string id in categories)
@@ -697,9 +707,15 @@ namespace Ledger.Player
                     b.tooltip=CategoryName(id);
                     b.style.width=b.style.height=31;
                     b.style.paddingLeft=b.style.paddingRight=0;
-                    b.style.alignItems=Align.Center;
-                    if(id==categories[0])CampaignScreen.Art(b,"ui-rail-market",21,21);
-                    else CampaignScreen.GoodsPicture(b,(string)goods.First(x=>(string)x["category"]==id)["good"],21);
+                    b.style.paddingTop=b.style.paddingBottom=0;
+                    var face=new VisualElement { pickingMode=PickingMode.Ignore };
+                    face.style.position=Position.Absolute;
+                    face.style.left=face.style.right=face.style.top=face.style.bottom=0;
+                    face.style.alignItems=Align.Center;
+                    face.style.justifyContent=Justify.Center;
+                    b.Add(face);
+                    if(id==categories[0])CampaignScreen.Art(face,"ui-rail-market",21,21);
+                    else CampaignScreen.GoodsPicture(face,(string)goods.First(x=>(string)x["category"]==id)["good"],21);
                     buttons[id]=b;
                 }
                 PaintCategories();
@@ -1386,9 +1402,10 @@ namespace Ledger.Player
                     head.style.marginBottom=1;
                     head.style.justifyContent=Justify.SpaceBetween;
                     Text(head,title,12,true);
-                    Text(head,Money(sum),12);
+                    bool awaitingWeek=rows.Count==0 && (int?)view["week"]==0;
+                    if(!awaitingWeek)Text(head,Money(sum),12);
                     if(rows.Count==0){
-                        var none=Text(card,"None this week",12);
+                        var none=Text(card,awaitingWeek?"After week 1":"None this week",12);
                         none.style.unityTextAlign=TextAnchor.MiddleCenter;
                         none.style.backgroundColor=(Color)new Color32(14,17,16,150);
                         none.style.minHeight=44;
@@ -1397,15 +1414,19 @@ namespace Ledger.Player
                     }
                     var chart=Row(card);
                     chart.style.flexWrap=Wrap.NoWrap;
-                    const float side=78;
+                    // Keep the framed plot within its original 78-unit footprint.
+                    const float rim=4, side=78-2*rim;
                     var area=new VisualElement();
                     area.style.width=area.style.height=side;
+                    area.style.marginLeft=area.style.marginRight=rim;
+                    area.style.marginTop=area.style.marginBottom=rim;
                     area.style.flexShrink=0;
                     area.style.backgroundColor=(Color)new Color32(12,14,13,255);
                     chart.style.justifyContent=Justify.SpaceAround;
                     chart.style.marginBottom=0;
                     chart.Add(area);
                     var legend=new VisualElement();
+                    legend.style.flexShrink=0;
                     chart.Add(legend);
                     float x=0,y=0,w=side,h=side;
                     double left=sum;
@@ -1464,6 +1485,7 @@ namespace Ledger.Player
                         }
                         Column(line,Money(amount),50).style.color=Gold;
                     }
+                    CampaignScreen.FrameMarketChart(area,true);
                 }
                 var io=Row(target);
                 Card(io,"Exports",goods,"exportValue");
@@ -1524,8 +1546,9 @@ namespace Ledger.Player
                 var list=new VisualElement();
                 var tariffSort=memory.Sort("tariffs");
                 var headings=Row(section);
+                headings.style.flexWrap=Wrap.NoWrap;
                 section.Add(list);
-                tariffSort.Bind(Column(headings,"Good",105,true),"good",false,Draw);
+                tariffSort.Bind(Column(headings,"Good",64,true),"good",false,Draw);
                 tariffSort.Bind(Column(headings,"Import level",80),"importLevel",true,Draw);
                 tariffSort.Bind(Column(headings,"Import duty",80),"importDuty",true,Draw);
                 tariffSort.Bind(Column(headings,"Export level",80),"exportLevel",true,Draw);
