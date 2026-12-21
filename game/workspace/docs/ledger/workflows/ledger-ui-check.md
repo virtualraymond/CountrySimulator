@@ -42,7 +42,22 @@ Leave unrelated play-throughs to Raymond. Inspect affected screens for overlap, 
 
 ## UI completion
 
-**Features without a Victoria 3 counterpart.** Keep the assigned screen and state in scope. Record the Ledger actions and observed results with current 4K evidence. Identify the closest Victoria 3 comparison, if any, and explain its limits. Once every comparable state passes, the UI coordinator can verify that no counterpart exists and document an exception for that comparison alone. Record the coordinator’s decision and leave the comparison marked non-equivalent. This note does not change the Stop hook or grant automatic signoff.
+**Coordinator review for Ledger-specific states.** Keep every assigned pair in scope. Omit `category` or use `"exact"` for a matching Victoria 3 state. For a verified absence, replace only the `reference` field in the screen entry below with the following fields. Keep the registered pair, current 4K capture, all six checks and real interactions with observed results. Set `function_verified` to true only after independently verifying the player path and game result. This illustrative fragment does not certify a screen.
+
+```json
+{
+  "category": "ledger-specific",
+  "rationale": "The ranking compares returns by investor, while Victoria 3 lists contributions.",
+  "searched": "Inspected the investment pool history and reinvestment contributor list for a return ranking.",
+  "closest_screen": "Investment pool contributors, for financial hierarchy and row treatment only.",
+  "style_references": ["C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/25-investment-pool-history.jpg", "C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/25-reinvestment-contributors.jpg"],
+  "function_verified": true
+}
+```
+
+Use concrete findings and at least one absolute path to an actual PNG or JPEG style example. Omit `reference` entirely for this category. After every comparable state passes, the designated Codex coordinator reviews the [counterpart evidence](../runs/UI-counterpart-review/README.md) and runs `python -B .codex/archive_check.py ui-approve TARGET_SESSION_ID EVIDENCE.json` from thread `01a295d8-527e-72c2-bcce-ed2e36451147`. The command reads the local `CODEX_THREAD_ID` as a trust convention, not a security boundary. Never override it.
+
+Approval validates the whole assignment and records a separate decision bound to the target session, inventory, tested revision, evidence and image hashes. It grants no signoff. The owner still runs `python -B .codex/archive_check.py ui-verify TARGET_SESSION_ID EVIDENCE.json` with the same file. Stop rechecks the evidence and approval. Repeat approval and verification if the bound inputs change. Report successful Ledger-specific checks separately from exact parity.
 
 Missing captures, temporary waits, untested actions and UI defects do not qualify. Continue independent work and resume dependent checks when available. Track missing gameplay mechanics separately in `mechanical_dependencies`.
 
