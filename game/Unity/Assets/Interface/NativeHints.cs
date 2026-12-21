@@ -147,6 +147,14 @@ namespace Ledger.Player
                         }
                     }
                 }
+                if(depth==0 && layer.anchor.name=="registry-search")
+                {
+                    // The full-width Registry has room above the filters, beyond the title's back button.
+                    var heading=layer.anchor.GetFirstAncestorOfType<ReportPanel>()?.Q<Button>("registry-filter-toggle");
+                    float top=heading==null?a.y:root.WorldToLocal(heading.worldBound.min).y;
+                    x=Mathf.Min(a.x+48,root.layout.width*.5f-w-80);
+                    y=top-h-16;
+                }
                 if(depth==0 && layer.anchor.ClassListContains("registry-expanded-type"))
                 {
                     // Prefer the space before the whole row, clear of its portrait and first site.
