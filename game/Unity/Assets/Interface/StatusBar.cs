@@ -433,6 +433,74 @@ namespace Ledger.Player
             });
         }
 
+        async System.Threading.Tasks.Task CheckHudReview(string path)
+        {
+            RequirePausedUsa();
+            if(Screen.width!=3840 || Screen.height!=2160 || busy)
+                throw new InvalidOperationException("HUD review requires an idle 3840 × 2160 player");
+            var campaign=session;
+            var orders=session.OrderVersion;
+            var week=session.Clock.Next.Week;
+            void Verify(string route)
+            {
+                RequirePausedUsa();
+                if(session!=campaign || session.OrderVersion!=orders || session.Clock.Next.Week!=week ||
+                    busy || openPanel!=route || (route=="desk" && page.Q("atlas-state")==null))
+                    throw new InvalidOperationException($"HUD expected paused {route}, got {openPanel}");
+            }
+            async System.Threading.Tasks.Task Shot(string route,string name)
+            {
+                double until=Time.realtimeSinceStartupAsDouble+30;
+                do {
+                    await Awaitable.NextFrameAsync();
+                } while((busy || openPanel!=route) && Time.realtimeSinceStartupAsDouble<until);
+                await Awaitable.EndOfFrameAsync();
+                Verify(route);
+                await CaptureInterface(name==null?path:System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path),"hud-"+name+".png"));
+                Verify(route);
+            }
+            void Press(Button button)
+            {
+                if(button==null || !button.enabledInHierarchy)throw new InvalidOperationException("Missing HUD button");
+                ClickControl(button,page.panel.Pick(button.worldBound.center));
+            }
+            async System.Threading.Tasks.Task Return(string route)
+            {
+                Press(actions.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip=="Back" && b.enabledInHierarchy));
+                await Shot("desk",route+"-return");
+            }
+            if(openPanel!="desk")Desk();
+            await Shot("desk",null);
+            var rail=page.Q("campaign-rail")??throw new InvalidOperationException("Missing HUD rail");
+            if(page.Q("rail-captions")!=null)throw new InvalidOperationException("Move pointer off the rail before review");
+            using(var enter=PointerEnterEvent.GetPooled()){enter.target=rail;rail.SendEvent(enter);}
+            await Shot("desk","rail-expanded");
+            if(page.Q("rail-captions")==null)throw new InvalidOperationException("Rail failed to expand");
+            using(var leave=PointerLeaveEvent.GetPooled()){leave.target=rail;rail.SendEvent(leave);}
+            await Shot("desk","rail-folded");
+            if(page.Q("rail-captions")!=null)throw new InvalidOperationException("Rail failed to fold");
+            foreach(string route in new[]{"verdict","population"})
+            {
+                string prefix=route=="verdict"?"Prestige":"Literacy";
+                var cell=barMetrics.Query<VisualElement>().ToList().FirstOrDefault(e=>e.tooltip?.StartsWith(prefix,StringComparison.Ordinal)==true)
+                    ??throw new InvalidOperationException("Missing HUD "+prefix);
+                var point=cell.worldBound.center;
+                var hit=page.panel.Pick(point);
+                if(hit==null || (hit!=cell && !cell.Contains(hit)))throw new InvalidOperationException("Blocked HUD "+prefix);
+                using(var click=ClickEvent.GetPooled(new Event{type=EventType.MouseUp,button=0,clickCount=1,mousePosition=point}))
+                {
+                    click.target=hit;
+                    hit.SendEvent(click);
+                }
+                await Shot(route,route);
+                await Return(route);
+            }
+            Press(page.Q<Button>("map-menu"));
+            await Shot("map","map-menu");
+            await Return("map");
+            Debug.Log("Paused HUD review passed");
+        }
+
         void StatusRefresh()
         {
             if (barMonth==null || session==null) return;

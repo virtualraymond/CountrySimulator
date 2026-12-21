@@ -464,7 +464,7 @@ namespace Ledger.Player
             });
         }
 
-        async Task CheckMapModes()
+        async Task CheckMapModes(string reviewPath=null)
         {
             Pause();
             Desk();
@@ -488,6 +488,60 @@ namespace Ledger.Player
                 ClickControl(button,page.panel.Pick(button.worldBound.center));
             }
             await Ready(()=>page.Q("map-menu")!=null,"dock");
+            if(reviewPath!=null)
+            {
+                int w=Screen.width,h=Screen.height;
+                if(!(w==3840 && h==2160 || w==1024 && h==768))
+                    throw new InvalidDataException($"Unexpected map review size {w} x {h}");
+                Task Save(string stage)=>CaptureInterface(Path.Combine(Path.GetDirectoryName(reviewPath),
+                    $"hud-map-review-{w}x{h}-{stage}.png"));
+                void ClearOf(VisualElement a,VisualElement b,string stage)
+                {
+                    if(a==null || b==null || !(a.worldBound.width>0 && a.worldBound.height>0 &&
+                        b.worldBound.width>0 && b.worldBound.height>0) || a.worldBound.Overlaps(b.worldBound))
+                        throw new InvalidDataException($"Missing or overlapping map controls: {stage}");
+                }
+                if(toolsVisible)await Click(page.Q<Button>("atlas-back"));
+                await Click(page.Q<Button>("world-map"));
+                await Ready(()=>toolsVisible && mapTools.layout.height>0,"tools");
+                ClearOf(mapTools,outline,"tools and outliner");
+                foreach(var control in mapTools.Children())
+                    ClearOf(control,outline,"tool and outliner "+control.name);
+                ClearOf(page.Q("world-map"),page.Q("map-menu").parent,"tools button and dock");
+                await Save("tools");
+                await Click(page.Q<Button>("atlas-back"));
+                await Ready(()=>!toolsVisible,"hide tools");
+                await Click(page.Q<Button>("map-menu"));
+                await Ready(()=>openPanel=="map" && page.Q("map-unrest")!=null,"menu");
+                var menu=page.Q<Button>("map-unrest").GetFirstAncestorOfType<ScrollView>();
+                ClearOf(menu,page.Q("map-menu").parent,"menu and dock");
+                await Save("menu");
+                await Click(page.Q<Button>("map-unrest"));
+                await Ready(()=>page.Q("map-card-unrest")!=null && lensValues!=null,"Turmoil");
+                await Save("turmoil");
+                var layer=page.Q("map-values");
+                var figures=layer.Query<Label>().ToList().Where(l=>l.resolvedStyle.display==DisplayStyle.Flex &&
+                    l.visible && l.worldBound.width>0 && l.worldBound.height>0).ToList();
+                if(figures.Count==0)throw new InvalidDataException("No visible Turmoil figures");
+                foreach(var figure in figures)
+                {
+                    ClearOf(figure,outline,"Turmoil and outliner");
+                    ClearOf(figure,page.Q("map-card-unrest"),"Turmoil and report");
+                    if(!lensValues.Contains(figure.text) || !mapSurface.worldBound.Contains(figure.worldBound.center))
+                        throw new InvalidDataException("Stale or offscreen Turmoil figure");
+                }
+                Back();
+                await Ready(()=>openPanel=="map" && lensValues==null && layer.panel==null,"return to menu");
+                await Save("back");
+                Back();
+                await Ready(()=>openPanel=="desk" && page.Q("world-map")!=null,"return to desk");
+                await Save("desk");
+                if(speed!=0 || day!=session.Clock.Next.Index || orders!=session.OrderVersion ||
+                    projectLens!=null || page.Q("map-values")!=null)
+                    throw new InvalidDataException("Map review changed campaign or retained overlay");
+                Debug.Log($"Map review passed at {w} x {h}, {figures.Count} Turmoil figures");
+                return;
+            }
             await Click(page.Q<Button>("map-menu"));
             await Ready(()=>openPanel=="map","menu");
             if(terrain==null)
