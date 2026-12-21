@@ -1,5 +1,7 @@
 import { economyFixture } from './economy-fixture.js';
 // Temporary economy fixtures: load, cross-references, shape, and a world built from them.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -71,8 +73,8 @@ function checkMap(t) {
   return err;
 }
 
-for (const map of ['chain', 'network']) {
-  test(`${map}: loads, passes the map check, matches the test model's size`, async () => {
+for (const [map, id] of [['chain', 'test5'], ['network', 'mid12']]) {
+  test(`${id}: loads, passes the map check, matches the test model's size`, async () => {
     const { tables, hash } = await loadTables(sources(map), { check: checkMap });
     assert.match(hash, /^[0-9a-f]{16}$/);
     const e = EXPECT[map];
@@ -84,7 +86,7 @@ for (const map of ['chain', 'network']) {
     assert.equal((await loadTables(sources(map))).hash, hash);
   });
 
-  test(`${map}: a world builds and runs 8 weeks with the ledger on`, async () => {
+  test(`${id}: a world builds and runs 8 weeks with the ledger on`, async () => {
     const { tables, hash } = await loadTables(sources(map));
     const w = createWorld(tables);
     assert.deepEqual(w.dims, { nStates: EXPECT[map].states, nNations: EXPECT[map].nations, nGoods: 7 });
@@ -94,7 +96,7 @@ for (const map of ['chain', 'network']) {
   });
 }
 
-test('chain numbers match model3.py (spot checks, monthly -> weekly)', async () => {
+test('test5 numbers match model3.py (spot checks, monthly -> weekly)', async () => {
   const { tables } = await loadTables(sources('chain'));
   const st = (id) => tables.states.rows[tables.states.index.get(id)];
   assert.equal(st('t5_a0').farmYield, 1.4);
@@ -110,6 +112,19 @@ test('chain numbers match model3.py (spot checks, monthly -> weekly)', async () 
   assert.ok(Math.abs((1 - Math.pow(1 - grain.spoilWeek, 52 / 12)) - 0.08) < 1e-12);
 });
 
-test('shared economy tables are exactly what tools/make-test-maps.js writes (re-runnable, no hand edits)', async () => {
+test('maps are exactly what tools/make-test-maps.js writes (re-runnable, no hand edits)', async () => {
+  // The generator still checks shared tables. Pin the other outputs to its last
+  // committed JSON, ignoring formatting differences in the temporary fixtures.
+  for (const [kind, digest] of [
+    ['chain', '8b9da43d15ef5d7f8b7765b424c3a4d21b07664378929b63c029f3462f4cbf17'],
+    ['network', 'ece2ca34011bd22392101bd3f1684101692e2d413eb63d236a1bdf766915cb19'],
+  ]) {
+    const dir = economyFixture(kind);
+    const hash = createHash('sha256');
+    for (const name of ['manifest', 'nations', 'states', 'legs', 'startBuildings', 'startFlows']) {
+      hash.update(JSON.stringify(JSON.parse(readFileSync(new URL(name + '.json', dir), 'utf8'))));
+    }
+    assert.equal(hash.digest('hex'), digest, kind);
+  }
   execFileSync(process.execPath, [fileURLToPath(new URL('../tools/make-test-maps.js', import.meta.url)), '--check']);
 });

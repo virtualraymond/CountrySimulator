@@ -67,7 +67,7 @@ test('harvest: q in 0.5-1.3, mods.output follows by ratio, outlook classes, dete
   assert.equal(outlookOf(1.05), 1); assert.equal(outlookOf(0.9), -1); assert.equal(outlookOf(1), 0);
 });
 
-test('harvest: off on test maps (no climate); one year of chain unchanged by it', async () => {
+test('harvest: off on test maps (no climate); one year of test5 unchanged by it', async () => {
   const t5 = await load(CHAIN);
   const sim = createSim({ tables: t5, tablesHash: 'x', seed: '1', finance: false });
   assert.equal(sim.world.harvest.on, 0);

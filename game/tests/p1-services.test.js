@@ -142,8 +142,8 @@ test('clearServices: every state x service cleared; empty books leave prices, mo
 });
 
 for (const [name, sources] of [
-  ['testmodel + chain', ['testmodel/', economyFixture('chain')]],
-  ['full tables + network', [DEFAULT_TABLES_URL, economyFixture('network')]],
+  ['testmodel + test5', ['testmodel/', economyFixture('chain')]],
+  ['full tables + mid12', [DEFAULT_TABLES_URL, economyFixture('network')]],
 ]) {
   test(`whole tick (${name}): services run in the clearing stage with PHASE1_CHECKS, 12 weeks, no breaks`, async () => {
     const { tables, hash } = await loadTables(sources.map((u) => (u instanceof URL ? u : new URL(u, MAPS))));

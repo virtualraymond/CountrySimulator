@@ -276,7 +276,7 @@ test('spoil: takes rate x held from buildings and stores, into used and spoiled;
   for (let cell = 0; cell < q0.length; cell++) close(world.stocks.qty[cell] + world.stocks.inQty[cell] + world.flows.used[cell], q0[cell]);   // owners invariant, every cell (shelves and input stocks)
 });
 
-test('weekly runs with PHASE1_CHECKS hold on chain and network (26 weeks)', async () => {
+test('weekly runs with PHASE1_CHECKS hold on test5 and mid12 (26 weeks)', async () => {
   for (const src of [CHAIN, NETWORK]) {
     const { tables, hash } = await loadTables(src);
     const sim = createSim({ tables, tablesHash: hash, seed: 7, finance: false });

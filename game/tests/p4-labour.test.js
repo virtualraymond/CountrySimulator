@@ -201,7 +201,7 @@ test('people façade: hhPayIn / hhPayOut split by basis, capped by cash, money c
   assert.equal(people.hhPayOut(world, a0, HOLDER.TREASURY, 0, 10, 'heads'), 0);
 });
 
-test('a year on chain: labour-groups check every week (finance off; gold from mines / overseas purses is the only new money, so no money test here)', () => {
+test('a year on test5: labour-groups check every week (finance off; gold from mines / overseas purses is the only new money, so no money test here)', () => {
   const s0 = createSim({ tables: T5, tablesHash: 'x', seed: '1', finance: false, fiscal: false, pop: false });
   for (let w = 0; w < 52; w++) {
     runWeek(s0);

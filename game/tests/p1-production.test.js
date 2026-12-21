@@ -451,7 +451,7 @@ test('remapBuildings: removed states drop buildings, removed goods drop held sto
   assert.notEqual(out2[0].acct, recs[0].acct);
 });
 
-test('whole weeks with PHASE1_CHECKS: chain and network make goods, pay wages, keep the ledgers, deterministic', async () => {
+test('whole weeks with PHASE1_CHECKS: test5 and mid12 make goods, pay wages, keep the ledgers, deterministic', async () => {
   for (const src of [CHAIN, NETWORK]) {
     const { tables, hash } = await loadTables(src);
     const run = () => {

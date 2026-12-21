@@ -142,7 +142,7 @@ test('R8: with no phase fields every tab shows "not yet", never NaN / undefined 
   }
 });
 
-test('live chain (5 weeks): every tab renders from the real snapshot and month block; every detail it wants is answered', async () => {
+test('live test5 (5 weeks): every tab renders from the real snapshot and month block; every detail it wants is answered', async () => {
   const out = [];
   const h = createHost({ post: (msg) => out.push(msg) });
   const G = new URL('../', import.meta.url);
