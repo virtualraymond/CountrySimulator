@@ -50,7 +50,7 @@ namespace Ledger.Simulation
             // Only live campaigns own independent route buffers. Standalone
             // packets may alias columns and must keep their original traversal.
             int Blocks => w.LiveAccounts && activeCount>=4096 ?
-                Math.Min(6,Math.Max(1,Environment.ProcessorCount/2)) : 1;
+                Math.Min(16,Math.Max(1,Environment.ProcessorCount/2)) : 1;
 
             void Capacity()
             {

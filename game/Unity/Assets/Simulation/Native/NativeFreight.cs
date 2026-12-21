@@ -258,7 +258,7 @@ namespace Ledger.Simulation
                     r.Guaranteed=guarantees[k]=guarantee==from ? guarantee : -1;
                     if(Kept(r))margin[k]=dst<0 ? workspace.ExportBids[(~dst)*G+g]-landed[k] : r.Margin;
                 }
-                int blocks=activeCount>=4096 ? Math.Min(6,Math.Max(1,Environment.ProcessorCount/2)) : 1;
+                int blocks=activeCount>=4096 ? Math.Min(16,Math.Max(1,Environment.ProcessorCount/2)) : 1;
                 if(blocks>1)System.Threading.Tasks.Parallel.For(0,blocks,b=>{
                     int end=activeCount*(b+1)/blocks;
                     for(int k=activeCount*b/blocks;k<end;k++)Price(k);
@@ -314,7 +314,7 @@ namespace Ledger.Simulation
                     return;
                 }
                 System.Threading.Tasks.Parallel.For(0,G,
-                    new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism=6 },run);
+                    new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism=16 },run);
             }
 
             public void Book()

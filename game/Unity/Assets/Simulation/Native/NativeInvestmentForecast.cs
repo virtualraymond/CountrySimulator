@@ -110,7 +110,7 @@ namespace Ledger.Simulation
                     else if(!cache.Foreign.ContainsKey(nation))outputs[nation]=new double[ng];
                 }
                 System.Threading.Tasks.Parallel.For(0,count,new System.Threading.Tasks.ParallelOptions {
-                    MaxDegreeOfParallelism=Math.Min(6,Math.Max(1,Environment.ProcessorCount/2))
+                    MaxDegreeOfParallelism=Math.Min(16,Math.Max(1,Environment.ProcessorCount/2))
                 },nation=>
                 {
                     if(outputs[nation]!=null)Sum(nation,outputs[nation]);
