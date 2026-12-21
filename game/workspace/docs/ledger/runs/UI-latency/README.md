@@ -235,6 +235,81 @@ Each cell shows the median before and after in ms, then the median paired differ
 | repeat | all Close | 2.724 → 2.637 (-0.087, 3/0/2) | 2.724 → 2.637 (-0.087, 3/0/2) |
 | repeat | all Back | 2.784 → 2.521 (-0.444, 5/0/0) | 2.784 → 2.521 (-0.444, 5/0/0) |
 
+## First Budget opening before the Budget revision
+
+Three [instrumented first visits](budget-attribution.md) used b636f174 on paused Earth USA before the Budget changes. A concurrent compile makes them unsuitable for estimating release performance. All three missed the report cache. The Budget reader occupied 59.7914, 28.2180 and 30.2700 ms of the respective 59.9667, 28.3439 and 30.4058 ms inspection intervals. The separate clone took 5.1526, 1.8748 and 1.8995 ms. This localized most inspection work to the Budget reader.
+
+Each launch retains the worker and navigation lines. The report timer includes nested reader intervals, so adding them would double count work. The .NET generation-zero collection counter stayed at 65, 66 and 64 respectively across each launch's sampled boundaries. These counters do not measure allocated bytes or exclude all garbage collection effects. Separate standalone allocation checks follow.
+
+## Budget report and allocation checks
+
+The [standalone .NET 8 records](budget-verified.md) cover 28 reads on fresh standard Earth USA and Aurelith Yorsevholm campaigns, seed 1, without advancing the clock. Each map had one full report comparison and six overview pairs. Overview order alternated, original first in even pairs. The table excludes pair zero as warm-up. Each allocation figure is a median of five current-thread measurements in bytes. Read and deep-clone costs were measured separately. JSON length is the serialized UTF-8 size before normalization. Recorded ms and cloneMs are diagnostic elapsed times only.
+
+| Map | Read, original | Read, candidate | Clone, original | Clone, candidate | JSON, original | JSON, candidate |
+|---|---:|---:|---:|---:|---:|---:|
+| earth1836 | 6,535,312 | 718,088 | 2,078,240 | 375,504 | 97,756 | 20,873 |
+| aurelith | 861,232 | 341,592 | 356,160 | 179,848 | 16,049 | 8,037 |
+
+Both full reports matched their respective originals byte for byte. For overview reads, both versions omitted returns. The candidate additionally omitted books.coming, books.sites and, where present, the finance fields banks, exchange, neighbours, pins and cards. The probe checked their absence in the candidate and removed them from the original before comparing the remaining JSON. The sha256 field identifies that comparison payload. The compact flag selects the candidate reader. All copies passed deep equality and the serialized world hash stayed unchanged. These checks cover the opening fixtures. They cannot establish rendering correctness or player latency.
+
+## Budget candidate functional checks
+
+The [three functional runs and suite comparison](budget-functional.md) cover 020055c9 on 21 December 2026. Each player exited with code zero. The first two checks used paused Earth USA. These runs do not establish a speedup.
+
+- Nine Budget comparisons matched fresh reads across order versions 0, 1 and 2. Capital used the full report. Overview compared retained fields after checking expected omissions. The checks included interrupted navigation, Pause All, Resume All and Buildings directory reuse after opening a site, going Back and reopening.
+- Fifteen navigation events covered first and repeat visits, rapid Budget–Market–Buildings switching, Back during Budget and Close during Buildings. Capital showed Investors and Overview showed National Revenue.
+- The live player logged 113 drag frames, 121 samples, a 7.4 ms p99 and a 15.4 ms maximum. It confirmed Pause and Run, two treasury changes in one live step, Market, weekly refresh, Food and paused Goods. This single sequence does not characterize all input latency.
+- All three logs reported a nonfatal D3D12 info queue query failure and a 128 MiB upload scratch threshold warning. The driver reported possible mid-frame flushes. Their contribution to latency remains unknown.
+
+The Node suite at 020055c9 and the earlier working-tree run based on 8ed878e6 had identical targets, all 1,560 result records and failure classifications. Both recorded 1,551 passes, six failures and three skips. The [earlier comparison](suite.md) details the five known failures and matched base flood fixture. Only the revision and edited file list differed in the suite documents. The extract includes SHA-256 of each ordered rows array encoded as compact UTF-8 JSON with sorted object keys, plus the original player log hashes. The original full logs and suite documents are outside the extract.
+
+## Budget follow-up paired measurements
+
+Five pairs of private Windows IL2CPP Master players ran on 21 December 2026 in alternating AB, BA, AB, BA, AB order. A used 8ed878e6 and B used 020055c9. These pairs compare all candidate changes against the original base. The earlier four-pair, Workforce and Population series used separate launches. Their baselines and runtime conditions can differ, so comparing candidate medians across those series cannot isolate the incremental effect of the Budget change. No samples were pooled. Each fresh launch used paused Earth 1836 USA at 3840 × 2160, seed 1, difficulty 1, no network, week and day zero. The [action records and log hashes](budget-actions.md) retain all 680 actions in launch order. Each Run header gives pair, role, local start with offset and original player log SHA-256. The player logs themselves are outside this extract. The second Verdict entry in each pass is the rank shortcut.
+
+Each cell shows the median before and after in ms, then the median paired difference (after minus before) and faster/tied/slower pair counts. ↑ flags any positive median paired difference for investigation, including very small differences. The difference of the two displayed medians can differ from the paired median. Each Close or Back group first takes the median across matching actions within one launch, so a launch contributes one observation. The largest frame gap covers the interval from dispatch through the settled frame. First and repeat visits share the same player. Five pairs cannot establish tail latency or statistical certainty. This comparison excludes live settlement, image equality checks and the earlier functional runs.
+
+| Visit | Destination or return | Settled frame, ms | Largest gap, ms |
+|---|---|---:|---:|
+| first | laws | 198.975 → 115.572 (-91.314, 5/0/0) | 118.330 → 57.893 (-60.437, 5/0/0) |
+| first | state | 517.516 → 129.054 (-388.462, 5/0/0) | 33.857 → 33.597 (-0.781, 3/0/2) |
+| first | buildings | 164.448 → 133.045 (-35.026, 3/0/2) | 92.660 → 46.699 (-45.867, 5/0/0) |
+| first | markets | 42.423 → 33.033 (-8.996, 4/0/1) | 34.185 → 24.344 (-9.841, 5/0/0) |
+| first | freight | 7.106 → 7.211 (+0.155, 2/0/3) ↑ | 6.704 → 6.826 (+0.157, 2/0/3) ↑ |
+| first | overseas | 25.501 → 26.063 (-0.535, 3/0/2) | 25.174 → 25.694 (-0.555, 3/0/2) |
+| first | budget | 47.915 → 29.841 (-18.535, 4/0/1) | 18.250 → 13.113 (-5.815, 4/0/1) |
+| first | workforce | 50.663 → 57.666 (+5.102, 2/0/3) ↑ | 17.189 → 17.241 (+0.749, 2/0/3) ↑ |
+| first | population | 113.490 → 56.475 (-34.512, 4/0/1) | 36.846 → 36.457 (-0.458, 5/0/0) |
+| first | radicals | 12.760 → 11.888 (-0.422, 5/0/0) | 8.483 → 7.702 (-0.392, 5/0/0) |
+| first | research | 72.049 → 41.561 (-33.242, 4/0/1) | 59.097 → 27.666 (-32.867, 5/0/0) |
+| first | verdict | 9.324 → 9.167 (-0.113, 4/0/1) | 8.843 → 8.809 (-0.056, 3/0/2) |
+| first | log | 8.532 → 9.038 (+0.176, 2/0/3) ↑ | 8.126 → 8.677 (+0.471, 2/0/3) ↑ |
+| first | gazette | 10.325 → 10.437 (+0.112, 2/0/3) ↑ | 9.565 → 9.958 (+0.393, 2/0/3) ↑ |
+| first | saves | 544.415 → 13.945 (-531.109, 5/0/0) | 39.707 → 13.041 (-26.930, 4/0/1) |
+| first | menu | 2.194 → 2.056 (-0.138, 3/0/2) | 2.194 → 2.056 (-0.138, 3/0/2) |
+| first | rank | 7.926 → 7.988 (+0.299, 1/0/4) ↑ | 7.524 → 7.637 (+0.225, 1/0/4) ↑ |
+| first | all Close | 2.871 → 2.718 (-0.014, 3/0/2) | 2.871 → 2.718 (-0.014, 3/0/2) |
+| first | all Back | 2.713 → 2.607 (-0.129, 3/0/2) | 2.713 → 2.607 (-0.129, 3/0/2) |
+| repeat | laws | 101.494 → 38.187 (-63.307, 5/0/0) | 9.074 → 8.966 (-0.300, 3/0/2) |
+| repeat | state | 621.380 → 62.896 (-558.625, 5/0/0) | 11.738 → 8.540 (-2.717, 5/0/0) |
+| repeat | buildings | 20.617 → 20.904 (+1.267, 1/0/4) ↑ | 20.001 → 20.567 (+1.233, 1/0/4) ↑ |
+| repeat | markets | 29.038 → 28.553 (-0.455, 3/0/2) | 20.640 → 20.170 (-0.431, 3/0/2) |
+| repeat | freight | 6.795 → 6.851 (-0.049, 3/0/2) | 6.401 → 6.454 (-0.032, 3/0/2) |
+| repeat | overseas | 8.234 → 8.261 (+0.027, 2/0/3) ↑ | 7.892 → 7.906 (+0.014, 2/0/3) ↑ |
+| repeat | budget | 9.399 → 9.111 (-0.288, 3/0/2) | 9.027 → 8.781 (-0.246, 3/0/2) |
+| repeat | workforce | 34.624 → 9.512 (-25.420, 5/0/0) | 9.579 → 9.071 (-0.755, 4/0/1) |
+| repeat | population | 28.794 → 24.678 (-4.116, 4/0/1) | 7.884 → 7.956 (+0.199, 1/0/4) ↑ |
+| repeat | radicals | 11.960 → 11.693 (+0.379, 1/0/4) ↑ | 7.784 → 7.416 (+0.076, 1/0/4) ↑ |
+| repeat | research | 28.240 → 27.184 (-1.758, 3/0/2) | 15.714 → 14.692 (-0.766, 4/0/1) |
+| repeat | verdict | 9.013 → 9.113 (+0.297, 1/0/4) ↑ | 8.602 → 8.442 (+0.108, 2/0/3) ↑ |
+| repeat | log | 7.273 → 6.917 (+0.094, 2/0/3) ↑ | 6.866 → 6.419 (-0.161, 3/0/2) |
+| repeat | gazette | 7.742 → 7.326 (-0.166, 3/0/2) | 7.295 → 6.718 (-0.526, 3/0/2) |
+| repeat | saves | 454.052 → 6.520 (-447.532, 5/0/0) | 67.591 → 5.810 (-62.297, 5/0/0) |
+| repeat | menu | 2.105 → 1.906 (-0.069, 3/0/2) | 2.105 → 1.906 (-0.069, 3/0/2) |
+| repeat | rank | 7.819 → 7.914 (-0.045, 3/0/2) | 7.428 → 7.357 (-0.075, 4/0/1) |
+| repeat | all Close | 2.711 → 2.560 (-0.173, 3/0/2) | 2.711 → 2.560 (-0.173, 3/0/2) |
+| repeat | all Back | 2.569 → 2.437 (-0.077, 3/0/2) | 2.569 → 2.437 (-0.077, 3/0/2) |
+
 ## Offline check
 
 Use Python 3.10 or later from this report directory. This reads only the extracts. It checks sample counts, completion and report equality. Expect two sets of 68 actions, eight matching report reads, 110 matching images, nine live actions, 15 panel events before timeout, 18 on the successful retry and 44 storage checks. A missing or malformed sample should stop the check.
@@ -492,6 +567,91 @@ def table():
             yield "| "+visit+" | "+name+" | "+cell(keys,"settledFrameMs")+" | "+cell(keys,"maxGapMs")+" |"
 print("Verified 10 launches, 680 navigation actions")
 print("\n".join(table()))
+import statistics as bs
+budgets = [json.loads(line) for line in rows("budget-verified")]
+assert len(budgets)==28
+for world,player in [("earth1836","usa"),("aurelith","yorsevholm")]:
+    group = [r for r in budgets if r["map"]==world and r["player"]==player]
+    assert len(group)==14
+    assert len({r["before"] for r in group})==1
+    assert all(r["before"]==r["after"] and r["warmup"]==(r["pair"]==0) for r in group)
+    assert all(r["bytes"]>0 and r["cloneBytes"]>0 and r["rawBytes"]>0 and r["ms"]>=0 and r["cloneMs"]>=0 for r in group)
+    for overview in [False,True]:
+        data = [r for r in group if r["overview"]==overview]
+        assert [(r["pair"],r["compact"]) for r in data]==[(p,c) for p in range(6 if overview else 1) for c in ([True,False] if p%2 else [False,True])]
+        assert len({r["sha256"] for r in data})==1
+        if not overview:
+            assert data[0]["rawBytes"]==data[1]["rawBytes"]
+            continue
+        measures = [bs.median(r[field] for r in data if not r["warmup"] and r["compact"]==candidate) for field in ("bytes","cloneBytes","rawBytes") for candidate in (False,True)]
+        print(world, "Budget overview original and candidate read, clone, JSON bytes", measures)
+attribution = rows("budget-attribution")
+assert len(attribution)==9
+for i,(counter,reader,inspect,clone,settled) in enumerate([(65,59.7914,59.9667,5.1526,88.358),(66,28.2180,28.3439,1.8748,42.269),(64,30.2700,30.4058,1.8995,42.493)]):
+    launch,phase,nav = attribution[3*i:3*i+3]
+    assert launch.startswith("Launch navigation-") and nav.startswith("Navigation first-budget-open ")
+    fields = dict(x.split("=",1) for x in phase.split()[2:])
+    assert fields["source"]=="budget-overview" and fields["hit"]=="False"
+    assert [float(fields[k]) for k in ("budgetMs","inspectMs","cloneMs")]==[reader,inspect,clone]
+    assert all(int(fields["gc"+k])==counter for k in ("Before","Worker","Inspected","Done","Resume","Mount","Mounted","After"))
+    assert f"settledFrameMs={settled}" in nav
+print("3 first Budget reads verified")
+functional = rows("budget-functional")
+assert functional.count("Exit 0")==3
+assert sum(x.startswith("Budget freshness matched full read") for x in functional)==9
+assert sum(x.startswith("Navigation ") and "firstFrameMs=" in x for x in functional)==15
+assert sum(x.startswith("d3d12: failed to query info queue") for x in functional)==3
+assert sum("134217728 bytes" in x for x in functional)==3
+assert "Treasury toggled twice during one live step" in functional
+assert "Earth drag, live pause/run, Market, weekly refresh, Food and paused Goods passed" in functional
+prior, latest = map(json.loads, functional[-2:])
+assert prior.pop("revision").startswith("8ed878e6") and latest.pop("revision").startswith("020055c9")
+assert prior==latest and latest["rowCount"]==1560 and latest["counts"]=={"passed":1551,"failed":6,"skipped":3}
+print("Budget functional checks and suite digests verified")
+import hashlib, statistics as stats, re
+def require(ok):
+    if not ok: raise ValueError("Invalid paired navigation data")
+paired = Path("budget-actions.md").read_bytes().replace(b"\r\n", b"\n")
+require(hashlib.sha256(paired).hexdigest() == "56bb2c82c7740a5b4c2fd5856b6fba1ec3ea34aa03b8db9b6a72dea03fc7d22f")
+lines = paired.decode("utf-8").splitlines()[3:-1]
+require(len(lines)==690)
+routes = "laws state buildings markets freight overseas budget workforce population radicals research verdict log gazette saves menu rank".split()
+events = [(v,r,a) for v in ("first","repeat") for r in routes for a in ("open","back" if r in ("menu","saves") else "close")]
+metrics = "firstFrameMs visibleMs settledFrameMs dispatchMs maxGapMs".split()
+data, hashes = {}, set()
+for i,role in enumerate("ABBAABBAAB"):
+    pair = 1+i//2
+    header = lines[i*69].split()
+    require(header[:3]==["Run",str(pair),role] and len(header)==5 and re.fullmatch("[0-9a-f]{64}",header[4]))
+    hashes.add(header[4])
+    for j,key in enumerate(events):
+        v,r,a = key
+        parts = lines[i*69+j+1].split()
+        require(parts[:2]==["Navigation",v+"-"+("verdict" if r=="rank" else r)+"-"+a])
+        fields = dict(s.split("=") for s in parts[2:])
+        require(len(parts)==8 and set(fields)==set(metrics+["frames"]) and int(fields["frames"])>=1)
+        values = [float(fields[m].replace(",",".")) for m in metrics]
+        first,visible,ready,dispatch,gap = values
+        require(0<=dispatch<=first<=visible<=ready<=30000 and first<=gap<=ready)
+        data[pair,role,key] = values
+require(len(hashes)==10)
+def values(keys,metric):
+    j = metrics.index(metric)
+    return [[stats.median(data[p,k,e][j] for e in keys) for p in range(1,6)] for k in "AB"]
+def summarize(a,b):
+    d = [round(y-x,3) for x,y in zip(a,b)]
+    wins = lambda z: sum(x<0 for x in z)
+    return [stats.median(a),stats.median(b),stats.median(d),wins(d),d.count(0),sum(x>0 for x in d),wins(d[::2]),wins(d[1::2]),*d]
+def cell(keys,metric):
+    a,b,delta,w,t,l,*rest = summarize(*values(keys,metric))
+    return f"{a:.3f} → {b:.3f} ({delta:+.3f}, {w}/{t}/{l})" + (" ↑" if delta>0 else "")
+def table():
+    for visit in ("first","repeat"):
+        for name in routes+["all Close","all Back"]:
+            keys = [e for e in events if e[0]==visit and ((e[1]==name and e[2]=="open") or name=="all "+e[2].title())]
+            yield "| "+visit+" | "+name+" | "+cell(keys,"settledFrameMs")+" | "+cell(keys,"maxGapMs")+" |"
+print("Verified 10 launches, 680 navigation actions")
+print("\n".join(table()))
 ```
 
 <!-- offline-input: before.md -->
@@ -519,3 +679,7 @@ print("\n".join(table()))
 <!-- offline-input: population-probe.md -->
 <!-- offline-input: population-actual.md -->
 <!-- offline-input: population-actions.md -->
+<!-- offline-input: budget-verified.md -->
+<!-- offline-input: budget-attribution.md -->
+<!-- offline-input: budget-functional.md -->
+<!-- offline-input: budget-actions.md -->
