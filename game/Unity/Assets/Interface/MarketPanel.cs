@@ -752,9 +752,39 @@ namespace Ledger.Player
                 int Affected(string cause)=>matches.Count(x=>losses[x.Index].Any(q=>(string)q["cause"]==cause));
                 var plate=BarBox(table,422,35);
                 plate.style.backgroundImage=Lacquer();
-                Art(plate,"ui-ic-warning",24,24);
-                BarText(plate,"  "+MarketMoney(matches.Sum(x=>x.LostValue))+" of orders unfilled a week",15,Paper);
-                plate.tooltip="Unfilled buy orders valued at each state's price";
+                string emptyMessage=null;
+                if(matches.Count==0)
+                {
+                    string title;
+                    if(marketLines.Any(x=>!x.Service && x.Lost>0))
+                    {
+                        title="Below the reporting threshold";
+                        emptyMessage="Less than 0.5% of orders went unfilled for each good.";
+                    }
+                    else if((int?)view["week"]==0)
+                    {
+                        title="Awaiting the first weekly report";
+                        emptyMessage="Check unfilled orders after week 1.";
+                    }
+                    else if(!marketLines.Any(x=>!x.Service && x.Buy>0))
+                    {
+                        title="No buy orders";
+                        emptyMessage="No goods were ordered in this market this week.";
+                    }
+                    else
+                    {
+                        title="No unfilled orders recorded";
+                        emptyMessage="No shortfalls were reported for goods in this market.";
+                    }
+                    BarText(plate,"  "+title,15,Paper);
+                    plate.tooltip=emptyMessage;
+                }
+                else
+                {
+                    Art(plate,"ui-ic-warning",24,24);
+                    BarText(plate,"  "+MarketMoney(matches.Sum(x=>x.LostValue))+" of orders unfilled a week",15,Paper);
+                    plate.tooltip="Unfilled buy orders valued at each state's price";
+                }
                 var totals=BarBox(table,422,30);
                 Cell(totals,$"{matches.Count} goods unfilled",138,13,Paper,TextAnchor.MiddleCenter);
                 Cell(totals,Affected("Blocked")+" blocked",112,13,BarGold,TextAnchor.MiddleCenter);
@@ -765,7 +795,7 @@ namespace Ledger.Player
                 unmetOrder.Bind(Cell(head,"Unfilled",67,12,dim),"Unfilled",true,Draw);
                 unmetOrder.Bind(Cell(head,"Filled",63,12,dim),"Filled",true,Draw);
                 unmetOrder.Bind(Cell(head,"Worth",77,12,dim),"Worth",true,Draw);
-                if(matches.Count==0)Text(table,"Every buy order in your states was filled this week.");
+                if(emptyMessage!=null)Text(table,emptyMessage);
                 var original=matches.OrderByDescending(x=>x.LostValue).ThenByDescending(x=>x.Lost);
                 foreach(var x in unmetOrder.Apply(original,(item,key)=>item.Name,(item,key)=>
                     key=="Unfilled"?item.Lost:key=="Filled"?1-item.Lost/item.Buy:item.LostValue))
@@ -881,10 +911,11 @@ namespace Ledger.Player
                     bool missing=!x.Service && x.Lost>0 && MarketLine.Shown(x.Lost)>=MarketLine.Shown(x.Buy)*.005;
                     var unmetCell=Cell(line,(x.Short?"! ":"")+(missing?MarketQty(x.Lost):x.Service&&!x.Short?"":"—"),51,12,x.Short?BarGold:dim);
                     double gapUnits=Math.Max(0,-x.Gap);
-                    unmetCell.tooltip=(x.Short?"Price at ceiling and buyers rationed. ":"")+
+                    unmetCell.tooltip=(x.Short && x.Buy>0?"Price at ceiling and buyers rationed. ":"")+
                         (missing?$"{MarketQty(x.Lost)} of {MarketQty(x.Buy)} wanted went unfilled. {1-x.Lost/x.Buy:P1} filled."+
                         (gapUnits>0?$" {MarketQty(Math.Max(0,gapUnits-x.Lost))} bought from stocks beyond sell orders.":""):
-                        x.Service?"Local service":"Every buy order was filled.");
+                        x.Service?"Local service":x.Buy<=0?((int?)view["week"]==0?"Awaiting the first weekly report.":"No buy orders this week."):
+                        x.Lost>0?"Unfilled orders are below the display threshold.":"Every buy order was filled.");
                     var gap=BarBox(line,54,25);
                     bool even=Math.Abs(x.Gap)<.05;
                     var hue=even?dim:x.Gap<0?BarRed:BarGreen;

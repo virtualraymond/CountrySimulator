@@ -1402,9 +1402,10 @@ namespace Ledger.Player
                     head.style.marginBottom=1;
                     head.style.justifyContent=Justify.SpaceBetween;
                     Text(head,title,12,true);
-                    Text(head,Money(sum),12);
+                    bool awaitingWeek=rows.Count==0 && (int?)view["week"]==0;
+                    if(!awaitingWeek)Text(head,Money(sum),12);
                     if(rows.Count==0){
-                        var none=Text(card,"None this week",12);
+                        var none=Text(card,awaitingWeek?"After week 1":"None this week",12);
                         none.style.unityTextAlign=TextAnchor.MiddleCenter;
                         none.style.backgroundColor=(Color)new Color32(14,17,16,150);
                         none.style.minHeight=44;
