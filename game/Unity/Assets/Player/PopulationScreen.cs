@@ -680,8 +680,8 @@ namespace Ledger.Player
                     if((string)order["nation"]!=(string)view["nation"]||(string)order["kind"]!=kind||
                        !(order["args"] is JObject prior))continue;
                     if(kind=="quarantine")return (bool?)prior["on"]==(bool?)args["on"];
-                    // Cancellation indexes refer to the changing override list, not a stable guarantee ID.
-                    if(prior["cancel"]!=null)return false;
+                    // Indexed cancellations target published overrides, not queued guarantees.
+                    if(prior["cancel"]!=null)continue;
                     if((string)prior["kind"]=="guarantee"&&(string)prior["state"]==(string)args["state"]&&
                        (string)prior["good"]==(string)args["good"])
                         return ((int?)prior["weeks"]??26)==((int?)args["weeks"]??26);
