@@ -68,6 +68,7 @@ namespace Ledger.Player
         }
 
         static readonly Color Border=new Color32(115,96,62,255);
+        static readonly Color Unfinished=new Color32(133,155,167,255);
         static readonly Color Dim=new Color32(204,193,166,255);
         static readonly Color Jade=new Color32(135,188,150,255);
         static string Crest(string lane)=>lane=="P"?"tc-production":lane=="T"?"tc-statecraft":"tc-society";
@@ -107,17 +108,37 @@ namespace Ledger.Player
             mark.style.backgroundColor=color;
         }
 
-        static void Medal(VisualElement parent,GameTables tables,string id,string branch,int diameter)
+        static void Medal(VisualElement parent,GameTables tables,string id,string branch,int diameter,string tier=null)
         {
+            if(!string.IsNullOrEmpty(tier)&&tier!="retired"){
+                var medal=Box(parent);
+                medal.pickingMode=PickingMode.Ignore;
+                medal.style.width=medal.style.height=diameter;
+                medal.style.marginRight=5;medal.style.flexShrink=0;
+                parent=medal;
+            }else tier=null;
             var rim=Box(parent,true);
             rim.pickingMode=PickingMode.Ignore;
             rim.style.width=rim.style.height=diameter;
-            rim.style.marginRight=5;
+            if(tier==null)rim.style.marginRight=5;
             rim.style.flexShrink=0;
             rim.style.justifyContent=Justify.Center;
             rim.style.overflow=Overflow.Hidden;
             rim.style.backgroundColor=Ink;
             CampaignScreen.Edge(rim,new Color32(203,171,112,255),diameter>=40?2:1,diameter*.5f);
+            if(tier!=null){
+                CampaignScreen.Edge(rim,Border,2,diameter*.5f);
+                rim.style.borderTopColor=(Color)new Color32(208,181,128,255);
+                rim.style.borderLeftColor=(Color)new Color32(163,132,85,255);
+                rim.style.borderBottomColor=(Color)new Color32(62,47,32,255);
+                rim.style.backgroundColor=(Color)new Color32(30,32,29,255);
+                var mark=Type(parent,tier,10,Cream,true);
+                mark.style.position=Position.Absolute;mark.style.bottom=-3;
+                mark.style.width=20;mark.style.height=13;mark.style.left=(diameter-20)*.5f;
+                mark.style.whiteSpace=WhiteSpace.NoWrap;mark.style.unityTextAlign=TextAnchor.MiddleCenter;
+                mark.style.backgroundColor=(Color)new Color32(35,32,25,250);
+                CampaignScreen.Edge(mark,Border,.6f,4);
+            }
             var unlocks=tables.Find("techs",id)?["unlockIds"];
             if(unlocks!=null)foreach(string unlock in unlocks.Values<string>()){
                 string key=tables.Find("buildings",unlock)!=null?"bi-"+unlock:
@@ -216,7 +237,7 @@ namespace Ledger.Player
             var legend=Box(panel,true);
             legend.style.height=22;
             foreach(var pair in new[]{("Known",Gold),("Studying",(Color)new Color32(92,181,218,255)),
-                    ("Available",Cream),("Locked",Dim),("Needs",Border),("Needs, known",Gold),("Queued",Jade)}){
+                    ("Available",Cream),("Locked",Dim),("Needs",Unfinished),("Needs, known",Gold),("Queued",Jade)}){
                 var key=Box(legend);key.style.width=14;
                 key.style.height=pair.Item1.StartsWith("Needs")?2:9;
                 key.style.backgroundColor=pair.Item2;
@@ -271,14 +292,15 @@ namespace Ledger.Player
             var list = new ScrollView(ScrollViewMode.VerticalAndHorizontal){name="technology-tree"};
             body.style.flexWrap=Wrap.NoWrap;
             float graphWidth=trees.Children<JProperty>().Max(x=>(int)x.Value["width"]);
-            list.style.backgroundColor=(Color)new Color32(39,37,32,255);
+            list.style.backgroundColor=(Color)new Color32(34,41,39,255);
             CampaignScreen.Edge(list,Border);
             var watermark=CampaignScreen.Art(list.contentViewport,"bg-techtree",920,530);
             watermark.style.position=Position.Absolute;
             watermark.scaleMode=ScaleMode.ScaleAndCrop;
             watermark.style.left=watermark.style.top=0;
             watermark.style.width=watermark.style.height=Length.Percent(100);
-            watermark.style.opacity=.38f;
+            watermark.tintColor=new Color(.62f,.79f,.81f);
+            watermark.style.opacity=.30f;
             watermark.SendToBack();
             list.style.height=371;
             list.style.flexShrink=0;
@@ -634,7 +656,7 @@ namespace Ledger.Player
                     shade.style.left=shade.style.right=0;
                     shade.style.top=Top((float)era["y"]+30)-32;
                     shade.style.height=(float)era["h"]*pitchY;
-                    shade.style.backgroundColor=stripe++%2==0?new Color(.42f,.47f,.46f,.07f):new Color(0,0,0,.075f);
+                    shade.style.backgroundColor=stripe++%2==0?new Color(.46f,.53f,.51f,.05f):new Color(.04f,.06f,.06f,.07f);
                     shade.pickingMode=PickingMode.Ignore;
                     int year=(int)era["decade"];
                     string span=stripe<tree["eras"].Count()?$"{year}–{((int)tree["eras"][stripe]["decade"]-1)%100:00}":year+" onward";
@@ -645,7 +667,7 @@ namespace Ledger.Player
                     label.style.width=134;
                     label.style.paddingLeft=8;
                     label.style.unityTextAlign=TextAnchor.MiddleLeft;
-                    label.style.backgroundColor=(Color)new Color32(59,55,52,255);
+                    label.style.backgroundColor=(Color)new Color32(45,52,50,255);
                     label.style.height=24;
                     label.style.borderTopWidth=1;
                     label.style.borderTopColor=new Color(.8f,.68f,.45f,.25f);
@@ -695,7 +717,7 @@ namespace Ledger.Player
                     var start=new Vector2((float)first[0]*pitchX,Top((float)first[1]-72)+cardHeight);
                     var end=new Vector2((float)last[0]*pitchX,Top((float)last[1]));
                     float channel=path.Count>4?(float)path[2][0]*pitchX:-1;
-                    paths.Add((from,to,start,end,channel,(bool)techs[from]["known"]));
+                    paths.Add((from,to,start,end,channel,(bool)techs[from]["known"]&&(bool)techs[to]["known"]));
                 }
                 edges.generateVisualContent+=ctx=>{
                     var pen=ctx.painter2D;
@@ -703,24 +725,28 @@ namespace Ledger.Player
                     {
                         bool hot=chain.Count>0?chain.Contains(path.from)&&chain.Contains(path.to):
                             inspecting&&(path.from==selected||path.to==selected);
-                        var ink=hot?Cream:path.known?Gold:Dim;
-                        ink.a=hot?1:chain.Count>0?.13f:path.known?.8f:.42f;
-                        pen.strokeColor=ink;
-                        pen.lineWidth=hot?2.2f:1.25f;
-                        Vector2 start=path.start,end=path.end;
-                        pen.BeginPath();pen.MoveTo(start);
-                        if(path.laneX<0){
-                            var bend=Vector2.up*((end.y-start.y)*.6f);
-                            pen.BezierCurveTo(start+bend,end-bend,end);
-                        }else{
-                            var a=new Vector2(path.laneX,start.y+channelTurn);
-                            var b=new Vector2(path.laneX,end.y-channelTurn);
-                            var bend=Vector2.up*(channelTurn*.56f);
-                            pen.BezierCurveTo(start+bend,a-bend,a);
-                            pen.LineTo(b);
-                            pen.BezierCurveTo(b+bend,end-bend,end);
+                        var ink=hot?Cream:path.known?Gold:Unfinished;
+                        ink.a=hot?1:chain.Count>0?.13f:path.known?.8f:.72f;
+                        // Trace the same curve under incomplete links to separate them from the painting.
+                        int layers=!hot&&!path.known&&chain.Count==0?2:1;
+                        for(int layer=layers;layer>0;layer--){
+                            pen.strokeColor=layer==2?new Color(.035f,.05f,.06f,.8f):ink;
+                            pen.lineWidth=layer==2?1.7f:hot?2.2f:path.known?1.25f:.8f;
+                            Vector2 start=path.start,end=path.end;
+                            pen.BeginPath();pen.MoveTo(start);
+                            if(path.laneX<0){
+                                var bend=Vector2.up*((end.y-start.y)*.6f);
+                                pen.BezierCurveTo(start+bend,end-bend,end);
+                            }else{
+                                var a=new Vector2(path.laneX,start.y+channelTurn);
+                                var b=new Vector2(path.laneX,end.y-channelTurn);
+                                var bend=Vector2.up*(channelTurn*.56f);
+                                pen.BezierCurveTo(start+bend,a-bend,a);
+                                pen.LineTo(b);
+                                pen.BezierCurveTo(b+bend,end-bend,end);
+                            }
+                            pen.Stroke();
                         }
-                        pen.Stroke();
                     }
                 };
                 foreach(var node in tree["nodes"])
@@ -753,7 +779,7 @@ namespace Ledger.Player
                     CampaignScreen.Edge(card,lit?Cream:queued?Jade:known||open?Border:Ink,lit?2:1,4);
                     s.borderTopLeftRadius=s.borderBottomLeftRadius=25;
                     s.overflow=Overflow.Visible;
-                    Medal(card,tables,id,lane,compact?32:46);
+                    Medal(card,tables,id,lane,compact?34:48,(string)info["tier"]);
                     var words=new VisualElement{pickingMode=PickingMode.Ignore};
                     words.style.flexBasis=0;words.style.flexGrow=1;card.Add(words);
                     var title=Type(words,Name(id),compact||Name(id).Length>24?11:12,Cream,true);
@@ -768,7 +794,7 @@ namespace Ledger.Player
                         double rp=(double)tech["base"];
                         string price=rp>=1000?(rp/1000).ToString("0.#")+"k":rp.ToString("0");
                         var modifiers=info["modifiers"] is JArray mods?string.Join(" ",mods.Values<string>()):"";
-                        var numbers=Type(words,$"{info["tier"]} {modifiers} {price}  ·  {countText}",10,Gold);
+                        var numbers=Type(words,$"{modifiers} {price}  ·  {countText}",10,Gold);
                         numbers.pickingMode=PickingMode.Position;
                         numbers.tooltip=readOnly?$"Era {info["tier"]} · {rp:N0} base Innovation":$"Era {info["tier"]} · {rp:N0} base Innovation. Missing earlier technologies raise the cost by 25% per era apart. Experience, spread and licences reduce it.";
                         numbers.style.unityTextAlign=TextAnchor.MiddleLeft;
