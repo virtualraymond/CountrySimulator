@@ -229,31 +229,60 @@ namespace Ledger.Player
                 foreach(var r in rows)
                 {
                     string state=(string)r["state"],name=LabelFor("states",state);
-                    var sector=Row(sectors);
+                    var card=new VisualElement();
+                    sectors.Add(card);
+                    card.style.backgroundImage=Lacquer(true);
+                    card.style.unityBackgroundImageTintColor=new Color(.55f,.59f,.62f);
+                    Edge(card,new Color32(93,83,65,255),1,3);
+                    card.style.paddingLeft=card.style.paddingRight=5;
+                    card.style.paddingTop=card.style.paddingBottom=4;
+                    card.style.marginBottom=3;
+                    var sector=Row(card);
                     sector.style.flexWrap=Wrap.NoWrap;
                     string methods=Methods((string)r["method"]??"");
-                    var open=Control(sector,"",()=>Navigate("site",(string)r["id"]));
-                    string output=$" · {r["made"]:0.#}/{r["full"]:0.#} per week\n"+methods;
+                    void OpenMethods()=>Navigate("site",(string)r["id"]);
+                    var open=Control(sector,"",OpenMethods);
+                    string output=$"{r["made"]:0.#}/{r["full"]:0.#} per week";
+                    string unit=(double?)r["levels"]==1?"level":"levels";
                     void UpdateLevel()
                     {
                         double added=ordered("construction",state);
                         pendingByState.TryGetValue(state,out double submitted);
-                        open.text=$"{name} · {r["levels"]} levels"+(added>0?$" +{added:0.#} building":"")+
-                            (submitted>0?$" +{submitted:0.#} pending":"")+output;
-                        open.tooltip=open.text+"\nOpen production methods";
+                        open.text=$"{name} · {r["levels"]} {unit}"+(added>0?$" +{added:0.#} building":"")+
+                            (submitted>0?$" +{submitted:0.#} pending":"");
+                        open.tooltip=open.text+"\n"+methods+"\n"+output+"\nOpen production methods";
                     }
                     UpdateLevel();
                     refreshSectors+=UpdateLevel;
                     open.style.whiteSpace=WhiteSpace.Normal;
                     open.style.flexGrow=1;
                     open.style.flexBasis=0;
-                    open.style.minHeight=43;
+                    open.style.height=StyleKeyword.Auto;
+                    open.style.minHeight=27;
+                    open.style.paddingLeft=open.style.paddingRight=6;
                     open.style.fontSize=13;
                     Enamel(open);
+                    open.style.unityTextAlign=TextAnchor.MiddleLeft;
+                    open.AddToClassList("construction-side-hint");
                     Seal(sector,buildIcon,"Build one level in "+name+" first in the queue",27,()=>DirectBuild("construction",state,1,true)).SetEnabled(!session.Ended);
+                    if(methods.Length>0)
+                    {
+                        var method=Text(card,methods,12);
+                        method.style.marginTop=method.style.marginBottom=2;
+                        method.RegisterCallback<ClickEvent>(_=>OpenMethods());
+                    }
+                    var well=Text(card,output,13);
+                    well.AddToClassList("construction-sector-output");
+                    well.style.marginTop=well.style.marginBottom=0;
+                    well.style.paddingLeft=6;
+                    well.style.minHeight=21;
+                    well.style.unityTextAlign=TextAnchor.MiddleLeft;
+                    well.style.backgroundColor=(Color)new Color32(29,72,79,255);
+                    Edge(well,new Color32(66,103,105,255),1,2);
+                    well.RegisterCallback<ClickEvent>(_=>OpenMethods());
                     if(r["shorts"] is JArray shortages && shortages.Count>0)
-                        Text(sectors,"Short of "+string.Join(", ",shortages.Select(x=>$"{LabelFor("goods",(string)x["good"])} {x["fill"]:P0} supplied")),12,true);
-                    if((string)r["to"] is string to)Text(sectors,$"Switching to {Methods(to)} · {r["got"]:P0} of equipment delivered",12,true);
+                        Text(card,"Short of "+string.Join(", ",shortages.Select(x=>$"{LabelFor("goods",(string)x["good"])} {x["fill"]:P0} supplied")),12,true);
+                    if((string)r["to"] is string to)Text(card,$"Switching to {Methods(to)} · {r["got"]:P0} of equipment delivered",12,true);
                 }
             }
             double? change=(double?)q["pool"]["change"];
@@ -903,16 +932,30 @@ namespace Ledger.Player
                 filters.style.display=open?DisplayStyle.Flex:DisplayStyle.None;
                 FilterArrow(open);
             };
-            var tabs=Row(filters);
+            VisualElement FilterField(string caption)
+            {
+                var field=Row(filters);
+                field.style.flexWrap=Wrap.NoWrap;
+                field.style.marginBottom=3;
+                var label=Text(field,caption,13);
+                label.style.width=72;
+                label.style.flexShrink=0;
+                label.style.unityTextAlign=TextAnchor.MiddleLeft;
+                var values=Row(field);
+                values.style.flexBasis=0;
+                values.style.flexGrow=1;
+                values.style.minWidth=0;
+                return values;
+            }
+            var tabs=FilterField("Funding");
             tabs.style.flexWrap=Wrap.NoWrap;
-            tabs.style.marginBottom=3;
             var track=CampaignScreen.QueueLayer("queue-progress-track");
             var fill=CampaignScreen.QueueLayer("queue-progress-fill");
             var leadingEdge=CampaignScreen.QueueLayer("queue-progress-leading-edge");
             if(fill==null || leadingEdge==null)track=null;
             var waiting=new VisualElement();
-            var typeFilters=Row(filters);
-            var ordering=Row(filters);
+            var typeFilters=FilterField("Building");
+            var ordering=FilterField("Sort by");
             int projectSort=choices.projectSort;
             bool descendingProjects=choices.descendingProjects;
             var waitingHeader=Row(waiting);
@@ -937,10 +980,13 @@ namespace Ledger.Player
             clearQueue.AddToClassList("construction-side-hint");
             clearQueue.tooltip="Remove all waiting government orders. Active projects continue.";
             // A Button's default primary-click activator excludes modified clicks.
-            void EnableCtrlClick(Button button)
+            void EnablePriorityClick(Button button)
             {
                 button.clickable.activators.Add(new ManipulatorActivationFilter {
                     button=MouseButton.LeftMouse, modifiers=EventModifiers.Control
+                });
+                button.clickable.activators.Add(new ManipulatorActivationFilter {
+                    button=MouseButton.LeftMouse, modifiers=EventModifiers.Alt
                 });
             }
             void WaitingRow(int index,int governmentCount)
@@ -972,11 +1018,11 @@ namespace Ledger.Player
                 }
                 void Move(string label,string dir,bool enabled)
                 {
-                    bool ctrl=false;
+                    bool jump=false;
                     void Act()
                     {
-                        string direction=ctrl && dir=="up"?"top":ctrl && dir=="down"?"bottom":dir;
-                        ctrl=false;
+                        string direction=jump && dir=="up"?"top":jump && dir=="down"?"bottom":dir;
+                        jump=false;
                         SubmitQueue("state_build_move",new {index,state,type,dir=direction});
                     }
                     var control=desktop==null?Click(actions,label,Act):CampaignScreen.QueueSeal(actions,
@@ -984,10 +1030,10 @@ namespace Ledger.Player
                         dir=="top"?"⇈":dir=="bottom"?"⇊":dir=="up"?"↑":"↓");
                     if(dir=="up" || dir=="down")
                     {
-                        control.tooltip=label+(dir=="up"?" · Ctrl to move first":" · Ctrl to move last");
-                        EnableCtrlClick(control);
-                        control.RegisterCallback<PointerDownEvent>(e=>ctrl=e.ctrlKey,TrickleDown.TrickleDown);
-                        control.RegisterCallback<KeyDownEvent>(e=>ctrl=e.ctrlKey,TrickleDown.TrickleDown);
+                        control.tooltip=label+(dir=="up"?" · Ctrl to move first":" · Ctrl to move last")+" · Alt also works";
+                        EnablePriorityClick(control);
+                        control.RegisterCallback<PointerDownEvent>(e=>jump=e.ctrlKey||e.altKey,TrickleDown.TrickleDown);
+                        control.RegisterCallback<KeyDownEvent>(e=>jump=e.ctrlKey||e.altKey,TrickleDown.TrickleDown);
                     }
                     control.SetEnabled(enabled);
                     if(!enabled)control.style.opacity=.45f;
@@ -1022,6 +1068,7 @@ namespace Ledger.Player
                 for(int k=0;k<tabs.childCount;k++)Tab((Button)tabs[k],k==category);
                 var filtered = sites.Where(s => category == 0 || (bool)s["public"] == (category == 1)).ToArray();
                 var types=filtered.Concat(queue.Where(_=>category!=2)).Select(x=>(string)x["type"]).Distinct().ToArray();
+                typeFilters.parent.style.display=types.Length>1?DisplayStyle.Flex:DisplayStyle.None;
                 if(types.Length>1)
                     foreach(var id in types)
                     {
@@ -1037,11 +1084,17 @@ namespace Ledger.Player
                 foreach(var label in new[]{"Queue order","Building","State","Size"})
                 {
                     int key=ordering.childCount;
-                    Click(ordering,label+(key==projectSort?(descendingProjects?" ↓":" ↑"):""),()=>{
+                    var sortButton=Click(ordering,label+(key==projectSort?(descendingProjects?" ↓":" ↑"):""),()=>{
                         descendingProjects=key==projectSort&&!descendingProjects;
                         projectSort=key;
                         ShowProjects(category,kind);
-                    }).tooltip="Display order within active and waiting projects. Queue priority stays unchanged.";
+                    });
+                    sortButton.tooltip="Display order within active and waiting projects. Queue priority stays unchanged.";
+                    sortButton.style.flexBasis=Length.Percent(48);
+                    sortButton.style.flexGrow=1;
+                    sortButton.style.marginLeft=sortButton.style.marginRight=1;
+                    sortButton.style.marginTop=sortButton.style.marginBottom=1;
+                    sortButton.style.backgroundImage=CampaignScreen.QueueLayer(key==projectSort?"bn-directory-sort-selected":"bn-directory-sort-normal")??CampaignScreen.Lacquer(true);
                 }
                 IEnumerable<int> DisplayOrder(IEnumerable<int> indices,Func<int,JToken> item)
                 {
@@ -1208,21 +1261,21 @@ namespace Ledger.Player
                     var actions = Row(details);
                     void MoveProject(bool up)
                     {
-                        bool ctrl=false;
+                        bool jump=false;
                         void Act()
                         {
-                            string dir=up?(ctrl?"top":"up"):(ctrl?"bottom":"down");
-                            ctrl=false;
+                            string dir=up?(jump?"top":"up"):(jump?"bottom":"down");
+                            jump=false;
                             if(Send("state_build_move",new {site=(int)order["site"],started=(int)order["started"],
                                 state=(string)order["state"],type=(string)order["type"],dir}))redraw();
                         }
-                        string tip=up?"Up · Ctrl to move first":"Down · Ctrl to move last";
+                        string tip=(up?"Up · Ctrl to move first":"Down · Ctrl to move last")+" · Alt also works";
                         var button=desktop==null?Click(actions,up?"Up":"Down",Act):
                             CampaignScreen.QueueSeal(siteRow,up?"up-arrow":"down-arrow",tip,Act);
                         button.tooltip=tip;
-                        EnableCtrlClick(button);
-                        button.RegisterCallback<PointerDownEvent>(e=>ctrl=e.ctrlKey,TrickleDown.TrickleDown);
-                        button.RegisterCallback<KeyDownEvent>(e=>ctrl=e.ctrlKey,TrickleDown.TrickleDown);
+                        EnablePriorityClick(button);
+                        button.RegisterCallback<PointerDownEvent>(e=>jump=e.ctrlKey||e.altKey,TrickleDown.TrickleDown);
+                        button.RegisterCallback<KeyDownEvent>(e=>jump=e.ctrlKey||e.altKey,TrickleDown.TrickleDown);
                         button.SetEnabled(site!=(up?firstProject:lastProject));
                         if(!button.enabledSelf)button.style.opacity=.45f;
                     }
@@ -1247,7 +1300,9 @@ namespace Ledger.Player
             foreach(var option in new[]{"All projects","Government","Private"})
             {
                 int category=tabs.childCount;
-                Click(tabs,option,()=>ShowProjects(category)).style.flexGrow=1;
+                var tab=Click(tabs,option,()=>ShowProjects(category));
+                tab.style.fontSize=12;
+                tab.style.whiteSpace=WhiteSpace.Normal;
             }
             body.Add(projects);
             body.Add(waiting);
