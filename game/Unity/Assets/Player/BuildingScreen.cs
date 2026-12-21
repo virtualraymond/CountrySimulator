@@ -208,15 +208,21 @@ namespace Ledger.Player
                 button.style.whiteSpace=WhiteSpace.Normal;
                 return button;
             }
-            void Heading(VisualElement parent,string label)
+            VisualElement Heading(VisualElement parent,string label)
             {
                 var band=Strip(parent);
-                band.style.backgroundColor=(Color)new Color32(50,73,94,255);
+                band.style.backgroundImage=Lacquer();
+                band.style.borderTopWidth=1;
+                band.style.borderTopColor=Brass;
+                band.style.minHeight=28;
+                band.style.alignItems=Align.Center;
+                band.style.justifyContent=Justify.SpaceBetween;
                 band.style.marginTop=6;
                 band.style.paddingLeft=6;
                 band.style.borderBottomWidth=1;
                 band.style.borderBottomColor=Brass;
-                Text(band,label,16,true);
+                Text(band,label,15,true);
+                return band;
             }
             void Gauge(VisualElement parent,double amount,Color tint,bool midpoint=false)
             {
@@ -270,7 +276,9 @@ namespace Ledger.Player
                 for(int k=0;k<parts.Count;k++)
                 {
                     parts[k].style.display=k==selected?DisplayStyle.Flex:DisplayStyle.None;
-                    bar[k].style.opacity=k==selected?1:.72f;
+                    bar[k].style.opacity=k==selected?1:.78f;
+                    bar[k].style.backgroundImage=Lacquer(k==selected);
+                    bar[k].style.borderTopColor=k==selected?Brass:Color.clear;
                     bar[k].style.borderBottomWidth=2;
                     bar[k].style.borderBottomColor=k==selected?Brass:Color.clear;
                 }
@@ -554,8 +562,7 @@ namespace Ledger.Player
                 if(capture=="site-method")Compare(list[0]);
             }
             else plates.style.display=DisplayStyle.None;
-            var balance=Strip(info);
-            Caption(balance,"Process",true);
+            var balance=Heading(info,"Process");
             double operating=revenue-inputs-wages;
             double profit=(double?)a?["profit"]??operating;
             double fees=profit-operating;
@@ -581,6 +588,9 @@ namespace Ledger.Player
                     foreach(var item in process[side])
                     {
                         var row=Strip(column);
+                        row.style.backgroundImage=Lacquer();
+                        Edge(row,new Color32(26,23,20,255));
+                        row.style.alignItems=Align.Center;
                         string key=(string)item["good"];
                         Art(row,"g-"+key,21,21);
                         if(t.Find("goods",key)!=null)
@@ -594,7 +604,9 @@ namespace Ledger.Player
                         }
                     }
                 }
-                Readout(Strip(info),$"Throughput {(double?)process["throughput"]:P1}");
+                var throughput=Strip(info);
+                throughput.style.justifyContent=Justify.FlexEnd;
+                Readout(throughput,$"Throughput {(double?)process["throughput"]:P1}");
             }
             if(record["admin"] is JObject admin)
                 Link(Strip(info),$"{(double?)admin["points"]:N1} bureaucracy · Institutions",()=>Open("laws","institutions"));
@@ -722,7 +734,14 @@ namespace Ledger.Player
             }
             Heading(info,"Vacancies");
             var openJobs=record["workforce"].Where(x=>(double)x["need"]-(double)x["employed"]>.0005).ToList();
-            if(openJobs.Count==0)Caption(info,"Building is fully employed");
+            if(openJobs.Count==0 && !record["staffShort"].Any())
+            {
+                var filled=Caption(info,"Building is fully employed");
+                filled.style.minHeight=58;
+                filled.style.fontSize=17;
+                filled.style.unityTextAlign=TextAnchor.MiddleCenter;
+                filled.style.opacity=.72f;
+            }
             foreach(var position in openJobs)
             {
                 var line=Strip(info);
