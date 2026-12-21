@@ -77,6 +77,15 @@ The [opening](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-
 
 Keep the [new Trade menu registration](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/trade-menu-scope.json) separate from existing Markets and Trade evidence. Neither registration satisfies the other.
 
+## Validations 46–49 · Private paused reviews
+
+The [202-entry evidence index](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a295d8-527e-72c2-bcce-ed2e36451147/verification46/coordinator-202.csv) covers reviews through pass 46. These checks advanced no time and submitted no orders. They establish neither production delivery nor full parity.
+
+- **46** · `1d3954fb` · Four of the [14 queue display captures](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation46/queue-edge-display-review/images) were byte-identical. All projects, Budget return, priority reset and clearing the type filter showed the same result. Wrapped waiting captions touched the frame.
+- **47** · `50d549d4` · Five checks passed. The planner covered reversed GDP sorting, population and state navigation, Ohio hover and exit, the plus hint and filter restoration. Farms were eligible in 53 of 53 states and coal in one. Grain had no price history at opening. The Queued tag still needed space.
+- **48** · `50ddf639` · Four checks passed. Padding kept the waiting caption clear of the frame and preserved priority. The [Registry check](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation48/registry-links-review/check.log) pinned and unpinned an in-memory watchlist entry, returned from child state and site views, and opened the planner from fixed group and fixed site Build links. Direct Build was never clicked.
+- **49** · `accb1867` · State hover and card checks passed with 15 named 4K captures. The [portrait tooltip](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation49/state-review/images/state-review-portrait-hover.png) named Peasants, Laborers and Machinists but covered part of the plot row. Build and Expand hints appeared to the side. The GDP sampling notice was visible.
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.
