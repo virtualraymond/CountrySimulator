@@ -954,7 +954,7 @@ namespace Ledger.Player
                     // Keep the same order controls and their queued receipts across selections.
                     campaignPanel=new VisualElement();
                     LawsScreen.Show(campaignPanel,setup.Tables,view,issue,()=>Draw("laws"),
-                        (string)group["id"],campaignOnly:true,stackedCampaign:true);
+                        (string)group["id"],campaignOnly:true,orders:session.PendingOrders,stackedCampaign:true);
                 }
                 void SelectLaw(JToken step,Button card){
                     if(selectedCard==card)return;
@@ -1037,7 +1037,7 @@ namespace Ledger.Player
                 var runningStep=detail!=null&&model["campaign"] is JObject
                     ?detail["steps"].FirstOrDefault(step=>(bool?)step["running"]==true):null;
                 if(runningStep==null&&(model["campaign"] is JObject||model["demand"] is JObject)){
-                    LawsScreen.Show(body,setup.Tables,view,issue,()=>Draw(group==null?"overview":"laws"),group,true);
+                    LawsScreen.Show(body,setup.Tables,view,issue,()=>Draw(group==null?"overview":"laws"),group,true,orders:session.PendingOrders);
                 }
                 if(detail!=null){LawDetail(detail,runningStep);return;}
                 var toolbar=ReportLine(body,47);
@@ -1784,15 +1784,64 @@ namespace Ledger.Player
             if(activeCampaign==null)Text(page, $"Legitimacy {(double?)model["legitimacy"]:N0}   ·   Treasury {Money(view["treasury"])}   ·   Enactment {Money(model["cost"])} per week");
             if ((double?)view["treasury"] < (double?)model["cost"])
                 Text(page, "The treasury cannot cover the next paid week. Restore funding to keep enactment moving.", 16, true);
+            // A campaign accepts one concession across all opponents. Match the
+            // command identifiers, since different groups can request the same law.
+            System.Collections.Generic.List<(Button button,JObject args)> promises=null;
+            VisualElement offerList=null,insetBox=null;
+            void UpdateOfferInset(){
+                if(offerList==null)return;
+                if(insetBox!=null)insetBox.style.paddingBottom=0;
+                insetBox=offerList.Query<Button>().Where(b=>b.enabledSelf).First()?.parent;
+                if(insetBox!=null)insetBox.style.paddingBottom=10;
+            }
+            JObject PendingPromise(){
+                if(orders!=null)foreach(var order in orders)
+                    if((string)order["nation"]==nation && (string)order["kind"]=="concede")return order;
+                return null;
+            }
+            void ShowPromise(JObject order){
+                var pending=order["args"];
+                foreach(var (button,args) in promises){
+                    if(button.parent==null)continue;
+                    if((string)args["group"]==(string)pending?["group"] &&
+                        (string)args["lawGroup"]==(string)pending?["lawGroup"] &&
+                        (string)args["step"]==(string)pending?["step"]){
+                        var host=button.parent;
+                        host.Clear();
+                        Text(host,"Queued for next week · "+button.text,16,true);
+                        if(promises.Count>1)
+                            Text(host,"Only one concession is allowed per enactment. Other promises are unavailable.",13);
+                    }else{
+                        button.tooltip="A promise is already queued. Only one concession is allowed per enactment.";
+                        button.SetEnabled(false);
+                    }
+                }
+            }
             void Order(VisualElement target, string caption, string kind, object args)
             {
                 var box = new VisualElement();
                 target.Add(box);
+                var promiseArgs=kind=="concede"?JObject.FromObject(args):null;
                 var action=ActionButton(box, caption, () => {
+                    if(promiseArgs!=null){
+                        var queued=PendingPromise();
+                        if(queued==null){
+                            var command=new JObject { ["kind"]=kind, ["nation"]=nation, ["args"]=promiseArgs };
+                            issue(command);
+                            queued=PendingPromise()??command;
+                        }
+                        ShowPromise(queued);
+                        UpdateOfferInset();
+                        return;
+                    }
                     box.Clear();
                     Text(box, "Queued for next week · " + caption, 16, true);
                     issue(new JObject { ["kind"] = kind, ["nation"] = nation, ["args"] = JObject.FromObject(args) });
                 });
+                if(promiseArgs!=null){
+                    promises??=new System.Collections.Generic.List<(Button,JObject)>();
+                    promises.Add((action,promiseArgs));
+                }
                 if(activeCampaign!=null){
                     CampaignScreen.Enamel(action);
                     action.style.marginTop=0;
@@ -1847,8 +1896,7 @@ namespace Ledger.Player
                         offers.RegisterCallback<GeometryChangedEvent>(evt=>{
                             if(!reveal||evt.newRect.height<=0)return;
                             reveal=false;
-                            var first=offers.Q<Button>();
-                            if(first!=null)first.GetFirstAncestorOfType<ScrollView>()?.ScrollTo(first.parent);
+                            if(insetBox!=null)insetBox.GetFirstAncestorOfType<ScrollView>()?.ScrollTo(insetBox);
                         });
                     }else Text(page, "Negotiate with opponents", 19, true);
                     Text(offers, $"A concession halves one group’s opposition. Fulfil the promised law within {campaign["promiseWeeks"]} weeks.");
@@ -1866,9 +1914,12 @@ namespace Ledger.Player
                                 new { group, lawGroup = (string)promise["group"], step = (string)promise["id"] });
                         Order(offers, "Grant patronage · " + Money(campaign["patronCost"]), "patronage", new { group });
                     }
+                    if(promises!=null&&PendingPromise() is JObject queuedPromise)ShowPromise(queuedPromise);
                     // Reveal the whole action box, including clearance below the button.
-                    if(stackedCampaign && offers.Q<Button>() is Button firstOffer)
-                        firstOffer.parent.style.paddingBottom=10;
+                    if(stackedCampaign){
+                        offerList=offers;
+                        UpdateOfferInset();
+                    }
                 }
                 if ((bool)campaign["canCancel"])
                 {
