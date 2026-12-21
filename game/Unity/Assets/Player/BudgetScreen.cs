@@ -46,6 +46,10 @@ namespace Ledger.Player
             ReportCopy(parent,caption,12).style.color=MutedInk;
         }
 
+        sealed class TreasuryPosition
+        {
+            public bool follow;
+        }
         int lastBudgetTab;
         readonly System.Collections.Generic.HashSet<string> closedBudgetSections=new();
         readonly System.Collections.Generic.HashSet<string> openBudgetLines=new();
@@ -80,6 +84,34 @@ namespace Ledger.Player
             JObject Choice(string kind,string field=null,string key=null) =>
                 session.PendingOrders.LastOrDefault(c=>(string)c["nation"]==nation && (string)c["kind"]==kind &&
                     (field==null || (string)c["args"]?[field]==key))?["args"] as JObject;
+            var treasuryPosition=ReportMemory<TreasuryPosition>(panel);
+            bool restoreTreasury=tab==0 && refreshVisit!=null && treasuryPosition.follow;
+            VisualElement treasuryRow=null;
+            // Follow the final row across redraws until the player scrolls or chooses another control.
+            panel.RegisterCallback<WheelEvent>(_=>treasuryPosition.follow=false,TrickleDown.TrickleDown);
+            panel.RegisterCallback<PointerDownEvent>(_=>treasuryPosition.follow=false,TrickleDown.TrickleDown);
+            panel.RegisterCallback<KeyDownEvent>(_=>treasuryPosition.follow=false,TrickleDown.TrickleDown);
+            void KeepTreasuryVisible(VisualElement row,bool refresh)
+            {
+                int version=navigationVersion;
+                treasuryPosition.follow=true;
+                void Reveal()
+                {
+                    if(!treasuryPosition.follow || version!=navigationVersion || opening!=null ||
+                        activeVisit?.content!=panel || row.panel==null || row!=treasuryRow ||
+                        tab!=0 || row.worldBound.height<=0)return;
+                    if(refresh)panel.verticalScroller.value=panel.verticalScroller.highValue;
+                    else if(row.worldBound.yMax>panel.contentViewport.worldBound.yMax)panel.ScrollTo(row);
+                }
+                void LaidOut(GeometryChangedEvent evt)
+                {
+                    row.UnregisterCallback<GeometryChangedEvent>(LaidOut);
+                    // Frame restores an absolute offset on refresh. Follow it with the new bottom limit.
+                    if(refresh)row.schedule.Execute(Reveal);
+                    else Reveal();
+                }
+                row.RegisterCallback<GeometryChangedEvent>(LaidOut);
+            }
             const string queued=" · Pending";
             void Submit(string kind,object args)
             {
@@ -88,6 +120,8 @@ namespace Ledger.Player
                     issue(new JObject{["kind"]=kind,["nation"]=nation,["args"]=JObject.FromObject(args)});
                     feedback.text="Orders queued for weekly settlement.";
                     Draw(true);
+                    if(kind=="set_auto_budget" && treasuryRow!=null)
+                        KeepTreasuryVisible(treasuryRow,false);
                     // This visit already reflects the order. A new week still refreshes the report.
                     if(activeVisit?.route=="budget")activeVisit.orders=session.OrderVersion;
                 }catch(Exception e){feedback.text=e.Message;}
@@ -518,6 +552,7 @@ namespace Ledger.Player
                 var auto=Choice("set_auto_budget");
                 bool automatic=(bool?)auto?["on"]??Flag(f["autoBudget"]);
                 var control=Item("Auto-budget",auto!=null?(automatic?"On":"Off")+queued:automatic?"On · The treasury desk runs your budget":"Off · You set every tax and line",null,0);
+                treasuryRow=control.parent;
                 ReportLink(control,automatic?"Take control":"Hand it over",()=>Submit("set_auto_budget",new{on=!automatic}));
             }
             void States(bool waste)
@@ -950,6 +985,8 @@ namespace Ledger.Player
             }
             void Draw(bool preserveScroll=false)
             {
+                treasuryRow=null;
+                treasuryPosition.follow=false;
                 lastBudgetTab=tab;page.Clear();body=page;tabs.Clear();
                 if(!preserveScroll)panel.scrollOffset=Vector2.zero;
                 foreach(int i in new[]{0,1,2,3}){
@@ -971,6 +1008,7 @@ namespace Ledger.Player
             }
             if(tab==3 && !(books["types"] is JArray))tab=0;
             Draw();
+            if(restoreTreasury && treasuryRow!=null)KeepTreasuryVisible(treasuryRow,true);
         }
     }
 }
