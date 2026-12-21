@@ -439,6 +439,8 @@ namespace Ledger.Player
                 string LabelFor(string table,string id)=>(string)setup.Tables.Find(table,id)?["name"]??id;
                 string Methods(string ids)=>string.Join(", ",ids.Split('+').Select(id=>
                     (string)(setup.Tables.Find("methods",id)??setup.Tables.Find("methodsteps",id))?["name"]??id));
+                var outputTrack=QueueLayer("queue-progress-track");
+                var outputFill=QueueLayer("queue-progress-fill");
                 foreach(var r in rows)
                 {
                     string state=(string)r["state"],name=LabelFor("states",state);
@@ -478,21 +480,59 @@ namespace Ledger.Player
                     open.style.unityTextAlign=TextAnchor.MiddleLeft;
                     open.AddToClassList("construction-side-hint");
                     Seal(sector,buildIcon,"Build one level in "+name+" first in the queue",27,()=>DirectBuild("construction",state,1,true)).SetEnabled(!session.Ended);
+                    var details=Row(card);
+                    details.style.marginTop=2;
+                    details.style.marginBottom=0;
+                    details.style.flexWrap=Wrap.Wrap;
+                    details.style.alignItems=Align.Center;
                     if(methods.Length>0)
                     {
-                        var method=Text(card,methods,12);
-                        method.style.marginTop=method.style.marginBottom=2;
-                        method.RegisterCallback<ClickEvent>(_=>OpenMethods());
+                        var method=Control(details,"",OpenMethods);
+                        Enamel(method);
+                        method.style.flexDirection=FlexDirection.Row;
+                        method.style.alignItems=Align.Center;
+                        method.style.flexBasis=154;
+                        method.style.flexGrow=1;
+                        method.style.minHeight=30;
+                        method.style.height=StyleKeyword.Auto;
+                        method.style.marginLeft=method.style.marginTop=method.style.marginBottom=0;
+                        method.style.marginRight=4;
+                        method.style.paddingLeft=method.style.paddingRight=3;
+                        method.tooltip=methods+"\nOpen production methods";
+                        method.AddToClassList("construction-side-hint");
+                        var key="pm-"+((string)r["method"]).Split('+')[0];
+                        var symbol=Art(method,key,24,24);
+                        if(symbol.image==null)symbol.image=Painting("action-methods");
+                        if(symbol.image==null)symbol.RemoveFromHierarchy();
+                        var caption=Text(method,methods,12);
+                        caption.style.flexGrow=1;
+                        caption.style.flexBasis=0;
+                        caption.style.minWidth=0;
+                        caption.style.whiteSpace=WhiteSpace.Normal;
+                        caption.style.marginTop=caption.style.marginBottom=0;
+                        caption.style.marginLeft=4;
+                        caption.pickingMode=PickingMode.Ignore;
                     }
-                    var well=Text(card,output,13);
+                    var meter=new VisualElement();
+                    details.Add(meter);
+                    ConstructionScreen.ProjectTrack(meter,outputTrack);
+                    meter.style.marginRight=0;
+                    meter.style.flexBasis=148;
+                    meter.style.flexGrow=2;
+                    double stateFull=(double?)r["full"]??0;
+                    double stateMade=(double?)r["made"]??0;
+                    float fraction=stateFull>0?Mathf.Clamp01((float)(stateMade/stateFull)):0;
+                    ConstructionScreen.ProjectFill(meter,fraction,outputFill,null,showLip:false);
+                    var well=Text(meter,output,13);
                     well.AddToClassList("construction-sector-output");
                     well.style.marginTop=well.style.marginBottom=0;
-                    well.style.paddingLeft=6;
-                    well.style.minHeight=21;
-                    well.style.unityTextAlign=TextAnchor.MiddleLeft;
-                    well.style.backgroundColor=(Color)new Color32(29,72,79,255);
-                    Edge(well,new Color32(66,103,105,255),1,2);
-                    well.RegisterCallback<ClickEvent>(_=>OpenMethods());
+                    well.style.paddingLeft=well.style.paddingRight=7;
+                    well.style.minHeight=23;
+                    well.style.whiteSpace=WhiteSpace.Normal;
+                    well.style.unityTextAlign=TextAnchor.MiddleRight;
+                    well.style.textShadow=new TextShadow{offset=new Vector2(0,1),blurRadius=1.5f,color=Color.black};
+                    well.pickingMode=PickingMode.Position;
+                    meter.RegisterCallback<ClickEvent>(_=>OpenMethods());
                     if(r["shorts"] is JArray shortages && shortages.Count>0)
                         Text(card,"Short of "+string.Join(", ",shortages.Select(x=>$"{LabelFor("goods",(string)x["good"])} {x["fill"]:P0} supplied")),12,true);
                     if((string)r["to"] is string to)Text(card,$"Switching to {Methods(to)} · {r["got"]:P0} of equipment delivered",12,true);
@@ -612,7 +652,7 @@ namespace Ledger.Player
             item.style.marginRight=4;
         }
 
-        static void ProjectTrack(VisualElement item,Texture2D track)
+        internal static void ProjectTrack(VisualElement item,Texture2D track)
         {
             if(track==null){Inset(item);return;}
             var style=item.style;
@@ -628,7 +668,7 @@ namespace Ledger.Player
             style.unitySliceScale=23f/track.height;
         }
 
-        static void ProjectFill(VisualElement title,float fraction,Texture2D fill,Texture2D edge,bool stacked=false)
+        internal static void ProjectFill(VisualElement title,float fraction,Texture2D fill,Texture2D edge,bool stacked=false,bool showLip=true)
         {
             var well=new VisualElement{pickingMode=PickingMode.Ignore};
             well.style.position=Position.Absolute;
@@ -659,7 +699,7 @@ namespace Ledger.Player
             glaze.style.borderTopColor=(Color)new Color32(133,211,222,117);
             glaze.style.borderBottomColor=(Color)new Color32(0,11,16,173);
             bar.Add(glaze);
-            if(fraction>=1)return;
+            if(!showLip || fraction>=1)return;
             var lip=new VisualElement{pickingMode=PickingMode.Ignore};
             lip.style.position=Position.Absolute;
             lip.style.right=lip.style.top=lip.style.bottom=0;
