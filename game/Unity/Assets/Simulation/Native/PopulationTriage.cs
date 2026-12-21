@@ -58,7 +58,7 @@ namespace Ledger.Simulation
         static bool Flag(JToken x)=>x!=null && x.Type!=JTokenType.Null && (x.Type==JTokenType.String?!string.IsNullOrEmpty((string)x):(bool)x);
         static double Round(double x)=>Math.Floor(x+.5);
         static string Number(double x)=>x.ToString("R",CultureInfo.InvariantCulture);
-        static string Num(double x)=>Number(x>=100?Round(x):Round(x*10)/10);
+        static string Num(double x)=>x>0 && x<.05?"less than 0.1":Number(x>=100?Round(x):Round(x*10)/10);
         static string Pct(double x)=>Number(Round(100*x))+"%";
         static string Money(double x)=>Round(x).ToString("N0",CultureInfo.InvariantCulture);
         double At(JToken a,int i,double fallback=0)
