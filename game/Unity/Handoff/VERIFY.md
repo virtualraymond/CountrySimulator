@@ -36,7 +36,7 @@ node Unity/Parity/campaign-week.mjs $root 6 aurelith --network --reload --orders
 node Unity/Parity/campaign-week.mjs $root 4 earth1836 --network --reload
 ```
 
-For extended checks, use `node Unity/Parity/all.mjs` in isolation. The suite includes historic fixture checks and map checks. It was not run in its entirety at the final commit. Use the focused checks above to reproduce the final simulation evidence. For a longer run, campaign-week accepts up to 52 weeks. An available fault check is `node Unity/Parity/campaign-week.mjs $root 6 test5 --network --reload --ledger-fault`.
+For extended checks, use `node Unity/Parity/all.mjs` in isolation. The suite includes historic fixture checks and map checks. It was not run in its entirety at the final commit. Use the focused checks above to reproduce the final simulation evidence. For a longer run, campaign-week accepts up to 52 weeks. An available fault check is `node Unity/Parity/campaign-week.mjs $root 6 aurelith --network --reload --ledger-fault`.
 
 ## Private campaign-only Windows preview
 

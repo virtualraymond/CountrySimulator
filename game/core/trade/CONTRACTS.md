@@ -8,7 +8,7 @@ Rule that shapes everything: **prices exist only in states.** Hub, national and 
 
 | Pkg | Files (fill the `STUB(x)` bodies; keep the signatures; `DONE` helpers are fixed) | Tests |
 | --- | --- | --- |
-| A legs and freight services | `core/trade/legs.js`; `core/services.js` (`floorMult` reads `world.services.floor`); `tools/make-test-maps.js` (legs `railLevels`, states `seaZone`, `harbour`, port buildings on test5 / mid12) | `tests/p2-legs.test.js` |
+| A legs and freight services | `core/trade/legs.js`; `core/services.js` (`floorMult` reads `world.services.floor`); `tests/economy-fixture.js` (legs `railLevels`, states `seaZone`, `harbour`, port buildings in temporary fixtures) | `tests/p2-legs.test.js` |
 | B traders and transit | `core/trade/traders.js`; new `core/stages/freight.js` (calls `runFreight`) wired into `tick.js`; hooks in `core/stages/clearing.js`, `core/market/clearing.js` (`settleBook`), `core/services.js` (`clearService`); `state.js` calls `initTrade` | `tests/p2-traders.test.js` |
 | C tariffs, overrides, exchange | `core/trade/tariffs.js`; `core/commands/index.js` adds its `COMMANDS`; `core/money.js` (`cashCell`, `moneyTotal` learn TRADER and OVERSEAS); ledger checks `money-gold`, `money-nation` | `tests/p2-tariffs.test.js` |
 | D overseas | `core/trade/overseas.js`; ledger checks `overseas-goods`, `shipments` | `tests/p2-overseas.test.js` |
@@ -83,7 +83,7 @@ Goods in transit are counted at their **destination** cell from dispatch. Transi
 - `world.flows`: `shippedOut`, `shippedIn` (state × good; zeroed each tick).
 - `world.services.floor` F64 (state × service): freight 0.7 until the first month end, then the carriers' running cost ÷ base (markets s.3.4); others 0.25.
 - `world.continent.overseas`: `side`, `ref`, `price`, `normal`, `pool`, `inbound`, `shipped`/`bought` rings (region × good × 52), `purse`, `normalPurse`, `cycle`, `cycleOn`, `wkRefill`, `wkBought`, `wkSent`, `wkSold`, `wkSpoil` (shapes in `overseas.js`). Created at the end of week 0 from 52 × week 0 output (PROVISIONAL until the converged start).
-- Map and table additions (pkg A, `tools/make-test-maps.js`, schema first): legs `railLevels`, `modes` kept for test maps; states `seaZone`, `harbour` on test maps (Aurelith already has them); nations `goldPar`, `tariff`, `traderCash` optional; a port building type on the test model (`port`, output `shipping`, 40 goods a week per level). `sea_legs` between zones: 1 sail week until a table exists (PROVISIONAL).
+- Map and table additions (pkg A, `tests/economy-fixture.js`, schema first): legs `railLevels`, `modes` kept for test maps; states `seaZone`, `harbour` on test maps (Aurelith already has them); nations `goldPar`, `tariff`, `traderCash` optional; a port building type on the test model (`port`, output `shipping`, 40 goods a week per level). `sea_legs` between zones: 1 sail week until a table exists (PROVISIONAL).
 
 ## 6. Reason records (codes, no prose; on change only)
 
@@ -144,7 +144,7 @@ Integration rules (decided here, Phase 2 rules unchanged):
 - **Money.** `HOLDER.TRADER = 5` (cash `world.trade.cash[n]`), `HOLDER.OVERSEAS = 7` (`continent.overseas.purse[r]`, gold). `moneyTotal` is in gold: every nation's money × `par[n]` plus the purses. The purses are created at the end of week 0 (`initOverseas`); the money checks count that creation as part of the start (`moneyMemo` / `moneyChange`), so the week-0 ledger holds.
 - **Snapshot.** `buildSnapshot(...).trade` (worker/host.js `tradeSnapshot`): legs (use / capacity per mode, closed), ports, routes, per-nation trade cash / goldNet / tariffWeek / par; `route.freightUnit` = freight per unit in the destination's money (report).
 - **Scenario tool.** Paths `route.<field>[from>to:good]` (`*` wildcard; fields `count`, `freight`, any numeric route field), the default ledger is `phase2` (`PHASE2_CHECKS`), `embargo` / `export_ban` shocks issue `override` commands, `money.total` leaves out the overseas purses, paths into `continent.overseas` are n/a before the end of week 0, clause `from week A by week B`, reason filter `act`.
-- **Test maps** (`tools/make-test-maps.js`): building type `port` (shipping, 20 per job), test5 sea zones (t5_a0 west_sea, t5_b4 east_sea), legs `railLevels: 0`, testmodel `overseas_regions` (test_west, test_east). Phase 1 scenarios set trade cash to 0 (kept with the owners) so they test Phase 1 alone.
+- **Test maps** (`tests/economy-fixture.js`): building type `port` (shipping, 20 per job), fixture sea zones (west_sea, east_sea), legs `railLevels: 0`, testmodel `overseas_regions` (test_west, test_east). Phase 1 scenarios set trade cash to 0 (kept with the owners) so they test Phase 1 alone.
 
 ## 11. Review P2 follow-up (REVIEW-P2.md "Open" 1-6; overrides the sections above where they differ)
 
