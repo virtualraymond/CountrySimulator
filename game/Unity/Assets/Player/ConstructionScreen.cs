@@ -286,7 +286,17 @@ namespace Ledger.Player
                 }
             }
             double? change=(double?)q["pool"]["change"];
-            string delta=change.HasValue?$" ({change:+£#,##0.00;−£#,##0.00;£0.00})":"";
+            string delta=change.HasValue?$"{change:+£#,##0.00;−£#,##0.00;£0.00}":"Insufficient history";
+            string cash=$"£{(double)q["pool"]["cash"]:N2}";
+            string poolTip=$"Investment Pool\nOwners’ cash {cash}\nChange since last week · {delta}\n"+
+                $"Private spending this week · £{(double)q["spend"]["priv"]["week"]:N2}\n"+
+                "Private projects need their full cost in cash and loans to start.";
+            void PoolHint(Label label)
+            {
+                label.tooltip=poolTip;
+                label.pickingMode=PickingMode.Position;
+                label.AddToClassList("construction-side-hint");
+            }
             var band=Row(root);
             band.style.backgroundColor=(Color)new Color32(32,68,70,255);
             band.style.alignItems=Align.Center;
@@ -299,19 +309,19 @@ namespace Ledger.Player
             money.style.marginBottom=0;
             money.style.maxWidth=Length.Percent(100);
             var pool=Text(money,"Investment Pool",14,true);
-            var balance=Text(money,$"£{(double)q["pool"]["cash"]:N2}",14);
+            var balance=Text(money,cash,14);
+            PoolHint(pool);
+            PoolHint(balance);
             balance.style.color=Paper;
             if(change.HasValue)
             {
-                var flow=Text(money,delta,13);
+                var flow=Text(money,$" ({delta})",13);
                 flow.style.color=(Color)(change>0?new Color32(159,218,137,255):
                     change<0?new Color32(242,153,122,255):new Color32(211,205,182,255));
                 flow.style.whiteSpace=WhiteSpace.NoWrap;
-                flow.tooltip="Investment pool change since last week";
+                PoolHint(flow);
             }
             Text(band,$"{q["sites"].Count(x=>!(bool)x["public"])} private projects",13).style.marginRight=7;
-            pool.tooltip="Owners’ cash and its change since last week. Private projects need their full cost in cash and loans to start.";
-            balance.tooltip=pool.tooltip;
             pool.style.marginTop=pool.style.marginBottom=0;
             pool.style.paddingTop=pool.style.paddingBottom=6;
             pool.style.paddingLeft=5;
