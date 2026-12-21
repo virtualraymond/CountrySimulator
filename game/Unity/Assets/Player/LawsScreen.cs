@@ -267,7 +267,15 @@ namespace Ledger.Player
                 foreach(var group in peopleOrder.Apply(memberships,(x,k)=>(string)x[k],
                     (x,k)=>k=="people"?(double)x[k]:(double)x[k]/(double)x["people"]))Membership(people,group,false);
                 Link(people,"Inspect changes",()=>Navigate("radicals"));
-                var centre=new VisualElement();line.Add(centre);
+                bool campaigning=(int)data["election"]>=0&&model["movements"]?["movements"]?.HasValues==true;
+                var flank=line;
+                var columns=line;
+                if(campaigning){
+                    flank=new VisualElement();line.Add(flank);
+                    flank.style.flexGrow=2;flank.style.flexBasis=0;flank.style.minWidth=0;
+                    columns=ReportLine(flank);columns.style.alignItems=Align.Stretch;
+                }
+                var centre=new VisualElement();columns.Add(centre);
                 centre.style.flexGrow=1;centre.style.flexBasis=0;centre.style.minWidth=0;
                 var moves=Box(centre,"Political Movements");moves.style.flexBasis=StyleKeyword.Auto;
                 moves.style.flexGrow=0;moves.style.minHeight=model["movements"]?["movements"]?.HasValues==true?175:112;
@@ -306,13 +314,18 @@ namespace Ledger.Player
                         ReportCopy(entry,"›",18,true).style.marginRight=8;
                     }
                 }
-                var right=new VisualElement();line.Add(right);right.style.flexGrow=1;right.style.flexBasis=0;
+                var right=new VisualElement();columns.Add(right);right.style.flexGrow=1;right.style.flexBasis=0;right.style.minWidth=0;
                 var leaders=Box(right,"Interest Group Leaders");leaders.style.flexBasis=StyleKeyword.Auto;
                 leadersOrder.Strip(leaders,RefreshOverview,("name","Group",false),("clout","Clout",true),("role","Role",false));
                 foreach(var g in leadersOrder.Apply(groups.Where(g=>(string)g["role"]!="Marginal"),
                     (x,k)=>k=="role"&&(string)x[k]=="Ruling"?"Government":(string)x[k],(x,k)=>(double)x[k]))Membership(leaders,g,true);
                 Link(leaders,"Interest Groups",()=>Draw("board"));
-                var election=Box(right,"Election");election.style.flexBasis=StyleKeyword.Auto;
+                var election=Box(campaigning?flank:right,"Election");election.style.flexBasis=StyleKeyword.Auto;
+                if(campaigning){
+                    election.style.flexGrow=0;
+                    foreach(var section in new[]{moves,leaders,election})
+                        section[0].style.unityBackgroundImageTintColor=new Color(.79f,.82f,.84f);
+                }
                 int delay=(int)data["election"]-(int)view["week"];
                 if((int)data["election"]<0){
                     ReportCopy(election,(int?)model["franchise"]>0?"The campaign begins at month end.":"Autocracy does not hold elections.");
@@ -325,7 +338,13 @@ namespace Ledger.Player
                         ReportCopy(row,value,14,true);
                     }
                     ElectionFact("Campaign",(int?)model["campaigning"]>0?"Underway":"Upcoming");
-                    ElectionFact("Voting",Math.Max(0,delay)+(delay==1?" week remaining":" weeks remaining"));
+                    string remaining=Math.Max(0,delay)+(delay==1?" week remaining":" weeks remaining");
+                    if(campaigning){
+                        var poll=new GameDate((int)data["election"],(int?)view["startYear"]??1836);
+                        string month=System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetAbbreviatedMonthName(poll.Month+1);
+                        remaining=$"Week {poll.WeekOfMonth+1}, {month} {poll.Year} · "+remaining;
+                    }
+                    ElectionFact("Voting",remaining);
                     if((double?)model["confidence"] is double confidence){
                         ElectionFact("Confidence",ReportRate(model["confidence"]));
                         var well=new VisualElement();election.Add(well);
@@ -355,21 +374,36 @@ namespace Ledger.Player
                 var grid=ReportLine(parent);grid.style.flexWrap=Wrap.Wrap;grid.style.alignItems=Align.Stretch;
                 foreach(var movement in movementOrder.Apply(m["movements"], (x,k)=>(string)x[k], (x,k)=>(double?)x[k]??double.NaN)){
                     var card=new VisualElement();grid.Add(card);
-                    card.style.width=Length.Percent(summary?99:49);
-                    card.style.marginLeft=4;card.style.marginBottom=7;card.style.paddingBottom=9;
+                    card.style.width=Length.Percent(summary?97:49);
+                    card.style.marginLeft=4;card.style.marginBottom=summary?4:7;card.style.paddingBottom=summary?2:9;
                     card.style.backgroundImage=Lacquer();Edge(card,FineRule,1,3);
                     string action=(string)movement["action"];
-                    ReportStrip(card,movement["name"]+" · "+movement["status"]+(action=="bolster"?" · Bolstered":action=="suppress"?" · Suppressed":""),"ui-ic-flag");
+                    var heading=ReportStrip(card,movement["name"]+" · "+movement["status"]+(action=="bolster"?" · Bolstered":action=="suppress"?" · Suppressed":""),"ui-ic-flag");
+                    VisualElement pair=null;
+                    if(summary){
+                        heading.style.height=StyleKeyword.Auto;heading.style.minHeight=26;heading.style.marginTop=0;
+                        heading.style.unityBackgroundImageTintColor=new Color(.79f,.82f,.84f);
+                        var title=heading.Q<Label>();title.style.flexShrink=1;title.style.minWidth=0;
+                        title.style.unityTextAlign=TextAnchor.MiddleLeft;
+                        pair=ReportLine(card);pair.style.alignItems=Align.Stretch;
+                    }
                     foreach(string key in new[]{"support","activism"}){
-                        var row=ReportLine(card,28);
+                        var metric=card;
+                        if(summary){
+                            metric=new VisualElement();pair.Add(metric);
+                            metric.style.flexGrow=1;metric.style.flexBasis=0;metric.style.minWidth=0;
+                            metric.style.marginLeft=metric.style.marginRight=4;
+                        }
+                        var row=ReportLine(metric,summary?0:28);
+                        if(summary){row.style.flexWrap=Wrap.Wrap;row.style.minHeight=23;}
                         bool support=key=="support";
-                        ReportCopy(row,(support?"   Support   ":"   Activism   ")+ReportRate(movement[key]),14,true);
+                        string caption=summary?(support?"Support ":"Activism "):(support?"   Support   ":"   Activism   ");
+                        ReportCopy(row,caption+ReportRate(movement[key]),summary?12:14,true);
                         double delta=(double)movement[key]-(double)movement[key+"Prev"];
-                        if(Math.Abs(delta)>=.0005)ReportCopy(row,$"  {(delta>0?"▲":"▼")} {Math.Abs(delta)*100:F1} pts",13).style.color=(delta>0)==support?BarGreen:BarRed;
+                        if(Math.Abs(delta)>=.0005)ReportCopy(row,$"  {(delta>0?"▲":"▼")} {Math.Abs(delta)*100:F1} pts",summary?11:13).style.color=(delta>0)==support?BarGreen:BarRed;
                         if(!summary)ReportCopy(row,support?$"   {ReportRate(movement["popular"])} of the people · {ReportRate(movement["strength"])} of political weight":"   Heading for "+ReportRate(movement["target"]));
-                        SocietyBand(card,(double)movement[key],support?BarGreen:BarRed);
+                        var track=SocietyBand(metric,(double)movement[key],support?BarGreen:BarRed);
                         if(!support){
-                            var track=card[card.childCount-1];
                             foreach(double pos in m["marks"].Values<double>().Append((double)movement["target"])){
                                 var tick=new VisualElement();track.Add(tick);
                                 tick.style.position=Position.Absolute;tick.style.left=Length.Percent(Mathf.Clamp01((float)pos)*100);
