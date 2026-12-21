@@ -316,6 +316,9 @@ namespace Ledger.Player
             OrderVersion++;
         }
 
+        internal SaveSlots.Campaign SaveInfo() =>
+            ReadPublished(w => new SaveSlots.Campaign(w.State, w.Inbox, w.Nation));
+
         public SaveEnvelope Snapshot()
         {
             lock (worker) return transaction.Snapshot();

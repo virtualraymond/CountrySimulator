@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -40,13 +42,157 @@ namespace Ledger.Player
             page.style.unityFontDefinition=pageFace?FontDefinition.FromSDFFont(pageFace):FontDefinition.FromFont(face);
             page.style.color=Paper;
         }
-        static Texture2D Painting(string key,bool large=false,bool gilded=false,int tilePixels=0)
+        // A visit may use decoded pixels only while mounting its own controls.
+        // Workers receive immutable catalog values and never touch Unity objects.
+        sealed class PaintingBatch : IDisposable
         {
-            if(string.IsNullOrEmpty(key) || !(paintings?[key] is JArray choices)) return null;
+            sealed class ImageFile
+            {
+                internal string path;
+                internal int width,height;
+                internal volatile bool taken;
+                internal byte[] pixels;
+            }
+
+            const int MaxImages=128;
+            const int MaxBytes=48*1024*1024;
+            static int workers;
+            readonly Dictionary<string,ImageFile> files=new Dictionary<string,ImageFile>();
+            readonly List<ImageFile> queue=new List<ImageFile>();
+            readonly string root=Path.Combine(Application.streamingAssetsPath,"Ledger","Paintings");
+            readonly Func<bool> obsolete;
+            int remaining=MaxBytes,index=-1;
+            volatile bool stopped;
+
+            internal PaintingBatch(Func<bool> obsolete) { this.obsolete=obsolete; }
+
+            internal void Add(string key,bool large=false,int tile=0)
+            {
+                if(queue.Count>=MaxImages || !(paintings?[key] is JArray choices))return;
+                var file=PaintingFile(choices,large,tile,out bool native);
+                if(tile!=0 && !native)return;
+                string path=(string)file[0];
+                if(textures.ContainsKey(path) || files.ContainsKey(path))return;
+                int w=(int)file[1],h=(int)file[2];
+                if(w<=0 || h<=0 || (long)w*h>remaining/4)return;
+                remaining-=w*h*4;
+                var image=new ImageFile{path=Path.Combine(root,path),width=w,height=h};
+                files.Add(path,image);
+                queue.Add(image);
+            }
+
+            internal void Start()
+            {
+                for(int i=0;i<Math.Min(queue.Count,3);i++)
+                {
+                    if(Interlocked.Increment(ref workers)>3)
+                    {
+                        Interlocked.Decrement(ref workers);
+                        break;
+                    }
+                    try { _=Task.Run(Decode); }
+                    catch { Interlocked.Decrement(ref workers); throw; }
+                }
+            }
+
+            void Decode()
+            {
+                try
+                {
+                    while(!stopped && !obsolete())
+                    {
+                        int next=Interlocked.Increment(ref index);
+                        if(next>=queue.Count)return;
+                        var file=queue[next];
+                        if(file.taken)continue;
+                        try
+                        {
+                            var pixels=Ledger.RealEarth.EarthImages.Decode(file.path,file.width,file.height);
+                            if(!stopped && !file.taken)Volatile.Write(ref file.pixels,pixels);
+                        }
+                        // Retry on demand so an unused asset cannot fail navigation.
+                        catch(Exception) { }
+                    }
+                }
+                finally { Interlocked.Decrement(ref workers); }
+            }
+
+            internal byte[] Take(string path)
+            {
+                if(!files.TryGetValue(path,out var file))return null;
+                file.taken=true;
+                return Interlocked.Exchange(ref file.pixels,null);
+            }
+
+            public void Dispose()
+            {
+                stopped=true;
+                foreach(var file in queue)Interlocked.Exchange(ref file.pixels,null);
+            }
+        }
+
+        static PaintingBatch mountingArt;
+        readonly HashSet<string> preparedRoutes=new HashSet<string>();
+
+        PaintingBatch PreparePaintings(string route,int version)
+        {
+            if(route!="laws" && route!="buildings" && route!="market-panel" &&
+                route!="research" && route!="budget-overview")return null;
+            if(preparedRoutes.Contains(route))return null;
+            var batch=new PaintingBatch(()=>Volatile.Read(ref navigationVersion)!=version ||
+                Volatile.Read(ref nextAction)!=null);
+            void Group(string prefix,bool large=false,int tile=0)
+            {
+                foreach(var entry in paintings.Properties())
+                    if(entry.Name.StartsWith(prefix,StringComparison.Ordinal))batch.Add(entry.Name,large,tile);
+            }
+            try
+            {
+                switch(route)
+                {
+                    case "laws":
+                        if(setup.Map=="earth1836" && nation=="usa")
+                        {
+                            batch.Add("bn-usa-1836-office",true);
+                            batch.Add("ru-usa-1836",true);
+                        }
+                        batch.Add("ru-"+nation,true);
+                        batch.Add("ui-politics-brass-bezel",true);
+                        batch.Add("bn-parliament",true);
+                        Group("pt-",true);
+                        break;
+                    case "buildings":
+                        batch.Add("bg-directory-header",true);
+                        batch.Add("bn-directory-building-title",true);
+                        batch.Add("bn-directory-registry-footer",true);
+                        batch.Add("bn-filter-gradient",true);
+                        Group("action-");
+                        Group("bi-",true,176);
+                        break;
+                    case "market-panel": Group("g-"); break;
+                    case "research":
+                        batch.Add("bg-techtree",true);
+                        batch.Add("bn-laboratory",true);
+                        Group("bi-");
+                        break;
+                    case "budget-overview": batch.Add("bn-bank",true); break;
+                }
+                batch.Start();
+                return batch;
+            }
+            catch(Exception)
+            {
+                batch.Dispose();
+                return null;
+            }
+        }
+
+        static JToken PaintingFile(JArray choices,bool large,int tilePixels,out bool native)
+        {
             // Use the native 4K tile export without a mip chain. Keep
             // the normal full-size fallback for older painting catalogs.
             var file=large ? choices.Last : choices.First;
-            bool native=false;
+            native=false;
             if(tilePixels>0)
                 for(int i=1;i<choices.Count-1;i++)
                     if((int)choices[i][1]==tilePixels && (int)choices[i][2]==tilePixels)
@@ -55,11 +201,18 @@ namespace Ledger.Player
                         native=true;
                         break;
                     }
+            return file;
+        }
+
+        static Texture2D Painting(string key,bool large=false,bool gilded=false,int tilePixels=0)
+        {
+            if(string.IsNullOrEmpty(key) || !(paintings?[key] is JArray choices)) return null;
+            var file=PaintingFile(choices,large,tilePixels,out bool native);
             string path=(string)file[0];
             string cacheKey=gilded?"gilded/"+path:path;
             if(textures.TryGetValue(cacheKey,out var tex))return tex;
             int w=(int)file[1],h=(int)file[2];
-            var pixels=Ledger.RealEarth.EarthImages.Decode(Path.Combine(Application.streamingAssetsPath,"Ledger","Paintings",path),w,h);
+            var pixels=mountingArt?.Take(path) ?? Ledger.RealEarth.EarthImages.Decode(Path.Combine(Application.streamingAssetsPath,"Ledger","Paintings",path),w,h);
             if(key.StartsWith("pm-",StringComparison.Ordinal))
                 pixels=CenterMethodIcon(pixels,ref w,ref h);
             // Filter emblems share the painted alpha and relief of the original

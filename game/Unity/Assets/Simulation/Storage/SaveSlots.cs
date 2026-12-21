@@ -63,27 +63,48 @@ namespace Ledger.Simulation
 
         public static bool AutosaveDue(int completedWeek) => completedWeek > 0 && completedWeek % AutosaveWeeks == 0;
 
-        public static bool IsSealed(SaveEnvelope current)
+        // Only immutable values leave the published-world reader. A default
+        // campaign cannot authorize a load.
+        public readonly struct Campaign
         {
-            if (current == null) return false;
-            if ((int?)current.State["setup"]?["difficulty"] == 3) return true;
+            public readonly bool CanLoad;
+            readonly GameDate date;
+            readonly string nation;
+
+            public Campaign(JObject state, JArray inbox, string nation)
+            {
+                CanLoad = !IsSealed(state, inbox);
+                date = DateOf(state);
+                this.nation = nation;
+            }
+
+            public string ExportName => SaveSlots.ExportName(nation, date);
+        }
+
+        public static bool IsSealed(SaveEnvelope current) =>
+            current != null && IsSealed(current.State, current.Inbox);
+
+        static bool IsSealed(JObject state, JArray inbox)
+        {
+            if ((int?)state["setup"]?["difficulty"] == 3) return true;
             // The opening setup command waits in the inbox until the first settlement.
-            return (int)current.State["week"] == 0 && current.Inbox.OfType<JObject>().Any(cmd =>
+            return (int)state["week"] == 0 && inbox.OfType<JObject>().Any(cmd =>
                 (string)cmd["kind"] == "progress_setup" &&
                 ((string)cmd["args"]?["difficulty"] == "sealed" || (string)cmd["args"]?["difficulty"] == "3"));
         }
 
-        static void CheckLoad(SaveEnvelope current)
+        static void CheckLoad(bool locked)
         {
-            if (IsSealed(current)) throw new InvalidOperationException("Loading and importing are locked in a Sealed ledger game.");
+            if (locked) throw new InvalidOperationException("Loading and importing are locked in a Sealed ledger game.");
         }
 
-        static GameDate DateOf(SaveEnvelope save) => new GameDate((int)save.State["week"], (int?)save.State["startYear"] ?? 1836);
+        static GameDate DateOf(JObject state) => new GameDate((int)state["week"], (int?)state["startYear"] ?? 1836);
 
-        public static string ExportName(SaveEnvelope save)
+        public static string ExportName(SaveEnvelope save) => ExportName(save.Nation, DateOf(save.State));
+
+        static string ExportName(string nation, GameDate date)
         {
-            var date = DateOf(save);
-            return Regex.Replace($"ledger-{save.Nation ?? "game"}-{date.Year}-w{date.WeekOfYear:00}", @"[^a-zA-Z0-9_.-]+", "_") + ".lonsave";
+            return Regex.Replace($"ledger-{nation ?? "game"}-{date.Year}-w{date.WeekOfYear:00}", @"[^a-zA-Z0-9_.-]+", "_") + ".lonsave";
         }
 
         public static byte[] Pack(SaveEnvelope save)
@@ -124,15 +145,21 @@ namespace Ledger.Simulation
             }
         }
 
-        public SaveEnvelope Import(byte[] bytes, SaveEnvelope current)
+        public SaveEnvelope Import(byte[] bytes, SaveEnvelope current) => Import(bytes, IsSealed(current));
+        public SaveEnvelope Import(byte[] bytes, Campaign current) => Import(bytes, !current.CanLoad);
+
+        SaveEnvelope Import(byte[] bytes, bool locked)
         {
-            CheckLoad(current);
+            CheckLoad(locked);
             return Unpack(bytes);
         }
 
-        public SaveEnvelope Load(string slot, SaveEnvelope current)
+        public SaveEnvelope Load(string slot, SaveEnvelope current) => Load(slot, IsSealed(current));
+        public SaveEnvelope Load(string slot, Campaign current) => Load(slot, !current.CanLoad);
+
+        SaveEnvelope Load(string slot, bool locked)
         {
-            CheckLoad(current);
+            CheckLoad(locked);
             lock (Gate)
             {
                 pending.GetAwaiter().GetResult();
@@ -192,7 +219,7 @@ namespace Ledger.Simulation
 
         static SaveSlot Meta(string slot, SaveEnvelope save, string map, long bytes, long stamp) =>
             new SaveSlot { Slot = slot, SavedAt = stamp, Bytes = bytes, Map = map, Nation = save.Nation,
-                Seed = save.Random.Seed, Date = DateOf(save), GameVersion = save.GameVersion, SaveVersion = 1,
+                Seed = save.Random.Seed, Date = DateOf(save.State), GameVersion = save.GameVersion, SaveVersion = 1,
                 DayOfWeek = (int?)save.State["dayOfWeek"] ?? 0 };
 
         static void Replace(string path, byte[] contents)

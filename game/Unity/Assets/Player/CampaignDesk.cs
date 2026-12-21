@@ -158,6 +158,7 @@ namespace Ledger.Player
 
         void OnDestroy()
         {
+            navigationVersion++;
             Pause();
             // Join only the worker, never the continuation on Unity's main thread.
             // The last day may enqueue an autosave, which Dispose then drains.
@@ -696,7 +697,7 @@ namespace Ledger.Player
             var panel=MenuPanel();
             Action back=fromTitle ? FrontPage : Previous;
             SaveScreen.Show(panel, slots, save, setup.Map, (save, id) => Restore(save, id), back,
-                id => (string)setup.Tables.Find("nations",id)?["name"] ?? id, save == null ? null : session);
+                id => (string)setup.Tables.Find("nations",id)?["name"] ?? id, session);
         }
 
         // Menus have no report frame. Rebuild them on return so their clock
@@ -708,18 +709,11 @@ namespace Ledger.Player
             activeVisit=new Visit{route=route,reopen=()=>Go(route)};
         }
 
-        async void SaveMenu(bool fromTitle=false)
+        void SaveMenu(bool fromTitle=false)
         {
             if(Defer(()=>SaveMenu(fromTitle)))return;
             if(!fromTitle)EnterMenu("saves");
-            var panel = Panel();
-            Text(panel, "Preparing save…");
-            try
-            {
-                var snapshot = await Task.Run(session.Snapshot);
-                if (this != null && panel.panel!=null) Saves(snapshot,fromTitle);
-            }
-            catch (Exception e) { Failed(panel, e); }
+            Saves(null,fromTitle);
         }
 
         void Tutorials()
@@ -995,6 +989,7 @@ namespace Ledger.Player
                 "buildings" when readOnlyDirectory && reload==null=>2, _=>-1
             };
             if(reload==null)Opening(source);
+            using var art=reload==null ? PreparePaintings(source,version) : null;
             busy=readingReport=true;
             try
             {
@@ -1036,6 +1031,8 @@ namespace Ledger.Player
                 // and preselected forecasts evaluate availability as they mount.
                 if(reload!=null && (!NeedsReport() || activeVisit!=reload))return;
                 var prior=refreshVisit;
+                var priorArt=mountingArt;
+                mountingArt=art;
                 refreshVisit=reload;
                 try
                 {
@@ -1043,11 +1040,12 @@ namespace Ledger.Player
                     // Keep the original scheduled element only on this same visit.
                     var receipt=reload==null?null:page.Children().FirstOrDefault(child=>child.name=="build-notice");
                     show(view);
+                    if(art!=null)preparedRoutes.Add(source);
                     if(receipt!=null && receipt.parent==null && activeVisit?.route==reload.route)
                         page.Add(receipt);
                     if(activeVisit!=null && !busy)activeVisit.orders=orders;
                 }
-                finally { refreshVisit=prior; }
+                finally { refreshVisit=prior; mountingArt=priorArt; }
             }
             catch(Exception error)
             {

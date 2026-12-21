@@ -62,10 +62,10 @@ namespace Ledger.Simulation
                     }
                     jobless+=count;
                 }
-                foreach(JObject b in state["buildings"])
+                foreach(JObject b in domesticBuildings)
                 {
                     int s=(int)b["state"];
-                    if(At(state["states"]["nation"],s)!=n||Flag(b["plot"])||Flag(b["mothballed"])||
+                    if(Flag(b["plot"])||Flag(b["mothballed"])||
                         Flag(b["closed"])||!((double?)b["capacity"]>0)||Employment.View(b["emp"]) is not JArray staff)continue;
                     double rate=k*At(l["wage"],s*prof+laborer);
                     if(!(rate>0))continue;
@@ -111,10 +111,10 @@ namespace Ledger.Simulation
             {
                 int count=0;
                 double levels=0,total=0;
-                foreach(JObject b in state["buildings"])
+                foreach(JObject b in domesticBuildings)
                 {
                     string type=(string)b["type"];
-                    if(Flag(b["plot"])||Flag(b["closed"])||(int?)b["into"]!=null||At(state["states"]["nation"],(int)b["state"])!=n||
+                    if(Flag(b["plot"])||Flag(b["closed"])||(int?)b["into"]!=null||
                        (bool?)tables.Find("buildings",type)?["public"]==true||type is "trade_centre" or "school")continue;
                     double lv=0;
                     if(b["shares"] is JArray shares&&shares.Count>1)
@@ -141,7 +141,7 @@ namespace Ledger.Simulation
                 double Rate(int k,bool redeem)=>Math.Min(.25,(double)ui["dues"][k]+(redeem?(double)ui["redemption"]:0));
                 double old=Rate(now,ongoing),rate=Rate(step,redeeming),before=0,after=0;
                 var dues=new double[(int)state["dims"]["nStates"]];
-                foreach(var b in state["buildings"])
+                foreach(var b in domesticBuildings)
                     if(Flag(b["plot"])&&WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.RevDues)>0)dues[(int)b["state"]]+=WeeklyAccount.Read(b["acct"],WeeklyAccount.Field.RevDues);
                 foreach(int s in mine)
                     if(dues[s]>0&&old>0){before+=dues[s];after+=dues[s]*rate/old;}
@@ -154,16 +154,16 @@ namespace Ledger.Simulation
             void MethodChanges(int lg,int now,int step,JArray lines)
             {
                 string from=(string)Row(lg,now)["id"],to=(string)Row(lg,step)["id"];
-                var rows=tables.Rows("methodsteps").Where(r=>r["forbiddenBy"] is JArray a&&a.HasValues).ToArray();
+                var rows=restrictedMethods;
                 if(rows.Length==0)return;
                 bool Bans(JToken r,string id)=>r["forbiddenBy"].Values<string>().Contains(id);
                 var banned=rows.Where(r=>Bans(r,to)).ToDictionary(r=>(string)r["id"]);
                 double levels=0,sales=0;
                 int count=0;
                 var names=new List<string>();
-                if(banned.Count>0)foreach(var b in state["buildings"])
+                if(banned.Count>0)foreach(var b in domesticBuildings)
                 {
-                    if(Flag(b["closed"])||At(state["states"]["nation"],(int)b["state"])!=n||b["method"]?.Type!=JTokenType.String)continue;
+                    if(Flag(b["closed"])||b["method"]?.Type!=JTokenType.String)continue;
                     var parts=NativeMethodGates.Parts(tables,(string)b["method"]);
                     if(parts==null)continue;
                     foreach(var part in parts.Properties().Skip(1))
