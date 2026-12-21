@@ -863,8 +863,9 @@ namespace Ledger.Player
                 }
                 foreach(var group in strata.Where(x=>opened.Contains((string)x["id"])))
                 {
-                    ReportStrip(body,(string)group["name"],"ui-ic-"+group["icon"]);
+                    var heading=ReportStrip(body,(string)group["name"],"ui-ic-"+group["icon"]);
                     if(!group["profs"].Any())ReportCopy(body,"Nobody");
+                    else ReportCopy(heading,"  ·  Average weekly wages across all states",12);
                     foreach(var p in group["profs"])
                     {
                         var row=ReportLine(body,28);
