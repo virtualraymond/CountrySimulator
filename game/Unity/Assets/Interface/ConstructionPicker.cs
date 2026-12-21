@@ -566,6 +566,55 @@ namespace Ledger.Player
             var bar=tiles.horizontalScroller;
             bar.style.marginTop=bar.style.marginBottom=0;
             bar.style.minHeight=bar.style.height=bar.style.maxHeight=14;
+            // Keep the native scroller and its hit regions. Tint the built-in arrow plates
+            // so the dark triangles remain legible even without the directory artwork.
+            bar.style.backgroundImage=StyleKeyword.None;
+            bar.style.backgroundColor=(Color)new Color32(25,22,19,255);
+            bar.lowButton.style.unityBackgroundImageTintColor=bar.highButton.style.unityBackgroundImageTintColor=Brass;
+            var groove=bar.Q("unity-tracker");
+            if(groove!=null)
+            {
+                groove.style.backgroundImage=StyleKeyword.None;
+                groove.style.backgroundColor=(Color)new Color32(32,29,26,255);
+                groove.style.borderTopColor=(Color)new Color32(13,12,11,255);
+                groove.style.borderBottomColor=(Color)new Color32(99,82,55,255);
+            }
+            var grip=bar.Q("unity-dragger");
+            if(grip!=null)
+            {
+                grip.style.backgroundImage=StyleKeyword.None;
+                bool held=false,hovered=false;
+                int finish=-1;
+                void PaintGrip(bool over)
+                {
+                    hovered=over;
+                    int next=held?2:over?1:0;
+                    if(finish==next)return;
+                    finish=next;
+                    Color face=held?new Color32(113,86,52,255):over?new Color32(202,166,104,255):new Color32(157,126,81,255);
+                    Color light=over && !held?new Color32(248,222,164,255):new Color32(213,184,131,255);
+                    Color shade=new Color32(66,48,30,255);
+                    grip.style.backgroundColor=face;
+                    grip.style.borderTopColor=grip.style.borderLeftColor=held?shade:light;
+                    grip.style.borderBottomColor=grip.style.borderRightColor=held?light:shade;
+                }
+                PaintGrip(false);
+                // The slider may capture the pointer on its drag container instead of the thumb.
+                bar.RegisterCallback<PointerEnterEvent>(ev=>PaintGrip(grip.worldBound.Contains(ev.position)));
+                bar.RegisterCallback<PointerMoveEvent>(ev=>PaintGrip(grip.worldBound.Contains(ev.position)),TrickleDown.TrickleDown);
+                bar.RegisterCallback<PointerLeaveEvent>(_=>PaintGrip(false));
+                bar.RegisterCallback<PointerDownEvent>(ev=>{
+                    if(ev.button!=0 || !grip.worldBound.Contains(ev.position))return;
+                    held=true;
+                    PaintGrip(true);
+                },TrickleDown.TrickleDown);
+                bar.RegisterCallback<PointerUpEvent>(ev=>{
+                    if(ev.button!=0)return;
+                    held=false;
+                    PaintGrip(grip.worldBound.Contains(ev.position));
+                },TrickleDown.TrickleDown);
+                bar.RegisterCallback<PointerCaptureOutEvent>(_=>{held=false;PaintGrip(hovered);},TrickleDown.TrickleDown);
+            }
             tiles.contentContainer.style.flexDirection=FlexDirection.Row;
             void AlignTiles(float width)
             {
