@@ -268,6 +268,10 @@ Revision `da54e825` · Earth 1836 USA, seed 1 · 3840 × 2160. Both reviews pass
 
 No visual parity signoff.
 
+## Validation 115 · Bank rate inset
+
+Revision `8d1213cb` · The paused USA HUD review passed at 3840 × 2160. The 5.0% bank rate now clears the rim, resolving the inset concern from validation 111. See `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation115/hud-review/` for `main.png` and `check.log`. No visual parity signoff.
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.
