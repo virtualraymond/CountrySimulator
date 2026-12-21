@@ -46,10 +46,10 @@ namespace Ledger.Player
 
             Go("population");
             await Ready("population");
-            // The named profession rows immediately precede the census shortcut.
-            var census=Named("Census Data");
-            var profession=census.parent.Query<Button>().ToList().TakeWhile(b=>b!=census)
-                .Last(b=>!string.IsNullOrWhiteSpace(b.text));
+            // Before week one the profession caption is a child label on the card button.
+            var profession=Body().Query<Button>().ToList().FirstOrDefault(b=>
+                b.name?.StartsWith("population-profession-",StringComparison.Ordinal)==true)
+                ??throw new InvalidDataException("No opening census profession link");
             await Click(profession,"workforce");
             Expect("By state");
             var picker=Picker();
