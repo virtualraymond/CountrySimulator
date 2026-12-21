@@ -71,7 +71,8 @@ namespace Ledger.Player
                     Debug.Log("Directory click "+button.name+" "+button.tooltip);
                 }
                 for(int i=0;i<6;i++)await Task.Yield();
-                var sort=directory.Query<Button>().ToList().First(b=>b.tooltip=="Sort by Building Type");
+                var sort=directory.Q<Button>("directory-sort-building-type")
+                    ??throw new InvalidOperationException("Missing Building Type sort control");
                 await Click(sort);
                 string first=directory.Query<VisualElement>().ToList().First(x=>x.name?.StartsWith("directory-row-")==true).name;
                 await Click(sort);
@@ -109,11 +110,22 @@ namespace Ledger.Player
                         page.Q("pending-"+type)==null)throw new InvalidOperationException("Subsidy toggle lost after refresh");
                     active=!active;
                 }
+                // A preceding planner review can already have queued the same type.
+                // The directory shows all pending levels, while this click must add exactly one.
+                bool IsBuild(Newtonsoft.Json.Linq.JObject order)=>(string)order?["kind"]=="state_build" &&
+                    (string)order["nation"]==nation && (string)order["args"]?["type"]==type;
+                double priorLevels=session.PendingOrders.Where(IsBuild).Sum(o=>(double?)o["args"]["size"]??1);
                 int start=session.OrderVersion;
                 await Click(ActionFor("add"));
-                if(session.OrderVersion!=start+1||session.Clock.Next.Index!=0||
-                    page.Q<Label>("pending-"+type)?.text.Contains("+1 level")!=true)
-                    throw new InvalidOperationException("Missing one-level acknowledgement");
+                var added=session.PendingOrders.LastOrDefault();
+                if(session.OrderVersion!=start+1 || session.Clock.Next.Index!=0 || !IsBuild(added) ||
+                    (double?)added["args"]["size"]!=1 || string.IsNullOrEmpty((string)added["args"]["state"]))
+                    throw new InvalidOperationException($"Expected one paused {type} order after {priorLevels} pending levels");
+                double expected=priorLevels+1;
+                string acknowledgement=$"+{expected:0.##} {(expected==1?"level":"levels")} nationwide";
+                string receipt=page.Q<Label>("pending-"+type)?.text;
+                if(receipt?.Contains(acknowledgement)!=true)
+                    throw new InvalidOperationException($"Expected {type} receipt '{acknowledgement}', saw '{receipt}'");
                 Debug.Log("Directory actions passed while paused");
             }finally{testPins=null;}
         }
@@ -609,15 +621,26 @@ namespace Ledger.Player
                 await Press(KeyCode.Escape);
                 await Destination("buildings");
                 current="building-filters";
-                var fold=Body().Query<Button>().ToList().First(x=>x.text?.Contains("Filters")==true);
-                string expanded=fold.text;
+                var fold=Body().Q<Button>("directory-filter-toggle");
+                var filters=Body().Q("directory-filters");
+                Require(fold!=null && filters!=null,"Missing Buildings filter controls");
+                if(filters.resolvedStyle.display==DisplayStyle.None)await Activate(fold);
                 await Activate(fold);
-                Require(fold.text!=expanded,"Filters did not collapse");
+                Require(filters.resolvedStyle.display==DisplayStyle.None,"Filters did not collapse");
                 await Pass(current);
                 await Activate(fold);
-                Require(fold.text==expanded,"Filters did not reopen");
+                Require(filters.resolvedStyle.display!=DisplayStyle.None,"Filters did not reopen");
                 current="building-empty";
-                var search=Body().Q<TextField>();
+                var search=Body().Q<TextField>("directory-search");
+                Require(search!=null,"Missing Buildings search");
+                var editor=(TextElement)search.textEdition;
+                float clipTop=editor.worldBound.yMin,clipBottom=editor.worldBound.yMax;
+                for(var host=editor.parent;host!=null && host!=search;host=host.parent)
+                {
+                    clipTop=Mathf.Max(clipTop,host.worldBound.yMin);
+                    clipBottom=Mathf.Min(clipBottom,host.worldBound.yMax);
+                }
+                Require(clipBottom-clipTop>=16,"Buildings search editor clipped");
                 await Hit(search);
                 search.value="zz-no-such-site";
                 await Layout();

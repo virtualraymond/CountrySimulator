@@ -36,6 +36,9 @@ DEFAULT_OUT = os.path.join(GAME, "art")
 
 # Use -> (1x width, 2x width). build_plan.md 6.6.
 USES = {
+    "queueEdge": (49, 98),
+    "queueProgress": (1015, 2030),  # Queue tracks are exported at half and full native width.
+    "nativeAction": (48, 96),  # Complete button surfaces, loaded on demand by building panels.
     "nativeStratum": (32, 64),  # Class emblems loaded only in Population.
     "nativeBuilding": (176, 236),  # Physical widths for building lists and state panels, lossless WebP.
     "icon":    (48, 96),      # goods, buildings, emblems in lists and tooltips
@@ -47,6 +50,8 @@ USES = {
 }
 # Category folder in the masters -> uses made for it.
 PROFILES = {
+    "construction": ["queueProgress"],
+    "buildingactions": ["nativeAction"],
     "goods":     ["icon", "card"],
     "buildings": ["icon", "card"],
     "pmicons":   ["icon"],           # pm-<building>.<method>: production-method icons (Codex), shown at 24-30 px
@@ -74,7 +79,8 @@ PROFILES = {
     "backgrounds": ["title"],              # bg-<panel>: dim 16:9 paintings behind full panels, 1280/1920
 }
 # Folder-specific sizes: method and small interface icons show at text size, so 32/64 keeps the first-screen load small.
-SIZE_OVERRIDE = {("pmicons", "icon"): (32, 64), ("uiic", "icon"): (32, 64)}
+# Market goods are cut from square sheets with a minimum crop width of 305 px.
+SIZE_OVERRIDE = {("goods", "card"): (150, 300), ("pmicons", "icon"): (32, 64), ("uiic", "icon"): (32, 64)}
 
 
 def sizes(cat, use):
@@ -106,11 +112,43 @@ def settings_key(cat, uses):
     return sha256_bytes(blob.encode())[:16]
 
 
-def encode(img, width, has_alpha, lossless=False):
+def centred_square(img, width, action=False):
+    # Re-evaluate the visible silhouette after resampling. Both its dimensions
+    # must be even to fit the centre of an even-sized export exactly.
+    alpha = img.getchannel("A")
+    visible = alpha.point([0]*128 + [255]*128).getbbox()
+    if not visible:
+        raise ValueError("Empty square artwork")
+    left, top, right, bottom = visible
+    footprint = max(right-left, bottom-top)
+    # Preserve the authored padding on button masters. Goods use a common visual footprint.
+    scale = min(1, width / max(img.size) if action else width * .88 / footprint)
+    for delta in range(16):
+        for dx, dy in ((delta, delta), (delta, delta-1), (delta-1, delta), (delta, delta-2), (delta-2, delta)):
+            w, h = round(img.width * scale)-dx, round(img.height * scale)-dy
+            scaled = img.resize((w, h), Image.LANCZOS)
+            a = scaled.getchannel("A")
+            x, y, r, b = a.point([0]*128 + [255]*128).getbbox()
+            if (r-x)%2 or (b-y)%2:
+                continue
+            ox, oy = (width-x-r)//2, (width-y-b)//2
+            if min(x+ox, y+oy, width-r-ox, width-b-oy) < (0 if action else 1):
+                continue
+            result = Image.new("RGBA", (width, width))
+            result.paste(scaled, (ox, oy))
+            return result
+    raise ValueError("Cannot centre square artwork at width " + str(width))
+
+
+def encode(img, width, has_alpha, lossless=False, market=False, action=False):
     w0, h0 = img.size
     height = max(1, round(h0 * width / w0))
-    small = img if (width, height) == img.size else img.resize(
-        (width, height), Image.LANCZOS, reducing_gap=None if lossless else 3.0)
+    if market or action:
+        small = centred_square(img, width, action)
+        height = width
+    else:
+        small = img if (width, height) == img.size else img.resize(
+            (width, height), Image.LANCZOS, reducing_gap=None if lossless else 3.0)
     buf = io.BytesIO()
     opts = dict(quality=ENCODER["quality"], method=ENCODER["method"])
     if lossless:
@@ -213,7 +251,10 @@ def main(argv=None):
                 f["use"] == "nativeBuilding" for f in (prev or {}).get("files", []))):
             uses = [*uses, "nativeBuilding"]
         src_hash = sha256_file(src_path)
-        key = settings_key(cat, uses)
+        market = rec.get("marketGood", (prev or {}).get("marketGood", False))
+        if cat == "construction" and name == "queue-progress-leading-edge":
+            uses = ["queueEdge"]
+        key = settings_key(cat, uses) + ("-center1" if market else "-action2" if cat == "buildingactions" else "")
         if not args.force and prev and prev.get("sourceHash") == src_hash and prev.get("settings") == key \
                 and outputs_present(prev, out_dir):
             images.append(prev)
@@ -230,7 +271,7 @@ def main(argv=None):
         for use in uses:
             for scale, want in enumerate(sizes(cat, use), 1):
                 width = min(want, mw)
-                data, height = encode(img, width, has_alpha, use == "nativeBuilding")
+                data, height = encode(img, width, has_alpha, use in ("nativeBuilding", "nativeAction", "queueProgress", "queueEdge"), market, use == "nativeAction")
                 rel = f"{cat}/{name}-{width}.webp"
                 # The same width can serve two uses (never happens with today's table,
                 # but a capped size could collide): write once, list under both.
@@ -247,6 +288,8 @@ def main(argv=None):
             "source": rec["master"], "sourceSize": [mw, mh], "sourceHash": src_hash,
             "settings": key, "files": files,
         })
+        if market:
+            images[-1]["marketGood"] = True
         made += 1
         print(f"made {name} ({len(files)} files)")
 
