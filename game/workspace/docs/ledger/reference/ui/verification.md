@@ -94,11 +94,20 @@ Windows IL2CPP candidate `06d11106` · Earth 1836 USA · 3840 × 2160. Buttons u
 
 Private `a2b51bd8` · Windows Mono · Earth 1836 USA · opening paused at 3840 × 2160. Pointer checks and direct field changes establish immediate responses only. No weekly settlement was checked.
 
-- Buildings · The Search placeholder is legible again. Filter folding, search and clearing worked. Domestic selected the expected sites in Registry. Returning to Everywhere preserved the planner location. The corrected Building Type selector reached the button and reversed order. Pin and unpin, location selection, blocked sale explanation, eligible sale acknowledgement and nationwide subsidy on/off checks passed before the Build failure below. State Buildings showed 60 cards for 60 types and explained the unavailable Food industry unlock on hover.
+- Buildings · The Search placeholder is legible again. Filter folding, search and clearing worked. Domestic selected the expected sites in Registry. Returning to Everywhere preserved the planner location. The corrected Building Type selector reached the button and reversed order. Pin and unpin, location selection, blocked sale explanation, eligible sale acknowledgement and nationwide subsidy on/off checks passed before the original Build check stopped. State Buildings showed 60 cards for 60 types and explained the unavailable Food industry unlock on hover.
 - Registry · Grain search, no matches, land sector, reserve filters, folded reset, grouped and individual views and Grain detail expansion restored the initial 258 sites and 400 levels across 20 types without orders.
 - Markets and Trade · Three staples filtered and all categories returned. Price sorting cycled across 20 goods, all with the same ratio. Five tariff headings fit, sort cycles reset and Good reversed across 64 rows.
 - Population and Workforce · Census and Charts reopened. Food selectors changed and returned. A profession legend opened Workforce. The wage state survived a tab change. Next and Previous restored the original choice. The selector covered 53 locations and restored Maryland and the District.
 - Construction · With three synthetic active projects and one waiting order, the priority limits matched row positions. The middle project’s cost and payer details opened and closed without an order. Queue movement and cancellation results are recorded above.
+
+### Paused follow-up
+
+Private Windows Mono build `979f4804` · Earth 1836 USA · opening paused. The later ancestry merges `cdc3e043` and `fbae0d97` have the identical Git tree. The following results apply to that tested content only.
+
+- Buildings · At `a2b51bd8` the check expected a one-level receipt even after the planner had already queued a level. In `validation3/buildings` the planner submitted a build first. The directory then submitted one additional level and showed the correct cumulative nationwide total without advancing the clock.
+- Politics · The earlier sidebar visibility check stopped before the first click. In `validation3/politics`, Politics opened from the sidebar. Interest Groups, movements, Government, Laws and Institutions opened. Five institutions were locked and Review law opened Policing, then All laws restored the grid. All four Budget tabs opened, 15 tax presets and Resume All were disabled, and Research switched density and returned to its original height without changing orders.
+- Construction · In `validation3/queue` the synthetic three-project queue and one waiting order passed priority boundary checks. The middle bill opened, closed and reopened with £55 remaining and government payment visible beside the tooltip. The empty headline used live totals while the rows were synthetic. This does not verify a populated live queue.
+- Registry · In `validation5/registry` Empty, Partial and Full reserves returned 53, 74 and 131 sites. The folded summary showed one active filter, 74 sites and 90 levels. Reset restored 258 sites and 400 levels. Grain expansion and collapse, individual sites and grouped views passed without orders.
 
 ## Visual evidence only
 
@@ -106,11 +115,14 @@ Private `d31ef688` · Earth 1836 USA · opening paused. All 41 PNGs measured 384
 
 At `a2b51bd8`, all 59 PNGs measured 3840 × 2160. The 46 screen captures include the above areas, Research, Budget and Politics. Thirteen more images came from action runs. A capture alone does not confirm controls, hidden or disabled states, or matching Victoria 3 screen and state. Full visual equivalence remains unverified.
 
+At `979f4804` all 54 follow-up PNGs measured 3840 × 2160 across `validation3` (12), `validation4` (38) and `validation5` (4). In the shared screen batch, Earth Colonial Affairs correctly reported that it was unavailable with no Bureaucracy charge. The earlier Aurelith reference was gone. Four Unfilled and five tariff sort arrows were visible again, as were the expanded Staple goods and Grain chevrons. Unfilled indicated that the first weekly report was pending.
+
 ## Remaining fixes and regression checks
 
-- Buildings · At `a2b51bd8`, `buildings-actions` stopped at “Missing one-level acknowledgement” after clicking Grain farm +. Confirm the queued level and visible acknowledgement, then exercise outstanding modifiers. Earlier actions succeeded. The run does not establish whether the order itself failed.
-- Politics · At `a2b51bd8`, the national review stopped at “invisible Politics”. Retest entry and rating controls. Earth Institutions still shows an Aurelith label. Correct it and verify the Earth text.
-- Markets · Verify the missing goods glyphs after correction. Price ordering with unequal ratios and Unfilled results after week zero remain untested.
+- Buildings · Exercise the remaining Build modifiers and verify settlement separately.
+- Politics · Verify the rating controls and compare the same election and movement states against Victoria 3.
+- Markets and Trade · Verify sorting with unequal price ratios, week-one Unfilled results and populated trade routes.
+- Registry · Matching Victoria 3 references remain missing for folded, ungrouped, reserve-filtered and no-match states.
 
 Check selection, scroll, focus and exact read and redraw counts. The earlier `72fc6a8a` baseline had three report reads on planner + and one each elsewhere. Outliner redraws were three for planner and pause, two elsewhere. No latency or Windows hang diagnosis is established.
 
