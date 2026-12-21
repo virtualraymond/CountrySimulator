@@ -972,7 +972,7 @@ namespace Ledger.Player
 
         void Open(string name,string state=null)
         {
-            ReadReport(PanelSource(name),view=>{
+            ReadReport(PanelSource(name,state),view=>{
                 if(name=="laws"&&state!=null)view["politicsTab"]=state;
                 if(name=="budget" && state!=null)view["budgetTab"]=state;
                 if(name=="workforce" && state=="pool")view["workforceTab"]=1;
@@ -987,7 +987,9 @@ namespace Ledger.Player
             });
         }
 
-        static string PanelSource(string name)=>name switch{
+        static string PanelSource(string name,string state=null)=>name switch{
+            "markets"=>"market-panel",
+            "trade" when (state is "tariffs" or "agreements") || state?.StartsWith("tariffs:",StringComparison.Ordinal)==true=>"trade-policy",
             "marketorders"=>"markets","paths"=>"verdict",_=>name
         };
 

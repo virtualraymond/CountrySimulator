@@ -436,10 +436,13 @@ namespace Ledger.Player
                     bool selected=b==all?mode!=1 && mode!=2:b==food?mode==1:mode==2;
                     MarketTab(b,selected);
                 }
-                foreach(var kv in choices)kv.Value.style.color=kv.Key==mode?BarGold:Paper;
-                every.style.backgroundImage=Medallion(category==null);
-                foreach(var kv in symbols)kv.Value.style.backgroundImage=Medallion(kv.Key==category);
-                Summary();
+                if(goodsTab && expanded)
+                {
+                    foreach(var kv in choices)kv.Value.style.color=kv.Key==mode?BarGold:Paper;
+                    every.style.backgroundImage=Medallion(category==null);
+                    foreach(var kv in symbols)kv.Value.style.backgroundImage=Medallion(kv.Key==category);
+                }
+                if(goodsTab)Summary();
                 table.Clear();
                 ranking.SetValueWithoutNotify(ranking.choices[sortKey switch{"price"=>1,"lost"=>2,"absolute"=>3,"name"=>4,_=>0}]);
                 string keyword=goodsTab?(search.value??"").Trim():"";

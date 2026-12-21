@@ -246,9 +246,11 @@ namespace Ledger.Player
 
         JObject Describe(NativeWorld w, string panel)
         {
+            bool marketPanel=panel=="market-panel";
+            if(marketPanel)panel="markets";
             var view = CampaignOverview.Read(w, nation, result, map == "earth1836" && panel == null, typedActivity: true, categories: activityCategories);
             status.Read(w, nation, panel, view, compact:true);
-            markets.Read(w, nation, panel, view);
+            markets.Read(w, nation, panel, view, includeWeekly: !marketPanel);
             society.Read(w, nation, panel, view);
             research.Read(w, nation, panel, view);
             transport.Read(w, nation, panel, view);

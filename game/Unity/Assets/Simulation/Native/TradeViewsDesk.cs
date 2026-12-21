@@ -21,13 +21,14 @@ namespace Ledger.Simulation
             {
                 if(quotesBySite.TryGetValue((state,type),out var cached))return cached;
                 // Rail checks may rebuild the legacy leg cache. Keep that work off the live campaign.
-                planning??=w.Fork();
+                var source=type=="railway"?(planning??=w.Fork()):w;
                 var args=new JObject {["state"]=state,["type"]=type,["size"]=1};
                 var row=t.Find("buildings",type);
                 int s=t["states"].IndexOf(state);
-                var quote=row!=null?ConstructionViews.Choice(planning,n,s,row):null;
+                var quote=row!=null?ConstructionViews.Choice(source,n,s,row):null;
                 double crew=row?["output"]?.Type==JTokenType.String?Num(row,"buildLabourWeeks"):Num(row?["build"],"crewWeeks");
-                var reason=quote?["reason"]??(planning.State["fiscal"] is JObject?NativeConstruction.Check(planning,n,args):"no_fiscal");
+                var reason=quote!=null?quote["reason"]:
+                    (source.State["fiscal"] is JObject?NativeConstruction.Check(source,n,args):"no_fiscal");
                 return quotesBySite[(state,type)]=new JObject {["kind"]="state_build",["args"]=args,
                     ["duration"]=crew>0?quote["weeks"]:null,["cost"]=crew>0?quote["cost"]:null,["reason"]=reason};
             }
@@ -108,8 +109,9 @@ namespace Ledger.Simulation
                 var names=StringComparer.Create(CultureInfo.GetCultureInfo("en-US"),false);
                 var ranked=new[]{"imp","exp"}.SelectMany(dir=>ask.Where(x=>x.dir==dir).OrderByDescending(x=>x.worth)
                     .ThenBy(x=>Name("goods",x.g),names).Take(20)).ToList();
-                var wanted=new JArray(ranked.Select(x=>goods[x.g]["good"]));
-                var quotes=NativeRoutes.TradeDesk(w,n,wanted).ToDictionary(x=>(string)x["good"]);
+                var importsOnly=new bool[width];
+                foreach(var request in ranked) importsOnly[request.g]=request.dir=="imp";
+                var quotes=NativeRoutes.DeskQuotes(w,n,ranked.Select(x=>x.g),importsOnly).ToDictionary(x=>(string)x["good"]);
                 var makers=Producers();
                 foreach(var (g,dir,qty,_) in ranked)
                 {
