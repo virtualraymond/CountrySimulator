@@ -165,6 +165,14 @@ Private `2eb1fe582ed1c95dbbc754d3b816d452d56bc621` · Earth USA · `validation8`
 - Markets and Trade · Grain covered four tabs and 53 local prices. Trade covered six tabs, filtering from 64 goods to six and resetting, and five tariff sort cycles. The paused command check queued four changes covering tariff, revision, embargo and a two-week closure. Zero weeks was rejected.
 - Week 13 · The paused replay repeated two-way price sorting and reset for 26 goods with 15 ratios, verified 22 Unfilled rows, displayed two populated trade charts and expanded and collapsed a live route. The settled Population check passed. The log records 28 paused captures with unchanged inbox, orders and time, including diplomacy, freight and overseas views.
 
+### Expanded follow-up and paused orders
+
+Private `a70196f29e3c965fced24fb7e0da0dc3d358813c` · Earth USA · `validation9`. Of 48 groups, 47 passed. Registry stopped during the Grain filter check. All 274 opening PNGs and 46 week 13 PNGs in `settled-review/run-e0fe670cd7e84a1cb30099dd565094c1` measured 3840 × 2160. The coordinator separately confirmed the stable navigation retest at `a0e1da1e`. These checks do not establish full visual parity.
+
+- Construction and sites · Cancellation and reopening passed. The planner order appeared pending after reopening the National Queue. Site detail now reached the project view using a synthetic 45% project. A real populated project and settlement remain unverified.
+- Paused commands · Separate opening sessions left ten national orders pending and queued four trade commands covering a Grain import tariff, revision, embargo and two-week closure. Zero weeks was rejected. No licence seller was available. Coalition confirmation and settlement were outside the checks.
+- Week 13 · All 30 logged paused captures preserved inbox, orders and time. Markets sorted 26 goods across 15 price ratios and verified 22 Unfilled rows. Trade showed two populated charts and expanded and collapsed a live route. Population and Food Security navigation passed. Politics covered election, government and sorting three movements by support. Cottager purchase detail and available or disabled relief actions lacked examples.
+
 ## Visual evidence only
 
 Private `d31ef688` · Earth 1836 USA · opening paused. All 41 PNGs measured 3840 × 2160. The 37 `combined4k` captures cover Buildings, Registry, state construction, the planner, Markets, Trade, Budget, Politics, Research, Population and Workforce. The four `queue4k` captures show the active queue, movement, cancellation after reopening and planner refresh. These images alone establish neither action results nor Victoria 3 parity. See the later paused checks for refreshed coverage.
@@ -175,7 +183,9 @@ At `979f4804` all 54 follow-up PNGs measured 3840 × 2160 across `validation3` (
 
 ## Remaining fixes and regression checks
 
-- Site projects · At `2eb1fe58`, six site views through production methods were captured before the project check failed on an empty sequence. Fix and recheck the empty project state, then verify a populated project separately.
+- Registry · At `a70196f2`, paging and Levels sorting restored the initial 258 sites and 400 levels. Grain narrowed the list to one building type. The check assumed consumers beyond the selected producers. Verify the fixture and repeat the remaining filters and local actions before signoff.
+- Construction and Markets · Correct the stretched picker check marks and clipped Stock run label in Applications. Inspect both again at 4K.
+- Site projects · Verify empty and live populated project states separately from the synthetic layout check.
 - Construction and Census · Resolve queue tooltip and sector heading overlap, then inspect both again at 4K. Correct and recheck the Census tooltip. Keep these visual checks open despite passing actions.
 
 - Buildings · Exercise the remaining Build modifiers and verify settlement separately.
