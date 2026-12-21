@@ -2482,7 +2482,107 @@ namespace Ledger.Player
                 }
                 Text(body,"Market Price   ·   "+State(cap),16,true);
                 var samples=(JArray)good["history"];
-                if(samples.Count>=2)Trend(body,samples);
+                if(samples.Count>=2)
+                {
+                    var series=samples.Values<double>().ToArray();
+                    int lastWeek=series.Length-1;
+                    double low=series.Min(),high=series.Max();
+                    // Leave at least a quarter of the price on each side so a small move
+                    // cannot fill the plot. Round the displayed limits outwards.
+                    double pad=Math.Max(.01,high*.25);
+                    double tick=Math.Pow(10,Math.Floor(Math.Log10(high+pad))-1);
+                    double floor=Math.Max(0,Math.Floor((low-pad)/tick)*tick);
+                    double ceiling=Math.Ceiling((high+pad)/tick)*tick;
+                    string Axis(double value)=>value>=100000?$"£{value:0.#E+0}":$"£{value:0.00#}";
+                    string Ago(int ago)=>ago==0?"Latest":ago==1?"1 week ago":$"{ago} weeks ago";
+                    var chart=BarBox(body,415,93,false);
+                    chart.name="goods-price-history";
+                    chart.style.backgroundColor=(Color)new Color32(57,48,42,255);
+                    if(!chartBacking)chartBacking=Resources.Load<Texture2D>("chart-backing");
+                    if(chartBacking)chart.style.backgroundImage=chartBacking;
+                    Edge(chart,new Color32(85,73,60,255),1,1);
+                    chart.tooltip=$"Low £{low:N2}   ·   High £{high:N2}   ·   {series.Length} weeks";
+                    var plot=BarBox(chart,328,62);
+                    plot.name="goods-price-plot";
+                    BarPlace(plot,76,6);
+                    plot.style.backgroundColor=(Color)new Color32(39,35,32,224);
+                    Edge(plot,new Color32(56,49,43,255),1,1);
+                    plot.style.borderTopColor=plot.style.borderLeftColor=(Color)new Color32(22,19,17,255);
+                    plot.style.borderBottomColor=(Color)new Color32(107,91,70,210);
+                    void AxisLabel(string caption,float x,float y,int width,TextAnchor align)
+                    {
+                        var mark=BarText(chart,caption,12,Paper);
+                        BarPlace(mark,x,y);
+                        mark.style.width=width;
+                        mark.style.height=17;
+                        mark.style.unityTextAlign=align;
+                    }
+                    AxisLabel(Axis(ceiling),2,3,69,TextAnchor.MiddleRight);
+                    AxisLabel(Axis(floor),2,53,69,TextAnchor.MiddleRight);
+                    AxisLabel(Ago(lastWeek),76,70,90,TextAnchor.MiddleLeft);
+                    AxisLabel(Ago(0),346,70,58,TextAnchor.MiddleRight);
+                    var hover=BarText(chart,"",12,BarGold);
+                    hover.name="goods-price-sample";
+                    BarPlace(hover,166,70);
+                    hover.style.width=180;
+                    hover.style.height=17;
+                    hover.style.unityTextAlign=TextAnchor.MiddleCenter;
+                    int selectedWeek=-1;
+                    void SelectWeek(int week)
+                    {
+                        if(week==selectedWeek)return;
+                        selectedWeek=week;
+                        hover.text=week<0?"":$"{Ago(lastWeek-week)} · £{series[week]:G7}";
+                        plot.MarkDirtyRepaint();
+                    }
+                    plot.RegisterCallback<PointerMoveEvent>(evt=>{
+                        var rect=plot.contentRect;
+                        if(rect.width>6)SelectWeek(Mathf.RoundToInt(lastWeek*Mathf.Clamp01((evt.localPosition.x-rect.xMin-3)/(rect.width-6))));
+                    });
+                    plot.RegisterCallback<PointerLeaveEvent>(_=>SelectWeek(-1));
+                    plot.generateVisualContent+=ctx=>{
+                        var rect=plot.contentRect;
+                        if(rect.width<=6 || rect.height<=6)return;
+                        var pen=ctx.painter2D;
+                        pen.lineWidth=1;
+                        pen.strokeColor=new Color32(156,139,118,35);
+                        pen.BeginPath();
+                        for(float x=rect.xMin+12;x<rect.xMax;x+=12){
+                            pen.MoveTo(new Vector2(x,rect.yMin));
+                            pen.LineTo(new Vector2(x,rect.yMax));
+                        }
+                        for(float y=rect.yMin+10;y<rect.yMax;y+=10){
+                            pen.MoveTo(new Vector2(rect.xMin,y));
+                            pen.LineTo(new Vector2(rect.xMax,y));
+                        }
+                        pen.Stroke();
+                        Vector2 Point(int j)=>new Vector2(rect.xMin+3+(rect.width-6)*j/lastWeek,
+                            rect.yMax-3-(rect.height-6)*(float)((series[j]-floor)/(ceiling-floor)));
+                        void Trace(float width,Color tint)
+                        {
+                            pen.lineWidth=width;
+                            pen.strokeColor=tint;
+                            pen.BeginPath();
+                            pen.MoveTo(Point(0));
+                            for(int j=1;j<=lastWeek;j++)pen.LineTo(Point(j));
+                            pen.Stroke();
+                        }
+                        Trace(3,new Color32(111,147,229,54));
+                        Trace(1.35f,new Color32(157,181,239,255));
+                        if(selectedWeek<0)return;
+                        var dot=Point(selectedWeek);
+                        pen.lineWidth=1;
+                        pen.strokeColor=new Color32(206,221,255,134);
+                        pen.BeginPath();
+                        pen.MoveTo(new Vector2(dot.x,rect.yMin));
+                        pen.LineTo(new Vector2(dot.x,rect.yMax));
+                        pen.Stroke();
+                        pen.fillColor=new Color32(212,229,255,255);
+                        pen.BeginPath();
+                        pen.Arc(dot,2.5f,Angle.Degrees(0),Angle.Degrees(360));
+                        pen.Fill();
+                    };
+                }
                 else
                 {
                     var emptyChart=BarBox(body,415,65);
