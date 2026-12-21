@@ -209,6 +209,15 @@ Private `dec8ddc134de23443ffb3f9ee727d80fd506d75b` · Earth USA · `validation13
 - Diplomacy · The review covered 129 countries, mixed-case `gBr` search, Overview, Mexico and Journal. The navigation check left orders and clock unchanged.
 - Market follow-up · Stock run and long labels now fit. See the separate [Markets and Trade review](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29734-2c11-76e0-8c30-4540f16c0639/Markets-Trade-review/index.html) and [National management review](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29734-27df-7521-ba65-d33248b6128a/National-review/index.html) for their own evidence and limits. These checks do not establish full parity.
 
+### Map anchors, recovery, keyboard and loading feedback
+
+Private `485cc7692190006666cd25726311c7bf9b754325` · Earth USA · `validation14`. All 12 groups passed. The 58 local PNGs and one separate week 13 flow capture in `settled-review/run-35a679c6127f4097bfc7edb86221b680` measured 3840 × 2160. The [illustrated follow-up](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a295d8-527e-72c2-bcce-ed2e36451147/UI-review/latest/index.html) contains 24 byte-verified original images across passes 12–14. Earlier images show historical states. Passing these groups does not establish full parity.
+
+- Map · Zoom return and label anchors passed, including Sandys Parish. Right-clicking the bare map and dismissing the political context with Escape passed. The week 13 view displayed 18 directions and retained all 769 state totals without changing time, orders or inbox.
+- Setup and recovery · The decorated menu showed the New Game warning. Replace, Delete and Load warnings left the buttons accessible. In the isolated title check Continue returned the exact Autosave 1 marker at the callback, distinct from Slot 1. Manual save actions and missing-file retry passed.
+- Market · Typing `gr` returned Grain and Groceries. Selecting a good in the popup and using Back passed. Grain covered four tabs and sorting, reversing and restoring 53 local prices.
+- Navigation · The first frame showed loading feedback before Buildings opened with orders unchanged. HUD folding checks preserved clock, speed and orders.
+
 ## Visual evidence only
 
 Private `d31ef688` · Earth 1836 USA · opening paused. All 41 PNGs measured 3840 × 2160. The 37 `combined4k` captures cover Buildings, Registry, state construction, the planner, Markets, Trade, Budget, Politics, Research, Population and Workforce. The four `queue4k` captures show the active queue, movement, cancellation after reopening and planner refresh. These images alone establish neither action results nor Victoria 3 parity. See the later paused checks for refreshed coverage.
@@ -219,10 +228,9 @@ At `979f4804` all 54 follow-up PNGs measured 3840 × 2160 across `validation3` (
 
 ## Remaining fixes and regression checks
 
-- Map · Twelve labels sat roughly four layout units low on zoom return. The check stopped at `can_1` with a vertical offset of 3.98 against a 3.9 margin. Recheck affected positions after zoom.
-- Saves · Some warnings obscure nearby buttons. The private recovery check stopped when its selector found no matching row. Recheck button visibility and complete the replacement flow separately from manual save and retry.
+- Saves · Warnings can briefly obscure the date. Recheck the date and stale campaign preview text when reopening the menu.
 - Diplomacy · Recheck the Clear tooltip that briefly crosses the heading.
-- Markets · Keyboard and popup checks remain open. Price history varies between observations. Compare matched dates and states before drawing conclusions.
+- Markets · Review popup colors separately from the passing selection and Back checks. Price history varies between observations. Compare matched dates and states before drawing conclusions.
 - Visual follow-up · Recheck lingering tooltips, pending payroll and horizontal scrolling in Market. Confirm the missing-file message omits local paths separately from the successful retry.
 - Construction · Correct the stretched picker check marks and inspect them again at 4K.
 - Site projects · Verify empty and live populated project states separately from the synthetic layout check.
