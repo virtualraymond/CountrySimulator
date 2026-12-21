@@ -12,6 +12,10 @@ The paused USA [opening](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a
 
 Keep all 128 coordinator pairs. Follow the [evidence categories](../../workflows/ledger-ui-check.md#evidence-categories) for exact counterparts and documented **Ledger-specific** designs. Unobserved counterparts remain exact obligations. The following checks provide partial evidence only.
 
+**Local HUD reference** · [Paused Russia, 31 July 1866](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/Paradox%20Interactive/Victoria%203/screenshots/2025_10_27_1.png) · 3840 × 2160. The original shows the top bar, Location Finder with `h` entered, Market and interest groups. In the outliner (x 3210–3830, y 930–1150), Right of Assembly is in Implementation with 34% success, 10% stall and four setback slots. The dedicated Politics panel, hover and cancellation states are absent. This image does not establish an 1836 USA match or confirm that mods were disabled.
+
+`ui-verify` requires a native 3840 × 2160 PNG for the Unity capture only. The reference may be a PNG or JPEG at another resolution. A matching screen and state remain required wherever a counterpart exists.
+
 The [illustrated guide](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/VICTORIA-3-UI.md) adds 56 October originals and previews under prefix 25. Exclude mod UI. Review the [cleared Rural search](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/25-rural-grain-cleared.jpg), [Census return](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/25-census-pa-return.jpg) and [Oklahoma starvation view](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/25-food-oklahoma.jpg) for the corresponding states. The last view shows no relief button.
 
 These private reviews produced 185 native 3840 × 2160 images across five passes. Stable revisions below identify delivered changes only. No parity signoff.
