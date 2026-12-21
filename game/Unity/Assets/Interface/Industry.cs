@@ -431,6 +431,12 @@ namespace Ledger.Player
                 search.tooltip=registry.goodsSearch?goodsScope.tooltip:standardScope.tooltip;
                 Highlight(byType,grouped);
                 Highlight(flat,!grouped);
+                var activeGrouping=grouped?byType:flat;
+                Edge(activeGrouping,new Color32(241,219,162,255),1.5f);
+                activeGrouping.style.unityBackgroundImageTintColor=Color.white;
+                (grouped?flat:byType).style.unityBackgroundImageTintColor=new Color32(184,194,209,255);
+                // The flexible name column yields space for full state names in site view.
+                widths[1]=grouped?81:146;
                 visit.search=search.value;
                 visit.area=location.index>0?ids[location.index-1]:null;
                 var words=search.value.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);
@@ -1702,11 +1708,14 @@ namespace Ledger.Player
                                         fill.style.width=Length.Percent(100*Mathf.Clamp01((float)(need>0?(staff??0)/need.Value:(double?)site["run"]??0)));
                                         fill.style.backgroundColor=(Color)new Color32(43,105,121,255);
                                         staffing.Add(fill);
-                                        string caption=staff.HasValue?Qty(staff.Value*1000)+(need>0&&staff<need*.995?" / "+Qty(need.Value*1000):""):"—";
+                                        string StaffCount(double thousands)=>thousands>0&&thousands<.001?"<1":Qty(Math.Round(thousands*1000));
+                                        string caption=staff.HasValue?StaffCount(staff.Value)+(need>0&&staff<need*.995?" / "+StaffCount(need.Value):""):"—";
                                         var figures=Figure(staffing,caption,12,Paper,16);
                                         figures.style.position=Position.Absolute;
                                         figures.style.left=figures.style.right=figures.style.top=0;
-                                        staffing.tooltip="Employed / needed";
+                                        staffing.tooltip="Employed / needed\n"+
+                                            (staff.HasValue?(staff.Value*1000).ToString("N2"):"—")+" / "+
+                                            (need.HasValue?(need.Value*1000).ToString("N2"):"—");
                                             string status=(bool?)site["closed"]==true?"Closed":(bool?)site["idle"]==true?"Mothballed":(bool?)site["strike"]==true?"On strike":(bool?)site["short"]==true?"Short of inputs":null;
                                             if(status!=null)Text(tile,status,12).style.color=BarRed;
                                     }
