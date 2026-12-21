@@ -894,8 +894,7 @@ namespace Ledger.Player
                 });
                 if(icon!=null)
                 {
-                    toggle.style.paddingLeft=25;
-                    toggle.style.unityTextAlign=TextAnchor.MiddleLeft;
+                    toggle.style.paddingLeft=toggle.style.paddingRight=25;
                     arrow=new Image{image=icon,pickingMode=PickingMode.Ignore};
                     arrow.style.position=Position.Absolute;
                     arrow.style.width=arrow.style.height=13;
@@ -905,8 +904,19 @@ namespace Ledger.Player
                     arrow.style.rotate=new Rotate(Angle.Degrees(expanded?90:0));
                     toggle.Add(arrow);
                 }
-                toggle.style.backgroundImage=Binding("row");
-                toggle.style.color=BarGold;
+                if(buildingSection)
+                {
+                    toggle.style.backgroundImage=Lacquer();
+                    toggle.style.unityTextAlign=TextAnchor.MiddleCenter;
+                    toggle.style.borderTopColor=(Color)new Color32(144,124,85,255);
+                    toggle.style.borderBottomColor=(Color)new Color32(106,90,61,255);
+                    toggle.style.color=Paper;
+                }
+                else
+                {
+                    toggle.style.backgroundImage=Binding("row");
+                    toggle.style.color=BarGold;
+                }
                 toggle.style.fontSize=15;
                 parent.Add(contents);
                 return contents;
@@ -1389,7 +1399,7 @@ namespace Ledger.Player
                         Census(glance,false);
                         Stat(glance,"Standard of living",((double?)book["living"])?.ToString("N2")??"—","needs");
                         Stat(glance,"Buildings",view["buildingCount"].ToString());
-                        Stat(glance,"Building sites",view["land"]["projects"].Count().ToString());
+                        Stat(glance,"Active construction projects",view["land"]["projects"].Count().ToString());
                         if(!view["short"].HasValues)Stat(glance,"Short here","None");
                         else foreach(string id in view["short"].Values<string>())Small(glance,"Short here  ·  "+Name("goods",id),()=>Navigate("good",id+"|"+sid));
                         var largest=Fold(body,"Largest markets here");
@@ -1584,6 +1594,9 @@ namespace Ledger.Player
                                         null when !((double?)option?["room"]-sent+1e-9<1)=>null,
                                         _=>"No capacity for another level of "+Name("buildings",type)+" in "+State(sid)+"."
                                     });
+                                    if(siteId==null)
+                                        plate.style.unityBackgroundImageTintColor=reason==null?
+                                            (Color)new Color32(188,185,178,255):new Color32(112,108,102,255);
                                     var slot=new VisualElement {tooltip=reason??"Plan construction in "+State(sid)};
                                     slot.style.flexGrow=1;
                                     slot.style.justifyContent=Justify.FlexEnd;
