@@ -20,10 +20,11 @@ namespace Ledger.Player
                 session.PendingOrders.Count==0,"requires fresh paused Earth USA");
             bool pointer=Environment.GetEnvironmentVariable("LEDGER_UI_CLICKS")=="1";
             var version=session.OrderVersion;
-            async Task Layout()
+            async Task Layout(string action="render")
             {
                 for(int i=0;i<6;i++)await Task.Yield();
-                Check(speed==0 && session.Clock.Next.Index==0 && !busy,"campaign advanced or busy");
+                Check(speed==0 && session.Clock.Next.Index==0,"campaign advanced at "+action);
+                Check(!busy,"unexpected report reload at "+action);
             }
             Button Named(string label)=>page.Query<Button>().ToList().FirstOrDefault(b=>b.text==label)
                 ??throw new InvalidOperationException("Missing government control "+label);
@@ -41,7 +42,7 @@ namespace Ledger.Player
                     submit.target=button;
                     button.SendEvent(submit);
                 }
-                await Layout();
+                await Layout(button.text);
                 if(kind!=null){
                     version++;
                     var order=session.PendingOrders.Last();
