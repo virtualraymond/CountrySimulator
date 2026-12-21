@@ -67,6 +67,16 @@ The queue rendering from `25ffe853` was subsequently delivered on master at `c91
 
 The [independent scope audit](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a299df-069c-7520-b1d5-038d39a3f82d/inventory.md) found controls without explicit mappings in generic registrations. Retain the original 128 obligations and the [74 additional pairs](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/verified-scope-addendum.json) for 202 total. The additions cover Building Registry (25), Construction (25), planner (13), Site (9) and Local buildings (2). Coverage remains open. Registration alone authorizes no orders, rule changes or simulation. The disposable checks grant no permission to change live campaigns.
 
+## Validation 45 · Private Registry and State review
+
+At `bec8a559ba6d1b29443f3486ef953e7fa482b8f3`, the [Registry checks](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation45/registry-panels-review/check.log) recorded 12 named 3840 × 2160 images. Alabama showed 9 sites. Everywhere restored 258. Government showed 6 and Running showed 87. Sale review found 186 eligible and 72 excluded. Back preserved all 30 Stock run IDs. All 53 Trade centres lacked an alternative method. No orders were submitted. Clock, inbox and slots were unchanged.
+
+The [12 named captures](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation45/registry-panels-review/images) contain ten distinct frames. Everywhere restored matches No selection, also saved as the final `main.png`. Method return matches Review this type. Keep both returns as navigation evidence without counting duplicate pixels as additional visual coverage.
+
+The [opening](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation45/state-overview/main.png) and [week 13](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation45/13-state-overview/main.png) State Overview show the temperate woodland banner from `b426aa49` (private `c65f5ba8`). The original SHA-256 is `23A5D46A1A7520CA32E2B0C10C13D06375D146AB8B7E1753637D39C718DE1CF0`. The [Maryland reference](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/23-maryland-overview.jpg) places the flag over the artwork while Ledger uses a location row. Framing also differs. Full parity remains open.
+
+Keep the [new Trade menu registration](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/trade-menu-scope.json) separate from existing Markets and Trade evidence. Neither registration satisfies the other.
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.
