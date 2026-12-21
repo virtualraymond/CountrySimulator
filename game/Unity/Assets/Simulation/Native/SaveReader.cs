@@ -53,7 +53,7 @@ namespace Ledger.Simulation
             return (JArray)changes["filled"];
         }
 
-        static void Validate(JObject state, JObject schema)
+        static void Validate(JObject state, JObject schema,NativeWorld world)
         {
             if ((int?)state["shapeVersion"] != 1) throw new InvalidDataException("Unsupported world shape");
             var shapes = new JObject();
@@ -61,12 +61,16 @@ namespace Ledger.Simulation
                 if (section.Value is JObject obj)
                     foreach (var field in obj.Properties())
                         if (Typed(field.Value))
-                            shapes[section.Name+"."+field.Name] = new JArray(field.Value["$ta"],Read(field.Value).Length);
+                            shapes[section.Name+"."+field.Name] = new JArray(field.Value["$ta"],(world.SparseTrade(field.Value)?.Length ?? world.Column(field.Value).Length));
             SaveMigration.Validate(schema, shapes);
         }
 
         public static SaveEnvelope Open(SaveEnvelope saved, string directory, CampaignSetup setup,
-            JObject data, JArray notes=null)
+            JObject data, JArray notes=null) =>
+            OpenWorld(saved,directory,setup,data,notes).Capture();
+
+        public static NativeWorld OpenWorld(SaveEnvelope saved,string directory,CampaignSetup setup,
+            JObject data,JArray notes=null)
         {
             var root = saved.Snapshot();
             var tables = NativeData.Tables(data);
@@ -134,7 +138,7 @@ namespace Ledger.Simulation
             var politics=state["politics"];
             bool legacy=politics?["ruling"]!=null && politics["rulers"]==null;
             bool membership=politics?["ruling"]!=null && initial["politics"]?["memberShares"]!=null && politics["memberShares"]==null;
-            NativeWorld Decode() => new NativeWorld(new SaveEnvelope(root),data);
+            NativeWorld Decode() => NativeWorld.TakeMigration(root,data);
             void Apply(NativeWorld loaded)
             {
                 root=loaded.Capture().Snapshot();
@@ -171,37 +175,31 @@ namespace Ledger.Simulation
             }
             Buildings(state);
             var opened=Wealth(state,preP10,rules,data);
+            root["needSlots"]=current["needSlots"];
+            root["tablesHash"]=tables.Hash;
+            var result=Decode();
             {
-                var loaded=Decode();
+                var loaded=result;
                 if (opened!=null) Staff(loaded,opened);
                 int merged=NativeFirms.UpgradeShares(loaded);
                 if (merged>0) Note("save-merged-buildings",new JObject {["count"]=merged});
                 int centres=NativeTrade.EnsureCentres(loaded);
                 if (centres>0) Note("save-trade-centres",new JObject {["count"]=centres});
-                Apply(loaded);
-            }
-
-            Sites(state,tables);
-            if (saveShape == null)
-            {
-                saveShape = new JObject();
-                foreach (var section in initial.Properties())
-                    if (section.Value is JObject obj)
-                        foreach (var p in obj.Properties())
-                            if (Typed(p.Value)) saveShape[section.Name+"."+p.Name]=new JArray(p.Value["$ta"],Read(p.Value).Length);
-            }
-            Validate(state,saveShape);
-            {
-                var loaded=Decode();
+                Sites(loaded.State,tables,loaded);
+                if (saveShape == null)
+                {
+                    saveShape = new JObject();
+                    foreach (var section in initial.Properties())
+                        if (section.Value is JObject obj)
+                            foreach (var field in obj.Properties())
+                                if (Typed(field.Value)) saveShape[section.Name+"."+field.Name]=new JArray(field.Value["$ta"],Read(field.Value).Length);
+                }
+                Validate(loaded.State,saveShape,loaded);
                 if (membership) NativePolitics.RebuildMembership(loaded);
                 var p=loaded.State["politics"];
                 if (p?["cabinet"]!=null && p["legitimacy"]!=null && p["rulers"]!=null)
                     NativePolitics.RefreshGovernment(loaded,legacy);
-                Apply(loaded);
             }
-            root["needSlots"]=current["needSlots"];
-            root["tablesHash"]=tables.Hash;
-            var result = new SaveEnvelope(root);
             if (notes != null) foreach (var note in pending) notes.Add(note);
             return result;
         }

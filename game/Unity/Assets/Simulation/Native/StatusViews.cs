@@ -19,7 +19,7 @@ namespace Ledger.Simulation
         {
             if (ownHistory) construction.Record(w,n,scratch,reasons);
         }
-        public void Read(NativeWorld w, int n, string panel, JObject view)
+        public void Read(NativeWorld w, int n, string panel, JObject view,bool compact=false)
         {
             if (panel=="ui/watch" || panel?.StartsWith("ui/watch|",StringComparison.Ordinal)==true)
             {
@@ -31,7 +31,7 @@ namespace Ledger.Simulation
             view["statusUI"] = reader.Status();
             view["watch"] = reader.Watch();
             view["outliner"] ??= new JObject();
-            reader.Outliner((JObject)view["outliner"],construction.WorksQueue(w,n));
+            reader.Outliner((JObject)view["outliner"],construction.WorksQueue(w,n),compact);
         }
 
         sealed partial class Reader

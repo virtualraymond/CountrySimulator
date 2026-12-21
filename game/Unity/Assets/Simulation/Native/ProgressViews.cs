@@ -76,6 +76,7 @@ namespace Ledger.Simulation
                 foreach(var row in Rows(reasons))
                     yield return new ReportEvent.Entry((JObject)row.DeepClone(),index++);
             }
+            reasons.Annotation<NativeWeek.PendingJournal>()?.Publish(reasons,lastTrade);
             foreach(var entry in reasons.Annotation<ReportEvent.Journal>() ?? Copies())
             {
                 Remember(entry);

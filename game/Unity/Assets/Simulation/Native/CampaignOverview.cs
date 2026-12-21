@@ -7,7 +7,7 @@ namespace Ledger.Simulation
 {
     public static class CampaignOverview
     {
-        public static JObject Read(NativeWorld w, int n, string result, bool earth)
+        public static JObject Read(NativeWorld w, int n, string result, bool earth, bool typedActivity=false, Dictionary<string,int> categories=null)
         {
             var state = w.State;
             var states = new JArray();
@@ -31,7 +31,7 @@ namespace Ledger.Simulation
             if (state["progress"]?["over"] is JObject over) view["ended"] = over["kind"];
             if (earth)
             {
-                var frame = Activity(w);
+                var frame = Activity(w,typedActivity,categories);
                 // Freeze ownership alongside the settled activity. This local annotation
                 // keeps the version 2 wire format identical to the browser snapshot.
                 frame.AddAnnotation(owner.Clone());
@@ -49,7 +49,7 @@ namespace Ledger.Simulation
 
         // The atlas reads seven Float32 values per state, with rounding
         // after each building addition, just like the worker snapshot.
-        static JObject Activity(NativeWorld w)
+        static JObject Activity(NativeWorld w,bool typed,Dictionary<string,int> categories)
         {
             var state = w.State;
             int size = (int)state["dims"]["nStates"];
@@ -62,7 +62,7 @@ namespace Ledger.Simulation
                 for (int p = 0; p < professions; p++) total += heads[s * professions + p];
                 landscape[7 * s] = (float)total;
             }
-            var categories=new Dictionary<string,int>(StringComparer.Ordinal);
+            categories??=new Dictionary<string,int>(StringComparer.Ordinal);
             foreach (JObject b in state["buildings"])
             {
                 if (BuildingMetrics.Plot(b) || !(Scalar.OptionalReal(b["built"])>0)) continue;
@@ -78,17 +78,25 @@ namespace Ledger.Simulation
                 landscape[i + category] = (float)(landscape[i + category] + (Scalar.OptionalReal(b["levels"]) ?? 0));
                 if (category == 4) landscape[i + 5] = (float)(landscape[i + 5] + (WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Made) ?? 0));
             }
-            string Channel(string key)
+            float[] Channel(string key)
             {
                 var marker = state["legs"]?[key];
-                if (marker == null || marker.Type == JTokenType.Null) return "";
+                if (marker == null || marker.Type == JTokenType.Null) return Array.Empty<float>();
                 var arr = w.Column(marker);
                 var values = new float[arr.Length];
                 for (int i = 0; i < arr.Length; i++) values[i] = (float)NativeWorld.NumberAt(arr,i);
-                return Encode(values);
+                return values;
+            }
+            var rails=Channel("railLevels");
+            var ports=Channel("portUsed");
+            if (typed)
+            {
+                var frame=new JObject { ["version"]=2 };
+                frame.AddAnnotation(new[] { landscape,rails,ports });
+                return frame;
             }
             return new JObject { ["version"] = 2, ["landscape"] = Encode(landscape),
-                ["rails"] = Channel("railLevels"), ["ports"] = Channel("portUsed") };
+                ["rails"] = Encode(rails), ["ports"] = Encode(ports) };
         }
     }
 }

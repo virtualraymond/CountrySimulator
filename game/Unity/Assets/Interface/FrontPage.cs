@@ -165,7 +165,7 @@ namespace Ledger.Player
         }
 
         static readonly (string title,string goal,string route)[] Lessons = {
-            ("Feed your people","Compare grain prices across states. Open Why? for the costs behind a local price and check stocks after settlement.","good"),
+            ("Feed your people","Compare grain prices across states. Check local stocks after settlement.","good"),
             ("Resources and mines","Find an understaffed mine. Review its inputs and workers before expanding capacity.","buildings"),
             ("Supply chains","Trace a shortage from the good to its producing states. Compare incoming supplies with orders.","good"),
             ("Production Methods and professions","Compare the workforce and input costs of two methods before switching production.","buildings"),

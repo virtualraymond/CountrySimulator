@@ -15,6 +15,8 @@ internal static class PanelChecks
 
     public static void Run(string root, string content)
     {
+        CheckStorage();
+        CheckJournal();
         bool hasCatalog = File.Exists(Path.Combine(content, "aurelith.trees.json"));
         var catalog = JArray.Parse(File.ReadAllText(Path.Combine(content, "catalog.json")));
         foreach (string id in new[] { "test5", "mid12", "aurelith" })
@@ -27,6 +29,65 @@ internal static class PanelChecks
             Inspect(session, setup, nation, 0, hasCatalog);
             session.Advance(true);
             Inspect(session, setup, nation, 1, hasCatalog);
+        }
+    }
+
+    static void CheckStorage()
+    {
+        const int width=701;
+        var ring=new NativeWorld.TradeColumn(12*width);
+        var pending=new NativeWorld.TradeColumn(width);
+        var dense=new double[12*width];
+        var totals=new double[width];
+        for(int month=0;month<27;month++)
+        {
+            int slot=month%12;
+            Array.Clear(dense,slot*width,width);
+            if(month%4!=1)
+                foreach(int cell in new[]{700,0,209})
+                    dense[slot*width+cell]=pending[cell]=(month+1)*.01;
+            var old=ring;
+            var before=old.Expand();
+            ring=old.Fork();
+            ring.RollMonth(pending,slot,totals);
+            Require(before.SequenceEqual(old.Expand()),"rollover wrote through a fork");
+            Require(!pending.Keys.Any(),"outgoing month not cleared");
+            for(int cell=0;cell<width;cell++)
+            {
+                double expected=0;
+                for(int m=0;m<12;m++) expected+=dense[m*width+cell];
+                Require(expected==totals[cell],"trade accumulation order");
+            }
+        }
+        var sparse=new NativeWorld.TradeColumn(524291);
+        sparse[524290]=-0.0;
+        sparse[512]=1.25;
+        sparse[511]=-12;
+        var encoded=SaveArrays.SparsePages(sparse.Length,(int[])sparse.Positions(),i=>sparse[i]);
+        Require(JToken.DeepEquals(encoded,SaveArrays.Encode("Float64Array",sparse.Expand())),"sparse page encoding");
+        var decoded=(double[])SaveArrays.Decode(encoded);
+        Require(BitConverter.DoubleToInt64Bits(decoded[524290])==long.MinValue,"lost signed zero");
+        var sales=new NativeWorld.TradeColumn(524291,-1);
+        sales[12]=0;
+        Require(!sales.ZeroDefault && sales.Expand()[13]==-1,"nonzero sales history default");
+    }
+
+    static void CheckJournal()
+    {
+        foreach(int distinct in new[]{5,24000})
+        {
+            var buffer=new ReportEvent.Buffer();
+            var routes=new ReportEvent.TradeHistory();
+            var reasons=new JArray();
+            for(int i=0;i<24000;i++)
+                buffer.Add((0,new ReportEvent { Kind="trade",Target="good",Item=i%distinct,From="a",To="b" }));
+            for(int i=0;i<5000;i++) buffer.Add((0,new ReportEvent { Kind="finance" }));
+            buffer.Publish(reasons,52,routes);
+            var journal=reasons.Annotation<ReportEvent.Journal>();
+            Require(journal.Count==4000 && journal[0].Index==25000 && journal[3999].Index==28999,"general journal limit");
+            Require(routes.Find(distinct-1,"a","b")?.Index==23999,"latest route index");
+            if(distinct==24000)
+                Require(routes.Find(3999,"a","b")==null && routes.Find(4000,"a","b")?.Index==4000,"route eviction");
         }
     }
 

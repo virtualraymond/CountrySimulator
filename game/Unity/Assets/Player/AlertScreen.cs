@@ -337,7 +337,6 @@ namespace Ledger.Player
                     if (links != null) foreach (var link in links)
                         if ((!compact || link!=first) && (bool?)link["acts"] != true) AlertButton(buttons,(string)link["label"],()=>OpenAlert(link));
                     string why = a["triage"] != null ? "fed:"+a["state"] : a["journalIndex"] != null && a["journalIndex"].Type==JTokenType.Integer ? "alert:"+a["journalIndex"] : null;
-                    if (why != null) AlertButton(buttons,"Why?",()=>Navigate("drawer",why));
                     AlertButton(buttons,compact ? "×" : "Dismiss",()=>{ hiddenRows[AlertKey(a)] = alertIndex; Refresh(); }).tooltip="Dismiss this row";
                     if (compact)
                     {

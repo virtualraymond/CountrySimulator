@@ -712,8 +712,7 @@ namespace Ledger.Player
                 if(x.PriceState==Reference())
                 {
                     string explanation=(x.Service?"sprice:":"price:")+states[x.PriceState]+":"+x.Id;
-                    ExplainHint(price,explanation);
-                    BarAction(price,priceTip+" · Explain price",()=>Navigate("drawer",explanation));
+                    SetContextKey(price,explanation);
                 }
                 else price.tooltip=priceTip;
                 Indicator(price,71,x.Premium/.75,ink,17);
@@ -740,8 +739,7 @@ namespace Ledger.Player
                         if(place>=0){label.tooltip=tip;return;}
                         label.style.borderBottomWidth=1;label.style.borderBottomColor=outline;
                         string explanation="marketorders:"+side+":"+x.Id;
-                        ExplainHint(label,explanation);
-                        BarAction(label,tip+" · Show breakdown",()=>Navigate("drawer",explanation));
+                        SetContextKey(label,explanation);
                     }
                     Order("sell",x.Sell,40,Paper);
                     Order("buy",x.Buy,41,BarIvory);
@@ -778,8 +776,7 @@ namespace Ledger.Player
                         Cell(coming,"Being built  "+MarketQty(x.Pipeline),204,13,BarGold,TextAnchor.MiddleLeft);
                         Cell(coming,x.Produced>0?$"{x.Pipeline/x.Produced:P0} of output":"New production",203,13,Paper,TextAnchor.MiddleLeft);
                         string explanation="coming:"+(place<0?(string)nationRow["id"]:states[place])+":"+x.Id;
-                        ExplainHint(coming,explanation);
-                        BarAction(coming,"Explain the production coming online",()=>Navigate("drawer",explanation));
+                        SetContextKey(coming,explanation);
                     }
                     foreach(var loss in extra["losses"].Where(q=>(int)q["g"]==x.Index && (place<0 || (int)q["state"]==place))
                         .OrderByDescending(q=>(double)q["lost"]))
@@ -916,7 +913,6 @@ namespace Ledger.Player
                         Indicator(delta,53,(supply-demand)/Math.Max(1e-9,Math.Max(supply,demand)),supply>=demand?BarGreen:BarRed,29);
                         ContextLink(line,"good",id,local);
                         if(local==null)BarAction(line,$"{name}   ·   £{price:N2}   ·   {vs:+0.0%;−0.0%;0%} vs base",()=>Navigate("good",id));
-                        else BarAction(line,name+" · Explain local price · National orders below",()=>Navigate("drawer","price:"+local+":"+id));
                         if(!pinned||pin==null)continue;
                         void Mini(string icon,string tip,Action click,bool on)
                         {

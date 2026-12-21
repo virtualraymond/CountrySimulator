@@ -138,6 +138,34 @@ namespace Ledger.Simulation
             return result;
         }
 
+        internal static JObject SparsePages(int length,int[] keys,Func<int,double> read)
+        {
+            int bytes=checked(length*sizeof(double));
+            const int cells=Page/sizeof(double);
+            int pages=0,previous=-1;
+            foreach(int key in keys)
+                if(key/cells!=previous) { previous=key/cells; pages++; }
+            if((long)pages*Page*4>=(long)bytes*3) return null;
+            if(bytes>Limit) throw new InvalidDataException("Matrix exceeds save format limit");
+            var blocks=new JArray();
+            var page=new byte[Page];
+            for(int i=0;i<keys.Length;)
+            {
+                Array.Clear(page,0,Page);
+                int index=keys[i]/cells;
+                do
+                {
+                    int key=keys[i++];
+                    long bits=BitConverter.DoubleToInt64Bits(read(key));
+                    int at=(key%cells)*sizeof(double);
+                    for(int b=0;b<8;b++) page[at+b]=unchecked((byte)(bits>>(8*b)));
+                } while(i<keys.Length && keys[i]/cells==index);
+                int offset=index*Page;
+                blocks.Add(new JArray(offset,Convert.ToBase64String(page,0,Math.Min(Page,bytes-offset))));
+            }
+            return new JObject { ["$ta"]="Float64Array", ["byteLength"]=bytes, ["blocks"]=blocks };
+        }
+
         public static JObject Encode(string name, Array values)
         {
             int width = Width(name);

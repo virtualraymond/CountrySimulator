@@ -11,17 +11,16 @@ namespace Ledger.Player
     public sealed partial class CampaignScreen
     {
         // Leave userData available to individual screens and release identifiers with their rows.
-        static readonly ConditionalWeakTable<VisualElement,string> ExplanationKeys=new ConditionalWeakTable<VisualElement,string>();
-        internal static string HintId(VisualElement target) =>
-            target!=null && ExplanationKeys.TryGetValue(target,out var id)?id:null;
+        static readonly ConditionalWeakTable<VisualElement,string> ContextKeys=new ConditionalWeakTable<VisualElement,string>();
+        internal static string ContextKey(VisualElement target) =>
+            target!=null && ContextKeys.TryGetValue(target,out var id)?id:null;
 
-        internal static void ExplainHint(VisualElement target,string id)
+        internal static void SetContextKey(VisualElement target,string id)
         {
             if(target==null)return;
-            ExplanationKeys.Remove(target);
+            ContextKeys.Remove(target);
             if(string.IsNullOrEmpty(id))return;
-            ExplanationKeys.Add(target,id);
-            if(target is Label){target.focusable=true;target.pickingMode=PickingMode.Position;}
+            ContextKeys.Add(target,id);
         }
 
         sealed class HintLayer
@@ -31,8 +30,18 @@ namespace Ledger.Player
             public bool locked;
         }
 
-        // Custom controls keep their own click. A separate child hint can still be pinned.
         const string PrimaryClickClass="ledger-primary-click";
+
+        static Label Readout(VisualElement host,string text)
+        {
+            var label=new Label(text);
+            label.style.color=Paper;
+            label.style.fontSize=13;
+            label.style.unityTextAlign=TextAnchor.MiddleLeft;
+            label.style.whiteSpace=WhiteSpace.Normal;
+            host.Add(label);
+            return label;
+        }
 
         void BindNativeHints(VisualElement root)
         {
@@ -90,7 +99,7 @@ namespace Ledger.Player
             }
             void Show(VisualElement anchor,int depth,bool touch)
             {
-                var id=HintId(anchor);
+                string id=null;
                 if(depth<layers.Count && layers[depth].anchor==anchor &&
                     layers[depth].id==id && layers[depth].plain==anchor.tooltip)
                 {
@@ -120,48 +129,13 @@ namespace Ledger.Player
                     if(anchor.ClassListContains("technology-hint"))TechnologyHint(box,anchor,layer.plain);
                     else HintLabel(box,layer.plain,14);
                 }
-                if(id==null)return;
-                s.width=360;
-                box.schedule.Execute(async ()=>{
-                    if(!layers.Contains(layer)||!root.Contains(anchor)||session==null)return;
-                    var active=session;
-                    JObject view;
-                    try
-                    {
-                        view=await System.Threading.Tasks.Task.Run(()=>active.Inspect("ui/hint|"+id));
-                        if(this==null || session!=active || !layers.Contains(layer) || !root.Contains(anchor))return;
-                    }
-                    catch(Exception error)
-                    {
-                        Debug.LogWarning("Explanation unavailable: "+error.Message);
-                        if(box.childCount==0)HintLabel(box,"Not yet available",14);
-                        return;
-                    }
-                    box.Clear();
-                    var scroll=new ScrollView(ScrollViewMode.Vertical);
-                    scroll.style.flexShrink=1;
-                    scroll.style.minHeight=0;
-                    box.Add(scroll);
-                    HintContents(scroll,view);
-                    var footer=HintLabel(box,"Click to pin",12);
-                    footer.style.unityTextAlign=TextAnchor.MiddleRight;
-                    footer.style.color=Brass;
-                    ExplainHint(footer,id);
-                    box.schedule.Execute(()=>{
-                        if(!layers.Contains(layer))return;
-                        layer.locked=true;
-                        box.pickingMode=PickingMode.Position;
-                        footer.text="Locked   ·   Click to pin";
-                        Edge(box,new Color32(222,192,120,255),1,3);
-                    }).StartingIn(touch?0:650);
-                }).StartingIn(touch?0:85);
             }
             void Over(VisualElement node)
             {
                 if(node==null || !root.Contains(node) && node!=root)return;
                 int level=Level(node);
                 var target=node;
-                while(target!=null && HintId(target)==null && string.IsNullOrEmpty(target.tooltip))
+                while(target!=null && string.IsNullOrEmpty(target.tooltip))
                     target=target.parent;
                 if(target==null && level<0)
                 {
@@ -184,19 +158,6 @@ namespace Ledger.Player
             root.RegisterCallback<KeyDownEvent>(e=>{
                 if(e.keyCode==KeyCode.Escape && layers.Count>0){Trim(0);e.StopPropagation();}
             },TrickleDown.TrickleDown);
-            void Pin(EventBase e,bool touch)
-            {
-                var target=e.target as VisualElement;
-                while(target!=null && HintId(target)==null)target=target.parent;
-                if(target==null || target is Button || target.ClassListContains(PrimaryClickClass))return;
-                e.StopImmediatePropagation();
-                if(touch && !layers.Any(x=>x.anchor==target)){Show(target,Level(target)+1,true);return;}
-                string key=HintId(target);
-                Trim(0);
-                Navigate("drawer",key);
-            }
-            root.RegisterCallback<ClickEvent>(e=>{if(e.button==0)Pin(e,e.pointerType==UnityEngine.UIElements.PointerType.touch);},TrickleDown.TrickleDown);
-            root.RegisterCallback<NavigationSubmitEvent>(e=>Pin(e,false),TrickleDown.TrickleDown);
         }
 
         static Label HintLabel(VisualElement parent,string text,int size,bool bold=false)
@@ -239,92 +200,5 @@ namespace Ledger.Player
             HintLabel(box,parts[2],14);
         }
 
-        static void HintContents(VisualElement body,JObject view)
-        {
-            var entry=view["entry"] as JObject;
-            var display=view["display"] as JObject;
-            void Line(JToken row,bool title)
-            {
-                var strip=new VisualElement();
-                strip.style.flexDirection=FlexDirection.Row;
-                strip.style.alignItems=Align.Center;
-                strip.style.paddingTop=strip.style.paddingBottom=2;
-                body.Add(strip);
-                string icon=(string)row["icon"]??"info";
-                Art(strip,icon.StartsWith("g-")?icon:"ui-ic-"+icon,17,17);
-                var label=HintLabel(strip,(string)row[title?"title":"label"],title?15:13,title);
-                label.style.flexGrow=1;
-                var value=HintLabel(strip,title?(string)display?["total"]:(string)row["text"],14,true);
-                value.style.maxWidth=Length.Percent(49);
-                value.style.unityTextAlign=TextAnchor.MiddleRight;
-                if(title)
-                {
-                    label.style.color= (Color)new Color32(246,221,149,255);
-                    strip.style.backgroundImage=Binding("row");
-                    strip.style.paddingLeft=strip.style.paddingRight=3;
-                    strip.style.paddingTop=4;
-                    strip.style.borderBottomWidth=1;
-                    strip.style.borderBottomColor=Brass;
-                    strip.style.paddingBottom=5;
-                    strip.style.marginBottom=4;
-                }
-                else if((bool?)row["info"]==true)label.style.color= (Color)new Color32(202,193,171,255);
-                if(row["link"]?.Type==JTokenType.String && !string.IsNullOrEmpty((string)row["link"]))
-                {
-                    ExplainHint(label,(string)row["link"]);
-                    label.style.color= (Color)new Color32(164,214,231,255);
-                    label.style.borderBottomWidth=1;
-                    label.style.borderBottomColor= (Color)new Color32(123,157,164,180);
-                }
-            }
-            if(entry==null){HintLabel(body,"Not yet available",14);return;}
-            Line(entry,true);
-            if((bool?)entry["pending"]==true){HintLabel(body,"Not yet available",14);return;}
-            int remaining=11;
-            void Note(string text)
-            {
-                if(string.IsNullOrEmpty(text)||remaining<1)return;
-                HintLabel(body,text,13);
-                remaining--;
-            }
-            Note((string)view["headline"]);
-            var rows=display?["rows"] as JArray??new JArray();
-            IEnumerable<JToken> preview=rows;
-            if((bool?)entry["cloutPreview"]==true)
-            {
-                IEnumerable<JToken> Group(params string[] keys)=>rows.Where(x=>keys.Any(k=>((string)x["key"]??"").StartsWith(k)));
-                preview=Group("members_").Take(3).Concat(Group("wealth","election"))
-                    .Concat(Group("bonus_")).Concat(Group("effect_")).Concat(Group("strength","national"));
-            }
-            int reserve=(entry["bandBar"] is JObject?1:0)+(entry["hint"]?.Type==JTokenType.String?1:0);
-            var shown=preview.Take(Math.Min(8,remaining-reserve)).ToList();
-            foreach(var row in shown)Line(row,false);
-            remaining-=shown.Count;
-            if(rows.Count>shown.Count && remaining>reserve)Note($"… {rows.Count-shown.Count} more in the drawer");
-            Note((string)view["band"]);
-            if(remaining>0 && view["series"] is JObject history && history["values"] is JArray values && values.First is JArray series)
-            {
-                var points=series.Where(x=>x.Type==JTokenType.Integer||x.Type==JTokenType.Float).Select(x=>(float)x).ToArray();
-                if(points.Length>1)
-                {
-                    var plot=new VisualElement();
-                    plot.style.height=30;body.Add(plot);
-                    plot.generateVisualContent+=ctx=>{
-                        var pen=ctx.painter2D;
-                        pen.lineWidth=1.5f;pen.strokeColor=Brass;
-                        float min=points.Min(),max=points.Max();
-                        pen.BeginPath();
-                        for(int i=0;i<points.Length;i++)
-                        {
-                            var p=new Vector2(i*plot.contentRect.width/(points.Length-1),max==min?15:27-24*(points[i]-min)/(max-min));
-                            if(i==0)pen.MoveTo(p);else pen.LineTo(p);
-                        }
-                        pen.Stroke();
-                    };
-                    Note(points.Length+" weeks");
-                }
-            }
-            Note((string)entry["hint"]);
-        }
     }
 }

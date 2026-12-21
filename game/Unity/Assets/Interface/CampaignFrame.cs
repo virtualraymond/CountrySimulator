@@ -15,7 +15,7 @@ namespace Ledger.Player
             ("markets","Market","market"),("freight","Freight","freight"),("overseas","Overseas","overseas"),
             ("budget","Budget","money"),("workforce","Workforce","workforce"),("population","Population","population"),
             ("radicals","Radicals and Loyalists","radicals"),("research","Technology","techtree"),
-            ("verdict","Verdict","verdict"),("why","Why?","why"),("log","Log","log"),("gazette","Gazette","gazette"),
+            ("verdict","Verdict","verdict"),("log","Log","log"),("gazette","Gazette","gazette"),
             ("saves","Saves","saves"),("setup","New game · Discard unsaved progress.","setup"),("menu","Settings","settings")
         };
         string openPanel;
@@ -458,13 +458,6 @@ namespace Ledger.Player
             outline.style.backgroundColor=(Color)new Color32(35,34,31,232);
             Edge(outline,new Color32(133,111,74,255));
             lastOutline=null;
-            if(route=="drawer")
-            {
-                outline.style.display=DisplayStyle.None;
-                var behind=visits.LastOrDefault();
-                if(behind?.week==panelWeek && behind.content!=null && behind.route!="drawer")
-                    ReportBox(behind.route,behind.content,behind.reopen);
-            }
             if(route!="desk" && content!=null) ReportBox(route,content,reopen);
             void ReportBox(string route,VisualElement content,Action reopen)
             {
@@ -478,19 +471,14 @@ namespace Ledger.Player
                 root.Add(box);
                 var s=box.style;
                 s.position=Position.Absolute;s.top=64;s.left=41;s.bottom=plans==null?6:140;
-                bool side=new[]{"budget","paths","population","workforce","state","good","site","buildings","construction","markets","marketorders","trade","diplomacy","freight","overseas","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","events","debt","why","drawer","log","gazette"}.Contains(route);
+                bool side=new[]{"budget","paths","population","workforce","state","good","site","buildings","construction","markets","marketorders","trade","diplomacy","freight","overseas","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","events","debt","log","gazette"}.Contains(route);
                 if(side)s.width=route is "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas"?456:440;else s.right=route=="laws"||route=="research"||route=="registry"?30:280;
-                if(route=="drawer")
-                {
-                    box.name="explain-drawer";
-                    s.left=StyleKeyword.Auto;s.right=6;s.width=396;
-                }
                 s.backgroundImage=Lacquer(true);
                 Edge(box,new Color32(121,95,59,255),1,1);
                 bool compact=route=="planner";
                 int bandHeight=route switch {
                     "planner"=>36, "buildings" or "population" or "workforce"=>80,
-                    "laws" or "research" or "registry"=>68, "drawer" or "watch" or "alerts"=>52,
+                    "laws" or "research" or "registry"=>68, "watch" or "alerts"=>52,
                     _=>62
                 };
                 var heading=Band(box,bandHeight);
@@ -512,7 +500,7 @@ namespace Ledger.Player
                     "planner"=>"Construction","olmarket"=>"Market prices","olgoods"=>"Pinned goods",
                     "oligs"=>"Interest Groups","interests"=>"Interest Groups","registry"=>"Building Registry",
                     "site"=>"Building","watch"=>"Outliner","marketorders"=>"Market orders",
-                    "history"=>"National accounts","drawer"=>"Explain","debt"=>"Debt and credit",
+                    "history"=>"National accounts","debt"=>"Debt and credit",
                     _=>char.ToUpper(route[0])+route.Substring(1)};
                 if(route=="state"&&keyboardState!=null)
                     title=(string)setup.Tables.Find("states",keyboardState)?["name"]??title;
@@ -570,7 +558,7 @@ namespace Ledger.Player
                     summary.style.borderTopColor = Brass;
                     summary.style.color = BarIvory;
                 }
-                Seal(heading,"ui-ic-close","Close",compact?27:39,route=="drawer"?(Action)Previous:Desk);
+                Seal(heading,"ui-ic-close","Close",compact?27:39,Desk);
                 box.Add(content);
                 content.style.width=Length.Percent(100);
                 content.style.maxWidth=Length.Percent(100);
@@ -585,7 +573,7 @@ namespace Ledger.Player
                 root.Add(plans);plans.style.position=Position.Absolute;plans.style.bottom=0;
                 plans.style.width=Length.Percent(100);plans.style.height=140;Decorate(plans);
             }
-            else if(route is "desk" or "drawer" or "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas" || root.Children().Last().style.width.value.value==440)
+            else if(route is "desk" or "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas" || root.Children().Last().style.width.value.value==440)
                 Dock(root);
             StatusBar(root);
             feedback=Inscription(root,"",13,true);
@@ -649,7 +637,6 @@ namespace Ledger.Player
             Seal(dock,"ui-dock-laws","Politics",51,()=>Open("laws","overview"));
             Seal(dock,"ui-dock-diplomacy","Diplomacy",51,()=>Open("diplomacy"));
             Seal(dock,"ui-dock-trade","Trade",51,()=>Open("trade"));
-            Seal(dock,"ui-nav-why","Explain",34,()=>Navigate("why"));
         }
     }
 }

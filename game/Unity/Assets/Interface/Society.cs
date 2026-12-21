@@ -325,7 +325,6 @@ namespace Ledger.Player
                 string level=new[]{"","In turmoil","In high turmoil","In extreme turmoil"}[(int)state["step"]];
                 var chip=Pair(level,$"{(double)state["turmoil"]:0}%");
                 chip.style.backgroundImage=Binding("upper");
-                BarAction(chip,(string)state["tip"],()=>Navigate("drawer","unrest:"+state["id"]));
                 foreach(var effect in effects){
                     var line=ReportLine(body,23);
                     Art(line,"ui-ic-"+effect["icon"],16,16);
@@ -460,7 +459,6 @@ namespace Ledger.Player
                         Effects(x);
                         var links=ReportLine(body);
                         ReportLink(links,"Open state",()=>Navigate("state",id));
-                        ReportLink(links,"Why?",()=>Navigate("drawer","unrest:"+id)).tooltip="What turned people radical here";
                         ReportLink(links,"Local markets",()=>Open("markets",id));
                     }
                 }

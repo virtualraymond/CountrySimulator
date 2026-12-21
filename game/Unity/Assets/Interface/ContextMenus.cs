@@ -25,10 +25,10 @@ namespace Ledger.Player
             if(id!=null && key!=null)args[key]=id;
             var screen=route switch {
                 "buildings" or "type" or "site"=>"building","budget"=>"money","research"=>"techtree",
-                "construction"=>"works","markets"=>"market","drawer"=>null,_=>route
+                "construction"=>"works","markets"=>"market",_=>route
             };
             var hit=new JObject {["open"]=screen,["args"]=args};
-            if(explain!=null) { hit["explain"]=explain; ExplainHint(target,explain); }
+            if(explain!=null) { hit["explain"]=explain; SetContextKey(target,explain); }
             ContextTargets.Remove(target);
             ContextTargets.Add(target,hit);
         }
@@ -59,7 +59,7 @@ namespace Ledger.Player
                 {
                     if(el==box || el is TextField)return;
                     if(hit==null && ContextTargets.TryGetValue(el,out var info))hit=(JObject)info.DeepClone();
-                    explain??=HintId(el);
+                    explain??=ContextKey(el);
                 }
                 if(hit==null && explain==null && route=="desk")return;
                 ev.StopPropagation();
@@ -249,8 +249,6 @@ namespace Ledger.Player
                     close();
                     if(action["back"]!=null)Previous();
                     else if(action["close"]!=null)Desk();
-                    else if(action["pin"]!=null)Navigate("drawer",(string)action["pin"]);
-                    else if(action["why"]!=null)Navigate("drawer",(string)action["why"]);
                     else if(action["open"]!=null)OpenContextTarget(action["open"]);
                 };
             }
@@ -265,7 +263,7 @@ namespace Ledger.Player
             var line=page.Query<VisualElement>().ToList().First(el=>
                 ContextTargets.TryGetValue(el,out var hit) &&
                 (string)hit["args"]?["good"]=="grain" && el.worldBound.width>0 && el.worldBound.height>0);
-            var price=line.Query<VisualElement>().ToList().FirstOrDefault(el=>HintId(el)?.StartsWith("price:")==true);
+            var price=line.Query<VisualElement>().ToList().FirstOrDefault(el=>ContextKey(el)?.StartsWith("price:")==true);
             var point=(price??line).worldBound.center;
             var target=line.panel.Pick(point);
             if(target==null || (target!=line && !line.Contains(target)))

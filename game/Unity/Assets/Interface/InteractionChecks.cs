@@ -162,7 +162,7 @@ namespace Ledger.Player
                 Debug.Log("Interaction checked "+name);
                 passed++;
             }
-            ScrollView Body()=>page.Q("explain-drawer")?.Q<ScrollView>()??page.Query<ScrollView>().ToList().First(x=>x!=outline && !outline.Contains(x));
+            ScrollView Body()=>page.Query<ScrollView>().ToList().First(x=>x!=outline && !outline.Contains(x));
             string Copy()=>string.Join("\n",Body().Query<TextElement>().ToList()
                 .Where(x=>!string.IsNullOrWhiteSpace(x.text)).Select(x=>x.text));
             Button Named(string label)=>Body().Query<Button>().ToList().FirstOrDefault(x=>
@@ -495,13 +495,13 @@ namespace Ledger.Player
                 await Switch("Politics","laws");
                 await Tab("Government");
                 await Tab("Laws");
-                var cards=Body().Query<VisualElement>().ToList().Where(x=>HintId(x)?.StartsWith("lawstep:")==true)
-                    .Select(HintId).ToArray();
+                var cards=Body().Query<VisualElement>().ToList().Where(x=>ContextKey(x)?.StartsWith("lawstep:")==true)
+                    .Select(ContextKey).ToArray();
                 Require(cards.Length>0,"Missing law cards");
                 foreach(var key in cards)
                 {
                     current="law-"+key.Split(':').Last();
-                    var card=Body().Query<VisualElement>().ToList().Single(x=>HintId(x)==key);
+                    var card=Body().Query<VisualElement>().ToList().Single(x=>ContextKey(x)==key);
                     var picked=await Hit(card);
                     using(var click=ClickEvent.GetPooled(new Event {
                         type=EventType.MouseUp,button=0,clickCount=1,mousePosition=card.worldBound.center
@@ -512,7 +512,7 @@ namespace Ledger.Player
                     }
                     await Layout();
                     Require(Named("All laws")!=null && Copy().Contains("Laws and alternatives") &&
-                        Body().Query<VisualElement>().ToList().Any(x=>HintId(x)==key),"Wrong law detail");
+                        Body().Query<VisualElement>().ToList().Any(x=>ContextKey(x)==key),"Wrong law detail");
                     await Pass(current);
                     await Activate(Named("All laws"));
                 }
@@ -642,12 +642,8 @@ namespace Ledger.Player
                 await Tab("News");
                 Require(!Copy().Contains("A quiet year"),"Causes remained visible");
             });
-            await Sequence("why",async ()=>{
-                await Switch("Why?","why");
-                Require(Copy().Contains("Nothing is going wrong"),"Missing quiet opening explanation");
-                current="why-to-log";
-                await Activate(Named("Open the Log"));
-                await Destination("log");
+            await Sequence("log",async ()=>{
+                await Switch("Log","log");
                 Require(Copy().Contains("Ledger log"),"Missing Log header");
                 foreach(var title in new[]{"Notes","Yours only","Everything"})
                 {
@@ -693,43 +689,6 @@ namespace Ledger.Player
                 await Activate(Named("Log"));
                 await Destination("log");
             });
-            await Sequence("drawer",async ()=>{
-                await Switch("Market","markets");
-                var previousMarket=Body();
-                current="balance-drawer";
-                Navigate("drawer","balance:"+nation);
-                await Destination("drawer");
-                current="drawer-log";
-                await Activate(Named("Action log"));
-                await Destination("log");
-                current="drawer-back";
-                await Activate(Tip("Back"));
-                await Destination("drawer");
-                Require(Named("Action log")!=null,"Lost explanation on Back");
-                Require(previousMarket.panel!=null,"Drawer lost the original market");
-                current="drawer-escape";
-                await Press(KeyCode.Escape);
-                await Destination("markets");
-                Require(Body()==previousMarket,"Drawer replaced market controls");
-            });
-            if(setup.Map=="earth1836" && nation=="usa")
-                await Sequence("food-actions",async ()=>{
-                    string home=(string)setup.Tables["nations"][nation]["capital"];
-                    foreach(var prefix in new[]{"fed:","explain:fed:"})
-                    {
-                        Desk();
-                        current=prefix=="fed:"?"food-drawer":"food-trail";
-                        Navigate("drawer",prefix+home);
-                        await Destination("drawer");
-                        var buttons=Body().Query<Button>().ToList();
-                        foreach(string verb in new[]{"Guarantee ","Ban ","Build "})
-                        {
-                            var controls=buttons.Where(b=>b.text?.StartsWith(verb)==true).ToList();
-                            Require(controls.Count>0 && controls.All(b=>b.enabledInHierarchy),"Unavailable "+verb);
-                            foreach(var button in controls)await Hit(button);
-                        }
-                    }
-                });
             await Sequence("events",async ()=>{
                 current="events-opening";
                 Go("events");

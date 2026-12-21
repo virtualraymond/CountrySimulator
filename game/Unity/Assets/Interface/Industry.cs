@@ -697,7 +697,6 @@ namespace Ledger.Player
                 var caption=Text(tile,title,12);
                 caption.style.marginTop=1;
                 caption.style.unityTextAlign=TextAnchor.MiddleCenter;
-                if(why!=null)BarAction(tile,"Explain "+title,()=>Navigate("drawer",why));
             }
             string Qty(double v) => Math.Abs(v)>=1e6 ? $"{v/1e6:0.#}m" :
                 Math.Abs(v)>=1000 ? $"{v/1000:0.#}k" : $"{v:0.##}";
@@ -740,20 +739,20 @@ namespace Ledger.Player
                         line.style.marginBottom=0;
                         if(!service&&choice!=null&&item==goods[choice.index])Edge(line,Brass,1,2);
                         Art(line,"g-"+id,22,22);
-                        var link=Small(line,Good(item),()=>{
-                            if(!service&&choice!=null)choice.index=goods.IndexOf(item);
-                            else Navigate(service?"drawer":"good",service?why:id+"|"+sid);
+                        VisualElement link=service ? Readout(line,Good(item)) : Small(line,Good(item),()=>{
+                            if(choice!=null)choice.index=goods.IndexOf(item);
+                            else Navigate("good",id+"|"+sid);
                         });
                         link.style.flexGrow=1;
                         link.style.flexBasis=0;
                         link.style.height=30;
                         link.style.fontSize=12;
                         if(!service)ContextLink(link,"good",id,sid);
-                        var quote=Small(line,$"£{(double)x["price"]:N2}\n{Vs(x):+0%;-0%;0%}  {x["band"]}",()=>Navigate("drawer",why));
+                        var quote=Readout(line,$"£{(double)x["price"]:N2}\n{Vs(x):+0%;-0%;0%}  {x["band"]}");
                         quote.style.height=32;
                         quote.style.width=88;
                         quote.style.fontSize=11;
-                        quote.tooltip="Price against local base · Open the breakdown";
+                        quote.tooltip="Price against local base";
                         if((double?)item["change"] is double change&&Math.Abs(change)>=.005){
                             string span=(int)item["span"]>=52?"yr":item["span"]+" wk";
                             quote.tooltip+="\n"+(change>0?"▲ ":"▼ ")+Math.Abs(change).ToString("P1")+" "+span;
@@ -830,7 +829,7 @@ namespace Ledger.Player
                     var line=Strip(parent);
                     Cell(line,title);
                     if(why==null)Cell(line,value,150,true);
-                    else Small(line,value,()=>Navigate("drawer",why+":"+sid)).style.width=150;
+                    else Readout(line,value).style.width=150;
                 }
                 void Census(VisualElement parent,bool full){
                     foreach(var (key,title,format,why) in new (string,string,string,string)[]{
@@ -924,7 +923,7 @@ namespace Ledger.Player
                             Art(line,"g-"+Id(staple),25,25);
                             Small(line,Good(staple),()=>Navigate("good",Id(staple)+"|"+sid));
                             var local=staple["local"][sid];
-                            Small(line,$"£{(double)local["price"]:N2} {Vs(local):+0%;-0%;0%}",()=>Navigate("drawer","price:"+sid+":"+Id(staple)));
+                            Readout(line,$"£{(double)local["price"]:N2} {Vs(local):+0%;-0%;0%}");
                             double fed=(double)book["fed"];
                             Cell(line,fed>=.95?"No hunger":(1-fed).ToString("P0")+" hungry");
                             if(total>0&&(double?)census["onPlot"] is double onPlot)
@@ -946,7 +945,7 @@ namespace Ledger.Player
                             Art(line,"g-"+id,22,22);
                             Small(line,Name("goods",id),()=>Navigate("good",id+"|"+sid)).style.flexGrow=1;
                             double price=(double)x["price"],last=(double?)x["last"]??0;
-                            Small(line,$"£{price:N2} "+(last>0?(price/last-1).ToString("+0.#%;-0.#%;0%"):""),()=>Navigate("drawer","price:"+sid+":"+id));
+                            Readout(line,$"£{price:N2} "+(last>0?(price/last-1).ToString("+0.#%;-0.#%;0%"):""));
                             Cell(line,Qty((double)x["supply"])+" / "+Qty((double)x["demand"]),104).tooltip="Offered / wanted";
                         }
                         if(foreign)
@@ -956,7 +955,7 @@ namespace Ledger.Player
                                     string tone=relations< -40?"Hostile":relations< -10?"Cool":relations<30?"Neutral":relations<60?"Cordial":"Friendly";
                                     var line=Strip(body);
                                     Cell(line,"Relations (−100 to 100)");
-                                    Small(line,tone+" · "+Math.Floor(relations+.5).ToString("+0;-0;±0"),()=>Navigate("drawer","relations:"+nation+":"+view["foreign"]));
+                                    Readout(line,tone+" · "+Math.Floor(relations+.5).ToString("+0;-0;±0"));
                                 }
                             Small(body,country+" · Diplomacy",()=>Open("diplomacy"));
                             return;
@@ -1068,7 +1067,7 @@ namespace Ledger.Player
                                     if(entries.Count==0)continue;
                                     var section=Fold(deck,title+"   "+entries.Count);
                                     if(title=="Agriculture"&&(double?)view["land"]["farmed"] is double farmed&&(double?)state["slots"]?["arable"] is double arable)
-                                        Small(section,"Undeveloped arable land  "+Qty(Math.Max(0,arable-farmed)),()=>Navigate("drawer","plots:"+sid));
+                                        Readout(section,"Undeveloped arable land  "+Qty(Math.Max(0,arable-farmed)));
                                     Grid(section,entries);
                                 }
                             }else{
@@ -1113,7 +1112,6 @@ namespace Ledger.Player
                                 fill.style.backgroundColor=why=="deaths"||rate<0?BarRed:BarGreen;
                                 track.Add(fill);
                                 Cell(line,(why=="migration"&&rate>0?"+":"")+rate.ToString("N1")+"‰",78,true);
-                                if(why!=null)BarAction(line,"Explain "+label,()=>Navigate("drawer",why+":"+sid));
                             }
                             Rate("Births",births);
                             Rate("Deaths",deaths,"deaths");
@@ -1242,10 +1240,10 @@ namespace Ledger.Player
                         {
                             double arable=(double)slots["arable"];
                             Text(body,"Arable land",16,true);
-                            Small(body,$"{used:N1} of {arable:N1} levels farmed · {Math.Max(0,arable-used):N1} free",()=>Navigate("drawer","plots:"+sid));
+                            Readout(body,$"{used:N1} of {arable:N1} levels farmed · {Math.Max(0,arable-used):N1} free");
                             if((double?)land["jobs"] is double jobs){
                                 string share=jobs>0&&(double?)land["worked"] is double worked?"  ·  "+Math.Min(1,worked/jobs).ToString("P0")+" worked":"";
-                                Small(body,Qty(jobs*1000)+" peasant plot jobs"+share,()=>Navigate("drawer","plots:"+sid));
+                                Readout(body,Qty(jobs*1000)+" peasant plot jobs"+share);
                             }
                             var crops=new[]{"grain"}.Concat((state["crops"] as JArray??new JArray()).Values<string>()).Distinct();
                             Cell(Strip(body),"Crops   "+string.Join(", ",crops.Select(id=>Name("goods",id))));
@@ -1315,7 +1313,6 @@ namespace Ledger.Player
                             if(!heading)Text(moodBody,"No one changed side here last month.",13);
                             var more=Strip(moodBody);
                             Small(more,"All states",()=>Navigate("radicals",null,3));
-                            Small(more,"Why?",()=>Navigate("drawer","unrest:"+sid));
                         }else Text(moodBody,"Radicals and loyalists are not tracked in this game.",13);
                         var projectBody=Fold(body,"Being built");
                         foreach(var project in land["projects"].Concat(land["waiting"]))
@@ -1376,8 +1373,8 @@ namespace Ledger.Player
                             line.style.marginBottom=0;
                             if(sid==localState)Edge(line,Brass,1,2);
                             Small(line,State(sid),()=>Navigate("state",sid,3)).style.flexGrow=1;
-                            var price=Small(line,$"£{(double)local["price"]:N2}  {Vs(local):+0%;-0%;0%}",()=>Navigate("drawer","price:"+sid+":"+Id(good)));
-                            price.tooltip="Local price against base. Open the price breakdown.";
+                            var price=Readout(line,$"£{(double)local["price"]:N2}  {Vs(local):+0%;-0%;0%}");
+                            price.tooltip="Local price against base.";
                             price.style.color=(Color)(Vs(local)>0?new Color32(255,165,109,255):new Color32(128,203,215,255));
                             double queued=(double)local["queued"];
                             Cell(line,"Lv "+local["levels"]+(queued>0?" (+"+Qty(queued)+")":""),84,true);
@@ -1457,7 +1454,7 @@ namespace Ledger.Player
                     var here=good["local"][localState];
                     Text(body,"In "+State(localState)+"   ·   "+here["levels"]+" maker levels",16,true);
                     var line=Strip(body);
-                    Small(line,$"£{(double)here["price"]:N2}   {Vs(here):+0%;-0%;0%}",()=>Navigate("drawer","price:"+localState+":"+Id(good)));
+                    Readout(line,$"£{(double)here["price"]:N2}   {Vs(here):+0%;-0%;0%}");
                     Cell(line,$"Made {Qty((double)here["made"])}  ·  Used {Qty((double)here["used"])} per week");
                     var priced=states.Where(s=>(double)good["local"][s]["price"]>0).OrderBy(s=>(double)good["local"][s]["price"]).ToList();
                     if(priced.Count>0)foreach(var sid in new[]{priced.First(),priced.Last()}.Distinct())
@@ -1554,7 +1551,6 @@ namespace Ledger.Player
                 Text(body,"Market Price   ·   "+State(cap),16,true);
                 Trend(body,good["history"]);
                 var links=Strip(body);
-                Small(links,"Explain price",()=>Navigate("drawer","price:"+cap+":"+Id(good)));
                 Small(links,"Trade",()=>Open("trade","routes:"+Id(good)));
                 Small(links,"Market movers",()=>Navigate("olmarket"));
                 var actions=Strip(body);
@@ -1579,8 +1575,8 @@ namespace Ledger.Player
                     string side=sold?"sell":"buy";
                     var tally=good["orders"];
                     double amount=tally==null?(sold?supply:demand):(double)tally[side+"Total"];
-                    var header=Small(column,(sold?"Sold by":"Bought by")+"   "+Units(amount),()=>Navigate("drawer","marketorders:"+side+":"+Id(good)));
-                    header.tooltip="Open "+side+" order breakdown";
+                    var header=Readout(column,(sold?"Sold by":"Bought by")+"   "+Units(amount));
+                    header.tooltip=side+" orders";
                     if(tally!=null){
                         if(!tally[side].HasValues)Text(column,(sold?"Nothing of yours sells ":"No one of yours buys ")+Good(good)+".",13);
                         foreach(var entry in tally[side]){

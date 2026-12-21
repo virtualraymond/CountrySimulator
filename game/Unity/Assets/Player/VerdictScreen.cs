@@ -186,7 +186,6 @@ namespace Ledger.Player
             var mine=v["rows"].FirstOrDefault(x=>(string)x["id"]==nation);
             var destiny=Entry(panel,"ui-ic-laurel",$"Destiny   {(double?)mine?["scores"]?[5]??0:0} of 100 (goals plus 12.5 per great work)");
             destiny.style.marginTop=16;
-            BarAction(destiny.parent,"Explain Destiny",()=>Navigate("drawer","verdict:"+nation+":destiny"));
         }
     }
 
@@ -266,13 +265,7 @@ namespace Ledger.Player
                 "Level and growth of workers’ real income.","Technologies owned and literacy.",
                 "Defaults, famines and falls reduce stability.","Three national goals and completed great works."};
             void Explain(VisualElement e,string key,string tip){
-                e.tooltip=tip;
-                if(navigate==null)return;
-                e.focusable=true;
-                e.RegisterCallback<NavigationSubmitEvent>(ev=>{ev.StopPropagation();navigate("drawer",key,0);});
-                e.RegisterCallback<ClickEvent>(ev=>{ev.StopPropagation();navigate("drawer",key,0);});
-                e.RegisterCallback<MouseEnterEvent>(_=>e.style.opacity=.74f);
-                e.RegisterCallback<MouseLeaveEvent>(_=>e.style.opacity=1);
+                e.tooltip=tip.Replace("Explain ","");
             }
             VisualElement Strip(VisualElement parent,string title,string icon){
                 var r=Row(parent);r.style.backgroundImage=CampaignScreen.Lacquer();
@@ -424,14 +417,10 @@ namespace Ledger.Player
                         var row=Row(panel);
                         CampaignScreen.Art(row,"ui-ic-"+((string)ev["icon"]??"info"),16,16);
                         Text(row,$"{ev["year"]}   {ev["text"]}",14).style.flexShrink=1;
-                        if(navigate!=null&&(string)ev["ref"] is string reference){
-                            Click(row,"Why?",()=>navigate("drawer",reference,0));
-                            continue;
-                        }
                         string why=(string)ev["why"];
                         if(string.IsNullOrEmpty(why))continue;
                         var more=Text(panel,why,13);more.style.display=DisplayStyle.None;
-                        Click(row,"Why?",()=>more.style.display=more.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None);
+                        Click(row,"Details",()=>more.style.display=more.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None);
                     }
                 }
                 Click(panel,"View national goals",()=>Select(Paths));

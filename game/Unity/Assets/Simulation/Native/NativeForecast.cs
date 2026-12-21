@@ -14,32 +14,60 @@ namespace Ledger.Simulation
         readonly HashSet<int> shortages=new HashSet<int>();
         readonly (int index,double weeks)[] candidates=new (int,double)[3];
         readonly Dictionary<int,int> last = new Dictionary<int,int>();
+        readonly Dictionary<string,JToken> makers=new Dictionary<string,JToken>(StringComparer.Ordinal);
+        GameTables makerTables;
         readonly bool rent;
+
+        JToken Maker(GameTables tables,string good)
+        {
+            if(!ReferenceEquals(makerTables,tables))
+            {
+                makers.Clear();
+                makerTables=tables;
+                foreach(var method in tables.Rows("methods"))
+                    if(method["outputs"] is JArray outputs)
+                        foreach(var output in outputs)
+                            if(Scalar.Text(output["good"]) is string id)
+                                makers.TryAdd(id,method["building"]);
+            }
+            return good!=null && makers.TryGetValue(good,out var building)?building:null;
+        }
 
         public NativeForecast(bool rent = false) { this.rent = rent; }
 
-        public void Seed(NativeWorld w)
+        public void Seed(NativeWorld w,float[] marketSample=null)
         {
             active.Clear();
             shortages.Clear();
             last.Clear();
             prices.Clear();
-            Record(w);
+            borrowed.Clear();
+            Record(w,marketSample);
         }
 
-        void Record(NativeWorld w)
+        // Standalone callers own their samples. Campaign readers borrow a
+        // 52-week market row only until it leaves this five-week queue.
+        readonly HashSet<float[]> borrowed=new HashSet<float[]>();
+        void Record(NativeWorld w,float[] marketSample)
         {
-            var source=w.Column<double>(w.State["markets"]["price"]);
             var sample=prices.Count==5 ? prices.Dequeue() : null;
+            if(sample!=null && borrowed.Remove(sample))sample=null;
+            if(marketSample!=null)
+            {
+                prices.Enqueue(marketSample);
+                borrowed.Add(marketSample);
+                return;
+            }
+            var source=w.Column<double>(w.State["markets"]["price"]);
             if(sample?.Length!=source.Length)sample=new float[source.Length];
             for(int i=0;i<source.Length;i++)sample[i]=(float)source[i];
             prices.Enqueue(sample);
         }
 
-        public JArray Update(NativeWorld w,int n,JObject scratch,JArray reasons)
+        public JArray Update(NativeWorld w,int n,JObject scratch,JArray reasons,float[] marketSample=null)
         {
             var output = new JArray();
-            if (n < 0) { Record(w); return output; }
+            if (n < 0) { Record(w,marketSample); return output; }
             var s=w.State;
             int week=Scalar.Integer(s["week"]);
             var tables=NativeData.Tables(w.Data);
@@ -106,9 +134,8 @@ namespace Ledger.Simulation
                 if(!shortages.Add(i))continue;
                 last[i]=week;
                 string id=Scalar.Text(goods[i%count]["id"]);
-                var maker=tables.Rows("methods").FirstOrDefault(r=>r["outputs"]?.Any(o=>Scalar.Text(o["good"])==id)==true);
                 Emit(new JObject { ["kind"]="shortage-forecast",["state"]=tables["states"][i/count]["id"],
-                    ["good"]=id,["weeks"]=Math.Max(1,Math.Ceiling(weeks-1e-9)),["maker"]=maker?["building"] });
+                    ["good"]=id,["weeks"]=Math.Max(1,Math.Ceiling(weeks-1e-9)),["maker"]=Maker(tables,id) });
             }
 
             var nat=s["nations"];
@@ -156,7 +183,7 @@ namespace Ledger.Simulation
                 bool near=Val(banks["panic"],n)==0 && Val(banks["phase"],n)!=2 && growth>=.11 && growth<=.15 && ring[i+12]>ring[i+11];
                 if(Edge("overheat",near))Emit(new JObject { ["kind"]="overheat-nearing",["nation"]=nation,["growth"]=growth });
             }
-            Record(w);
+            Record(w,marketSample);
             return output;
         }
 

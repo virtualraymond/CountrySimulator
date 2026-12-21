@@ -59,8 +59,7 @@ namespace Ledger.Player
                 Copy(line,title).style.flexGrow=1;
                 var value=Copy(line,amount,14,true);
                 value.style.unityTextAlign=TextAnchor.MiddleRight;
-                if(explain!=null) BarAction(line,tip??("Explain "+title),()=>Navigate("drawer",explain));
-                else line.tooltip=tip??title;
+                line.tooltip=tip??title;
             }
             string nation=(string)view["nation"];
             void Book(JToken[] rows,string[] keys,string[] titles,Action<VisualElement,JToken> draw)
@@ -392,7 +391,6 @@ namespace Ledger.Player
                         pen.LineTo(new Vector2(9,0));pen.LineTo(new Vector2(4,9));pen.ClosePath();pen.Fill();
                     }
                 };
-                BarAction(dial,$"Confidence {(double)data["conf"]:N1} / 100 · {data["phase"]} · Floor 20",()=>Navigate("drawer","conf:"+id));
             }
 
             void Credit()
@@ -558,12 +556,11 @@ namespace Ledger.Player
                     string id=(string)b["id"];
                     var header=Line(block);
                     Copy(header,(string)b["nation"]+(id==nation?" (us)":"")+"   ",14,true);
-                    ReportLink(header,(string)b["health"],()=>Navigate("drawer","health:"+id)).tooltip=$"{b["cracks"]} cracks · Health and capital";
-                    ReportLink(header,$"{b["phase"]}",()=>Navigate("drawer","phase:"+id));
-                    ReportLink(header,$"Confidence {(double)b["conf"]:0.#}",()=>Navigate("drawer","conf:"+id));
+                    Readout(header,(string)b["health"]).tooltip=$"{b["cracks"]} cracks · Health and capital";
+                    Readout(header,$"{b["phase"]}");
+                    Readout(header,$"Confidence {(double)b["conf"]:0.#}");
                     var funds=Copy(block,$"Deposits {ReportMoney(b["deposits"])}    Loans {ReportMoney(b["loans"])}    Capital {ReportMoney(b["capital"])}",13);
                     funds.pickingMode=PickingMode.Position;
-                    BarAction(funds,$"Deposits £{(double)b["deposits"]:N2} · Loans £{(double)b["loans"]:N2} · Capital £{(double)b["capital"]:N2}",()=>Navigate("drawer","health:"+id));
                     string ratio=(double?)b["ratio"] is double r?r.ToString("P1"):"no loans";
                     string timers=((int)b["strain"]>0?$" · Strain {b["strain"]} wk":"")+((int)b["freeze"]>0?$" · Rebuilding {b["freeze"]} wk":"");
                     if(b["last"] is JObject last){
@@ -613,7 +610,7 @@ namespace Ledger.Player
                 Book(d["exchange"].ToArray(),new[]{"nation","standard","rate"},new[]{"Nation","Standard","One of ours buys"},(parent,x)=>{
                     var row=ReportLine(parent);
                     Copy(row,$"{x["nation"]} · {x["standard"]}").style.flexGrow=1;
-                    var rate=ReportLink(row,$"{(double)x["rate"]:N4}",()=>Navigate("drawer",(string)x["id"]));
+                    var rate=Readout(row,$"{(double)x["rate"]:N4}");
                     rate.tooltip=string.Join("\n",x["parts"].Select(p=>p["label"]+"  "+((double)p["value"]).ToString((string)p["unit"]=="pct"?"P2":"N4")));
                 });
                 Section("Money abroad","coin");

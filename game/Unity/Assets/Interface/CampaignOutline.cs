@@ -62,7 +62,6 @@ namespace Ledger.Player
             var day=session.DisplayDay;
             Check(barDay.text.EndsWith($"Day {day.DayOfWeek+1}/7")&&barRun.text=="(Paused)","Wrong calendar or pause state");
             Check(barWheel.worldBound.width>0 && dayIcon.image!=null,"Clock dial or day icon absent");
-            Check(barMetrics.Query<VisualElement>().ToList().Any(x=>HintId(x)=="balance:"+nation),"Treasury explanation missing");
             await pass("hud-clock");
             foreach(var pair in new[]{("market","Markets"),("goods","Goods"),("interests","Interest Groups")})
             {
@@ -102,7 +101,7 @@ namespace Ledger.Player
             }
             await activate(Find("Outliner"));
             await destination("watch");
-            Check(page.Query<Button>().ToList().Any(b=>b.text=="Explain the weekly balance"),"Missing balance link");
+            Check(!page.Query<Button>().ToList().Any(b=>b.text=="Explain the weekly balance"),"Removed balance link still visible");
             Check(PlayerPrefs.GetString(WatchKey,"[]")==watches&&session.DisplayDay.Index==day.Index,"Watch or day changed");
         }
 
@@ -255,7 +254,7 @@ namespace Ledger.Player
                 var bottom=Band(line,19);bottom.style.width=Length.Percent(100);
                 var quote=Inscription(bottom,MarketMoney(price.Value),12,true);
                 string place=state??(string)session.View["watch"]?["stateId"];
-                if(place!=null)ExplainHint(quote,"price:"+place+":"+id);
+                if(place!=null)SetContextKey(quote,"price:"+place+":"+id);
                 BarText(bottom,OutlinePercent(vs,true),11,vs>.005?(Color)new Color32(255,171,98,255):vs<-.005?BarBlue:BarIvory);
                 Indicator(bottom,44,(supply-demand)/Math.Max(1e-9,Math.Max(supply,demand)),supply>=demand?BarGreen:BarRed,8);
                 tip+=$" · £{price:N2} · {vs:+0.0%;-0.0%;0%} against base\nSupply {supply:N2} · Demand {demand:N2}";

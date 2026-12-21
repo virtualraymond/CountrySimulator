@@ -337,7 +337,7 @@ namespace Ledger.Player
             string status=Active("closed")?"Closed":Active("mothballed")?"Idle":Active("strike")?"On strike":
                 Active("short")?"Short of inputs":(double?)b["staffFill"]<.9?"Short of staff":(double?)a?["profit"]<0?"Losing money":"Running";
             var outlook=record["bstaff"] as JObject;
-            var statusButton=Link(ranks,status,()=>Navigate("drawer",(status=="Short of staff"?"bstaff:":status=="Losing money"?"bprofit:":"buse:")+id));
+            var statusButton=Readout(ranks,status);
             if(status=="Short of staff" && outlook?["short"]!=null)
             {
                 statusButton.text+=" · "+outlook["short"];
@@ -355,7 +355,7 @@ namespace Ledger.Player
             var stats=new VisualElement();bars.Add(stats);
             var labor=Link(stats,$"{Compact(workers*1000)} / {Compact(need*1000)} staff",()=>Select(1));
             labor.style.unityBackgroundImageTintColor=new Color(.55f,1,.93f);
-            var cash=Link(stats,$"Cash £{(double?)b["cash"]:N1}",()=>Navigate("drawer","bprofit:"+id));
+            var cash=Readout(stats,$"Cash £{(double?)b["cash"]:N1}");
             cash.style.unityBackgroundImageTintColor=new Color(1,.72f,.38f);
             labor.tooltip=need>0?$"Employment · {workers*1000:N0} of {need*1000:N0} jobs filled ({workers/need:P1})":"No current hiring target";
             double cashHeld=(double?)b["cash"]??0;
@@ -369,7 +369,7 @@ namespace Ledger.Player
 
             Gauge(employment,need>0?workers/need:workers>0?1:0,new Color32(61,172,179,255));
             Gauge(reserves,reserve??(cashHeld>0?1:0),new Color32(196,139,55,255));
-            foreach(var link in new[]{labor,cash})
+            foreach(var link in new VisualElement[]{labor,cash})
             {
                 link.style.flexBasis=StyleKeyword.Auto;
                 link.style.height=26;
@@ -539,7 +539,7 @@ namespace Ledger.Player
             double operating=revenue-inputs-wages;
             double profit=(double?)a?["profit"]??operating;
             double fees=profit-operating;
-            var weekly=Link(balance,$"Weekly balance {profit:+£#,0.00;-£#,0.00;£0.00}",()=>Navigate("drawer","bprofit:"+id));
+            var weekly=Readout(balance,$"Weekly balance {profit:+£#,0.00;-£#,0.00;£0.00}");
             weekly.style.color=profit>0?(Color)new Color32(144,214,114,255):profit<0?(Color)new Color32(255,127,108,255):Paper;
             weekly.tooltip=$"Revenue £{revenue:N2} − inputs £{inputs:N2} − wages £{wages:N2}"
                     +(Math.Abs(fees)<.005?"":fees>0?$" + subsidy £{fees:N2}":$" − licence fee £{-fees:N2}");
@@ -569,13 +569,12 @@ namespace Ledger.Player
                         var amount=Caption(row,$"{(double?)item["qty"]:N1}\n£{(double?)item["value"]:N2}");
                         if(t.Find("goods",key)!=null)
                         {
-                            amount.tooltip=$"Local price £{(double?)item["price"]:N2} · Click for the price breakdown";
+                            amount.tooltip=$"Local price £{(double?)item["price"]:N2}";
                             amount.pickingMode=PickingMode.Position;
-                            amount.RegisterCallback<ClickEvent>(_=>Navigate("drawer","price:"+sid+":"+key));
                         }
                     }
                 }
-                Link(Strip(info),$"Throughput {(double?)process["throughput"]:P1} · Explain output",()=>Navigate("drawer","buse:"+id));
+                Readout(Strip(info),$"Throughput {(double?)process["throughput"]:P1}");
             }
             if(record["admin"] is JObject admin)
                 Link(Strip(info),$"{(double?)admin["points"]:N1} bureaucracy · Institutions",()=>Open("laws","institutions"));
@@ -637,8 +636,6 @@ namespace Ledger.Player
                     Art(row,icon.StartsWith("g-")?icon:"ui-ic-"+icon,18,18);
                     var label=Caption(row,(string)line["label"]);
                     label.style.flexGrow=3;
-                    if(line["link"]?.Type==JTokenType.String)
-                        label.RegisterCallback<ClickEvent>(_=>Navigate("drawer",(string)line["link"]));
                     var value=Caption(row,Figure(line["value"],(string)line["unit"]??(string)ledger["unit"]),true);
                     value.style.unityTextAlign=TextAnchor.MiddleRight;
                 }
@@ -646,7 +643,7 @@ namespace Ledger.Player
                 if(!string.IsNullOrEmpty((string)ledger["hint"]))Caption(modifiers,(string)ledger["hint"]);
             }
             foreach(var (label,key) in new[]{("Output and input limits","buse:"),("Hiring, pay and staffing","bstaff:"),("Revenue, costs and balance","bprofit:")})
-                Link(Strip(modifiers),label,()=>Navigate("drawer",key+id));
+                Readout(Strip(modifiers),label);
             if(record["stockView"] is JObject stock && (stock["inputs"].Any()||stock["outputs"].Any()))
             {
                 Heading(info,"Stockpile");
@@ -877,7 +874,6 @@ namespace Ledger.Player
             if((double?)record["staffFill"] is double filled)Caption(staff,$"Jobs filled · {filled:P1}");
             if(!record["history"].Any())Caption(charts,"No historical data");
             Link(Strip(staff),"Workforce",()=>Open("workforce"));
-            Link(Strip(staff),"Explain hiring",()=>Navigate("drawer","bstaff:"+id));
             var historyPair=new VisualElement();
             historyPair.style.flexDirection=FlexDirection.Row;
             foreach(var (label,key) in new[]{("Profit per week","profit"),("Output a week","made"),("Staff","staff")})

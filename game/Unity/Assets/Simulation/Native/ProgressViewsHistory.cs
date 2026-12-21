@@ -7,7 +7,9 @@ namespace Ledger.Simulation
 {
     public sealed partial class ProgressViews
     {
+#if !UNITY_5_3_OR_NEWER
         public Func<string,JObject> WhyTrail {get;set;}
+#endif
         readonly Dictionary<string,List<ReportEvent.Entry>> kept=new Dictionary<string,List<ReportEvent.Entry>>();
         internal readonly ReportEvent.TradeHistory lastTrade=new ReportEvent.TradeHistory();
         readonly Queue<JObject> notes=new Queue<JObject>();

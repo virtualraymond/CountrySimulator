@@ -597,7 +597,7 @@ namespace Ledger.Player
                                 Frame("workforce");
                                 await CaptureInterface(Path.Combine(after,"jobs-"+tab+".png"));
                             }
-                            foreach(var route in new[]{"site","log","gazette","drawer","alerts","state","good","events","markets","trade","trade-quotes","trade-routes","budget"})
+                            foreach(var route in new[]{"site","log","gazette","alerts","state","good","events","markets","trade","trade-quotes","trade-routes","budget"})
                             {
                                 Debug.Log("Checking settled report "+route);
                                 var captureRoute=route switch{"budget"=>"budget-0","trade-quotes"=>"trade-expanded",_=>route};
@@ -609,8 +609,6 @@ namespace Ledger.Player
                                 }
                                 finally { Environment.SetEnvironmentVariable("LEDGER_UI_ROUTE",previous); }
                             }
-                            if(Environment.GetEnvironmentVariable("LEDGER_UI_CHECK_WHY")=="1")
-                                await CapturePage("why",Path.Combine(after,"week-why.png"),null);
                         }
                     }
                 }

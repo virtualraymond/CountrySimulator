@@ -257,7 +257,6 @@ namespace Ledger.Player
                 }
                 if(m["authority"] is JObject a&&!summary){
                     var reader=ReportStrip(parent,$"Authority   {(double)a["free"]:N0} free of {(double)a["capacity"]:N0} · {(double)a["usage"]:N0} held by {(double)a["usage"]/(double)a["cost"]:N0} actions","ui-ic-crown");
-                    BarAction(reader,"Explain Authority",()=>Navigate("drawer",(string)a["explain"]));
                     if((double)a["free"]<(double)a["cost"])ReportCopy(parent,"Under "+a["cost"]+" Authority · No new action.",14,true);
                     if((bool?)m["press"]?["available"]==false)ReportCopy(parent,"Protected Speech · No bolstering or suppressing.",14,true);
                 }
@@ -279,7 +278,6 @@ namespace Ledger.Player
                         double delta=(double)movement[key]-(double)movement[key+"Prev"];
                         if(Math.Abs(delta)>=.0005)ReportCopy(row,$"  {(delta>0?"▲":"▼")} {Math.Abs(delta)*100:F1} pts",13).style.color=(delta>0)==support?BarGreen:BarRed;
                         if(!summary)ReportCopy(row,support?$"   {ReportRate(movement["popular"])} of the people · {ReportRate(movement["strength"])} of political weight":"   Heading for "+ReportRate(movement["target"]));
-                        BarAction(row,"Change since last month · Explain "+key,()=>Navigate("drawer",(string)movement["explain"][key]));
                         SocietyBand(card,(double)movement[key],support?BarGreen:BarRed);
                         if(!support){
                             var track=card[card.childCount-1];
@@ -574,7 +572,6 @@ namespace Ledger.Player
                 Art(title,LawIcon(currentStep),86,86);
                 ReportCopy(title,(string)currentStep["name"],18,true).style.flexShrink=1;
                 ContextLink(title,"laws",(string)group["id"],null,"lawstep:"+nation+":"+group["id"]);
-                BarAction(title,"Explain law in force",()=>Navigate("drawer","lawstep:"+nation+":"+group["id"]));
                 ReportStrip(left,"Government positions","ui-ic-scales");
                 Ballot(left,currentStep,false);
                 ReportStrip(left,"Effects","ui-nav-laws");
@@ -867,7 +864,6 @@ namespace Ledger.Player
                             var mark=new VisualElement();entry.Add(mark);mark.style.width=mark.style.height=11;
                             mark.style.backgroundColor=color;Edge(mark,FineRule,1,6);
                             ReportCopy(entry," "+g["name"]+"  "+faction["seats"],12);
-                            BarAction(entry,(string)g["name"],()=>Navigate("drawer","voice:"+setup.Tables["nations"].IndexOf(nation)+":"+((JArray)data["groups"]).IndexOf(g)));
                         }
                         chamber.generateVisualContent+=ctx=>{
                             var p=ctx.painter2D;int k=0;
@@ -912,7 +908,6 @@ namespace Ledger.Player
                             var clout=new VisualElement();entry.Add(clout);clout.style.width=104;
                             ReportCopy(clout,"Clout "+ReportRate(g["clout"]),14,true);
                             SocietyBand(clout,(double)g["clout"]*2,GroupColor(g));
-                            BarAction(clout,"Explain clout",()=>Navigate("drawer","voice:"+nation+":"+g["id"]));
                             string imageKey="pt-"+g["id"];
                             var faceArt=Art(entry,paintings?[imageKey]!=null?imageKey:"ig-"+g["id"],54,54);
                             faceArt.style.marginLeft=faceArt.style.marginRight=7;Edge(faceArt,Brass,1,27);faceArt.style.overflow=Overflow.Hidden;
@@ -993,10 +988,6 @@ namespace Ledger.Player
                         var law=model["groups"].FirstOrDefault(x=>x["steps"].Any(st=>(string)st["name"]==(string)wanted));
                         if(law!=null)Link(info,(string)wanted,()=>Draw("laws",(string)law["id"]));
                     }
-                    var explanations=ReportLine(info,45);explanations.style.justifyContent=Justify.Center;
-                    Link(explanations,"Clout",()=>Navigate("drawer","voice:"+nation+":"+group["id"]));
-                    Link(explanations,"Approval",()=>Navigate("drawer","mood:"+nation+":"+group["id"]));
-                    Link(explanations,"Demands",()=>Navigate("drawer","wants:"+nation+":"+group["id"]));
                     Link(info,"Enact a Law",()=>Draw("laws"));
                 }
                 Decorate(body);

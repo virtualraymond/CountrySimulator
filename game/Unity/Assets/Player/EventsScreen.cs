@@ -203,7 +203,6 @@ namespace Ledger.Player
             {
                 var panic = Panel(page);
                 var crisis = Heading(panic, "Panic in your banks", "ui-ic-bank");
-                if (visit!=null) Button(crisis,"Why?",()=>visit("drawer","conf:"+nation));
                 Text(panic, "If no card is played, the banks are let fail. Costs use current balances and can change before failure. Owners pay first, then any chosen bailout. All depositors share remaining losses.");
                 foreach (var option in events["options"])
                 {
@@ -215,9 +214,7 @@ namespace Ledger.Player
                         locked.SetEnabled(false);
                     }
                     else Choice(panic, caption, () => Send(panic, caption, "crisisCard", new { card = id }));
-                    if (visit!=null)
-                        Button(panic,(string)option["total"],()=>visit("drawer","crisis:"+nation+":"+id)).tooltip="Show the estimate";
-                    else Text(panic,(string)option["total"],15,true);
+                    Text(panic,(string)option["total"],15,true);
                     foreach (var line in option["lines"])
                         Text(panic,line["label"]+" · "+line["text"],15);
                 }
@@ -229,8 +226,6 @@ namespace Ledger.Player
                 if (closed.Contains(key)) continue;
                 var box = Panel(page);
                 var title = Heading(box,(string)card["title"],(bool)card["enactment"] ? "ui-ic-scales" : "ui-ic-cards");
-                if (source?.Invoke(id) is int index)
-                    Button(title,"Why?",()=>visit("drawer","alert:"+index));
                 if ((int?)card["remaining"] is int remaining)
                     Text(box,remaining == 0 ? "Due at the next settlement" :
                         remaining == 1 ? "1 week to choose" : remaining+" weeks to choose",16,true);
@@ -313,7 +308,6 @@ namespace Ledger.Player
                     history.Add(note);
                     string result = (string)record["act"] switch { "default" => "Time expired", "auto" => "Automatic", _ => "Chosen" };
                     Text(note,$"Week {record["week"]} · {record["event"]} · {result} · {record["choice"]}");
-                    if (visit!=null && key!=null) Button(note,"Why?",()=>visit("drawer",key));
                     Button(note,"Close",()=>{
                         Close(note,key);
                         if (notices.All(r=>closed.Contains((string)r["ref"]))) history.RemoveFromHierarchy();

@@ -211,16 +211,21 @@ namespace Ledger.Simulation
 
         public string Serialize()
         {
+            using var buffer = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
+            WriteTo(buffer);
+            return buffer.ToString();
+        }
+
+        public void WriteTo(TextWriter output)
+        {
             root["rng"]["streams"] = Random.CaptureWords();
             root["week"] = State["week"];
             var d = new GameDate((int)State["week"], (int?)State["startYear"] ?? 1836);
             root["date"] = JObject.FromObject(new { week = d.Week, year = d.Year, month = d.Month,
                 weekOfYear = d.WeekOfYear, weekOfMonth = d.WeekOfMonth, monthEnd = d.MonthEnd });
             if ((int?)State["dayOfWeek"] > 0) root["date"]["dayOfWeek"] = State["dayOfWeek"];
-            using var buffer = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
-            using var writer = new SaveWriter(buffer);
+            using var writer = new SaveWriter(output) { CloseOutput=false };
             root.WriteTo(writer);
-            return buffer.ToString();
         }
     }
 }

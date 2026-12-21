@@ -12,7 +12,7 @@ namespace Ledger.Player
     {
         static readonly string[] ExtraPages = {
             "state","registry","good","freight","overseas","radicals","interests",
-            "why","drawer","log","gazette","watch","olgoods","olmarket","oligs"
+            "log","gazette","watch","olgoods","olmarket","oligs"
         };
 
         void DirectoryBar(VisualElement parent)
@@ -29,7 +29,7 @@ namespace Ledger.Player
             }
             Link("States","state"); Link("Building registry","registry"); Link("Goods","good");
             Link("Freight","freight"); Link("Overseas","overseas"); Link("Interest groups","interests");
-            Link("Radicals","radicals"); Link("Outliner","watch"); Link("Why?","why");
+            Link("Radicals","radicals"); Link("Outliner","watch");
             Link("Log","log"); Link("Gazette","gazette");
         }
 
@@ -44,8 +44,6 @@ namespace Ledger.Player
                 if (selection != null) view["selection"] = selection;
                 view["initialTab"]=initialTab;
                 if(route=="state" && selection!=null) LessonEvent("select",new {type="state",id=selection});
-                if(route=="why") LessonEvent("why");
-                if(route=="drawer") LessonEvent("whyLink");
                 LessonEvent("open",new {screen=route});
                 ShowInterface(route,view,industry);
             });
@@ -61,8 +59,6 @@ namespace Ledger.Player
                 case "freight": case "overseas": Transport(route, view); break;
                 case "interests": case "radicals": case "oligs": Society(route, view); break;
                 case "watch": Outliner(view); break;
-                case "why": WhyProblems(view); break;
-                case "drawer": ExplainEntry(view); break;
                 case "log": case "gazette": Journal(route, view); break;
                 default: throw new ArgumentException(route);
             }
@@ -397,14 +393,6 @@ namespace Ledger.Player
                 population??=await Task.Run(()=>session.Inspect("population"));
                 Population(population,int.Parse(capture.Substring(11)));
                 Frame("population");
-            }
-            else if(capture=="drawer")
-            {
-                Render("markets",await Task.Run(()=>session.Inspect("markets")));
-                var id="balance:"+nation;
-                var view=await Task.Run(()=>session.Inspect("ui/drawer|"+id));
-                view["selection"]=id;
-                ShowInterface("drawer",view);
             }
             else if(ExtraPages.Contains(capture)) ShowInterface(capture,await Task.Run(()=>session.Inspect("ui/"+capture)));
             else Render(capture,await Task.Run(()=>session.Inspect(PanelSource(capture))));

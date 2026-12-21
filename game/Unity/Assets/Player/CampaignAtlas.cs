@@ -37,7 +37,9 @@ namespace Ledger.Player
                 Buffer.BlockCopy(bytes, 0, values, 0, bytes.Length);
                 return values;
             }
-            activity.Publish((int)view["week"], Decode((string)frame["landscape"]),
+            var channels = frame.Annotation<float[][]>();
+            if (channels != null) activity.Publish((int)view["week"], channels[0], channels[1], channels[2]);
+            else activity.Publish((int)view["week"], Decode((string)frame["landscape"]),
                 Decode((string)frame["rails"]), Decode((string)frame["ports"]));
             var owners = frame.Annotation<int[]>() ?? throw new InvalidDataException("Missing Earth ownership");
             bool changed = atlasSelection >= 0 && atlasOwners[atlasSelection] != owners[atlasSelection];

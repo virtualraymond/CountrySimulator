@@ -69,9 +69,18 @@ namespace Ledger.Player
             switch((string)pin["route"]){
                 case "treasury":return (double?)v["treasury"];
                 case "conf":return (double?)v["outliner"]?["confidence"];
-                case "site":return (double?)v["outliner"]?["profits"]?[id];
+                case "site":
+                    if(v["outliner"]?.Annotation<Dictionary<string,double?>>() is {} sites)
+                        return sites.TryGetValue(id,out var profit)?profit:null;
+                    return (double?)v["outliner"]?["profits"]?[id];
                 case "good":
-                    if((string)pin["state"] is string state)return (double?)v["outliner"]?["statePrices"]?[state]?[id];
+                    if((string)pin["state"] is string state)
+                    {
+                        var outline=v["outliner"];
+                        if(outline?.Annotation<Dictionary<string,double[]>>() is {} rows)
+                            return rows.TryGetValue(state,out var row) && outline.Annotation<Dictionary<string,int>>().TryGetValue(id,out int i)?row[i]:null;
+                        return (double?)outline?["statePrices"]?[state]?[id];
+                    }
                     return (double?)v["watch"]?["prices"]?[id];
                 case "state":
                     int at=v["states"].Values<string>().ToList().IndexOf(id);
@@ -161,7 +170,7 @@ namespace Ledger.Player
             title.style.flexGrow=1;
             title.SetEnabled(amount.HasValue);
             if(trail!=null && amount.HasValue){
-                var number=WatchButton(row,value,()=>Navigate("drawer",trail),"Explain "+tip);
+                var number=Readout(row,value);
                 number.style.color=hit?BarRed:BarGold;
                 number.style.maxWidth=compact?94:155;
             }else BarText(row,value,12,BarIvory);
@@ -199,7 +208,6 @@ namespace Ledger.Player
             WatchButton(choices,"Add state",()=>Navigate("state"));
             WatchButton(choices,"Add building",()=>Open("buildings"));
             Text(panel,$"Treasury   £{(double)view["treasury"]:N2}     ·     Debt   £{(double)view["debt"]:N2}",15,true);
-            WatchButton(panel,"Explain the weekly balance",()=>Navigate("drawer"));
             void Redraw()=>Navigate("watch");
             WatchMenu(panel,Redraw);
             var pins=Pins;
@@ -272,8 +280,8 @@ namespace Ledger.Player
             caption.style.flexShrink=1;
             BarAction(title,e["name"]+"\n"+odds+"\n"+time,Review);
             var chances=BarBox(body,0,30);
-            WatchButton(chances,"Success "+P("success"),()=>Navigate("drawer","enactsuccess:"+nation),odds).style.color=BarGreen;
-            WatchButton(chances,"Stall "+P("stall"),()=>Navigate("drawer","enactstall:"+nation),odds).style.color=BarRed;
+            Readout(chances,"Success "+P("success")).style.color=BarGreen;
+            Readout(chances,"Stall "+P("stall")).style.color=BarRed;
             string[] names={"Introduction","Consideration","Adoption"};
             for(int i=0;i<(int)e["phases"];i++){
                 string label=i<names.Length?names[i]:"Phase "+(i+1);

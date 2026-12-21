@@ -71,7 +71,6 @@ namespace Ledger.Player
             balance.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
             balance.style.unityBackgroundImageTintColor=new Color(.42f,.45f,.5f,1);
             Edge(balance,Brass,1,4);
-            BarAction(balance,"Weekly balance · Taxes, duties, fees and minting less spending. Click for the full breakdown.",()=>Navigate("drawer","balance:"+nation));
             var tabs=ReportLine(panel,42);
             var feedback=ReportCopy(panel,"",13,true);
             feedback.style.display=DisplayStyle.None;
@@ -111,7 +110,7 @@ namespace Ledger.Player
                 return label;
             }
             string balanceStatus=tax-expenses>.005?"Surplus":tax-expenses<-.005?"Deficit":"Balanced";
-            balance.tooltip=balanceStatus+" · Taxes, duties, fees and minting less spending this week. Click for the full breakdown.";
+            balance.tooltip=balanceStatus+" · Taxes, duties, fees and minting less spending this week.";
             var net=Amount(balance,tax-expenses,1,32);
             net.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
             net.style.unityFontStyleAndWeight=FontStyle.Bold;
@@ -152,12 +151,7 @@ namespace Ledger.Player
                 caption.style.flexGrow=1;
                 if(value.HasValue)caption.style.unityTextAlign=TextAnchor.MiddleLeft;
                 if(value.HasValue){
-                    var amount=Amount(line,value.Value,dir);
-                    string explain=name=="National Revenue"?"revenue":name=="National Expenses"?"outgo":null;
-                    if(explain!=null){
-                        amount.pickingMode=PickingMode.Position;
-                        BarAction(amount,"Explain "+name,()=>Navigate("drawer",explain+":"+nation));
-                    }
+                    Amount(line,value.Value,dir);
                 }
             }
             // The title unfolds fine controls independently of the five rate buttons.
@@ -187,7 +181,6 @@ namespace Ledger.Player
                     var cell=ReportLine(line,30);
                     cell.style.width=76;cell.style.justifyContent=Justify.FlexEnd;
                     Amount(cell,amount.Value,dir,14);
-                    if(explain!=null)BarAction(cell,"Explain "+name,()=>Navigate("drawer",explain));
                 }
                 if(draw!=null){
                     var extra=new VisualElement();body.Add(extra);
@@ -623,7 +616,6 @@ namespace Ledger.Player
                         band=weeks<0?"Overdrawn · the treasury owes money":$"{Span(weeks)} of spending · Band {lo:0}–{hi:0} weeks"+(weeks<lo?" · below":weeks>hi?" · above":"");
                     }else if(expenses>0)band=Span((double)view["treasury"]/expenses)+" of spending";
                     ReportCopy(cash,band).style.color=BarBlue;
-                    BarAction(cash,"Explain the cash band",()=>Navigate("drawer","cashband:"+nation));
                     var forecast=books["forecast"];
                     if((string)forecast?["kind"]=="cash")Item("If nothing changes","in 5 years",(double?)forecast["in5"],0,tip:"A year’s average revenue less this week’s spending over five years, with no growth or new bonds.");
                     else if((string)forecast?["kind"]=="runs-out")ReportCopy(body,"If nothing changes, reserves run out in "+forecast["weeks"]+" weeks ("+forecast["when"]+")");
@@ -807,7 +799,6 @@ namespace Ledger.Player
                             var change=ReportCopy(row,(double)x["value"]==-1?"New good · none made yet":(excess?"▼ ":"")+"+"+ReportRate(x["value"])+" coming");
                             if(excess)change.style.color=BarRed;
                             change.pickingMode=PickingMode.Position;
-                            BarAction(change,"Explain construction",()=>Navigate("drawer",$"coming:{nation}:{id}"));
                         },("Good",x=>Good((string)x["id"])),("Being built vs made now",x=>(double)x["value"]));
                         ReportCopy(parent,$"▼ More than the {ReportRate(books["growth"])} demand growth expected over a build.",12);
                     });
@@ -830,7 +821,6 @@ namespace Ledger.Player
                             ret.style.color=gap>0?BarGreen:BarRed;
                             ReportCopy(info,$"Needed {ReportRate(type["hurdle"])}");
                             ReportCopy(info,$"Margin {gap*100:+0.0;-0.0;±0.0}%");
-                            BarAction(info,"Explain return",()=>Navigate("drawer",$"typeret:{nation}:{id}"));
                             var note=ReportLine(card);
                             if(state!=null)ReportLink(note,Place(type["state"]),()=>Navigate("state",state));
                             else ReportCopy(note,"Best place —");
@@ -882,7 +872,7 @@ namespace Ledger.Player
                             bar.style.width=Length.Percent(Mathf.Clamp01((float)site["frac"])*100);
                             bar.style.height=3;bar.style.backgroundColor=BarGold;
                             string status=Status(site);
-                            var entry=ReportLink(card,$"Build time {site["weeks"]} weeks · Age {site["age"]} · "+status,()=>Navigate("drawer","project:"+site["id"]));
+                            var entry=Readout(card,$"Build time {site["weeks"]} weeks · Age {site["age"]} · "+status);
                             if(status!="working")entry.style.color=BarGold;
                             if((int?)site["stuck"]>=2)entry.tooltip="No work or deliveries. The bank takes over sites with outstanding loans after 52 idle weeks.";
                             var waiting=ReportLine(card);waiting.style.flexWrap=Wrap.Wrap;
