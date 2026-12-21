@@ -48,7 +48,7 @@ namespace Ledger.Player
 
         sealed class TreasuryPosition
         {
-            public float? offset;
+            public bool follow;
         }
         int lastBudgetTab;
         readonly System.Collections.Generic.HashSet<string> closedBudgetSections=new();
@@ -85,28 +85,28 @@ namespace Ledger.Player
                 session.PendingOrders.LastOrDefault(c=>(string)c["nation"]==nation && (string)c["kind"]==kind &&
                     (field==null || (string)c["args"]?[field]==key))?["args"] as JObject;
             var treasuryPosition=ReportMemory<TreasuryPosition>(panel);
+            bool restoreTreasury=tab==0 && refreshVisit!=null && treasuryPosition.follow;
             VisualElement treasuryRow=null;
-            // A receipt and the next weekly publication can both move this final row below the viewport.
-            // Follow only the position left by the toggle, never a later scroll or navigation.
-            void KeepTreasuryVisible(VisualElement row,float offset,bool refresh)
+            // Follow the final row across redraws until the player scrolls or chooses another control.
+            panel.RegisterCallback<WheelEvent>(_=>treasuryPosition.follow=false,TrickleDown.TrickleDown);
+            panel.RegisterCallback<PointerDownEvent>(_=>treasuryPosition.follow=false,TrickleDown.TrickleDown);
+            panel.RegisterCallback<KeyDownEvent>(_=>treasuryPosition.follow=false,TrickleDown.TrickleDown);
+            void KeepTreasuryVisible(VisualElement row,bool refresh)
             {
                 int version=navigationVersion;
-                treasuryPosition.offset=offset;
+                treasuryPosition.follow=true;
                 void Reveal()
                 {
-                    if(version!=navigationVersion || opening!=null || activeVisit?.content!=panel ||
-                        row.panel==null || row!=treasuryRow || tab!=0 || row.worldBound.height<=0)return;
-                    if(!Mathf.Approximately(panel.scrollOffset.y,offset)){
-                        treasuryPosition.offset=null;
-                        return;
-                    }
-                    if(row.worldBound.yMax>panel.contentViewport.worldBound.yMax)panel.ScrollTo(row);
-                    treasuryPosition.offset=panel.scrollOffset.y;
+                    if(!treasuryPosition.follow || version!=navigationVersion || opening!=null ||
+                        activeVisit?.content!=panel || row.panel==null || row!=treasuryRow ||
+                        tab!=0 || row.worldBound.height<=0)return;
+                    if(refresh)panel.verticalScroller.value=panel.verticalScroller.highValue;
+                    else if(row.worldBound.yMax>panel.contentViewport.worldBound.yMax)panel.ScrollTo(row);
                 }
                 void LaidOut(GeometryChangedEvent evt)
                 {
                     row.UnregisterCallback<GeometryChangedEvent>(LaidOut);
-                    // The frame restores the old scroll offset on its scheduled refresh.
+                    // Frame restores an absolute offset on refresh. Follow it with the new bottom limit.
                     if(refresh)row.schedule.Execute(Reveal);
                     else Reveal();
                 }
@@ -121,7 +121,7 @@ namespace Ledger.Player
                     feedback.text="Orders queued for weekly settlement.";
                     Draw(true);
                     if(kind=="set_auto_budget" && treasuryRow!=null)
-                        KeepTreasuryVisible(treasuryRow,panel.scrollOffset.y,false);
+                        KeepTreasuryVisible(treasuryRow,false);
                     // This visit already reflects the order. A new week still refreshes the report.
                     if(activeVisit?.route=="budget")activeVisit.orders=session.OrderVersion;
                 }catch(Exception e){feedback.text=e.Message;}
@@ -986,7 +986,7 @@ namespace Ledger.Player
             void Draw(bool preserveScroll=false)
             {
                 treasuryRow=null;
-                treasuryPosition.offset=null;
+                treasuryPosition.follow=false;
                 lastBudgetTab=tab;page.Clear();body=page;tabs.Clear();
                 if(!preserveScroll)panel.scrollOffset=Vector2.zero;
                 foreach(int i in new[]{0,1,2,3}){
@@ -1006,12 +1006,9 @@ namespace Ledger.Player
                 }else if(tab==1)States(false);
                 else Finance();
             }
-            float? restoreTreasury=treasuryPosition.offset;
             if(tab==3 && !(books["types"] is JArray))tab=0;
             Draw();
-            if(restoreTreasury is float restoredOffset && treasuryRow!=null &&
-                refreshVisit?.content is ScrollView old && Mathf.Approximately(old.scrollOffset.y,restoredOffset))
-                KeepTreasuryVisible(treasuryRow,restoredOffset,true);
+            if(restoreTreasury && treasuryRow!=null)KeepTreasuryVisible(treasuryRow,true);
         }
     }
 }
