@@ -169,6 +169,7 @@ namespace Ledger.Player
                 if(!string.IsNullOrEmpty(layer.plain))
                 {
                     if(anchor.ClassListContains("technology-hint"))TechnologyHint(box,anchor,layer.plain);
+                    else if(anchor.ClassListContains("construction-detail-hint"))ConstructionDetailHint(box,anchor,layer.plain);
                     else HintLabel(box,layer.plain,14);
                 }
             }

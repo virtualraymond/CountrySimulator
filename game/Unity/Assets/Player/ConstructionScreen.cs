@@ -10,6 +10,61 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
+        static void ConstructionDetailHint(VisualElement box,VisualElement anchor,string text)
+        {
+            box.style.unityBackgroundImageTintColor=new Color(.78f,.71f,.66f);
+            void Heading(string caption)
+            {
+                var heading=HintLabel(box,caption,16,true);
+                heading.style.color=(Color)new Color32(247,222,172,255);
+                heading.style.borderBottomWidth=1;
+                heading.style.borderBottomColor=Brass;
+                heading.style.paddingBottom=4;
+                heading.style.marginBottom=4;
+            }
+            void Shortcut(string instruction)
+            {
+                var line=HintLabel(box,instruction,13);
+                line.style.color=(Color)new Color32(123,208,193,255);
+                line.style.unityFontStyleAndWeight=FontStyle.Italic;
+            }
+            if(anchor is Button && !anchor.ClassListContains("construction-project-title"))
+            {
+                bool up=text.StartsWith("Up · ",StringComparison.Ordinal);
+                Heading(up?"Move Up in Construction Queue":"Move Down in Construction Queue");
+                Shortcut(up?"Click to move up one place":"Click to move down one place");
+                Shortcut(up?"Ctrl-click or Alt-click to move first":"Ctrl-click or Alt-click to move last");
+                return;
+            }
+            var lines=text.Split('\n');
+            if(anchor.ClassListContains("construction-project-title"))
+            {
+                // The live name can itself contain separators. Use the rendered caption as the boundary.
+                string name=anchor.Q<Label>()?.text;
+                const string action="Click for spending and materials";
+                int at=lines[0].LastIndexOf(" · "+action,StringComparison.Ordinal);
+                if(string.IsNullOrEmpty(name) || !lines[0].StartsWith(name+" · ",StringComparison.Ordinal) || at<name.Length+3)
+                {
+                    HintLabel(box,text,14);
+                    return;
+                }
+                Heading(name);
+                HintLabel(box,lines[0].Substring(name.Length+3,at-name.Length-3)+lines[0].Substring(at+3+action.Length),14);
+                for(int i=1;i<lines.Length;i++)HintLabel(box,lines[i],13);
+                Shortcut(action);
+                return;
+            }
+            Heading(lines[0]);
+            for(int i=1;i<lines.Length;i++)
+            {
+                var figure=HintLabel(box,lines[i],i==1?14:13);
+                if(lines[i].StartsWith("Change since last week · +",StringComparison.Ordinal))
+                    figure.style.color=(Color)new Color32(159,218,137,255);
+                else if(lines[i].StartsWith("Change since last week · −",StringComparison.Ordinal))
+                    figure.style.color=(Color)new Color32(242,153,122,255);
+            }
+        }
+
         // Reports contain settled rows. Replay accepted edits on private lists only,
         // including when reopening a panel before the next weekly publication.
         internal void PendingConstruction(List<JObject> sites,List<JObject> queue,string nation)
@@ -294,6 +349,7 @@ namespace Ledger.Player
             void PoolHint(Label label)
             {
                 label.tooltip=poolTip;
+                label.AddToClassList("construction-detail-hint");
                 label.pickingMode=PickingMode.Position;
                 label.AddToClassList("construction-side-hint");
             }
@@ -1041,6 +1097,7 @@ namespace Ledger.Player
                     if(dir=="up" || dir=="down")
                     {
                         control.tooltip=label+(dir=="up"?" · Ctrl to move first":" · Ctrl to move last")+" · Alt also works";
+                        control.AddToClassList("construction-detail-hint");
                         EnablePriorityClick(control);
                         control.RegisterCallback<PointerDownEvent>(e=>jump=e.ctrlKey||e.altKey,TrickleDown.TrickleDown);
                         control.RegisterCallback<KeyDownEvent>(e=>jump=e.ctrlKey||e.altKey,TrickleDown.TrickleDown);
@@ -1193,6 +1250,7 @@ namespace Ledger.Player
                     }){text=""};
                     main.Add(title);
                     title.AddToClassList("construction-project-title");
+                    title.AddToClassList("construction-detail-hint");
                     if(track==null)CampaignScreen.QueueStyle(title);
                     ProjectTrack(title,track);
                     title.style.height=23;
@@ -1283,6 +1341,7 @@ namespace Ledger.Player
                         var button=desktop==null?Click(actions,up?"Up":"Down",Act):
                             CampaignScreen.QueueSeal(siteRow,up?"up-arrow":"down-arrow",tip,Act);
                         button.tooltip=tip;
+                        button.AddToClassList("construction-detail-hint");
                         EnablePriorityClick(button);
                         button.RegisterCallback<PointerDownEvent>(e=>jump=e.ctrlKey||e.altKey,TrickleDown.TrickleDown);
                         button.RegisterCallback<KeyDownEvent>(e=>jump=e.ctrlKey||e.altKey,TrickleDown.TrickleDown);
