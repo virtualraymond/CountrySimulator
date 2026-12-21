@@ -76,6 +76,10 @@ namespace Ledger.Player
             report["politicsTab"]="group:"+group["id"];
             Render("laws",report);
             await Layout();
+            var lawOption=page.Q<Button>("law-option-"+step["id"]);
+            Check(lawOption!=null,"missing law option "+step["id"]);
+            await Press(lawOption);
+            Check(session.PendingOrders.Count==0&&session.OrderVersion==version,"selection issued an order");
             await Press(Named("Enact"),"startCampaign");
             var proposal=session.PendingOrders.Last()["args"];
             Check((string)proposal["lawGroup"]==(string)group["id"] && (string)proposal["step"]==(string)step["id"],"wrong law");

@@ -676,54 +676,105 @@ namespace Ledger.Player
                 button.tooltip="Start enactment. Three advances pass the law. Three setbacks defeat it. Failure or abandonment after a checkpoint locks the proposal for two years.";
                 return button;
             }
+            string requestedLaw=tab.StartsWith("enact-")?tab.Substring(6):null;
             void LawDetail(JToken group)
             {
                 var top=ReportLine(body,51);
                 BindBack(Link(top,"All laws",()=>Draw("laws")),()=>Draw("laws"));
                 ReportCopy(top,(string)group["name"],19,true).style.flexGrow=1;
                 ReportCopy(top,"Only groups in government vote. Shares are national clout.",13);
-                var line=ReportLine(body);line.style.alignItems=Align.FlexStart;
-                var left=Box(line,"Law in force");
-                left.style.paddingLeft=left.style.paddingRight=8;
+                var line=ReportLine(body);line.style.alignItems=Align.Stretch;
+                var left=Box(line,"Law in force");left.style.flexGrow=25;
+                var options=Box(line,"Laws and alternatives");options.style.flexGrow=47;
+                var right=Box(line,"Selected law");right.style.flexGrow=28;
+                left.style.paddingLeft=left.style.paddingRight=6;
+                right.style.paddingLeft=right.style.paddingRight=6;
                 var currentStep=group["steps"].First(x=>(bool)x["active"]);
-                var title=ReportLine(left,93);
-                Art(title,LawIcon(currentStep),86,86);
-                ReportCopy(title,(string)currentStep["name"],18,true).style.flexShrink=1;
-                ContextLink(title,"laws",(string)group["id"],null,"lawstep:"+nation+":"+group["id"]);
-                ReportStrip(left,"Government positions","ui-ic-scales");
-                Ballot(left,currentStep,false);
-                ReportStrip(left,"Effects","ui-nav-laws");
-                LawEffects(left,currentStep);
-                var right=Box(line,"Laws and alternatives");right.style.flexGrow=2.35f;
-                foreach(var step in group["steps"]){
-                    bool active=(bool)step["active"], running=(bool)step["running"];
-                    var card=new VisualElement();right.Add(card);
-                    card.style.backgroundImage=active?Binding("row"):Lacquer();
-                    card.style.marginLeft=card.style.marginRight=6;
-                    card.style.paddingLeft=card.style.paddingRight=10;
-                    card.style.marginBottom=5;card.style.paddingBottom=10;
-                    Edge(card,active?Brass:FineRule,1,4);
-                    var row=ReportLine(card,96);
-                    Art(row,LawIcon(step),61,61).style.marginRight=8;
-                    var label=new VisualElement();row.Add(label);label.style.flexGrow=1;label.style.minWidth=0;
-                    ReportCopy(label,(string)step["name"],17,true).style.unityTextAlign=TextAnchor.MiddleLeft;
-                    if(active||running)CurrentRequirements(label,step);
-                    if(active||running)ReportCopy(label,active?"In force":"Enactment running",14,true).style.unityTextAlign=TextAnchor.MiddleLeft;
-                    else if(step["blocked"].HasValues){
-                        ReportCopy(label,string.Join(" ",step["blocked"].Values<string>()),13).style.unityTextAlign=TextAnchor.MiddleLeft;
-                    }else Enact(label,group,step).style.width=135;
-                    var ballot=new VisualElement();row.Add(ballot);ballot.style.width=345;
-                    Ballot(ballot,step,false);
-                    LawEffects(card,step);
-                    if(active)continue;
-                    if(step["blocked"].Any(x=>((string)x).Contains("movement"))){
-                        var links=ReportLine(card,38);
-                        Link(links,"Reform Government",()=>Draw("government","reform"));
-                        Link(links,"Movements",()=>Draw("movements"));
-                    }
-                    ReportStrip(card,"Cost and benefit in your economy now","ui-ic-scales");
-                    Forecast(card,step);
+                VisualElement Title(VisualElement host,JToken step){
+                    var title=ReportLine(host);title.style.minHeight=78;
+                    Art(title,LawIcon(step),66,66).style.marginRight=5;
+                    var name=ReportCopy(title,(string)step["name"],17,true);
+                    name.style.flexGrow=1;name.style.flexBasis=0;name.style.minWidth=0;
+                    name.style.unityTextAlign=TextAnchor.MiddleLeft;
+                    return title;
                 }
+                void Positions(VisualElement host,JToken step){
+                    var votes=new VisualElement();host.Add(votes);
+                    Ballot(votes,step,true);
+                    foreach(var row in votes.Children()){
+                        row.style.height=StyleKeyword.Auto;row.style.minHeight=20;
+                        row.style.flexWrap=Wrap.Wrap;
+                    }
+                }
+                var currentTitle=Title(left,currentStep);
+                ContextLink(currentTitle,"laws",(string)group["id"],null,"lawstep:"+nation+":"+group["id"]);
+                CurrentRequirements(left,currentStep);
+                ReportStrip(left,"Government positions","ui-ic-scales");
+                Positions(left,currentStep);
+                ReportStrip(left,"Effects","ui-nav-laws");
+                LawEffects(left,currentStep,true);
+                var inspector=new VisualElement{name="law-inspector"};right.Add(inspector);
+                var prompt=ReportCopy(inspector,"Select a law to inspect its effects and requirements.",15);
+                prompt.style.marginTop=96;prompt.style.color=MutedInk;
+                Button selectedCard=null;
+                void SelectLaw(JToken step,Button card){
+                    if(selectedCard==card)return;
+                    if(selectedCard!=null){
+                        selectedCard.style.borderLeftWidth=1;
+                        selectedCard.style.borderLeftColor=selectedCard.style.borderRightColor;
+                    }
+                    selectedCard=card;
+                    card.style.borderLeftWidth=5;
+                    card.style.borderLeftColor=BarGold;
+                    inspector.Clear();
+                    Title(inspector,step);
+                    bool active=(bool)step["active"],running=(bool)step["running"];
+                    if(active||running){
+                        ReportCopy(inspector,active?"In force":"Enactment running",14,true);
+                        CurrentRequirements(inspector,step);
+                    }else if(step["blocked"].HasValues){
+                        foreach(string reason in step["blocked"].Values<string>())
+                            ReportCopy(inspector,reason,13).style.color=BarRed;
+                    }else Enact(inspector,group,step);
+                    if(!active&&step["blocked"].Any(x=>((string)x).Contains("movement"))){
+                        Link(inspector,"Reform Government",()=>Draw("government","reform"));
+                        Link(inspector,"Movements",()=>Draw("movements"));
+                    }
+                    ReportStrip(inspector,"Government positions","ui-ic-scales");
+                    Positions(inspector,step);
+                    ReportStrip(inspector,"Effects","ui-nav-laws");
+                    LawEffects(inspector,step,true);
+                    if(active)return;
+                    var cost=ReportCopy(inspector,"Cost and benefit in your economy now",14,true);
+                    cost.style.marginTop=8;cost.style.marginBottom=4;
+                    Forecast(inspector,step);
+                }
+                foreach(var step in group["steps"]){
+                    bool active=(bool)step["active"],running=(bool)step["running"];
+                    bool blocked=!active&&!running&&step["blocked"].HasValues;
+                    var card=new Button{name="law-option-"+step["id"]};options.Add(card);
+                    Enamel(card);card.clicked+=()=>SelectLaw(step,card);
+                    card.style.flexDirection=FlexDirection.Row;card.style.alignItems=Align.Center;
+                    card.style.height=StyleKeyword.Auto;card.style.minHeight=68;
+                    card.style.backgroundImage=active?Binding("row"):Lacquer();
+                    card.style.marginLeft=card.style.marginRight=5;
+                    card.style.marginTop=0;card.style.marginBottom=4;
+                    card.style.paddingLeft=card.style.paddingRight=5;
+                    card.style.paddingTop=card.style.paddingBottom=2;
+                    Edge(card,active?Brass:FineRule,1,3);
+                    Art(card,LawIcon(step),48,48).style.marginRight=6;
+                    var label=new VisualElement{pickingMode=PickingMode.Ignore};card.Add(label);
+                    label.style.flexGrow=1;label.style.flexBasis=0;label.style.minWidth=0;
+                    ReportCopy(label,(string)step["name"],15,true).style.unityTextAlign=TextAnchor.MiddleLeft;
+                    var statusLine=ReportCopy(label,active?"In force":running?"Enactment running":blocked?"Blocked":"Can be enacted",12);
+                    statusLine.style.unityTextAlign=TextAnchor.MiddleLeft;
+                    statusLine.style.color=active?BarGold:blocked?BarRed:MutedInk;
+                    if(blocked)card.style.opacity=.72f;
+                    var ballot=new VisualElement();card.Add(ballot);ballot.style.width=Length.Percent(46);
+                    Positions(ballot,step);
+                    if(requestedLaw==(string)step["id"])SelectLaw(step,card);
+                }
+                requestedLaw=null;
             }
 
             int sorting=memory.sorting;

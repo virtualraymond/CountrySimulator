@@ -529,7 +529,7 @@ namespace Ledger.Player
                     await Pass(current);
                     await Activate(Named("All laws"));
                 }
-                foreach(var tab in new[]{"Institutions","Interest Groups","Movements","Overview"})await Tab(tab);
+                foreach(var tab in new[]{"Institutions","Overview","Interest Groups","Overview","All movements","Overview"})await Tab(tab);
                 if(Body().Q<Button>("overview-law-franchise") is Button franchise){
                     current="politics-overview-law";
                     await Activate(franchise);
