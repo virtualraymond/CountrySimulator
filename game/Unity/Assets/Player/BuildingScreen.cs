@@ -736,11 +736,11 @@ namespace Ledger.Player
             var openJobs=record["workforce"].Where(x=>(double)x["need"]-(double)x["employed"]>.0005).ToList();
             if(openJobs.Count==0 && !record["staffShort"].Any())
             {
-                var filled=Caption(info,"Building is fully employed");
-                filled.style.minHeight=58;
-                filled.style.fontSize=17;
-                filled.style.unityTextAlign=TextAnchor.MiddleCenter;
-                filled.style.opacity=.72f;
+                var employmentCaption=Caption(info,"Building is fully employed");
+                employmentCaption.style.minHeight=58;
+                employmentCaption.style.fontSize=17;
+                employmentCaption.style.unityTextAlign=TextAnchor.MiddleCenter;
+                employmentCaption.style.opacity=.72f;
             }
             foreach(var position in openJobs)
             {
