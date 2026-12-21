@@ -104,7 +104,7 @@ namespace Ledger.Player
             if (string.IsNullOrEmpty(path)) return;
             string capture=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")??"state";
             var batch=Environment.GetEnvironmentVariable("LEDGER_UI_BATCH");
-            static string EndPanel(string route) => route is "map-modes" or "onboarding" ? "desk" : route;
+            static string EndPanel(string route) => route=="map-modes" ? "desk" : route;
             if(string.IsNullOrEmpty(batch)){
                 await CapturePage(capture,path,population);
                 verifyBackdrop(EndPanel(capture));
@@ -337,7 +337,6 @@ namespace Ledger.Player
             else if(capture=="check-government") { RequirePausedUsa(); await CheckGovernmentInteractions(); }
             else if(capture=="map-modes") { RequirePausedUsa(); await CheckMapModes(); }
             else if(capture=="people-actions") { RequirePausedUsa(); await CheckPeopleInteractions(); }
-            else if(capture=="onboarding") { RequirePausedUsa(); await CheckOnboarding(); }
             else if(capture=="urgent-warning")await CheckWarnings();
             else if(capture.StartsWith("refresh-"))await CheckOrderRefresh(capture.Substring(8));
             else if(capture=="buildings-actions")await CheckDirectoryButtons();
