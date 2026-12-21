@@ -9,6 +9,14 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
+        sealed class RegistryState
+        {
+            public readonly HashSet<string> open=new();
+            public int offset,sort=-1;
+            public bool descending=true;
+            public string review;
+        }
+
         sealed class IndustryVisit
         {
             public int tab=-1,buildingSort;
@@ -100,9 +108,10 @@ namespace Ledger.Player
             search.textEdition.placeholder="Search…";
             rail.Add(search);
             var summary=Text(rail,"",13,true);
-            bool grouped=capture!="registry-table" && visit.grouped,desc=true;
-            int sort=grouped?2:7;
-            var open=new HashSet<string>();
+            var registry=ReportMemory<RegistryState>(parent);
+            bool grouped=capture!="registry-table" && visit.grouped,desc=registry.descending;
+            int sort=registry.sort>=0?registry.sort:grouped?2:7;
+            var open=registry.open;
             var choices=visit.picks;
             var matches=new List<Func<JObject,bool>>();
             var refresh=new List<Action>();
@@ -216,6 +225,9 @@ namespace Ledger.Player
                 rows=(desc?rows.OrderByDescending(Value):rows.OrderBy(Value)).ThenBy(x=>Title(x[0])).ToList();
                 table.Clear();pager.Clear();
                 const int page=12;
+                registry.offset=offset=Math.Clamp(offset,0,Math.Max(0,(rows.Count-1)/page*page));
+                registry.sort=sort;
+                registry.descending=desc;
                 Key(pager,"Previous",()=>Draw(offset-page),81).SetEnabled(offset>0);
                 var count=Text(pager,rows.Count==0?"No matching buildings":$"{offset+1}–{Math.Min(offset+page,rows.Count)} of {rows.Count} "+(grouped?"building types":"sites"),14,true);
                 count.style.flexGrow=1;
@@ -373,7 +385,7 @@ namespace Ledger.Player
             redraw=()=>Draw();
             search.RegisterValueChangedCallback(_=>Draw());
             location.RegisterValueChangedCallback(_=>Draw());
-            Draw();
+            Draw(registry.offset);
         }
 
         void Industry(string route,JObject view,IndustryVisit retained)
@@ -427,18 +439,26 @@ namespace Ledger.Player
                     }
                     catch (Exception e) { feedbackLine.text = $"{sent} orders queued. " + e.Message; }
                 }
+                var registry=ReportMemory<RegistryState>(panel);
+                string restoreReview=registry.review;
                 var preview = new VisualElement();
+                void CloseReview()
+                {
+                    registry.review=null;
+                    preview.Clear();
+                }
                 panel.Add(preview);
                 void ReviewSubsidies()
                 {
-                    preview.Clear();
+                    CloseReview();
+                    registry.review="Subsidies";
                     var names=selected.Select(b=>Name("buildings",(string)b["type"])).Distinct();
                     Text(preview,$"Subsidy for {selected.Count} buildings · "+string.Join(", ",names),16,true);
                     Text(preview,"The treasury covers each selected building’s weekly losses under Subsidies so it can retain staff and wages, regardless of ownership. Wagon yards, railways and ports start subsidised. The coin on a type row changes every site of that type.",14).style.whiteSpace=WhiteSpace.Normal;
                     var actions=Row(preview);
-                    Control(actions,"Start subsidy",()=>{Subsidise(true);preview.Clear();});
-                    Control(actions,"Stop subsidy",()=>{Subsidise(false);preview.Clear();});
-                    BindBack(Control(actions,"Back",preview.Clear),preview.Clear);
+                    Control(actions,"Start subsidy",()=>{Subsidise(true);CloseReview();});
+                    Control(actions,"Stop subsidy",()=>{Subsidise(false);CloseReview();});
+                    BindBack(Control(actions,"Back",CloseReview),CloseReview);
                     Decorate(preview);
                 }
                 var subsidies=Control(batch,"Subsidy",ReviewSubsidies);
@@ -449,7 +469,8 @@ namespace Ledger.Player
                 }
                 void ReviewSales()
                 {
-                    preview.Clear();
+                    CloseReview();
+                    registry.review="Sales";
                     var eligible=selected.Where(b=>b["sale"] is JObject sale && !(bool)sale["forced"] && !(bool)sale["blocked"]).ToList();
                     Text(preview,$"{eligible.Count} of {selected.Count} sites can change. Sales include future state levels. The investment pool buys profitable levels at month end as funds allow. Withdrawing preserves unsold state levels.",14).style.whiteSpace=WhiteSpace.Normal;
                     var actions=Row(preview);
@@ -466,7 +487,7 @@ namespace Ledger.Player
                                     sent++;
                                 }
                                 pending=feedbackLine.text=sent+" sale orders queued.";
-                                preview.Clear();
+                                CloseReview();
                             }
                             catch(Exception e){ feedbackLine.text=sent+" orders queued. "+e.Message; }
                         }).SetEnabled(targets.Count>0);
@@ -474,7 +495,8 @@ namespace Ledger.Player
                 }
                 void ReviewMethods()
                 {
-                    preview.Clear();
+                    CloseReview();
+                    registry.review="Methods";
                     if(selected.Select(b=>(string)b["type"]).Distinct().Count()!=1)
                     {
                         Text(preview,"Select buildings of one type to switch production methods together.");
@@ -498,7 +520,7 @@ namespace Ledger.Player
                                     sent++;
                                 }
                                 pending=feedbackLine.text=sent+" method orders queued.";
-                                preview.Clear();
+                                CloseReview();
                             }
                             catch(Exception e){ feedbackLine.text=sent+" orders queued. "+e.Message; }
                         });
@@ -506,11 +528,13 @@ namespace Ledger.Player
                         if(needs.Count>0) Text(row,"Includes "+string.Join(", ",needs),15);
                     }
                 }
-                var methods=Control(batch,"Switch method",()=>{ ReviewMethods();BindBack(Control(preview,"Back",preview.Clear),preview.Clear);Decorate(preview); });
-                var sales=Control(batch,"Privatize",()=>{ ReviewSales();BindBack(Control(preview,"Back",preview.Clear),preview.Clear);Decorate(preview); });
+                void ShowMethods(){ ReviewMethods();BindBack(Control(preview,"Back",CloseReview),CloseReview);Decorate(preview); }
+                void ShowSales(){ ReviewSales();BindBack(Control(preview,"Back",CloseReview),CloseReview);Decorate(preview); }
+                var methods=Control(batch,"Switch method",ShowMethods);
+                var sales=Control(batch,"Privatize",ShowSales);
                 void UpdateSelection()
                 {
-                    preview.Clear();
+                    CloseReview();
                     methods.SetEnabled(selected.Count>0 && !session.Ended);
                     sales.SetEnabled(selected.Count>0 && !session.Ended);
                     count.text = selected.Count + " selected   ";
@@ -521,6 +545,12 @@ namespace Ledger.Player
                     try {ChangeSale(b,!(bool)b["sale"]["on"]);}
                     catch(Exception e){feedbackLine.text="Sale order failed. "+e.Message;}
                 });
+                if(selected.Count>0 && !session.Ended)
+                {
+                    if(restoreReview=="Methods")ShowMethods();
+                    if(restoreReview=="Sales")ShowSales();
+                    if(restoreReview=="Subsidies")ReviewSubsidies();
+                }
                 return;
             }
 
@@ -567,12 +597,16 @@ namespace Ledger.Player
                 button.style.whiteSpace=WhiteSpace.Normal;
                 return button;
             }
-            VisualElement Fold(VisualElement parent,string title){
+            var collapsed=ReportMemory<HashSet<string>>(panel);
+            VisualElement Fold(VisualElement parent,string title,string key=null){
+                key??=title;
                 var contents=new VisualElement();
-                bool expanded=true;
+                bool expanded=!collapsed.Contains(key);
+                contents.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
                 Button toggle=null;
-                toggle=Small(parent,"▼   "+title,()=>{
+                toggle=Small(parent,(expanded?"▼   ":"›   ")+title,()=>{
                     expanded=!expanded;
+                    if(expanded)collapsed.Remove(key);else collapsed.Add(key);
                     contents.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
                     toggle.text=(expanded?"▼   ":"›   ")+title;
                 });
@@ -874,11 +908,7 @@ namespace Ledger.Player
                         var peopleRows=book["professions"].OrderByDescending(x=>(double)x["heads"]).ToList();
                         double total=(double)book["heads"];
                         if(total>0 && peopleRows.Count>0) {
-                            var section=new VisualElement();
-                            Small(body,"Population by profession   "+Qty(total*1000),()=>{
-                                section.style.display=section.resolvedStyle.display==DisplayStyle.None ? DisplayStyle.Flex : DisplayStyle.None;
-                            });
-                            body.Add(section);
+                            var section=Fold(body,"Population by profession   "+Qty(total*1000),"professions");
                             section.style.flexDirection=FlexDirection.Row;
                             section.style.alignItems=Align.FlexStart;
                             var tree=Strip(section);
@@ -1090,7 +1120,7 @@ namespace Ledger.Player
                                 foreach(var title in new[]{"Urban Buildings","Resource","Agriculture","Development"}){
                                     var entries=cards.Where(x=>(string)x["category"]==title).OrderByDescending(x=>(bool?)x["town"]).ThenByDescending(x=>(double?)x["levels"]).ToList();
                                     if(entries.Count==0)continue;
-                                    var section=Fold(deck,title+"   "+entries.Count);
+                                    var section=Fold(deck,title+"   "+entries.Count,title);
                                     if(title=="Agriculture"&&(double?)view["land"]["farmed"] is double farmed&&(double?)state["slots"]?["arable"] is double arable)
                                         Readout(section,"Undeveloped arable land  "+Qty(Math.Max(0,arable-farmed)));
                                     Grid(section,entries);

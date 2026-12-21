@@ -34,6 +34,23 @@ namespace Ledger.Player
         Visit activeVisit, refreshVisit;
         int shownOrders;
 
+        // Only a refresh of the same visit inherits these choices. Store values
+        // and stable IDs here, never old report data, controls or callbacks.
+        sealed class ReportPanel : ScrollView
+        {
+            internal Dictionary<Type,object> memory;
+        }
+
+        internal static T ReportMemory<T>(VisualElement root) where T:class,new()
+        {
+            var panel=root as ReportPanel ?? root.GetFirstAncestorOfType<ReportPanel>();
+            if(panel==null)return new T();
+            panel.memory??=new Dictionary<Type,object>();
+            if(!panel.memory.TryGetValue(typeof(T),out var value))
+                panel.memory.Add(typeof(T),value=new T());
+            return (T)value;
+        }
+
         // The header, map and order feedback use the accepted publication directly.
         // Re-read only the visible report, preserving history and the user's position.
         bool NeedsReport()
@@ -44,9 +61,11 @@ namespace Ledger.Player
             // Do not detach a captured pointer, an editor or a modal mid-interaction.
             var focus=page.focusController?.focusedElement as VisualElement;
             return earthInput?.Dragging!=true && page.panel.GetCapturingElement(PointerId.mousePointerId)==null &&
-                page.Q("campaign-help")==null &&
+                situationPopup?.panel==null && page.Q("campaign-help")==null &&
+                page.panel.visualTree.Q(className:"unity-base-dropdown")==null &&
                 page.Q("context-menu")==null && !(focus is TextField) &&
-                focus?.GetFirstAncestorOfType<TextField>()==null;
+                focus?.GetFirstAncestorOfType<TextField>()==null && !(focus is DoubleField) &&
+                focus?.GetFirstAncestorOfType<DoubleField>()==null;
         }
 
         void ReloadReport()

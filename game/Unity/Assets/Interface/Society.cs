@@ -8,6 +8,12 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
+        sealed class SocietyMemory
+        {
+            public int tab;
+            public readonly System.Collections.Generic.HashSet<string> open=new System.Collections.Generic.HashSet<string>();
+        }
+
         static void SocietyHeading(VisualElement parent, string icon, string title)
         {
             var header = WelcomeLine(parent,icon,19);
@@ -46,6 +52,7 @@ namespace Ledger.Player
             row.style.marginBottom = 2;
             var body = new VisualElement();
             parent.Add(body);
+            var memory=ReportMemory<SocietyMemory>(parent);
             var tabs = new Button[names.Length];
             void SelectTab(int index)
             {
@@ -54,6 +61,7 @@ namespace Ledger.Player
                     tabs[i].style.borderBottomWidth = i==index ? 3 : 1;
                     tabs[i].style.borderBottomColor = i==index ? (Color)new Color32(216,184,102,255) : (Color)new Color32(93,104,115,255);
                 }
+                memory.tab=index;
                 body.Clear();
                 draw(body,index);
                 Decorate(body);
@@ -67,7 +75,7 @@ namespace Ledger.Player
                 tab.style.fontSize = 13;
                 tab.style.marginRight = 2;
             }
-            SelectTab(0);
+            SelectTab(memory.tab);
         }
 
         void Society(string route, JObject view)
@@ -79,6 +87,7 @@ namespace Ledger.Player
                 return;
             }
             if (route=="radicals") { AllegiancePanel(panel,data,(int?)view["initialTab"]??0); return; }
+            var expanded=ReportMemory<SocietyMemory>(panel).open;
             void GroupCard(VisualElement parent,JToken g,bool compact)
             {
                 var row = WelcomeLine(parent,"ig-"+g["id"],compact ? 30 : 42);
@@ -91,7 +100,9 @@ namespace Ledger.Player
                 Text(detail,$"{g["role"]}    ·    {g["mood"]}    ·    Approval {(double)g["approval"]:+0.0;-0.0;0}",12);
                 SocietyBand(detail,(double)g["clout"],new Color32(216,184,102,255));
                 if (compact) return;
-                var fold = new Foldout { text="Backers and preferred laws", value=false };
+                string groupKey=(string)g["id"];
+                var fold = new Foldout { text="Backers and preferred laws", value=expanded.Contains(groupKey) };
+                fold.RegisterValueChangedCallback(e=>{if(e.newValue)expanded.Add(groupKey);else expanded.Remove(groupKey);});
                 parent.Add(fold);
                 fold.style.color = (Color)new Color32(236,228,207,255);
                 if (!string.IsNullOrEmpty((string)g["backers"])) Text(fold,(string)g["backers"],13);

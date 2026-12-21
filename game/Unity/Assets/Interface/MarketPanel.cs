@@ -839,6 +839,8 @@ namespace Ledger.Player
             var tick=BarBox(bar,1,5);BarPlace(tick,width/2,-1);tick.style.backgroundColor=BarGold;
         }
 
+        sealed class GoodsOutlineFolds : HashSet<string> { }
+
         void GoodsOutline(ScrollView panel,List<JObject> goods,string state,bool pinned)
         {
             var rim=new Color32(129,106,70,255);
@@ -866,7 +868,7 @@ namespace Ledger.Player
             Key(controls,pinned?"Market prices":"Pinned goods",()=>Navigate(pinned?"olmarket":"olgoods"),121);
             Key(controls,"Outliner",()=>Navigate("watch"),98);
             string edit=null;
-            var closed=new HashSet<string>();
+            var closed=ReportMemory<GoodsOutlineFolds>(panel);
             double Premium(JToken g)=>(double)g["base"]>0?(double)g["price"]/(double)g["base"]-1:0;
             void Rebuild()
             {
