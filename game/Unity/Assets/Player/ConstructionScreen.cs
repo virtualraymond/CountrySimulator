@@ -1117,7 +1117,9 @@ namespace Ledger.Player
             if (shortages.Length != 0) Text(body, "Construction sector shortages · " + string.Join(" · ", shortages), 16, true);
             bool paused = (bool)q["paused"], auto = (bool)q["autoPause"];
             if ((bool)q["forced"]) Text(body, "Government construction is restricted by forced spending cuts.", 16, true);
-            if ((bool)q["cashHold"]) Text(body, "Paused until the treasury has money again.", 16, true);
+            bool cashHold=(bool)q["cashHold"];
+            const string automaticResume="Government construction resumes automatically when the treasury has funds again.";
+            if(cashHold)Text(body,automaticResume,16,true).name="construction-cash-hold";
             var pointsNotice=Text(body,"",13,true);
             void UpdateQueueSummary()
             {
@@ -1176,13 +1178,14 @@ namespace Ledger.Player
                     button.SetEnabled(false);
                     return button;
                 }
-                if(kind=="set_works_pause" && (bool)q["cashHold"])button.SetEnabled(false);
+                if(kind=="set_works_pause" && cashHold)button.SetEnabled(false);
                 button.clicked+=()=>{
                     if(Send(kind,args)){button.tooltip="Queued";if(desktop==null)button.text="Queued";button.SetEnabled(false);}
                 };
                 return button;
             }
-            Policy(paused?"play":"pause",paused,paused?"Resume works":"Pause works","Pause or resume government construction.",
+            Policy(paused?"play":"pause",paused,paused?"Resume works":"Pause works",
+                cashHold?"Unavailable while the treasury is empty. "+automaticResume:"Pause or resume government construction.",
                 "set_works_pause",new {paused=!paused});
             Policy("reserve",auto,auto?"Stop auto-pause":"Auto-pause","Pause government construction when the treasury is empty.",
                 "set_works_autopause",new {on=!auto});
