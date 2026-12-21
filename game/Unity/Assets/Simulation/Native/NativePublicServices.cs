@@ -130,6 +130,7 @@ namespace Ledger.Simulation
                     ["run"] = BuildingMetrics.Read(b,BuildingMetrics.Field.RunPlan) ?? (BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0) };
 
             Transactions.AdvanceServices(w, 7 - (Scalar.OptionalInteger(state["institutionDays"]) ?? 0), false);
+            NativePosting.ApplySmoke(w, scratch.Annotation<NativePosting.Week>()?.SmokeOutput);
             Array.Clear(w.Column(svc["places"]), 0, S);
             for (int s = 0; s < S; s++) trade[s] = Math.Min(2, trade[s]);
             Array.Copy(trade, w.Column(svc["tradeSchool"]), S);
