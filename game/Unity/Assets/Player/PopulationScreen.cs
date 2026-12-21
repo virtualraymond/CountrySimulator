@@ -445,6 +445,12 @@ namespace Ledger.Player
                     }
                     if(tax==0)ReportCopy(taxes,"No Taxes",13).style.color=MutedInk;
                     double spend=(double)books["spend"];
+                    if(session.DisplayDay.Week==0&&spend==0&&!books["goods"].Any())
+                    {
+                        var notice=ReportCopy(card,"Spending reported after week 1",12);
+                        notice.style.marginTop=5;notice.style.color=MutedInk;
+                        continue;
+                    }
                     double excess=amount>0?(amount-spend-tax)/amount:double.NaN;
                     var needs=ReportCopy(card,ReportShare(amount>0?spend/amount:double.NaN)+" Needs",13);
                     needs.style.marginTop=5;needs.style.minHeight=17;needs.style.color=BarIvory;
