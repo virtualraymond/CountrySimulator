@@ -368,7 +368,7 @@ namespace Ledger.Player
             string Group(string id)=>((string)Building(id)?["group"] ?? "Other").Split(':',',','(')[0].Split(new[]{" and "},StringSplitOptions.None)[0].Trim();
             var placeNames=ReportStateNames(plan["states"].Select(x=>(string)x["state"]));
             string State(string id)=>placeNames.TryGetValue(id,out string label)?label:(string)setup.Tables.Find("states",id)?["name"]??id;
-            string Icon(string id)=>id=="construction"?"b-tools":BuildingPaintingKey(id);
+            string Icon(string id)=>BuildingPaintingKey(id);
             string Heads(double? v)=>!v.HasValue?"—":v>=10000?$"{v/1000:N1}M":v>=1000?$"{v/1000:N2}M":
                 v>=10?$"{v:N0}k":v>=1?$"{v:N1}k":$"{v*1000:N0}";
             string Tech(string id)=>(string)setup.Tables.Find("techs",id)?["name"]??id;
