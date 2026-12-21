@@ -334,6 +334,7 @@ namespace Ledger.Player
                 var spark=new VisualElement();
                 spark.style.width=68;spark.style.height=36;spark.style.backgroundColor=(Color)new Color32(22,28,32,255);
                 spark.tooltip=$"Weekly profit · £{profits.Last():N2} · click for history";
+                spark.AddToClassList(CampaignScreen.PressSurface);
                 spark.RegisterCallback<ClickEvent>(_=>Select(3));
                 spark.generateVisualContent+=context=>{
                     var pen=context.painter2D;

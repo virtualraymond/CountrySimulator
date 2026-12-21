@@ -144,7 +144,8 @@ namespace Ledger.Player
         PaintingBatch PreparePaintings(string route,int version)
         {
             if(route!="laws" && route!="buildings" && route!="market-panel" &&
-                route!="research" && route!="budget-overview")return null;
+                route!="research" && route!="budget-overview" &&
+                (route!="trade-summary" || session.DisplayDay.Week<=0))return null;
             if(preparedRoutes.Contains(route))return null;
             var batch=new PaintingBatch(()=>Volatile.Read(ref navigationVersion)!=version ||
                 Volatile.Read(ref nextAction)!=null);
@@ -177,6 +178,10 @@ namespace Ledger.Player
                         Group("bi-",true,176);
                         break;
                     case "market-panel": Group("g-"); break;
+                    case "trade-summary":
+                        batch.Add("bn-port",true);
+                        Group("g-");
+                        break;
                     case "research":
                         batch.Add("bg-techtree",true);
                         batch.Add("bn-laboratory",true);

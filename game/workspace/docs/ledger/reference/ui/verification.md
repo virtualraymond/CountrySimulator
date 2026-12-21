@@ -4,6 +4,21 @@ Raymond authorizes autonomous UI implementation and validation throughout the cu
 
 For authorized checks, stay within the approved scope. Start with the remaining fixes, then choose an uncovered action. Move an item to verified only when the observed result supports it. Keep partial results and the untested part together. Reuse unrelated evidence only when the action, its readers and the shared refresh path are unchanged. Retest affected actions after a change or a new failure report. For affected screens compare current 3840 × 2160 Unity captures with matching reference states and verify player actions and visible results separately. Fix and recheck each UI discrepancy. Track missing mechanics separately.
 
+## Button feedback · validation 83 · open
+
+The coordinator supplied and the button owner reviewed 56 Unity frames at 3840 × 2160 from `a6ff1499`. The captures and event checks document Unity behavior only. Matched Victoria 3 held-button references are missing, so visual signoff remains open. Settings covers dismissal and focus changes. A confirmation and cancel pair and feedback during a pending action still need separate evidence.
+
+Run each route separately with `-ledgerLayoutCheck -ledgerEarthCheck`. Set `LEDGER_UI_ROUTE` to the route below, `LEDGER_ATLAS_CAPTURE` to a fresh image directory and `LEDGER_SAVE_CAPTURE` to an isolated temporary directory. Set `LEDGER_EARTH_BUTTONS=1` and `LEDGER_UI_NATION=usa` for both campaign routes. Leave `LEDGER_CHECK_PRESS` unset. Set `LEDGER_PRESS_DRY=1` for checks without image writes and unset it for coordinator captures.
+
+| Route | Frames | Reviewed states |
+| --- | ---: | --- |
+| [`press-title`](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-title/images/) · [log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-title/check.log) | 7 | New game and setup Back at rest, hover and press, then return to title |
+| [`press-dialog`](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-dialog/images/) · [log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-dialog/check.log) | 12 | Settings Close and Back, Space held on Close, focus transfer and map selector release outside |
+| [`press-earth`](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-earth/images/) · [log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-earth/check.log) | 16 | Budget sidebar hover, press, hold, drag out and back, cancellation, focus, Enter, release and post-tap navigation. Selected Overview tab, cancelled press and disabled Budget control |
+| [`press-controls`](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-controls/images/) · [log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation83/press-controls/check.log) | 21 | Help icon, dialog close, Map tools, state dropdown, Treasury action and numeric stepper at rest, held and cancelled. Map release outside, keyboard press and focus loss |
+
+The campaign checks assert a paused clock, unchanged date and unchanged order version. The post-tap frame records navigation and cannot establish the duration of a brief press.
+
 ## Technology trading removal · 21 December 2026
 
 The paused USA [opening](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a2997b-961c-7641-98cb-5ccb6833a8e5/opening-3b0fd80cc99a4173a7d5d18307721015/research-available.png) and [week 13](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a2997b-961c-7641-98cb-5ccb6833a8e5/week13-bf0d04f291074d0090f13000d71f974d/research-available.png) show the domestic queue and unlocks. Ten assisted captures per save at 3840 × 2160 left the date, inbox and pending orders unchanged. Neither save contained a pending purchase or active contract. Native fixtures cover those cases separately. Earlier purchase and refusal results below are historical. No player-action or visual parity signoff.
@@ -138,6 +153,17 @@ Population review is paused. No new Population reference or permission for furth
 
 Retain all 13 state gaps and the two absent states. The Port plural remains unresolved. No full signoff.
 
+## Validations 71–82 · Private checks
+
+- **71–72** · Quarantine on, off and on again left three orders pending on USA day zero. Duplicate attempts were ignored. The separate Pituffik Grain guarantee remained pending after reopening on day seven. Neither session saved. Registry filter and reserve hints cleared without orders.
+- **73–73b** · The first three checks failed the fresh paused USA precondition. The corrected setup passed the HUD check and showed 28 Turmoil values at 3840 × 2160 and 23 at 1024 × 768.
+- **74 and 79** · Trade passed at day zero and day 364 with a single level 2 Sugar tariff pending in the populated session. The coordinator reported 36 unique Trade examples for pass 79. The [full capture folder](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation79) contains 46 PNGs with 40 distinct pixel images across both sessions.
+- **76–77** · Title, setup and Earth button feedback were captured. In pass 77 (`a4cc9a39`), one USA law order advanced one week. Before scrolling, the [forfeiture warning and Abandon button](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation77/national-abandon-placement-review/images/live-law-active-detail.png) appeared above negotiations without overlap. Abandon was not clicked. No save was made.
+- **80** · The [Earth log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation80/earth/check.log) records the atlas, Indianapolis town and street close-ups and return to the desk. Saved images cover the desk and State only.
+- **75 and 82** · Pass 75 incorrectly assumed an empty USA queue. Pass 82 preserved two private Furniture projects and used an unfunded farm fixture at site 121 in memory. One actual cancellation click queued one `state_site_cancel` and the refreshed report showed [Cancellation pending](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation82/construction-pending-review/images/pending-cancel-receipt.png). The check ended on day zero with no save or settlement.
+
+No full parity signoff. Matching higher-resolution references remain incomplete. The smaller map check supplies layout evidence only.
+
 ## Validation 73b · Campaign HUD and map
 
 21 Dec 2026 · Unity revision `d56c967a` includes `312787ce`. Fresh paused Earth 1836, seed 1, week 0, day 0. All three runs explicitly set `LEDGER_UI_NATION=usa`. Day and order version stayed unchanged. No settlement was tested.
@@ -164,6 +190,15 @@ Revision `7935c2d5` · Paused Earth 1836 USA, seed 1, day 0 · 3840 × 2160. Log
 | National figures and alerts | Treasury, GDP, Prestige and Literacy rich hints opened and dismissed. Treasury obscured lower figures. Recheck clearance below both rows. The run stopped because no actionable opening alert was found. Alert and clock checks remain open. | `hud-controls-review/check.log`, `hud-*-hint.png` and `hud-*-dismissed.png` |
 
 No settlement, visual parity or clock signoff.
+
+## Validation 92 · Clock and national hints
+
+Revision `6128c1ed` · Two independent Earth 1836 USA openings, seed 1, day 0 · 3840 × 2160. Logs and PNGs under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation92/`.
+
+| Screen and control | Verified behavior and open issues | Evidence |
+|---|---|---|
+| Clock in both runs | Picked clicks selected speed II then I while paused, resumed play and paused again. Orders stayed unchanged. The running label used the wrong singular form. A later fix still needs a fresh capture. | `hud-clock-review/` and `hud-controls-review/` each contain `check.log`, `hud-gear-2-paused.png`, `hud-gear-1-paused.png` and `hud-running.png` |
+| National figures and alerts | Treasury, GDP, Prestige and Literacy hints opened and dismissed. Treasury cleared the lower figures. No opening alert was available, so alert navigation remains untested. | `hud-controls-review/hud-*-hint.png`, `hud-*-dismissed.png` and `hud-no-alerts.png` |
 
 ## Verified controls
 
@@ -469,6 +504,7 @@ The USA Buildings Working Conditions picker measured 706 px wide at 2560 × 1440
 - **Empty National Queue** · At the paused USA opening in `1dbf4fbb`, the [empty Government tab](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/empty-1dbf4fbb/queue-empty-review/queue-government-empty.png) counted two private projects. All projects and Private each restored both rows. Separate detached reports showed an empty Private tab with one government project waiting for points and a [fully empty queue](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/empty-1dbf4fbb/queue-empty-review/queue-empty-cloned.png) for comparison with the [Victoria 3 reference](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a295d8-527e-72c2-bcce-ed2e36451147/paused-references/60-queue-national.jpg). The [check](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/empty-1dbf4fbb/queue-empty-review/check.log) left sites, orders, inbox and day unchanged.
 - **Clear filtered** · In paused private fixture `5b999000`, [Clear filtered on page two](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/filter-5b999000/queue-filter-clear/queue-filter-clear-page2.png) requested cancellation of all 12 matching Grain farm orders across both pages in descending original index order. [Three unrelated waiting orders](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/filter-5b999000/queue-filter-clear/queue-filter-clear-after.png), one active government project and two private projects remained. The [check](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/filter-5b999000/queue-filter-clear/check.log) confirmed the second press of a double-click issued no orders. A fresh Clear queue click requested only the remaining three cancellations. All 15 requests stayed pending in this fixture.
 - **Filtered settlement and priority** · In real USA run `da3398ff`, [day 7](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/settle-filter-da3398ff/day-7-before.json) confirmed all 57 commands accepted, covering Pause works, three construction sectors and 53 Grain farms. [Down moved Alabama behind Arkansas](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/settle-filter-da3398ff/day-7-after.json), then Clear filtered on page two targeted only the 53 Grain farm orders. [Day 14](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/settle-filter-da3398ff/day-14-before.json) confirmed all 54 commands accepted. The [government queue](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/settle-filter-da3398ff/day-14-government.png) retained Arkansas, Alabama and Colorado in that order, verifying that the ordinary Down move survived settlement. No Grain farm orders remained. Both private sites remained, works stayed paused and save slots were empty.
+- **Shortcuts and grouped cancellation** · Disposable USA run `102ed8da` started 99 government sites in week one. Shift queued five construction levels, Ctrl+Alt placed ten ahead of them, two ordinary clicks added one each and Max filled all 82 Grain farm levels in Sandys Parish. [Cancel all 10 levels](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/settle-shortcuts-102ed8da/day-7-cancel-group.png) targeted Maryland and the District. Ctrl+Down moved the first survivor to last, then Alt+Up moved the new second project to first. [Week two](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/settle-shortcuts-102ed8da/day-14-before.json) accepted all three commands. All ten canceled sites were absent and all 89 surviving site IDs matched the expected order, including all 82 farms. The [run log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/settle-shortcuts-102ed8da/check.log) confirms two weekly steps and no saved slots.
 - **History** · The restored week 13 private and goods checks at `4f1c4b26` preserved time, inbox and orders. The history check failed because the restored session lacked two recent balances. In the one authorized disposable `construction-two-week-charts` run at `4a8c02c2`, days 0, 7 and 14 plotted pool balances 79797.7734375, 79983.515625 and 80052.0859375 and weekly spending 0, 283.380554199219 and 365.363067626953 in pounds. Save slots stayed empty. Both balance endpoints read £80k. Paused replay `construction-panel-recorded` at `1b9f0e50` displayed £79,798 and £80,052 from those same samples without advancing time. Restored history and full visual parity remain open.
 
 ## Visual evidence only
@@ -520,7 +556,6 @@ The assigned scenario counts below are separate from passing test groups. The au
 - National management · The earlier 37 of 41 scenarios now have a separate USA enactment example. Pass 32 recorded an assisted refusal before technology trading was retired. Debt crisis controls remain open.
 - Population · Earlier checks covered 42 of 45 scenarios. The disposable run added expanded Workforce purchases. Passes 33–34 added available relief and a freight restriction notice. A disabled relief button remains unverified.
 
-- Construction priority modifiers, canceling all active levels, and settlement of planner modifier and Max orders.
 - Settlement of method, ownership, downsizing, research queue and automatic method orders.
 - Settlement of the new budget, tax, bond, repayment, tariff, route and embargo orders. Remaining market and trade actions.
 - Settlement of law, coalition and institution changes. Remaining diplomacy actions, other path choices and later Verdict assessments.
@@ -562,3 +597,7 @@ The [destination and return checks](file:///C:/Users/virtu.RAYMONDPC/.codex/visu
 - Domestic Trade · View freight capacity opened Freight. Back restored Domestic Trade with Fabric selected. The check then applied Only Fabric, opened Market and returned with Back. The filter remained active with six Fabric rows.
 
 Both returns left the order count at zero. All checks stayed paused. Settlement was not tested.
+
+## Inline goods in Foreign and Domestic Trade
+
+[Owner checks and diagnostic timings](../../runs/UI-latency/README.md#inline-trade-goods-diagnostics) support the expanded 36-state assignment. The paused USA checks on `dce383c6` exercised grouped goods, inline expansion and collapse, filtered tables, empty rows, menus, button and submenu destinations, Back, tab retention, interrupted navigation and a queued Sugar import tariff. The [populated log](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29970-c32f-79a2-8783-5c23b7be3939/Trade-inline/controls/VpopInline3.log) distinguishes 33 campaign destination returns from two UI-only links. Scrolling a 61-entry Other list also used a fixture. The [fresh log](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29970-c32f-79a2-8783-5c23b7be3939/Trade-inline/controls/VfreshInline3.log) records day-zero guidance and navigation without orders. The owner verified the controls without advancing through settlement. Screenshot comparison and coordinator review are separate. Earlier picker approval does not cover the inline design.

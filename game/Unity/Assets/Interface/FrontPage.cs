@@ -172,24 +172,13 @@ namespace Ledger.Player
             button.RegisterCallback<FocusEvent>(_=>{focused=true;button.MarkDirtyRepaint();});
             button.RegisterCallback<BlurEvent>(_=>{focused=false;button.MarkDirtyRepaint();});
 
-            bool over=false,pressed=false;
-            void Paint()
+            void Hover(bool over)
             {
-                // UI vertex tints saturate at white. Use a warm highlight and
-                // a darker pressed surface within the representable range.
-                button.style.unityBackgroundImageTintColor=pressed?new Color(.56f,.62f,.73f):
-                    over?new Color(1,.82f,.58f):Color.white;
-                button.style.color=over&&!pressed?(Color)new Color32(255,229,158,255):Paper;
+                button.style.unityBackgroundImageTintColor=over?new Color(1,.82f,.58f):Color.white;
+                button.style.color=over?(Color)new Color32(255,229,158,255):Paper;
             }
-            button.RegisterCallback<PointerEnterEvent>(_=>{over=true;Paint();});
-            button.RegisterCallback<PointerLeaveEvent>(_=>{over=false;Paint();});
-            button.RegisterCallback<PointerDownEvent>(e=>{
-                if(e.button==0){pressed=true;Paint();}
-            },TrickleDown.TrickleDown);
-            button.RegisterCallback<PointerUpEvent>(e=>{
-                if(e.button==0){pressed=false;Paint();}
-            },TrickleDown.TrickleDown);
-            button.RegisterCallback<PointerCaptureOutEvent>(_=>{pressed=false;Paint();});
+            button.RegisterCallback<PointerEnterEvent>(_=>Hover(true));
+            button.RegisterCallback<PointerLeaveEvent>(_=>Hover(false));
         }
 
         void FrontPage()
@@ -500,6 +489,7 @@ namespace Ledger.Player
             var bar=Row(toast);
             AlertButton(bar,(string)link?["label"]??"Review",Review);
             AlertButton(bar,"Close",toast.RemoveFromHierarchy);
+            toast.AddToClassList(PressSurface);
             toast.RegisterCallback<ClickEvent>(e=>{
                 if(e.button==1)toast.RemoveFromHierarchy();
                 else if(e.button==0 && !bar.Contains(e.target as VisualElement))Review();

@@ -455,9 +455,11 @@ namespace Ledger.Player
                 }
                 Fold();
                 title.tooltip="Show sector levels, production methods and weekly points by state";
+                title.AddToClassList(CampaignScreen.PressSurface);
                 title.RegisterCallback<ClickEvent>(_=>{expanded=!expanded;Fold();});
                 tile.pickingMode=PickingMode.Position;
                 tile.tooltip="Construction Sector · "+levels.text+" levels\n"+title.tooltip;
+                tile.AddToClassList(CampaignScreen.PressSurface);
                 tile.RegisterCallback<ClickEvent>(_=>{expanded=!expanded;Fold();});
                 title.focusable=true;
                 title.RegisterCallback<NavigationSubmitEvent>(e=>{expanded=!expanded;Fold();e.StopPropagation();});
@@ -557,6 +559,7 @@ namespace Ledger.Player
                     well.style.unityTextAlign=TextAnchor.MiddleRight;
                     well.style.textShadow=new TextShadow{offset=new Vector2(0,1),blurRadius=1.5f,color=Color.black};
                     well.pickingMode=PickingMode.Position;
+                    meter.AddToClassList(CampaignScreen.PressSurface);
                     meter.RegisterCallback<ClickEvent>(_=>OpenMethods());
                     if(r["shorts"] is JArray shortages && shortages.Count>0)
                         Text(card,"Short of "+string.Join(", ",shortages.Select(x=>$"{LabelFor("goods",(string)x["good"])} {x["fill"]:P0} supplied")),12,true);

@@ -393,6 +393,7 @@ namespace Ledger.Player
                     Medal(line,tables,key,(string)Info(key)["branch"],23);
                     Type(line,Name(key),12,Cream).style.flexShrink=1;
                     CampaignScreen.Art(line,"ui-ic-check",12,12);
+                    line.AddToClassList(CampaignScreen.PressSurface);
                     line.RegisterCallback<ClickEvent>(_=>Select(key));
                 }
                 if(grid.childCount==0)Type(grid,"Nothing known yet.",13,Dim);
@@ -573,6 +574,7 @@ namespace Ledger.Player
                     Type(description,$"{done/Math.Max(1,cost):P0}   {done:N0} / {cost:N0} RP · {left:N0} left{eta}",13,Dim);
                     var next=queue.Where(x=>x!=studying).Take(2).Select(Name);
                     if(next.Any())Type(description,"Next: "+string.Join(" → ",next),12,Gold);
+                    description.AddToClassList(CampaignScreen.PressSurface);
                     description.RegisterCallback<ClickEvent>(_=>Select(studying));
                 }
                 ButtonFor(automation, "Auto research · " + (auto ? "On" : "Off"),

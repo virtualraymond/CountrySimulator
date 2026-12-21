@@ -196,6 +196,7 @@ namespace Ledger.Player
                 label.pickingMode=PickingMode.Position;
                 label.tooltip="Sort by "+title+" · click again to reverse";
                 void Refresh()=>label.text=title+(sort.index==primary?(primary==3?" ↑":" ↓"):sort.index==reverse?(primary==3?" ↓":" ↑"):" ↕");
+                label.AddToClassList(CampaignScreen.PressSurface);
                 label.RegisterCallback<ClickEvent>(evt=>{
                     if(evt.button==0)sort.index=sort.index==primary?reverse:primary;
                 });
@@ -366,6 +367,7 @@ namespace Ledger.Player
                     button.style.paddingTop=button.style.paddingBottom=0;
                     button.style.unityTextAlign=TextAnchor.MiddleLeft;
                     button.clicked+=()=>Select(g,button);
+                    row.AddToClassList(CampaignScreen.PressSurface);
                     row.RegisterCallback<ClickEvent>(evt=>{
                         if(evt.button==0 && evt.target!=button)Select(g,button);
                     });

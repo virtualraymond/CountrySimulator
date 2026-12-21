@@ -251,6 +251,7 @@ namespace Ledger.Player
             Art(help,"ui-ic-help",16,16);Art(step,"ui-ic-step",16,16);
             BarAction(help,"Keys and help (H)",CampaignHelp);
             step.tooltip="Advance one day. Shift-click to finish the week.";
+            step.AddToClassList(PressSurface);
             step.RegisterCallback<ClickEvent>(ev=>{Pause();Step(ev.shiftKey);});
             foreach(int x in new[]{-11,139})
             {
@@ -339,6 +340,7 @@ namespace Ledger.Player
                 e.StopImmediatePropagation();
                 if(spaceHeld)return;
                 spaceHeld=true;
+                pressFeedback?.Keyboard(speed==0?barPlay:barPause,KeyCode.Space);
                 if(speed==0)SetGear(barGear);
                 else RequestPause();
             }
@@ -426,6 +428,7 @@ namespace Ledger.Player
                 BarPlace(l,at.x-12,at.y-8);l.style.width=24;l.style.unityTextAlign=TextAnchor.MiddleCenter;
             }
             wheel.tooltip="I · 1   II · 2   III · 5   IV · 20 weeks per second   V · Maximum";
+            wheel.AddToClassList(PressSurface);
             wheel.RegisterCallback<ClickEvent>(ev=>{
                 var pt=wheel.WorldToLocal(ev.position)-new Vector2(70,66);
                 if(pt.y<=0 && pt.magnitude>=28 && pt.magnitude<=65)
