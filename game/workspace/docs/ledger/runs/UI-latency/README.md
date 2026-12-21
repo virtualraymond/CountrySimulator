@@ -1,0 +1,286 @@
+# UI latency diagnostics · 21 December 2026
+
+These private Windows Unity IL2CPP traces isolate delays in report navigation. Each configuration ran once on USA, Earth 1836, at 3840 × 2160. The staged player contains GameAssembly.dll and IL2CPP metadata, lacks MonoBleedingEdge and has standalone backend 1. The build configuration for the diagnostic runs was not confirmed. Logging adds overhead. The two builds have different base revisions and the visits share a process within each run. These observations cannot establish release speed, a typical latency distribution or repeatable improvements across all screens.
+
+## Paused controls
+
+The [earlier trace](before.md) used `3ff0f855`. The [later trace](after.md) used `e7a589fb` with private Saves and State edits. Both run names end in candidate because the launcher used the same role label. Each used the direct static Earth reports layout check with the navigation-response route. The probe clicked visible controls in rail order, skipped setup and tried the Verdict shortcut separately. Each pass contains 17 opens including both Verdict entries and 17 returns. The second pass used the same campaign. The probe checked paused status, unchanged order version and the expected backdrop on each event.
+
+| Time to the settled frame in ms | Earlier first | Later first | Earlier repeat | Later repeat |
+|---|---:|---:|---:|---:|
+| Saves | 631.872 | 15.725 | 822.664 | 6.933 |
+| State | 567.530 | 121.829 | 462.295 | 72.111 |
+| Laws | 279.304 | 258.194 | 123.835 | 109.972 |
+
+Opening Saves used to capture the campaign before listing slots. The two snapshot workers took 608.252 and 811.544 ms. The later build read metadata and deferred capture to writes. The State reader spent 318.325 and 366.951 ms in the earlier fork interval. The replacement ownership check rounded to 0.000 ms both times. Choice preparation rose from 8.409 to 33.254 ms on first visit. Buildings also took longer on first visit, from 204.771 to 281.518 ms. These samples do not establish a cause for that increase.
+
+The navigation clock starts immediately before dispatch. Fields ending in Ms are milliseconds. `dispatchMs` covers the handler. `firstFrameMs` ends at the first Unity end-of-frame callback. `visibleMs` accepts the destination or visible progress feedback. `settledFrameMs` requires the expected visit, no busy flag or queued destination and, for Saves, a ready list. Report content must be attached with positive height. Menus use the visit marker. Returns require the desk and atlas control. `maxGapMs` includes the initial interval and subsequent gaps between samples. The limit was 30 seconds or 10,000 frames. These indicators cannot establish physical display time or that every deferred control was usable.
+
+WidePhase Report splits worker queue, work, continuation delay, delay before rendering and synchronous show cost. Missing intervals use -1. Frame indices belong to each player. Nested Refresh and Subphase intervals overlap their enclosing work. Subphase emits readers above 2 ms and instrumented industry choices. Its rest field is elapsed time outside the fork and choices intervals. The extracts retain all navigation, phase and subphase records and completion markers. They omit engine startup, unrelated checks and stack traces.
+
+## Live and storage checks
+
+The [live check](live.md) used `3ff0f855` with the isolated Earth HUD check. During playback the Budget command took 263.676 ms to end of frame and Market took 95.248 ms. Budget used a direct open call and Market used a control submit. HUD mount marks the matching panel after rendering. Step wait includes scheduling and worker work. Clock and Press measure handlers only. The drag test logged 124 samples with a 7.9 ms p99 and 16.2 ms maximum. No matching later live trace is included.
+
+The [separate restore check](restore.md) used the private Saves candidate, a fresh isolated slot directory, the desk route and Earth button checks. It confirmed a full manual save and a return to the paused USA map with matching date and treasury and autosave off. It does not verify every import, sealed-game or file-dialog case.
+
+## Report equality
+
+The standalone .NET checks used seed 1, standard difficulty and a fresh Earth USA or Aurelith Yorsevholm world. Each map contributed a setup record followed by one Laws, capital State, other owned State and foreign State read. The [instrumented reader](LawProbe.md) and [comparison reader](ChangedReports.md) agree on all fields except elapsed time. Each response records compact UTF-8 JSON length and SHA-256. World hashes cover the serialized world capture before and after each read. The rail flag records presence of the rail ownership field. All eight reads per file preserved these checks. This covers those fixtures only.
+
+A separate [optimized Politics and State check](LawCandidate.md) used the same eight report inputs. Its report lengths and hashes, world hashes and rail flags also matched the comparison reader. The standalone timings serve only as diagnostic context.
+
+The [law timers](law-timers.md) record inclusive helper times in milliseconds, call counts and remaining build time by nation index. Earth ran MethodChanges 55 times in 74.6685 ms. Aurelith left 113.3061 ms outside the named helpers. No Unity rendering time is included in the standalone reads.
+
+## Follow-up diagnostic checks
+
+These additional private checks are separate from clean Master timings. Each Unity check used one instrumented Earth USA 4K player. The exact build configuration and full source hashes of those private variants were not recorded in the extracts.
+
+### Artwork and image equality
+
+The [cold artwork trace](artwork.md) measured main-thread image work inside each report mount. The first Buildings visit spent 351.447 ms decoding 102 cache misses during a 387.935 ms mount. Politics (laws) spent 132.829 ms decoding 12 misses during a 164.827 ms mount. Research spent 78.224 ms decoding 33 misses during a 105.912 ms mount. All three repeat visits logged zero misses. These first visits occurred within a single route sequence, so previously shared assets could already be cached.
+
+The decode field includes reading the file. Transform covers image centering and tint, flip covers reversing scanlines, and upload covers CPU texture creation through Apply. Painting bytes count RGBA upload buffers before mipmaps. The slowest key identifies the most expensive single miss.
+
+A [separate pixel check](pixels.md) used `LEDGER_CHECK_PIXELS=1`. Each consumed background decode was compared byte for byte to a fresh decode before transformation. All 110 prepared buffers matched, including 61 in Buildings, 26 in Research, 17 in Market, 5 in Politics and 1 in Budget. The verifiedPixels field counts images. Fallback decodes follow the ordinary path. This intentionally repeats work and cannot measure the speedup or prove final rendered parity.
+
+### Additional interactions and storage
+
+The [live action trace](live-actions.md) completed nine actions after the HUD test. Back returned to the desk in 4.856 ms while the last day was running, then the week advanced from 2 to 3. Selecting a state after pausing took 202.362 ms to confirm. New game confirmed the enabled Start in 1836 control and removal of the old session in 22.597 ms. It did not start a new campaign. Confirmed frame is the first observed frame satisfying the action's state check. The panel field alone can retain the preceding label.
+
+The [partial panel check](panel-partial.md) logged 15 completed events covering a tooltip, Budget tabs, Market and its dropdown, Buildings sorting and search entry. The erase attempt timed out with the focused search field still showing `zzz`. Search deletion and subsequent actions remain unverified by this run. The timeout alone cannot distinguish a synthetic input failure from a player-facing defect.
+
+The [later panel check](panel-complete.md) completed all 18 actions. The wheel moved the Buildings list down and back, with search visible again and final scroll offset zero. After entering `zzz`, the probe dispatched three Backspace key-down and key-up pairs to the focused text editor. End-of-frame values were `zz`, `z` and empty at 1.412, 8.024 and 22.793 ms from the start of deletion. The grouped action confirmed the restored ordered list of 20 rows and no empty-results message at 23.104 ms. The input-event counter stayed at zero, so the check relied on field values, cursor positions and the restored rows. This verifies the synthetic Backspace path. Select All plus Delete and physical keyboard input remain untested by this pass.
+
+The [sealed-game checks](sealed.md) recorded 44 load and import checks plus export naming, snapshot isolation and default policy. They cover opening setup commands, settled difficulty and ordinary campaigns. These storage checks do not exercise native file dialogs. The test operator separately reported that the StorageChecks suite passed. Its console output was not included in these extracts.
+
+## Master functional comparison
+
+[Before](master-before.md) used base 8ed878e61f3cf195ae980ae98420809291bf9d30. [After](master-after.md) used the private changes subsequently committed as 47a4b9f444197b9103f6c4f6ca0a69b12ca96739. Both build logs confirm Windows IL2CPP Master. The nine differing asset sources among 521 C# files matched their respective revisions by SHA-256 after CRLF normalization. Both used the same diagnostic navigation driver. Each extract includes the build configuration, computed PNG hash and navigation log lines.
+
+Both players completed the same 68 ordered actions including repeat visits and returns on paused Earth USA at 3840 × 2160. Both final PNG files had SHA-256 4a1ff8ef1b8d1b0997e5c2cb64327273a4f36d41d1ef984f429f597ea0f84e01. This covers only the final frame. Intermediate states and reference parity remain unproven. Competing workloads prevent speed comparisons.
+
+The [suite comparison](suite.md) recorded 1,551 passes, six failures and three skips under Node v24.22.3 on the edited working tree based on 8ed878e6. Compared with reference 03461e5e, five failures reproduced, one changed and one prior failure cleared. The changed flood scenario also failed on the unmodified base with the same missing supported map or unit fixture message. The suite remains non-green. The extract preserves the summary, seven comparison rows and the separate base error. The original PNGs and full suite output are outside this extract.
+
+## U8 live HUD response and captures
+
+Budget was slower than Market in both measured live HUD samples. The [first run](live.md) took 263.676 ms for Budget and 95.248 ms for Market through end of frame. The [second run](live-actions.md) took 221.921 ms and 169.402 ms respectively. Only these two HUD destinations were sampled this way. These observations cannot establish the slowest action across the game.
+
+The second run included a 159.116 ms step spanning frames 1550–1588 and a 58.985 ms Budget overview read and mount spanning 1588–1598. The step includes the handoff that starts the report. The scopes can overlap and do not sum exactly to the input-to-frame interval. Settlement delay remains open.
+
+The [capture inventory](capture-hashes.md) lists SHA-256 hashes for 68 rail actions (08:17:43.537), 18 panel actions (08:18:30.800), 13 live and extra actions (08:18:52.581) and three Capital captures (08:15:40.523). All were 3840 × 2160. The Capital PNGs matched exactly. Of 34 first and repeat rail pairs, 33 matched byte for byte. Only the Laws opening differed. RGB comparison found two pixels within x=[3794,3797), y=[31,32), with a maximum red-channel difference of one and no green or blue difference. Coordinates start at the top left. Rechecking RGB differences requires the original images. These checks do not establish reference parity.
+
+## Preliminary Master navigation measurements
+
+Four complete pairs of private Windows IL2CPP Master players ran on 21 December 2026 in alternating AB, BA, AB, BA order. A used 8ed878e6 and B used the changes recorded in 47a4b9f4. Each fresh launch used paused Earth 1836 USA at 3840 × 2160, seed 1, difficulty 1, no network, week and day zero. The [action records and log hashes](four-pair-actions.md) retain all 544 included actions in launch order. Each Run header gives pair, role, local start with offset and original player log SHA-256. The player logs themselves are outside this extract. The second Verdict entry in each pass is the rank shortcut.
+
+The intended five-pair trial was interrupted. Pair 5A began about 08:25:00 Pacific. The operator observed another Ledger player starting at 08:25:07 during that launch. The process check canceled 5B. The incomplete pair is excluded in full. The estimates here are preliminary and cannot establish final performance or isolated attribution.
+
+A separate 08:15:40 capture recorded a first Buildings settled frame of 4834.754 ms. The 08:17:43 wide capture recorded 203.666 ms. Those capture paths differ, and neither observation belongs to the four-pair sample. The cause of the long delay remains unresolved. The [two capture records](buildings-outlier.md) preserve the measured fields.
+
+Each cell shows the median before and after in ms, then the median paired difference (after minus before) and faster/tied/slower pair counts. ↑ flags any positive median paired difference for investigation, including very small differences. The difference of the two displayed medians can differ from the paired median. Each Close or Back group first takes the median across matching actions within one launch, so a launch contributes one observation. The largest frame gap covers the interval from dispatch through the settled frame. First and repeat visits share the same player. Four pairs cannot establish tail latency or statistical certainty. This comparison excludes live settlement, image equality checks and the earlier functional runs.
+
+| Visit | Destination or return | Settled frame, ms | Largest gap, ms |
+|---|---|---:|---:|
+| first | laws | 249.975 → 118.395 (-138.703, 4/0/0) | 120.979 → 66.310 (-61.672, 4/0/0) |
+| first | state | 529.401 → 136.916 (-382.486, 4/0/0) | 37.776 → 35.549 (-3.216, 3/0/1) |
+| first | buildings | 188.706 → 177.238 (-50.981, 3/0/1) | 105.165 → 49.206 (-56.567, 4/0/0) |
+| first | markets | 47.358 → 35.154 (-13.756, 4/0/0) | 38.967 → 24.743 (-14.671, 4/0/0) |
+| first | freight | 7.572 → 7.532 (-0.191, 3/0/1) | 7.100 → 7.095 (-0.173, 3/0/1) |
+| first | overseas | 28.049 → 27.487 (-1.860, 3/0/1) | 27.607 → 27.075 (-1.840, 3/0/1) |
+| first | budget | 52.684 → 45.575 (-7.247, 3/0/1) | 19.303 → 13.213 (-6.295, 4/0/0) |
+| first | workforce | 53.375 → 58.493 (+3.990, 1/0/3) ↑ | 17.891 → 17.726 (-0.394, 4/0/0) |
+| first | population | 105.739 → 65.596 (-41.748, 4/0/0) | 58.548 → 38.561 (-21.738, 4/0/0) |
+| first | radicals | 35.811 → 12.191 (-23.620, 3/0/1) | 10.848 → 7.995 (-2.477, 3/0/1) |
+| first | research | 158.005 → 46.400 (-119.791, 4/0/0) | 101.720 → 27.102 (-76.084, 4/0/0) |
+| first | verdict | 12.409 → 9.993 (-2.181, 4/0/0) | 11.750 → 9.591 (-1.716, 4/0/0) |
+| first | log | 11.174 → 8.825 (-2.381, 3/0/1) | 10.555 → 8.446 (-2.169, 3/0/1) |
+| first | gazette | 12.540 → 9.816 (-2.708, 4/0/0) | 11.954 → 9.441 (-2.430, 4/0/0) |
+| first | saves | 564.677 → 14.184 (-549.906, 4/0/0) | 61.421 → 13.386 (-47.551, 4/0/0) |
+| first | menu | 2.285 → 2.209 (-0.134, 3/0/1) | 2.285 → 2.209 (-0.134, 3/0/1) |
+| first | rank | 8.294 → 8.022 (-0.498, 3/0/1) | 7.809 → 7.598 (-0.407, 3/0/1) |
+| first | all Close | 3.340 → 2.889 (-0.524, 4/0/0) | 3.340 → 2.889 (-0.524, 4/0/0) |
+| first | all Back | 3.093 → 2.691 (-0.439, 4/0/0) | 3.093 → 2.691 (-0.439, 4/0/0) |
+| repeat | laws | 118.835 → 38.245 (-80.590, 4/0/0) | 10.135 → 9.043 (-0.999, 4/0/0) |
+| repeat | state | 670.587 → 77.844 (-564.675, 4/0/0) | 14.899 → 9.028 (-6.050, 3/0/1) |
+| repeat | buildings | 21.788 → 22.276 (+0.698, 1/0/3) ↑ | 21.310 → 21.836 (+0.744, 1/0/3) ↑ |
+| repeat | markets | 30.015 → 30.885 (-0.659, 2/0/2) | 21.587 → 22.445 (+0.069, 2/0/2) ↑ |
+| repeat | freight | 7.114 → 7.718 (+0.597, 0/0/4) ↑ | 6.653 → 6.971 (+0.318, 1/0/3) ↑ |
+| repeat | overseas | 8.780 → 9.495 (+0.727, 0/0/4) ↑ | 8.334 → 8.864 (+0.537, 0/0/4) ↑ |
+| repeat | budget | 9.962 → 10.910 (+0.888, 1/0/3) ↑ | 9.511 → 10.224 (+0.680, 1/0/3) ↑ |
+| repeat | workforce | 39.284 → 49.476 (+8.011, 0/0/4) ↑ | 9.858 → 11.588 (+1.474, 0/0/4) ↑ |
+| repeat | population | 34.489 → 35.539 (+1.066, 2/0/2) ↑ | 9.428 → 8.359 (-1.092, 3/0/1) |
+| repeat | radicals | 12.139 → 12.208 (+0.070, 1/0/3) ↑ | 7.943 → 8.000 (+0.057, 1/0/3) ↑ |
+| repeat | research | 28.999 → 28.686 (-0.337, 3/0/1) | 16.474 → 16.062 (-0.324, 3/0/1) |
+| repeat | verdict | 9.854 → 9.479 (-0.414, 3/0/1) | 9.377 → 8.918 (-0.459, 3/0/1) |
+| repeat | log | 7.285 → 7.469 (+0.183, 1/0/3) ↑ | 6.661 → 6.961 (+0.211, 2/0/2) ↑ |
+| repeat | gazette | 7.927 → 7.943 (+0.221, 2/0/2) ↑ | 7.411 → 7.352 (+0.181, 2/0/2) ↑ |
+| repeat | saves | 502.416 → 9.457 (-487.370, 4/0/0) | 27.808 → 6.341 (-21.467, 4/0/0) |
+| repeat | menu | 2.510 → 2.226 (-0.232, 3/0/1) | 2.510 → 2.226 (-0.232, 3/0/1) |
+| repeat | rank | 8.593 → 8.386 (-0.020, 2/0/2) | 8.218 → 7.963 (-0.031, 2/0/2) |
+| repeat | all Close | 2.912 → 2.969 (+0.057, 1/0/3) ↑ | 2.912 → 2.969 (+0.057, 1/0/3) ↑ |
+| repeat | all Back | 3.242 → 2.868 (-0.136, 2/0/2) | 3.242 → 2.868 (-0.136, 2/0/2) |
+
+## Offline check
+
+Use Python 3.10 or later from this report directory. This reads only the extracts. It checks sample counts, completion and report equality. Expect two sets of 68 actions, eight matching report reads, 110 matching images, nine live actions, 15 panel events before timeout, 18 on the successful retry and 44 storage checks. A missing or malformed sample should stop the check.
+
+```python
+from pathlib import Path
+import json
+def rows(name):
+    return Path(name + ".md").read_text(encoding="utf-8").splitlines()[3:-1]
+for name in ("before", "after"):
+    data = rows(name)
+    actions = [s for s in data if s.startswith("Navigation ") and "firstFrameMs=" in s]
+    assert len(actions) == 68 and "Navigation wide completed events=68" in data
+    assert "Desktop static interface checked" in data
+    for line in actions:
+        fields = dict(x.split("=") for x in line.split()[2:])
+        assert float(fields["settledFrameMs"]) >= float(fields["firstFrameMs"]) >= 0
+    print(name, len(actions))
+def reports(name):
+    data = [json.loads(s) for s in rows(name)]
+    assert len(data) == 10
+    assert sum("panel" in r for r in data) == 8
+    for r in data:
+        if "panel" in r:
+            assert r.pop("elapsedMs") >= 0 and not r["changed"]
+            assert r["worldBefore"] == r["worldAfter"] and r["railBefore"] == r["railAfter"]
+    return data
+assert reports("LawProbe") == reports("ChangedReports")
+assert reports("LawCandidate") == reports("ChangedReports")
+print("8 matching report reads")
+for name in ("artwork", "pixels"):
+    data = rows(name)
+    assert "Navigation wide completed events=68" in data
+    assert "Desktop static interface checked" in data
+    reports_seen = [dict(x.split("=", 1) for x in line.split()[2:])
+                    for line in data if line.startswith("WidePhase Report ")]
+    if name == "artwork":
+        for panel, ms in (("laws",132.829), ("buildings",351.447), ("research",78.224)):
+            visits = [r for r in reports_seen if r["source"] == panel]
+            assert [float(v["decodeMs"]) for v in visits] == [ms, 0]
+    else:
+        for r in reports_seen:
+            assert int(r["preparedHits"]) == int(r["verifiedPixels"])
+            assert int(r["paintingMisses"]) == int(r["preparedHits"]) + int(r["fallbackDecodes"])
+        assert sum(int(r["verifiedPixels"]) for r in reports_seen) == 110
+assert "LiveExtras completed events=9" in rows("live-actions")
+assert sum("confirmedFrameMs=" in r for r in rows("live-actions")) == 9
+assert sum(r.startswith("Navigation panel-") for r in rows("panel-partial")) == 15
+assert rows("panel-partial")[-1].endswith("search=zzz")
+panel = rows("panel-complete")
+assert sum(r.startswith("Navigation panel-") for r in panel) == 18
+for action in ("wheel", "wheel-return", "backspace"):
+    assert any(r.startswith("Navigation panel-" + action + " ") for r in panel)
+edits = [r for r in panel if r.startswith("PanelEdit Backspace attempt=")]
+assert len(edits) == 3
+for i, (line, ms) in enumerate(zip(edits, ("1.412", "8.024", "22.793")), 1):
+    value = "z" * (3-i)
+    assert f"attempt={i} elapsedMs={ms} " in line
+    assert f"focused=True value=[{value}] text=[{value}] cursor={3-i} selection={3-i}" in line
+assert "PanelEdit Backspace passed, SelectAll+Delete not needed" in panel
+assert "Navigation panel completed events=18 state=Maryland and the District rows=20 scroll=0" in panel
+assert "Desktop static interface checked" in panel
+assert rows("sealed")[-1].startswith("PASS 44 load and import checks")
+print("110 images matched, 9 live actions, 15 panel events before timeout, 18 on retry, 44 storage checks")
+sequence = []
+for name in ("master-before", "master-after"):
+    data = rows(name)
+    assert data[0] == "Wide build backend=IL2CPP compiler=Master"
+    assert data[1] == "PNG 3840x2160 sha256=4a1ff8ef1b8d1b0997e5c2cb64327273a4f36d41d1ef984f429f597ea0f84e01"
+    assert data[-2:] == ["Navigation wide completed events=68", "Desktop static interface checked"]
+    actions = [line.split()[1] for line in data if "firstFrameMs=" in line]
+    assert len(actions) == 68
+    sequence.append(actions)
+assert sequence[0] == sequence[1]
+suite = rows("suite")
+assert json.loads(suite[0])["counts"] == {"passed":1551,"failed":6,"skipped":3}
+diff = [json.loads(r) for r in suite[1:-1]]
+assert sum(r["state"]=="reproduced" for r in diff) == 5
+assert sum(r["state"]=="fixed" for r in diff) == 1 and len(diff) == 7
+flood = next(r for r in diff if r["state"]=="changed failure")
+assert "p2_overseas_flood" in flood["name"] and suite[-1].split("Error: ")[1] in flood["error"]
+print("Master functional comparison matched, suite counts and flood error verified")
+captures = [r.split("  ", 1) for r in rows("capture-hashes")]
+assert len(captures) == 102 and all(len(h)==64 and int(h,16)>=0 for h,name in captures)
+rail = [h for h,name in captures if name.startswith("rail-")]
+assert len(rail)==68 and [i for i in range(34) if rail[i]!=rail[i+34]] == [0]
+capital = [h for h,name in captures if name.startswith("Capital")]
+assert len(capital)==3 and len(set(capital))==1
+assert sum(name.startswith("panel-") for h,name in captures)==18
+assert sum(name.startswith(("hud-", "live-")) for h,name in captures)==13
+for name, budget, market in (("live",263.676,95.248),("live-actions",221.921,169.402)):
+    assert [float(r.split("endOfFrameMs=")[1]) for r in rows(name) if r.startswith("WidePhase HUD ")] == [budget,market]
+assert any("totalMs=159.116" in r for r in rows("live-actions"))
+assert any("totalMs=58.985" in r for r in rows("live-actions"))
+print("102 capture hashes and two live HUD checks verified")
+import hashlib, statistics as stats, re
+def require(ok):
+    if not ok: raise ValueError("Invalid paired navigation data")
+paired = Path("four-pair-actions.md").read_bytes().replace(b"\r\n", b"\n")
+require(hashlib.sha256(paired).hexdigest() == "c343767d8d15d4e5499c4a9940ef2cb66421ebc4b1e92fd4494be12bcc3a6226")
+lines = paired.decode("utf-8").splitlines()[3:-1]
+require(len(lines)==552)
+routes = "laws state buildings markets freight overseas budget workforce population radicals research verdict log gazette saves menu rank".split()
+events = [(v,r,a) for v in ("first","repeat") for r in routes for a in ("open","back" if r in ("menu","saves") else "close")]
+metrics = "firstFrameMs visibleMs settledFrameMs dispatchMs maxGapMs".split()
+data, hashes = {}, set()
+for i,role in enumerate("ABBAABBA"):
+    pair = 1+i//2
+    header = lines[i*69].split()
+    require(header[:3]==["Run",str(pair),role] and len(header)==5 and re.fullmatch("[0-9a-f]{64}",header[4]))
+    hashes.add(header[4])
+    for j,key in enumerate(events):
+        v,r,a = key
+        parts = lines[i*69+j+1].split()
+        require(parts[:2]==["Navigation",v+"-"+("verdict" if r=="rank" else r)+"-"+a])
+        fields = dict(s.split("=") for s in parts[2:])
+        require(len(parts)==8 and set(fields)==set(metrics+["frames"]) and int(fields["frames"])>=1)
+        values = [float(fields[m].replace(",",".")) for m in metrics]
+        first,visible,ready,dispatch,gap = values
+        require(0<=dispatch<=first<=visible<=ready<=30000 and first<=gap<=ready)
+        data[pair,role,key] = values
+require(len(hashes)==8)
+def values(keys,metric):
+    j = metrics.index(metric)
+    return [[stats.median(data[p,k,e][j] for e in keys) for p in range(1,5)] for k in "AB"]
+def summarize(a,b):
+    d = [round(y-x,3) for x,y in zip(a,b)]
+    wins = lambda z: sum(x<0 for x in z)
+    return [stats.median(a),stats.median(b),stats.median(d),wins(d),d.count(0),sum(x>0 for x in d),wins(d[::2]),wins(d[1::2]),*d]
+def cell(keys,metric):
+    a,b,delta,w,t,l,*rest = summarize(*values(keys,metric))
+    return f"{a:.3f} → {b:.3f} ({delta:+.3f}, {w}/{t}/{l})" + (" ↑" if delta>0 else "")
+def table():
+    for visit in ("first","repeat"):
+        for name in routes+["all Close","all Back"]:
+            keys = [e for e in events if e[0]==visit and ((e[1]==name and e[2]=="open") or name=="all "+e[2].title())]
+            yield "| "+visit+" | "+name+" | "+cell(keys,"settledFrameMs")+" | "+cell(keys,"maxGapMs")+" |"
+print("Verified 8 launches, 544 navigation actions")
+print("\n".join(table()))
+separate = rows("buildings-outlier")
+assert len(separate)==2 and "settledFrameMs=4834.754" in separate[0] and "settledFrameMs=203.666" in separate[1]
+```
+
+<!-- offline-input: before.md -->
+<!-- offline-input: after.md -->
+<!-- offline-input: live.md -->
+<!-- offline-input: restore.md -->
+<!-- offline-input: LawProbe.md -->
+<!-- offline-input: ChangedReports.md -->
+<!-- offline-input: LawCandidate.md -->
+<!-- offline-input: law-timers.md -->
+<!-- offline-input: artwork.md -->
+<!-- offline-input: pixels.md -->
+<!-- offline-input: live-actions.md -->
+<!-- offline-input: panel-partial.md -->
+<!-- offline-input: sealed.md -->
+<!-- offline-input: panel-complete.md -->
+<!-- offline-input: master-before.md -->
+<!-- offline-input: master-after.md -->
+<!-- offline-input: suite.md -->
+<!-- offline-input: capture-hashes.md -->
+<!-- offline-input: four-pair-actions.md -->
+<!-- offline-input: buildings-outlier.md -->

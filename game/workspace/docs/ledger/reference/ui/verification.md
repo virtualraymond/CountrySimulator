@@ -278,6 +278,12 @@ Private `4083046a` · `validation27` · The 19 native 4K images include the live
 
 Private `e27397f0` · `validation28` · All four paused directory checks passed with nine native 4K captures. Each gesture triggered one activation, one receipt and one pending order. Normal and Alt requested one level. Ctrl and Ctrl+Alt requested ten. Alt requested front placement at both quantities. The standard receipt expired after 8.16 seconds while the nationwide pending total remained visible. No check advanced these orders through settlement.
 
+### UI response checks · 21 December 2026
+
+[Functional evidence](../../runs/UI-latency/README.md#master-functional-comparison) · Windows IL2CPP Master, paused Earth USA, 3840 × 2160. Base 8ed878e6 and candidate 47a4b9f4 completed the same 68 navigation actions, including repeated visits and returns. Their final PNGs matched byte for byte. Intermediate reference comparisons remain open. Competing workloads rule out speed claims. The linked report records separate image, storage and interaction checks and six suite failures.
+
+[U8 live response and image checks](../../runs/UI-latency/README.md#u8-live-hud-response-and-captures) · Budget was slower than Market in both live HUD samples. Settlement delay remains open. The three Capital images matched exactly. Of 34 first and repeat rail pairs, 33 matched exactly. The Laws pair differed by one red level at two pixels. Physical keyboard checks and matched reference review remain open.
+
 ## Visual evidence only
 
 Private `d31ef688` · Earth 1836 USA · opening paused. All 41 PNGs measured 3840 × 2160. The 37 `combined4k` captures cover Buildings, Registry, state construction, the planner, Markets, Trade, Budget, Politics, Research, Population and Workforce. The four `queue4k` captures show the active queue, movement, cancellation after reopening and planner refresh. These images alone establish neither action results nor Victoria 3 parity. See the later paused checks for refreshed coverage.
