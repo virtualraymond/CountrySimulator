@@ -463,8 +463,23 @@ namespace Ledger.Player
                 registry.offset=offset=Math.Clamp(offset,0,Math.Max(0,(rows.Count-1)/page*page));
                 registry.sort=sort;
                 registry.descending=desc;
+                bool empty=rows.Count==0;
+                right.style.alignSelf=empty?Align.Stretch:Align.Auto;
+                pager.style.flexGrow=empty?1:0;
+                scroll.style.display=empty?DisplayStyle.None:DisplayStyle.Flex;
+                if(empty)
+                {
+                    var emptyMessage=Text(pager,"No matching buildings",16);
+                    emptyMessage.name="registry-page";
+                    emptyMessage.style.marginTop=emptyMessage.style.marginBottom=0;
+                    emptyMessage.style.flexGrow=1;
+                    emptyMessage.style.unityTextAlign=TextAnchor.MiddleCenter;
+                    emptyMessage.style.color=(Color)new Color32(184,177,158,255);
+                    emptyMessage.style.alignSelf=Align.Stretch;
+                    return;
+                }
                 Key(pager,"Previous",()=>Draw(offset-page),81).SetEnabled(offset>0);
-                var count=Text(pager,rows.Count==0?"No matching buildings":$"{offset+1}–{Math.Min(offset+page,rows.Count)} of {rows.Count} "+(grouped?"building types":"sites"),14,true);
+                var count=Text(pager,$"{offset+1}–{Math.Min(offset+page,rows.Count)} of {rows.Count} "+(grouped?"building types":"sites"),14,true);
                 count.style.flexGrow=1;
                 count.style.unityTextAlign=TextAnchor.MiddleCenter;
                 Key(pager,"Next",()=>Draw(offset+page),81).SetEnabled(offset+page<rows.Count);
