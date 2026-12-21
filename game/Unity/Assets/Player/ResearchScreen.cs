@@ -249,10 +249,18 @@ namespace Ledger.Player
             }
             var filters=Box(panel,true);
             filters.style.height=35;
-            var status=Type(filters,readOnly?"This map has no research yet. Explore the technologies and their prerequisites.":!active?"Orders are unavailable.":(bool)r["submitted"]?
+            // Share the flexible status area without replacing order feedback or moving filters.
+            var messages=Box(filters,true);
+            messages.style.flexGrow=1;
+            messages.style.flexBasis=0;
+            messages.style.minWidth=0;
+            var status=Type(messages,readOnly?"This map has no research yet. Explore the technologies and their prerequisites.":!active?"Orders are unavailable.":(bool)r["submitted"]?
                 "Research orders await weekly settlement.":"Select a technology for unlock details.",13,Dim);
             status.style.flexGrow=1;
             status.style.flexBasis=0;
+            status.style.minWidth=0;
+            var noResults=Type(messages,"",13,Dim);
+            noResults.style.marginRight=6;
             var filter = Control(filters, new DropdownField(new List<string>
                 { "All technologies", "Available", "Locked", "Known" }, 0));
             filter.style.width = 204;
@@ -260,6 +268,15 @@ namespace Ledger.Player
             var search = Control(filters, new TextField{name="technology-search"});
             search.style.width=162;
             search.style.minWidth = 125;
+            var clear=new Button(()=>{search.value="";search.Focus();}){
+                name="technology-search-clear",text="×",tooltip="Clear technology search"};
+            filters.Add(clear);
+            clear.style.width=clear.style.height=24;clear.style.marginLeft=-32;
+            clear.style.backgroundColor=Ink;clear.style.backgroundImage=StyleKeyword.None;
+            clear.style.fontSize=16;clear.style.color=Gold;
+            CampaignScreen.Edge(clear,Border,1,2);
+            var searchInput=search.Q<VisualElement>("unity-text-input");
+            if(searchInput!=null)searchInput.style.paddingRight=25;
             // Give the graph the full report until a technology or queue needs
             // the inspector. Hover never moves a card under the pointer.
             bool wide=queue.Count==0;
@@ -326,6 +343,14 @@ namespace Ledger.Player
             body.RegisterCallback<GeometryChangedEvent>(FitTree);
             body.RegisterCallback<DetachFromPanelEvent>(_=>panel.contentViewport.UnregisterCallback<GeometryChangedEvent>(FitTree));
             Action applyFilter=null;
+            Func<string,Func<string,string,string,Action,Button>,bool> suggest=null;
+            var dismiss=CampaignScreen.SearchSuggestions(panel,panel.contentContainer,search,search,noResults,
+                "No matches in this branch.",(query,add)=>suggest!=null&&suggest(query,add));
+            void SearchState(string value){
+                memory.query=value;
+                clear.style.display=string.IsNullOrEmpty(value)?DisplayStyle.None:DisplayStyle.Flex;
+            }
+            SearchState(search.value);
             var empty=new Label {pickingMode=PickingMode.Ignore};
             empty.style.position=Position.Absolute;
             empty.style.left=empty.style.top=15;
@@ -540,7 +565,8 @@ namespace Ledger.Player
                 memory.wide=wide;
                 memory.compact=compact;
                 memory.filter=filter.value;
-                memory.query=search.value;
+                dismiss();
+                SearchState(search.value);
                 current.Clear();
                 automation.Clear();
                 options.Clear();
@@ -885,17 +911,33 @@ namespace Ledger.Player
                     card.RegisterCallback<FocusInEvent>(_=>Preview(true));
                     card.RegisterCallback<FocusOutEvent>(_=>Preview(false));
                 }
-                // Retain the canvas even for zero matches. Replacing it with a
-                // short message collapses the scroll range before the next search.
+                // Only the state dropdown filters the graph. Text search leaves its layout intact.
+                suggest=(query,add)=>{
+                    foreach(var entry in cards){
+                        if(matches.Contains(entry.id)&&string.Equals(query,entry.id,StringComparison.OrdinalIgnoreCase)){
+                            list.ScrollTo(entry.card);
+                            return false;
+                        }
+                    }
+                    foreach(var entry in cards){
+                        if(!matches.Contains(entry.id)||entry.keywords.IndexOf(query,StringComparison.OrdinalIgnoreCase)<0)continue;
+                        string id=entry.id;
+                        var result=add(id,Name(id),Crest(lane),()=>Select(id));
+                        // The suggestion and its hover card use the same live research art and facts.
+                        var medal=entry.card.Q<Image>();
+                        if(medal?.image!=null)result.Q<Image>().image=medal.image;
+                        result.tooltip=entry.card.tooltip;
+                        result.AddToClassList("technology-hint");
+                    }
+                    return true;
+                };
                 void FilterCards(bool initial)
                 {
                     matches.Clear();
-                    string query=(search.value??"").Trim();
-                    bool searching=query.Length!=0||filter.index>0;
+                    bool searching=filter.index>0;
                     float top=float.PositiveInfinity;
                     foreach(var entry in cards){
                         if(filter.index!=0&&filter.index!=entry.state)continue;
-                        if(query.Length!=0&&entry.keywords.IndexOf(query,StringComparison.OrdinalIgnoreCase)<0)continue;
                         matches.Add(entry.id);
                         if(focus ? selected==entry.id : searching&&entry.y<top)top=entry.y;
                     }
@@ -933,9 +975,9 @@ namespace Ledger.Player
                 wide=!wide;
                 Refresh();
             };
-            search.RegisterValueChangedCallback(e => { memory.query=e.newValue; applyFilter?.Invoke(); });
+            search.RegisterValueChangedCallback(e=>SearchState(e.newValue));
 
-            filter.RegisterValueChangedCallback(e => { memory.filter=e.newValue; applyFilter?.Invoke(); });
+            filter.RegisterValueChangedCallback(e => { dismiss();memory.filter=e.newValue; applyFilter?.Invoke(); });
             var requested=(string)view["selectedState"];
             if(!restoring&&requested!=null&&techs.ContainsKey(requested))Select(requested);
             else Refresh();

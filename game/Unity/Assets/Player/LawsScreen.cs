@@ -9,6 +9,103 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
+        // Keep suggestions in the report's clipped content, above the grid but outside its layout.
+        internal static Action SearchSuggestions(ScrollView panel,VisualElement host,VisualElement anchor,TextField search,
+            Label noResults,string emptyText,Func<string,Func<string,string,string,Action,Button>,bool> collect)
+        {
+            var popup=new ScrollView(ScrollViewMode.Vertical){name=search.name+"-suggestions"};
+            host.Add(popup);
+            popup.style.position=Position.Absolute;
+            popup.style.display=DisplayStyle.None;
+            popup.style.backgroundColor=(Color)new Color32(27,32,39,255);
+            popup.style.overflow=Overflow.Hidden;
+            Edge(popup,Brass,1,2);
+            popup.horizontalScrollerVisibility=ScrollerVisibility.Hidden;
+            popup.verticalScrollerVisibility=ScrollerVisibility.Auto;
+            void PositionList(){
+                var rect=anchor.ChangeCoordinatesTo(host,new Rect(Vector2.zero,anchor.layout.size));
+                float width=Mathf.Min(278,host.layout.width);
+                popup.style.width=width;
+                popup.style.left=Mathf.Clamp(rect.xMax-width,0,Mathf.Max(0,host.layout.width-width));
+                popup.style.top=rect.yMax+2;
+            }
+            void Dismiss(){
+                noResults.text="";
+                if(popup.style.display.value==DisplayStyle.None)return;
+                popup.style.display=DisplayStyle.None;
+                popup.Clear();
+            }
+            Button Add(string id,string label,string icon,Action choose){
+                var button=new Button(()=>{Dismiss();choose();}){name=search.name+"-result-"+id,tooltip=label};
+                popup.Add(button);Enamel(button);
+                button.style.flexShrink=0;button.style.flexDirection=FlexDirection.Row;
+                button.style.alignItems=Align.Center;button.style.justifyContent=Justify.FlexStart;
+                button.style.height=32;button.style.marginTop=button.style.marginBottom=0;
+                button.style.marginLeft=button.style.marginRight=0;
+                button.style.backgroundColor=(Color)new Color32(32,43,60,255);
+                button.style.unityBackgroundImageTintColor=new Color(.72f,.77f,.92f);
+                button.RegisterCallback<PointerLeaveEvent>(_=>button.style.unityBackgroundImageTintColor=new Color(.72f,.77f,.92f));
+                Art(button,icon,24,24,true).style.marginRight=7;
+                var title=ReportCopy(button,label,14);
+                title.style.flexShrink=1;title.style.whiteSpace=WhiteSpace.NoWrap;
+                title.style.overflow=Overflow.Hidden;title.style.textOverflow=TextOverflow.Ellipsis;
+                title.style.unityTextAlign=TextAnchor.MiddleLeft;title.style.color=Paper;
+                return button;
+            }
+            void Show(){
+                Dismiss();
+                string query=(search.value??"").Trim();
+                if(query.Length==0||!collect(query,Add))return;
+                int count=popup.contentContainer.childCount;
+                if(count==0){
+                    noResults.text=emptyText;
+                    return;
+                }
+                popup.style.height=Mathf.Clamp(count,1,7)*32+2;
+                PositionList();
+                popup.style.display=DisplayStyle.Flex;
+                popup.scrollOffset=Vector2.zero;
+            }
+            void Outside(PointerDownEvent evt){
+                if(evt.target is VisualElement target&&!anchor.Contains(target)&&!popup.Contains(target)&&target!=anchor&&target!=popup)
+                    Dismiss();
+            }
+            void Leave(FocusOutEvent evt){
+                if(evt.relatedTarget is VisualElement next&&next!=anchor&&!anchor.Contains(next)&&
+                    next!=popup&&!popup.Contains(next))Dismiss();
+            }
+            void Keys(KeyDownEvent evt){
+                if(popup.style.display.value==DisplayStyle.None)return;
+                if(evt.keyCode==KeyCode.Escape){
+                    Dismiss();search.Focus();
+                }else if(evt.target is VisualElement target&&(target==search||search.Contains(target))&&
+                    (evt.keyCode==KeyCode.DownArrow||evt.keyCode==KeyCode.Return||evt.keyCode==KeyCode.KeypadEnter)&&popup.contentContainer.Q<Button>() is Button first){
+                    if(evt.keyCode==KeyCode.DownArrow)first.Focus();
+                    else{
+                        using var submit=NavigationSubmitEvent.GetPooled();
+                        submit.target=first;first.SendEvent(submit);
+                    }
+                }else return;
+                evt.StopPropagation();
+            }
+            search.RegisterValueChangedCallback(_=>Show());
+            search.RegisterCallback<PointerDownEvent>(_=>Show(),TrickleDown.TrickleDown);
+            anchor.RegisterCallback<GeometryChangedEvent>(_=>PositionList());
+            void Bind(){
+                panel.RegisterCallback<PointerDownEvent>(Outside,TrickleDown.TrickleDown);
+                panel.RegisterCallback<KeyDownEvent>(Keys,TrickleDown.TrickleDown);
+                panel.RegisterCallback<FocusOutEvent>(Leave,TrickleDown.TrickleDown);
+            }
+            if(popup.panel!=null)Bind();
+            popup.RegisterCallback<AttachToPanelEvent>(_=>Bind());
+            popup.RegisterCallback<DetachFromPanelEvent>(_=>{
+                panel.UnregisterCallback<PointerDownEvent>(Outside,TrickleDown.TrickleDown);
+                panel.UnregisterCallback<KeyDownEvent>(Keys,TrickleDown.TrickleDown);
+                panel.UnregisterCallback<FocusOutEvent>(Leave,TrickleDown.TrickleDown);
+            });
+            return Dismiss;
+        }
+
         sealed class PoliticsMemory
         {
             public readonly ListSort.State movementOrder=new ListSort.State();
@@ -121,10 +218,21 @@ namespace Ledger.Player
                     BarAction(row,ReportHeads(g["loy"])+" loyalists · "+ReportHeads(g["rad"])+" radicals",()=>Navigate("radicals",null,2));
                 }
             }
+            string ScorePart(JToken detail,string key)=>key switch{
+                "head"=>$"Head of state · {data["groups"].ElementAtOrDefault((int?)detail["head"]??0)?["name"]} (up to +{detail["bonus"]})",
+                "size"=>"Cabinet size","confidence"=>"Electoral confidence","incoherence"=>"Ideological incompatibility",
+                "imposition"=>"Imposed law fulfilled","clout"=>"Government clout","votes"=>"Votes","taxes"=>"Taxes",_=>key};
             void Legitimacy(VisualElement parent)
             {
                 int score=(int)current["score"];
-                ReportCopy(parent,current["level"]+" Government  "+score,16,true).style.marginTop=6;
+                var title=ReportCopy(parent,current["level"]+" Government  "+score,16,true);
+                title.style.marginTop=6;title.pickingMode=PickingMode.Position;
+                title.name="legitimacy-score";
+                var detail=current["detail"];
+                var factors=((JObject)current["parts"]).Properties().Select(part=>
+                    $"{ScorePart(detail,part.Name)}   {(double)part.Value:+0.##;-0.##;0}");
+                string breakdown=$"Government clout {ReportRate(detail["power"])} · Votes {ReportRate(detail["votes"])} · Cabinet size {detail["entities"].Count()} of {detail["allowed"]}"+
+                    "\n"+string.Join("\n",factors)+$"\nTotal {(double)detail["total"]:0.##} → {score}/100";
                 var track=ReportLine(parent,23);
                 track.style.justifyContent=Justify.Center;
                 var hint=ReportCopy(parent,"Legitimacy · Select a band to inspect its effects",12);
@@ -138,7 +246,12 @@ namespace Ledger.Player
                     var fill=new VisualElement();segment.Add(fill);
                     fill.style.height=13;fill.style.width=Length.Percent(Mathf.Clamp01((score-start)/(float)(end-start))*100);
                     fill.style.backgroundColor=(Color)new Color32(52,127,143,255);
-                    BarAction(segment,start+" · "+lv["name"],()=>hint.text=$"{lv["name"]} · Opposition approval {lv["opposition"]} · Enactment speed {ReportRate(lv["speed"])} · Movement radicals {ReportRate(lv["radicals"])} · Loyalists {ReportRate(lv["loyalists"])}");
+                    int last=i+1<levels.Count?end-1:100;
+                    string effects=$"Opposition approval {lv["opposition"]} · Enactment speed {ReportRate(lv["speed"])} · Movement radicals {ReportRate(lv["radicals"])} · Loyalists {ReportRate(lv["loyalists"])}";
+                    string tip=$"{start}–{last} · {lv["name"]}\n"+effects.Replace(" · ","\n");
+                    if(start==0)tip+="\nMovement required for laws";
+                    if(score>=start&&score<=last)title.tooltip=tip+"\n"+breakdown;
+                    BarAction(segment,tip,()=>hint.text=lv["name"]+" · "+effects);
                 }
             }
             var colors=new[]{"#9f5e3e","#696b9d","#4f9585","#a44e4b","#799842","#b49d4b","#608aba","#927860"};
@@ -471,7 +584,10 @@ namespace Ledger.Player
                     var heading=ReportLine(panelRow,24);heading.style.backgroundImage=Lacquer();
                     heading.style.paddingLeft=heading.style.paddingRight=10;heading.style.justifyContent=Justify.SpaceBetween;
                     ReportCopy(heading,name,15,true);
-                    if(max>0)ReportCopy(heading,"Level "+level,14,true);
+                    if(max>0){
+                        ReportCopy(heading,"Level "+level,14,true);
+                        ReportCopy(heading,$"Maximum level {max}",13);
+                    }
                     var row=ReportLine(panelRow,68);
                     row.style.backgroundColor=Dark;
                     var scene=new VisualElement{pickingMode=PickingMode.Ignore};row.Add(scene);
@@ -537,9 +653,29 @@ namespace Ledger.Player
                     pendingLevel.name="pending-"+cmd;
                     pendingLevel.style.color=BarGold;
                     int minimum=(int?)s["min"]??0;
+                    var choices=new Button[5];
+                    var rims=new VisualElement[5];
                     Button lower=null,raise=null;
+                    int? target=null;
+                    double perLevel=(double?)(s["costLevel"]??s["cost"])??0;
+                    bool RevisionPending()=>target.HasValue&&target.Value!=level;
+                    bool CanChoose(int value)=>value>=minimum&&value<=max&&value!=(target??level);
+                    void SelectLevel(int value){
+                        if(!CanChoose(value))return;
+                        Submit(cmd,new{level=value});
+                        RefreshTarget();
+                    }
+                    void Describe(Button button,int value){
+                        bool allowed=CanChoose(value);
+                        button.SetEnabled(allowed);
+                        string reason=value<minimum?"Minimum investment reached":value>max?$"Maximum investment is level {max}":
+                            target==value?"Already queued":value==level?(target.HasValue?"Restore current investment":"Current investment"):"Set investment";
+                        button.tooltip=$"{name} · investment level {value} · {reason}";
+                        if(value>=minimum&&value<=max)
+                            button.tooltip+=$"\n{value*perLevel:N1} Bureaucracy total · {(value-level)*perLevel:+#,0.0;-#,0.0;0} from current level\n{perLevel:N1} Bureaucracy per level";
+                    }
                     void RefreshTarget(){
-                        int? target=null;
+                        target=null;
                         // Later orders for this service supersede earlier targets at settlement.
                         var orders=session.PendingOrders;
                         for(int i=orders.Count-1;i>=0;i--){
@@ -550,32 +686,57 @@ namespace Ledger.Player
                         }
                         pendingLevel.text=target.HasValue?"Queued level "+target:"";
                         pendingLevel.style.display=target.HasValue?DisplayStyle.Flex:DisplayStyle.None;
-                        lower.SetEnabled(level>minimum&&target!=level-1);
-                        raise.SetEnabled(level<max&&target!=level+1);
+                        if(RevisionPending()){
+                            lower.SetEnabled(false);
+                            raise.SetEnabled(false);
+                            lower.tooltip=raise.tooltip=$"Level {target} queued. Choose a level directly to revise it.";
+                        }else{
+                            Describe(lower,level-1);
+                            Describe(raise,level+1);
+                        }
+                        for(int i=0;i<choices.Length;i++){
+                            int value=i+1;
+                            Describe(choices[i],value);
+                            bool settledLevel=value==level,queued=value==target;
+                            Edge(rims[i],queued?new Color(.44f,.85f,.98f):settledLevel?BarGold:value>max?FineRule:Brass,queued||settledLevel?2:1,26);
+                            choices[i].style.opacity=queued||settledLevel?1:value>max?.48f:.82f;
+                        }
                     }
-                    Button StepLevel(int delta,bool allowed){
+                    Button StepLevel(int delta){
                         var button=Link(row,delta<0?"−":"+",()=>{
-                            Submit(cmd,new{level=level+delta});
-                            RefreshTarget();
+                            if(!RevisionPending())SelectLevel(level+delta);
                         });
                         button.name=cmd+(delta<0?"-lower":"-raise");
-                        button.style.width=button.style.height=36;button.style.fontSize=21;
-                        button.style.marginTop=0;Edge(button,allowed?Brass:FineRule,1,18);
-                        button.tooltip=allowed?$"{name} · Set investment to level {level+delta}":delta<0?"Minimum investment reached":"Maximum investment reached";
+                        button.style.width=button.style.height=32;button.style.fontSize=20;
+                        button.style.marginTop=0;Edge(button,Brass,1,16);
                         return button;
                     }
-                    lower=StepLevel(-1,level>minimum);
-                    var investment=new VisualElement();row.Add(investment);
-                    investment.style.width=Mathf.Max(80,max*18);
-                    ReportCopy(investment,$"{level} of {max}",14,true);
-                    var steps=ReportLine(investment,12);
-                    for(int index=1;index<=max;index++){
-                        var step=new VisualElement();steps.Add(step);
-                        step.style.flexGrow=1;step.style.height=9;step.style.marginLeft=step.style.marginRight=1;
-                        step.style.backgroundColor=index<=level?BarGold:(Color)new Color32(33,32,27,255);
-                        Edge(step,index==level?Brass:FineRule,1,1);
+                    lower=StepLevel(-1);
+                    var steps=ReportLine(row,54);
+                    steps.style.alignItems=Align.Center;
+                    for(int index=1;index<=5;index++){
+                        int value=index;
+                        bool settledLevel=value==level,locked=value>max;
+                        if(value>1){
+                            var rule=new VisualElement();steps.Add(rule);
+                            rule.style.width=18;rule.style.height=2;rule.style.backgroundColor=FineRule;
+                        }
+                        var rim=rims[value-1]=new VisualElement();steps.Add(rim);
+                        rim.style.backgroundColor=settledLevel?Brass:Dark;
+                        rim.style.alignItems=Align.Center;rim.style.justifyContent=Justify.Center;
+                        rim.style.width=rim.style.height=settledLevel?50:42;
+                        var choice=choices[value-1]=new Button(()=>SelectLevel(value)){name=cmd+"-level-"+value};
+                        rim.Add(choice);Enamel(choice);
+                        choice.style.marginTop=choice.style.marginBottom=choice.style.marginLeft=choice.style.marginRight=0;
+                        choice.style.paddingTop=choice.style.paddingBottom=choice.style.paddingLeft=choice.style.paddingRight=0;
+                        choice.style.alignItems=Align.Center;choice.style.justifyContent=Justify.Center;
+                        choice.style.width=choice.style.height=settledLevel?42:36;
+                        choice.style.backgroundColor=locked?Dark:settledLevel?new Color(.46f,.31f,.15f):new Color(.23f,.17f,.12f);
+                        Edge(choice,locked?FineRule:settledLevel?BarGold:Brass,1,22);
+                        int size=settledLevel?34:26;
+                        Art(choice,locked?"ui-ic-lock":icon,size,size).pickingMode=PickingMode.Ignore;
                     }
-                    raise=StepLevel(1,level<max);
+                    raise=StepLevel(1);
                     RefreshTarget();
                     double cost=(double?)s["costNow"]??((double?)s["cost"]??0)*level;
                     ReportCopy(row,$"{cost:#,0.#} Bureaucracy",14).style.width=170;
@@ -878,7 +1039,7 @@ namespace Ledger.Player
                 var well=ReportLine(tools,28);well.style.width=240;well.style.flexShrink=1;
                 well.style.backgroundColor=(Color)new Color32(33,32,27,255);
                 Edge(well,FineRule,1,2);well.style.borderTopColor=Color.black;well.style.borderBottomColor=Brass;
-                var search=new TextField{name="laws-search",value=memory.lawSearch,tooltip="Search by law group or law in force"};
+                var search=new TextField{name="laws-search",value=memory.lawSearch,tooltip="Search law groups, current laws and alternatives"};
                 well.Add(search);search.style.flexGrow=1;search.style.flexBasis=0;search.style.minWidth=0;
                 search.style.fontSize=14;search.style.marginTop=search.style.marginBottom=0;
                 search.textEdition.placeholder="Search…";
@@ -902,8 +1063,12 @@ namespace Ledger.Player
                 clear.style.marginTop=clear.style.marginBottom=0;
                 clear.style.backgroundImage=StyleKeyword.None;clear.style.backgroundColor=Color.clear;
                 clear.style.color=BarGold;clear.style.fontSize=16;Edge(clear,Color.clear,0,0);
-                var empty=ReportCopy(body,"No matching laws.",15,true);
-                var targets=new System.Collections.Generic.List<(VisualElement element,string groupName,string law)>(model["groups"].Count());
+                void Remember(string value){
+                    memory.lawSearch=value;
+                    clear.style.display=value.Length>0?DisplayStyle.Flex:DisplayStyle.None;
+                }
+                Remember(search.value);
+                search.RegisterValueChangedCallback(evt=>Remember(evt.newValue));
                 var line=ReportLine(body);line.style.alignItems=Align.Stretch;
                 int Ready(JToken g)=>g["steps"].Count(x=>!(bool)x["active"]&&!(bool)x["running"]&&!x["blocked"].HasValues);
                 JToken Active(JToken g)=>g["steps"].First(x=>(bool)x["active"]);
@@ -925,26 +1090,28 @@ namespace Ledger.Player
                         if(groupRow!=null)LawCard(card,groupRow);
                     }
                 }
-                void Filter(string value){
-                    memory.lawSearch=value;
-                    string query=value.Trim();
-                    int count=0;
-                    foreach(var target in targets){
-                        bool match=query.Length==0||target.groupName.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0||
-                            target.law.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0;
-                        if(match)count++;
-                        target.element.style.display=match?DisplayStyle.Flex:DisplayStyle.None;
+                var noResults=ReportCopy(right,"",13);
+                noResults.style.marginLeft=9;
+                noResults.style.unityTextAlign=TextAnchor.MiddleLeft;
+                SearchSuggestions(panel,body,well,search,noResults,"No matching laws.",(query,add)=>{
+                    bool Matches(string value)=>value?.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0;
+                    foreach(var g in model["groups"]){
+                        string groupId=(string)g["id"];
+                        if(Matches((string)g["name"]))
+                            add("group-"+groupId,(string)g["name"],LawIcon(Active(g)),()=>Draw("laws",groupId));
+                        foreach(var step in g["steps"]){
+                            if(!Matches((string)step["name"]))continue;
+                            string id=(string)step["id"];
+                            add("law-"+id,(string)step["name"],LawIcon(step),()=>{
+                                requestedLaw=id;
+                                Draw("laws",groupId);
+                            });
+                        }
                     }
-                    clear.style.display=value.Length>0?DisplayStyle.Flex:DisplayStyle.None;
-                    line.style.display=count>0?DisplayStyle.Flex:DisplayStyle.None;
-                    empty.style.display=count==0?DisplayStyle.Flex:DisplayStyle.None;
-                }
-                Filter(search.value);
-                search.RegisterValueChangedCallback(evt=>Filter(evt.newValue));
+                    return true;
+                });
                 void LawCard(VisualElement card,JToken g){
                         var row=ReportLine(card);
-                        // Sorted cards occupy individual grid cells. Grouped cards share their column.
-                        targets.Add((sorting>=0?card:row,(string)g["name"]??"",(string)g["current"]??""));
                         row.style.minHeight=70;row.style.backgroundImage=Lacquer();row.style.marginBottom=2;
                         row.style.unityBackgroundImageTintColor=new Color(.76f,.81f,.9f);
                         row.style.marginLeft=row.style.marginRight=6;
@@ -1038,10 +1205,7 @@ namespace Ledger.Player
                     }
                     if(comparing)Effects(current["detail"],"Current · ");
                     Effects(detail,comparing?"Proposed · ":"");
-                    string Part(string key)=>key switch{
-                        "head"=>$"Head of state · {data["groups"].ElementAtOrDefault((int?)detail["head"]??0)?["name"]} (up to +{detail["bonus"]})",
-                        "size"=>"Cabinet size","confidence"=>"Electoral confidence","incoherence"=>"Ideological incompatibility",
-                        "imposition"=>"Imposed law fulfilled","clout"=>"Government clout","votes"=>"Votes","taxes"=>"Taxes",_=>key};
+                    string Part(string key)=>ScorePart(detail,key);
                     var losses=parts.Properties().Where(x=>(double)x.Value<0).OrderBy(x=>(double)x.Value);
                     if(losses.Any())ReportCopy(notes,string.Join(" · ",losses.Select(x=>$"{Part(x.Name)} {(double)x.Value:0.##}"))).style.color=BarRed;
                     double total=(double)detail["total"];
