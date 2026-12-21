@@ -4,6 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 
+const earthInput=process.argv.find(arg=>arg.startsWith('--earth-input='));
 const root=resolve(import.meta.dirname,'..');
 const scratch=join(tmpdir(),process.env.CODEX_THREAD_ID??'ledger');
 await mkdir(scratch,{recursive:true});
@@ -19,7 +20,7 @@ const screen=join(assets,'Player/CampaignScreen.cs');
 await writeFile(screen,(await readFile(screen,'utf8')).replace('Application.persistentDataPath, "Campaigns"','Application.persistentDataPath, "CampaignPreview"'));
 // Both players use CampaignScreen.AttachCampaign on scene load.
 const target=join(assets,'StreamingAssets/Ledger');
-execFileSync(process.execPath,[join(root,'Tools/content.mjs'),target,'--campaign-preview'],{stdio:'inherit',windowsHide:true});
+execFileSync(process.execPath,[join(root,'Tools/content.mjs'),target,'--campaign-preview',...(earthInput?[earthInput]:[])],{stdio:'inherit',windowsHide:true});
 const catalog=JSON.parse(await readFile(join(target,'catalog.json'),'utf8'));
 if(catalog.length!==2||catalog[0].id!=='earth1836'||catalog[1].id!=='aurelith')
   throw Error('Unexpected preview content');
