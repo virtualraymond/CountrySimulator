@@ -12,7 +12,7 @@ Claim before editing. Before coding run `python "$HOME/lon/.ledger/guard.py" sta
 
 Submit documentation, skill and Markdown changes normally. The guard skips game simulations when the entire change qualifies. Mixed game changes still require the suite. See [guard scope](docs/ledger/SETUP.md#documentation-and-skills).
 
-Before running a simulation, follow the simulation notice procedure in `ledger-coordination`. Warn active chats before starting and clear the notice on exit. Unrelated UI work and builds can proceed.
+Follow `ledger-coordination` for heavy builds, guards and game time. Post your window in `STATUS.md`, warn active chats and recheck `STATUS.md` immediately before launch. Keep your notice current through packaging and remove it on exit or failure. During a priority profiling hold, wait for the profiling owner's explicit clearance even after the estimated end. The owner must confirm all previously admitted jobs have finished before profiling. Ordinary editing can continue.
 
 ## Automatic skill selection
 After required reading, automatically follow matching `.agents/skills/<name>/SKILL.md` relative to this file before each phase, even in separate checkouts. Check local descriptions for missing routes. Skills grant no permissions.
