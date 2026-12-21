@@ -241,6 +241,7 @@ namespace Ledger.Player
                 row.RegisterCallback<ClickEvent>(_=>{if(!folded.Add(heading))folded.Remove(heading);Draw();});
                 return !folded.Contains(heading);
             }
+            var tabs=ReportLine(panel,32);
             var banner=ReportLine(panel);
             banner.style.flexWrap=Wrap.Wrap;
             banner.style.backgroundImage=Binding("summary");
@@ -270,10 +271,17 @@ namespace Ledger.Player
                 famines>0||(double?)totals["fed"]<.8?2:(double?)totals["fed"]<.95?1:0);
             Metric("ui-ic-book","Literacy",ReportRate(totals["lit"]),"Share of people who can read");
             Metric("ui-rail-building","In cities",ReportRate(totals["city"]),"Share of people living in cities");
-            var tabs=ReportLine(panel,32);
             var response=Text(panel,"",14,true);
             response.style.display=DisplayStyle.None;
             var body=new VisualElement();panel.Add(body);body.style.marginTop=7;
+            // Keep the action outside the scrolling content while retaining the visit's ScrollView.
+            var footer=new VisualElement();
+            panel.hierarchy.Add(footer);
+            footer.style.flexShrink=0;
+            var census=ReportLink(footer,"Census Data",()=>{tab=2;Draw();panel.scrollOffset=Vector2.zero;});
+            census.style.height=43;census.style.fontSize=18;
+            census.style.marginLeft=census.style.marginRight=0;
+            Edge(census,Brass,.7f,3);
             void Order(string kind,JObject args,string notice)
             {
                 response.style.display=DisplayStyle.Flex;
@@ -466,8 +474,6 @@ namespace Ledger.Player
                         ReportCopy(row,ReportMoney(p["wage"])).style.width=100;
                     }
                 }
-                var census=ReportLink(body,"Census Data",()=>{tab=2;Draw();panel.scrollOffset=Vector2.zero;});
-                census.style.height=43;census.style.fontSize=18;census.style.marginTop=7;
             }
             void Charts()
             {
@@ -935,6 +941,8 @@ namespace Ledger.Player
             void Draw()
             {
                 panel.userData=(tab,visit);
+                banner.style.display=tab==0?DisplayStyle.Flex:DisplayStyle.None;
+                footer.style.display=tab==0||tab==1?DisplayStyle.Flex:DisplayStyle.None;
                 tabs.Clear();body.Clear();
                 var labels=new[]{"Overview","Charts","States","Food Security"+((int)food["ownFamine"]>0?" "+food["ownFamine"]:"")};
                 for(int i=0;i<labels.Length;i++)
@@ -942,7 +950,8 @@ namespace Ledger.Player
                     int index=i;
                     var button=ReportLink(tabs,labels[i],()=>{tab=index;Draw();panel.scrollOffset=Vector2.zero;});
                     button.style.flexGrow=1;button.style.flexBasis=0;
-                    button.style.height=31;button.style.fontSize=13;
+                    button.style.marginTop=button.style.marginBottom=0;
+                    button.style.height=32;button.style.fontSize=13;
                     ReportTab(button,i==tab);
                 }
                 switch(tab){case 0:Overview();break;case 1:Charts();break;case 2:States();break;case 3:Food();break;}
