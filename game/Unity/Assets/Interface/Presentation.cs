@@ -5,6 +5,7 @@ using System.Linq;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
+using FontAsset=UnityEngine.TextCore.Text.FontAsset;
 
 namespace Ledger.Player
 {
@@ -15,6 +16,7 @@ namespace Ledger.Player
         static JObject paintings;
         static readonly Dictionary<string,Texture2D> textures=new Dictionary<string,Texture2D>();
         static Font face,displayFace;
+        static FontAsset pageFace,symbolFace;
         static Color Brass => new Color32(195,156,88,255);
         static Color Paper => new Color32(245,237,209,255);
         static Color Slate => new Color32(35,46,60,255);
@@ -30,7 +32,12 @@ namespace Ledger.Player
             paintings=JObject.Parse(File.ReadAllText(Path.Combine(directory,"interface.json")));
             face=Font.CreateDynamicFontFromOSFont(new[]{"Palatino Linotype","Georgia"},42);
             displayFace=Font.CreateDynamicFontFromOSFont(new[]{"Baskerville Old Face","Georgia","Times New Roman"},64);
-            page.style.unityFontDefinition=FontDefinition.FromFont(face);
+            // OS family selection does not guarantee per-glyph fallback for sort arrows and chevrons.
+            symbolFace=FontAsset.CreateFontAsset("Times New Roman","Regular",90);
+            if(!symbolFace)symbolFace=FontAsset.CreateFontAsset("Arial","Regular",90);
+            if(symbolFace)pageFace=FontAsset.CreateFontAsset(face);
+            if(pageFace)pageFace.fallbackFontAssetTable=new List<FontAsset>{symbolFace};
+            page.style.unityFontDefinition=pageFace?FontDefinition.FromSDFFont(pageFace):FontDefinition.FromFont(face);
             page.style.color=Paper;
         }
         static Texture2D Painting(string key,bool large=false,bool gilded=false,int tilePixels=0)
@@ -447,6 +454,10 @@ namespace Ledger.Player
         {
             foreach(var t in textures.Values) Destroy(t);
             textures.Clear();
+            if(pageFace)Destroy(pageFace);
+            pageFace=null;
+            if(symbolFace)Destroy(symbolFace);
+            symbolFace=null;
             if(face!=null) Destroy(face);
             face=null;
             if(displayFace!=null) Destroy(displayFace);
