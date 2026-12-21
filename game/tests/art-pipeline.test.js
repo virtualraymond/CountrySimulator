@@ -54,6 +54,12 @@ test('art manifest matches the files on disk', { skip: !existsSync(join(ART, 'ma
       bytes += f.bytes;
     }
     for (const [use, s] of Object.entries(byUse)) {
+      if (use === 'nativeBuilding') {
+        assert.equal(img.category, 'bicons');
+        assert.deepEqual(Object.values(s).map(f => f.width), [176]);
+        assert.equal(readFileSync(join(ART, s[1].file)).toString('ascii', 12, 16), 'VP8L');
+        continue;
+      }
       assert.ok(s[1] && s[2], `${img.id} ${use} needs 1x and 2x`);
     }
   }
