@@ -86,7 +86,9 @@ class Checks(unittest.TestCase):
             late=commit(b,'game/data/tutorial/ch1.json','{}')
             self.assertRaises(RuntimeError,g.candidate,x,late)
             # Stub only the expensive test run in this tiny fixture. Use real Git, ACLs and queue.
+            tested=[]
             def fake(ref,base=None):
+                tested.append((ref,base))
                 g.write(g.STATE/'baselines'/(ref+'.jsonl'),[])
             g.verify=fake
             g.acl('on')
@@ -110,6 +112,39 @@ class Checks(unittest.TestCase):
                 g.acl('check')
                 g.submit(x)
                 self.assertEqual(g.git('rev-parse','HEAD^{tree}'),g.git('rev-parse',x+'^{tree}'))
+                docs=g.start('session-docs','documentation only')
+                start=g.sha()
+                tested.clear()
+                (g.STATE/'baselines'/(start+'.jsonl')).unlink()
+                first=commit(docs,'game/README.MD','manual')
+                job=dict(tip=first)
+                self.assertEqual(g.integrate(job),first)
+                self.assertEqual(job['verification'],'documentation-only')
+                self.assertFalse((g.STATE/'baselines'/(first+'.jsonl')).exists())
+                for path in ['docs/quick start.txt','game/workspace/.agents/skills/ledger-trade/SKILL.md',
+                             'game/workspace/.claude/skills/ledger-trade/scripts/check.py',
+                             '.codex/skills/example/agents/openai.yaml']:
+                    last=commit(docs,path,'guide')
+                g.write(g.STATE/'queue/docs.json',dict(tip=last))
+                g.drain()
+                self.assertEqual(g.read(g.STATE/'history/docs.json')['verification'],'documentation-only')
+                self.assertEqual(g.sha(),last)
+                self.assertEqual(tested,[])
+                g.git('mv','game/README.MD','game/order.js',root=docs)
+                mixed=commit(docs,'other.md','manual')
+                self.assertFalse(g.documentation_only(last,mixed))
+                self.assertFalse(g.documentation_only(mixed,last))
+                self.assertRaises(RuntimeError,g.publish,last,mixed,True)
+                g.integrate(dict(tip=mixed))
+                self.assertEqual(tested,[(last,None),(mixed,last)])
+                guard=commit(docs,'game/tools/guard.py','controller')
+                self.assertFalse(g.documentation_only(mixed,guard))
+                self.assertFalse(g.documentation_only(mixed,mixed))
+                # Simulate non-regular modes without requiring symlink privileges.
+                from unittest.mock import patch
+                for mode in ('120000','160000'):
+                    with patch.object(g,'git',return_value=f':000000 {mode} 0 1 A\0docs/link.md\0'):
+                        self.assertFalse(g.documentation_only(mixed,guard))
             finally:
                 g.acl('off')
 
