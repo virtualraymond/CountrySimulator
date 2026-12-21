@@ -975,9 +975,9 @@ namespace Ledger.Player
         ReportSnapshot[] reportCache;
 
         // Keep the current report mounted while the next one is being read.
-        async void ReadReport(string source,Action<JObject> show,Func<JObject,string> detail=null,bool readOnlyReport=false)
+        async void ReadReport(string source,Action<JObject> show,Func<JObject,string> detail=null,bool readOnlyReport=false,bool omitHouseholds=false)
         {
-            if(session==null || Defer(()=>ReadReport(source,show,detail,readOnlyReport),source))return;
+            if(session==null || Defer(()=>ReadReport(source,show,detail,readOnlyReport,omitHouseholds),source))return;
             var active=session;
             int version=++navigationVersion;
             var reload=refreshVisit;
@@ -1008,7 +1008,7 @@ namespace Ledger.Player
                                 entry=new ReportSnapshot{day=day,orders=orders,data=active.Inspect(source)};
                             return slot is 2 or 3 ? entry.data : (JObject)entry.data.DeepClone();
                         }
-                        var report=active.Inspect(source);
+                        var report=active.Inspect(source,omitHouseholds);
                         var selected=detail?.Invoke(report);
                         return selected==null?report:active.Inspect(selected);
                     });
@@ -1021,7 +1021,7 @@ namespace Ledger.Player
                     if(this==null || session!=active || version!=navigationVersion || nextAction!=null)return;
                     if(view==null || queuedActions.Count>0 || active.OrderVersion!=orders || active.DisplayDay.Index!=day)
                     {
-                        if(reload==null)nextAction=()=>ReadReport(source,show,detail,readOnlyReport);
+                        if(reload==null)nextAction=()=>ReadReport(source,show,detail,readOnlyReport,omitHouseholds);
                         return;
                     }
                 }
@@ -1078,7 +1078,8 @@ namespace Ledger.Player
                 else if (state != null) view["selectedState"] = state;
                 LessonEvent("open",new {screen=name=="budget"?"money":name});
                 Render(name, view, state);
-            },readOnlyReport:readOnlyReport);
+            },readOnlyReport:readOnlyReport,
+                omitHouseholds:name=="population" && state==null && refreshVisit==null);
         }
 
         static string PanelSource(string name,string state=null)=>name switch{
