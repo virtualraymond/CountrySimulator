@@ -675,6 +675,7 @@ namespace Ledger.Player
                             icon.style.height=plateHeight-4;
                         }
                         icon.tooltip=(string)(t.Find("methods",id)??t.Find("methodsteps",id))?["name"]??Methods(first);
+                        icon.AddToClassList(PressSurface);
                         icon.RegisterCallback<ClickEvent>(_=>OpenBuildingType(type));
                         icon.pickingMode=PickingMode.Position;
                     }
@@ -734,6 +735,7 @@ namespace Ledger.Player
                             var art=Art(detail,"g-"+good,20,20);
                             art.tooltip=Name("goods",good);
                             art.pickingMode=PickingMode.Position;
+                            art.AddToClassList(PressSurface);
                             art.RegisterCallback<ClickEvent>(_=>Navigate("good",good));
                             ContextLink(art,"good",good,sid);
                         }
@@ -1363,6 +1365,7 @@ namespace Ledger.Player
                             .Where(type=>sites.Any(b=>(string)b["state"]==sid&&(string)b["type"]==type)).Take(3)){
                             var maker=Art(links,BuildingPaintingKey(type),26,26);
                             maker.tooltip=Name("buildings",type)+" · Open planner";
+                            maker.AddToClassList(PressSurface);
                             maker.RegisterCallback<ClickEvent>(_=>Plan(type,sid));
                         }
                     }
@@ -1739,6 +1742,7 @@ namespace Ledger.Player
                                     plate.tooltip=methodNames;
                                     if(!foreign && siteId!=null)
                                     {
+                                        plate.AddToClassList(PressSurface);
                                         plate.RegisterCallback<ClickEvent>(e=>{
                                             if(e.target is VisualElement hit && hit!=plate &&
                                                 (hit is Button || hit.GetFirstAncestorOfType<Button>()!=null))return;
@@ -1963,6 +1967,7 @@ namespace Ledger.Player
                             stats.style.marginBottom=1;
                             var profession=Cell(stats,(string)job["name"],0,true);
                             if(!foreign)profession.tooltip="Open workforce for "+job["name"];
+                            if(!foreign)profession.AddToClassList(PressSurface);
                             if(!foreign)profession.RegisterCallback<ClickEvent>(_=>Open("workforce","profession:"+job["id"]));
                             Cell(stats,Qty((double)job["heads"]*1000),55,true);
                             Cell(stats,$"Living {(double)job["living"]:N1}",75);
@@ -2355,6 +2360,7 @@ namespace Ledger.Player
                                 var icon=Art(tile,BuildingPaintingKey(type),48,48);
                                 if(locked)icon.style.opacity=.48f;
                                 icon.pickingMode=PickingMode.Position;
+                                icon.AddToClassList(PressSurface);
                                 icon.RegisterCallback<ClickEvent>(evt=>{if(evt.button==0)Plan(type);});
                                 var link=Small(tile,Name("buildings",type),()=>Plan(type));
                                 link.style.width=95;
@@ -2402,6 +2408,7 @@ namespace Ledger.Player
                                 var makerIcon=Art(row,BuildingPaintingKey(type),30,30);
                                 makerIcon.pickingMode=PickingMode.Position;
                                 makerIcon.tooltip=Name("buildings",type);
+                                makerIcon.AddToClassList(PressSurface);
                                 makerIcon.RegisterCallback<ClickEvent>(evt=>{if(evt.button==0)Plan(type);});
                                 if(active>0||methodSort.Key!=null)Cell(row,active.ToString(),28,true);
                                 Cell(row,(string)method["name"],0,true);

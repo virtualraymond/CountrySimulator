@@ -379,6 +379,7 @@ namespace Ledger.Player
                     if (first != null && (bool?)first["acts"] != true)
                     {
                         copy.tooltip = "Open " + first["label"];
+                        copy.AddToClassList(CampaignScreen.PressSurface);
                         copy.RegisterCallback<ClickEvent>(e=>{if (e.button==0) OpenAlert(first);});
                     }
                     if (a["triage"] is JObject x) Relief(body,x);

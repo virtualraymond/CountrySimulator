@@ -49,6 +49,7 @@ namespace Ledger.Player
                     refresh();
                 }
                 headers[key] = (header,title,ClickHeader);
+                header.AddToClassList(CampaignScreen.PressSurface);
                 header.RegisterCallback<ClickEvent>(ClickHeader);
                 Mark(key);
             }
@@ -205,6 +206,11 @@ namespace Ledger.Player
                 InitPresentation();
                 ApplyWelcomeScale();
                 var flags=Environment.GetCommandLineArgs();
+                if(flags.Contains("-ledgerLayoutCheck") && Environment.GetEnvironmentVariable("LEDGER_CHECK_PRESS")=="1")
+                {
+                    CheckButtonFeedback();
+                    return;
+                }
                 isolatedEarthSlots=flags.Contains("-ledgerLayoutCheck") && flags.Contains("-ledgerEarthCheck") &&
                     (Environment.GetEnvironmentVariable("LEDGER_EARTH_BUTTONS")=="1" ||
                      Environment.GetEnvironmentVariable("LEDGER_EARTH_MONTHS")=="2" ||

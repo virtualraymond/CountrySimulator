@@ -150,6 +150,7 @@ namespace Ledger.Player
                 label.text=(mode.index==asc?"↑ ":mode.index==desc?"↓ ":"")+title;
                 label.style.color=Gold;
             }
+            label.AddToClassList(CampaignScreen.PressSurface);
             label.RegisterCallback<ClickEvent>(evt=>{
                 if(evt.button!=0)return;
                 evt.StopPropagation();
@@ -797,6 +798,7 @@ namespace Ledger.Player
                             var partner=Column(rates,(direction=="exports"?"To ":"From ")+top["name"],116,true);
                             partner.tooltip=(direction=="exports"?"Biggest buyer   ":"Biggest seller   ")+top["name"];
                             if((string)top["panel"]=="diplomacy")CampaignScreen.ContextLink(partner,"diplomacy",(string)top["id"]);
+                            partner.AddToClassList(CampaignScreen.PressSurface);
                             partner.RegisterCallback<ClickEvent>(_=>Partner(top));
                         }
                     }
@@ -1151,6 +1153,7 @@ namespace Ledger.Player
                     var gain=Column(line,(upTo?"up to ":"")+SignedMoney((double)action["weekly"])+"/wk",122);
                     gain.style.color=Surplus;
                     gain.tooltip=upTo?"Weekly profit if the route carries the whole shortage or surplus.":"Weekly profit to your traders.";
+                    title.AddToClassList(CampaignScreen.PressSurface);
                     title.RegisterCallback<ClickEvent>(_=>navigate?.Invoke("good",keys[i]));
                     string route=$"{move["from"]} → {move["to"]}";
                     Text(moves,tariff?good+" "+((string)args["dir"]=="import"?"from "+move["from"]:"to "+move["to"]):route,12,true).tooltip=route;
@@ -1507,7 +1510,9 @@ namespace Ledger.Player
                             tile.tooltip+=$"   {(units>0 && units<.01?units.ToString("G3",CultureInfo.InvariantCulture):Amount(units))} units";
                             line.tooltip=tile.tooltip;
                             void Select(){open?.Invoke("markets","good:"+id);}
+                            line.AddToClassList(CampaignScreen.PressSurface);
                             line.RegisterCallback<ClickEvent>(_=>Select());
+                            tile.AddToClassList(CampaignScreen.PressSurface);
                             tile.RegisterCallback<ClickEvent>(_=>Select());
                         }
                         else
@@ -1522,7 +1527,9 @@ namespace Ledger.Player
                                 CampaignScreen.ContextLink(line,"diplomacy",(string)item["id"]);
                                 CampaignScreen.ContextLink(tile,"diplomacy",(string)item["id"]);
                             }
+                            line.AddToClassList(CampaignScreen.PressSurface);
                             line.RegisterCallback<ClickEvent>(_=>Partner(item));
+                            tile.AddToClassList(CampaignScreen.PressSurface);
                             tile.RegisterCallback<ClickEvent>(_=>Partner(item));
                         }
                         Column(line,value,50).style.color=Gold;

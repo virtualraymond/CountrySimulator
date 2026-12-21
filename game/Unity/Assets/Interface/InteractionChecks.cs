@@ -140,6 +140,125 @@ namespace Ledger.Player
             using(var up=PointerUpEvent.GetPooled(mouse)){up.target=hit;hit.SendEvent(up);}
         }
 
+        async void CheckButtonFeedback()
+        {
+            void Require(bool ok,string message)
+            {
+                if(!ok)throw new InvalidDataException("Button feedback: "+message);
+            }
+            try
+            {
+                int clicks=0;
+                var probe=Control(page,"Press probe",()=>clicks++);
+                probe.style.position=Position.Absolute;
+                probe.style.left=probe.style.top=100;
+                void TraceMove(PointerMoveEvent e)
+                {
+                    Debug.Log($"Press probe move via {e.currentTarget.GetType().Name} id={e.pointerId} buttons={e.pressedButtons} position={e.position} local={probe.WorldToLocal(e.position)}");
+                }
+                try
+                {
+                    for(int frame=0;frame<4;frame++)await Task.Yield();
+                    var bounds=probe.worldBound;
+                    Require(bounds.width>0 && bounds.height>0 && page.panel.Pick(bounds.center)==probe,"Probe unreachable");
+                    bool Lit()=>pressFeedback.face==probe && pressFeedback.inside;
+                    async Task Released()
+                    {
+                        double deadline=Time.realtimeSinceStartupAsDouble+2;
+                        while(pressFeedback.face!=null && Time.realtimeSinceStartupAsDouble<deadline)
+                            await Task.Yield();
+                        Require(pressFeedback.face==null && bounds==probe.worldBound,"Stuck or moved on release");
+                    }
+                    int pointer=-1;
+                    page.RegisterCallback<PointerMoveEvent>(TraceMove,TrickleDown.TrickleDown);
+                    probe.RegisterCallback<PointerMoveEvent>(TraceMove,TrickleDown.TrickleDown);
+                    Vector2 point=bounds.center;
+                    Event Mouse(EventType type)=>new Event{type=type,button=0,clickCount=1,mousePosition=point};
+                    void Down()
+                    {
+                        point=bounds.center;
+                        using var down=PointerDownEvent.GetPooled(Mouse(EventType.MouseDown));
+                        pointer=down.pointerId;
+                        down.target=probe;
+                        probe.SendEvent(down);
+                        Require(Lit(),"Missing immediate press");
+                    }
+                    void Move(Vector2 destination)
+                    {
+                        point=destination;
+                        using var move=PointerMoveEvent.GetPooled(Mouse(EventType.MouseDrag));
+                        Debug.Log($"Press probe drag id={pointer}/{move.pointerId} captured={probe.HasPointerCapture(pointer)} bounds={bounds} requested={point} pooled={move.position}");
+                        Require(move.pointerId==pointer && (Vector2)move.position==point,"Incorrect drag event");
+                        move.target=probe;
+                        probe.SendEvent(move);
+                    }
+                    void Up()
+                    {
+                        using var up=PointerUpEvent.GetPooled(Mouse(EventType.MouseUp));
+                        up.target=probe;
+                        probe.SendEvent(up);
+                    }
+                    Down();
+                    await Task.Delay(150);
+                    Require(Lit() && clicks==0 && bounds==probe.worldBound,"Hold moved or activated");
+                    Move(bounds.max+Vector2.one*12);
+                    Require(!Lit(),"Drag out");
+                    Move(bounds.center);
+                    Require(Lit(),"Drag back");
+                    Up();
+                    Require(clicks==1,"Held click count");
+                    await Released();
+                    Down();
+                    Up();
+                    Require(clicks==2,"Quick click count");
+                    await Released();
+                    Down();
+                    Move(bounds.max+Vector2.one*12);
+                    Up();
+                    Require(!Lit() && clicks==2,"Outside release activated");
+                    probe.Focus();
+                    foreach(var key in new[]{KeyCode.Return,KeyCode.Space})
+                    {
+                        using(var down=KeyDownEvent.GetPooled((char)0,key,EventModifiers.None))
+                        {
+                            down.target=probe;
+                            probe.SendEvent(down);
+                        }
+                        Require(Lit(),"Missing "+key);
+                        using(var up=KeyUpEvent.GetPooled((char)0,key,EventModifiers.None))
+                        {
+                            up.target=probe;
+                            probe.SendEvent(up);
+                        }
+                        await Released();
+                    }
+                    Require(clicks==2,"Raw keys duplicated submit");
+                    using(var submit=NavigationSubmitEvent.GetPooled())
+                    {
+                        submit.target=probe;
+                        probe.SendEvent(submit);
+                    }
+                    Require(clicks==3,"Submit count");
+                    await Released();
+                    Down();
+                    probe.RemoveFromHierarchy();
+                    Require(pressFeedback.face==null && clicks==3,"Detach failed to cancel");
+                    Debug.Log("Button feedback passed");
+                }
+                finally
+                {
+                    page.UnregisterCallback<PointerMoveEvent>(TraceMove,TrickleDown.TrickleDown);
+                    if(probe.parent!=null)probe.RemoveFromHierarchy();
+                }
+                Application.Quit(0);
+            }
+            catch(Exception error)
+            {
+                Debug.LogException(error);
+                Application.Quit(1);
+            }
+        }
+
         async Task CheckInteractions()
         {
             bool mouseInput=Environment.GetEnvironmentVariable("LEDGER_UI_CLICKS")=="1";
