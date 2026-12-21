@@ -13,6 +13,34 @@ namespace Ledger.Simulation
             Math.Max(0, (Scalar.OptionalReal(b["capacity"]) ?? 0) - Math.Max(0,Scalar.OptionalReal(b["moth"]) ?? 0));
         static double[] Col(NativeWorld w, JToken token) => token is JObject ? w.Column<double>(token) : null;
 
+        // A sample owns no references to the current world. Read each
+        // account independently before reducing in original building order.
+        internal struct ProfitSample
+        {
+            internal int State,Type;
+            internal bool Closed,Plot;
+            internal double Profit,Capacity,Revenue,Made,Eaten;
+        }
+
+        static ProfitSample ReadProfit(JToken b,GameTables.Table types,bool closing,bool staple)
+        {
+            ProfitSample row=default;
+            if(staple && Yes(b["plot"]))
+                row.Eaten=WeeklyAccount.Read(b["acct"],WeeklyAccount.Field.Eaten);
+            row.Closed=Yes(b["closed"]);
+            if(!row.Closed || row.Eaten>0)row.State=BuildingMetrics.StateOf(b);
+            if(row.Closed)return row;
+            row.Type=types.IndexOf(BuildingMetrics.KindOf(b));
+            var account=b["acct"] as JObject;
+            row.Profit=WeeklyAccount.Read(account,WeeklyAccount.Field.Profit);
+            if(closing && row.Type>=0)row.Capacity=Open(b);
+            row.Plot=BuildingMetrics.Plot(b);
+            if(row.Plot || row.Type<0)return row;
+            row.Revenue=WeeklyAccount.Read(account,WeeklyAccount.Field.Revenue);
+            row.Made=WeeklyAccount.Read(account,WeeklyAccount.Field.MadeVal);
+            return row;
+        }
+
         // Cell, nation and sell-through histories have different treatment of subsistence plots.
         public static void RecordProfits(NativeWorld w, JObject scratch)
         {
@@ -38,31 +66,50 @@ namespace Ledger.Simulation
             var pool=w.InvestmentBuffers;
             var wr=pool==null?new double[N*T]:DemandBuffers.Rent(ref pool.Revenue,N*T);
             var wm=pool==null?new double[N*T]:DemandBuffers.Rent(ref pool.Production,N*T);
-            var cap=closing?new double[S*T]:null;
-            // Fresh profit histories may need the first operating method
-            // for a state/type. Record it in the same order as LevelRecipe.
-            var first=closing && !Missing("capLast",S*T) ? new JObject[S*T] : null;
+            bool history=closing && !Missing("capLast",S*T);
+            // A new capLast column escapes into the save. Only rent a grid
+            // when an existing column will receive a copy.
+            double[] cap=null;
+            int[] first=null;
+            if(closing)
+            {
+                if(pool==null || !history)cap=new double[S*T];
+                else if(pool.MonthCapacity?.Length!=S*T)cap=pool.MonthCapacity=new double[S*T];
+                else cap=DemandBuffers.Rent(ref pool.MonthCapacity,S*T);
+                if(history)first=pool==null ? new int[S*T] : DemandBuffers.Rent(ref pool.FirstProducer,S*T);
+            }
             var deductions=pool?.Deductions;
             deductions?.Clear();
-            foreach (var b in x["buildings"])
+            var buildings=(JArray)x["buildings"];
+            var types=tables["buildings"];
+            ProfitSample[] samples=null;
+            if(pool!=null && w.LiveAccounts && buildings.Count>=2048 && Environment.ProcessorCount>=4)
             {
+                samples=DemandBuffers.Rent(ref pool.ProfitSamples,buildings.Count,false);
+                int blocks=Math.Min(16,Math.Min(Environment.ProcessorCount/2,buildings.Count/512));
+                System.Threading.Tasks.Parallel.For(0,blocks,block=>
+                {
+                    int end=buildings.Count*(block+1)/blocks;
+                    for(int i=buildings.Count*block/blocks;i<end;i++)
+                        samples[i]=ReadProfit(buildings[i],types,closing,grain>=0);
+                });
+            }
+            for(int i=0;i<buildings.Count;i++)
+            {
+                var row=samples==null ? ReadProfit(buildings[i],types,closing,grain>=0) : samples[i];
                 // Closed plots were included by the independent deductions pass.
-                if(grain>=0 && Yes(b["plot"]) && WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Eaten)>0)
-                    (deductions??=new List<(int State,double Eaten)>()).Add(
-                        (BuildingMetrics.StateOf(b),WeeklyAccount.Read(b["acct"],WeeklyAccount.Field.Eaten)));
-                if (Yes(b["closed"])) continue;
-                int s=BuildingMetrics.StateOf(b), t=tables["buildings"].IndexOf(BuildingMetrics.KindOf(b));
-                var acct=b["acct"] as JObject;
-                double p=WeeklyAccount.Optional(acct,WeeklyAccount.Field.Profit) ?? 0;
-                if (t>=0) { profit[s*T+t]+=p; if(closing)cap[s*T+t]+=Open(b); }
-                if (BuildingMetrics.Plot(b)) continue;
-                if(first!=null && t>=0 && first[s*T+t]==null && Scalar.OptionalInteger(b["into"])==null)
-                    first[s*T+t]=(JObject)b;
-                natProfit[nation[s]]+=p;
-                if (t<0) continue;
+                if(row.Eaten>0)(deductions??=new List<(int State,double Eaten)>()).Add((row.State,row.Eaten));
+                if(row.Closed)continue;
+                int s=row.State,t=row.Type;
+                if(t>=0){profit[s*T+t]+=row.Profit;if(closing)cap[s*T+t]+=row.Capacity;}
+                if(row.Plot)continue;
+                if(first!=null && t>=0 && first[s*T+t]==0 && Scalar.OptionalInteger(buildings[i]["into"])==null)
+                    first[s*T+t]=i+1;
+                natProfit[nation[s]]+=row.Profit;
+                if(t<0)continue;
                 int j=nation[s]*T+t;
-                wr[j]+=WeeklyAccount.Optional(acct,WeeklyAccount.Field.Revenue) ?? 0;
-                wm[j]+=WeeklyAccount.Optional(acct,WeeklyAccount.Field.MadeVal) ?? 0;
+                wr[j]+=row.Revenue;
+                wm[j]+=row.Made;
             }
             for (int j=0;j<N*T;j++) if (wm[j]>0)
             {
@@ -145,7 +192,8 @@ namespace Ledger.Simulation
                     if(weight>0) for(int i=0;i<35;i++) ring[c*36+i]/=weight;
                     else
                     {
-                        var recipe=RecipeForLevel(w,recipes,s,Scalar.Text(tables["buildings"][t]["id"]),first[c]);
+                        var recipe=RecipeForLevel(w,recipes,s,Scalar.Text(tables["buildings"][t]["id"]),
+                            first[c]==0 ? null : (JObject)buildings[first[c]-1]);
                         double margin=Margin(w,recipes,s,recipe,1)*52/12;
                         for(int i=0;i<35;i++) ring[c*36+i]=margin;
                     }

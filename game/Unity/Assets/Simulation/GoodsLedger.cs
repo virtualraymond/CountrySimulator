@@ -55,7 +55,13 @@ namespace Ledger.Simulation
             var transit = live==null ? Column(input) : live.Transit;
             var snapshot=live==null ? qty : live.Opening ?? new double[qty.Length];
             bool round = stock != null && (bool)packet["qty32"];
-            for (int i = 0; i < qty.Length; i++)
+            // Ordinary live campaigns have complete double columns. Leave
+            // Float32 rounding and short-column diagnostics on the general path.
+            if(!round && stock!=null && stock.Length>=qty.Length && transit!=null && transit.Length>=qty.Length)
+            {
+                for(int i=0;i<qty.Length;i++)snapshot[i]=qty[i]+stock[i]+transit[i];
+            }
+            else for (int i = 0; i < qty.Length; i++)
             {
                 double total = stock == null ? qty[i] : qty[i] + At(stock, i);
                 // TypedArray.map rounds the opening sum only when qty is a Float32Array.
@@ -64,8 +70,14 @@ namespace Ledger.Simulation
             opening = snapshot;
         }
 
-        static bool Near(double x, double y) =>
-            Math.Abs(x - y) <= 1e-6 * Math.Max(1, Math.Max(Math.Abs(x), Math.Abs(y)));
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        static bool Near(double x, double y)
+        {
+            // The relative tolerance always has a scale of at least one.
+            // Nonfinite differences still take the original comparison.
+            double delta=Math.Abs(x-y);
+            return delta<=1e-6 || delta<=1e-6*Math.Max(1,Math.Max(Math.Abs(x),Math.Abs(y)));
+        }
 
         public JArray End(JToken packet, GameTables tables)
         {
@@ -92,7 +104,20 @@ namespace Ledger.Simulation
                 breaks.Add(new JObject { ["check"] = check, ["week"] = week,
                     ["expected"] = expected, ["actual"] = actual, ["holder"] = holder });
 
-            for (int i = 0; i < qty.Length; i++)
+            int cells=qty.Length;
+            var initial=opening;
+            if(initial.Length>=cells && made!=null && made.Length>=cells && used!=null && used.Length>=cells &&
+                shippedIn!=null && shippedIn.Length>=cells && shippedOut!=null && shippedOut.Length>=cells &&
+                stock!=null && stock.Length>=cells && transit!=null && transit.Length>=cells)
+            {
+                for(int i=0;i<cells;i++)
+                {
+                    double expected=initial[i]+made[i]-used[i]+(shippedIn[i]-shippedOut[i]);
+                    double actual=qty[i]+stock[i]+transit[i];
+                    if(!Near(expected,actual))Report("goods",expected,actual,Cell(i));
+                }
+            }
+            else for (int i = 0; i < qty.Length; i++)
             {
                 double expected = At(opening, i) + At(made, i) - At(used, i)
                     + (shippedIn == null ? 0 : At(shippedIn, i) - At(shippedOut, i));
@@ -158,8 +183,11 @@ namespace Ledger.Simulation
 
             }
 
-            for (int i = 0; i < qty.Length; i++)
-                if (!Near(qty[i], At(owned, i))) Report("stock-owners", At(owned, i), qty[i], Cell(i));
+            int shared=qty.Length==0 ? 0 : Math.Min(qty.Length,owned.Length);
+            for(int i=0;i<shared;i++)
+                if(!Near(qty[i],owned[i]))Report("stock-owners",owned[i],qty[i],Cell(i));
+            for(int i=shared;i<qty.Length;i++)
+                Report("stock-owners",double.NaN,qty[i],Cell(i));
             if (stock != null)
                 for (int i = 0; i < stock.Length; i++)
                     if (!Near(stock[i], inside[i])) Report("stock-owners", inside[i], stock[i], "inputs " + Cell(i));

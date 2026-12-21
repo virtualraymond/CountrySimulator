@@ -89,6 +89,56 @@ namespace Ledger.Simulation
             }
         }
 
+        // Bound only for one live plot settlement. Keep household and bank
+        // columns, not balances. Missing flow columns are created in payment order.
+        internal sealed class PlotPayments
+        {
+            readonly NativeWorld w;
+            double[] cash,wages,subsistence,deposits,issued;
+            internal PlotPayments(NativeWorld world) { w=world; }
+            double[] Cash=>cash??=w.Column<double>(w.State["households"]["cash"]);
+
+            internal void Transfer(int building,int group,double amount)
+            {
+                if(!(amount>0))return;
+                AddCash(w,Building,building,-amount);
+                Cash[group]+=amount;
+            }
+
+            internal void Wage(int state,double amount)
+            {
+                if(w.State["fiscal"] is JObject)
+                    (wages??=w.Column<double>(w.State["flows"]["wageBase"]))[state]+=amount;
+            }
+
+            internal void Issue(int nation,int group,double amount)
+            {
+                if(!(amount>0))return;
+                if(subsistence==null)
+                {
+                    // Let the normal first issue create any missing columns
+                    // before borrowing their live arrays for subsequent plots.
+                    IssueSubsistence(w,nation,Households,group,amount);
+                    var state=w.State;
+                    subsistence=w.Column<double>(state["flows"]["subsist"]);
+                    if((state["fin"] is JObject || Scalar.OptionalFlag(state["fin"])==true) &&
+                        state["banks"] is JObject banks && banks["deposits"] is JObject marker)
+                    {
+                        deposits=w.Column<double>(marker);
+                        issued=w.Column<double>(banks["issued"]);
+                    }
+                    return;
+                }
+                Cash[group]+=amount;
+                subsistence[nation]+=amount;
+                if(deposits!=null)
+                {
+                    deposits[nation]+=amount;
+                    issued[nation]+=amount;
+                }
+            }
+        }
+
         public static void NoteIncome(NativeWorld w, int band, int id, double amount)
         {
             if (!(w.State["fiscal"] is JObject) || !(amount > 0)) return;
@@ -215,12 +265,15 @@ namespace Ledger.Simulation
             if (!(amount > 0)) return 0;
             var h = w.State["households"];
             var cash = w.Column<double>(h["cash"]);
+            double[] taxGroup=null;
             double PayGroup(int g,double requested)
             {
                 double x=Math.Min(requested,Math.Max(0,cash[g]));
                 if(!(x>0))return 0;
-                Pay(w,Households,g,toType,toId,x);
-                if(tax>=0)ColumnOfSize(w,h,"taxG",cash.Length*5)[g*5+tax]+=x;
+                Check(toType);
+                cash[g]+=-x;
+                AddCash(w,toType,toId,x);
+                if(tax>=0)(taxGroup??=ColumnOfSize(w,h,"taxG",cash.Length*5))[g*5+tax]+=x;
                 return x;
             }
             if(basis is int profession)

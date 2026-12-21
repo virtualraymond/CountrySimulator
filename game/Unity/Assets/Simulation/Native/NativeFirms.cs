@@ -99,6 +99,7 @@ namespace Ledger.Simulation
             else System.Threading.Tasks.Parallel.For(0,blocks,RecordLoss);
             if (!date.MonthEnd) return;
             int start=Week(w)-date.WeekOfMonth;
+            LoanLookup lookup=default;
             for (int i=0;i<buildings.Count;i++)
             {
                 var b=(JObject)buildings[i];
@@ -119,7 +120,7 @@ namespace Ledger.Simulation
                     double debt=0;
                     foreach (var id in Loans(s))
                     {
-                        var loan=LoanById(w,id);
+                        var loan=lookup.Find(w,id);
                         missed|=D(loan,"arrears")>0 || D(loan,"arrWeek",-1)>=start;
                         debt+=Owed(loan);
                     }
@@ -146,7 +147,7 @@ namespace Ledger.Simulation
             if (w.State["sites"] is JArray sites) foreach (JObject site in sites)
             {
                 if (Flag(site,"done")) continue;
-                var loan=LoanById(w,site["loanId"]);
+                var loan=lookup.Find(w,site["loanId"]);
                 if (loan==null) continue;
                 double count=D(loan,"arrears")>0?D(loan,"missedMonths")+1:0;
                 loan["missedMonths"]=count;

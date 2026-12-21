@@ -216,7 +216,14 @@ namespace Ledger.Simulation
                         foreach(var field in detail.Properties())
                         {
                             if(field.Value.Type==JTokenType.Float) NativeWorld.Put(x,field.Name,Scalar.Real(field.Value));
-                            else x[field.Name]=field.Value;
+                            else
+                            {
+                                // This private result is consumed exactly once. Detach
+                                // arrays so assignment does not clone each line again.
+                                var value=field.Value;
+                                if(value is JArray)field.Value=JValue.CreateNull();
+                                x[field.Name]=value;
+                            }
                         }
                         live.Influence[Scalar.Integer(u["id"])].CopyTo(w.Column(x["igSupport"]),0);
                     }

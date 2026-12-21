@@ -109,7 +109,8 @@ namespace Ledger.Simulation
 
         internal static double[] Cover(GameTables tables) => Covers.GetValue(tables,ReadCover);
 
-        internal static void Allocate(Route[] routes,Cell[] cells,int[] order,int[] dense,int plan=-1,int count=-1)
+        internal static void Allocate(Route[] routes,Cell[] cells,int[] order,int[] dense,int plan=-1,int count=-1,
+            int[] starts=null,int goods=0)
         {
             if(plan<0)plan=order.Length;
             if(count<0)count=dense.Length;
@@ -127,64 +128,78 @@ namespace Ledger.Simulation
             }
             for (int i=0;i<cells.Length;i++) cells[i].Need=Math.Max(0,cells[i].Need);
 
-            // Link each destination's candidates in booking order. A tier must
-            // measure all weights before any member consumes its source's spare.
-            for (int i=plan-1;i>=0;i--)
-            {
-                int k=order[i];
-                ref Route r=ref routes[k];
-                if (r.Dst<0) continue;
-                r.Next=cells[r.Dst].Head;
-                cells[r.Dst].Head=k;
-            }
-            var tier=new List<int>();
-            for(int pos=0;pos<plan;pos++)
-            {
-                int k=order[pos];
-                ref Route r=ref routes[k];
-                if (r.Done) continue;
-                if (r.Dst<0) { Take(r.Src,r.Base); continue; }
-                ref Cell c=ref cells[r.Dst];
-                if (c.Need==0) continue;
-                tier.Clear();
-                double limit=r.Landed*1.03, sum=0;
-                for (int q=k;q>=0;q=routes[q].Next)
-                {
-                    ref Route candidate=ref routes[q];
-                    if (candidate.Done || (q!=k && !(candidate.Landed<=limit))) continue;
-                    candidate.Done=true;
-                    candidate.Weight=Math.Min(Spare(candidate.Src),c.Need);
-                    sum+=candidate.Weight;
-                    tier.Add(q);
-                }
-                if (!(sum>0)) continue;
-                double total=Math.Min(c.Need,sum);
-                foreach (int q in tier)
-                {
-                    ref Route candidate=ref routes[q];
-                    candidate.Share=total*candidate.Weight/sum;
-                    Take(candidate.Src,candidate.Share);
-                }
-                c.Need-=total;
-            }
+            // Native callers supply matching good boundaries in both the
+            // ranked and stable arrays. A cell belongs to just one good, so
+            // every floating-point reduction keeps its prior order.
+            if(starts==null || plan<4096 || Environment.ProcessorCount<4)Open(0,plan);
+            else System.Threading.Tasks.Parallel.For(0,goods,
+                new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism=16 },
+                g=>Open(starts[g],starts[g+1]));
+            for(int i=plan;i<count;i++)Finish(dense[i],false);
 
-            // Only local buyers may seed a first exporter. Count eligible
-            // sources before sharing their destination's residual need.
-            for (int i=0;i<plan;i++)
+            void Open(int begin,int end)
             {
-                ref Route r=ref routes[dense[i]];
-                if (r.Dst<0 || r.Src<0 || r.Share>0 || Spare(r.Src)>0 ||
-                    !cells[r.Src].Maker || !(cells[r.Dst].Seed>0)) continue;
-                r.Seed=true;
-                cells[r.Dst].Idle++;
+                // Link each destination's candidates in booking order. A tier must
+                // measure all weights before any member consumes its source's spare.
+                for (int i=end-1;i>=begin;i--)
+                {
+                    int k=order[i];
+                    ref Route r=ref routes[k];
+                    if (r.Dst<0) continue;
+                    r.Next=cells[r.Dst].Head;
+                    cells[r.Dst].Head=k;
+                }
+                List<int> tier=null;
+                for(int pos=begin;pos<end;pos++)
+                {
+                    int k=order[pos];
+                    ref Route r=ref routes[k];
+                    if (r.Done) continue;
+                    if (r.Dst<0) { Take(r.Src,r.Base); continue; }
+                    ref Cell c=ref cells[r.Dst];
+                    if (c.Need==0) continue;
+                    tier??=new List<int>();
+                    tier.Clear();
+                    double limit=r.Landed*1.03, sum=0;
+                    for (int q=k;q>=0;q=routes[q].Next)
+                    {
+                        ref Route candidate=ref routes[q];
+                        if (candidate.Done || (q!=k && !(candidate.Landed<=limit))) continue;
+                        candidate.Done=true;
+                        candidate.Weight=Math.Min(Spare(candidate.Src),c.Need);
+                        sum+=candidate.Weight;
+                        tier.Add(q);
+                    }
+                    if (!(sum>0)) continue;
+                    double total=Math.Min(c.Need,sum);
+                    foreach (int q in tier)
+                    {
+                        ref Route candidate=ref routes[q];
+                        candidate.Share=total*candidate.Weight/sum;
+                        Take(candidate.Src,candidate.Share);
+                    }
+                    c.Need-=total;
+                }
+
+                // Only local buyers may seed a first exporter. Count eligible
+                // sources before sharing their destination's residual need.
+                for (int i=begin;i<end;i++)
+                {
+                    ref Route r=ref routes[dense[i]];
+                    if (r.Dst<0 || r.Src<0 || r.Share>0 || Spare(r.Src)>0 ||
+                        !cells[r.Src].Maker || !(cells[r.Dst].Seed>0)) continue;
+                    r.Seed=true;
+                    cells[r.Dst].Idle++;
+                }
+                for(int i=begin;i<end;i++)Finish(dense[i],true);
             }
-            for (int i=0;i<count;i++)
+            void Finish(int k,bool open)
             {
-                ref Route r=ref routes[dense[i]];
-                if (r.Dst<0) continue;
+                ref Route r=ref routes[k];
+                if (r.Dst<0) return;
                 ref Cell c=ref cells[r.Dst];
                 if (r.Seed) r.First=r.Share=c.Seed/c.Idle;
-                r.Anchor=i<plan ? r.Previous+.25*(r.Share-r.Previous) : r.Base;
+                r.Anchor=open ? r.Previous+.25*(r.Share-r.Previous) : r.Base;
                 c.Wanted+=r.Anchor*Math.Max(0,r.Lag-1);
             }
         }

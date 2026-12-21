@@ -8,6 +8,14 @@ namespace Ledger.Simulation
     {
         sealed partial class Planner
         {
+            // One compact pass over keys instead of chasing route objects at each
+            // serial reduction. Targets replaces keys with first-touch cell IDs.
+            internal struct Lane
+            {
+                internal int Src,Dst,Good,Nation;
+                internal bool Kept,Blocked;
+            }
+
             // The existing native planning kernels accept compact, first-touch
             // cell indices. Keep insertion order explicit across runtimes.
             internal sealed class Cells
@@ -16,11 +24,12 @@ namespace Ledger.Simulation
                 // and value buffers, never a price, order or allocation result.
                 int[] domestic=Array.Empty<int>(),abroad=Array.Empty<int>();
                 internal readonly List<int> Keys=new List<int>();
+                internal Lane[] Lanes;
                 internal ImportNeeds.Route[] Needs;
                 internal ImportNeeds.Cell[] Imports;
                 internal FlowPlanning.Route[] Targets;
                 internal FlowPlanning.Cell[] FlowCells;
-                internal double[] Rates,Pipe,Need,Landed,Flows,Waiting,Orders,Margin,Basis,Anchor,Extra;
+                internal double[] Rates,Pipe,Need,Landed,Flows,Waiting,Orders,Margin,Basis;
                 internal bool[] Prior;
                 internal int[] Guarantees,Sort,Order,Starts,Sequence;
                 internal TradeRow[] Active;
@@ -37,15 +46,28 @@ namespace Ledger.Simulation
                 {
                     if(values!=null && values.Length>count)
                         Array.Clear(values,count,values.Length-count);
-                    return Reset(ref values,count);
+                    return Buffer(ref values,count);
                 }
                 internal FreightCapacity.Route[] CapacityRows;
+                internal FreightCapacity.Batch[] Batches;
+                internal NativeDispatch.Delivery[] Deliveries;
                 internal double[] Paid;
-                internal List<int>[] Countries;
+                internal List<int>[] Countries,Returns;
+                internal List<(int Route,string Action,double Amount,string Block,double Paid)>[] Reports;
+                internal string[] NationIds,GoodIds,StateIds;
+                internal readonly List<(int Route,string Action,double Amount,string Block,double Paid)> Changes=new();
                 internal readonly NativeTraders.FreightOrders Freight=new NativeTraders.FreightOrders();
                 internal readonly Dictionary<string,TradeRow> Arrivals=new Dictionary<string,TradeRow>();
                 internal readonly Dictionary<string,double> Queued=new Dictionary<string,double>();
                 internal readonly List<int> Plan=new List<int>(),Solo=new List<int>();
+
+                // For ranges overwritten before their first read this week.
+                internal static T[] Buffer<T>(ref T[] rows,int count)
+                {
+                    if(rows==null || rows.Length<count)
+                        rows=new T[Math.Max(count,(rows?.Length??0)*2)];
+                    return rows;
+                }
 
                 internal static T[] Reset<T>(ref T[] rows,int count)
                 {
@@ -78,24 +100,19 @@ namespace Ledger.Simulation
 
             void Needs()
             {
-                Array.Copy(basis,anchor,activeCount);
                 var cells=workspace.Begin(S*G);
-                var routes=Cells.Reset(ref cells.Needs,activeCount);
+                var routes=cells.Needs;
                 int total=plan.Count+solo.Count;
-                var dense=Cells.Reset(ref cells.Sequence,total);
-                plan.CopyTo(dense); solo.CopyTo(dense,plan.Count);
+                var dense=cells.Sequence;
                 bool domestic=false;
                 for(int pos=0;pos<total;pos++)
                 {
-                    int k=dense[pos];
-                    int src=rows[k].Src,dst=rows[k].Dst,g=rows[k].Good;
+                    int k=pos<plan.Count ? plan[pos] : dense[pos];
+                    ref var lane=ref cells.Lanes[k];
                     ref var r=ref routes[k];
-                    r.Src=src<0 ? -1 : cells.Index(src*G+g);
-                    r.Dst=dst<0 ? -1 : cells.Index(dst*G+g);
-                    r.Base=basis[k]; r.Previous=rows[k].Anchor;
-                    if(dst<0) continue;
-                    domestic=true;
-                    r.Landed=landed[k]; r.Lag=graph.LagOf(paths[k]);
+                    r.Src=lane.Src<0 ? -1 : cells.Index(lane.Src);
+                    r.Dst=lane.Dst<0 ? -1 : cells.Index(lane.Dst);
+                    if(r.Dst>=0)domestic=true;
                 }
                 if(!domestic) return;
                 var spare=A(inventory["spare"]);
@@ -114,47 +131,72 @@ namespace Ledger.Simulation
                     cell.Need=gap[c]-Math.Max(0,shelf[c]-cover[c%G]*average[c])/8;
                     cell.Local=(wanted?[c]??0)-own[c]; cell.Pipe=pipe[c];
                 }
-                ImportNeeds.Allocate(routes,data,order,dense,plan.Count,total);
+                ImportNeeds.Allocate(routes,data,order,dense,plan.Count,total,starts,G);
                 for(int j=0;j<cells.Keys.Count;j++)
                 {
                     ref var changed=ref data[j];
                     if(changed.Spare!=changed.Original)spare[changed.Index]=changed.Spare;
                 }
-                for(int pos=0;pos<total;pos++)
+                // FirstOrder is visible at the needs yield. Only open plans seed.
+                for(int pos=0;pos<plan.Count;pos++)
                 {
-                    int k=dense[pos];
-                    ref var r=ref routes[k];
-                    if(r.Dst<0) continue;
-                    anchor[k]=r.Anchor;
-                    extra[k]=data[r.Dst].Pipe-data[r.Dst].Wanted;
-                    if(r.Seed) rows[k].FirstOrder = r.First;
+                    int k=plan[pos];
+                    if(routes[k].Seed)rows[k].FirstOrder=routes[k].First;
                 }
             }
+
+            int capacityBlocks;
 
             void Targets()
             {
                 var cells=workspace.Begin(S*G);
-                var sequence=Cells.Reset(ref workspace.Sequence,solo.Count+plan.Count);
+                var sequence=Cells.Buffer(ref workspace.Sequence,solo.Count+plan.Count);
                 solo.CopyTo(sequence); Array.Copy(order,0,sequence,solo.Count,plan.Count);
-                var routes=Cells.Reset(ref cells.Targets,activeCount);
+                var routes=Cells.Buffer(ref cells.Targets,activeCount);
                 for(int k=0;k<activeCount;k++)
                 {
-                    var r=rows[k];
-                    int src=rows[k].Src,dst=rows[k].Dst,g=rows[k].Good;
-                    ref var route=ref routes[k];
-                    route.Src=cells.Index(src*G+g); route.Dst=cells.Index(dst*G+g);
-                    route.Kept=Kept(r); route.Blocked=Blocked(r); route.Guaranteed=guarantees[k]>=0;
-                    route.New=route.Kept && r.Age==0 && r.Margin>0;
-                    if(route.Kept) { route.Margin=margin[k]; route.Conv=r.Conv; }
-                    route.Flow=flows[k]; route.Waiting=waitingQty[k];
-                    route.Anchor=anchor[k]; route.Extra=extra[k];
-                    route.Seed=r.SeedAnchor; route.First=r.FirstOrder;
-                    if(dst<0) route.Average=r.Avg52;
-                    if(src<0 || dst<0) route.Cost=r.CostUnit;
-                    if(!route.Guaranteed) continue;
-                    int i=dst*G+g;
-                    route.Target=basis[k]+(markets["localWait"] is JObject wait ? A(wait)[i] :
+                    ref var lane=ref cells.Lanes[k];
+                    int i=lane.Dst;
+                    lane.Src=cells.Index(lane.Src); lane.Dst=cells.Index(i);
+                    if(guarantees[k]<0) continue;
+                    routes[k].Target=basis[k]+(markets["localWait"] is JObject wait ? A(wait)[i] :
                         A(markets["demand"])[i]*(1-A(markets["fill"])[i]));
+                }
+                // Keep first-touch indexing and market column access serial.
+                // Populate the remaining route fields in disjoint ranges.
+                int blocks=capacityBlocks=Blocks;
+                if(blocks==1) Populate(0);
+                else System.Threading.Tasks.Parallel.For(0,blocks,Populate);
+                void Populate(int block)
+                {
+                    int end=activeCount*(block+1)/blocks;
+                    for(int k=activeCount*block/blocks;k<end;k++)
+                    {
+                        var r=rows[k];
+                        int src=r.Src,dst=r.Dst;
+                        ref var route=ref routes[k];
+                        ref var lane=ref cells.Lanes[k];
+                        double target=guarantees[k]>=0 ? route.Target : 0;
+                        route=default;
+                        route.Src=lane.Src; route.Dst=lane.Dst; route.Target=target;
+                        route.Kept=lane.Kept; route.Blocked=lane.Blocked; route.Guaranteed=guarantees[k]>=0;
+                        route.New=route.Kept && r.Age==0 && r.Margin>0;
+                        if(route.Kept) { route.Margin=margin[k]; route.Conv=r.Conv; }
+                        route.Flow=flows[k]; route.Waiting=waitingQty[k];
+                        // Consume the finished import allocation directly. Neither
+                        // scratch table is changed by the second cell-map reset.
+                        route.Anchor=basis[k];
+                        if(route.Kept && dst>=0)
+                        {
+                            ref var need=ref cells.Needs[k];
+                            ref var cell=ref cells.Imports[need.Dst];
+                            route.Anchor=need.Anchor;
+                            route.Extra=cell.Pipe-cell.Wanted;
+                        }
+                        route.Seed=r.SeedAnchor; route.First=r.FirstOrder;
+                        if(dst<0) route.Average=r.Avg52;
+                        if(src<0 || dst<0) route.Cost=r.CostUnit;
+                    }
                 }
                 var bullion=w.State["continent"]?["bullion"];
                 double gold=Scalar.OptionalReal(bullion?["goldStock"])??0,start=Scalar.OptionalReal(bullion?["goldStock0"])??0;
@@ -192,26 +234,61 @@ namespace Ledger.Simulation
                 FlowPlanning.Allocate(curves,data,routes,sequence,offset,0,offset);
                 EachGood(g=>FlowPlanning.Allocate(curves,data,routes,sequence,offset,
                     offset+starts[g],offset+starts[g+1]));
-                for(int k=0;k<activeCount;k++)
+                // Prepare allocation inputs while the result is hot. Only
+                // blocked domestic sources can return waiting goods. Drain
+                // these exceptions in route order after all writers finish.
+                var capacity=Cells.References(ref cells.CapacityRows,blocks>1?0:activeCount);
+                var batches=blocks>1 ? Cells.Buffer(ref cells.Batches,blocks) : null;
+                var open=batches==null ? null : OpenPorts();
+                var closed=batches==null ? null : B(legs["closed"]);
+                var returns=Cells.Buffer(ref cells.Returns,blocks);
+                for(int block=0;block<blocks;block++) returns[block]?.Clear();
+                if(blocks==1) Finish(0);
+                else System.Threading.Tasks.Parallel.For(0,blocks,Finish);
+                void Finish(int block)
                 {
-                    var r=rows[k];
-                    ref var route=ref routes[k];
-                    var result=route.Result(data);
-                    r.SeedAnchor = result.Seed;
-                    r.Anchor = route.Anchor;
-                    r.Target = route.Target;
-                    r.Flow = flows[k]=result.Flow;
-                    if(rows[k].Dst<0) r.Avg52 = result.Average;
-                    r.Age=r.Age+1;
-                    if (result.Unship)
+                    FreightCapacity.Batch batch=null;
+                    if(batches!=null)
                     {
+                        batch=batches[block]??=new FreightCapacity.Batch();
+                        batch.Count=0;
+                        batch.Replay=false;
+                    }
+                    int end=activeCount*(block+1)/blocks;
+                    for(int k=activeCount*block/blocks;k<end;k++)
+                    {
+                        var r=rows[k];
+                        ref var route=ref routes[k];
+                        var result=route.Result(data);
+                        r.SeedAnchor = result.Seed;
+                        r.Anchor = route.Anchor;
+                        r.Target = route.Target;
+                        r.Flow = flows[k]=result.Flow;
+                        if(rows[k].Dst<0) r.Avg52 = result.Average;
+                        r.Age=r.Age+1;
+                        if(result.Unship) (returns[block]??=new List<int>()).Add(k);
+                        r.Order = orders[k]=result.Order;
+                        var path=paths[k];
+                        double waiting=result.Unship ? 0 : Math.Max(0,waitingQty[k]);
+                        double bulk=graph.BulkAt(path.Good);
+                        int port=path.Sea?.Port??-1;
+                        if(batch!=null)batch.Pack(ref orders[k],waiting,bulk,port,path.Legs,path.Modes,closed,open);
+                        else capacity[k]=new FreightCapacity.Route { Order=result.Order, Waiting=waiting,
+                            Bulk=bulk, Port=port, Path=path.Legs, Modes=path.Modes };
+                    }
+                }
+                for(int block=0;block<blocks;block++)
+                {
+                    if(returns[block]==null) continue;
+                    foreach(int k in returns[block])
+                    {
+                        var r=rows[k];
                         int i=(rows[k].Nation*S+rows[k].Src)*G+rows[k].Good;
                         w.TradeValues(trade["held"])[i]+=waitingQty[k];
                         Reason(k,"unship",waitingQty[k],r.Blocked);
                         waitingQty[k]=0;
                         r.Waiting=0; r.Unpaid = 0;
                     }
-                    r.Order = orders[k]=result.Order;
                 }
             }
         }

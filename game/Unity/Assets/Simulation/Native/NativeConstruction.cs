@@ -54,13 +54,44 @@ namespace Ledger.Simulation
             "timbercamp"=>"forest","fishery"=>"fish",_=>null
         };
         static string Key(string type) => Slot(type)??"type:"+type;
+        // Only table data enters this cache. Building and site usage is
+        // measured afresh for every valuation, including foreign owners.
+        sealed class Terrain
+        {
+            internal readonly (double Limit,bool Subtract)[] Rows;
+            internal readonly string[] Keys;
+            internal Terrain(NativeWorld w,GameTables tables)
+            {
+                int types=tables["buildings"].Count,states=tables["states"].Count;
+                Keys=new string[types];
+                Rows=new (double,bool)[states*types];
+                for(int j=0;j<types;j++)
+                {
+                    string type=Scalar.Text(tables["buildings"][j]["id"]);
+                    Keys[j]=Key(type);
+                    bool test=Row(w,"buildings",type)?["output"]?.Type==JTokenType.String;
+                    for(int s=0;s<states;s++)
+                        Rows[s*types+j]=test ? (double.PositiveInfinity,false) : SiteLimit(w,s,type);
+                }
+            }
+        }
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,Terrain> TerrainByTable=new();
+        static Terrain ReadTerrain(NativeWorld w)
+        {
+            var tables=NativeData.Tables(w.Data);
+            return TerrainByTable.TryGetValue(tables,out var cached) ? cached :
+                TerrainByTable.GetValue(tables,t=>new Terrain(w,t));
+        }
+
         // Snapshot only for a single valuation. The next owner sees newly started
         // sites. Sum buildings before sites, in their original order, as in LimitRoom.
         internal sealed class Placement
         {
+            readonly Terrain terrain;
             readonly Dictionary<(int,string),double> used=new Dictionary<(int,string),double>();
             public Placement(NativeWorld w,IEnumerable<int> states,int[] offset,int host,int? requested)
             {
+                if(w.LiveAccounts)terrain=ReadTerrain(w);
                 void Add(int state,JToken row,string field)
                 {
                     var key=(state,Key(Scalar.Text(row["type"])));
@@ -77,27 +108,42 @@ namespace Ledger.Simulation
                     if((!requested.HasValue || state==requested.Value) && offset[state]>=0 && Live(site) && !Yes(site["retool"])) Add(state,site,"size");
                 }
             }
+            internal double Room(NativeWorld w,int s,string type,int j)
+            {
+                if(terrain==null)return LimitRoom(w,s,type,this);
+                var row=terrain.Rows[s*terrain.Keys.Length+j];
+                if(!row.Subtract)return row.Limit;
+                used.TryGetValue((s,terrain.Keys[j]),out double amount);
+                return Math.Max(0,row.Limit-amount);
+            }
             public double Used(int s,string type) => used.TryGetValue((s,Key(type)),out double value)?value:0;
         }
 
-        public static double LimitRoom(NativeWorld w,int s,string type) => LimitRoom(w,s,type,null);
-        internal static double LimitRoom(NativeWorld w,int s,string type,Placement placement) {
-            if(Row(w,"buildings",type)?["output"]?.Type==JTokenType.String)return double.PositiveInfinity;
+        static (double Limit,bool Subtract) SiteLimit(NativeWorld w,int s,string type)
+        {
             var row=w.Data["states"]["rows"][s];
-            if(type=="port"||type=="shipyard")return Scalar.OptionalReal(row["harbour"])>0?double.PositiveInfinity:0;
+            if(type=="port"||type=="shipyard")return (Scalar.OptionalReal(row["harbour"])>0?double.PositiveInfinity:0,false);
             string crop=type switch {
                 "cottonp"=>"cotton","sugarp"=>"sugar","tobaccop"=>"tobacco","teap"=>"tea","coffeep"=>"coffee",
                 "silkp"=>"silk","vineyard"=>"vine","stock"=>"pasture",_=>null
             };
-            if(crop!=null && row["crops"]?.Any(x=>Scalar.Text(x)==crop)!=true)return 0;
+            if(crop!=null && row["crops"]?.Any(x=>Scalar.Text(x)==crop)!=true)return (0,false);
             string deposit=type switch {
                 "rubberp"=>"rubber","coalmine"=>"coal","ironmine"=>"iron","goldmine"=>"gold",
                 "silvermine"=>"silver","sulfurpit"=>"sulphur","derrick"=>"oil","coppermine"=>"copper",_=>null
             };
             string slot=Slot(type);
-            if(slot==null&&deposit==null)return double.PositiveInfinity;
+            if(slot==null&&deposit==null)return (double.PositiveInfinity,false);
             double limit=slot!=null?Scalar.OptionalReal(row["slots"]?[slot])??0:
                 Scalar.OptionalReal(row["deposits"]?.FirstOrDefault(d=>Scalar.Text(d["good"])==deposit)?["known"])??0;
+            return (limit,true);
+        }
+
+        public static double LimitRoom(NativeWorld w,int s,string type) => LimitRoom(w,s,type,null);
+        internal static double LimitRoom(NativeWorld w,int s,string type,Placement placement) {
+            if(Row(w,"buildings",type)?["output"]?.Type==JTokenType.String)return double.PositiveInfinity;
+            var (limit,subtract)=SiteLimit(w,s,type);
+            if(!subtract)return limit;
             if(placement!=null)return Math.Max(0,limit-placement.Used(s,type));
             double used=0;
             foreach(var b in NativeInvestment.LocalBuildings(w,s))

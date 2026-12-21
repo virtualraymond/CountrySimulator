@@ -136,7 +136,13 @@ namespace Ledger.Simulation
         internal static int Score(JToken nation, double[] weights, int head, int tax, double relief, double bonus, out double incoherence)
         {
             int mask = (int)nation["mask"], kind = (int)nation["kind"], fr = (int)nation["franchise"];
-            var live=nation.Annotation<CachedGroups>();
+            return Score(nation.Annotation<CachedGroups>(),mask,kind,fr,0,
+                head,tax,relief,bonus,out incoherence,nation,weights);
+        }
+
+        internal static int Score(CachedGroups live,int mask,int kind,int fr,double confidence,
+            int head,int tax,double relief,double bonus,out double incoherence,JToken nation=null,double[] weights=null)
+        {
             double[] clout = live?.Clout ?? nation["clout"].Values<double>().ToArray();
             int[] party = live?.Party ?? nation["party"].Values<int>().ToArray();
             int[] whip = new int[party.Length];
@@ -187,7 +193,8 @@ namespace Ledger.Simulation
                 }
                 incoherence -= worst * 2.5 * mult;
             }
-            double loss = fr == 0 ? 0 : (1 - (double)nation["confidence"]) * Math.Max(0, (fr == 1 ? .8 : 1) - relief);
+            if(fr!=0 && nation!=null)confidence=(double)nation["confidence"];
+            double loss = fr == 0 ? 0 : (1 - confidence) * Math.Max(0, (fr == 1 ? .8 : 1) - relief);
             double total = power * (fr == 0 ? 120 : fr == 1 ? 75 : 25);
             total += votes * ((fr == 0 ? 0 : fr == 1 ? 65 : 110) + (kind == 2 ? 10 : kind == 3 ? 20 : 0));
             total += Math.Min(0, 20 * (allowed - entities));
@@ -201,6 +208,9 @@ namespace Ledger.Simulation
             int lower = (int)total;
             return total - lower >= .5 ? lower + 1 : lower;
         }
+
+        internal static double Relief(double relief,double end,double week) => relief * Math.Max(0, end - week) / 1040;
+        internal static double Bonus(double until,double week) => 10 * Math.Max(0, until - week) / 260;
 
         public static JObject Run(JObject packet)
         {
@@ -216,8 +226,8 @@ namespace Ledger.Simulation
                 bool appoint = (bool)nation["appoint"];
                 if (appoint && head < 0) head = (int)nation["ruling"];
                 int tax=nation.Annotation<CachedGroups>()?.TaxTier??Pressure(nation["tax"] as JObject,packet);
-                double relief = (double)nation["relief"] * Math.Max(0, (double)nation["end"] - week) / 1040;
-                double bonus = 10 * Math.Max(0, (double)nation["until"] - week) / 260;
+                double relief = Relief((double)nation["relief"],(double)nation["end"],week);
+                double bonus = Bonus((double)nation["until"],week);
                 rows.Add(new JObject {
                     ["rebels"] = rebels, ["appoint"] = appoint ? (int?)head : null, ["tax"] = tax,
                     ["relief"] = relief, ["bonus"] = bonus,

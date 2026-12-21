@@ -80,7 +80,7 @@ namespace Ledger.Simulation
         struct Proposal
         {
             public Bid Candidate;
-            public JObject Switch;
+            public SwitchChoice Switch;
             public double Variation, Score, Return;
             public void Value()
             {
@@ -98,7 +98,23 @@ namespace Ledger.Simulation
 
         static void RankBids(Proposal[] bids,Proposal[] work,int start,int end)
         {
-            if(end-start<2)return;
+            // Short runs are often already ordered after repricing. Insert
+            // only across strictly worse neighbours to retain the tie order.
+            if(end-start<=8)
+            {
+                for(int i=start+1;i<end;i++)
+                {
+                    var value=bids[i];
+                    int j=i;
+                    while(j>start && !BeforeOrEqual(bids[j-1],value))
+                    {
+                        bids[j]=bids[j-1];
+                        j--;
+                    }
+                    if(j<i)bids[j]=value;
+                }
+                return;
+            }
             int middle=start+((end-start)>>1);
             RankBids(bids,work,start,middle);
             RankBids(bids,work,middle,end);
@@ -146,7 +162,7 @@ namespace Ledger.Simulation
                 index.HostRows=null;
                 index.Bills=null;
                 index.ProfitScratch=null;
-                index.ForeignEligibility=null;
+                index.Lending=null;
                 index.RecipeKeys=null;
                 index.Sites=null;
                 index.Planning=index.AllOwners=false;
@@ -165,7 +181,8 @@ namespace Ledger.Simulation
             var unf=Col(w,inv["unfunded"]); var unfCost=Col(w,inv["unfundedCost"]);
             Array.Clear(unf,0,N); Array.Clear(unfCost,0,N);
             var room=new double[N];
-            for(int n=0;n<N;n++) room[n]=Math.Max(0,Col(w,x["banks"]?["room"])?[n]??0);
+            var available=Col(w,x["banks"]?["room"]);
+            for(int n=0;n<N;n++) room[n]=Math.Max(0,available?[n]??0);
             // Planning changes methods and starts sites. Ownership and location stay fixed.
             // Keep the original order and read mutable building data through the live rows.
             var buildings=(JArray)x["buildings"];
@@ -239,7 +256,7 @@ namespace Ledger.Simulation
                     }
                 }
                 double budget=Budget(w,n), conf=Col(w,x["banks"]?["conf"])?[n]??60;
-                var switches=SwitchCandidates(w,reasons,scratch,n,hurdle,byOwner[n]??(IEnumerable<int>)Array.Empty<int>(),HostBuildings(w,n));
+                var switches=SwitchChoices(w,n,byOwner[n]??(IEnumerable<int>)Array.Empty<int>(),HostBuildings(w,n));
                 var rng=w.Random["private-investment"];
                 var types=new Dictionary<string,double>(); var states=new Dictionary<int,double>();
                 double Draw<T>(Dictionary<T,double> map,T key,double width)
@@ -260,7 +277,7 @@ namespace Ledger.Simulation
                         Draw(types,c.Type,.20)*Draw(states,c.State,.0075) : 1 };
                     p.Value(); queue[tail++]=p;
                 }
-                foreach(JObject change in switches) queue[tail++]=new Proposal { Switch=change, Score=double.PositiveInfinity, Return=Scalar.Real(change["ret"]) };
+                foreach(var change in switches) queue[tail++]=new Proposal { Switch=change, Score=double.PositiveInfinity, Return=double.PositiveInfinity };
                 int head=0;
                 RankBids(queue,work,0,tail);
                 Repricing dependencies=null;
@@ -271,7 +288,7 @@ namespace Ledger.Simulation
                 while(head<tail)
                 {
                     var it=queue[head++];
-                    if(it.Switch!=null) { string outcome=FundSwitch(w,reasons,scratch,n,it.Switch,conf); revision++; audit?.Switch(it.Switch,outcome); continue; }
+                    if(it.Switch!=null) { string outcome=FundChoice(w,reasons,scratch,n,it.Switch,conf); revision++; audit?.Switch(it.Switch.View(),outcome); continue; }
                     var c=it.Candidate;
                     int s=c.State,prof=c.Staff.Profession,host=c.Host??n;
                     if(c.Report?["priority"] is JObject priority) { priority["variation"]=it.Variation; priority["score"]=it.Score; }

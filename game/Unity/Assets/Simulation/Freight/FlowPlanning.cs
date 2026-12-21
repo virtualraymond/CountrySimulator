@@ -44,6 +44,21 @@ namespace Ledger.Simulation
             internal bool Region, In, Out;
             internal double Base, Avg, Shelf, Price, Net, BuySlope, SellSlope;
 
+            // The unadjusted shelf is constant across all bookings for a cell.
+            // Cell arrays are reset before planning. Only Net and direction change.
+            double onHandPrice;
+            bool priced;
+            internal double OnHand(in PriceCurve curve,in PriceCurve.Shelf shelf,int good,double stock)
+            {
+                if(Good!=good) return shelf.Price(curve,stock);
+                if(!priced)
+                {
+                    onHandPrice=shelf.Price(curve,stock);
+                    priced=true;
+                }
+                return onHandPrice;
+            }
+
             internal void Offer(double normal,double price)
             {
                 SellSlope=normal>0 ? price*.3*52/normal : 0;
@@ -154,19 +169,22 @@ namespace Ledger.Simulation
         struct Transfer
         {
             PriceCurve curve;
-            double margin, conversion, pipe, srcStock, dstStock, srcPrice, dstPrice;
-            Cell src, dst;
+            PriceCurve.Shelf sourceShelf,destinationShelf;
+            double adjustedMargin,conversion,srcStock,dstStock,srcPrice,dstPrice;
+            double buySlope,sellSlope,srcNet,dstNet;
+            bool regionalSource,regionalDestination,unchangedSource;
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             double Gap(double amount)
             {
-                double drop=dst.Region ? dst.BuySlope*(dst.Net+amount)/Horizon :
-                    amount==0 ? 0 : dstPrice-curve.ShelfPrice(dst.Base,Math.Max(0,dstStock+amount),dst.Avg);
-                double rise=src.Region ? src.SellSlope*(-src.Net+amount)/Horizon :
-                    amount==0 && srcStock==Math.Max(0,src.Shelf) ? 0 : curve.ShelfPrice(src.Base,Math.Max(0,srcStock-amount),src.Avg)-srcPrice;
-                return margin-pipe-drop-conversion*rise;
+                double drop=regionalDestination ? buySlope*(dstNet+amount)/Horizon :
+                    amount==0 ? 0 : dstPrice-destinationShelf.Price(curve,Math.Max(0,dstStock+amount));
+                double rise=regionalSource ? sellSlope*(-srcNet+amount)/Horizon :
+                    amount==0 && unchangedSource ? 0 : sourceShelf.Price(curve,Math.Max(0,srcStock-amount))-srcPrice;
+                return adjustedMargin-drop-conversion*rise;
             }
 
-            double Solve(double lo,double hi,double flo,double fhi)
+            double Solve(double lo,double hi,double flo,double fhi,double floor)
             {
                 int side=0;
                 for (int i=0;i<60;i++)
@@ -184,6 +202,8 @@ namespace Ledger.Simulation
                     else
                     {
                         hi=x; fhi=value;
+                        // All remaining midpoints map to the same clamped change.
+                        if(hi<=floor) return floor;
                         if (side==-1) flo*=.5;
                         side=-1;
                     }
@@ -191,36 +211,61 @@ namespace Ledger.Simulation
                 return .5*(lo+hi);
             }
 
-            internal double PlanStock(in Route route,in Cell source,in Cell destination,in PriceCurve price)
+            internal double PlanStock(in Route route,ref Cell src,ref Cell dst,in PriceCurve price,bool opposed)
             {
-                src=source; dst=destination; curve=price;
-                pipe=0; // Regional destinations have no pipeline adjustment.
-                margin=route.Margin;
+                curve=price;
+                double pipe=0;
                 conversion=route.Conv;
                 double lo=-route.Anchor*Horizon, hi=Math.Max(4*Math.Max(route.Anchor,1),1)*Horizon;
-                if (!dst.Region)
+                regionalDestination=dst.Region;
+                regionalSource=src.Region;
+                if(regionalDestination)
                 {
+                    buySlope=dst.BuySlope;
+                    dstNet=dst.Net;
+                }
+                else
+                {
+                    destinationShelf=new PriceCurve.Shelf(curve,dst.Base,dst.Avg);
+                    double onHand=Math.Max(0,dst.Shelf);
                     dstStock=Math.Max(0,dst.Shelf+route.Extra+dst.Net);
-                    dstPrice=curve.ShelfPrice(dst.Base,dstStock,dst.Avg);
-                    pipe=dstStock==Math.Max(0,dst.Shelf) ? 0 : curve.ShelfPrice(dst.Base,Math.Max(0,dst.Shelf),dst.Avg)-dstPrice;
+                    if(dstStock==onHand) dstPrice=dst.OnHand(curve,destinationShelf,dst.Good,onHand);
+                    else
+                    {
+                        dstPrice=destinationShelf.Price(curve,dstStock);
+                        pipe=dst.OnHand(curve,destinationShelf,dst.Good,onHand)-dstPrice;
+                    }
                     lo=-dstStock;
                 }
-                if (!src.Region)
+                if(regionalSource)
                 {
+                    sellSlope=src.SellSlope;
+                    srcNet=src.Net;
+                }
+                else
+                {
+                    sourceShelf=new PriceCurve.Shelf(curve,src.Base,src.Avg);
                     double onHand=Math.Max(0,src.Shelf);
                     srcStock=Math.Max(0,onHand+src.Net);
-                    srcPrice=curve.ShelfPrice(src.Base,onHand,src.Avg);
+                    unchangedSource=srcStock==onHand;
+                    srcPrice=src.OnHand(curve,sourceShelf,dst.Good,onHand);
                     hi=srcStock;
                 }
+                adjustedMargin=route.Margin-pipe;
                 double g0=Gap(0);
                 if (route.Anchor==0 && g0<=0) return 0;
                 if (g0>0)
                 {
+                    // Allocate suppresses all positive changes on opposed routes.
+                    // This finite bracket can only produce a nonnegative change.
+                    if(opposed && hi>=0 && hi<=double.MaxValue/2) return 0;
                     double gh=Gap(hi);
-                    return (gh>=0 ? hi : Solve(0,hi,g0,gh))/Horizon;
+                    return (gh>=0 ? hi : Solve(0,hi,g0,gh,double.NegativeInfinity))/Horizon;
                 }
                 double gl=Gap(lo);
-                return (gl<=0 ? lo : Solve(lo,0,gl,g0))/Horizon;
+                double floor=route.Anchor>0 && lo>=-double.MaxValue/2 && lo<=0
+                    ? -route.Anchor*Horizon : double.NegativeInfinity;
+                return (gl<=0 ? lo : Solve(lo,0,gl,g0,floor))/Horizon;
             }
         }
 
@@ -264,7 +309,7 @@ namespace Ledger.Simulation
                 ref Cell dst=ref cells[r.Dst];
                 bool opposed=i>=solo && (dst.Out || src.In);
                 if (opposed && r.Anchor==0) continue;
-                double change=Math.Max(-r.Anchor,transfer.PlanStock(r,src,dst,curves[dst.Good]));
+                double change=Math.Max(-r.Anchor,transfer.PlanStock(r,ref src,ref dst,curves[dst.Good],opposed));
                 if (opposed && change>0) change=0;
                 double planned=Math.Max(0,r.Anchor+change);
                 // A guarantee supersedes the target only after the solo plan

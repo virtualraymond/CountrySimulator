@@ -10,16 +10,47 @@ namespace Ledger.Simulation
         sealed partial class Book
         {
             JToken Crisis => S["continent"]["crisis"];
-            IEnumerable<(int type,int id)> Holders(int n)
+            // Failure snapshots all precede any recapitalization. Gather each
+            // holder class once, preserving the original order within each bank.
+            void SnapshotHolders(BankMonth.Bank[] banks,List<(int type,int id)>[] groups)
             {
-                var nat=S["states"]["nation"];
+                var nation=w.Column(S["states"]["nation"]);
                 int np=Professions;
-                for (int s=0;s<w.Column(nat).Length;s++)
-                    if (I(nat,s)==n) for (int p=0;p<np;p++) yield return (2,s*np+p);
-                yield return (3,n);
-                yield return (4,n);
-                for (int i=0;i<((JArray)S["buildings"]).Count;i++) if (Home(1,i)==n) yield return (1,i);
-                for (int i=0;i<((JArray)S["sites"]).Count;i++) if (Home(6,i)==n) yield return (6,i);
+                for(int state=0;state<nation.Length;state++)
+                {
+                    int n=NativeWorld.IntegerAt(nation,state);
+                    if((uint)n>=(uint)groups.Length || groups[n]==null)continue;
+                    for(int p=0;p<np;p++)groups[n].Add((2,state*np+p));
+                }
+                for(int n=0;n<groups.Length;n++)
+                {
+                    groups[n]?.Add((3,n));
+                    groups[n]?.Add((4,n));
+                }
+                var buildings=(JArray)S["buildings"];
+                for(int i=0;i<buildings.Count;i++)
+                {
+                    int n=NativeWorld.IntegerAt(nation,Scalar.Integer(buildings[i]["state"]));
+                    if((uint)n<(uint)groups.Length)groups[n]?.Add((1,i));
+                }
+                var sites=(JArray)S["sites"];
+                for(int i=0;i<sites.Count;i++)
+                {
+                    int n=Scalar.Integer(sites[i]["nation"]);
+                    if((uint)n<(uint)groups.Length)groups[n]?.Add((6,i));
+                }
+                for(int n=0;n<groups.Length;n++)
+                {
+                    if(groups[n]==null)continue;
+                    var row=banks[n];
+                    var ids=row.HolderIds=groups[n].ToArray();
+                    row.Holders=new (int,double)[ids.Length];
+                    for(int i=0;i<ids.Length;i++)
+                    {
+                        var h=ids[i];
+                        row.Holders[i]=(h.type==3?1:h.type==4?2:0,Cash(h.type,h.id));
+                    }
+                }
             }
             BankMonth.Bank Inputs(int n)
             {
@@ -39,13 +70,6 @@ namespace Ledger.Simulation
                 };
                 var losses=Bank("lossRing");
                 for(int i=n*12;i<n*12+12;i++)row.Loss+=losses[i];
-                if (Bank("capital")[n]<0 && Week>=I(B["noFailUntil"],n))
-                {
-                    row.Bailout=S["central"]?["card"] is JObject cards && I(cards,n)==2;
-                    // No home, site or profession changes occur between Inputs and Fail.
-                    row.HolderIds=Holders(n).ToArray();
-                    row.Holders=row.HolderIds.Select(h=>(h.type==3?1:h.type==4?2:0,Cash(h.type,h.id))).ToArray();
-                }
                 return row;
             }
             void Alert(JObject fields)
@@ -80,7 +104,16 @@ namespace Ledger.Simulation
                     }
                 }
                 var banks=new BankMonth.Bank[Count];
-                for(int n=0;n<banks.Length;n++)banks[n]=Inputs(n);
+                List<(int type,int id)>[] groups=null;
+                for(int n=0;n<banks.Length;n++)
+                {
+                    var row=banks[n]=Inputs(n);
+                    if(!(row.Capital<0 && Week>=row.NoFail))continue;
+                    row.Bailout=S["central"]?["card"] is JObject cards && I(cards,n)==2;
+                    groups??=new List<(int,int)>[banks.Length];
+                    groups[n]=new List<(int,int)>();
+                }
+                if(groups!=null)SnapshotHolders(banks,groups);
                 var result=BankMonth.Calculate(Week,Scalar.OptionalInteger(Crisis["lastWeek"])??Week,banks,Claims());
                 for (int n=0;n<Count;n++)
                 {

@@ -60,7 +60,9 @@ namespace Ledger.Simulation
                 // law and step order so equal gains still choose the first row.
                 int hours=Law("WORKING_HOURS");
                 var positions=new PositionsForNation(world,n);
-                var choices=new System.Collections.Generic.List<(int Group,int Step,int Row,int Current)>();
+                var access=new LawAccess(world,n);
+                var order=OrderedLaws(world);
+                var choices=new System.Collections.Generic.List<(int Group,int Step,int Row,int Current)>(LawRows(world).Count);
                 for (int lg=0;lg<21;lg++)
                 {
                     int cur=(int)Get("law",n*21+lg),current=Row(lg,cur);
@@ -69,7 +71,10 @@ namespace Ledger.Simulation
                     {
                         if (cur==j) continue;
                         int row=Row(lg,j);
-                        if (row>=0 && LawOpen(world,n,lg,j)) choices.Add((lg,j,row,current));
+                        // Law eligibility uses ordered rows. The stance column
+                        // still uses the original lawInfo row mapping.
+                        if (row>=0 && j<order[lg].Length && access.Open(order[lg][j]) &&
+                            AdditionalLawConditions(world,n,lg,j)) choices.Add((lg,j,row,current));
                     }
                 }
                 for(int g=0;g<8;g++)

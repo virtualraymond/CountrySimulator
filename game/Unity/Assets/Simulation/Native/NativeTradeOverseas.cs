@@ -111,7 +111,9 @@ namespace Ledger.Simulation
             var price=D(w,o,"price");
             var reference=D(w,o,"ref");
             var purse=D(w,o,"purse");
-            foreach(string key in new[]{"wkRefill","wkBought","wkSent","wkSold","wkSpoil"})
+            var refill=D(w,o,"wkRefill");
+            Array.Clear(refill,0,side.Length);
+            foreach(string key in new[]{"wkBought","wkSent","wkSold","wkSpoil"})
                 Array.Clear(D(w,o,key),0,side.Length);
             if(!(o["normal0"] is JObject) || D(w,o,"normal0").Length!=side.Length)
                 o["normal0"]=w.AddColumn((double[])normal.Clone());
@@ -132,7 +134,7 @@ namespace Ledger.Simulation
                     totals[i]=Volume(bought,i);
                     if(initial[i]>0) normal[i]=Math.Max(initial[i],normal[i]+(totals[i]-normal[i])/52);
                     double add=Math.Min(normal[i]/52,normal[i]/2-pool[i]);
-                    if(add>0) { pool[i]+=add;D(w,o,"wkRefill")[i]=add; }
+                    if(add>0) { pool[i]+=add;refill[i]=add; }
                 }
                 if(stream!=null) cycle[i]=1+(cycle[i]-1)*phi+sd*stream.Normal();
             }
@@ -160,7 +162,7 @@ namespace Ledger.Simulation
                 if(side[i]>0)
                 {
                     volume=Volume(shipped,i);
-                    double depth=Simulation.Overseas.DepthFactor(volume,normal[i]),pf=Purse(w,o,r);
+                    double depth=Simulation.Overseas.DepthFactor(volume,normal[i]),pf=Simulation.Overseas.PurseFactor(purse[r],yard[r]);
                     target=reference[i]*cycle[i]*depth*pf;
                     next=(sbyte)(pf==0?3:pf<1?2:depth<.9?1:0);
                 }

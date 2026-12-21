@@ -57,7 +57,14 @@ namespace Ledger.Simulation
                     if(retired.Items.Length<original.Count)retired.Items=new (string,double)[original.Count];
                     else if(retired.Count>original.Count)Array.Clear(retired.Items,original.Count,retired.Count-original.Count);
                     retired.Count=original.Count;
-                    Array.Copy(original.Items,retired.Items,original.Count);
+                    // Empty shelves need no copy. Most remaining shelves
+                    // have one or two entries in insertion order.
+                    if(original.Count<=2)
+                    {
+                        if(original.Count>0)retired.Items[0]=original.Items[0];
+                        if(original.Count==2)retired.Items[1]=original.Items[1];
+                    }
+                    else Array.Copy(original.Items,retired.Items,original.Count);
                 }
             }
             internal static void Restore(JToken source,JToken target)
@@ -110,18 +117,46 @@ namespace Ledger.Simulation
         // Domestic and cross-border transfers must update the same balances.
         internal double[] ClearingCash;
 
-        // A fork creates a new set of handles. Bind those exact instances
-        // directly and leave aliases created by JSON assignment on the id path.
         sealed class ByReference : IEqualityComparer<JToken>
         {
             public bool Equals(JToken a,JToken b)=>ReferenceEquals(a,b);
             public int GetHashCode(JToken token)=>System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(token);
         }
-        readonly Dictionary<JToken,Array> handles=new Dictionary<JToken,Array>(768,new ByReference());
-        readonly Dictionary<long, Array> columns = new Dictionary<long, Array>();
-        readonly Dictionary<Array, long> identities = new Dictionary<Array, long>();
+        // Newtonsoft may carry an annotation into a cloned marker. A hint
+        // therefore contains only a position, never a buffer or world. Check
+        // the actual marker in this world's table before borrowing its array.
+        sealed class ColumnHint
+        {
+            internal readonly int Index;
+            internal ColumnHint(int index) => Index=index;
+        }
+        (JToken Marker,Array Values)[] handles;
+        int boundCount;
+
+        void BindHandle(JObject marker,Array values)
+        {
+            int i=boundCount;
+            if(i==handles.Length)Array.Resize(ref handles,checked(i*2));
+            var hint=marker.Annotation<ColumnHint>();
+            if(hint==null || hint.Index!=i)
+            {
+                if(hint!=null)marker.RemoveAnnotations<ColumnHint>();
+                marker.AddAnnotation(new ColumnHint(i));
+            }
+            handles[i]=(marker,values);
+            boundCount=i+1;
+        }
+
+        void ClearHandles()
+        {
+            Array.Clear(handles,0,boundCount);
+            boundCount=0;
+        }
+
+        readonly Dictionary<long, Array> columns;
+        readonly Dictionary<Array, long> identities;
         static long sequence;
-        readonly Dictionary<long,TradeColumn> tradeColumns=new Dictionary<long,TradeColumn>();
+        readonly Dictionary<long,TradeColumn> tradeColumns;
 
         // Nation x state x good grids have millions of empty positions. Keep
         // the logical index, but only retain entries different from the default.
@@ -303,7 +338,7 @@ namespace Ledger.Simulation
         internal void CompactTrade()
         {
             // A legacy import may contain several handles for one sparse grid.
-            handles.Clear();
+            ClearHandles();
             foreach (var marker in TradeMatrices())
             {
                 long id=(long)marker[Key];
@@ -392,7 +427,7 @@ namespace Ledger.Simulation
 
         // Follow sibling links without allocating a descendant iterator for
         // each property. Capture replaces markers, so collect before writing.
-        // Forked building rows register their markers while refreshing fields.
+        // Forked sections register their markers while refreshing fields.
         // A full save or import still discovers every marker independently.
         internal sealed class RowColumns : List<JObject> { }
 
@@ -407,14 +442,14 @@ namespace Ledger.Simulation
             }
         }
 
-        static List<JObject> Markers(JObject tree, JArray parallelRows=null)
+        static List<JObject> Markers(JObject tree, JObject indexedState=null)
         {
-            var result=new List<JObject>(768);
-            var indexed=parallelRows?.Annotation<RowColumns>();
-            if(indexed!=null)parallelRows.RemoveAnnotations<RowColumns>();
+            var indexed=indexedState?.Annotation<RowColumns>();
+            var result=new List<JObject>(Math.Max(768,indexed?.Count??0));
+            if(indexed!=null)indexedState.RemoveAnnotations<RowColumns>();
             void Visit(JToken value)
             {
-                if(ReferenceEquals(value,parallelRows) && indexed!=null)
+                if(ReferenceEquals(value,indexedState) && indexed!=null)
                 {
                     result.AddRange(indexed);
                     return;
@@ -658,6 +693,14 @@ namespace Ledger.Simulation
 
         NativeWorld(JObject snapshot, JObject data, NativeWorld source,Dictionary<long,Array> buffers=null,ITradeRows spareRoutes=null,bool copied=false,ITradeRows tradeCopy=null)
         {
+            // The retired table contains only ids carried into this source.
+            // Use its size as a lower-cost capacity hint. Every fork still
+            // owns new dictionaries and binds only the markers it encounters.
+            int capacity=buffers?.Count??0;
+            handles=new (JToken,Array)[Math.Max(768,capacity)];
+            columns=new Dictionary<long,Array>(capacity);
+            identities=new Dictionary<Array,long>(capacity);
+            tradeColumns=new Dictionary<long,TradeColumn>(source?.tradeColumns.Count??0);
             Data = data;
             root = snapshot;
             envelope = new SaveEnvelope(root);
@@ -672,7 +715,7 @@ namespace Ledger.Simulation
             // Empty page lists represent positive zero throughout. Keep these
             // grids sparse until a consumer actually needs a writable array.
             var grids = source == null ? new HashSet<JToken>(TradeMatrices(), new ByReference()) : null;
-            foreach (var marker in Markers(root,source==null ? null : State["buildings"] as JArray))
+            foreach (var marker in Markers(root,source==null ? null : State))
             {
                 if (source == null)
                 {
@@ -711,16 +754,29 @@ namespace Ledger.Simulation
                         clone=spare;
                     }
                     else clone=(Array)original.Clone();
-                    handles.Add(marker,clone);
+                    BindHandle(marker,clone);
                     columns.Add(id, clone);
                     identities.Add(clone, id);
                 }
             }
         }
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public Array Column(JToken marker)
         {
-            if(marker!=null && handles.TryGetValue(marker,out var direct))return direct;
+            if(boundCount!=0 && marker?.Annotation<ColumnHint>() is ColumnHint hint &&
+                (uint)hint.Index<(uint)boundCount)
+            {
+                ref readonly var handle=ref handles[hint.Index];
+                if(ReferenceEquals(marker,handle.Marker))return handle.Values;
+            }
+            return ColumnById(marker);
+        }
+
+        // Sparse grids, detached handles and JSON aliases still need the id
+        // lookup. A miss never populates a cache on a parallel reader.
+        Array ColumnById(JToken marker)
+        {
             if (marker is JObject obj && obj[Key] is JValue token && token.Type==JTokenType.Integer)
             {
                 long id=(long)token;
@@ -737,6 +793,7 @@ namespace Ledger.Simulation
             throw new InvalidDataException("Unknown native column at " + marker?.Path);
         }
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public T[] Column<T>(JToken marker)
         {
             var values = Column(marker);
@@ -755,7 +812,7 @@ namespace Ledger.Simulation
                 identities.Add(values, id);
             }
             var marker=new JObject { ["$ta"] = kind, [Key] = id };
-            handles.Add(marker,values);
+            BindHandle(marker,values);
             return marker;
         }
 

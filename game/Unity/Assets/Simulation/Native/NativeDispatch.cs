@@ -20,55 +20,92 @@ namespace Ledger.Simulation
             return fresh;
         }
 
-        // The ordering of the three fill books breaks ties. A missing second railway
-        // seller falls back to the start of the leg, even on a reverse route.
-        static double Fill(NativeWorld w, TradeRow row, RouteUnits.Route path, RouteUnits graph,
-            Lazy<RouteCosts.Book> carriers, out int held)
+        internal struct Delivery
         {
-            double fill = 1, worst = 1;
-            held = -1;
-            for (int group = 0; group < 3; group++)
+            internal double Quantity,Wait;
+            internal int Held,RailLeg,RailSeller,Lag;
+        }
+
+        // Keep the global minimum separate from the first addressable
+        // minimum: a short path can have trailing, unaddressable fills.
+        static Delivery Measure(TradeRow row,RouteUnits graph,bool precomputeLag)
+        {
+            var result=new Delivery { Held=-1 };
+            double basis=row.Src<0 ? row.Order : Math.Max(0,row.Waiting-row.Unpaid);
+            row.FreightWait=0;
+            if(!(basis>0))return result;
+            var path=row.Path;
+            double fill=1,worst=1;
+            int selected=-1,book=0;
+            for(int group=0;group<3;group++)
             {
-                int i = -1;
-                foreach (double f in (group == 0 ? row.Fill : group == 1 ? row.FillRoad : row.FillRail2) ?? Array.Empty<double>())
+                var values=group==0 ? row.Fill : group==1 ? row.FillRoad : row.FillRail2;
+                if(values==null)continue;
+                for(int i=0;i<values.Length;i++)
                 {
-                    i++;
-                    if (f < fill) fill = f;
-                    if (!(f < worst)) continue;
-                    if (i >= path.Legs.Length)
-                    {
-                        if (group == 0 && path.Sea != null)
-                        {
-                            worst = f;
-                            held = path.Sea.Port * 4 + 2;
-                        }
-                        continue;
-                    }
-                    worst = f;
-                    int state = graph.LegStart(path, i);
-                    var modes = path.LegMode ?? path.Modes;
-                    int mode = group == 2 ? RouteUnits.Rail :
-                        group == 1 || i >= modes.Length ? RouteUnits.Road : modes[i];
-                    if (mode == RouteUnits.Rail)
-                    {
-                        int l = path.Legs[i];
-                        var book = carriers.Value;
-                        if (!(book.LegacyRail?[l] > 0) && book.RailCapacity?[l] > 0)
-                        {
-                            var leg = graph.GetLeg(l);
-                            double a = book.RailWeight[2*l], b = book.RailWeight[2*l+1];
-                            if (group == 2)
-                            {
-                                if (a > 0 && b > 0) state = b > a ? leg.From : leg.To;
-                            }
-                            else state = b > 0 && (!(a > 0) || b > a) ? leg.To : leg.From;
-                        }
-                    }
-                    int slot = mode == RouteUnits.Rail ? 1 : mode == RouteUnits.Coast || mode == RouteUnits.Sea ? 2 : 0;
-                    held = state * 4 + slot;
+                    double f=values[i];
+                    if(f<fill)fill=f;
+                    if(!(f<worst))continue;
+                    if(i>=path.Legs.Length && (group!=0 || path.Sea==null))continue;
+                    worst=f;
+                    selected=i;
+                    book=group;
                 }
             }
-            return fill;
+            if(fill<1)row.FreightWait=result.Wait=basis*(1-fill);
+            row.Carry=null;
+            if(fill>0)
+            {
+                result.Quantity=basis*fill;
+                // Positive fills dispatch even if the product underflows.
+                // Zero means no dispatch, -1 leaves the lag for a serial caller.
+                result.Lag=precomputeLag ? graph.LagOf(path) : -1;
+            }
+            if(selected<0)return result;
+            if(selected>=path.Legs.Length)
+            {
+                result.Held=path.Sea.Port*4+2;
+                return result;
+            }
+            int state=graph.LegStart(path,selected);
+            var modes=path.LegMode??path.Modes;
+            int mode=book==2 ? RouteUnits.Rail :
+                book==1 || selected>=modes.Length ? RouteUnits.Road : modes[selected];
+            if(mode==RouteUnits.Rail)
+            {
+                result.RailLeg=path.Legs[selected];
+                result.RailSeller=book==2 ? 2 : 1;
+            }
+            int slot=mode==RouteUnits.Rail ? 1 : mode==RouteUnits.Coast || mode==RouteUnits.Sea ? 2 : 0;
+            result.Held=state*4+slot;
+            return result;
+        }
+
+        // Resolve rail ownership on the caller thread. A missing second
+        // seller retains LegStart even on a reverse route.
+        static int RailSlot(Delivery delivery,RouteUnits graph,RouteCosts.Book book)
+        {
+            int l=delivery.RailLeg;
+            if(book.LegacyRail?[l]>0 || !(book.RailCapacity?[l]>0))return delivery.Held;
+            var leg=graph.GetLeg(l);
+            double a=book.RailWeight[2*l],b=book.RailWeight[2*l+1];
+            if(delivery.RailSeller==2)
+                return a>0 && b>0 ? (b>a ? leg.From : leg.To)*4+1 : delivery.Held;
+            return (b>0 && (!(a>0) || b>a) ? leg.To : leg.From)*4+1;
+        }
+
+        static Delivery[] Prepare(TradeRows rows,RouteUnits graph,NativeFreight.Planner.Cells cells)
+        {
+            int count=rows.Count;
+            var results=NativeFreight.Planner.Cells.Buffer(ref cells.Deliveries,count);
+            int blocks=Math.Min(16,Math.Max(1,Environment.ProcessorCount/2));
+            System.Threading.Tasks.Parallel.For(0,blocks,block=>
+            {
+                int end=count*(block+1)/blocks;
+                for(int k=count*block/blocks;k<end;k++)
+                    results[k]=Measure(rows[k],graph,true);
+            });
+            return results;
         }
 
         static void FoldHeld(NativeWorld w, JObject legs, double[] week, int states, string[] services)
@@ -114,25 +151,28 @@ namespace Ledger.Simulation
             double[] Col(string obj, string key) => w.Column<double>(world[obj][key]);
             var trade = world["trade"];
             var lots = (JArray)trade["lots"];
-            foreach (var r in TradeRows.Get(w))
+            var routes=TradeRows.Get(w);
+            var cells=w.RouteBuffers?.Freight;
+            // The service pass has completed. Each worker owns its rows'
+            // FreightWait and Carry. Reduce all shared effects in route order.
+            var ready=w.LiveAccounts && cells!=null && routes.OwnsFills && routes.Count>=4096
+                ? Prepare(routes,graph,cells) : null;
+            double[] stock=null,outgoing=null,incoming=null,transit=null;
+            int? week=null;
+            for(int k=0;k<routes.Count;k++)
             {
-                int src = r.Src, dst = r.Dst;
-                double basis = src < 0 ? r.Order : Math.Max(0, r.Waiting - r.Unpaid);
-                r.FreightWait = 0;
-                if (!(basis > 0)) continue;
-                var path = r.Path;
-                double fill = Fill(w, r, path, graph, carriers, out int index);
-                if (fill < 1)
+                var delivery=ready==null ? Measure(routes[k],graph,false) : ready[k];
+                if(delivery.Held>=0 || delivery.RailSeller!=0)
                 {
-                    double wait = basis * (1 - fill);
-                    r.FreightWait = wait;
-                    if (held != null && index >= 0) held[index] += wait;
+                    int index=delivery.RailSeller==0 ? delivery.Held : RailSlot(delivery,graph,carriers.Value);
+                    if(held!=null && index>=0)held[index]+=delivery.Wait;
                 }
-                r.Carry = null;
-                if (!(fill > 0)) continue;
-                int g = r.Good, n = r.Nation;
+                if(delivery.Lag==0)continue;
+                var r=routes[k];
+                var path=r.Path;
+                int src=r.Src,dst=r.Dst,g=r.Good,n=r.Nation;
                 int a = src < 0 ? Gold : owner[src], b = dst < 0 ? Gold : owner[dst];
-                double q = basis * fill;
+                double q=delivery.Quantity;
                 if (src < 0)
                 {
                     double ask = NativeTrade.AskPrice(w, -1-src, g);
@@ -143,10 +183,10 @@ namespace Ledger.Simulation
                 else
                 {
                     int i = src * goods + g;
-                    Col("stocks", "qty")[i] -= q;
+                    (stock??=Col("stocks", "qty"))[i] -= q;
                     double remaining = r.Waiting - q;
                     r.Waiting = remaining < 1e-12 ? 0 : remaining;
-                    Col("flows", "shippedOut")[i] += q;
+                    (outgoing??=Col("flows", "shippedOut"))[i] += q;
                 }
                 if (dst < 0)
                 {
@@ -158,8 +198,8 @@ namespace Ledger.Simulation
                 else
                 {
                     int i = dst * goods + g;
-                    Col("flows", "shippedIn")[i] += q;
-                    Col("stocks", "inTransit")[i] += q;
+                    (incoming??=Col("flows", "shippedIn"))[i] += q;
+                    (transit??=Col("stocks", "inTransit"))[i] += q;
                 }
 
                 double duty = 0;
@@ -215,8 +255,9 @@ namespace Ledger.Simulation
                     }
                 }
                 r.Shipped = q;
+                week??=Scalar.Integer(world["week"]);
                 var lot=new ShipmentLedger.Shipment { Route=r.Key,Nation=n,Good=g,Source=src,Destination=dst,
-                    Quantity=q,Arrival=Scalar.Integer(world["week"])+graph.LagOf(path),Cost=r.CostUnit };
+                    Quantity=q,Arrival=week.Value+(delivery.Lag<0?graph.LagOf(path):delivery.Lag),Cost=r.CostUnit };
                 if(w.LiveAccounts)(w.Dispatched??=new System.Collections.Generic.List<ShipmentLedger.Shipment>()).Add(lot);
                 else lots.Add(lot.Export());
             }

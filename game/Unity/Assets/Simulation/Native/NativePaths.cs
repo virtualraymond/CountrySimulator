@@ -40,6 +40,8 @@ namespace Ledger.Simulation
         {
             internal NativeFreight.Planner.Cells Freight;
             internal double[] BoughtVolume;
+            internal NativeRoutes.Pending[] Pending;
+            internal NativeRoutes.Factors[] Factors;
             internal NativeTraders.InventoryScratch Inventory;
             internal readonly Dictionary<(int,int,int,int),TradeRow> ByKey=new();
             internal readonly List<(TradeRow Route,int WasKept)> Changes=new();
@@ -381,7 +383,7 @@ namespace Ledger.Simulation
         public Route Path(int good, int src, int dst) => Path(good,src,dst,null);
 
         // Only transient, uncommitted offers supply a reusable route.
-        internal Route Path(int good, int src, int dst, Route spare)
+        internal Route Path(int good, int src, int dst, Route spare, Route[] scratch=null, Route[] recycle=null)
         {
             var row = Solve(good, src);
             if (row.Cost[(src&63)*gold.Length+dst] == Inf) return null;
@@ -397,6 +399,25 @@ namespace Ledger.Simulation
                 {
                     if(++land>Limit)return null;
                     steps++;
+                }
+            }
+            // Scratch routes are consumed immediately for pricing only.
+            if(scratch!=null && steps<scratch.Length) spare=scratch[steps]??=new Route();
+            // Ranking offers coexist until the destination is resolved. Unlike
+            // immediate pricing scratch, remove the matching path on checkout.
+            // Retain at most one displaced, uncommitted path per length.
+            else if(recycle!=null && steps<recycle.Length && spare?.Legs.Length!=steps)
+            {
+                var match=recycle[steps];
+                if(spare!=null && spare.Legs.Length<recycle.Length && recycle[spare.Legs.Length]==null)
+                {
+                    recycle[spare.Legs.Length]=spare;
+                    spare=null;
+                }
+                if(match!=null)
+                {
+                    recycle[steps]=null;
+                    spare=match;
                 }
             }
             var path=spare??new Route();

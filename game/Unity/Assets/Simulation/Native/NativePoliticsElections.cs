@@ -11,6 +11,10 @@ namespace Ledger.Simulation
         {
             int row=LawRow(w,lg,step);
             if(row<0||!LawOpen(w,n,Scalar.Text(LawRows(w)[row]["id"])))return false;
+            return AdditionalLawConditions(w,n,lg,step);
+        }
+        static bool AdditionalLawConditions(NativeWorld w,int n,int lg,int step)
+        {
             if(lg==20 && step==3 && NativeWorld.IntegerAt(w.Column(w.State["nations"]["press"]), n)<2)return false;
             if(lg==9 && step==0 && w.State["diplo"] is JObject d && d["union"] is JObject union)
             {
@@ -170,6 +174,11 @@ namespace Ledger.Simulation
             int rebels=w.Column<byte>(p["insurrection"])[n];
             var nation=GovernmentInputs(w,false,n)["nations"][0];
             var options=new List<(int mask,int points,double cost)>();
+            // The trial mask changes only the score packet. Party membership,
+            // relevance and support remain fixed until Reform.
+            var requiredBlocs=new int[8];
+            for(int g=0;g<8;g++)requiredBlocs[g]=RelevantGroup(w,n,g)?Coalition(w,n,g):256;
+            double[] supporters=null;
             for(int mask=1;mask<256;mask++)
             {
                 if((mask&~current&rebels)!=0)continue;
@@ -177,8 +186,8 @@ namespace Ledger.Simulation
                 for(int g=0;g<8 && valid;g++)
                 {
                     int bit=1<<g;
-                    if((mask&bit)!=0)valid=RelevantGroup(w,n,g)&&(Coalition(w,n,g)&~mask)==0;
-                    else if((current&bit)!=0)removed+=w.Column<double>(p["supporters"])[n*8+g];
+                    if((mask&bit)!=0)valid=(requiredBlocs[g]&~mask)==0;
+                    else if((current&bit)!=0)removed+=(supporters??=w.Column<double>(p["supporters"]))[n*8+g];
                 }
                 if(valid)options.Add((mask,CabinetScore(w,n,nation,mask,out _),
                     Scalar.Integer(w.State["week"])<w.Column<int>(p["freeReform"])[n]?0:removed*.25));
@@ -187,13 +196,15 @@ namespace Ledger.Simulation
             int lg=c?["lg"]?.Type==JTokenType.Integer?Scalar.Integer(c["lg"]):-1;
             int row=lg<0?-1:LawRow(w,lg,Scalar.Integer(c["target"]));
             int best=current;double high=-1;
+            var positions=row>=0?new PositionsForNation(w,n):default;
+            int source=row>=0?LawRow(w,lg,w.Column<byte>(p["law"])[n*21+lg]):-1;
             foreach(var x in options.OrderByDescending(x=>x.points).ThenBy(x=>x.cost).ThenBy(x=>x.mask).Take(5)
                 .Concat(options.Where(x=>x.mask==current)))
             {
                 double pro=0,anti=0;
                 if(row>=0)for(int g=0;g<8;g++)if((x.mask&(1<<g))!=0)
                 {
-                    int change=Stance(w,n,g,row)-Stance(w,n,g,LawRow(w,lg,w.Column<byte>(p["law"])[n*21+lg]));
+                    int change=positions.At(g,row)-positions.At(g,source);
                     if(change>0)pro+=w.Column<double>(p["clout"])[n*8+g];
                     if(change<0)anti+=w.Column<double>(p["clout"])[n*8+g];
                 }

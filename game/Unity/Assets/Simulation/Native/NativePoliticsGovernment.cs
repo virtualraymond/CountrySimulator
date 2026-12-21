@@ -72,13 +72,79 @@ namespace Ledger.Simulation
             if(t==null)return true;
             int? i=Scalar.OptionalInteger(w.Data["laws"]["index"][id]);
             if(i==null)return false;
-            foreach(string need in LawRows(w)[i.Value]["needs"] as JArray ?? new JArray())
+            if(!(LawRows(w)[i.Value]["needs"] is JArray needs))return true;
+            foreach(string need in needs)
                 if(t["index"][need]!=null && !HasTech(w,n,need))return false;
             return true;
         }
+        // Only immutable dataset references belong here. Resolve each ID
+        // through the law index, even when the source rows contain duplicates.
+        sealed class LawRequirements
+        {
+            internal readonly int[][] Needs;
+            internal readonly int Width;
+            internal LawRequirements(JObject data)
+            {
+                var laws=data["laws"];
+                var rows=(JArray)laws["rows"];
+                var techs=data["techs"];
+                if(!(techs?["rows"] is JArray technologies) || !(techs["index"] is JObject index))return;
+                Width=technologies.Count;
+                Needs=new int[rows.Count][];
+                for(int row=0;row<rows.Count;row++)
+                {
+                    string id=Scalar.Text(rows[row]["id"]);
+                    if(id==null)continue;
+                    int? i=Scalar.OptionalInteger(laws["index"][id]);
+                    if(!i.HasValue || (uint)i.Value>=(uint)rows.Count)continue;
+                    if(!(rows[i.Value]["needs"] is JArray needs)){Needs[row]=Array.Empty<int>();continue;}
+                    var requirements=new System.Collections.Generic.List<int>();
+                    foreach(string need in needs)
+                    {
+                        if(need==null){requirements=null;break;}
+                        if(index[need]==null)continue;
+                        int? t=Scalar.OptionalInteger(index[need]);
+                        if(!t.HasValue || (uint)t.Value>=(uint)Width){requirements=null;break;}
+                        requirements.Add(t.Value);
+                    }
+                    Needs[row]=requirements?.ToArray();
+                }
+            }
+        }
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<JObject,LawRequirements> Requirements =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<JObject,LawRequirements>();
+
+        struct LawAccess
+        {
+            readonly NativeWorld world;
+            readonly int nation;
+            readonly LawRequirements table;
+            byte[] known;
+            internal LawAccess(NativeWorld w,int n)
+            {
+                world=w;nation=n;
+                table=w.LiveAccounts?Requirements.GetValue(w.Data,data=>new LawRequirements(data)):null;
+                known=null;
+            }
+            internal bool Open(int row)
+            {
+                if(table?.Needs==null || table.Needs[row]==null)
+                    return LawOpen(world,nation,Scalar.Text(LawRows(world)[row]["id"]));
+                if(table.Needs[row].Length==0)return true;
+                if(known==null)
+                {
+                    if(!(world.State["nations"]["tech"] is JObject marker))return false;
+                    known=world.Column<byte>(marker);
+                }
+                foreach(int tech in table.Needs[row])
+                    if(known[nation*table.Width+tech]!=1)return false;
+                return true;
+            }
+        }
+
         // Bind once for each contiguous evaluation. Do not cache across
         // elections, changes of leader, or changes to temporary modifiers.
-        readonly struct PositionsForNation
+        internal readonly struct PositionsForNation
         {
             readonly int start;
             readonly LawIndex rows;
@@ -170,12 +236,13 @@ namespace Ledger.Simulation
             var order=OrderedLaws(w);
             var table=new GovernmentRefresh.Positions(laws.Count,LawKeys.Length);
             var positions=new PositionsForNation(w,n);
+            var access=new LawAccess(w,n);
             for(int lg=0;lg<order.Length;lg++)
             {
                 int start=table.Count;
                 foreach(int i in order[lg])
                 {
-                    if(!LawOpen(w,n,Scalar.Text(laws[i]["id"])))continue;
+                    if(!access.Open(i))continue;
                     table.Laws[table.Count]=i;
                     for(int g=0;g<8;g++)table.Values[table.Count*8+g]=positions.At(g,i);
                     table.Count++;
@@ -202,9 +269,10 @@ namespace Ledger.Simulation
                 foreach(var card in ev["cards"] as JArray ?? new JArray())
                     if(Scalar.Text(card["event"])=="L11")cards.Add(new JArray(card["nation"],(card["unit"] as JObject)?["rebels"]??new JArray()));
             var cabinet=w.Column<byte>(p["cabinet"]);
-            for(int n=0;n<cabinet.Length;n++)
+            int end=only<0?cabinet.Length:only<cabinet.Length?only+1:0;
+            for(int n=Math.Max(only,0);n<end;n++)
             {
-                if(cabinet[n]==0 || (only>=0 && only!=n))continue;
+                if(cabinet[n]==0)continue;
                 if(!(p["rulers"] is JArray))InitHead(w);
                 var groups=new JArray();var positions=new JArray();
                 bool cached=!rebuild && p["ideology"][n] is JArray;
@@ -236,14 +304,7 @@ namespace Ledger.Simulation
                         else result.Add(NativeWorld.NumberAt(source,i));
                     return result;
                 }
-                int? tier=null;
-                if(direct && p["taxPressure"] is JObject && w.State["fiscal"] is JObject fiscal &&
-                    fiscal["on"] is JObject active && w.Column(active) is byte[] enabled)
-                {
-                    double[] Rates(string k)=>fiscal[k] is JObject marker?w.Column<double>(marker):null;
-                    tier=GovernmentRefresh.FiscalTier(n,Scalar.Integer(w.State["dims"]["nGoods"]),
-                        enabled,Rates("rate"),Rates("band"),Rates("duty"));
-                }
+                int? tier=direct?FiscalTier(w,p,n):null;
                 var nation=new JObject{["n"]=n,["mask"]=cabinet[n],["head"]=w.Column<sbyte>(p["headGroup"])[n],
                     ["ruling"]=w.Column<sbyte>(p["ruling"])[n],["appoint"]=!(p["rulers"][n] is JObject),
                     ["franchise"]=w.Column<byte>(p["law"])[n*21+13],["kind"]=w.Column<byte>(p["governance"])[n],
@@ -258,8 +319,58 @@ namespace Ledger.Simulation
             }
             return packet;
         }
+        static int? FiscalTier(NativeWorld w,JToken p,int n)
+        {
+            if(p["taxPressure"] is JObject && w.State["fiscal"] is JObject fiscal &&
+                fiscal["on"] is JObject active && w.Column(active) is byte[] enabled)
+            {
+                double[] Rates(string key)=>fiscal[key] is JObject marker?w.Column<double>(marker):null;
+                return GovernmentRefresh.FiscalTier(n,Scalar.Integer(w.State["dims"]["nGoods"]),
+                    enabled,Rates("rate"),Rates("band"),Rates("duty"));
+            }
+            return null;
+        }
+
+        // Monthly elections refresh one country at a time. Use the same live
+        // score and position table without serializing a one-row packet.
+        static bool RefreshLiveNation(NativeWorld w,int n)
+        {
+            if(!(w.State["politics"] is JObject p) || !(p["cabinet"] is JObject) ||
+                !(p["rulers"] is JArray) || !(p["ideology"] is JArray ideology))return false;
+            var cabinet=w.Column<byte>(p["cabinet"]);
+            if(n>=cabinet.Length || cabinet[n]==0)return true;
+            int? tier=FiscalTier(w,p,n);
+            if(!tier.HasValue && p["taxPressure"] is JObject)return false;
+            int rebels=0;
+            if(w.State["events"] is JObject ev && ev["cards"] is JArray cards)
+                foreach(var card in cards)
+                    if(Scalar.Text(card["event"])=="L11" && (int?)card["nation"]==n &&
+                        (card["unit"] as JObject)?["rebels"] is JToken groups)
+                        foreach(int g in groups.Values<int>())rebels|=1<<g;
+            var positions=BuildPositions(w,n);
+            var live=new GovernmentRefresh.CachedGroups(positions,n,w.Column<double>(p["clout"]),
+                w.Column<double>(p["votes"]),w.Column<sbyte>(p["party"]));
+            bool appoint=!(p["rulers"][n] is JObject);
+            int head=w.Column<sbyte>(p["headGroup"])[n];
+            if(appoint && head<0)head=w.Column<sbyte>(p["ruling"])[n];
+            double week=(double)w.State["week"];
+            double relief=GovernmentRefresh.Relief(w.Column<double>(p["confidenceRelief"])[n],w.Column<int>(p["reliefEnd"])[n],week);
+            double bonus=GovernmentRefresh.Bonus(w.Column<int>(p["impositionUntil"])[n],week);
+            int score=GovernmentRefresh.Score(live,cabinet[n],w.Column<byte>(p["governance"])[n],
+                w.Column<byte>(p["law"])[n*21+13],w.Column<double>(p["confidence"])[n],head,tier??2,relief,bonus,out _);
+            w.Column<byte>(p["insurrection"])[n]=checked((byte)rebels);
+            if(appoint)Appoint(w,n,head);
+            if(tier.HasValue)w.Column<byte>(p["taxPressure"])[n]=(byte)tier.Value;
+            w.Column<double>(p["reliefNow"])[n]=relief;
+            w.Column<double>(p["impositionBonus"])[n]=bonus;
+            ideology[n]=positions;
+            w.Column<byte>(p["legitimacy"])[n]=(byte)score;
+            return true;
+        }
+
         public static void RefreshGovernment(NativeWorld w,bool rebuild=true,int only=-1)
         {
+            if(only>=0 && rebuild && w.LiveAccounts && RefreshLiveNation(w,only))return;
             var packet=GovernmentInputs(w,rebuild,only);var result=GovernmentRefresh.Run(packet);
             var p=w.State["politics"];int index=0;
             foreach(var r in result["rows"])

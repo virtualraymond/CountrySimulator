@@ -51,6 +51,39 @@ namespace Ledger.Simulation.Markets
             return Math.Min(anchor * Ceiling, Math.Max(anchor * Floor, anchor * x));
         }
 
+        // One endpoint of a freight solve. Sales, basis and curve stay fixed
+        // while each trial changes only the stock. Keep both divisions exact.
+        internal readonly struct Shelf
+        {
+            readonly double basis,norm,low,high,exponent;
+            readonly bool fractional;
+
+            internal Shelf(in PriceCurve curve,double anchor,double sales)
+            {
+                basis=anchor;
+                norm=sales*curve.Cover;
+                low=anchor*Floor;
+                high=anchor*Ceiling;
+                exponent=-1/curve.Eta;
+                fractional=exponent<0 && exponent>-1;
+            }
+
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            internal double Price(in PriceCurve curve,double stock)
+            {
+                double r=norm>0 ? stock/norm : stock>0 ? double.PositiveInfinity : 0;
+                double x;
+                if(curve.tapered && r<=curve.ratio) x=Ceiling-r/curve.slope;
+                else
+                {
+                    double input=curve.tapered ? r : Math.Max(.05,r);
+                    // The positive-base, strictly fractional branch of DMath.Pow.
+                    x=fractional && input>0 ? DMath.Exp(exponent*DMath.Log(input)) : DMath.Pow(input,exponent);
+                }
+                return Math.Min(high,Math.Max(low,basis*x));
+            }
+        }
+
         public double? PriceAfter(double basis, double price, double sales, double demand,
             double addedSupply = 0, double addedDemand = 0)
         {

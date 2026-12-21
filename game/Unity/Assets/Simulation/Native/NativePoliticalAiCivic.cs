@@ -50,7 +50,11 @@ namespace Ledger.Simulation
             var data = new List<double>();
             var moves = new JArray();
             bool rank = metadata != null;
-            if (rank) foreach (int row in metadata.Flat) data.Add(NativePolitics.Stance(w, n, g, row));
+            if (rank && metadata.Flat.Length != 0)
+            {
+                var positions = new NativePolitics.PositionsForNation(w, n);
+                foreach (int row in metadata.Flat) data.Add(positions.At(g, row));
+            }
             foreach (var m in list)
             {
                 var action = m["action"] as JObject;

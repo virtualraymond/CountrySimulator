@@ -103,6 +103,8 @@ namespace Ledger.Simulation
             NativePosting.Week production=null;
             NativeHouseholds.Orders households=null;
             var freight=scratch.Annotation<NativeTraders.FreightOrders>();
+            var prepared=freight?.PrepareServices(w);
+            using var receipts=prepared==null ? null : freight.BeginReceipts(w);
             var curve=new PriceCurve(PriceCurve.ServiceCover,4,true);
             for (int k = 0; k < names.Length; k++)
             {
@@ -133,20 +135,30 @@ namespace Ledger.Simulation
                     if(production.Plan.ServiceBuyers[cell]?.Count>0)
                         NativePosting.PostBuys(production,book,s,k,true);
                     NativeHouseholds.Post(w,households??=NativeHouseholds.OrdersFor(w,scratch),book,s,k,true);
-                    NativeTraders.PostFreightBuys(w,book,freight,currentPrices,cell);
                     double cap = names[k]=="lodging" ? rents.At(s) : 0;
                     double basis = bases[cell];
                     double floor = floors.At(cell,Running(names[k]) ? .7 : .25)*basis;
+                    double limit=cap>0 ? cap : double.PositiveInfinity;
+                    bool watched=player>=0 && nation[s]==player;
+                    bool compact=prepared!=null && !watched && basis>0 && basis<double.PositiveInfinity &&
+                        floor>=0 && floor<double.PositiveInfinity && freight.TryCompact(w,book,cell,currentPrices[cell]*1.75);
+                    if(!compact)
+                    {
+                        if(prepared!=null)freight.PostPrepared(book,prepared,currentPrices,cell);
+                        else NativeTraders.PostFreightBuys(w,book,freight,currentPrices,cell);
+                    }
                     int slot=(uint)nation[s]<(uint)laws.Length ? nation[s] : laws.Length;
-                    if(seen[slot]!=k+1)
+                    if(book.BuyCount>0 && seen[slot]!=k+1)
                     {
                         policies[slot]=NativeClearing.Policy(w,reasons,scratch,book);
                         seen[slot]=k+1;
                     }
-                    book.ClearUniform(basis,curve,policies[slot],current:currentPrices[cell],
-                        cap:cap>0 ? cap : double.PositiveInfinity,floor:floor);
-                    if(player>=0 && nation[s]==player)observe(book);
-                    NativeClearing.SettleBook(w,reasons,scratch,book,book.Price);
+                    var policy=policies[slot];
+                    if(compact)policy.TiedService=freight;
+                    book.ClearUniform(basis,curve,policy,current:currentPrices[cell],cap:limit,floor:floor);
+                    if(watched)observe(book);
+                    if(compact)NativeClearing.SettleFreight(w,reasons,scratch,book,freight);
+                    else NativeClearing.SettleBook(w,reasons,scratch,book,book.Price);
                     Record(w,reasons,book,columns,cell,names[k],book.Price);
                 }
             }

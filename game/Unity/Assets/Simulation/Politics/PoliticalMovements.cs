@@ -23,7 +23,8 @@ namespace Ledger.Simulation
             public JObject Update, Detail;
             public double[] Weights;
             internal Membership Original;
-            internal readonly List<int> Changes=new List<int>();
+            internal double[] Local;
+            public double LocalShare(int i,int g) => Local!=null ? Local[i] : Share(g);
             public double Share(int g) => Shares.TryGetValue(g, out var x) ? x : Original?.Read(g)??0;
         }
 
@@ -281,9 +282,10 @@ namespace Ledger.Simulation
             var opposite=loyal?rad:loy;
             var target=loyal?loy:rad;
             double factor=(double)nation[loyal?"loyal":"radical"];
-            foreach (int g in groups)
+            for(int i=0;i<groups.Length;i++)
             {
-                double x=fraction*m.Share(g)*factor;
+                int g=groups[i];
+                double x=fraction*m.LocalShare(i,g)*factor;
                 if (!(x>0)) continue;
                 double lost=Math.Min(opposite[g],x);
                 opposite[g]-=lost;
@@ -440,25 +442,41 @@ namespace Ledger.Simulation
                 departed.Sort();
             }
             else foreach(int g in m.Shares.Keys)if(!localGroup[g])departed.Add(g);
-            void Move(int g,double target)
+            if(Live!=null)
             {
-                if (!(heads[g]>0)) return;
-                double value=m.Share(g);
-                value=Clip(value+Clip(target-value,-.1,.1));
-                if(Live!=null)
+                // Live states occur once in owner order. Departed keys are
+                // unique, sorted, and disjoint from the local group slots.
+                // Keep original shares untouched until the entire pass applies.
+                var changes=new List<(int Key,double Value)>(groups.Length+departed.Count);
+                double MoveLive(int g,double target)
                 {
-                    if(value==m.Share(g))return;
-                    m.Changes.Add(g);
-                    m.Shares[g]=value;
+                    double previous=m.Original?.Read(g)??0;
+                    if(!(heads[g]>0))return previous;
+                    double value=Clip(previous+Clip(target-previous,-.1,.1));
+                    if(value==previous)return previous;
+                    changes.Add((g,value));
+                    return value;
                 }
-                else if (value==0) m.Shares.Remove(g); else m.Shares[g]=value;
+                foreach(int g in departed)MoveLive(g,0);
+                m.Local=new double[groups.Length];
+                for(int i=0;i<groups.Length;i++)m.Local[i]=MoveLive(groups[i],targets[i]);
+                Live.Updated[m.Id]=changes;
             }
-            foreach(int g in departed)Move(g,0);
-            for (int i=0;i<groups.Length;i++) Move(groups[i],targets[i]);
-            m.Support=Support(null,m,out double pop,out double power);
-            m.Update=new JObject { ["id"]=m.Id };
-            if(Live!=null)Live.Updated[m.Id]=m.Changes.Select(g=>(g,m.Shares[g])).ToList();
             else
+            {
+                void Move(int g,double target)
+                {
+                    if(!(heads[g]>0))return;
+                    double previous=m.Share(g);
+                    double value=Clip(previous+Clip(target-previous,-.1,.1));
+                    if(value==0)m.Shares.Remove(g);else m.Shares[g]=value;
+                }
+                foreach(int g in departed)Move(g,0);
+                for(int i=0;i<groups.Length;i++)Move(groups[i],targets[i]);
+            }
+            m.Support=Support(m.Local,m,out double pop,out double power);
+            m.Update=new JObject { ["id"]=m.Id };
+            if(Live==null)
             {
                 var pairs=new double[m.Shares.Count*2];
                 int pos=0;
@@ -499,9 +517,10 @@ namespace Ledger.Simulation
                 if (v!=0) Add("enacted:"+(string)laws[lg][to],v);
             }
             double sup=0,rads=0,loys=0;
-            foreach (int g in groups)
+            for(int i=0;i<groups.Length;i++)
             {
-                double x=m.Share(g)*heads[g];
+                int g=groups[i];
+                double x=m.LocalShare(i,g)*heads[g];
                 sup+=x; rads+=x*rad[g]; loys+=x*loy[g];
             }
             if (sup>0)
@@ -552,9 +571,10 @@ namespace Ledger.Simulation
                 var w=m.Weights=new double[ng];
                 if (weights!=null)
                 {
-                    foreach (int g in groups)
+                    for(int i=0;i<groups.Length;i++)
                     {
-                        double share=m.Share(g);
+                        int g=groups[i];
+                        double share=m.LocalShare(i,g);
                         for(int k=0;k<ng;k++)w[k]+=share*weights[g*ng+k];
                     }
                     for (int k=0;k<ng;k++) w[k]=tot[k]>0?w[k]/tot[k]:0;

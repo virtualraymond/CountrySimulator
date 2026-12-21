@@ -12,6 +12,62 @@ namespace Ledger.Simulation
         public static void SettleBook(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, double price) =>
             SettleBook(w, reasons, scratch, book, price, null);
 
+        // The single price-discovery bid is never a payment recipient.
+        // Replay original quantities, tags and the final ration residual.
+        internal static void SettleFreight(NativeWorld w,JArray reasons,JObject scratch,OrderBook book,
+            NativeTraders.FreightOrders freight)
+        {
+            double sold=book.SellerFill,bought=book.BuyerFill;
+            if(!(sold>0 && bought>0))return;
+            var c=Get(w,scratch);
+            int s=book.State,n=c.nations[s];
+            ref readonly var producer=ref book.Sellers[0];
+            double share=producer.Got/sold;
+            NativeTraders.Purchases purchases=null;
+            var rows=freight.Prepared;
+            int remaining=freight.CompactCount;
+            for(int i=freight.CompactCell;i<rows.Length;i+=freight.Width)
+            {
+                ref readonly var cell=ref rows[i];
+                for(int j=0;j<cell.Count;j++)
+                {
+                    ref readonly var row=ref cell.Rows[j];
+                    double got=--remaining==0 && freight.LastFill>=0 ? freight.LastFill : row.Quantity*freight.Share;
+                    if(!(got>0))continue;
+                    PayFreight(w,reasons,scratch,c,ref purchases,s,n,producer.Id,share,
+                        row.Nation,row.Tag,row.Quantity,got,got*book.Price);
+                }
+            }
+            NativePosting.NoteSale(w,reasons,scratch,producer.Id,book.Item,true,producer.Got,
+                producer.Got*(bought/sold)*book.Price);
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        static void PayFreight(NativeWorld w,JArray reasons,JObject scratch,Context c,
+            ref NativeTraders.Purchases purchases,int state,int nation,int building,double share,
+            int trader,int tag,double quantity,double got,double cost)
+        {
+            const double net=1-.005;
+            double amount=cost*share;
+            if(trader==nation)
+            {
+                if(amount>0)
+                {
+                    (c.Payments??=new NativeTrade.MarketPayments(w)).Trader(trader,-amount);
+                    w.ClearingCash[building]+=amount;
+                }
+            }
+            else
+            {
+                var payments=c.Payments??=new NativeTrade.MarketPayments(w);
+                amount=amount*Tariffs.FxRate(payments.Par,nation,trader)/net;
+                payments.PayCarrier(w,reasons,scratch,trader,nation,building,amount);
+                cost/=net;
+            }
+            NativeTraders.NoteService(scratch,purchases??=NativeTraders.PurchasesFor(w,scratch),
+                trader,tag,quantity,got,cost,state);
+        }
+
         static void SettleBook(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, double price, Context c)
         {
             double sold = 0, bought = 0;
@@ -39,13 +95,26 @@ namespace Ledger.Simulation
             foreach(ref readonly var offer in book.Sellers)
                 if(offer.Got>0)
                     filled[count++]=(offer.Type,offer.Id,c.Country(w,offer.Type,offer.Id),offer.Got/sold);
+            // Direct freight has the trader nation as its holder ID. The
+            // usual one-local-producer book needs no per-buyer country
+            // lookup or seller loop. Keep individual shares, fees, metal
+            // transfers and receipts in the exact original sequence.
+            bool direct=book.IsService && w.LiveAccounts && w.ClearingCash!=null &&
+                count==1 && filled[0].Type==Holder.Building && filled[0].Nation==n;
             NativeTraders.Purchases purchases=null;
             foreach (ref readonly var b in book.Buyers)
             {
                 if (!(b.Got > 0)) continue;
                 double cost = b.Got * price;
+                if(direct && b.Type==Holder.Trader)
+                {
+                    ref readonly var producer=ref filled[0];
+                    PayFreight(w,reasons,scratch,c,ref purchases,s,n,producer.Id,producer.Share,
+                        b.Id,b.Tag,b.Quantity,b.Got,cost);
+                    continue;
+                }
                 if (b.Type == Holder.Site) Fund(w, reasons, scratch, b.Id, cost);
-                int buyer = c.Country(w,b.Type,b.Id);
+                int buyer = b.Type==Holder.Trader ? b.Id : c.Country(w,b.Type,b.Id);
                 for(int j=0;j<count;j++)
                 {
                     ref readonly var a=ref filled[j];

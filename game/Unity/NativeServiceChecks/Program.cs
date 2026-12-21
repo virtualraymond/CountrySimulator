@@ -50,7 +50,19 @@ namespace Ledger.Simulation
         static class NativeTraders
         {
             public static void PostFreightBuys(NativeWorld w,JArray r,JObject a,OrderBook b,int s,int k) {}
-            public sealed class FreightOrders {}
+            public sealed class FreightOrders : ITiedServiceOrders
+            {
+                public struct Ready {}
+                public Ready[] PrepareServices(NativeWorld w) => null;
+                public double AddTo(double prefix) => throw new Exception("Unexpected freight sum in isolated service fixture");
+                public bool TryCompact(NativeWorld w,OrderBook book,int key,double bid) =>
+                    throw new Exception("Unexpected compact freight in isolated service fixture");
+                public (double Got,double Min,double Max) Allocate(double supply,double demand) =>
+                    throw new Exception("Unexpected freight ration in isolated service fixture");
+                public IDisposable BeginReceipts(NativeWorld w) => null;
+                public void PostPrepared(OrderBook b,Ready[] rows,double[] prices,int cell) =>
+                    throw new Exception("Unexpected freight in isolated service fixture");
+            }
             public static void PostFreightBuys(NativeWorld w,OrderBook b,FreightOrders freight,double[] prices,int cell) {}
         }
         static class NativeFinance
@@ -71,6 +83,8 @@ namespace Ledger.Simulation
             public static global::Ledger.Simulation.NativeClearing.Workspace Buffers(NativeWorld w,JObject scratch) =>
                 global::Ledger.Simulation.NativeClearing.Buffers(w,scratch);
             public static RationPolicy Policy(NativeWorld w,JArray r,JObject a,OrderBook b) => new RationPolicy();
+            public static void SettleFreight(NativeWorld w,JArray r,JObject a,OrderBook b,NativeTraders.FreightOrders freight) =>
+                throw new Exception("Unexpected freight settlement in isolated service fixture");
             public static void SettleBook(NativeWorld w,JArray r,JObject a,OrderBook b,double price)
             {
                 if(b.Item!=ServiceOf(w))

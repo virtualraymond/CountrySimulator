@@ -16,6 +16,10 @@ namespace Ledger.Simulation
         public static (int type, int id) OwnerOf(NativeWorld w, JObject bd) =>
             (Scalar.OptionalInteger(bd["ownerType"]) ?? Owners, Scalar.OptionalInteger(bd["ownerNation"]) ?? Nation(w, BuildingMetrics.StateOf(bd)));
 
+        // Settlement already has the home country from the live state column.
+        internal static (int type, int id) SettlementOwner(JObject bd,int home) =>
+            (Scalar.OptionalInteger(bd["ownerType"]) ?? Owners, Scalar.OptionalInteger(bd["ownerNation"]) ?? home);
+
         public static double Cover(NativeWorld w, JArray reasons, JObject scratch, int b, double amount, JObject share = null)
         {
             if (!(amount > 0)) return 0;
@@ -72,10 +76,15 @@ namespace Ledger.Simulation
             return g / (g + c);
         }
 
-        public static double FoundingShare(NativeWorld w, JObject bd, int n)
+        public static double FoundingShare(NativeWorld w, JObject bd, int n) =>
+            FoundingShare(w,bd,n,null);
+
+        static double FoundingShare(NativeWorld w,JObject bd,int n,Recipients recipients)
         {
             double founding = Scalar.OptionalReal(bd?["foundingLevels"]) ?? 0;
-            if (founding == 0 || Nation(w, BuildingMetrics.StateOf(bd)) != n) return 0;
+            if (founding == 0) return 0;
+            int state=BuildingMetrics.StateOf(bd);
+            if ((recipients==null ? Nation(w,state) : recipients.Nations[state]) != n) return 0;
             double levels = 0;
             if (bd["shares"] is JArray shares && shares.Count > 1)
             {
@@ -103,7 +112,7 @@ namespace Ledger.Simulation
         static (double Capital,double Land,double Vacant,List<(int Id,double Share)> Workers)
             OwnerWeights(NativeWorld w,JObject bd,int n,string type,int econ,Recipients recipients=null)
         {
-            double old = FoundingShare(w, bd, n), g = GentryShare(type, econ);
+            double old = FoundingShare(w, bd, n, recipients), g = GentryShare(type, econ);
             double capital=(1-old)*(1-g), land=(1-old)*g;
             if (old == 0 || Group(type) is "agriculture" or "ranching" or "plantations" or "rubber")
                 return (capital,land+old,0,null);
@@ -113,7 +122,9 @@ namespace Ledger.Simulation
             counts.Clear();
             double total = 0;
             if (bd["emp"] is JArray emp && bd["empP"] is JArray professions)
-                for (int i = 0; i < Math.Min(Employment.Count(emp), professions.Count); i++)
+            {
+                int length=Math.Min(Employment.Count(emp), professions.Count);
+                for (int i = 0; i < length; i++)
                 {
                     double x = Employment.At(emp,i);
                     int p = Scalar.OptionalInteger(professions[i]) ?? -1;
@@ -122,6 +133,7 @@ namespace Ledger.Simulation
                     counts[p] = count + x;
                     total += x;
                 }
+            }
             var rows=recipients?.Workers??new List<(int,double)>(order.Count);
             rows.Clear();
             foreach (int p in order) rows.Add((p,old*counts[p]/total));
@@ -150,6 +162,32 @@ namespace Ledger.Simulation
             internal readonly List<(int,double)> Workers=new List<(int,double)>();
             internal double[] Income,Pool,Group,Cash,Earned;
             internal int Width;
+            Array economies;
+            double?[] workerRates;
+            internal double[] OwnersCash,Lost,Made;
+            internal Action<int,int,int,int,double> Post;
+
+            internal int EconomyAt(NativeWorld w,int nation)
+            {
+                if(economies==null && w.State["nations"]["econ"] is JObject marker)
+                    economies=w.Column(marker);
+                return economies==null ? 1 : NativeWorld.IntegerAt(economies,nation);
+            }
+
+            // Profession IDs are fixed throughout this settlement. Resolve each
+            // used rate once, retaining the legacy lookup for wider inputs.
+            internal double WorkerRate(NativeWorld w,int p)
+            {
+                workerRates??=new double?[Count];
+                if((uint)p<(uint)workerRates.Length && workerRates[p] is double known)return known;
+                double rate=Scalar.Text(w.Data["professions"]["rows"][p]["id"]) switch
+                {
+                    "operatives" or "farmers" => .1, "mechanics" or "bureaucrats" => .15,
+                    "merchants" or "clergymen" => .2, _ => 0
+                };
+                if((uint)p<(uint)workerRates.Length)workerRates[p]=rate;
+                return rate;
+            }
             internal void BindFlows(NativeWorld w)
             {
                 if(Group!=null)return;
@@ -190,29 +228,26 @@ namespace Ledger.Simulation
         }
 
         static (double Pool,double Lost,double Made,List<(int Group,double Share)> Parts)
-            DividendWeights(NativeWorld w,string type,int s,int n,JObject bd,Recipients recipients=null)
+            DividendWeights(NativeWorld w,string type,int s,int n,JObject bd,Recipients recipients=null,
+                List<(int Group,double Share)> append=null)
         {
             recipients??=new Recipients(w);
             var nations=recipients.Nations;
-            int nP=recipients.Count,econ=Economy(w,n);
+            int nP=recipients.Count,econ=recipients.EconomyAt(w,n);
             var owners=OwnerWeights(w,bd,n,type,econ,recipients);
             var heads=recipients.Heads;
             var professions=recipients.Professions;
             var spare=recipients.Spare;
-            var parts=recipients.Parts;
+            var parts=append??recipients.Parts;
             spare.Clear();
-            parts.Clear();
+            if(append==null)parts.Clear();
             double pool = owners.Vacant, lost = 0, made = 0;
             if (owners.Workers!=null)
                 foreach (var row in owners.Workers)
                 {
                     int p = row.Id;
                     double f = row.Share;
-                    double rate = Scalar.Text(w.Data["professions"]["rows"][p]["id"]) switch
-                    {
-                        "operatives" or "farmers" => .1, "mechanics" or "bureaucrats" => .15,
-                        "merchants" or "clergymen" => .2, _ => 0
-                    };
+                    double rate=recipients.WorkerRate(w,p);
                     pool += f * rate;
                     parts.Add((s * nP + p, f * (1 - rate)));
                 }
@@ -250,6 +285,27 @@ namespace Ledger.Simulation
             return (pool,lost,made,parts);
         }
 
+        // A worker owns the backing list until preparation joins. Only
+        // immutable recipient IDs and fractions are published, never amounts.
+        internal readonly struct PreparedSplit
+        {
+            internal readonly List<(int Group,double Share)> Parts;
+            internal readonly int Start,End;
+            internal readonly double Lost,Made;
+            internal PreparedSplit(List<(int Group,double Share)> parts,int start,double lost,double made)
+            {
+                Parts=parts; Start=start; End=parts.Count; Lost=lost; Made=made;
+            }
+        }
+
+        internal static PreparedSplit PrepareSplit(NativeWorld w,JObject bd,int n,Recipients recipients,
+            List<(int Group,double Share)> parts=null)
+        {
+            int start=parts?.Count??0;
+            var split=DividendWeights(w,BuildingMetrics.KindOf(bd),BuildingMetrics.StateOf(bd),n,bd,recipients,parts);
+            return new PreparedSplit(split.Parts,start,split.Lost,split.Made);
+        }
+
         static double[] Flow(NativeWorld w, string name, int size)
         {
             var flows = w.State["flows"];
@@ -259,18 +315,29 @@ namespace Ledger.Simulation
             return values;
         }
 
-        static double Adjust(NativeWorld w, JArray reasons, JObject scratch, int from, int id, int n, double amount, bool mint = false)
+        static double Adjust(NativeWorld w, JArray reasons, JObject scratch, int from, int id, int n, double amount, bool mint = false,Recipients recipients=null)
         {
             if (!(amount > 0) || !(w.State["fin"] is JObject) || !(w.State["banks"]?["deposits"] is JObject)) return 0;
-            NativeFinance.BankOp(w, reasons, scratch, n, mint ? 15 : 14, from, id, amount);
-            Flow(w, mint ? "divMade" : "divLost", Nations(w))[n] += amount;
+            if(recipients!=null && w.LiveAccounts)
+            {
+                (recipients.Post??=NativeFinance.DividendPass(w,reasons,scratch))(n,mint?15:14,from,id,amount);
+                var flow=mint ? (recipients.Made??=Flow(w,"divMade",Nations(w))) :
+                    (recipients.Lost??=Flow(w,"divLost",Nations(w)));
+                flow[n]+=amount;
+            }
+            else
+            {
+                NativeFinance.BankOp(w, reasons, scratch, n, mint ? 15 : 14, from, id, amount);
+                Flow(w, mint ? "divMade" : "divLost", Nations(w))[n] += amount;
+            }
             return amount;
         }
 
         public static double PayDividend(NativeWorld w, JArray reasons, JObject scratch, int b, int n, double div)
             => PayDividend(w,reasons,scratch,b,n,div,null);
 
-        internal static double PayDividend(NativeWorld w, JArray reasons, JObject scratch, int b, int n, double div,Recipients recipients)
+        internal static double PayDividend(NativeWorld w, JArray reasons, JObject scratch, int b, int n, double div,Recipients recipients,
+            PreparedSplit split=default)
         {
             if (!(div > 0)) return 0;
             var bd = (JObject)w.State["buildings"][b];
@@ -280,7 +347,7 @@ namespace Ledger.Simulation
             var income=recipients.Income;
             var pool=recipients.Pool;
             var group=recipients.Group;
-            var split = DividendWeights(w, BuildingMetrics.KindOf(bd), s, n, bd, recipients);
+            if(split.Parts==null)split=PrepareSplit(w,bd,n,recipients);
             int from = Building, id = b;
             if (recipients.Nations[s] != n)
             {
@@ -290,8 +357,9 @@ namespace Ledger.Simulation
             }
             var payroll=new NativeMoney.Payroll(w,bd,b,recipients.Cash,recipients.Earned);
             double hh = 0;
-            foreach (var part in split.Parts)
+            for(int i=split.Start;i<split.End;i++)
             {
+                var part=split.Parts[i];
                 int g = part.Group;
                 double amount = div * part.Share;
                 if (!(amount > 0)) continue;
@@ -301,10 +369,16 @@ namespace Ledger.Simulation
                 hh += amount;
             }
             payroll.Finish();
-            double gone = Adjust(w, reasons, scratch, from, id, n, div * split.Lost);
+            double gone = Adjust(w, reasons, scratch, from, id, n, div * split.Lost,false,recipients);
             double toPool = div - hh - gone;
-            if (toPool > 0 && from == Building) Pay(w, Building, b, Owners, n, toPool);
-            double minted = Adjust(w, reasons, scratch, Owners, n, n, div * split.Made, true);
+            if (toPool > 0 && from == Building)
+            {
+                // Keep the separate debit after Adjust. Only the destination
+                // column, never the account balance, is reused between firms.
+                AddCash(w,Building,b,-toPool);
+                (recipients.OwnersCash??=w.Column<double>(w.State["nations"]["ownersCash"]))[n]+=toPool;
+            }
+            double minted = Adjust(w, reasons, scratch, Owners, n, n, div * split.Made,true,recipients);
             income[n] += hh;
             pool[n] += toPool + minted;
             return div;

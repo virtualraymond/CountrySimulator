@@ -55,7 +55,10 @@ namespace Ledger.Simulation
 
             public PlanningSupply(NativeWorld w,GameTables t,Recipes recipes)
             {
-                Prices=new HouseholdPrices(t,recipes);
+                // Only the immutable table definitions are shared. Unlocks and
+                // producer counts still reflect this review's current buildings.
+                Prices=w.LiveAccounts && ReferenceEquals(recipes,Recipes.Shared(t))
+                    ? HouseholdBudget.PricesFor(t) : new HouseholdPrices(t,recipes);
                 unlocked=Prices.Makeable(Tech(w),Principles(w),null);
                 producers=new int[unlocked.Length];
                 foreach(JObject b in w.State["buildings"])
@@ -199,6 +202,8 @@ namespace Ledger.Simulation
             }
             if(needs.Packages!=null && h["payC"]!=null && w.LiveAccounts && h["payPackages"]==null)
                 inputs.PayDestination=new double[count*100];
+            if(w.LiveAccounts && np<=32)buffers.Masks??=new HouseholdBudget.OrderMasks();
+            else buffers.Masks=null;
             var result = HouseholdBudget.Run(inputs,t,reasons,(id,up,level,income,basket) =>
                 new ReportEvent { Kind="needs", Actor=id, Act=up?"up":"down", Amount=level,
                     A=income, B=basket }.Emit(reasons),out var can);
@@ -213,6 +218,7 @@ namespace Ledger.Simulation
                 ["spent"]=w.AddColumn(new double[count]), ["got"]=w.AddColumn(HouseholdBudget.Workspace.Reset(ref buffers.Filled,count*ng)),
                 ["stapleGot"]=w.AddColumn(new double[count]), ["services"]=false
             };
+            if(buffers.Masks!=null)hh.AddAnnotation(buffers.Masks);
             scratch["hh"] = hh;
             foreach (var key in new[]{"qSlot","qG","qK","C","stapleQ","homeValue","eatG","stapleNeed","ds","plotPrice","dues"})
                 hh[key] = w.AddColumn(result[key]);

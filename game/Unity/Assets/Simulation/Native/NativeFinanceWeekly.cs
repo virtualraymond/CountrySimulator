@@ -75,9 +75,12 @@ namespace Ledger.Simulation
             public void Service()
             {
                 DrawLookup lookup=default;
-                for (int i=0;i<Loans.Count;i++)
+                // ShipMetal can append interbank loans. Keep reading the live count.
+                var loans=Loans;
+                if(w.LiveAccounts && loans.Count>=32)batch=new Batch(this);
+                for (int i=0;i<loans.Count;i++)
                 {
-                    var l=(JObject)Loans[i];
+                    var l=(JObject)loans[i];
                     double owed=Owed(l);
                     if (!(owed>Eps)) continue;
                     int n=Scalar.Integer(l["bank"]),type=Scalar.Integer(l["bType"]),id=Scalar.Integer(l["bId"]);
@@ -195,19 +198,36 @@ namespace Ledger.Simulation
             }
             public void Weekly()
             {
-                for (int n=0;n<Count;n++)
+                if(w.LiveAccounts)batch=new Batch(this);
+                int count=Count;
+                List<JObject>[] calls=null;
+                for (int n=0;n<count;n++)
                 {
                     Runs(n);
                     double room=Room(n),want=-room;
-                    if (room<0 && !Backed(n))
+                    if (want>Eps && !Backed(n))
                     {
-                        foreach (JObject l in Loans)
+                        // Domestic calls cannot create new loans. Index once in
+                        // ledger order and read balances only when the bank acts.
+                        if(calls==null)
+                        {
+                            calls=new List<JObject>[count];
+                            foreach(JObject loan in Loans)
+                            {
+                                int lender=Scalar.Integer(loan["bank"]);
+                                if((uint)lender>=(uint)count || lender<n || Scalar.Integer(loan["cur"])!=lender ||
+                                    Scalar.Text(loan["kind"])!="term") continue;
+                                (calls[lender]??=new List<JObject>()).Add(loan);
+                            }
+                        }
+                        if(calls[n]!=null) foreach(var l in calls[n])
                         {
                             if (!(want>Eps)) break;
-                            if (Scalar.Integer(l["bank"])!=n || Scalar.Integer(l["cur"])!=n || Scalar.Text(l["kind"])!="term" || !(Owed(l)>Eps)) continue;
+                            double owed=Owed(l);
+                            if (!(owed>Eps)) continue;
                             int type=Scalar.Integer(l["bType"]),id=Scalar.Integer(l["bId"]);
                             double free=Math.Max(0,Cash(type,id)-Costs(Borrower(type,id)));
-                            want-=Post(n,2,type,id,Math.Min(Owed(l),Math.Min(free,want)),l);
+                            want-=Post(n,2,type,id,Math.Min(owed,Math.Min(free,want)),l);
                         }
                     }
                     if ((room<0)!=(I(B["calling"],n)==1))

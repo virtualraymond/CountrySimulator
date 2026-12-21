@@ -31,9 +31,20 @@ namespace Ledger.Simulation
             return row != null && !Yes(row["public"]);
         }
 
+        // The compatibility test reads only method definitions. Political
+        // and technology gates are checked separately for each owner.
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,
+            System.Collections.Concurrent.ConcurrentDictionary<(string,string),bool>> SwitchPairs=new();
         static bool PriceSwitch(GameTables tables, string from, string to)
         {
-            if (from == null) return false;
+            if(from==null || from==to)return false;
+            var pairs=SwitchPairs.GetOrCreateValue(tables);
+            return pairs.TryGetValue((from,to),out bool allowed) ? allowed :
+                pairs.GetOrAdd((from,to),Compatible(tables,from,to));
+        }
+
+        static bool Compatible(GameTables tables,string from,string to)
+        {
             var p = NativeMethodGates.ReadParts(tables, from);
             var q = NativeMethodGates.ReadParts(tables, to);
             if (p == null || q == null || Scalar.Text(p["type"]) != Scalar.Text(q["type"])) return false;
@@ -52,24 +63,39 @@ namespace Ledger.Simulation
         internal static IEnumerable<int> Retooling(NativeWorld w) =>
             (w.State["sites"] as JArray ?? new JArray()).Where(x => x["retool"] is JObject && Live(x)).Select(x => Scalar.Integer(x["retool"]["b"]));
 
-        public static JArray SwitchCandidates(NativeWorld w, JArray reasons, JObject scratch, int n, double need)
-            => SwitchCandidates(w, reasons, scratch, n, need, null, null);
+        // Keep the funding queue numeric. Only the public inspector and
+        // optional diagnostics need the full JSON projection.
+        sealed class SwitchChoice
+        {
+            internal int Building;
+            internal string Method;
+            internal double Gain,Adoption;
+            internal JToken Levels;
+            internal JObject View()=>new JObject { ["sw"]=true, ["ret"]=double.PositiveInfinity, ["b"]=Building,
+                ["alt"]=new JObject { ["id"]=Method }, ["gain"]=Gain, ["lost"]=0, ["k"]=Adoption,
+                ["levels"]=Levels, ["bill"]=new JArray(), ["equipVal"]=0 };
+        }
 
-        static JArray SwitchCandidates(NativeWorld w, JArray reasons, JObject scratch, int n, double need,
-            IEnumerable<int> owned, IEnumerable<JObject> local)
+        public static JArray SwitchCandidates(NativeWorld w,JArray reasons,JObject scratch,int n,double need) =>
+            new JArray(SwitchChoices(w,n,null,null).Select(choice=>choice.View()));
+
+        static List<SwitchChoice> SwitchChoices(NativeWorld w,int n,IEnumerable<int> owned,IEnumerable<JObject> local)
         {
             var t = NativeData.Tables(w.Data);
-            var result = new JArray();
+            var result = new List<SwitchChoice>();
             if (!t.Has("methods") || !t.Has("techs") || !SwitchAllowed(w, n)) return result;
             var recipes = CostRecipes(w);
             var busy = CurrentSites(w)?.Busy ?? new HashSet<int>(Retooling(w));
             var buildings = (JArray)w.State["buildings"];
-            var open = new Dictionary<string, string[]>();
+            var open = CurrentEligibility(w,t,recipes,n,t["buildings"].Count)?.Switches ?? new Dictionary<string,string[]>();
+            var openings=w.State.Annotation<BuildingIndex>()?.OpeningByHost;
+            OpeningPrices prices=null;
+            openings?.TryGetValue(n,out prices);
             var adoption = new Dictionary<(string,string),double>();
             var margins = new Dictionary<(int, string), double>();
             double Value(int s, Recipe r)
             {
-                if (!margins.TryGetValue((s, r.Id), out double value)) margins[(s, r.Id)] = value = Margin(w, recipes, s, r, 1);
+                if (!margins.TryGetValue((s, r.Id), out double value)) margins[(s, r.Id)] = value = prices?.Score(s,r) ?? Margin(w, recipes, s, r, 1);
                 return value;
             }
             foreach (int i in owned ?? Enumerable.Range(0, buildings.Count))
@@ -105,9 +131,7 @@ namespace Ledger.Simulation
                     }
                     adoption[(type,best)]=fraction=total>0?on/total:0;
                 }
-                result.Add(new JObject { ["sw"] = true, ["ret"] = double.PositiveInfinity, ["b"] = i,
-                    ["alt"] = new JObject { ["id"] = best }, ["gain"] = gain, ["lost"] = 0, ["k"] = fraction,
-                    ["levels"] = b["capacity"], ["bill"] = new JArray(), ["equipVal"] = 0 });
+                result.Add(new SwitchChoice { Building=i,Method=best,Gain=gain,Adoption=fraction,Levels=b["capacity"] });
             }
             return result;
         }
@@ -129,6 +153,14 @@ namespace Ledger.Simulation
             reasons.Add(new JObject { ["week"] = w.State["week"], ["kind"] = "invest", ["actor"] = new JObject { ["type"] = "owners", ["id"] = n },
                 ["act"] = "retool", ["target"] = new JObject { ["type"] = "building", ["id"] = b["type"] },
                 ["where"] = new JObject { ["state"] = b["state"] }, ["amount"] = 0, ["because"] = because });
+        }
+
+        static string FundChoice(NativeWorld w,JArray reasons,JObject scratch,int n,SwitchChoice choice,double conf)
+        {
+            ChangeMethod(w,reasons,scratch,n,choice.Building,choice.Method,
+                new JArray(SwitchFactor("gain_year_per_level",choice.Gain),SwitchFactor("know_how",choice.Adoption),
+                    SwitchFactor("conf",conf)));
+            return "free_switch";
         }
 
         public static string FundSwitch(NativeWorld w, JArray reasons, JObject scratch, int n, JObject it, double conf)

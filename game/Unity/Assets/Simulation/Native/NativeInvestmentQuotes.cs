@@ -79,10 +79,15 @@ namespace Ledger.Simulation
             int[] Lenders()
             {
                 var ids=new System.Collections.Generic.List<int>();
-                for(int m=0;m<Scalar.Integer(x["dims"]["nNations"]);m++)
+                var rules=LendingFor(w);
+                int count=Scalar.Integer(x["dims"]["nNations"]);
+                int week=Scalar.Integer(x["week"]);
+                var freeze=b?["freezeUntil"] is JObject marker ? w.Column(marker) : null;
+                for(int m=0;m<count;m++)
                 {
-                    if(At(w,x["nations"]["banking"],m,2)==0 || At(w,b?["freezeUntil"],m,-1)>Scalar.Integer(x["week"]) ||
-                        (m!=host && !ForeignOk(w,m,host))) continue;
+                    if(!(rules?.Open(m)??(At(w,x["nations"]["banking"],m,2)!=0)) ||
+                        (freeze==null ? -1 : NativeWorld.IntegerAt(freeze,m))>week ||
+                        (m!=host && !(rules?.Foreign(m,host)??ForeignPolicy(w,m,host)))) continue;
                     ids.Add(m);
                 }
                 return ids.ToArray();

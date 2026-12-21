@@ -12,31 +12,39 @@ namespace Ledger.Simulation
         {
             static readonly string[] Modes={"road","river","canal","rail","coast","sea"};
             // Keep decisions in route order. Export before the next phase can append events.
-            readonly List<(int Route,string Action,double Amount,string Block,double Paid)> changes=new();
             void Reason(int k,string act,double amount,string block=null,double paid=0) =>
-                changes.Add((k,act,amount,block,paid));
+                workspace.Changes.Add((k,act,amount,block,paid));
 
             void FlushReasons()
             {
+                var changes=workspace.Changes;
+                if(changes.Count==0) return;
+                // Resolve IDs once per distinct participant in this event batch.
+                var actors=Cells.Reset(ref workspace.NationIds,N);
+                var goods=Cells.Reset(ref workspace.GoodIds,G);
+                var states=Cells.Reset(ref workspace.StateIds,S);
+                string End(int x) => x<0 ? NativeRoutes.End(tables,x) :
+                    (states[x]??=NativeRoutes.End(tables,x));
                 foreach(var change in changes)
                 {
-                    int k=change.Route;
+                    var r=rows[change.Route];
                     new ReportEvent {
-                        Kind="trade",Freight=true,Actor=Scalar.Text(tables["nations"][rows[k].Nation]["id"]),
-                        Target="good",Item=Scalar.Text(tables["goods"][rows[k].Good]["id"]),
-                        From=NativeRoutes.End(tables,rows[k].Src),To=NativeRoutes.End(tables,rows[k].Dst),
+                        Kind="trade",Freight=true,Actor=(actors[r.Nation]??=Scalar.Text(tables["nations"][r.Nation]["id"])),
+                        Target="good",Item=(goods[r.Good]??=Scalar.Text(tables["goods"][r.Good]["id"])),
+                        From=End(r.Src),To=End(r.Dst),
                         Act=change.Action,Amount=change.Amount,Block=change.Block,
-                        A=rows[k].Margin,B=rows[k].Target,C=change.Paid
+                        A=r.Margin,B=r.Target,C=change.Paid
                     }.Emit(reasons);
                 }
                 changes.Clear();
             }
 
-            void Record(byte[] values,int i,string type,string id,int mode,double amount)
+            void Record(byte[] values,int i,string type,string table,int row,int mode,double amount)
             {
                 byte full=(byte)(amount>0?1:0);
                 if (values[i]==full) return;
                 values[i]=full;
+                string id=Scalar.Text(tables[table][row]["id"]);
                 reasons.Add(new JObject { ["kind"]="freight", ["actor"]=new JObject { ["type"]=type,["id"]=id },
                     ["act"]=full>0?"full":"free",["target"]=new JObject { ["type"]="mode",["id"]=Modes[mode] },["amount"]=amount });
             }
@@ -52,12 +60,19 @@ namespace Ledger.Simulation
             int Blocks => w.LiveAccounts && activeCount>=4096 ?
                 Math.Min(16,Math.Max(1,Environment.ProcessorCount/2)) : 1;
 
-            void Capacity()
+            byte[] OpenPorts()
             {
-                int L=tables["legs"].Count;
                 var levels=NativeRoutes.Ports(w);
                 var open=Cells.Reset(ref workspace.Open,S);
                 for(int i=0;i<S;i++) if(levels[i]>0) open[i]=1;
+                return open;
+            }
+
+            void Capacity()
+            {
+                int L=tables["legs"].Count;
+                int blocks=capacityBlocks;
+                var open=blocks>1 ? workspace.Open : OpenPorts();
                 var closed=Cells.Reset(ref workspace.Closed,L);
                 var legacy=Cells.Reset(ref workspace.Legacy,L);
                 var cap=Cells.Reset(ref workspace.Capacity,L*4);
@@ -73,16 +88,11 @@ namespace Ledger.Simulation
                     bool pass=passes!=null && passes[l]!=0;
                     cap[4*l+3]=Cap(closed[l] || (double.IsNaN(edge.Rail) && !pass) ? 0 : book.RailCapacity[l]);
                 }
-                var routes=Cells.References(ref workspace.CapacityRows,activeCount);
-                for (int k=0;k<activeCount;k++)
-                {
-                    var path=paths[k];
-                    routes[k]=new FreightCapacity.Route { Order=orders[k],Waiting=Math.Max(0,waitingQty[k]),
-                        Bulk=graph.BulkAt(path.Good), Port=path.Sea?.Port??-1, Path=path.Legs, Modes=path.Modes };
-                }
+                var routes=workspace.CapacityRows;
                 var allocation=workspace.Allocation;
                 if(allocation==null || allocation.Traffic.Length!=closed.Length || allocation.PortUsage.Length!=open.Length)
-                    allocation=workspace.Allocation=new FreightCapacity.Book(open,closed,legacy,cap,routes,activeCount);
+                    allocation=workspace.Allocation=new FreightCapacity.Book(closed.Length,open.Length);
+                if(blocks>1)allocation.Fold(workspace.Batches,blocks,legacy,cap);
                 else allocation.Reuse(open,closed,legacy,cap,routes,activeCount);
                 var used=A(legs["used"]);
                 var over=Ensure("over",used.Length);
@@ -97,7 +107,7 @@ namespace Ledger.Simulation
                 {
                     portUsed[s]=allocation.PortUsage[s];
                     double amount=weekly[4*s+3]=allocation.PortExcess[s];
-                    Record(portFull,s,"state",Scalar.Text(tables["states"][s]["id"]),4,amount);
+                    Record(portFull,s,"state","states",s,4,amount);
                 }
                 for (int l=0;l<L;l++)
                 {
@@ -110,12 +120,12 @@ namespace Ledger.Simulation
                         int j=4*l+m;
                         used[i]=allocation.Used[j];
                         over[i]=allocation.Request[j]>cap[j]?allocation.Request[j]-cap[j]:0;
-                        Record(full,i,"leg",Scalar.Text(tables["legs"][l]["id"]),m,over[i]);
+                        Record(full,i,"leg","legs",l,m,over[i]);
                     }
                 }
                 // Allocation has finished all shared reductions. Requote only
                 // the affected routes, just as in Prepare's independent pass.
-                int blocks=Blocks;
+                var need=Cells.Buffer(ref workspace.Need,activeCount);
                 if(blocks==1)Apply(0);
                 else System.Threading.Tasks.Parallel.For(0,blocks,Apply);
                 void Apply(int block)
@@ -124,25 +134,48 @@ namespace Ledger.Simulation
                     for(int k=activeCount*block/blocks;k<end;k++)
                     {
                         var r=rows[k]; var path=paths[k];
-                        r.Order = orders[k]=routes[k].Order;
+                        if(blocks==1)orders[k]=routes[k].Order;
+                        r.Order=orders[k];
                         int count=path.Modes.Length;
                         var previousModes=path.LegMode;
                         var previousShares=path.LegShare;
                         bool replaceModes=previousModes?.Length!=count;
                         bool replaceShares=previousShares?.Length!=count;
                         bool changed=false;
-                        for (int i=0;i<count;i++)
+                        if(!replaceModes && !replaceShares)
                         {
-                            int mode=path.Modes[i];
-                            double fraction=mode>0 && mode<=3 ? allocation.Share[4*path.Legs[i]+mode] : 1;
-                            int selected=fraction>0 ? mode : 0;
-                            double share=fraction>0 ? fraction : 1;
-                            int priorMode=previousModes==null ? mode : i<previousModes.Length ? previousModes[i] : -1;
-                            double priorShare=previousModes==null || previousShares==null || priorMode==RouteUnits.Road
-                                ? 1 : i<previousShares.Length ? previousShares[i] : double.NaN;
-                            if (selected!=priorMode || share!=priorShare) changed=true;
-                            if (!replaceModes && previousModes[i]!=selected) replaceModes=true;
-                            if (!replaceShares && previousShares[i]!=share) replaceShares=true;
+                            // Complete vectors are the normal retained case.
+                            // Road shares are ignored by the prior quote, even
+                            // when a stale stored share needs normalization.
+                            for(int i=0;i<count;i++)
+                            {
+                                int mode=path.Modes[i];
+                                double fraction=mode>0 && mode<=3 ? allocation.Share[4*path.Legs[i]+mode] : 1;
+                                int selected=fraction>0 ? mode : 0;
+                                double share=fraction>0 ? fraction : 1;
+                                if(previousModes[i]!=selected)replaceModes=changed=true;
+                                if(previousShares[i]!=share)
+                                {
+                                    replaceShares=true;
+                                    if(previousModes[i]!=RouteUnits.Road)changed=true;
+                                }
+                            }
+                        }
+                        else
+                        {
+                            for (int i=0;i<count;i++)
+                            {
+                                int mode=path.Modes[i];
+                                double fraction=mode>0 && mode<=3 ? allocation.Share[4*path.Legs[i]+mode] : 1;
+                                int selected=fraction>0 ? mode : 0;
+                                double share=fraction>0 ? fraction : 1;
+                                int priorMode=previousModes==null ? mode : i<previousModes.Length ? previousModes[i] : -1;
+                                double priorShare=previousModes==null || previousShares==null || priorMode==RouteUnits.Road
+                                    ? 1 : i<previousShares.Length ? previousShares[i] : double.NaN;
+                                if (selected!=priorMode || share!=priorShare) changed=true;
+                                if (!replaceModes && previousModes[i]!=selected) replaceModes=true;
+                                if (!replaceShares && previousShares[i]!=share) replaceShares=true;
+                            }
                         }
                         // Preserve existing vectors when capacity did not
                         // change the allocation. Do not mutate potentially shared columns.
@@ -161,7 +194,12 @@ namespace Ledger.Simulation
 
 
                         }
-                        if (changed) Quote(k);
+                        if (changed) Quote(k,costs.NationOfEnd(r.Src),costs.NationOfEnd(r.Dst));
+                        // Compute need after repricing. Pay reduces it serially.
+                        need[k]=orders[k]>0 ? orders[k]*r.CostN : 0;
+                        if (r.Src>=0 && waitingQty[k]>0)
+                            need[k]+=waitingQty[k]*(r.FreightUnit*Tariffs.FxRate(book.Par,costs.NationOfEnd(r.Dst),r.Nation));
+                        if (!Kept(r)) margin[k]=r.Margin;
                     }
                 }
             }
@@ -174,19 +212,14 @@ namespace Ledger.Simulation
                 if(workspace.Countries?.Length!=N)workspace.Countries=new List<int>[N];
                 var countryRows=workspace.Countries;
                 foreach(var list in countryRows)list?.Clear();
-                var need=Cells.Reset(ref workspace.Need,activeCount);
-                var share=Cells.Reset(ref workspace.Paid,activeCount);
+                var need=workspace.Need;
+                var share=Cells.Buffer(ref workspace.Paid,activeCount);
                 Array.Fill(share,1d,0,activeCount);
                 for (int k=0;k<activeCount;k++)
                 {
-                    var r=rows[k];
-                    int n=rows[k].Nation;
+                    int n=workspace.Lanes[k].Nation;
                     (countryRows[n]??=new List<int>()).Add(k);
-                    if (orders[k]>0) need[k]=orders[k]*r.CostN;
-                    if (rows[k].Src>=0 && waitingQty[k]>0)
-                        need[k]+=waitingQty[k]*(r.FreightUnit*Tariffs.FxRate(book.Par,costs.NationOfEnd(rows[k].Dst),n));
                     needed[n]+=need[k];
-                    if (!Kept(r)) margin[k]=r.Margin;
                 }
                 for (int n=0;n<N;n++)
                 {
@@ -239,10 +272,13 @@ namespace Ledger.Simulation
                 freight.Reset(S*ids.Length,activeCount,blocks);
                 scratch.RemoveAnnotations<NativeTraders.FreightOrders>();
                 scratch.AddAnnotation(freight);
+                var reports=Cells.Buffer(ref workspace.Reports,blocks);
                 if(blocks==1)PostRange(0);
                 else System.Threading.Tasks.Parallel.For(0,blocks,PostRange);
                 void PostRange(int block)
                 {
+                    var changes=reports[block]??=new List<(int,string,double,string,double)>();
+                    changes.Clear();
                     int offset=block*freight.Width;
                     int end=activeCount*(block+1)/blocks;
                     for(int k=activeCount*block/blocks;k<end;k++)
@@ -258,9 +294,10 @@ namespace Ledger.Simulation
                         var fill=r.Fill?.Length==size?r.Fill:new double[size];
                         var overflow=r.FillRoad?.Length==count?r.FillRoad:new double[count];
                         var rail=r.FillRail2?.Length==count?r.FillRail2:new double[count];
+                        bool posting=order>0 || waiting>0;
                         void Post(int state,int service,int slot,double a,double b)
                         {
-                            if (service<0 || !(order>0 || waiting>0)) return;
+                            if (service<0 || !posting) return;
                             freight.Add(offset+state*ids.Length+service,k,k*64+slot,a,b);
                         }
                         for (int i=0;i<count;i++)
@@ -278,7 +315,8 @@ namespace Ledger.Simulation
                                 Post(b>a ? edge.To : edge.From,service,i,share*(second?Math.Max(a,b):1),unitsHere);
                                 if (second) Post(b>a ? edge.From : edge.To,service,32+i,share*Math.Min(a,b),unitsHere);
                             }
-                            else Post(start,service,i,share,unitsHere);
+                            else if(posting && service>=0)
+                                freight.Add(offset+start*ids.Length+service,k,k*64+i,share,unitsHere);
                             rail[i]=buy && second ? 0 : 1;
                             if (share<1) Post(start,road,16+i,1-share,u.Road[i]);
                         }
@@ -288,20 +326,23 @@ namespace Ledger.Simulation
                             Post(path.Sea.Port,ship,count,r.SeaUnits,path.Sea.Steam ? 1 : .5);
                         }
                         r.Fill=fill; r.FillRoad=overflow; r.FillRail2=rail;
+
+                        double flow=flows[k];
+                        if (Blocked(r) && !prior[k]) changes.Add((k,"blocked",flow,r.Blocked,0));
+                        double noted=r.Noted??double.NaN;
+                        string act=noted==0 && flow>0 ? "start" : noted>0 && flow==0 ? "stop" :
+                            noted>0 && Math.Abs(flow-noted)>=.25*noted ? (flow>noted ? "raise" : "cut") : null;
+                        if (act==null) continue;
+                        r.Noted=flow;
+                        changes.Add((k,act,flow,null,paid[k]));
                     }
                 }
-                // Reasons, including Noted updates, follow the original route order.
-                for(int k=0;k<activeCount;k++)
+                // Contiguous blocks keep the original event order, including
+                // a block notice immediately before an action for the same row.
+                for(int b=0;b<blocks;b++)
                 {
-                    var r=rows[k];
-                    double flow=flows[k];
-                    if (Blocked(r) && !prior[k]) Reason(k,"blocked",flow,r.Blocked);
-                    double noted=r.Noted??double.NaN;
-                    string act=noted==0 && flow>0 ? "start" : noted>0 && flow==0 ? "stop" :
-                        noted>0 && Math.Abs(flow-noted)>=.25*noted ? (flow>noted ? "raise" : "cut") : null;
-                    if (act==null) continue;
-                    r.Noted = flow;
-                    Reason(k,act,flow,paid:paid[k]);
+                    workspace.Changes.AddRange(reports[b]);
+                    reports[b].Clear();
                 }
             }
         }

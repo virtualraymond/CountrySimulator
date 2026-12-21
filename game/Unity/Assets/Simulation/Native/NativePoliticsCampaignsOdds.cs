@@ -45,7 +45,10 @@ namespace Ledger.Simulation
                 return t<0?new double[8]:w.Data["politicsConstants"]["TAX_STANCE"][t].Values<double>().ToArray();
             }
             int dest=LawRow(w,Scalar.Integer(lg),step),src=LawRow(w,Scalar.Integer(lg),(int)PVal(w,"law",n*21+Scalar.Integer(lg)));
-            return Enumerable.Range(0,8).Select(g=>(double)Stance(w,n,g,dest)-Stance(w,n,g,src)).ToArray();
+            var positions=new PositionsForNation(w,n);
+            var gains=new double[8];
+            for(int g=0;g<8;g++)gains[g]=(double)positions.At(g,dest)-positions.At(g,src);
+            return gains;
         }
         public static double[] CabinetVotes(NativeWorld w,int n,JToken lg,int step)
         {

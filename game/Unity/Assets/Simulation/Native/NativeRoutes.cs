@@ -13,12 +13,49 @@ namespace Ledger.Simulation
         const int KeepCount = 3;
         static double Cut(double bound) => bound * (1 - 1e-9);
 
-        sealed class Candidate
+        internal sealed class Candidate
         {
             public int Src, Dst, Nation;
             public double Spare,Prefix;
             public Route Path;
             public Quote Cost;
+        }
+
+        // Worker results stay private to a good until the serial publication
+        // pass. Swap scratch paths so accepted arrays never return to the pool.
+        internal sealed class Pending
+        {
+            internal readonly List<Candidate> Rows=new();
+            internal int Count;
+            internal void Append(Candidate offer)
+            {
+                if(Count==Rows.Count)Rows.Add(new Candidate());
+                var row=Rows[Count++];
+                row.Nation=offer.Nation; row.Src=offer.Src; row.Dst=offer.Dst;
+                row.Cost=offer.Cost;
+                (row.Path,offer.Path)=(offer.Path,row.Path);
+            }
+        }
+
+        internal sealed class Factors
+        {
+            internal readonly double[][] Values;
+            internal RouteCosts.PostedRates Rates;
+            internal readonly int[][] Stamps;
+            // This worker alone owns its heap and uncommitted offers. A
+            // retained route is detached before the next search can reuse it.
+            internal readonly List<Candidate> Offers=new();
+            internal readonly Route[] Spares=new Route[64];
+            internal readonly OfferHeap Bounds;
+            internal readonly int States;
+            internal Factors(int n,int states)
+            {
+                States=states;
+                Bounds=new OfferHeap(states);
+                Values=new double[n][];
+                Stamps=new int[n][];
+                for(int i=0;i<n;i++){Values[i]=new double[n];Stamps[i]=new int[n];}
+            }
         }
 
         static int Compare(Candidate a, Candidate b)
@@ -43,7 +80,7 @@ namespace Ledger.Simulation
 
         // Most searches stop after a prefix. Use the original tuple comparison
         // (double bound, then ascending state) even when trimming the heap.
-        sealed class OfferHeap
+        internal sealed class OfferHeap
         {
             readonly (double Bound,int Src)[] entries;
             int count;
@@ -148,12 +185,25 @@ namespace Ledger.Simulation
                 ClosedLandLeg(closed,path)!=null;
             double Price(int dst, int g) => dst >= 0 ? book.Expected[dst * goods + g] : Bid(w, ~dst, g);
 
-            bool Keep(int n, int src, int dst, Route path, Quote cost)
+            // Keep runs serially, including publication after the search join.
+            // Match Key's exact separators and null handling without allocating
+            // a seven-element params array for every new route.
+            string[] keyParts={null,":",null,">",null,":",null};
+            string RouteKey(int n,int src,int dst,int g)
+            {
+                keyParts[0]=Scalar.Text(t["nations"][n]["id"]);
+                keyParts[2]=End(t,src);
+                keyParts[4]=End(t,dst);
+                keyParts[6]=Scalar.Text(t["goods"][g]["id"]);
+                return string.Concat(keyParts);
+            }
+
+            void Keep(int n, int src, int dst, Route path, Quote cost,Candidate owner=null)
             {
                 var key = (n,src,dst,path.Good);
                 if (!byKey.TryGetValue(key, out var row))
                 {
-                    row = new TradeRow { Key=Key(t,n,src,dst,path.Good), Nation=n, Good=path.Good,
+                    row = new TradeRow { Key=RouteKey(n,src,dst,path.Good), Nation=n, Good=path.Good,
                         Src=src, Dst=dst, Guaranteed=-1, Noted=0 };
                     if (dst < 0) row.Avg52 = 0;
                     byKey.Add(key,row);
@@ -171,8 +221,19 @@ namespace Ledger.Simulation
                     priorPath.Legs.AsSpan().SequenceEqual(path.Legs) && priorPath.Dir.AsSpan().SequenceEqual(path.Dir) &&
                     priorPath.Modes.AsSpan().SequenceEqual(path.Modes))
                     priorPath.LegMode=null;
+                else if(owner!=null)
+                {
+                    // Transfer only a search candidate. Remove its scratch
+                    // reference before attaching it, even if publication fails.
+                    owner.Path=null;
+                    path.Cached=null;
+                    path.LegMode=null;
+                    path.LegShare=priorPath?.LegShare;
+                    row.Path=path;
+                }
                 else
                 {
+                    // A relay owns its input object and may reuse it.
                     row.Path=new Route { Good=path.Good,Legs=path.Legs,Dir=path.Dir,Modes=path.Modes,
                         Sea=path.Sea,LegShare=priorPath?.LegShare };
                 }
@@ -181,7 +242,6 @@ namespace Ledger.Simulation
                 else row.Fill=new double[size];
                 row.Kept = 1;
                 StoreCosts(row,cost,Price(dst,path.Good));
-                return priorPath!=row.Path;
             }
 
             var ports = SeaPorts(w,t,book);
@@ -199,7 +259,6 @@ namespace Ledger.Simulation
                 bool Flowing(int n,int src,int dst,int g) =>
                     byKey.TryGetValue((n,src,dst,g),out var route) && route.Flow>0;
                 var paths = new NativePaths(w,book,false,w.RouteBuffers);
-                var bounds = new OfferHeap(states);
                 // A path class shares the same frozen graph across goods. Include
                 // the destination for local port exports, but skip it on imports.
                 var columns = new Dictionary<(int,int),List<(int Src,double Floor)>>();
@@ -216,180 +275,299 @@ namespace Ledger.Simulation
                 int Law(int n) => book.Law?[n] ?? 0;
                 int Level(int n,int g,sbyte[] levels) => levels != null ? levels[n*goods+g] : Law(n) == 0 ? 0 : 1;
                 double Subsidy(int n,int g) => Tariffs.SubsidyRate(n,Level(n,g,book.ExportLevel));
-                // Offers survive only until this destination is ranked. The quote
-                // is a value, so every offer can use the same transient step buffer.
-                var steps=new RouteUnits.Steps();
-                var offers=new List<Candidate>();
-                int used=0;
-                Candidate Offer(int n,int src,int dst,int g,Voyage sea = null)
-                {
-                    int a = src < 0 ? sea.Port : src, b = dst < 0 ? sea.Port : dst;
-                    if(used==offers.Count)offers.Add(new Candidate());
-                    var offer=offers[used];
-                    var path = a == b ? new Route { Good = g } : paths.Path(g,a,b,offer.Path);
-                    if (path == null) return null;
-                    path.Sea=sea;
-                    used++;
-                    offer.Nation=n; offer.Src=src; offer.Dst=dst; offer.Path=path;
-                    offer.Cost=costs.Quote(n,src,dst,path,graph.StepUnitsNow(path,book.Steam,book.Free,steps));
-                    offer.Spare=src<0?double.PositiveInfinity:spare[src*goods+g];
-                    return offer;
-                }
-                bool Worth(Candidate c,double price) => c != null && (c.Cost.Landed < price ||
-                    c.Cost.CostUnit < price && Flowing(c.Nation,c.Src,c.Dst,c.Path.Good)) && !Blocked(c.Src,c.Dst,c.Path);
-                void Commit(Candidate c)
-                {
-                    var path=c.Path;
-                    // A retained path owns its arrays through later weeks and
-                    // save captures. Never lend them to a subsequent offer.
-                    if(Keep(c.Nation,c.Src,c.Dst,path,c.Cost))
-                        c.Path=null;
-                }
-                // Currency rates are fixed for the search. For a given good,
-                // every destination in a country uses the same trade policy.
-                // Keep the original order of all floating point operations.
                 int countries=t["nations"].Count;
-                var exchange=new double[countries][];
-                var multiplier=new double[countries][];
-                var priced=new int[countries][];
-                for(int dn=0;dn<countries;dn++)
+                var storage=w.RouteBuffers;
+                int workers=storage==null || states<256 || goods<2 ? 1 :
+                    Math.Min(goods,Math.Min(8,Math.Max(1,Environment.ProcessorCount/2)));
+                var pending=storage?.Pending;
+                var tables=storage?.Factors;
+                double[] bids=null;
+                if(workers>1)
                 {
-                    var rates=exchange[dn]=new double[countries];
-                    multiplier[dn]=new double[countries];
-                    priced[dn]=new int[countries];
-                    for(int sn=0;sn<countries;sn++)rates[sn]=Tariffs.FxRate(book.Par,sn,dn);
-                }
-                var ordering=Comparer<Candidate>.Create(Compare);
-                var top=new List<Candidate>();
-                var exports=new List<Candidate>();
-                var seen=new HashSet<int>();
-                var sourcePrice=new double[states];
-                var subsidy=new double[countries];
-                for (int g = 0; g < goods; g++)
-                {
-                    if (graph.ClassAt(g) == RouteUnits.Local) continue;
-                    for(int s=0;s<states;s++)sourcePrice[s]=book.Expected[s*goods+g];
-                    for(int n=0;n<countries;n++)subsidy[n]=Subsidy(n,g);
-                    for (int d = 0; d < states; d++)
+                    // No world/JSON access or lazy matrix initialization on workers.
+                    // Sources solves every origin even when only one slice is kept.
+                    bids=new double[ports.Length*goods];
+                    if(pending==null || pending.Length!=goods)storage.Pending=pending=new Pending[goods];
+                    var prepared=new HashSet<int>();
+                    for(int g=0;g<goods;g++)
                     {
-                        if (!InSlice(d)) continue;
-                        int dn = book.Nation[d];
-                        var rates=exchange[dn];
-                        var factors=multiplier[dn];
-                        var stamps=priced[dn];
-                        double pd=sourcePrice[d];
-                        bool plain = !book.Free && book.TradeAdvantage[dn] == 0;
-                        top.Clear(); used=0;
-                        for (int r = 0; r < ports.Length; r++)
+                        (pending[g]??=new Pending()).Count=0;
+                        if(graph.ClassAt(g)==RouteUnits.Local)continue;
+                        if(prepared.Add(paths.Kind(g)))
+                            for(int d=0;d<states;d++)if(InSlice(d))Sources(g,d);
+                        for(int r=0;r<ports.Length;r++)
                         {
-                            if (double.IsPositiveInfinity(costs.SourcePrice(~r,g))) continue;
-                            Candidate best = null;
-                            foreach (var port in ports[r])
-                            {
-                                var c = Offer(dn,~r,d,g,port);
-                                if (c != null && (best == null || c.Cost.Landed < best.Cost.Landed)) best = c;
-                            }
-                            if (Worth(best,pd)) top.Add(best);
+                            double bid=bids[r*goods+g]=Price(~r,g);
+                            if(!InSlice(~r) || bid<=0)continue;
+                            foreach(var port in ports[r])Sources(g,port.Port);
                         }
-                        top.Sort(ordering);
-                        int valid=0;
-                        bounds.Reset();
-                        double subvention=Tariffs.ImportSubventionRate(dn,Law(dn),Level(dn,g,book.ImportLevel));
-                        double bulk=graph.BulkAt(g);
-                        foreach (var (s,floor) in Sources(g,d))
-                        {
-                            if (s == d) continue;
-                            int sn = book.Nation[s];
-                            double x = sourcePrice[s] * rates[sn];
-                            double cut = sn == dn ? 0 : subvention;
-                            if (x * (1-cut) >= pd) continue;
-                            if (double.IsPositiveInfinity(floor)) continue;
-                            double shipping = bulk * floor;
-                            double minimum = (x * (1 - (sn == dn ? 0 : subsidy[sn])) + shipping) * (1-cut);
-                            if (Cut(minimum) >= pd) continue;
-                            if (plain)
-                            {
-                                if (sn != dn)
-                                {
-                                    if(stamps[sn]!=g+1)
-                                    {
-                                        double duty=Math.Max(0,costs.ImportTariff(dn,sn,g));
-                                        double export=Tariffs.ExportTariffRate(sn,Law(sn),Level(sn,g,book.ExportLevel));
-                                        factors[sn]=(1+duty-cut)/(1-Tariffs.ExchangeFee)+export-subsidy[sn];
-                                        stamps[sn]=g+1;
-                                    }
-                                    minimum=x*factors[sn]+shipping*(1-cut);
-                                }
-                                if (Cut(minimum) >= pd || (Cut(minimum + RouteCosts.MinimumMargin*x) >= pd && !Flowing(dn,s,d,g))) continue;
-                            }
-                            bounds.Add(minimum + RouteCosts.MinimumMargin*x,s);
-                        }
-                        bounds.Build();
-                        double need = Math.Max(0,gap[d*goods+g]);
-                        while (bounds.Pop(out double bound,out int s))
-                        {
-                            int cover = Covered(top,need,ref valid), limit = Math.Max(cover,KeepCount-1);
-                            if (cover >= 0 && limit < top.Count && Cut(bound) > top[limit].Cost.Landed) break;
-                            if (plain && spare[s*goods+g] == 0 && top.Count >= KeepCount && Cut(bound) > top[KeepCount-1].Cost.Landed)
-                            {
-                                // The retained price can only fall. Later empty
-                                // sources cannot enter the top three or fill a gap.
-                                bounds.KeepStocked(spare,goods,g);
-                                continue;
-                            }
-                            var candidate = Offer(dn,s,d,g);
-                            if (Worth(candidate,pd))
-                            {
-                                int position=~top.BinarySearch(candidate,ordering);
-                                valid=Math.Min(valid,position);
-                                top.Insert(position,candidate);
-                            }
-                        }
-                        int last = Covered(top,need,ref valid);
-                        if (last < 0) last = top.Count-1;
-                        for (int i = 0; i < top.Count && (i < KeepCount || i <= last); i++)
-                            if (i < KeepCount || top[i].Spare > 0) Commit(top[i]);
                     }
-                    for (int r = 0; r < ports.Length; r++)
+                }
+                if(tables==null || tables.Length!=workers)
+                {
+                    tables=new Factors[workers];
+                    if(storage!=null)storage.Factors=tables;
+                }
+                // Only the private live book spans both the search and the
+                // allocation. Its scratch is retired with the route workspace.
+                RouteCosts.PostedRates posted=null;
+                if(pricing!=null && w.LiveAccounts && storage!=null && states>=256)
+                {
+                    if(tables[0]?.Values.Length!=countries || tables[0].States!=states)tables[0]=new Factors(countries,states);
+                    posted=tables[0].Rates=costs.Prepare(tables[0].Rates,states);
+                }
+                var exchange=posted?.Exchange;
+                if(exchange==null)
+                {
+                    exchange=new double[countries][];
+                    for(int dn=0;dn<countries;dn++)
                     {
-                        double bid = Price(~r,g);
-                        if (!InSlice(~r) || bid <= 0) continue;
-                        exports.Clear(); used=0;
-                        foreach (var port in ports[r])
+                        var rates=exchange[dn]=new double[countries];
+                        for(int sn=0;sn<countries;sn++)rates[sn]=Tariffs.FxRate(book.Par,sn,dn);
+                    }
+                }
+                void Search(int worker)
+                {
+                    var cache=tables[worker];
+                    if(cache==null || cache.Values.Length!=countries || cache.States!=states)tables[worker]=cache=new Factors(countries,states);
+                    else foreach(var row in cache.Stamps)Array.Clear(row,0,row.Length);
+                    var multiplier=cache.Values;
+                    var priced=cache.Stamps;
+                    var bounds=cache.Bounds;
+                    // Offers survive only until this destination is ranked. The quote
+                    // is a value, so every offer can use the same transient step buffer.
+                    var steps=new RouteUnits.Steps();
+                    var offers=cache.Offers;
+                    int used=0;
+                    Candidate Offer(int n,int src,int dst,int g,Voyage sea = null)
+                    {
+                        int a = src < 0 ? sea.Port : src, b = dst < 0 ? sea.Port : dst;
+                        if(used==offers.Count)offers.Add(new Candidate());
+                        var offer=offers[used];
+                        // Reconstruction may exchange the spare with a worker
+                        // bucket. Drop our reference first so even a failed
+                        // reconstruction cannot leave two owners on retry.
+                        var sparePath=offer.Path;
+                        offer.Path=null;
+                        var path=a==b ? new Route { Good=g } : paths.Path(g,a,b,sparePath,recycle:cache.Spares);
+                        if(path==null)
                         {
-                            // The browser ranks sources by a lower bound in gold. Even
-                            // with free freight the bound includes the port's sea cost,
-                            // so scanning every quote can select a different supplier.
-                            int p = port.Port;
-                            double par = book.Par?[book.Nation[p]] ?? 1;
-                            double units = graph.SeaUnitsOf(g,port);
-                            double sea = units > 0 ? units * costs.ServicePrice(p,RouteUnits.Sea) * par : 0;
-                            double minimum = double.PositiveInfinity;
-                            bounds.Reset();
-                            foreach (var (s,floor) in Sources(g,p))
+                            // Unreachable paths return before taking a buffer.
+                            offer.Path=sparePath;
+                            return null;
+                        }
+                        path.Sea=sea;
+                        used++;
+                        offer.Nation=n; offer.Src=src; offer.Dst=dst; offer.Path=path;
+                        offer.Cost=costs.Quote(n,src,dst,path,graph.StepUnitsNow(path,book.Steam,book.Free,steps));
+                        offer.Spare=src<0?double.PositiveInfinity:spare[src*goods+g];
+                        return offer;
+                    }
+                    bool Worth(Candidate c,double price) => c != null && (c.Cost.Landed < price ||
+                        c.Cost.CostUnit < price && Flowing(c.Nation,c.Src,c.Dst,c.Path.Good)) && !Blocked(c.Src,c.Dst,c.Path);
+                    void Commit(Candidate c)
+                    {
+                        if(workers>1){pending[c.Path.Good].Append(c);return;}
+                        Keep(c.Nation,c.Src,c.Dst,c.Path,c.Cost,c);
+                    }
+                    var ordering=Comparer<Candidate>.Create(Compare);
+                    var top=new List<Candidate>();
+                    var exports=new List<Candidate>();
+                    var seen=new HashSet<int>();
+                    var sourcePrice=new double[states];
+                    var subsidy=new double[countries];
+                    // Each region can use the same inland trip from a given port.
+                    // Cache only scalar charges. A winning offer owns a separate route.
+                    var inland=new (int Stamp,bool Reachable,double Before,double After)[states];
+                    var scratchPaths=new Route[64];
+                    var seaCharges=new double[ports.Length][];
+                    for(int r=0;r<ports.Length;r++)seaCharges[r]=new double[ports[r].Count];
+                    int stamp=0;
+                    for (int g = worker; g < goods; g+=workers)
+                    {
+                        if (graph.ClassAt(g) == RouteUnits.Local) continue;
+                        for(int s=0;s<states;s++)sourcePrice[s]=book.Expected[s*goods+g];
+                        for(int n=0;n<countries;n++)subsidy[n]=posted!=null ?
+                            posted.Orders[n*goods+g].Subsidy : Subsidy(n,g);
+                        for(int r=0;r<ports.Length;r++)
+                        {
+                            if(book.Free || double.IsPositiveInfinity(costs.SourcePrice(~r,g)))continue;
+                            for(int i=0;i<ports[r].Count;i++)
                             {
-                                int sn = book.Nation[s];
-                                double x = sourcePrice[s] * (book.Par?[sn] ?? 1);
-                                double bound = x * (1 - subsidy[sn]) + sea +
-                                    (s == p ? 0 : graph.BulkAt(g) * floor * par);
-                                bounds.Add(bound + RouteCosts.MinimumMargin*x,s);
-                                minimum = Math.Min(minimum,bound);
+                                var port=ports[r][i];
+                                seaCharges[r][i]=costs.SeaCharge(Tariffs.Gold,port,graph.SeaUnitsOf(g,port));
                             }
-                            if (Cut(minimum) >= bid) continue;
+                        }
+                        for (int d = 0; d < states; d++)
+                        {
+                            if (!InSlice(d)) continue;
+                            int dn = book.Nation[d];
+                            var rates=exchange[dn];
+                            var factors=multiplier[dn];
+                            var stamps=priced[dn];
+                            double pd=sourcePrice[d];
+                            bool plain = !book.Free && book.TradeAdvantage[dn] == 0;
+                            top.Clear(); used=0;
+                            stamp++;
+                            double subvention=posted!=null ? posted.Orders[dn*goods+g].ImportSub :
+                                Tariffs.ImportSubventionRate(dn,Law(dn),Level(dn,g,book.ImportLevel));
+                            double dutyGold=0,fxGold=0;
+                            bool pricedGold=false;
+                            for (int r = 0; r < ports.Length; r++)
+                            {
+                                double price=costs.SourcePrice(~r,g);
+                                if (double.IsPositiveInfinity(price)) continue;
+                                if(!pricedGold)
+                                {
+                                    dutyGold=Math.Max(0,costs.ImportTariff(dn,Tariffs.Gold,g));
+                                    fxGold=Tariffs.FxRate(book.Par,Tariffs.Gold,dn);
+                                    pricedGold=true;
+                                }
+                                Voyage winner=null;
+                                double lowest=0;
+                                for(int i=0;i<ports[r].Count;i++)
+                                {
+                                    var port=ports[r][i];
+                                    int p=port.Port;
+                                    ref var trip=ref inland[p];
+                                    if(trip.Stamp!=stamp)
+                                    {
+                                        var path=p==d ? null : paths.Path(g,p,d,null,scratchPaths);
+                                        trip.Stamp=stamp;
+                                        trip.Reachable=p==d || path!=null;
+                                        if(p==d)trip.Before=trip.After=0;
+                                        else if(path!=null)
+                                            (trip.Before,trip.After)=costs.LandCharges(Tariffs.Gold,dn,path,
+                                                graph.StepUnitsNow(path,book.Steam,book.Free,steps));
+                                    }
+                                    if(!trip.Reachable)continue;
+                                    double before=trip.Before,after=trip.After;
+                                    if(!book.Free)before+=seaCharges[r][i];
+                                    double advantage=book.TradeAdvantage?[dn]??0;
+                                    if(advantage!=0){before/=1+advantage;after/=1+advantage;}
+                                    // Gold exporters pay neither export tariffs nor subsidies.
+                                    double landed=Tariffs.LandedInto(price,before,after,fxGold,dutyGold,0,
+                                        RouteCosts.MinimumMargin,0,subvention).landed;
+                                    if(winner==null || landed<lowest){winner=port;lowest=landed;}
+                                }
+                                // Test eligibility only after ranking, including blocked ports.
+                                if(winner==null)continue;
+                                var best=Offer(dn,~r,d,g,winner);
+                                if (Worth(best,pd)) top.Add(best);
+                            }
+                            top.Sort(ordering);
+                            int valid=0;
+                            bounds.Reset();
+                            double bulk=graph.BulkAt(g);
+                            foreach (var (s,floor) in workers>1 ? columns[(paths.Kind(g),d)] : Sources(g,d))
+                            {
+                                if (s == d) continue;
+                                int sn = book.Nation[s];
+                                double x = sourcePrice[s] * rates[sn];
+                                double cut = sn == dn ? 0 : subvention;
+                                if (x * (1-cut) >= pd) continue;
+                                if (double.IsPositiveInfinity(floor)) continue;
+                                double shipping = bulk * floor;
+                                double minimum = (x * (1 - (sn == dn ? 0 : subsidy[sn])) + shipping) * (1-cut);
+                                if (Cut(minimum) >= pd) continue;
+                                if (plain)
+                                {
+                                    if (sn != dn)
+                                    {
+                                        if(stamps[sn]!=g+1)
+                                        {
+                                            double duty=Math.Max(0,costs.ImportTariff(dn,sn,g));
+                                            double export=posted!=null ? posted.Orders[sn*goods+g].Export :
+                                                Tariffs.ExportTariffRate(sn,Law(sn),Level(sn,g,book.ExportLevel));
+                                            factors[sn]=(1+duty-cut)/(1-Tariffs.ExchangeFee)+export-subsidy[sn];
+                                            stamps[sn]=g+1;
+                                        }
+                                        minimum=x*factors[sn]+shipping*(1-cut);
+                                    }
+                                    if (Cut(minimum) >= pd || (Cut(minimum + RouteCosts.MinimumMargin*x) >= pd && !Flowing(dn,s,d,g))) continue;
+                                }
+                                bounds.Add(minimum + RouteCosts.MinimumMargin*x,s);
+                            }
                             bounds.Build();
-                            Candidate best = null;
+                            double need = Math.Max(0,gap[d*goods+g]);
                             while (bounds.Pop(out double bound,out int s))
                             {
-                                if (best != null && Cut(bound) > best.Cost.Landed) break;
-                                var c = Offer(book.Nation[s],s,~r,g,port);
-                                if (c != null && (best == null || Compare(c,best) < 0)) best = c;
+                                int cover = Covered(top,need,ref valid), limit = Math.Max(cover,KeepCount-1);
+                                if (cover >= 0 && limit < top.Count && Cut(bound) > top[limit].Cost.Landed) break;
+                                if (plain && spare[s*goods+g] == 0 && top.Count >= KeepCount && Cut(bound) > top[KeepCount-1].Cost.Landed)
+                                {
+                                    // The retained price can only fall. Later empty
+                                    // sources cannot enter the top three or fill a gap.
+                                    bounds.KeepStocked(spare,goods,g);
+                                    continue;
+                                }
+                                var candidate = Offer(dn,s,d,g);
+                                if (Worth(candidate,pd))
+                                {
+                                    int position=~top.BinarySearch(candidate,ordering);
+                                    valid=Math.Min(valid,position);
+                                    top.Insert(position,candidate);
+                                }
                             }
-                            if (Worth(best,bid)) exports.Add(best);
+                            int last = Covered(top,need,ref valid);
+                            if (last < 0) last = top.Count-1;
+                            for (int i = 0; i < top.Count && (i < KeepCount || i <= last); i++)
+                                if (i < KeepCount || top[i].Spare > 0) Commit(top[i]);
                         }
-                        seen.Clear();
-                        foreach (var c in exports.OrderBy(c => c.Cost.Landed).ThenBy(c => c.Src))
-                            if (seen.Add(c.Src)) Commit(c);
+                        for (int r = 0; r < ports.Length; r++)
+                        {
+                            double bid = workers>1 ? bids[r*goods+g] : Price(~r,g);
+                            if (!InSlice(~r) || bid <= 0) continue;
+                            exports.Clear(); used=0;
+                            foreach (var port in ports[r])
+                            {
+                                // The browser ranks sources by a lower bound in gold. Even
+                                // with free freight the bound includes the port's sea cost,
+                                // so scanning every quote can select a different supplier.
+                                int p = port.Port;
+                                double par = book.Par?[book.Nation[p]] ?? 1;
+                                double units = graph.SeaUnitsOf(g,port);
+                                double sea = units > 0 ? units * costs.ServicePrice(p,RouteUnits.Sea) * par : 0;
+                                double minimum = double.PositiveInfinity;
+                                bounds.Reset();
+                                foreach (var (s,floor) in workers>1 ? columns[(paths.Kind(g),p)] : Sources(g,p))
+                                {
+                                    int sn = book.Nation[s];
+                                    double x = sourcePrice[s] * (book.Par?[sn] ?? 1);
+                                    double bound = x * (1 - subsidy[sn]) + sea +
+                                        (s == p ? 0 : graph.BulkAt(g) * floor * par);
+                                    bounds.Add(bound + RouteCosts.MinimumMargin*x,s);
+                                    minimum = Math.Min(minimum,bound);
+                                }
+                                if (Cut(minimum) >= bid) continue;
+                                bounds.Build();
+                                Candidate best = null;
+                                while (bounds.Pop(out double bound,out int s))
+                                {
+                                    if (best != null && Cut(bound) > best.Cost.Landed) break;
+                                    var c = Offer(book.Nation[s],s,~r,g,port);
+                                    if (c != null && (best == null || Compare(c,best) < 0)) best = c;
+                                }
+                                if (Worth(best,bid)) exports.Add(best);
+                            }
+                            seen.Clear();
+                            foreach (var c in exports.OrderBy(c => c.Cost.Landed).ThenBy(c => c.Src))
+                                if (seen.Add(c.Src)) Commit(c);
+                        }
                     }
+                }
+                if(workers==1)Search(0);
+                else
+                {
+                    System.Threading.Tasks.Parallel.For(0,workers,Search);
+                    // Flow never changes during search. Publish in original good,
+                    // destination and offer order only after all readers exit.
+                    foreach(var list in pending)
+                        for(int i=0;i<list.Count;i++)
+                        {
+                            var c=list.Rows[i];
+                            Keep(c.Nation,c.Src,c.Dst,c.Path,c.Cost,c);
+                        }
                 }
             }
 
@@ -434,8 +612,12 @@ namespace Ledger.Simulation
             if (shipping < 0) return ports;
             var levels = new double[book.Nation.Length];
             foreach (JObject building in w.State["buildings"])
-                if (recipes.ForBuilding(building).Outputs.Any(o => o.IsService && o.Index == shipping))
-                    levels[Scalar.Integer(building["state"])] += Scalar.Real(building["capacity"]);
+                foreach(var output in recipes.ForBuilding(building).Outputs)
+                    if(output.IsService && output.Index==shipping)
+                    {
+                        levels[Scalar.Integer(building["state"])]+=Scalar.Real(building["capacity"]);
+                        break;
+                    }
             for (int s = 0; s < levels.Length; s++)
             {
                 string zone = Scalar.Text(t["states"][s]["seaZone"]);

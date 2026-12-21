@@ -25,7 +25,7 @@ namespace Ledger.Simulation
         // Once all panel readers have consumed weekly work, cached marker
         // references must not keep their parent containers and annotations alive.
         // State markers still resolve via the persistent column id table.
-        public void ReleaseWeekHandles() => handles.Clear();
+        public void ReleaseWeekHandles() => ClearHandles();
 
         public void EnableAccountRows()
         {
@@ -200,24 +200,46 @@ namespace Ledger.Simulation
                 var values=forkValues;
                 int index=0;
                 foreach(var field in source.Properties())fields[index++]=field;
+                var indexes=new NativeWorld.RowColumns[fields.Length];
                 void Copy(int i)
                 {
                     var field=fields[i];
                     var value=field.Value;
                     if(field.Name=="buildings" && value is JArray buildings)
-                        values[i]=Refresh(buildings,spare);
-                    else if(field.Name=="politics" && politics!=null && value is JObject && UpdateValue(value,politics))
+                    {
+                        values[i]=Refresh(buildings,spare,out indexes[i]);
+                        return;
+                    }
+                    if(!(value is JContainer))
+                    {
+                        values[i]=value.DeepClone();
+                        return;
+                    }
+                    // Each detached section owns its marker list until the join.
+                    var indexRows=indexes[i]=new NativeWorld.RowColumns();
+                    if(field.Name=="politics" && politics!=null && value is JObject && UpdateValue(value,politics,indexRows))
                         values[i]=politics;
-                    else if(sections!=null && sections.TryGetValue(field.Name,out var section) && UpdateValue(value,section))
+                    else if(sections!=null && sections.TryGetValue(field.Name,out var section) && UpdateValue(value,section,indexRows))
                         values[i]=section;
-                    else values[i]=value.DeepClone();
+                    else
+                    {
+                        values[i]=value.DeepClone();
+                        NativeWorld.FindColumns(values[i],indexRows);
+                    }
                 }
                 if(spare.Count>=1024 && Environment.ProcessorCount>=4)
                     System.Threading.Tasks.Parallel.For(0,fields.Length,
                         new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism=4 },Copy);
                 else for(int i=0;i<fields.Length;i++)Copy(i);
                 var copy=new JObject();
-                for(int i=0;i<fields.Length;i++)copy.Add(fields[i].Name,values[i]);
+                var columns=new NativeWorld.RowColumns();
+                if(source["$ta"]!=null)columns.Add(copy);
+                for(int i=0;i<fields.Length;i++)
+                {
+                    copy.Add(fields[i].Name,values[i]);
+                    if(indexes[i]?.Count>0)columns.AddRange(indexes[i]);
+                }
+                copy.AddAnnotation(columns);
                 Array.Clear(fields,0,fields.Length);
                 Array.Clear(values,0,values.Length);
                 return copy;
@@ -258,15 +280,31 @@ namespace Ledger.Simulation
                         if(markers!=null && markers.Count>start)markers.RemoveRange(start,markers.Count-start);
                         return false;
                     }
-                    if(markers!=null && src.Name=="$ta")markers.Add(other);
+                    if(markers!=null && src.Name=="$ta")markers.Insert(start,other);
                     var input=src.Value;
                     var target=dst.Value;
-                    // Most immutable fields still point at the same boxed value.
-                    // Mutable byte arrays must always go through the clone path.
-                    if(input is JValue x && target is JValue y && x.Type==y.Type &&
-                        ReferenceEquals(x.Value,y.Value) && !(x.Value is byte[]))
+                    // Refresh changed scalar fields here too. A setter can
+                    // change the JSON type, so verify it before accepting the
+                    // slot. Byte arrays still take the independent clone path.
+                    if(input is JValue x && target is JValue y && x.Type==y.Type)
                     {
-                        a=a.Next; b=b.Next;
+                        var value=x.Value;
+                        if(!(value is byte[]))
+                        {
+                            if(ReferenceEquals(value,y.Value)){a=a.Next;b=b.Next;continue;}
+                            y.Value=value;
+                            if(y.Type!=x.Type)dst.Value=x.DeepClone();
+                            a=a.Next;b=b.Next;
+                            continue;
+                        }
+                    }
+                    // Typed shelves and accounts leave empty JSON markers.
+                    // They cannot contain column handles. ForkRow transfers
+                    // the annotations after the structural pass as usual.
+                    if(input is JObject empty && !empty.HasValues &&
+                        target is JObject prior && !prior.HasValues)
+                    {
+                        a=a.Next;b=b.Next;
                         continue;
                     }
                     if(!UpdateValue(input,target,markers))
@@ -283,7 +321,7 @@ namespace Ledger.Simulation
                     other.Add(p.Name,added);
                     if(markers!=null)
                     {
-                        if(p.Name=="$ta")markers.Add(other);
+                        if(p.Name=="$ta")markers.Insert(start,other);
                         NativeWorld.FindColumns(added,markers);
                     }
                     a=a.Next;
@@ -312,12 +350,12 @@ namespace Ledger.Simulation
             return false;
         }
 
-        static JArray Refresh(JArray buildings,JArray spare)
+        static JArray Refresh(JArray buildings,JArray spare,out NativeWorld.RowColumns index)
         {
             if(spare.Parent!=null)throw new InvalidOperationException("retired rows still attached");
             int count=Math.Min(buildings.Count,spare.Count);
             var replace=new bool[count];
-            int workers=Math.Max(1,Math.Min(6,Environment.ProcessorCount/2));
+            int workers=Math.Max(1,Math.Min(12,Math.Min(1+count/1024,Environment.ProcessorCount/2)));
             var columns=new NativeWorld.RowColumns[workers];
             System.Threading.Tasks.Parallel.For(0,workers,block=>
             {
@@ -330,7 +368,7 @@ namespace Ledger.Simulation
                     if(!replace[i])WeeklyAccount.ForkRow(buildings[i],row);
                 }
             });
-            var index=columns[0];
+            index=columns[0];
             for(int i=1;i<workers;i++)index.AddRange(columns[i]);
             while(spare.Count>count)spare.RemoveAt(spare.Count-1);
             for(int i=0;i<buildings.Count;i++)
@@ -342,7 +380,6 @@ namespace Ledger.Simulation
                 if(i<count)spare[i]=row;
                 else spare.Add(row);
             }
-            spare.AddAnnotation(index);
             spare.AddAnnotation(new WeeklyAccount.PreparedRows());
             return spare;
         }
@@ -521,6 +558,8 @@ namespace Ledger.Simulation
             return result;
         }
 
+        (string,string,string) RouteKey() => (Item?.ToString()??"",From??"",To??"");
+
         // Journal entries stay typed until a panel requests the full report.
         // Ordinary records are already complete and keep their original index.
         internal sealed class Entry
@@ -530,7 +569,7 @@ namespace Ledger.Simulation
             internal readonly string Kind;
             internal readonly int Week,Index;
 
-            internal Entry(ReportEvent value,int week,int index)
+            internal Entry(in ReportEvent value,int week,int index)
             {
                 detail=value;
                 Kind=value.Kind;Week=week;Index=index;
@@ -548,7 +587,7 @@ namespace Ledger.Simulation
                 {
                     if(detail.Target!=null)
                     {
-                        key=(detail.Item?.ToString()??"",detail.From??"",detail.To??"");
+                        key=detail.RouteKey();
                         return true;
                     }
                     if(Record?["where"] is JObject where && Record["target"] is JObject target)
@@ -575,34 +614,92 @@ namespace Ledger.Simulation
         internal sealed class TradeHistory
         {
             const int Limit=20000;
-            readonly Dictionary<(string,string,string),LinkedListNode<Entry>> latest=
-                new Dictionary<(string,string,string),LinkedListNode<Entry>>();
-            readonly LinkedList<Entry> order=new LinkedList<Entry>();
+            // A miss needs lookup, eviction and insertion. Hash the three
+            // immutable strings once and retain the hash for later eviction.
+            readonly struct Key : IEquatable<Key>
+            {
+                readonly (string Item,string From,string To) parts;
+                readonly int hash;
+                internal Key((string,string,string) value)
+                {
+                    parts=value;
+                    hash=value.GetHashCode();
+                }
+                public bool Equals(Key other) => hash==other.hash && parts.Item==other.parts.Item &&
+                    parts.From==other.parts.From && parts.To==other.parts.To;
+                public override bool Equals(object obj) => obj is Key other && Equals(other);
+                public override int GetHashCode() => hash;
+            }
+
+            // Keep the typed detail inline for older entries visible only to
+            // route inspectors. A journal entry can outlive a recycled node,
+            // so never expose the mutable slot to readers.
+            sealed class Slot
+            {
+                internal Key Route;
+                internal Slot Previous,Next;
+                internal Entry Shared;
+                internal ReportEvent Detail;
+                internal int Week,Index;
+                internal Entry Read() => Shared??new Entry(Detail,Week,Index);
+            }
+            readonly Dictionary<Key,Slot> latest=new Dictionary<Key,Slot>();
+            Slot first,last;
+
+            Slot Touch((string,string,string) route)
+            {
+                var key=new Key(route);
+                if(latest.TryGetValue(key,out var slot))
+                {
+                    // The current tail is already newest. Every other hit
+                    // has a successor, including a hit on the oldest slot.
+                    if(slot==last)return slot;
+                    if(slot.Previous==null)first=slot.Next;
+                    else slot.Previous.Next=slot.Next;
+                    slot.Next.Previous=slot.Previous;
+                }
+                else
+                {
+                    if(latest.Count==Limit)
+                    {
+                        slot=first;
+                        latest.Remove(slot.Route);
+                        first=slot.Next;
+                        first.Previous=null;
+                    }
+                    else slot=new Slot();
+                    slot.Route=key;
+                    latest.Add(key,slot);
+                }
+                slot.Previous=last;
+                slot.Next=null;
+                if(last==null)first=slot;
+                else last.Next=slot;
+                last=slot;
+                return slot;
+            }
 
             internal void Remember(Entry entry)
             {
                 if(!entry.Route(out var key))return;
-                if(latest.TryGetValue(key,out var node))
-                    order.Remove(node);
-                else
-                {
-                    if(order.Count==Limit)
-                    {
-                        node=order.First;
-                        node.Value.Route(out var expired);
-                        latest.Remove(expired);
-                        order.RemoveFirst();
-                    }
-                    else node=new LinkedListNode<Entry>(entry);
-                    latest.Add(key,node);
-                }
-                node.Value=entry;
-                order.AddLast(node);
+                var slot=Touch(key);
+                slot.Detail=default;
+                slot.Shared=entry;
+            }
+
+            internal void RememberTrade(in ReportEvent detail,int week,int index)
+            {
+                if(detail.Target==null)return;
+                var slot=Touch(detail.RouteKey());
+                slot.Shared=null;
+                slot.Detail=detail;
+                slot.Week=week;
+                slot.Index=index;
             }
 
             internal Entry Find(JToken item,JToken from,JToken to) =>
-                latest.TryGetValue((item?.ToString()??"",from?.ToString()??"",to?.ToString()??""),out var node)
-                    ? node.Value : null;
+                latest.TryGetValue(new Key((item?.ToString()??"",from?.ToString()??"",to?.ToString()??"")),out var slot)
+                    ? slot.Read() : null;
         }
 
         internal sealed class Journal : List<Entry>
@@ -610,26 +707,64 @@ namespace Ledger.Simulation
             internal Journal(int capacity):base(capacity) { }
         }
 
-        internal sealed class Buffer : List<(int At,ReportEvent Event)>
+        internal sealed class Buffer
         {
-            internal Buffer(int capacity=0):base(capacity) { }
+            // Keep a per-kind ordinal on append. A reader can then test the
+            // final 1000-entry window without a second pass over large events.
+            sealed class Series { internal int Total; }
+            struct Slot
+            {
+                internal int At,Ordinal;
+                internal Series Series;
+                internal ReportEvent Event;
+            }
+            readonly Dictionary<string,Series> series=new Dictionary<string,Series>(StringComparer.Ordinal);
+            Slot[] slots;
+            int trades;
+            bool missingKind;
+            string lastKind;
+            Series lastSeries;
+            internal int Count { get; private set; }
+            internal Buffer(int capacity=0) => slots=new Slot[capacity];
+
+            internal void Add((int At,ReportEvent Event) item) => Append(item.At,item.Event);
+            internal void Append(int at,in ReportEvent detail)
+            {
+                if(Count==slots.Length)Array.Resize(ref slots,Math.Max(4,Count*2));
+                ref var slot=ref slots[Count++];
+                slot.At=at;
+                slot.Event=detail;
+                if(detail.Kind=="trade"){trades++;return;}
+                if(detail.Kind==null){missingKind=true;return;}
+                if(lastKind!=detail.Kind)
+                {
+                    lastKind=detail.Kind;
+                    if(!series.TryGetValue(lastKind,out lastSeries))
+                        series.Add(lastKind,lastSeries=new Series());
+                }
+                slot.Series=lastSeries;
+                slot.Ordinal=++lastSeries.Total;
+            }
+
+            internal void Clear()
+            {
+                Array.Clear(slots,0,Count);
+                Count=trades=0;
+                missingKind=false;
+                foreach(var group in series.Values)group.Total=0;
+            }
+
             internal void Publish(JArray output,int week,TradeHistory routes=null)
             {
                 // Only trade has a separate per-route history. For other
                 // kinds neither view can reach an event outside both windows.
                 // Count only typed entries so mixed ordinary rows over-retain
                 // conservatively, with original sequence numbers unchanged.
+                // As before, only journal publication requires a non-null key.
+                if(missingKind)throw new ArgumentNullException("key");
                 int cutoff=output.Count+Count-4000;
-                var remaining=new Dictionary<string,int>(StringComparer.Ordinal);
-                int capacity=output.Count+Math.Min(Count,4000);
-                foreach(var entry in this)
-                {
-                    var kind=entry.Event.Kind;
-                    if(kind=="trade"){if(routes==null)capacity++;continue;}
-                    remaining.TryGetValue(kind,out int total);
-                    remaining[kind]=total+1;
-                    if(total<1000)capacity++;
-                }
+                int capacity=output.Count+Math.Min(Count,4000)+(routes==null ? trades : 0);
+                foreach(var group in series.Values)capacity+=Math.Min(group.Total,1000);
                 var journal=new Journal(Math.Min(capacity,output.Count+Count));
                 output.AddAnnotation(journal);
                 int cursor=0,index=0;
@@ -643,16 +778,18 @@ namespace Ledger.Simulation
                     else journal.Add(item);
                 }
                 void Ordinary()=>Add(new Entry((JObject)output[cursor++],index++));
-                foreach(var entry in this)
+                for(int i=0;i<Count;i++)
                 {
+                    ref readonly var entry=ref slots[i];
                     while(cursor<entry.At)Ordinary();
-                    string kind=entry.Event.Kind;
-                    if(index<cutoff && kind!="trade" && remaining[kind]-- > 1000)
+                    if(index<cutoff && entry.Series!=null && entry.Ordinal<=entry.Series.Total-1000)
                     {
                         index++;
                         continue;
                     }
-                    Add(new Entry(entry.Event,week,index++));
+                    if(routes!=null && index<cutoff && entry.Series==null)
+                        routes.RememberTrade(entry.Event,week,index++);
+                    else journal.Add(new Entry(entry.Event,week,index++));
                 }
                 while(cursor<output.Count)Ordinary();
             }
@@ -661,7 +798,7 @@ namespace Ledger.Simulation
             {
                 if(journalOnly){Publish(output,week);Clear();return;}
                 if(Count==0)return;
-                int first=this[0].At;
+                int first=slots[0].At;
                 var tail=new JToken[output.Count-first];
                 for(int i=tail.Length-1;i>=0;i--)
                 {
@@ -669,8 +806,9 @@ namespace Ledger.Simulation
                     output.RemoveAt(first+i);
                 }
                 int cursor=0;
-                foreach(var entry in this)
+                for(int i=0;i<Count;i++)
                 {
+                    ref readonly var entry=ref slots[i];
                     while(first+cursor<entry.At)output.Add(tail[cursor++]);
                     output.Add(entry.Event.Report(week));
                 }
@@ -683,7 +821,7 @@ namespace Ledger.Simulation
         {
             var buffer=output.Annotation<Buffer>();
             if (buffer==null) output.Add(Report(week));
-            else buffer.Add((output.Count,this));
+            else buffer.Append(output.Count,this);
         }
     }
 
