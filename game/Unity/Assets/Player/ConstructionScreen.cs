@@ -490,32 +490,54 @@ namespace Ledger.Player
             }
             var band=Row(root);
             band.style.backgroundColor=(Color)new Color32(32,68,70,255);
-            band.style.alignItems=Align.Center;
-            band.style.justifyContent=Justify.SpaceBetween;
+            band.style.flexWrap=Wrap.NoWrap;
+            band.style.flexShrink=0;
             band.style.marginBottom=0;
-            band.style.flexWrap=Wrap.Wrap;
+            band.style.paddingLeft=band.style.paddingRight=6;
+            band.style.paddingTop=band.style.paddingBottom=5;
+            // Reserve the right edge for the count. Only the change may wrap below the balance.
             var money=Row(band);
-            money.style.flexWrap=Wrap.Wrap;
-            money.style.alignItems=Align.Center;
+            money.style.flexGrow=1;
+            money.style.flexBasis=0;
+            money.style.minWidth=0;
             money.style.marginBottom=0;
-            money.style.maxWidth=Length.Percent(100);
-            var pool=Text(money,"Investment Pool",14,true);
-            var balance=Text(money,cash,14);
+            var principal=Row(money);
+            principal.style.flexWrap=Wrap.NoWrap;
+            principal.style.flexShrink=0;
+            principal.style.marginBottom=0;
+            Label Figure(VisualElement parent,string caption,int size,bool gold=false)
+            {
+                var label=Text(parent,caption,size,gold);
+                label.style.whiteSpace=WhiteSpace.NoWrap;
+                label.style.flexShrink=0;
+                label.style.marginTop=label.style.marginBottom=0;
+                return label;
+            }
+            // Keep exact large amounts in the shared tooltip.
+            string Compact(double amount,string exact)
+            {
+                if(exact.Length<=11)return exact;
+                if(Math.Abs(amount)>=1e13)return $"£{amount:0.##E+0}";
+                if(Math.Abs(amount)>=1e9)return $"£{amount/1e9:0.##}B";
+                return ConstructionScreen.DisplayMoney(amount);
+            }
+            var pool=Figure(principal,"Investment Pool",14,true);
+            pool.style.marginRight=4;
+            var balance=Figure(principal,Compact((double)q["pool"]["cash"],cash),14);
             PoolHint(pool);
             PoolHint(balance);
             balance.style.color=Paper;
             if(change.HasValue)
             {
-                var flow=Text(money,$" ({delta})",13);
+                string movement=delta.Length<=11?delta:(change>0?"+":"−")+Compact(Math.Abs(change.Value),delta);
+                var flow=Figure(money,$"({movement})",13);
+                flow.style.marginLeft=4;
                 flow.style.color=(Color)(change>0?new Color32(159,218,137,255):
                     change<0?new Color32(242,153,122,255):new Color32(211,205,182,255));
-                flow.style.whiteSpace=WhiteSpace.NoWrap;
                 PoolHint(flow);
             }
-            Text(band,$"{q["sites"].Count(x=>!(bool)x["public"])} private projects",13).style.marginRight=7;
-            pool.style.marginTop=pool.style.marginBottom=0;
-            pool.style.paddingTop=pool.style.paddingBottom=6;
-            pool.style.paddingLeft=5;
+            int count=q["sites"].Count(x=>!(bool)x["public"]);
+            Figure(band,count==1?"1 private project":$"{count} private projects",13).style.marginLeft=6;
         }
     }
 
