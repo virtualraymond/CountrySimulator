@@ -670,9 +670,9 @@ namespace Ledger.Player
                         for(int i=0;i<choices.Length;i++){
                             int value=i+1;
                             Describe(choices[i],value);
-                            bool current=value==level,queued=value==target;
-                            Edge(rims[i],queued?new Color(.44f,.85f,.98f):current?BarGold:value>max?FineRule:Brass,queued||current?2:1,26);
-                            choices[i].style.opacity=queued||current?1:value>max?.48f:.82f;
+                            bool settledLevel=value==level,queued=value==target;
+                            Edge(rims[i],queued?new Color(.44f,.85f,.98f):settledLevel?BarGold:value>max?FineRule:Brass,queued||settledLevel?2:1,26);
+                            choices[i].style.opacity=queued||settledLevel?1:value>max?.48f:.82f;
                         }
                     }
                     Button StepLevel(int delta){
@@ -687,24 +687,24 @@ namespace Ledger.Player
                     steps.style.alignItems=Align.Center;
                     for(int index=1;index<=5;index++){
                         int value=index;
-                        bool current=value==level,locked=value>max;
+                        bool settledLevel=value==level,locked=value>max;
                         if(value>1){
                             var rule=new VisualElement();steps.Add(rule);
                             rule.style.width=18;rule.style.height=2;rule.style.backgroundColor=FineRule;
                         }
                         var rim=rims[value-1]=new VisualElement();steps.Add(rim);
-                        rim.style.backgroundColor=current?Brass:Dark;
+                        rim.style.backgroundColor=settledLevel?Brass:Dark;
                         rim.style.alignItems=Align.Center;rim.style.justifyContent=Justify.Center;
-                        rim.style.width=rim.style.height=current?50:42;
+                        rim.style.width=rim.style.height=settledLevel?50:42;
                         var choice=choices[value-1]=new Button(()=>SelectLevel(value)){name=cmd+"-level-"+value};
                         rim.Add(choice);Enamel(choice);
                         choice.style.marginTop=choice.style.marginBottom=choice.style.marginLeft=choice.style.marginRight=0;
                         choice.style.paddingTop=choice.style.paddingBottom=choice.style.paddingLeft=choice.style.paddingRight=0;
                         choice.style.alignItems=Align.Center;choice.style.justifyContent=Justify.Center;
-                        choice.style.width=choice.style.height=current?42:36;
-                        choice.style.backgroundColor=locked?Dark:current?new Color(.46f,.31f,.15f):new Color(.23f,.17f,.12f);
-                        Edge(choice,locked?FineRule:current?BarGold:Brass,1,22);
-                        int size=current?34:26;
+                        choice.style.width=choice.style.height=settledLevel?42:36;
+                        choice.style.backgroundColor=locked?Dark:settledLevel?new Color(.46f,.31f,.15f):new Color(.23f,.17f,.12f);
+                        Edge(choice,locked?FineRule:settledLevel?BarGold:Brass,1,22);
+                        int size=settledLevel?34:26;
                         Art(choice,locked?"ui-ic-lock":icon,size,size).pickingMode=PickingMode.Ignore;
                     }
                     raise=StepLevel(1);
