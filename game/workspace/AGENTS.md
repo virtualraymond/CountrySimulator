@@ -26,6 +26,7 @@ After required reading, automatically follow matching `.agents/skills/<name>/SKI
 - Unity project checks, reference tests and failures → `ledger-test`. Tables and generators → `ledger-data-check`. UI implementation, validation and completion → `ledger-ui-check`. Start with [UI progress and remaining items](docs/ledger/reference/ui/verification.md). Unity profiling and reference tick performance → `ledger-profile`.
 - Unity stage, method, allocation and statement tracing → `unity-tick-trace`. Before/after timings, Chrome comparisons and speed claims → `runtime-benchmark`.
 - Before diagnosing, sizing, rebuilding, settling or affecting 1836 supply, demand, jobs or laws → `ledger-start-balance`. Diagnose read-only. Regenerate only when the task requires it.
+- For new or materially changed reusable tools, workflows, measurement methods or reusable experimental findings, start the [evidence handoff](docs/ledger/map/REFERENCES.md#evidence-handoff) early. Register in the desktop project with `python -B .codex/archive_check.py handoff-start SESSION_ID docs/ledger/runs/NAME/README.md`. Update the owning instructions and both paired skills, replacing obsolete steps. Verify the report and include it in the final response. Routine work and questions are exempt.
 - Every finish → `ledger-close-out`. Preserve progress and verify every new artifact is reachable from both `CLAUDE.md` and `AGENTS.md` before cleanup. Benchmark results → [performance reference](docs/ledger/reference/performance.md).
 
 ## Working rules
