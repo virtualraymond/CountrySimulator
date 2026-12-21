@@ -958,22 +958,19 @@ namespace Ledger.Player
                 head.Add(center);
                 var choose=new DropdownField(choices,index);
                 choose.style.fontSize=18;
+                choose.RegisterValueChangedCallback(_=>{
+                    int chosen=choose.index;
+                    // Back reuses this panel, so retain its original state or good.
+                    choose.SetValueWithoutNotify(choices[index]);
+                    if((uint)chosen<(uint)choices.Count && chosen!=index)change(chosen);
+                });
                 if(route=="state"){
-                    choose.RegisterValueChangedCallback(_=>{
-                        int chosen=choose.index;
-                        // Back reuses this panel, so keep its picker on the state it describes.
-                        choose.SetValueWithoutNotify(choices[index]);
-                        change(chosen);
-                    });
                     choose.formatSelectedValueCallback=_=>"States";
                     choose.tooltip="Change state";
                     choose.style.fontSize=13;
                     choose.style.width=120;choose.style.flexShrink=0;
                     head.Add(choose);
-                }else{
-                    choose.RegisterValueChangedCallback(_=>change(choose.index));
-                    center.Add(choose);
-                }
+                }else center.Add(choose);
                 var sub=Text(center,subtitle,13,true);
                 sub.style.marginTop=1;
                 sub.style.marginBottom=2;
