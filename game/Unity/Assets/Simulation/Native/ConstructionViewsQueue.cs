@@ -52,6 +52,11 @@ namespace Ledger.Simulation
                     ["cp"]=crew>0?new JObject {["got"]=got,["rate"]=Num(site,"rate",20),["ahead"]=ahead[side],["priority"]=Yes(site["priority"])}:null,
                     ["stalled"]=Yes(site["stall"]),["stuck"]=Num(site,"stuck"),["limit"]=52,["shortages"]=Shortages(w,site),
                     ["got"]=crew>0?got:0,["active"]=crew>0&&got>0?1:0};
+                // New sites start at age zero. Settlement advances age and records cpPostLast even for zero demand.
+                if(service>=0 && !gov && waiting && crew>0 && (double?)site["age"]==0 && site["cpPostLast"]==null &&
+                    (double?)site["workDone"]==0 && (double?)site["cpLast"]==0 && !Yes(site["stall"]) &&
+                    needs.Count==0 && !row["shortages"].HasValues)
+                    row["firstAllocation"]=true;
                 if ((int?)site["leg"]>=0)
                 {
                     int leg=(int)site["leg"]; double size=NativeConstruction.LegSize(w,leg);

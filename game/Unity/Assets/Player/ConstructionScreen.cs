@@ -312,7 +312,7 @@ namespace Ledger.Player
             return button;
         }
         internal void QueueBuild(VisualElement row,string type,string sid) =>
-            BuildSeal(row,type,sid,"Order one level",25);
+            BuildSeal(row,type,sid,"Order one level for the government",25);
 
         internal void QueueProject(VisualElement row,string type,string state)
         {
@@ -677,7 +677,7 @@ namespace Ledger.Player
         static string Reason(string why) => why switch {
             "below_hurdle"=>"Below required return", "state_return"=>"Local return too low", "no_staff"=>"Too few workers",
             "mothballed"=>"Idle levels must reopen","low_employment"=>"Understaffed and not hiring","limit"=>"No room to expand",
-            "site_limit"=>"Construction slots full","owners_cash"=>"Insufficient cash and credit","minimum_size"=>"Below minimum size",
+            "site_limit"=>"Private construction slots full","owners_cash"=>"Insufficient cash and credit","minimum_size"=>"Below minimum size",
             "forecast"=>"Passes initial checks","different_output_method"=>"Other production method needed","government_only"=>"Government only",
             "not_buildable"=>"Cannot expand","no_build_cost"=>"No construction cost","no_output"=>"No output","restricted"=>"Restricted location",
             "year"=>"Not yet available",_=>why?.StartsWith("locked:")==true?"Requires research":why?.Replace('_',' ')
@@ -1056,7 +1056,8 @@ namespace Ledger.Player
                 pointsNotice.text=(waitingForPoints>0?$"{waitingForPoints} waiting for construction points":"")+
                     (submittedSectors>0?(waitingForPoints>0?" · ":"")+$"Construction Sector +{submittedSectors:0.#} pending weekly settlement":"");
                 heading.tooltip=submittedSectors==0 && waitingForPoints==0 && !paused && queue.Count==0
-                    ? sites.Count==0?"Nothing under construction":"Every project has its construction points" : "";
+                    ? sites.Count==0?"Nothing under construction":
+                        sites.All(s=>(double?)s["got"]>0)?"Every project has its construction points":"" : "";
             }
             UpdateQueueSummary();
             if(desktop!=null)
@@ -1427,8 +1428,10 @@ namespace Ledger.Player
                     var samples = site["weeklyWork"] as JArray;
                     double? weeksLeft = ProjectForecast((double?)site["workLeft"] ?? (double?)site["left"] ?? 0,
                         (double?)site["got"] ?? 0, samples);
+                    bool firstAllocation=(bool?)site["firstAllocation"]==true;
                     bool noPoints=(bool?)site["noPoints"]==true;
-                    string pace = noPoints ? "Waiting for construction points" : weeksLeft.HasValue ? $"{weeksLeft:0} weeks at the recent pace ({samples?.Count ?? 1} wk)" :
+                    string pace = firstAllocation ? "Waiting for the first weekly allocation of construction points" :
+                        noPoints ? "Waiting for construction points" : weeksLeft.HasValue ? $"{weeksLeft:0} weeks at the recent pace ({samples?.Count ?? 1} wk)" :
                         (bool)site["waiting"] ? "Waiting for points" : "No completion estimate";
                     var details=new VisualElement();
                     if(!choices.details.TryGetValue(detailKey,out bool expanded))
@@ -1484,14 +1487,14 @@ namespace Ledger.Player
                     double got=(double?)cp?["got"]??0;
                     double rate=(double?)cp?["rate"]??0;
                     double ahead=(double?)cp?["ahead"]??0;
-                    if(!held && !waitingOnPoints && needs.Length==0 && !stalled)
+                    if(!firstAllocation && !held && !waitingOnPoints && needs.Length==0 && !stalled)
                     {
                         var allocation=Text(title,$"{got:N1} pts",12,true);
                         allocation.pickingMode=PickingMode.Ignore;
                         allocation.style.marginTop=allocation.style.marginBottom=0;
                         allocation.style.flexShrink=0;
                     }
-                    string progressText=held?"Paused":noPoints?"No points":waitingOnPoints?"Queued":needs.Length>0?"Materials":stalled?"Stalled":
+                    string progressText=firstAllocation?"First allocation pending":held?"Paused":noPoints?"No points":waitingOnPoints?"Queued":needs.Length>0?"Materials":stalled?"Stalled":
                         weeksLeft.HasValue?$"~{weeksLeft:0}w":"—";
                     var timing=Text(title,progressText,12);
                     timing.pickingMode=PickingMode.Ignore;
@@ -1511,7 +1514,7 @@ namespace Ledger.Player
                         needs.Length>0?"Waiting for "+string.Join(", ",needs)+". Unused points pass to the next project.":
                         stalled?"Not enough funding to pay for this week’s points.":got>=rate-.05?"Building at full pace.":
                         ahead>=.05?$"Earlier projects used {ahead:N1} points.":"Building below full pace.";
-                    string points=cp==null?"":$"\n{got:N1} of {rate:N1} points this week · {site["left"]:N1} points left\n"+delay;
+                    string points=firstAllocation?$"\n{site["left"]:N1} points left · No weekly allocation yet":cp==null?"":$"\n{got:N1} of {rate:N1} points this week · {site["left"]:N1} points left\n"+delay;
                     if(site["track"]?.Type==JTokenType.Float || site["track"]?.Type==JTokenType.Integer)points+=$"\n{site["track"]:N2} of a track level";
                     string bill=$"About £{(double)cost["paid"]+(double)cost["left"]:N2} in total · paid £{cost["paid"]:N2}\nRemaining estimate £{cost["left"]:N2} · £{cost["week"]:N2} this week\nPaid by {payer}";
                     title.tooltip+=points+"\n"+bill;
