@@ -51,10 +51,10 @@
   ]
  },
  "totals": {
-  "images": 705,
-  "files": 2082,
-  "bytes": 39436920,
-  "firstScreenBytes": 6205980
+  "images": 716,
+  "files": 2104,
+  "bytes": 39442272,
+  "firstScreenBytes": 6211332
  },
  "images": [
   {
@@ -15368,13 +15368,13 @@
   {
    "id": "pm-brewery.malt_house_and_casks",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-brewery.malt_house_and_casks.png",
    "sourceSize": [
-    1254,
-    1254
+    313,
+    314
    ],
-   "sourceHash": "3a82592d71b0a957f6ac90b3048c5ca7abb49613624f09fd6adc0bbee2021ad2",
+   "sourceHash": "1992dbdbbd9705739fc7077b7ad7081feb2c33d5670e955ef25685e27ed3e8ee",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -15383,8 +15383,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-brewery.malt_house_and_casks-32.webp",
-     "bytes": 1110,
-     "hash": "319e1c9c36ecb1f19daccf8c8717db20422347ae571fca8d022e675c72023234"
+     "bytes": 486,
+     "hash": "7171f3b5433b29e8dabc5b8125584ef57fb08bd46107ef9487d8ec432cda3476"
     },
     {
      "use": "icon",
@@ -15392,8 +15392,40 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-brewery.malt_house_and_casks-64.webp",
-     "bytes": 2656,
-     "hash": "d40a39db59446d0a094a7cdb35373df97bf01e5c5c3b7da327b85ad5c14d4c6d"
+     "bytes": 1140,
+     "hash": "3ac4a716f237d90de92dcbab3e73d3c3c6bcbf097a054899e7ca9f7146dde26d"
+    }
+   ]
+  },
+  {
+   "id": "pm-brewery.patent_stills",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-brewery.patent_stills.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "ee712b989a8a0dfe8024c63fbba401d20465f9c45e0a0c566952029b4aa2926d",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-brewery.patent_stills-32.webp",
+     "bytes": 370,
+     "hash": "051cd01b66a1e0dc680591b92b0ac9eab16e470022d361455ef3cf928f516b3b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-brewery.patent_stills-64.webp",
+     "bytes": 768,
+     "hash": "e63b8cd841d8e9ae171e1550575b9d1a71af767be32b0253eee3c38080b09e8f"
     }
    ]
   },
@@ -15558,6 +15590,134 @@
    ]
   },
   {
+   "id": "pm-cannery.automation.automated_bakery",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-cannery.automation.automated_bakery.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "1c99eb4dee2a89847682051f522f81f92451b877e359ad266d1eb57cdc4afe59",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cannery.automation.automated_bakery-32.webp",
+     "bytes": 532,
+     "hash": "7861280f1fcea3b8bcc281ffcde62b885f9de4fb0d22c2b65d37769cb94e6e5c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cannery.automation.automated_bakery-64.webp",
+     "bytes": 1174,
+     "hash": "d2d89de640213e8b23f1ec1757505ba7f0cb3a716346d514d5c9c93d31f6f05b"
+    }
+   ]
+  },
+  {
+   "id": "pm-cannery.bakery",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-cannery.bakery.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "d53a03a068a53022a7042a3a5c1b4002168aa5438f1bec5607a0f690d54254e0",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cannery.bakery-32.webp",
+     "bytes": 370,
+     "hash": "12d1a2aeec508bbd0e4d1f39f666331281edc88f87648742d0b9c8544e95addb"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cannery.bakery-64.webp",
+     "bytes": 762,
+     "hash": "ea7dce0dd8e74de6bf94ea4e4888b9c81255cbd1bd06ddd9495fd56d91347dea"
+    }
+   ]
+  },
+  {
+   "id": "pm-cannery.baking_powder",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-cannery.baking_powder.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "4dac88627f39921f650bb02523b2397fc59fc4c927c915552bd1ef46155cd459",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cannery.baking_powder-32.webp",
+     "bytes": 434,
+     "hash": "2b601cb4d83ad0c7520c5c8d47950f6a46a2cf471e1955e9c2dc04b6300b28d2"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cannery.baking_powder-64.webp",
+     "bytes": 1058,
+     "hash": "f59424de50fcb931d2762093c8d208e7f83548aa0e655ee6864df5eb3fa85894"
+    }
+   ]
+  },
+  {
+   "id": "pm-cannery.canning.efficient_canning_practices",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-cannery.canning.efficient_canning_practices.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "406c5bb5e88fa697eea9d8df85fa8c914b7ad5146a048071b8221f3fabcee893",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cannery.canning.efficient_canning_practices-32.webp",
+     "bytes": 422,
+     "hash": "f0433ff14badf590467390647b6c877a263f2a7c9f724c3e906edf946b5ca3ec"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cannery.canning.efficient_canning_practices-64.webp",
+     "bytes": 1136,
+     "hash": "ffc814d717b72117cef3b04bce6e1d52072729f9ba70accfd8b3a7ee9221524f"
+    }
+   ]
+  },
+  {
    "id": "pm-cannery.machine_cans_and_retorts",
    "category": "pmicons",
    "alpha": true,
@@ -15618,6 +15778,102 @@
      "file": "pmicons/pm-cannery.retort_lines-64.webp",
      "bytes": 2556,
      "hash": "b4559007f57324d2c7ca014104d88dca916bd696660c26814ae59397c6b16605"
+    }
+   ]
+  },
+  {
+   "id": "pm-cannery.secondary.cannery",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-cannery.secondary.cannery.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "d576132d3873a11afd364de56d43abb78bf7f8b2fc3ea2be431f16efe5a0ce11",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cannery.secondary.cannery-32.webp",
+     "bytes": 360,
+     "hash": "9eae19bf11760fcd24af2e767a71677541c4afdc3267d377e8301111a3ec9b8f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cannery.secondary.cannery-64.webp",
+     "bytes": 944,
+     "hash": "84ecf11d8cb0c58382b6d957bfcc47462f51637b07128197c0bd4347b5bab00e"
+    }
+   ]
+  },
+  {
+   "id": "pm-cannery.secondary.cannery_fish",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-cannery.secondary.cannery_fish.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "7aaf059d7cf19d32c34e42da6f84322698cf2ca5b77b76abbb00faf9416eb32d",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cannery.secondary.cannery_fish-32.webp",
+     "bytes": 374,
+     "hash": "3020d56d123034cc199cce6f203b8a0078319b48e999e7953c129ea05b42ff37"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cannery.secondary.cannery_fish-64.webp",
+     "bytes": 950,
+     "hash": "275ca355ef9b13f52229224311bfcd641e670f762614c813e75d5160af426ede"
+    }
+   ]
+  },
+  {
+   "id": "pm-cannery.secondary.vacuum_canning",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-cannery.secondary.vacuum_canning.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "cb5f7cdb16199030cd928404cec09a93db086b1ce203fe38224b1a6f29e2887f",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cannery.secondary.vacuum_canning-32.webp",
+     "bytes": 332,
+     "hash": "85ab01dc40392f94529a1b44f2ef9d558127e8b6d76a9f4fd32d6ec8ab7f83ed"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cannery.secondary.vacuum_canning-64.webp",
+     "bytes": 814,
+     "hash": "dcb5597da6c855dd3ab0463f503b50d7e152857f4659b0962e0eed97f515776b"
     }
    ]
   },
@@ -17798,6 +18054,38 @@
    ]
   },
   {
+   "id": "pm-furniture.automation.assembly_lines",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-furniture.automation.assembly_lines.png",
+   "sourceSize": [
+    330,
+    314
+   ],
+   "sourceHash": "4f387db5091994af847870b7a3c0fd8e30dab506fadf201669a44216996feb3e",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 30,
+     "file": "pmicons/pm-furniture.automation.assembly_lines-32.webp",
+     "bytes": 424,
+     "hash": "19f1f72b8c32a6173eb50b3f1533a677108d7e3076e2450958382045b53fbbc5"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 61,
+     "file": "pmicons/pm-furniture.automation.assembly_lines-64.webp",
+     "bytes": 1008,
+     "hash": "513dd18d607eef9ac7223711d3a949786952f45f695292e1ccd2b136b6e757d9"
+    }
+   ]
+  },
+  {
    "id": "pm-furniture.automation.rotary_valve_engine",
    "category": "pmicons",
    "alpha": false,
@@ -18600,13 +18888,13 @@
   {
    "id": "pm-glasshouse.blown_glass",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-glasshouse.blown_glass.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    313
    ],
-   "sourceHash": "9c07a5311b1b53338666d7affdbcac2f106d4f6895bbc57f410b6eedec50bf18",
+   "sourceHash": "9ec1a5ad1b5eb9708c5fa28ba5870b0f97c62f5741cb9531e299a0b9d8623861",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -18615,8 +18903,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-glasshouse.blown_glass-32.webp",
-     "bytes": 880,
-     "hash": "1bb9eeeb746655bd9503c4a920cc95a57b75e41f09221250fcc40ad414a032f4"
+     "bytes": 382,
+     "hash": "4fa768c69466b3278dd387f06daf5c6e2dcb7e48bae7b23a7e579349e3cda111"
     },
     {
      "use": "icon",
@@ -18624,8 +18912,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-glasshouse.blown_glass-64.webp",
-     "bytes": 1714,
-     "hash": "912443d12da9a39330962e0b1c2d8d7c0e1ba75f44e7998b72f994a98bc8bccc"
+     "bytes": 832,
+     "hash": "56734cb369b947d891accd7d69d0e1c7bf25f788093bfb2b39e18f92821725f3"
     }
    ]
   },
@@ -18662,15 +18950,47 @@
    ]
   },
   {
+   "id": "pm-glasshouse.glassblowing.automatic_bottle_blowers",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-glasshouse.glassblowing.automatic_bottle_blowers.png",
+   "sourceSize": [
+    297,
+    314
+   ],
+   "sourceHash": "e721193e3150b447ff0c06e73d2037d1ad48b614fa6419894b1cc885a02e03d7",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 34,
+     "file": "pmicons/pm-glasshouse.glassblowing.automatic_bottle_blowers-32.webp",
+     "bytes": 488,
+     "hash": "b0ab54a1ffbfd70cca1cd4c40c91348da6a5ebba5942ca92974ecf1a3695f2ec"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 68,
+     "file": "pmicons/pm-glasshouse.glassblowing.automatic_bottle_blowers-64.webp",
+     "bytes": 1136,
+     "hash": "b55e703bce43c06fa587c2ab26772d4240529b75d8cada2bab74fd68599375ea"
+    }
+   ]
+  },
+  {
    "id": "pm-glasshouse.pressed_and_cast_glass",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-glasshouse.pressed_and_cast_glass.png",
    "sourceSize": [
-    1254,
-    1254
+    313,
+    313
    ],
-   "sourceHash": "ddf6e35e896a8a2a321eac0671cab69cf9f7495e6d9cbfa765a1ea1605234ff2",
+   "sourceHash": "8427ca0c67347cb5edf670ef91ca727bbdfa1300271f5db9fe9f25f59ccf7ab3",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -18679,8 +18999,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-glasshouse.pressed_and_cast_glass-32.webp",
-     "bytes": 1232,
-     "hash": "2c9f05aa39fa525f81dc3150825397ddc3aefb48a571aa38edc5caf41567ba03"
+     "bytes": 472,
+     "hash": "b6499ec33c45ef2c07355da477ff1a90224cfc7423c315515a6e42f8d868490e"
     },
     {
      "use": "icon",
@@ -18688,8 +19008,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-glasshouse.pressed_and_cast_glass-64.webp",
-     "bytes": 2826,
-     "hash": "e53e1e2e86ea69035fe585022ce21fb32b58d4f40e2a2de619d78787322a6fd4"
+     "bytes": 1256,
+     "hash": "478343942e89b5360bc2db0740728448cf8cbab43ea4f11f4d4338d763164b7a"
     }
    ]
   },
@@ -19368,13 +19688,13 @@
   {
    "id": "pm-papermill.rag_paper",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-papermill.rag_paper.png",
    "sourceSize": [
-    1254,
-    1254
+    313,
+    313
    ],
-   "sourceHash": "6daf54dcff4948ecc66066f7bc7c4795fa05f411e00610a22779c62cbce41e2a",
+   "sourceHash": "c76de451f9f1643f297bdb877641880c91fb0baa90d3dab4520d99ec4bd52862",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -19383,8 +19703,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-papermill.rag_paper-32.webp",
-     "bytes": 1154,
-     "hash": "a6bcad70bca4b43729613e38fe02592034375c168c6cb079a1c3b407b90a0e6c"
+     "bytes": 504,
+     "hash": "6a671cccfa87d60ec4ffbd02d87d6b51d8cd3f97ea23436d4fef8aea6f402504"
     },
     {
      "use": "icon",
@@ -19392,21 +19712,53 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-papermill.rag_paper-64.webp",
-     "bytes": 2552,
-     "hash": "c56a39688f7c28578fc1093bbd8e74daa055728ad59bbc47772e342ca088f2d6"
+     "bytes": 1132,
+     "hash": "f94300655e88a76d7f32d298b5920972913a381c3cc0696838dd64b79d40602e"
+    }
+   ]
+  },
+  {
+   "id": "pm-papermill.sulfite_pulping",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-papermill.sulfite_pulping.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "1b8c9d6d79862332be63ba12891517341bd066eab86716311726df32afdf5c98",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-papermill.sulfite_pulping-32.webp",
+     "bytes": 464,
+     "hash": "1732ddc0f42d820ed3b7317576df57489cc25d57a82a42e0f86d958266a49942"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-papermill.sulfite_pulping-64.webp",
+     "bytes": 1172,
+     "hash": "c938d5ba5a68a5622c509e66632b2a8f095ebbf1b257cd5fb28f2050cde42e59"
     }
    ]
   },
   {
    "id": "pm-papermill.wood_pulp",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-papermill.wood_pulp.png",
    "sourceSize": [
     1254,
     1254
    ],
-   "sourceHash": "3a36d2386706f3098c0f4771598359c5904a73b27a4dee33c9181e7e9691a0c1",
+   "sourceHash": "e2285ae9c7dbb023590255e63a7b0e2d324380f74cc31a624c02b24a4ffcc804",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -19415,8 +19767,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-papermill.wood_pulp-32.webp",
-     "bytes": 1096,
-     "hash": "769c02e35b7a489bf076fbb205bcf11fbffdc7940cb1150e33fead7ee3f5b240"
+     "bytes": 344,
+     "hash": "2097eb7985bdf0dfaa38f3b02f733fe7560ce85d2baa633fc0ccc60c8c6e41f8"
     },
     {
      "use": "icon",
@@ -19424,8 +19776,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-papermill.wood_pulp-64.webp",
-     "bytes": 2466,
-     "hash": "46a0a55319595ff77e72fcf9cf3362cbb5cb4fd63aed01350efc3e6f53ea390e"
+     "bytes": 998,
+     "hash": "cefc3dffc2b731e0cef81b0cad3446b308cb654e5b875f653830a6bea476d07b"
     }
    ]
   },
