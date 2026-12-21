@@ -1001,7 +1001,7 @@ namespace Ledger.Player
                     pointsLeft.text=empty?"0.0":"—";
                     pointsLeft.tooltip="Remaining points and completion dates update at weekly settlement.";
                 }
-                int waitingForPoints=sites.Count(s=>(bool?)s["waiting"]==true);
+                int waitingForPoints=sites.Count(s=>(bool?)s["waiting"]==true || (bool?)s["noPoints"]==true);
                 pointsNotice.style.display=waitingForPoints>0 || submittedSectors>0?DisplayStyle.Flex:DisplayStyle.None;
                 pointsNotice.text=(waitingForPoints>0?$"{waitingForPoints} waiting for construction points":"")+
                     (submittedSectors>0?(waitingForPoints>0?" · ":"")+$"Construction Sector +{submittedSectors:0.#} pending weekly settlement":"");
@@ -1377,7 +1377,8 @@ namespace Ledger.Player
                     var samples = site["weeklyWork"] as JArray;
                     double? weeksLeft = ProjectForecast((double?)site["workLeft"] ?? (double?)site["left"] ?? 0,
                         (double?)site["got"] ?? 0, samples);
-                    string pace = weeksLeft.HasValue ? $"{weeksLeft:0} weeks at the recent pace ({samples?.Count ?? 1} wk)" :
+                    bool noPoints=(bool?)site["noPoints"]==true;
+                    string pace = noPoints ? "No construction points were produced this week" : weeksLeft.HasValue ? $"{weeksLeft:0} weeks at the recent pace ({samples?.Count ?? 1} wk)" :
                         (bool)site["waiting"] ? "Waiting for points" : "No completion estimate";
                     var details=new VisualElement();
                     if(!choices.details.TryGetValue(detailKey,out bool expanded))
@@ -1427,7 +1428,7 @@ namespace Ledger.Player
                     label.style.unityTextAlign=TextAnchor.MiddleLeft;
                     label.pickingMode=PickingMode.Ignore;
                     var needs = site["needs"].Concat(site["shortages"]).Select(Good).Distinct().ToArray();
-                    bool waitingOnPoints=(bool)site["waiting"],government=(bool)site["public"],stalled=(bool)site["stalled"];
+                    bool waitingOnPoints=noPoints || (bool)site["waiting"],government=(bool)site["public"],stalled=(bool)site["stalled"];
                     bool held=government && paused && stalled && !waitingOnPoints && needs.Length==0;
                     var cp=site["cp"] as JObject;
                     double got=(double?)cp?["got"]??0;
@@ -1440,7 +1441,7 @@ namespace Ledger.Player
                         allocation.style.marginTop=allocation.style.marginBottom=0;
                         allocation.style.flexShrink=0;
                     }
-                    string progressText=held?"Paused":waitingOnPoints?"Queued":needs.Length>0?"Materials":stalled?"Stalled":
+                    string progressText=held?"Paused":noPoints?"No points":waitingOnPoints?"Queued":needs.Length>0?"Materials":stalled?"Stalled":
                         weeksLeft.HasValue?$"~{weeksLeft:0}w":"—";
                     var timing=Text(title,progressText,12);
                     timing.pickingMode=PickingMode.Ignore;
@@ -1454,11 +1455,12 @@ namespace Ledger.Player
                         "treasury"=>"Government treasury","owners"=>"Owners’ cash and loan","bank"=>"Bank",
                         _=>government?"Government":"Private"
                     };
-                    string delay=held?"Government payments are paused.":waitingOnPoints?
+                    string delay=held?"Government payments are paused.":noPoints?"This project needs construction points to progress.":
+                        waitingOnPoints && ahead<.05?"No construction points remained for this project.":waitingOnPoints?
                         $"Earlier {(government?"government":"private")} projects used {ahead:N1} points. More construction sector levels can help.":
                         needs.Length>0?"Waiting for "+string.Join(", ",needs)+". Unused points pass to the next project.":
                         stalled?"Not enough funding to pay for this week’s points.":got>=rate-.05?"Building at full pace.":
-                        ahead>0?$"Earlier projects used {ahead:N1} points.":"Building below full pace.";
+                        ahead>=.05?$"Earlier projects used {ahead:N1} points.":"Building below full pace.";
                     string points=cp==null?"":$"\n{got:N1} of {rate:N1} points this week · {site["left"]:N1} points left\n"+delay;
                     if(site["track"]?.Type==JTokenType.Float || site["track"]?.Type==JTokenType.Integer)points+=$"\n{site["track"]:N2} of a track level";
                     string bill=$"About £{(double)cost["paid"]+(double)cost["left"]:N2} in total · paid £{cost["paid"]:N2}\nRemaining estimate £{cost["left"]:N2} · £{cost["week"]:N2} this week\nPaid by {payer}";

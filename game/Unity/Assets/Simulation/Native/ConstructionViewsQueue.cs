@@ -19,6 +19,9 @@ namespace Ledger.Simulation
                 .ThenByDescending(a=>Yes(a["priority"])).ToArray();
             var eff=Efficiency(w,n);
             int service=NativeServices.ServiceOf(w), ng=(int)world["dims"]["nGoods"];
+            // Efficiency also defaults to zero when the construction service is unavailable.
+            bool zeroSupply=service>=0 && Yes(world["services"]?["supply"]) &&
+                (double?)eff["offered"]==0 && (double?)eff["made"]==0;
             var sites=new JArray();
             JObject Spending() => new JObject {["paid"]=0,["week"]=0,["left"]=0};
             var spend=new JObject {["gov"]=Spending(),["priv"]=Spending()};
@@ -45,6 +48,7 @@ namespace Ledger.Simulation
                 var row=new JObject {["cost"]=cost,["left"]=left,["type"]=site["type"],["state"]=State(w,s),
                     ["size"]=site["size"],["all"]=Num(site,"sizeAll",Num(site,"size")),["public"]=gov,["cancel"]=Cancellation(w,n,site),
                     ["work"]=crew!=0?done/crew:(double?)null,["waiting"]=waiting && post>0 && Yes(eff["dry"]),["needs"]=needs,
+                    ["noPoints"]=zeroSupply && waiting && post>0 && !Yes(site["stall"]) && (double?)site["cpLast"]==0,
                     ["cp"]=crew>0?new JObject {["got"]=got,["rate"]=Num(site,"rate",20),["ahead"]=ahead[side],["priority"]=Yes(site["priority"])}:null,
                     ["stalled"]=Yes(site["stall"]),["stuck"]=Num(site,"stuck"),["limit"]=52,["shortages"]=Shortages(w,site),
                     ["got"]=crew>0?got:0,["active"]=crew>0&&got>0?1:0};
