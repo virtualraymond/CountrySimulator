@@ -1007,7 +1007,7 @@ namespace Ledger.Player
                 else if(name=="research" && (string)cmd["kind"] is
                     ("setResearchAuto" or "setAutoMethods" or "researchQueue" or "buyLicence"))IssueLocal(cmd,name);
                 // These controls already repaint the queued choice and receipt in place.
-                else if(name=="marketorders" && (string)cmd["kind"]=="setTariffLevel" ||
+                else if((name=="markets" || name=="marketorders") && (string)cmd["kind"]=="setTariffLevel" ||
                     name=="trade" && (string)cmd["kind"] is "setTariffLevel" or "tariffException" or "override")
                     IssueLocal(cmd,name);
                 else session.Issue(cmd);
@@ -1016,7 +1016,7 @@ namespace Ledger.Player
             }
             if(refreshVisit?.content?.userData is string selection)
                 view["selectedState"]=selection;
-            if (name == "markets") MarketPanel(view);
+            if (name == "markets") MarketPanel(view,Issue);
             else if (name == "marketorders") MarketScreen.Show(Panel(), setup.Tables, view, Issue, Back);
             else if (name == "buildings") BuildingDirectory(view);
             else if (name == "laws") Politics(view,Issue);

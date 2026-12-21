@@ -407,6 +407,7 @@ namespace Ledger.Player
                 state=route=="state"?keyboardState:null};
             page.Clear();
             var root=actions=new VisualElement();
+            root.AddToClassList("campaign-frame");
             root.style.opacity=1f;
             root.style.width=Length.Percent(100);
             root.style.flexGrow=1;

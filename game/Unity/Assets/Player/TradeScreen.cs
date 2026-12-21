@@ -147,6 +147,65 @@ namespace Ledger.Player
             public readonly Dictionary<string,bool> folds=new();
         }
 
+        internal static void TariffBars(VisualElement parent,string nation,string id,JToken good,JToken bands,
+            bool active,Action<JObject> issue,Action<string> status,string goodName)
+        {
+            foreach(string dir in new[]{"import","export"})
+            {
+                var level=good[dir];
+                var group=Row(parent);
+                group.style.flexWrap=Wrap.NoWrap;
+                group.style.marginBottom=0;
+                void Draw()
+                {
+                    group.Clear();
+                    int current=(int)level["level"];
+                    int? pending=(int?)level["pending"];
+                    bool locked=(bool)level["locked"];
+                    double netDuty=(double?)level["net"]??0;
+                    string label=dir=="import"?"Import":"Export";
+                    if(Math.Abs(netDuty)>.0005)label+="   "+Money(netDuty);
+                    if(pending!=null)label+=$"   Queued {pending:+0;-0;0}";
+                    else if(locked)label+="   Locked until week "+level["until"];
+                    else if((int?)level["undoUntil"]!=null)label+="   Undo until week "+level["undoUntil"];
+                    var caption=Text(group,label,11,true);
+                    caption.style.width=166;
+                    CampaignScreen.ContextLink(caption,"good",id,explain:"tariff:"+nation+":"+id);
+                    for(int k=3;k>=-3;k--)
+                    {
+                        int step=k;
+                        double rate=(double)bands[dir][step+3];
+                        string name=TariffName(step);
+                        var button=ButtonFor(group,step.ToString("+0;-0;0"),()=>{
+                            try
+                            {
+                                var args=new JObject { ["good"]=id, ["dir"]=dir, ["level"]=step };
+                                issue(new JObject { ["kind"]="setTariffLevel", ["nation"]=nation, ["args"]=args });
+                                level["pending"]=step;
+                                status($"Queued {goodName} · {dir} · {name}.");
+                                Draw();
+                            }
+                            catch(Exception error){status("Order failed. "+error.Message);}
+                        },active && !locked && step!=(pending??current) && (step==0||rate>0));
+                        button.style.paddingLeft=button.style.paddingRight=0;
+                        button.style.width=27;button.style.marginTop=button.style.marginBottom=2;button.style.fontSize=12;button.style.marginRight=2;
+                        button.style.color=step<0?Surplus:step>0?Gold:Cream;
+                        if(step==(pending??current))
+                        {
+                            CampaignScreen.Edge(button,Gold,2);
+                            button.style.opacity=1;
+                            button.style.unityFontStyleAndWeight=FontStyle.Bold;
+                        }
+                        double cap=(double)bands[dir][step<0?0:6];
+                        button.tooltip=goodName+"   ·   "+dir+"   ·   "+name+
+                            (step==0?"":rate==0?"   Prohibited by trade policy":$"   {rate:0.##%} (cap {cap:0.##%})")+
+                            (locked?"   Locked until week "+level["until"]:"");
+                    }
+                }
+                Draw();
+            }
+        }
+
         public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back, Action<string,string> open = null, Action<string,string> navigate = null, Action<string,string> plan = null, Func<VisualElement,string,string,string,int,Button> buildSeal = null)
         {
             root.Clear();
@@ -247,11 +306,11 @@ namespace Ledger.Player
                 memory.tab=activeTab=="Trade desk"?"quotes":activeTab.ToLowerInvariant();
                 body.Clear();
                 bool regular=activeTab!="Tariffs" && activeTab!="Agreements";
-                plate.style.display=stats.style.display=tabs.style.display=regular?DisplayStyle.Flex:DisplayStyle.None;
+                plate.style.display=stats.style.display=regular?DisplayStyle.Flex:DisplayStyle.None;
                 status.style.display=(!regular||active&&status.text.StartsWith("Merchants"))?DisplayStyle.None:DisplayStyle.Flex;
                 foreach(var item in navigation.Children().Concat(tabs.Children()).OfType<Button>())
                 {
-                    bool on=item.text==activeTab || item.text=="Trade" && activeTab!="Tariffs" && activeTab!="Agreements";
+                    bool on=item.text==activeTab || item.text=="Trade";
                     CampaignScreen.MarketTab(item,on);
                 }
                 panel.scrollOffset = Vector2.zero;
@@ -371,6 +430,11 @@ namespace Ledger.Player
                 root.userData="routes:"+(chosen<keys.Count?keys[chosen]:"");
                 Begin($"Trade routes   ·   {data["count"]} routes   ·   {data["interrupted"]} blocked","Routes");
                 TradeLists(false);
+            }
+
+            void HoverGood(VisualElement row,int index)
+            {
+                CampaignScreen.TariffHover(row,nation,keys[index],goods[index],data["bands"],active,issue,Good(keys[index]));
             }
 
             void TradeLists(bool inline)
@@ -544,7 +608,10 @@ namespace Ledger.Player
                     foreach (int i in sorted)
                     {
                         var g = goods[i];
-                        var row = Row(list);
+                        var entryRow=new VisualElement();
+                        list.Add(entryRow);
+                        HoverGood(entryRow,i);
+                        var row = Row(entryRow);
                         CampaignScreen.MarketSurface(row);
                         row.style.flexWrap=Wrap.NoWrap;
                         Icon(row,keys[i]);
@@ -569,7 +636,7 @@ namespace Ledger.Player
                         Column(row,g["count"].ToString(),43);
                         var stopped=Column(row,g["blocked"].ToString(),44);
                         if((int)g["blocked"]>0)stopped.style.color=Deficit;
-                        var rates=Row(list);
+                        var rates=Row(entryRow);
                         var policy=Column(rates,embargoes.Contains(keys[i])?"Embargo":$"Tariffs   Import {(int)g["import"]["level"]:+0;-0;0}   Export {(int)g["export"]["level"]:+0;-0;0}",178,true);
                         CampaignScreen.ContextLink(policy,"good",keys[i],explain:"tariff:"+nation+":"+keys[i]);
                         foreach(string direction in new[]{"exports","imports"})
@@ -594,6 +661,9 @@ namespace Ledger.Player
             {
                 root.userData="orders:"+(chosen<keys.Count?keys[chosen]:"");
                 Begin("Trade orders","Orders");
+                var orderActions=Row(body);
+                ButtonFor(orderActions,"Tariffs and subventions",Tariffs);
+                ButtonFor(orderActions,"Agreements",Agreements);
                 OrderBook(body);
             }
 
@@ -1036,6 +1106,7 @@ namespace Ledger.Player
                         var quotes=(JArray)item["routes"];
                         var best=quotes.First;
                         var band=Row(side);
+                        HoverGood(band,index);
                         CampaignScreen.MarketSurface(band);
                         Icon(band,id);
                         var details=new VisualElement();
@@ -1234,64 +1305,10 @@ namespace Ledger.Player
 
             void LevelPair(VisualElement parent,int index)
             {
-                string id=keys[index];
-                var pair=Row(parent);
-                pair.style.flexWrap=Wrap.NoWrap;
-                foreach(string dir in new[]{"import","export"})
-                {
-                    var level=goods[index][dir];
-                    var group=new VisualElement();
-                    group.style.width=207;
-                    pair.Add(group);
-                    void Draw()
-                    {
-                        group.Clear();
-                        int current=(int)level["level"];
-                        int? pending=(int?)level["pending"];
-                        bool locked=(bool)level["locked"];
-                        double netDuty=(double)level["net"];
-                        string label=dir=="import"?"Import":"Export";
-                        if(Math.Abs(netDuty)>.0005)label+="   "+Money(netDuty);
-                        if(pending!=null)label+=$"   Queued {pending:+0;-0;0}";
-                        else if(locked)label+="   Locked until week "+level["until"];
-                        else if((int?)level["undoUntil"]!=null)label+="   Undo until week "+level["undoUntil"];
-                        CampaignScreen.ContextLink(Text(group,label,12,true),"good",id,explain:"tariff:"+nation+":"+id);
-                        var control=Row(group);
-                        control.style.flexWrap=Wrap.NoWrap;
-                        for(int k=-3;k<=3;k++)
-                        {
-                            int step=k;
-                            double rate=(double)data["bands"][dir][step+3];
-                            string name=TariffName(step);
-                            var button=ButtonFor(control,step.ToString("+0;-0;×"),()=>{
-                                try
-                                {
-                                    var args=new JObject { ["good"]=id, ["dir"]=dir, ["level"]=step };
-                                    issue(new JObject { ["kind"]="setTariffLevel", ["nation"]=nation, ["args"]=args });
-                                    level["pending"]=step;
-                                    status.style.display=DisplayStyle.Flex;
-                                    status.text=$"Queued {Good(id)} · {dir} · {name}.";
-                                    Draw();
-                                }
-                                catch(Exception error){status.style.display=DisplayStyle.Flex;status.text="Order failed. "+error.Message;}
-                            },active && !locked && step!=(pending??current) && (step==0||rate>0));
-                            button.style.paddingLeft=button.style.paddingRight=0;
-                            button.style.width=27;button.style.fontSize=12;button.style.marginRight=2;
-                            button.style.color=step<0?Surplus:step>0?Gold:Cream;
-                            if(step==(pending??current))
-                            {
-                                CampaignScreen.Edge(button,Gold,2);
-                                button.style.opacity=1;
-                                button.style.unityFontStyleAndWeight=FontStyle.Bold;
-                            }
-                            double cap=(double)data["bands"][dir][step<0?0:6];
-                            button.tooltip=Good(id)+"   ·   "+dir+"   ·   "+name+
-                                (step==0?"":rate==0?"   Prohibited by trade policy":$"   {rate:0.##%} (cap {cap:0.##%})")+
-                                (locked?"   Locked until week "+level["until"]:"");
-                        }
-                    }
-                    Draw();
-                }
+                TariffBars(parent,nation,keys[index],goods[index],data["bands"],active,issue,message=>{
+                    status.text=message;
+                    status.style.display=DisplayStyle.Flex;
+                },Good(keys[index]));
             }
 
             void EmbargoButton(VisualElement parent,string id)
@@ -1380,8 +1397,6 @@ namespace Ledger.Player
                 Tab("Trade",58,Quotes);
                 Tab("Food",53,()=>open("markets","tab:food"));
                 Tab("Unfilled",73,()=>open("markets","tab:unfilled"));
-                Tab("Tariffs",64,Tariffs);
-                Tab("Agreements",101,Agreements);
             }
             else ButtonFor(navigation,"Back",back);
             ButtonFor(tabs, "Trade desk", Quotes);
