@@ -144,6 +144,11 @@ namespace Ledger.Player
                 var column=columns[i];
                 var hit=BarBox(header,column.width,24);
                 labels[i]=ShippingText(hit,column.title,column.width,12,column.numeric,ShippingMuted);
+                if(table=="needs" && column.title=="Cause")
+                {
+                    labels[i].style.unityTextAlign=TextAnchor.MiddleCenter;
+                    labels[i].style.paddingRight=0;
+                }
                 BarAction(hit,column.hint+" · Sort, reverse, restore",()=>{
                     int first=column.numeric?-1:1;
                     dir=key!=index?first:dir==first?-first:0;
@@ -300,7 +305,7 @@ namespace Ledger.Player
                             if(levels>1)Queue(card,"Build 1 only",type,state,1,$"Queue one {x["buildName"]} level in {name}");
                         });
                     },("     State",157,false,"State",x=>(string)x["name"]),("Turned away",100,true,"Recent weekly average",x=>(double)x["goods"]),
-                      ("    Cause",76,false,"Freight constraint",x=>Array.IndexOf(order,(string)x["kind"])),("Build",65,true,"Levels to build",x=>(int)x["levels"]));
+                      ("Cause",76,false,"Freight constraint",x=>Array.IndexOf(order,(string)x["kind"])),("Build",65,true,"Levels to build",x=>(int)x["levels"]));
                 }
                 else if(tab==1)
                 {
@@ -615,9 +620,9 @@ namespace Ledger.Player
                 Art(summary,"ui-ic-calendar",17,17);
                 string Total(string field)=>People(states.Sum(x=>(double)x["year"][field]));
                 BarText(summary,"  ▼ "+Total("out"),13,BarRed);
-                BarText(summary," left  ·  ",13,Paper);
+                BarText(summary,"left  ·  ",13,Paper).style.marginLeft=4;
                 BarText(summary,"▲ "+Total("in"),13,BarGreen);
-                BarText(summary," arrived  ·  "+Total("back")+" came back",13,Paper);
+                BarText(summary,"arrived  ·  "+Total("back")+" came back",13,Paper).style.marginLeft=4;
                 ShippingFold(body,"ui-rail-state","Your states","",true,list=>{
                     if(!states.Any()){ShippingClear(list,"Nobody has left or arrived yet.");return;}
                     ShippingTable(list,"migration-states",states,(root,x)=>{
