@@ -542,6 +542,7 @@ namespace Ledger.Player
                 all.style.flexGrow=none.style.flexGrow=1;all.style.flexBasis=none.style.flexBasis=0;
                 choices.Add((all,none,job));
                 var grid=ReportLine(group);grid.style.flexWrap=Wrap.Wrap;
+                if(!job)grid.style.alignItems=Align.Stretch;
                 var totals=entries.GroupBy(e=>job?e.Profession:e.State).ToDictionary(g=>g.Key,g=>g.Sum(e=>e.Heads));
                 foreach(string key in options.Keys.OrderByDescending(k=>totals.TryGetValue(k,out var n)?n:0))
                 {
@@ -550,7 +551,8 @@ namespace Ledger.Player
                     slot.style.minWidth=0;slot.style.flexShrink=0;
                     var tile=ReportLink(slot,"",()=>ToggleChoice(job,key));
                     tile.name="census-"+field+"-"+key;
-                    tile.style.height=job?51:26;
+                    if(job)tile.style.height=51;
+                    else {tile.style.height=StyleKeyword.Auto;tile.style.flexGrow=1;}
                     tile.style.paddingLeft=tile.style.paddingRight=job?0:3;
                     tile.style.marginTop=tile.style.marginBottom=1;
                     tile.style.flexDirection=job?FlexDirection.Column:FlexDirection.Row;
@@ -560,11 +562,11 @@ namespace Ledger.Player
                     {
                         var caption=ReportCopy(tile,options[key],11);
                         caption.style.flexGrow=caption.style.flexShrink=1;caption.style.minWidth=0;
-                        caption.style.whiteSpace=WhiteSpace.NoWrap;caption.style.overflow=Overflow.Hidden;
-                        caption.style.textOverflow=TextOverflow.Ellipsis;caption.style.unityTextAlign=TextAnchor.MiddleLeft;
+                        caption.style.unityTextAlign=TextAnchor.MiddleLeft;
                     }
                     var count=ReportCopy(tile,"",job?10:11,true);
                     count.style.whiteSpace=WhiteSpace.NoWrap;count.style.color=BarIvory;
+                    if(!job){count.style.flexShrink=0;count.style.marginLeft=4;}
                     totals.TryGetValue(key,out var unfiltered);
                     buttons.Add((tile,count,key,job,unfiltered));
                 }
