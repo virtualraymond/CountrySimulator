@@ -114,7 +114,8 @@ namespace Ledger.Player
             strip.style.right=0;
             strip.pickingMode=PickingMode.Ignore;
             var national=BarBox(strip,0,92);
-            national.style.width=938;
+            const int nationWidth=970, clockWidth=417;
+            national.style.width=nationWidth;
             national.style.transformOrigin=new TransformOrigin(0,0);
             national.style.scale=new Scale(new Vector3(.69f,.69f,1));
             BarPlace(national,0,0);
@@ -127,13 +128,13 @@ namespace Ledger.Player
             nationBox.style.borderRightColor=BarGold;
             nationBox.style.borderBottomRightRadius=26;
             BarEnamel(nationBox);
-            var flag=BarBox(nationBox,94,89);
+            var flag=BarBox(nationBox,122,89);
             flag.style.overflow=Overflow.Hidden;
-            var image=NationBanner(flag,nation,94,89);
+            var image=NationBanner(flag,nation,122,89);
             if(image.image!=null)
             {
                 image.scaleMode=ScaleMode.StretchToFill;
-                image.style.width=Mathf.Max(94f,89f*image.image.width/image.image.height);
+                image.style.width=Mathf.Max(122f,89f*image.image.width/image.image.height);
             }
             BarAction(flag,(string)setup.Tables["nations"][nation]["name"],()=>Navigate("state"));
             barMetrics=BarBox(nationBox,0,84,false);
@@ -172,9 +173,18 @@ namespace Ledger.Player
                 }
                 pen.fillColor=BarGold;pen.BeginPath();pen.Arc(new Vector2(74,7),4,Angle.Degrees(0),Angle.Degrees(360));pen.Fill();
             };
-            barWarnings=BarBox(center,150,40);
-            barWarnings.style.justifyContent=Justify.FlexEnd;
-            var clock=BarBox(strip,417,92);
+            var tray=BarBox(center,150,44);
+            tray.style.borderBottomRightRadius=18;
+            BarEnamel(tray);
+            barWarnings=BarBox(tray,150,40);
+            barWarnings.style.justifyContent=Justify.Center;
+            var clock=BarBox(strip,clockWidth,92);
+            strip.RegisterCallback<GeometryChangedEvent>(ev=>{
+                float available=ev.newRect.width;
+                if(available<=0)return;
+                float scale=Mathf.Min(.69f,available/(nationWidth+clockWidth+12));
+                national.style.scale=clock.style.scale=new Scale(new Vector3(scale,scale,1));
+            });
             clock.style.position=Position.Absolute;
             clock.style.right=clock.style.top=0;
             clock.style.transformOrigin=new TransformOrigin(Length.Percent(100),0);
@@ -183,7 +193,7 @@ namespace Ledger.Player
             clock.style.borderBottomLeftRadius=26;clock.style.paddingLeft=12;
             BarEnamel(clock);
             var calendar=BarBox(clock,148,69,false);
-            barMonth=BarText(calendar,"",19,BarIvory);
+            barMonth=BarText(calendar,"",16,BarIvory);
             var rail=BarBox(calendar,143,21);
             rail.style.backgroundColor=(Color)new Color32(27,35,43,255);
             rail.style.overflow=Overflow.Hidden;
@@ -245,7 +255,7 @@ namespace Ledger.Player
             foreach(int x in new[]{-11,139})
             {
                 var jewel=BarBox(center,22,22);
-                BarPlace(jewel,x,77);BarRim(jewel,new Color32(139,108,49,255),11);
+                BarPlace(jewel,x,46);BarRim(jewel,new Color32(139,108,49,255),11);
                 jewel.style.backgroundImage=Medallion(false);
                 jewel.style.backgroundColor=Brass;
                 jewel.style.justifyContent=Justify.Center;
@@ -471,7 +481,9 @@ namespace Ledger.Player
                 var line=BarBox(stack,0,25);
                 if(key=="ui-treasury") SetContextKey(line,"balance:"+nation);
                 BarText(line,value,19,key=="ui-research"?BarBlue:BarIvory);
+                line.style.alignSelf=Align.Center;
                 var track=BarBox(stack,77,9);
+                track.style.alignSelf=Align.Center;
                 BarRim(track,new Color32(145,120,77,255),4);
                 track.style.backgroundColor=(Color)new Color32(17,24,30,255);
                 var fill=BarBox(track,0,7);
@@ -484,11 +496,11 @@ namespace Ledger.Player
             }
             var t=m["treasury"];var e=m["econ"];var r=m["research"];var cr=m["credit"];
             var money=Meter("ui-treasury","Treasury and weekly balance · Cash against annual revenue","budget",F("cash"),t["cash"],e["rev"],(double)t["cash"]<0?BarRed:BarGold);
-            BarText(money," ("+F("week"),16,Sign(t["week"]));
+            BarText(money,"("+F("week"),15,Sign(t["week"])).style.marginLeft=6;
             BarText(money,"/wk)",11,BarIvory);
             var gdp=Meter("ui-gdp","Annual GDP against the largest economy · "+(Has(e["gReal"])?"Real annual growth "+F("growth"):"Growth appears after a quarter"),"budget",F("gdp"),e["gdp"],e["gdpBest"],BarGreen);
             BarText(gdp,"/yr",11,BarIvory);
-            if(Has(e["gReal"]))BarText(gdp," "+F("growth"),12,Sign(e["gReal"]));
+            if(Has(e["gReal"]))BarText(gdp,F("growth"),12,Sign(e["gReal"])).style.marginLeft=5;
             var research=Meter("ui-research","Weekly innovation · "+((string)r["studying"]??"Nothing being researched"),
                 "research",Has(r["rp"])?"+"+F("research"):"—",r["rp"],r["best"],BarBlue);
             BarText(research,"/wk",11,BarIvory);
@@ -542,7 +554,9 @@ namespace Ledger.Player
             {
                 var radicals=Minor("ui-unrest",F("rad")+" radical","Radicals and Loyalists",()=>Navigate("radicals"),
                     (double)people["rad"]>=.25?BarRed:(double)people["rad"]>=.1?BarGold:BarIvory);
-                Art(radicals,"ui-ic-crown",12,12).style.marginLeft=5;
+                var crown=Art(radicals,"ui-ic-crown",16,16);
+                crown.style.marginLeft=7;
+                crown.style.marginRight=3;
                 var loyal=BarText(radicals,F("loy")+" loyal",13,BarGreen);
                 var ratio=BarBox(radicals,43,6);
                 ratio.style.marginLeft=5;
@@ -592,14 +606,14 @@ namespace Ledger.Player
             void Warning(string tip,Action go,string art="ui-ic-warning")
             {
                 var button=BarBox(barWarnings,28,28);
-                button.style.marginRight=5;
+                button.style.marginLeft=button.style.marginRight=3;
                 button.style.backgroundColor=(Color)new Color32(32,21,15,255);
                 BarRim(button,BarGold,14);
                 button.style.justifyContent=Justify.Center;
                 Art(button,art,17,17);
                 BarAction(button,tip,go);
             }
-            if(r["studying"]?.Type==JTokenType.Null)Warning("Innovation unused · Choose a technology",()=>Open("research"));
+            if(r["studying"]?.Type==JTokenType.Null)Warning("Innovation unused · Choose a technology",()=>Open("research"),"ui-research");
             if((double?)job["rate"]>.07 && (int?)job["works"]==0)Warning("Unemployment above 7% · Review public works",()=>Open("budget"));
             if((int?)job["works"]>0)Warning("Public works running · Open Budget",()=>Open("budget"),"ui-ic-crane");
             foreach(var alert in ActiveAlerts().Take(4-barWarnings.childCount))

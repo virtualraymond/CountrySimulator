@@ -353,7 +353,7 @@ namespace Ledger.Player
                 bool stopped=government&&(paused||held);
                 Art(badge,government?(stopped?"ui-ic-pause":"ui-ic-crown"):"ui-ic-coin",17,17);
                 BarText(badge,active.ToString(),12,BarIvory);
-                if(sites.Count==0)Inscription(row,government?"Nothing queued":"Investors are building nothing",11);
+                if(sites.Count==0)Inscription(row,government?"No government projects":"No private projects",11);
                 foreach(var site in sites.Take(7))
                 {
                     var cell=BarBox(row,23,27);
@@ -381,7 +381,7 @@ namespace Ledger.Player
                     Edge(tile,stalled?BarGold:Brass,stalled?1.5f:.6f);
                     if(stalled)BarPlace(BarText(cell,"!",12,BarGold),13,0);
                 }
-                int more=government?sites.Count-active:Math.Max(0,sites.Count-7);
+                int more=Math.Max(0,sites.Count-7);
                 if(more>0)BarText(row,"+"+more,11,BarGold);
                 row.name="construction-queue-row";
                 row.RegisterCallback<PointerDownEvent>(e=>{
@@ -392,7 +392,7 @@ namespace Ledger.Player
                 });
                 row.RegisterCallback<PointerCancelEvent>(e=>row.ReleasePointer(e.pointerId));
                 row.RegisterCallback<PointerCaptureOutEvent>(_=>row.schedule.Execute(UpdateOutline));
-                BarAction(row,(government?$"Government construction · {active} under way · {more} queued"+(stopped?" · Paused":""):
+                BarAction(row,(government?$"Government construction · {active} under way · {sites.Count-active} queued"+(stopped?" · Paused":""):
                     $"Private construction · {active} under way")+" · Open queue",()=>Open("construction"));
             }
         }

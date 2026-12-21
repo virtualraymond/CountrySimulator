@@ -376,7 +376,7 @@ namespace Ledger.Player
                     // Route endpoints remain at ports, while text uses the atlas interior anchors.
                     var center=camera.Project(terrain.LabelCenter(i));
                     var pos=new Vector2((float)center.X,(float)center.Y);
-                    if(pos.x<590 || pos.y<89 || pos.x>camera.Width-107 || pos.y>camera.Height-70)continue;
+                    if(pos.x<590 || pos.y<89 || pos.x>camera.Width-107 || pos.y>camera.Height-77)continue;
                     if(outline?.layout.x>0 && pos.x>outline.layout.x-110)continue;
                     int x=(int)(pos.x/215), y=(int)(pos.y/26);
                     if(occupied.Contains((x,y)))continue;

@@ -636,6 +636,7 @@ namespace Ledger.Player
                     var button=rail[i];
                     if(button.style.width.value.value==diameter)continue;
                     button.style.width=button.style.height=diameter;
+                    if(i==0)button.style.fontSize=Mathf.Min(16,diameter*.48f);
                     if(button.childCount>0 && button[0] is Image icon)
                         icon.style.width=icon.style.height=Mathf.Floor(diameter*.73f);
                 }
@@ -671,6 +672,7 @@ namespace Ledger.Player
             outline.style.backgroundColor=(Color)new Color32(35,34,31,232);
             Edge(outline,new Color32(133,111,74,255));
             lastOutline=null;
+            VisualElement sidePanel=null;
             if(route!="desk" && content!=null) ReportBox(route,content,reopen);
             void ReportBox(string route,VisualElement content,Action reopen)
             {
@@ -685,6 +687,7 @@ namespace Ledger.Player
                 var s=box.style;
                 s.position=Position.Absolute;s.top=64;s.left=41;s.bottom=plans==null?6:140;
                 bool side=new[]{"map","lens","budget","paths","population","workforce","state","good","site","buildings","construction","markets","marketorders","trade","diplomacy","freight","overseas","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","events","debt","log","gazette"}.Contains(route);
+                if(side)sidePanel=box;
                 if(side)s.width=route is "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas"?456:440;else s.right=wide?30:280;
                 s.backgroundImage=Lacquer(true);
                 Edge(box,new Color32(121,95,59,255),1,1);
@@ -793,7 +796,7 @@ namespace Ledger.Player
                 plans.style.width=Length.Percent(100);plans.style.height=140;Decorate(plans);
             }
             else if(route is "desk" or "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas" || root.Children().Last().style.width.value.value==440)
-                Dock(root);
+                Dock(root,sidePanel,outline);
             StatusBar(root);
             feedback=Inscription(root,"",13,true);
             feedback.style.position=Position.Absolute;
@@ -822,11 +825,22 @@ namespace Ledger.Player
         }
 
 
-        void Dock(VisualElement root)
+        void Dock(VisualElement root,VisualElement sidePanel,VisualElement outliner)
         {
             var dock=Band(root,62);
             dock.style.position=Position.Absolute;dock.style.bottom=0;
-            dock.style.left=Length.Percent(50);dock.style.marginLeft=-178;dock.style.width=356;
+            const float width=356;
+            dock.style.width=width;
+            // Centre the lenses where possible. Reserve a strip below panels
+            // only when the gap between them cannot accommodate the dock.
+            root.RegisterCallback<GeometryChangedEvent>(ev=>{
+                float left=sidePanel==null?45:45+sidePanel.style.width.value.value;
+                float right=ev.newRect.width-outliner.style.width.value.value-10-width;
+                if(sidePanel!=null)sidePanel.style.bottom=right<left?66:6;
+                outliner.style.bottom=right<45?66:8;
+                dock.style.left=Mathf.Clamp((ev.newRect.width-width)*.5f,right<left?45:left,
+                    right<45?Mathf.Max(45,ev.newRect.width-width):right);
+            });
             dock.style.justifyContent=Justify.SpaceAround;
             dock.style.backgroundImage=Lacquer();
             Edge(dock,new Color32(115,87,50,255),1,25);
@@ -852,11 +866,11 @@ namespace Ledger.Player
                 }
             };
             Seal(dock,"ui-ic-flag","Map",45,MapMenu,openPanel is "map" or "lens").name="map-menu";
-            Seal(dock,"ui-nav-paths","National paths",34,()=>Open("paths"));
+            Seal(dock,"ui-nav-paths","National paths",34,()=>Open("paths"),openPanel=="paths");
             Seal(dock,"ui-dock-construction","Construction",51,()=>Plan(null)).name="dock-construction";
             Seal(dock,"ui-dock-laws","Politics",51,()=>Open("laws","overview"));
-            Seal(dock,"ui-dock-diplomacy","Diplomacy",51,()=>Open("diplomacy"));
-            Seal(dock,"ui-dock-trade","Trade",51,()=>Open("trade"));
+            Seal(dock,"ui-dock-diplomacy","Diplomacy",51,()=>Open("diplomacy"),openPanel=="diplomacy");
+            Seal(dock,"ui-dock-trade","Trade",51,()=>Open("trade"),openPanel=="trade");
         }
     }
 }
