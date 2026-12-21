@@ -41,7 +41,16 @@ namespace Ledger.Player
                 DirectBuild(type,state,ten?10:1,front);
                 ten=front=false;
             });
-            button.RegisterCallback<PointerDownEvent>(e=>{ten=e.ctrlKey;front=e.altKey;},TrickleDown.TrickleDown);
+            // Clickable matches the complete modifier set before invoking the build action.
+            void Allow(EventModifiers modifiers)=>button.clickable.activators.Add(
+                new ManipulatorActivationFilter {button=MouseButton.LeftMouse,modifiers=modifiers});
+            Allow(EventModifiers.Control);
+            Allow(EventModifiers.Alt);
+            Allow(EventModifiers.Control|EventModifiers.Alt);
+            button.RegisterCallback<PointerDownEvent>(e=>{
+                if(e.button==0){ten=e.ctrlKey;front=e.altKey;}
+            },TrickleDown.TrickleDown);
+            button.RegisterCallback<NavigationSubmitEvent>(_=>{ten=front=false;},TrickleDown.TrickleDown);
             button.RegisterCallback<KeyDownEvent>(_=>{ten=front=false;});
             button.SetEnabled(!session.Ended);
             return button;
