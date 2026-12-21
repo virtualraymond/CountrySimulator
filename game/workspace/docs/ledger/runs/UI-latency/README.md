@@ -327,6 +327,29 @@ Each cell shows the median before and after in ms, then the median paired differ
 | repeat | all Close | 2.711 → 2.560 (-0.173, 3/0/2) | 2.711 → 2.560 (-0.173, 3/0/2) |
 | repeat | all Back | 2.569 → 2.437 (-0.077, 3/0/2) | 2.569 → 2.437 (-0.077, 3/0/2) |
 
+## Live report diagnostics and Treasury evidence
+
+Three exploratory Windows Mono launches used the diagnostic build from 52d03a0b. The [phase records and separate Treasury proof](live-treasury.md) retain the original player log hashes and stopwatch counters. These were functional diagnostic runs outside the paired timing protocol. They cannot establish release speed.
+
+Budget opened by command and Market by a synthetic button submit. The clock started immediately before the command or submit. All six requests began while a simulation worker was active. The first end-of-frame observation found the opening label visible with the previous panel still present. The next columns distinguish the start of synchronous report rendering, its duration and the end of the frame containing the mounted report. These are Unity callbacks, not physical mouse-to-monitor measurements.
+
+| Run and route | First feedback frame, ms | Worker remaining, ms | Command to mount start, ms | Mount duration, ms | Command to mounted frame, ms |
+|---|---:|---:|---:|---:|---:|
+| 1 Budget | 9.214 | 219.209 | 281.169 | 69.150 | 362.061 |
+| 1 Market | 3.878 | 61.801 | 95.695 | 62.758 | 169.277 |
+| 2 Budget | 8.181 | 179.407 | 233.263 | 62.811 | 305.738 |
+| 2 Market | 4.000 | 0.978 | 33.320 | 46.236 | 89.774 |
+| 3 Budget | 6.441 | 174.205 | 227.265 | 62.433 | 300.102 |
+| 3 Market | 5.200 | 7.066 | 38.669 | 47.060 | 95.334 |
+
+Each launch used a monotonic stopwatch at 10,000,000 ticks per second. Subtract the input tick from the matching step's done tick and divide by 10,000 for the remaining worker interval in milliseconds. That interval lies inside the command-to-mount window. The step started before input. Adding the full step duration to elapsed report time would double count overlapping work. The interval after worker completion includes continuation, acceptance and report preparation. These runs do not isolate each cause of delay.
+
+A fourth launch separately recorded three 3840 × 2160 captures with the campaign paused on day 15. The Treasury button changed from Hand it over to Take control and back to Hand it over as the order version advanced from 2 to 3 to 4. The log in the retained evidence matched the launch log byte for byte. This checks a reversible pending choice without another day passing. It does not prove settlement, whole-frame identity or visual parity. The capture hashes are in the extract. Image review requires the original PNGs.
+
+## Settled-frame distribution for the Budget series
+
+For the five Budget pairs alone, the nearest-rank 95th percentile of settled frame time was **442.849 ms for A** and **99.226 ms for B**. This is observation 323 in each sorted set of 340 actions, including first and repeat opens and returns. Each role had five launches of the same 68-action sequence. The statistic describes this action mix only. It is neither a per-route percentile nor an estimate from 340 independent launches. The diagnostic and proof runs above are excluded.
+
 ## Offline check
 
 Use Python 3.10 or later from this report directory. This reads only the extracts. It checks sample counts, completion and report equality. Expect two sets of 68 actions, eight matching report reads, 110 matching images, nine live actions, 15 panel events before timeout, 18 on the successful retry and 44 storage checks. A missing or malformed sample should stop the check.
@@ -669,6 +692,42 @@ def table():
             yield "| "+visit+" | "+name+" | "+cell(keys,"settledFrameMs")+" | "+cell(keys,"maxGapMs")+" |"
 print("Verified 10 launches, 680 navigation actions")
 print("\n".join(table()))
+import re
+from math import ceil
+sample = {"A": [], "B": []}
+for line in rows("budget-actions"):
+    if line.startswith("Run "):
+        role = line.split()[2]
+    else:
+        sample[role].append(float(re.search(r"settledFrameMs=(\S+)",line)[1]))
+for role,expected in (("A",442.849),("B",99.226)):
+    assert len(sample[role])==340 and sorted(sample[role])[ceil(0.95*340)-1]==expected
+proof = rows("live-treasury")
+starts = [i for i,line in enumerate(proof) if line.startswith(("Diagnostic ","Proof "))]
+assert len(starts)==4 and proof[starts[-1]].startswith("Proof ")
+remaining = []
+for begin,end in zip(starts,starts[1:]+[len(proof)]):
+    batch = proof[begin:end]
+    assert "LivePhase frequency=10000000" in batch
+    def fields(x):
+        return dict(re.findall(r"(\w+)=(\S+)",x))
+    steps = {fields(x)["id"]:fields(x) for x in batch if x.startswith("LivePhase Step ")}
+    observations = [fields(x) for x in batch if x.startswith("LivePhase Report ")]
+    assert [m["route"] for m in observations]==["budget","markets"]
+    for m in observations:
+        step = steps[m["step"]]
+        assert m["active"]=="True" and int(step["locked"])<=int(m["input"])<=int(step["done"])<=int(m["mount"])
+        for key,a,b in [("assignmentMs","input","assigned"),("firstFrameMs","input","first"),("toMountMs","input","mount"),("mountMs","mount","mounted"),("contentMs","input","mounted"),("endFrameMs","input","painted")]:
+            assert abs((int(m[b])-int(m[a]))/10000-float(m[key]))<0.00051
+        if begin!=starts[-1]:
+            remaining.append(int(step["done"])-int(m["input"]))
+assert remaining==[2192093,618009,1794074,9775,1742047,70661]
+assert [line for line in proof if line.startswith("LivePhase Treasury ")]==[
+    "LivePhase Treasury phase=before day=15 orders=2 label=Hand it over",
+    "LivePhase Treasury phase=changed day=15 orders=3 label=Take control",
+    "LivePhase Treasury phase=restored day=15 orders=4 label=Hand it over"]
+assert sum(line.startswith("Capture treasury-") for line in proof)==3
+print("Budget p95 and live phase clock deltas verified")
 ```
 
 <!-- offline-input: before.md -->
@@ -700,3 +759,4 @@ print("\n".join(table()))
 <!-- offline-input: budget-attribution.md -->
 <!-- offline-input: budget-functional.md -->
 <!-- offline-input: budget-actions.md -->
+<!-- offline-input: live-treasury.md -->
