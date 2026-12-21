@@ -200,6 +200,15 @@ Revision `6128c1ed` · Two independent Earth 1836 USA openings, seed 1, day 0 ·
 | Clock in both runs | Picked clicks selected speed II then I while paused, resumed play and paused again. Orders stayed unchanged. The running label used the wrong singular form. A later fix still needs a fresh capture. | `hud-clock-review/` and `hud-controls-review/` each contain `check.log`, `hud-gear-2-paused.png`, `hud-gear-1-paused.png` and `hud-running.png` |
 | National figures and alerts | Treasury, GDP, Prestige and Literacy hints opened and dismissed. Treasury cleared the lower figures. No opening alert was available, so alert navigation remains untested. | `hud-controls-review/hud-*-hint.png`, `hud-*-dismissed.png` and `hud-no-alerts.png` |
 
+## Validation 95 · Outliner clearance and running clock
+
+Revision `6ae82098` · Earth 1836, seed 1, day 0. Evidence under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation95/`.
+
+| Screen and control | Verified behavior and open issues | Evidence |
+|---|---|---|
+| USA market hint and clock at 3840 × 2160 | The synthetic pointer opened the market hint left of the outliner, clear of the goods figures. The running clock displayed “1 week per second” after resuming at speed I. Orders stayed unchanged. | `hud-outliner-review/hud-outliner-market-hint.png`, `hud-clock-review/hud-running.png` and both logs |
+| Opening alerts | Argentina, Afghanistan and Denmark had no actionable alert on day zero. Alert navigation remains untested. | `arg-alert/check.log`, `afg-alert/check.log` and `dnk-alert/check.log` |
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.

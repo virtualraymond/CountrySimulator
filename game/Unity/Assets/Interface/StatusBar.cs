@@ -504,12 +504,19 @@ namespace Ledger.Player
             Debug.Log("Paused HUD review passed");
         }
 
-        async System.Threading.Tasks.Task CheckHudControlsReview(string path,bool clockOnly=false,bool alertOnly=false)
+        async System.Threading.Tasks.Task CheckHudControlsReview(string path,bool clockOnly=false,bool alertOnly=false,bool yearReview=false)
         {
             var country=nation;
+            var reviewDay=session.Clock.Next.Index;
             void RequireOpening()
             {
-                if(!alertOnly)RequirePausedUsa();
+                if(yearReview)
+                {
+                    if(session.AutosaveEnabled || speed!=0 || session.PendingOrders.Count!=0 ||
+                        nation!=country || session.Clock.Next.Index!=reviewDay || busy)
+                        throw new InvalidOperationException("Annual HUD review requires an idle, paused campaign with autosave off and no orders");
+                }
+                else if(!alertOnly)RequirePausedUsa();
                 else if(Environment.GetEnvironmentVariable("LEDGER_UI_STATIC")!="1" || speed!=0 ||
                     session.Clock.Next.Index!=0 || setup.Map!="earth1836" || string.IsNullOrEmpty(country) ||
                     nation!=country || session.PendingOrders.Count!=0)
@@ -529,7 +536,7 @@ namespace Ledger.Player
             async System.Threading.Tasks.Task Shot(string name)
             {
                 await CaptureInterface(name==null?path:System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path),"hud-"+name+".png"));
-                if(alertOnly)RequireOpening();
+                if(alertOnly || yearReview)RequireOpening();
                 Require(true,name);
             }
             async System.Threading.Tasks.Task WaitPanel(string route)
@@ -579,18 +586,7 @@ namespace Ledger.Player
                 Require(hint.panel==null && page.Q("native-hint")==null,name+" dismissal");
                 await Shot(name+"-dismissed");
             }
-            if(openPanel!="desk")Desk();
-            await WaitPanel("desk");
-            if(!clockOnly && !alertOnly)
-            {
-                foreach(var item in new[]{("Treasury","treasury"),("Annual GDP","gdp"),("Prestige","prestige"),("Literacy","literacy")})
-                {
-                    var control=barMetrics.Query<VisualElement>().ToList().FirstOrDefault(e=>e.tooltip?.StartsWith(item.Item1,StringComparison.Ordinal)==true)
-                        ??throw new InvalidOperationException("Missing control "+item.Item1);
-                    await Hover(control,item.Item2);
-                }
-            }
-            if(!clockOnly)
+            async System.Threading.Tasks.Task ReviewAlert()
             {
                 bool Starts(VisualElement e,string prefix)=>e.tooltip?.StartsWith(prefix,StringComparison.Ordinal)==true;
                 if(barWarnings.childCount==0)
@@ -619,6 +615,77 @@ namespace Ledger.Player
                     await Shot("alert-return");
                 }
             }
+            if(openPanel!="desk")Desk();
+            await WaitPanel("desk");
+            if(yearReview)
+            {
+                bool checkedAlert=false,checkedScore=false;
+                for(int settled=0;settled<=53;settled++)
+                {
+                    RequireOpening();
+                    Require(session.DisplayDay.Week==week && barView==session.View,"accepted weekly publication");
+                    if(page.Q("discovery-dialog")!=null || page.Q("campaign-help")!=null ||
+                        page.Q("context-menu")!=null || situationPopup!=null || openPanel!="desk")
+                    {
+                        await Shot("year-modal");
+                        Debug.Log($"HUD year stopped at week {week}, panel {openPanel}, discovery {session.View["eventStatus"]?["tech"]}. Modal left open.");
+                        break;
+                    }
+                    if(!checkedAlert && barWarnings.childCount>0)
+                    {
+                        await Shot("year-first-alert");
+                        await ReviewAlert();
+                        checkedAlert=true;
+                        Debug.Log($"HUD first alert checked in week {week}");
+                    }
+                    var status=session.View["statusUI"];
+                    if((double?)status?["standing"]>0)
+                    {
+                        var cell=barMetrics.Query<VisualElement>().ToList().FirstOrDefault(e=>e.tooltip?.StartsWith("Prestige",StringComparison.Ordinal)==true)
+                            ??throw new InvalidOperationException("Missing scored prestige control");
+                        string score=(string)status["display"]["standing"];
+                        int rank=(int?)status["standingRank"]??0;
+                        Require(rank>0 && (double?)status["standingBest"]>0 && !string.IsNullOrEmpty(score) &&
+                            cell.Query<Label>().ToList().Any(l=>l.visible && l.text==score+" #"+rank),"scored prestige and rank");
+                        await Shot("year-scored");
+                        await Hover(cell,"year-prestige");
+                        Press(cell);
+                        await WaitPanel("verdict");
+                        await Shot("year-verdict");
+                        var back=actions.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip=="Back" && b.enabledInHierarchy)
+                            ??throw new InvalidOperationException("Missing scored Verdict Back");
+                        ClickControl(back,page.panel.Pick(back.worldBound.center));
+                        await WaitPanel("desk");
+                        await Shot("year-return");
+                        checkedScore=true;
+                        Debug.Log($"HUD prestige {score} rank {rank} checked in week {week}");
+                        break;
+                    }
+                    if(settled==53 || session.Ended || (double?)status?["standingBest"]>0)break;
+                    Step(true);
+                    double deadline=Time.realtimeSinceStartupAsDouble+180;
+                    while(busy && Time.realtimeSinceStartupAsDouble<deadline)await Awaitable.NextFrameAsync();
+                    Require(!busy && !stepping && session.Clock.Next.Week==week+1 &&
+                        session.Clock.Next.Index==reviewDay+7,"weekly settlement "+settled);
+                    week=session.Clock.Next.Week;
+                    reviewDay=session.Clock.Next.Index;
+                    await Awaitable.EndOfFrameAsync();
+                }
+                if(!checkedAlert)Debug.Log("HUD annual review did not reach an actionable alert; alert navigation untested");
+                if(!checkedScore)Debug.Log("HUD annual review did not reach positive prestige; scored Verdict untested");
+                await Shot(null);
+                return;
+            }
+            if(!clockOnly && !alertOnly)
+            {
+                foreach(var item in new[]{("Treasury","treasury"),("Annual GDP","gdp"),("Prestige","prestige"),("Literacy","literacy")})
+                {
+                    var control=barMetrics.Query<VisualElement>().ToList().FirstOrDefault(e=>e.tooltip?.StartsWith(item.Item1,StringComparison.Ordinal)==true)
+                        ??throw new InvalidOperationException("Missing control "+item.Item1);
+                    await Hover(control,item.Item2);
+                }
+            }
+            if(!clockOnly)await ReviewAlert();
             RequireOpening();
             if(alertOnly)
             {

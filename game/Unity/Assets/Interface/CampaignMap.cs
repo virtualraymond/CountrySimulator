@@ -464,6 +464,102 @@ namespace Ledger.Player
             });
         }
 
+        async Task CheckHudMapDetails(string path)
+        {
+            RequirePausedUsa();
+            if(Screen.width!=3840 || Screen.height!=2160 || busy)
+                throw new InvalidOperationException("Map details require an idle 3840 x 2160 player");
+            var campaign=session;
+            var orders=session.OrderVersion;
+            var day=session.Clock.Next.Index;
+            void Verify(string route)
+            {
+                RequirePausedUsa();
+                if(session!=campaign || orders!=session.OrderVersion || day!=session.Clock.Next.Index ||
+                    busy || openPanel!=route)throw new InvalidDataException($"Map details expected {route}, found {openPanel}, or campaign changed");
+            }
+            async Task Shot(string route,string stage,Func<bool> ready=null)
+            {
+                double until=Time.realtimeSinceStartupAsDouble+30;
+                do {await Awaitable.NextFrameAsync();}
+                while((busy || openPanel!=route || ready?.Invoke()==false) && Time.realtimeSinceStartupAsDouble<until);
+                await Awaitable.EndOfFrameAsync();
+                Verify(route);
+                if(ready?.Invoke()==false)throw new InvalidDataException("Missing map detail "+stage);
+                await CaptureInterface(Path.Combine(Path.GetDirectoryName(path),"hud-map-details-"+stage+".png"));
+                Verify(route);
+            }
+            async Task Press(Button button)
+            {
+                if(button==null || !button.enabledInHierarchy)throw new InvalidDataException("Missing map details button");
+                button.GetFirstAncestorOfType<ScrollView>()?.ScrollTo(button);
+                await Awaitable.NextFrameAsync();
+                await Awaitable.EndOfFrameAsync();
+                ClickControl(button,page.panel.Pick(button.worldBound.center));
+            }
+            Task Return()=>Press(actions.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip=="Back" && b.enabledInHierarchy));
+            bool ActiveMap()=>page.Q<Button>("map-menu")?.ClassListContains("current-seal")==true;
+            Desk();
+            await Shot("desk","dock");
+            if(toolsVisible)await Press(page.Q<Button>("atlas-back"));
+            var camera=terrain.Camera;
+            // Use the same interior land point as the atlas state-click regression.
+            var point=new Ledger.RealEarth.EarthCamera.Point(-77.7,-40.9);
+            int state=terrain.Geography.Pick(point);
+            camera.Focus(point,14,0);
+            DrawAtlas();
+            await Awaitable.NextFrameAsync();
+            var position=mapSurface.worldBound.center;
+            if(state<0 || page.panel.Pick(position)!=mapSurface)throw new InvalidDataException("Map centre blocked");
+            var mouse=new Event{type=EventType.MouseDown,button=0,mousePosition=position,clickCount=1};
+            using(var down=PointerDownEvent.GetPooled(mouse)){down.target=mapSurface;mapSurface.SendEvent(down);}
+            mouse.type=EventType.MouseUp;
+            using(var up=PointerUpEvent.GetPooled(mouse)){up.target=mapSurface;mapSurface.SendEvent(up);}
+            await Shot("state","selected",()=>atlasSelection==state);
+            string expected=(string)setup.Tables["states"][state]["name"];
+            if(!page.Query<DropdownField>().ToList().Any(f=>f.value==expected || f.value==expected+" · "+setup.Tables["states"][state]["id"]))
+                throw new InvalidDataException("Wrong selected state "+expected);
+            await Return();
+            await Shot("desk","state-return",()=>page.Q<DropdownField>("atlas-state")?.index==state);
+            await Press(page.Q<Button>("map-menu"));
+            await Shot("map","modes",ActiveMap);
+            await Press(page.Q<Button>("map-unrest"));
+            await Shot("lens","turmoil",()=>ActiveMap() && page.Q("map-card-unrest")!=null && lensValues!=null);
+            if(page.panel.Pick(position)!=mapSurface)throw new InvalidDataException("Lens blocks map input");
+            using(var move=PointerMoveEvent.GetPooled(new Event{type=EventType.MouseMove,mousePosition=position}))
+            {
+                move.target=mapSurface;
+                mapSurface.SendEvent(move);
+            }
+            await Shot("lens","hover",()=>cardState==state && hoverPeople.text==lensValues[state] &&
+                hoverCard.resolvedStyle.display==DisplayStyle.Flex);
+            if(hoverCard.worldBound.Overlaps(outline.worldBound) || page.panel.Pick(hoverCard.worldBound.center)!=mapSurface)
+                throw new InvalidDataException("Lens hint blocks the map or outliner");
+            using(var leave=PointerLeaveEvent.GetPooled()){leave.target=mapSurface;mapSurface.SendEvent(leave);}
+            await Shot("lens","dismissed",()=>cardState<0 && hoverCard.resolvedStyle.display==DisplayStyle.None);
+            await Press(page.Q<Button>("map-switch"));
+            await Shot("map","switch",()=>lensValues==null && ActiveMap());
+            await Press(page.Q<Button>("map-prices"));
+            await Shot("lens","prices",()=>page.Q<DropdownField>("map-picker")!=null && lensValues!=null);
+            var picker=page.Q<DropdownField>("map-picker");
+            if(picker.choices.Count<2 || !picker.enabledInHierarchy)throw new InvalidDataException("No second price good");
+            int next=(picker.index+1)%picker.choices.Count;
+            picker.index=next;
+            await Shot("lens","price-choice",()=>picker.panel==null && page.Q<DropdownField>("map-picker")?.index==next && lensValues!=null);
+            await Press(page.Q<Button>("map-switch"));
+            await Shot("map","price-return",()=>lensValues==null);
+            await Return();
+            await Shot("desk","dock-return",()=>!ActiveMap() && page.Q("map-values")==null);
+            await Press(page.Q<Button>("world-map"));
+            await Shot("desk","world-tools",()=>toolsVisible);
+            if(camera.Zoom<=1)throw new InvalidDataException("Already at World zoom");
+            await Press(mapTools.Query<Button>().ToList().FirstOrDefault(b=>b.text=="World"));
+            await Shot("desk","world",()=>Math.Abs(camera.Zoom-1)<.001);
+            await Press(page.Q<Button>("atlas-back"));
+            await Shot("desk","world-return",()=>!toolsVisible);
+            Debug.Log("Paused HUD map details passed, unchanged orders and day");
+        }
+
         async Task CheckMapModes(string reviewPath=null)
         {
             Pause();
