@@ -354,6 +354,13 @@ namespace Ledger.Player
             double Sum(IEnumerable<JObject> set,string key)=>set.Sum(x=>(double?)x[key]??0);
             double Productivity(List<JObject> set)=>Sum(set,"staff")>0 ?
                 52*(Sum(set,"revenue")-Sum(set,"inputs"))/Sum(set,"staff"):double.NegativeInfinity;
+            const string firstReport="Awaiting first weekly report";
+            bool opening=(int?)view["week"]==0;
+            static bool EmptyAccount(JObject site)=>
+                ((double?)site["revenue"]??0)==0 && ((double?)site["inputs"]??0)==0 &&
+                ((double?)site["wages"]??0)==0 && ((double?)site["profit"]??0)==0;
+            bool nationPending=opening && sites.Count>0 && sites.All(EmptyAccount);
+            string nationalBalance=nationPending?"Awaiting report":$"£{Sum(sites,"profit"):N2}/wk";
             void Draw(int offset=0)
             {
                 RefreshHeading();
@@ -371,8 +378,9 @@ namespace Ledger.Player
                 }).ToList();
                 summary.text=$"{filtered.Count} sites · {Sum(filtered,"levels"):N0} levels\n"+
                     $"{view["queuedLevels"]} building · {Qty(Sum(sites,"staff")*1000)} staff\n"+
-                    $"£{Sum(sites,"profit"):N2}/wk"+((int?)view["unfunded"]>0?$" · {view["unfunded"]} unfunded":"");
-                summary.tooltip="Filtered sites and levels. Construction, employment and weekly balance cover the nation.";
+                    nationalBalance+((int?)view["unfunded"]>0?$" · {view["unfunded"]} unfunded":"");
+                summary.tooltip="Filtered sites and levels. Construction, employment and weekly balance cover the nation."+
+                    (nationPending?" "+firstReport+".":"");
                 var rows=filtered.GroupBy(b=>grouped?Type(b):(string)b["id"]).Select(g=>g.ToList()).ToList();
                 IComparable Value(List<JObject> set)=>sort switch {
                     0=>Title(set[0]),1=>set.Count==1?State(set[0]):set.Count+" states",2=>Sum(set,"levels"),
@@ -543,11 +551,22 @@ namespace Ledger.Player
                     }
                     Cell(Fill(set)>=0?$"{Fill(set):P0}":"—",4,$"{Sum(set,"staff")*1000:N0} employed / {Sum(set,"need")*1000:N0} needed");
                     Cell($"{Reserve(set):P0}",5,$"£{Sum(set,"cash"):N2} held · average share of target reserves");
-                    Cell($"£{Qty(Sum(set,"profit"))}",7,$"Weekly balance £{Sum(set,"profit"):N2} · Revenue £{Sum(set,"revenue"):N2} less inputs and wages, plus subsidies less licence fees");
-                    var productivity=Productivity(set);
-                    Cell(Relative(productivity,(double?)first["typeAverage"]),8,"Productivity compared with the worldwide average for this building type");
-                    Cell(Relative(productivity,(double?)first["worldAverage"]),9,"Productivity compared with all buildings worldwide");
-                    Cell(double.IsNegativeInfinity(productivity)?"—":$"£{productivity:N2}",6,"Annual value added per 1,000 workers");
+                    bool groupPending=nationPending || (opening && set.All(EmptyAccount));
+                    if(groupPending)
+                    {
+                        Cell("—",7,firstReport);
+                        Cell("—",8,firstReport);
+                        Cell("—",9,firstReport);
+                        Cell("—",6,firstReport);
+                    }
+                    else
+                    {
+                        Cell($"£{Qty(Sum(set,"profit"))}",7,$"Weekly balance £{Sum(set,"profit"):N2} · Revenue £{Sum(set,"revenue"):N2} less inputs and wages, plus subsidies less licence fees");
+                        var productivity=Productivity(set);
+                        Cell(Relative(productivity,(double?)first["typeAverage"]),8,"Productivity compared with the worldwide average for this building type");
+                        Cell(Relative(productivity,(double?)first["worldAverage"]),9,"Productivity compared with all buildings worldwide");
+                        Cell(double.IsNegativeInfinity(productivity)?"—":$"£{productivity:N2}",6,"Annual value added per 1,000 workers");
+                    }
                     var statuses=set.Select(Status).Distinct().ToList();
                     Cell(statuses.Count==1?statuses[0]:"Mixed",11,string.Join(", ",statuses));
                     var tools=Line(entry);
@@ -653,7 +672,9 @@ namespace Ledger.Player
                         status.style.whiteSpace=WhiteSpace.Normal;
                         BuildSeal(detail,type,sid,"Build in "+State(b),24);
                         string listing=b["sale"] is JObject sale?((bool)sale["blocked"]?"Private investment prohibited":(bool)sale["forced"]?"Sale required by law":(bool)sale["on"]?"For sale":"Unlisted")+" · "+sale["levels"]+" state levels "+sale["wait"]:"";
-                        var financial=Text(child,$"Revenue £{(double?)b["revenue"]:N2} · Wages £{(double?)b["wages"]:N2} · Balance £{(double?)b["profit"]:N2} · {((bool)b["subsidised"]?"Subsidised":"No subsidy")}{(listing.Length>0?" · "+listing:"")}",12,true);
+                        string account=groupPending || (opening && EmptyAccount(b))?firstReport:
+                            $"Revenue £{(double?)b["revenue"]:N2} · Wages £{(double?)b["wages"]:N2} · Balance £{(double?)b["profit"]:N2}";
+                        var financial=Text(child,$"{account} · {((bool)b["subsidised"]?"Subsidised":"No subsidy")}{(listing.Length>0?" · "+listing:"")}",12,true);
                         financial.style.marginLeft=24;
                         financial.style.whiteSpace=WhiteSpace.Normal;
                         financial.style.color=Brass;
