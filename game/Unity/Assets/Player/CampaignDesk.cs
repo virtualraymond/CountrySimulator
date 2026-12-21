@@ -998,6 +998,10 @@ namespace Ledger.Player
                 if(name=="construction" && (string)cmd["kind"]=="set_works_autopause")IssueLocal(cmd,name);
                 else if(name=="construction")IssueConstructionEdit(cmd);
                 else if(name=="research" && (string)cmd["kind"]=="setResearchAuto")IssueLocal(cmd,name);
+                // These controls already repaint the queued choice and receipt in place.
+                else if(name=="marketorders" && (string)cmd["kind"]=="setTariffLevel" ||
+                    name=="trade" && (string)cmd["kind"] is "setTariffLevel" or "tariffException" or "override")
+                    IssueLocal(cmd,name);
                 else session.Issue(cmd);
                 LessonEvent("command",cmd);
                 pending = "Orders queued for the next weekly settlement.";

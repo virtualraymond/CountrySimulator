@@ -122,7 +122,10 @@ namespace Ledger.Player
             {
                 try
                 {
-                    session.Issue(new JObject { ["kind"] = kind, ["nation"] = (string)view["nation"], ["args"] = JObject.FromObject(args) });
+                    var command=new JObject { ["kind"] = kind, ["nation"] = (string)view["nation"], ["args"] = JObject.FromObject(args) };
+                    if(kind is "issue_bond" or "repay_now" or "set_repay")
+                        IssueLocal(command,host==null?"debt":"budget");
+                    else session.Issue(command);
                     orders.Add(kind);
                     feedback.style.display=DisplayStyle.Flex;
                     feedback.text = $"Submitted · {label}. Awaiting settlement.";

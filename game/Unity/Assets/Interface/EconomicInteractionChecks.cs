@@ -60,7 +60,8 @@ namespace Ledger.Player
                 var visit=activeVisit;
                 int version=session.OrderVersion,count=session.PendingOrders.Count;
                 await Press(button);
-                Require(activeVisit==visit && !busy && speed==0 && session.Clock.Next.Index==0,"left paused report "+kind);
+                Require(speed==0 && session.Clock.Next.Index==0,"clock advanced "+kind);
+                Require(activeVisit==visit && !busy && visit.orders==session.OrderVersion,"report invalidated "+kind);
                 Require(session.OrderVersion==version+1 && session.PendingOrders.Count==count+1,"order count "+kind);
                 var command=session.PendingOrders[count];
                 var args=JObject.FromObject(expected);
