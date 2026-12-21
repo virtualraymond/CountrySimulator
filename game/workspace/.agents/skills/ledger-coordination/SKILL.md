@@ -1,0 +1,8 @@
+---
+name: ledger-coordination
+description: Check the active Ledger checkout, session claims and likely overlap before work. Use shared STATUS alone to schedule builds, packaging, guards, simulations and profiling.
+---
+
+Read [STATUS](../../../STATUS.md) first. Claim before edits. Check [Unity integration](../../../docs/ledger/SETUP.md#unity-integration) and post your phase and recheck shared STATUS immediately before every launch. Never message other chats to schedule work.
+
+Follow the [checkout, simulation notices and claims procedure](GUIDE.md).
