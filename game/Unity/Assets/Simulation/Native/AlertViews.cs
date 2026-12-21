@@ -10,9 +10,11 @@ namespace Ledger.Simulation
     {
         readonly Dictionary<int,Dictionary<string,double>> recovery=new Dictionary<int,Dictionary<string,double>>();
         static readonly string[] AlertKeys={"state","nation","with","good","group","building"};
-        static bool Has(JToken x) => x!=null && x.Type!=JTokenType.Null;
+        // A null C# string becomes a String JValue with a null payload, unlike parsed JSON null.
+        static bool Has(JToken x) => x!=null && x.Type!=JTokenType.Null &&
+            (x.Type!=JTokenType.String || ((JValue)x).Value!=null);
         static bool On(JToken x) => x?.Type switch {
-            JTokenType.String=>((string)x).Length>0,
+            JTokenType.String=>!string.IsNullOrEmpty((string)x),
             JTokenType.Boolean or JTokenType.Float or JTokenType.Integer=>(double)x!=0,
             _=>Has(x) };
         static string Value(JToken x,string fallback="") => !Has(x) ? fallback :

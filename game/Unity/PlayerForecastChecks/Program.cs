@@ -9,6 +9,18 @@ if (args[2]=="alerts")
     var t=NativeData.Tables(data);
     var input=JObject.Parse(File.ReadAllText(args[3]));
     string nation=(string)input["nation"];
+    // JSON fixtures cannot preserve a typed null string from the live simulation.
+    var tax=new JObject { ["kind"]="law-enacted", ["nation"]=nation, ["tax"]="income" };
+    string TaxMessage()=>(string)AlertViews.Info(t,nation,tax)["text"];
+    string expected=TaxMessage();
+    foreach(var absent in new JToken[]{new JValue((string)null),JValue.CreateNull(),new JValue("")})
+    {
+        tax["law"]=absent;
+        if(TaxMessage()!=expected)throw new InvalidDataException("Absent law changed the tax alert.");
+    }
+    tax["law"]="test_law";
+    if(!TaxMessage().EndsWith(" enacted test law",StringComparison.Ordinal))
+        throw new InvalidDataException("Named law lost in the alert.");
     var result=new JObject();
     var presenter=new AlertViews();
     var rows=new JArray();
