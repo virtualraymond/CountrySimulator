@@ -13,6 +13,7 @@ Start with the remaining fixes, then choose an uncovered action. Move an item to
 | Construction · Reopen National Queue | Two consecutive removals from twelve waiting rows left ten on reopening. The estimate showed Pending settlement. | Paused player, synthetic report rows |
 | Construction · Clear queue | One click submitted the ten remaining orders from last to first. The list and count went to zero. | Paused player, dispatch only |
 | Construction · Page size | Only ten project rows mounted with one active and twelve waiting. Page navigation was not exercised. | Paused player |
+| Construction · Move active government projects | Up and Down crossed the page boundary both ways. Ctrl moved the project first and last with progress intact. The outward arrow was disabled at each end. | `23365ff3` + queue patch, `construction-active`, paused 4K player, 12 synthetic sites. Weekly settlement and matching Victoria 3 queue comparison unverified. |
 | Saves · Save here and Replace save | A new slot appeared and replacement completed on one click. | Isolated slots |
 | Saves · Load | One click read the save and returned its campaign and map to the load callback. Full campaign restoration was outside this check. | Isolated slots |
 | Saves · Delete | One click removed the save. The isolated store was empty afterward. | Isolated slots |
