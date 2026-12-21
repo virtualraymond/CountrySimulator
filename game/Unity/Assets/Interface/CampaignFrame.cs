@@ -135,10 +135,16 @@ namespace Ledger.Player
             Edge(b,Color.clear,0,diameter/2f);
             s.backgroundColor=Color.clear;
             if(selected)b.AddToClassList("current-seal");
-            // Building actions are complete enamel buttons with their own rim.
-            if(key.StartsWith("action-",StringComparison.Ordinal) && Painting(key) is Texture2D disc)
+            // Preserve the enamel disc's engraved detail above 48 physical pixels at 4K.
+            if(key.StartsWith("action-",StringComparison.Ordinal) && Painting(key,diameter>=25) is Texture2D disc)
             {
                 s.backgroundImage=disc;
+                if(diameter>=25)
+                {
+                    Edge(b,selected?Brass:(Color)new Color32(118,111,95,255),1,diameter/2f);
+                    s.borderTopColor=selected?Brass:(Color)new Color32(184,168,135,255);
+                    s.borderBottomColor=(Color)new Color32(45,39,32,255);
+                }
                 return b;
             }
             s.backgroundImage=Medallion(selected);
