@@ -575,6 +575,7 @@ namespace Ledger.Player
                         table.Add(child);
                         var detail=Line(child);
                         detail.style.alignItems=Align.Center;
+                        detail.style.flexWrap=Wrap.Wrap;
                         var check=SelectionBox(selected.Contains(b),Title(b)+" · "+State(b));
                         check.RegisterValueChangedCallback(e=>{if(e.newValue)selected.Add(b);else selected.Remove(b);SelectionChanged();Draw(offset);});
                         detail.Add(check);
@@ -603,11 +604,53 @@ namespace Ledger.Player
                         if(!b["makes"].HasValues)Text(detail,"No output",12);
                         var method=Key(detail,Methods(b),()=>Navigate("site",(string)b["id"]));
                         method.style.maxWidth=380;
+                        method.style.minWidth=96;
                         method.style.minHeight=38;
                         method.style.height=StyleKeyword.Auto;
                         method.style.marginLeft=method.style.marginRight=8;
                         method.tooltip=method.text;
-                        Text(detail,$"{b["owner"]} · {Status(b)} · Staff {(double?)b["staffFill"]:P0} · Run {(double?)b["run"]:P0}",12);
+
+                        void Figure(string value,string tip,int width,double? ratio=null,bool money=false,bool firstFigure=false)
+                        {
+                            var box=new VisualElement{tooltip=tip};
+                            IndustryInset(box,new Color32(26,24,21,255));
+                            box.style.width=width;
+                            box.style.height=27;
+                            box.style.flexShrink=0;
+                            box.style.marginRight=5;
+                            if(firstFigure)box.style.marginLeft=StyleKeyword.Auto;
+                            box.style.justifyContent=Justify.Center;
+                            detail.Add(box);
+                            if(ratio>0)
+                            {
+                                var bar=new VisualElement{pickingMode=PickingMode.Ignore};
+                                bar.style.position=Position.Absolute;
+                                bar.style.left=bar.style.bottom=0;
+                                bar.style.height=4;
+                                bar.style.width=Length.Percent(Mathf.Clamp01((float)ratio.Value)*100);
+                                bar.style.backgroundColor=money?Brass:(Color)new Color32(81,171,183,255);
+                                box.Add(bar);
+                            }
+                            var label=Text(box,value,12,true);
+                            label.pickingMode=PickingMode.Ignore;
+                            label.style.unityTextAlign=TextAnchor.MiddleCenter;
+                            label.style.paddingBottom=4;
+                        }
+                        double built=(double?)b["levels"]??0,waiting=(double?)b["queued"]??0;
+                        double? limit=(double?)b["limit"],staff=(double?)b["staff"]*1000,need=(double?)b["need"]*1000;
+                        double? cash=(double?)b["cash"],reserve=(double?)b["reserve"];
+                        Figure($"Lv {built:N0}"+(waiting>0?$" +{waiting:N0}":""),
+                            $"{built:N0} built · {waiting:N0} under construction"+(limit.HasValue?$" · Level limit {limit:N0}":""),92,firstFigure:true);
+                        Figure(staff.HasValue?"Staff "+Qty(staff.Value):"Staff —",
+                            (staff.HasValue?$"{staff:N0} employed":"Employment unavailable")+(need>0?$" / {need:N0} needed":""),
+                            104,(double?)b["staffFill"]);
+                        Figure(cash.HasValue?"£"+Qty(cash.Value):"£—",
+                            (cash.HasValue?$"£{cash:N2} held":"Cash unavailable")+(reserve.HasValue?$" · {ReserveRatio(b):P0} of target reserves":""),
+                            93,reserve,true);
+                        string staffing=((double?)b["staffFill"])?.ToString("P0")??"—";
+                        var status=Text(detail,$"{b["owner"]} · {Status(b)} · Staff {staffing} · Run {(double?)b["run"]:P0}",12);
+                        status.style.width=248;
+                        status.style.whiteSpace=WhiteSpace.Normal;
                         BuildSeal(detail,type,sid,"Build in "+State(b),24);
                         string listing=b["sale"] is JObject sale?((bool)sale["blocked"]?"Private investment prohibited":(bool)sale["forced"]?"Sale required by law":(bool)sale["on"]?"For sale":"Unlisted")+" · "+sale["levels"]+" state levels "+sale["wait"]:"";
                         var financial=Text(child,$"Revenue £{(double?)b["revenue"]:N2} · Wages £{(double?)b["wages"]:N2} · Balance £{(double?)b["profit"]:N2} · {((bool)b["subsidised"]?"Subsidised":"No subsidy")}{(listing.Length>0?" · "+listing:"")}",12,true);
