@@ -292,6 +292,7 @@ namespace Ledger.Player
             var tabs=BarBox(content,422,33);
             var banner=BarBox(content,422,0,false);
             var tools=BarBox(content,422,34);
+            var selectors=BarBox(content,422,34);
             var filter=BarBox(content,422,0,false);
             var table=BarBox(content,422,0,false);
             int mode=((string)view["selectedState"]) switch { "tab:food"=>1,"tab:unfilled"=>2,_=>0 };
@@ -349,12 +350,11 @@ namespace Ledger.Player
                 input.style.borderBottomColor=outline;
             }
             tools.Add(search);
-            var selectors=BarBox(filter,422,34);
             var names=Enumerable.Range(0,states.Count).Select(State).ToList();
             names.Insert(0,"National market");
             var locations=new DropdownField(names,place+1){name="market-location"};
-            locations.style.width=213;selectors.Add(locations);
-            ButtonAt(selectors,"Prices and orders",199,Orders);
+            selectors.Add(locations);
+            var pricesAndOrders=ButtonAt(selectors,"Prices and orders",199,Orders);
             var filters=BarBox(filter,422,34);
             var categories=BarBox(filter,422,40);
             var choices=new Dictionary<int,Button>();
@@ -548,6 +548,10 @@ namespace Ledger.Player
                 };
                 tools.style.display=goodsTab?DisplayStyle.Flex:DisplayStyle.None;
                 banner.style.display=tools.style.display;
+                selectors.style.display=!goodsTab || expanded?DisplayStyle.Flex:DisplayStyle.None;
+                locations.style.width=goodsTab?213:415;
+                locations.tooltip=locations.value;
+                pricesAndOrders.style.display=goodsTab?DisplayStyle.Flex:DisplayStyle.None;
                 filter.style.display=goodsTab && expanded?DisplayStyle.Flex:DisplayStyle.None;
                 chevron.text=expanded?"  ˅ ":"  › ";
                 foreach(var b in new[]{all,food,unmet})
@@ -601,7 +605,10 @@ namespace Ledger.Player
                         harvest.tooltip="Peasants eat from their own plots first. Hunger measures the share of the staple need left unmet, weighted by population.";
                         Edge(harvest,outline,1,3);
                     }
-                    ButtonAt(table,"Food security and famine relief",419,()=>Open("population","food"));
+                    ButtonAt(table,"Food security and famine relief",419,()=>{
+                        if(place<0)Open("population","food");
+                        else FoodScope("own",states[place]);
+                    });
                 }
                 if(goodsTab && (mode>=3 || category!=null || place>=0 || keyword.Length>0))
                 {
