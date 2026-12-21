@@ -571,7 +571,23 @@ namespace Ledger.Player
                     }
                     name.style.fontSize=grouped?16:14;
                     name.style.unityTextAlign=TextAnchor.MiddleLeft;
-                    name.tooltip=Title(first)+(grouped?" · Show sites and production":" · Open building");
+                    if(grouped && expanded)
+                    {
+                        string GroupGoods(string field)
+                        {
+                            var names=set.SelectMany(site=>site[field].Values<string>()).Where(id=>!string.IsNullOrEmpty(id))
+                                .Distinct().Select(id=>Name("goods",id)).Distinct();
+                            string list=string.Join(", ",names);
+                            return list.Length==0?"None":list;
+                        }
+                        int combinations=set.Select(site=>(string)site["method"]).Distinct().Count();
+                        string methodSummary=combinations>1?$"Mixed · {combinations} combinations":Methods(first);
+                        name.tooltip=$"{Title(first)} · Collapse sites and production\n"+
+                            $"{set.Count} sites · {Sum(set,"levels"):N0} levels · {Sum(set,"staff")*1000:N0} employed\n"+
+                            $"£{Sum(set,"cash"):N2} held\nProduces   {GroupGoods("makes")}\nConsumes   {GroupGoods("consumes")}\n"+
+                            "Methods   "+(string.IsNullOrEmpty(methodSummary)?"—":methodSummary);
+                    }
+                    else name.tooltip=Title(first)+(grouped?" · Show sites and production":" · Open building");
                     ContextLink(name,grouped?"type":"site",grouped?type:(string)first["id"]);
                     void Cell(string value,int at,string tip="")
                     {
