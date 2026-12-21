@@ -828,6 +828,7 @@ namespace Ledger.Player
                     "laws",((double)free).ToString("+0;-0;0"),free,authority["capacity"],Sign(free),"movements");
             }
             var creditCell=BarBox(upper,0,43);
+            creditCell.style.marginRight=10;
             var gauge=BarBox(creditCell,43,30);
             gauge.generateVisualContent+=ctx=>{
                 var p=ctx.painter2D;

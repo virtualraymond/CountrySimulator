@@ -243,6 +243,31 @@ Revision `3ee8f197` · Earth 1836 USA, seed 1 · 3840 × 2160. Evidence under `%
 | Week 5 shortage forecast | Synthetic hover showed the shortage forecast hint. The alert opened Current Situation with three coming shortages. Back returned to the desk. The popup covered lower-row figures. Move it below both rows and recheck clearance. | `hud-alert-hint.png`, `hud-alert-situation.png`, `hud-alert-return.png` |
 | Week 52 scored Prestige | Four alerts fit in the strip. The Prestige hint showed 36 and world rank 9. The picked Prestige target opened Verdict and Back returned to the desk. | `hud-year-scored.png`, `hud-year-prestige-hint.png`, `hud-year-verdict.png`, `hud-year-return.png` |
 
+## Validation 108 · Alert and map clearance
+
+Revision `37520137` · Earth 1836 USA, seed 1. Logs and PNGs under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation108/`.
+
+| Screen and control | Verified behavior and limits | Evidence |
+|---|---|---|
+| Week 5 shortage alert at 3840 × 2160 | With temporary save slots and `LEDGER_HUD_FIRST_ALERT_ONLY=1`, the picked alert opened Current Situation below both rows. Back returned to the desk. | `hud-year-review/hud-alert-situation.png` and `hud-alert-return.png` |
+| Turmoil figures | Assisted hover at 3840 × 2160 showed 0.6% above Pennsylvania, clear of its name. The 1024 × 768 tools, menu and Back sequence passed with 23 visible figures. The count alone does not establish clearance for every name. | `hud-map-details/hud-map-details-hover.png` and `hud-map-small/check.log` |
+
+## Validation 111 · National figures and controls
+
+Revision `da54e825` · Earth 1836 USA, seed 1 · 3840 × 2160. Both reviews passed under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation111/`.
+
+| Screen and control | Verified behavior and limits | Evidence |
+|---|---|---|
+| Authority, Bureaucracy and Living | Picked targets opened the matching reports. Authority +600 matched 600 free. Bureaucracy −1.1k matched 168.5 produced less 1,289.8 used (−1,121.3). Living 17.3 matched Population. Back returned to the desk from each. | `hud-review/hud-authority.png`, `hud-bureaucracy.png`, `hud-living.png` and corresponding return captures |
+| Hints and clock | Hint display and dismissal, speed changes, resume and pause passed with unchanged orders. No opening alert was available. The credit inset still looks cramped. | `hud-controls-review/check.log` and `hud-review/main.png` |
+
+**Remaining national capacity gaps**
+
+- Influence has no published national capacity. Authority measures a different resource.
+- Convoys have no published national capacity. Local shipping figures do not establish one.
+
+No visual parity signoff.
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.
