@@ -151,6 +151,7 @@ namespace Ledger.Player
 
         VisualElement page;
         bool isolatedEarthSlots;
+        bool isolatedHudYear;
         JObject labels;
         JArray maps;
         CampaignSetup setup;
@@ -201,11 +202,33 @@ namespace Ledger.Player
             page.style.alignItems = Align.Center;
             try
             {
-                int benchmark = Array.IndexOf(Environment.GetCommandLineArgs(), "-ledgerEarthBenchmark");
+                var flags=Environment.GetCommandLineArgs();
+                string Env(string name)=>Environment.GetEnvironmentVariable(name);
+                const string annual="hud-year-review";
+                string batch=Env("LEDGER_UI_BATCH");
+                if(Env("LEDGER_UI_ROUTE")==annual || batch?.Split(',').Contains(annual)==true)
+                {
+                    if(!flags.Contains("-ledgerLayoutCheck") || !flags.Contains("-ledgerEarthCheck") ||
+                        flags.Contains("-ledgerAurelith") || flags.Contains("-ledgerEarthBenchmark") ||
+                        !string.IsNullOrEmpty(batch) || Env("LEDGER_UI_STATIC")!="1" || Env("LEDGER_UI_DIRECT")!="1" ||
+                        Env("LEDGER_UI_EARTH_REPORTS")!="1" || (Env("LEDGER_UI_NATION")??"usa")!="usa" ||
+                        string.IsNullOrWhiteSpace(Env("LEDGER_UI_CAPTURE")) || Env("LEDGER_CHECK_PRESS")=="1" ||
+                        Env("LEDGER_EARTH_BUTTONS")=="1" || Env("LEDGER_EARTH_MONTHS")=="2" ||
+                        Env("LEDGER_EARTH_RESUME")=="1" || Env("LEDGER_HUD_CHECK")=="1" ||
+                        Env("LEDGER_CHECK_OVERVIEWS")=="1" || Env("LEDGER_CHECK_QUEUE")=="1" ||
+                        Env("LEDGER_CARD_CHECK")=="1" || Env("LEDGER_UI_WEEK_ONE")=="1" ||
+                        Env("LEDGER_UI_INTERACTIONS")=="1")
+                    {
+                        Debug.LogError("hud-year-review requires a standalone static direct USA Earth layout check with capture path and no other checks");
+                        Application.Quit(1);
+                        return;
+                    }
+                    isolatedHudYear=true;
+                }
+                int benchmark = Array.IndexOf(flags, "-ledgerEarthBenchmark");
                 if (benchmark >= 0) { BenchmarkEarth(benchmark); return; }
                 InitPresentation();
                 ApplyWelcomeScale();
-                var flags=Environment.GetCommandLineArgs();
                 if(flags.Contains("-ledgerLayoutCheck") && Environment.GetEnvironmentVariable("LEDGER_CHECK_PRESS")=="1")
                 {
                     CheckButtonFeedback();
@@ -217,7 +240,9 @@ namespace Ledger.Player
                     (Environment.GetEnvironmentVariable("LEDGER_EARTH_BUTTONS")=="1" ||
                      Environment.GetEnvironmentVariable("LEDGER_EARTH_MONTHS")=="2" ||
                      Environment.GetEnvironmentVariable("LEDGER_EARTH_RESUME")=="1");
-                var savePath=isolatedEarthSlots
+                var savePath=isolatedHudYear
+                    ? Path.Combine(Application.temporaryCachePath,"HudYearSlots-"+Guid.NewGuid().ToString("N"))
+                    : isolatedEarthSlots
                     ? Path.Combine(Environment.GetEnvironmentVariable("LEDGER_SAVE_CAPTURE")??Application.temporaryCachePath,
                         "EarthButtonSlots-"+Guid.NewGuid().ToString("N"))
                     : Path.Combine(Application.persistentDataPath, "Campaigns");
@@ -319,7 +344,7 @@ namespace Ledger.Player
                 {
                     if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck") && loaded.Map=="earth1836")
                     {
-                        nation=Environment.GetEnvironmentVariable("LEDGER_UI_NATION")??nation;
+                        nation=isolatedHudYear?"usa":Environment.GetEnvironmentVariable("LEDGER_UI_NATION")??nation;
                         if(nation!=null && !loaded.Nations.Any(n=>(string)n["id"]==nation))
                             throw new InvalidDataException("Unknown layout-check nation "+nation);
                     }

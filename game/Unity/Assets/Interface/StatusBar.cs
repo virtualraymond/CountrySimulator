@@ -512,7 +512,7 @@ namespace Ledger.Player
             {
                 if(yearReview)
                 {
-                    if(session.AutosaveEnabled || speed!=0 || session.PendingOrders.Count!=0 ||
+                    if(!isolatedHudYear || session.AutosaveEnabled || speed!=0 || session.PendingOrders.Count!=0 ||
                         nation!=country || session.Clock.Next.Index!=reviewDay || busy)
                         throw new InvalidOperationException("Annual HUD review requires an idle, paused campaign with autosave off and no orders");
                 }
@@ -662,6 +662,7 @@ namespace Ledger.Player
                         break;
                     }
                     if(settled==53 || session.Ended || (double?)status?["standingBest"]>0)break;
+                    RequireOpening();
                     Step(true);
                     double deadline=Time.realtimeSinceStartupAsDouble+180;
                     while(busy && Time.realtimeSinceStartupAsDouble<deadline)await Awaitable.NextFrameAsync();
