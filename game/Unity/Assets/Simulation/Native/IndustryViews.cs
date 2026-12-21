@@ -136,6 +136,35 @@ namespace Ledger.Simulation
                 if (route=="state")
                 {
                     int selected=target<0?cap:target;
+                    void Sector(JObject entry,string type,string group)
+                    {
+                        entry["town"]=group.StartsWith("Town",StringComparison.Ordinal);
+                        entry["category"]=Farms.Contains(type)?"Agriculture":group.StartsWith("Land")||group.StartsWith("Mines")?"Resource":
+                            group.StartsWith("Transport")||group.StartsWith("Public")?"Development":"Urban Buildings";
+                    }
+                    var options=new JObject();
+                    view["stateConstruction"]=options;
+                    var snapshot=own.Contains(selected)?NativeInvestment.ReportFork(w):null;
+                    foreach(var row in t.Rows("buildings"))
+                    {
+                        string type=(string)row["id"];
+                        var entry=new JObject {["type"]=type,["levels"]=0};
+                        Sector(entry,type,(string)row["group"]??"");
+                        if(snapshot!=null && type!="school" && type!="trade_centre" && ConstructionViews.Crew(row)>0)
+                        {
+                            var quote=ConstructionViews.Choice(snapshot,n,selected,row);
+                            entry["reason"]=(string)quote["reason"]??((double?)quote["cost"]==null?"no_quote":null);
+                            entry["room"]=quote["room"];
+                            if((string)quote["reason"]=="locked" && !Flag(row,"start") && row["unlockTechs"] is JArray unlock && unlock.Count>0)
+                            {
+                                int tech=unlock[0].Type==JTokenType.String?t["techs"].IndexOf((string)unlock[0]):(int)unlock[0];
+                                if(tech>=0 && tech<t["techs"].Count && At(s["nations"]["tech"],n*t["techs"].Count+tech)!=1)
+                                    entry["requiredTech"]=t["techs"][tech]["id"];
+                            }
+                        }
+                        else entry["reason"]=snapshot==null?"not_own":"fixed";
+                        options[type]=entry;
+                    }
                     var directory=new IndustryDirectory(w,n);
                     for(int index=0; index<buildings.Count; index++)
                     {
@@ -160,9 +189,7 @@ namespace Ledger.Simulation
                             site["costs"]=WeeklyAccount.Read(b["acct"],WeeklyAccount.Field.Wages)+WeeklyAccount.Read(b["acct"],WeeklyAccount.Field.Inputs);
                             site["idle"]=Flag(b,"mothballed");
                             site["strike"]=(s["politics"]?["strikes"] as JArray)?.Any(x=>(int)x["state"]==i&&(int)x["until"]>(int)s["week"])==true && NativeWages.Stopped(w,index);
-                            site["town"]=group.StartsWith("Town",StringComparison.Ordinal);
-                            site["category"]=Farms.Contains(type)?"Agriculture":group.StartsWith("Land")||group.StartsWith("Mines")?"Resource":
-                                group.StartsWith("Transport")||group.StartsWith("Public")?"Development":"Urban Buildings";
+                            Sector(site,type,group);
                         }
                         sites.Add(site);
                     }

@@ -501,7 +501,7 @@ namespace Ledger.Player
                         float deadline=Time.realtimeSinceStartup+20;
                         while((busy||activeVisit?.week!=1)&&Time.realtimeSinceStartup<deadline)await Task.Yield();
                         int? sort=page.Q<DropdownField>("state-building-sort")?.index;
-                        if(activeVisit?.week!=1||sort!=2||page.Q<Button>("state-build")==null)
+                        if(activeVisit?.week!=1||sort!=2||page.Q<Button>("state-build-school")==null)
                             throw new InvalidOperationException($"Settlement lost State Buildings or its sort. Panel {openPanel}, week {activeVisit?.week}, sort {sort}, busy {busy}");
                         Debug.Log("State Buildings and Levels sort retained through settlement");
                     }
