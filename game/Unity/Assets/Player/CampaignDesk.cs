@@ -79,13 +79,45 @@ namespace Ledger.Player
 
         // Only operations requiring an idle world wait. Keep the latest destination
         // while camera gestures, scrolling and playback controls remain live.
-        bool Defer(Action action)
+        bool readingReport;
+        string opening;
+
+        bool Exclusive => busy && !stepping && !readingReport;
+
+        void CancelNavigation()
+        {
+            navigationVersion++;
+            nextAction=null;
+            goingBack=false;
+            opening=null;
+        }
+
+        void Opening(string source)
+        {
+            var route=source.StartsWith("ui/",StringComparison.Ordinal)?source.Substring(3):source;
+            int end=route.IndexOf('|');
+            if(end<0)end=route.IndexOf('/');
+            if(end>=0)route=route.Substring(0,end);
+            string title=route switch {
+                "market-panel"=>"Market", "markets"=>"Market orders", "trade-policy"=>"Trade policy",
+                "registry"=>"Building registry", "good"=>"Goods", "setup"=>"New game",
+                _=>RailItems.FirstOrDefault(item=>item.route==route).title ??
+                    (route.Length==0?"report":char.ToUpperInvariant(route[0])+route.Substring(1))
+            };
+            opening="Opening "+title+"…";
+            if(feedback?.panel==null)return;
+            feedback.text=opening;
+            feedback.style.backgroundColor=(Color)new Color32(25,34,43,235);
+            feedback.BringToFront();
+        }
+
+        bool Defer(Action action,string destination="report")
         {
             if (!busy) return false;
             // Yield at the next atomic day boundary without changing the gear.
             if (stepping) stopPlayback = true;
             nextAction = action;
-            if (feedback?.panel != null) feedback.text = "Opening report…";
+            Opening(destination);
             return true;
         }
 
@@ -100,12 +132,13 @@ namespace Ledger.Player
 
         void Ready()
         {
-            busy = stepping = false;
+            busy = stepping = readingReport = false;
             if (this == null || session == null) return;
             while (!busy && queuedActions.Count > 0) queuedActions.Dequeue()();
             if (busy) return;
             var action = nextAction;
             nextAction = null;
+            opening=null;
             action?.Invoke();
         }
 
@@ -134,7 +167,7 @@ namespace Ledger.Player
             Pause();
             session = next;
             shownOrders = 0;
-            nextAction = null;
+            CancelNavigation();
             queuedActions.Clear();
             setup = selected;
             map = maps.Children<JObject>().ToList().FindIndex(m => (string)m["id"] == setup.Map);
@@ -847,7 +880,7 @@ namespace Ledger.Player
             string events = (int?)status?["pending"] > 0 ? "Decisions waiting · " + status["pending"] : "";
             if (status?["due"]?.Type == JTokenType.Integer) events += " · Due in " + status["due"] + " weeks";
             if ((bool?)status?["crisis"] == true) events += "   Banking crisis · Open Events";
-            feedback.text = string.Join("\n", new[] { events, WatchWarnings(view), session.Warning,
+            feedback.text = opening ?? string.Join("\n", new[] { events, WatchWarnings(view), session.Warning,
                 orderDebug ? pending : null, orderDebug ? (string)view["orderDiagnostics"] : null, (string)view["result"],
                 session.Ended ? "Campaign ended · " + view["ended"] : "" }.Where(s => !string.IsNullOrEmpty(s)));
             feedback.style.backgroundColor = string.IsNullOrEmpty(feedback.text) ? Color.clear : (Color)new Color32(25,34,43,235);
@@ -922,13 +955,13 @@ namespace Ledger.Player
         // Keep the current report mounted while the next one is being read.
         async void ReadReport(string source,Action<JObject> show,Func<JObject,string> detail=null)
         {
-            if(session==null || Defer(()=>ReadReport(source,show,detail)))return;
+            if(session==null || Defer(()=>ReadReport(source,show,detail),source))return;
             var active=session;
             int version=++navigationVersion;
             var reload=refreshVisit;
             int orders=active.OrderVersion;
-            if(reload==null && feedback?.panel!=null)feedback.text="Opening report…";
-            busy=true;
+            if(reload==null)Opening(source);
+            busy=readingReport=true;
             try
             {
                 JObject view;
@@ -946,6 +979,11 @@ namespace Ledger.Player
                         return;
                     }
                 }
+                catch(Exception) when(nextAction!=null)
+                {
+                    // A later destination superseded this read before Ready dispatches it.
+                    return;
+                }
                 finally { Ready(); }
                 // Render synchronously after releasing the reader. Action buttons
                 // and preselected forecasts evaluate availability as they mount.
@@ -961,7 +999,7 @@ namespace Ledger.Player
             }
             catch(Exception error)
             {
-                if(this!=null && active==session && version==navigationVersion)
+                if(this!=null && active==session && version==navigationVersion && nextAction==null)
                 {
                     goingBack=false;
                     Pause();
