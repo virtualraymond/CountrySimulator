@@ -146,12 +146,38 @@ namespace Ledger.Player
             double high=values.Max()??0,low=values.Min()??0;
             if(enough)
             {
-                HintLabel(scale,ConstructionScreen.DisplayMoney(high),11).style.color=MutedInk;
-                if(high!=low)HintLabel(scale,ConstructionScreen.DisplayMoney(low),11).style.color=MutedInk;
+                string top=ConstructionScreen.DisplayMoney(high),bottom=ConstructionScreen.DisplayMoney(low);
+                if(high!=low && top==bottom)
+                {
+                    // Prefer whole pounds, then finer precision while both amounts fit the gutter.
+                    for(int digits=0;digits<=4;digits++)
+                    {
+                        string format="N"+digits;
+                        string upper="£"+high.ToString(format),lower="£"+low.ToString(format);
+                        if(Math.Max(upper.Length,lower.Length)>10)break;
+                        if(upper==lower || Math.Round(high,digits)==Math.Round(low,digits))continue;
+                        top=upper;
+                        bottom=lower;
+                        break;
+                    }
+                    if(top==bottom)
+                    {
+                        // A tiny spread on a large balance needs a relative scale, not wider labels.
+                        title.text=caption+" · above low";
+                        double spread=high-low;
+                        top=spread>=.01 && spread<100000?$"+£{spread:N2}":$"+£{spread:0.##E+0}";
+                        bottom="£0";
+                    }
+                }
+                int gutter=Math.Max(58,Math.Max(top.Length,bottom.Length)*7+8);
+                scale.style.width=gutter;
+                scale.style.flexShrink=0;
+                HintLabel(scale,top,11).style.color=MutedInk;
+                if(high!=low)HintLabel(scale,bottom,11).style.color=MutedInk;
                 else scale.style.justifyContent=Justify.Center;
                 var dates=new VisualElement {pickingMode=PickingMode.Ignore};
                 frame.Add(dates);
-                dates.style.marginLeft=58;
+                dates.style.marginLeft=gutter;
                 dates.style.flexDirection=FlexDirection.Row;
                 dates.style.justifyContent=Justify.SpaceBetween;
                 HintLabel(dates,values.Length==2?"1 week ago":$"{values.Length-1} weeks ago",11).style.color=MutedInk;
