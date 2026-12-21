@@ -1,5 +1,7 @@
 # Specs index: build order, parallel waves, shared edits, reconcile fixes, questions for Raymond
 
+> [Historical JavaScript reference](ARCHIVE.md). Check current design and Unity separately.
+
 Specs in this folder: `P4-labour.md` (P4-A), `P4-population.md` (P4-B), `P5-budget.md` (P5-A), `P5-politics.md` (P5-B), `P6-research.md` (P6-A), `P6-paths-verdict.md` (P6-B), `P7-ai.md`, `P8-map-start.md`, `P9-screens.md`. Each spec now starts with a **Reconcile** block: it overrides any line of that spec it contradicts. Fix ids R1-R32 are defined in s.6 below.
 
 ## 1. Can every phase be built at once? (answer to Raymond's question)

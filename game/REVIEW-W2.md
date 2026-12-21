@@ -1,5 +1,7 @@
 # Wave 2 seam review (seam-2)
 
+> [Historical JavaScript reference](specs/ARCHIVE.md). Check current design and Unity separately.
+
 Scope: joining wave 2 (P7b AI, P8-start, P9-explain) onto wave 1. Formulas are unchanged. I changed only the joins, the scenario pins and speed (each speed change gives the same results). Nothing is committed. Every edit is marked `seam-2`.
 
 ## Starting state (live worktree, before any fix)

@@ -1,5 +1,7 @@
 # Audit: investment cluster (mechanism by mechanism)
 
+> [Historical JavaScript reference](ARCHIVE.md). Check current design and Unity separately.
+
 > **STATUS 16 Dec 2026 (owner answers; fix-investment, not committed).** Every BUG and MODEL item below is FIXED as
 > answered (owner: mothballed levels OUT of K; the nation's return decides whether a type is built, the state's own
 > return >= hurdle decides where it grows or reopens; reopen before new levels; every other recommendation accepted as

@@ -1,5 +1,7 @@
 # Integration audit (16 Dec 2026): owner answers to the fix agents' questions, joins, joint property checks
 
+> [Historical JavaScript reference](ARCHIVE.md). Check current design and Unity separately.
+
 Base: commit `ce7893c` plus the uncommitted round 5-6 work of the five cluster fixes (labour, fiscal, market, firms,
 investment). Nothing committed. Line endings kept per file (checked byte-wise). No `tools/warmup.js` run, no run longer
 than one year except the harness's own fixed scenarios (`npm run harness`, which the method asks for).

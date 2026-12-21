@@ -1,5 +1,7 @@
 # Audit: firms cluster (reserves, owners' cover, dividends, mothballing and reopening, idle decay, glut rule, freight asks)
 
+> [Historical JavaScript reference](ARCHIVE.md). Check current design and Unity separately.
+
 Mechanism audit, done without the 30-year warm-up or any multi-year run (owner direction). Each mechanism was read
 against its rule and driven on its own through the real functions on a test5 world: `tests/audit-firms.test.js`
 (23 tests: 17 pass, 6 `todo` = findings below; `node --test` stays green: 472 tests, 0 fail). Code: commit ce7893c

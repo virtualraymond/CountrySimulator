@@ -1,5 +1,7 @@
 # Phase 2 maths review (light)
 
+> [Historical JavaScript reference](specs/ARCHIVE.md). Check current design and Unity separately.
+
 Scope: `core/trade/legs.js`, `traders.js`, `tariffs.js`, `overseas.js`, plus the money paths in `core/market/clearing.js` (`settleBook`) and `core/money.js`, checked against `core/trade/CONTRACTS.md` and markets.md s.3-8. Runs: `node --test` and the Phase 2 scenario files (one year, seed 1). The weekly minimums came from a throwaway probe that wraps the `transit` check. It is not saved in the repo.
 
 ## Checked and correct

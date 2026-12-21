@@ -1,5 +1,7 @@
 # Wave 1 seam review (seam-1)
 
+> [Historical JavaScript reference](specs/ARCHIVE.md). Check current design and Unity separately.
+
 Scope: joining the wave 1 packages (P4-labour, P4-population, P5-budget, P5-politics, P6-research, P6-paths, P7a-ai, P8-map, P9 U0-U13). Every formula was left as its spec says; I changed only the joins and the expectations that assumed a package was not there. Nothing committed. Every edit is marked `seam-1` in a comment or in the scenario's `about`.
 
 ## Starting state (live worktree, before any fix)
