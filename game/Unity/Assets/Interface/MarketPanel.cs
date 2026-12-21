@@ -853,6 +853,12 @@ namespace Ledger.Player
 
             void Line(MarketLine x)
             {
+                void ToggleDetails()
+                {
+                    if(!open.Add(x.Id))open.Remove(x.Id);
+                    Draw();
+                }
+                void OpenGood()=>Navigate("good",place<0?x.Id:x.Id+"|"+states[place]);
                 bool details=open.Contains(x.Id);
                 bool pendingOrders=awaitingReport && x.Buy==0 && x.Sell==0;
                 var line=BarBox(table,422,28);
@@ -880,6 +886,7 @@ namespace Ledger.Player
                 expand.name="market-expand-"+x.Id;
                 expand.style.height=28;
                 expand.tooltip=(details?"Collapse ":"Expand ")+x.Name;
+                if(!x.Service)BarAction(expand,expand.tooltip,ToggleDetails);
                 MarketIcon(identity,x,23);
                 var name=BarBox(identity,105,25);name.style.marginLeft=3;
                 var caption=Cell(name,x.Name,105,x.Name.Length>15?11:14,details?BarGold:Paper,TextAnchor.MiddleLeft);
@@ -891,7 +898,7 @@ namespace Ledger.Player
                 if(!x.Service)
                 {
                     caption.style.borderBottomWidth=1;caption.style.borderBottomColor=outline;
-                    BarAction(name,"Open "+x.Name,()=>Navigate("good",x.Id));
+                    BarAction(name,"Open "+x.Name,OpenGood);
                 }
                 var price=BarBox(line,76,23);
                 double premium=x.Premium;
@@ -939,8 +946,9 @@ namespace Ledger.Player
                     Order("buy",x.Buy,41,BarIvory);
                 }
                 BarAction(line,x.Name+" · "+State(x.PriceState)+" · "+MarketMoney(x.Price)+
-                    (pendingOrders?" · Orders after week 1":"")+(x.Short?" · Rationed":"")+(x.Glut?" · Glut":"")+" · Select for details",
-                    ()=>{if(!open.Add(x.Id))open.Remove(x.Id);Draw();});
+                    (pendingOrders?" · Orders after week 1":"")+(x.Short?" · Rationed":"")+(x.Glut?" · Glut":"")+
+                    (x.Service?" · Select for details":" · Open good"),
+                    x.Service?(Action)ToggleDetails:OpenGood);
                 if(!details)return;
                 var card=BarBox(table,422,0,false);
                 card.style.backgroundColor=(Color)new Color32(24,33,40,248);
@@ -998,7 +1006,7 @@ namespace Ledger.Player
                 var actions=BarBox(card,410,33);
                 if(!x.Service)
                 {
-                    ButtonAt(actions,"Open",68,()=>Navigate("good",x.Id));
+                    ButtonAt(actions,"Open",68,OpenGood);
                     ButtonAt(actions,"Trade orders",119,()=>Open("trade","orders:"+x.Id));
                     ButtonAt(actions,"Routes",84,()=>Open("trade","routes:"+x.Id));
                 }
