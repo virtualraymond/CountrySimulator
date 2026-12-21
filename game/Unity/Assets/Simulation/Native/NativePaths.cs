@@ -39,6 +39,7 @@ namespace Ledger.Simulation
         internal sealed class RouteStorage
         {
             internal NativeFreight.Planner.Cells Freight;
+            internal double[] BoughtVolume;
             internal NativeTraders.InventoryScratch Inventory;
             internal readonly Dictionary<(int,int,int,int),TradeRow> ByKey=new();
             internal readonly List<(TradeRow Route,int WasKept)> Changes=new();
@@ -65,10 +66,9 @@ namespace Ledger.Simulation
                     Array.Clear(row.Ready,0,row.Ready.Length);
                     // Costs and floors are overwritten for every destination.
                     // Predecessors are only written for reachable states.
-                    if(row.From==null)continue;
-                    Array.Clear(row.From,0,row.From.Length);
-                    Array.Clear(row.Leg,0,row.Leg.Length);
-                    Array.Clear(row.Mode,0,row.Mode.Length);
+                    // Solve replaces every cost. Each reachable non-source vertex
+                    // gets all three predecessor fields on its first relaxation.
+                    // Reconstruction checks cost and stops before reading the source.
                 }
                 return rows;
             }
@@ -309,6 +309,13 @@ namespace Ledger.Simulation
 
             if (costsOnly) { row.Ready[src-first]=true; return row; }
 
+            if (unsafeFloor)
+            {
+                Array.Clear(row.Floor,offset,n);
+                row.Ready[src-first]=true;
+                return row;
+            }
+
             // Unlimited costs screen candidates only. Keep the bounded
             // predecessor tree unchanged when cheaper long walks exist.
             // Reuse the frontier as a ring. At most one pending entry per state.
@@ -346,7 +353,7 @@ namespace Ledger.Simulation
                     }
                 }
             }
-            for (int v = 0; v < n; v++) row.Floor[offset+v] = unsafeFloor ? 0 : cur[v] / gold[v];
+            for (int v = 0; v < n; v++) row.Floor[offset+v] = cur[v] / gold[v];
             row.Ready[src-first]=true;
             return row;
         }

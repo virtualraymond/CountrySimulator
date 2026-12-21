@@ -109,9 +109,10 @@ namespace Ledger.Simulation
 
         internal static double[] Cover(GameTables tables) => Covers.GetValue(tables,ReadCover);
 
-        internal static void Allocate(Route[] routes,Cell[] cells,int[] order,int[] dense)
+        internal static void Allocate(Route[] routes,Cell[] cells,int[] order,int[] dense,int plan=-1,int count=-1)
         {
-            int plan=order.Length,count=dense.Length;
+            if(plan<0)plan=order.Length;
+            if(count<0)count=dense.Length;
             double Spare(int s) => s<0 ? double.PositiveInfinity : cells[s].Spare;
             void Take(int s,double quantity)
             {
@@ -137,8 +138,9 @@ namespace Ledger.Simulation
                 cells[r.Dst].Head=k;
             }
             var tier=new List<int>();
-            foreach (int k in order)
+            for(int pos=0;pos<plan;pos++)
             {
+                int k=order[pos];
                 ref Route r=ref routes[k];
                 if (r.Done) continue;
                 if (r.Dst<0) { Take(r.Src,r.Base); continue; }

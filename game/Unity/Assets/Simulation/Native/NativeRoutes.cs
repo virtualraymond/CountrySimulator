@@ -16,7 +16,7 @@ namespace Ledger.Simulation
         sealed class Candidate
         {
             public int Src, Dst, Nation;
-            public double Spare;
+            public double Spare,Prefix;
             public Route Path;
             public Quote Cost;
         }
@@ -27,13 +27,16 @@ namespace Ledger.Simulation
             return price != 0 ? price : a.Src.CompareTo(b.Src);
         }
 
-        static int Covered(List<Candidate> sorted, double gap)
+        static int Covered(List<Candidate> sorted, double gap,ref int valid)
         {
-            double sum = 0;
-            for (int i = 0; i < sorted.Count; i++)
+            double sum = valid==0 ? 0 : sorted[valid-1].Prefix;
+            if(valid>0 && sum>=gap)return valid-1;
+            while(valid<sorted.Count)
             {
-                sum += sorted[i].Spare;
-                if (sum >= gap) return i;
+                var item=sorted[valid++];
+                sum+=item.Spare;
+                item.Prefix=sum;
+                if(sum>=gap)return valid-1;
             }
             return -1;
         }
@@ -98,7 +101,9 @@ namespace Ledger.Simulation
             return null;
         }
 
-        public static void Run(NativeWorld w, JArray reasons, JObject scratch)
+        public static void Run(NativeWorld w, JArray reasons, JObject scratch) => Run(w,reasons,scratch,null);
+
+        internal static void Run(NativeWorld w,JArray reasons,JObject scratch,RouteCosts.Book pricing)
         {
             using var routeScope = TradeRows.Open(w);
             var t = NativeData.Tables(w.Data);
@@ -134,7 +139,7 @@ namespace Ledger.Simulation
 
             if(write<routes.Count)routes.RemoveRange(write,routes.Count-write);
             var graph = RouteUnits.For(t);
-            var book = Book(w);
+            var book = pricing ?? Book(w);
             var costs = new RouteCosts(t, graph, book);
             var closed = Values<byte>(w, (w.State["legs"] as JObject)?["closed"]);
             var policy=new Tariffs.Policy(t,trade["overrides"],trade["exceptions"]);
@@ -182,7 +187,7 @@ namespace Ledger.Simulation
             var ports = SeaPorts(w,t,book);
             if (Scalar.OptionalFlag(trade["network"]) == true && !ports.Any(p => p.Count != 0))
             {
-                NativeRelay.Run(w,scratch,byKey.Values.ToDictionary(r=>r.Key),(n,s,d,p,q)=>Keep(n,s,d,p,q));
+                NativeRelay.Run(w,scratch,byKey.Values.ToDictionary(r=>r.Key),(n,s,d,p,q)=>Keep(n,s,d,p,q),book);
                 scratch.Remove("offers");
             }
             else
@@ -287,6 +292,7 @@ namespace Ledger.Simulation
                             if (Worth(best,pd)) top.Add(best);
                         }
                         top.Sort(ordering);
+                        int valid=0;
                         bounds.Reset();
                         double subvention=Tariffs.ImportSubventionRate(dn,Law(dn),Level(dn,g,book.ImportLevel));
                         double bulk=graph.BulkAt(g);
@@ -322,7 +328,7 @@ namespace Ledger.Simulation
                         double need = Math.Max(0,gap[d*goods+g]);
                         while (bounds.Pop(out double bound,out int s))
                         {
-                            int cover = Covered(top,need), limit = Math.Max(cover,KeepCount-1);
+                            int cover = Covered(top,need,ref valid), limit = Math.Max(cover,KeepCount-1);
                             if (cover >= 0 && limit < top.Count && Cut(bound) > top[limit].Cost.Landed) break;
                             if (plain && spare[s*goods+g] == 0 && top.Count >= KeepCount && Cut(bound) > top[KeepCount-1].Cost.Landed)
                             {
@@ -332,9 +338,14 @@ namespace Ledger.Simulation
                                 continue;
                             }
                             var candidate = Offer(dn,s,d,g);
-                            if (Worth(candidate,pd)) top.Insert(~top.BinarySearch(candidate,ordering),candidate);
+                            if (Worth(candidate,pd))
+                            {
+                                int position=~top.BinarySearch(candidate,ordering);
+                                valid=Math.Min(valid,position);
+                                top.Insert(position,candidate);
+                            }
                         }
-                        int last = Covered(top,need);
+                        int last = Covered(top,need,ref valid);
                         if (last < 0) last = top.Count-1;
                         for (int i = 0; i < top.Count && (i < KeepCount || i <= last); i++)
                             if (i < KeepCount || top[i].Spare > 0) Commit(top[i]);

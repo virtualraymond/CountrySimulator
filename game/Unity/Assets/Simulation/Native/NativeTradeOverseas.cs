@@ -116,6 +116,12 @@ namespace Ledger.Simulation
             if(!(o["normal0"] is JObject) || D(w,o,"normal0").Length!=side.Length)
                 o["normal0"]=w.AddColumn((double[])normal.Clone());
             var initial=D(w,o,"normal0");
+            var totals=w.RouteBuffers?.BoughtVolume;
+            if(totals==null || totals.Length<side.Length)
+            {
+                totals=new double[side.Length];
+                if(w.RouteBuffers!=null)w.RouteBuffers.BoughtVolume=totals;
+            }
             double phi=DMath.Pow(2,-1.0/156),sd=.15*Math.Sqrt(1-phi*phi);
             var stream=Scalar.Flag(o["cycleOn"])?w.Random["overseas"]:null;
             for(int i=0;i<side.Length;i++)
@@ -123,7 +129,8 @@ namespace Ledger.Simulation
                 shipped[i*52+week%52]=bought[i*52+week%52]=0;
                 if(side[i]<0)
                 {
-                    if(initial[i]>0) normal[i]=Math.Max(initial[i],normal[i]+(Volume(bought,i)-normal[i])/52);
+                    totals[i]=Volume(bought,i);
+                    if(initial[i]>0) normal[i]=Math.Max(initial[i],normal[i]+(totals[i]-normal[i])/52);
                     double add=Math.Min(normal[i]/52,normal[i]/2-pool[i]);
                     if(add>0) { pool[i]+=add;D(w,o,"wkRefill")[i]=add; }
                 }
@@ -137,7 +144,7 @@ namespace Ledger.Simulation
             {
                 if(yard[r]>0) continue;
                 double sales=0;
-                for(int i=r*goods;i<(r+1)*goods;i++) if(side[i]<0) sales+=Volume(bought,i)*reference[i];
+                for(int i=r*goods;i<(r+1)*goods;i++) if(side[i]<0) sales+=totals[i]*reference[i];
                 double target=2*sales*growth,excess=purse[r]-target/.5;
                 if(!(target>0 && excess>0)) continue;
                 purse[r]-=excess;
@@ -157,7 +164,7 @@ namespace Ledger.Simulation
                     target=reference[i]*cycle[i]*depth*pf;
                     next=(sbyte)(pf==0?3:pf<1?2:depth<.9?1:0);
                 }
-                else target=reference[i]*cycle[i]*Simulation.Overseas.AskFactor(Volume(bought,i),normal[i]);
+                else target=reference[i]*cycle[i]*Simulation.Overseas.AskFactor(totals[i],normal[i]);
                 price[i]+=(1.0/13)*(target-price[i]);
                 if(status[i]==next) continue;
                 status[i]=next;
