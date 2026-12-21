@@ -32,9 +32,20 @@ The repeatable layout checks are `construction-cancel` and `saves-actions` in `U
 | Outliner · Pause government construction | The outliner updated without reloading Research. | `refresh-outline` |
 | Construction planner · + | Submitted a farm order and refreshed the construction outliner. | `refresh-planner` |
 
+### Order settlement, warnings and recovery
+
+20 Dec 2026 · Windows IL2CPP candidate built on `9c8a1f86`, Earth 1836 USA, 3840 × 2160. Use isolated slots for all save checks.
+
+| Scenario | Observed outcome | Remaining check |
+|---|---|---|
+| All six paused actions followed by `order-settlement` with explicit settlement enabled | All six accepted after one week. An invalid licence was declined. The pending list emptied and Auto-pause unlocked. | Hide technical messages outside Debug mode and check player-facing rejection text. |
+| `urgent-warning` with detached samples | Routine and foreign news stayed quiet. A later routine message did not hide an urgent warning. Hover held it past eight seconds, leaving resumed expiry, right-click dismissed it and left-click opened credit without an order. | Natural alerts, matching reference state and research discovery. |
+| Earth save buttons | Save here wrote Slot 1. Back kept the map. Export matched the campaign. Load restored USA, date, treasury and a paused Earth map. Autosave started off, stayed on within the session after opt-in and reset on load. | File dialog import and export, invalid files and failed writes. |
+| Aurelith Yorsevholm · opening day | 191 pointer and navigation checks passed on `9c8a1f86`. | Repeat affected cases after shared changes. |
+
 ## Remaining fixes and regression checks
 
-Repeat the six captures with a fresh paused USA player. Set `LEDGER_UI_CLICKS=1` for pointer checks. Use separate runs to verify accepted and rejected settlement, selection, scroll, focus and exact read and redraw counts. The earlier `72fc6a8a` baseline had three report reads on planner + and one each elsewhere. Outliner redraws were three for planner and pause, two elsewhere. No latency or Windows hang diagnosis is established.
+Check selection, scroll, focus and exact read and redraw counts. The earlier `72fc6a8a` baseline had three report reads on planner + and one each elsewhere. Outliner redraws were three for planner and pause, two elsewhere. No latency or Windows hang diagnosis is established.
 
 The 4K captures still differ from the reference in map treatment, information density and the research inspector. Exact matching states and full visual acceptance remain open.
 

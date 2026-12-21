@@ -407,7 +407,7 @@ namespace Ledger.Player
             ok.Focus();
         }
 
-        void NotifyDesk()
+        void NotifyDesk(int previousAlert)
         {
             if((bool?)session.View["eventStatus"]?["pause"]==true &&
                 (string)session.View["eventStatus"]["tech"] is string learned)
@@ -415,8 +415,22 @@ namespace Ledger.Player
                 DiscoveryDialog(learned);
                 return;
             }
-            var item = feed.LastOrDefault();
-            if (item == null || (int?)item["week"] < (int)session.View["week"]-1) return;
+            // Consider only this publication, even when routine news arrived last.
+            for(int i=receivedNotes.Count-1;i>=0;i--)
+            {
+                var item=receivedNotes[i];
+                if((int)item["serial"]<=previousAlert)break;
+                if((bool?)item["mine"]==false || (int?)item["week"]<(int)session.View["week"]-1)continue;
+                if(!VisibleNote(item))continue;
+                var meta=labels["alerts"][(string)item["kind"]];
+                if(((string)item["info"]?["sev"]??(string)meta?["sev"])!="red")continue;
+                ShowWarning(item);
+                break;
+            }
+        }
+
+        void ShowWarning(JObject item)
+        {
             page.Q("ledger-notification")?.RemoveFromHierarchy();
             var toast = new VisualElement { name = "ledger-notification" };
             toast.style.position = Position.Absolute;
@@ -425,13 +439,41 @@ namespace Ledger.Player
             toast.style.width = 385;
             toast.style.backgroundColor = (Color)new Color32(36,58,69,255);
             toast.style.paddingLeft = toast.style.paddingRight = 14;
-            Text(toast,((string)item["kind"]).Replace('-',' '),18,true);
+            toast.style.backgroundImage=Lacquer();
+            toast.style.paddingBottom=10;
+            Edge(toast,BarRed,1,4);
+            var info=item["info"];
+            var title=(string)info?["title"]??(string)labels["alerts"][(string)item["kind"]]?["title"]??((string)item["kind"]).Replace('-',' ');
+            Text(toast,"Urgent - "+title,18,true).style.color=BarRed;
             Text(toast,Subject(item),15);
+            var link=(info?["levers"] as JArray)?.FirstOrDefault(x=>(bool?)x["acts"]!=true && x["screen"]!=null);
+            void Review()
+            {
+                if(toast.parent==null)return;
+                toast.RemoveFromHierarchy();
+                if(link==null)Go("alerts");
+                else OpenAlert(link);
+            }
             var bar=Row(toast);
-            Control(bar,"Review",()=>Go("alerts"));
-            Control(bar,"Close",toast.RemoveFromHierarchy);
+            AlertButton(bar,(string)link?["label"]??"Review",Review);
+            AlertButton(bar,"Close",toast.RemoveFromHierarchy);
+            toast.RegisterCallback<ClickEvent>(e=>{
+                if(e.button==1)toast.RemoveFromHierarchy();
+                else if(e.button==0 && !bar.Contains(e.target as VisualElement))Review();
+                e.StopPropagation();
+            });
             page.Add(toast);
-            toast.schedule.Execute(toast.RemoveFromHierarchy).StartingIn(6500);
+            double remaining=8,started=Time.realtimeSinceStartupAsDouble;
+            var expiry=toast.schedule.Execute(toast.RemoveFromHierarchy).StartingIn(8000);
+            toast.RegisterCallback<PointerEnterEvent>(e=>{
+                remaining=Math.Max(0,remaining-(Time.realtimeSinceStartupAsDouble-started));
+                expiry.Pause();
+            });
+            toast.RegisterCallback<PointerLeaveEvent>(e=>{
+                if(toast.parent==null)return;
+                started=Time.realtimeSinceStartupAsDouble;
+                expiry.ExecuteLater((long)Math.Ceiling(remaining*1000));
+            });
         }
     }
 }

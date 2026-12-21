@@ -152,7 +152,8 @@ namespace Ledger.Player
             pending = "";
             ReceiveAlerts(true);
             Desk();
-            if(isolatedEarthSlots && Environment.GetEnvironmentVariable("LEDGER_EARTH_RESUME")=="1") return;
+            // A load from the isolated menu test returns to the waiting runner.
+            if(isolatedEarthSlots && (!fresh || Environment.GetEnvironmentVariable("LEDGER_EARTH_RESUME")=="1")) return;
             if(isolatedEarthSlots && Environment.GetEnvironmentVariable("LEDGER_HUD_CHECK")=="1")
             {
                 await Task.Yield();
@@ -894,7 +895,7 @@ namespace Ledger.Player
                     int previousAlert = alertIndex;
                     settled=true;
                     ReceiveAlerts(false);
-                    if (alertIndex != previousAlert) NotifyDesk();
+                    NotifyDesk(previousAlert);
                     if(openingOrders==active.OrderVersion) pending = "";
                     if ((bool?)active.View["eventStatus"]?["pause"] == true)
                     {

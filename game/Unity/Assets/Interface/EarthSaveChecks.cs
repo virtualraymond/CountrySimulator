@@ -64,6 +64,9 @@ namespace Ledger.Player
             await Submit(page.Query<Button>().ToList().FirstOrDefault(b => b.tooltip == "Saves"), "Saves");
             await WaitFor(() => page.Q("save-list-ready") != null && Find("Save here")?.enabledInHierarchy == true, "save list");
             Require(Find("Load") == null && storage.List().Count == 0, "refusing to replace a save");
+            Require(!active.AutosaveEnabled,"autosave enabled at campaign start");
+            await Submit(Find("Autosave off (this session)"),"enable autosave");
+            Require(active.AutosaveEnabled,"autosave did not opt in");
             await Submit(Find("Save here"), "Save here");
             // The ready marker survives redraws. Wait for the newly populated row and success text.
             await WaitFor(() => Find("Load")?.enabledInHierarchy == true &&
@@ -99,6 +102,16 @@ namespace Ledger.Player
                 Require(actual.ReadByte() == -1, "unexpected trailing data");
             });
             Debug.Log("Earth save buttons checked: isolated manual-01, full campaign and map return");
+            await Submit(page.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip=="Saves"),"reopen Saves");
+            await WaitFor(()=>page.Q("save-list-ready")!=null && Find("Load")?.enabledInHierarchy==true,"saved campaign");
+            Require(active.AutosaveEnabled,"autosave preference lost within session");
+            var treasury=(double)active.View["treasury"];
+            await Submit(Find("Load"),"restore saved campaign");
+            await WaitFor(()=>session!=active && openPanel=="desk" && page.Q("earth-surface")!=null,"restored map");
+            Require(setup.Map=="earth1836" && nation=="usa" && session.Clock.Next.Index==cursor.Index &&
+                speed==0 && !session.AutosaveEnabled && (double)session.View["treasury"]==treasury &&
+                storage.List().Single().Slot=="manual-01","restored campaign or autosave state differs");
+            Debug.Log("Earth manual save restored to the paused USA map with matching date, treasury and autosave off");
         }
     }
 }

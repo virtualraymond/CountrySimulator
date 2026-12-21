@@ -205,9 +205,99 @@ namespace Ledger.Player
             Debug.Log("Paused order checked "+route+" "+session.PendingOrders.Last()["kind"]+(pointer?" pointer":" submit"));
         }
 
+        async Task CheckOrderSettlement()
+        {
+            if(Environment.GetEnvironmentVariable("LEDGER_UI_SETTLE_ORDERS")!="1" ||
+                speed!=0 || busy || session.Clock.Next.Index!=0 || session.PendingOrders.Count!=6 ||
+                setup.Map!="earth1836" || nation!="usa")
+                throw new InvalidOperationException("Expected six paused USA checks and explicit settlement mode");
+            // A deliberately unavailable licence tests rejection without changing any rule.
+            session.Issue(JObject.FromObject(new {kind="buyLicence",nation,args=new {tech="unavailable"}}));
+            var kinds=session.PendingOrders.Select(order=>((string)order["kind"]).Replace('_',' ')).ToArray();
+            Step(true);
+            double deadline=Time.realtimeSinceStartupAsDouble+180;
+            while(busy && Time.realtimeSinceStartupAsDouble<deadline)await Task.Yield();
+            if(busy || session.Clock.Next.Index!=7 || session.PendingOrders.Count!=0)
+                throw new InvalidOperationException("Expected one settled week and an empty pending order list.");
+            string result=(string)session.View["result"]??"";
+            Debug.Log("Order settlement checked "+result);
+            foreach(var kind in kinds)
+            {
+                string outcome=kind=="buyLicence"?" declined":" accepted";
+                if(!result.Contains(kind+outcome) || !feedback.text.Contains(kind+outcome))
+                    throw new InvalidOperationException("Missing order feedback for "+kind+outcome);
+            }
+            Render("construction",await Task.Run(()=>session.Inspect("construction")));
+            for(int i=0;i<6;i++)await Task.Yield();
+            if(!page.Query<Button>().ToList().Any(b=>b.enabledInHierarchy &&
+                b.tooltip?.IndexOf("auto-pause",StringComparison.OrdinalIgnoreCase)>=0))
+                throw new InvalidOperationException("Auto-pause did not unlock after settlement");
+        }
+
+        async Task CheckWarnings()
+        {
+            if(Environment.GetEnvironmentVariable("LEDGER_UI_STATIC")!="1" || speed!=0 || session.Clock.Next.Index!=0)
+                throw new InvalidOperationException("Warnings require a fresh paused layout player.");
+            Desk();
+            var notes=AlertSamples().SelectMany(group=>group).ToArray();
+            int count=receivedNotes.Count,before=session.OrderVersion;
+            VisualElement Toast()=>page.Q("ledger-notification");
+            void Append(JObject note,bool mine)
+            {
+                var copy=(JObject)note.DeepClone();
+                copy["serial"]=alertIndex+1+receivedNotes.Count-count;
+                copy["mine"]=mine;
+                copy["week"]=0;
+                receivedNotes.Add(copy);
+            }
+            void Click(VisualElement toast,int button)
+            {
+                using var click=ClickEvent.GetPooled(new Event {
+                    type=EventType.MouseUp,button=button,clickCount=1,mousePosition=toast.worldBound.center
+                });
+                click.target=toast;
+                toast.SendEvent(click);
+            }
+            try
+            {
+                Append(notes[1],true);
+                Append(notes[0],false);
+                NotifyDesk(alertIndex);
+                if(Toast()!=null)throw new InvalidOperationException("Routine or foreign alert interrupted the player");
+                Append(notes[0],true);
+                Append(notes[2],true);
+                NotifyDesk(alertIndex);
+                var toast=Toast()??throw new InvalidOperationException("Urgent alert hidden by later news");
+                if(!toast.Q<Label>().text.Contains("Bank Panic"))throw new InvalidOperationException("Wrong urgent alert");
+                Click(toast,1);
+                if(Toast()!=null)throw new InvalidOperationException("Right-click did not dismiss warning");
+                NotifyDesk(alertIndex+4);
+                if(Toast()!=null)throw new InvalidOperationException("Old alert repeated");
+                ShowWarning(notes[0]);
+                toast=Toast();
+                using(var enter=PointerEnterEvent.GetPooled()){enter.target=toast;toast.SendEvent(enter);}
+                await Task.Delay(8250);
+                if(Toast()!=toast)throw new InvalidOperationException("Warning expired during hover");
+                using(var leave=PointerLeaveEvent.GetPooled()){leave.target=toast;toast.SendEvent(leave);}
+                await Task.Delay(8350);
+                if(Toast()!=null)throw new InvalidOperationException("Warning did not expire after hover");
+                ShowWarning(notes[0]);
+                Click(Toast(),0);
+                double deadline=Time.realtimeSinceStartupAsDouble+45;
+                while(busy && Time.realtimeSinceStartupAsDouble<deadline)await Task.Yield();
+                if(activeVisit?.route!="debt" || session.OrderVersion!=before || session.Clock.Next.Index!=0)
+                    throw new InvalidOperationException("Warning did not open credit safely");
+                ShowWarning(notes[0]);
+                Debug.Log("Urgent warning filtering, hover, expiry, dismissal and routing checked");
+            }
+            finally {receivedNotes.RemoveRange(count,receivedNotes.Count-count);}
+        }
+
         async Task CapturePage(string capture,string path,JObject population)
         {
-            if(capture.StartsWith("refresh-"))await CheckOrderRefresh(capture.Substring(8));
+            if(capture=="order-settlement")await CheckOrderSettlement();
+            else if(capture=="urgent-warning")await CheckWarnings();
+            else if(capture.StartsWith("refresh-"))await CheckOrderRefresh(capture.Substring(8));
             else if(capture=="buildings-actions")await CheckDirectoryButtons();
             else if(capture=="desk") Desk();
             else if(capture=="front") FrontPage();
