@@ -470,25 +470,17 @@ namespace Ledger.Player
                             if(fresh.Count>0)
                             {
                                 plate.tooltip+=" · Available: "+string.Join(", ",fresh);
-                                var dot=Text(plate,"●",11,true);
+                                var dot=new VisualElement { pickingMode=PickingMode.Ignore };
+                                plate.Add(dot);
                                 dot.style.position=Position.Absolute;
-                                dot.style.left=dot.style.top=0;
-                                dot.style.marginTop=0;
-                                dot.style.color=(Color)new Color32(144,214,114,255);
-                                dot.pickingMode=PickingMode.Ignore;
+                                dot.style.right=dot.style.bottom=1;
+                                dot.style.width=dot.style.height=6;
+                                dot.style.backgroundColor=(Color)new Color32(144,214,114,255);
+                                dot.style.borderTopLeftRadius=dot.style.borderTopRightRadius=3;
+                                dot.style.borderBottomLeftRadius=dot.style.borderBottomRightRadius=3;
                             }
-                            if(!aggregate)continue;
-                            var number=Text(plate,common.Count().ToString(),11,true);
-                            number.style.position=Position.Absolute;
-                            number.style.right=number.style.top=0;
-                            number.style.marginTop=0;
-                            number.style.width=number.style.minWidth=common.Count()>=10?19:14;
-                            number.style.height=14;
-                            number.style.unityTextAlign=TextAnchor.MiddleCenter;
-                            number.style.backgroundColor=Dark;
-                            Edge(number,bronze,1,7);
-                            number.pickingMode=PickingMode.Ignore;
-                            plate.tooltip+=" · "+common.Count()+" sites using this method";
+                            if(aggregate)
+                                plate.tooltip+=" · "+common.Count()+" sites using this method";
                         }
                     }
                     void Picker(JObject site)
