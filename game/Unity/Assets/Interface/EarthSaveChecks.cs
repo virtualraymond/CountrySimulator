@@ -108,6 +108,37 @@ namespace Ledger.Player
                 }
                 catch (FileNotFoundException) { }
                 Require(storage.List().Single().SavedAt == entry.SavedAt, "failed transfer changed the slot");
+                // Import validates a campaign without saving it. Reuse that one decoded
+                // campaign for every manual write, just as Save here does after import.
+                var exported = storage.Export(entry.Slot);
+                var imported = storage.Import(exported, snapshot);
+                try
+                {
+                    for (int i = 2; i <= 20; i++)
+                        storage.SaveManual(i, imported, entry.Map);
+                    var full = storage.List().ToDictionary(s => s.Slot);
+                    Require(full.Count == 20 && Enumerable.Range(1, 20).All(i =>
+                        full.TryGetValue($"manual-{i:00}", out var item) && item.Nation == entry.Nation &&
+                        item.Map == entry.Map && item.Week == entry.Week), "incomplete imported slot list");
+                    try
+                    {
+                        storage.SaveManual(21, imported, entry.Map);
+                        Require(false, "accepted a twenty-first manual slot");
+                    }
+                    catch (ArgumentOutOfRangeException) { }
+                    var replaced = storage.SaveManual(20, imported, entry.Map);
+                    var after = storage.List();
+                    Require(replaced.Slot == "manual-20" && replaced.SavedAt != full[replaced.Slot].SavedAt &&
+                        after.Count == 20 && after.All(s => s.SavedAt ==
+                            (s.Slot == replaced.Slot ? replaced : full[s.Slot]).SavedAt),
+                        "full-list replacement changed the wrong slot");
+                }
+                finally
+                {
+                    for (int i = 2; i <= 20; i++)
+                        storage.Delete($"manual-{i:00}");
+                }
+                Require(storage.List().Single().Slot == entry.Slot, "isolated slot cleanup failed");
                 // Export verifies the file through the native reader. Compare the entire
                 // decompressed payload without keeping two full Earth JSON strings alive.
                 using var actual = new GZipStream(new MemoryStream(storage.Export(entry.Slot)), CompressionMode.Decompress);
