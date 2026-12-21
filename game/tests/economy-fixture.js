@@ -1,3 +1,4 @@
+// Stable test titles retain test5 (chain) and mid12 (network) for result history.
 // Worker INIT and the table loader both consume URLs. Materialize each requested
 // case once per test process, outside game content. Never publish a map manifest.
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';

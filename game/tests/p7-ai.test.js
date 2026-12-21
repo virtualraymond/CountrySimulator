@@ -198,7 +198,7 @@ test('P7b law value ratio (A 0.6, H 10, W 26 -> 2.0 at APPROVAL_PT 0.002; 0.6 at
   near(warCost({ hitExports: 4000, hitImports: 2000 }), 1500);
 });
 
-test('P7b desks: Works plan, Cabinet year and Trade review run on network (all AI) with no rejected command; deterministic', async () => {
+test('P7b desks: Works plan, Cabinet year and Trade review run on mid12 (all AI) with no rejected command; deterministic', async () => {
   const m12 = (await loadTables([new URL('testmodel/', MAPS), economyFixture('network')])).tables;
   const runOnce = () => {
     const sim = createSim({ tables: m12, tablesHash: 'h', seed: '7', startYear: 1836 });

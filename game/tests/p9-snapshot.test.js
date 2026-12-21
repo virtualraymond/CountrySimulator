@@ -83,7 +83,7 @@ test('T1: the UI is read-only: hashWorld equal with and without the host answeri
   console.log(`# T1 chain: snapshot + month + lists + history average ${(build / WEEKS).toFixed(3)} ms a week`);
 });
 
-test('T1b: snapshot build time on network (13 weeks; budget 5 ms average, reported)', async () => {
+test('T1b: snapshot build time on mid12 (13 weeks; budget 5 ms average, reported)', async () => {
   const { h, out } = host();
   await h.handle({ type: IN.INIT, seed: '1', sources: src('network'), checks: false });
   await h.handle({ type: IN.STEP, weeks: 13 });
