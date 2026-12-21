@@ -2375,6 +2375,13 @@ namespace Ledger.Player
                 else Small(card,country+" Market  →",()=>Open("markets","good:"+Id(good))).style.minHeight=34;
                 bool pendingProduction=awaitingReport && total==0 && made==0;
                 var quote=Text(card,tab==0?(pendingProduction?"Awaiting first report":$"{Qty(made)} of {Qty(total)} units"):$"£{(double)good["price"]:N2}   ·   {Vs(good):+0.0%;-0.0%;0%} vs base",17);
+                if(tab!=0)
+                {
+                    quote.pickingMode=PickingMode.Position;
+                    quote.tooltip=(double?)good["base"] is double basePrice && basePrice>0
+                        ?$"{State(cap)} · Current price for this good compared with its 1836 base price of £{basePrice:N2}."
+                        :$"{State(cap)} · No base price available for this good.";
+                }
                 if(tab!=0 && Math.Abs(Vs(good))>=.005)
                     quote.style.color=(Color)(Vs(good)>0?new Color32(255,165,109,255):new Color32(128,203,215,255));
                 Text(card,pendingProduction?(tab==0?"Production after week 1":"Awaiting first weekly report"):made>0 && total>0 ? $"Rank {world["rank"]} of {world["producers"]}   ·   {made/total:P1} of production" : "No domestic production",13);
@@ -2408,19 +2415,28 @@ namespace Ledger.Player
                 if(tab==0)
                 {
                     var prices=Strip(body);
+                    void PriceNote(string caption,string tip,bool gold=false)
+                    {
+                        var label=Cell(prices,caption,0,gold);
+                        label.pickingMode=PickingMode.Position;
+                        label.tooltip=tip;
+                    }
                     // Both stable rankings preserve state order on ties. Compare raw extrema,
                     // since opening quotes have no spread and distinct prices can round alike.
                     double? median=(double?)world["median"];
                     if(median is double uniform && (double?)world["cheap"].First?["price"]==uniform &&
                         (double?)world["dear"].First?["price"]==uniform)
                     {
-                        Cell(prices,$"All quoted states   £{uniform:N2}",0,true);
+                        PriceNote($"All quoted states   £{uniform:N2}",
+                            "Every quoted state has the same price for this good after conversion to your currency.",true);
                         ShowPrices("cheap","State quotes",false);
                     }
                     else
                     {
-                        if(median.HasValue)Cell(prices,$"Median £{median.Value:N2}",0,true);
-                        if((double?)world["spread"] is double spread)Cell(prices,$"High / low {spread:N1}×");
+                        if(median.HasValue)PriceNote($"Median £{median.Value:N2}",
+                            "Median price for this good across quoted states after conversion to your currency.",true);
+                        if((double?)world["spread"] is double spread)PriceNote($"High / low {spread:N1}×",
+                            "Highest quoted state price divided by the lowest after conversion to your currency.");
                         ShowPrices("dear","Most expensive states",false);
                         ShowPrices("cheap","Cheapest states",false);
                     }
