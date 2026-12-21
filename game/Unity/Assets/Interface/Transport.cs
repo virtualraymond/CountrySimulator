@@ -237,8 +237,14 @@ namespace Ledger.Player
             }
             void Queue(VisualElement row,string caption,string type,string state,int size,string tip)
             {
-                var button=Control(row,caption,()=>{if(!session.Ended)DirectBuild(type,state,size);});
-                button.tooltip=tip;
+                bool ten=false,front=false;
+                var button=Control(row,caption,()=>{
+                    if(!session.Ended)DirectBuild(type,state,ten?10:size,front);
+                    ten=front=false;
+                });
+                button.RegisterCallback<PointerDownEvent>(e=>{ten=e.ctrlKey;front=e.altKey;},TrickleDown.TrickleDown);
+                button.RegisterCallback<KeyDownEvent>(_=>{ten=front=false;});
+                button.tooltip=tip+" · Ctrl for ten levels · Alt for first in queue";
                 button.style.height=24;
                 button.style.fontSize=13;
                 button.SetEnabled(!session.Ended);
