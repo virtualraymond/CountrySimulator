@@ -459,6 +459,7 @@ namespace Ledger.Player
                 scopeLabel.tooltip=scopeName;
                 Art(plate,"ui-ic-coin",19,19);
                 Cell(plate,haveOutput?"GDP  "+MarketMoney(weeklyGdp)+"/wk":"GDP after week 1",139,13,haveOutput?Paper:dim);
+                var stats=BarBox(banner,422,48);
                 if(haveOutput)
                 {
                     var arrow=Cell(plate,"",23,15,BarGold,TextAnchor.MiddleCenter);
@@ -479,7 +480,6 @@ namespace Ledger.Player
                     ShowOutput();
                 }
                 else plate.tooltip="Weekly output by good appears once production is recorded.";
-                var stats=BarBox(banner,422,48);
                 stats.style.backgroundColor=(Color)new Color32(26,31,33,208);
                 stats.style.borderBottomWidth=1;stats.style.borderBottomColor=outline;
                 void Tile(string key,string caption,string value,Color color,string tip,int target)
