@@ -1287,6 +1287,7 @@ namespace Ledger.Player
                     label.style.whiteSpace=WhiteSpace.NoWrap;
                     label.style.overflow=Overflow.Hidden;
                     label.style.textOverflow=TextOverflow.Ellipsis;
+                    label.style.unityTextOverflowPosition=TextOverflowPosition.Middle;
                     label.style.marginLeft=7;
                     label.style.marginRight=3;
                     label.style.paddingTop=label.style.paddingBottom=0;
