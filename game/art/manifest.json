@@ -51,10 +51,10 @@
   ]
  },
  "totals": {
-  "images": 661,
-  "files": 1994,
-  "bytes": 39425290,
-  "firstScreenBytes": 6194350
+  "images": 672,
+  "files": 2016,
+  "bytes": 39423670,
+  "firstScreenBytes": 6192730
  },
  "images": [
   {
@@ -16838,15 +16838,47 @@
    ]
   },
   {
+   "id": "pm-farm.chemical_fertilizers",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-farm.chemical_fertilizers.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "4639e949068e7a6d45d341caee115368b5114c5039a7c0d83acd9bba4e2e1171",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-farm.chemical_fertilizers-32.webp",
+     "bytes": 384,
+     "hash": "e908bdc5150c903c7d8a183d166146af25d6dccd0720cd9c3eb0d03518d8fc97"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-farm.chemical_fertilizers-64.webp",
+     "bytes": 834,
+     "hash": "4bef30b772ea816c0cfea93ec5dddf2cb3af2d95bc4a7f4b2803228624748506"
+    }
+   ]
+  },
+  {
    "id": "pm-farm.crop_rotation",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-farm.crop_rotation.png",
    "sourceSize": [
-    1254,
-    1254
+    313,
+    314
    ],
-   "sourceHash": "858af5676c1d1e3e22ea99b8af866dc5efc3e9106491f1edd60a93c3951ae6d5",
+   "sourceHash": "e8bced1572a6b4fd53cf0bbb1f006858c9ef24c4d959315ffeded322e2b8cb1a",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -16855,8 +16887,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-farm.crop_rotation-32.webp",
-     "bytes": 1512,
-     "hash": "9018015d71d761539260a5821721eb0f173779f20b8bba07fea3528f467607a2"
+     "bytes": 436,
+     "hash": "b1235ea2d4379c5831b04751cffefbc5848f19400497256dfea12abba3f6e8f3"
     },
     {
      "use": "icon",
@@ -16864,8 +16896,168 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-farm.crop_rotation-64.webp",
-     "bytes": 3810,
-     "hash": "cdee54f38fd3bbf562c1fcf28c0a7486a1d2f82cf9cd58c48c50ed1894c51f1e"
+     "bytes": 1010,
+     "hash": "260b700c64de94e844af7cd01e760f37b6770e760a5a2bca607406b7e971b4ca"
+    }
+   ]
+  },
+  {
+   "id": "pm-farm.fertilization",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-farm.fertilization.png",
+   "sourceSize": [
+    313,
+    314
+   ],
+   "sourceHash": "984f1e6eb3579e3a01c3342b7526f00176944a04aeba024bde623e3d1260e6ca",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-farm.fertilization-32.webp",
+     "bytes": 438,
+     "hash": "14792018a758e9fdf7bba9903b29d4f7f757422609b84dd5c84cad64ad7d3838"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-farm.fertilization-64.webp",
+     "bytes": 988,
+     "hash": "e039cdc1f0eb84274a8d803dc1675273df7012f0ae353ba17ecc4a9d65c4940b"
+    }
+   ]
+  },
+  {
+   "id": "pm-farm.harvesting_process.compression_ignition_tractors",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-farm.harvesting_process.compression_ignition_tractors.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "e850814475119738bea6905ba72b83532942d28687e9177b8d93ef22bb6e2300",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-farm.harvesting_process.compression_ignition_tractors-32.webp",
+     "bytes": 448,
+     "hash": "5788c7006ac15d7d412bb445f4b7c577870bdeb230d7e85412efb264b2688ad7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-farm.harvesting_process.compression_ignition_tractors-64.webp",
+     "bytes": 1048,
+     "hash": "27237222357b3b60e6ac731cd0e3fec178284c33d7bb167a814150c58619972b"
+    }
+   ]
+  },
+  {
+   "id": "pm-farm.harvesting_process.harvesting_tools",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-farm.harvesting_process.harvesting_tools.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "e9ca8f7b47e0ad429eccea31cbdd69ab5b855660ddf82a76ee33a0c030ac4c71",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-farm.harvesting_process.harvesting_tools-32.webp",
+     "bytes": 254,
+     "hash": "bb5236a7fc63806938603b931a8f02a7149e73ec98dfda80f1f850167aed874b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-farm.harvesting_process.harvesting_tools-64.webp",
+     "bytes": 530,
+     "hash": "218b6d9614073f3fab771fbb1b18fdd8be2f090392e9c5de20e72a1cd3e1d78e"
+    }
+   ]
+  },
+  {
+   "id": "pm-farm.harvesting_process.steam_powered_thresher_machines",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-farm.harvesting_process.steam_powered_thresher_machines.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "31e035a471b65b69fee93d0bd0b8e39d125e621f0e96c050333649397291fd40",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-farm.harvesting_process.steam_powered_thresher_machines-32.webp",
+     "bytes": 450,
+     "hash": "6098af6c1cf1393184d7e18fe4bb1c391ecb9d684f3a2b50aa6a8f235730460a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-farm.harvesting_process.steam_powered_thresher_machines-64.webp",
+     "bytes": 1194,
+     "hash": "e6a35bf5e665ba3a8bdf750e4b3366a2d978a835a4126b49fec9af9b1455f520"
+    }
+   ]
+  },
+  {
+   "id": "pm-farm.harvesting_process.tractors",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-farm.harvesting_process.tractors.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "d75a34ab4e895972fee62f9e93d88620d98f6b6fb8f150724867e2e435df05f4",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-farm.harvesting_process.tractors-32.webp",
+     "bytes": 430,
+     "hash": "3ad20218d04b91f0abdcffb8bf9830e307db8caf4410fa659c4bea39e2df1ab2"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-farm.harvesting_process.tractors-64.webp",
+     "bytes": 1036,
+     "hash": "617fcceec98919e2f6255a9308e7b447e3c2b4a2df265a881e7f90587cdb693e"
     }
    ]
   },
@@ -16968,13 +17160,13 @@
   {
    "id": "pm-farm.open_fields",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-farm.open_fields.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    314
    ],
-   "sourceHash": "3156bb14a76ea7171fd5ba0e8248bc4a71c39a77bf7f69ecd1871fec73d1cdc7",
+   "sourceHash": "dcc5b32ad47ff484188fdf5841844f6015de698d589dc3f3cebe87c20607ca6c",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -16983,8 +17175,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-farm.open_fields-32.webp",
-     "bytes": 1220,
-     "hash": "b548c5c3430e942e270dda1a9fc1581e8d14a7a2be6b6d414714cd50264fe2c5"
+     "bytes": 326,
+     "hash": "0f5f2a5577b77e80a3e60bf97c449e495e347d817088e580a92c09dc95e4dc56"
     },
     {
      "use": "icon",
@@ -16992,8 +17184,104 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-farm.open_fields-64.webp",
-     "bytes": 3010,
-     "hash": "5979b53e66cafe837445deb52c01ee618559760bead85600390fd95272374588"
+     "bytes": 678,
+     "hash": "fbcc58030d53d768b351af49fafbff3fbc2664e4e1ab7f00ba5539052c0d18d3"
+    }
+   ]
+  },
+  {
+   "id": "pm-farm.secondary.apple_orchards",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-farm.secondary.apple_orchards.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "4b6760c46eaed76a50760b12515c0e4ae4c0f4bec92a2f32a774f121b0ff39ae",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-farm.secondary.apple_orchards-32.webp",
+     "bytes": 308,
+     "hash": "5992bcabc34b32e72e2c65f56b5ec46135dd7cd55628b863e9bec24b2085fa26"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-farm.secondary.apple_orchards-64.webp",
+     "bytes": 642,
+     "hash": "c98cbf55a61025a83a755cd3bf93c0e702c086b2225d6c24aa59b37ec3154b47"
+    }
+   ]
+  },
+  {
+   "id": "pm-farm.secondary.potatoes",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-farm.secondary.potatoes.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "fae0c63e1d7bacf0094302101810ac397eb751684406d02fcc5f4f5319883778",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-farm.secondary.potatoes-32.webp",
+     "bytes": 312,
+     "hash": "47d3050c22a45e46fe418795ee04c7c9caa062246f23a6700e1bf35633e22457"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-farm.secondary.potatoes-64.webp",
+     "bytes": 654,
+     "hash": "599df8dd850696c3127fab4aa06fedee484004ff92e843336ba5f101ac14c3b4"
+    }
+   ]
+  },
+  {
+   "id": "pm-farm.secondary.sugar_beets",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-farm.secondary.sugar_beets.png",
+   "sourceSize": [
+    313,
+    313
+   ],
+   "sourceHash": "d03682ef5de1e99fa8dddc820622b67902f33fb26a5ca41260a01b731aed1e20",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-farm.secondary.sugar_beets-32.webp",
+     "bytes": 318,
+     "hash": "7980070e12d2934e6914935c4ebbfa79b796546293896b59e025471324e3a0bc"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-farm.secondary.sugar_beets-64.webp",
+     "bytes": 674,
+     "hash": "7e6252e3eb0a83732c250691f6c0feda48df5bf479e295ae2acf2b60075635d6"
     }
    ]
   },
@@ -19688,13 +19976,13 @@
   {
    "id": "pm-stock.fenced_pasture",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-stock.fenced_pasture.png",
    "sourceSize": [
-    1254,
-    1254
+    313,
+    314
    ],
-   "sourceHash": "360fc66bc7fe6f4a6e695e8224eb5d34778ff8b9e39d1cd1c1baa23d1ab16cf1",
+   "sourceHash": "aee5b567ee513d993a125cb6b8d662a0b184de10aa51bb046726cb76cdddc866",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -19703,8 +19991,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-stock.fenced_pasture-32.webp",
-     "bytes": 1264,
-     "hash": "d051c77e5c32111f11fbb20449302ea12a78c264ff3ec51e887958b41b091f35"
+     "bytes": 332,
+     "hash": "9ae26e75ebb8d1b7a93efcd34074cbd0e93037b36e9b4c50c9f3e615ad1c3f36"
     },
     {
      "use": "icon",
@@ -19712,21 +20000,21 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-stock.fenced_pasture-64.webp",
-     "bytes": 2926,
-     "hash": "0f262e4463c782d17483723fab691103b9411c93339e095bf39dad4108ab1660"
+     "bytes": 674,
+     "hash": "882f5375603680e8e671a2d3814d579645fb4a6d12e8447ffb434f494be11b42"
     }
    ]
   },
   {
    "id": "pm-stock.fenced_range",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-stock.fenced_range.png",
    "sourceSize": [
-    1254,
-    1254
+    313,
+    314
    ],
-   "sourceHash": "46eb6789150ea7d71783300477439768d8b7136ef342979b2e8423d5aea29ae3",
+   "sourceHash": "ee5607c62b46930d08b7dd94b317b3e83fbc48cfa8e880db9fda1b6d979971a8",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -19735,8 +20023,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-stock.fenced_range-32.webp",
-     "bytes": 1256,
-     "hash": "497499802d710980710f32bc67f38be443a59a238148b4e69e9b63724e728cee"
+     "bytes": 500,
+     "hash": "d49c253a19379f4247a028f0ebc312fce63f6e67c66147a98a176385ed30140e"
     },
     {
      "use": "icon",
@@ -19744,21 +20032,53 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-stock.fenced_range-64.webp",
-     "bytes": 2834,
-     "hash": "75e347404ceb504fb99655bc924a6564efa036ed2c19631698a24c42c3a4d5c8"
+     "bytes": 1048,
+     "hash": "fcb8f95a63bded4f6aad0c804574dc6feb858ab1e44b306e93a1d16788437eb8"
+    }
+   ]
+  },
+  {
+   "id": "pm-stock.mechanized_slaughterhouses",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-stock.mechanized_slaughterhouses.png",
+   "sourceSize": [
+    314,
+    314
+   ],
+   "sourceHash": "050e909de5f66791bb1763f19bcc59b6c931de86c0e3777c75ec0dfca8f44882",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-stock.mechanized_slaughterhouses-32.webp",
+     "bytes": 556,
+     "hash": "e6800565e9c0c4b64a6310e6f4f55a4291bd60dc653996c5727669f486297046"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-stock.mechanized_slaughterhouses-64.webp",
+     "bytes": 1204,
+     "hash": "810191e24850d2d7b825fa0c511a2e8da3f36c47869dd7d859d0550cf595ea0a"
     }
    ]
   },
   {
    "id": "pm-stock.open_range",
    "category": "pmicons",
-   "alpha": true,
+   "alpha": false,
    "source": "pmicons/pm-stock.open_range.png",
    "sourceSize": [
-    1254,
-    1254
+    314,
+    314
    ],
-   "sourceHash": "f3884bc59ab53e9894333f0bcf0be8323897d38e9a4bfcb99611a296e54f8089",
+   "sourceHash": "ad4530b86e98171c6b97b171020cb038607aa75e45099d533a0eaf844d78b221",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -19767,8 +20087,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-stock.open_range-32.webp",
-     "bytes": 1260,
-     "hash": "b3380e42fbf3a456d291c8675abb93b678a1191b086933f916c4400ab865e510"
+     "bytes": 496,
+     "hash": "a2b22839a05a8d00556475f486b43d394dcdaa5da9c8b9fd4a79d97125c524fd"
     },
     {
      "use": "icon",
@@ -19776,8 +20096,40 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-stock.open_range-64.webp",
-     "bytes": 2862,
-     "hash": "be0fa09bbeadd5a740431f93de68487dcea04379e04b791e1fe7ec922cb944ae"
+     "bytes": 1030,
+     "hash": "93801cc60ca5778bb5ac1f06094c2cec1e5492ab1fd1fb4a8f86b045ae7f7277"
+    }
+   ]
+  },
+  {
+   "id": "pm-stock.secondary.sheep_farms",
+   "category": "pmicons",
+   "alpha": false,
+   "source": "pmicons/pm-stock.secondary.sheep_farms.png",
+   "sourceSize": [
+    314,
+    313
+   ],
+   "sourceHash": "7e836c359a62c57d684c968e0a6238f880ee632f53e6d7a3b6de9c072c0ea1ec",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-stock.secondary.sheep_farms-32.webp",
+     "bytes": 340,
+     "hash": "df641c28b65521d581b702ea0240adea0d468d9806ca633c7dbeb43b49f0fe75"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-stock.secondary.sheep_farms-64.webp",
+     "bytes": 762,
+     "hash": "44716c0a3fc4305d4bb0a98c47c457a4011c7de7feda90d62903cd3eaf0220c6"
     }
    ]
   },
