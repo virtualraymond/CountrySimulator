@@ -26,13 +26,13 @@ After required reading, automatically follow matching `.claude/skills/<name>/SKI
 - Unity project checks, reference tests and failures → `ledger-test`. Tables and generators → `ledger-data-check`. Screens and player actions → `ledger-ui-check`. Start with [UI progress and remaining items](docs/ledger/reference/ui/verification.md). Unity profiling and reference tick performance → `ledger-profile`.
 - Unity stage, method, allocation and statement tracing → `unity-tick-trace`. Before/after timings, Chrome comparisons and speed claims → `runtime-benchmark`.
 - Before diagnosing, sizing, rebuilding, settling or affecting 1836 supply, demand, jobs or laws → `ledger-start-balance`. Diagnose read-only. Regenerate only when the task requires it.
-- Every finish → `ledger-close-out`.
+- Every finish → `ledger-close-out`. Preserve progress and verify every new artifact is reachable from both `CLAUDE.md` and `AGENTS.md` before cleanup. Benchmark results → [performance reference](docs/ledger/reference/performance.md).
 - Explicit private preview publication → `ledger-publish` (Claude only).
 
 ## Working rules
 Keep only near-universal rules here. Synchronize AGENTS.md, CLAUDE.md and paired skills. For skill changes verify both routing lists against their folders and metadata, one descriptive route per skill. Claude alone supports publishing.
 
-Design with Opus medium. Implement inline for small tasks, expensive briefings or under ten calls. Delegate implementation to Sonnet medium only when it saves tokens, design is settled, the agent can read code and work spans 3+ files or needs tests. Brief with design, files and batched tasks without pre-reading code. Request short reports. Use Explore for wide searches. While agents run, do separate work or end the turn. Workflows and multi-agent runs need Raymond’s approval of estimated cost first. Use Sonnet except for design. Around 150k context start a fresh session yourself after the current step, briefing all outstanding work.
+Design with Opus medium. Always assign every implementation task, regardless of size, to GPT-6.3 Astra Light. Brief with design, files and batched tasks without pre-reading code. Request short reports. Use Explore for wide searches. While agents run, do separate work or end the turn. Workflows and multi-agent runs need Raymond’s approval of estimated cost first. Use Sonnet for other non-design, non-implementation work. Around 150k context start a fresh session yourself after the current step, briefing all outstanding work.
 
 Before editing, plan the likely files and edit order internally. Tell Raymond the goal and the next milestone. Revise the plan when evidence changes and continue unless a decision is required.
 
