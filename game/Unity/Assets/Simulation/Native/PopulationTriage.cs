@@ -59,6 +59,7 @@ namespace Ledger.Simulation
         static double Round(double x)=>Math.Floor(x+.5);
         static string Number(double x)=>x.ToString("R",CultureInfo.InvariantCulture);
         static string Num(double x)=>x>0 && x<.05?"less than 0.1":Number(x>=100?Round(x):Round(x*10)/10);
+        static string FreightUnits(string n)=>n=="1"?"1 unit":n+" units";
         static string Pct(double x)=>Number(Round(100*x))+"%";
         static string Money(double x)=>Round(x).ToString("N0",CultureInfo.InvariantCulture);
         double At(JToken a,int i,double fallback=0)
@@ -292,7 +293,7 @@ namespace Ledger.Simulation
                 var states=new[]{s}.Concat(low.Select(r=>(int)r["src"]).Where(i=>i>=0)).Distinct();
                 var lever=states.Select(Freight).FirstOrDefault(x=>x!=null);
                 double turned=low.Sum(r=>(double)r["flow"]*(1-Fill(r))/Math.Max(.05,Fill(r)));
-                Finish("supply","A3b",$"freight is full: about {(lever==null?Num(turned):lever.Value.amount)} goods a week are turned away on the way to {name}; {gap} {food} a week short",
+                Finish("supply","A3b",$"Freight to {name} is full and turns away {FreightUnits(lever==null?Num(turned):lever.Value.amount)} a week. Short by {gap} {food} a week.",
                     new[]{lever?.action,Guarantee(),Build()},lever==null?"Freight construction is not available from this report. Check capacity and ongoing construction in the states along the route.":null);
                 return true;
             }
@@ -339,7 +340,7 @@ namespace Ledger.Simulation
                 if(size<=0) continue;
                 string label=(string)t.Find("buildings",build)?["name"]??build,id=(string)t["states"][state]["id"];
                 return (Lever("build",$"Build {size} {label} in {Place(state)}",Cmd("state_build",new{type=build,state=id,size}),
-                    "the carriers need workers; the leg stays crowded until it opens",$"freight turns {Num(goods)} goods a week away",
+                    "the carriers need workers; the leg stays crowded until it opens",$"Freight turns away {FreightUnits(Num(goods))} a week.",
                     "Government Construction budget","months to build",id,build,size),Num(goods));
             }
             return null;
