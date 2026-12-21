@@ -1307,6 +1307,7 @@ namespace Ledger.Player
                     }
                     var detailKey=(selected,r.id);
                     if(expandedStates.Contains(detailKey))ToggleDetails();
+                    line.AddToClassList(PressSurface);
                     line.RegisterCallback<ClickEvent>(e=>{
                         if(e.target is Button)return;
                         if(!expandedStates.Add(detailKey))expandedStates.Remove(detailKey);

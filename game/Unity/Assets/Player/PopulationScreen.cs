@@ -634,6 +634,7 @@ namespace Ledger.Player
                 var note=ReportCopy(row,sub,11);
                 note.style.flexGrow=1;note.style.unityTextAlign=TextAnchor.MiddleRight;
                 note.style.marginRight=6;
+                row.AddToClassList(CampaignScreen.PressSurface);
                 row.RegisterCallback<ClickEvent>(_=>{if(!folded.Add(heading))folded.Remove(heading);Draw();});
                 return !folded.Contains(heading);
             }
@@ -787,6 +788,7 @@ namespace Ledger.Player
                     card.tooltip=group["name"]+" strata · "+(professions.Length==0?"nobody yet":professions)
                         +"\nClick to "+(opened.Contains(id)?"hide":"see")+" each profession.";
                     void Toggle(){if(!opened.Add(id))opened.Remove(id);Draw();}
+                    card.AddToClassList(CampaignScreen.PressSurface);
                     card.RegisterCallback<ClickEvent>(e=>{
                         for(var target=e.target as VisualElement;target!=null&&target!=card;target=target.parent)
                             if(target is Button||target.ClassListContains("tax-link"))return;
@@ -859,6 +861,7 @@ namespace Ledger.Player
                     income.tooltip="Weekly income of the whole stratum · "+(people>0?ReportMoney(amount*52/people)+" per person a year":"nobody")
                         +"\n"+(id=="upper"?"Plot dues and the owners’ draw on building profits":"Wages, plot sales and subsistence income");
                     var taxes=new VisualElement();card.Add(taxes);taxes.style.minHeight=Math.Max(46,taxHeight);taxes.AddToClassList("tax-link");
+                    taxes.AddToClassList(CampaignScreen.PressSurface);
                     taxes.RegisterCallback<ClickEvent>(e=>{e.StopPropagation();Open("budget");});
                     Submit(taxes,()=>Open("budget"));
                     taxes.tooltip="Taxes paid this week as a share of income. Open the budget to change them.";
