@@ -890,7 +890,43 @@ namespace Ledger.Player
                     quote.tooltip=string.Join("\n",offer["lines"].Select(x=>(string)x["label"]+" · "+((string)x["fmt"]=="pct"?$"{(double?)x["value"]:P1}":$"{(double?)x["value"]:N2}")));
                     var buy=Strip(info);
                     var levels=new DropdownField(Enumerable.Range(1,maximum).Select(x=>x.ToString()).ToList(),maximum-1);
-                    levels.style.width=66;
+                    // Keep the native value and disclosure visible beside the two possible purchase actions.
+                    levels.style.width=76;
+                    levels.style.flexShrink=0;
+                    levels.style.height=32;
+                    levels.style.marginTop=levels.style.marginBottom=0;
+                    levels.style.paddingTop=levels.style.paddingBottom=0;
+                    levels.style.fontSize=14;
+                    if(levels.Q<VisualElement>(className:"unity-base-field__input") is VisualElement well)
+                    {
+                        well.style.minWidth=0;
+                        well.style.marginLeft=well.style.marginRight=0;
+                        well.style.paddingLeft=well.style.paddingRight=4;
+                        well.style.paddingTop=well.style.paddingBottom=0;
+                        well.style.flexDirection=FlexDirection.Row;
+                        well.style.alignItems=Align.Center;
+                        if(well.Q<TextElement>() is TextElement number)
+                        {
+                            number.style.flexGrow=number.style.flexShrink=1;
+                            number.style.minWidth=0;
+                            number.style.height=24;
+                            number.style.marginLeft=number.style.marginRight=0;
+                            number.style.paddingLeft=number.style.paddingRight=0;
+                            number.style.marginTop=number.style.marginBottom=0;
+                            number.style.paddingTop=number.style.paddingBottom=0;
+                            number.style.fontSize=14;
+                            number.style.whiteSpace=WhiteSpace.NoWrap;
+                            number.style.unityTextAlign=TextAnchor.MiddleCenter;
+                            number.style.color=Paper;
+                        }
+                        if(well.Q<VisualElement>(className:"unity-base-popup-field__arrow") is VisualElement arrow)
+                        {
+                            arrow.style.width=arrow.style.height=14;
+                            arrow.style.flexShrink=0;
+                            arrow.style.marginLeft=arrow.style.marginRight=0;
+                            arrow.style.unityBackgroundImageTintColor=BarGold;
+                        }
+                    }
                     buy.Add(levels);
                     void Nationalize(bool paid)
                     {
