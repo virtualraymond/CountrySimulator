@@ -12,6 +12,12 @@
     <Compile Include="../Assets/Simulation/**/*.cs" />
     <Compile Include="../Assets/Player/CampaignSession.cs" />
   </ItemGroup>
+  <PropertyGroup Condition="'$(ShutdownSource)' != ''">
+    <DefineConstants>$(DefineConstants);SHUTDOWN_CHECK</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(ShutdownSource)' != ''">
+    <Compile Include="$(ShutdownSource)" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
