@@ -18,7 +18,7 @@ namespace Ledger.Simulation
         static bool Public(JToken a) => (int?)a["ownerType"]==4 && (string)a["purpose"]=="state";
         static bool Live(JToken a) => !Yes(a["done"]) && !Yes(a["abandoned"]);
         static string Key(JToken site) => $"{site["id"]}/{site["state"]}/{site["type"]}";
-        static double Crew(JToken row) => row?["output"]?.Type==JTokenType.String?Num(row,"buildLabourWeeks"):Num(row?["build"],"crewWeeks");
+        internal static double Crew(JToken row) => row?["output"]?.Type==JTokenType.String?Num(row,"buildLabourWeeks"):Num(row?["build"],"crewWeeks");
         static IEnumerable<JObject> Sites(NativeWorld w) => (w.State["sites"] as JArray??new JArray()).OfType<JObject>().Where(Live);
 
         public void Record(NativeWorld w,int n,JObject scratch,JArray reasons)

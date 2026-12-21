@@ -43,6 +43,28 @@ namespace Ledger.Player
             return button;
         }
 
+        string MissingBuildingResource(string id,JObject[] states)
+        {
+            if(states.Length==0)return null;
+            string mineral=id switch {
+                "rubberp"=>"rubber","coalmine"=>"coal","ironmine"=>"iron","goldmine"=>"gold",
+                "silvermine"=>"silver","sulfurpit"=>"sulphur","derrick"=>"oil","coppermine"=>"copper",_=>null};
+            if(mineral!=null)
+            {
+                if(states.Any(s=>s["deposits"]?.Any(d=>(string)d["good"]==mineral && (double?)d["known"]>0)==true))return null;
+                return "a "+((string)setup.Tables.Find("goods",mineral)?["name"]??mineral)+" deposit";
+            }
+            string crop=id switch {
+                "cottonp"=>"cotton","sugarp"=>"sugar","tobaccop"=>"tobacco","teap"=>"tea",
+                "coffeep"=>"coffee","silkp"=>"silk","vineyard"=>"vine","stock"=>"pasture",_=>null};
+            string slot=crop!=null?"arable":id switch {
+                "farm" or "opiump" or "orchard"=>"arable","timbercamp"=>"forest","fishery"=>"fish",_=>null};
+            if(slot==null || states.Any(s=>(double?)s["slots"]?[slot]>0 &&
+                (crop==null || s["crops"]?.Values<string>().Contains(crop)==true)))return null;
+            if(crop!=null)return crop=="pasture"?crop:"land and climate for "+crop;
+            return slot=="fish"?"fishing waters":slot=="arable"?"arable land":slot;
+        }
+
         static string FixedBuildingNote(string id)=>id switch {
             "school"=>"Schools cannot be built or demolished. The Schools institution sets each state’s teaching staff monthly according to its number of children.",
             "trade_centre"=>"Every state has one trade centre. Its size changes monthly with the goods its routes carry. It cannot be built or demolished.",
@@ -238,7 +260,10 @@ namespace Ledger.Player
                 var s=tip.style;
                 var anchor=page.WorldToLocal(line.worldBound.position);
                 s.left=Mathf.Max(0,Mathf.Min(page.layout.width-358,anchor.x+line.worldBound.width+8));
-                s.top=4;
+                // Keep layout anchored. Moving top changes pixel rounding of the measured
+                // height at fractional panel scales and can repeatedly relayout the forecast.
+                const float inset=4;
+                s.top=inset;
                 tip.RegisterCallback<GeometryChangedEvent>(e=>{
                     float h=e.newRect.height;
                     if(h<=0)return;
@@ -246,7 +271,8 @@ namespace Ledger.Player
                     float scale=Mathf.Min(1,available/h);
                     tip.style.transformOrigin=new TransformOrigin(Length.Percent(0),Length.Percent(0));
                     tip.style.scale=new Scale(new Vector3(scale,scale,1));
-                    tip.style.top=Mathf.Clamp(anchor.y-h*scale*.42f,4,Mathf.Max(4,available-h*scale));
+                    float top=Mathf.Clamp(anchor.y-h*scale*.42f,inset,Mathf.Max(inset,available-h*scale));
+                    tip.style.translate=new Translate(0,top-inset,0);
                 });
                 page.Add(tip);
             });
@@ -472,27 +498,6 @@ namespace Ledger.Player
                 // full state still has its land or deposit and should not dim the tile.
                 var states=plan["states"].Select(x=>setup.Tables.Find("states",(string)x["state"]))
                     .Where(x=>x!=null).ToArray();
-                string Absent(string id)
-                {
-                    if(states.Length==0)return null;
-                    string mineral=id switch {
-                        "rubberp"=>"rubber","coalmine"=>"coal","ironmine"=>"iron","goldmine"=>"gold",
-                        "silvermine"=>"silver","sulfurpit"=>"sulphur","derrick"=>"oil","coppermine"=>"copper",_=>null};
-                    if(mineral!=null)
-                    {
-                        if(states.Any(s=>s["deposits"]?.Any(d=>(string)d["good"]==mineral && (double?)d["known"]>0)==true))return null;
-                        return "a "+((string)setup.Tables.Find("goods",mineral)?["name"]??mineral)+" deposit";
-                    }
-                    string crop=id switch {
-                        "cottonp"=>"cotton","sugarp"=>"sugar","tobaccop"=>"tobacco","teap"=>"tea",
-                        "coffeep"=>"coffee","silkp"=>"silk","vineyard"=>"vine","stock"=>"pasture",_=>null};
-                    string slot=crop!=null?"arable":id switch {
-                        "farm" or "opiump" or "orchard"=>"arable","timbercamp"=>"forest","fishery"=>"fish",_=>null};
-                    if(slot==null || states.Any(s=>(double?)s["slots"]?[slot]>0 &&
-                        (crop==null || s["crops"]?.Values<string>().Contains(crop)==true)))return null;
-                    if(crop!=null)return crop=="pasture"?crop:"land and climate for "+crop;
-                    return slot=="fish"?"fishing waters":slot=="arable"?"arable land":slot;
-                }
                 var methods=setup.Tables.Rows("methods").ToLookup(x=>(string)x["building"]);
                 foreach (string id in catalog)
                 {
@@ -529,7 +534,7 @@ namespace Ledger.Player
                     var later=plan["later"]?[id]?.Values<string>().ToHashSet()??new HashSet<string>();
                     var blockers=methods[id].Select(m=>m["needs"]?.Values<string>().FirstOrDefault(later.Contains)).ToArray();
                     bool locked=missing.Length>0 || (blockers.Length>0 && blockers.All(x=>x!=null));
-                    string absent=locked?null:Absent(id);
+                    string absent=locked?null:MissingBuildingResource(id,states);
                     string hint=Name(id);
                     if(fixedNote!=null)
                     {

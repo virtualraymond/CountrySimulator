@@ -104,7 +104,18 @@ namespace Ledger.Simulation
                 if(args[key]!=null)p[key]=args[key];
             var own=new JArray();
             if(f!=null&&n>=0) {
-                if(kind=="state_site_cancel"){
+                if(kind=="state_build_move" && args["site"]!=null){
+                    // Preserve site IDs (including loan references). Match the service auction's stable order.
+                    var projects=sites.OfType<JObject>().Where(x=>Live(x) && (int?)x["ownerType"]==4 &&
+                        (string)x["purpose"]=="state" && (int?)x["owner"]==n && Host(w,(int)x["state"])==n)
+                        .OrderByDescending(x=>Scalar.OptionalReal(x["front"])??0).ThenByDescending(x=>Yes(x["priority"]));
+                    p["index"]=-1;
+                    foreach(var x in projects){
+                        if(JToken.DeepEquals(args["site"],x["id"]))p["index"]=own.Count;
+                        own.Add(new JObject {["i"]=x["id"],["state"]=x["state"],["type"]=x["type"],["age"]=x["age"]});
+                    }
+                    p["own"]=own;
+                } else if(kind=="state_site_cancel"){
                     JObject Site(int i){
                         var x=(JObject)sites[i].DeepClone();
                         x["i"]=i;x["nation"]=Host(w,Scalar.Integer(x["state"]));x["treasury"]=Scalar.OptionalInteger(x["ownerType"])==4;
@@ -155,6 +166,14 @@ namespace Ledger.Simulation
             var list=(JArray)f["queue"];
             if(r["remove"]!=null)list.RemoveAt(Scalar.Integer(r["remove"]));
             if(r["reorder"] is JArray order){
+                if(kind=="state_build_move" && args["site"]!=null){
+                    // Promote only the prefix needed to establish this order. Leave bids and work untouched.
+                    int count=1+Math.Max((int)p["index"],(int)r["destination"]);
+                    double serial=Scalar.OptionalReal(f["frontSerial"])??0;
+                    for(int i=count-1;i>=0;i--)sites[(int)order[i]]["front"]=++serial;
+                    f["frontSerial"]=serial;
+                    return null;
+                }
                 var entries=order.Select(i=>list[Scalar.Integer(i)]).ToArray();
                 for(int i=0;i<own.Count;i++)list[Scalar.Integer(own[i]["i"])]=entries[i];
             }

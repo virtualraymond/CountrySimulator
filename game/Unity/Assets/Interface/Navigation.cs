@@ -510,6 +510,34 @@ namespace Ledger.Player
                     if(atlasSelection!=setup.Tables["states"].IndexOf(state)||terrain.Camera.Moving||terrain.Camera.Zoom<2)
                         throw new InvalidOperationException("State locator failed");
                 }
+                if(capture=="state-blocked" || capture=="state-buildings"){
+                    await Task.Yield();
+                    await Task.Yield();
+                    var cards=page.Query<Button>().ToList().Where(b=>b.name?.StartsWith("state-build-")==true).ToList();
+                    var types=cards.Select(b=>b.name.Substring("state-build-".Length)).ToHashSet();
+                    if(page.Q<DropdownField>("state-building-sort")?.index!=0 ||
+                        !types.SetEquals(setup.Tables.Rows("buildings").Select(row=>(string)row["id"])))
+                        throw new InvalidOperationException("State sector list does not cover every building type");
+                    Debug.Log($"State Buildings verified {types.Count} types across {cards.Count} cards");
+                    if(capture=="state-blocked"){
+                        var blocked=cards.First(b=>!b.enabledSelf);
+                        blocked.GetFirstAncestorOfType<ScrollView>().ScrollTo(blocked);
+                        for(int frame=0;frame<6;frame++)await Task.Yield();
+                        var picked=page.panel.Pick(blocked.worldBound.center);
+                        if(picked!=blocked.parent || string.IsNullOrEmpty(picked.tooltip))
+                            throw new InvalidOperationException("Disabled Build has no accessible reason");
+                        using(var move=PointerMoveEvent.GetPooled()){
+                            move.target=picked;
+                            picked.SendEvent(move);
+                        }
+                        await Task.Yield();
+                        await Task.Yield();
+                        var hint=page.Q("native-hint");
+                        if(hint==null || !hint.Query<Label>().ToList().Any(label=>label.text==picked.tooltip && label.worldBound.width>0))
+                            throw new InvalidOperationException("Missing disabled Build hint for "+blocked.name);
+                        Debug.Log(blocked.name+" hover verified: "+picked.tooltip);
+                    }
+                }
                 if(capture=="state-construct"||capture=="state-forecast"||capture=="state-order"){
                     async Task ClickBuild(Button button){
                         await Task.Yield();
@@ -520,13 +548,13 @@ namespace Ledger.Player
                         while(busy)await Task.Yield();
                         await Task.Yield();
                     }
-                    await ClickBuild(page.Q<Button>("state-build"));
+                    var option=page.Query<Button>().ToList().First(x=>x.name?.StartsWith("state-build-")==true && x.enabledInHierarchy && (capture!="state-order" || (double)x.userData>=5));
+                    option.GetFirstAncestorOfType<ScrollView>()?.ScrollTo(option);
+                    await ClickBuild(option);
                     if(openPanel!="planner")throw new InvalidOperationException("State Build did not open construction");
-                    var option=page.Query<Button>().ToList().First(x=>x.name?.StartsWith("choose-building-")==true);
                     if(capture!="state-construct"){
-                        await ClickBuild(option);
                         await WaitForForecast();
-                        if(!(activeVisit.content.userData is ConstructionVisit selection)||selection.type==null)
+                        if(!(activeVisit.content.userData is ConstructionVisit selection)||option.name!="state-build-"+selection.type)
                             throw new InvalidOperationException("Construction choice did not register");
                         if(capture=="state-order"){
                             // Only the disposable, paused layout player may submit this test order.
@@ -552,7 +580,7 @@ namespace Ledger.Player
                 OpenSite(detail,(string)detail["buildings"].First()["id"]);
                 while(busy)await Task.Yield();
             }
-            else if(capture=="construction-cancel" || capture=="construction-move")
+            else if(capture=="construction-cancel" || capture=="construction-move" || capture=="construction-active")
             {
                 if(Environment.GetEnvironmentVariable("LEDGER_UI_STATIC")!="1" || speed!=0 || session.Clock.Next.Index!=0)
                     throw new InvalidOperationException("Expected a fresh paused layout player");
@@ -567,19 +595,81 @@ namespace Ledger.Player
                     ["cancel"]=new JObject{["type"]="construction",["state"]=stateId,["site"]=7,["started"]=0}});
                 q["queue"]=new JArray(Enumerable.Range(0,12).Select(i=>new JObject{
                     ["type"]="construction",["state"]=q["states"][0]["state"],["size"]=i+1}));
+                if(capture=="construction-active")
+                {
+                    var template=q["sites"][0];
+                    q["sites"]=new JArray(Enumerable.Range(0,12).Select(i=>{
+                        var site=(JObject)template.DeepClone();
+                        site["cancel"]["site"]=7+i;
+                        site["work"]=(i+1)/100.0;
+                        return site;
+                    }));
+                    q["queue"]=new JArray();
+                }
                 Render("construction",report);
                 for(int i=0;i<5;i++)await Task.Yield();
                 var visit=activeVisit;
                 int version=session.OrderVersion;
-                async Task ClickQueue(Button button)
+                async Task ClickQueue(Button button,bool ctrl=false)
                 {
                     for(int i=0;i<3;i++)await Task.Yield();
                     button.GetFirstAncestorOfType<ScrollView>().ScrollTo(button);
                     for(int i=0;i<4;i++)await Task.Yield();
-                    ClickControl(button,button.panel.Pick(button.worldBound.center));
+                    var hit=button.panel.Pick(button.worldBound.center);
+                    if(!ctrl){ClickControl(button,hit);return;}
+                    if(hit==null || hit!=button && !button.Contains(hit))throw new InvalidDataException("Blocked Ctrl click");
+                    var mouse=new Event{type=EventType.MouseDown,button=0,mousePosition=button.worldBound.center,
+                        clickCount=1,modifiers=EventModifiers.Control};
+                    using(var down=PointerDownEvent.GetPooled(mouse))
+                    {
+                        if(!down.ctrlKey)throw new InvalidDataException("Ctrl modifier missing from pointer down");
+                        down.target=hit;
+                        hit.SendEvent(down);
+                    }
+                    mouse.type=EventType.MouseUp;
+                    using(var up=PointerUpEvent.GetPooled(mouse)){up.target=hit;hit.SendEvent(up);}
                 }
                 Button[] Waiting()=>page.Query<Button>().ToList().Where(b=>b.tooltip=="Cancel order").ToArray();
                 Button Active()=>page.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip?.StartsWith("Cancel project ·")==true);
+                Button PageButton(string caption)=>activeVisit.content.Query<Button>().ToList()
+                    .First(b=>b.text==caption && b.parent.Query<Label>().ToList().Any(l=>l.text.StartsWith("Page ")));
+                if(capture=="construction-active")
+                {
+                    Button Arrow(int row,string label)
+                    {
+                        var button=page.Query<Button>().ToList()
+                            .Where(b=>b.tooltip?.StartsWith(label+" · Ctrl to move ")==true).ElementAt(row);
+                        if(!button.parent.Query<Button>().ToList().Any(b=>b.tooltip?.Contains($"{0.10:P1} complete")==true))
+                            throw new InvalidOperationException("Expected the tenth project at row "+row);
+                        return button;
+                    }
+                    async Task MoveProject(int row,string label,string direction,bool ctrl=false)
+                    {
+                        await ClickQueue(Arrow(row,label),ctrl);
+                        var order=session.PendingOrders.Last();
+                        var args=order["args"];
+                        if(session.OrderVersion!=++version || (string)order["kind"]!="state_build_move" ||
+                            (int)args["site"]!=16 || (int)args["started"]!=0 || (string)args["state"]!=stateId ||
+                            (string)args["type"]!="construction" || (string)args["dir"]!=direction ||
+                            activeVisit!=visit || NeedsReport() || session.Clock.Next.Index!=0)
+                            throw new InvalidOperationException($"Active project move failed: {direction}, row {row}, Ctrl {ctrl}, "+
+                                $"version {session.OrderVersion} expected {version}, same visit {activeVisit==visit}, "+
+                                $"needs report {NeedsReport()}, tick {session.Clock.Next.Index}, last order {order}");
+                    }
+                    await MoveProject(9,"Down","down");
+                    await ClickQueue(PageButton("›"));
+                    await MoveProject(0,"Up","up");
+                    await ClickQueue(PageButton("‹"));
+                    await MoveProject(9,"Up","top",true);
+                    if(Arrow(0,"Up").enabledInHierarchy)throw new InvalidOperationException("First project can move up");
+                    await MoveProject(0,"Down","bottom",true);
+                    await ClickQueue(PageButton("›"));
+                    if(Arrow(1,"Down").enabledInHierarchy)throw new InvalidOperationException("Last project can move down");
+                    await ClickQueue(PageButton("‹"));
+                    Debug.Log("Verified active construction moves and Ctrl shortcuts across two pages");
+                    await CaptureInterface(path);
+                    return;
+                }
                 if(Waiting().Length!=9)throw new InvalidOperationException("Expected ten mounted construction rows");
                 await ClickQueue(Active());
                 version++;
@@ -589,8 +679,6 @@ namespace Ledger.Player
                     throw new InvalidOperationException("Active cancellation did not update immediately");
                 if(capture=="construction-move")
                 {
-                    Button PageButton(string caption)=>activeVisit.content.Query<Button>().ToList()
-                        .First(b=>b.text==caption && b.parent.Query<Label>().ToList().Any(l=>l.text.StartsWith("Page ")));
                     void CheckLevel(int row,int size)
                     {
                         var line=Waiting()[row].parent.parent;

@@ -387,17 +387,18 @@ namespace Ledger.Player
                 while(busy)await Task.Yield();
                 await Layout();
                 Require(Body().Q<DropdownField>("state-building-sort")?.index==2,"Settlement reset the Buildings tab or sort");
-                await Activate(Body().Q<Button>("state-build"));
+                var choices=Body().Query<Button>().ToList().Where(b=>b.name?.StartsWith("state-build-")==true).ToList();
+                Require(setup.Tables.Rows("buildings").All(row=>choices.Any(b=>b.name=="state-build-"+row["id"])),"Missing state building cards");
+                Require(choices.Any(b=>!b.enabledSelf) && choices.All(b=>b.text=="Build" && (b.enabledSelf || !string.IsNullOrEmpty(b.parent.tooltip))),"Missing construction reason");
+                var choice=choices.First(b=>b.enabledSelf);
+                await Activate(choice);
                 await Destination("planner");
-                Require(Body().Query<Button>().ToList().Any(b=>b.name?.StartsWith("choose-building-")==true),"Missing building choices");
+                await WaitForForecast();
+                Require(activeVisit.content.userData is ConstructionVisit visit && "state-build-"+visit.type==choice.name,"Wrong building selected");
                 visits[visits.Count-1].week--;
                 await Press(KeyCode.Escape);
                 await Destination("state");
                 Require(Body().Q<DropdownField>("state-building-sort")?.index==2,"Back after refresh lost the selected building sort");
-                await Activate(Body().Q<Button>("state-add-building"));
-                await Destination("planner");
-                await Press(KeyCode.Escape);
-                await Destination("state");
                 current="keyboard-previous";
                 await Press(KeyCode.LeftBracket);
                 float until=Time.realtimeSinceStartup+60;
@@ -588,6 +589,13 @@ namespace Ledger.Player
                 Require(inspector.resolvedStyle.display==DisplayStyle.Flex&&Copy().Contains("P-49  ·  Production"),
                     "Technology selection lost");
                 await Pass(current);
+            });
+            await Sequence("dock-construction",async ()=>{
+                await Activate(page.Q<Button>("dock-construction"));
+                await Destination("planner");
+                Require(page.Q("plans")!=null,"Dock did not open the construction picker");
+                await Press(KeyCode.Escape);
+                Require(openPanel=="desk","Escape did not close the dock construction picker");
             });
             await Sequence("buildings",async ()=>{
                 await Switch("Buildings","buildings");
