@@ -1326,7 +1326,7 @@ namespace Ledger.Player
             void Trend(VisualElement body,JToken history)
             {
                 var prices=history.Values<double>().ToArray();
-                if(prices.Length<2)Text(body,"Too few weeks yet. The chart fills in as the game runs.",13);
+                if(prices.Length<2)Text(body,"GDP history starts when you open the campaign. The chart needs two weekly readings.",13);
                 else
                 {
                     var chart=new VisualElement();
@@ -1506,6 +1506,7 @@ namespace Ledger.Player
                         Summary(figures,"ui-ic-level","Standard of living",((double?)book["living"])?.ToString("N1")??"—",
                             "Population-weighted standard of living",false);
                         var workers=new VisualElement();
+                        workers.AddToClassList("construction-side-hint");
                         workers.style.width=Length.Percent(52);
                         workers.style.height=104;
                         workers.style.flexShrink=1;
@@ -1810,6 +1811,7 @@ namespace Ledger.Player
                                         buildHint=$"{(siteId==null?"Build":"Expand")} {building} in {State(sid)}\n{details}Open planner";
                                     }
                                     var slot=new VisualElement {tooltip=buildHint};
+                                    slot.AddToClassList("construction-side-hint");
                                     slot.style.flexGrow=1;
                                     slot.style.justifyContent=Justify.FlexEnd;
                                     tile.Add(slot);
@@ -1820,6 +1822,7 @@ namespace Ledger.Player
                                     build.style.paddingLeft=23;
                                     build.name="state-build-"+type;
                                     build.tooltip=slot.tooltip;
+                                    build.AddToClassList("construction-side-hint");
                                     build.userData=((double?)option?["room"]??double.PositiveInfinity)-sent;
                                     if(reason!=null){
                                         build.SetEnabled(false);
