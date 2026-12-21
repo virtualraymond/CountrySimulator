@@ -180,6 +180,98 @@ No full parity signoff. Matching higher-resolution references remain incomplete.
 
 These observations do not establish full visual or functional parity.
 
+## Validation 73b · Campaign HUD and map
+
+21 Dec 2026 · Unity revision `d56c967a` includes `312787ce`. Fresh paused Earth 1836, seed 1, week 0, day 0. All three runs explicitly set `LEDGER_UI_NATION=usa`. Day and order version stayed unchanged. No settlement was tested.
+
+Evidence lives under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation73b/`. Each folder contains `check.log` and the corresponding PNGs.
+
+| Screen and control | Verified behavior | Evidence |
+|---|---|---|
+| Prestige unavailable at 3840 × 2160 | A synthetic click at the picked Prestige target opened Verdict. Clicking Back returned to the desk. | `hud-review/hud-verdict.png` and `hud-verdict-return.png` |
+| Literacy at 3840 × 2160 | A synthetic click at the picked Literacy target opened Population. Clicking Back returned to the desk. | `hud-review/hud-population.png` and `hud-population-return.png` |
+| Navigation rail at 3840 × 2160 | Synthetic pointer enter and leave events expanded and folded the captions. Physical pointer travel remains unverified. | `hud-review/hud-rail-expanded.png` and `hud-rail-folded.png` |
+| Map tools and Turmoil at 1024 × 768 | Picked button presses showed and hid tools, opened the dock menu and selected Turmoil. Tools cleared the outliner and the menu cleared the dock. The check counted 23 visible figures. Back returned through the menu to the desk and cleared the overlay. | `hud-map-small/hud-map-review-1024x768-*.png` |
+| Map tools and Turmoil at 3840 × 2160 | The same button and Back sequence passed both clearance checks and returned to the desk with the overlay cleared. The check counted 28 visible figures. | `hud-map-review/hud-map-review-3840x2160-*.png` |
+
+**Partial evidence only.** Scored Prestige, live clock controls, tooltips and alerts remain untested in these runs. Matching reference states are still missing. No visual parity or assignment signoff.
+
+## Validation 84 · Outliner and national figures
+
+Revision `7935c2d5` · Paused Earth 1836 USA, seed 1, day 0 · 3840 × 2160. Logs and PNGs under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation84/`.
+
+| Screen and control | Verified behavior and open issues | Evidence |
+|---|---|---|
+| Markets and outliner links | Picked clicks folded and expanded Markets. Markets, Events and Construction each opened and Back returned to the desk. Day, orders and watches stayed unchanged. The synthetic pointer opened the market hint over the goods figures. Recheck placement left of the outliner. | `hud-outliner-review/check.log` and `hud-outliner-*.png` |
+| National figures and alerts | Treasury, GDP, Prestige and Literacy rich hints opened and dismissed. Treasury obscured lower figures. Recheck clearance below both rows. The run stopped because no actionable opening alert was found. Alert and clock checks remain open. | `hud-controls-review/check.log`, `hud-*-hint.png` and `hud-*-dismissed.png` |
+
+No settlement, visual parity or clock signoff.
+
+## Validation 92 · Clock and national hints
+
+Revision `6128c1ed` · Two independent Earth 1836 USA openings, seed 1, day 0 · 3840 × 2160. Logs and PNGs under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation92/`.
+
+| Screen and control | Verified behavior and open issues | Evidence |
+|---|---|---|
+| Clock in both runs | Picked clicks selected speed II then I while paused, resumed play and paused again. Orders stayed unchanged. The running label used the wrong singular form. A later fix still needs a fresh capture. | `hud-clock-review/` and `hud-controls-review/` each contain `check.log`, `hud-gear-2-paused.png`, `hud-gear-1-paused.png` and `hud-running.png` |
+| National figures and alerts | Treasury, GDP, Prestige and Literacy hints opened and dismissed. Treasury cleared the lower figures. No opening alert was available, so alert navigation remains untested. | `hud-controls-review/hud-*-hint.png`, `hud-*-dismissed.png` and `hud-no-alerts.png` |
+
+## Validation 95 · Outliner clearance and running clock
+
+Revision `6ae82098` · Earth 1836, seed 1, day 0. Evidence under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation95/`.
+
+| Screen and control | Verified behavior and open issues | Evidence |
+|---|---|---|
+| USA market hint and clock at 3840 × 2160 | The synthetic pointer opened the market hint left of the outliner, clear of the goods figures. The running clock displayed “1 week per second” after resuming at speed I. Orders stayed unchanged. | `hud-outliner-review/hud-outliner-market-hint.png`, `hud-clock-review/hud-running.png` and both logs |
+| Opening alerts | Argentina, Afghanistan and Denmark had no actionable alert on day zero. Alert navigation remains untested. | `arg-alert/check.log`, `afg-alert/check.log` and `dnk-alert/check.log` |
+
+## Validation 101 · Map figures and state selection
+
+Revision `24bcf467` · Paused Earth 1836 USA, seed 1, day 0. Evidence under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation101/`.
+
+| Screen and control | Verified behavior and open issues | Evidence |
+|---|---|---|
+| Assisted map details at 3840 × 2160 | After camera setup, synthetic input selected Pennsylvania and returned, opened the active Map dock and Turmoil, showed and dismissed the lens card, switched modes and zoomed out via World. The price choice changed programmatically. Orders and day stayed unchanged. Turmoil figures obscured Pennsylvania, Connecticut and other printed names. Recheck clearance after repositioning. | `hud-map-details/check.log` and `hud-map-details/hud-map-details-hover.png` |
+| Map at 1024 × 768 | The picked tools, menu, Turmoil and Back sequence passed with 23 visible figures. This count does not prove clearance from printed names. Repeat at this size after the placement change. | `hud-map-small/check.log` and `hud-map-small/hud-map-review-1024x768-turmoil.png` |
+
+## Validation 103 · Opening year alerts and Prestige
+
+Revision `3ee8f197` · Earth 1836 USA, seed 1 · 3840 × 2160. Evidence under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation103/hud-year-review/` with week and score checks in `check.log`.
+
+| Screen and control | Verified behavior and open issues | Evidence |
+|---|---|---|
+| Week 5 shortage forecast | Synthetic hover showed the shortage forecast hint. The alert opened Current Situation with three coming shortages. Back returned to the desk. The popup covered lower-row figures. Move it below both rows and recheck clearance. | `hud-alert-hint.png`, `hud-alert-situation.png`, `hud-alert-return.png` |
+| Week 52 scored Prestige | Four alerts fit in the strip. The Prestige hint showed 36 and world rank 9. The picked Prestige target opened Verdict and Back returned to the desk. | `hud-year-scored.png`, `hud-year-prestige-hint.png`, `hud-year-verdict.png`, `hud-year-return.png` |
+
+## Validation 108 · Alert and map clearance
+
+Revision `37520137` · Earth 1836 USA, seed 1. Logs and PNGs under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation108/`.
+
+| Screen and control | Verified behavior and limits | Evidence |
+|---|---|---|
+| Week 5 shortage alert at 3840 × 2160 | With temporary save slots and `LEDGER_HUD_FIRST_ALERT_ONLY=1`, the picked alert opened Current Situation below both rows. Back returned to the desk. | `hud-year-review/hud-alert-situation.png` and `hud-alert-return.png` |
+| Turmoil figures | Assisted hover at 3840 × 2160 showed 0.6% above Pennsylvania, clear of its name. The 1024 × 768 tools, menu and Back sequence passed with 23 visible figures. The count alone does not establish clearance for every name. | `hud-map-details/hud-map-details-hover.png` and `hud-map-small/check.log` |
+
+## Validation 111 · National figures and controls
+
+Revision `da54e825` · Earth 1836 USA, seed 1 · 3840 × 2160. Both reviews passed under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation111/`.
+
+| Screen and control | Verified behavior and limits | Evidence |
+|---|---|---|
+| Authority, Bureaucracy and Living | Picked targets opened the matching reports. Authority +600 matched 600 free. Bureaucracy −1.1k matched 168.5 produced less 1,289.8 used (−1,121.3). Living 17.3 matched Population. Back returned to the desk from each. | `hud-review/hud-authority.png`, `hud-bureaucracy.png`, `hud-living.png` and corresponding return captures |
+| Hints and clock | Hint display and dismissal, speed changes, resume and pause passed with unchanged orders. No opening alert was available. The credit inset still looks cramped. | `hud-controls-review/check.log` and `hud-review/main.png` |
+
+**Remaining national capacity gaps**
+
+- Influence has no published national capacity. Authority measures a different resource.
+- Convoys have no published national capacity. Local shipping figures do not establish one.
+
+No visual parity signoff.
+
+## Validation 115 · Bank rate inset
+
+Revision `8d1213cb` · The paused USA HUD review passed at 3840 × 2160. The 5.0% bank rate now clears the rim, resolving the inset concern from validation 111. See `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation115/hud-review/` for `main.png` and `check.log`. No visual parity signoff.
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.

@@ -124,7 +124,9 @@ namespace Ledger.Player
             left = Mathf.Clamp(left, 72, Mathf.Max(72, right - w));
             if (toolsVisible && stateCard.layout.Overlaps(new Rect(left, top, w, h)))
                 top = stateCard.layout.y - h - 10;
-            top = Mathf.Clamp(top, toolsVisible ? 175 : 98, Mathf.Max(175, floor - h));
+            float ceiling = toolsVisible && mapTools.parent != null && mapTools.layout.height > 0
+                ? mapTools.layout.yMax + 8 : 98;
+            top = Mathf.Clamp(top, ceiling, Mathf.Max(ceiling, floor - h));
             if (hoverCard.style.left.value.value != left) hoverCard.style.left = left;
             if (hoverCard.style.top.value.value != top) hoverCard.style.top = top;
         }
@@ -243,7 +245,8 @@ namespace Ledger.Player
             controls.style.position = Position.Absolute;
             controls.style.left = 80;
             controls.style.top = 104;
-            controls.style.right = 268;
+            controls.style.right = 282; // 268 outliner + 6 inset + 8 gap
+            controls.style.height = StyleKeyword.Auto;
             controls.style.backgroundImage = Lacquer(true);
             Edge(controls, Brass);
             controls.style.paddingTop = controls.style.paddingBottom = 8;
@@ -337,7 +340,11 @@ namespace Ledger.Player
                         terrain.Camera.Focus(new EarthCamera.Point(terrain.Street.X, terrain.Street.Y - .003), 8500, .85);
                     }).name = "atlas-street";
                 }
+                foreach (var button in controls.Children()) button.style.flexShrink = 0;
                 chooser.style.width = 300;
+                chooser.style.maxWidth = Length.Percent(96);
+                chooser.style.minWidth = 0;
+                chooser.style.flexShrink = 0;
                 var field = chooser.Q<VisualElement>(className: "unity-base-field__input");
                 if (field != null) field.style.color = (Color)new Color32(24, 34, 42, 255);
                 chooser.style.height = 34;

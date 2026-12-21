@@ -93,6 +93,13 @@ namespace Ledger.Player
                 var b=root.WorldToLocal(bounds.max);
                 float w=box.layout.width,h=box.layout.height;
                 float x=depth==0?a.x:b.x+8,y=depth==0?b.y+6:a.y-6;
+                // The national frame and its two rows scale independently on narrow screens.
+                if(depth==0 && box.ClassListContains("upper-status-hint") &&
+                    barMetrics?.parent is VisualElement frame && barMetrics.Contains(layer.anchor))
+                {
+                    float bottom=Mathf.Max(barMetrics.worldBound.yMax,frame.worldBound.yMax);
+                    y=Mathf.Max(y,root.WorldToLocal(new Vector2(bounds.xMin,bottom)).y+6);
+                }
                 // Keep directory controls and the first matching result visible during focus and hover.
                 if(depth==0 && layer.anchor.GetFirstAncestorOfType<ReportPanel>() is ReportPanel directory &&
                     directory.ClassListContains("building-directory"))
@@ -102,6 +109,11 @@ namespace Ledger.Player
                 }
                 if(depth>0 && x+w>root.layout.width-4)x=a.x-w-8;
                 if(depth==0 && y+h>root.layout.height-4 && a.y>h+6)y=a.y-h-6;
+                if(depth==0 && outline!=null && outline.Contains(layer.anchor))
+                {
+                    float left=root.WorldToLocal(outline.worldBound.min).x-w-8;
+                    if(left>=4){x=left;y=a.y;}
+                }
                 if(depth==0)
                 {
                     // Keep warnings clear of the next slot and the directory beneath the campaign links.
@@ -242,7 +254,7 @@ namespace Ledger.Player
                     else if(anchor.ClassListContains("construction-detail-hint"))ConstructionDetailHint(box,anchor,layer.plain);
                     else if(anchor.ClassListContains("registry-expanded-type"))RegistryTypeHint(box,anchor,layer.plain);
                     else if(anchor.ClassListContains("site-method-tile"))SiteMethodHint(box,anchor,layer.plain);
-                    else HintLabel(box,layer.plain,14);
+                    else if(!StatusHint(box,anchor))HintLabel(box,layer.plain,14);
                 }
             }
             void Over(VisualElement node)
@@ -283,6 +295,79 @@ namespace Ledger.Player
             label.style.whiteSpace=WhiteSpace.Normal;
             label.style.flexShrink=1;
             return label;
+        }
+
+        bool StatusHint(VisualElement box,VisualElement anchor)
+        {
+            bool cash=anchor.ClassListContains("status-hint-ui-treasury");
+            bool gdp=anchor.ClassListContains("status-hint-ui-gdp");
+            bool literacy=anchor.ClassListContains("status-hint-ui-literacy");
+            if(!cash && !gdp && !literacy && !anchor.ClassListContains("status-hint-ui-ic-laurel"))return false;
+            var status=barView?["statusUI"];
+            var display=status?["display"];
+            if(display==null)return false;
+            if(!literacy)box.AddToClassList("upper-status-hint");
+            string Figure(string key)=>(string)display[key]??"—";
+            Color Signed(double? value)=>value>0?BarGreen:value<0?BarRed:BarIvory;
+            box.style.width=310;
+            box.style.unityBackgroundImageTintColor=new Color(1,.83f,.84f,1);
+            var heading=BarBox(box,0,0);
+            heading.pickingMode=PickingMode.Ignore;
+            heading.style.paddingBottom=4;
+            heading.style.marginBottom=4;
+            heading.style.borderBottomWidth=1;
+            heading.style.borderBottomColor=Brass;
+            var icon=anchor.Q<Image>();
+            if(icon?.image!=null)
+            {
+                var art=new Image{image=icon.image,pickingMode=PickingMode.Ignore};
+                art.style.width=art.style.height=32;
+                art.style.marginRight=6;
+                heading.Add(art);
+            }
+            HintLabel(heading,cash?"Treasury":gdp?"Annual GDP":literacy?"Literacy":"Prestige",17,true).style.color=BarGold;
+            void Row(string name,string value,Color tint)
+            {
+                var row=BarBox(box,0,0);
+                row.pickingMode=PickingMode.Ignore;
+                HintLabel(row,name,14).style.flexGrow=1;
+                var number=HintLabel(row,value,14,true);
+                number.style.color=tint;
+                number.style.unityTextAlign=TextAnchor.MiddleRight;
+            }
+            if(cash)
+            {
+                Row("Cash",Figure("cash"),(double?)status["treasury"]["cash"]<0?BarRed:BarGold);
+                Row("Weekly balance",Figure("week"),Signed((double?)status["treasury"]["week"]));
+                HintLabel(box,"The bar compares cash with annual revenue.",13);
+            }
+            else if(gdp)
+            {
+                Row("Annual output",Figure("gdp"),BarIvory);
+                var growth=(double?)status["econ"]["gReal"];
+                if(growth.HasValue)Row("Real annual growth",Figure("growth"),Signed(growth));
+                else HintLabel(box,"Growth appears after a quarter.",13);
+                HintLabel(box,"The bar compares GDP with the largest economy.",13);
+            }
+            else if(literacy)
+            {
+                Row("Literacy rate",Figure("literacy"),BarIvory);
+                Row("Population",Figure("people"),BarIvory);
+            }
+            else if((double?)status["standing"]!=null)
+            {
+                Row("Prestige",Figure("standing"),BarGold);
+                if((int?)status["standingRank"] is int rank)Row("World rank","#"+rank,BarIvory);
+                HintLabel(box,"The bar compares prestige with the leading nation.",13);
+            }
+            else HintLabel(box,"First assessment at the end of the first year.",14);
+            var action=HintLabel(box,cash || gdp?"Open Budget":literacy?"Open Population":"Open the Verdict",13,true);
+            action.style.marginTop=5;
+            action.style.paddingTop=4;
+            action.style.borderTopWidth=1;
+            action.style.borderTopColor=Brass;
+            action.style.color=BarGold;
+            return true;
         }
 
         static void SiteMethodHint(VisualElement box,VisualElement tile,string text)
