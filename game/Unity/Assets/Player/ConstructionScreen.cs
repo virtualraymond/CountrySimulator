@@ -808,6 +808,7 @@ namespace Ledger.Player
             public int page, returnPage, sort, filter, projectSort;
             public bool ascending, descendingProjects;
             public string kind, building, good;
+            public string group="All";
             public readonly Dictionary<(string state,string type,string to,int? id,int? started,int ordinal),bool> details
                 =new Dictionary<(string,string,string,int?,int?,int),bool>();
         }
@@ -1260,7 +1261,10 @@ namespace Ledger.Player
             var disclosure=Text(filterBar,"Filters",14);
             disclosure.pickingMode=PickingMode.Ignore;
             var activeHeader=Text(filterBar,"",14,true);
+            activeHeader.name="queue-filter-summary";
             activeHeader.pickingMode=PickingMode.Ignore;
+            activeHeader.style.minWidth=0;
+            activeHeader.style.flexBasis=0;
             activeHeader.style.flexGrow=1;
             activeHeader.style.unityTextAlign=TextAnchor.MiddleRight;
             activeHeader.style.color=(Color)new Color32(238,172,111,255);
@@ -1293,6 +1297,22 @@ namespace Ledger.Player
                 values.style.minWidth=0;
                 return values;
             }
+            // Keep these overrides in step with BuildingDirectory.Group.
+            var groupByType=new Dictionary<string,string>(StringComparer.Ordinal);
+            string BuildingGroup(string id)
+            {
+                if(groupByType.TryGetValue(id,out string known))return known;
+                string sector=(string)tables.Find("buildings",id)?["group"]??"";
+                return groupByType[id]=id switch {
+                    "wagonyard" or "stock_exchange" or "tenements"=>"Urban",
+                    "powerstation" or "construction"=>"Development",
+                    _ when sector.StartsWith("Land") || sector.StartsWith("Mines")=>"Rural",
+                    _ when sector.StartsWith("Public") || sector=="Transport"=>"Development",
+                    _=>"Urban"
+                };
+            }
+            var groups=FilterField("Group");
+            groups.style.flexWrap=Wrap.NoWrap;
             var tabs=FilterField("Funding");
             tabs.style.flexWrap=Wrap.NoWrap;
             var track=CampaignScreen.QueueLayer("queue-progress-track");
@@ -1319,30 +1339,36 @@ namespace Ledger.Player
             }
             waitingHeader.RegisterCallback<PointerDownEvent>(e=>GuardClear(e,e.clickCount),TrickleDown.TrickleDown);
             waitingHeader.RegisterCallback<MouseDownEvent>(e=>GuardClear(e,e.clickCount),TrickleDown.TrickleDown);
-            void BindClear(string type,int matches)
+            void BindClear(string group,string type,int[] indices)
             {
                 clearQueue?.RemoveFromHierarchy();
                 clearQueue=null;
+                int matches=indices.Length;
                 waitingCount.text=$"Waiting orders · {matches}";
                 if(matches==0 || commands.childCount==0)return;
 
                 // Bind a fresh button to this view. A detached callback must never clear a new scope.
-                var button=Click(waitingHeader,type==null?"Clear queue":"Clear filtered",null);
+                bool scoped=group!="All" || type!=null;
+                string scope=group=="All" ? (type==null?"":Building(type)) :
+                    group+(type==null?"":" / "+Building(type));
+                var button=Click(waitingHeader,scoped?$"Clear filtered ({matches})":"Clear queue",null);
+                button.name="queue-clear";
                 clearQueue=button;
                 button.AddToClassList("construction-side-hint");
-                button.tooltip=type==null?"Remove all waiting government orders. Active projects continue.":
+                button.tooltip=!scoped?"Remove all waiting government orders. Active projects continue.":
                     (matches==1?"Remove 1 waiting government order":$"Remove all {matches} waiting government orders")+
-                    $" for {Building(type)} across all pages. Other building types and active projects continue.";
+                    $" for {scope} across all pages. Other building types and active projects continue.";
                 button.clicked+=()=>{
-                    if(button!=clearQueue || button.panel==null || !button.enabledInHierarchy)return;
+                    if(button!=clearQueue || button.panel==null || !button.enabledInHierarchy ||
+                        choices.category==2 || choices.returns==true || choices.group!=group || choices.kind!=type)return;
                     button.SetEnabled(false);
                     int sent=0;
                     // Send removes each accepted row locally. Descend through the original queue,
                     // independent of display sorting, page boundaries and later filter changes.
-                    for(int index=queue.Count-1;index>=0;index--)
+                    for(int i=indices.Length-1;i>=0;i--)
                     {
+                        int index=indices[i];
                         var item=queue[index];
-                        if(type!=null && (string)item["type"]!=type)continue;
                         if(!Send("state_build_cancel",new {index,state=(string)item["state"],type=(string)item["type"]}))break;
                         sent++;
                     }
@@ -1463,8 +1489,69 @@ namespace Ledger.Player
                 ban.SetEnabled(false);
             };
             var pager=new VisualElement();
+            var normalPlate=CampaignScreen.QueueLayer("bn-filter-normal");
+            var selectedPlate=CampaignScreen.QueueLayer("bn-filter-selected");
+            Action paintGroups=null;
+            foreach(string value in new[]{"All","Development","Rural","Urban"})
+            {
+                var chip=Click(groups,"",()=>{
+                    if(choices.group==value)return;
+                    choices.group=value;
+                    ShowProjects(choices.category??0);
+                });
+                chip.name="queue-group-"+value;
+                chip.tooltip=value;
+                chip.AddToClassList("construction-side-hint");
+                var style=chip.style;
+                style.flexGrow=1;
+                style.flexBasis=style.minWidth=0;
+                style.marginTop=style.marginBottom=0;
+                style.marginLeft=style.marginRight=2;
+                style.paddingTop=style.paddingBottom=style.paddingLeft=style.paddingRight=0;
+                style.justifyContent=Justify.Center;
+                style.alignItems=Align.Center;
+                string symbol=value=="All"?"action-location-everywhere":"action-filter-"+value.ToLowerInvariant();
+                var icon=CampaignScreen.Art(chip,symbol,18,18);
+                if(icon.image==null)
+                {
+                    icon.RemoveFromHierarchy();
+                    chip.text=value;
+                    style.fontSize=11;
+                    style.whiteSpace=WhiteSpace.Normal;
+                }
+                bool hovered=false;
+                void Paint()
+                {
+                    bool selected=choices.group==value;
+                    chip.EnableInClassList("queue-group-selected",selected);
+                    var plate=selected?selectedPlate:normalPlate;
+                    if(plate!=null)
+                    {
+                        style.backgroundImage=plate;
+                        int bevel=Mathf.RoundToInt(14f*plate.width/640);
+                        style.unitySliceLeft=style.unitySliceRight=style.unitySliceTop=style.unitySliceBottom=bevel;
+                        style.unitySliceScale=27f/plate.height;
+                    }
+                    style.backgroundColor=(Color)new Color32(92,98,123,255);
+                    style.unityBackgroundImageTintColor=new Color(1,1,1,hovered ? .43f : .73f);
+                    Color rim=selected?new Color32(234,203,143,255):hovered?new Color32(161,143,109,255):new Color32(58,54,49,255);
+                    CampaignScreen.Edge(chip,rim,1,3);
+                    icon.tintColor=selected || hovered?Color.white:(Color)new Color32(224,215,197,255);
+                }
+                chip.RegisterCallback<PointerEnterEvent>(_=>{hovered=true;Paint();});
+                chip.RegisterCallback<PointerLeaveEvent>(_=>{hovered=false;Paint();});
+                paintGroups+=Paint;
+            }
             void ShowProjects(int category,string kind=null,int page=0)
             {
+                string group=choices.group;
+                bool InGroup(string id)=>group=="All" || BuildingGroup(id)==group;
+                bool Matches(JToken item)
+                {
+                    string id=(string)item["type"];
+                    return (kind==null || id==kind) && InGroup(id);
+                }
+                paintGroups();
                 projects.Clear();
                 privateTab=category==2;
                 SyncBan();
@@ -1472,9 +1559,12 @@ namespace Ledger.Player
                 pager.Clear();
                 for(int k=0;k<tabs.childCount;k++)Tab((Button)tabs[k],k==category);
                 var filtered = sites.Where(s => category == 0 || (bool)s["public"] == (category == 1)).ToArray();
-                var types=filtered.Concat(queue.Where(_=>category!=2)).Select(x=>(string)x["type"]).Distinct().ToArray();
-                typeFilters.parent.style.display=types.Length>1?DisplayStyle.Flex:DisplayStyle.None;
-                if(types.Length>1)
+                var available=filtered.Concat(queue.Where(_=>category!=2)).Select(x=>(string)x["type"]).Where(InGroup);
+                // Keep a depleted selection visible so the player can explicitly remove it.
+                var types=(kind==null?available:available.Append(kind)).Distinct().ToArray();
+                bool showTypes=types.Length>1 || kind!=null;
+                typeFilters.parent.style.display=showTypes?DisplayStyle.Flex:DisplayStyle.None;
+                if(showTypes)
                     foreach(var id in types)
                     {
                         var chip=Click(typeFilters,"",()=>ShowProjects(category,kind==id?null:id));
@@ -1511,17 +1601,19 @@ namespace Ledger.Player
                     };
                     return descendingProjects?ordered.Reverse():ordered;
                 }
-                var active=DisplayOrder(Enumerable.Range(0,filtered.Length).Where(i=>kind==null||(string)filtered[i]["type"]==kind),i=>filtered[i]).Select(i=>filtered[i]).ToArray();
+                var active=DisplayOrder(Enumerable.Range(0,filtered.Length).Where(i=>Matches(filtered[i])),i=>filtered[i]).Select(i=>filtered[i]).ToArray();
                 int count=active.Length;
                 commands.Clear();
                 int governmentCount=sites.Count(s=>(bool)s["public"]);
-                if(category!=2)
-                    foreach(int i in DisplayOrder(Enumerable.Range(0,queue.Count),j=>queue[j])){
-                        if(kind!=null && (string)queue[i]["type"]!=kind)continue;
-                        if(count/10==page)WaitingRow(i,governmentCount);
-                        count++;
-                    }
-                if(kind!=null && count==0){ShowProjects(category);return;}
+                // Share one snapshot across the counter, all pages and the cancellation callback.
+                // Only presentation order changes when sorting.
+                var waitingIndices=category==2?Array.Empty<int>():Enumerable.Range(0,queue.Count).Where(i=>Matches(queue[i])).ToArray();
+                foreach(int i in DisplayOrder(waitingIndices,j=>queue[j]))
+                {
+                    if(count/10==page)WaitingRow(i,governmentCount);
+                    count++;
+                }
+                if(group=="All" && kind!=null && count==0){ShowProjects(category);return;}
                 if(page>0 && count<=page*10){ShowProjects(category,kind,(count-1)/10);return;}
                 choices.projectSort=projectSort;
                 choices.descendingProjects=descendingProjects;
@@ -1535,18 +1627,17 @@ namespace Ledger.Player
                     returns?.Clear();
                     ShowProjects(category,kind,page);
                 };
-                BindClear(kind,count-active.Length);
+                BindClear(group,kind,waitingIndices);
                 waiting.style.display=commands.childCount>0?DisplayStyle.Flex:DisplayStyle.None;
                 Pager(pager,count,page,i=>{ShowProjects(category,kind,i);scroll.ScrollTo(filterBar);});
                 string source=category==0?"All Projects":category==1?"Government Construction":"Private Construction";
-                activeHeader.text=source+(kind==null?"":" · "+Building(kind))+" · "+count;
-                filterBar.tooltip=$"Filters · Funding source and building type · {active.Length} under construction · {count-active.Length} waiting";
+                activeHeader.text=source+(group=="All"?"":" · "+group)+(kind==null?"":" · "+Building(kind))+" · "+count;
+                filterBar.tooltip=$"Filters · Group, funding source and building type · {active.Length} under construction · {count-active.Length} waiting";
                 if(count==0)
                 {
-                    // An unmatched building filter has already been cleared. Any remaining
-                    // projects belong to the other funding source, including waiting orders.
-                    int otherCount=sites.Count+queue.Count;
-                    string message=otherCount==0?"Nothing is <color=#EEAC6F>under construction</color>":
+                    // Only a funding-only vacancy can attribute every hidden row to the other payer.
+                    int otherCount=group=="All"?sites.Count+queue.Count:0;
+                    string message=group!="All"?"No <color=#EEAC6F>matching projects</color>":otherCount==0?"Nothing is <color=#EEAC6F>under construction</color>":
                         category==1?"No <color=#EEAC6F>government projects</color>":"No <color=#EEAC6F>private projects</color>";
                     var vacancy=Text(projects,message,19);
                     vacancy.name="queue-empty-title";
