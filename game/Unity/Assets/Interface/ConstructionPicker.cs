@@ -245,7 +245,7 @@ namespace Ledger.Player
                 else if((bool?)investor?["candidate"]==true && (double?)expansion?["run"]!=0)
                     Fact(null,"Private investors are willing to build here.",muted);
                 Fact(null,$"Click + in the state list to queue {size:0} "+(size==1?"level":"levels"),cream,13,true);
-                Fact(null,"Ctrl for 10 · Alt for 1 first · Ctrl+Alt for 10 first",new Color32(141,192,192,255),12);
+                Fact(null,"Ctrl for 10 · Alt for 1 first · Ctrl+Alt for 10 first · Shift for 5 · Shift+Alt for 5 first",new Color32(141,192,192,255),12);
             }
             return tip;
         }
@@ -652,18 +652,28 @@ namespace Ledger.Player
             string sort=visit.ranking;
             bool reverse=visit.reverse;
             var orders=new List<(string id,double? room,JObject args)>();
-            const string shortcuts="Ctrl+click queues 10. Alt+click puts 1 first. Ctrl+Alt+click puts 10 first.";
+            const string shortcuts="Ctrl+click queues 10. Alt+click puts 1 first. Ctrl+Alt+click puts 10 first. Shift+click queues 5. Shift+Alt+click puts 5 first.";
             Button Order(VisualElement root,string caption,string target)
             {
-                bool ctrl=false,alt=false;
+                EventModifiers pressed=EventModifiers.None;
                 var button=ButtonAt(root,caption,()=>{
-                    bool ten=ctrl,front=alt;
-                    ctrl=alt=false;
-                    Queue(target,ten,front);
+                    var modifiers=pressed;
+                    pressed=EventModifiers.None;
+                    Queue(target,modifiers);
                 });
                 button.AddToClassList("construction-side-hint");
-                button.RegisterCallback<PointerDownEvent>(e=>{ctrl=e.ctrlKey;alt=e.altKey;},TrickleDown.TrickleDown);
-                button.RegisterCallback<KeyDownEvent>(_=>{ctrl=alt=false;});
+                // Extend the default primary click so every gesture uses the same order callback.
+                void Allow(EventModifiers modifiers)=>button.clickable.activators.Add(
+                    new ManipulatorActivationFilter {button=MouseButton.LeftMouse,modifiers=modifiers});
+                Allow(EventModifiers.Control);
+                Allow(EventModifiers.Shift);
+                Allow(EventModifiers.Alt);
+                Allow(EventModifiers.Control|EventModifiers.Alt);
+                Allow(EventModifiers.Shift|EventModifiers.Alt);
+                button.RegisterCallback<PointerDownEvent>(e=>{
+                    if(e.button==0)pressed=e.modifiers;
+                },TrickleDown.TrickleDown);
+                button.RegisterCallback<NavigationSubmitEvent>(_=>pressed=EventModifiers.None,TrickleDown.TrickleDown);
                 button.tooltip=shortcuts;
                 return button;
             }
@@ -732,8 +742,10 @@ namespace Ledger.Player
                 PaintDock();
                 PaintRows();
             }
-            void Queue(string target,bool ten,bool front)
+            void Queue(string target,EventModifiers modifiers)
             {
+                bool front=(modifiers&EventModifiers.Alt)!=0;
+                int overrideSize=(modifiers&EventModifiers.Control)!=0?10:(modifiers&EventModifiers.Shift)!=0?5:front?1:0;
                 if(session!=pickerSession || session.DisplayDay.Week!=pickerWeek || session.Ended)
                 {
                     status.text="Refresh the construction panel before ordering.";
@@ -746,7 +758,7 @@ namespace Ledger.Player
                 foreach(var pair in front?lines.Reverse():lines)
                 {
                     var args=(JObject)pair.args.DeepClone();
-                    if(ten||front)args["size"]=Math.Min(ten?10:1,pair.room??double.PositiveInfinity);
+                    if(overrideSize>0)args["size"]=Math.Min(overrideSize,pair.room??double.PositiveInfinity);
                     if(front)args["front"]=true;
                     try
                     {
