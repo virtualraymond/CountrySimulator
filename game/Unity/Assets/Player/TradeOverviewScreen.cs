@@ -140,9 +140,9 @@ namespace Ledger.Player
 
         static VisualElement Record(VisualElement parent,bool selected,Action click)
         {
-            var row=Strip(parent,36);
+            var row=Strip(parent,40);
             CampaignScreen.MarketSurface(row);
-            row.style.paddingLeft=row.style.paddingRight=4;
+            row.style.paddingLeft=row.style.paddingRight=selected?2:4;
             if(selected)CampaignScreen.Edge(row,Wheat,2);
             row.AddManipulator(new Clickable(click));
             return row;
