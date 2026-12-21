@@ -72,6 +72,33 @@ CampaignSession Open(SaveEnvelope save){
     Require(!opened.AutosaveEnabled,"autosave must start off even after reload");
     return opened;
 }
+var priorDate = new GameDate(-1, 1840);
+Require(priorDate.Year==1839 && priorDate.WeekOfYear==51 && priorDate.MonthEnd,"preparation calendar");
+var opening = SaveEnvelope.NewGame(content,setup,ReadEnvelope("start").Nation,"1","standard",false);
+int initialWeeks=(int)opening.State["nations"]["ringWeeks"];
+using(var fresh=new CampaignSession(content,root,slots,setup,opening,true,consumeOpeningRows:true)){
+    var prepared=fresh.Snapshot();
+    var budget=fresh.Inspect("budget");
+    var market=fresh.Inspect("markets");
+    Require((int)budget["books"]["week"]==0 &&
+        !fresh.View["alerts"].Any(x=>(int?)x["week"]<0),"visible preparation date");
+    Require(budget["fiscal"]["spendWeek"].Values<double>().Any(v=>v>0) &&
+        market["markets"]["supply"].Values<double>().Any(v=>v>0),"empty opening weekly figures");
+    Require((int?)prepared.State["politics"]?["historyStart"]==0,"preparation leaked into mood history");
+    Require(fresh.Inspect("laws")["laws"]!=null,"opening laws panel unavailable");
+    Require(fresh.Clock.Next.Index==0 && fresh.DisplayDay.Index==0,"hidden preparation date");
+    Require((int)prepared.State["nations"]["ringWeeks"]==initialWeeks+1,"exactly one opening settlement");
+    Require((int)prepared.State["setup"]["player"]==setup.Tables["nations"].IndexOf(opening.Nation),
+        "player setup before opening");
+    Require(!prepared.Inbox.Any(x=>(string)x["kind"]=="progress_setup"),"setup still pending");
+    using var resumed=Open(new SaveEnvelope(prepared.Serialize()));
+    var restored=resumed.Snapshot();
+    Require(resumed.Clock.Next.Index==0 && JToken.DeepEquals(prepared.State["flows"],restored.State["flows"])
+        && (int)restored.State["nations"]["ringWeeks"]==initialWeeks+1,"reload repeated preparation");
+    resumed.Clock.FinishCurrentWeek();
+    Require(resumed.Clock.Next.Index==7 && (int)resumed.Snapshot().State["nations"]["ringWeeks"]==initialWeeks+2,
+        "first playable settlement");
+}
 var session=Open(ReadEnvelope("start"));
 void Issue(int day){
     var cmd=(JObject)schedule[day.ToString()];

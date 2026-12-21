@@ -51,6 +51,7 @@ namespace Ledger.Simulation
             Commission();
             bool dispatched=NativeEvents.RunTracked(w,reasons,scratch,wasOver || !(p["over"] is JObject));
             if(scrapped || dispatched)rawIncome=null;
+            if (date.Week < 0) return; // No campaign verdict or annual score before play.
             Paths(false);
             Accumulate();
             if (date.WeekOfYear == 51)
