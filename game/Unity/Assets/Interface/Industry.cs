@@ -1283,7 +1283,10 @@ namespace Ledger.Player
                             heading.pickingMode=amount.pickingMode=PickingMode.Ignore;
                         }
                         var economy=Band(body,false);
-                        Summary(economy,"ui-ic-gdp","GDP /yr","£"+Qty((double)book["output"]),"Annualized value added in this state");
+                        double annualOutput=(double)book["output"];
+                        bool pendingGdp=(int?)view["week"]==0 && annualOutput==0;
+                        Summary(economy,"ui-ic-gdp","GDP /yr",pendingGdp?"—":"£"+Qty(annualOutput),
+                            pendingGdp?"GDP awaits the first weekly report.":"Annualized value added in this state");
                         double capacity=(double)book["transport"],used=(double)book["used"];
                         Summary(economy,"ui-ic-rail","Infrastructure used",capacity>0?(used/capacity).ToString("P0"):"—",
                             capacity>0?$"{used:N2} of {capacity:N2} transport levels in use":"No transport capacity");
@@ -1419,6 +1422,7 @@ namespace Ledger.Player
                     else if(tab==1)
                     {
                         LessonEvent("open",new {screen="state",tab="buildings"});
+                        bool openingAccounts=(int?)view["week"]==0;
                         var projects=view["land"]["projects"].Concat(view["land"]["waiting"]).Where(x=>(int?)x["retool"]!=1).ToList();
                         if(!foreign){
                             var actions=Strip(body);
@@ -1522,10 +1526,15 @@ namespace Ledger.Player
                                     levels.style.position=Position.Absolute;levels.style.left=4;levels.style.top=1;
                                     levels.tooltip="Levels / being built";
                                     if(siteId!=null){
-                                        double? per=(double?)site["perWorker"];
+                                        double revenue=(double?)site["revenue"]??0,costs=(double?)site["costs"]??0;
+                                        double? profit=(double?)site["profit"];
+                                        bool awaitingReport=openingAccounts && revenue==0 && costs==0 && (profit??0)==0;
+                                        double? per=awaitingReport?null:(double?)site["perWorker"];
                                         var productivity=Figure(plate,per.HasValue?$"£ {per:N1}":"—",12,per>0?BarGreen:per<0?BarRed:Paper,17);
                                         productivity.style.position=Position.Absolute;productivity.style.right=4;productivity.style.top=1;
-                                        productivity.tooltip=per.HasValue?$"Profit per worker £{per:N2}":"Profit per worker unavailable";
+                                        productivity.pickingMode=PickingMode.Position;
+                                        productivity.tooltip=awaitingReport?"Profit per worker awaits the first weekly report.":
+                                            per.HasValue?$"Profit per worker £{per:N2}":"Profit per worker unavailable";
 
                                         var accounts=new VisualElement();
                                         accounts.style.height=40;
@@ -1533,9 +1542,14 @@ namespace Ledger.Player
                                         accounts.style.justifyContent=Justify.Center;
                                         IndustryInset(accounts,new Color32(37,37,33,245));
                                         tile.Add(accounts);
-                                        accounts.tooltip=$"Weekly revenue and expenses · Profit £{(double?)site["profit"]:N2}";
-                                        Figure(accounts,"£ +"+Qty((double?)site["revenue"]??0),11,BarGreen,15);
-                                        Figure(accounts,"£ −"+Qty((double?)site["costs"]??0),11,BarRed,15);
+                                        if(awaitingReport){
+                                            accounts.tooltip="Revenue, expenses and profit await the first weekly report.";
+                                            Figure(accounts,"Awaiting report",11,Paper,15).pickingMode=PickingMode.Ignore;
+                                        }else{
+                                            accounts.tooltip=$"Weekly revenue and expenses · Profit £{profit:N2}";
+                                            Figure(accounts,"£ +"+Qty(revenue),11,BarGreen,15);
+                                            Figure(accounts,"£ −"+Qty(costs),11,BarRed,15);
+                                        }
                                         double? staff=(double?)site["staff"],need=(double?)site["need"];
                                         var staffing=new VisualElement();
                                         staffing.style.height=18;
