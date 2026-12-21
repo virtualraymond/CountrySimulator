@@ -36,6 +36,7 @@ DEFAULT_OUT = os.path.join(GAME, "art")
 
 # Use -> (1x width, 2x width). build_plan.md 6.6.
 USES = {
+    "nativeStratum": (32, 64),  # Class emblems loaded only in Population.
     "nativeBuilding": (176, 236),  # Physical widths for building lists and state panels, lossless WebP.
     "icon":    (48, 96),      # goods, buildings, emblems in lists and tooltips
     "card":    (320, 640),    # building / good pictures on pages and cards, nation vignettes
@@ -67,6 +68,7 @@ PROFILES = {
     "rulers":      ["emblem", "card"],     # ru-<nation>: 3:4 half-figure, 128/256 and 320/640 for the large card
     "avatars":     ["icon", "emblem"],     # ru-<nation>-av: round ruler avatar
     "uiicons":     ["icon"],               # ui-<stat>, ui-rail-<screen>: painted top-bar and rail icons
+    "strata":      ["nativeStratum"],
     "uiic":        ["icon"],               # ui-ic-<id>: painted small interface icons, shown at text size (14-40 px)
     "dock":        ["icon", "emblem"],     # ui-dock-<name>: four large dock buttons
     "backgrounds": ["title"],              # bg-<panel>: dim 16:9 paintings behind full panels, 1280/1920

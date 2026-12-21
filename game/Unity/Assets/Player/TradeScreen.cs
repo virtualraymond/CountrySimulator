@@ -581,35 +581,62 @@ namespace Ledger.Player
                     if(sort==4)live=live.OrderBy(r=>Good(keys[(int)r["g"]]));
                     if(sort==5)live=live.OrderByDescending(r=>Good(keys[(int)r["g"]]));
                     var shown=live.Take(20).ToList();
-                    if(shown.Count==0)Text(selected,all?"No live routes this week.":"No live route touches your states or traders. Select All to see the continent.");
                     var routeHeader=Row(selected);
-                    SortLink(Column(routeHeader,"Good   ·   up to 20 live routes",255,true),routeMode,4,5,false);
+                    const int goodWidth=240;
+                    routeHeader.style.backgroundColor=(Color)new Color32(32,31,28,220);
+                    routeHeader.style.marginBottom=1;
+                    SortLink(Column(routeHeader,"Good   ·   up to 20 live routes",goodWidth,true),routeMode,4,5,false);
                     var shippedHeader=Column(routeHeader,"Shipped",75);
                     shippedHeader.tooltip="Smoothed shipments per week";
                     SortLink(shippedHeader,routeMode,3,2);
                     var valueHeader=Column(routeHeader,"Value",75);
                     valueHeader.tooltip="Shipped each week × landed cost";
                     SortLink(valueHeader,routeMode,1,0);
+                    if(shown.Count==0)
+                    {
+                        var empty=Text(selected,all?"No live routes this week.":"No live route touches your states or traders. Select All to see the continent.",12);
+                        empty.style.unityTextAlign=TextAnchor.MiddleCenter;
+                        empty.style.paddingTop=empty.style.paddingBottom=6;
+                    }
                     foreach(var r in shown)
                     {
                         string id=keys[(int)r["g"]];
-                        var band=Row(selected);
+                        var route=new VisualElement();
+                        route.style.flexShrink=0;
+                        route.style.marginBottom=3;
+                        route.style.backgroundColor=(Color)new Color32(32,31,28,195);
+                        selected.Add(route);
+                        var band=Row(route);
+                        band.style.marginBottom=0;
                         CampaignScreen.MarketSurface(band);
-                        Icon(band,id);
+                        band.style.backgroundImage=CampaignScreen.Lacquer();
+                        var product=Row(band);
+                        product.style.marginBottom=0;
+                        product.style.width=goodWidth;
+                        product.style.flexWrap=Wrap.NoWrap;
+                        CampaignScreen.GoodsPicture(product,id,24);
+                        CampaignScreen.ContextLink(route,"good",id);
                         var detail=new VisualElement();
                         selected.Add(detail);
                         string routeKey="route:"+r["key"];
-                        void DisplayRoute(bool visible)=>detail.style.display=visible?DisplayStyle.Flex:DisplayStyle.None;
+                        Button show=null;
+                        show=ButtonFor(product,"",()=>DisplayRoute(memory.folds[routeKey]=detail.style.display.value==DisplayStyle.None));
+                        void DisplayRoute(bool visible)
+                        {
+                            detail.style.display=visible?DisplayStyle.Flex:DisplayStyle.None;
+                            show.text=(visible?"˅  ":"›  ")+Good(id);
+                        }
                         DisplayRoute(memory.folds.TryGetValue(routeKey,out var routeOpen)&&routeOpen);
-                        var show=ButtonFor(band,Good(id)+"  ›",()=>DisplayRoute(memory.folds[routeKey]=detail.style.display.value==DisplayStyle.None));
-                        WrapName(show,223);
+                        WrapName(show,goodWidth-32);
                         show.style.unityTextAlign=TextAnchor.MiddleLeft;
                         var volume=Column(band,Amount((double)r["shipped"]),75);
                         CampaignScreen.ContextLink(volume,"good",id,explain:"route:"+r["key"]);
                         Column(band,Money((double)r["value"]),75).style.color=Gold;
-                        Text(band,$"  {r["from"]}  –  {r["to"]}    {r["modes"]}",12);
+                        var summary=Row(route);
+                        summary.style.marginBottom=0;
+                        Text(summary,$"  {r["from"]}  –  {r["to"]}    {r["modes"]}",12);
                         if((double?)r["margin"] is double margin)
-                            Text(band,Math.Abs(margin)<=.005?"No margin left after freight and tariff":Money(Math.Abs(margin))+(margin>0?" more after freight and tariff":" short after freight and tariff (winding down)"),12).style.color=margin<-.005?Deficit:margin>.005?Surplus:Cream;
+                            Text(summary,Math.Abs(margin)<=.005?"No margin left after freight and tariff":Money(Math.Abs(margin))+(margin>0?" more after freight and tariff":" short after freight and tariff (winding down)"),12).style.color=margin<-.005?Deficit:margin>.005?Surplus:Cream;
                         var ends=Row(detail);
                         ButtonFor(ends,Good(id),()=>navigate("good",id),navigate!=null);
                         foreach(string side in new[]{"from","to"})
@@ -1350,17 +1377,22 @@ namespace Ledger.Player
                     if(parent.childCount==0)card.style.marginRight=4;
                     card.style.paddingBottom=4;
                     card.style.paddingLeft=card.style.paddingRight=3;
-                    card.style.backgroundColor=(Color)new Color32(23,28,30,190);
+                    card.style.backgroundColor=(Color)new Color32(27,30,28,220);
                     CampaignScreen.Edge(card,Rim,1,3);
+                    card.style.borderTopColor=(Color)new Color32(15,17,16,255);
+                    card.style.borderBottomColor=(Color)new Color32(108,101,81,255);
                     parent.Add(card);
                     var head=Row(card);
+                    head.style.marginBottom=1;
                     head.style.justifyContent=Justify.SpaceBetween;
                     Text(head,title,12,true);
                     Text(head,Money(sum),12);
                     if(rows.Count==0){
                         var none=Text(card,"None this week",12);
                         none.style.unityTextAlign=TextAnchor.MiddleCenter;
-                        none.style.marginTop=none.style.marginBottom=10;
+                        none.style.backgroundColor=(Color)new Color32(14,17,16,150);
+                        none.style.minHeight=44;
+                        none.style.flexGrow=1;
                         return;
                     }
                     var chart=Row(card);
@@ -1369,6 +1401,9 @@ namespace Ledger.Player
                     var area=new VisualElement();
                     area.style.width=area.style.height=side;
                     area.style.flexShrink=0;
+                    area.style.backgroundColor=(Color)new Color32(12,14,13,255);
+                    chart.style.justifyContent=Justify.SpaceAround;
+                    chart.style.marginBottom=0;
                     chart.Add(area);
                     var legend=new VisualElement();
                     chart.Add(legend);
@@ -1389,12 +1424,17 @@ namespace Ledger.Player
                         float f=left>0?Mathf.Clamp01((float)(amount/left)):1;
                         float dx=w>=h?w*f:w,dy=w>=h?h:h*f;
                         style.width=Mathf.Max(0,dx-1);style.height=Mathf.Max(0,dy-1);
+                        if(dx>4 && dy>4)
+                        {
+                            style.borderTopWidth=1;
+                            style.borderTopColor=new Color(1,1,1,.22f);
+                        }
                         area.Add(tile);
                         if(w>=h){w-=dx;x+=dx;}else {h-=dy;y+=dy;}
                         left-=amount;
 
                         var line=Row(legend);
-                        line.style.width=113;line.style.height=20;line.style.marginBottom=1;
+                        line.style.width=113;line.style.height=19;line.style.marginBottom=1;
                         CampaignScreen.MarketSurface(line);
                         line.style.borderLeftColor=palette[i];line.style.borderLeftWidth=3;
                         line.style.flexWrap=Wrap.NoWrap;
