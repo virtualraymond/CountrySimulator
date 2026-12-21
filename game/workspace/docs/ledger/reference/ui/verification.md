@@ -242,6 +242,42 @@ The pass 18 focus image matched the idle title without a save. The hover image m
 - Private `ac35afe2` · `validation21` · Three independent paused sessions ran the full title navigation check at 80%, 100% and 160% UI scale (`scale8`, `scale10`, `scale16`). Each produced 15 native 3840 × 2160 captures. At every scale, image hashes distinguished idle, hover and press. Pointer exit restored idle appearance without focus. The focus rim remained unchanged after pointer exit and clearing focus restored the original idle image.
 - At all three scales Back restored the Earth view with no time advance or order change. The checks left gameplay and display mode unchanged. The [illustrated follow-up](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a295d8-527e-72c2-bcce-ed2e36451147/UI-review/latest/index.html) documents selected states. Display mode changes, physical Tab traversal and activating an enabled Continue remain unverified. These observations do not establish full parity.
 
+### Disposable USA playthroughs
+
+These Earth USA checks used isolated slots. The 18 images in `validation22b`, eight in `validation24` and two directory failure images in `validation25` measured 3840 × 2160. The action checks below do not establish matched visual parity.
+
+- Controls and purchases · At `b1bcba0b`, running at speed one, pausing and stepping a day and a week reached day 10 paused. Grain had two price samples on day seven. The expanded Workforce purchases view for hands showed nine goods. This leaves the earlier cottager example without a report.
+- Journal · A week four notification opened Georgia. The separate event run reached week 52 without observing a completed chosen event or a discovery.
+- Public construction · A one-level Grain farm project in Devonshire became active. Cancel project immediately queued cancellation without a confirmation dialog. Pass 22b still labeled the site under construction. Pass 24 (`e97fc690`, with the `f97b5438` correction) showed Cancellation pending, then No construction planned after week two accepted cancellation. The stock player received the same site correction on stable `78e7d8a6`. The earlier synthetic layout example remains separate.
+- Market and Trade · Pass 24 measured nine Market category icons within half a physical pixel of center on each axis. All eight Trade category icons measured zero offset on both axes. These are frame and icon bounds at 4K.
+- Directory Build · Separate Ctrl and Alt checks timed out awaiting a receipt in pass 24. At `bda10cc0`, each check logged one press and one release with the intended modifier, zero activations, no receipt, unchanged order version and no pending order. The trace does not identify why activation failed.
+
+### Disposable Aurelith campaign
+
+Private `dae48885` · `validation23` · Eight native 4K captures precede a failure in alert presentation after the week 156 checkpoint. The run did not finish. These results are separate from USA coverage.
+
+- Site debt · At week 13 the Elelard fishery showed £880.71 debt and loan headings. The single term loan was below the viewport. The images cannot verify row details or a multi-row sort reversal.
+- Events · Choice A went pending at week 98 and appeared in Recent outcomes by week 99. The outcome closed. The decision still exposed `P5_AGREE` and `A) A` instead of meaningful player labels.
+- Discovery · The week 121 discovery opened Technology. Later campaign states remain unverified after the alert failure.
+
+### Directory modifiers and USA enactment
+
+Private `ace2a3ec` · `validation26` · Normal, Ctrl, Alt and Ctrl+Alt each activated Build once and queued one Grain farm order. Normal and Alt requested one level. Ctrl and Ctrl+Alt requested ten. Only the Alt combinations requested front placement. Each image showed the correct nationwide pending quantity. All four receipt assertions failed despite that visible feedback. These checks did not establish queue position after settlement.
+
+The disposable USA campaign queued Traditionalism and research at opening. Week one showed active enactment and research progress. Political events were disabled in this run. The notification opened a state in week four. Through week 52 this run showed active enactment and a notification. It produced no chosen, automatic or expired event, relief action or discovery.
+
+### Aurelith loan detail, event text and national path
+
+Private `4083046a` · `validation27` · The 19 native 4K images include the live loan and path choices. The replay passed the earlier alert failure. It stopped in the monthly bank failure calculation after the week 884 checkpoint, before a final Verdict.
+
+- The week 13 fishery showed a term loan of £880.71 at 8.6% with £1.74 due weekly. Amount, rate, weekly payment and kind each had forward and reverse captures. Only one loan was present, so row reordering remains unproven.
+- The week 98 decision showed Diplomatic proposal, Accept and Decline. Week 99 recorded the chosen response as Accept. The week 121 discovery again opened Technology.
+- The Free City of Yorsevholm could choose a national path in week 780. Set B, Investment abroad, was pending in week 781 with both choices disabled and marked chosen in week 782.
+
+### Directory Build receipts
+
+Private `e27397f0` · `validation28` · All four paused directory checks passed with nine native 4K captures. Each gesture triggered one activation, one receipt and one pending order. Normal and Alt requested one level. Ctrl and Ctrl+Alt requested ten. Alt requested front placement at both quantities. The standard receipt expired after 8.16 seconds while the nationwide pending total remained visible. No check advanced these orders through settlement.
+
 ## Visual evidence only
 
 Private `d31ef688` · Earth 1836 USA · opening paused. All 41 PNGs measured 3840 × 2160. The 37 `combined4k` captures cover Buildings, Registry, state construction, the planner, Markets, Trade, Budget, Politics, Research, Population and Workforce. The four `queue4k` captures show the active queue, movement, cancellation after reopening and planner refresh. These images alone establish neither action results nor Victoria 3 parity. See the later paused checks for refreshed coverage.
@@ -257,10 +293,9 @@ At `979f4804` all 54 follow-up PNGs measured 3840 × 2160 across `validation3` (
 - Markets · Price history varies between observations. Compare matched dates and states before drawing conclusions.
 - Visual follow-up · Recheck lingering tooltips, pending payroll and horizontal scrolling in Market. Confirm the missing-file message omits local paths separately from the successful retry.
 - Construction · Correct the stretched picker check marks and inspect them again at 4K.
-- Site projects · Verify empty and live populated project states separately from the synthetic layout check.
 - Construction and Census · Resolve queue tooltip and sector heading overlap, then inspect both again at 4K. Correct and recheck the Census tooltip. Keep these visual checks open despite passing actions.
 
-- Buildings · Verify directory Build modifiers independently of the picker and check settlement separately.
+- Buildings · Verify the resulting queue priority after directory Build orders settle. The paused checks confirm the requested priority only.
 - Politics · Compare the same election and movement states against Victoria 3.
 - Buildings and Construction review · Correct the clipped summary label and meter rims. Replace exposed production method identifiers with player-facing names. Recheck the affected states at 4K.
 - Markets and Trade · Verify Unfilled immediately after the first weekly report. The populated check used week 13.
@@ -281,23 +316,23 @@ The 4K review at `06d11106` compared Prices and Flows with the reference world m
 
 ## Remaining coverage
 
-The coordinator’s pass 14 inventory (`coordinator-combined-validation14-128.json`) lists 128 screen and state pairs. It identified 22 potential matches from pass 14 and 96 from historical runs. Ten pairs had no candidate. **None of the 128 pairs has full parity signoff.** The later menu and selection checks cover specific actions only.
+The coordinator’s historical pass 14 inventory (`coordinator-combined-validation14-128.json`) identified 22 candidate comparisons from that pass, 96 historical candidates and ten states without candidates. Later playthroughs provide action evidence for several gaps. **None of the 128 pairs has full parity signoff.**
 
-- Campaign frame (2) · Running and speed or step transitions. No time advancement was authorized for this review.
-- Site (3) · Loans, cancellation and confirmation. The available USA saves at weeks 13, 26, 39 and 52 showed construction loans only and private projects. None supplied the required site loan or cancellable public project.
-- Journal (3) · Completed events, notification and discovery. The available saves lacked matching domestic alerts.
-- National path and Verdict (2) · The path required 1851 and the saves were nonfinal. Neither an available path nor a final result was observed.
+- Campaign frame · The disposable run added running, speed one, pause and step evidence. Other speeds and visual comparisons remain separate.
+- Site · The disposable run covered a live public cancellation through settlement. It had no confirmation dialog. Aurelith supplied a visible loan row. Multi-row loan sorting still needs verification. The earlier USA saves at weeks 13, 26, 39 and 52 showed construction loans only.
+- Journal · Notification and state navigation now have evidence. Aurelith added decision completion and discovery. The replay showed corrected event text and passed the earlier alert failure.
+- National path and Verdict · Aurelith supplied an available path and settled choice. The final result remains unobserved.
 
 The assigned scenario counts below are separate from passing test groups. The authorized saves lack the required game states. Keep these dependencies open without claiming the interactions passed. Exact Victoria 3 counterparts remain unavailable for Ledger-specific workflows.
 
-- National management · 37 of 41 scenarios covered. Still needed are genuine USA law enactment, debt crisis controls, a licence offer and a licence decline.
-- Population · 42 of 45 scenarios covered. Still needed are available and disabled relief actions and expanded Workforce purchases. The week 13 cottager example had no purchase report.
+- National management · The earlier 37 of 41 scenarios now have a separate USA enactment example. Debt crisis controls, a licence offer and a licence decline still need examples.
+- Population · Earlier checks covered 42 of 45 scenarios. The disposable run added expanded Workforce purchases. Available and disabled relief actions remain unverified.
 
 - Construction queue movement through settlement, priority modifiers, canceling all active levels, planner modifiers and nationwide orders.
 - Settlement of method, ownership, downsizing, research queue and automatic method orders. Licence purchase with an eligible seller.
 - Settlement of the new budget, tax, bond, repayment, tariff, route and embargo orders. Remaining market and trade actions.
-- Settlement of law, coalition and institution changes. Remaining diplomacy actions, unlocked path choices and later Verdict assessments.
-- Remaining Population, Workforce and state actions, alerts, decisions with active events, journal and notifications.
+- Settlement of law, coalition and institution changes. Remaining diplomacy actions, other path choices and later Verdict assessments.
+- Remaining Population, Workforce and state actions, alerts and Journal outcomes outside the observed USA and Aurelith cases.
 - Other map actions, Back navigation, filters, sorting, settings, scheduled autosaves and recovery from disk errors.
 
 ## Assignment completion
