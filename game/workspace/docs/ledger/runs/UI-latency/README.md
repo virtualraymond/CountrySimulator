@@ -893,3 +893,44 @@ assert "compare-orders-0-to-2-after-2-same-False" in marks
 assert durations["early-budget"]==480829 and durations["Inspect-budget-overview"]==63429
 print("FastRead overlap and changed order version verified")
 ```
+
+## Inline Trade goods diagnostics
+
+On populated USA the median first open rose from **63.89 ms** with the picker to **112.47 ms** with inline goods before prefetch. The prefetch experiment measured **32.33 ms**. Repeat medians were **13.31**, **38.90** and **21.78 ms** respectively. These are separate diagnostic builds. The earlier legacy desk comparison used a different baseline.
+
+The [timing logs](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29970-c32f-79a2-8783-5c23b7be3939/Trade-inline/timings/) cover three optimized Windows players. All logged `baseline=False`. File prefixes identify each build.
+
+- **Old** used the reviewed picker (hash prefix `64F73C`, before `2660fb5b`).
+- **New** used inline rows on `196ee909` without prefetch (prefix `5A4607`).
+- **Warm** used the same base as New and prepared artwork alongside the report (SHA-256 `708F6939759436F87023D8F409D7C4AFDABC88BAAE72DDF510DD97F44F9615F6`). It predates the final centering, submenu icon, category header and inline scrolling refinements. The table does not time the final frames of `dce383c6`.
+
+Each build ran twice per paused USA state, day 0 or copied day 364. First opens use run 0 from each launch (n = 2). Repeats pool runs 1–5 (n = 10) and share caches within a launch. The diagnostic spans start at Trade submission and end at the feedback frame or the frame with laid-out content. The panel interval includes artwork work. Each column has its own median in milliseconds, rounded to two decimals. The last column gives the observed usable range.
+
+| USA | Build | Visit | Feedback | Report | Panel | Artwork | Usable | Range |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| Fresh | Old | First | 0.74 | 2.99 | 13.32 | 10.03 | 22.99 | 19.08–26.89 |
+| Fresh | New | First | 1.41 | 2.92 | 12.74 | 9.01 | 21.18 | 20.81–21.55 |
+| Fresh | Warm | First | 0.84 | 3.01 | 17.00 | 12.50 | 27.82 | 24.45–31.18 |
+| Fresh | Old | Repeat | 0.21 | 2.48 | 0.35 | 0.05 | 7.20 | 6.71–8.52 |
+| Fresh | New | Repeat | 0.17 | 2.54 | 0.47 | 0.04 | 7.18 | 6.74–7.65 |
+| Fresh | Warm | Repeat | 0.24 | 2.76 | 0.67 | 0.07 | 7.81 | 7.43–8.69 |
+| Populated | Old | First | 1.91 | 35.55 | 22.23 | 15.66 | 63.89 | 59.61–68.16 |
+| Populated | New | First | 1.25 | 28.76 | 73.87 | 55.85 | 112.47 | 95.92–129.02 |
+| Populated | Warm | First | 2.35 | 10.03 | 11.69 | 3.27 | 32.33 | 29.93–34.72 |
+| Populated | Old | Repeat | 0.22 | 8.13 | 1.28 | 0.07 | 13.31 | 12.70–116.91 |
+| Populated | New | Repeat | 0.28 | 20.69 | 4.12 | 0.16 | 38.90 | 17.58–145.75 |
+| Populated | Warm | Repeat | 0.31 | 8.16 | 3.96 | 0.16 | 21.78 | 17.39–26.96 |
+
+The populated view grew from 150 elements and 84 artwork calls to 589 and 222. First-open artwork rose from 15.66 to 55.85 ms. Trade now queues the port banner and goods icons for bounded background decoding while the worker reads the summary. Week zero skips preparation and leaves the first populated visit eligible. The Warm artwork median was 3.27 ms on populated first opens. Report reads also fell from 28.76 to 10.03 ms. With two launches, different revisions and variable worker timing, the full change cannot be attributed to prefetch. Repeat artwork took under 0.2 ms in all three builds.
+
+### Inline control checks
+
+The owner checked `dce383c6` separately from the timings. Goods now expand in place under their category. Each tab keeps its own selection and table position. Back reads the latest tab and good when an order invalidates the cached report. Re-entering an open submenu preserves its scroll position.
+
+The [fresh run](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29970-c32f-79a2-8783-5c23b7be3939/Trade-inline/controls/VfreshInline3.log) kept the first-week guidance on day zero. The [populated run](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29970-c32f-79a2-8783-5c23b7be3939/Trade-inline/controls/VpopInline3.log) counted 64 Foreign and 58 Domestic goods. Furniture matched 34 partners across six pages and 51 domestic rows across nine. Grain matched zero rows in both. The original five-entry Other list ended with Beer and spirits at £0.03.
+
+The populated run recorded 33 destination-and-Back checks on campaign data, including goods, orders, tariffs, charts, partner diplomacy, local prices, freight, railways and construction. Sugar import level +2 raised the in-memory order count from zero to one. Back restored expanded Sugar and reopening retained one pending order on day 364. Neither campaign advanced through settlement.
+
+Three further checks used UI-only fixture rows. A 61-entry Other list exercised scrolling to Aeroplanes. A Grain partner opened the Old Realms overseas region, and a Timber supplier opened Pennsylvania. The latter two account for the remaining two of 35 logged Back checks. These fixtures demonstrate control behavior only and establish no actual trade or state supply.
+
+Initial screenshots showed a popup because the pointer rested on an interactive row. Returning to the same table also produced duplicate evidence for distinct actions. Static captures need the pointer clear of hover targets and separate action results for each return. The control logs establish navigation and state changes. Screenshot comparison is a separate check.
