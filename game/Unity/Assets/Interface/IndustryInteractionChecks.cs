@@ -15,7 +15,7 @@ namespace Ledger.Player
             {
                 if(!ok)throw new InvalidDataException("Paused Buildings: "+reason);
             }
-            Button Find(string key)=>activeVisit.content.Q<Button>(key);
+            Button Find(string key)=>page.Q<Button>(key);
             void Press(string key)
             {
                 var button=Find(key);
@@ -34,6 +34,34 @@ namespace Ledger.Player
             var facts=(JObject)view["directory"]["byId"];
             var types=view["buildings"].OfType<JObject>().Where(b=>facts[(string)b["id"]]!=null)
                 .GroupBy(b=>(string)b["type"]).OrderBy(g=>g.Count());
+            var grain=types.First(g=>(string)setup.Tables.Find("buildings",g.Key)?["name"]=="Grain farm");
+            DirectoryState().type=grain.Key;
+            Render("buildings",view);
+            for(int i=0;i<6;i++)await Task.Yield();
+            string grainPlate="method-"+grain.Key+"-technique";
+            Press(grainPlate);
+            await CaptureInterface(Path.Combine(Path.GetDirectoryName(path),"methods-locked.png"));
+            var locked=page.Q("directory-methods").Query<Button>().ToList()
+                .FirstOrDefault(b=>b.tooltip=="needs Fodder-crop rotation");
+            Require(locked!=null && !locked.enabledInHierarchy,"missing Grain farm technology lock");
+            int before=session.PendingOrders.Count;
+            using(var ev=NavigationSubmitEvent.GetPooled())
+            {
+                ev.target=locked;
+                locked.SendEvent(ev);
+            }
+            Require(session.PendingOrders.Count==before && locked.panel!=null,"technology lock accepted a switch");
+            var outside=activeVisit.content;
+            var mouse=new UnityEngine.Event{type=UnityEngine.EventType.MouseDown,button=0,mousePosition=outside.worldBound.center};
+            using(var down=PointerDownEvent.GetPooled(mouse)){down.target=outside;outside.SendEvent(down);}
+            mouse.type=UnityEngine.EventType.MouseUp;
+            using(var up=PointerUpEvent.GetPooled(mouse)){up.target=outside;outside.SendEvent(up);}
+            Require(page.Q("directory-methods")==null && outside.panel!=null,"outside dismissal failed");
+            Press(grainPlate);
+            Require(page.Q("directory-methods")!=null && session.PendingOrders.Count==before,"same plate failed to reopen");
+            Press(grainPlate);
+            RequirePausedUsa();
+            UnityEngine.Debug.Log("Grain farm technology lock, outside dismissal and reopen passed");
             foreach(var group in types)
             foreach(var slot in facts[(string)group.First()["id"]]["plates"])
             {
@@ -52,6 +80,20 @@ namespace Ledger.Player
                 Press(plate);
                 await CaptureInterface(Path.Combine(folder,"methods-before.png"));
                 int count=session.PendingOrders.Count;
+                var menu=page.Q("directory-methods");
+                var tile=Find(plate).worldBound;
+                Require(menu!=null && menu.worldBound.height>40 && menu.worldBound.xMin>=tile.xMax-1 &&
+                    System.Math.Abs(menu.worldBound.yMin-tile.yMin)<2 &&
+                    menu.worldBound.xMax<=page.worldBound.xMax && menu.worldBound.yMax<=page.worldBound.yMax,
+                    "picker outside the visible frame or detached from its plate");
+                var disabled=Find("choose-method-"+original);
+                Require(disabled!=null && !disabled.enabledInHierarchy,"current method is selectable");
+                using(var ev=NavigationSubmitEvent.GetPooled())
+                {
+                    ev.target=disabled;
+                    disabled.SendEvent(ev);
+                }
+                Require(session.PendingOrders.Count==count && menu.panel!=null,"disabled choice submitted a switch");
                 Press(choice);
                 Require(session.PendingOrders.Count==count+slots.Count && Find(plate).tooltip.Contains((string)change["name"]),
                     "selection did not update on submit");

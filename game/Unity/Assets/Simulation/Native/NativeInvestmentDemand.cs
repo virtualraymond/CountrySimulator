@@ -54,8 +54,7 @@ namespace Ledger.Simulation
         {
             internal double[] Live,Reserved,Peasants,Employed,Full,Jobless,Local,Spare;
             internal bool[] Hired,JoblessKnown,LocalKnown;
-            internal double[] Spend,Orders,Waiting,Imports,ServiceWait,GoodSpend;
-            internal List<int>[] NeedsByGood;
+            internal double[] Target,Weights,Legacy,Waiting,Imports,ServiceWait,GoodSpend;
             internal static T[] Rent<T>(ref T[] values,int count,bool clear=true)
             {
                 if(values==null || values.Length<count)values=new T[count];
@@ -91,8 +90,7 @@ namespace Ledger.Simulation
             readonly bool[] joblessKnown,localKnown;
             PriceScan scan;
             HouseholdPrices needs;
-            List<int>[] needsByGood;
-            double[] spend, ord, wait, imports, serviceWait, goodSpend, foreign;
+            double[] target, wait, imports, serviceWait, goodSpend, foreign;
             byte[] can;
 
             public CandidateDemand(NativeWorld w,int host,Recipes recipes,ForecastBook book,JObject scratch=null)
@@ -144,7 +142,7 @@ namespace Ledger.Simulation
                 employed=DemandBuffers.Rent(ref buffers.Employed,this.cells.Count);
                 full=DemandBuffers.Rent(ref buffers.Full,this.cells.Count);
                 hired=DemandBuffers.Rent(ref buffers.Hired,this.cells.Count);
-                price=Col(w,x["markets"]["pe"]);
+                price=Col(w,x["markets"]["pe"]??x["markets"]["price"]);
                 foreach(JObject site in SitesFor(w,host))
                 {
                     int s=Scalar.Integer(site["state"]);
@@ -299,14 +297,18 @@ namespace Ledger.Simulation
                 }
                 var x=w.State;var m=x["markets"];var h=x["households"] as JObject;
                 var svs=x["services"] as JObject;var flows=x["flows"] as JObject;
-                spend=DemandBuffers.Rent(ref storage.Spend,needs.NN);
-                ord=DemandBuffers.Rent(ref storage.Orders,ng);
+                target=DemandBuffers.Rent(ref storage.Target,ng);
+                var mixWeights=DemandBuffers.Rent(ref storage.Weights,needs.NSlots,false);
+                var goodsBase=Col(w,m["base"]);
+                var serviceBase=Col(w,svs?["base"]);
+                var servicePrices=Col(w,svs?["pe"]??svs?["price"]);
                 wait=DemandBuffers.Rent(ref storage.Waiting,ng);
                 imports=DemandBuffers.Rent(ref storage.Imports,ng);
                 goodSpend=DemandBuffers.Rent(ref storage.GoodSpend,ng);
                 serviceWait=DemandBuffers.Rent(ref storage.ServiceWait,needs.NK);
                 var byGood=Col(w,h?["buyG"]); var byNeed=Col(w,h?["needSpend"]);
-                var soldOrders=Col(w,m["sellOrd"]); var buildingWait=Col(w,m["bldWait"]);
+                var legacy=byNeed==null ? DemandBuffers.Rent(ref storage.Legacy,ng) : null;
+                var buildingWait=Col(w,m["bldWait"]);
                 var exportWait=Col(w,m["expWait"]); var incoming=Col(w,flows?["shippedIn"]);
                 var outgoing=Col(w,flows?["shippedOut"]); var demand=Col(w,svs?["demand"]); var sold=Col(w,svs?["sold"]);
                 foreach(int s in cells.States)
@@ -314,42 +316,56 @@ namespace Ledger.Simulation
                     for(int g=0;g<ng;g++)
                     {
                         int i=s*ng+g;
-                        ord[g]+=soldOrders?[i]??0;
+                        if(legacy!=null)legacy[g]=0;
                         wait[g]+=Math.Max(0,(buildingWait?[i]??0)-(exportWait?[i]??0));
                         imports[g]+=(incoming?[i]??0)-(outgoing?[i]??0);
                     }
                     if(byGood!=null) for(int p=0;p<np;p++)
                     {
                         int start=(s*np+p)*ng;
-                        for(int g=0;g<ng;g++)goodSpend[g]+=byGood[start+g];
+                        for(int g=0;g<ng;g++)
+                        {
+                            double paid=byGood[start+g];
+                            goodSpend[g]+=paid;
+                            if(legacy!=null)legacy[g]+=paid;
+                        }
                     }
-                    if(byNeed!=null) for(int j=0;j<needs.NN;j++) spend[j]+=byNeed[s*needs.NN+j];
+                    // Share each local budget with services before summing the goods targets.
+                    // Service forecasts separately use unfilled orders.
+                    for(int j=0;j<needs.NN;j++)
+                    {
+                        var items=needs.List[j].Items;
+                        double budget=byNeed?[s*needs.NN+j]??0;
+                        // Legacy saves have only totals by good. Credit each to its first need.
+                        if(legacy!=null) foreach(var item in items) if(!item.IsService)
+                        {
+                            budget+=legacy[item.Index];
+                            legacy[item.Index]=0;
+                        }
+                        if(!(budget>0))continue;
+                        double total=0;
+                        for(int k=0;k<items.Length;k++)
+                        {
+                            var item=items[k];
+                            if(!item.IsService && can[item.Index]!=1) { mixWeights[k]=0; continue; }
+                            int i=s*(item.IsService ? needs.NK : ng)+item.Index;
+                            double basis=(item.IsService ? serviceBase : goodsBase)?[i]??0;
+                            double expected=(item.IsService ? servicePrices : price)?[i]??0;
+                            mixWeights[k]=item.Weight*(basis>0 && expected>0 ? basis/expected : 1);
+                            total+=mixWeights[k];
+                        }
+                        if(!(total>0) && (items[0].IsService || can[items[0].Index]==1))mixWeights[0]=total=1;
+                        if(total>0) for(int k=0;k<items.Length;k++)
+                            if(!items[k].IsService)target[items[k].Index]+=budget*(mixWeights[k]/total);
+                    }
                     for(int k=0;k<needs.NK;k++)
                     {
                         int i=s*needs.NK+k;
                         serviceWait[k]+=Math.Max(0,(demand?[i]??0)-(sold?[i]??0));
                     }
                 }
-                if(byNeed==null)
-                {
-                    var counted=new HashSet<int>();
-                    for(int j=0;j<needs.NN;j++) foreach(var item in needs.List[j].Items)
-                        if(!item.IsService && counted.Add(item.Index)) spend[j]+=goodSpend[item.Index];
-                }
                 for(int g=0;g<ng;g++) imports[g]=Math.Max(0,imports[g]);
                 foreign=ForeignNeed(w,host);
-                needsByGood=DemandBuffers.Rent(ref storage.NeedsByGood,ng,false);
-                for(int g=0;g<ng;g++)needsByGood[g]?.Clear();
-                for(int j=0;j<needs.NN;j++)
-                {
-                    if(!(spend[j]>0)) continue;
-                    foreach(var item in needs.List[j].Items)
-                    {
-                        if(item.IsService) continue;
-                        var list=needsByGood[item.Index] ??= new List<int>();
-                        if(list.Count==0 || list[list.Count-1]!=j) list.Add(j);
-                    }
-                }
             }
 
             internal bool DemandReady=>needs!=null;
@@ -365,22 +381,7 @@ namespace Ledger.Simulation
                 if(needs==null) Demand();
                 int g=x.Index;
                 if(x.IsService) return (Math.Min(1,serviceWait[g]/q),0);
-                double pe=price[s*ng+g], qd=q+(book?.Qs[g]??0), money=0;
-                bool Ok(HouseholdPrices.Item it) => !it.IsService && (can[it.Index]==1 || it.Index==g);
-                double Supply(HouseholdPrices.Item it) => Math.Max(0,ord[it.Index])+(it.Index==g ? qd : 0);
-                if(needsByGood[g]!=null) foreach(int j in needsByGood[g])
-                {
-                    var items=needs.List[j].Items;
-                    double supply=0, total=0, mine=0;
-                    foreach(var item in items) if(Ok(item)) supply+=Supply(item);
-                    foreach(var item in items) if(Ok(item))
-                    {
-                        double weight=item.Weight*Math.Min(item.Max,Math.Max(item.Min,supply>0?Supply(item)/supply:0));
-                        total+=weight;
-                        if(item.Index==g) mine+=weight;
-                    }
-                    if(total>0) money+=spend[j]*(mine/total);
-                }
+                double pe=price[s*ng+g], money=target[g];
                 double more=Math.Max(0,money-goodSpend[g]);
                 double other=Math.Max(0,imports[g]-(pe>0?goodSpend[g]/pe:0));
                 double firm=wait[g]+foreign[g]+other, committed=(book?.Qs[g]??0)-(book?.Qb[g]??0);

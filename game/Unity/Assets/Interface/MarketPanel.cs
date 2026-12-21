@@ -441,11 +441,22 @@ namespace Ledger.Player
                 Switch(0);
             }
             int summaryPlace=int.MinValue;
-            void Summary()
+            VisualElement output=null;
+            List<MarketLine> chartRows=null;
+            void Summary(List<MarketLine> matches)
             {
-                // Only a new report or market scope changes these figures.
-                if(summaryPlace==place)return;
+                // Row expansion and table sorting reuse the same chart and legend scroll position.
+                if(summaryPlace==place)
+                {
+                    if(output==null || chartRows.SequenceEqual(matches))return;
+                    chartRows=matches;
+                    output.Clear();
+                    if(outputOpen)MarketComposition(output,marketLines,chartRows,PickOutput);
+                    return;
+                }
                 summaryPlace=place;
+                chartRows=matches;
+                output=null;
                 banner.Clear();
                 var plate=BarBox(banner,422,36);
                 plate.name="market-summary";
@@ -459,17 +470,18 @@ namespace Ledger.Player
                 scopeLabel.tooltip=scopeName;
                 Art(plate,"ui-ic-coin",19,19);
                 Cell(plate,haveOutput?"GDP  "+MarketMoney(weeklyGdp)+"/wk":"GDP after week 1",139,13,haveOutput?Paper:dim);
+                var stats=BarBox(banner,422,48);
                 if(haveOutput)
                 {
                     var arrow=Cell(plate,"",23,15,BarGold,TextAnchor.MiddleCenter);
-                    var output=BarBox(banner,422,0,false);
+                    output=BarBox(banner,422,0,false);
                     output.name="market-output";
                     void ShowOutput()
                     {
                         arrow.text=outputOpen?"˅":"›";
                         MarketDisclosure(arrow,outputOpen,23);
                         output.style.display=outputOpen?DisplayStyle.Flex:DisplayStyle.None;
-                        if(outputOpen&&output.childCount==0)MarketComposition(output,marketLines,PickOutput);
+                        if(outputOpen&&output.childCount==0)MarketComposition(output,marketLines,chartRows,PickOutput);
                     }
                     BarAction(plate,"Output by good · GDP deducts goods used as inputs",()=>{
                         outputOpen=!outputOpen;
@@ -479,7 +491,6 @@ namespace Ledger.Player
                     ShowOutput();
                 }
                 else plate.tooltip="Weekly output by good appears once production is recorded.";
-                var stats=BarBox(banner,422,48);
                 stats.style.backgroundColor=(Color)new Color32(26,31,33,208);
                 stats.style.borderBottomWidth=1;stats.style.borderBottomColor=outline;
                 void Tile(string key,string caption,string value,Color color,string tip,int target)
@@ -611,7 +622,6 @@ namespace Ledger.Player
                     every.style.backgroundImage=Medallion(category==null);
                     foreach(var kv in symbols)kv.Value.style.backgroundImage=Medallion(kv.Key==category);
                 }
-                if(goodsTab)Summary();
                 table.Clear();
                 ranking.SetValueWithoutNotify(ranks[Math.Max(0,Array.FindIndex(ranks,r=>r.key==sortKey && r.high==descending))].title);
                 string keyword=goodsTab?(search.value??"").Trim():"";
@@ -656,6 +666,7 @@ namespace Ledger.Player
                     (x.Name.IndexOf(keyword,StringComparison.OrdinalIgnoreCase)>=0 || x.Id.IndexOf(keyword,StringComparison.OrdinalIgnoreCase)>=0)
                     && (mode switch{1=>x.Category=="staple",2=>!x.Service && x.Lost>0 && x.Lost>=x.Buy*.005,
                         3=>x.Short,4=>x.Glut,5=>x.Exports>0,6=>x.Imports>0,_=>true})).ToList();
+                if(goodsTab)Summary(matches);
                 if(mode==2){Unfilled(matches);return;}
                 if(mode==1)
                 {
@@ -670,10 +681,10 @@ namespace Ledger.Player
                     });
                     if(closed){FoodStates();return;}
                 }
-                if(matches.Count==0)
+                if(mode==1 && matches.Count==0)
                 {
-                    Text(table,mode==1?"No staple goods.":"Nothing matches. Clear the filter or search.");
-                    if(mode==1)FoodStates();
+                    Text(table,"No staple goods.");
+                    FoodStates();
                     return;
                 }
                 var head=BarBox(table,422,23);
@@ -701,6 +712,11 @@ namespace Ledger.Player
                 }
                 Head("Good",156,"name");Head("Market Price",76,"price");Head("Unfilled",51,"lost");
                 Head("Balance",54,"balance");Head("Sell/wk",40,"sell");Head("Buy/wk",41,"buy");
+                if(matches.Count==0)
+                {
+                    Text(table,"Nothing matches. Clear the filter or search.");
+                    return;
+                }
                 double Metric(MarketLine x)=>sortKey switch{
                     "price"=>x.SortPrice,"absolute"=>x.Price,"lost"=>x.Lost,"balance"=>x.Value,"sell"=>x.Sell,"buy"=>x.Buy,_=>x.LostValue};
                 if(sortKey=="name")matches=(descending?matches.OrderByDescending(x=>x.Name):matches.OrderBy(x=>x.Name)).ToList();
@@ -1267,17 +1283,21 @@ namespace Ledger.Player
             corner.style.width=26;corner.style.height=23;
         }
 
-        void MarketComposition(VisualElement root,List<MarketLine> all,Action<MarketLine> pick)
+        void MarketComposition(VisualElement root,List<MarketLine> all,List<MarketLine> matches,Action<MarketLine> pick)
         {
-            var items=all.Where(x=>x.Made>0).OrderByDescending(x=>x.Made).ToList();
-            double total=items.Sum(x=>x.Made);
+            var items=matches.Where(x=>x.Made>0).OrderByDescending(x=>x.Made).ToList();
+            double shown=items.Sum(x=>x.Made);
+            bool filtered=matches.Count!=all.Count;
+            double total=filtered?all.Where(x=>x.Made>0).Sum(x=>x.Made):shown;
             if(total<=0)return;
             var title=BarBox(root,422,23);
             MarketFold(title);
             var heading=BarText(title,"Output by good",14,BarIvory);
             heading.style.marginLeft=8;heading.style.flexGrow=1;
-            BarText(title,MarketMoney(total)+" per week",13,BarGold).style.marginRight=8;
-            title.tooltip="Gross production at local prices. GDP deducts intermediate goods.";
+            string amountText=filtered?$"Shown {MarketMoney(shown)} of {MarketMoney(total)} per week":MarketMoney(total)+" per week";
+            BarText(title,amountText,13,BarGold).style.marginRight=8;
+            title.tooltip="Gross production at local prices. GDP deducts intermediate goods."+
+                (filtered?" Tiles fill the chart for matching goods. Shares use total gross output.":"");
             var card=BarBox(root,422,142);
             card.style.backgroundColor=(Color)new Color32(25,32,34,226);
             Edge(card,(Color)new Color32(112,92,53,255),1,2);
@@ -1285,6 +1305,13 @@ namespace Ledger.Player
             const int chartWidth=124,chartHeight=114;
             var chart=BarBox(card,chartWidth,chartHeight);
             chart.style.marginLeft=15;
+            if(items.Count==0)
+            {
+                FrameMarketChart(chart,false);
+                var empty=BarText(card,matches.Count==0?"No goods match these filters.":"No output for matching goods.",13,Paper);
+                empty.style.marginLeft=19;
+                return;
+            }
             void Divide(int first,int end,double amount,float x,float y,float w,float h)
             {
                 if(first+1==end)
@@ -1312,7 +1339,7 @@ namespace Ledger.Player
                 Divide(first,split,a,x,y,wide?w*f:w,wide?h:h*f);
                 Divide(split,end,amount-a,wide?x+w*f:x,wide?y:y+h*f,wide?w*(1-f):w,wide?h:h*(1-f));
             }
-            Divide(0,items.Count,total,0,0,chartWidth,chartHeight);
+            Divide(0,items.Count,shown,0,0,chartWidth,chartHeight);
             FrameMarketChart(chart,false);
             const int legendHeight=132,rowHeight=22,headerHeight=legendHeight-5*rowHeight;
             var legend=new ScrollView(ScrollViewMode.Vertical);
