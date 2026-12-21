@@ -958,20 +958,28 @@ namespace Ledger.Player
                 head.Add(center);
                 var choose=new DropdownField(choices,index);
                 choose.style.fontSize=18;
-                choose.RegisterValueChangedCallback(_=>change(choose.index));
                 if(route=="state"){
+                    choose.RegisterValueChangedCallback(_=>{
+                        int chosen=choose.index;
+                        // Back reuses this panel, so keep its picker on the state it describes.
+                        choose.SetValueWithoutNotify(choices[index]);
+                        change(chosen);
+                    });
                     choose.formatSelectedValueCallback=_=>"States";
                     choose.tooltip="Change state";
                     choose.style.fontSize=13;
                     choose.style.width=120;choose.style.flexShrink=0;
                     head.Add(choose);
-                }else center.Add(choose);
+                }else{
+                    choose.RegisterValueChangedCallback(_=>change(choose.index));
+                    center.Add(choose);
+                }
                 var sub=Text(center,subtitle,13,true);
                 sub.style.marginTop=1;
                 sub.style.marginBottom=2;
                 sub.style.unityTextAlign=TextAnchor.MiddleCenter;
                 if(route=="state"&&setup.Map=="earth1836"){
-                    var locate=Small(head,"Locate",()=>FocusState(states[choose.index]));
+                    var locate=Small(head,"Locate",()=>FocusState(states[index]));
                     locate.name="state-locate";
                     locate.tooltip="Centre the map on this state";
                 }
