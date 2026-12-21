@@ -1313,13 +1313,29 @@ namespace Ledger.Player
                 var line=Row(commands);
                 QueueLine(line,governmentCount+index+1);
                 if(desktop!=null)desktop.QueueProject(line,type,state);
-                var caption=Text(line,name+" · "+why,12);
+                var caption=Row(line);
                 ProjectTrack(caption,track);
+                caption.style.flexWrap=Wrap.NoWrap;
                 caption.style.paddingLeft=caption.style.paddingRight=8;
-                caption.style.paddingTop=caption.style.paddingBottom=6;
                 caption.style.minWidth=0;
-                caption.style.unityTextAlign=TextAnchor.MiddleLeft;
                 caption.style.flexBasis=0;caption.style.flexGrow=1;
+                bool ordinary=why=="Waiting to start";
+                var identity=Text(caption,ordinary?name:name+" · "+why,12);
+                identity.pickingMode=PickingMode.Ignore;
+                identity.style.flexGrow=1;
+                identity.style.flexShrink=1;
+                identity.style.minWidth=0;
+                identity.style.marginTop=identity.style.marginBottom=ordinary?0:6;
+                identity.style.unityTextAlign=TextAnchor.MiddleLeft;
+                if(ordinary)
+                {
+                    var tag=Text(caption,"Queued",11);
+                    tag.pickingMode=PickingMode.Ignore;
+                    tag.style.flexShrink=0;
+                    tag.style.marginLeft=5;
+                    tag.style.marginTop=tag.style.marginBottom=0;
+                    tag.style.color=(Color)new Color32(207,196,166,255);
+                }
                 var actions = Row(line);
                 void SubmitQueue(string kind,object args)
                 {
