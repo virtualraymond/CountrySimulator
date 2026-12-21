@@ -98,7 +98,80 @@ namespace Ledger.Player
             public HashSet<string> folded, dead, open;
         }
 
-        void MarketPanel(JObject view)
+        internal static void TariffHover(VisualElement row,string nation,string id,JToken good,JToken bands,
+            bool active,Action<JObject> issue,string goodName,JToken terms=null,int index=-1)
+        {
+            const string key="market-tariff-hover";
+            VisualElement card=null;
+            IVisualElementScheduledItem closing=null,opening=null;
+            void Close()
+            {
+                opening?.Pause();
+                closing?.Pause();
+                card?.RemoveFromHierarchy();
+                card=null;
+            }
+            void Leave()
+            {
+                opening?.Pause();
+                closing?.Pause();
+                if(card?.parent!=null)closing=card.schedule.Execute(Close).StartingIn(250);
+            }
+            void Show()
+            {
+                var host=row.parent;
+                while(host!=null && !host.ClassListContains("campaign-frame"))host=host.parent;
+                if(host==null)return;
+                for(int i=host.childCount-1;i>=0;i--)
+                    if(host[i].name==key)host[i].RemoveFromHierarchy();
+                // Market indexes levels by good. Adapt just the hovered pair.
+                if(terms!=null)
+                    good=new JObject { ["import"]=terms["import"]["levels"][index],["export"]=terms["export"]["levels"][index] };
+                void Queue(JObject command)
+                {
+                    issue(command);
+                    if(terms==null)return;
+                    var args=command["args"];
+                    terms[(string)args["dir"]]["levels"][index]["pending"]=(int)args["level"];
+                }
+                var point=host.WorldToLocal(new Vector2(row.worldBound.xMax,row.worldBound.center.y));
+                card=new VisualElement { name=key };
+                card.style.position=Position.Absolute;
+                card.style.width=408;
+                card.style.left=Mathf.Clamp(point.x,0,Mathf.Max(0,host.contentRect.width-408));
+                card.style.top=Mathf.Clamp(point.y-55,0,Mathf.Max(0,host.contentRect.height-132));
+                card.style.paddingLeft=card.style.paddingRight=7;
+                card.style.paddingTop=card.style.paddingBottom=5;
+                card.style.backgroundColor=(Color)new Color32(30,36,39,255);
+                card.style.backgroundImage=Lacquer(true);
+                Edge(card,BarGold);
+                card.RegisterCallback<DetachFromPanelEvent>(_=>{
+                    closing?.Pause();
+                    closing=null;
+                    card=null;
+                });
+                host.Add(card);
+                BarText(card,goodName+"   ·   Tariffs and subventions",14,BarGold);
+                var controls=new VisualElement();
+                card.Add(controls);
+                var receipt=BarText(card,"",12,BarIvory);
+                receipt.style.whiteSpace=WhiteSpace.Normal;
+                TradeScreen.TariffBars(controls,nation,id,good,bands,active,Queue,message=>receipt.text=message,goodName);
+                card.RegisterCallback<PointerEnterEvent>(_=>closing?.Pause());
+                card.RegisterCallback<PointerLeaveEvent>(_=>Leave());
+            }
+            row.RegisterCallback<PointerEnterEvent>(_=>{
+                closing?.Pause();
+                if(card?.parent==null)opening=row.schedule.Execute(Show).StartingIn(140);
+            });
+            row.RegisterCallback<PointerLeaveEvent>(_=>Leave());
+            row.RegisterCallback<DetachFromPanelEvent>(_=>{
+                opening?.Pause();
+                if(card?.parent!=null)card.schedule.Execute(Close);
+            });
+        }
+
+        void MarketPanel(JObject view,Action<JObject> issue)
         {
             var panel=Panel();
             var content=BarBox(panel,422,0,false);
@@ -247,8 +320,10 @@ namespace Ledger.Player
             ButtonAt(tabs,"Trade",58,()=>Open("trade"));
             var food=ButtonAt(tabs,"Food",53,()=>Switch(1));
             var unmet=ButtonAt(tabs,"Unfilled",73,()=>Switch(2));
-            ButtonAt(tabs,"Tariffs",64,()=>Open("trade","tariffs"));
-            ButtonAt(tabs,"Agreements",101,()=>Open("trade","agreements"));
+            var terms=extra["terms"];
+            var bands=terms?["import"]!=null && terms["export"]!=null
+                ? new JObject { ["import"]=terms["import"]["rates"],["export"]=terms["export"]["rates"] } : null;
+            string country=(string)nationRow["id"];
             foreach(var tab in tabs.Children().OfType<Button>())MarketTab(tab,false);
             var reveal=BarBox(tools,102,28);
             reveal.style.backgroundImage=Lacquer();Edge(reveal,outline,1,3);
@@ -712,7 +787,12 @@ namespace Ledger.Player
             {
                 bool details=open.Contains(x.Id);
                 var line=BarBox(table,422,28);
-                if(!x.Service)ContextLink(line,"good",x.Id,place<0?null:states[place]);
+                if(!x.Service)
+                {
+                    ContextLink(line,"good",x.Id,place<0?null:states[place]);
+                    if(bands!=null)TariffHover(line,country,x.Id,null,bands,issue!=null && !string.IsNullOrEmpty(country),
+                        issue,x.Name,terms,x.Index);
+                }
                 line.style.marginBottom=1;
                 MarketSurface(line);
                 line.style.borderLeftWidth=3;line.style.borderLeftColor=MarketTone(x.Category);
