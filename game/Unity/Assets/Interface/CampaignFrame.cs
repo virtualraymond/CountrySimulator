@@ -867,7 +867,7 @@ namespace Ledger.Player
             };
             Seal(dock,"ui-ic-flag","Map",45,MapMenu,openPanel is "map" or "lens").name="map-menu";
             Seal(dock,"ui-nav-paths","National paths",34,()=>Open("paths"),openPanel=="paths");
-            Seal(dock,"ui-dock-construction","Construction",51,()=>Plan(null)).name="dock-construction";
+            Seal(dock,"ui-dock-construction","Construction",51,()=>Plan(null),openPanel is "planner" or "construction").name="dock-construction";
             Seal(dock,"ui-dock-laws","Politics",51,()=>Open("laws","overview"));
             Seal(dock,"ui-dock-diplomacy","Diplomacy",51,()=>Open("diplomacy"),openPanel=="diplomacy");
             Seal(dock,"ui-dock-trade","Trade",51,()=>Open("trade"),openPanel=="trade");

@@ -541,6 +541,7 @@ namespace Ledger.Player
             }
             if((double?)e["debt"]>0)Minor("ui-ic-scroll",F("debt"),"National debt",()=>Open("debt"),BarGold);
             Minor("ui-population",F("people"),"Population · Literacy "+F("literacy"),()=>Open("population"),BarIvory);
+            Minor("ui-literacy",F("literacy"),"Literacy · Open Population",()=>Open("population"),BarIvory);
             var job=m["jobless"];
             double unemployment=(double?)job["rate"]??0;
             string jobsTip="Unemployed · "+F("rate")+" of the labour force";
@@ -552,12 +553,12 @@ namespace Ledger.Player
             var people=m["people"];
             if(Has(people["rad"]))
             {
-                var radicals=Minor("ui-unrest",F("rad")+" radical","Radicals and Loyalists",()=>Navigate("radicals"),
+                var radicals=Minor("ui-unrest",F("rad"),"Radicals "+F("rad")+" · Loyalists "+F("loy"),()=>Navigate("radicals"),
                     (double)people["rad"]>=.25?BarRed:(double)people["rad"]>=.1?BarGold:BarIvory);
                 var crown=Art(radicals,"ui-ic-crown",16,16);
                 crown.style.marginLeft=7;
                 crown.style.marginRight=3;
-                var loyal=BarText(radicals,F("loy")+" loyal",13,BarGreen);
+                BarText(radicals,F("loy"),13,BarGreen);
                 var ratio=BarBox(radicals,43,6);
                 ratio.style.marginLeft=5;
                 ratio.style.backgroundColor=(Color)new Color32(78,88,91,255);
@@ -566,7 +567,7 @@ namespace Ledger.Player
                 BarBox(ratio,0,6).style.width=Length.Percent((float)people["loy"]*100);
                 ratio[0].style.backgroundColor=BarRed;ratio[1].style.backgroundColor=BarGreen;
             }
-            Minor("ui-ic-crane",$"{m["works"]["underway"]} under way · {m["works"]["waiting"]} waiting","Construction queue",()=>Open("construction"),BarIvory);
+            Minor("ui-ic-crane",$"{m["works"]["underway"]} active · {m["works"]["waiting"]} queued","Construction queue",()=>Open("construction"),BarIvory);
             var hud=barView["outliner"];
             if(hud?["binding"] is JObject binding)
             {
@@ -606,7 +607,7 @@ namespace Ledger.Player
             void Warning(string tip,Action go,string art="ui-ic-warning")
             {
                 var button=BarBox(barWarnings,28,28);
-                button.style.marginLeft=button.style.marginRight=3;
+                button.style.marginLeft=button.style.marginRight=2;
                 button.style.backgroundColor=(Color)new Color32(32,21,15,255);
                 BarRim(button,BarGold,14);
                 button.style.justifyContent=Justify.Center;
