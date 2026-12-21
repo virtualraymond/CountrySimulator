@@ -1340,6 +1340,12 @@ namespace Ledger.Player
                 if(foreign)country=Name("nations",(string)view["foreign"]);
                 var state=t["states"][sid];
                 var book=view["books"][sid];
+                bool headsAvailable=(bool)book["headsAvailable"];
+                double currentHeads=headsAvailable?(double)book["heads"]:0;
+                string populationTitle=headsAvailable?"Population":"Population · At labour update";
+                string populationValue=Qty((headsAvailable?currentHeads:(double)view["population"][index])*1000);
+                string populationTip=headsAvailable?"Current residents across all professions":
+                    "Population at the last labour update. Current profession counts are incomplete.";
                 var here=sites.Where(x=>(string)x["state"]==sid).ToList();
                 var census=view["census"];
                 void Stat(VisualElement parent,string title,string value,string why=null){
@@ -1473,7 +1479,7 @@ namespace Ledger.Player
                         figures.style.minWidth=152;
                         figures.style.flexGrow=1;
                         people.Add(figures);
-                        Summary(figures,"ui-ic-people","Population",Qty((double)view["population"][index]*1000),"Residents in this state",false);
+                        Summary(figures,"ui-ic-people",populationTitle,populationValue,populationTip,false);
                         Summary(figures,"ui-ic-level","Standard of living",((double?)book["living"])?.ToString("N1")??"—",
                             "Population-weighted standard of living",false);
                         var workers=Art(people,"bn-workers",200,104);
@@ -1507,8 +1513,7 @@ namespace Ledger.Player
                         string delta=output.Length<2?"":"   ·   "+(output.Last()/output.First()-1).ToString("+0.#%;-0.#%;0%")+" over "+book["history"].Count()+" weeks";
                         Text(body,"GDP per week"+delta,14,true);
                         Trend(body,book["history"]);
-                        double total=(double)book["heads"];
-                        Professions(body,total,"professions");
+                        if(headsAvailable)Professions(body,currentHeads,"professions");
                         var staple=goods.FirstOrDefault(x=>Id(x)==(string)view["staple"]);
                         if(staple!=null){
                             var food=Fold(body,"Food and land");
@@ -1519,8 +1524,8 @@ namespace Ledger.Player
                             Readout(line,$"£{(double)local["price"]:N2} {Vs(local):+0%;-0%;0%}");
                             double fed=(double)book["fed"];
                             Cell(line,fed>=.95?"No hunger":(1-fed).ToString("P0")+" hungry");
-                            if(total>0&&(double?)census["onPlot"] is double onPlot)
-                                Text(food,Math.Min(1,onPlot/total).ToString("P0")+" eat from plots",13);
+                            if(currentHeads>0&&(double?)census["onPlot"] is double onPlot)
+                                Text(food,Math.Min(1,onPlot/currentHeads).ToString("P0")+" eat from plots",13);
                         }
                         var glance=Fold(body,"At a glance");
                         Census(glance,false);
@@ -1801,16 +1806,16 @@ namespace Ledger.Player
                     else if(tab==2)
                     {
                         var row=Strip(body);
-                        Metric(row,"ui-population","Population",Qty((double)view["population"][index]*1000));
+                        Metric(row,"ui-population",populationTitle,populationValue);
+                        row[0].tooltip=populationTip;
                         Metric(row,"ui-nav-workforce","Unemployed",Qty((double)book["jobless"]*1000),"jobless:"+sid);
                         Metric(row,"ui-food","Food needs met",((double)book["fed"]).ToString("P0"));
-                        double population=(double)book["heads"];
-                        Professions(body,population,"population-professions");
+                        if(headsAvailable)Professions(body,currentHeads,"population-professions");
                         Census(body,true);
-                        if(population>0&&(double?)census["births"] is double births&&(double?)census["deaths"] is double deaths&&(births>0||deaths>0)){
+                        if(currentHeads>0&&(double?)census["births"] is double births&&(double?)census["deaths"] is double deaths&&(births>0||deaths>0)){
                             Text(body,"Annual rate per 1,000 people · Last month",14,true);
                             void Rate(string label,double count,string why=null){
-                                double rate=12000*count/population;
+                                double rate=12000*count/currentHeads;
                                 var line=Strip(body);
                                 Cell(line,label);
                                 var track=new VisualElement();

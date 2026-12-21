@@ -127,12 +127,15 @@ namespace Ledger.Simulation
                 foreach (int i in states)
                 {
                     var profs=new JArray(); var workforce=new JArray();
+                    bool headsAvailable=P>0;
                     double heads=0, living=0, fed=0;
                     double plots=Worked(i);
                     for (int p=0;p<P;p++)
                     {
                         int k=i*P+p;
-                        double count=At(h["heads"],k), plot=At(h["onPlot"],k);
+                        // A missing profession must not turn a partial sum into a current state total.
+                        double count=At(h["heads"],k,double.NaN), plot=At(h["onPlot"],k);
+                        if(!double.IsFinite(count)){headsAvailable=false;count=0;}
 
                         var def=t["professions"][p];
                         double sol=Math.Max(0,Math.Min(99,At(h["wl"],k)+At(s["health"]?["solAdd"],k)));
@@ -160,6 +163,7 @@ namespace Ledger.Simulation
                         transport+=D(b,"levels"); used+=D(b,"levels")*Math.Max(0,Math.Min(1,(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??1)));
                     }
                     var book=new JObject { ["id"]=State(i),["professions"]=profs,["workforce"]=workforce,["heads"]=heads,["output"]=output,
+                        ["headsAvailable"]=headsAvailable,
                         ["history"]=new JArray(owner.history.Select(x=>x.output[i])),["jobless"]=At(h["jobless"],i),
                         ["crowd"]=basePlots>0 ? (At(h["rural"],i)>0?plots:0)/basePlots : (double?)null,
                         ["fed"]=heads>0 ? fed/heads : 1,["living"]=heads>0?living/heads:(double?)null,["transport"]=transport,["used"]=used };
