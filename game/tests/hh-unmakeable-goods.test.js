@@ -30,7 +30,8 @@ test('1836: nobody can make telephones, so no household wants them, even where s
   }
 });
 
-test('once one nation knows the telephone, telephones enter communication even with no supply', () => {
+// The guard freezes this historical name. Makeable telephones enter communication even before suppliers offer any.
+test('once one nation knows the telephone, a telephone supplier can win a share of communication', () => {
   const sim = createSim({ tables, seed: 'unmakeable', startYear: 1836 }), w = sim.world;
   const T = tables.techs;
   for (const id of ['T-21']) w.nations.tech[0 * T.rows.length + T.index.get(id)] = 1;

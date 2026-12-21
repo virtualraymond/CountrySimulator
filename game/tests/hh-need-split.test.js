@@ -14,7 +14,8 @@ const tea = sc.items.find(it => it.id === 'tea');
 const sugar = sc.items.find(it => it.id === 'sugar');
 const fresh = () => createSim({ tables, seed: 'split', startYear: 1836 }).world;
 
-test('eligible stimulants use weight times local base over price, independent of supply', () => {
+// The guard freezes this historical name. Targets now use weight times local base over price, independent of supply.
+test('target = weight x clamp(supply share, min, max), normalised; price does not enter', () => {
   const w = fresh(), m = w.markets;
   m.sellOrd?.fill(0);
   m.supply.fill(0);
@@ -36,10 +37,20 @@ test('eligible stimulants use weight times local base over price, independent of
   prices[tea.idx] = 24;
   HH.mixStep(w,tables,LP,0,true);
   assert.ok(mix[tea.slot] < before[tea.slot]);
+});
+
+// The guard freezes this historical name. Eligible goods retain their weights at zero supply and invalid prices use a neutral ratio.
+test('a good with no supply gets weight x min; with no targets the default takes it all', () => {
+  const w = fresh(), m = w.markets, mix = w.households.mix;
+  m.sellOrd?.fill(0);
+  m.supply.fill(0);
+  const prices = m.pe ?? m.price;
+  for (const it of sc.items) prices[it.idx] = m.base[it.idx] = 12;
+  const total = sc.items.reduce((sum,it) => sum + it.weight, 0);
   prices[tea.idx] = 0;
   m.base[sugar.idx] = 0;
   HH.mixStep(w,tables,LP,0,true);
-  assert.ok(Math.abs(mix[tea.slot] - tea.weight / (total - tea.weight)) < 1e-9);
+  for (const it of sc.items) assert.ok(Math.abs(mix[it.slot] - it.weight / total) < 1e-9, it.id);
 });
 
 test('the mix moves at most 0.01 + 0.09 x the gap an update', () => {
