@@ -461,7 +461,7 @@ namespace Ledger.Player
                     SortRows();
                 });
             }
-            var buttons=new System.Collections.Generic.List<(Button tile,Label count,string key,bool job)>();
+            var buttons=new System.Collections.Generic.List<(Button tile,Label count,string key,bool job,double unfiltered)>();
             var choices=new System.Collections.Generic.List<(Button all,Button none,bool job)>();
             var byState=new System.Collections.Generic.Dictionary<string,double>();
             var byJob=new System.Collections.Generic.Dictionary<string,double>();
@@ -497,14 +497,16 @@ namespace Ledger.Player
                     if(!job||!place)continue;
                     visible.Add(entry);sum+=entry.Heads;
                 }
-                foreach(var (tile,count,key,job) in buttons)
+                foreach(var (tile,count,key,job,unfiltered) in buttons)
                 {
                     bool selected=(job?memory.professions:memory.states).Contains(key);
                     (job?byJob:byState).TryGetValue(key,out double value);
-                    count.text=ReportHeads(value);
+                    bool showTotal=!job&&value==0;
+                    count.text=ReportHeads(showTotal?unfiltered:value);
                     tile.style.opacity=value<=0?.35f:selected?1:.58f;
                     Edge(tile,selected?Brass:FineRule,1,2);
-                    tile.tooltip=(job?professions:states)[key]+" · "+count.text+(selected?" · Selected":" · Add to filter");
+                    tile.tooltip=(job?professions:states)[key]+(showTotal?" · No matches · Total population: ":" · ")
+                        +count.text+(selected?" · Selected":" · Add to filter");
                 }
                 foreach(var (all,none,job) in choices)
                 {
@@ -563,7 +565,8 @@ namespace Ledger.Player
                     }
                     var count=ReportCopy(tile,"",job?10:11,true);
                     count.style.whiteSpace=WhiteSpace.NoWrap;count.style.color=BarIvory;
-                    buttons.Add((tile,count,key,job));
+                    totals.TryGetValue(key,out var unfiltered);
+                    buttons.Add((tile,count,key,job,unfiltered));
                 }
             }
             Grid(true);Grid(false);
