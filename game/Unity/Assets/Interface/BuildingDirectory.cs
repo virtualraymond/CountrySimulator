@@ -220,6 +220,16 @@ namespace Ledger.Player
             Art(searchRow,"ui-ic-search",21,21);
             var query=new TextField { value=visit.search };
             query.style.width=258;
+            query.style.height=26;
+            query.style.paddingTop=query.style.paddingBottom=0;
+            // An empty field needs a full editable line even before its first value.
+            var editor=(TextElement)query.textEdition;
+            editor.style.minHeight=20;
+            editor.style.unityTextAlign=TextAnchor.MiddleLeft;
+            query.RegisterCallback<PointerDownEvent>(evt=>{
+                // Leave clicks on the text to Unity's caret and selection handling.
+                if(evt.button==0 && evt.target!=editor) editor.Focus();
+            },TrickleDown.TrickleDown);
             query.style.marginTop=query.style.marginBottom=0;
             query.style.fontSize=15;
             query.tooltip="Search by building, state or production method";
