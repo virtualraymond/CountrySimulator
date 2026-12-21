@@ -217,6 +217,7 @@ namespace Ledger.Player
             public readonly System.Collections.Generic.Dictionary<string,ListSort.State> purchases=new System.Collections.Generic.Dictionary<string,ListSort.State>();
             public string sort;
             public string stateSearch="";
+            public bool chartDetails;
             public bool desc;
             public readonly System.Collections.Generic.HashSet<string> states=new();
             public readonly System.Collections.Generic.HashSet<string> strata=new();
@@ -263,6 +264,7 @@ namespace Ledger.Player
             bool Fold(VisualElement parent,string heading,string icon,string sub="")
             {
                 var row=ReportStrip(parent,(folded.Contains(heading)?"›  ":"▼  ")+heading,icon);
+                if(tab==1)row.Q<Label>().style.color=(Color)new Color32(239,192,137,255);
                 var note=ReportCopy(row,sub,11);
                 note.style.flexGrow=1;note.style.unityTextAlign=TextAnchor.MiddleRight;
                 note.style.marginRight=6;
@@ -542,6 +544,7 @@ namespace Ledger.Player
                         }
                     }
                 }
+                bool canExpand=false;
                 var pair=ReportLine(body);
                 pair.style.alignItems=Align.FlexStart;
                 pair.style.justifyContent=Justify.SpaceBetween;
@@ -549,6 +552,11 @@ namespace Ledger.Player
                 {
                     var column=new VisualElement{name="population-"+field};
                     column.style.width=Length.Percent(49);
+                    column.style.backgroundColor=(Color)new Color32(38,38,35,220);
+                    Edge(column,new Color32(99,86,65,255),1,4);
+                    column.style.borderTopColor=(Color)new Color32(22,21,19,255);
+                    column.style.borderBottomColor=(Color)new Color32(149,122,80,255);
+                    column.style.paddingBottom=3;
                     pair.Add(column);
                     if(!Fold(column,title,icon))continue;
                     double size=report[field].Sum(x=>(double)x["value"]);
@@ -577,21 +585,47 @@ namespace Ledger.Player
                         tile.style.borderTopColor=tile.style.borderLeftColor=new Color(1,.96f,.85f,.25f);
                         tile.style.borderBottomWidth=tile.style.borderRightWidth=.8f;
                         tile.style.borderBottomColor=tile.style.borderRightColor=new Color(0,0,0,.42f);
-                        var share=ReportRate((double)r["value"]/size);
-                        string caption=field=="byState"&&id!=null&&labelsByState.TryGetValue(id,out string local)?local:(string)r["label"];
-                        string tip=caption+" · "+ReportHeads(r["value"])+" · "+share+" of "+ReportHeads(size);
-                        void Inspect(){
-                            if(field=="byProfession"){Open("workforce",id==null?null:"profession:"+id);return;}
-                            if(id!=null){Navigate("state",id);return;}
-                            tab=2;Draw();panel.scrollOffset=Vector2.zero;
+                        if(id==null)
+                        {
+                            canExpand=true;
+                            if(visit.chartDetails)
+                            {
+                                BarAction(tile,(string)r["label"]+" · "+ReportHeads(r["value"])+" · "+ReportRate((double)r["value"]/size)+" of "+ReportHeads(size),()=>Inspect(null));
+                                var named=new System.Collections.Generic.HashSet<string>(report[field].Select(x=>(string)x["id"]));
+                                var rows=report["rows"];
+                                var remaining=field=="byState"
+                                    ?rows.Where(x=>(double)x["people"]>0&&!named.Contains((string)x["id"]))
+                                        .Select(x=>(item:x,value:(double)x["people"]))
+                                    :rows.SelectMany(x=>x["profs"]).Where(x=>(double)x["heads"]>0&&!named.Contains((string)x["id"]))
+                                        .GroupBy(x=>(string)x["id"]).Select(g=>(item:g.First(),value:g.Sum(x=>(double)x["heads"])));
+                                foreach(var (item,value) in remaining.OrderByDescending(x=>x.value))
+                                    Legend((string)item["id"],(string)item["name"],value,tile.style.backgroundColor);
+                                continue;
+                            }
                         }
-                        BarAction(tile,tip,Inspect);
+                        Legend(id,(string)r["label"],(double)r["value"],tile.style.backgroundColor,tile);
+                    }
+                    void Inspect(string id)
+                    {
+                        if(field=="byProfession"){Open("workforce",id==null?null:"profession:"+id);return;}
+                        if(id!=null){Navigate("state",id);return;}
+                        tab=2;Draw();panel.scrollOffset=Vector2.zero;
+                    }
+                    void Legend(string id,string caption,double value,StyleColor fill,VisualElement tile=null)
+                    {
+                        var share=ReportRate(value/size);
+                        if(field=="byState"&&id!=null&&labelsByState.TryGetValue(id,out string local))caption=local;
+                        string tip=caption+" · "+ReportHeads(value)+" · "+share+" of "+ReportHeads(size);
+                        void SelectEntry()=>Inspect(id);
+                        if(tile!=null)BarAction(tile,tip,SelectEntry);
                         var legend=ReportLine(column);
+                        if(tile==null)legend.AddToClassList("population-chart-detail");
+                        legend.name="population-chart-"+field+"-"+(id??"aggregate");
                         legend.style.height=legend.style.minHeight=19;legend.style.marginBottom=1;
                         legend.style.backgroundImage=Binding("stratum");
                         legend.style.paddingLeft=legend.style.paddingRight=3;
                         var swatch=new VisualElement();legend.Add(swatch);
-                        swatch.style.width=swatch.style.height=10;swatch.style.backgroundColor=tile.style.backgroundColor;
+                        swatch.style.width=swatch.style.height=10;swatch.style.backgroundColor=fill;
                         swatch.style.marginRight=4;Edge(swatch,FineRule,.6f,2);
                         if(field=="byProfession"&&id!=null&&Painting("pf-"+id)!=null)
                             Art(legend,"pf-"+id,14,14).style.marginRight=2;
@@ -603,11 +637,24 @@ namespace Ledger.Player
                         label.style.flexGrow=1;label.style.flexBasis=0;label.style.color=BarGold;
                         var fraction=ReportCopy(legend,share,12,true);
                         fraction.style.color=BarIvory;fraction.style.width=42;fraction.style.unityTextAlign=TextAnchor.MiddleRight;
-                        var count=ReportCopy(legend,ReportHeads(r["value"]),11);
+                        var count=ReportCopy(legend,ReportHeads(value),11);
                         count.style.color=MutedInk;count.style.width=43;count.style.unityTextAlign=TextAnchor.MiddleRight;
-                        BarAction(legend,tip,Inspect);
-                        Submit(legend,Inspect);
+                        BarAction(legend,tip,SelectEntry);
+                        Submit(legend,SelectEntry);
                     }
+                }
+                if(canExpand)
+                {
+                    const string toggle="population-chart-disclosure";
+                    var more=ReportLink(body,visit.chartDetails?"Show less":"Show more",()=>{
+                        visit.chartDetails=!visit.chartDetails;
+                        Draw();
+                        if(visit.chartDetails)body.Q<VisualElement>(className:"population-chart-detail")?.Focus();
+                        else body.Q<Button>(toggle)?.Focus();
+                    });
+                    more.name=toggle;
+                    more.style.color=BarIvory;
+                    more.style.marginTop=4;
                 }
                 ReportLink(body,"Laws: housing and migration",()=>Open("laws")).tooltip="Housing and migration laws decide where people live and how freely they move";
             }

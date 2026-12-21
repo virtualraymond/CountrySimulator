@@ -18,7 +18,8 @@ namespace Ledger.Player
             public readonly HashSet<string> Folded=new(), Expanded=new();
             public readonly string[] Sort=new string[2];
             public readonly bool[] Descending=new bool[2];
-            public string State;
+            public readonly HashSet<string> AllPurchases=new();
+            public string State, ReadingProfession, ReadingField;
         }
         readonly System.Runtime.CompilerServices.ConditionalWeakTable<CampaignSession,WorkforceVisit> workforceVisits=new();
 
@@ -100,16 +101,33 @@ namespace Ledger.Player
                 if(icon!=null)Art(cell,icon,14,14).style.marginRight=2;
                 return cell;
             }
+            static JToken Reading(JToken row,int index,string field)
+            {
+                var local=row["byState"][index];
+                if(field=="living"||field=="wage")
+                {
+                    if(!((double?)local["heads"]>=.05))return null;
+                    if(field=="wage"&&(bool)row["owner"]&&!((double?)local["wage"]>0))return null;
+                }
+                return local[field];
+            }
+            static string RealWage(JToken local)
+            {
+                // A positive wage with no price index has a zero placeholder in the report.
+                if((double?)local["wage"]==null||((double?)local["wage"]>0&&(double?)local["real"]==0))return "—";
+                return ReportMoney(local["real"]);
+            }
             // Chrome sorts missing readings last in both directions.
             IEnumerable<T> Ordered<T>(IEnumerable<T> source,Func<T,JToken> get)
             {
-                var present=source.OrderBy(item=>get(item)==null||get(item).Type==JTokenType.Null);
+                var present=source.OrderBy(item=>get(item) is not JToken value||value.Type==JTokenType.Null);
                 return descending[tab]?present.ThenByDescending(get):present.ThenBy(get);
             }
             void Heading(VisualElement parent,int width,string icon,string key,string title)
             {
                 var cell=Cell(parent,width,icon,key=="name");
                 ReportCopy(cell,title+(sort[tab]==key?descending[tab]?" ↓":" ↑":""),11).style.color=BarGold;
+                cell.name="workforce-sort-"+key;
                 bool numeric=key!="name";
                 string hint=key=="gap"?"Laborer wage minus the leave threshold":key=="crowd"?"Peasants over plot land":title;
                 void SortBy()
@@ -258,13 +276,14 @@ namespace Ledger.Player
                     Heading(head,17,"ui-ic-coin","wage","Wage");
                     Heading(head,15,"ui-ic-level","living","Living");
                     var key=sort[0];
-                    JToken Value(JToken x)=>key=="living"||key=="wage"?x["byState"][at][key]:x[key];
+                    JToken Value(JToken x)=>key=="living"||key=="wage"?Reading(x,at,key):x[key];
                     var ordered=rows.AsEnumerable();
                     if(key!=null)ordered=Ordered(rows,Value);
                     foreach(var r in ordered)
                     {
                         string id=(string)r["id"];
                         var line=Band(id,(string)r["name"],"pf-"+id,32,29);
+                        line.name="workforce-band-"+id;
                         if(id==focus){
                             focus=null;
                             line.schedule.Execute(()=>{if(line.panel!=null)panel.ScrollTo(line);});
@@ -289,7 +308,7 @@ namespace Ledger.Player
                         Trend(population,r["headChange"],"People in this profession across your states");
                         var jobless=Cell(line,17,"ui-ic-worker");
                         ReportCopy(jobless,ReportHeads(r["jobless"]),12);
-                        if((double?)local["heads"]<.05){
+                        if(!((double?)local["heads"]>=.05)){
                             var absent=Cell(line,32,"ui-ic-info");
                             absent.tooltip="Unfold the row for each state.";
                             ReportCopy(absent,"none in "+LocalName(at),11).style.flexShrink=1;
@@ -298,14 +317,53 @@ namespace Ledger.Player
                             bool owner=(bool)r["owner"]&&!((double?)local["wage"]>0);
                             var pay=Cell(line,17,owner?"ui-ic-info":"ui-ic-coin");
                             if(owner)pay.tooltip="No wage. "+r["name"]+" live on "+(((string)r["education"]).Contains("land")?"rent from their land.":"dividends from what they own.");
-                            ReportCopy(pay,owner?((string)r["education"]).Contains("land")?"rent":"dividends":ReportMoney(local["wage"]),12);
-                            if(!owner){
+                            bool Selected(string field)=>visit.ReadingProfession==id&&visit.ReadingField==field;
+                            void Link(VisualElement cell,string field,string caption,string title)
+                            {
+                                var label=ReportCopy(cell,caption,12,true);
+                                cell.name="workforce-"+field+"-"+id;
+                                label.style.color=Selected(field)?BarGold:BarBlue;
+                                void Choose()
+                                {
+                                    visit.ReadingField=Selected(field)?null:field;
+                                    visit.ReadingProfession=id;
+                                    Draw();
+                                }
+                                BarAction(cell,title+" in "+LocalName(at),Choose);
+                                cell.focusable=true;
+                                cell.RegisterCallback<NavigationSubmitEvent>(e=>{e.StopPropagation();Choose();});
+                            }
+                            var wage=Reading(r,at,"wage");
+                            if(owner)ReportCopy(pay,((string)r["education"]).Contains("land")?"rent":"dividends",12);
+                            else if((double?)wage==null)ReportCopy(pay,"—",12);
+                            else{
+                                Link(pay,"wage",ReportMoney(wage),"Weekly wage");
                                 Trend(pay,local["wageChange"],"Wage in "+LocalName(at));
                             }
                             var living=Cell(line,15);
-                            double? level=(double?)local["living"];
+                            double? level=(double?)Reading(r,at,"living");
                             bool decimalValue=(bool?)data["levels"]==false||(level<10&&level%1!=0);
-                            ReportCopy(living,level?.ToString(decimalValue?"0.00":"0")??"—",12);
+                            string amount=level?.ToString(decimalValue?"0.00":"0");
+                            if(amount==null)ReportCopy(living,"—",12);
+                            else Link(living,"living",amount,"Standard of living");
+                            if((Selected("wage")&&(double?)wage!=null)||(Selected("living")&&level.HasValue))
+                            {
+                                var note=ReportLine(body);
+                                note.name="workforce-reading-"+id;
+                                note.style.backgroundImage=Binding("summary");
+                                note.style.minHeight=44;
+                                note.style.paddingLeft=6;
+                                string detail=Selected("wage")
+                                    ?$"Weekly wage {ReportMoney(wage)} per worker · Real wage {RealWage(local)} adjusted for local prices"
+                                    :$"Living standard {amount} · Staple needs met {ReportRate(local["fed"])} · Literacy {ReportRate(local["literacy"])}";
+                                var copy=ReportCopy(note,r["name"]+" in "+LocalName(at)+"\n"+detail,12);
+                                copy.style.flexGrow=copy.style.flexShrink=1;
+                                copy.style.whiteSpace=WhiteSpace.Normal;
+                                var close=ReportLink(note,"×",()=>{visit.ReadingField=null;Draw();});
+                                close.name="workforce-close-"+id;
+                                close.tooltip="Close breakdown";
+                                close.style.width=26;
+                            }
                         }
                         if(expanded.Contains(id))Details(r,local);
                     }
@@ -345,7 +403,7 @@ namespace Ledger.Player
                 if((double?)local["heads"]>=.05){
                     bool owner=(bool)r["owner"]&&!((double?)local["wage"]>0);
                     double? fed=(double?)local["fed"];
-                    Fact("ui-ic-coin","Real wage",owner?"—":ReportMoney(local["real"]),owner?null:"realwage:"+where);
+                    Fact("ui-ic-coin","Real wage",owner?"—":RealWage(local),owner?null:"realwage:"+where);
                     Fact("g-grain","Fed",ReportRate(local["fed"])+(fed<.8?" hungry":fed<.95?" short":""),null,
                         fed<.8?BarRed:fed<.95?BarGold:fed.HasValue?BarGreen:MutedInk,"Staple needs met by subsistence food and purchases this week.");
                     Fact("ui-ic-book","Literacy",ReportRate(local["literacy"]),"literacy:"+where);
@@ -426,12 +484,20 @@ namespace Ledger.Player
                         if((double?)x["fill"]<.9)chip.style.color=BarGold;
                     }
                 }
-                ReportStrip(body,"Buys","ui-ic-basket").tooltip=ReportMoney(d["value"])+" last week";
-                if(d["rows"]?.HasValues!=true)ReportCopy(body,"nothing bought last week");
+                string professionId=(string)r["id"];
+                var buys=ReportStrip(body,"Buys","ui-ic-basket");
+                buys.name="workforce-buys-"+professionId;
+                bool measured=(int?)d["week"]!=null;
+                if(measured)buys.tooltip=ReportMoney(d["value"])+" last week";
+                if(!measured)ReportCopy(body,"Purchase report unavailable");
+                else if(d["rows"]?.HasValues!=true)ReportCopy(body,"nothing bought last week");
                 else{
                     goodsOrder.Strip(body,Draw,("good","Good",false),("share","Share",true));
                     var goods=ReportLine(body);goods.style.flexWrap=Wrap.Wrap;
-                    foreach(var item in goodsOrder.Apply(d["rows"],(x,k)=>Good(x),(x,k)=>(double)x[k]).Take(6)){
+                    goods.name="workforce-purchases-"+professionId;
+                    bool all=visit.AllPurchases.Contains(professionId);
+                    var purchases=goodsOrder.Apply(d["rows"],(x,k)=>Good(x),(x,k)=>(double)x[k]);
+                    foreach(var item in all?purchases:purchases.Take(6)){
                         string id=(string)item["good"];
                         var good=ReportLine(goods);good.style.width=Length.Percent(32.5f);
                         good.style.marginRight=2;good.style.marginBottom=2;good.style.minHeight=39;
@@ -443,16 +509,20 @@ namespace Ledger.Player
                         ContextLink(good,"good",id,(string)states[at]["id"]);
                         BarAction(good,(string)setup.Tables.Find("goods",id)?["name"]??id,()=>Navigate("good",id));
                     }
+                    if(d["rows"].Count()>6){
+                        var more=ReportLink(body,all?"Show less":"Show more",()=>Toggle(visit.AllPurchases,professionId));
+                        more.name="workforce-more-"+professionId;
+                    }
                 }
                 var head=ReportLine(body,23);
                 foreach(var (field,title) in new[]{("name","By state"),("heads","People"),("jobless","Jobless"),("wage","Wage")})
                     detailOrder.Bind(ReportCopy(Cell(head,25,null,field=="name"),title,12,true),field,field!="name",Draw);
                 var order=Enumerable.Range(0,states.Length);
                 if(sort[0]!=null&&sort[0]!="name"){
-                    order=Ordered(order,i=>r["byState"][i][sort[0]]);
+                    order=Ordered(order,i=>Reading(r,i,sort[0]));
                 }
                 foreach(int i in detailOrder.Apply(order,(index,k)=>LocalName(index),
-                    (index,k)=>k=="wage"&&(double?)r["byState"][index]["heads"]<.05?double.NaN:(double?)r["byState"][index][k]??double.NaN)){
+                    (index,k)=>(double?)Reading(r,index,k)??(detailOrder.Descending?double.NegativeInfinity:double.PositiveInfinity))){
                     var state=r["byState"][i];
                     var line=ReportLine(body);line.style.minHeight=31;
                     line.style.backgroundImage=Binding("row");line.style.marginBottom=1;
@@ -464,7 +534,7 @@ namespace Ledger.Player
                     var count=Cell(line,25);
                     ReportCopy(count,ReportHeads(state["jobless"]));
                     var wage=Cell(line,25);
-                    if((double?)state["heads"]<.05)ReportCopy(wage,"none here");
+                    if(!((double?)state["heads"]>=.05))ReportCopy(wage,"none here");
                     else if((bool)r["owner"]&&!((double?)state["wage"]>0))
                         ReportCopy(wage,((string)r["education"]).Contains("land")?"rent":"dividends");
                     else{
