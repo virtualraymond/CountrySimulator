@@ -173,6 +173,15 @@ Private `a70196f29e3c965fced24fb7e0da0dc3d358813c` · Earth USA · `validation9`
 - Paused commands · Separate opening sessions left ten national orders pending and queued four trade commands covering a Grain import tariff, revision, embargo and two-week closure. Zero weeks was rejected. No licence seller was available. Coalition confirmation and settlement were outside the checks.
 - Week 13 · All 30 logged paused captures preserved inbox, orders and time. Markets sorted 26 goods across 15 price ratios and verified 22 Unfilled rows. Trade showed two populated charts and expanded and collapsed a live route. Population and Food Security navigation passed. Politics covered election, government and sorting three movements by support. Cottager purchase detail and available or disabled relief actions lacked examples.
 
+### Registry, map and navigation follow-up
+
+Private `b48802d7f64981e76a6b8d9e0355a3bd4345542e` · Earth USA · `validation10`. 52 of 56 groups passed. All 402 PNGs in the run, including 37 map checks, and the 48 additional week 13 PNGs in `settled-review/run-29e91eabf29d413481f09753fc86f183` measured 3840 × 2160. These counts do not establish full visual or functional parity.
+
+- Registry · The earlier check assumed Grain had consumers. The opening data showed 40 producers and no consumers. Timber covered both roles with 42 input-only sites and 25 producers. Sorting, paging, reserve filters, hint dismissal on folding, reset to 258 sites and 400 levels, individual rows and Grain expansion and collapse passed without orders.
+- Construction · The picker queued one level normally, five with Shift and ten with Control. Alt placed each quantity first. These paused results cover the picker only. Site hover, method disclosure, pinned forecast and reset, wage sorting and return passed.
+- Map and Census · All 27 map legends, state counts, price comparisons, Back and overlay cleanup passed. Census overview, charts, search, filters, sorting, local wages and return passed.
+- Week 13 · All 31 logged paused captures preserved inbox, orders and time. Checks covered 26 goods, 22 Unfilled rows, two populated trade charts, route expansion and collapse, Food Security scopes and sorting three political movements. Cottager purchases remained unavailable. State triage used the first state because no own-state example was available.
+
 ## Visual evidence only
 
 Private `d31ef688` · Earth 1836 USA · opening paused. All 41 PNGs measured 3840 × 2160. The 37 `combined4k` captures cover Buildings, Registry, state construction, the planner, Markets, Trade, Budget, Politics, Research, Population and Workforce. The four `queue4k` captures show the active queue, movement, cancellation after reopening and planner refresh. These images alone establish neither action results nor Victoria 3 parity. See the later paused checks for refreshed coverage.
@@ -183,12 +192,14 @@ At `979f4804` all 54 follow-up PNGs measured 3840 × 2160 across `validation3` (
 
 ## Remaining fixes and regression checks
 
-- Registry · At `a70196f2`, paging and Levels sorting restored the initial 258 sites and 400 levels. Grain narrowed the list to one building type. The check assumed consumers beyond the selected producers. Verify the fixture and repeat the remaining filters and local actions before signoff.
+- Campaign frame, front menu and save recovery · The frame controls, menu settings and missing-file retry checks passed internally. All three groups then failed the outer Earth backdrop check. Verify the expected backdrop for each final screen and repeat the full paths. Keep the missing-save path out of player-facing messages.
+- Politics · Budget States and Assets opened. The Capital check did not find Investors before it stopped. Recheck readiness, contents and subsequent steps.
+- Visual follow-up · Recheck lingering tooltips, pending payroll, conflicting Maryland counts and horizontal scrolling in Market. Confirm the underlying values before treating the count difference as a display defect.
 - Construction and Markets · Correct the stretched picker check marks and clipped Stock run label in Applications. Inspect both again at 4K.
 - Site projects · Verify empty and live populated project states separately from the synthetic layout check.
 - Construction and Census · Resolve queue tooltip and sector heading overlap, then inspect both again at 4K. Correct and recheck the Census tooltip. Keep these visual checks open despite passing actions.
 
-- Buildings · Exercise the remaining Build modifiers and verify settlement separately.
+- Buildings · Verify directory Build modifiers independently of the picker and check settlement separately.
 - Politics · Compare the same election and movement states against Victoria 3.
 - Buildings and Construction review · Correct the clipped summary label and meter rims. Replace exposed production method identifiers with player-facing names. Recheck the affected states at 4K.
 - Markets and Trade · Verify Unfilled immediately after the first weekly report. The populated check used week 13.
