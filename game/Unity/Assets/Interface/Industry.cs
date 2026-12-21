@@ -1596,7 +1596,7 @@ namespace Ledger.Player
                                     });
                                     if(siteId==null)
                                         plate.style.unityBackgroundImageTintColor=reason==null?
-                                            (Color)new Color32(188,185,178,255):new Color32(112,108,102,255);
+                                            (Color)new Color32(188,185,178,255):(Color)new Color32(112,108,102,255);
                                     var slot=new VisualElement {tooltip=reason??"Plan construction in "+State(sid)};
                                     slot.style.flexGrow=1;
                                     slot.style.justifyContent=Justify.FlexEnd;
