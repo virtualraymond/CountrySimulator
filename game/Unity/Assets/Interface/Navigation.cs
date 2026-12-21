@@ -452,6 +452,30 @@ namespace Ledger.Player
             Request("Buildings");
             await Finish(Press("Close"),"Close during Buildings","desk",true);
             await Finish(Request("Budget"),"Budget","budget");
+            async Task CheckBudgetTab(string title,int tab,string heading)
+            {
+                var button=activeVisit.content.Query<Button>().ToList().FirstOrDefault(b=>b.text==title && b.enabledInHierarchy)
+                    ??throw new InvalidDataException("Missing Budget tab "+title);
+                ClickControl(button,page.panel.Pick(button.worldBound.center));
+                double deadline=Time.realtimeSinceStartupAsDouble+30;
+                do
+                {
+                    await Awaitable.EndOfFrameAsync();
+                    Require(Time.realtimeSinceStartupAsDouble<deadline,"timeout opening "+title);
+                    if(!busy)break;
+                    await Awaitable.NextFrameAsync();
+                }while(true);
+                Require(activeVisit?.route=="budget" && lastBudgetTab==tab &&
+                    activeVisit.content.Q(heading)?.panel!=null,"missing Budget section "+heading);
+                if(tab==3)Require(activeVisit.content.Query<Label>().ToList().Any(l=>l.text=="Investment pool"),
+                    "missing Capital investment pool row");
+                RequirePausedUsa();
+                Require(session.OrderVersion==orders,"unexpected Budget order");
+                Debug.Log("Budget tab checked "+title+" section "+heading);
+                await Awaitable.NextFrameAsync();
+            }
+            await CheckBudgetTab("Capital",3,"Investors");
+            await CheckBudgetTab("Overview",0,"National Revenue");
         }
 
         async Task CapturePage(string capture,string path,JObject population)

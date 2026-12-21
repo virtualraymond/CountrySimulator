@@ -99,7 +99,7 @@ namespace Ledger.Player
             if(end<0)end=route.IndexOf('/');
             if(end>=0)route=route.Substring(0,end);
             string title=route switch {
-                "market-panel"=>"Market", "markets"=>"Market orders", "trade-policy"=>"Trade policy",
+                "budget-overview"=>"Budget", "market-panel"=>"Market", "markets"=>"Market orders", "trade-policy"=>"Trade policy",
                 "registry"=>"Building registry", "good"=>"Goods", "setup"=>"New game",
                 _=>RailItems.FirstOrDefault(item=>item.route==route).title ??
                     (route.Length==0?"report":char.ToUpperInvariant(route[0])+route.Substring(1))
@@ -166,6 +166,7 @@ namespace Ledger.Player
             CloseAtlas();
             Pause();
             session = next;
+            reportCache=new ReportSnapshot[4];
             shownOrders = 0;
             CancelNavigation();
             queuedActions.Clear();
@@ -736,6 +737,7 @@ namespace Ledger.Player
             Pause();
             session.Dispose();
             session=null;
+            reportCache=null;
             lesson=0;
             Draw();
         }
@@ -952,6 +954,16 @@ namespace Ledger.Player
             }
         }
 
+        // One worker at a time owns these snapshots. Each campaign gets fresh slots.
+        // Renderers attach selections and edit nested values, so only hand out copies.
+        struct ReportSnapshot
+        {
+            internal long day;
+            internal int orders;
+            internal JObject data;
+        }
+        ReportSnapshot[] reportCache;
+
         // Keep the current report mounted while the next one is being read.
         async void ReadReport(string source,Action<JObject> show,Func<JObject,string> detail=null)
         {
@@ -960,6 +972,11 @@ namespace Ledger.Player
             int version=++navigationVersion;
             var reload=refreshVisit;
             int orders=active.OrderVersion;
+            long day=active.DisplayDay.Index;
+            var cache=reportCache;
+            int slot=detail!=null ? -1 : source switch {
+                "budget"=>0, "buildings"=>1, "market-panel"=>2, "budget-overview"=>3, _=>-1
+            };
             if(reload==null)Opening(source);
             busy=readingReport=true;
             try
@@ -968,12 +985,21 @@ namespace Ledger.Player
                 try
                 {
                     view=await Task.Run(()=>{
+                        if(System.Threading.Volatile.Read(ref navigationVersion)!=version ||
+                            System.Threading.Volatile.Read(ref nextAction)!=null)return null;
+                        if(slot>=0)
+                        {
+                            ref var entry=ref cache[slot];
+                            if(entry.data==null || entry.day!=day || entry.orders!=orders)
+                                entry=new ReportSnapshot{day=day,orders=orders,data=active.Inspect(source)};
+                            return (JObject)entry.data.DeepClone();
+                        }
                         var report=active.Inspect(source);
                         var selected=detail?.Invoke(report);
                         return selected==null?report:active.Inspect(selected);
                     });
                     if(this==null || session!=active || version!=navigationVersion || nextAction!=null)return;
-                    if(queuedActions.Count>0)
+                    if(view==null || queuedActions.Count>0 || active.OrderVersion!=orders || active.DisplayDay.Index!=day)
                     {
                         if(reload==null)nextAction=()=>ReadReport(source,show,detail);
                         return;
@@ -1010,7 +1036,8 @@ namespace Ledger.Player
 
         void Open(string name,string state=null)
         {
-            ReadReport(PanelSource(name,state),view=>{
+            var source=name=="budget" && state==null && lastBudgetTab!=3 ? "budget-overview" : PanelSource(name,state);
+            ReadReport(source,view=>{
                 if(name=="laws"&&state!=null)view["politicsTab"]=state;
                 if(name=="budget" && state!=null)view["budgetTab"]=state;
                 if(name=="workforce" && state=="pool")view["workforceTab"]=1;

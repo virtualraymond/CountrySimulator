@@ -915,6 +915,12 @@ namespace Ledger.Player
             }
             void Draw(bool preserveScroll=false)
             {
+                // Only Capital needs the investment forecast. Retain the current tab until the full report arrives.
+                if(tab==3 && !(books["types"] is JArray)){
+                    tab=lastBudgetTab;
+                    Open("budget","capital");
+                    return;
+                }
                 lastBudgetTab=tab;page.Clear();body=page;tabs.Clear();
                 if(!preserveScroll)panel.scrollOffset=Vector2.zero;
                 foreach(int i in new[]{0,1,2,3}){
