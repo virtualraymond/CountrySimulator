@@ -1,0 +1,295 @@
+{
+  "results": [
+    {
+      "variant": "one-step",
+      "name": "steady",
+      "speed": 0.05,
+      "missed": 9,
+      "movement": 0.5555555555555556,
+      "pass": false
+    },
+    {
+      "variant": "one-step",
+      "name": "steady",
+      "speed": 0.1,
+      "missed": 8,
+      "movement": 0.5555555555555556,
+      "pass": false
+    },
+    {
+      "variant": "one-step",
+      "name": "steady",
+      "speed": 0.2,
+      "missed": 0,
+      "movement": 0.5555555555555556,
+      "pass": false
+    },
+    {
+      "variant": "one-step",
+      "name": "surge",
+      "speed": 0.05,
+      "missed": 9,
+      "movement": 0.5555555555555556,
+      "pass": false
+    },
+    {
+      "variant": "one-step",
+      "name": "surge",
+      "speed": 0.1,
+      "missed": 8,
+      "movement": 0.5555555555555556,
+      "pass": false
+    },
+    {
+      "variant": "one-step",
+      "name": "surge",
+      "speed": 0.2,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "one-step",
+      "name": "blockade",
+      "speed": 0.05,
+      "missed": 13,
+      "movement": 0,
+      "pass": false
+    },
+    {
+      "variant": "one-step",
+      "name": "blockade",
+      "speed": 0.1,
+      "missed": 9,
+      "movement": 0.5555555555555556,
+      "pass": false
+    },
+    {
+      "variant": "one-step",
+      "name": "blockade",
+      "speed": 0.2,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "one-step",
+      "name": "upgrade",
+      "speed": 0.05,
+      "missed": 13,
+      "movement": 0,
+      "pass": false
+    },
+    {
+      "variant": "one-step",
+      "name": "upgrade",
+      "speed": 0.1,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "one-step",
+      "name": "upgrade",
+      "speed": 0.2,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "project",
+      "name": "steady",
+      "speed": 0.05,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "project",
+      "name": "steady",
+      "speed": 0.1,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "project",
+      "name": "steady",
+      "speed": 0.2,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "project",
+      "name": "surge",
+      "speed": 0.05,
+      "missed": 0,
+      "movement": 0.050000000000000155,
+      "pass": false
+    },
+    {
+      "variant": "project",
+      "name": "surge",
+      "speed": 0.1,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "project",
+      "name": "surge",
+      "speed": 0.2,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "project",
+      "name": "blockade",
+      "speed": 0.05,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "project",
+      "name": "blockade",
+      "speed": 0.1,
+      "missed": 0,
+      "movement": 0.5555555555555556,
+      "pass": false
+    },
+    {
+      "variant": "project",
+      "name": "blockade",
+      "speed": 0.2,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "project",
+      "name": "upgrade",
+      "speed": 0.05,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "project",
+      "name": "upgrade",
+      "speed": 0.1,
+      "missed": 0,
+      "movement": 0.5555555555555556,
+      "pass": false
+    },
+    {
+      "variant": "project",
+      "name": "upgrade",
+      "speed": 0.2,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "candidate",
+      "name": "steady",
+      "speed": 0.05,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "candidate",
+      "name": "steady",
+      "speed": 0.1,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "candidate",
+      "name": "steady",
+      "speed": 0.2,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "candidate",
+      "name": "surge",
+      "speed": 0.05,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "candidate",
+      "name": "surge",
+      "speed": 0.1,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "candidate",
+      "name": "surge",
+      "speed": 0.2,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "candidate",
+      "name": "blockade",
+      "speed": 0.05,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "candidate",
+      "name": "blockade",
+      "speed": 0.1,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "candidate",
+      "name": "blockade",
+      "speed": 0.2,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "candidate",
+      "name": "upgrade",
+      "speed": 0.05,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "candidate",
+      "name": "upgrade",
+      "speed": 0.1,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    },
+    {
+      "variant": "candidate",
+      "name": "upgrade",
+      "speed": 0.2,
+      "missed": 0,
+      "movement": 0,
+      "pass": true
+    }
+  ],
+  "ask": 10.39073121358528,
+  "inventory": 7137.381051799165,
+  "stock": 5636.23068773
+}

@@ -1,0 +1,5 @@
+PASS complete trips, joint expansion, competing cargo, import eligibility, cash, fallback, grain proof and invalid inputs
+PASS 400 independently formulated network optima against SciPy HiGHS
+PASS 120 overlapping resource networks in both bid orders
+PASS 11 x 164 weeks of conservation and budget checks, including a reproduced 48/50 cycle
+PASS four independent steady-state spread checks

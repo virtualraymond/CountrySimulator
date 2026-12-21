@@ -1,0 +1,18 @@
+PASS thresholds, legal limits, discontinuities, cash, current sales and supported stockpiles
+PASS shared lots, proration, alternative routes, incumbent protection, capital and 9 versus 12 greedy trap
+PASS 1200 exact tiny markets, including zero gain at threshold
+PASS 10000 analytic fractional solutions and monotonicity pairs
+Baseline 26-week gates 24 conditional 13-week gates 24
+Matched shocks 24 flow 24 quiet 24 original price 8
+Distance sweep 1512 frequent reversals 0
+no wagons 126
+physical capacity 522
+full flow structurally too expensive 45
+balanced 138
+current marginal cost 51
+even first unit uneconomic 630
+PASS 288 productivity scenarios, mid-run upgrade, complementary bottleneck and identical work equivalence
+PASS domestic surplus isolation, one-time prepaid lots, no duplicate receipts and checkpoint restores
+PASS illustrative investment gate, construction lag, competing returns and missing inputs
+PASS reservation sensitivity 24
+PASS no relay resale, multiple goods and owners, partial detours, rising uniform bills

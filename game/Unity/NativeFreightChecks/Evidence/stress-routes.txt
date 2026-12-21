@@ -1,0 +1,4 @@
+possible 618 met 597 pass 433 unstable 0 frequent reversals 64 zero 0
+capacity 359 met 0 pass 0 unstable 0 frequent reversals 6 zero 3
+cost 197 met 0 pass 0 unstable 0 frequent reversals 0 zero 197
+marginal 26 met 0 pass 0 unstable 0 frequent reversals 0 zero 0

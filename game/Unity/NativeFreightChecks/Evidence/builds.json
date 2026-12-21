@@ -1,0 +1,293 @@
+[
+  {
+    "project": "CarrierChecks",
+    "command": "dotnet build Unity/CarrierChecks/CarrierChecks.csproj -c Release --nologo -p:NuGetAudit=false -v:q",
+    "exit": 0,
+    "warnings": [
+      "CS0649: Field 'ShipmentLedger.Shipment.Arrival' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Cost' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Destination' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Good' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Nation' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Quantity' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Route' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Source' is never assigned to, and will always have its default value 0"
+    ],
+    "executed": false
+  },
+  {
+    "project": "DispatchChecks",
+    "command": "dotnet build Unity/DispatchChecks/DispatchChecks.csproj -c Release --nologo -p:NuGetAudit=false -v:q",
+    "exit": 0,
+    "warnings": [
+      "CS0649: Field 'NativeWorld.FreightAudit' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Arrival' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Cost' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Destination' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Good' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Nation' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Quantity' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Route' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Source' is never assigned to, and will always have its default value 0"
+    ],
+    "executed": false
+  },
+  {
+    "project": "FlowChecks",
+    "command": "dotnet build Unity/FlowChecks/FlowChecks.csproj -c Release --nologo -p:NuGetAudit=false -v:q",
+    "exit": 0,
+    "warnings": [
+      "CS0649: Field 'NativeWorld.FreightAudit' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Arrival' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Cost' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Destination' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Good' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Nation' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Quantity' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Route' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Source' is never assigned to, and will always have its default value 0"
+    ],
+    "executed": false
+  },
+  {
+    "project": "NativeChecks",
+    "command": "dotnet build Unity/NativeChecks/NativeChecks.csproj -c Release --nologo -p:NuGetAudit=false -v:q",
+    "exit": 0,
+    "warnings": [
+      "CS0649: Field 'ShipmentLedger.Shipment.Arrival' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Cost' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Destination' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Good' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Nation' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Quantity' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Route' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Source' is never assigned to, and will always have its default value 0"
+    ],
+    "executed": false
+  },
+  {
+    "project": "NativeClearingChecks",
+    "command": "dotnet build Unity/NativeClearingChecks/NativeClearingChecks.csproj -c Release --nologo -p:NuGetAudit=false -v:q",
+    "exit": 0,
+    "warnings": [
+      "CS0649: Field 'NativeWorld.FreightAudit' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Arrival' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Cost' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Destination' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Good' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Nation' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Quantity' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Route' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Source' is never assigned to, and will always have its default value 0"
+    ],
+    "executed": false
+  },
+  {
+    "project": "NativeFreightChecks",
+    "command": "dotnet build Unity/NativeFreightChecks/Check.csproj -c Release --nologo -p:NuGetAudit=false -v:q",
+    "exit": 0,
+    "warnings": [
+      "CS0649: Field 'NativeWorld.FreightAudit' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Arrival' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Cost' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Destination' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Good' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Nation' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Quantity' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Route' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Source' is never assigned to, and will always have its default value 0"
+    ],
+    "executed": false
+  },
+  {
+    "project": "NativeLedgerChecks",
+    "command": "dotnet build Unity/NativeLedgerChecks/NativeLedgerChecks.csproj -c Release --nologo -p:NuGetAudit=false -v:q",
+    "exit": 0,
+    "warnings": [
+      "CS0649: Field 'NativeWorld.FreightAudit' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Arrival' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Cost' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Destination' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Good' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Nation' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Quantity' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Route' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Source' is never assigned to, and will always have its default value 0"
+    ],
+    "executed": false
+  },
+  {
+    "project": "NativeRouteChecks",
+    "command": "dotnet build Unity/NativeRouteChecks/NativeRouteChecks.csproj -c Release --nologo -p:NuGetAudit=false -v:q",
+    "exit": 0,
+    "warnings": [
+      "CS0649: Field 'ShipmentLedger.Shipment.Arrival' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Cost' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Destination' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Good' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Nation' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Quantity' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Route' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Source' is never assigned to, and will always have its default value 0"
+    ],
+    "executed": false
+  },
+  {
+    "project": "NativeServiceChecks",
+    "command": "dotnet build Unity/NativeServiceChecks/NativeServiceChecks.csproj -c Release --nologo -p:NuGetAudit=false -v:q",
+    "exit": 0,
+    "warnings": [
+      "CS0649: Field 'NativeWorld.FreightAudit' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Arrival' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Cost' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Destination' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Good' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Nation' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Quantity' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Route' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Source' is never assigned to, and will always have its default value 0"
+    ],
+    "executed": false
+  },
+  {
+    "project": "NativeWorksChecks",
+    "command": "dotnet build Unity/NativeWorksChecks/NativeWorksChecks.csproj -c Release --nologo -p:NuGetAudit=false -v:q",
+    "exit": 0,
+    "warnings": [
+      "CS0649: Field 'NativeWorld.FreightAudit' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Arrival' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Cost' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Destination' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Good' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Nation' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Quantity' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Route' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Source' is never assigned to, and will always have its default value 0"
+    ],
+    "executed": false
+  },
+  {
+    "project": "RouteCostChecks",
+    "command": "dotnet build Unity/RouteCostChecks/RouteCostChecks.csproj -c Release --nologo -p:NuGetAudit=false -v:q",
+    "exit": 0,
+    "warnings": [],
+    "executed": false
+  },
+  {
+    "project": "RouteDemandChecks",
+    "command": "dotnet build Unity/RouteDemandChecks/RouteDemandChecks.csproj -c Release --nologo -p:NuGetAudit=false -v:q",
+    "exit": 0,
+    "warnings": [
+      "CS0649: Field 'NativeWorld.FreightAudit' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Arrival' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Cost' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Destination' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Good' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Nation' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Quantity' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Route' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Source' is never assigned to, and will always have its default value 0"
+    ],
+    "executed": false
+  },
+  {
+    "project": "RouteUnitChecks",
+    "command": "dotnet build Unity/RouteUnitChecks/RouteUnitChecks.csproj -c Release --nologo -p:NuGetAudit=false -v:q",
+    "exit": 0,
+    "warnings": [],
+    "executed": false
+  },
+  {
+    "project": "SaveReaderChecks",
+    "command": "dotnet build Unity/SaveReaderChecks/SaveReaderChecks.csproj -c Release --nologo -p:NuGetAudit=false -v:q",
+    "exit": 0,
+    "warnings": [
+      "CS0649: Field 'CampaignSession.Observe' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'NativeWorld.FreightAudit' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Arrival' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Cost' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Destination' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Good' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Nation' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Quantity' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Route' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Source' is never assigned to, and will always have its default value 0"
+    ],
+    "executed": false
+  },
+  {
+    "project": "ServiceClearingChecks",
+    "command": "dotnet build Unity/ServiceClearingChecks/ServiceClearingChecks.csproj -c Release --nologo -p:NuGetAudit=false -v:q",
+    "exit": 0,
+    "warnings": [
+      "CS0649: Field 'NativeWorld.FreightAudit' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Arrival' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Cost' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Destination' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Good' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Nation' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Quantity' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Route' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Source' is never assigned to, and will always have its default value 0"
+    ],
+    "executed": false
+  },
+  {
+    "project": "TradeDeskChecks",
+    "command": "dotnet build Unity/TradeDeskChecks/TradeDeskChecks.csproj -c Release --nologo -p:NuGetAudit=false -v:q",
+    "exit": 0,
+    "warnings": [
+      "CS0649: Field 'NativeWorld.FreightAudit' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Arrival' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Cost' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Destination' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Good' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Nation' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Quantity' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Route' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Source' is never assigned to, and will always have its default value 0"
+    ],
+    "executed": false
+  },
+  {
+    "project": "TradeNativeChecks",
+    "command": "dotnet build Unity/TradeNativeChecks/TradeNativeChecks.csproj -c Release --nologo -p:NuGetAudit=false -v:q",
+    "exit": 0,
+    "warnings": [
+      "CS0649: Field 'NativeWorld.FreightAudit' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Arrival' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Cost' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Destination' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Good' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Nation' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Quantity' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Route' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Source' is never assigned to, and will always have its default value 0"
+    ],
+    "executed": false
+  },
+  {
+    "project": "TraderNativeChecks",
+    "command": "dotnet build Unity/TraderNativeChecks/TraderNativeChecks.csproj -c Release --nologo -p:NuGetAudit=false -v:q",
+    "exit": 0,
+    "warnings": [
+      "CS0649: Field 'NativeWorld.FreightAudit' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Arrival' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Cost' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Destination' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Good' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Nation' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Quantity' is never assigned to, and will always have its default value 0",
+      "CS0649: Field 'ShipmentLedger.Shipment.Route' is never assigned to, and will always have its default value null",
+      "CS0649: Field 'ShipmentLedger.Shipment.Source' is never assigned to, and will always have its default value 0"
+    ],
+    "executed": false
+  },
+  {
+    "project": "WorksPolicyChecks",
+    "command": "dotnet build Unity/WorksPolicyChecks/WorksPolicyChecks.csproj -c Release --nologo -p:NuGetAudit=false -v:q",
+    "exit": 0,
+    "warnings": [],
+    "executed": false
+  }
+]

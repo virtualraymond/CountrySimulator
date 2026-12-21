@@ -1,0 +1,34 @@
+steady 0.05 0 0 0.0000
+steady 0.1 0 0 0.0000
+steady 0.2 0 0 0.0000
+crop 0.05 0 0 0.0000
+crop 0.1 0 0 0.0000
+crop 0.2 0 0 0.0000
+surge 0.05 0 0 0.0000
+surge 0.1 0 0 0.0000
+surge 0.2 0 0 0.0000
+blockade 0.05 0 0 0.0000
+blockade 0.1 0 0 0.0000
+blockade 0.2 0 0 0.0000
+fees 0.05 13 0 0.0000
+fees 0.1 13 0 0.0000
+fees 0.2 13 0 0.0000
+remote 0.05 13 0 0.0000
+remote 0.1 13 0 0.0000
+remote 0.2 13 0 0.0000
+upgrade 0.05 0 0 0.0000
+upgrade 0.1 0 0 0.0000
+upgrade 0.2 0 0 0.0000
+name,speed,unmetGrain13,unmetOre13,maxStep13,portPrice,cityPrice,orePrice
+steady,0.075,0,0,0,18,18,28
+steady,0.15,0,0,0,18,18,28
+steady,0.25,0,0,0,18,18,28
+oreCrash,0.075,0,0,0,18,18,28
+oreCrash,0.15,0,0,0,18,18,28
+oreCrash,0.25,0,0,0,18,18,28
+spike,0.075,0,0,0,18,18,28
+spike,0.15,0,0,0,18,18,28
+spike,0.25,0,0,0,18,18,28
+roadClosure,0.075,0,0,0,18,18,18
+roadClosure,0.15,0,0,0,18,18,18
+roadClosure,0.25,0,0,0,18,18,18
