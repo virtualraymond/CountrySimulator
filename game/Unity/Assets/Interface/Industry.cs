@@ -155,7 +155,12 @@ namespace Ledger.Player
             rail.Add(searchTools);
             var typeChip=Key(searchTools,visit.type==null?"":Name("buildings",visit.type)+" ×",()=>{visit.type=null;Navigate("registry");},211);
             typeChip.style.display=visit.type==null?DisplayStyle.None:DisplayStyle.Flex;
+            var searchWell=new VisualElement();
+            searchWell.style.position=Position.Relative;
+            searchTools.Add(searchWell);
             var search=new TextField{value=visit.search};
+            search.style.marginLeft=search.style.marginRight=0;
+            searchWell.Add(search);
             search.tooltip="Search by building, state, owner, status or production method";
             search.textEdition.placeholder="Search…";
             var input=search.Q<VisualElement>("unity-text-input");
@@ -170,13 +175,12 @@ namespace Ledger.Player
                     var glass=new Image{image=magnifier,pickingMode=PickingMode.Ignore};
                     glass.style.position=Position.Absolute;
                     glass.style.width=glass.style.height=17;
-                    glass.style.left=4;
+                    glass.style.left=6;
                     glass.style.top=Length.Percent(50);
                     glass.style.marginTop=-8.5f;
-                    input.Add(glass);
+                    searchWell.Add(glass);
                 }
             }
-            searchTools.Add(search);
             var summary=Text(rail,"",13,true);
             bool grouped=capture!="registry-table" && visit.grouped,desc=registry.descending;
             int sort=registry.sort>=0?registry.sort:grouped?2:7;
@@ -277,7 +281,8 @@ namespace Ledger.Player
                                 "rail"=>"transport","people"=>"town-services",_=>"public"
                             })
                         };
-                        var glyph=Art(chip,symbol,18,18);
+                        int size=title=="Sector"?14:18;
+                        var glyph=Art(chip,symbol,size,size);
                         if(glyph.image==null)glyph.image=Painting("ui-ic-"+icon);
                         glyph.pickingMode=PickingMode.Ignore;
                     }
@@ -546,7 +551,15 @@ namespace Ledger.Player
                     if(!open.Contains(key))continue;
                     foreach(var b in set)
                     {
-                        var detail=Line(table);
+                        var child=new VisualElement();
+                        IndustryInset(child,new Color32(29,30,28,245));
+                        child.style.marginLeft=22;
+                        child.style.marginBottom=3;
+                        child.style.paddingLeft=child.style.paddingRight=6;
+                        child.style.paddingTop=child.style.paddingBottom=3;
+                        table.Add(child);
+                        var detail=Line(child);
+                        detail.style.alignItems=Align.Center;
                         var check=SelectionBox(selected.Contains(b),Title(b)+" · "+State(b));
                         check.RegisterValueChangedCallback(e=>{if(e.newValue)selected.Add(b);else selected.Remove(b);SelectionChanged();Draw(offset);});
                         detail.Add(check);
@@ -565,11 +578,19 @@ namespace Ledger.Player
                         Text(detail," → ",13,true);
                         foreach(var good in b["makes"].Values<string>())Commodity(good);
                         if(!b["makes"].HasValues)Text(detail,"No output",12);
-                        Key(detail,Methods(b),()=>Navigate("site",(string)b["id"])).style.height=38;
+                        var method=Key(detail,Methods(b),()=>Navigate("site",(string)b["id"]));
+                        method.style.maxWidth=380;
+                        method.style.minHeight=38;
+                        method.style.height=StyleKeyword.Auto;
+                        method.style.marginLeft=method.style.marginRight=8;
+                        method.tooltip=method.text;
                         Text(detail,$"{b["owner"]} · {Status(b)} · Staff {(double?)b["staffFill"]:P0} · Run {(double?)b["run"]:P0}",12);
                         BuildSeal(detail,type,sid,"Build in "+State(b),24);
                         string listing=b["sale"] is JObject sale?((bool)sale["blocked"]?"Private investment prohibited":(bool)sale["forced"]?"Sale required by law":(bool)sale["on"]?"For sale":"Unlisted")+" · "+sale["levels"]+" state levels "+sale["wait"]:"";
-                        Text(table,$"Revenue £{(double?)b["revenue"]:N2} · Wages £{(double?)b["wages"]:N2} · Balance £{(double?)b["profit"]:N2} · {((bool)b["subsidised"]?"Subsidised":"No subsidy")} · {listing}",12,true);
+                        var financial=Text(child,$"Revenue £{(double?)b["revenue"]:N2} · Wages £{(double?)b["wages"]:N2} · Balance £{(double?)b["profit"]:N2} · {((bool)b["subsidised"]?"Subsidised":"No subsidy")}{(listing.Length>0?" · "+listing:"")}",12,true);
+                        financial.style.marginLeft=24;
+                        financial.style.whiteSpace=WhiteSpace.Normal;
+                        financial.style.color=Brass;
                     }
                 }
             }
@@ -1231,7 +1252,10 @@ namespace Ledger.Player
                                     title.style.height=25;
                                     title.style.marginLeft=title.style.marginRight=0;
                                     title.style.marginTop=0;title.style.marginBottom=2;
-                                    title.style.whiteSpace=WhiteSpace.NoWrap;
+                                    title.style.paddingTop=title.style.paddingBottom=0;
+                                    title.style.paddingLeft=title.style.paddingRight=2;
+                                    title.style.unityTextAlign=TextAnchor.MiddleCenter;
+                                    title.style.whiteSpace=WhiteSpace.Normal;
                                     title.style.overflow=Overflow.Hidden;
                                     title.style.textOverflow=TextOverflow.Ellipsis;
                                     title.tooltip=building;
