@@ -199,6 +199,16 @@ Private `ce7b5910618372473383e0ffdfa111b5c555670f` · Earth USA · `validation12
 - History reached Budget, Debt and credit and the National Queue. Journal paths and all four Verdict tabs were exercised. Reopening diplomacy showed one pending US embargo of Mexico without advancing time.
 - Market displayed the full Ready-made clothes label across lines. The week 13 flow legend accounted for all 769 states, with 335 exporters, 21 balanced and 413 importers. Overlapping lines still obscure the map.
 
+### Flow visibility, save warnings and directory actions
+
+Private `dec8ddc134de23443ffb3f9ee727d80fd506d75b` · Earth USA · `validation13`. 13 of 15 groups passed. All 153 run PNGs and the separate week 13 flow map in `settled-review/run-6947e3454617422a8d1188773dc52586` measured 3840 × 2160. Map label placement and the recovery path remain open.
+
+- Flows · 26,305 links grouped into 20,786 directions. Of 333 eligible directions, the map displayed 18 while retaining totals for all 769 states. Context controls, wheel input and Sandys Parish passed. The separate zoom-return check still found displaced labels.
+- Saves and setup · Setup selection passed without advancing time or changing orders. Both warnings appeared. The isolated manual slot and missing-file retry passed. Retry restored map, nation, week and inbox at the callback.
+- Buildings · Directory actions and filters passed across 258 sites in 53 states. Registry checks passed without orders. Maryland fits on one line, with exact staffing on hover.
+- Diplomacy · The review covered 129 countries, mixed-case `gBr` search, Overview, Mexico and Journal. The navigation check left orders and clock unchanged.
+- Market follow-up · Stock run and long labels now fit. See the separate [Markets and Trade review](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29734-2c11-76e0-8c30-4540f16c0639/Markets-Trade-review/index.html) and [National management review](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29734-27df-7521-ba65-d33248b6128a/National-review/index.html) for their own evidence and limits. These checks do not establish full parity.
+
 ## Visual evidence only
 
 Private `d31ef688` · Earth 1836 USA · opening paused. All 41 PNGs measured 3840 × 2160. The 37 `combined4k` captures cover Buildings, Registry, state construction, the planner, Markets, Trade, Budget, Politics, Research, Population and Workforce. The four `queue4k` captures show the active queue, movement, cancellation after reopening and planner refresh. These images alone establish neither action results nor Victoria 3 parity. See the later paused checks for refreshed coverage.
@@ -209,11 +219,12 @@ At `979f4804` all 54 follow-up PNGs measured 3840 × 2160 across `validation3` (
 
 ## Remaining fixes and regression checks
 
-- Map · After reversing wheel zoom the `can_1` label was displaced. Recheck its position after zooming back and verify that flow lines leave the map readable.
-- Setup and saves · Unsaved setup and save replacement timed out waiting for warnings. Restore the hint host used by the real menu and check both warnings and their responses there.
-
+- Map · Twelve labels sat roughly four layout units low on zoom return. The check stopped at `can_1` with a vertical offset of 3.98 against a 3.9 margin. Recheck affected positions after zoom.
+- Saves · Some warnings obscure nearby buttons. The private recovery check stopped when its selector found no matching row. Recheck button visibility and complete the replacement flow separately from manual save and retry.
+- Diplomacy · Recheck the Clear tooltip that briefly crosses the heading.
+- Markets · Keyboard and popup checks remain open. Price history varies between observations. Compare matched dates and states before drawing conclusions.
 - Visual follow-up · Recheck lingering tooltips, pending payroll and horizontal scrolling in Market. Confirm the missing-file message omits local paths separately from the successful retry.
-- Construction and Markets · Correct the stretched picker check marks and clipped Stock run label in Applications. Inspect both again at 4K.
+- Construction · Correct the stretched picker check marks and inspect them again at 4K.
 - Site projects · Verify empty and live populated project states separately from the synthetic layout check.
 - Construction and Census · Resolve queue tooltip and sector heading overlap, then inspect both again at 4K. Correct and recheck the Census tooltip. Keep these visual checks open despite passing actions.
 
