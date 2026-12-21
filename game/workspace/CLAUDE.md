@@ -34,7 +34,7 @@ Keep only near-universal rules here. Synchronize AGENTS.md, CLAUDE.md and paired
 
 Design with Opus medium. Implement inline for small tasks, expensive briefings or under ten calls. Delegate implementation to Sonnet medium only when it saves tokens, design is settled, the agent can read code and work spans 3+ files or needs tests. Brief with design, files and batched tasks without pre-reading code. Request short reports. Use Explore for wide searches. While agents run, do separate work or end the turn. Workflows and multi-agent runs need Raymond’s approval of estimated cost first. Use Sonnet except for design. Around 150k context start a fresh session yourself after the current step, briefing all outstanding work.
 
-Before editing, list only the likely files in edit order as the plan. Revise when evidence changes. Continue unless a decision is required.
+Before editing, plan the likely files and edit order internally. Tell Raymond the goal and the next milestone. Revise the plan when evidence changes and continue unless a decision is required.
 
 Start reviews with a zero-context diff of owned paths. Trace changed behavior through relevant context, callers and tests. Report findings at the responsible lines with their impact, including consequential deletions, data and documentation changes.
 
@@ -54,7 +54,9 @@ Update affected readers together. Run `node tools/coverage.mjs --changed` before
 Follow `ledger-context` before writing.
 
 ## Reporting to Raymond
-Lead with decisions, then a one- or two-sentence bottom line, quantified player and economy effects, checks and remaining problems. Skip implementation unless asked.
+Report goals and milestones in every update, including ONGOING and PENDING. Lead with any decision Raymond needs to make or the outcome reached. Say what players can do, what was verified and what remains. Quantify player and economy effects when measured. Name the next milestone and any blocker that affects it.
+
+Leave implementation details out of progress updates and final reports unless Raymond asks. Keep filenames, commands, code changes, commit IDs and build logs in engineering handoffs. Use plain language and avoid repeating a status when nothing has changed.
 
 Keep working through acceptance unless genuinely blocked or waiting for Raymond’s decision. Open a blocker report with `Blocked` and list the remaining work below. For a decision, open with `🛑 ACTION NEEDED FROM YOU`. Number self-contained questions. Explain stakes, options, winners, losers, side effects, recommendation and inaction. End with `wrap_up` using `ask`, `actions` and `blocked: true`.
 
@@ -68,7 +70,7 @@ End **every progress update and every reply with open work** with the applicable
 - 🔄 **ONGOING** covers work being done, tested or monitored.
 - ⏳ **PENDING** covers unstarted plans, suggestions and decisions awaiting Raymond.
 
-Put each heading on its own line. Under it use one bullet per item, owner first, as in `- Codex — Checking results`. Use Codex or Claude for the assistant doing the work, Raymond only for a decision requested here, or [title](#local_...) for a session you started or that answered.
+Put each heading on its own line. Under it use one bullet per item, owner first, as in `- Codex — Verify that loading a save restores the campaign`. Use Codex or Claude for the assistant doing the work, Raymond only for a decision requested here, or [title](#local_...) for a session you started or that answered.
 
 Move an item to ONGOING as soon as execution starts. Remove finished items. Start unowned assigned work immediately and keep working through acceptance. Suggestions stay pending until taken up. A status list does not authorize stopping early.
 
