@@ -344,7 +344,7 @@ namespace Ledger.Player
                     card.RegisterCallback<NavigationSubmitEvent>(e=>{if(e.target==card)Toggle();});
                     var line=ReportLine(card,30);line.style.justifyContent=Justify.Center;
                     Art(line,"ui-ic-strata-"+id,19,19);
-                    ReportCopy(line," "+group["name"]+" Strata",13,true).style.color=new Color32(244,183,124,255);
+                    ReportCopy(line," "+group["name"]+" Strata",13,true).style.color=(Color)new Color32(244,183,124,255);
                     var count=ReportCopy(card,ReportHeads(group["people"]),21,true);
                     count.style.height=29;
                     count.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
@@ -526,7 +526,7 @@ namespace Ledger.Player
                     chart.style.backgroundColor=(Color)new Color32(21,24,25,255);
                     chart.style.overflow=Overflow.Hidden;
                     Edge(chart,new Color32(112,87,58,255),1,5);
-                    chart.style.borderBottomColor=new Color32(171,139,89,255);
+                    chart.style.borderBottomColor=(Color)new Color32(171,139,89,255);
                     foreach(var r in report[field].OrderBy(x=>x["id"]==null))
                     {
                         string id=(string)r["id"];
