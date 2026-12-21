@@ -1388,9 +1388,11 @@ namespace Ledger.Player
                             Stat(parent,title,format switch{"%"=>value.ToString("P1"),"people"=>Qty(value*1000),"week"=>Qty(value)+" wk",_=>"£"+Qty(value)},why);
                     }
                 }
+                List<JToken> sortedProfessions=null;
+                List<JToken> ByPopulation()=>sortedProfessions??=book["professions"].OrderByDescending(x=>(double)x["heads"]).ToList();
                 void Professions(VisualElement body,double total,string foldKey)
                 {
-                    var peopleRows=book["professions"].OrderByDescending(x=>(double)x["heads"]).ToList();
+                    var peopleRows=ByPopulation();
                     if(total>0 && peopleRows.Count>0) {
                         var section=Fold(body,"Population by profession   "+Qty(total*1000),foldKey);
                         section.style.flexDirection=FlexDirection.Row;
@@ -1443,7 +1445,9 @@ namespace Ledger.Player
                         body.style.paddingTop=4;
                         var coast=state["coast"];
                         bool coastal=coast?.Type==JTokenType.Boolean?(bool)coast:(string)coast is "long" or "short";
-                        var landscape=Art(body,coastal?"bn-port":"bn-harvest",400,181);
+                        bool woodland=(string)state["terrain"]=="Plains" && (string)state["climate"]=="Temperate" &&
+                            (double?)state["slots"]?["forest"]>0;
+                        var landscape=Art(body,woodland?"bn-temperate-woodland":coastal?"bn-port":"bn-harvest",400,181);
                         landscape.style.width=Length.Percent(100);
                         landscape.scaleMode=ScaleMode.ScaleAndCrop;
 
@@ -1501,11 +1505,40 @@ namespace Ledger.Player
                         Summary(figures,"ui-ic-people",populationTitle,populationValue,populationTip,false);
                         Summary(figures,"ui-ic-level","Standard of living",((double?)book["living"])?.ToString("N1")??"—",
                             "Population-weighted standard of living",false);
-                        var workers=Art(people,"bn-workers",200,104);
+                        var workers=new VisualElement();
                         workers.style.width=Length.Percent(52);
+                        workers.style.height=104;
                         workers.style.flexShrink=1;
                         workers.style.alignSelf=Align.Center;
-                        workers.scaleMode=ScaleMode.ScaleAndCrop;
+                        workers.style.flexDirection=FlexDirection.Row;
+                        workers.style.justifyContent=Justify.Center;
+                        people.Add(workers);
+                        if(headsAvailable && currentHeads>0)
+                        {
+                            foreach(var job in ByPopulation())
+                            {
+                                if(workers.childCount==3 || (double)job["heads"]<=0)break;
+                                var portrait=Painting("pf-"+job["id"],true);
+                                if(portrait==null)continue;
+                                var figure=new VisualElement{pickingMode=PickingMode.Ignore};
+                                figure.style.width=100;
+                                figure.style.flexShrink=1;
+                                figure.style.backgroundImage=portrait;
+                                figure.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Contain);
+                                figure.style.backgroundPositionX=new BackgroundPosition(BackgroundPositionKeyword.Center);
+                                figure.style.backgroundPositionY=new BackgroundPosition(BackgroundPositionKeyword.Bottom);
+                                figure.style.backgroundRepeat=new BackgroundRepeat(Repeat.NoRepeat,Repeat.NoRepeat);
+                                if(workers.childCount>0)figure.style.marginLeft=Length.Percent(-12);
+                                workers.tooltip+=(workers.childCount==0?"":", ")+(string)job["name"];
+                                workers.Add(figure);
+                            }
+                        }
+                        if(workers.childCount==0)
+                        {
+                            var scene=Art(workers,"bn-workers",200,104);
+                            scene.style.width=Length.Percent(100);
+                            scene.scaleMode=ScaleMode.ScaleAndCrop;
+                        }
 
                         double? crowd=foreign?null:(double?)book["crowd"];
                         var plots=Band(body,true);
