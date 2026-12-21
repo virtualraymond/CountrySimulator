@@ -45,7 +45,7 @@ namespace Ledger.Player
         {
             public readonly HashSet<string> open=new();
             public int offset,sort=-1;
-            public bool descending=true,filtersOpen=true;
+            public bool descending=true,filtersOpen=true,goodsSearch;
             public string review;
         }
 
@@ -162,7 +162,7 @@ namespace Ledger.Player
             var search=new TextField{value=visit.search};
             search.style.marginLeft=search.style.marginRight=0;
             searchWell.Add(search);
-            search.tooltip="Search by building, state, owner, status or production method";
+            search.name="registry-search";
             search.textEdition.placeholder="Search…";
             var input=search.Q<VisualElement>("unity-text-input");
             if(input!=null)
@@ -218,6 +218,32 @@ namespace Ledger.Player
                 button.style.flexDirection=FlexDirection.Column;
                 return button;
             }
+            var scope=Line(searchTools);
+            var standardScope=Key(scope,"Standard",()=>{registry.goodsSearch=false;redraw();});
+            var goodsScope=Key(scope,"Goods",()=>{registry.goodsSearch=true;redraw();});
+            standardScope.name="registry-search-standard";
+            goodsScope.name="registry-search-goods";
+            standardScope.tooltip="Search by building, state, owner, status or production method";
+            goodsScope.tooltip="Search by goods consumed or produced";
+            // Keep the index with this report. A fresh report can have different recipes.
+            Dictionary<JObject,string> goodsIndex=null;
+            string GoodsText(JObject site)
+            {
+                if(goodsIndex==null)
+                {
+                    var names=new Dictionary<string,string>(StringComparer.Ordinal);
+                    string CommodityName(string id)
+                    {
+                        if(!names.TryGetValue(id,out var value))names[id]=value=Name("goods",id);
+                        return value;
+                    }
+                    goodsIndex=new Dictionary<JObject,string>(sites.Count);
+                    foreach(var b in sites)
+                        goodsIndex.Add(b,string.Join(" ",b["consumes"].Values<string>().Concat(b["makes"].Values<string>())
+                            .Where(id=>!string.IsNullOrEmpty(id)).Select(CommodityName)));
+                }
+                return goodsIndex[site];
+            }
             var layout=Line(searchTools);
             Text(layout,"Grouping",12).style.width=56;
             var byType=Symbol(layout,()=>{visit.grouped=grouped=true;sort=2;desc=true;redraw();});
@@ -253,7 +279,9 @@ namespace Ledger.Player
                 int active=choices.Count(pair=>pair.Value!="All")+(visit.type==null?0:1)+
                     (location.index>0?1:0)+(string.IsNullOrWhiteSpace(search.value)?0:1);
                 string arrow=chevron.image!=null?"":expanded?"▼ ":"▶ ";
-                caption.text=arrow+"Filters"+(active>0?$" · {active} active":"");
+                bool foldedGoods=!expanded && registry.goodsSearch;
+                caption.style.fontSize=foldedGoods?12:15;
+                caption.text=arrow+"Filters"+(foldedGoods?" · Goods":"")+(active>0?$" · {active} active":"");
             }
             void Filter(string title,Func<JObject,string> get,params (string label,string icon)[] items)
             {
@@ -301,6 +329,7 @@ namespace Ledger.Player
                 ("Empty",""),("Partial",""),("Full",""));
             Key(rail,"Reset filters",()=>{
                 visit.type=null;typeChip.style.display=DisplayStyle.None;
+                registry.goodsSearch=false;
                 search.SetValueWithoutNotify("");
                 location.SetValueWithoutNotify(location.choices[0]);
                 foreach(var id in choices.Keys.ToList())choices[id]="All";
@@ -312,6 +341,10 @@ namespace Ledger.Player
             var filtered=sites;
             Key(bulk,"Select filtered",()=>{selected.UnionWith(filtered);SelectionChanged();redraw();});
             Key(bulk,"Clear",()=>{selected.Clear();SelectionChanged();redraw();});
+            var warning=Text(rail,"",12,true);
+            warning.name="registry-hidden-selection";
+            warning.style.marginTop=warning.style.marginBottom=1;
+            warning.tooltip="Bulk actions include every selected site, even outside these results. Clear to start a new selection.";
             batch.RemoveFromHierarchy();
             rail.Add(batch);
             batch.style.flexDirection=FlexDirection.Column;
@@ -365,6 +398,9 @@ namespace Ledger.Player
             {
                 RefreshHeading();
                 foreach(var repaint in refresh)repaint();
+                Highlight(standardScope,!registry.goodsSearch);
+                Highlight(goodsScope,registry.goodsSearch);
+                search.tooltip=registry.goodsSearch?goodsScope.tooltip:standardScope.tooltip;
                 Highlight(byType,grouped);
                 Highlight(flat,!grouped);
                 visit.search=search.value;
@@ -373,9 +409,13 @@ namespace Ledger.Player
                 filtered=sites.Where(b=>{
                     if(visit.type!=null&&Type(b)!=visit.type)return false;
                     if(location.index>0 && ids[location.index-1]!=(string)b["state"] || !matches.All(test=>test(b)))return false;
-                    var hay=Title(b)+" "+State(b)+" "+b["owner"]+((string)b["owner"]=="Government"?" state ":" ")+Status(b)+" "+Methods(b);
+                    if(words.Length==0)return true;
+                    var hay=registry.goodsSearch?GoodsText(b):Title(b)+" "+State(b)+" "+b["owner"]+((string)b["owner"]=="Government"?" state ":" ")+Status(b)+" "+Methods(b);
                     return words.All(w=>hay.IndexOf(w,StringComparison.OrdinalIgnoreCase)>=0);
                 }).ToList();
+                int outside=selected.Count==0?0:selected.Count-filtered.Count(selected.Contains);
+                warning.style.display=outside>0?DisplayStyle.Flex:DisplayStyle.None;
+                warning.text=outside>0?$"{outside} selected outside results":"";
                 summary.text=$"{filtered.Count} sites · {Sum(filtered,"levels"):N0} levels\n"+
                     $"{view["queuedLevels"]} building · {Qty(Sum(sites,"staff")*1000)} staff\n"+
                     nationalBalance+((int?)view["unfunded"]>0?$" · {view["unfunded"]} unfunded":"");
