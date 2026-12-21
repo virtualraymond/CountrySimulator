@@ -1848,7 +1848,7 @@ namespace Ledger.Player
                             if(!reveal||evt.newRect.height<=0)return;
                             reveal=false;
                             var first=offers.Q<Button>();
-                            if(first!=null)first.GetFirstAncestorOfType<ScrollView>()?.ScrollTo(first);
+                            if(first!=null)first.GetFirstAncestorOfType<ScrollView>()?.ScrollTo(first.parent);
                         });
                     }else Text(page, "Negotiate with opponents", 19, true);
                     Text(offers, $"A concession halves one group’s opposition. Fulfil the promised law within {campaign["promiseWeeks"]} weeks.");
@@ -1866,6 +1866,9 @@ namespace Ledger.Player
                                 new { group, lawGroup = (string)promise["group"], step = (string)promise["id"] });
                         Order(offers, "Grant patronage · " + Money(campaign["patronCost"]), "patronage", new { group });
                     }
+                    // Reveal the whole action box, including clearance below the button.
+                    if(stackedCampaign && offers.Q<Button>() is Button firstOffer)
+                        firstOffer.parent.style.paddingBottom=10;
                 }
                 if ((bool)campaign["canCancel"])
                 {
