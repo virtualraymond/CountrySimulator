@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Law-enactment events (core/politics/enactevents.js): validator, draw at checkpoints, modifiers, effects, AI, explain.
 import { retryWeek } from '../core/politics/laws.js';
 import { test } from 'node:test';
@@ -14,7 +15,7 @@ import { EXPLAIN } from '../worker/explain/politics.js';
 import { sumLines } from '../worker/explain/lines.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} vs ${b}`);
 const A = T5.nations.index.get('t5_a');
 

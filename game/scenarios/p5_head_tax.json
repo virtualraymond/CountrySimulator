@@ -1,6 +1,6 @@
 {
   "about": "P5-budget s.3.2 head tax and duties: head due = rate 0.25 x Wf(s) / 28.8 x adults(s) a week, paid = eff x due with eff = collect 0.60 (no tax offices: cap 0); duty due = duty x households' spend on the good. Land tax off, cloth dutied 10% by path. t5_a is the player (no AI) and its unemployment is pinned at 0 so no relief is paid: the treasury holds exactly the taxes. The spec's 5,062.5 a year assumed the P1 fixed wage 90/13 and 2,700 adults; with P4 wages and people moving, the weekly formula is checked against the live Wf (fiscal.wf) and households.adults; paid = min(eff x due, cash) per household group, so the year total is 0.6 x due within 0.1%.",
-  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
+  "fixture": "chain", "tables": "maps/testmodel", "seed": 1, "years": 1,
   "start": {
     "setup": { "player": "t5_a" },
     "set": { "fiscal.on[t5_a][land]": 0, "fiscal.duty[t5_a][cloth]": 0.10,

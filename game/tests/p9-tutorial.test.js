@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // P9 U12 (tutorial) and U13 (verdict, paths, setup, saves) checks: specs/P9-screens.md s.8 T23-T25 + Saves, s.11.
 // Light: Node only, no DOM (screens update a fake element), one seed, a few weeks at most.
 import { test } from 'node:test';
@@ -19,17 +20,17 @@ import { COMMANDS } from '../core/commands/index.js';
 import { setStrict } from '../ui/kit/tone.js';
 
 const GAME = new URL('../', import.meta.url);
-const src = (map) => [new URL('maps/testmodel/', GAME).href, new URL(`maps/${map}/`, GAME).href];
+const src = (map) => [new URL('maps/testmodel/', GAME).href, economyFixture(map).href];
 const AURELITH = [new URL('data/tables/', GAME), new URL('data/aurelith/', GAME)];
 const BAD = /NaN|undefined|Infinity|null|\[object/;   // G2
 
 setStrict(true);
 
-/** A store fed by a real host on test5 (checks off: these tests are about the screens). */
+/** A store fed by a real host on chain (checks off: these tests are about the screens). */
 async function liveStore(weeks = 0) {
   const out = [];
   const h = createHost({ post: (m) => out.push(m) });
-  await h.handle({ type: IN.INIT, sources: src('test5'), checks: false });
+  await h.handle({ type: IN.INIT, sources: src('chain'), checks: false });
   const store = createStore();
   store.ready(out.find((m) => m.type === OUT.READY));
   if (weeks) { await h.handle({ type: IN.STEP, weeks }); for (const m of out.filter((x) => x.type === OUT.SNAPSHOT)) store.snapshot(m); }
@@ -101,7 +102,7 @@ test('U12 runner: ch1 ticks on bus events, build step ticks on its card command 
   assert.deepEqual(run.history.map((x) => x.how), ['done', 'done', 'done', 'done', 'done', 'done']);
   const t = run.table();
   assert.equal(t.length, 2);
-  assert.equal(t[0].label, 'Grain price in Jorosum');   // test5 has no Jorosum: the value is absent, the card shows "—"
+  assert.equal(t[0].label, 'Grain price in Jorosum');   // chain has no Jorosum: the value is absent, the card shows "—"
   assert.equal(t[0].before, undefined);
 });
 

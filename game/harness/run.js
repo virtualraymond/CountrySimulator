@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Headless harness runner.
-//   node harness/run.js --scenario skeleton_test5 [--seeds N] [--years Y] [--record] [--json out.json]
+//   node harness/run.js --scenario skeleton_chain [--seeds N] [--years Y] [--record] [--json out.json]
 //   node harness/run.js --all          (every scenario in harness/scenarios/)
 //   node harness/run.js --list
 // --seeds N runs seeds 1..N (default: the scenario's list). --record writes harness/golden/<scenario>.json.

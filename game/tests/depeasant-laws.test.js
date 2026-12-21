@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Depeasanting, politics / AI / investment / population part (docs DEPEASANTING.md s.5, 7, 8): the Land Reform law group,
 // peasant migration, farm levels taking plot land, the investment hurdle gap on land buildings and
 // distress emigration (heads and cash conserved). Small direct checks, no long runs.
@@ -22,7 +23,7 @@ import { solOf } from '../core/people.js';
 const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
 const MAPS = new URL('../maps/', import.meta.url);
 const { tables: AUR } = await loadTables(SRC);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 
 // Keep the historical test ID. The current totals include security laws and technologies.

@@ -1,6 +1,6 @@
 {
  "about": "P9 T5 (specs/P9-screens.md s.12, s.9.2): the Prices overlay on the grain_shock set-up (t5_b4 starts with no grain stock; its grain output is cut to 0.6x from week 8 for 16 weeks). r = price (player money; one currency here) / continent median over the states with a market; colour band(r) left-closed at 0.75 / 0.9 / 1.15 / 1.3; mark = ceiling (hatching + lid) when the market band is +1. t5_b4 is dear (r >= 1.3) by week 12; t5_a0, t5_a2 and t5_b3 stay in [0.75, 1.3); t5_a1 is high (~1.4-1.5x) from week 4 because this set-up gives the traders no cash, so no grain reaches it (spec T5 said all four others: corrected here); median of 5 prices = the middle one. Market audit T7 (16 Dec 2026): owners now top a trade sector up to its start cash, so its start cash is set to 0 too (no trade sector money, no top-up).",
- "map": "test5",
+ "fixture": "chain",
  "tables": "maps/testmodel",
  "finance": false,
  "seed": 1,

@@ -1,8 +1,7 @@
 {
-  "name": "skeleton_test5",
+  "name": "skeleton_chain",
   "about": "Phase 0: the empty core tick on the 5-state test map. Ledger holds, deterministic, inside the time budget.",
-  "map": "test5",
-  "fallbackMap": "fixture",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "startYear": 1836,
   "years": 2,

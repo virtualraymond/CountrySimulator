@@ -1,6 +1,6 @@
 {
   "about": "P6-paths s.6 (verdict.md s.2): a one-year game ending in 1900. One recorded year: last5 = base36 = welfare base, so wRise = pRise = 50 and growth = 20 for both; shares in 0.2-0.8 -> standing 100, weight 80; r and wRatio are ratios to the 2-nation median (mean of the two) so they sum to 2. Pinned feeds: literacy a 0.70 / b 0.30 -> Knowledge 0.3 x 73.3 = 22 / 0.3 x 20 = 6 (no techs table: tree 0); unemployment a 0.16 > 0.15 -> ruinous mark 6 (Stability 94); unrest b 55 >= 50 -> turbulent mark 3 (97); b unemployment pinned at 0 (the spec stand-in; the wave-0 façade jobless stand-in gives b > 0.15). No archetype, no great works: Destiny 0.",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "startYear": 1900, "seed": 1, "years": 1,
   "ledger": "all",

@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // P4-population (specs/P4-population.md s.13): the formulas of births, deaths, famine, moves, cities, migration cost,
 // emigrant payments, the people ledger checks and a save round trip. One-year checks live in scenarios/p4_*.json.
 import { test } from 'node:test';
@@ -19,7 +20,7 @@ import { slotsOf, MAX_SLOTS, month as profMonth } from '../core/pop/professions.
 import { makeEnvelope, serialiseSave, parseSave, openEnvelope } from '../saves/envelope.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 const S = (id) => T5.states.index.get(id);
 const M = meta(T5);

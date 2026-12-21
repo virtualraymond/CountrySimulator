@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // P5-budget (specs/P5-budget.md s.10 tests): collection and ramp table, quarter lock, each tax's payer -> payee and the
 // cap by cash, redeemEarly order (dearest first), weighted defaults30, save -> load -> 52 weeks hash equal (fiscal on).
 import { test } from 'node:test';
@@ -17,7 +18,7 @@ import { HOOKS } from '../core/hooks.js';
 import { makeEnvelope, serialiseSave, parseSave, openEnvelope } from '../saves/envelope.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 const S = (id) => T5.states.index.get(id);
 const A = 0, B = 1;                                               // t5_a, t5_b

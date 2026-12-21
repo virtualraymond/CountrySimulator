@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Best routes first (design/markets-trade.md, Trade): a trade sector short of cash pays its routes in booking order,
 // supply guarantees first, then by margin over landed cost; it never spends more than it holds.
 import { test } from 'node:test';
@@ -8,7 +9,7 @@ import { createSim, runWeek } from '../core/tick.js';
 import * as traders from '../core/trade/traders.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const ctxOf = (sim) => ({ world: sim.world, tables: sim.tables, rng: sim.rng, date: dateOf(sim.world.week, sim.world.startYear),
   scratch: {}, alerts: [], issue() {}, reason() {}, alert() {} });
 const rate = (r) => (r.landed > 0 ? r.margin / r.landed : r.margin);

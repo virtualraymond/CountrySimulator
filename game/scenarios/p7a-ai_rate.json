@@ -1,6 +1,6 @@
 {
   "about": "P7a Central bank desk (P7-ai s.5): t5_a AI, Bullion (hawk, r +0.005; ruling group pinned to none so no temperament moves r), Central bank law with T-29. The late inputs are replaced by the override: case A (priceRise 0.03, lendGrowth 0.15, jobless 0.04) -> T = 0.04 + 0.03 + 0.005 + 0.01 + 0.005 = 0.090, issued at week 0 (setBankRate, applied week 1); P3 steps the rate 0.5 point every 4 weeks (weeks 4, 8, ...): 0.04 @3, 0.045 @4, 0.085 @36-39, 0.09 @40. Case B from week 44 (priceRise -0.02, lendGrowth -0.05, jobless 0.10) -> T = -0.025 -> 0.02, issued at the week-44 desk run, in force from week 45; the rate steps down at week 48 to 0.085. Budget off (init.fiscal false): P5-budget is built in parallel. t5_a on silver so P6-paths gold-drain card M07 (gold standard only) cannot move the rate; the gold term is 0 in both cases anyway.",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

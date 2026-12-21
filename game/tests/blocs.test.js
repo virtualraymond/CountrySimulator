@@ -1,5 +1,6 @@
+import { economyFixture } from './economy-fixture.js';
 // Trade-agreement answer (V3 25_trade_privilege) and Power Blocs (V3 Trade League): design/unrest-diplomacy.md Diplomacy.
-// Light: test5 worlds (two nations), state set by hand, no long runs. Walks the player's goal: form, invite, trade tariff-free, leave.
+// Light: chain worlds (two nations), state set by hand, no long runs. Walks the player's goal: form, invite, trade tariff-free, leave.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -33,7 +34,7 @@ import { levelCost } from '../core/politics/bureaucracy.js';
 import { spreadMult } from '../core/research/research.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} vs ${b}`);
 const fresh = () => createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836 });
 const A = T5.nations.index.get('t5_a'), B = T5.nations.index.get('t5_b');

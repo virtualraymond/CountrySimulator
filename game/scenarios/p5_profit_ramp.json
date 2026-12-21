@@ -1,6 +1,6 @@
 {
   "about": "P5-budget s.3.3-3.4 collection and ramp, quarter lock: profit tax opened by path (testTech), capBonus 100 in every t5_a state so collect = 0.95; switched on at week 0 (first switch-on: ramp 0.6 + 0.4 x weeks / 52); a rate change at week 5 is rejected (same calendar quarter), the one at week 14 passes. effRate = min(collect, ramp): 0.80 at week 26, 0.95 at week 51 (ramp 0.992 capped by collect). t5_a is the player (no AI commands); the two rate changes go through the game inbox (fiscalQueue) so the rejection is the game's alert.",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

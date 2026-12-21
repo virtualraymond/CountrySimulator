@@ -1,5 +1,6 @@
+import { economyFixture } from './economy-fixture.js';
 // Improve relations (V3 increase_relations): the embassy, its weekly pay and goodwill, its ends, the commands, the AI's use,
-// the old-save fill and the nation card. Light: a test5 world, no long runs.
+// the old-save fill and the nation card. Light: a chain world, no long runs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -11,7 +12,7 @@ import { restrideLines, fillMissing } from '../saves/migrations.js';
 import * as diplomacy from '../ui/screens/diplomacy.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const fresh = () => createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836 });
 const ctxOf = (sim, extra = {}) => ({ world: sim.world, tables: sim.tables, rng: sim.rng, scratch: {}, date: { month: 0 },
   handlers: COMMAND_HANDLERS, reasons: [], alerts: [], reason(r) { this.reasons.push(r); }, alert(a) { this.alerts.push(a); }, ...extra });

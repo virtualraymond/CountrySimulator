@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // The staff outlook the building screen shows (worker/explain/staff.js staffOutlook) must say what labour decide()
 // then does: hiring when it requests staff, laying off when it cuts, a wage cut only when it cuts the wage.
 import { test } from 'node:test';
@@ -9,7 +10,7 @@ import * as LM from '../core/labour/market.js';
 import { staffOutlook } from '../worker/explain/staff.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const T5 = (await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)])).tables;
+const T5 = (await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')])).tables;
 const TW = (await loadTables([new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)])).tables;
 
 function agree(s, weeks, skip) {

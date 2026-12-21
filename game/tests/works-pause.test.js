@@ -1,6 +1,7 @@
+import { economyFixture } from './economy-fixture.js';
 // Government construction pause (17 Dec 2026): set_works_pause stops new starts and payments to state sites;
 // set_works_autopause pauses it once the treasury reaches 0 and resumes when cash returns (core/fiscal/statebuild.js).
-// Light: test5, one seed, no weeks run.
+// Light: chain, one seed, no weeks run.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -12,7 +13,7 @@ import * as sb from '../core/fiscal/statebuild.js';
 import { LINE, N_LINE } from '../core/fiscal/consts.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const A = 0;
 
 function setup() {

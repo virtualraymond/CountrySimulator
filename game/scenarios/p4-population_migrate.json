@@ -1,6 +1,6 @@
 {
   "about": "P4-pop s.8.1-8.2 internal migration: hands 370/560/70 in a1; wage 1.0 (a1) vs 1.4 (a2), others 0.5; jobless 0, ls 0, rent 0, fed 1; migration only. Gap 0.4 - 1/52; 6% a year out-cap binds in month 9.",
-  "map": "test5", "seed": 1, "years": 1, "ledger": "all",
+  "fixture": "chain", "seed": 1, "years": 1, "ledger": "all",
   "start": {
     "people": { "clear": true, "groups": { "t5_a1:hands": [370, 560, 70] } },
     "popPin": { "wage": { "*": 0.5, "t5_a1:hands": 1.0, "t5_a2:hands": 1.4 }, "jobless": { "*": 0 }, "ls": { "*": 0 }, "rent": { "*": 0 }, "fed": { "*": 1 } },

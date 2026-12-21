@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Stocks on the screens (design/markets-trade.md "Prices and stocks"): the player sees an input running short on the building
 // page, what it costs in output, and opens that good's market from the same line; markets show stocks as weeks of cover.
 import { test } from 'node:test';
@@ -13,7 +14,7 @@ const GAME = new URL('../', import.meta.url);
 
 test('building stock view: a short input shows its weeks, its cost in output and a link to its market', async () => {
   const h = createHost({ post: () => {} });
-  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, new URL('maps/mid12/', GAME).href], checks: false });
+  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, economyFixture('network').href], checks: false });
   await h.handle({ type: IN.STEP, weeks: 2 });
   const { world: w, tables: t } = h.sim;
   const bd = w.buildings.find((b) => !b.plot && b.capacity > 0 && recipeOf(t, b).inputs.some((x) => x.item.kind === 'good' && x.perCap > 0));
@@ -51,7 +52,7 @@ test('weeks of cover: tone and text', () => {
 test('snapshot sends input stocks and history keeps all stocks', async () => {
   const out = [];
   const h = createHost({ post: (m) => out.push(m) });
-  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, new URL('maps/mid12/', GAME).href], checks: false });
+  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, economyFixture('network').href], checks: false });
   await h.handle({ type: IN.STEP, weeks: 1 }); h.flush?.();
   const snap = out.filter((m) => m.snap || m.arrays || m.data?.arrays).map((m) => m.snap ?? m.data ?? m).pop();
   const A = snap?.arrays;

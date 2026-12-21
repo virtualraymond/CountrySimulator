@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // P9 explain modules for P4-P7 (specs/P9-screens.md s.5.2 last row, s.14): every id the wave-1 screens ask for answers
 // through the host, ledger entries sum exactly to their value, the value is the number the screen shows (snapshot
 // field), links stay <= 3, and asking never changes the world (UI is read-only).
@@ -10,7 +11,7 @@ import { hashWorld } from '../core/state.js';
 import { NG } from '../core/politics/consts.js';
 
 const GAME = new URL('../', import.meta.url);
-const src = (map) => [new URL('maps/testmodel/', GAME).href, new URL(`maps/${map}/`, GAME).href];
+const src = (map) => [new URL('maps/testmodel/', GAME).href, economyFixture(map).href];
 
 async function hostAt(map, weeks) {
   const out = [];
@@ -37,7 +38,7 @@ async function ask(h, out, ids) {
 const ledgerSum = (e) => sumLines(e.lines.slice(0, e.lines.length - (e.extraInfo ?? 0)));
 
 test('P4-P7 explain: every screen id answers, ledgers sum exactly, values = the snapshot fields, read-only', async () => {
-  const { h, out, snap } = await hostAt('test5', 14);
+  const { h, out, snap } = await hostAt('chain', 14);
   const t = h.sim.tables, A = snap.arrays, nP = t.professions.rows.length;
   const S = t.states.rows.map((r) => r.id), N = t.nations.rows.map((r) => r.id), P = t.professions.rows.map((r) => r.id);
   const s = 3, n = 1, p = P.indexOf('hands');
@@ -93,7 +94,7 @@ test('P4-P7 explain: every screen id answers, ledgers sum exactly, values = the 
 });
 
 test('P4-P7 why trails: unrest and mood follow their largest part', async () => {
-  const { h, out } = await hostAt('test5', 14);
+  const { h, out } = await hostAt('chain', 14);
   const t = h.sim.tables;
   out.length = 0;
   const refs = [`explain:unrest:${t.states.rows[3].id}`, `explain:mood:${t.nations.rows[1].id}:leagues`, `explain:jobless:${t.nations.rows[0].id}`];

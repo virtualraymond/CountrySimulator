@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Political movements, Authority and the revolution that grows out of them (core/politics/movements.js, authority.js,
 // revolution.js; data/tables/movements.json): formation and disbanding, the Support formula, Activism drift and floor,
 // radicalising supporters, bolster / suppress and Free Speech, the odds lines, revolution progress, an old save.
@@ -17,7 +18,7 @@ import { EXPLAIN } from '../worker/explain/movements.js';
 import { DETAIL_KINDS } from '../worker/protocol.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const rows = JSON.parse(fs.readFileSync(new URL('../data/tables/movements.json', import.meta.url), 'utf8')).rows;
 const withRows = (r) => ({ ...T5, movements: { rows: r, index: new Map(r.map((x, i) => [x.id, i])) } });
 const TAB = withRows(rows);

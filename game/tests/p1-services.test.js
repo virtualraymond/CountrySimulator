@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Phase 1 package D: services (core/services.js), per core/market/CONTRACTS.md s.2 step 4, s.5, s.6.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -40,7 +41,7 @@ test('service axis helpers: serviceIndex, floorMult (freight 0.7, else 0.25), te
   assert.equal(services.serviceIndex(t, 'nope'), -1);
   assert.equal(services.floorMult(t, 0), 0.7);
   assert.equal(services.floorMult(t, 1), 0.25);
-  const { tables } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+  const { tables } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
   const mask = services.isServiceGood(tables);
   assert.deepEqual([...mask], tables.goods.rows.map((r) => (r.kind === 'freight' ? 1 : 0)));
   for (const id of ['haulage', 'railfreight', 'shipping']) assert.equal(services.floorMult(tables, services.serviceIndex(tables, id)), 0.7);
@@ -141,8 +142,8 @@ test('clearServices: every state x service cleared; empty books leave prices, mo
 });
 
 for (const [name, sources] of [
-  ['testmodel + test5', ['testmodel/', 'test5/']],
-  ['full tables + mid12', [DEFAULT_TABLES_URL, 'mid12/']],
+  ['testmodel + chain', ['testmodel/', economyFixture('chain')]],
+  ['full tables + network', [DEFAULT_TABLES_URL, economyFixture('network')]],
 ]) {
   test(`whole tick (${name}): services run in the clearing stage with PHASE1_CHECKS, 12 weeks, no breaks`, async () => {
     const { tables, hash } = await loadTables(sources.map((u) => (u instanceof URL ? u : new URL(u, MAPS))));

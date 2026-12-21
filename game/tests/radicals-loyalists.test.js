@@ -1,4 +1,5 @@
-// Radicals and loyalists (core/politics/unrest.js, design/unrest-diplomacy.md): the monthly pushes on a tiny test5 world.
+import { economyFixture } from './economy-fixture.js';
+// Radicals and loyalists (core/politics/unrest.js, design/unrest-diplomacy.md): the monthly pushes on a tiny chain world.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -9,7 +10,7 @@ import { turmoilPart } from '../core/politics/groups.js';
 import { NG, UNREST } from '../core/politics/consts.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} vs ${b}`);
 const ctxOf = (sim) => ({ world: sim.world, tables: sim.tables, rng: sim.rng, scratch: {}, date: { month: 0 }, handlers: COMMAND_HANDLERS,
   reasons: [], alerts: [], reason(r) { this.reasons.push(r); }, alert(a) { this.alerts.push(a); } });

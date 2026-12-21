@@ -1,7 +1,7 @@
 {
   "init": { "fiscal": false },
   "about": "Phase 3 (f) world gold growth, overseas.md s.5 and money.md s.1: the world gold stock grows at 0% a year (continent.bullion.rate replaces the timeline's era rate). New gold goes to the overseas purses (85%, by normal purse) and Aurelith's mines (t5_b, 15% share, minted: money created). Under the decided rules gold reaches prices through the overseas bid: purseFactor = 1 while a purse holds 50%+ of its normal size, 0.5 + share under it. Ports on both coasts (t5_a0 west_sea, t5_b4 east_sea, as in p2_ledger.json) so Aurelith sells overseas. At week 1 both purses are set thin (45% of normal: 132,866 west, 10,562 east). Compare the price index (mean price / base over every state x good) with p3_gold_26.json (2.6%: the purses refill, bids recover, the index ends higher). Result (one run each, seed 1): index at week 51: 1.090 here vs 1.183 with 2.6%.",
-  "map": "test5",
+  "fixture": "chain",
   "seed": 1,
   "years": 1,
   "start": {

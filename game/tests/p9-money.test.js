@@ -1,6 +1,7 @@
+import { economyFixture } from './economy-fixture.js';
 // P9 U7 Money screen checks (specs/P9-screens.md s.8 T8-T13 acceptance, Money details M1-M4, R5, R8). Pure HTML:
 // the tab modules render from a view model (ui/screens/money/index.js modelOf), so no DOM is needed. Light: the
-// one live check runs test5 for 5 weeks.
+// one live check runs chain for 5 weeks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TABS, modelOf, pageHtml } from '../ui/screens/money/index.js';
@@ -141,11 +142,11 @@ test('R8: with no phase fields every tab shows "not yet", never NaN / undefined 
   }
 });
 
-test('live test5 (5 weeks): every tab renders from the real snapshot and month block; every detail it wants is answered', async () => {
+test('live chain (5 weeks): every tab renders from the real snapshot and month block; every detail it wants is answered', async () => {
   const out = [];
   const h = createHost({ post: (msg) => out.push(msg) });
   const G = new URL('../', import.meta.url);
-  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', G).href, new URL('maps/test5/', G).href], checks: false });
+  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', G).href, economyFixture('chain').href], checks: false });
   const ready = out.find((x) => x.type === OUT.READY);
   out.length = 0;
   await h.handle({ type: IN.STEP, weeks: 5 });
@@ -172,7 +173,7 @@ test('live test5 (5 weeks): every tab renders from the real snapshot and month b
   }
   const b = text(pageHtml(m, 'banks'));   // the old 'banks' and 'central' ids open the merged Credit tab
   assert.ok(/Weak|Sound|Stretched/.test(b), 'health word from the month block');
-  assert.ok(pageHtml(m, 'central').includes('data-tech="T-29"'), 'test5 has no central bank law: rate locked');
+  assert.ok(pageHtml(m, 'central').includes('data-tech="T-29"'), 'chain has no central bank law: rate locked');
 });
 
 test('Budget panel: every tax and spending order still renders as a button, in the Revenue and Expenses sections', () => {

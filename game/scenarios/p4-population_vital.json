@@ -1,6 +1,6 @@
 {
   "about": "P4-pop s.5 births, deaths, ageing: t5_a2 farmhands 370/560/70, fed 1, lit 0.15, r 1, city 0; vital only. Base death 30 (Q8; spec table used 32: 38.62 / 31.97 / 1006.65).",
-  "map": "test5", "seed": 1, "years": 1, "ledger": "all",
+  "fixture": "chain", "seed": 1, "years": 1, "ledger": "all",
   "start": {
     "people": { "clear": true, "groups": { "t5_a2:hands": [370, 560, 70] } },
     "popPin": { "fed": { "*": 1 }, "lit": { "*": 0.15 }, "r": { "*": 1 }, "cityShare": { "*": 0 } },

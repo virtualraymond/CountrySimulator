@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Routes book shelves jointly, most profitable first (design/markets-trade.md, Trade): the routes out of one state
 // market's stock of a good never plan to take more than that stock (and what the routes into it plan to bring), and a
 // route with a better margin over landed cost books before one with a worse margin.
@@ -9,7 +10,7 @@ import { createSim, runWeek } from '../core/tick.js';
 import * as traders from '../core/trade/traders.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const H = 8;   // traders.js ROUTE_HORIZON
 
 function ctxOf(sim) {

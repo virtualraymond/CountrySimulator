@@ -1,6 +1,6 @@
 {
  "about": "P9 T3 (specs/P9-screens.md s.12): the bond-rate ledger (Explain bond:t5_a, s.5.2) and the debt gauge (debt:t5_a, s.8 M1) on the p3_bond_ceiling set-up (t5_a borrows 150,000 at week 5, +60,000 at week 13, +40,000 at week 17). Ledger lines = bank (or continent) rate + the riskPremium parts, the debt step is its own line (1 point per 0.1 x output above 0.5); the named residual is the change since the month-end refresh of nations.premium (0 right after a refresh); total = bank rate + premium exactly. Gauge x = debt / yearly output: ~0.43 after week 5 (neutral), ~0.59 after week 13 (warn, bonds get dearer), ~0.70 after week 17 (warn). The premium is refreshed at month ends. Budget stage off (init fiscal false): this checks the screen ledger against the P3 premium only.",
- "map": "test5",
+ "fixture": "chain",
  "seed": 1,
  "years": 1,
  "start": {

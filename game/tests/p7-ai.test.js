@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // P7a AI nations (specs/P7-ai.md s.9): score helpers against the spec's worked numbers (s.2.2, 4.1, 5 cases A-C, 6, 8),
 // the Treasury desk's commands, the scheduler cap, determinism and a save round trip.
 import { test } from 'node:test';
@@ -14,7 +15,7 @@ import * as treasury from '../core/ai/treasury.js';
 import { makeEnvelope, serialiseSave, parseSave, openEnvelope } from '../saves/envelope.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const t5 = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const t5 = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const T5 = t5.tables;
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 
@@ -197,8 +198,8 @@ test('P7b law value ratio (A 0.6, H 10, W 26 -> 2.0 at APPROVAL_PT 0.002; 0.6 at
   near(warCost({ hitExports: 4000, hitImports: 2000 }), 1500);
 });
 
-test('P7b desks: Works plan, Cabinet year and Trade review run on mid12 (all AI) with no rejected command; deterministic', async () => {
-  const m12 = (await loadTables([new URL('testmodel/', MAPS), new URL('mid12/', MAPS)])).tables;
+test('P7b desks: Works plan, Cabinet year and Trade review run on network (all AI) with no rejected command; deterministic', async () => {
+  const m12 = (await loadTables([new URL('testmodel/', MAPS), economyFixture('network')])).tables;
   const runOnce = () => {
     const sim = createSim({ tables: m12, tablesHash: 'h', seed: '7', startYear: 1836 });
     const alerts = [];

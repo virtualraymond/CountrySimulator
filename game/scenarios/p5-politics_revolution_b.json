@@ -1,6 +1,6 @@
 {
   "about": "P5-politics s.9 revolution, variant B: as variant A, but at week 14 Leagues approval -4 (content): angry clout 0.4 from week 16, the count resets, no revolution",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

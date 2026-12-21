@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // V3WAY-17DEC sections 1, 3 and 7: food guarantees and export subsidies as budget lines, yearly figures as 52 x a
 // 13-week average, and no state-to-state loans. One small check per rule (specs/V3WAY-17DEC.md).
 import { test } from 'node:test';
@@ -19,7 +20,7 @@ import * as treasury from '../core/ai/treasury.js';
 import { restrideLines } from '../saves/migrations.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 const A = 0, B = 1;
 const fresh = () => createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836 });

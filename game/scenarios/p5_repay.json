@@ -1,6 +1,6 @@
 {
   "about": "P5-budget s.5.3 repayment and issue_bond: treasury set to 1,000,000; unemployment pinned at 4% (a good year: avg12 < 5%, works off); fiscal.auto 1 (t5_a is the player so P7 does not act). Week 0 issue_bond 30,000 10-year. Each month end R = min(pace 1.5% x debt, treasury - 13 weeks of spending): 12 repayments, debt 30,000 x 0.985^12 = 25,024; redeemEarly dearest first; reason repay_start once; no default.",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

@@ -1,6 +1,6 @@
 {
   "about": "P6-research s.3/s.9: spread from a neighbour that knows the tech (6%), scaled by absorption min(1, literacy% / 60) seam-1: pop off, so research.lit stays the scenario knob (R6: with P4-population on it is refreshed from people.literacy).",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "techTable": "full",
   "seed": 1,

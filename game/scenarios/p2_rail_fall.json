@@ -1,7 +1,7 @@
 {
   "finance": false,
   "about": "Railway on one plains leg (markets.md s.3, world.md s.1): grain t5_a0 -> t5_a1. Road freight = bulk 1 x length 1 x terrain 1 x 1.00 haulage unit; rail = x 0.125 railfreight unit, so at equal service prices freight per unit falls 87.5%. Rail (8 levels = 800 goods a week) and a 4-job railway in t5_a0 (where the leg starts) come at week 20, the week of a route search; both service prices are set to base 2 that week for the equal-price check. Afterwards each service settles at its own running-cost floor (haulage 0.75 x base, railfreight 0.25 x base: the test railway's running cost, 0.09 x base, is under the general floor). The railway runs at 1 from week 20 (pinned; owner answer J of 16 Dec 2026): under the service glut rule a railway that runs under 1 gets all the traders' freight asked of it (no carry cap), which pushes the railfreight price up week by week and the year-end diagnostic below 75% (0.745); the check is the freight arithmetic, not the railway's run.",
-  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
+  "fixture": "chain", "tables": "maps/testmodel", "seed": 1, "years": 1,
   "events": [ { "week": 20,
     "buildings": [ { "op": "add", "id": "t5_a0:railway", "type": "railway", "state": "t5_a0", "capacity": 4 },
       { "op": "run", "id": "t5_a0:railway", "run": 1 } ],

@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // P8-map (specs/P8-map-start.md s.3-5, s.8.1-8.3, s.10 check 1): converted map tables, map checks C1-C12, legs
 // (passes, sea legs, rivers), reserves. Light checks: the formulas match the spec's worked numbers.
 import test from 'node:test';
@@ -160,7 +161,7 @@ test('freight units on the full map: worked route 2.5 L1 + 1.5 L2 + 1.0 L3; rail
 });
 
 test('test maps keep their shape: no sea_legs (1 sail week a hop), no passBuilt, no reserves', async () => {
-  const { tables } = await loadTables([new URL('../maps/testmodel/', import.meta.url), new URL('../maps/test5/', import.meta.url)]);
+  const { tables } = await loadTables([new URL('../maps/testmodel/', import.meta.url), economyFixture('chain')]);
   const G = legs.legGraph(tables);
   assert.equal(G.sailWeeks, null);
   assert.equal(legs.seaHopWeeks(G, 0, 1), legs.SEA_WEEKS_PER_HOP);

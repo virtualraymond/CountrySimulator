@@ -1,6 +1,6 @@
 {
   "about": "P10 s.13 ride-out and the dead band between the owner's bands (Q3). t5_a1:ironworks pinned margin -0.05, rho 0.80, reserve 0.6: a losing building on more than half a reserve does nothing. t5_a1:wagons pinned margin 0.05, rho 1.0, reserve 0.2: losing with no reserve, but its workers sit between the lay-off band (0.66) and the cut band (1.2), so it neither cuts wages nor lays off (the reference rule: it runs on reserves and its owners). Runs pinned 1. Spec correction: the pinned ironworks is mothballed by firms.weekly after 26 loss weeks, so staff is checked to week 25; wages (kept while idle) all year.",
-  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
+  "fixture": "chain", "tables": "maps/testmodel", "seed": 1, "years": 1,
   "init": { "fiscal": false, "pop": false },
   "start": {
     "p10pin": [ { "building": "t5_a1:ironworks", "margin": -0.05, "rho": 0.80, "reserve": 0.6, "weeks": 52 },

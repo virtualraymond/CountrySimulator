@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Country panel (ui/screens/country.js): the diplomatic actions grid, the relations breakdown, the right-click menus.
 // Pure builders on small fixtures, plus one host run for the worker replies the panel reads (agreements proposals, explain rows).
 import { test } from 'node:test';
@@ -114,7 +115,7 @@ test('map menu: a state of another nation adds its nation actions, your own stat
 test('the worker replies the panel reads: proposals per nation, and breakdown rows that sum to the target', async () => {
   const GAME = new URL('../', import.meta.url), out = [];
   const h = createHost({ post: (m) => out.push(m) });
-  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, new URL('maps/test5/', GAME).href], checks: false });
+  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, economyFixture('chain').href], checks: false });
   await h.handle({ type: IN.STEP, weeks: 6 });
   const N = h.sim.tables.nations.rows.map((r) => r.id), me = h.sim.world.setup?.player >= 0 ? h.sim.world.setup.player : 0;
   const ask = async (what, id, args) => { out.length = 0; h.handle({ type: IN.DETAIL, what, id, args, reqId: 1 }); h.flush(); return out.find((m) => m.type === OUT.DETAIL)?.data; };

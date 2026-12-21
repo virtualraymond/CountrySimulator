@@ -1,6 +1,6 @@
 {
   "about": "Phase 3 (d) the same bank failure as p3_panic_fail.json, with the Central bank law and T-38 (lender of last resort) at t5_b, money.md s.10: in the Panic the LOLR stands behind the (still solvent) banks, so they do not call loans early (no doubled repayments, no call-in); the mill keeps paying its 140,000 loan, nothing goes bankrupt, and the failure is avoided. The LOLR also lends metal to a solvent bank whose vault is under 1.2 x its reserve requirement (not needed here: the vault is far above it). The week-46 loss (a direct write-off larger than capital) is outside the LOLR's reach: it lends only to solvent banks. seam-1 (wave 1 join): population off and unrest held at 0 in t5_b3/t5_b4, so P5-politics strikes (outMult) and P4-population famine do not cut the mill and its 140,000 loan; with them on the borrower fails at week 29-51 for reasons outside money.md s.10. Re-expected 16 Dec 2026 (firms audit Q4 (b), owner answer): the owners' pool now stops at 0, so two small ironworks whose owners cannot cover them go through arrears to bankruptcy; the check reads the borrower's (t5_b4 mill's) own missed months instead of every bankruptcy.",
-  "map": "test5",
+  "fixture": "chain",
   "seed": 1,
   "years": 1,
   "init": { "pop": false },

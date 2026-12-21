@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Package B (Phase 1): production (no upkeep, no wear), plus the households stand-in. Contract: core/market/CONTRACTS.md.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,8 +16,8 @@ import * as LM from '../core/labour/market.js';
 import { KEEP, labourParams } from '../core/labour/params.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const TEST5 = [new URL('testmodel/', MAPS), new URL('test5/', MAPS)];
-const MID12 = [new URL('testmodel/', MAPS), new URL('mid12/', MAPS)];
+const CHAIN = [new URL('testmodel/', MAPS), economyFixture('chain')];
+const NETWORK = [new URL('testmodel/', MAPS), economyFixture('network')];
 const FULL = [new URL('../data/tables/', import.meta.url)];
 const W = 12 / 52;
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(a), Math.abs(b)), `${a} != ${b}`);
@@ -26,8 +27,8 @@ function mkCtx(tables, world, date = { monthEnd: false }) {
   const ctx = { tables, world, date, scratch: {}, reason: (r) => reasons.push(r), alert: (a) => alerts.push(a) };
   return { ctx, reasons, alerts };
 }
-async function test5() {
-  const { tables, hash } = await loadTables(TEST5);
+async function chain() {
+  const { tables, hash } = await loadTables(CHAIN);
   const world = createWorld(tables);
   const G = (id) => tables.goods.index.get(id);
   const bi = (id) => world.buildings.findIndex((b) => b.id === id);
@@ -47,7 +48,7 @@ async function full() {
 }
 
 test('compileRecipes: test model recipes are weekly, per job, with cost shares and services', async () => {
-  const { tables } = await test5();
+  const { tables } = await chain();
   const { byId, list } = P.compileRecipes(tables);
   assert.equal(P.compileRecipes(tables).byId, byId, 'cached per tables object');
   assert.equal(list.length, tables.buildings.rows.length);
@@ -92,7 +93,7 @@ test('compileRecipes: full tables use months x 12/52 for flows, staff units unsc
 
 // Market audit (owner answer of 16 Dec 2026, reference oversupply rule): no glut output cut; was the glut rule test.
 test('cloth mills respond to a demand shock through sales and stock even when prices move the other way', async () => {
-  const { world, tables, G, ctx } = await test5();
+  const { world, tables, G, ctx } = await chain();
   const g = G('cloth'), i = at(world, 0, g);
   for (const demand of [5, 10, 15]) {
     const bd = { held: { cloth: 70 }, soldAvg: { cloth: 10 } };
@@ -114,7 +115,7 @@ test('cloth mills respond to a demand shock through sales and stock even when pr
 });
 
 test('plan: reference rule, every private building plans a full run whatever its sales and stock; no glut reasons', async () => {
-  const { tables, world, ctx, reasons, G, bi } = await test5();
+  const { tables, world, ctx, reasons, G, bi } = await chain();
   const b = bi('t5_a0:farm'), bd = world.buildings[b];
   const full = bd.capacity * tables.buildings.rows[tables.buildings.index.get('farm')].outPerJobWeek * 1.4; // farmYield 1.4
   P.beginWeek(ctx); P.plan(ctx);
@@ -130,7 +131,7 @@ test('plan: reference rule, every private building plans a full run whatever its
 
 // Wages moved to stage 2, labour (P10 s.5.8): each staff line E x bw x LADDER, idle staff paid; a new building hires.
 test('payWages (labour stage, P10): staff stock x building wage to the groups by donors; money is conserved', async () => {
-  const { tables, world, ctx, bi } = await test5();
+  const { tables, world, ctx, bi } = await chain();
   const m0 = moneyTotal(world);
   const b = bi('t5_a0:mill'), bd = world.buildings[b];
   bd.run = 0.5;
@@ -172,7 +173,7 @@ test('payWages (labour stage, P10): staff stock x building wage to the groups by
 });
 
 test('postSells: output goes onto the shelf and the WHOLE shelf is offered with its normal output (no offer-back share)', async () => {
-  const { tables, world, ctx, G, bi } = await test5();
+  const { tables, world, ctx, G, bi } = await chain();
   const b = bi('t5_a0:farm'), bd = world.buildings[b];
   const row = tables.buildings.rows[tables.buildings.index.get('farm')];
   const g = G('grain'), i = at(world, 0, g);
@@ -200,7 +201,7 @@ test('postSells: output goes onto the shelf and the WHOLE shelf is offered with 
 });
 
 test('inputs: orders refill a 4-week stock, bids, output follows the input stock above the 50% floor, short/supplied reasons', async () => {
-  const { tables, world, ctx, reasons, G, bi } = await test5();
+  const { tables, world, ctx, reasons, G, bi } = await chain();
   const b = bi('t5_a1:mill'), bd = world.buildings[b];
   const row = tables.buildings.rows[tables.buildings.index.get('mill')];
   const s = bd.state, cotton = G('cotton'), cloth = G('cloth');
@@ -250,7 +251,7 @@ test('inputs: orders refill a 4-week stock, bids, output follows the input stock
 });
 
 test('input factor is the lowest stock share (stock / this week\'s need, at most 1) above the 50% floor; no stock = 0.5; a service input counts last week\'s fill; price does not matter', async () => {
-  const { tables, world, G } = await test5();
+  const { tables, world, G } = await chain();
   const ids = [G('cotton'), G('grain')], [cot, grn] = ids.map((g) => tables.goods.rows[g].id);
   const recipe = { inputs: ids.map(idx => ({ item:{kind:'good', idx}, perCap:1 })) };
   for (const i of ids) world.markets.price[i] = 1.75 * world.markets.base[i];
@@ -309,7 +310,7 @@ test('running goods of a public building and carting: tags -3 - slot / -2, a fun
 });
 
 test('postServiceSells: carriers offer capacity x run x input factor; nothing is stored', async () => {
-  const { tables, world, ctx, bi } = await test5();
+  const { tables, world, ctx, bi } = await chain();
   const b = bi('t5_a0:wagons'), bd = world.buildings[b];
   const row = tables.buildings.rows[tables.buildings.index.get('wagons')];
   const q0 = Float64Array.from(world.stocks.qty);
@@ -323,7 +324,7 @@ test('postServiceSells: carriers offer capacity x run x input factor; nothing is
 });
 
 test('settle (P10 s.6.1, owner Q2): dividend = max(kept share rule, cash above 4 weeks of costs), owners pay losses in (reason), overdrawn alert', async () => {
-  const { tables, world, ctx, reasons, alerts, bi } = await test5();
+  const { tables, world, ctx, reasons, alerts, bi } = await chain();
   P.beginWeek(ctx);
   const m0 = moneyTotal(world);
   const a = world.buildings[bi('t5_a0:farm')], b = world.buildings[bi('t5_b3:mill')];
@@ -373,7 +374,7 @@ function poolCash(world) {
 }
 
 test('households stand-in: budgets, model3 basket, owners at the capital only, budget never overspent', async () => {
-  const { tables, world, ctx, G } = await test5();
+  const { tables, world, ctx, G } = await chain();
   poolCash(world);
   H.setBudgets(ctx);
   close(world.households.budget[H.poolOf(world, 0)], 0.25 * 75000);
@@ -450,8 +451,8 @@ test('remapBuildings: removed states drop buildings, removed goods drop held sto
   assert.notEqual(out2[0].acct, recs[0].acct);
 });
 
-test('whole weeks with PHASE1_CHECKS: test5 and mid12 make goods, pay wages, keep the ledgers, deterministic', async () => {
-  for (const src of [TEST5, MID12]) {
+test('whole weeks with PHASE1_CHECKS: chain and network make goods, pay wages, keep the ledgers, deterministic', async () => {
+  for (const src of [CHAIN, NETWORK]) {
     const { tables, hash } = await loadTables(src);
     const run = () => {
       const sim = createSim({ tables, tablesHash: hash, seed: 7, finance: false });

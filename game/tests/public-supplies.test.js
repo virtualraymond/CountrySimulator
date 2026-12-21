@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Pricing audit (Raymond, 19 Dec 2026): public buildings buy their materials at the market price, paid by their owner, and a
 // shortage cuts their service (Victoria 3's penalty, at most half); a buyer whose bid equals the clearing price is served.
 import { test } from 'node:test';
@@ -12,10 +13,10 @@ import { inFactorOf } from '../core/progress/public.js';
 import { RUN_TAG, RUN_SLOT } from '../core/production.js';
 
 const FULL = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
-const TEST5 = [new URL('../maps/testmodel/', import.meta.url), new URL('../maps/test5/', import.meta.url)];
+const CHAIN = [new URL('../maps/testmodel/', import.meta.url), economyFixture('chain')];
 
 test('a building bid exactly at the clearing price is served', async () => {
-  const { tables } = await loadTables(TEST5);
+  const { tables } = await loadTables(CHAIN);
   const world = { markets: { price: new Float64Array(1) }, services: null, dims: { nStates: 1 } };
   const ctx = { tables, world, scratch: {} };
   let failed = 0;

@@ -1,5 +1,6 @@
+import { economyFixture } from './economy-fixture.js';
 // Audit, fiscal cluster (specs/AUDIT-fiscal.md): isolated property tests of each fiscal / finance mechanism on the
-// test5 world or by direct calls. No game run: each loop below drives ONE mechanism (bonds.weekly, the Treasury desk,
+// chain world or by direct calls. No game run: each loop below drives ONE mechanism (bonds.weekly, the Treasury desk,
 // a bank's month end) with fixed, hand-set inputs. A test.todo is a FINDING (code differs from an agreed rule, or the
 // rule is unsound); its name starts with the finding id used in AUDIT-fiscal.md. todo tests still run and show their
 // failure in the output, but do not fail the suite.
@@ -31,7 +32,7 @@ import { BAND, taxPick } from '../core/ai/score.js';
 const taxPickCut = (v) => taxPick(v, 'cut');
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const A = 0, B = 1;                                                  // t5_a, t5_b
 // the Schools institution at its top level: the surplus order's school step (V3 AI invests in institutions) has nothing left to raise, so these tests see the steps after it
 const fresh = (tables = T5) => { const sim = createSim({ tables, tablesHash: 'h', seed: '1', startYear: 1836 }); const nN = sim.world.dims.nNations; sim.world.schools = { level: new Array(nN).fill(5), size: new Array(nN).fill(5) }; return sim; };

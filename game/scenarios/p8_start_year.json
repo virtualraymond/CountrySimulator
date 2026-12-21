@@ -1,6 +1,6 @@
 {
   "about": "P10 s.11.3 stage B (specs/P10-employment.md; replaces the P8 s.10 check 3 PI band): one game year from the frozen 1836 start (data/aurelith start tables written by tools/warmup.js; finance, fiscal, population, investment and AI on; harvest off; every ledger check every week). Expect B2 jobs: continent unemployment <= start + 3 points and within 2-10% (checked every week, the spec says every month); B3 banks: no bank failure, every playable nation with banks at confidence >= 45 and not in Panic at week 51; B4 firms: mothballed + closed <= 1% of capacity; B5 budgets: every playable nation's treasury change >= -10% of its yearly revenue and debt / yearly output up by <= 0.05. The price level is printed, not tested (owner decision 1). B1 (investment direction) and B6 (calm) are measured by tools/warmup.js stage B (WARMUP-REPORT.md).",
-  "map": "../data/aurelith",
+  "map": "aurelith",
   "tables": "data/tables",
   "seed": 1,
   "years": 1,

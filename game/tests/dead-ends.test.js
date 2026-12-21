@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Workflow audit (17 Dec): the five dead ends fixed in a row: take-over follows the worker's player, acting buttons (kit/acts.js),
 // the famine card's acts and numbers, event card close + default notice, Why? chain acts.
 import { test } from 'node:test';
@@ -20,7 +21,7 @@ const T = {
 test('take over: the worker\'s player nation follows progress_setup', async () => {
   const out = [];
   const h = createHost({ post: (m) => out.push(m) });
-  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, new URL('maps/mid12/', GAME).href], checks: false });
+  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, economyFixture('network').href], checks: false });
   assert.equal(h.state().me, 0);
   const other = h.sim.tables.nations.rows[1].id;
   await h.handle({ type: IN.COMMAND, cmd: { kind: 'progress_setup', nation: other, args: { player: other } } });

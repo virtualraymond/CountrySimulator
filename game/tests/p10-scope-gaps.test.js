@@ -1,6 +1,7 @@
+import { economyFixture } from './economy-fixture.js';
 // Phase 10 scope-gaps (INDEX s.7, REVIEW-W2 item 8): state_build queue, stamp duties, nudges, lend_abroad, state
 // transfer (claims, land for debt, secession), harvest card choices H02 C / H07 B / H08 B-C / H09 C, explain 'answer'
-// and 'gap'. Light: test5, one seed, a few weeks; the numbers are the worked examples in the module heads.
+// and 'gap'. Light: chain, one seed, a few weeks; the numbers are the worked examples in the module heads.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -30,7 +31,7 @@ import { IN, OUT } from '../worker/protocol.js';
 import { sumLines } from '../worker/explain/index.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 const S = (id) => T5.states.index.get(id);
 const A = 0, B = 1;
@@ -203,7 +204,7 @@ test('harvest cards: H08 B relief 0.5 x loss x 13 x farm income (RELIEF); H08 C 
 test('explain: answer (yes / no from aiAccepts) and gap (ledger of the six weighted measure differences)', async () => {
   const out = [];
   const h = createHost({ post: (m) => out.push(m) });
-  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('testmodel/', MAPS).href, new URL('test5/', MAPS).href], checks: false });
+  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('testmodel/', MAPS).href, economyFixture('chain').href], checks: false });
   await h.handle({ type: IN.STEP, weeks: 4 });
   out.length = 0;
   ['answer:t5_a:t5_b:treaty', 'gap:t5_a', 'gap:t5_b'].forEach((id, i) => h.handle({ type: IN.DETAIL, what: 'explain', id, reqId: i }));
