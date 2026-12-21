@@ -441,7 +441,6 @@ namespace Ledger.Player
                     (string)(setup.Tables.Find("methods",id)??setup.Tables.Find("methodsteps",id))?["name"]??id));
                 var outputTrack=QueueLayer("queue-progress-track");
                 var outputFill=QueueLayer("queue-progress-fill");
-                var outputEdge=QueueLayer("queue-progress-leading-edge");
                 foreach(var r in rows)
                 {
                     string state=(string)r["state"],name=LabelFor("states",state);
@@ -523,14 +522,14 @@ namespace Ledger.Player
                     double stateFull=(double?)r["full"]??0;
                     double stateMade=(double?)r["made"]??0;
                     float fraction=stateFull>0?Mathf.Clamp01((float)(stateMade/stateFull)):0;
-                    ConstructionScreen.ProjectFill(meter,fraction,outputFill,outputEdge);
+                    ConstructionScreen.ProjectFill(meter,fraction,outputFill,null,showLip:false);
                     var well=Text(meter,output,13);
                     well.AddToClassList("construction-sector-output");
                     well.style.marginTop=well.style.marginBottom=0;
                     well.style.paddingLeft=well.style.paddingRight=7;
                     well.style.minHeight=23;
                     well.style.whiteSpace=WhiteSpace.Normal;
-                    well.style.unityTextAlign=TextAnchor.MiddleLeft;
+                    well.style.unityTextAlign=TextAnchor.MiddleRight;
                     well.style.textShadow=new TextShadow{offset=new Vector2(0,1),blurRadius=1.5f,color=Color.black};
                     well.pickingMode=PickingMode.Position;
                     meter.RegisterCallback<ClickEvent>(_=>OpenMethods());
@@ -669,7 +668,7 @@ namespace Ledger.Player
             style.unitySliceScale=23f/track.height;
         }
 
-        internal static void ProjectFill(VisualElement title,float fraction,Texture2D fill,Texture2D edge,bool stacked=false)
+        internal static void ProjectFill(VisualElement title,float fraction,Texture2D fill,Texture2D edge,bool stacked=false,bool showLip=true)
         {
             var well=new VisualElement{pickingMode=PickingMode.Ignore};
             well.style.position=Position.Absolute;
@@ -700,7 +699,7 @@ namespace Ledger.Player
             glaze.style.borderTopColor=(Color)new Color32(133,211,222,117);
             glaze.style.borderBottomColor=(Color)new Color32(0,11,16,173);
             bar.Add(glaze);
-            if(fraction>=1)return;
+            if(!showLip || fraction>=1)return;
             var lip=new VisualElement{pickingMode=PickingMode.Ignore};
             lip.style.position=Position.Absolute;
             lip.style.right=lip.style.top=lip.style.bottom=0;
