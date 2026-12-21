@@ -618,6 +618,25 @@ namespace Ledger.Player
                 var search=new TextField{name="population-state-search",value=visit.stateSearch};
                 tools.Add(search);
                 search.style.flexGrow=1;search.style.flexBasis=0;
+                search.style.height=28;
+                search.style.paddingTop=search.style.paddingBottom=0;
+                search.style.marginTop=search.style.marginBottom=0;
+                search.style.fontSize=13;
+                // Size the clipping viewport along with the editor so ascenders stay visible.
+                var editor=(TextElement)search.textEdition;
+                for(VisualElement box=editor;box!=null&&box!=search;box=box.parent)
+                {
+                    box.style.paddingTop=box.style.paddingBottom=0;
+                    box.style.marginTop=box.style.marginBottom=0;
+                    box.style.height=box.style.minHeight=24;
+                    box.style.flexShrink=0;
+                    box.style.alignSelf=Align.Stretch;
+                }
+                editor.style.fontSize=13;
+                editor.style.unityTextAlign=TextAnchor.MiddleLeft;
+                search.RegisterCallback<PointerDownEvent>(evt=>{
+                    if(evt.button==0&&evt.target!=editor)editor.Focus();
+                },TrickleDown.TrickleDown);
                 search.textEdition.placeholder="Search states…";
                 search.tooltip="Filter by state name";
                 var input=search.Q<VisualElement>("unity-text-input");
