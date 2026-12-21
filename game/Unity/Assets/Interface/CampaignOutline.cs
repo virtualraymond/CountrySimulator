@@ -113,6 +113,102 @@ namespace Ledger.Player
         int pauseWeek;
         bool? pendingPause;
 
+        async Task CheckHudOutlinerReview(string path)
+        {
+            RequirePausedUsa();
+            if(Screen.width!=3840 || Screen.height!=2160 || busy)
+                throw new InvalidOperationException("Outliner review requires an idle 3840 x 2160 player");
+            var campaign=session;
+            var orders=session.OrderVersion;
+            var week=session.Clock.Next.Week;
+            var watches=Pins.DeepClone();
+            void Verify(string route)
+            {
+                RequirePausedUsa();
+                if(session!=campaign || session.OrderVersion!=orders || session.Clock.Next.Week!=week ||
+                    busy || openPanel!=route || !JToken.DeepEquals(watches,Pins))
+                    throw new InvalidOperationException($"Outliner review expected {route}, found {openPanel}, or campaign changed");
+            }
+            async Task Shot(string route,string name)
+            {
+                double until=Time.realtimeSinceStartupAsDouble+30;
+                do { await Awaitable.NextFrameAsync(); }
+                while((busy || openPanel!=route) && Time.realtimeSinceStartupAsDouble<until);
+                await Awaitable.EndOfFrameAsync();
+                Verify(route);
+                await CaptureInterface(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path),"hud-outliner-"+name+".png"));
+                Verify(route);
+            }
+            async Task<VisualElement> Hit(VisualElement target)
+            {
+                if(target==null || !target.enabledInHierarchy)throw new InvalidOperationException("Missing outliner review target");
+                if(outline.Contains(target))((ScrollView)outline).ScrollTo(target);
+                await Awaitable.NextFrameAsync();
+                await Awaitable.EndOfFrameAsync();
+                var hit=page.panel.Pick(target.worldBound.center);
+                if(hit==null || hit!=target && !target.Contains(hit))
+                    throw new InvalidOperationException("Blocked outliner target "+target.tooltip);
+                return hit;
+            }
+            async Task Press(VisualElement target)
+            {
+                var hit=await Hit(target);
+                if(target is Button button){ClickControl(button,hit);return;}
+                using var click=ClickEvent.GetPooled(new Event{type=EventType.MouseUp,button=0,clickCount=1,
+                    mousePosition=target.worldBound.center});
+                click.target=hit;
+                hit.SendEvent(click);
+            }
+            async Task VisitReport(VisualElement target,string route)
+            {
+                await Press(target);
+                await Shot(route,route);
+                await Press(actions.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip=="Back" && b.enabledInHierarchy));
+                await Shot("desk",route+"-return");
+            }
+            Button Toggle(string action)=>outline.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip==action+" Markets");
+            string marketTitle=(string)setup.Tables["nations"][nation]["name"]+" Market";
+            VisualElement Market()=>outline.Query<VisualElement>().ToList().FirstOrDefault(e=>e.tooltip==marketTitle);
+            const string pref="ledger.outliner.fold.market";
+            bool existed=PlayerPrefs.HasKey(pref);
+            int original=PlayerPrefs.GetInt(pref);
+            if(openPanel!="desk")Desk();
+            await Shot("desk","start");
+            try
+            {
+                if(original!=0)
+                {
+                    await Press(Toggle("Expand"));
+                    await Awaitable.NextFrameAsync();
+                }
+                await Press(Toggle("Collapse"));
+                await Shot("desk","collapsed");
+                if(Market()!=null || Toggle("Expand")==null)throw new InvalidOperationException("Market did not fold");
+                await Press(Toggle("Expand"));
+                await Shot("desk","expanded");
+                if(Market()==null || Toggle("Collapse")==null)throw new InvalidOperationException("Market did not expand");
+                var hit=await Hit(Market());
+                using(var move=PointerMoveEvent.GetPooled()){move.target=hit;hit.SendEvent(move);}
+                await Shot("desk","market-hint");
+                var hint=page.Q("native-hint");
+                if(hint==null || !hint.visible || !(hint.worldBound.width>0) ||
+                    !hint.Query<Label>().ToList().Any(l=>l.text==marketTitle))
+                    throw new InvalidOperationException("Missing market outliner tooltip");
+                await VisitReport(Market(),"markets");
+                await VisitReport(outline.Query<Button>().ToList().FirstOrDefault(b=>
+                    b.Query<Label>().ToList().Any(l=>l.text=="Events")),"events");
+                await VisitReport(outline.Q("construction-queue-row"),"construction");
+            }
+            finally
+            {
+                if(existed)PlayerPrefs.SetInt(pref,original);
+                else PlayerPrefs.DeleteKey(pref);
+                if(openPanel=="desk" && original!=0)RedrawOutline();
+            }
+            Verify("desk");
+            Debug.Log("Paused HUD outliner review passed");
+        }
+
         void RedrawOutline()
         {
             lastOutline=null;

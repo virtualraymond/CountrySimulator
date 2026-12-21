@@ -501,6 +501,116 @@ namespace Ledger.Player
             Debug.Log("Paused HUD review passed");
         }
 
+        async System.Threading.Tasks.Task CheckHudControlsReview(string path)
+        {
+            RequirePausedUsa();
+            if(Screen.width!=3840 || Screen.height!=2160 || busy)
+                throw new InvalidOperationException("HUD controls require an idle 3840 × 2160 player");
+            var campaign=session;
+            int orders=session.OrderVersion;
+            var week=session.Clock.Next.Week;
+            void Require(bool ok,string what)
+            {
+                if(!ok || session!=campaign || session.OrderVersion!=orders)
+                    throw new InvalidOperationException($"HUD controls failed at {what}, panel={openPanel}, speed={speed}");
+            }
+            async System.Threading.Tasks.Task Shot(string name)
+            {
+                await CaptureInterface(name==null?path:System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path),"hud-"+name+".png"));
+                Require(true,name);
+            }
+            async System.Threading.Tasks.Task WaitPanel(string route)
+            {
+                double until=Time.realtimeSinceStartupAsDouble+30;
+                do { await Awaitable.NextFrameAsync(); }
+                while((busy || openPanel!=route) && Time.realtimeSinceStartupAsDouble<until);
+                await Awaitable.EndOfFrameAsync();
+                RequirePausedUsa();
+                Require(!busy && openPanel==route && session.Clock.Next.Week==week &&
+                    (route!="desk" || page.Q("atlas-state")!=null),route);
+            }
+            VisualElement Hit(VisualElement control,Vector2 point)
+            {
+                var hit=page.panel.Pick(point);
+                Require(hit!=null && (hit==control || control.Contains(hit)),"hit "+control.tooltip);
+                return hit;
+            }
+            void Press(VisualElement control,Vector2? at=null)
+            {
+                var point=at??control.worldBound.center;
+                var hit=Hit(control,point);
+                using var click=ClickEvent.GetPooled(new Event{type=EventType.MouseUp,button=0,clickCount=1,mousePosition=point});
+                click.target=hit;
+                hit.SendEvent(click);
+            }
+            void Move(VisualElement target)
+            {
+                using var move=PointerMoveEvent.GetPooled();
+                move.target=target;
+                target.SendEvent(move);
+            }
+            async System.Threading.Tasks.Task Hover(VisualElement control,string name)
+            {
+                Require(page.Q("native-hint")==null,"previous hint before "+name);
+                Move(Hit(control,control.worldBound.center));
+                await Shot(name+"-hint");
+                var hint=page.Q("native-hint");
+                Require(hint!=null && hint.visible && hint.resolvedStyle.opacity>0 &&
+                    hint.worldBound.width>0 && hint.worldBound.height>0 &&
+                    page.worldBound.Contains(hint.worldBound.min) && page.worldBound.Contains(hint.worldBound.max) &&
+                    hint.Query<Label>().ToList().Any(l=>l.visible && l.worldBound.width>0 && !string.IsNullOrEmpty(l.text)),name+" hint");
+                Move(barMetrics);
+                double until=Time.realtimeSinceStartupAsDouble+2;
+                while(hint.panel!=null && Time.realtimeSinceStartupAsDouble<until)await Awaitable.NextFrameAsync();
+                Require(hint.panel==null && page.Q("native-hint")==null,name+" dismissal");
+                await Shot(name+"-dismissed");
+            }
+            if(openPanel!="desk")Desk();
+            await WaitPanel("desk");
+            foreach(var item in new[]{("Treasury","treasury"),("Annual GDP","gdp"),("Prestige","prestige"),("Literacy","literacy")})
+            {
+                var control=barMetrics.Query<VisualElement>().ToList().FirstOrDefault(e=>e.tooltip?.StartsWith(item.Item1,StringComparison.Ordinal)==true)
+                    ??throw new InvalidOperationException("Missing control "+item.Item1);
+                await Hover(control,item.Item2);
+            }
+            bool Starts(VisualElement e,string prefix)=>e.tooltip?.StartsWith(prefix,StringComparison.Ordinal)==true;
+            var alert=barWarnings.Children().FirstOrDefault(e=>Starts(e,"Innovation unused") ||
+                Starts(e,"Unemployment above") || Starts(e,"Public works running"))
+                ??throw new InvalidOperationException("Missing actionable opening alert");
+            string destination=Starts(alert,"Innovation unused")?"research":"budget";
+            await Hover(alert,"alert");
+            Press(alert);
+            await WaitPanel(destination);
+            await Shot("alert-"+destination);
+            var back=actions.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip=="Back" && b.enabledInHierarchy)
+                ??throw new InvalidOperationException("Missing alert Back");
+            ClickControl(back,page.panel.Pick(back.worldBound.center));
+            await WaitPanel("desk");
+            await Shot("alert-return");
+            RequirePausedUsa();
+            try
+            {
+                // Inspect two distinct sectors, then resume at the slowest rate for one capture.
+                foreach(int gear in new[]{1,0})
+                {
+                    Press(barWheel,barWheel.LocalToWorld(DialPoint(70,66,46,(gear+.5f)/5)));
+                    Require(barGear==gear && speed==WheelRates[gear] && barPressed==barPlay,"gear "+gear);
+                    Press(barPause);
+                    Require(speed==0 && barPressed==barPause && barGear==gear,"pause "+gear);
+                    await Shot("gear-"+(gear+1)+"-paused");
+                }
+                Press(barPlay);
+                Require(speed==WheelRates[0] && barPressed==barPlay,"resume");
+                await Shot("running");
+                Press(barPause);
+                Require(speed==0 && barPressed==barPause && barRun.text=="(Paused)","final pause");
+            }
+            finally { if(speed!=0)RequestPause(); }
+            await Shot(null);
+            Require(speed==0 && openPanel=="desk" && page.Q("atlas-state")!=null,"final desk");
+            Debug.Log("HUD controls reviewed with unchanged orders");
+        }
+
         void StatusRefresh()
         {
             if (barMonth==null || session==null) return;
@@ -544,6 +654,8 @@ namespace Ledger.Player
                 var cell=BarBox(upper,0,43);
                 cell.style.marginRight=23;
                 BarAction(cell,title,()=>Open(pageName));
+                if(key=="ui-treasury" || key=="ui-gdp" || key=="ui-ic-laurel")
+                    cell.AddToClassList("status-hint-"+key);
                 Art(cell,key,30,30).style.marginRight=5;
                 var stack=BarBox(cell,0,35,false);
                 var line=BarBox(stack,0,25);
@@ -611,7 +723,8 @@ namespace Ledger.Player
             }
             if((double?)e["debt"]>0)Minor("ui-ic-scroll",F("debt"),"National debt",()=>Open("debt"),BarGold);
             Minor("ui-population",F("people"),"Population · Literacy "+F("literacy"),()=>Open("population"),BarIvory);
-            Minor("ui-literacy",F("literacy"),"Literacy · Open Population",()=>Open("population"),BarIvory);
+            Minor("ui-literacy",F("literacy"),"Literacy · Open Population",()=>Open("population"),BarIvory)
+                .AddToClassList("status-hint-ui-literacy");
             var job=m["jobless"];
             double unemployment=(double?)job["rate"]??0;
             string jobsTip="Unemployed · "+F("rate")+" of the labour force";
