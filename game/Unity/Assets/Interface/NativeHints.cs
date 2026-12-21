@@ -166,7 +166,7 @@ namespace Ledger.Player
                         }
                     }
                 }
-                if(depth==0 && (layer.anchor.name=="registry-search" || layer.anchor.ClassListContains("registry-reserve-filter")))
+                if(depth==0 && (layer.anchor.name=="registry-search" || layer.anchor.ClassListContains("registry-filter-hint")))
                 {
                     // The full-width Registry has room above the filters, beyond the title's back button.
                     var heading=layer.anchor.GetFirstAncestorOfType<ReportPanel>()?.Q<Button>("registry-filter-toggle");
