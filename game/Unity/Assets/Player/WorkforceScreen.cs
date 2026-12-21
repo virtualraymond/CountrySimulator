@@ -619,14 +619,14 @@ namespace Ledger.Player
             double total=0;
             foreach(var entry in rows)
             {
-                if(entry.Heads<=0)continue;
+                if(!(entry.Heads>0)||double.IsInfinity(entry.Heads))continue;
                 professions.TryGetValue(entry.Profession,out var job);
                 states.TryGetValue(entry.State,out var place);
                 professions[entry.Profession]=(entry.ProfessionName,job.heads+entry.Heads);
                 states[entry.State]=(entry.StateName,place.heads+entry.Heads);
                 total+=entry.Heads;
             }
-            if(total<=0)return;
+            if(total<=0||double.IsInfinity(total))return;
             var pair=ReportLine(parent,212);
             pair.name="census-chart-pair";
             pair.style.flexShrink=0;
@@ -657,47 +657,68 @@ namespace Ledger.Player
                 map.style.borderTopColor=(Color)new Color32(71,57,40,255);
                 map.style.borderBottomColor=(Color)new Color32(202,170,115,255);
                 var ranked=groups.OrderByDescending(x=>x.Value.heads).ThenBy(x=>x.Key,StringComparer.Ordinal).ToArray();
-                // Split the longer side of the remaining rectangle. Keep the four largest groups individually selectable.
-                float left=0,top=0,width=100,height=100;
-                double remaining=total;
-                int count=Math.Min(5,ranked.Length);
-                for(int i=0;i<count;i++)
+                // Accumulate from the smallest group so narrow leaves retain precision beside a dominant group.
+                var suffix=new double[ranked.Length+1];
+                for(int k=ranked.Length-1;k>=0;k--)suffix[k]=suffix[k+1]+ranked[k].Value.heads;
+                Partition(0,ranked.Length,0,0,100,100);
+                void Partition(int start,int end,float left,float top,float width,float height)
                 {
-                    bool other=i==4&&ranked.Length>5;
-                    string id=other?null:ranked[i].Key;
-                    string label=other?"Other "+(jobs?"professions":"states"):(ranked[i].Value.label??id);
-                    double heads=other?remaining:ranked[i].Value.heads;
+                    if(end-start>1)
+                    {
+                        double weight=suffix[start]-suffix[end];
+                        double midpoint=weight*.5;
+                        int cut=start+1;
+                        while(cut<end-1&&suffix[start]-suffix[cut+1]<=midpoint)cut++;
+                        double first=suffix[start]-suffix[cut];
+                        if(cut<end-1&&Math.Abs(first+ranked[cut].Value.heads-midpoint)<Math.Abs(first-midpoint))
+                            first+=ranked[cut++].Value.heads;
+                        float fraction=weight>0?Mathf.Clamp01((float)(first/weight)):.5f;
+                        if(width>=height)
+                        {
+                            float split=width*fraction;
+                            Partition(start,cut,left,top,split,height);
+                            Partition(cut,end,left+split,top,width-split,height);
+                        }
+                        else
+                        {
+                            float split=height*fraction;
+                            Partition(start,cut,left,top,width,split);
+                            Partition(cut,end,left,top+split,width,height-split);
+                        }
+                        return;
+                    }
+                    string id=ranked[start].Key;
+                    string label=ranked[start].Value.label??id;
+                    double heads=ranked[start].Value.heads;
                     string tip=label+" · "+ReportHeads(heads)+" · "+ReportRate(heads/total);
-                    Color tint=i switch{
-                        0=>jobs?new Color32(103,128,151,255):new Color32(57,73,133,255),
-                        1=>jobs?new Color32(122,78,72,255):new Color32(73,107,145,255),
-                        2=>jobs?new Color32(146,123,78,255):new Color32(73,70,116,255),
-                        3=>jobs?new Color32(80,115,96,255):new Color32(61,108,121,255),
-                        _=>new Color32(84,84,93,255)
-                    };
+                    // Stable identity colours across filtering and rank changes, independent of the runtime string hash.
+                    uint seed=2166136261u;
+                    foreach(char c in id)seed=unchecked((seed^c)*16777619u);
+                    float hue=jobs?(seed%360)/360f:(204+(seed%43))/360f;
+                    float saturation=(jobs ? .31f : .48f)+((seed>>12)%17)*.01f;
+                    float value=(jobs ? .49f : .39f)+((seed>>20)%19)*.01f;
+                    Color tint=Color.HSVToRGB(hue,saturation,value);
                     void Select()=>action(id);
-                    void Link(VisualElement target)
+                    void Link(VisualElement target,bool keyboard=true)
                     {
                         BarAction(target,tip,Select);
+                        if(!keyboard)return;
                         target.focusable=true;
                         target.RegisterCallback<NavigationSubmitEvent>(e=>{e.StopPropagation();Select();});
                     }
-                    float fraction=i==count-1?1:Mathf.Clamp01((float)(heads/remaining));
-                    float w=width,h=height;
-                    if(width>=height)w*=fraction;else h*=fraction;
-                    var tile=new VisualElement{name=prefix+"-tile-"+(id??"other")};
+                    var tile=new VisualElement{name=prefix+"-tile-"+id};
                     map.Add(tile);
                     tile.style.position=Position.Absolute;
                     tile.style.left=Length.Percent(left);tile.style.top=Length.Percent(top);
-                    tile.style.width=Length.Percent(w);tile.style.height=Length.Percent(h);
+                    tile.style.width=Length.Percent(width);tile.style.height=Length.Percent(height);
                     tile.style.backgroundColor=tint;
-                    Edge(tile,new Color(0,0,0,.45f),.6f,0);
-                    tile.style.borderTopColor=tile.style.borderLeftColor=new Color(1,.94f,.8f,.19f);
-                    if(width>=height){left+=w;width-=w;}else{top+=h;height-=h;}
-                    remaining-=heads;
-                    if(other){tile.tooltip=tip;continue;}
-                    Link(tile);
-                    if(i>=4)continue;
+                    if(Math.Min(width,height)>=2)
+                    {
+                        Edge(tile,new Color(0,0,0,.45f),.6f,0);
+                        tile.style.borderTopColor=tile.style.borderLeftColor=new Color(1,.94f,.8f,.19f);
+                    }
+                    Link(tile,Math.Min(width,height)>=6);
+                    if(start>=4)return;
                     var line=ReportLine(card,18);
                     line.name=prefix+"-legend-"+id;
                     line.style.width=Length.Percent(94);line.style.maxWidth=300;line.style.alignSelf=Align.Center;
