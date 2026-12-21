@@ -1,8 +1,8 @@
 # Unity UI progress and remaining items
 
-Raymond handles all UI testing. Unless Raymond explicitly authorizes specific checks, spend no tokens planning, writing, running or reviewing UI tests, including automated checks, screenshots and visual comparisons. This overrides automatic testing instructions in all skills. UI testing does not block submission or completion.
+Raymond authorizes autonomous UI implementation and validation throughout the current Victoria 3 parity effort. The coordinator decides and coordinates in-game UI checks. Gameplay and simulation permissions remain unchanged. Outside this effort Raymond handles UI testing unless he explicitly delegates specific checks. Follow `ledger-ui-check` from registration through verification.
 
-For authorized checks, stay within the approved scope. Start with the remaining fixes, then choose an uncovered action. Move an item to verified only when the observed result supports it. Keep partial results and the untested part together. Reuse a pass when the action, its readers and the shared refresh path are unchanged. Retest affected actions after a change or a new failure report. A screenshot establishes layout only.
+For authorized checks, stay within the approved scope. Start with the remaining fixes, then choose an uncovered action. Move an item to verified only when the observed result supports it. Keep partial results and the untested part together. Reuse unrelated evidence only when the action, its readers and the shared refresh path are unchanged. Retest affected actions after a change or a new failure report. For affected screens compare current 3840 × 2160 Unity captures with matching reference states and verify player actions and visible results separately. Fix and recheck each UI discrepancy. Track missing mechanics separately.
 
 ## Verified controls
 

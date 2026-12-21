@@ -15,7 +15,7 @@ Claim before editing. Before coding run `python "$HOME/lon/.ledger/guard.py" sta
 
 Submit documentation, skill and Markdown changes normally. The guard skips game simulations when the entire change qualifies. Mixed game changes still require the suite. See [guard scope](docs/ledger/SETUP.md#documentation-and-skills).
 
-Follow `ledger-coordination` for heavy builds, guards and game time. Post your window in `STATUS.md`, warn active chats and recheck `STATUS.md` immediately before launch. Keep your notice current through packaging and remove it on exit or failure. During a priority profiling hold, wait for the profiling owner's explicit clearance even after the estimated end. The owner must confirm all previously admitted jobs have finished before profiling. Ordinary editing can continue.
+Follow `ledger-coordination` for heavy builds, guards and game time. Post your window in `STATUS.md`, warn active chats and recheck `STATUS.md` immediately before launch. Keep notices current and remove them on exit or failure. During a timing hold pause only running the game, compiling and linking. Continue all other work including packaging alone, art, static checks, documentation and coordination. Split mixed commands by actual phase and defer only the affected phases. Resume those phases after explicit clearance from the profiling owner, who confirms previously admitted game runs, compiles and links have finished before profiling.
 
 ## Automatic skill selection
 After required reading, automatically follow matching `.claude/skills/<name>/SKILL.md` relative to this file before each phase, even in separate checkouts. Check local descriptions for missing routes. Skills grant no permissions.
@@ -25,8 +25,8 @@ After required reading, automatically follow matching `.claude/skills/<name>/SKI
 - Independent audits → `ledger-audit`. Before proposing or building model rules quote installed sources → `ledger-victoria`. Formulas, actors and household needs → `ledger-economics`.
 - Country and goods outcomes → `ledger-economy-audit`. Currency reconciliation → `ledger-money-audit`. Production dependencies → `ledger-supply-chain`.
 - Stability and recovery → `ledger-convergence`. Permitted simulations → `ledger-scenario`. Approved reforms → `ledger-reform`. Counterexamples and independent review → `ledger-review`.
-- Native Unity UI porting, styling and explicitly authorized visual review with the illustrated guide and page screenshots → `victoria-3-ui`.
-- Unity project checks, reference tests and failures → `ledger-test`. Tables and generators → `ledger-data-check`. Explicitly authorized UI testing → `ledger-ui-check`. Start with [UI progress and remaining items](docs/ledger/reference/ui/verification.md). Unity profiling and reference tick performance → `ledger-profile`.
+- Native Unity UI porting, styling and visual review within the authorized scope with the illustrated guide and page screenshots → `victoria-3-ui`.
+- Unity project checks, reference tests and failures → `ledger-test`. Tables and generators → `ledger-data-check`. UI implementation, validation and completion → `ledger-ui-check`. Start with [UI progress and remaining items](docs/ledger/reference/ui/verification.md). Unity profiling and reference tick performance → `ledger-profile`.
 - Unity stage, method, allocation and statement tracing → `unity-tick-trace`. Before/after timings, Chrome comparisons and speed claims → `runtime-benchmark`.
 - Before diagnosing, sizing, rebuilding, settling or affecting 1836 supply, demand, jobs or laws → `ledger-start-balance`. Diagnose read-only. Regenerate only when the task requires it.
 - Every finish → `ledger-close-out`. Preserve progress and verify every new artifact is reachable from both `CLAUDE.md` and `AGENTS.md` before cleanup. Benchmark results → [performance reference](docs/ledger/reference/performance.md).
@@ -62,9 +62,11 @@ All code must use the most efficient correct algorithms and data structures for 
 
 **UI artwork.** Preserve approved original art. Use image generation as needed for original, reusable, production-quality assets. Keep backgrounds, button bases, decorations, icons and live text on independent layers. Save full-resolution originals, preserve transparency where appropriate and render sharply at native 3840 × 2160.
 
-**UI approval.** Present one difference at a time in chat. Show actual screenshots inline, labeled “Our game” and “Victoria 3”, using the same screen and state. Use existing captures and ask Raymond for any missing ones. Show the proposed change and production assets inline. Avoid disposable mockups and clearly label any mockup. Wait for Raymond’s explicit approval of each change before implementing it.
+**UI implementation.** Before implementing UI changes each session must run `python -B .codex/archive_check.py ui-start SESSION_ID "scope"` from the desktop workspace with its full session ID. Raymond authorizes autonomous UI implementation and validation throughout the current Victoria 3 parity effort. The coordinator decides and coordinates in-game UI checks. Gameplay and simulation permissions remain unchanged. Outside this effort Raymond handles UI testing unless he explicitly delegates specific checks.
 
-**UI testing.** Raymond handles all UI testing. Design approval does not authorize testing. Unless Raymond explicitly authorizes specific checks, spend no tokens planning, writing, running or reviewing UI tests, including automated checks, new screenshots and visual verification. Stay within the authorized scope. For authorized visual review, compare the 3840 × 2160 Unity capture with the matching Victoria 3 reference and report unverified differences. This overrides automatic testing instructions in all skills. UI testing does not block submission or completion.
+**UI completion.** Follow `ledger-ui-check` for current matched 3840 × 2160 Unity captures, all visual layers, player actions and results. Fix and recheck every discrepancy, then run `python -B .codex/archive_check.py ui-verify SESSION_ID PATH.json` from the desktop workspace. Continue across handoffs and pending updates until verified, genuinely blocked or explicitly paused or cancelled by Raymond. Avoid idle loops.
+
+Outside this effort present each proposed UI change with existing matched screenshots labeled “Our game” and “Victoria 3” and the proposed assets. Request missing captures and approval before implementation. Label mockups clearly.
 
 Never hand-edit generated tables. Simulate only for balancing or Raymond’s request. Before asking to remove a rule or fallback include its measured five-week contribution.
 
