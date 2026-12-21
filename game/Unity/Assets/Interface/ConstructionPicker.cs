@@ -661,6 +661,7 @@ namespace Ledger.Player
                     ctrl=alt=false;
                     Queue(target,ten,front);
                 });
+                button.AddToClassList("construction-side-hint");
                 button.RegisterCallback<PointerDownEvent>(e=>{ctrl=e.ctrlKey;alt=e.altKey;},TrickleDown.TrickleDown);
                 button.RegisterCallback<KeyDownEvent>(_=>{ctrl=alt=false;});
                 button.tooltip=shortcuts;

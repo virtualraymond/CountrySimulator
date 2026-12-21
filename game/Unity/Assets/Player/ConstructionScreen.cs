@@ -78,9 +78,11 @@ namespace Ledger.Player
                 close.Clear();
                 close.text="";
                 close.style.backgroundImage=disc;
+                close.AddToClassList("construction-side-hint");
                 return close;
             }
             var button=Seal(root,"ui-ic-"+key,tip,24,action);
+            button.AddToClassList("construction-side-hint");
             if(key!="up-arrow" && key!="down-arrow")return button;
             var image=button.Q<Image>();
             if(glyph!="⇈" && glyph!="⇊" && image!=null &&
@@ -728,8 +730,7 @@ namespace Ledger.Player
                 choices.spending=ledger.style.display.value==DisplayStyle.None;
                 ledger.style.display=choices.spending?DisplayStyle.Flex:DisplayStyle.None;
             }
-            if(desktop!=null)CampaignScreen.QueueSeal(funding,"coin","Spending · Weekly purchases, treasury and reserve",Spending)
-                .AddToClassList("construction-side-hint");
+            if(desktop!=null)CampaignScreen.QueueSeal(funding,"coin","Spending · Weekly purchases, treasury and reserve",Spending);
             else Click(funding,"Spending",Spending);
             var fundingLabel=Text(funding,eta,14);
             fundingLabel.style.marginLeft=6;
@@ -920,7 +921,7 @@ namespace Ledger.Player
             var commands=new VisualElement();
             waiting.Add(commands);
             Action redraw=null;
-            Click(waitingHeader,"Clear queue",()=>{
+            var clearQueue=Click(waitingHeader,"Clear queue",()=>{
                 int sent=0;
                 for(int index=queue.Count-1;index>=0;index--)
                 {
@@ -932,7 +933,9 @@ namespace Ledger.Player
                 else status.text=$"{sent} cancellations submitted. "+status.text;
                 if(queue.Count==0)waitingHeader.RemoveFromHierarchy();
                 redraw();
-            }).tooltip="Remove all waiting government orders. Active projects continue.";
+            });
+            clearQueue.AddToClassList("construction-side-hint");
+            clearQueue.tooltip="Remove all waiting government orders. Active projects continue.";
             // A Button's default primary-click activator excludes modified clicks.
             void EnableCtrlClick(Button button)
             {
