@@ -62,6 +62,8 @@ namespace Ledger.Player
             };
         }
 
+        sealed class MethodPickerState { public string site,type,group; }
+
         sealed class DirectoryVisit
         {
             public string search="",area,type,sort="Size";
@@ -335,7 +337,7 @@ namespace Ledger.Player
                 heading.style.fontSize=12;
                 heading.tooltip=column=="Productivity"?"Annual output less inputs per 1,000 workers":"Sort by "+column;
             }
-            string pickedSite=null,pickedType=null,pickedGroup=null;
+            var methodPicker=ReportMemory<MethodPickerState>(panel);
             bool showFirst=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="buildings-methods";
             var retooling=new HashSet<string>(view["retooling"]?.Values<string>()??Enumerable.Empty<string>());
             void RenderDirectory()
@@ -473,10 +475,10 @@ namespace Ledger.Player
                             string slot=(string)item["group"];
                             var choices=aggregate?group.SelectMany(Methods).Where(x=>(string)x["group"]==slot):new[]{item};
                             var common=choices.GroupBy(x=>(string)x["id"]).OrderByDescending(g=>g.Count()).First();
-                            if(showFirst){pickedType=type;pickedGroup=slot;pickedSite=null;showFirst=false;}
-                            bool active=pickedType==type && pickedSite==target && pickedGroup==slot;
+                            if(showFirst){methodPicker.type=type;methodPicker.group=slot;methodPicker.site=null;showFirst=false;}
+                            bool active=methodPicker.type==type && methodPicker.site==target && methodPicker.group==slot;
                             var plate=Icon(container,IconKey(common.First()),item["label"]+" · "+common.First()["name"],()=>{
-                                pickedType=active?null:type;pickedSite=target;pickedGroup=slot;Draw();
+                                methodPicker.type=active?null:type;methodPicker.site=target;methodPicker.group=slot;Draw();
                             },aggregate?22:28);
                             plate.style.backgroundImage=Lacquer(true);
                             plate.style.height=aggregate?34:42;
@@ -513,9 +515,9 @@ namespace Ledger.Player
                     }
                     void Picker(JObject site)
                     {
-                        if(pickedType!=type || pickedSite!=(string)site?["id"])return;
+                        if(methodPicker.type!=type || methodPicker.site!=(string)site?["id"])return;
                         var targets=site==null?nationwide:new List<JObject>{site};
-                        var slots=targets.Select(b=>(building:b,slot:Methods(b).FirstOrDefault(x=>(string)x["group"]==pickedGroup)))
+                        var slots=targets.Select(b=>(building:b,slot:Methods(b).FirstOrDefault(x=>(string)x["group"]==methodPicker.group)))
                             .Where(x=>x.slot!=null).ToList();
                         if(slots.Count==0)return;
                         var picker=new VisualElement();
@@ -525,7 +527,7 @@ namespace Ledger.Player
                         var heading=Line(picker);
                         var title=Text(heading,slots[0].slot["label"]+" · "+(site==null?targets.Count+" sites nationwide":State(site)),14,true);
                         title.style.flexGrow=1;
-                        Seal(heading,"ui-ic-close","Close methods",24,()=>{pickedType=null;Draw();});
+                        Seal(heading,"ui-ic-close","Close methods",24,()=>{methodPicker.type=null;Draw();});
                         foreach(var option in slots[0].slot["options"].OfType<JObject>())
                         {
                             string optionId=(string)option["id"],name=(string)option["name"];
@@ -550,7 +552,7 @@ namespace Ledger.Player
                                     pending=messages[type]=$"{sent} orders queued for {name}.";
                                 }
                                 catch(Exception e){messages[type]=$"{sent} orders queued. "+e.Message;}
-                                pickedType=null;Draw();
+                                methodPicker.type=null;Draw();
                             },35);
                             choose.style.whiteSpace=WhiteSpace.Normal;
                             choose.SetEnabled(eligibleOffers.Count>0&&!session.Ended);

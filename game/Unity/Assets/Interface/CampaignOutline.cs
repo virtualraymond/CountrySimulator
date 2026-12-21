@@ -106,6 +106,8 @@ namespace Ledger.Player
         }
 
         string editingPrice;
+        double draftLimit;
+        bool draftAbove;
         CampaignSession pauseSession;
         int pauseWeek;
         bool? pendingPause;
@@ -122,6 +124,8 @@ namespace Ledger.Player
             // A weekly refresh must not detach the click target between press and release.
             if(outline.panel.GetCapturingElement(PointerId.mousePointerId) is VisualElement held &&
                 held.name=="construction-queue-row" && outline.Contains(held))return;
+            if(lastOutline!=null && editingPrice!=null &&
+                outline.panel.visualTree.Q(className:"unity-base-dropdown")!=null)return;
             if(lastOutline!=null && outline.panel.focusController.focusedElement is VisualElement focus && outline.Contains(focus)
                 && (focus is TextField || focus is DoubleField || focus.GetFirstAncestorOfType<TextField>()!=null || focus.GetFirstAncestorOfType<DoubleField>()!=null))
             {
@@ -268,14 +272,19 @@ namespace Ledger.Player
             Art(bell,"ui-ic-alert",18,18);
             if(limit.HasValue)Edge(bell,hit?BarRed:BarGold,1,4);
             BarAction(bell,limit.HasValue?$"{(hit?"Alert":"Watching")} {(above?"above":"below")} £{limit:N2} · Edit":"Set price alert",()=>{
-                editingPrice=editingPrice==key?null:key; RedrawOutline();
+                editingPrice=editingPrice==key?null:key;
+                draftLimit=limit??price??0;
+                draftAbove=above;
+                RedrawOutline();
             });
             var unpin=BarBox(row,22,24);Art(unpin,"ui-ic-pin",18,18);
-            BarAction(unpin,"Unpin "+name,()=>{pin.Remove();StorePins(pins);RedrawOutline();});
+            BarAction(unpin,"Unpin "+name,()=>{if(editingPrice==key)editingPrice=null;pin.Remove();StorePins(pins);RedrawOutline();});
             if(editingPrice!=key)return;
             var form=Band(outline,29);
-            var op=new DropdownField(new System.Collections.Generic.List<string>{"Above £","Below £"},above?0:1);
-            var field=new DoubleField{value=limit??price??0};
+            var op=new DropdownField(new System.Collections.Generic.List<string>{"Above £","Below £"},draftAbove?0:1);
+            var field=new DoubleField{value=draftLimit};
+            op.RegisterValueChangedCallback(_=>draftAbove=op.index==0);
+            field.RegisterValueChangedCallback(e=>draftLimit=e.newValue);
             op.style.width=field.style.width=107;
             op.style.fontSize=field.style.fontSize=12;
             form.Add(op);form.Add(field);

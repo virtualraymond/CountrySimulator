@@ -88,6 +88,8 @@ namespace Ledger.Player
             QueueArt(button,type,25);
         }
         internal void QueuePlanner() => Plan(null);
+        sealed class SectorChoices { public bool? expanded; }
+
         internal event Action SectorSubmitted;
 
         internal double PendingSectors(string nation,Dictionary<string,double> byState)
@@ -149,9 +151,11 @@ namespace Ledger.Player
             {
                 var sectors=new VisualElement();
                 root.Add(sectors);
-                bool expanded=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="construction-sectors";
+                var choices=ReportMemory<SectorChoices>(root);
+                bool expanded=choices.expanded ?? (Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="construction-sectors");
                 void Fold()
                 {
+                    choices.expanded=expanded;
                     sectors.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
                     title.text=(expanded?"▾ ":"▸ ")+"Construction Sector · "+q["eff"]["levels"];
                 }
@@ -326,7 +330,18 @@ namespace Ledger.Player
             return tip+"\n"+reason;
         }
 
-        static void Returns(VisualElement root,GameTables tables,JObject q,CampaignScreen desktop,Func<string,string,double> levels)
+        sealed class QueueChoices
+        {
+            public bool filters, spending;
+            public bool? returns;
+            public int? category;
+            public int page, returnPage, sort, filter;
+            public string kind, building, good;
+            public readonly Dictionary<(string state,string type,string to,int? id,int? started,int ordinal),bool> details
+                =new Dictionary<(string,string,string,int?,int?,int),bool>();
+        }
+
+        static void Returns(QueueChoices choices,VisualElement root,GameTables tables,JObject q,CampaignScreen desktop,Func<string,string,double> levels)
         {
             if(!(q["returns"] is JObject plan)){Text(root,"Investment estimates unavailable.");return;}
             string Name(string table,string id)=>(string)tables.Find(table,id)?["name"]??id;
@@ -339,7 +354,8 @@ namespace Ledger.Player
             string[] Goods(JToken x)=>x["goods"] is JArray list?list.Values<string>().ToArray():new[]{(string)x["good"]};
             var types=all.Select(x=>(string)x["type"]).Distinct().OrderBy(Building).ToArray();
             var goods=all.SelectMany(Goods).Where(g=>g!=null).Distinct().OrderBy(Good).ToArray();
-            int sort=0,filter=0,page=0,building=0,good=0;
+            int sort=choices.sort,filter=choices.filter,page=choices.returnPage;
+            int building=Array.IndexOf(types,choices.building)+1,good=Array.IndexOf(goods,choices.good)+1;
             void Paint()
             {
                 root.Clear();
@@ -366,6 +382,12 @@ namespace Ledger.Player
                 var rows=(filter==2?all:ranking).Where(x=>building==0 || (string)x["type"]==types[building-1])
                     .Where(x=>filter==0 || (filter==1?(bool?)x["selected"]==true:good==0?Goods(x).Length>0:Goods(x).Contains(goods[good-1])))
                     .OrderByDescending(Rank).ToArray();
+                page=Math.Min(page,Math.Max(0,(rows.Length-1)/10));
+                choices.returnPage=page;
+                choices.sort=sort;
+                choices.filter=filter;
+                choices.building=building==0?null:types[building-1];
+                choices.good=good==0?null:goods[good-1];
                 var header=Row(root);
                 header.style.backgroundColor=Ink;
                 Text(header,"Building · State",13,true).style.flexGrow=1;
@@ -465,6 +487,7 @@ namespace Ledger.Player
             }
             CountLevels();
             Action refreshSectors=null;
+            var choices=CampaignScreen.ReportMemory<QueueChoices>(root);
             VisualElement returns=null;
             var body = new VisualElement();
             if(desktop!=null)
@@ -482,14 +505,15 @@ namespace Ledger.Player
                 Tab(national,true);Tab(investment,false);
                 void Switch(bool showReturns)
                 {
+                    choices.returns=showReturns;
                     body.style.display=showReturns?DisplayStyle.None:DisplayStyle.Flex;
                     returns.style.display=showReturns?DisplayStyle.Flex:DisplayStyle.None;
                     Tab(national,!showReturns);Tab(investment,showReturns);
-                    if(showReturns && returns.childCount==0)Returns(returns,tables,q,desktop,Ordered);
+                    if(showReturns && returns.childCount==0)Returns(choices,returns,tables,q,desktop,Ordered);
                 }
                 national.clicked+=()=>Switch(false);
                 investment.clicked+=()=>Switch(true);
-                if(Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="construction-returns")Switch(true);
+                if(choices.returns ?? (Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="construction-returns"))Switch(true);
             }
             scroll.Add(body);
             var states = q["states"].OfType<JObject>().ToArray();
@@ -540,14 +564,18 @@ namespace Ledger.Player
             var heading=Text(funding,"Construction Queue",16,true);
             heading.style.flexGrow=1;
             var ledger=new VisualElement();
-            void Spending()=>ledger.style.display=ledger.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None;
+            void Spending()
+            {
+                choices.spending=ledger.style.display.value==DisplayStyle.None;
+                ledger.style.display=choices.spending?DisplayStyle.Flex:DisplayStyle.None;
+            }
             if(desktop!=null)CampaignScreen.QueueSeal(funding,"coin","Spending · Weekly purchases, treasury and reserve",Spending);
             else Click(funding,"Spending",Spending);
             var fundingLabel=Text(funding,eta,14);
             fundingLabel.style.marginLeft=6;
             fundingLabel.style.flexShrink=1;
             fundingLabel.style.unityFontStyleAndWeight=FontStyle.Bold;
-            ledger.style.display=desktop==null?DisplayStyle.Flex:DisplayStyle.None;
+            ledger.style.display=desktop==null || choices.spending?DisplayStyle.Flex:DisplayStyle.None;
             body.Add(ledger);
             Text(ledger, $"Weekly spending · Government £{(double)q["spend"]["gov"]["week"]:N2} · Private £{(double)q["spend"]["priv"]["week"]:N2}",14);
             Text(ledger, $"Treasury £{view["treasury"]:N2} · Above reserve £{q["budgetRoom"]:N2}");
@@ -711,9 +739,10 @@ namespace Ledger.Player
             activeHeader.style.color=(Color)new Color32(238,172,111,255);
             var filters=new VisualElement();
             body.Add(filters);
-            filters.style.display=DisplayStyle.None;
+            filters.style.display=choices.filters?DisplayStyle.Flex:DisplayStyle.None;
+            if(choices.filters)disclosure.text="▾  Filters";
             filterBar.clicked+=()=>{
-                bool open=filters.style.display.value==DisplayStyle.None;
+                bool open=choices.filters=!choices.filters;
                 filters.style.display=open?DisplayStyle.Flex:DisplayStyle.None;
                 disclosure.text=open?"▾  Filters":"▸  Filters";
             };
@@ -853,6 +882,9 @@ namespace Ledger.Player
                     }
                 if(kind!=null && count==0){ShowProjects(category);return;}
                 if(page>0 && count<=page*10){ShowProjects(category,kind,(count-1)/10);return;}
+                choices.category=category;
+                choices.kind=kind;
+                choices.page=page;
                 redraw=()=>{
                     CountLevels();
                     UpdateQueueSummary();
@@ -868,8 +900,23 @@ namespace Ledger.Player
                 if (count == 0) Text(projects, "No projects for this funding source.");
                 var firstProject=sites.Find(s=>s["cancel"] is JObject);
                 var lastProject=sites.FindLast(s=>s["cancel"] is JObject);
-                foreach (var site in active.Skip(page*10).Take(10))
+                // Private sites expose no order ID. Distinguish identical routes
+                // by their position among matching projects, independent of filters.
+                var repeats=new Dictionary<(string,string,string),int>();
+                int positionInList=0;
+                foreach (var site in active)
                 {
+                    if(positionInList>=page*10+10)break;
+                    var route=((string)site["state"],(string)site["type"],(string)site["to"]);
+                    int ordinal=0;
+                    var identity=site["cancel"] as JObject;
+                    if(identity==null)
+                    {
+                        repeats.TryGetValue(route,out ordinal);
+                        repeats[route]=ordinal+1;
+                    }
+                    if(positionInList++<page*10)continue;
+                    var detailKey=(route.Item1,route.Item2,route.Item3,(int?)identity?["site"],(int?)identity?["started"],ordinal);
                     string name = Building(site["type"]) + " · " + State(site["state"]);
                     if ((string)site["to"] != null) name += " to " + State(site["to"]);
                     var siteRow=Row(projects);
@@ -883,13 +930,15 @@ namespace Ledger.Player
                     string pace = weeksLeft.HasValue ? $"{weeksLeft:0} weeks at the recent pace ({samples?.Count ?? 1} wk)" :
                         (bool)site["waiting"] ? "Waiting for points" : "No completion estimate";
                     var details=new VisualElement();
-                    bool expanded=(bool)site["stalled"];
+                    if(!choices.details.TryGetValue(detailKey,out bool expanded))
+                        expanded=(bool)site["stalled"];
                     details.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
                     projects.Add(details);
                     var main=new VisualElement();
                     main.style.flexGrow=1;main.style.flexBasis=0;siteRow.Add(main);
                     var title=Click(main,name,()=>{
                         expanded=!expanded;
+                        choices.details[detailKey]=expanded;
                         details.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
                     });
                     title.text="";
@@ -1006,7 +1055,8 @@ namespace Ledger.Player
             body.Add(pager);
             body.Add(debug);
             Text(body,"Construction points go to projects from the top, each at full pace, until they run out. The Economic system law sets the government share. Unused points pass to the other side.",13);
-            ShowProjects(queue.Count==0 && sites.Count>0 && sites.All(s=>!(bool)s["public"])?2:1);
+            ShowProjects(choices.category ?? (queue.Count==0 && sites.Count>0 && sites.All(s=>!(bool)s["public"])?2:1),
+                choices.kind,choices.page);
         }
 
         static Label Text(VisualElement parent, string text, int size = 17, bool gold = false)

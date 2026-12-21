@@ -349,6 +349,7 @@ namespace Ledger.Player
         void ConstructionPicker(JObject view)
         {
             var panel = Panel();
+            var expandedStates=ReportMemory<HashSet<(string type,string state)>>(panel);
             if (!(view["construction"] is JObject plan) || !(plan["states"]?.First?["choices"] is JArray first) || first.Count==0)
             {
                 Text(panel,"No government construction is available.",14);
@@ -938,8 +939,8 @@ namespace Ledger.Player
                     var details=new VisualElement();
                     list.Add(details);
                     details.style.display=DisplayStyle.None;
-                    line.RegisterCallback<ClickEvent>(e=>{
-                        if(e.target is Button)return;
+                    void ToggleDetails()
+                    {
                         if(details.childCount==0)
                         {
                             Text(details,place,14,true);
@@ -978,6 +979,13 @@ namespace Ledger.Player
                             if(r.queued>0)ButtonAt(details,"Construction queue",()=>Open("construction"));
                         }
                         details.style.display=details.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None;
+                    }
+                    var detailKey=(selected,r.id);
+                    if(expandedStates.Contains(detailKey))ToggleDetails();
+                    line.RegisterCallback<ClickEvent>(e=>{
+                        if(e.target is Button)return;
+                        if(!expandedStates.Add(detailKey))expandedStates.Remove(detailKey);
+                        ToggleDetails();
                     });
                     BindExpansion(line,selected,Name(selected),place,r.quote,r.inv,
                         r.allowed?null:r.reason??(session.Ended?"Campaign ended":"No construction quote"),

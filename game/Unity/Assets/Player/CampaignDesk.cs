@@ -52,7 +52,7 @@ namespace Ledger.Player
         ScrollView Panel()
         {
             page.Clear();
-            var panel = new ScrollView();
+            var panel = new ReportPanel { memory=(refreshVisit?.content as ReportPanel)?.memory };
             panel.style.width = Length.Percent(94);
             panel.style.maxWidth = 1100;
             panel.style.flexGrow = 1;

@@ -10,6 +10,12 @@ namespace Ledger.Player
 {
     public static class ResearchScreen
     {
+        sealed class ResearchMemory
+        {
+            public string selected,lane,query,filter;
+            public bool wide,compact,inspecting;
+        }
+
         static readonly Color Ink = new Color32(17, 30, 39, 255);
         static readonly Color Cream = new Color32(236, 227, 202, 255);
         static readonly Color Gold = new Color32(229, 190, 121, 255);
@@ -236,6 +242,17 @@ namespace Ledger.Player
             // the inspector. Hover never moves a card under the pointer.
             bool wide=queue.Count==0;
             bool compact=false;
+            var memory=CampaignScreen.ReportMemory<ResearchMemory>(root);
+            bool restoring=memory.selected!=null&&techs.ContainsKey(memory.selected);
+            if(restoring){
+                selected=memory.selected;
+                lane=memory.lane;
+                inspecting=memory.inspecting;
+                wide=memory.wide;
+                compact=memory.compact;
+                filter.SetValueWithoutNotify(memory.filter);
+                search.SetValueWithoutNotify(memory.query);
+            }
             const float overviewPitch=.80f, detailPitch=1.78f;
             var density=ButtonFor(filters,"",null);
             density.name="technology-density";
@@ -485,6 +502,13 @@ namespace Ledger.Player
 
             void Refresh(float scrollScale=1)
             {
+                memory.selected=selected;
+                memory.lane=lane;
+                memory.inspecting=inspecting;
+                memory.wide=wide;
+                memory.compact=compact;
+                memory.filter=filter.value;
+                memory.query=search.value;
                 current.Clear();
                 automation.Clear();
                 options.Clear();
@@ -873,11 +897,11 @@ namespace Ledger.Player
                 wide=!wide;
                 Refresh();
             };
-            search.RegisterValueChangedCallback(_ => applyFilter?.Invoke());
+            search.RegisterValueChangedCallback(e => { memory.query=e.newValue; applyFilter?.Invoke(); });
 
-            filter.RegisterValueChangedCallback(_ => applyFilter?.Invoke());
+            filter.RegisterValueChangedCallback(e => { memory.filter=e.newValue; applyFilter?.Invoke(); });
             var requested=(string)view["selectedState"];
-            if(requested!=null&&techs.ContainsKey(requested))Select(requested);
+            if(!restoring&&requested!=null&&techs.ContainsKey(requested))Select(requested);
             else Refresh();
             if(Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck")){
                 string route=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE");

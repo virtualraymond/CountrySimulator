@@ -166,6 +166,8 @@ namespace Ledger.Player
             Text(page,"Jobs open when the first level is finished.",14);
         }
 
+        sealed class SiteComparison { public string group,pin; }
+
         internal VisualElement SitePanel(ScrollView page,JObject record,JObject[] buildings,JObject b,string title,string sid,string state,Func<string,object,bool> send)
         {
             string id=(string)b["id"],type=(string)b["type"];
@@ -426,15 +428,24 @@ namespace Ledger.Player
                         +"\nJobs · "+string.Join(" · ",jobs.Properties().Select(p=>$"{Name("professions",p.Name)} {(double)p.Value*1000/scale:N0}"))
                         +$"\nRevenue £{(double)card["revenue"]/scale:N2} · Inputs £{(double)card["inputCost"]/scale:N2} · Wages £{(double)card["wages"]/scale:N2}";
                 }
+                var methodComparison=ReportMemory<SiteComparison>(page);
+                string GroupKey(JObject g)=>(string)g["cards"].First?["group"]??(string)g["label"];
+                void CloseComparison()
+                {
+                    methodComparison.group=methodComparison.pin=null;
+                    choices.Clear();
+                }
                 void Compare(JObject selected)
                 {
+                    string key=selected==null?"*":GroupKey(selected);
+                    if(methodComparison.group!=key)methodComparison.pin=null;
+                    methodComparison.group=key;
                     choices.Clear();
                     var header=Strip(choices);
                     Caption(header,selected==null?"Compare methods":(string)selected["label"],true);
-                    BindBack(header,choices.Clear);
-                    Link(header,"Back to building",choices.Clear);
+                    BindBack(header,CloseComparison);
+                    Link(header,"Back to building",CloseComparison);
                     Caption(choices,"Whole building per week at current prices · hover for one level.");
-                    JToken pinned=null;
                     foreach(var group in list.Where(g=>selected==null||selected==g))
                     {
                         if(selected==null)Heading(choices,(string)group["label"]);
@@ -490,11 +501,12 @@ namespace Ledger.Player
                                 Caption(frame,(string)be["any"]=="always"?"Better at any wage":(string)be["any"]=="never"?"Never better":
                                     $"Better {be["side"]} £{(double?)be["wage"]:N2} · now £{(double?)be["wageNow"]:N2}");
                             var detail=Caption(frame,tip,true);
-                            detail.style.display=DisplayStyle.None;
+                            string pinKey=GroupKey(group)+"/"+card["id"];
+                            detail.style.display=methodComparison.pin==pinKey?DisplayStyle.Flex:DisplayStyle.None;
                             pin.clicked+=()=>{
-                                pinned=pinned==card?null:card;
+                                methodComparison.pin=methodComparison.pin==pinKey?null:pinKey;
                                 foreach(var item in choices.Query<Label>("site-prediction").ToList())item.style.display=DisplayStyle.None;
-                                if(pinned!=null)detail.style.display=DisplayStyle.Flex;
+                                if(methodComparison.pin!=null)detail.style.display=DisplayStyle.Flex;
                             };
                             detail.name="site-prediction";
                         }
@@ -535,7 +547,8 @@ namespace Ledger.Player
                     }
                 }
                 Link(actions,"Compare methods",()=>Compare(null));
-                if(capture=="site-compare")Compare(null);
+                if(methodComparison.group=="*" || capture=="site-compare")Compare(null);
+                else if(methodComparison.group!=null && list.FirstOrDefault(g=>GroupKey(g)==methodComparison.group) is JObject restored)Compare(restored);
                 if(capture=="site-method")Compare(list[0]);
             }
             else plates.style.display=DisplayStyle.None;
