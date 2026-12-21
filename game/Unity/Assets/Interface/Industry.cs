@@ -1031,6 +1031,8 @@ namespace Ledger.Player
                 Math.Abs(v)>=1000 ? $"{v/1000:0.#}k" : $"{v:0.##}";
             void Prices(VisualElement body,string sid,DropdownField choice=null)
             {
+                bool opening=(int?)view["week"]==0;
+                string Shipment(double amount)=>opening && amount==0?"—":amount.ToString("N1");
                 var controls=Strip(body);
                 Text(controls,"Filter ",13);
                 var search=new TextField{value=retained.filter};
@@ -1091,15 +1093,22 @@ namespace Ledger.Player
                             quote.tooltip+="\n"+(change>0?"▲ ":"▼ ")+Math.Abs(change).ToString("P1")+" "+span;
                         }
                         if(Math.Abs(Vs(x))>=.005)quote.style.color=Vs(x)>0?BarGold:BarBlue;
-                        double demand=(double)x["demand"];
-                        var volume=Cell(line,Units((double)x["supply"])+" / "+Units(demand)+((string)x["band"]=="Short"?$"\n{(double)x["fill"]:P0} filled":""),109);
+                        double supply=(double)x["supply"],demand=(double)x["demand"];
+                        bool pendingOrders=opening && supply==0 && demand==0;
+                        bool showFill=(string)x["band"]=="Short" && (!opening || demand>0);
+                        var volume=Cell(line,pendingOrders?"—":Units(supply)+" / "+Units(demand)+
+                            (showFill?$"\n{(double)x["fill"]:P0} filled":""),109);
+                        if(pendingOrders)volume.tooltip="Supply, demand and fill await the first weekly report.";
                         volume.style.fontSize=12;
                         if(service){Cell(line,"—",68);continue;}
                         double stock=(double)x["stock"];
                         double weeks=demand>0?stock/demand:double.PositiveInfinity;
                         var cover=Cell(line,(double.IsInfinity(weeks)?"—":weeks>=99?"99+ wk":weeks.ToString("0.#")+" wk")+"\n"+Units(stock),68);
                         cover.style.fontSize=12;
-                        cover.tooltip=$"Shelf {(double)x["shelf"]:N1} · Inputs {(double)x["inputs"]:N1} · Stores {(double)x["store"]:N1}\nShipped in {(double)x["imp"]:N1} · Shipped out {(double)x["exp"]:N1}";
+                        double shippedIn=(double)x["imp"],shippedOut=(double)x["exp"];
+                        cover.tooltip=$"Shelf {(double)x["shelf"]:N1} · Inputs {(double)x["inputs"]:N1} · Stores {(double)x["store"]:N1}\n"+
+                            $"Shipped in {Shipment(shippedIn)} · Shipped out {Shipment(shippedOut)}"+
+                            (opening && (shippedIn==0 || shippedOut==0)?"\n— Awaiting the first weekly shipment report.":"");
                         if(weeks<3)cover.style.color=weeks<1?BarRed:BarGold;
                         if(choice!=null&&item!=goods[choice.index])continue;
                         var links=Strip(table);
