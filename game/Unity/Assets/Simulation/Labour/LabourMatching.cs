@@ -14,7 +14,7 @@ namespace Ledger.Simulation
         internal sealed class Line
         {
             public Building Plant;
-            public int Slot, P;
+            public int Slot, P, Ordinal;
             public double Ladder, Staff, Request, Need, Full, Got, Given;
             public double Initial = -1;
             public double Open => Request-Got;
@@ -190,13 +190,14 @@ namespace Ledger.Simulation
             return skilled ? s.Qualifications[q*count+p]*pw[p] : 0;
         }
 
-        static double Fill(List<Line> lines,double amount)
+        static double Fill(List<Line> lines,double amount,double? floor=null,bool openOnly=false)
         {
+            bool Accept(Line x)=>(!openOnly || x.Open>Eps) && (!floor.HasValue || x.Pay>=floor.Value);
             double requested=0;
-            foreach (var line in lines) requested+=Math.Max(0,line.Open);
+            foreach (var line in lines) if(Accept(line)) requested+=Math.Max(0,line.Open);
             if (requested<=0 || amount<=0) return 0;
             double give=Math.Min(requested,amount);
-            foreach (var line in lines) line.Got+=Math.Max(0,line.Open)*give/requested;
+            foreach (var line in lines) if(Accept(line)) line.Got+=Math.Max(0,line.Open)*give/requested;
             return give;
         }
 
@@ -234,6 +235,7 @@ namespace Ledger.Simulation
         // need separate storage for each worker. Transfers remain ordered.
         sealed class Scratch
         {
+            internal readonly List<Line> Seeking=new List<Line>(), Sources=new List<Line>();
             internal readonly List<Line>[] Requests,Incumbents;
             internal readonly double[] Demand,Unmet,Pool;
             internal double[] Qualifications;
@@ -285,6 +287,7 @@ namespace Ledger.Simulation
             for(int p=0;p<count;p++){requests[p].Clear(); incumbents[p].Clear();}
             foreach (var line in s.Lines)
             {
+                line.Ordinal=incumbents[line.P].Count;
                 demand[line.P]+=line.Staff;
                 incumbents[line.P].Add(line);
                 if(line.Request>0) requests[line.P].Add(line);
@@ -303,7 +306,7 @@ namespace Ledger.Simulation
             for(int p=0;p<count;p++) free[p]-=Fill(requests[p],free[p]);
             for(int p=0;p<count;p++) if(working[p] && s.Plot[p]>0)
             {
-                double hired=Fill(requests[p].FindAll(x=>x.Pay>=1.10*s.PlotWage),s.Plot[p]);
+                double hired=Fill(requests[p],s.Plot[p],1.10*s.PlotWage);
                 s.Plot[p]-=hired; plotOut[p]=hired;
             }
             for(int p=0;p<count;p++) foreach(int q in donors[p])
@@ -336,7 +339,7 @@ namespace Ledger.Simulation
                     if(!working[p] || p==servants || requests[p].Count==0) continue;
                     double room=Math.Min(left,Math.Min(quota,Eligible(s,peasants,p)));
                     if(room<=Eps) continue;
-                    double hired=Fill(requests[p].FindAll(x=>x.Open>Eps && x.Pay>=1.10*s.PlotWage),room);
+                    double hired=Fill(requests[p],room,1.10*s.PlotWage,true);
                     if(hired>0){Move(s,peasants,p,hired);left-=hired;quota-=hired;}
                 }
                 s.Limited=initial>Eps && quota<=Eps && limit<initial-Eps && s.Lines.Exists(x=>x.Open>Eps);
@@ -344,22 +347,42 @@ namespace Ledger.Simulation
             for(int p=0;p<count;p++)
             {
                 if (requests[p].Count==0 || incumbents[p].Count==0) continue;
-                var seeking=requests[p].Where(x=>x.Open>Eps && !x.Plant.Public)
-                    .OrderByDescending(x=>x.Plant.Wage).ToList();
+                var seeking=scratch.Seeking; seeking.Clear();
+                foreach(var x in requests[p]) if(x.Open>Eps && !x.Plant.Public) seeking.Add(x);
                 if(seeking.Count==0)continue;
-                var sources=incumbents[p].OrderBy(x=>x.Plant.Wage).ToList();
+                var sources=incumbents[p];
+                if(seeking.Count>1) seeking.Sort((a,b)=>{
+                    int c=b.Plant.Wage.CompareTo(a.Plant.Wage);
+                    return c!=0?c:a.Ordinal.CompareTo(b.Ordinal);
+                });
+                if(sources.Count>1) sources.Sort((a,b)=>{
+                    int c=a.Plant.Wage.CompareTo(b.Plant.Wage);
+                    return c!=0?c:a.Ordinal.CompareTo(b.Ordinal);
+                });
                 foreach(var r in seeking) foreach(var d in sources)
                 {
                     if(r.Open<=Eps)break;
-                    if(d.Plant==r.Plant || d.Plant.Wage*1.10>r.Plant.Wage) continue;
+                    // CompareTo puts NaNs first. A strict failure excludes the sorted tail.
+                    if(d.Plant.Wage*1.10>r.Plant.Wage) break;
+                    if(d.Plant==r.Plant) continue;
                     double amount=Math.Min(r.Open,Math.Min(d.Available,d.Staff));
                     if(amount>0) Poach(r,d,amount,1,d.Plant.Wage);
                 }
             }
+            // Got is posted only after poaching. Staff can only decrease here.
+            var candidates=scratch.Sources; candidates.Clear();
+            bool indexed=false;
             if(skilled) foreach(var r in s.Lines)
             {
                 if(r.Open<=Eps)continue;
-                foreach(var d in s.Lines)
+                if(!indexed)
+                {
+                    foreach(var x in s.Lines)
+                        if(working[x.P] && !(x.Staff<=Eps) && !(x.Initial>=0 && x.Available<=0))
+                            candidates.Add(x);
+                    indexed=true;
+                }
+                foreach(var d in candidates)
                 {
                     if(r.Open<=Eps)break;
                     if(d.P==r.P || !working[d.P] || d.Staff<=Eps || d.Pay*1.10>r.Pay)continue;
@@ -376,8 +399,9 @@ namespace Ledger.Simulation
             if(hands>=0 && s.Crew>0)
             {
                 double left=s.Crew;
-                foreach(int q in new[]{hands}.Concat(donors[hands]))
+                for(int j=-1;j<donors[hands].Length;j++)
                 {
+                    int q=j<0?hands:donors[hands][j];
                     if(left<=0)break;
                     if(!working[q])continue;
                     double take=Math.Min(left,Math.Max(0,free[q]));

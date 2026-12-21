@@ -40,7 +40,7 @@ namespace Ledger.Simulation
 
         public static double SalesShare(NativeWorld w,JObject bd)
         {
-            Price(w,bd,Staff(w,bd),Scalar.OptionalReal(bd["wage"])??0,false,true,out double sold);
+            Price(w,bd,null,0,false,true,out double sold);
             return sold;
         }
 
@@ -72,7 +72,7 @@ namespace Ledger.Simulation
             }
         }
 
-        static (double Revenue,double Cost) Price(NativeWorld w,JObject b,JobLine[] lines,double wage,bool shortage,bool sales,out double sold,WagePrices prices=null,Recipe method=null)
+        static (double Revenue,double Cost,double LimitedRevenue,double LimitedCost) Price(NativeWorld w,JObject b,JobLine[] lines,double wage,bool shortage,bool sales,out double sold,WagePrices prices=null,Recipe method=null)
         {
             prices??=new WagePrices(w);
             var r=method??Method(w,b);int s=Scalar.Integer(b["state"]);
@@ -92,7 +92,7 @@ namespace Ledger.Simulation
                 double mult=f.IsService?1:prices.Output.At(Index(f));
                 double qty=f.PerCapacity*mult;
                 if(r.YieldApplies) qty*=fertility;
-                rev+=qty*Pe(f);
+                if(lines!=null)rev+=qty*Pe(f);
                 if(!sales || f.IsService) { sold=1;continue; }
                 double full=f.PerCapacity*cap*scale*mult;
                 if(r.YieldApplies) full*=fertility;
@@ -106,18 +106,32 @@ namespace Ledger.Simulation
                 sold=Math.Max(sold,plan/full);
             }
             sold=any ? Math.Min(1,sold) : 1;
+            if(lines==null)return default;
+            double limited=0;
             foreach(var f in r.Inputs)
             {
-                if(!shortage) {cost+=f.PerCapacity*Pe(f);continue;}
+                cost+=f.PerCapacity*Pe(f);
+                if(!shortage)continue;
                 if(f.PerCapacity<=0)continue;
                 double fill=(f.IsService?prices.ServiceFill:prices.Fill).At(Index(f),1);
-                fill=Math.Max(0,Math.Min(1,fill));low=Math.Min(low,fill);cost+=fill*f.PerCapacity*Pe(f);
+                fill=Math.Max(0,Math.Min(1,fill));low=Math.Min(low,fill);limited+=fill*f.PerCapacity*Pe(f);
             }
-            if(shortage) rev*=.5+.5*low;
-            foreach(var f in r.Running) cost+=f.PerCapacity*Pe(f);
+            double reduced=shortage?rev*(.5+.5*low):0;
+            foreach(var f in r.Running)
+            {
+                double amount=f.PerCapacity*Pe(f);
+                cost+=amount;
+                if(shortage) limited+=amount;
+            }
             rev*=scale;cost*=scale;
-            foreach(var x in lines) cost+=x.PerCap*wage*x.Ladder;
-            return (rev*cap,cost*cap);
+            if(shortage){reduced*=scale;limited*=scale;}
+            foreach(var x in lines)
+            {
+                double amount=x.PerCap*wage*x.Ladder;
+                cost+=amount;
+                if(shortage)limited+=amount;
+            }
+            return (rev*cap,cost*cap,reduced*cap,limited*cap);
         }
     }
 }

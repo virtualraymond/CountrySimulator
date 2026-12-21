@@ -147,7 +147,7 @@ namespace Ledger.Simulation
                     if(required>0)held=Employment.Sum(row.PreviewEmployment??employment);
                 }
                 bool under=required>0 && held<=1e-12;
-                var x=Price(w,b,lines,wage,false,!under && !(bool)row.Pinned,out double sold,prices,plan?.Methods[row.Index]);
+                var x=Price(w,b,lines,wage,under,!under && !(bool)row.Pinned,out double sold,prices,plan?.Methods[row.Index]);
                 row.Revenue=x.Revenue;row.Cost=x.Cost;row.Sold=sold;
                 double payroll=0;
                 for(int i=0;i<lines.Length;i++) payroll+=(under?lines[i].PerCap:Employment.OrZero(employment,i))*wage*lines[i].Ladder;
@@ -155,10 +155,9 @@ namespace Ledger.Simulation
                 row.Under=under; row.DecisionMargin=row.Margin;
                 if(under)
                 {
-                    var shortage=Price(w,b,lines,wage,true,false,out _,prices,plan?.Methods[row.Index]);
-                    basis=shortage.Revenue;payroll*=Scalar.Real(b["capacity"]);
-                    row.DecisionMargin=basis>0?(basis-(double)shortage.Cost)/basis:-1;
-                    row.DecisionRevenue=basis;row.DecisionCost=shortage.Cost;
+                    basis=x.LimitedRevenue;payroll*=Scalar.Real(b["capacity"]);
+                    row.DecisionMargin=basis>0?(basis-(double)x.LimitedCost)/basis:-1;
+                    row.DecisionRevenue=basis;row.DecisionCost=x.LimitedCost;
                 }
                 row.WageShare=basis>0?payroll/basis:1;
             }
@@ -214,12 +213,17 @@ namespace Ledger.Simulation
 
         public static void Decide(NativeWorld w,JArray reasons,JObject scratch)
         {
-            var rows=new List<Input>(w.State["buildings"].Count());var e=scratch["emp"];var plan=e.Annotation<Staffing>();var lp=Parameters(w);int np=Scalar.Integer(lp["nP"]);
+            var e=scratch["emp"];var plan=e.Annotation<Staffing>();var lp=Parameters(w);int np=Scalar.Integer(lp["nP"]);
+            var rows=plan?.Decisions??new List<Input>(w.State["buildings"].Count());
             var buildings=(JArray)w.State["buildings"];
             for(int i=0;i<buildings.Count;i++)
             {
                 var b=(JObject)buildings[i];if(!(plan?.Flags?[i].Active??IsActive(b)))continue;
-                var row=new Input { Index=i, Building=b, Employed=Employment.Data(b["emp"]), Full=plan?.Full[i] ?? e["full"][i].ToObject<double[]>(), Need=plan?.Need[i] ?? e["need"][i].ToObject<double[]>() };
+                var row=plan?.Pool==null?new Input():(plan.Pool[i]??=new Input());
+                row.Index=i; row.Building=b; row.Employed=Employment.Data(b["emp"]);
+                row.Request=plan?.Pool==null?null:plan.Request[i];
+                row.Full=plan?.Full[i]??e["full"][i].ToObject<double[]>();
+                row.Need=plan?.Need[i]??e["need"][i].ToObject<double[]>();
                 if(plan?.Flags?[i].Public??Public(w,b))
                 {
                     var staff=plan?.Lines[i]??Staff(w,b); int s=BuildingMetrics.StateOf(b);

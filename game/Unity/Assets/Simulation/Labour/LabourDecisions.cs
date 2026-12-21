@@ -38,6 +38,16 @@ namespace Ledger.Simulation
             internal bool Pinned,Subsidised,Under;
             internal double DecisionMargin,DecisionRevenue,DecisionCost,WageShare;
             internal JToken Tau;
+
+            internal void Release()
+            {
+                Index=0; Building=null; PreviewEmployment=null; Tau=null;
+                Full=Need=Request=Cut=Employed=null;
+                MeanIndex=null; Ladder=null;
+                StateWage=Margin=Reserve=Rho=Floor=Revenue=Cost=Sold=0;
+                Pinned=Subsidised=Under=false;
+                DecisionMargin=DecisionRevenue=DecisionCost=WageShare=0;
+            }
         }
 
         static IEnumerable<Input> Inputs(JArray rows)
@@ -88,7 +98,7 @@ namespace Ledger.Simulation
                 double Workers(int i)=>row.Employed!=null?row.Employed[i]:(double)emp[i];
                 var need = row.Need;
                 var full = row.Full;
-                var req = new double[full.Length];
+                var req = row.Request ?? new double[full.Length];
                 if (row.Ladder != null)
                 {
                     double ladder = (double)row.Ladder, pay = (double)row.StateWage;
@@ -164,14 +174,14 @@ namespace Ledger.Simulation
                 var pin = row.Tau;
                 bool hold = pin?.Type == JTokenType.String && (string)pin == "hold";
                 bool numeric = pin?.Type == JTokenType.Integer || pin?.Type == JTokenType.Float;
-                var cuts = new double[full.Length];
+                double[] cuts = null;
                 double released = 0;
                 for (int i = 0; i < full.Length; i++)
                 {
                     double current = Workers(i), max = (double)full[i];
                     double target = hold ? current : numeric ? (double)pin * max : Math.Min(StaffTarget(margin,max),sold*max);
                     double delta = unpaid ? -FireCap*current : StaffStep(current,Math.Max(target,newShare*max),max);
-                    if (delta < 0) { cuts[i] = -delta; released += -delta; }
+                    if (delta < 0) { (cuts ??= new double[full.Length])[i] = -delta; released += -delta; }
                     else if (wait == 0) req[i] = Math.Max(0,Math.Min(delta,max-current));
                 }
                 if (released > Eps)

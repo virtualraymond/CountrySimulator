@@ -286,6 +286,23 @@ namespace Ledger.Simulation
             internal sbyte[] Reforms;
             internal readonly Recipe[] Methods;
             internal double[] Jobs,CrewNeed,CrewGot,ServantNeed,ServantGot;
+            internal List<LabourDecisions.Input> Decisions;
+            internal LabourDecisions.Input[] Pool;
+            internal int[] OriginStart,OriginIndex;
+            internal int OriginCount;
+            internal static double[] Row(double[] old,int size)
+            {
+                if(old==null || old.Length!=size)return new double[size];
+                Array.Clear(old,0,size);
+                return old;
+            }
+            internal void Reset()
+            {
+                int count=Lines.Length;
+                Array.Clear(Lines,0,count); Array.Clear(Methods,0,count);
+                Array.Clear(Cut,0,count); Array.Clear(Flags,0,count);
+                OriginCount=0;
+            }
             internal Staffing(int buildings)
             {
                 Lines=new JobLine[buildings][];
@@ -331,19 +348,28 @@ namespace Ledger.Simulation
             int groupCount=w.Column(w.State["households"]["cash"]).Length;
             var e=new JObject {["nB"]=bld.Count};
             if(!typedJobs){e["lay"]=Zero(bld.Count);e["J"]=Zero(groupCount);}
-            var plan=new Staffing(bld.Count) { Reforms=steps };
+            var plan=typedJobs && w.LiveAccounts?w.StaffingBuffers:null;
+            if(plan==null || plan.Lines.Length!=bld.Count) plan=new Staffing(bld.Count);
+            else plan.Reset();
+            if(typedJobs && w.LiveAccounts) w.StaffingBuffers=plan;
+            plan.Reforms=steps;
             var parameters=Parameters(w);
             int co=Scalar.Integer(parameters["co"]);
             if(typedJobs)
             {
-                plan.Jobs=new double[groupCount];
-                plan.CrewNeed=new double[ns];plan.CrewGot=new double[ns];
-                plan.ServantNeed=new double[ns];plan.ServantGot=new double[ns];
+                plan.Jobs=Staffing.Row(plan.Jobs,groupCount);
+                plan.CrewNeed=Staffing.Row(plan.CrewNeed,ns);plan.CrewGot=Staffing.Row(plan.CrewGot,ns);
+                plan.ServantNeed=Staffing.Row(plan.ServantNeed,ns);plan.ServantGot=Staffing.Row(plan.ServantGot,ns);
             }
             else foreach(string k in new[]{"crewNeed","crewGot","svNeed","svGot"}) e[k]=Zero(ns);
             e.AddAnnotation(plan);
             var recipes=Recipes.Shared(NativeData.Tables(w.Data));
-            if(typedJobs)plan.Flags=new Staffing.Status[bld.Count];
+            if(typedJobs)
+            {
+                plan.Flags??=new Staffing.Status[bld.Count];
+                plan.Pool??=new LabourDecisions.Input[bld.Count];
+                plan.Decisions??=new List<LabourDecisions.Input>(bld.Count);
+            }
             // Only remapping staff can write a shared dismissal total. Defer
             // these exceptional rows and replay them in opening order.
             bool parallel=typedJobs && w.LiveAccounts && bld.Count>=512;
@@ -352,7 +378,11 @@ namespace Ledger.Simulation
             void Prepare(int i,bool isolated)
             {
                 var b=(JObject)bld[i]; BuildingMetrics.Put(b,BuildingMetrics.Field.RunPlan,(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0));
-                if(BuildingMetrics.Plot(b)) return;
+                if(BuildingMetrics.Plot(b))
+                {
+                    plan.Full[i]=plan.Need[i]=plan.Got[i]=plan.Request[i]=null;
+                    return;
+                }
                 var method=plan.Methods[i]=recipes.ForBuilding(b);
                 bool cooperative=IsCoOwned(b,co);
                 var lines=plan.Lines[i]=Staff(w,method,cooperative);
@@ -375,15 +405,15 @@ namespace Ledger.Simulation
                 {
                     double total=cap;cap=OpenCap(b);run=cap>0?Math.Min(1,run*total/cap):0;
                 }
-                var full=plan.Full[i]=new double[lines.Length];
-                var need=plan.Need[i]=new double[lines.Length];
+                var full=plan.Full[i]=Staffing.Row(plan.Full[i],lines.Length);
+                var need=plan.Need[i]=Staffing.Row(plan.Need[i],lines.Length);
                 for(int j=0;j<lines.Length;j++)
                 {
                     double qty=full[j]=lines[j].PerCap*cap;
                     need[j]=active ? qty*Math.Max(run,.35) : 0;
                 }
-                if(!active) plan.Request[i]=new double[lines.Length];
-                plan.Got[i]=new double[lines.Length];
+                if(typedJobs || !active)plan.Request[i]=Staffing.Row(plan.Request[i],lines.Length);
+                plan.Got[i]=Staffing.Row(plan.Got[i],lines.Length);
                 BuildingMetrics.Put(b,BuildingMetrics.Field.Staff,cap);
             }
             if(parallel)

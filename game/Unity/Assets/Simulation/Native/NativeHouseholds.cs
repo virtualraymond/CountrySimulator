@@ -208,7 +208,9 @@ namespace Ledger.Simulation
             }
             if (needs.Packages == null && !monthEnd) return;
             var mixer = new HouseholdMix(tables, needs);
-            var owners = Values(w,w.State["states"]["nation"]).Select(x => (int)x).ToArray();
+            var nation=w.State["states"]["nation"];
+            var owners=nation is JObject && w.Column(nation) is int[] current
+                ?current:Values(w,nation).Select(x => (int)x).ToArray();
             double[] Supply(JToken market) => Values(w, market?["sellOrd"] ?? market?["supply"]);
             var goods = Supply(w.State["markets"]);
             var services = Supply(w.State["services"]);

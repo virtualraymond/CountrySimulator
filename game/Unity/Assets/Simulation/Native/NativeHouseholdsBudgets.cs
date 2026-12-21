@@ -115,9 +115,11 @@ namespace Ledger.Simulation
             }
             var pressure=new int?[t["nations"].Count];
             var plotInputs=needs.Co<0?null:new PlotInputs(w);
-            var dues = new double[ns]; var tax = new double[ns]; var fear = new double[ns];
-            var sold = new double[ns]; var subsist = new double[ns]; var cottage = new double[ns];
-            var grain = new double[ns]; var literacy = new double[count]; var pins = new JObject();
+            var buffers=w.BudgetBuffers??new HouseholdBudget.Workspace();
+            if(w.LiveAccounts)w.BudgetBuffers=buffers;
+            var dues = HouseholdBudget.Workspace.Reset(ref buffers.Dues,ns); var tax = HouseholdBudget.Workspace.Reset(ref buffers.Tax,ns); var fear = HouseholdBudget.Workspace.Reset(ref buffers.Fear,ns);
+            var sold = HouseholdBudget.Workspace.Reset(ref buffers.Sold,ns); var subsist = HouseholdBudget.Workspace.Reset(ref buffers.Subsist,ns); var cottage = HouseholdBudget.Workspace.Reset(ref buffers.Cottage,ns);
+            var grain = HouseholdBudget.Workspace.Reset(ref buffers.Grain,ns); var literacy = HouseholdBudget.Workspace.Reset(ref buffers.Literacy,count); var pins = new JObject();
             for (int s=0;s<ns;s++)
             {
                 int nation = owners[s];
@@ -148,8 +150,6 @@ namespace Ledger.Simulation
             }
             var dv = (state["warm"] as JObject)?["dissave"];
             var lab = scratch["lab"] as JObject;
-            var buffers=w.BudgetBuffers??new HouseholdBudget.Workspace();
-            if(w.LiveAccounts)w.BudgetBuffers=buffers;
             var inputs=new HouseholdBudget.Inputs {
                 Buffers=buffers,
                 // Existing private columns preserve nonworkers and level zero. A
@@ -170,12 +170,20 @@ namespace Ledger.Simulation
             columns["dues"]=dues; columns["pressure"]=tax; columns["fear"]=fear; columns["literacy"]=literacy;
             columns["sold"]=sold; columns["subsist"]=subsist; columns["cottage"]=cottage; columns["yield"]=grain;
             if (city?.Length == count) columns["city"] = city;
-            var indices = Enumerable.Range(0,count);
-            if (n?.Length == 3*count) columns["adults"] = indices.Select(i => n[3*i+1]).ToArray();
-            else if (ages != null)
+            if(n?.Length==3*count)
             {
-                columns["startAdult"] = indices.Select(i => ages[3*i+1]).ToArray();
-                columns["startTotal"] = indices.Select(i => ages[3*i]+ages[3*i+1]+ages[3*i+2]).ToArray();
+                var adults=columns["adults"]=HouseholdBudget.Workspace.Reset(ref buffers.Adults,count);
+                for(int i=0;i<count;i++) adults[i]=n[3*i+1];
+            }
+            else if(ages!=null)
+            {
+                var adult=columns["startAdult"]=HouseholdBudget.Workspace.Reset(ref buffers.StartAdult,count);
+                var total=columns["startTotal"]=HouseholdBudget.Workspace.Reset(ref buffers.StartTotal,count);
+                for(int i=0;i<count;i++)
+                {
+                    adult[i]=ages[3*i+1];
+                    total[i]=ages[3*i]+adult[i]+ages[3*i+2];
+                }
             }
             foreach (var market in new[]{"markets","services"})
             {
@@ -189,12 +197,19 @@ namespace Ledger.Simulation
                 var values=Values(w,h[key]);
                 columns[key]=key is "incomeAcc" or "tier" or "wl" or "incE" or "lvlNote" ? (double[])values?.Clone() : values;
             }
+            if(needs.Packages!=null && h["payC"]!=null && w.LiveAccounts && h["payPackages"]==null)
+                inputs.PayDestination=new double[count*100];
             var result = HouseholdBudget.Run(inputs,t,reasons,(id,up,level,income,basket) =>
                 new ReportEvent { Kind="needs", Actor=id, Act=up?"up":"down", Amount=level,
                     A=income, B=basket }.Emit(reasons),out var can);
+            if(!ReferenceEquals(buffers.OwnerGroups,groups))
+            {
+                buffers.Owners=groups.Owner.Select(x=>(byte)(x?1:0)).ToArray();
+                buffers.OwnerGroups=groups;
+            }
             var hh = new JObject {
                 ["can"]=w.AddColumn(can),
-                ["owners"]=w.AddColumn(groups.Owner.Select(x => (byte)(x ? 1 : 0)).ToArray()),
+                ["owners"]=w.AddColumn(buffers.Owners),
                 ["spent"]=w.AddColumn(new double[count]), ["got"]=w.AddColumn(HouseholdBudget.Workspace.Reset(ref buffers.Filled,count*ng)),
                 ["stapleGot"]=w.AddColumn(new double[count]), ["services"]=false
             };
@@ -223,7 +238,7 @@ namespace Ledger.Simulation
             {
                 hh["curves"] = w.AddColumn(result["curves"]);
                 hh["mask"] = w.AddColumn(heads.Select(x => (byte)(x>0 ? 1 : 0)).ToArray());
-                h["payPackages"] ??= w.AddColumn(new double[count*100]);
+                h["payPackages"] ??= w.AddColumn(inputs.PayDestination??new double[count*100]);
                 var pay = result["payPackages"];
                 var dest = w.Column<double>(h["payPackages"]);
                 if (!ReferenceEquals(pay,dest) && h["payC"] != null) for (int i=0;i<count;i++)
