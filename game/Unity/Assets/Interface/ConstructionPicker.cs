@@ -524,9 +524,11 @@ namespace Ledger.Player
                     item.style.marginLeft=item.style.marginRight=1;
                     if(!overview && id==selected)Edge(item,Brass,2,3);
                     item.style.height=91;
+                    item.style.paddingTop=item.style.paddingBottom=0;
                     item.style.alignItems=Align.Center;
                     item.style.justifyContent=Justify.Center;
-                    Art(item,Icon(id),42,42);
+                    // Leave room for two lines and a common price baseline inside the selected rim.
+                    Art(item,Icon(id),36,36);
                     double built=(double?)plan["builtByType"]?[id]??0;
                     double queued=plan["queue"].Concat(plan["sites"]).Where(x=>(string)x["type"]==id)
                         .Sum(x=>(double?)x["size"]??1)+submittedLevels.Where(x=>x.Key.type==id).Sum(x=>x.Value);
@@ -575,6 +577,11 @@ namespace Ledger.Player
                     }
                     var title=Text(item,Name(id),11);
                     title.style.marginTop=title.style.marginBottom=0;
+                    title.style.paddingTop=title.style.paddingBottom=0;
+                    title.style.height=32;
+                    title.style.flexShrink=0;
+                    title.style.whiteSpace=WhiteSpace.Normal;
+                    title.style.overflow=Overflow.Hidden;
                     title.style.width=80;
                     title.style.unityTextAlign=TextAnchor.MiddleCenter;
                     title.pickingMode=PickingMode.Ignore;
@@ -585,6 +592,11 @@ namespace Ledger.Player
                         price.style.backgroundColor=new Color(.04f,.08f,.12f,.8f);
                         price.style.paddingLeft=price.style.paddingRight=4;
                         price.style.marginTop=price.style.marginBottom=0;
+                        price.style.paddingTop=price.style.paddingBottom=0;
+                        price.style.height=17;
+                        price.style.flexShrink=0;
+                        price.style.whiteSpace=WhiteSpace.NoWrap;
+                        price.style.unityTextAlign=TextAnchor.MiddleCenter;
                         price.pickingMode=PickingMode.Position;
                         price.tooltip="Construction cost of one level at standard prices.";
                     }

@@ -70,8 +70,33 @@ namespace Ledger.Player
         }
         internal static Texture2D QueueLayer(string key) => Painting(key,true);
         internal static void QueueStyle(Button button) => Enamel(button);
-        internal static Button QueueSeal(VisualElement root,string key,string tip,Action action) =>
-            Seal(root,"ui-ic-"+key,tip,24,action);
+        internal static Button QueueSeal(VisualElement root,string key,string tip,Action action,string glyph=null)
+        {
+            if(key=="close" && Painting("action-close") is Texture2D disc)
+            {
+                var close=Seal(root,"ui-ic-coin",tip,24,action);
+                close.Clear();
+                close.text="";
+                close.style.backgroundImage=disc;
+                return close;
+            }
+            var button=Seal(root,"ui-ic-"+key,tip,24,action);
+            if(key!="up-arrow" && key!="down-arrow")return button;
+            var image=button.Q<Image>();
+            if(glyph!="⇈" && glyph!="⇊" && image!=null &&
+                Painting(key=="up-arrow"?"action-status-sort-up":"action-status-sort-down") is Texture2D arrow)
+            {
+                image.image=arrow;
+                button.text="";
+            }
+            else if(glyph!=null)
+            {
+                image?.RemoveFromHierarchy();
+                button.text=glyph;
+                button.style.fontSize=15;
+            }
+            return button;
+        }
         internal void QueueBuild(VisualElement row,string type,string sid) =>
             BuildSeal(row,type,sid,"Order one level",25);
 
@@ -143,16 +168,19 @@ namespace Ledger.Player
             Art(capacity,"ui-ic-crane",18,18);
             var eff=q["eff"];
             var points=Text(capacity,$"{eff["used"]:N1} / {eff["made"]:N1} pts",13);
+            points.style.marginTop=points.style.marginBottom=0;
+            points.style.paddingTop=points.style.paddingBottom=0;
             double full=(double?)eff["full"]??0,made=(double?)eff["made"]??0;
             points.tooltip=$"{made:N1} of {full:N1} points this week ({(full>0?made/full:1):P1})\nStaffing and open levels {eff["run"]:P1} · input throughput {eff["input"]:P1}\nPaid points advance projects at the end of Day 7.\n"+
                 ((bool?)eff["dry"]==true?"All points in use. Build sectors or fix inputs to build faster.":"Spare points can fund more projects.");
             double cost=(double)q["spend"]["gov"]["week"]+(double)q["spend"]["priv"]["week"];
-            var expenses=Text(stats,$"−£{cost:N1} /wk",13,true);
+            bool zeroCost=Math.Round(cost,1)==0;
+            var expenses=Text(stats,zeroCost?"£0.0 /wk":$"−£{cost:N1} /wk",13,true);
             ConstructionScreen.Inset(expenses);
             expenses.style.paddingLeft=expenses.style.paddingRight=7;
             expenses.style.unityTextAlign=TextAnchor.MiddleCenter;
             expenses.tooltip=$"Government £{q["spend"]["gov"]["week"]:N2} · Private £{q["spend"]["priv"]["week"]:N2}\nOpen Spending for purchases and wages.";
-            expenses.style.color=(Color)new Color32(242,153,122,255);
+            expenses.style.color=zeroCost?Paper:(Color)new Color32(242,153,122,255);
             Seal(stats,"ui-ic-bank","Open the budget",28,()=>Open("budget")).style.marginLeft=StyleKeyword.Auto;
             Seal(stats,"ui-ic-crane","Build one construction sector first in the queue",28,()=>DirectBuild("construction",null,1,true)).SetEnabled(!session.Ended);
             if(q["eff"]["sectors"] is JArray rows && rows.Count>0)
@@ -904,13 +932,8 @@ namespace Ledger.Player
                         SubmitQueue("state_build_move",new {index,state,type,dir=direction});
                     }
                     var control=desktop==null?Click(actions,label,Act):CampaignScreen.QueueSeal(actions,
-                        dir=="top"?"up-arrow":dir=="bottom"?"down-arrow":dir=="up"?"step":"push-arrow",label,Act);
-                    if(desktop!=null)
-                    {
-                        control.Q<Image>()?.RemoveFromHierarchy();
-                        control.text=dir=="top"?"⇈":dir=="bottom"?"⇊":dir=="up"?"↑":"↓";
-                        control.style.fontSize=15;
-                    }
+                        dir=="top" || dir=="up"?"up-arrow":"down-arrow",label,Act,
+                        dir=="top"?"⇈":dir=="bottom"?"⇊":dir=="up"?"↑":"↓");
                     if(dir=="up" || dir=="down")
                     {
                         control.tooltip=label+(dir=="up"?" · Ctrl to move first":" · Ctrl to move last");
