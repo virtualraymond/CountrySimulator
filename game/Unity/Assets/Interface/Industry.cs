@@ -135,6 +135,7 @@ namespace Ledger.Player
             var registry=ReportMemory<RegistryState>(parent);
             Action toggleFilters=null;
             var heading=Key(rail,"",()=>toggleFilters(),211);
+            heading.name="registry-filter-toggle";
             heading.style.flexDirection=FlexDirection.Row;
             heading.style.justifyContent=Justify.FlexStart;
             heading.style.alignItems=Align.Center;
@@ -253,7 +254,6 @@ namespace Ledger.Player
                     (location.index>0?1:0)+(string.IsNullOrWhiteSpace(search.value)?0:1);
                 string arrow=chevron.image!=null?"":expanded?"▼ ":"▶ ";
                 caption.text=arrow+"Filters"+(active>0?$" · {active} active":"");
-                heading.tooltip=expanded?"Collapse filters":"Show filters";
             }
             void Filter(string title,Func<JObject,string> get,params (string label,string icon)[] items)
             {
@@ -416,7 +416,19 @@ namespace Ledger.Player
                     if(sort==at)
                     {
                         column.style.color=Brass;
-                        column.text=title+(desc?" ▼":" ▲");
+                        var sortIcon=Painting(desc?"action-status-sort-down":"action-status-sort-up");
+                        if(sortIcon==null)column.text=title+(desc?" ▼":" ▲");
+                        else
+                        {
+                            column.style.paddingRight=13;
+                            var indicator=new Image{image=sortIcon,pickingMode=PickingMode.Ignore};
+                            indicator.style.position=Position.Absolute;
+                            indicator.style.width=indicator.style.height=10;
+                            indicator.style.right=2;
+                            indicator.style.top=Length.Percent(50);
+                            indicator.style.marginTop=-5;
+                            column.Add(indicator);
+                        }
                         column.style.fontSize=at==2||at==7||at==8||at==9||at==6?10.5f:12;
                         column.tooltip+=desc?" · Descending":" · Ascending";
                     }
@@ -575,7 +587,15 @@ namespace Ledger.Player
                         }
                         foreach(var good in b["consumes"].Values<string>())Commodity(good);
                         if(!b["consumes"].HasValues)Text(detail,"No inputs",12);
-                        Text(detail," → ",13,true);
+                        if(expandIcon==null)Text(detail," → ",13,true);
+                        else
+                        {
+                            var flow=new Image{image=expandIcon,pickingMode=PickingMode.Ignore};
+                            flow.style.width=flow.style.height=13;
+                            flow.style.flexShrink=0;
+                            flow.style.marginLeft=flow.style.marginRight=4;
+                            detail.Add(flow);
+                        }
                         foreach(var good in b["makes"].Values<string>())Commodity(good);
                         if(!b["makes"].HasValues)Text(detail,"No output",12);
                         var method=Key(detail,Methods(b),()=>Navigate("site",(string)b["id"]));
@@ -811,18 +831,34 @@ namespace Ledger.Player
             }
             var collapsed=ReportMemory<HashSet<string>>(panel);
             var industrySorts=ReportMemory<IndustrySortMemory>(panel);
-            VisualElement Fold(VisualElement parent,string title,string key=null){
+            VisualElement Fold(VisualElement parent,string title,string key=null,bool buildingSection=false){
                 key??=title;
                 var contents=new VisualElement();
                 bool expanded=!collapsed.Contains(key);
                 contents.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
+                var icon=buildingSection?Painting("action-status-expand"):null;
+                Image arrow=null;
                 Button toggle=null;
-                toggle=Small(parent,(expanded?"▼   ":"›   ")+title,()=>{
+                toggle=Small(parent,icon!=null?title:(expanded?"▼   ":"›   ")+title,()=>{
                     expanded=!expanded;
                     if(expanded)collapsed.Remove(key);else collapsed.Add(key);
                     contents.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
-                    toggle.text=(expanded?"▼   ":"›   ")+title;
+                    if(arrow==null)toggle.text=(expanded?"▼   ":"›   ")+title;
+                    else arrow.style.rotate=new Rotate(Angle.Degrees(expanded?90:0));
                 });
+                if(icon!=null)
+                {
+                    toggle.style.paddingLeft=25;
+                    toggle.style.unityTextAlign=TextAnchor.MiddleLeft;
+                    arrow=new Image{image=icon,pickingMode=PickingMode.Ignore};
+                    arrow.style.position=Position.Absolute;
+                    arrow.style.width=arrow.style.height=13;
+                    arrow.style.left=6;
+                    arrow.style.top=Length.Percent(50);
+                    arrow.style.marginTop=-6.5f;
+                    arrow.style.rotate=new Rotate(Angle.Degrees(expanded?90:0));
+                    toggle.Add(arrow);
+                }
                 toggle.style.backgroundImage=Binding("row");
                 toggle.style.color=BarGold;
                 toggle.style.fontSize=15;
@@ -1249,7 +1285,8 @@ namespace Ledger.Player
                                     string building=Name("buildings",type);
                                     var title=Small(tile,building,()=>Navigate("site",siteId));
                                     title.style.fontSize=10;
-                                    title.style.height=25;
+                                    title.style.height=31;
+                                    title.style.flexShrink=0;
                                     title.style.marginLeft=title.style.marginRight=0;
                                     title.style.marginTop=0;title.style.marginBottom=2;
                                     title.style.paddingTop=title.style.paddingBottom=0;
@@ -1257,7 +1294,7 @@ namespace Ledger.Player
                                     title.style.unityTextAlign=TextAnchor.MiddleCenter;
                                     title.style.whiteSpace=WhiteSpace.Normal;
                                     title.style.overflow=Overflow.Hidden;
-                                    title.style.textOverflow=TextOverflow.Ellipsis;
+                                    title.style.textOverflow=TextOverflow.Clip;
                                     title.tooltip=building;
                                     if(siteId==null){
                                         title.focusable=false;
@@ -1383,7 +1420,7 @@ namespace Ledger.Player
                                 foreach(var title in new[]{"Urban Buildings","Resource","Agriculture","Development"}){
                                     var entries=cards.Where(x=>(string)x["category"]==title).OrderByDescending(x=>(bool?)x["town"]).ThenByDescending(x=>(double?)x["levels"]).ToList();
                                     if(entries.Count==0)continue;
-                                    var section=Fold(deck,title+"   "+entries.Count,title);
+                                    var section=Fold(deck,title+"   "+entries.Count,title,buildingSection:true);
                                     if(title=="Agriculture"&&(double?)view["land"]["farmed"] is double farmed&&(double?)state["slots"]?["arable"] is double arable)
                                         Readout(section,"Undeveloped arable land  "+Qty(Math.Max(0,arable-farmed)));
                                     Grid(section,entries);
