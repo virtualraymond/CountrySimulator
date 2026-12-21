@@ -147,15 +147,10 @@ namespace Ledger.Player
                     PlayerPrefs.SetInt(pref,open?1:0);
                     RedrawOutline();
                 },count.ToString());
-                var arrow=BarBox(b,15,19);
+                var arrow=Art(b,"action-status-expand",13,13);
+                arrow.style.marginRight=2;
+                if(open)arrow.style.rotate=new Rotate(Angle.Degrees(90));
                 b.Insert(0,arrow);
-                arrow.generateVisualContent+=ctx=>{
-                    var p=ctx.painter2D;
-                    p.lineWidth=2;p.strokeColor=BarGold;p.BeginPath();
-                    p.MoveTo(open?new Vector2(1,7):new Vector2(4,4));
-                    p.LineTo(open?new Vector2(6,12):new Vector2(9,9));
-                    p.LineTo(open?new Vector2(11,7):new Vector2(4,14));p.Stroke();
-                };
                 b.tooltip=(open?"Collapse ":"Expand ")+title;
                 return open;
             }
