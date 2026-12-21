@@ -4,6 +4,10 @@ Raymond authorizes autonomous UI implementation and validation throughout the cu
 
 For authorized checks, stay within the approved scope. Start with the remaining fixes, then choose an uncovered action. Move an item to verified only when the observed result supports it. Keep partial results and the untested part together. Reuse unrelated evidence only when the action, its readers and the shared refresh path are unchanged. Retest affected actions after a change or a new failure report. For affected screens compare current 3840 × 2160 Unity captures with matching reference states and verify player actions and visible results separately. Fix and recheck each UI discrepancy. Track missing mechanics separately.
 
+## Technology trading removal · 21 December 2026
+
+The paused USA [opening](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a2997b-961c-7641-98cb-5ccb6833a8e5/opening-3b0fd80cc99a4173a7d5d18307721015/research-available.png) and [week 13](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a2997b-961c-7641-98cb-5ccb6833a8e5/week13-bf0d04f291074d0090f13000d71f974d/research-available.png) show the domestic queue and unlocks. Ten assisted captures per save at 3840 × 2160 left the date, inbox and pending orders unchanged. Neither save contained a pending purchase or active contract. Native fixtures cover those cases separately. Earlier purchase and refusal results below are historical. No player-action or visual parity signoff.
+
 ## Review standard and validations 31–35
 
 Keep all 128 coordinator pairs. Follow the [evidence categories](../../workflows/ledger-ui-check.md#evidence-categories) for exact counterparts and documented **Ledger-specific** designs. Unobserved counterparts remain exact obligations. The following checks provide partial evidence only.
@@ -16,7 +20,7 @@ These private reviews produced 185 native 3840 × 2160 images across five passes
 
 Validation 32 at `5e87f2b0` produced 68 native 3840 × 2160 PNGs. Stable delivery and action observations are separate from parity signoff.
 
-- National · `0c8df61c` · [Traditionalism active in week one](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation32/national-licence-review/images/live-law-active.png). The [week four patent refusal](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation32/national-licence-review/images/licence-declined-alert.png) followed an assisted command. A genuine seller offer and crisis controls remain unobserved.
+- National · `0c8df61c` · [Traditionalism active in week one](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation32/national-licence-review/images/live-law-active.png). The [week four patent refusal](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation32/national-licence-review/images/licence-declined-alert.png) followed an assisted command. This refusal predates the removal of technology trading. Crisis controls remain unobserved.
 - Population · `671e695d` · The [expanded state chart](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation32/population-detail-review/population-chart-states-b3916823230c45c4b1f4e30eeb3890b0.png) shows individual groups. The Maryland label still truncates and needs correction and another visual check.
 - Registry · `24734c4f` and `df0fb372` · Clearing the [Rural query](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation32/registry-review/images/registry-rural-search.png) restored [117 sites from 40](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation32/registry-review/images/registry-rural-search-cleared.png). The [expanded tooltip](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation32/registry-review/images/registry-expanded-tooltip.png) leaves the first site visible. No orders were issued.
 
@@ -349,11 +353,11 @@ The coordinator’s historical pass 14 inventory (`coordinator-combined-validati
 
 The assigned scenario counts below are separate from passing test groups. The authorized saves lack the required game states. Keep these dependencies open without claiming the interactions passed. Exact Victoria 3 counterparts remain unavailable for Ledger-specific workflows.
 
-- National management · The earlier 37 of 41 scenarios now have a separate USA enactment example. Pass 32 proved an assisted refusal. A genuine offer, refusal through the purchase controls and debt crisis controls remain open.
+- National management · The earlier 37 of 41 scenarios now have a separate USA enactment example. Pass 32 recorded an assisted refusal before technology trading was retired. Debt crisis controls remain open.
 - Population · Earlier checks covered 42 of 45 scenarios. The disposable run added expanded Workforce purchases. Passes 33–34 added available relief and a freight restriction notice. A disabled relief button remains unverified.
 
 - Construction queue movement through settlement, priority modifiers, canceling all active levels, planner modifiers and nationwide orders.
-- Settlement of method, ownership, downsizing, research queue and automatic method orders. Licence purchase with an eligible seller.
+- Settlement of method, ownership, downsizing, research queue and automatic method orders.
 - Settlement of the new budget, tax, bond, repayment, tariff, route and embargo orders. Remaining market and trade actions.
 - Settlement of law, coalition and institution changes. Remaining diplomacy actions, other path choices and later Verdict assessments.
 - Remaining Population, Workforce and state actions, alerts and Journal outcomes outside the observed USA and Aurelith cases.

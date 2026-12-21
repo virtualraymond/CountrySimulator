@@ -20,7 +20,7 @@ namespace Ledger.Simulation
             "interest","repay","food_guarantee","export_subsidy","politics","buyout","bank_rescue","licences","embassies"};
         static readonly string[] WhyLabels={"Administration","Universities and trade schools","Health","Police","Subsidies","Infrastructure",
             "Government Construction","Relief payments","Works programme","Interest on bonds","Debt repayment","Food guarantees","Subventions",
-            "Politics: campaigns, patronage, press, settlements","Nationalisation: compensation to private owners","Bank rescues","Patent licences","Embassies"};
+            "Politics: campaigns, patronage, press, settlements","Nationalisation: compensation to private owners","Bank rescues","Past patent payments","Embassies"};
         void WhyAlert(JObject a,JObject trail)
         {
             var links=WhyLinks(trail);

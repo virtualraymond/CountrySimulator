@@ -51,13 +51,6 @@ namespace Ledger.Simulation
             if (obj[key] is JObject marker) return NativeWorld.NumberAt(w.Column(marker), i);
             return obj[key] is JArray list && i<list.Count ? Scalar.OptionalReal(list[i]) ?? other : other;
         }
-        static byte[] Encode(Array values)
-        {
-            var bytes = new byte[Buffer.ByteLength(values)];
-            Buffer.BlockCopy(values, 0, bytes, 0, bytes.Length);
-            return bytes;
-        }
-        // Resolve a composite or alias once per monthly pass, including settlement and experience.
         Dictionary<string,int> resolvedMethods;
         int Method(string id)
         {
@@ -197,15 +190,15 @@ namespace Ledger.Simulation
             var row = new JObject { ["week"]=Week }; row.Merge(a);
             ((JArray)state["alerts"]).Add(row);
         }
-        void Learn(int n, int t, string how)
+        void Learn(int n, int t)
         {
             known[n*nt+t] = 1;
             var first = w.Column<short>(r["first"]);
-            if (how == "research" && first[t] < 0)
+            if (first[t] < 0)
             {
                 first[t] = (short)n; w.Column<int>(r["firstWeek"])[t] = Week;
             }
-            Alert(new JObject { ["kind"]="tech", ["nation"]=Nation(n), ["tech"]=Tech(t), ["how"]=how });
+            Alert(new JObject { ["kind"]="tech", ["nation"]=Nation(n), ["tech"]=Tech(t), ["how"]="research" });
         }
         void Reason(int n, int t, string act, double? amount = null, JArray because = null)
         {
@@ -260,7 +253,7 @@ namespace Ledger.Simulation
                 if(op==ResearchPoints.Edit.Progress){progress[i]=value;return;}
                 if(op==ResearchPoints.Edit.Learn)
                 {
-                    Learn(n,t,"research");
+                    Learn(n,t);
                     discovered=true;
                     var factors = new[] { new { factor="experience", value=.35*D("exp")[i] },
                         new { factor="spread", value=D("spread")[i] }, new { factor="ahead of time", value=Ahead(n,t) } };
@@ -272,110 +265,6 @@ namespace Ledger.Simulation
             return discovered;
         }
 
-        void SettleLicences()
-        {
-            var orders = (JArray)r["orders"]; var licences = (JArray)r["licences"];
-            if (orders.Count > 0)
-            {
-                r["orders"]=new JArray();
-                var packet = new JObject { ["week"]=Week, ["orders"]=orders, ["tech"]=Encode(known),
-                    ["base"]=new JArray(tables.Rows("techs").Select(row=>Era(row) switch { 2=>10000, 3=>12500, 4=>15000, _=>0 })) };
-                foreach (string key in new[]{"treasury","par","patents","sells"})
-                    packet[key=="treasury"?"cash":key]=new JArray(Enumerable.Range(0,nn).Select(n=>Value(key=="sells"?"research":"nations",key,n,1)));
-                foreach (var decision in Licences.Orders(packet,tables)["decisions"])
-                {
-                    var order = orders[Scalar.Integer(decision["i"])];
-                    int n=Scalar.Integer(order["nation"]), m=Scalar.Integer(order["seller"]), t=Scalar.Integer(order["tech"]);
-                    string mode = Scalar.Text(order["mode"]);
-                    if (decision["error"] != null)
-                    {
-                        Alert(new JObject { ["kind"]="command-rejected", ["command"]="buyLicence", ["nation"]=Nation(n),
-                            ["code"]=Scalar.Text(decision["error"]) });
-                        continue;
-                    }
-                    double amount=Scalar.Real(decision["amount"]);
-                    if (mode=="sum")
-                    {
-                        NativeTrade.PayAcross(w,reasons,scratch,4,n,4,m,amount);
-                        if (state["fiscal"] is JObject fiscal && amount>0)
-                        {
-                            int line=n*18+16;
-                            w.Column<double>(state["flows"]["spendWeek"])[line]+=amount;
-                            w.Column<double>(fiscal["spendTotal"])[line]+=amount;
-                            w.Column<double>(fiscal["spendMonth"])[n]+=amount;
-                        }
-                    }
-                    D("sunk")[n]+=D("prog")[n*nt+t]; D("prog")[n*nt+t]=0;
-                    Learn(n,t,"licence");
-                    licences.Add(new JObject { ["tech"]=t, ["buyer"]=n, ["seller"]=m, ["mode"]=mode, ["week"]=Week,
-                        ["until"]=Scalar.Integer(decision["until"]) });
-                    Reason(n,t,"licence",amount,new JArray(new JObject { ["factor"]="seller",
-                        ["value"]=m },new JObject { ["factor"]="mode", ["value"]=mode }));
-                }
-            }
-            Array.Clear(D("royaltyMonth"),0,nn);
-            if (!tables.Has("methods") || !licences.Any(l=>Scalar.Text(l["mode"])=="royalty" && Scalar.Integer(l["until"])>Week)) return;
-            var payments=new List<(int building,int buyer,int seller,double amount)>();
-            var active=new List<(int buyer,int tech,int seller)>();
-            foreach(var l in licences)
-                if((string)l["mode"]=="royalty" && Week<(int)l["until"])
-                    active.Add(((int)l["buyer"],(int)l["tech"],(int)l["seller"]));
-            int weeks=date.Month%3==2 ? 5 : 4;
-            var buildings=(JArray)state["buildings"];
-            // A single licence needs neither a lookup nor a history of prior deductions.
-            var matches=active.Count>1?new Dictionary<(int buyer,int tech),List<int>>():null;
-            if(matches!=null)
-                foreach(var l in active)matches[(l.buyer,l.tech)]=new List<int>();
-            var ledger=matches==null?null:new (double due,double cash)[buildings.Count];
-            for(int b=0;b<buildings.Count;b++)
-            {
-                var bd=buildings[b];
-                int buyer=owners[BuildingMetrics.StateOf(bd)];
-                if(matches==null && buyer!=active[0].buyer)continue;
-                int index=Method(Scalar.Text(bd["method"]));
-                if(index<0 || !(tables["methods"][index]["needs"] is JArray needs))continue;
-                bool matched=false;
-                foreach(var id in needs)
-                {
-                    int tech=tables["techs"].IndexOf(Scalar.Text(id));
-                    if(tech<0)continue;
-                    if(matches==null)
-                    {
-                        if(tech!=active[0].tech)continue;
-                        matched=true;
-                        break;
-                    }
-                    if(!matches.TryGetValue((buyer,tech),out var rows))continue;
-                    if(rows.Count==0 || rows[rows.Count-1]!=b)rows.Add(b);
-                    matched=true;
-                }
-                if(!matched)continue;
-                double due=.01*WeeklyAccount.Read(bd["acct"],WeeklyAccount.Field.Revenue)*weeks;
-                double cash=(double)bd["cash"];
-                if(ledger!=null)ledger[b]=(due,cash);
-                else
-                {
-                    double amount=Math.Min(due,Math.Max(0,cash));
-                    if(amount>0)payments.Add((b,buyer,active[0].seller,amount));
-                }
-            }
-            // Overlapping contracts consume one shared balance in licence order.
-            if(matches!=null)
-                foreach(var l in active)
-                    foreach(int b in matches[(l.buyer,l.tech)])
-                    {
-                        ref var row=ref ledger[b];
-                        double amount=Math.Min(row.due,Math.Max(0,row.cash));
-                        if(!(amount>0))continue;
-                        row.cash-=amount;
-                        payments.Add((b,l.buyer,l.seller,amount));
-                    }
-            foreach(var payment in payments)
-            {
-                NativeTrade.PayAcross(w,reasons,scratch,1,payment.building,4,payment.seller,payment.amount);
-                D("royaltyMonth")[payment.buyer]+=payment.amount;
-            }
-        }
         void Month()
         {
             var old = (byte[])known.Clone();
@@ -383,7 +272,6 @@ namespace Ledger.Simulation
                 ["weekOfMonth"]=date.WeekOfMonth })["credit"]);
             ResetPoints();
             resolvedMethods=new Dictionary<string,int>(StringComparer.Ordinal);
-            SettleLicences();
             ExperienceAndSources();
             ReviewCosts(credit);
             if (!tables.Has("methods")) return;

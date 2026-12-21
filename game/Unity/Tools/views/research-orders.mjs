@@ -1,4 +1,3 @@
-// Orders only. Licences are paid and learned by the month-end settlement.
 export function* researchOrders(ctx,cmd) {
   const w=ctx.world, R=w.research;
   const packet={kind:cmd.kind,nation:cmd.nation,args:cmd.args,research:!!R};
@@ -8,7 +7,6 @@ export function* researchOrders(ctx,cmd) {
       if(n!==undefined&&count&&w.nations.tech)
         packet.known=Buffer.from(w.nations.tech.subarray(n*count,(n+1)*count)).toString('base64');
     } else if(cmd.kind==='setAutoMethods') packet.hasAutoPM=!!R.autoPM;
-    else if(cmd.kind==='buyLicence') packet.seq=R.orderSeq;
   }
   const r=yield {phase:'researchOrders',packet};
   if(r.alert) {ctx.alert(r.alert);return;}
@@ -20,9 +18,5 @@ export function* researchOrders(ctx,cmd) {
   if(r.autoPM!=null) {
     R.autoPM??=new Uint8Array(w.dims.nNations);
     R.autoPM[r.n]=r.autoPM;
-  }
-  if(r.order) {
-    R.orderSeq=r.next;
-    R.orders.push(r.order);
   }
 }

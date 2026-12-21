@@ -759,6 +759,39 @@ namespace Ledger.Simulation
                     identities.Add(clone, id);
                 }
             }
+            if (source == null) RetireTechnologyLicences();
+        }
+
+        // Keep the legacy save layout and learned technologies. Pending purchases
+        // and royalty contracts expire on import, before the first view or tick.
+        void RetireTechnologyLicences()
+        {
+            if (State["research"] is JObject research)
+            {
+                (research["orders"] as JArray)?.Clear();
+                (research["licences"] as JArray)?.Clear();
+                if (research["royaltyMonth"] is JObject marker && marker[Key] != null)
+                {
+                    var amounts = Column(marker);
+                    Array.Clear(amounts, 0, amounts.Length);
+                }
+            }
+            static string Text(JToken token) => (token as JValue)?.Value as string;
+            if (Inbox is JArray inbox)
+            {
+                // Midweek saves hold next week's commands after the opening batch.
+                for (int i = inbox.Count - 1; i >= 0; --i)
+                {
+                    if (!(inbox[i] is JObject cmd) || Text(cmd["kind"]) != "buyLicence") continue;
+                    if (OpeningCount is int count && i < count) OpeningCount = count - 1;
+                    inbox.RemoveAt(i);
+                }
+            }
+            if (State["alerts"] is JArray alerts)
+                for (int i = alerts.Count - 1; i >= 0; --i)
+                    if (alerts[i] is JObject alert && (Text(alert["command"]) == "buyLicence" ||
+                        (Text(alert["kind"]) == "tech" && Text(alert["how"]) == "licence")))
+                        alerts.RemoveAt(i);
         }
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]

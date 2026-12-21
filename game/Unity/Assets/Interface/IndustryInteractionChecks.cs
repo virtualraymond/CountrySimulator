@@ -164,8 +164,7 @@ namespace Ledger.Player
                 queue.RemoveAt(queue.Count-1);
                 await Change("Remove from queue");
             }
-            var tech=r["techs"].Where(t=>(bool)t["open"] && !(bool)t["known"] && !queue.Contains((string)t["id"]))
-                .OrderByDescending(t=>t["sellers"].Any()).First();
+            var tech=r["techs"].First(t=>(bool)t["open"] && !(bool)t["known"] && !queue.Contains((string)t["id"]));
             string selected=(string)tech["id"];
             await Select(selected);
             string add=$"Add to research queue ({queue.Count}/{limit})";
@@ -177,21 +176,9 @@ namespace Ledger.Player
             queue.RemoveAt(0);
             await Change("Remove from queue");
             Require(Find(add)?.enabledInHierarchy==true,"queue slot did not reopen");
-            if(tech["sellers"].Any())
-            {
-                double price=(double)tech["price"];
-                Require(Find($"Pay £{price:N0}")?.enabledInHierarchy==((double)r["treasury"]>=price),"licence affordability");
-                string royalty=$"{(double)r["royalty"]:P0} for {r["years"]} years";
-                var licence=await Submit(Find(royalty),royalty,"buyLicence");
-                Require((string)licence["tech"]==selected && (string)licence["mode"]=="royalty" &&
-                    (string)licence["seller"]==(string)tech["sellers"][0] && Find(royalty)==null &&
-                    Copy("Licence ordered for month end."),"licence details");
-                UnityEngine.Debug.Log("Industry orders: royalty licence "+selected);
-            }
-            else Require(Copy("No nation offers a licence."),"missing seller explanation");
+            Require(!Copy("Licence"),"unexpected licence controls");
             var check=(await Task.Run(()=>session.Inspect("research")))["research"];
-            Require((bool)check["methods"]!=methods && check["queue"].Values<string>().SequenceEqual(queue) &&
-                (bool)check["techs"].First(t=>(string)t["id"]==selected)["pending"]==tech["sellers"].Any(),"pending research report");
+            Require((bool)check["methods"]!=methods && check["queue"].Values<string>().SequenceEqual(queue),"pending research report");
             UnityEngine.Debug.Log("Industry orders: checked queue and automatic methods");
 
             var buildings=await Task.Run(()=>session.Inspect("buildings"));
