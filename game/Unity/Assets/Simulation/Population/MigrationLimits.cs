@@ -22,6 +22,7 @@ namespace Ledger.Simulation
             public double Previous, Amount;
         }
 
+        static readonly IComparer<Exit> ExitOrder=Comparer<Exit>.Create(Compare);
         static int Compare(Exit a, Exit b)
         {
             int order = a.Source.CompareTo(b.Source);
@@ -67,7 +68,7 @@ namespace Ledger.Simulation
             {
                 for(int key=Int();key>=0;key=Int())yield return (key,Read());
             }
-            Calculate(states,width,np,co,exits,ages,mf,participation,quota,jobless,noted,Entries(),Entries(),
+            Calculate(states,width,np,co,new ArraySegment<Exit>(exits),ages,mf,participation,quota,jobless,noted,Entries(),Entries(),
                 (s,value,planned,cap)=>{writer.Write(s);writer.Write(value);writer.Write(planned);writer.Write(cap);},
                 (key,value)=>{writer.Write(key);writer.Write(value);},
                 (i,child,work,old,scale,moved)=>
@@ -81,7 +82,7 @@ namespace Ledger.Simulation
             return new JObject { ["data"]=stream.ToArray() };
         }
 
-        internal static void Calculate(int states,int width,int np,int co,Exit[] exits,double[] ages,double mf,
+        internal static void Calculate(int states,int width,int np,int co,ArraySegment<Exit> exits,double[] ages,double mf,
             double participation,double[] quota,double[] jobless,double[] noted,IEnumerable<(int,double)> links,
             IEnumerable<(int,double)> previous,Action<int,double,double,double> notify,Action<int,double> decay,
             Action<int,double,double,double,double,double> transfer,Action<int,int,double> report,Action separator=null)
@@ -134,7 +135,7 @@ namespace Ledger.Simulation
 
             // A group can move more than once or receive people before its
             // turn. Track remaining ages in order to report actual movement.
-            Array.Sort(exits, Compare);
+            Array.Sort(exits.Array,exits.Offset,exits.Count,ExitOrder);
             var take = new double[3];
             foreach (var e in exits)
             {

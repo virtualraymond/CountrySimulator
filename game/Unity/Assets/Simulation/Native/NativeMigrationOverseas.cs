@@ -45,14 +45,13 @@ namespace Ledger.Simulation
             return routes;
         }
 
-        static double[] PlanOverseas(NativeWorld w,JArray reasons,JObject scratch,JObject inputs,double mf,byte[] travel,Departures exits)
+        static double[] PlanOverseas(NativeWorld w,JArray reasons,JObject scratch,JObject inputs,double mf,byte[] travel,Departures exits,List<Emigration.Port> routes)
         {
             var tables=NativeData.Tables(w.Data);
             var m=w.Data["populationMeta"];
             var pop=w.State["pop"];
             int S=tables["states"].Count,P=Scalar.Integer(m["nP"]),R=Scalar.Integer(m["nR"]),co=Scalar.Integer(m["co"]);
             double hand=Scalar.Real(pop["ref"]["handWage"]);
-            var routes=SeaRoutes(w,tables,m);
             bool active=Scalar.Flag(pop["switch"]["overseas"]),plan=active && routes.Count>0 && R>0 && hand>0;
             var memories=active?new[]{"abroad","abroad5","abroad10","arrived"}.Select(k=>D(w,"pop",k)).ToArray():Array.Empty<double[]>();
             Emigration.Decay(memories,mf);
@@ -96,15 +95,9 @@ namespace Ledger.Simulation
                         move[g]=j==co?(1-y)*mobility+y*(Scalar.OptionalReal(m["prof"][j]["mYeoman"])??mobility):mobility;
                     }
                 }
-                var landWeeks=new double[routes.Count*S];
-                for(int k=0;k<routes.Count;k++)for(int s=0;s<S;s++)
-                {
-                    byte b=travel[s*S+routes[k].State];
-                    landWeeks[k*S+s]=b==255?1e18:b*.25;
-                }
                 Emigration.Calculate(S,P,R,Scalar.Integer(m["ha"]),mf,routes,memories[0],berths,
                     n,u,home,move,wage,D(w,"households","cash"),nation,m["wageMult"].ToObject<double[]>(),
-                    landWeeks,m["regions"].Select(r=>r["prof"]).ToArray(),MigrationYear(w),hand,1e18,exits.Overseas);
+                    null,m["regions"].Select(r=>r["prof"]).ToArray(),MigrationYear(w),hand,1e18,exits.Overseas,travel);
             }
             return berths;
         }
@@ -116,13 +109,28 @@ namespace Ledger.Simulation
             foreach(var name in new[]{"abroad","abroad5","abroad10"}) D(w,"pop",name)[k]+=count;
         }
 
-        static double Emigrate(NativeWorld w,JArray reasons,JObject scratch,Emigration.Departure e,double[] take)
+        // Fare recipients include closed and idle capacity, unlike sailing routes.
+        sealed class FarePorts : Dictionary<int,(List<JToken> buildings,double total)>
+        {
+            public FarePorts(NativeWorld w)
+            {
+                foreach(var b in w.State["buildings"])
+                {
+                    if(Scalar.Text(b["type"])!="port" || !(Scalar.Real(b["capacity"])>0)) continue;
+                    int state=Scalar.Integer(b["state"]);
+                    if(!TryGetValue(state,out var row)) row=(new List<JToken>(),0);
+                    row.buildings.Add(b);
+                    this[state]=(row.buildings,row.total+Scalar.Real(b["capacity"]));
+                }
+            }
+        }
+
+        static double Emigrate(NativeWorld w,JArray reasons,JObject scratch,Emigration.Departure e,double[] take,ref FarePorts fares)
         {
             int g=e.Group,t=e.Port,r=e.Region;
             var cash=D(w,"households","cash");
             double total=Total(D(w,"pop","n"),g),left=Math.Max(0,cash[g]),perHead=total>0?left/total:0;
-            var removed=TakeOut(w,g,take);
-            double moved=removed[0]+removed[1]+removed[2];
+            double moved=TakeOut(w,g,take[0],take[1],take[2]);
             if(!(moved>0)) return 0;
             void Transfer(double amount)
             {
@@ -133,11 +141,10 @@ namespace Ledger.Simulation
             if(fare>0)
             {
                 double carrier=e.Steam?0:.5*fare,home=fare-carrier,paid=0;
-                var ports=w.State["buildings"].Where(b=>Scalar.Integer(b["state"])==t && Scalar.Text(b["type"])=="port" && Scalar.Real(b["capacity"])>0).ToArray();
-                double cap=ports.Sum(b=>Scalar.Real(b["capacity"]));
-                for(int i=0;i<ports.Length;i++)
+                var (ports,cap)=(fares??=new FarePorts(w))[t];
+                for(int i=0;i<ports.Count;i++)
                 {
-                    double amount=i==ports.Length-1?home-paid:home*Scalar.Real(ports[i]["capacity"])/cap;
+                    double amount=i==ports.Count-1?home-paid:home*Scalar.Real(ports[i]["capacity"])/cap;
                     if(!(amount>0)) continue;
                     cash[g]-=amount;
                     NativeWorld.Put(ports[i],"cash",Scalar.Real(ports[i]["cash"])+amount);
@@ -195,8 +202,7 @@ namespace Ledger.Simulation
             {
                 int g=departure.Group,s=g/P,k=s*R+r;
                 double scale=departure.Scale;
-                var take=TakeOut(w,g,new[]{departure.Child,departure.Work,departure.Old});
-                double moved=take[0]+take[1]+take[2],amount=departure.Amount;
+                double moved=TakeOut(w,g,departure.Child,departure.Work,departure.Old),amount=departure.Amount;
                 if(!(moved>0)) continue;
                 if(amount>0) NativeTrade.PayAcross(w,reasons,scratch,2,g,7,r,amount);
                 RememberDeparture(w,s,r,moved);
@@ -206,7 +212,7 @@ namespace Ledger.Simulation
             }
         }
 
-        static void Inflow(NativeWorld w,JArray reasons,JObject scratch,JObject inputs,double mf,double[] left)
+        static void Inflow(NativeWorld w,JArray reasons,JObject scratch,JObject inputs,double mf,double[] left,List<Emigration.Port> routes)
         {
             DistressMonth(w,reasons,scratch,mf);
             var tables=NativeData.Tables(w.Data);
@@ -214,7 +220,6 @@ namespace Ledger.Simulation
             int hands=Scalar.Integer(m["ha"]),P=Scalar.Integer(m["nP"]);
             double hand=Scalar.Real(p["ref"]["handWage"]);
             if(Scalar.Integer(m["nR"])==0 || hands<0 || !(hand>0)) return;
-            var routes=SeaRoutes(w,tables,m);
             var owners=w.Column<int>(w.State["states"]["nation"]);
             var ports=new (int state,double value,double[] sail)[routes.Count];
             for(int i=0;i<routes.Count;i++)
@@ -252,7 +257,7 @@ namespace Ledger.Simulation
                     foreach(var group in entry.Groups)
                     {
                         int g=group.Group;
-                        AddIn(w,g,new[]{group.Child,group.Adult,group.Old},Scalar.OptionalReal(m["regions"][r]["prof"]["lit"]));
+                        AddIn(w,g,group.Child,group.Adult,group.Old,Scalar.OptionalReal(m["regions"][r]["prof"]["lit"]));
                         Pay(r,g,group.Gold);
                     }
                     D(w,"flows","pop")[t*8+6]+=amount;
@@ -270,7 +275,7 @@ namespace Ledger.Simulation
                 double back=item.Back;
                 if(back>0)
                 {
-                    AddIn(w,g,new[]{0.0,back,0.0});
+                    AddIn(w,g,0.0,back,0.0);
                     D(w,"flows","pop")[s*8+7]+=back;
                     Pay(r,g,item.Payment);
                 }

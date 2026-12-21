@@ -14,13 +14,15 @@ namespace Ledger.Simulation
             var used=new double[tables["states"].Count];
             scratch["popBerthUsed"]=w.AddColumn(used);
             bool overseas=Scalar.Flag(w.State["pop"]["switch"]["overseas"]);
-            var berth=overseas?PlanOverseas(w,reasons,scratch,inputs,mf,travel,exits):null;
+            var routes=overseas?SeaRoutes(w,tables,w.Data["populationMeta"]):null;
+            FarePorts fares=null;
+            var berth=overseas?PlanOverseas(w,reasons,scratch,inputs,mf,travel,exits,routes):null;
             ApplyLimits(w,tables,reasons,exits,mf,
                 (a,b,amount)=>NativeTrade.PayAcross(w,reasons,scratch,2,a,2,b,amount),
-                (e,take)=>Emigrate(w,reasons,scratch,e,take));
+                (e,take)=>Emigrate(w,reasons,scratch,e,take,ref fares));
             if(!overseas) return;
             for(int i=0;i<used.Length;i++) berth[i]-=used[i];
-            Inflow(w,reasons,scratch,inputs,mf,berth);
+            Inflow(w,reasons,scratch,inputs,mf,berth,routes);
         }
     }
 }

@@ -56,7 +56,7 @@ namespace Ledger.Simulation
 
         void VitalRates(JObject city,double mf)
         {
-            var storage=w.Demography??new MonthBuffers();
+            var storage=buffers;
             if(storage.States?.Length!=S)storage.States=new Vital.State[S];
             if(storage.Groups?.Length!=G)storage.Groups=new Vital.Group[G];
             var states=storage.States;
@@ -108,10 +108,14 @@ namespace Ledger.Simulation
             if(storage.Ages?.Length!=ages.Length)storage.Ages=new double[ages.Length];
             var next=storage.Ages;
             Array.Copy(ages,next,ages.Length);
-            var prof=w.Data["populationMeta"]["prof"];
-            Vital.Calculate(states,groups,next,mf/12,pw,Enumerable.Range(0,P).Select(CityType).ToArray(),
-                prof.Select(row=>Scalar.Real(row["births"])).ToArray(),
-                prof.Select((row,j)=>Scalar.Text(row["birthsTo"])=="hands" && hands>=0?hands:j).ToArray());
+            if(storage.Types==null)
+            {
+                var prof=w.Data["populationMeta"]["prof"];
+                storage.Births=prof.Select(row=>Scalar.Real(row["births"])).ToArray();
+                storage.Destinations=prof.Select((row,j)=>Scalar.Text(row["birthsTo"])=="hands" && hands>=0?hands:j).ToArray();
+                storage.Types=Enumerable.Range(0,P).Select(CityType).ToArray();
+            }
+            Vital.Calculate(states,groups,next,mf/12,pw,storage.Types,storage.Births,storage.Destinations);
             var rates=Values(p["dRate"]);
             var columns=new NativeMigration.Transfers(w);
             for (int s=0;s<S;s++)

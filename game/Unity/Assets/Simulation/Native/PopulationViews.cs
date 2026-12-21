@@ -7,7 +7,9 @@ namespace Ledger.Simulation
 {
     public sealed partial class PopulationViews
     {
-        readonly List<(int week,float[] heads,float[] wages)> samples = new List<(int,float[],float[])>();
+        readonly Queue<(int week,float[] heads,float[] wages)> samples = new Queue<(int,float[],float[])>(52);
+        int lastWeek;
+        HashSet<string> farms;
         readonly SortedDictionary<int,double?[]> years = new SortedDictionary<int,double?[]>();
         readonly Dictionary<int,Queue<(int week,double price)>> channels = new Dictionary<int,Queue<(int,double)>>();
         Dictionary<string,double[]> purchases;
@@ -38,10 +40,9 @@ namespace Ledger.Simulation
             me=n;
             values.Clear();
             var t=NativeData.Tables(w.Data);
-            if(t!=tables) {tables=t;recipes=Recipes.Shared(t);}
+            if(t!=tables) {tables=t;recipes=Recipes.Shared(t);farms=null;}
             np=t.Rows("professions").Count(); ng=t["goods"].Count; ns=t["states"].Count;
             owners=w.Column<int>(w.State["states"]["nation"]);
-            own=Enumerable.Range(0,ns).Where(s=>owners[s]==n).ToArray();
             H=w.State["households"]; L=w.State["labour"]; Pop=w.State["pop"] as JObject;
             week=(int)w.State["week"];
         }
@@ -55,10 +56,13 @@ namespace Ledger.Simulation
                 labour[owners[s]]+=Math.Max(0,Num(H,"labour",s));
                 farm[owners[s]]+=Num(H,"onPlotS",s);
             }
-            var farms=new HashSet<string>(StringComparer.Ordinal);
-            foreach(var type in tables.Rows("buildings"))
-                if(System.Text.RegularExpressions.Regex.IsMatch(Scalar.Text(type["group"])??"", @"^Land\b"))
-                    farms.Add(Scalar.Text(type["id"]));
+            if(farms==null)
+            {
+                farms=new HashSet<string>(StringComparer.Ordinal);
+                foreach(var type in tables.Rows("buildings"))
+                    if(System.Text.RegularExpressions.Regex.IsMatch(Scalar.Text(type["group"])??"", @"^Land\b"))
+                        farms.Add(Scalar.Text(type["id"]));
+            }
             foreach(var b in world.State["buildings"])
             {
                 if(BuildingMetrics.Plot(b) || !farms.Contains(BuildingMetrics.KindOf(b)) ||
@@ -72,11 +76,11 @@ namespace Ledger.Simulation
         public void Record(NativeWorld w,int n,JObject scratch,JArray reasons)
         {
             Bind(w,n);
-            if(scratch?["hh"] == null || samples.Count>0 && samples.Last().week>week)
+            if(scratch?["hh"] == null || samples.Count>0 && lastWeek>week)
             {
                 samples.Clear(); years.Clear(); channels.Clear(); purchases=null;
             }
-            if(samples.Count>0 && samples.Last().week==week) return;
+            if(samples.Count>0 && lastWeek==week) return;
             purchases=Summarise(scratch?["hh"] as JObject);
             int start=(int?)w.State["startYear"] ?? 1836;
             if(samples.Count==0 || new GameDate(week-1,start).MonthEnd)
@@ -84,8 +88,15 @@ namespace Ledger.Simulation
                 years[new GameDate(week,start).Year]=FarmShares();
                 if(years.Count>64) years.Remove(years.First().Key);
             }
-            samples.Add((week,Array.ConvertAll(Column(H["heads"]),x=>(float)x),Array.ConvertAll(Column(L["wage"]),x=>(float)x)));
-            if(samples.Count>52) samples.RemoveAt(0);
+            var slot=samples.Count==52?samples.Dequeue():default;
+            static float[] Copy(double[] source,float[] target)
+            {
+                if(target==null || target.Length!=source.Length) target=new float[source.Length];
+                for(int i=0;i<source.Length;i++) target[i]=(float)source[i];
+                return target;
+            }
+            samples.Enqueue((week,Copy(Column(H["heads"]),slot.heads),Copy(Column(L["wage"]),slot.wages)));
+            lastWeek=week;
         }
 
         Dictionary<string,double[]> Summarise(JObject hh)
@@ -144,6 +155,7 @@ namespace Ledger.Simulation
         {
             if(panel!="workforce" && panel!="population" && panel?.StartsWith("population|",StringComparison.Ordinal)!=true) return;
             Bind(w,n);
+            own=Enumerable.Range(0,ns).Where(s=>owners[s]==n).ToArray();
             if(panel=="workforce") {view["workforce"]=Workforce(); return;}
             view["report"]=Report(panel);
             double jobs=own.Sum(s=>Num(H,"labour",s));

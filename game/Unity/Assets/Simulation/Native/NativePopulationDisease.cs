@@ -90,7 +90,7 @@ namespace Ledger.Simulation
                     if(!state.Active) continue;
                     state.Adjacent=links[s]?.ToArray()??Array.Empty<int>();
                     double dead=Disease.ActiveMonth(state,s,types,week,weeks,servant[s],i=>ages[i],
-                        (cell,x,y,z)=>NativeMigration.TakeOut(w,cell,new[]{x,y,z}));
+                        (cell,x,y,z)=>NativeMigration.TakeOut(w,cell,x,y,z));
                     immune[s]=state.Immune;
                     flow[8*s+2]+=dead;
                     deaths[s]+=dead;

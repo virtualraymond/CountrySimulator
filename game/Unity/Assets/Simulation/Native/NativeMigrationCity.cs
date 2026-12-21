@@ -34,7 +34,7 @@ namespace Ledger.Simulation
             var result=Ledger.Simulation.City.For(t).Calculate(states,mf,Scalar.Real(p["weeksAcc"]),
                 D(w,"pop","n"),w.Column<double>(inputs["fed"]),D(w,"pop","trafficAcc"),D(w,"pop","lodgAcc"),
                 D(w,"pop","rentAvg"),prices,places,Scalar.Flag(inputs["first"]),
-                w.Column<int>(w.State["states"]["nation"]),housing,p["pin"] as JObject);
+                w.Column<int>(w.State["states"]["nation"]),housing,p["pin"] as JObject,w.Demography);
             var c=new JObject();
             foreach(var pair in result)
             {

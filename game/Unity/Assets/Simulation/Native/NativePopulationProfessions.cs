@@ -37,12 +37,12 @@ namespace Ledger.Simulation
                     continue;
                 }
                 bool Owner(JToken h) => Scalar.Integer(h["type"])==3 && (h["heldBy"]==null || h["heldBy"].Type==JTokenType.Null);
+                double levels=shares.Count>1 ? shares.Where(x=>Owner(x) && Scalar.Integer(x["id"])==home).Sum(x=>Scalar.Real(x["lv"])) : Scalar.Real(bd["levels"]);
                 foreach (var share in shares.Where(Owner))
                 {
                     int n=Scalar.Integer(share["id"]);
                     int s=home==n ? state : t["states"].IndexOf(Scalar.Text(t["nations"][n]["capital"]));
                     if (s<0) continue;
-                    double levels=shares.Count>1 ? shares.Where(x=>Owner(x) && Scalar.Integer(x["id"])==n).Sum(x=>Scalar.Real(x["lv"])) : Scalar.Real(bd["levels"]);
                     double old=n==home && levels>0 ? Math.Min(1,(Scalar.OptionalReal(bd["foundingLevels"])??0)/levels) : 0;
                     data.Owner(s,Scalar.Real(share["lv"]),old,Gentry(Scalar.Text(bd["type"]),econ[n]==0));
                 }

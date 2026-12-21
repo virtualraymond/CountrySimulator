@@ -9,11 +9,24 @@ namespace Ledger.Simulation
     {
         internal sealed class MonthBuffers
         {
+            internal NativeMigration.Geography Travel;
+            internal JToken Metadata;
+            internal string[] Ids;
+            internal double[] Weights,Lodging,Births,Month,Year,Shadow;
+            internal int[] Relief,Types,Destinations;
+            internal MigrationLimits.Exit[] Exits;
+            internal double[] City,Slum,Crowd,Pressure,Caps;
+            internal static T[] Size<T>(ref T[] buffer,int length)
+            {
+                if(buffer?.Length!=length) buffer=new T[length];
+                return buffer;
+            }
             internal PopulationInputs.Result Inputs;
             internal Vital.State[] States;
             internal Vital.Group[] Groups;
             internal double[] Ages;
         }
+        readonly MonthBuffers buffers;
         readonly NativeWorld w;
         readonly GameTables t;
         readonly JObject world, p, h;
@@ -32,14 +45,24 @@ namespace Ledger.Simulation
             reasons = log;
             S = t["states"].Count;
             var meta = w.Data["populationMeta"];
-            ids = meta["ids"].ToObject<string[]>();
+            buffers=w.Demography??new MonthBuffers();
+            if(!ReferenceEquals(meta,buffers.Metadata))
+            {
+                buffers.Ids=meta["ids"].ToObject<string[]>();
+                buffers.Weights=meta["pw"].ToObject<double[]>();
+                buffers.Types=null;
+                buffers.Metadata=meta;
+            }
+            ids=buffers.Ids;
             P = ids.Length;
             G = S * P;
             R = Scalar.Integer(meta["nR"]);
-            pw = meta["pw"].ToObject<double[]>();
+            pw=buffers.Weights;
             K = Scalar.Integer(meta["nK"]);
             lodging = Scalar.Integer(meta["lodging"]);
-            nation = Values(world["states"]["nation"]).Select(x => (int)x).ToArray();
+            var owners=world["states"]["nation"];
+            nation=owners is not JArray && w.Column(owners) is int[] current
+                ? current : Values(owners).Select(x => (int)x).ToArray();
         }
 
         static bool IsOn(JToken v) => v != null && v.Type != JTokenType.Null && Scalar.Flag(v);
@@ -54,7 +77,9 @@ namespace Ledger.Simulation
         {
             if (lodging < 0) return null;
             var source = Values(world["services"][key]);
-            return Enumerable.Range(0,S).Select(i => source[i*K+lodging]).ToArray();
+            var result=MonthBuffers.Size(ref buffers.Lodging,S);
+            for(int i=0;i<S;i++) result[i]=source[i*K+lodging];
+            return result;
         }
         string Id(int s) => Scalar.Text(t["states"][s]["id"]);
         JObject Actor(int s) => new JObject { ["type"]="state", ["id"]=Id(s) };
@@ -69,9 +94,9 @@ namespace Ledger.Simulation
             item.AddFirst(new JProperty("week",world["week"]));
             reasons.Add(item);
         }
-        void Ensure(string key, Array a)
+        void Ensure(string key, int length)
         {
-            if (p[key] == null || w.Column(p[key]).Length != a.Length) p[key] = w.AddColumn(a);
+            if (p[key] == null || w.Column(p[key]).Length != length) p[key] = w.AddColumn(new byte[length]);
         }
 
         public static void Weekly(NativeWorld w, JArray reasons, JObject scratch)
@@ -84,17 +109,18 @@ namespace Ledger.Simulation
             var legs = world["legs"];
             if (h["wl"] != null)
             {
-                Ensure("subWeeks",new byte[G]);
+                Ensure("subWeeks",G);
                 if (p["distress"] == null || w.Column(p["distress"]).Length != S*R)
                 {
                     p["distress"] = w.AddColumn(new double[S*R]);
                     p["distressCash"] = w.AddColumn(new double[S*R]);
                 }
             }
-            Ensure("famState",new byte[S]);
+            Ensure("famState",S);
             var famine=w.Column<byte>(p["famState"]);
             var relief=Values(world["nations"]?["poorRelief"]);
-            var steps=relief==null?Array.Empty<int>():Array.ConvertAll(relief,v=>Convert.ToInt32(v));
+            var steps=relief==null?Array.Empty<int>():MonthBuffers.Size(ref buffers.Relief,relief.Length);
+            for(int i=0;i<steps.Length;i++) steps[i]=Convert.ToInt32(relief[i]);
             WeeklyPopulation.Accumulate(t,Values(p["n"]),Values(h["heads"]),Values(h["foodFill"]),
                 w.Column<double>(p["fedSum"]),Values(h["fE"]),Values(h["wl"]),Values(world["health"]?["solAdd"]),
                 Values(world["socsec"]?["size"]),Values(world["health"]?["food"]),steps,nation,famine,

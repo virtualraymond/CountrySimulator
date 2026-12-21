@@ -148,7 +148,7 @@ namespace Ledger.Simulation
         internal static void Calculate(GameTables tables,int states,byte[] travel,Nation[] nations,
             Profession[] prof,JObject pins,double mf,double[] nation,double[] n,double[] freeLand,
             double[] wage,double[] u,double[] ls,double[] wfh,double[] plotIncome,double[] yeoman,
-            double[] rent,double[] room,double[] pull,double[] onPlot,double[] plotWage,double[] ties,Action<Move> emit)
+            double[] rent,double[] room,double[] pull,double[] onPlot,double[] plotWage,double[] ties,Action<Move> emit,int[][] sparse=null)
         {
             var ids = tables.Rows("professions").Select(row => (string)row["id"]).ToArray();
             if (ids.Length == 0) ids = new[] { "people" };
@@ -210,8 +210,10 @@ namespace Ledger.Simulation
                 for (int i = s * P * 3; i < (s + 1) * P * 3; i++) heads += n[i];
                 var home = nations[(int)nation[s]];
                 int count = 0;
-                for (int t = 0; t < states; t++)
+                var rowTargets=sparse?[s];
+                for (int index=0;index<(rowTargets?.Length??states);index++)
                 {
+                    int t=rowTargets==null?index:rowTargets[index];
                     int j = s * states + t;
                     if (t == s || travel[j] == byte.MaxValue) continue;
                     reachable[count++] = t;

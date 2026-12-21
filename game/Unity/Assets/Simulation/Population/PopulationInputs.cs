@@ -57,7 +57,7 @@ namespace Ledger.Simulation
             static double[] Reset(double[] values,int size)
             {
                 if(values?.Length!=size)return new double[size];
-                Array.Clear(values,0,size);
+
                 return values;
             }
             var wage = Reset(buffers.Wage,groups); var u = Reset(buffers.U,groups);
@@ -68,6 +68,7 @@ namespace Ledger.Simulation
             var hands = Reset(buffers.Hands,states); var plotIncome = Reset(buffers.PlotIncome,states);
             var yeoman = Reset(buffers.Yeoman,states); var rents = Reset(buffers.Rents,states);
             var cpi = Reset(buffers.Cpi,states); var room = Reset(buffers.Room,states);
+            Array.Clear(room,0,states); // Plot room is conditional.
             var literacy = new List<(int group, double value)>();
             double earnings = 0, population = 0, handPay = 0, laborers = 0;
             for (int s = 0; s < states; s++)
