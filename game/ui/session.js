@@ -1,10 +1,9 @@
-import { customMaps } from '../data/custom-maps.js';
 // Game session helpers (P9 U13 + U12): start a new game, save, load and start a tutorial chapter in the running page
 // without a reload. The page shell (ui/app.js) publishes { sim, store, ctx, open } as window.__lon; these helpers
 // send protocol messages through it (IN.INIT / IN.SAVE / IN.LOAD, worker/protocol.js) and hand the new READY to the
 // store, so every mounted screen redraws from the new game. Browser only (uses location and window.__lon).
 //
-//   currentMap()                         -> map folder of this page (?map=, default DEFAULT_MAP = aurelith)
+//   currentMap()                         -> map folder of this page (?map=, default DEFAULT_MAP = earth1836)
 //   sourcesOf(map)                       -> [tablesUrl, mapUrl] absolute (aurelith: data/tables + data/aurelith)
 //   restart({ seed, nation, envelope, map, autosave }) -> Promise<READY>   new game or a save, same page
 //   saveNow()                            -> Promise<envelope>   the running game's envelope (IN.SAVE -> SAVED)
@@ -12,15 +11,11 @@ import { customMaps } from '../data/custom-maps.js';
 import { IN, OUT } from '../worker/protocol.js';
 import { loadTables } from '../data/load.js';
 
-/** Maps the game page can start (folders under maps/, plus the Aurelith continent from data/). */
-/** Map a page opens when the address names none: the real continent (the hosted preview cannot pass ?map=). */
-export const DEFAULT_MAP = 'aurelith';
+export const DEFAULT_MAP = 'earth1836';
 
 export const MAPS = Object.freeze([
-  { id: 'aurelith', name: 'Aurelith (the continent)', tables: 'data/tables/', map: 'data/aurelith/' },
-  ...customMaps.slice().sort((a,b) => Number(b.id === 'earth1836') - Number(a.id === 'earth1836')),
-  { id: 'test5', name: 'Test model: 5 states', tables: 'maps/testmodel/', map: 'maps/test5/' },
-  { id: 'mid12', name: 'Test model: 12 states', tables: 'maps/testmodel/', map: 'maps/mid12/' },
+  { id: DEFAULT_MAP, name: 'Earth 1836', tables: 'data/tables/', map: 'data/earth1836/' },
+  { id: 'aurelith', name: 'Aurelith', tables: 'data/tables/', map: 'data/aurelith/' },
 ]);
 
 const lon = () => {
@@ -31,17 +26,17 @@ const lon = () => {
 
 export function currentMap() {
   const p = new URLSearchParams(globalThis.location?.search ?? '');
-  return (p.get('map') || DEFAULT_MAP).replace(/[^a-z0-9_-]/gi, '');
+  const id = p.get('map');
+  return MAPS.some((m) => m.id === id) ? id : DEFAULT_MAP;
 }
 
 let liveMap = null;   // map of the running game when restart() changed it
 export const runningMap = () => liveMap ?? currentMap();
 
 export function sourcesOf(mapId) {
-  const m = MAPS.find((x) => x.id === mapId);
-  const p = new URLSearchParams(globalThis.location?.search ?? '');
-  const tables = m?.tables ?? (p.get('tables') || 'maps/testmodel/');
-  const map = m?.map ?? `maps/${mapId}/`;
+  const entry = MAPS.find((m) => m.id === mapId);
+  if (!entry) throw new Error('This map is unavailable.');
+  const { tables, map } = entry;
   return [tables, map].map((s) => new URL(s, globalThis.location.href).href);
 }
 
@@ -67,8 +62,8 @@ export function saveNow() {
  */
 export async function restart({ seed = '1', nation = null, envelope = null, map = runningMap(), autosave = true, network = false, checks } = {}) {
   const g = lon(), { sim, store, ctx } = g;
-  ctx.setSpeed?.(0);
   const sources = sourcesOf(map);
+  ctx.setSpeed?.(0);
   const p = new URLSearchParams(globalThis.location?.search ?? '');
   const ready = new Promise((resolve, reject) => {
     const offs = [];

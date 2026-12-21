@@ -53,7 +53,7 @@ if(!process.argv.includes("--maps-only")) for(const leader of [null,0,1]) for(co
 import {loadTables} from '../../data/load.js';
 import {createSim} from '../../core/tick.js';
 import {MAPS} from '../../ui/session.js';
-for(const map of MAPS.filter(m=>process.argv.includes('--earth') ? ['earth1836','earth'].includes(m.id) : ['test5','mid12','aurelith'].includes(m.id))){
+for(const map of MAPS.filter(m=>process.argv.includes('--earth') ? (m.id==='earth1836') : (m.id==='aurelith'))){
   const {tables,hash}=await loadTables([map.tables,map.map].map(path=>new URL('../../'+path,import.meta.url)));
   for(const network of [false,true]){
     const {world}=createSim({tables,tablesHash:hash,seed:'7',network});

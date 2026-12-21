@@ -3,7 +3,7 @@
 - C# file: `Unity/Assets/Simulation/Native/Transactions.cs`
 - JavaScript reference: `core/tick.js`
 - Model: claude-opus-5-5 (high effort); 10929 tokens in, 19354 out, about $0.43
-- Result: Applied and integrated on master (017ba319). Unity/TransactionChecks passes for aurelith and test5 at days 0 and 3.
+- Result: Applied and integrated on master (017ba319). Unity/TransactionChecks passes for Aurelith and a retired fixture at days 0 and 3.
 
 ---
 

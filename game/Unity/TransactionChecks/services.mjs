@@ -10,9 +10,9 @@ import {aiSwitch,target,fund} from '../../core/fiscal/works.js';
 import {makeEnvelope} from '../../saves/envelope.js';
 
 const dll = process.argv[2] ?? fileURLToPath(new URL('./bin/Release/net8.0/TransactionChecks.dll', import.meta.url));
-for (const source of MAPS.filter(x => ['test5','aurelith'].includes(x.id))) {
+for (const source of MAPS.filter(x => x.id==='aurelith')) {
   const {tables} = await loadTables([source.tables, source.map].map(path => new URL('../../' + path, import.meta.url)));
-  for(const spell of [1,0]){
+  for(const [spell,auto] of [[1,0],[1,1],[0,1]]){
   const sim = createSim({tables,seed:'services'});
   const {world:w} = sim;
   w.week = 3;
@@ -23,7 +23,7 @@ for (const source of MAPS.filter(x => ['test5','aurelith'].includes(x.id))) {
   w.fiscal.uCount[0]=1;
   w.fiscal.uRing[0]=.1;
   w.fiscal.uOverride.fill(0);
-  w.fiscal.auto[0]=source.id === 'test5' ? 0 : 1;
+  w.fiscal.auto[0]=auto;
   w.nations.spell[0]=spell;
   if(!spell){
     w.fiscal.auto[0]=1;

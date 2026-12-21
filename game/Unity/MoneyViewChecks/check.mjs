@@ -9,7 +9,7 @@ import { TAX_IDS, LINE_IDS } from '../../core/fiscal/consts.js';
 import '../../core/stages/politics.js';
 
 const dir=process.argv[2];
-for(const map of ['test5','aurelith']) {
+for(const map of ['aurelith']) {
   const save=JSON.parse(gunzipSync(readFileSync(join(dir,map+'.opening.gz'))));
   const world=decodeValue(save.state);
   const tables=JSON.parse(readFileSync(join(dir,map+'.runtime.json')));

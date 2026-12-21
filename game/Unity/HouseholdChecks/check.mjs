@@ -14,7 +14,7 @@ mkdirSync(parent,{recursive:true});
 const dir=mkdtempSync(join(parent,'households-'));
 const input=join(dir,'save.json'), output=join(dir,'result.json');
 try {
-  for (const map of process.argv.length>3 ? process.argv.slice(3) : ['test5','mid12','aurelith','earth','earth1836']) {
+  for (const map of process.argv.length>3 ? process.argv.slice(3) : ['aurelith','earth1836']) {
     const tables=JSON.parse(readFileSync(join(root,map+'.runtime.json')));
     for (const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
     const opening=JSON.parse(gunzipSync(readFileSync(join(root,map+'.opening.gz'))));

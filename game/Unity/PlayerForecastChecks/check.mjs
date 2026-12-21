@@ -8,7 +8,7 @@ import { gunzipSync } from 'node:zlib';
 import { createForecast } from '../../worker/forecast.js';
 import { decodeValue,encodeValue } from '../../saves/codec.js';
 
-const [root,map='test5']=process.argv.slice(2);
+const [root,map='aurelith']=process.argv.slice(2);
 const reader=key=>import(pathToFileURL(join(root,'Runtime/views/'+key+'.mjs')));
 const {marketUI}=await reader('market-ui');
 const {recordWork,trends}=await reader('construction');

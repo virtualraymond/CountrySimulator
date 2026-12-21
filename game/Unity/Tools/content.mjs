@@ -34,9 +34,10 @@ const nativeOnly=!process.argv[2] || process.argv.includes('--native-only') || c
   /(?:^|[\\/])StreamingAssets(?:[\\/]|$)/i.test(target);
 await mkdir(target, { recursive: true });
 if(campaignPreview&&(await readdir(target)).length)throw Error('Preview directory must be empty');
+if (MAPS.length !== 2 || MAPS[0].id !== 'earth1836' || MAPS[1].id !== 'aurelith')
+  throw Error('Expected Earth 1836 and Aurelith in campaign order');
 const catalog = [];
 for (const {id, name, tables, map} of MAPS) {
-  if(campaignPreview&&!['aurelith','test5','mid12'].includes(id))continue;
   const sources = [tables, map].map(path => new URL('../../' + path, import.meta.url));
   const loaded = await loadTables(sources);
   await writeNativeData(target, id, loaded);
@@ -107,7 +108,7 @@ if (!process.argv.includes('--simulation-only')) {
   }
   await writeFile(join(target,'interface.json'),JSON.stringify(index));
 }
-if (!campaignPreview&&!process.argv.includes('--simulation-only')) {
+if (!process.argv.includes('--simulation-only')) {
   const earth = join(target,'earth1836');
   await mkdir(earth,{recursive:true});
   for (const name of ['land.webp','wash.webp','relief.png','water.json','heights','indy.glb','indy-block.png','indy-surfaces.png'])

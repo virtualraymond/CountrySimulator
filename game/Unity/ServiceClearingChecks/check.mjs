@@ -65,7 +65,7 @@ const closed=once(worker,'close');
 const lines=createInterface({input:worker.stdout})[Symbol.asyncIterator]();
 try {
 
-  for(const id of ['aurelith','test5']) {
+  for(const id of ['aurelith']) {
     const tables=JSON.parse(read(id+'.runtime.json'));
     for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
     const {state}=JSON.parse(gunzipSync(read(id+'.opening.gz')));

@@ -17,7 +17,7 @@ const code=readFileSync(new URL('../Tools/views/signals.mjs',import.meta.url),'u
   .replaceAll("'../core/","'"+new URL('../../core/',import.meta.url).href);
 const {signalInputs,applySignals}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const fixtures=[];
-for (const map of MAPS.filter(m=>['aurelith','test5'].includes(m.id))) {
+for (const map of MAPS.filter(m=>m.id==='aurelith')) {
   const {tables}=await loadTables([map.tables,map.map].map(x=>pathToFileURL(resolve(import.meta.dirname,'../..',x))));
   const lp=labourParams(tables);
   const seed=JSON.parse(gunzipSync(readFileSync(join(dir,map.id+'.opening.gz'))));

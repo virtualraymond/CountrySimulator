@@ -17,7 +17,7 @@ const input=join(scratch,'in.json'), output=join(scratch,'out.json');
 const project=import.meta.dirname;
 execFileSync('dotnet',['build',project,'-c','Release'],{stdio:'inherit'});
 try {
- for(const map of ['test5','mid12','aurelith']) {
+ for(const map of ['aurelith']) {
     const tables=JSON.parse(await readFile(join(dir,map+'.runtime.json')));
     for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
     const opening=JSON.parse(gunzipSync(await readFile(join(dir,map+'.opening.gz'))));

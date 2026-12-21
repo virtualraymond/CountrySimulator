@@ -17,7 +17,7 @@ const opts={cwd:import.meta.dirname,encoding:'utf8',windowsHide:true,maxBuffer:6
 execFileSync('dotnet',['build','-c','Release'],opts);
 const read=file=>readFileSync(resolve(root,file));
 const cases=[];
-for(const map of ['test5','mid12','aurelith']) {
+for(const map of ['aurelith']) {
   const tables=JSON.parse(read(map+'.runtime.json'));
   for(const t of Object.values(tables))t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
   const initial=decodeValue(JSON.parse(gunzipSync(read(map+'.opening.gz'))).state);

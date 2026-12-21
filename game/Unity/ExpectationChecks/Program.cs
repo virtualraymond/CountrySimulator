@@ -9,7 +9,7 @@ var maps = new Dictionary<string, GameTables>();
 foreach (var row in JArray.Parse(File.ReadAllText(Path.Combine(args[0],"catalog.json"))))
 {
     var id = (string)row["id"];
-    if (id == "aurelith" || id == "test5")
+    if (id == "aurelith")
         maps.Add(id, new GameTables(File.ReadAllText(Path.Combine(args[0],id+".json")),(string)row["hash"]));
 }
 string line;

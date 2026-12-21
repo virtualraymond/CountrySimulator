@@ -68,7 +68,7 @@ function run(name, ref) {
   console.log(name, world.buildings.length, 'buildings,', ref.reasons.length, 'reasons');
 }
 
-for (const id of ['test5', 'mid12', 'aurelith', 'earth', 'earth1836']) run(id, prepare(id));
+for (const id of ['aurelith','earth1836']) run(id, prepare(id));
 
 // Controlled post-separation markets. Keep skills initialized so the legacy
 // opening conversion does not prime the stock used by these cases.
@@ -196,7 +196,7 @@ for (const seed of [17, 881, 3401]) {
   assert.equal(w.households.onPlot[m], 0);
 }
 {
-  const ctx = prepare('test5');
+  const ctx = prepare('aurelith');
   const w = ctx.world, lp = labourParams(ctx.tables);
   assert.ok(lp.test && lp.ha >= 0);
   w.sites = [

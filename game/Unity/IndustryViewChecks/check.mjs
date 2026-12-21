@@ -21,7 +21,7 @@ const load=file=>import(pathToFileURL(join(root,'Runtime/views',file)));
 const {populationReport}=await load('population.mjs');
 const {industry,recordIndustry,industryObserver}=await load('industry-ui.mjs');
 const {recordWork}=await load('construction.mjs');
-for(const map of (process.argv.slice(4).length ? process.argv.slice(4) : ['test5','mid12','aurelith','earth','earth1836'])) {
+for(const map of (process.argv.slice(4).length ? process.argv.slice(4) : ['aurelith','earth1836'])) {
   const tables=JSON.parse(read(join(root,map+'.runtime.json')));
   for(const t of Object.values(tables))t.index=new Map(t.rows.map((row,i)=>[row.id,i]));
   const opening=JSON.parse(gunzipSync(read(join(root,map+'.opening.gz'))));

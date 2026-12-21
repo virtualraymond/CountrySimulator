@@ -95,13 +95,13 @@ async function drive(g,map) {
 const previous=HOOKS.blocOut;
 try {
   const types=new Set();
-  for(const map of ['test5','mid12','aurelith','earth','earth1836']) {
+  for(const map of ['aurelith','earth1836']) {
     const tables=JSON.parse(read(map+'.runtime.json'));
     for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
     const {state}=JSON.parse(gunzipSync(read(map+'.opening.gz')));
     const keys=['dims','states','nations','services','legs','buildings','diplo'];
     const world=decodeValue(Object.fromEntries(keys.filter(k=>k in state).map(k=>[k,state[k]])));
-    const modes=map.startsWith('earth')?['opening','busy']:['opening','busy','ports','threshold','methods'];
+    const modes=map==='earth1836'?['opening','busy']:['opening','busy','ports','threshold','methods'];
     for(const mode of modes) {
       HOOKS.blocOut=mode==='methods'?(_w,_t,b)=>b.state%2===0?1.15:0.87:previous;
       setup(world,tables,mode);

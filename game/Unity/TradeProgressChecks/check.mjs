@@ -18,7 +18,7 @@ function match(actual,expected,path) {
     for(const k in expected)match(actual[k],expected[k],path+'.'+k);
   }else assert.equal(actual,expected,path);
 }
-for(const map of process.argv.slice(3).length?process.argv.slice(3):['aurelith','test5','mid12','earth1836','earth']){
+for(const map of process.argv.slice(3).length?process.argv.slice(3):['aurelith','earth1836']){
   const tables=JSON.parse(read(map+'.runtime.json'));
   for(const t of Object.values(tables))t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
   const save=JSON.parse(gunzipSync(read(map+'.opening.gz')));

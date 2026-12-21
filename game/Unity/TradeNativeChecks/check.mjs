@@ -13,7 +13,7 @@ import {noteTrade,roll} from '../../core/trade/book.js';
 import {weekly,sellTo,buyFrom} from '../../core/trade/overseas.js';
 
 const dll=fileURLToPath(new URL('./bin/Release/net8.0/TradeNativeChecks.dll',import.meta.url));
-for(const map of MAPS.filter(m=>['test5','mid12','aurelith'].includes(m.id))) {
+for(const map of MAPS.filter(m=>m.id==='aurelith')) {
   const {tables,hash}=await loadTables([map.tables,map.map].map(p=>new URL('../../'+p,import.meta.url)));
   const sim=createSim({tables,tablesHash:hash,seed:'trade-check'});
   const {world:w}=sim,week=w.week=3,reasons=[];

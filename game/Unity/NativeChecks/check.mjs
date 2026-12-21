@@ -1,5 +1,5 @@
 // dotnet build Unity/NativeChecks -c Release
-// node Unity/NativeChecks/check.mjs CONTENT test5 --weeks=4 --trace --reload --network
+// node Unity/NativeChecks/check.mjs CONTENT aurelith --weeks=4 --trace --reload --network
 // --orders=FILE supplies an array of arrays of raw opening commands, indexed by week.
 // --roundtrip checks only storage (with --weeks=N, browser checkpoints too). Node runs the independent browser oracle.
 import assert from 'node:assert/strict';

@@ -92,11 +92,9 @@ namespace Ledger.Player
                 slots = new SaveSlots(savePath);
                 maps = JArray.Parse(File.ReadAllText(Path.Combine(directory, "catalog.json")));
                 labels = JObject.Parse(File.ReadAllText(Path.Combine(directory, "setup.json")));
-                if (Environment.GetCommandLineArgs().Any(arg => arg == "-ledgerEarth" || arg == "-ledgerEarthCheck"))
-                {
-                    map = maps.OfType<JObject>().ToList().FindIndex(m => (string)m["id"] == "earth1836");
-                    if (map < 0) throw new InvalidOperationException("This player lacks Real Earth 1836. Use the full campaign build.");
-                }
+                string initial = flags.Contains("-ledgerAurelith") ? "aurelith" : "earth1836";
+                map = maps.OfType<JObject>().ToList().FindIndex(m => (string)m["id"] == initial);
+                if (map < 0) throw new InvalidOperationException("Missing campaign map " + initial);
                 LoadMap();
             }
             catch (Exception error) { ShowError(error); }
@@ -218,7 +216,7 @@ namespace Ledger.Player
             for (int i=0; i<maps.Count; i++)
             {
                 int index = i;
-                string name = (string)maps[i]["id"] == "earth" ? "Real Earth (legacy · 216 states)" : (string)maps[i]["name"];
+                string name = (string)maps[i]["name"];
                 WelcomeOption(choices,"ui-rail-map",name,i==map,() => { map=index; LoadMap(); });
             }
             var countries = WelcomeGroup(left,"ui-ic-flag","Nation");
@@ -321,7 +319,7 @@ namespace Ledger.Player
             var type = t.Find("archetypes",arch);
             if (setup.Nations.Count > 20)
                 Text(info,$"{setup.Nations.Count} playable nations · {type?["name"]} · {(double?)n["pop"]*1000:N0} people · {(double?)n["literacy"]:P0} literacy",13);
-            if (setup.Map.StartsWith("earth",StringComparison.Ordinal))
+            if (setup.Map == "earth1836")
                 Text(info,"1836 historical scenario with approximate borders, regional groupings and estimated starting industries and laws.",12);
             WelcomeCopy(info,"ui-ic-flag",(string)n["name"]+(type==null ? "" : " · "+type["name"]),16);
             if (labels["forks"][arch] is JArray paths)

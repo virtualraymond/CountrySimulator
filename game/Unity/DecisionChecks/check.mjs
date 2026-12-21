@@ -23,7 +23,7 @@ function ctx(world,tables) {
   const reasons=[];
   return {world,tables,scratch:{},reasons,reason:r=>reasons.push({week:world.week,...r})};
 }
-for(const map of MAPS.filter(m=>['aurelith','test5'].includes(m.id))) {
+for(const map of MAPS.filter(m=>m.id==='aurelith')) {
   const {tables}=await loadTables([map.tables,map.map].map(x=>pathToFileURL(resolve(import.meta.dirname,'../..',x))));
   const seed=JSON.parse(gunzipSync(readFileSync(join(dir,map.id+'.opening.gz'))));
   const lp=labourParams(tables);

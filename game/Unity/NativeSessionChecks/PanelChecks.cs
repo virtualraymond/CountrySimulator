@@ -19,7 +19,7 @@ internal static class PanelChecks
         CheckJournal();
         bool hasCatalog = File.Exists(Path.Combine(content, "aurelith.trees.json"));
         var catalog = JArray.Parse(File.ReadAllText(Path.Combine(content, "catalog.json")));
-        foreach (string id in new[] { "test5", "mid12", "aurelith" })
+        foreach (string id in new[] { "aurelith" })
         {
             var setup = new CampaignSetup(content, catalog.OfType<JObject>().Single(e => (string)e["id"] == id));
             var nation = (string)setup.Nations.First()["id"];

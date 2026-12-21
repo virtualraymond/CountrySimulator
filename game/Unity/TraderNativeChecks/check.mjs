@@ -17,7 +17,7 @@ hooks.deregister();
 const dir=resolve(process.argv[2]);
 const cwd=import.meta.dirname;
 execFileSync('dotnet',['build','-c','Release'],{cwd,stdio:'inherit'});
-for(const map of ['test5','mid12','aurelith','earth','earth1836']){
+for(const map of ['aurelith','earth1836']){
   const path=resolve(dir,map+'.runtime.json'),tables=JSON.parse(readFileSync(path));
   for(const t of Object.values(tables))t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
   const save=JSON.parse(gunzipSync(readFileSync(resolve(dir,map+'.opening.gz'))));

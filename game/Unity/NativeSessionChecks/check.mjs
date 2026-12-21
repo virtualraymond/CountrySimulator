@@ -1,4 +1,4 @@
-// node Unity/NativeSessionChecks/check.mjs CONTENT [test5] [--network] [--quarter-only]
+// node Unity/NativeSessionChecks/check.mjs CONTENT [aurelith] [--network] [--quarter-only]
 // --slots-only exercises the real C# storage layer with browser saves without starting a session.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -11,7 +11,7 @@ import {runWeek,runInterimDay} from '../../core/tick.js';
 import {openEnvelope,makeEnvelope} from '../../saves/envelope.js';
 import {compare} from '../NativeChecks/compare.mjs';
 
-const {values,positionals:[source,map='test5']}=parseArgs({allowPositionals:true,options:{
+const {values,positionals:[source,map='aurelith']}=parseArgs({allowPositionals:true,options:{
   'slots-only':{type:'boolean'},'quarter-only':{type:'boolean'},network:{type:'boolean'}
 }});
 assert.match(map,/^[a-z0-9_-]+$/);
