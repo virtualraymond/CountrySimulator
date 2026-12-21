@@ -105,6 +105,8 @@ namespace Ledger.Player
         sealed class JournalMemory
         {
             public bool? causes;
+            public bool showFilters;
+            public string search="";
             public readonly System.Collections.Generic.HashSet<string> open=new System.Collections.Generic.HashSet<string>();
             public readonly System.Collections.Generic.HashSet<string> closed=new System.Collections.Generic.HashSet<string>();
             public readonly System.Collections.Generic.Dictionary<string,(string field,bool descending)> sorts=new System.Collections.Generic.Dictionary<string,(string,bool)>();
@@ -267,6 +269,29 @@ namespace Ledger.Player
             var counts=JournalMasthead(panel,"bn-parliament");
             JournalCount(counts,"scroll",entries.Length-noteCount,"decisions","Decisions recorded, newest first");
             JournalCount(counts,"alert",noteCount,"notes","Alerts seen this session");
+            var disclosure=JournalButton(panel,"",null);
+            disclosure.style.backgroundImage=Lacquer(true);
+            disclosure.style.unityTextAlign=TextAnchor.MiddleLeft;
+            var searchBand=Row(panel);
+            Art(searchBand,"action-filter-magnifier",17,17).style.marginRight=5;
+            var input=new TextField{name="journal-search",value=memory.search};
+            input.textEdition.placeholder="Search journal entries";
+            input.style.width=310;
+            input.style.height=26;
+            input.style.paddingTop=input.style.paddingBottom=0;
+            var editor=(TextElement)input.textEdition;
+            for(VisualElement line=editor;line!=null&&line!=input;line=line.parent)
+            {
+                line.style.paddingTop=line.style.paddingBottom=0;
+                line.style.marginTop=line.style.marginBottom=0;
+                line.style.height=line.style.minHeight=22;
+                line.style.flexShrink=0;
+                line.style.alignSelf=Align.Stretch;
+            }
+            editor.style.fontSize=13;
+            editor.style.unityTextAlign=TextAnchor.MiddleLeft;
+            searchBand.Add(input);
+            var reset=Seal(searchBand,"action-close","Clear journal search",22,()=>{input.value="";input.Focus();});
             var chips=Row(panel);
             void Chip(string kind,string title)=>JournalButton(chips,title,()=>Navigate(route,kind,mine?1:0),filter==kind);
             Chip("","Everything");
@@ -277,7 +302,29 @@ namespace Ledger.Player
                 if(!string.IsNullOrEmpty(label))Chip((string)view["kinds"][i],char.ToUpperInvariant(label[0])+label.Substring(1));
             }
             JournalButton(chips,"Yours only",()=>Navigate(route,filter,mine?0:1),mine).tooltip="Only what your nation did or met";
-            JournalRows(memory,"records",panel,entries,startYear,"Nothing recorded yet.");
+            var results=new VisualElement();
+            panel.Add(results);
+            int matchCount=0;
+            void ShowFilters()
+            {
+                searchBand.style.display=memory.showFilters?DisplayStyle.Flex:DisplayStyle.None;
+                disclosure.text=(memory.showFilters?"▼":"▶")+"  Filters"+(memory.search.Trim().Length==0?"":"   ·   "+matchCount+" / "+entries.Length);
+            }
+            void FilterRecords()
+            {
+                string query=memory.search.Trim();
+                var matches=query.Length==0?entries:entries.Where(x=>
+                    ((string)x["text"]??"").IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0 ||
+                    ((string)x["word"]??"").IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0).ToArray();
+                results.Clear();
+                reset.style.visibility=memory.search.Length>0?Visibility.Visible:Visibility.Hidden;
+                JournalRows(memory,"records",results,matches,startYear,query.Length==0?"Nothing recorded yet.":"No matching journal entries.");
+                matchCount=matches.Length;
+                ShowFilters();
+            }
+            disclosure.clicked+=()=>{memory.showFilters=!memory.showFilters;ShowFilters();};
+            input.RegisterValueChangedCallback(e=>{memory.search=e.newValue??"";FilterRecords();});
+            FilterRecords();
         }
     }
 }

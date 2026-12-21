@@ -17,6 +17,7 @@ namespace Ledger.Player
             public readonly ListSort.State moveOrder=new ListSort.State();
             public string page,country,move,sort,query="";
             public bool reverse,fromCountry,descending;
+            public int countrySection;
             public bool? score,claimSort;
             public readonly Dictionary<string,string> swaps=new Dictionary<string,string>();
         }
@@ -147,7 +148,7 @@ namespace Ledger.Player
                 Overview();
                 var find=BarBox(body,422,36);
                 find.style.justifyContent=Justify.Center;
-                Art(find,"ui-ic-search",18,18).style.marginRight=5;
+                Art(find,"action-filter-magnifier",18,18).style.marginRight=5;
                 var search=new TextField{value=query};
                 search.style.width=304;search.style.fontSize=13;
                 search.style.height=26;
@@ -164,7 +165,7 @@ namespace Ledger.Player
                 editor.style.unityTextAlign=TextAnchor.MiddleLeft;
                 search.textEdition.placeholder="Search nations";
                 find.Add(search);
-                var clear=Act(find,"Clear",()=>{search.value="";search.Focus();});
+                var clear=Seal(find,"action-close","Clear nation search",22,()=>{search.value="";search.Focus();});
                 var list=BarBox(body,422,0,false);
                 int Pacts(JToken c)
                 {
@@ -175,7 +176,7 @@ namespace Ledger.Player
                 {
                     choices.sort=sort;
                     choices.query=query;
-                    clear.SetEnabled(query.Length>0);
+                    clear.style.visibility=query.Length>0?Visibility.Visible:Visibility.Hidden;
                     choices.reverse=reverse;
                     list.Clear();
                     var heading=BarBox(list,422,25);
@@ -239,7 +240,7 @@ namespace Ledger.Player
                         string word=(string)c["phase"]??"—";
                         BarText(credit,word,11,phase<0?dim:phase<2?BarGreen:phase==2?BarGold:BarRed);
                         ContextLink(row,"diplomacy",id);
-                        BarAction(row,c["name"]+" · "+Band(r)+" · "+word,()=>{index=i;Country();});
+                        BarAction(row,c["name"]+" · "+Band(r)+" · "+word,()=>{index=i;choices.countrySection=0;Country();});
                     }
                     if(list.childCount==1)Copy(list,"No matching nations.");
                 }
@@ -327,6 +328,10 @@ namespace Ledger.Player
                 BarText(standing,$"Credit  {c["phase"]}  {(double?)c["confidence"]:N1}",12,Paper).style.marginLeft=9;
                 standing.tooltip="Credit phase and bank confidence";
 
+                var countryTabs=BarBox(body,420,32);
+                var relationsPanel=BarBox(body,420,0,false);
+                var tradePanel=BarBox(body,420,0,false);
+                var activityPanel=BarBox(body,420,0,false);
                 var answer=ag["answers"][i];
                 var sheet=BarBox(body,420,0,false);
                 sheet.style.marginTop=4;sheet.style.marginBottom=5;
@@ -400,45 +405,45 @@ namespace Ledger.Player
                     button.tooltip=reason.tooltip=row.tooltip;
                     button.SetEnabled(!sent && !(bool)a["off"] && (claim||cmd!=null));
                 }
-                Copy(body,"Why relations are "+Signed(rel),18,true);
-                if(!c["lines"].Any())Copy(body,"No term moves relations now.");
-                if(c["lines"].Count()>1)termOrder.Strip(body,Country,("label","Term",false),("v","Effect",true));
+                Copy(relationsPanel,"Why relations are "+Signed(rel),18,true);
+                if(!c["lines"].Any())Copy(relationsPanel,"No term moves relations now.");
+                if(c["lines"].Count()>1)termOrder.Strip(relationsPanel,Country,("label","Term",false),("v","Effect",true));
                 foreach(var line in termOrder.Apply(c["lines"], (x,k)=>(string)x[k], (x,k)=>(double?)x[k]??double.NaN))
                 {
-                    var term=BarBox(body,418,0);
+                    var term=BarBox(relationsPanel,418,0);
                     Art(term,"ui-ic-"+((string)line["icon"]??"info"),19,19);
                     Copy(term,(string)line["label"]).style.width=310;
                     double v=(double)line["v"];
                     BarText(term,v.ToString("+0.0;−0.0;0"),13,v>0?BarGreen:BarRed);
                 }
-                Copy(body,$"Now {rel:N1}   ·   Target {(double?)c["target"]:N1}   ·   closes 1% of the gap each week").tooltip="The sum of the terms is limited to −100 through +100.";
+                Copy(relationsPanel,$"Now {rel:N1}   ·   Target {(double?)c["target"]:N1}   ·   closes 1% of the gap each week").tooltip="The sum of the terms is limited to −100 through +100.";
                 var e=ag["embassy"];
                 var embassy=e["to"][id];
-                Copy(body,$"Embassy   ·   £{(double)e["cost"]:N2} per week   ·   +{e["gain"]} weekly   ·   goodwill {(double)embassy["goodwill"]:N1} / {e["max"]}");
-                if((bool)embassy["stalled"])Copy(body,"Unpaid this week. Goodwill is unchanged.");
+                Copy(relationsPanel,$"Embassy   ·   £{(double)e["cost"]:N2} per week   ·   +{e["gain"]} weekly   ·   goodwill {(double)embassy["goodwill"]:N1} / {e["max"]}");
+                if((bool)embassy["stalled"])Copy(relationsPanel,"Unpaid this week. Goodwill is unchanged.");
                 var deal=ag["list"].FirstOrDefault(x=>(string)x["nation"]==id);
                 var agreements=new[]{(string)deal?["kind"],(string)deal?["ally"]}.Where(x=>!string.IsNullOrEmpty(x));
-                var termsHeld=Copy(body,"Agreements   ·   "+string.Join("  ·  ",agreements.DefaultIfEmpty("none")));
+                var termsHeld=Copy(relationsPanel,"Agreements   ·   "+string.Join("  ·  ",agreements.DefaultIfEmpty("none")));
                 if((double?)deal?["cut"] is double cut)termsHeld.tooltip=$"Tariffs cut {cut:P0}";
                 var league=(string)blocs?["of"]?[id];
-                if(league!=null)Copy(body,"Trade League of "+Name(league));
+                if(league!=null)Copy(relationsPanel,"Trade League of "+Name(league));
                 if(blocs?["leverage"]?[id] is JObject leverage)
                 {
-                    var l=Copy(body,$"Leverage {leverage["value"]} toward {leverage["target"]}  ·  Advantage {leverage["advantage"]}");
+                    var l=Copy(relationsPanel,$"Leverage {leverage["value"]} toward {leverage["target"]}  ·  Advantage {leverage["advantage"]}");
                     if(leverage["gen"] is JObject g)
                         l.tooltip=$"Base {g["base"]}  ·  Membership {g["member"]}\nDependence {g["depValue"]} of 5 × 200 = {g["dep"]}\n"
                             +string.Join("\n",g["depLines"]?.Values<string>()??Array.Empty<string>())
                             +$"\nBorder {g["border"]}  ·  Agreement {g["agreement"]}\nCohesion multiplier {g["mult"]}  ·  Generation {g["total"]}\nTheir share {leverage["own"]}  ·  Resistance {leverage["resistance"]}\nAn invitation needs 200 advantage.";
                 }
-                Copy(body,"Trade with them   ·   £ per week",18,true);
+                Copy(tradePanel,"Trade with them   ·   £ per week",18,true);
                 foreach(string direction in new[]{"buy","sell"})
                 {
-                    if(!c[direction].Any())Copy(body,"You "+direction+" nothing.");
+                    if(!c[direction].Any())Copy(tradePanel,"You "+direction+" nothing.");
                     var tradeOrder=direction=="buy"?buyOrder:sellOrder;
-                    if(c[direction].Count()>1)tradeOrder.Strip(body,Country,("good","Good",false),("value","Weekly value",true));
+                    if(c[direction].Count()>1)tradeOrder.Strip(tradePanel,Country,("good","Good",false),("value","Weekly value",true));
                     foreach(var good in tradeOrder.Apply(c[direction], (x,k)=>(string)x[k], (x,k)=>(double?)x[k]??double.NaN))
                     {
-                        var line=BarBox(body,420,33);
+                        var line=BarBox(tradePanel,420,33);
                         string gid=(string)good["gid"];
                         GoodsPicture(line,gid,24);
                         var link=Act(line,$"You {direction}  ·  {good["good"]}   £{(double)good["value"]:N0}",()=>Open("trade","tariffs:"+gid));
@@ -446,33 +451,58 @@ namespace Ledger.Player
                     }
                 }
                 var risk=ag["risk"].FirstOrDefault(r=>(string)r["nation"]==id);
-                if(risk!=null)Copy(body,$"Retaliation likely   ·   You buy {(double)risk["share"]:P0} of their exports. Leading good is {risk["good"]}.");
+                if(risk!=null)Copy(tradePanel,$"Retaliation likely   ·   You buy {(double)risk["share"]:P0} of their exports. Leading good is {risk["good"]}.");
                 var debt=c["debts"];
-                if((double)debt["theyOwe"]<=0 && (double)debt["weOwe"]<=0)Copy(body,"Money between you   ·   nothing owed");
-                else Copy(body,$"They owe £{(double)debt["theyOwe"]:N0}   ·   You owe £{(double)debt["weOwe"]:N0}").tooltip=
+                if((double)debt["theyOwe"]<=0 && (double)debt["weOwe"]<=0)Copy(tradePanel,"Money between you   ·   nothing owed");
+                else Copy(tradePanel,$"They owe £{(double)debt["theyOwe"]:N0}   ·   You owe £{(double)debt["weOwe"]:N0}").tooltip=
                     $"They owe  ·  Bonds £{(double?)debt["bondsHeld"]:N0}  ·  Loans £{(double?)debt["loansHeld"]:N0}\nYou owe  ·  Bonds £{(double?)debt["bondsOwed"]:N0}  ·  Loans £{(double?)debt["loansOwed"]:N0}";
-                Copy(body,"Intentions",18,true);
-                if(ag["intents"]?[i]?["campaign"] is JObject law)Copy(body,$"Campaigning for {law["law"]??law["group"]}   ·   {Math.Min(1,(double?)law["progress"]??0):P0}");
-                else if(!c["building"].Any()&&!c["works"].Any())Copy(body,"None announced.");
-                foreach(var site in c["building"])Copy(body,$"Building {site["type"]} in {site["state"]}");
-                foreach(var site in c["works"])Copy(body,$"Plans {site["type"]} in {site["state"]}"+((string)site["to"] is string to?" to "+to:""));
-                Copy(body,(string)deal?["kind"]=="pact"?"Private plans not shared yet":"Private plans hidden").tooltip="Plans are shared with Trade Agreement partners only.";
-                Copy(body,"Their relations",18,true);
-                foreach(var other in countries.Append(data["home"]).Where(x=>(int)x["i"]!=i).OrderBy(x=>(int)x["i"]))
+                Copy(activityPanel,"Intentions",18,true);
+                if(ag["intents"]?[i]?["campaign"] is JObject law)Copy(activityPanel,$"Campaigning for {law["law"]??law["group"]}   ·   {Math.Min(1,(double?)law["progress"]??0):P0}");
+                else if(!c["building"].Any()&&!c["works"].Any())Copy(activityPanel,"None announced.");
+                foreach(var site in c["building"])Copy(activityPanel,$"Building {site["type"]} in {site["state"]}");
+                foreach(var site in c["works"])Copy(activityPanel,$"Plans {site["type"]} in {site["state"]}"+((string)site["to"] is string to?" to "+to:""));
+                Copy(activityPanel,(string)deal?["kind"]=="pact"?"Private plans not shared yet":"Private plans hidden").tooltip="Plans are shared with Trade Agreement partners only.";
+                Copy(activityPanel,"Recent moves",18,true);
+                if(!c["moves"].Any())Copy(activityPanel,"No recorded moves yet.");
+                foreach(var m in c["moves"].Take(6))Move(activityPanel,c,m);
+                Act(activityPanel,"All moves by "+c["name"],()=>Moves(id));
+
+                // Most opens are for actions. Build the long foreign relations
+                // list only on its first display for this country.
+                void DrawTies()
                 {
-                    double r=(double)c["ties"][(int)other["i"]];
-                    var line=BarBox(body,420,0);
-                    line.style.minHeight=27;line.style.borderBottomWidth=1;line.style.borderBottomColor=rim;
-                    Flag(line,(string)other["id"],23,16);
-                    Copy(line,(string)other["name"]).style.width=271;
-                    BarText(line,Band(r)+" "+Signed(r),12,Tint(r));
-                    if((string)other["id"]!=me)ContextLink(line,"diplomacy",(string)other["id"]);
-                    line.tooltip=$"{c["name"]} and {other["name"]}";
+                    Copy(relationsPanel,"Their relations",18,true);
+                    foreach(var other in countries.Append(data["home"]).Where(x=>(int)x["i"]!=i).OrderBy(x=>(int)x["i"]))
+                    {
+                        double r=(double)c["ties"][(int)other["i"]];
+                        var line=BarBox(relationsPanel,420,0);
+                        line.style.minHeight=27;line.style.borderBottomWidth=1;line.style.borderBottomColor=rim;
+                        Flag(line,(string)other["id"],23,16);
+                        Copy(line,(string)other["name"]).style.width=271;
+                        BarText(line,Band(r)+" "+Signed(r),12,Tint(r));
+                        if((string)other["id"]!=me)ContextLink(line,"diplomacy",(string)other["id"]);
+                        line.tooltip=$"{c["name"]} and {other["name"]}";
+                    }
                 }
-                Copy(body,"Recent moves",18,true);
-                if(!c["moves"].Any())Copy(body,"No recorded moves yet.");
-                foreach(var m in c["moves"].Take(6))Move(body,c,m);
-                Act(body,"All moves by "+c["name"],()=>Moves(id));
+                bool tiesShown=false;
+                var pages=new[]{sheet,relationsPanel,tradePanel,activityPanel};
+                void ShowSection(int section)
+                {
+                    if(section==1&&!tiesShown){DrawTies();tiesShown=true;}
+                    choices.countrySection=section;
+                    for(int j=0;j<pages.Length;j++)
+                    {
+                        pages[j].style.display=j==section?DisplayStyle.Flex:DisplayStyle.None;
+                        MarketTab((Button)countryTabs[j],j==section);
+                    }
+                }
+                foreach(string caption in new[]{"Interactions","Relations","Trade","Activity"})
+                {
+                    int section=countryTabs.childCount;
+                    var tab=Act(countryTabs,caption,()=>ShowSection(section));
+                    tab.style.width=102;
+                }
+                ShowSection(choices.countrySection);
             }
 
             void Claims(string id)
