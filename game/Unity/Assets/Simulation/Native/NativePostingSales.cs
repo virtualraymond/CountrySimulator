@@ -7,6 +7,45 @@ namespace Ledger.Simulation
 {
     public static partial class NativePosting
     {
+        // Called once after AdvanceServices rebuilds the weekly health offsets.
+        internal static void ApplySmoke(NativeWorld w, double[] output)
+        {
+            var state = w.State;
+            if (state["politics"]?["law"] == null || !(state["health"]?["solAdd"] is JArray sol)) return;
+            var owners = w.Column<int>(state["states"]["nation"]);
+            int states = owners.Length;
+            if (states == 0) return;
+            int professions = sol.Count / states;
+            output ??= new double[states];
+            var laws = new NativeWorld.NumericColumn(w,state["politics"]["law"]);
+            var systems = new NativeWorld.NumericColumn(w,state["nations"]["healthSystem"]);
+            var sizes = new NativeWorld.NumericColumn(w,state["health"]["size"]);
+            var previous = state["smoke"] as JObject;
+            var totals = new NativeWorld.NumericColumn(w,previous?["sum"]);
+            var sum = new double[states];
+            var harm = new double[states];
+            for (int s = 0; s < states; ++s)
+            {
+                sum[s] = totals.At(s);
+                int n = owners[s];
+                if (n < 0 || !(output[s] > 0)) continue;
+                int law = (int)laws.At(n * NativePolitics.LawKeys.Length + 12, 1);
+                double multiplier = law == 0 ? 1.5 : law == 1 ? 1 : 0;
+                int system = (int)systems.At(n);
+                double size = sizes.At(n);
+                double level = size > 0 ? Math.Max(1, Math.Min(5, size)) : 0;
+                double relief = system == 3 ? .15 : system == 1 || system == 2 ? .10 : 0;
+                harm[s] = output[s] / (output[s] + 12) * multiplier * (1 - relief * level);
+                sum[s] += harm[s];
+                for (int g = s * professions; g < (s+1) * professions; ++g)
+                    sol[g] = (double)sol[g] - 3 * harm[s];
+            }
+            state["smoke"] = new JObject {
+                ["output"] = new JArray(output), ["harm"] = new JArray(harm),
+                ["sum"] = new JArray(sum), ["weeks"] = ((int?)previous?["weeks"] ?? 0) + 1
+            };
+        }
+
         static double Bloc(Week p,JObject bd,int s)
         {
             var dip = p.W.State["diplo"] as JObject;
@@ -134,6 +173,17 @@ namespace Ledger.Simulation
                     if (bd["ramp"] is JObject ramp)
                         made *= .5 + .5 * Math.Min(1,Math.Max(0,(Scalar.Real(w.State["week"]) - Scalar.Real(ramp["w0"])) / Math.Max(1,Scalar.Real(ramp["len"]))));
                     made = Dig(p,bd,s,g,made);
+                    // Co-products share the same run. Count the first positive goods
+                    // recipe line only, before any inventory is offered for sale.
+                    if (cls == s*4+2 && made > 0 && o.PerCapacity > 0)
+                    {
+                        foreach (var flow in recipe.Outputs)
+                        {
+                            if (flow.IsService || !(flow.PerCapacity > 0)) continue;
+                            if (flow.Index == g) p.SmokeOutput[s] += made / o.PerCapacity;
+                            break;
+                        }
+                    }
                     if (made > 0) WeeklyAccount.Add(bd["acct"],WeeklyAccount.Field.MadeVal,made*p.Price(s,o));
                     else made = 0;
                 }

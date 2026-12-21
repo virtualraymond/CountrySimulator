@@ -16,15 +16,89 @@ namespace Ledger.Player
         // Pending orders have not yet reached the worker's queue. Account for
         // them when reopening the picker before settlement.
         readonly Dictionary<(string type,string state),double> submittedLevels = new Dictionary<(string,string),double>();
+        readonly Dictionary<(string group,string state),double> pendingRoom = new Dictionary<(string,string),double>();
+        readonly Dictionary<(string type,string state),double> knownRoom = new Dictionary<(string,string),double>();
+        string[] quotedStates=Array.Empty<string>();
+        int pickerOrders=-1;
         CampaignSession pickerSession;
         int pickerWeek;
 
         void SyncBuildOrders(int week)
         {
-            if(pickerSession==session && pickerWeek==week)return;
+            if(pickerSession!=session || pickerWeek!=week)
+            {
+                knownRoom.Clear();
+                quotedStates=Array.Empty<string>();
+                pickerSession=session;
+                pickerWeek=week;
+            }
+            else if(pickerOrders==session.OrderVersion)return;
+            pickerOrders=session.OrderVersion;
             submittedLevels.Clear();
-            pickerSession=session;
-            pickerWeek=week;
+            pendingRoom.Clear();
+            foreach(var order in session.PendingOrders)
+            {
+                if((string)order["kind"]!="state_build" || (string)order["nation"]!=nation ||
+                    !(order["args"] is JObject args) || args["type"]?.Type!=JTokenType.String ||
+                    args["state"]?.Type!=JTokenType.String)continue;
+                string id=(string)args["state"],type=(string)args["type"];
+                double count=(double?)args["size"]??1;
+                submittedLevels.TryGetValue((type,id),out double sent);
+                submittedLevels[(type,id)]=sent+count;
+                var key=(Ledger.Simulation.BuildingViews.RoomGroup(type),id);
+                pendingRoom.TryGetValue(key,out double occupied);
+                pendingRoom[key]=occupied+count;
+            }
+        }
+
+        double PendingRoom(string type,string state)
+        {
+            pendingRoom.TryGetValue((Ledger.Simulation.BuildingViews.RoomGroup(type),state),out double sent);
+            return sent;
+        }
+
+        internal void RememberBuildRoom(JObject q)
+        {
+            if(!(q["states"] is JArray states) || (int?)q["week"]!=session.DisplayDay.Week)return;
+            SyncBuildOrders(session.DisplayDay.Week);
+            quotedStates=states.Select(s=>(string)s["state"]).ToArray();
+            foreach(var state in states)
+                if(state["choices"] is JArray choices)
+                    foreach(var quote in choices)
+                        if((double?)quote["room"] is double room)
+                            knownRoom[((string)quote["type"],(string)state["state"])]=room;
+        }
+
+        void CheckBuildRoom(Button button,string type,string state)
+        {
+            bool Full(string id)=>knownRoom.TryGetValue((type,id),out double room) && room-PendingRoom(type,id)+1e-9<1;
+            // National orders can use another state. An unknown or uncapped location stays available.
+            if(state!=null)
+            {
+                if(!Full(state))return;
+                button.tooltip="No room for another level here. Existing and queued projects count toward the limit.";
+            }
+            else
+            {
+                if(quotedStates.Length==0)return;
+                foreach(string id in quotedStates)if(!Full(id))return;
+                button.tooltip="No room for another level in any state. Existing and queued projects count toward the limit.";
+            }
+            button.style.backgroundImage=Painting("action-unavailable");
+            button.SetEnabled(false);
+        }
+
+        void RefreshBuildRoom()
+        {
+            page.Query<Button>(className:"state-build-seal").ForEach(b=>{
+                if(b.enabledSelf && b.userData is ValueTuple<string,string> key)CheckBuildRoom(b,key.Item1,key.Item2);
+            });
+        }
+
+        static string WeeklyEstimate(JToken quote)
+        {
+            if(!((double?)quote?["cost"] is double cost) || !((double?)quote["weeks"] is double weeks) || weeks<=0)return null;
+            return $"About £{cost/weeks:N2} per week for one "+((int?)quote["leg"]!=null?"rail project":"level")+" at full pace";
         }
 
         static double? ExpansionEarnings(JObject expansion,double existing)
@@ -53,6 +127,13 @@ namespace Ledger.Player
             button.RegisterCallback<NavigationSubmitEvent>(_=>{ten=front=false;},TrickleDown.TrickleDown);
             button.RegisterCallback<KeyDownEvent>(_=>{ten=front=false;});
             button.SetEnabled(!session.Ended);
+            if(!session.Ended)
+            {
+                SyncBuildOrders(session.DisplayDay.Week);
+                button.AddToClassList("state-build-seal");
+                button.userData=(type,state);
+                CheckBuildRoom(button,type,state);
+            }
             return button;
         }
 
@@ -128,20 +209,24 @@ namespace Ledger.Player
                 if(this==null || session!=active || active.Ended || active.Clock.Next.Week!=pickerWeek)return;
                 var investors=(plan?["investors"] as JObject)?["states"] as JArray??new JArray();
                 var estimates=investors.ToDictionary(x=>(string)x["state"]);
+                if(type!="construction" && quotedStates.Length==0)quotedStates=choices.Select(x=>(string)x["state"]).ToArray();
                 var rows=choices.Select(x=>{
                     string id=(string)x["state"];
                     estimates.TryGetValue(id,out var estimate);
                     submittedLevels.TryGetValue((type,id),out var sent);
-                    double room=Math.Floor(((double?)estimate?["room"]??(double?)x["room"]??double.PositiveInfinity)+1e-9)-sent;
+                    double? capacity=(double?)estimate?["room"]??(double?)x["room"];
+                    if(capacity.HasValue)knownRoom[(type,id)]=capacity.Value;
+                    double room=Math.Floor((capacity??double.PositiveInfinity)-PendingRoom(type,id)+1e-9);
                     double existing=((double?)x["built"]??0)+((double?)x["queued"]??0)+((double?)x["building"]??0)+sent;
                     double earn=ExpansionEarnings(estimate?["expand"] as JObject,existing)??(double?)estimate?["bal"]??double.NegativeInfinity;
                     string why=(string)x["reason"];
                     if(why==null && (room<1 || (double?)estimate?["cap"]==0 || (string)estimate?["hold"]=="limit"))why="no_room";
-                    return new {id,name=(string)setup.Tables.Find("states",id)?["name"]??id,why,earn,room,sent,leg=(int?)x["leg"]};
+                    return new {id,name=(string)setup.Tables.Find("states",id)?["name"]??id,why,earn,room,leg=(int?)x["leg"]};
                 }).Where(x=>state==null||x.id==state).OrderByDescending(x=>x.why==null).ThenByDescending(x=>x.earn).ThenBy(x=>x.name);
                 var best=rows.FirstOrDefault();
                 if(best==null||best.why!=null)
                 {
+                    RefreshBuildRoom();
                     Note(best==null?"No eligible state.":best.name+" · "+best.why.Replace('_',' '),true);
                     return;
                 }
@@ -150,7 +235,8 @@ namespace Ledger.Player
                 if(best.leg.HasValue)args["leg"]=best.leg.Value;
                 if(front)args["front"]=true;
                 session.Issue(JObject.FromObject(new {kind="state_build",nation,args}));
-                submittedLevels[(type,best.id)]=best.sent+count;
+                SyncBuildOrders(active.Clock.Next.Week);
+                RefreshBuildRoom();
                 if(type=="construction")SectorSubmitted?.Invoke();
                 lastOutline=null;UpdateOutline();
                 pending=$"{title} × {count:0} in {best.name} submitted for settlement.";
@@ -234,6 +320,7 @@ namespace Ledger.Player
                 }
                 if((double?)quote["cost"] is double cost)
                     Fact("ui-ic-crane",$"£{cost:N2} construction per level · {quote["weeks"]} weeks",cream,13,true);
+                if(WeeklyEstimate(quote) is string weekly)Fact(null,weekly,muted);
                 foreach(string side in new[]{"out","in"})
                 {
                     if(!(expansion?[side] is JArray flows) || flows.Count==0)continue;
@@ -247,8 +334,10 @@ namespace Ledger.Player
                     foreach(var job in jobs)
                         Fact("ui-ic-people",$"{job["prof"]}   +{(double)job["n"]*1000:N0}   (£{(double)job["wage"]:N2} /wk)",green);
                 }
+                if((double?)investor?["jobless"] is double jobless)
+                    Fact("ui-ic-people",$"{jobless*1000:N0} jobless in this state · all occupations",cream,13,true);
                 if((double?)investor?["staffFree"] is double free && (double?)investor["staffPerUnit"] is double need && need>0)
-                    Fact("ui-ic-people",$"{free*1000:N0} available · {need*1000:N0} {investor["staffProf"]??"workers"} needed per level",free>=need?green:red,13,true);
+                    Fact("ui-ic-people",$"{investor["staffProf"]??"Main occupation"} · {free*1000:N0} available to hire · {need*1000:N0} needed per level",free>=need?green:red,13,true);
                 if((string)investor?["hold"] is string hold)
                     Fact(null,"Private investors · "+hold.Replace('_',' '),muted);
                 else if((bool?)investor?["candidate"]==true && (double?)expansion?["run"]!=0)
@@ -370,6 +459,7 @@ namespace Ledger.Player
                 return;
             }
             SyncBuildOrders((int)view["week"]);
+            RememberBuildRoom(plan);
             var pendingSubsidies=new HashSet<string>();
             var types=first.Select(x=>(string)x["type"]).ToArray();
             JObject Building(string id)=>setup.Tables.Find("buildings",id);
@@ -621,9 +711,11 @@ namespace Ledger.Player
                     // The card shows standard prices. Local quotes belong to the state comparison.
                     if ((double?)Building(id)?["build"]?["cost"] is double cost)
                     {
-                        var price=Text(item,ConstructionScreen.DisplayMoney(cost),12,true);
+                        var price=Text(item,"Base "+ConstructionScreen.DisplayMoney(cost),11,true);
+                        price.style.width=76;
+                        price.style.marginLeft=price.style.marginRight=0;
                         price.style.backgroundColor=new Color(.04f,.08f,.12f,.8f);
-                        price.style.paddingLeft=price.style.paddingRight=4;
+                        price.style.paddingLeft=price.style.paddingRight=1;
                         price.style.marginTop=price.style.marginBottom=0;
                         price.style.paddingTop=price.style.paddingBottom=0;
                         price.style.height=17;
@@ -631,7 +723,7 @@ namespace Ledger.Player
                         price.style.whiteSpace=WhiteSpace.NoWrap;
                         price.style.unityTextAlign=TextAnchor.MiddleCenter;
                         price.pickingMode=PickingMode.Position;
-                        price.tooltip="Construction cost of one level at standard prices.";
+                        price.tooltip=$"Base cost per level at standard prices · £{cost:N2}. Local costs vary by state.";
                     }
                     item.tooltip=fixedNote!=null?hint:hint+" · Select to compare state estimates";
                 }
@@ -645,6 +737,9 @@ namespace Ledger.Player
             var priceBand=WelcomeLine(panel,"ui-ic-crane",19);
             priceBand.style.justifyContent=Justify.Center;
             var estimate=Text(priceBand,"",15,true);
+            estimate.style.flexShrink=1;
+            estimate.style.whiteSpace=WhiteSpace.Normal;
+            estimate.style.unityTextAlign=TextAnchor.MiddleCenter;
             estimate.style.marginTop=1;
             estimate.style.marginBottom=2;
             var links=Row(panel);
@@ -766,16 +861,17 @@ namespace Ledger.Player
                 var lines=orders.Where(x=>target==null||x.id==target);
                 foreach(var pair in front?lines.Reverse():lines)
                 {
+                    // A second click may arrive before the asynchronous forecast repaints the row.
+                    double remaining=knownRoom.TryGetValue((selected,pair.id),out double capacity)
+                        ? Math.Floor(capacity-PendingRoom(selected,pair.id)+1e-9) : pair.room??double.PositiveInfinity;
+                    if(remaining<1)continue;
                     var args=(JObject)pair.args.DeepClone();
-                    if(overrideSize>0)args["size"]=Math.Min(overrideSize,pair.room??double.PositiveInfinity);
+                    args["size"]=Math.Min(overrideSize>0?overrideSize:(double)args["size"],remaining);
                     if(front)args["front"]=true;
                     try
                     {
                         IssueLocal(new JObject {["kind"]="state_build",["nation"]=view["nation"],["args"]=args},"planner");
-                        var key=(selected,pair.id);
-                        submittedLevels.TryGetValue(key,out double sent);
                         double size=(double)args["size"];
-                        submittedLevels[key]=sent+size;
                         total+=size;
                         count++;
                     }
@@ -783,6 +879,7 @@ namespace Ledger.Player
                 }
                 if(count>0)
                 {
+                    SyncBuildOrders(pickerWeek);
                     HideLens();
                     palette=null;
                     RedrawOutline();
@@ -811,13 +908,21 @@ namespace Ledger.Player
                 filter.text=availableOnly?"Eligible only":"All states";
                 int column=Array.IndexOf(types,selected);
                 var quotes=plan["states"].Select(x=>x["choices"][column]).ToArray();
-                var prices=quotes.Select(x=>(double?)x["cost"]).Where(x=>x.HasValue).Select(x=>x.Value).OrderBy(x=>x).ToArray();
-                var weeks=quotes.Select(x=>(double?)x["weeks"]).Where(x=>x.HasValue).Select(x=>x.Value).OrderBy(x=>x).ToArray();
-                estimate.text=prices.Length==0?"No construction estimate":$"£{prices[prices.Length/2]:N0} per level"+
-                    (weeks.Length==0?"":$"  ·  {weeks[weeks.Length/2]:0} weeks to build");
+                // Pair each state’s cost with its own full-pace duration before taking the median.
+                var priced=quotes.Where(x=>(double?)x["cost"] is double cost && cost>=0 && !double.IsInfinity(cost)).ToArray();
+                var prices=priced.Select(x=>(double)x["cost"]).OrderBy(x=>x).ToArray();
+                var timed=priced.Where(x=>(double?)x["weeks"] is double duration && duration>0 && !double.IsInfinity(duration)).ToArray();
+                var weeks=timed.Select(x=>(double)x["weeks"]).OrderBy(x=>x).ToArray();
+                var weeklyCosts=timed.Select(x=>(double)x["cost"]/(double)x["weeks"]).OrderBy(x=>x).ToArray();
+                static double Median(double[] sorted)=> (sorted[(sorted.Length-1)/2]+sorted[sorted.Length/2])/2;
+                static string Figure(double value)=>value>=100000?ConstructionScreen.DisplayMoney(value):$"£{value:N0}";
+                string unit=priced.Any(x=>(int?)x["leg"]!=null)?"project":"level";
+                estimate.text=prices.Length==0?"No construction estimate":$"{Figure(Median(prices))} per {unit}"+
+                    (weeks.Length==0?"":$" · {Median(weeks):0.#} wk · ≈{Figure(Median(weeklyCosts))}/wk");
                 defaultEstimate=estimate.text;
                 mapReadout=estimate;
-                estimate.tooltip=prices.Length==0?"":$"Local material and labour costs range from £{prices.First():N2} to £{prices.Last():N2}.";
+                estimate.tooltip=prices.Length==0?"":$"Local prices range from £{prices.First():N2} to £{prices.Last():N2}. "+
+                    "The overview shows state medians. Weekly cost estimates divide each local quote by its duration at full pace. Actual spending can vary.";
                 var forecasts=((forecast?["investors"] as JObject)?["states"] as JArray ?? new JArray()).ToDictionary(x=>(string)x["state"]);
                 var predicted=(forecast?["states"] as JArray ?? new JArray()).ToDictionary(x=>(string)x["state"]);
                 var entries=plan["states"].Select(state=>{
@@ -828,7 +933,7 @@ namespace Ledger.Player
                     string reason=(string)quote["reason"];
                     double? room=(double?)quote["room"],cost=(double?)quote["cost"];
                     submittedLevels.TryGetValue((selected,id),out double sent);
-                    if(room.HasValue)room=Math.Max(0,Math.Floor(room.Value+1e-9)-sent);
+                    if(room.HasValue)room=Math.Max(0,Math.Floor(room.Value-PendingRoom(selected,id)+1e-9));
                     if(reason==null && (room<1 || (string)inv?["hold"]=="limit" || (double?)inv?["cap"]==0))reason="no_room";
                     double size=levels==0?room??1:Math.Min(levels,room??levels);
                     bool allowed=reason==null && cost.HasValue && !session.Ended;
@@ -857,9 +962,17 @@ namespace Ledger.Player
                         string place=State(id);
                         bool found=byState.TryGetValue(id,out var r);
                         // Follow the map in the header without jumping the player's scroll position.
-                        estimate.text=found && r.allowed
-                            ? $"{place}  ·  {r.size:0} "+(r.size==1?"level":"levels")+$"  ·  £{r.size*r.cost:N2} total"
-                            : $"{place}  ·  Unavailable";
+                        if(found && r.allowed)
+                        {
+                            string total=$"{place} · {r.size:0} "+(r.size==1?unit:unit+"s")+$" · £{r.size*r.cost:N2} total";
+                            if(r.size==1 && (double?)r.quote["weeks"] is double duration && duration>0)
+                            {
+                                string rate=$" · ≈{Figure(r.cost.Value/duration)}/wk";
+                                if(total.Length+rate.Length<=42)total+=rate;
+                            }
+                            estimate.text=total;
+                        }
+                        else estimate.text=place+" · Unavailable";
                         return found ? ExpansionCard(selected,Name(selected),place,r.quote,r.inv,
                             r.allowed?null:r.reason??(session.Ended?"Campaign ended":"No construction quote"),
                             r.built,r.queued,r.size,r.room,r.earn)
@@ -886,7 +999,7 @@ namespace Ledger.Player
                 }
                 Column("State","State",0,"Sort by state");
                 Column("Levels","Levels",45,"Levels built, waiting and underway");
-                Column("Workers","Labour",68,"Available labour for one level");
+                Column("Workers","Labour",68,"Workers available for the largest occupation per level, including eligible peasants. Hover for total state unemployment.");
                 Column("Output","Productivity",72,"Predicted annual output less inputs per 1,000 workers");
                 Column("Balance","Earnings +1",72,"Forecast weekly change in earnings from one more level");
                 Art(header,"ui-ic-crane",32,17);
@@ -1035,13 +1148,17 @@ namespace Ledger.Player
                         if(details.childCount==0)
                         {
                             Text(details,place,14,true);
+                            if((double?)r.inv?["jobless"] is double jobless)
+                                Text(details,$"{jobless*1000:N0} jobless in this state across all occupations.",13);
                             if((double?)r.inv?["staffPerUnit"] is double need && need>0 && r.workers.HasValue)
                             {
                                 double peasants=(double?)r.inv["staffPool"]??0;
                                 Text(details,$"One level needs {need*1000:N0} {r.inv["staffProf"]??"workers"}. Up to {r.workers*1000:N0} local workers can fill those jobs."+
                                     (peasants>0?$" Includes {peasants*1000:N0} peasants who can switch jobs. Wages and land laws affect how quickly they join.":""),13);
                             }
-                            if(r.cost.HasValue)Text(details,$"{r.size:0.##} levels · £{r.size*r.cost:N2} at today’s prices · {r.quote["weeks"]} weeks per level",13,true);
+                            if(r.cost.HasValue)Text(details,$"{r.size:0.##} "+(r.size==1?unit:unit+"s")+
+                                $" · £{r.size*r.cost:N2} at today’s prices · {r.quote["weeks"]} weeks per {unit}",13,true);
+                            if(WeeklyEstimate(r.quote) is string weekly)Text(details,weekly,13);
                             if((string)r.quote["end"] is string end)Text(details,"Rail to "+State(end),13);
                             if((string)r.inv?["hold"] is string hold)Text(details,"Private investors · "+hold.Replace('_',' '),13);
                             var materials=Row(details);

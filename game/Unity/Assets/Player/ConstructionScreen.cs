@@ -28,6 +28,57 @@ namespace Ledger.Player
                 line.style.color=(Color)new Color32(123,208,193,255);
                 line.style.unityFontStyleAndWeight=FontStyle.Italic;
             }
+            if(anchor.ClassListContains("construction-spending-hint"))
+            {
+                if(!(anchor.userData is ValueTuple<JObject,GameTables> purchases))
+                {
+                    HintLabel(box,text,14);
+                    return;
+                }
+                var (goods,tables)=purchases;
+                Heading("Goods for Construction");
+                void Amount(string caption,double value,bool total,string good=null)
+                {
+                    var row=new VisualElement {pickingMode=PickingMode.Ignore};
+                    box.Add(row);
+                    row.style.flexDirection=FlexDirection.Row;
+                    row.style.alignItems=Align.Center;
+                    if(good!=null)GoodsPicture(row,good,16);
+                    var label=HintLabel(row,caption,13,total);
+                    label.style.flexGrow=1;
+                    if(total)label.style.color=BarGold;
+                    var amount=HintLabel(row,$"£{value:N2}",13,total);
+                    amount.style.flexShrink=0;
+                    amount.style.marginLeft=8;
+                    if(value>0)amount.style.color=(Color)new Color32(242,153,122,255);
+                }
+                Amount("Total this week",(double)goods["gov"]["total"]+(double)goods["priv"]["total"],true);
+                void Purchases(string caption,JToken side)
+                {
+                    var divider=new VisualElement {pickingMode=PickingMode.Ignore};
+                    box.Add(divider);
+                    divider.style.height=1;
+                    divider.style.marginTop=divider.style.marginBottom=4;
+                    divider.style.backgroundColor=FineRule;
+                    Amount(caption,(double)side["total"],true);
+                    var items=(JArray)side["lines"];
+                    // The ledger always lists every purchase. Bound the non-scrolling hover.
+                    const int limit=8;
+                    foreach(var item in items.Take(limit))
+                    {
+                        string id=(string)item["good"];
+                        Amount((string)tables.Find("goods",id)?["name"]??id,(double)item["value"],false,id);
+                    }
+                    if(items.Count>limit)HintLabel(box,$"{items.Count-limit} more in the ledger",12);
+                    Amount("Wages",(double)side["wage"],false);
+                }
+                Purchases("Government construction",goods["gov"]);
+                Purchases("Private construction",goods["priv"]);
+                if(goods["chart"]?["values"] is JArray series)
+                    ConstructionHistory(box,series.Values<double?>().ToArray(),"Weekly construction spending","construction-spending-history");
+                Shortcut("Click for weekly purchases, treasury and reserve");
+                return;
+            }
             if(anchor is Button && !anchor.ClassListContains("construction-project-title"))
             {
                 bool up=text.StartsWith("Up · ",StringComparison.Ordinal);
@@ -63,6 +114,112 @@ namespace Ledger.Player
                 else if(lines[i].StartsWith("Change since last week · −",StringComparison.Ordinal))
                     figure.style.color=(Color)new Color32(242,153,122,255);
             }
+            if(anchor.userData is double?[] values)ConstructionHistory(box,values,"Investment Pool","construction-pool-history");
+        }
+
+        static void ConstructionHistory(VisualElement box,double?[] values,string caption,string chartName)
+        {
+            var frame=new VisualElement {pickingMode=PickingMode.Ignore};
+            box.Add(frame);
+            frame.style.backgroundImage=Binding("inset");
+            frame.style.marginTop=6;
+            frame.style.paddingLeft=frame.style.paddingRight=6;
+            frame.style.paddingBottom=5;
+            Edge(frame,FineRule);
+            var title=HintLabel(frame,caption,14,true);
+            title.style.color=BarGold;
+            title.style.unityTextAlign=TextAnchor.MiddleCenter;
+            var row=new VisualElement {pickingMode=PickingMode.Ignore};
+            frame.Add(row);
+            row.style.flexDirection=FlexDirection.Row;
+            var scale=new VisualElement {pickingMode=PickingMode.Ignore};
+            row.Add(scale);
+            scale.style.width=58;
+            scale.style.justifyContent=Justify.SpaceBetween;
+            var chart=new VisualElement {name=chartName,pickingMode=PickingMode.Ignore};
+            row.Add(chart);
+            chart.style.flexGrow=1;
+            chart.style.height=98;
+            chart.style.backgroundColor=(Color)new Color32(31,26,24,192);
+            Edge(chart,FineRule,1,0);
+            bool enough=values.Count(v=>v.HasValue)>=2;
+            double high=values.Max()??0,low=values.Min()??0;
+            if(enough)
+            {
+                string top=ConstructionScreen.DisplayMoney(high),bottom=ConstructionScreen.DisplayMoney(low);
+                if(high!=low && top==bottom)
+                {
+                    // Prefer whole pounds, then finer precision while both amounts fit the gutter.
+                    for(int digits=0;digits<=4;digits++)
+                    {
+                        string format="N"+digits;
+                        string upper="£"+high.ToString(format),lower="£"+low.ToString(format);
+                        if(Math.Max(upper.Length,lower.Length)>10)break;
+                        if(upper==lower || Math.Round(high,digits)==Math.Round(low,digits))continue;
+                        top=upper;
+                        bottom=lower;
+                        break;
+                    }
+                    if(top==bottom)
+                    {
+                        // A tiny spread on a large balance needs a relative scale, not wider labels.
+                        title.text=caption+" · above low";
+                        double spread=high-low;
+                        top=spread>=.01 && spread<100000?$"+£{spread:N2}":$"+£{spread:0.##E+0}";
+                        bottom="£0";
+                    }
+                }
+                int gutter=Math.Max(58,Math.Max(top.Length,bottom.Length)*7+8);
+                scale.style.width=gutter;
+                scale.style.flexShrink=0;
+                HintLabel(scale,top,11).style.color=MutedInk;
+                if(high!=low)HintLabel(scale,bottom,11).style.color=MutedInk;
+                else scale.style.justifyContent=Justify.Center;
+                var dates=new VisualElement {pickingMode=PickingMode.Ignore};
+                frame.Add(dates);
+                dates.style.marginLeft=gutter;
+                dates.style.flexDirection=FlexDirection.Row;
+                dates.style.justifyContent=Justify.SpaceBetween;
+                HintLabel(dates,values.Length==2?"1 week ago":$"{values.Length-1} weeks ago",11).style.color=MutedInk;
+                HintLabel(dates,"Latest",11).style.color=MutedInk;
+            }
+            else
+            {
+                chart.style.justifyContent=Justify.Center;
+                HintLabel(chart,"No historical data",13).style.unityTextAlign=TextAnchor.MiddleCenter;
+            }
+            chart.generateVisualContent+=ctx=>{
+                float width=chart.contentRect.width-8,height=chart.contentRect.height-8;
+                if(width<=0||height<=0)return;
+                var pen=ctx.painter2D;
+                pen.strokeColor=new Color32(217,196,169,38);
+                pen.lineWidth=.7f;
+                pen.BeginPath();
+                for(int j=0;j<=6;j++){
+                    float y=4+height*j/6;
+                    pen.MoveTo(new Vector2(4,y));pen.LineTo(new Vector2(width+4,y));
+                }
+                for(int j=0;j<=16;j++){
+                    float x=4+width*j/16;
+                    pen.MoveTo(new Vector2(x,4));pen.LineTo(new Vector2(x,height+4));
+                }
+                pen.Stroke();
+                if(!enough)return;
+                pen.strokeColor=BarIvory;
+                pen.lineWidth=2;
+                pen.BeginPath();
+                for(int i=0;i<values.Length;i++){
+                    if(!(values[i] is double value))continue;
+                    var point=new Vector2(4+width*i/(values.Length-1),4+height*(high==low?.5f:(float)((high-value)/(high-low))));
+                    if(i>0&&values[i-1].HasValue)pen.LineTo(point);
+                    else {
+                        pen.MoveTo(point);
+                        // Preserve isolated observations without bridging missing weeks.
+                        if(i+1==values.Length||!values[i+1].HasValue)pen.LineTo(point+Vector2.right*2);
+                    }
+                }
+                pen.Stroke();
+            };
         }
 
         // Reports contain settled rows. Replay accepted edits on private lists only,
@@ -155,7 +312,7 @@ namespace Ledger.Player
             return button;
         }
         internal void QueueBuild(VisualElement row,string type,string sid) =>
-            BuildSeal(row,type,sid,"Order one level",25);
+            BuildSeal(row,type,sid,"Order one level for the government",25);
 
         internal void QueueProject(VisualElement row,string type,string state)
         {
@@ -240,7 +397,8 @@ namespace Ledger.Player
             points.style.paddingTop=points.style.paddingBottom=0;
             double full=(double?)eff["full"]??0,made=(double?)eff["made"]??0;
             points.tooltip=$"{made:N1} of {full:N1} points this week ({(full>0?made/full:1):P1})\nStaffing and open levels {eff["run"]:P1} · input throughput {eff["input"]:P1}\nPaid points advance projects at the end of Day 7.\n"+
-                ((bool?)eff["dry"]==true?"All points in use. Build sectors or fix inputs to build faster.":"Spare points can fund more projects.");
+                ((double?)eff["made"]==0?"No construction points were produced this week. Check construction sector staffing and inputs.":
+                 (bool?)eff["dry"]==true?"All points in use. Build sectors or fix inputs to build faster.":"Spare points can fund more projects.");
             double cost=(double)q["spend"]["gov"]["week"]+(double)q["spend"]["priv"]["week"];
             bool zeroCost=Math.Round(cost,1)==0;
             var expenses=Text(stats,zeroCost?"£0.0 /wk":$"−£{cost:N1} /wk",13,true);
@@ -345,42 +503,67 @@ namespace Ledger.Player
             string cash=$"£{(double)q["pool"]["cash"]:N2}";
             string poolTip=$"Investment Pool\nOwners’ cash {cash}\nChange since last week · {delta}\n"+
                 $"Private spending this week · £{(double)q["spend"]["priv"]["week"]:N2}\n"+
+                (q["pool"]["reinvested"]?.Value<double?>() is double reinvested?$"Dividends reinvested last week · £{reinvested:N2}\n":"")+
                 "Private projects need their full cost in cash and loans to start.";
+            var history=q["pool"]["history"]?.Values<double?>().ToArray()??Array.Empty<double?>();
             void PoolHint(Label label)
             {
                 label.tooltip=poolTip;
+                label.userData=history;
                 label.AddToClassList("construction-detail-hint");
                 label.pickingMode=PickingMode.Position;
                 label.AddToClassList("construction-side-hint");
             }
             var band=Row(root);
             band.style.backgroundColor=(Color)new Color32(32,68,70,255);
-            band.style.alignItems=Align.Center;
-            band.style.justifyContent=Justify.SpaceBetween;
+            band.style.flexWrap=Wrap.NoWrap;
+            band.style.flexShrink=0;
             band.style.marginBottom=0;
-            band.style.flexWrap=Wrap.Wrap;
+            band.style.paddingLeft=band.style.paddingRight=6;
+            band.style.paddingTop=band.style.paddingBottom=5;
+            // Reserve the right edge for the count. Only the change may wrap below the balance.
             var money=Row(band);
-            money.style.flexWrap=Wrap.Wrap;
-            money.style.alignItems=Align.Center;
+            money.style.flexGrow=1;
+            money.style.flexBasis=0;
+            money.style.minWidth=0;
             money.style.marginBottom=0;
-            money.style.maxWidth=Length.Percent(100);
-            var pool=Text(money,"Investment Pool",14,true);
-            var balance=Text(money,cash,14);
+            var principal=Row(money);
+            principal.style.flexWrap=Wrap.NoWrap;
+            principal.style.flexShrink=0;
+            principal.style.marginBottom=0;
+            Label Figure(VisualElement parent,string caption,int size,bool gold=false)
+            {
+                var label=Text(parent,caption,size,gold);
+                label.style.whiteSpace=WhiteSpace.NoWrap;
+                label.style.flexShrink=0;
+                label.style.marginTop=label.style.marginBottom=0;
+                return label;
+            }
+            // Keep exact large amounts in the shared tooltip.
+            string Compact(double amount,string exact)
+            {
+                if(exact.Length<=11)return exact;
+                if(Math.Abs(amount)>=1e13)return $"£{amount:0.##E+0}";
+                if(Math.Abs(amount)>=1e9)return $"£{amount/1e9:0.##}B";
+                return ConstructionScreen.DisplayMoney(amount);
+            }
+            var pool=Figure(principal,"Investment Pool",14,true);
+            pool.style.marginRight=4;
+            var balance=Figure(principal,Compact((double)q["pool"]["cash"],cash),14);
             PoolHint(pool);
             PoolHint(balance);
             balance.style.color=Paper;
             if(change.HasValue)
             {
-                var flow=Text(money,$" ({delta})",13);
+                string movement=delta.Length<=11?delta:(change>0?"+":"−")+Compact(Math.Abs(change.Value),delta);
+                var flow=Figure(money,$"({movement})",13);
+                flow.style.marginLeft=4;
                 flow.style.color=(Color)(change>0?new Color32(159,218,137,255):
                     change<0?new Color32(242,153,122,255):new Color32(211,205,182,255));
-                flow.style.whiteSpace=WhiteSpace.NoWrap;
                 PoolHint(flow);
             }
-            Text(band,$"{q["sites"].Count(x=>!(bool)x["public"])} private projects",13).style.marginRight=7;
-            pool.style.marginTop=pool.style.marginBottom=0;
-            pool.style.paddingTop=pool.style.paddingBottom=6;
-            pool.style.paddingLeft=5;
+            int count=q["sites"].Count(x=>!(bool)x["public"]);
+            Figure(band,count==1?"1 private project":$"{count} private projects",13).style.marginLeft=6;
         }
     }
 
@@ -494,7 +677,7 @@ namespace Ledger.Player
         static string Reason(string why) => why switch {
             "below_hurdle"=>"Below required return", "state_return"=>"Local return too low", "no_staff"=>"Too few workers",
             "mothballed"=>"Idle levels must reopen","low_employment"=>"Understaffed and not hiring","limit"=>"No room to expand",
-            "site_limit"=>"Construction slots full","owners_cash"=>"Insufficient cash and credit","minimum_size"=>"Below minimum size",
+            "site_limit"=>"Private construction slots full","owners_cash"=>"Insufficient cash and credit","minimum_size"=>"Below minimum size",
             "forecast"=>"Passes initial checks","different_output_method"=>"Other production method needed","government_only"=>"Government only",
             "not_buildable"=>"Cannot expand","no_build_cost"=>"No construction cost","no_output"=>"No output","restricted"=>"Restricted location",
             "year"=>"Not yet available",_=>why?.StartsWith("locked:")==true?"Requires research":why?.Replace('_',' ')
@@ -783,6 +966,7 @@ namespace Ledger.Player
                 (double)p["queued"] > .05 ? "No construction points available" : "Queue empty";
             var pendingByState=new Dictionary<string,double>();
             double submittedSectors=desktop?.PendingSectors(nation,pendingByState)??0;
+            desktop?.RememberBuildRoom(q);
             desktop?.QueueSector(body,q,Ordered,pendingByState,ref refreshSectors);
             var summary=Row(body);
             summary.style.backgroundImage=CampaignScreen.Lacquer(true);
@@ -807,7 +991,7 @@ namespace Ledger.Player
                 Text(box,name,12).style.marginTop=0;
                 return value;
             }
-            var pointsLeft=Metric("Points left",$"{(double)p["queued"]:N1}");
+            var pointsLeft=Metric("Points needed",$"{(double)p["queued"]:N1}");
             Metric("Points used",$"{(double)q["eff"]["used"]:N1}");
             Metric("Produced /wk",$"{(double)p["made"]:N1}");
             var funding=Row(body);
@@ -825,7 +1009,16 @@ namespace Ledger.Player
                 choices.spending=ledger.style.display.value==DisplayStyle.None;
                 ledger.style.display=choices.spending?DisplayStyle.Flex:DisplayStyle.None;
             }
-            if(desktop!=null)CampaignScreen.QueueSeal(funding,"coin","Spending · Weekly purchases, treasury and reserve",Spending);
+            if(desktop!=null)
+            {
+                var coin=CampaignScreen.QueueSeal(funding,"coin","Spending · Weekly purchases, treasury and reserve",Spending);
+                if(q["goods"] is JObject purchases && purchases["gov"]!=null && purchases["priv"]!=null)
+                {
+                    coin.userData=(purchases,tables);
+                    coin.AddToClassList("construction-detail-hint");
+                    coin.AddToClassList("construction-spending-hint");
+                }
+            }
             else Click(funding,"Spending",Spending);
             var fundingLabel=Text(funding,eta,14);
             fundingLabel.style.marginLeft=6;
@@ -858,12 +1051,13 @@ namespace Ledger.Player
                     pointsLeft.text=empty?"0.0":"—";
                     pointsLeft.tooltip="Remaining points and completion dates update at weekly settlement.";
                 }
-                int waitingForPoints=sites.Count(s=>(bool?)s["waiting"]==true);
+                int waitingForPoints=sites.Count(s=>(bool?)s["waiting"]==true || (bool?)s["noPoints"]==true);
                 pointsNotice.style.display=waitingForPoints>0 || submittedSectors>0?DisplayStyle.Flex:DisplayStyle.None;
                 pointsNotice.text=(waitingForPoints>0?$"{waitingForPoints} waiting for construction points":"")+
                     (submittedSectors>0?(waitingForPoints>0?" · ":"")+$"Construction Sector +{submittedSectors:0.#} pending weekly settlement":"");
                 heading.tooltip=submittedSectors==0 && waitingForPoints==0 && !paused && queue.Count==0
-                    ? sites.Count==0?"Nothing under construction":"Every project has its construction points" : "";
+                    ? sites.Count==0?"Nothing under construction":
+                        sites.All(s=>(double?)s["got"]>0)?"Every project has its construction points":"" : "";
             }
             UpdateQueueSummary();
             if(desktop!=null)
@@ -1234,7 +1428,10 @@ namespace Ledger.Player
                     var samples = site["weeklyWork"] as JArray;
                     double? weeksLeft = ProjectForecast((double?)site["workLeft"] ?? (double?)site["left"] ?? 0,
                         (double?)site["got"] ?? 0, samples);
-                    string pace = weeksLeft.HasValue ? $"{weeksLeft:0} weeks at the recent pace ({samples?.Count ?? 1} wk)" :
+                    bool firstAllocation=(bool?)site["firstAllocation"]==true;
+                    bool noPoints=(bool?)site["noPoints"]==true;
+                    string pace = firstAllocation ? "Waiting for the first weekly allocation of construction points" :
+                        noPoints ? "Waiting for construction points" : weeksLeft.HasValue ? $"{weeksLeft:0} weeks at the recent pace ({samples?.Count ?? 1} wk)" :
                         (bool)site["waiting"] ? "Waiting for points" : "No completion estimate";
                     var details=new VisualElement();
                     if(!choices.details.TryGetValue(detailKey,out bool expanded))
@@ -1284,20 +1481,20 @@ namespace Ledger.Player
                     label.style.unityTextAlign=TextAnchor.MiddleLeft;
                     label.pickingMode=PickingMode.Ignore;
                     var needs = site["needs"].Concat(site["shortages"]).Select(Good).Distinct().ToArray();
-                    bool waitingOnPoints=(bool)site["waiting"],government=(bool)site["public"],stalled=(bool)site["stalled"];
+                    bool waitingOnPoints=noPoints || (bool)site["waiting"],government=(bool)site["public"],stalled=(bool)site["stalled"];
                     bool held=government && paused && stalled && !waitingOnPoints && needs.Length==0;
                     var cp=site["cp"] as JObject;
                     double got=(double?)cp?["got"]??0;
                     double rate=(double?)cp?["rate"]??0;
                     double ahead=(double?)cp?["ahead"]??0;
-                    if(!held && !waitingOnPoints && needs.Length==0 && !stalled)
+                    if(!firstAllocation && !held && !waitingOnPoints && needs.Length==0 && !stalled)
                     {
                         var allocation=Text(title,$"{got:N1} pts",12,true);
                         allocation.pickingMode=PickingMode.Ignore;
                         allocation.style.marginTop=allocation.style.marginBottom=0;
                         allocation.style.flexShrink=0;
                     }
-                    string progressText=held?"Paused":waitingOnPoints?"Queued":needs.Length>0?"Materials":stalled?"Stalled":
+                    string progressText=firstAllocation?"First allocation pending":held?"Paused":noPoints?"No points":waitingOnPoints?"Queued":needs.Length>0?"Materials":stalled?"Stalled":
                         weeksLeft.HasValue?$"~{weeksLeft:0}w":"—";
                     var timing=Text(title,progressText,12);
                     timing.pickingMode=PickingMode.Ignore;
@@ -1311,12 +1508,13 @@ namespace Ledger.Player
                         "treasury"=>"Government treasury","owners"=>"Owners’ cash and loan","bank"=>"Bank",
                         _=>government?"Government":"Private"
                     };
-                    string delay=held?"Government payments are paused.":waitingOnPoints?
+                    string delay=held?"Government payments are paused.":noPoints?"No points were produced this week. Check construction sector staffing and inputs.":
+                        waitingOnPoints && ahead<.05?"No construction points remained for this project.":waitingOnPoints?
                         $"Earlier {(government?"government":"private")} projects used {ahead:N1} points. More construction sector levels can help.":
                         needs.Length>0?"Waiting for "+string.Join(", ",needs)+". Unused points pass to the next project.":
                         stalled?"Not enough funding to pay for this week’s points.":got>=rate-.05?"Building at full pace.":
-                        ahead>0?$"Earlier projects used {ahead:N1} points.":"Building below full pace.";
-                    string points=cp==null?"":$"\n{got:N1} of {rate:N1} points this week · {site["left"]:N1} points left\n"+delay;
+                        ahead>=.05?$"Earlier projects used {ahead:N1} points.":"Building below full pace.";
+                    string points=firstAllocation?$"\n{site["left"]:N1} points left · No weekly allocation yet":cp==null?"":$"\n{got:N1} of {rate:N1} points this week · {site["left"]:N1} points left\n"+delay;
                     if(site["track"]?.Type==JTokenType.Float || site["track"]?.Type==JTokenType.Integer)points+=$"\n{site["track"]:N2} of a track level";
                     string bill=$"About £{(double)cost["paid"]+(double)cost["left"]:N2} in total · paid £{cost["paid"]:N2}\nRemaining estimate £{cost["left"]:N2} · £{cost["week"]:N2} this week\nPaid by {payer}";
                     title.tooltip+=points+"\n"+bill;

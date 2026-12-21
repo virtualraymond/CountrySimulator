@@ -40,6 +40,14 @@ for(const [map,queued] of [['aurelith'],['aurelith',true]]) {
   for(const type of ['farm','railway','port','school','coalmine','garment','mill'])
     if(tables.buildings.index.has(type) && (!queued || type==="farm")) {
       const plan=expected[type]=buildPlan({sim,me:n},type);
+      // Population reports the household total across professions, independently of hiring estimates.
+      const jobless=w.households?.jobless;
+      if(jobless?.length===tables.states.rows.length) {
+        for(const row of plan.investors.states) {
+          const count=jobless[tables.states.index.get(row.state)];
+          row.jobless=Number.isFinite(count)?count:null;
+        }
+      }
       const built=new Map();
       plan.builtByType={};
       for(const b of w.buildings) {

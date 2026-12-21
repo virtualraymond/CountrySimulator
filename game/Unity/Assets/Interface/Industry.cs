@@ -1733,7 +1733,8 @@ namespace Ledger.Player
                                             if(status!=null)Text(tile,status,12).style.color=BarRed;
                                     }
                                     var option=options[type];
-                                    submittedLevels.TryGetValue((type,sid),out double sent);
+                                    if((double?)option?["room"] is double availableRoom)knownRoom[(type,sid)]=availableRoom;
+                                    double sent=PendingRoom(type,sid);
                                     string reason=session.Ended?"Campaign ended.":FixedBuildingNote(type)??((string)option?["reason"] switch {
                                         "not_own"=>"You do not control "+State(sid)+".",
                                         "locked" when (string)option["requiredTech"] is string tech=>"Research "+Name("techs",tech)+" first.",
