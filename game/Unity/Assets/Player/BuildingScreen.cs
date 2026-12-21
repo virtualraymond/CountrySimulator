@@ -76,7 +76,12 @@ namespace Ledger.Player
             }
             var summary=Row(page);
             Art(summary,"ui-ic-crane",30,30);
-            Text(summary,$"Under construction · 0 built + {levels:N0}",16,true).style.flexGrow=1;
+            // Pending edits already hide cancelled rows. The last one may still await settlement.
+            bool cancelling=levels<=0 && (q["sites"].Any(Match) || q["queue"].Any(Match));
+            string status=levels>0
+                ? (sites.Length>0?"Under construction":"Waiting in queue")+$" · 0 built + {levels:N0}"
+                : cancelling?"Cancellation pending":"No construction planned";
+            Text(summary,status,16,true).style.flexGrow=1;
             if(own)
             {
                 Seal(summary,"action-choose-state","Choose the location and number of levels",27,()=>Plan(type,sid));
@@ -85,8 +90,8 @@ namespace Ledger.Player
             var header=Row(page);
             Text(header,"Construction",16,true).style.flexGrow=1;
             ActionButton(header,"Open queue",()=>Open("construction"));
-            if(levels<=0)Text(page,$"No {title} is being built in {state} now.",14);
-            var feedback=Text(page,notice,14,true);
+            if(levels<=0 && !cancelling)Text(page,$"No {title} is being built in {state} now.",14);
+            var feedback=Text(page,cancelling?"Cancellation queued for weekly settlement.":notice,14,true);
             var orders=new VisualElement();page.Add(orders);
             void IssueProject(string kind,object args)
             {
