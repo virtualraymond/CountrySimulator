@@ -447,34 +447,43 @@ namespace Ledger.Player
 
         static void ProjectFill(VisualElement title,float fraction,Texture2D fill,Texture2D edge)
         {
+            var well=new VisualElement{pickingMode=PickingMode.Ignore};
+            well.style.position=Position.Absolute;
+            well.style.left=well.style.right=3;
+            // Leave space for the painted shadow below the lower rail.
+            well.style.top=3;
+            well.style.bottom=5;
+            well.style.backgroundColor=(Color)new Color32(2,6,9,174);
+            well.style.overflow=Overflow.Hidden;
+            CampaignScreen.Edge(well,Color.clear,0,3);
+            title.Add(well);
+            if(fraction<=0)return;
             var bar=new VisualElement{pickingMode=PickingMode.Ignore};
             bar.style.position=Position.Absolute;
             bar.style.left=bar.style.top=bar.style.bottom=0;
             bar.style.width=Length.Percent(fraction*100);
-            if(fill==null)
-            {
-                bar.style.backgroundColor=(Color)new Color32(31,90,97,255);
-                bar.style.borderRightWidth=1;
-                bar.style.borderRightColor=(Color)new Color32(122,174,176,255);
-                title.Add(bar);
-                return;
-            }
-            // Clip the edge to the earned width and the fill to the inside of the rim.
-            var well=new VisualElement{pickingMode=PickingMode.Ignore};
-            well.style.position=Position.Absolute;
-            well.style.left=well.style.right=3;
-            well.style.top=well.style.bottom=4;
-            well.style.overflow=Overflow.Hidden;
-            CampaignScreen.Edge(well,Color.clear,0,3);
-            title.Add(well);
             well.Add(bar);
             bar.style.overflow=Overflow.Hidden;
-            bar.style.backgroundImage=fill;
+            bar.style.backgroundColor=(Color)new Color32(8,37,44,255);
+            if(fill!=null)bar.style.backgroundImage=fill;
+
+            // Lift the dark grain only inside the earned width.
+            var glaze=new VisualElement{pickingMode=PickingMode.Ignore};
+            glaze.style.position=Position.Absolute;
+            glaze.style.left=glaze.style.right=glaze.style.top=glaze.style.bottom=0;
+            glaze.style.backgroundColor=(Color)new Color32(30,119,149,125);
+            glaze.style.borderTopWidth=glaze.style.borderBottomWidth=1;
+            glaze.style.borderTopColor=(Color)new Color32(133,211,222,117);
+            glaze.style.borderBottomColor=(Color)new Color32(0,11,16,173);
+            bar.Add(glaze);
+            if(fraction>=1)return;
             var lip=new VisualElement{pickingMode=PickingMode.Ignore};
             lip.style.position=Position.Absolute;
             lip.style.right=lip.style.top=lip.style.bottom=0;
-            lip.style.width=6;
-            lip.style.backgroundImage=edge;
+            lip.style.width=4;
+            if(edge!=null)lip.style.backgroundImage=edge;
+            lip.style.borderRightWidth=1;
+            lip.style.borderRightColor=(Color)new Color32(153,217,222,207);
             bar.Add(lip);
         }
 
@@ -1268,9 +1277,11 @@ namespace Ledger.Player
                     title.tooltip=name+" · "+((bool)site["public"]?"Government":"Private")+" · "+pace+" · Click for spending and materials";
                     if ((double?)site["work"] is double progress) {
                         float fraction=Mathf.Clamp01((float)progress);
-                        if(fraction>0)ProjectFill(title,fraction,track==null?null:fill,leadingEdge);
+                        ProjectFill(title,fraction,track==null?null:fill,leadingEdge);
                         title.tooltip+=$" · {progress:P1} complete";
                     }
+                    else ProjectFill(title,0,null,null);
+                    var shadow=new TextShadow{offset=new Vector2(0,1),blurRadius=1.5f,color=Color.black};
                     var label=Text(title,name,13);
                     label.style.flexBasis=0;label.style.flexGrow=1;label.style.minWidth=0;
                     label.style.whiteSpace=WhiteSpace.NoWrap;
@@ -1282,6 +1293,8 @@ namespace Ledger.Player
                     label.style.marginTop=label.style.marginBottom=0;
                     label.style.alignSelf=Align.Stretch;
                     label.style.unityTextAlign=TextAnchor.MiddleLeft;
+                    label.style.textShadow=shadow;
+                    label.style.color=(Color)new Color32(249,237,208,255);
                     label.pickingMode=PickingMode.Ignore;
                     var needs = site["needs"].Concat(site["shortages"]).Select(Good).Distinct().ToArray();
                     bool waitingOnPoints=(bool)site["waiting"],government=(bool)site["public"],stalled=(bool)site["stalled"];
@@ -1293,6 +1306,8 @@ namespace Ledger.Player
                     if(!held && !waitingOnPoints && needs.Length==0 && !stalled)
                     {
                         var allocation=Text(title,$"{got:N1} pts",12,true);
+                        allocation.style.textShadow=shadow;
+                        allocation.style.color=(Color)new Color32(231,210,165,255);
                         allocation.pickingMode=PickingMode.Ignore;
                         allocation.style.marginTop=allocation.style.marginBottom=0;
                         allocation.style.flexShrink=0;
@@ -1300,6 +1315,8 @@ namespace Ledger.Player
                     string progressText=held?"Paused":waitingOnPoints?"Queued":needs.Length>0?"Materials":stalled?"Stalled":
                         weeksLeft.HasValue?$"~{weeksLeft:0}w":"—";
                     var timing=Text(title,progressText,12);
+                    timing.style.textShadow=shadow;
+                    timing.style.color=(Color)new Color32(255,239,194,255);
                     timing.pickingMode=PickingMode.Ignore;
                     timing.style.minWidth=progressText=="—"?14:43;
                     timing.style.whiteSpace=WhiteSpace.NoWrap;
