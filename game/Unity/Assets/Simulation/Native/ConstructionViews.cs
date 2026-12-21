@@ -111,6 +111,29 @@ namespace Ledger.Simulation
             var link=new RouteUnits(NativeData.Tables(w.Data)).GetLeg(leg);
             return State(w,end==1?link.From:link.To);
         }
+        // Government sectors have no investor ranking. Only rail orders can initialize
+        // rail columns during Check, so this sector-only query can read the published world.
+        public static JArray SectorChoices(NativeWorld w,int n,string state)
+        {
+            var choices=new JArray();
+            var states=NativeData.Tables(w.Data)["states"];
+            int first=state==null?0:states.IndexOf(state);
+            if(first<0)return choices;
+            int end=state==null?states.Count:first+1;
+            for(int s=first;s<end;s++)
+            {
+                if(Host(w,s)!=n)continue;
+                string id=State(w,s);
+                var args=new JObject {["type"]="construction",["size"]=1,["state"]=id};
+                string reason=w.State["fiscal"] is JObject?NativeConstruction.Check(w,n,args):"no_fiscal";
+                var choice=new JObject {["state"]=id,["reason"]=reason};
+                if(reason==null && !double.IsPositiveInfinity(NativeConstruction.LimitRoom(w,s,"construction")))
+                    choice["room"]=NativeConstruction.OrderRoom(w,s,"construction");
+                choices.Add(choice);
+            }
+            return choices;
+        }
+
         public static JObject Choice(NativeWorld w,int n,int s,JObject row)
         {
             string type=(string)row["id"];

@@ -130,10 +130,13 @@ namespace Ledger.Simulation
                             .Where(i=>Scalar.Integer(sites[i]["state"])==Scalar.Integer(selected["state"])&&Scalar.Text(sites[i]["type"])==Scalar.Text(selected["type"])).Select(Site));
                     }
                 } else {
-                    var queue=f["queue"] as JArray??new JArray();
-                    for(int i=0;i<queue.Count;i++){
-                        var q=queue[i];
-                        if(Scalar.Integer(q["nation"])==n)own.Add(new JObject{["i"]=i,["state"]=q["state"],["type"]=q["type"],["size"]=q["size"],["front"]=Yes(q["front"])});
+                    // Validation discards the insertion index. Capacity checks read the live queue separately.
+                    if(reasons!=null || kind!="state_build"){
+                        var queue=f["queue"] as JArray??new JArray();
+                        for(int i=0;i<queue.Count;i++){
+                            var q=queue[i];
+                            if(Scalar.Integer(q["nation"])==n)own.Add(new JObject{["i"]=i,["state"]=q["state"],["type"]=q["type"],["size"]=q["size"],["front"]=Yes(q["front"])});
+                        }
                     }
                     p["own"]=own;
                     if(kind=="state_build"){

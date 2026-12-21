@@ -272,13 +272,18 @@ namespace Ledger.Player
         internal JArray UnlockDetails(string id) =>
             transaction.Published.Data["techUnlocks"]?[id] as JArray;
 
-        public JObject Inspect(string panel)
+        public JObject Inspect(string panel) => ReadPublished(w=>Describe(w,panel));
+
+        internal JArray SectorChoices(string state) =>
+            ReadPublished(w=>ConstructionViews.SectorChoices(w,nation,state));
+
+        T ReadPublished<T>(Func<NativeWorld,T> read)
         {
             lock (worker)
             {
                 if (disposed) throw new ObjectDisposedException(nameof(CampaignSession));
                 lock (orders) reading = true;
-                try { return Describe(transaction.Published, panel); }
+                try { return read(transaction.Published); }
                 finally
                 {
                     lock (orders)
