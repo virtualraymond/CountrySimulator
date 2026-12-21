@@ -126,7 +126,8 @@ namespace Ledger.Player
                 string progress=(bool?)site["waiting"]==true?"Earlier projects used all construction points":
                     missing.Any()?"Waiting for "+string.Join(", ",missing.Select(x=>Name("goods",(string)x))):
                     (bool?)site["stalled"]==true?"Stalled · work has stopped":
-                    (weeks.HasValue?$"About {weeks:N0} weeks left":"Under way")+$" · {(double?)site["got"]:N1} points this week";
+                    (weeks.HasValue?$"About {weeks:N0} weeks left":"Under way")+
+                    ((double?)site["got"] is double assignedPoints?$" · {assignedPoints:N1} points this week":"");
                 Text(orders,progress,14);
                 if(cost!=null)Text(orders,$"£{(double?)cost["paid"]:N2} paid · £{(double?)cost["week"]:N2} this week · £{(double?)cost["left"]:N2} left",13)
                     .tooltip="Remaining cost at current prices";
@@ -455,7 +456,7 @@ namespace Ledger.Player
                     Caption(header,selected==null?"Compare methods":(string)selected["label"],true);
                     BindBack(header,CloseComparison);
                     Link(header,"Back to building",CloseComparison);
-                    Caption(choices,"Whole building per week at current prices · hover for one level.");
+                    Caption(choices,"Weekly totals at current prices. Select a method name to pin its per-level forecast.");
                     foreach(var group in list.Where(g=>selected==null||selected==g))
                     {
                         if(selected==null)Heading(choices,(string)group["label"]);
@@ -526,6 +527,7 @@ namespace Ledger.Player
                 {
                     var now=group["cards"].FirstOrDefault(x=>(bool?)x["current"]==true)??group["cards"].First();
                     var tile=Control(plates,"",()=>Compare(group));
+                    tile.AddToClassList("site-method-tile");
                     tile.style.width=tile.style.height=49;
                     tile.style.paddingLeft=tile.style.paddingRight=0;
                     tile.style.paddingTop=tile.style.paddingBottom=0;
@@ -545,7 +547,7 @@ namespace Ledger.Player
                         +(change!=null?$"\nSwitching to {change["name"]} · {(double?)methodsData["switching"]?["got"]:P0} of equipment in"
                         :fresh.Length>0?"\nNew · "+string.Join(", ",fresh.Select(c=>(string)c["name"]))
                         :next!=null?$"\nNext · {next["name"]} · {(string)(next["lock"] as JObject)?["text"]??(string)next["needsText"]}":"")
-                        +$"\n{count} available · click to change";
+                        +$"\n{count} available · click to view options";
                     if(count>1)
                     {
                         var badge=Caption(tile,count.ToString(),true);
@@ -888,7 +890,29 @@ namespace Ledger.Player
                 }
             }
             Link(Strip(info),"Back",Back);
-            Heading(staff,$"Employees · {workers*1000:N0}");
+            var workforceSummary=Strip(staff);
+            workforceSummary.style.alignItems=Align.Center;
+            workforceSummary.style.minHeight=82;
+            Edge(workforceSummary,new Color32(102,93,70,255));
+            var workforceTotals=new VisualElement();
+            workforceTotals.style.flexGrow=1;
+            workforceTotals.style.marginLeft=8;
+            workforceSummary.Add(workforceTotals);
+            Text(workforceTotals,$"Employees · {workers*1000:N0}",16,true);
+            if((double?)record["staffFill"] is double staffingRatio)
+                Caption(workforceTotals,$"Jobs filled · {staffingRatio:P1}");
+            int shownProfessions=0;
+            foreach(var profession in record["workforce"])
+            {
+                if(((double?)profession["employed"]??0)<=0)continue;
+                string professionArt="pf-"+profession["prof"];
+                if(Painting(professionArt)==null)continue;
+                var likeness=Art(workforceSummary,professionArt,63,78);
+                likeness.pickingMode=PickingMode.Position;
+                likeness.tooltip=$"{profession["name"]} · {(double)profession["employed"]*1000:N0} employed";
+                if(++shownProfessions==3)break;
+            }
+            Heading(staff,"Workforce");
             var head=Strip(staff);
             string sorting=null;
             bool descending=false;
@@ -945,6 +969,8 @@ namespace Ledger.Player
             {
                 var sortButton=Link(head,label,()=>Employment(key));
                 sortButton.userData=key;sortButton.style.flexGrow=weight;
+                sortButton.style.fontSize=11;
+                if(key=="wage")sortButton.style.minWidth=76;
                 sortButton.tooltip=key switch {"wage"=>"Going wage per week in this state","employed"=>"Employed / needed","sol"=>"Standard of living",_=>"Sort by profession"};
             }
             Caption(head,"Spends on",true).tooltip="The goods this profession spent most on last week";
@@ -952,7 +978,6 @@ namespace Ledger.Player
             if(record["hires"] is JObject hires && (double?)hires["staff"]>0)
                 Caption(staff,$"Demand from hires · +£{(double?)hires["demand"]:N2} per week",true)
                     .tooltip=$"{(double?)hires["staff"]:N2} thousand workers × (wage £{(double?)hires["wage"]:N2} − peasant spending £{(double?)hires["peasantSpend"]:N2}). An upper bound because hiring the jobless adds less demand.";
-            if((double?)record["staffFill"] is double filled)Caption(staff,$"Jobs filled · {filled:P1}");
             if(!record["history"].Any())Caption(charts,"No historical data");
             Link(Strip(staff),"Workforce",()=>Open("workforce"));
             var historyPair=new VisualElement();
