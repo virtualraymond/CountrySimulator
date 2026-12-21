@@ -1240,6 +1240,49 @@ namespace Ledger.Player
                             Stat(parent,title,format switch{"%"=>value.ToString("P1"),"people"=>Qty(value*1000),"week"=>Qty(value)+" wk",_=>"£"+Qty(value)},why);
                     }
                 }
+                void Professions(VisualElement body,double total,string foldKey)
+                {
+                    var peopleRows=book["professions"].OrderByDescending(x=>(double)x["heads"]).ToList();
+                    if(total>0 && peopleRows.Count>0) {
+                        var section=Fold(body,"Population by profession   "+Qty(total*1000),foldKey);
+                        section.style.flexDirection=FlexDirection.Row;
+                        section.style.alignItems=Align.FlexStart;
+                        var tree=Strip(section);
+                        tree.style.width=155;
+                        var legend=new VisualElement();
+                        legend.style.flexBasis=0;
+                        legend.style.flexGrow=1;
+                        legend.style.marginLeft=5;
+                        section.Add(legend);
+                        tree.style.height=150;
+                        tree.style.alignItems=Align.Stretch;
+                        var colors=new[]{new Color32(202,164,124,255),new Color32(137,169,75,255),new Color32(222,189,88,255),new Color32(126,160,162,255),new Color32(133,105,146,255),new Color32(92,95,102,255)};
+                        for(int i=0;i<Math.Min(6,peopleRows.Count);i++){
+                            var job=peopleRows[i];
+                            double heads=i==5?peopleRows.Skip(5).Sum(x=>(double)x["heads"]):(double)job["heads"];
+                            string title=i==5?"+"+(peopleRows.Count-5)+" more":(string)job["name"];
+                            var slice=new VisualElement();
+                            slice.style.flexBasis=0;
+                            slice.style.flexGrow=(float)(heads/total);
+                            slice.style.backgroundColor=(Color)colors[i];
+                            slice.tooltip=title+"  "+(heads/total).ToString("P1");
+                            tree.Add(slice);
+                            if(heads/total>.4) Text(slice,title+"\n"+(heads/total).ToString("P0"),12).style.color=Color.black;
+                            var entry=Strip(legend);
+                            entry.style.backgroundColor=Color.clear;
+                            entry.style.marginBottom=0;
+                            var swatch=new VisualElement();
+                            swatch.style.width=swatch.style.height=10;
+                            swatch.style.backgroundColor=(Color)colors[i];
+                            entry.Add(swatch);
+                            if(i<5) Art(entry,"pf-"+job["id"],15,15);
+                            Cell(entry,title).style.fontSize=12;
+                            Cell(entry,(heads/total).ToString("P1"),46,true).style.fontSize=12;
+                            Cell(entry,Qty(heads*1000),55).style.fontSize=12;
+                            entry.style.paddingTop=entry.style.paddingBottom=0;
+                        }
+                    }
+                }
                 var repeated=states.GroupBy(State).Where(g=>g.Count()>1).Select(g=>g.Key).ToHashSet();
                 Plate(sid==cap?"ui-ic-crown":"ui-nav-state",(foreign?"Read only · ":sid==cap?"Capital · ":"State in ")+country,
                     states.Select(s=>State(s)+(repeated.Contains(State(s))?" · "+s:"")).ToList(),index,
@@ -1341,47 +1384,8 @@ namespace Ledger.Player
                         string delta=output.Length<2?"":"   ·   "+(output.Last()/output.First()-1).ToString("+0.#%;-0.#%;0%")+" over "+book["history"].Count()+" weeks";
                         Text(body,"GDP per week"+delta,14,true);
                         Trend(body,book["history"]);
-                        var peopleRows=book["professions"].OrderByDescending(x=>(double)x["heads"]).ToList();
                         double total=(double)book["heads"];
-                        if(total>0 && peopleRows.Count>0) {
-                            var section=Fold(body,"Population by profession   "+Qty(total*1000),"professions");
-                            section.style.flexDirection=FlexDirection.Row;
-                            section.style.alignItems=Align.FlexStart;
-                            var tree=Strip(section);
-                            tree.style.width=155;
-                            var legend=new VisualElement();
-                            legend.style.flexBasis=0;
-                            legend.style.flexGrow=1;
-                            legend.style.marginLeft=5;
-                            section.Add(legend);
-                            tree.style.height=150;
-                            tree.style.alignItems=Align.Stretch;
-                            var colors=new[]{new Color32(202,164,124,255),new Color32(137,169,75,255),new Color32(222,189,88,255),new Color32(126,160,162,255),new Color32(133,105,146,255),new Color32(92,95,102,255)};
-                            for(int i=0;i<Math.Min(6,peopleRows.Count);i++){
-                                var job=peopleRows[i];
-                                double heads=i==5?peopleRows.Skip(5).Sum(x=>(double)x["heads"]):(double)job["heads"];
-                                string title=i==5?"+"+(peopleRows.Count-5)+" more":(string)job["name"];
-                                var slice=new VisualElement();
-                                slice.style.flexBasis=0;
-                                slice.style.flexGrow=(float)(heads/total);
-                                slice.style.backgroundColor=(Color)colors[i];
-                                slice.tooltip=title+"  "+(heads/total).ToString("P1");
-                                tree.Add(slice);
-                                if(heads/total>.4) Text(slice,title+"\n"+(heads/total).ToString("P0"),12).style.color=Color.black;
-                                var entry=Strip(legend);
-                                entry.style.backgroundColor=Color.clear;
-                                entry.style.marginBottom=0;
-                                var swatch=new VisualElement();
-                                swatch.style.width=swatch.style.height=10;
-                                swatch.style.backgroundColor=(Color)colors[i];
-                                entry.Add(swatch);
-                                if(i<5) Art(entry,"pf-"+job["id"],15,15);
-                                Cell(entry,title).style.fontSize=12;
-                                Cell(entry,(heads/total).ToString("P1"),46,true).style.fontSize=12;
-                                Cell(entry,Qty(heads*1000),55).style.fontSize=12;
-                                entry.style.paddingTop=entry.style.paddingBottom=0;
-                            }
-                        }
+                        Professions(body,total,"professions");
                         var staple=goods.FirstOrDefault(x=>Id(x)==(string)view["staple"]);
                         if(staple!=null){
                             var food=Fold(body,"Food and land");
@@ -1649,9 +1653,13 @@ namespace Ledger.Player
                     }
                     else if(tab==2)
                     {
-                        Banner(body,"bn-workers");
-                        Census(body,true);
+                        var row=Strip(body);
+                        Metric(row,"ui-population","Population",Qty((double)view["population"][index]*1000));
+                        Metric(row,"ui-nav-workforce","Unemployed",Qty((double)book["jobless"]*1000),"jobless:"+sid);
+                        Metric(row,"ui-food","Food needs met",((double)book["fed"]).ToString("P0"));
                         double population=(double)book["heads"];
+                        Professions(body,population,"population-professions");
+                        Census(body,true);
                         if(population>0&&(double?)census["births"] is double births&&(double?)census["deaths"] is double deaths&&(births>0||deaths>0)){
                             Text(body,"Annual rate per 1,000 people · Last month",14,true);
                             void Rate(string label,double count,string why=null){
@@ -1681,10 +1689,6 @@ namespace Ledger.Player
                             Small(classes,"University",()=>Plan("university",sid));
                             Small(classes,"Laws",()=>Open("laws"));
                         }
-                        var row=Strip(body);
-                        Metric(row,"ui-population","Population",Qty((double)view["population"][index]*1000));
-                        Metric(row,"ui-nav-workforce","Unemployed",Qty((double)book["jobless"]*1000),"jobless:"+sid);
-                        Metric(row,"ui-food","Food needs met",((double)book["fed"]).ToString("P0"));
                         IndustryRows(industrySorts.For("workforce"),body,book["workforce"],x=>(string)x["name"],(host,job)=>{
                             var line=Strip(host);
                             var portrait=Art(line,"pf-"+job["id"],46,55);
@@ -1770,46 +1774,70 @@ namespace Ledger.Player
                     }
                     else
                     {
-                        Banner(body,"bn-port");
+                        var resources=new VisualElement();
+                        IndustryInset(resources,new Color32(39,39,35,248));
+                        body.Add(resources);
+                        void ResourceHeading(string title)
+                        {
+                            var heading=Text(resources,title,14,true);
+                            heading.style.marginTop=heading.style.marginBottom=0;
+                            heading.style.height=27;
+                            heading.style.unityTextAlign=TextAnchor.MiddleCenter;
+                            heading.style.backgroundImage=Lacquer();
+                            Edge(heading,new Color32(31,30,27,255),1,1);
+                            heading.style.borderTopColor=(Color)new Color32(148,124,81,255);
+                            heading.style.borderBottomColor=(Color)new Color32(110,90,60,255);
+                        }
+                        VisualElement ResourceRow(VisualElement parent)
+                        {
+                            var line=Strip(parent);
+                            line.style.backgroundColor=Color.clear;
+                            line.style.marginBottom=0;
+                            line.style.paddingLeft=line.style.paddingRight=5;
+                            line.style.borderBottomWidth=1;
+                            line.style.borderBottomColor=(Color)new Color32(76,69,55,255);
+                            return line;
+                        }
+                        ResourceHeading("Resource potentials");
                         foreach(string key in new[]{"terrain","coast","climate","arable","region"})
                             if(state[key] is JValue value && value.Value!=null) {
-                                var line=Strip(body);
+                                var line=ResourceRow(resources);
                                 Cell(line,char.ToUpperInvariant(key[0])+key.Substring(1),0,true);
-                                Cell(line,value.ToString().Replace('_',' '));
+                                Cell(line,value.ToString().Replace('_',' ')).style.unityTextAlign=TextAnchor.MiddleRight;
                             }
                         var land=view["land"];
                         if((double?)state["fertility"] is double fertility)
-                            Cell(Strip(body),$"Fertility   ×{fertility:N2}");
+                            Cell(ResourceRow(resources),$"Fertility   ×{fertility:N2}");
                         if(land["harvest"] is JObject harvest)
                         {
                             int year=(int)harvest["year"];
                             string outlook=(int)harvest["outlook"] switch {-1=>"poor",1=>"good",_=>"fair"};
                             string weather=(int)harvest["disaster"] switch {1=>" · Flood",2=>" · Drought",3=>" · Frost",_=>""};
-                            Cell(Strip(body),year<0?"Harvest outlook available in April":$"Harvest {year}   ×{(double)harvest["q"]:N2}   ·   {outlook} outlook{weather}");
+                            Cell(ResourceRow(resources),year<0?"Harvest outlook available in April":$"Harvest {year}   ×{(double)harvest["q"]:N2}   ·   {outlook} outlook{weather}");
                         }
                         if(state["risks"] is JObject risks)
                         {
                             var threats=risks.Properties().Where(x=>(double)x.Value>0).Select(x=>x.Name+((double)x.Value>1?" (high)":"")).ToArray();
-                            Cell(Strip(body),"Weather risks   "+(threats.Length==0?"None":string.Join(", ",threats)));
+                            Cell(ResourceRow(resources),"Weather risks   "+(threats.Length==0?"None":string.Join(", ",threats)));
                         }
                         if((double?)land["farmed"] is double used && state["slots"] is JObject slots)
                         {
                             double arable=(double)slots["arable"];
-                            Text(body,"Arable land",16,true);
-                            Readout(body,$"{used:N1} of {arable:N1} levels farmed · {Math.Max(0,arable-used):N1} free");
+                            ResourceHeading("Arable land");
+                            Cell(ResourceRow(resources),$"{used:N1} of {arable:N1} levels farmed · {Math.Max(0,arable-used):N1} free");
                             if((double?)land["jobs"] is double jobs){
                                 string share=jobs>0&&(double?)land["worked"] is double worked?"  ·  "+Math.Min(1,worked/jobs).ToString("P0")+" worked":"";
-                                Readout(body,Qty(jobs*1000)+" peasant plot jobs"+share);
+                                Cell(ResourceRow(resources),Qty(jobs*1000)+" peasant plot jobs"+share);
                             }
                             var crops=new[]{"grain"}.Concat((state["crops"] as JArray??new JArray()).Values<string>()).Distinct();
-                            Cell(Strip(body),"Crops   "+string.Join(", ",crops.Select(id=>Name("goods",id))));
+                            Cell(ResourceRow(resources),"Crops   "+string.Join(", ",crops.Select(id=>Name("goods",id))));
                         }
-                        Text(body,"Known deposits",16,true);
+                        ResourceHeading("Known deposits");
                         var deposits=(state["deposits"] as JArray??new JArray()).Where(d=>(double?)d["known"]>0).ToList();
-                        if(deposits.Count==0)Text(body,"No surveyed deposits.",13);
-                        IndustryRows(industrySorts.For("deposits"),body,deposits,x=>Name("goods",(string)x["good"]),(host,deposit)=>{
+                        if(deposits.Count==0)Cell(ResourceRow(resources),"No surveyed deposits.");
+                        IndustryRows(industrySorts.For("deposits"),resources,deposits,x=>Name("goods",(string)x["good"]),(host,deposit)=>{
                             string id=(string)deposit["good"];
-                            var row=Strip(host);
+                            var row=ResourceRow(host);
                             Art(row,"g-"+id,27,27);
                             Small(row,Name("goods",id),()=>Navigate("good",id)).style.flexGrow=1;
                             Cell(row,$"{deposit["known"]} levels",88);
