@@ -586,15 +586,17 @@ namespace Ledger.Player
                         harvest.style.marginTop=4;harvest.style.marginBottom=3;
                         harvest.style.overflow=Overflow.Hidden;
                         harvest.style.backgroundColor=(Color)new Color32(36,37,31,255);
-                        var field=Art(harvest,BuildingPaintingKey("farm"),132,74);
+                        var field=Art(harvest,"bn-harvest",422,74);
                         field.scaleMode=ScaleMode.ScaleAndCrop;
-                        field.style.opacity=.78f;
-                        var message=BarBox(harvest,285,66,false);
+                        field.style.position=Position.Absolute;
+                        field.style.left=field.style.top=-1;
+                        field.tintColor=new Color(.68f,.68f,.68f,1);
+                        var message=BarBox(harvest,420,72,false);
                         message.style.justifyContent=Justify.Center;
                         message.style.alignItems=Align.Center;
                         BarText(message,famines==0?"No ongoing famines":famines==1?"1 state in famine":famines+" states in famine",
-                            18,famines>0?BarRed:BarGold);
-                        BarText(message,$"{hunger:P1} of the staple need unmet",14,Paper);
+                            18,famines>0?BarRed:BarIvory);
+                        BarText(message,$"{hunger:P1} of the staple need unmet",14,BarIvory);
                         harvest.tooltip="Peasants eat from their own plots first. Hunger measures the share of the staple need left unmet, weighted by population.";
                         Edge(harvest,outline,1,3);
                     }
