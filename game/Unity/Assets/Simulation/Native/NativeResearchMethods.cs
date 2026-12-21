@@ -129,9 +129,10 @@ namespace Ledger.Simulation
             catalogue ??= Catalogues.GetValue(tables,t=>new Catalogue(t));
             var buildings=(JArray)state["buildings"];
             bool Eligible(JToken bd) => owners[Scalar.Integer(bd["state"])]==n && Scalar.OptionalFlag(bd["closed"])!=true && Scalar.OptionalFlag(bd["plot"])!=true;
+            HashSet<int> occupied=null;
             if (Value("research","autoPM",n)>0)
             {
-                var busy=new HashSet<int>();
+                var busy=occupied=new HashSet<int>();
                 foreach (var site in state["sites"] as JArray ?? new JArray())
                     if (site["retool"] is JObject retool && Scalar.OptionalFlag(site["done"])!=true && Scalar.OptionalFlag(site["abandoned"])!=true)
                         busy.Add(Scalar.Integer(retool["b"]));
@@ -158,7 +159,8 @@ namespace Ledger.Simulation
                 var bd=buildings[b];
                 if (!Eligible(bd) || Scalar.OptionalFlag(bd["playerMethod"])==true) continue;
                 var ids=Unlock(n,bd,learned,false);
-                if (ids.Count>0) NativeInvestment.UpgradeOnUnlock(w,reasons,scratch,n,b,ids,"tech_unlock");
+                if (ids.Count>0) NativeInvestment.UpgradeOnUnlock(w,reasons,scratch,n,b,ids,"tech_unlock",
+                    occupied??=new HashSet<int>(NativeInvestment.Retooling(w)));
             }
         }
     }

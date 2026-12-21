@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -34,12 +35,21 @@ namespace Ledger.Simulation
             var profit=Field("profitCell"); var natProfit=Field("natProfit");
             var revenue=Field("stRev"); var made=Field("stMade"); var seen=w.Column<byte>(inv["stSeen"]);
             bool closing=new GameDate(Scalar.Integer(x["week"])).MonthEnd;
-            double[] wr=new double[N*T], wm=new double[N*T], cap=closing?new double[S*T]:null;
+            var pool=w.InvestmentBuffers;
+            var wr=pool==null?new double[N*T]:DemandBuffers.Rent(ref pool.Revenue,N*T);
+            var wm=pool==null?new double[N*T]:DemandBuffers.Rent(ref pool.Production,N*T);
+            var cap=closing?new double[S*T]:null;
             // Fresh profit histories may need the first operating method
             // for a state/type. Record it in the same order as LevelRecipe.
             var first=closing && !Missing("capLast",S*T) ? new JObject[S*T] : null;
+            var deductions=pool?.Deductions;
+            deductions?.Clear();
             foreach (var b in x["buildings"])
             {
+                // Closed plots were included by the independent deductions pass.
+                if(grain>=0 && Yes(b["plot"]) && WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Eaten)>0)
+                    (deductions??=new List<(int State,double Eaten)>()).Add(
+                        (BuildingMetrics.StateOf(b),WeeklyAccount.Read(b["acct"],WeeklyAccount.Field.Eaten)));
                 if (Yes(b["closed"])) continue;
                 int s=BuildingMetrics.StateOf(b), t=tables["buildings"].IndexOf(BuildingMetrics.KindOf(b));
                 var acct=b["acct"] as JObject;
@@ -94,12 +104,12 @@ namespace Ledger.Simulation
                     construction[s]=init ? p : construction[s]+(p-construction[s])*(1.0/52);
                 }
             }
-            if(grain>=0) foreach(var b in x["buildings"])
-                if(Yes(b["plot"]) && WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Eaten)>0)
-                {
-                    int j=BuildingMetrics.StateOf(b)*I+grain;
-                    make[j]=Math.Max(0,make[j]-WeeklyAccount.Read(b["acct"],WeeklyAccount.Field.Eaten));
-                }
+            if(deductions!=null)foreach(var deduction in deductions)
+            {
+                int j=deduction.State*I+grain;
+                make[j]=Math.Max(0,make[j]-deduction.Eaten);
+            }
+            if(pool!=null)pool.Deductions=deductions;
             int weeks=Scalar.Integer(inv["weeks"])+1;
             inv["weeks"]=weeks;
             if(!closing)return;
@@ -118,15 +128,17 @@ namespace Ledger.Simulation
             else
             {
                 var last=Field("capLast");
+                ILookup<int,int> peers=null;
                 for(int c=0;c<cap.Length;c++) if(cap[c]>0 && last[c]<=0)
                 {
                     int s=c/T,t=c%T;
                     double weight=0;
                     Array.Clear(ring,c*36,35);
-                    for(int h=0;h<S;h++)
+                    peers??=Enumerable.Range(0,S).ToLookup(h=>nation[h]);
+                    foreach(int h in peers[nation[s]])
                     {
                         int p=h*T+t;
-                        if(nation[h]!=nation[s] || cap[p]<=0 || last[p]<=0) continue;
+                        if(cap[p]<=0 || last[p]<=0) continue;
                         weight+=cap[p];
                         for(int i=0;i<35;i++) ring[c*36+i]+=cap[p]*ring[p*36+i];
                     }
@@ -183,7 +195,11 @@ namespace Ledger.Simulation
                 site["id"]=map[i]=count++;
             }
             if(count==sites.Count) return;
-            for(int i=sites.Count-1;i>=0;i--) if(map[i]<0) sites.RemoveAt(i);
+            // Detach before adding back: JArray clones already parented tokens.
+            var retained=new JToken[count];
+            for(int i=0;i<map.Length;i++)if(map[i]>=0)retained[map[i]]=sites[i];
+            sites.Clear();
+            foreach(var site in retained)sites.Add(site);
             foreach(var loan in loans) if(Scalar.Integer(loan["bType"])==6) loan["bId"]=map[Scalar.Integer(loan["bId"])];
             scratch.Remove("invLoans");
         }

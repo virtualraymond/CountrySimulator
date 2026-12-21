@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -44,7 +45,29 @@ namespace Ledger.Simulation
             if(shares.Count>1){((JArray)share["loanIds"]).Add(loan["id"]);NativeFirms.SyncOwner(b,Scalar.Integer(w.State["week"]));}
             else ((JArray)(b["loanIds"]??=new JArray())).Add(loan["id"]);
         }
-        static int OpenLevels(NativeWorld w,JArray reasons,JObject scratch,int i,double size,bool last){
+        // A completion can append a building. Resume the ordered search at
+        // the first unseen row and keep the earliest match for every key.
+        sealed class OpenBuildings
+        {
+            readonly Dictionary<(int,string),int> first=new();
+            int next;
+            internal int Find(JArray rows,int state,string type)
+            {
+                if(first.TryGetValue((state,type),out int found))return found;
+                while(next<rows.Count)
+                {
+                    int id=next++;
+                    var b=rows[id];
+                    if(Yes(b["closed"])||Yes(b["plot"])||Scalar.OptionalInteger(b["into"])!=null)continue;
+                    var key=(Scalar.Integer(b["state"]),Scalar.Text(b["type"]));
+                    if(!first.ContainsKey(key))first.Add(key,id);
+                    if(key==(state,type))return id;
+                }
+                return rows.Count;
+            }
+        }
+
+        static int OpenLevels(NativeWorld w,JArray reasons,JObject scratch,int i,double size,bool last,OpenBuildings open){
             var buildings=(JArray)w.State["buildings"];
             var site=(JObject)w.State["sites"][i];
             if(!last)site["sizeAll"]??=site["size"];
@@ -56,7 +79,11 @@ namespace Ledger.Simulation
             bool Match(int j)=>j>=0&&j<buildings.Count&&!Yes(buildings[j]["closed"])&&!Yes(buildings[j]["plot"])&&
                 Scalar.OptionalInteger(buildings[j]["into"])==null&&Scalar.Text(buildings[j]["type"])==type&&Scalar.Integer(buildings[j]["state"])==s;
             int index=Scalar.OptionalInteger(site["bOpen"])??-1;
-            if(!Match(index)){index=0;while(index<buildings.Count&&!Match(index))index++;}
+            if(!Match(index))
+            {
+                if(open!=null)index=open.Find(buildings,s,type);
+                else {index=0;while(index<buildings.Count&&!Match(index))index++;}
+            }
             if(index==buildings.Count)NewBuilding(w,site,size,book,held);
             else {
                 var b=(JObject)buildings[index];
@@ -98,7 +125,25 @@ namespace Ledger.Simulation
             }
             return index;
         }
-        static void FinishRetool(NativeWorld w,JArray reasons,JObject scratch,int i){
+        sealed class RetoolRows
+        {
+            readonly Dictionary<(int,string),List<JObject>> groups=new();
+            int next;
+            internal IEnumerable<JObject> Peers(NativeWorld w,JArray buildings,JToken source)
+            {
+                (int,string) Key(JToken b)=>(Host(w,Scalar.Integer(b["state"])),Scalar.Text(b["type"]));
+                while(next<buildings.Count)
+                {
+                    var b=(JObject)buildings[next++];
+                    var key=Key(b);
+                    if(!groups.TryGetValue(key,out var rows))groups.Add(key,rows=new List<JObject>());
+                    rows.Add(b);
+                }
+                return groups[Key(source)];
+            }
+        }
+
+        static void FinishRetool(NativeWorld w,JArray reasons,JObject scratch,int i,RetoolRows rows){
             var site=(JObject)w.State["sites"][i];
             var buildings=(JArray)w.State["buildings"];
             int b=Scalar.Integer(site["retool"]["b"]);
@@ -108,7 +153,7 @@ namespace Ledger.Simulation
                 var source=buildings[b];
                 var recipes=Recipes.Shared(NativeData.Tables(w.Data));
                 double total=Scalar.Real(source["capacity"]),on=0;
-                foreach(JObject other in buildings){
+                foreach(JObject other in rows.Peers(w,buildings,source)){
                     if(other==source||Yes(other["closed"])||Yes(other["plot"])||Scalar.Real(other["capacity"])<=0||
                         Scalar.Text(other["type"])!=Scalar.Text(source["type"])||Host(w,Scalar.Integer(source["state"]))!=Host(w,Scalar.Integer(other["state"])))continue;
                     total+=Scalar.Real(other["capacity"]);

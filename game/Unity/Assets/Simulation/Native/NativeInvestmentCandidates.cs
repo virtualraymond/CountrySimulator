@@ -11,7 +11,7 @@ namespace Ledger.Simulation
         // The same numeric bid feeds the inspector and the actual funding decision.
         // An investor retains every host's bids until funding has finished.
         // A recorded ranking stores its own Entry, never the live bid.
-        sealed class BidRows
+        internal sealed class BidRows
         {
             internal DemandPool Demand;
             // Bids copy scalar results. Only the current host needs these grids.
@@ -82,6 +82,7 @@ namespace Ledger.Simulation
             // The funding loop already owns this bid. Keep repricing state
             // here and expose it to report readers only when a report exists.
             public ForecastBook Book;
+            internal int Position;
             public Dependencies Keys;
             internal ScoreInputs Inputs;
             internal int TypeIndex,Main;
@@ -111,9 +112,61 @@ namespace Ledger.Simulation
                 else if((uint)id<128) second|=1UL<<(id-64);
                 else (extra??=new HashSet<int>()).Add(id);
             }
+            internal IEnumerable<int> Ids()
+            {
+                for(ulong bits=first;bits!=0;bits&=bits-1)yield return LowBit(bits);
+                for(ulong bits=second;bits!=0;bits&=bits-1)yield return 64+LowBit(bits);
+                if(extra!=null)foreach(int id in extra)yield return id;
+            }
+            static int LowBit(ulong bits)
+            {
+                int n=0;
+                if((bits&0xffffffff)==0){n+=32;bits>>=32;}
+                if((bits&0xffff)==0){n+=16;bits>>=16;}
+                if((bits&0xff)==0){n+=8;bits>>=8;}
+                if((bits&15)==0){n+=4;bits>>=4;}
+                if((bits&3)==0){n+=2;bits>>=2;}
+                return n+((bits&1)==0?1:0);
+            }
             public bool Overlaps(in Dependencies other) =>
                 (first&other.first)!=0 || (second&other.second)!=0 ||
                 (extra!=null && other.extra!=null && extra.Overlaps(other.extra));
+        }
+
+        // Positions change after a stable sort, but recipe membership does
+        // not. Dense updates use the original linear mask scan.
+        internal sealed class Repricing
+        {
+            readonly Dictionary<(ForecastBook,int),List<Bid>> byKey=new();
+            readonly List<int> affected=new();
+            readonly HashSet<int> seen=new();
+            internal void Add(Bid bid,int position)
+            {
+                if(bid?.Book==null)return;
+                bid.Position=position;
+                foreach(int id in bid.Keys.Ids())
+                {
+                    var key=(bid.Book,id);
+                    if(!byKey.TryGetValue(key,out var rows))byKey.Add(key,rows=new List<Bid>());
+                    rows.Add(bid);
+                }
+            }
+            internal List<int> Positions(Bid bid,int start,int end)
+            {
+                affected.Clear();
+                seen.Clear();
+                int visits=0;
+                foreach(int id in bid.Keys.Ids())
+                {
+                    if(!byKey.TryGetValue((bid.Book,id),out var rows))continue;
+                    visits+=rows.Count;
+                    if(visits>(end-start)/2)return null;
+                    foreach(var row in rows)
+                        if(row.Position>=start && seen.Add(row.Position))affected.Add(row.Position);
+                }
+                affected.Sort();
+                return affected;
+            }
         }
 
         public static JObject Detail(JObject c) => c?.Annotation<Bid>()?.Details();
@@ -293,15 +346,21 @@ namespace Ledger.Simulation
                 }
             }
             double run=Math.Min(1,Math.Max(0,sold));
+            int priorKey=-1;
+            double priorPrice=0;
             double PriceOf(Recipe.Flow a,bool best=false,bool own=true)
             {
+                int key=Key(a);
+                bool localQuote=own && !best;
+                if(localQuote && key>=0 && key==priorKey)return priorPrice;
                 double price=best && !a.IsService && priceScan!=null ? priceScan.Price(s,a.Index) :
                     book?.LocalPrice(s,a) ?? ItemPrice(w,s,a);
-                int key=Key(a);
                 double add=0;
                 if(key==firstKey)add=firstExtra;
                 else extra?.TryGetValue(key,out add);
-                return book?.Quote(r,s,key,own && withOwn,run*scale,add,price)??price;
+                double quote=book?.Quote(r,s,key,own && withOwn,run*scale,add,price)??price;
+                if(localQuote){priorKey=key;priorPrice=quote;}
+                return quote;
             }
             double impact=0;
             if(book!=null && withOwn && run>0 && remaining && book.Levels(s,type)>0)
@@ -387,7 +446,12 @@ namespace Ledger.Simulation
             var buildingsIndex=x.Annotation<BuildingIndex>();
             var plan=buildingsIndex?.AllOwners==true ? buildingsIndex : null;
             HostCells cells;
-            if(plan==null) cells=new HostCells(w,host,ns,nt);
+            // A drain visits one nation at a time. Construction starts do
+            // not change buildings or profit histories until the next week.
+            bool drain=only!=null && buildingsIndex?.Planning==true && plan==null;
+            bool reuse=drain && buildingsIndex.QueueHost==host && buildingsIndex.QueueBuildings!=null;
+            if(reuse) cells=buildingsIndex.QueueCells;
+            else if(plan==null) cells=new HostCells(w,host,ns,nt);
             else if(!(plan.HostRows??=new Dictionary<int,HostCells>()).TryGetValue(host,out cells))
                 plan.HostRows.Add(host,cells=new HostCells(w,host,ns,nt));
             PriceScan priceScan=null;
@@ -405,13 +469,14 @@ namespace Ledger.Simulation
                 Add(recipe.Outputs); Add(recipe.Inputs); Add(recipe.Running);
                 return revisionKeys[recipe]=keys;
             }
-            var placement=new NativeConstruction.Placement(w,cells.States,cells.Offset);
-            var scan=rows??new BidRows();
-            scan.StartHost(cells.Count,nt);
+            var placement=new NativeConstruction.Placement(w,cells.States,cells.Offset,host,only==null?null:Scalar.OptionalInteger(only["state"]));
+            var scan=drain ? (buildingsIndex.QueueBuildings??=new BidRows()) : rows??new BidRows();
+            if(!reuse)scan.StartHost(cells.Count,nt);
+            else Array.Clear(scan.National,0,nt);
             var cap=scan.Capacity; var all=scan.Total; var moth=scan.Moth;
             var live=scan.Live;
             var buildings=(JArray)x["buildings"];
-            foreach(int id in HostIndices(w,host))
+            if(!reuse)foreach(int id in HostIndices(w,host))
             {
                 var b=(JObject)buildings[id];
                 int s=BuildingMetrics.StateOf(b),j=t["buildings"].IndexOf(BuildingMetrics.KindOf(b));
@@ -423,11 +488,21 @@ namespace Ledger.Simulation
                 cap[i]+=open; all[i]+=capacity;
                 if(!plot && !Yes(b["hold"])) moth[i]+=Math.Max(0,capacity-open);
             }
-            var natCap=scan.National; var ring=plan==null ? new double[nt*36] : plan.ProfitScratch??=new double[nt*36];
-            if(plan!=null) Array.Clear(ring,0,ring.Length);
+            if(drain)
+            {
+                buildingsIndex.QueueHost=host;
+                buildingsIndex.QueueCells=cells;
+            }
+            var natCap=scan.National;
+            var buffer=drain?buildingsIndex:plan;
+            var ring=buffer==null?new double[nt*36]:buffer.ProfitScratch??=new double[nt*36];
+            string requested=only==null?null:Scalar.Text(only["type"]);
+            int firstType=only==null?0:requested==null?-1:t["buildings"].IndexOf(requested);
+            int endType=only==null?nt:firstType+1;
+            if(buffer!=null && firstType>=0)Array.Clear(ring,firstType*36,(endType-firstType)*36);
             var profit=Col(w,inv["profitRing"]);
             foreach(int s in cells.States)
-            for(int j=0;j<nt;j++)
+            for(int j=Math.Max(0,firstType);j<endType;j++)
             {
                 int i=cells.Offset[s]+j;
                 if(!(cap[i]>0)) continue;
@@ -435,7 +510,7 @@ namespace Ledger.Simulation
                 for(int p=0;p<36;p++) ring[j*36+p]+=cap[i]*profit[(s*nt+j)*36+p];
             }
             var trend=scan.Trend;
-            for(int j=0;j<nt;j++) if(natCap[j]>0)
+            for(int j=Math.Max(0,firstType);j<endType;j++) if(natCap[j]>0)
             {
                 double old=0,recent=0;
                 for(int p=0;p<36;p++)
@@ -446,7 +521,7 @@ namespace Ledger.Simulation
                 trend[j]=recent/12-old/24;
             }
             var fc=x["markets"]?["pe"] is JObject && x["flows"]?["made"] is JObject ?
-                new ForecastBook(w,host,recipes,scratch?["pending"] as JArray):null;
+                new ForecastBook(w,host,recipes,scratch?["pending"] as JArray,report):null;
             var demand=new CandidateDemand(w,host,recipes,fc,scratch,cells,priceScan,rows?.Demand?.Take());
             // Laws, technology and bloc principles stay fixed for one host scan.
             // River access is the only state-dependent gate. Margins remain local.
@@ -500,7 +575,6 @@ namespace Ledger.Simulation
             // only eligible types, in table order, for each of their states.
             var types=scan.Types;
             int typeCount=0;
-            string requested=only==null?null:Scalar.Text(only["type"]);
             for(int j=0;j<nt;j++)
             {
                 var gate=gates[j];

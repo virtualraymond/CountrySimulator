@@ -59,7 +59,7 @@ namespace Ledger.Simulation
         internal sealed class Placement
         {
             readonly Dictionary<(int,string),double> used=new Dictionary<(int,string),double>();
-            public Placement(NativeWorld w,IEnumerable<int> states,int[] offset)
+            public Placement(NativeWorld w,IEnumerable<int> states,int[] offset,int host,int? requested)
             {
                 void Add(int state,JToken row,string field)
                 {
@@ -68,13 +68,13 @@ namespace Ledger.Simulation
                     used[key]=prior+Scalar.Real(row[field]);
                 }
                 foreach(int s in states)
-                    foreach(var b in NativeInvestment.LocalBuildings(w,s))
+                    if(!requested.HasValue || requested.Value==s)foreach(var b in NativeInvestment.LocalBuildings(w,s))
                         if(Scalar.Integer(b["state"])==s && !Yes(b["plot"]) && !Yes(b["closed"]) && Scalar.Real(b["capacity"])>0)
                             Add(s,b,"capacity");
-                foreach(var site in w.State["sites"]??new JArray())
+                foreach(var site in requested.HasValue?NativeInvestment.LocalSites(w,requested.Value):NativeInvestment.SitesFor(w,host))
                 {
                     int state=Scalar.Integer(site["state"]);
-                    if(offset[state]>=0 && Live(site) && !Yes(site["retool"])) Add(state,site,"size");
+                    if((!requested.HasValue || state==requested.Value) && offset[state]>=0 && Live(site) && !Yes(site["retool"])) Add(state,site,"size");
                 }
             }
             public double Used(int s,string type) => used.TryGetValue((s,Key(type)),out double value)?value:0;
@@ -103,7 +103,7 @@ namespace Ledger.Simulation
             foreach(var b in NativeInvestment.LocalBuildings(w,s))
                 if(Scalar.Integer(b["state"])==s&&!Yes(b["plot"])&&!Yes(b["closed"])&&Scalar.Real(b["capacity"])>0&&Key(Scalar.Text(b["type"]))==Key(type))
                     used+=Scalar.Real(b["capacity"]);
-            foreach(var a in w.State["sites"]??new JArray())
+            foreach(var a in NativeInvestment.LocalSites(w,s))
                 if(Scalar.Integer(a["state"])==s&&Live(a)&&!Yes(a["retool"])&&Key(Scalar.Text(a["type"]))==Key(type))used+=Scalar.Real(a["size"]);
             return Math.Max(0,limit-used);
         }
@@ -112,7 +112,7 @@ namespace Ledger.Simulation
         static double QueuedLevels(NativeWorld w,int s,string type) =>
             ((w.State["fiscal"] as JObject)?["queue"] as JArray??new JArray()).Where(q=>Scalar.Integer(q["state"])==s&&!(Scalar.OptionalInteger(q["leg"])>=0)&&Key(Scalar.Text(q["type"]))==Key(type)).Sum(q=>Scalar.Real(q["size"]));
         static double PrivateLevels(NativeWorld w,int s,string type) =>
-            (w.State["sites"]??new JArray()).Where(a=>Live(a)&&Scalar.Integer(a["state"])==s&&Scalar.Text(a["purpose"])!="state"&&Key(Scalar.Text(a["type"]))==Key(type)).Sum(a=>Scalar.OptionalReal(a["size"])??0);
+            NativeInvestment.LocalSites(w,s).Where(a=>Live(a)&&Scalar.Integer(a["state"])==s&&Scalar.Text(a["purpose"])!="state"&&Key(Scalar.Text(a["type"]))==Key(type)).Sum(a=>Scalar.OptionalReal(a["size"])??0);
         public static JObject EnsureState(NativeWorld w) {
             var f=(JObject)w.State["fiscal"];
             int n=Scalar.Integer(w.State["dims"]["nNations"]),s=Scalar.Integer(w.State["dims"]["nStates"]);

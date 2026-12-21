@@ -116,6 +116,13 @@ namespace Ledger.Simulation
             if(!(gap>1e-9)) return;
             var choices=NativeInvestment.WorksBids(w,reasons,scratch,n,true);
             choices.RemoveAll(b=>!b.Project.Whole || b.Leg.HasValue || !(b.Project.Room>=1));
+            NativeInvestment.Repricing dependencies=null;
+            if(choices.Count>=128)
+            {
+                dependencies=new NativeInvestment.Repricing();
+                for(int i=0;i<choices.Count;i++)dependencies.Add(choices[i],i);
+            }
+            var local=choices.ToLookup(c=>c.State);
             while(gap>1e-9)
             {
                 NativeInvestment.Bid best=null;
@@ -134,9 +141,8 @@ namespace Ledger.Simulation
                 var st=best.Staff;
                 double shared=Math.Max(0,st.PerCap-(st.Free-st.Pool));
                 if(st.Profession>=0)
-                    foreach(var c in choices)
+                    foreach(var c in local[state])
                     {
-                        if(c.State!=state)continue;
                         if(c.Staff.Profession==st.Profession)c.Staff.Free-=st.PerCap;
                         else if(c.Staff.Pool!=0)c.Staff.Free-=shared;
                         if(c.Staff.Pool!=0)c.Staff.Pool-=shared;
@@ -144,7 +150,9 @@ namespace Ledger.Simulation
                 if(best.Book!=null)
                 {
                     best.Book.Add(state,type,1);
-                    foreach(var c in choices)
+                    var positions=dependencies?.Positions(best,0,choices.Count);
+                    if(positions!=null)foreach(int i in positions)choices[i].Update(choices[i].Report);
+                    else foreach(var c in choices)
                     {
                         if(c.Book==best.Book && c.Keys.Overlaps(best.Keys))c.Update(c.Report);
                     }

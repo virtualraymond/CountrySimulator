@@ -64,10 +64,15 @@ namespace Ledger.Simulation
         }
         // Evaluate all sites against opening prices before applying any
         // funding, foreclosure or completion. Preserve site and material order.
-        static System.Collections.Generic.List<Sites.Result> Evaluate(NativeWorld w)
+        static System.Collections.Generic.List<Sites.Result> Evaluate(NativeWorld w,out Sites.Material[] materials,out int used)
         {
             var sites=(JArray)w.State["sites"];
-            var results=new System.Collections.Generic.List<Sites.Result>(sites.Count);
+            var pool=w.InvestmentBuffers;
+            var results=pool?.Construction??new System.Collections.Generic.List<Sites.Result>();
+            if(pool!=null)pool.Construction=null;
+            used=0;
+            materials=pool?.Materials??Array.Empty<Sites.Material>();
+            if(pool!=null)pool.Materials=null;
             if(sites.Count==0)return results;
             int hands=Id(w,"professions","hands"),count=Math.Max(1,(w.Data["professions"]?["rows"] as JArray)?.Count??0);
             int crew=hands<0||w.Data["methods"]==null?1:13;
@@ -80,6 +85,13 @@ namespace Ledger.Simulation
                 if(!Live(a))continue;
                 int s=Scalar.Integer(a["state"]);
                 var mat=(JObject)a["mat"];
+                // Existing results hold their original segments when the
+                // current block fills. No material references need copying.
+                if(mat.Count>materials.Length-used)
+                {
+                    materials=new Sites.Material[Math.Max(mat.Count,Math.Max(32,materials.Length*2))];
+                    used=0;
+                }
                 double Read(string key,double fallback=0)=>Scalar.OptionalReal(a[key])??fallback;
                 var input=new Sites.Input {
                     Id=i,Age=Read("age"),Work=Read("workDone"),Total=Read("crewWeeks"),
@@ -89,8 +101,9 @@ namespace Ledger.Simulation
                     Stall=Scalar.OptionalInteger(a["stall"])==1,Retool=Yes(a["retool"]),
                     Rail=Scalar.Text(a["type"])=="railway"||Scalar.OptionalInteger(a["leg"])>=0,
                     All=Read("sizeAll",Read("size")),Size=Read("size"),Weeks=Read("weeks"),Rate=Read("rate",20),
-                    Cash=Read("cash"),Credit=Read("credit"),Stuck=Read("stuck"),Fill=1,Materials=new Sites.Material[mat.Count]
+                    Cash=Read("cash"),Credit=Read("credit"),Stuck=Read("stuck"),Fill=1,Materials=new ArraySegment<Sites.Material>(materials,used,mat.Count)
                 };
+                used+=mat.Count;
                 int index=0;
                 foreach(var m in mat.Properties())
                 {
@@ -105,10 +118,14 @@ namespace Ledger.Simulation
             }
             return results;
         }
+        static readonly string[] ReceiptFields={"state","ownerType","purpose","payLast","payLastG"};
         public static void Run(NativeWorld w,JArray reasons,JObject scratch){
-            var result=Evaluate(w);
+            var result=Evaluate(w,out var materials,out int used);
             var receipts=new JArray();
             if(w.State["invest"] is JObject inv)inv["constructionReceipts"]=receipts;
+            RetoolRows retools=null;
+            OpenBuildings open=null;
+            int finishes=0;
             foreach(var r in result){
                 int i=r.Id;
                 var a=(JObject)w.State["sites"][i];
@@ -123,7 +140,7 @@ namespace Ledger.Simulation
                 NativeWorld.Put(a,"cpLast",r.Bought);a["ownLast"]=0;NativeWorld.Put(a,"payLast",r.Pay);a["payWk"]=0;a["payLastG"]=a["payWkG"];a["payWkG"]=null;
                 if(r.Receipt){
                     var receipt=new JObject();
-                    foreach(var k in new[]{"state","ownerType","purpose","payLast","payLastG"})if(a[k]!=null)receipt[k]=a[k];
+                    foreach(var k in ReceiptFields)if(a[k]!=null)receipt[k]=a[k];
                     receipts.Add(receipt);
                 }
                 foreach(var prop in ((JObject)a["gotWeek"]).Properties())prop.Value=0;
@@ -137,15 +154,26 @@ namespace Ledger.Simulation
                     if(need>0)NativeWorld.Put(a,"credit",Scalar.Real(a["credit"])+need);
                 }
                 void Finish(double amount,bool last){
-                    int b=OpenLevels(w,reasons,scratch,i,amount,last);
+                    if(++finishes==2)open=new OpenBuildings();
+                    int b=OpenLevels(w,reasons,scratch,i,amount,last,open);
                     var reason=Reason("finish",amount);reason["building"]=b;Emit(w,reasons,reason);
                     if(last&&Yes(a["foreclosed"]))NativeFirms.SellHeld(w,reasons,scratch,b);
                 }
                 if(!Yes(a["foreclosed"])&&r.Levels>0)Finish(r.Levels,false);
                 if(r.Finish){
-                    if(a["retool"] is JObject)FinishRetool(w,reasons,scratch,i);
+                    if(a["retool"] is JObject)FinishRetool(w,reasons,scratch,i,retools??=new RetoolRows());
                     else Finish(Scalar.Real(a["size"]),true);
                 }else foreach(var m in r.Materials)NativeWorld.Put(a["want"],m.Id,m.Want);
+            }
+            if(w.InvestmentBuffers!=null && materials.Length<=16384)
+            {
+                Array.Clear(materials,0,used);
+                w.InvestmentBuffers.Materials=materials;
+            }
+            if(w.InvestmentBuffers!=null && result.Capacity<=4096)
+            {
+                result.Clear();
+                w.InvestmentBuffers.Construction=result;
             }
             Drain(w,reasons,scratch,false);
         }

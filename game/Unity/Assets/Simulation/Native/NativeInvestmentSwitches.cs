@@ -49,7 +49,7 @@ namespace Ledger.Simulation
             return any;
         }
 
-        static IEnumerable<int> Retooling(NativeWorld w) =>
+        internal static IEnumerable<int> Retooling(NativeWorld w) =>
             (w.State["sites"] as JArray ?? new JArray()).Where(x => x["retool"] is JObject && Live(x)).Select(x => Scalar.Integer(x["retool"]["b"]));
 
         public static JArray SwitchCandidates(NativeWorld w, JArray reasons, JObject scratch, int n, double need)
@@ -62,9 +62,10 @@ namespace Ledger.Simulation
             var result = new JArray();
             if (!t.Has("methods") || !t.Has("techs") || !SwitchAllowed(w, n)) return result;
             var recipes = CostRecipes(w);
-            var busy = new HashSet<int>(Retooling(w));
+            var busy = CurrentSites(w)?.Busy ?? new HashSet<int>(Retooling(w));
             var buildings = (JArray)w.State["buildings"];
             var open = new Dictionary<string, string[]>();
+            var adoption = new Dictionary<(string,string),double>();
             var margins = new Dictionary<(int, string), double>();
             double Value(int s, Recipe r)
             {
@@ -92,16 +93,20 @@ namespace Ledger.Simulation
                     if (delta > gain) { gain = delta; best = id; }
                 }
                 if (best == null) continue;
-                double total = 0, on = 0;
-                foreach (JObject other in local ?? buildings.Cast<JObject>())
+                if(!adoption.TryGetValue((type,best),out double fraction))
                 {
-                    if (Yes(other["closed"]) || Yes(other["plot"]) || !(Scalar.OptionalReal(other["capacity"]) > 0) ||
-                        Scalar.Text(other["type"]) != type || Nation(w, Scalar.Integer(other["state"])) != n) continue;
-                    total += Scalar.Real(other["capacity"]);
-                    if (recipes.ForBuilding(other) == recipes.Find(best)) on += Scalar.Real(other["capacity"]);
+                    double total = 0, on = 0;
+                    foreach (JObject other in local ?? buildings.Cast<JObject>())
+                    {
+                        if (Yes(other["closed"]) || Yes(other["plot"]) || !(Scalar.OptionalReal(other["capacity"]) > 0) ||
+                            Scalar.Text(other["type"]) != type || Nation(w, Scalar.Integer(other["state"])) != n) continue;
+                        total += Scalar.Real(other["capacity"]);
+                        if (recipes.ForBuilding(other) == recipes.Find(best)) on += Scalar.Real(other["capacity"]);
+                    }
+                    adoption[(type,best)]=fraction=total>0?on/total:0;
                 }
                 result.Add(new JObject { ["sw"] = true, ["ret"] = double.PositiveInfinity, ["b"] = i,
-                    ["alt"] = new JObject { ["id"] = best }, ["gain"] = gain, ["lost"] = 0, ["k"] = total > 0 ? on / total : 0,
+                    ["alt"] = new JObject { ["id"] = best }, ["gain"] = gain, ["lost"] = 0, ["k"] = fraction,
                     ["levels"] = b["capacity"], ["bill"] = new JArray(), ["equipVal"] = 0 });
             }
             return result;
@@ -135,10 +140,10 @@ namespace Ledger.Simulation
             return "free_switch";
         }
 
-        public static string UpgradeOnUnlock(NativeWorld w, JArray reasons, JObject scratch, int n, int b, JArray ids, string why = "tech_unlock")
+        public static string UpgradeOnUnlock(NativeWorld w, JArray reasons, JObject scratch, int n, int b, JArray ids, string why = "tech_unlock", HashSet<int> occupied=null)
         {
             var bd = (JObject)w.State["buildings"][b];
-            if (ids.Count == 0 || !SwitchAllowed(w, n) || !OwnersRetool(w, n, bd) || Retooling(w).Contains(b)) return null;
+            if (ids.Count == 0 || !SwitchAllowed(w, n) || !OwnersRetool(w, n, bd) || (occupied?.Contains(b) ?? Retooling(w).Contains(b))) return null;
             var recipes = Recipes.Shared(NativeData.Tables(w.Data));
             var current = recipes.ForBuilding(bd);
             int s = Scalar.Integer(bd["state"]);

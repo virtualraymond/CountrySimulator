@@ -33,6 +33,10 @@ namespace Ledger.Simulation
         internal sealed class DemandPool
         {
             readonly List<DemandBuffers> hosts=new List<DemandBuffers>();
+            internal Sites.Material[] Materials;
+            internal List<Sites.Result> Construction;
+            internal List<(int State,double Eaten)> Deductions;
+            internal double[] Revenue,Production;
             int used;
             internal void NextInvestor()=>used=0;
             internal DemandBuffers Take()
@@ -132,7 +136,7 @@ namespace Ledger.Simulation
                 full=DemandBuffers.Rent(ref buffers.Full,this.cells.Count);
                 hired=DemandBuffers.Rent(ref buffers.Hired,this.cells.Count);
                 price=Col(w,x["markets"]["pe"]);
-                foreach(JObject site in x["sites"])
+                foreach(JObject site in SitesFor(w,host))
                 {
                     int s=Scalar.Integer(site["state"]);
                     if(Nation(w,s)!=host || !NativeInvestment.Live(site) || site["retool"] is JObject) continue;
@@ -298,7 +302,11 @@ namespace Ledger.Simulation
                         ord[g]+=soldOrders?[i]??0;
                         wait[g]+=Math.Max(0,(buildingWait?[i]??0)-(exportWait?[i]??0));
                         imports[g]+=(incoming?[i]??0)-(outgoing?[i]??0);
-                        if(byGood!=null) for(int p=0;p<np;p++) goodSpend[g]+=byGood[(s*np+p)*ng+g];
+                    }
+                    if(byGood!=null) for(int p=0;p<np;p++)
+                    {
+                        int start=(s*np+p)*ng;
+                        for(int g=0;g<ng;g++)goodSpend[g]+=byGood[start+g];
                     }
                     if(byNeed!=null) for(int j=0;j<needs.NN;j++) spend[j]+=byNeed[s*needs.NN+j];
                     for(int k=0;k<needs.NK;k++)
