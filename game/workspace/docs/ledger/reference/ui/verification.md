@@ -413,7 +413,11 @@ Private `e27397f0` · `validation28` · All four paused directory checks passed 
 
 ### Paused Buildings production methods · partial
 
-At the USA opening (3840 × 2160, week 0, day 0), `buildings-method-orders` passed. Changing Cotton plantation Working conditions from None to Exploitative practices updated all 4/4 sites immediately. Reopening showed In use, and switching back to None passed without advancing time. Weekly production was unchanged. The 52 Earth native checks covered locked choices without clicking them. Exact picker parity remains unverified because available references show the directory and site.
+At the paused USA opening (3840 × 2160, week 0, day 0), `buildings-method-orders` passed. Changing Cotton plantation Working conditions from Exploitative practices to None updated the icon immediately for all four sites. Reopening showed the current row outlined in gold. Switching back restored Exploitative practices without advancing time. The earlier run also passed in the opposite direction, from None to Exploitative practices and back. Weekly production was unchanged.
+
+Submitting the current choice or the locked Grain farm technique Soil-enriching farming (requires Fodder-crop rotation) issued no order. Clicking outside dismissed the picker and the same tile reopened it. These interactions supplement the 52 Earth native checks.
+
+The USA Buildings Working Conditions picker measured 706 px wide at 2560 × 1440 in the coordinator’s `paused-references/60-cotton-before.jpg`, `60-cotton-other.jpg` and `60-cotton-reopen.jpg` sequence, compared with 1052 px at 3840 × 2160 in Unity. The reference offers different methods and economic values. This comparison covers picker layout and selection feedback only.
 
 ### Construction · USA 1836 at 3840 × 2160 · partial
 
