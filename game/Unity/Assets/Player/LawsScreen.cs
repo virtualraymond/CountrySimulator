@@ -214,10 +214,21 @@ namespace Ledger.Player
                     BarAction(row,ReportHeads(g["loy"])+" loyalists · "+ReportHeads(g["rad"])+" radicals",()=>Navigate("radicals",null,2));
                 }
             }
+            string ScorePart(JToken detail,string key)=>key switch{
+                "head"=>$"Head of state · {data["groups"].ElementAtOrDefault((int?)detail["head"]??0)?["name"]} (up to +{detail["bonus"]})",
+                "size"=>"Cabinet size","confidence"=>"Electoral confidence","incoherence"=>"Ideological incompatibility",
+                "imposition"=>"Imposed law fulfilled","clout"=>"Government clout","votes"=>"Votes","taxes"=>"Taxes",_=>key};
             void Legitimacy(VisualElement parent)
             {
                 int score=(int)current["score"];
-                ReportCopy(parent,current["level"]+" Government  "+score,16,true).style.marginTop=6;
+                var title=ReportCopy(parent,current["level"]+" Government  "+score,16,true);
+                title.style.marginTop=6;title.pickingMode=PickingMode.Position;
+                title.name="legitimacy-score";
+                var detail=current["detail"];
+                var factors=((JObject)current["parts"]).Properties().Select(part=>
+                    $"{ScorePart(detail,part.Name)}   {(double)part.Value:+0.##;-0.##;0}");
+                string breakdown=$"Government clout {ReportRate(detail["power"])} · Votes {ReportRate(detail["votes"])} · Cabinet size {detail["entities"].Count()} of {detail["allowed"]}"+
+                    "\n"+string.Join("\n",factors)+$"\nTotal {(double)detail["total"]:0.##} → {score}/100";
                 var track=ReportLine(parent,23);
                 track.style.justifyContent=Justify.Center;
                 var hint=ReportCopy(parent,"Legitimacy · Select a band to inspect its effects",12);
@@ -231,7 +242,12 @@ namespace Ledger.Player
                     var fill=new VisualElement();segment.Add(fill);
                     fill.style.height=13;fill.style.width=Length.Percent(Mathf.Clamp01((score-start)/(float)(end-start))*100);
                     fill.style.backgroundColor=(Color)new Color32(52,127,143,255);
-                    BarAction(segment,start+" · "+lv["name"],()=>hint.text=$"{lv["name"]} · Opposition approval {lv["opposition"]} · Enactment speed {ReportRate(lv["speed"])} · Movement radicals {ReportRate(lv["radicals"])} · Loyalists {ReportRate(lv["loyalists"])}");
+                    int last=i+1<levels.Count?end-1:100;
+                    string effects=$"Opposition approval {lv["opposition"]} · Enactment speed {ReportRate(lv["speed"])} · Movement radicals {ReportRate(lv["radicals"])} · Loyalists {ReportRate(lv["loyalists"])}";
+                    string tip=$"{start}–{last} · {lv["name"]}\n"+effects.Replace(" · ","\n");
+                    if(start==0)tip+="\nMovement required for laws";
+                    if(score>=start&&score<=last)title.tooltip=tip+"\n"+breakdown;
+                    BarAction(segment,tip,()=>hint.text=lv["name"]+" · "+effects);
                 }
             }
             var colors=new[]{"#9f5e3e","#696b9d","#4f9585","#a44e4b","#799842","#b49d4b","#608aba","#927860"};
@@ -1173,10 +1189,7 @@ namespace Ledger.Player
                     }
                     if(comparing)Effects(current["detail"],"Current · ");
                     Effects(detail,comparing?"Proposed · ":"");
-                    string Part(string key)=>key switch{
-                        "head"=>$"Head of state · {data["groups"].ElementAtOrDefault((int?)detail["head"]??0)?["name"]} (up to +{detail["bonus"]})",
-                        "size"=>"Cabinet size","confidence"=>"Electoral confidence","incoherence"=>"Ideological incompatibility",
-                        "imposition"=>"Imposed law fulfilled","clout"=>"Government clout","votes"=>"Votes","taxes"=>"Taxes",_=>key};
+                    string Part(string key)=>ScorePart(detail,key);
                     var losses=parts.Properties().Where(x=>(double)x.Value<0).OrderBy(x=>(double)x.Value);
                     if(losses.Any())ReportCopy(notes,string.Join(" · ",losses.Select(x=>$"{Part(x.Name)} {(double)x.Value:0.##}"))).style.color=BarRed;
                     double total=(double)detail["total"];
