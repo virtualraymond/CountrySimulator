@@ -11,6 +11,10 @@ const root=process.argv[2],map=process.argv[3]??'aurelith';
 const read=ext=>readFileSync(join(root,map+ext));
 const tables=JSON.parse(read('.runtime.json'));
 const opening=JSON.parse(gunzipSync(read('.opening.gz')));
+execFileSync('dotnet',[join(import.meta.dirname,'bin/Release/net8.0/NativePoliticsChecks.dll'),root,map,'affiliation'],
+  {input:JSON.stringify(opening)+'\n',stdio:['pipe','inherit','inherit']});
+if(process.argv[4]==='--affiliation-only')process.exit(0);
+
 for(const t of Object.values(tables))t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
 const {sim}=openEnvelope(opening,{tables,tablesHash:opening.tablesHash});
 const {world,rng}=sim;
