@@ -1,6 +1,6 @@
 {
   "about": "P5-politics s.6.1 law window: as p5-politics_campaign with the Tariff window open: a checkpoint every 7 paid weeks instead of 14",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // The law enactment card in the outliner (ui/screens/enactcard.js, V3's enactment widget): phases, Success / Stall,
 // Negotiate count, setbacks, and the link to the law.
 import { test } from 'node:test';
@@ -33,7 +34,7 @@ test('enactsuccess / enactstall explain: ledgers sum exactly to Success (pass + 
   const { L } = await import('../core/politics/consts.js');
   const GAME = new URL('../', import.meta.url), out = [];
   const h = createHost({ post: (m) => out.push(m) });
-  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, new URL('maps/test5/', GAME).href], checks: false });
+  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, economyFixture('chain').href], checks: false });
   await h.handle({ type: IN.STEP, weeks: 4 });
   const w = h.sim.world, n = 1, cur = w.politics.law[n * w.politics.law.length / w.dims.nNations + L.TARIFF];
   const c = w.politics.campaign[n] ?? newCampaign(w, n, L.TARIFF, cur === 0 ? 1 : cur - 1);

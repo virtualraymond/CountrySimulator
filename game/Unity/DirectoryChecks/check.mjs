@@ -10,7 +10,7 @@ const dir=resolve(process.argv[2]);
 const {industry,directoryFacts}=await import(pathToFileURL(join(dir,'Runtime/views/industry-ui.mjs')));
 const opts={cwd:import.meta.dirname,windowsHide:true};
 if(!process.argv.includes('--no-build')) execFileSync('dotnet',['build','-c','Release'],opts);
-const maps=process.argv.includes('--earth')?['earth','earth1836']:['test5','mid12','aurelith'];
+const maps=process.argv.includes('--earth')?['earth1836']:['aurelith'];
 for(const map of maps) {
   const read=ext=>readFileSync(join(dir,map+ext));
   const tables=JSON.parse(read('.runtime.json'));

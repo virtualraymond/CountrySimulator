@@ -1,6 +1,6 @@
 {
   "about": "P4-pop s.8.3 emigration: hands 370/560/70 in a0 with a sail port (230 berths a year); wage 1.0, jobless 0.2, fed 0.5 (famine at week 11, push x3), ls 0; test_east = far prairies (1.4 + 0.5 land); overseas only; cash 50 a head. Month 1 is under the move-out limit; from month 2 the plan is over it, so emigration = 0.0023 x weeks in the month x people at the month's start (memoryless limit, no yearly cap). Distress emigration adds to it from week 20, so the limit is checked on months 2 to 4. plotShare pinned 0 (owner answer M4, 16 Dec 2026: home prospects now add plot income x plot share; the pinned wage / jobless stand for the whole home income, as before).",
-  "map": "test5", "seed": 1, "years": 1, "ledger": "all",
+  "fixture": "chain", "seed": 1, "years": 1, "ledger": "all",
   "start": {
     "buildings": [ { "op": "add", "id": "t5_a0:port", "type": "port", "state": "t5_a0", "capacity": 200 } ],
     "set": { "households.cash[t5_a0][hands]": 50000 },

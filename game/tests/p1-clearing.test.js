@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Package A (Phase 1): state market clearing and stocks. Contract: core/market/CONTRACTS.md s.2-4, s.6.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,12 +14,12 @@ import { createSim, runWeek } from '../core/tick.js';
 import { createLedger, PHASE1_CHECKS } from '../core/ledger.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const TEST5 = [new URL('testmodel/', MAPS), new URL('test5/', MAPS)];
-const MID12 = [new URL('testmodel/', MAPS), new URL('mid12/', MAPS)];
+const CHAIN = [new URL('testmodel/', MAPS), economyFixture('chain')];
+const NETWORK = [new URL('testmodel/', MAPS), economyFixture('network')];
 const FULL = [new URL('../data/tables/', import.meta.url)];
 
 async function setup() {
-  const { tables, hash } = await loadTables(TEST5);
+  const { tables, hash } = await loadTables(CHAIN);
   const world = createWorld(tables);
   const reasons = [];
   const ctx = { tables, world, scratch: {}, reason: (r) => reasons.push(r), alert: () => {} };
@@ -213,7 +214,7 @@ test('updatePrice: price = p*, pe moves half way, one reason per band change, fl
   const bk = new Book(); bk.reset(0, g, false);
   bk.addSellAt(HOLDER.BUILDING, 0, 50, -1, 100, 0);
   bk.addBuyAt(HOLDER.BUILDING, 2, 80, 1e9, CLS.BUILDING, -1, 0, 0);       // wants 80, the shelf holds 50: shortage
-  const law = world.nations.econ; // the default law rations (test5: Market)
+  const law = world.nations.econ; // the default law rations (chain: Market)
   clearUniform(ctx, bk, { base, cover: 6, eta: 4 });
   assert.ok(bk.rationed > 0 && bk.pStar > base);
   const pe0 = m.pe[i];
@@ -275,8 +276,8 @@ test('spoil: takes rate x held from buildings and stores, into used and spoiled;
   for (let cell = 0; cell < q0.length; cell++) close(world.stocks.qty[cell] + world.stocks.inQty[cell] + world.flows.used[cell], q0[cell]);   // owners invariant, every cell (shelves and input stocks)
 });
 
-test('weekly runs with PHASE1_CHECKS hold on test5 and mid12 (26 weeks)', async () => {
-  for (const src of [TEST5, MID12]) {
+test('weekly runs with PHASE1_CHECKS hold on chain and network (26 weeks)', async () => {
+  for (const src of [CHAIN, NETWORK]) {
     const { tables, hash } = await loadTables(src);
     const sim = createSim({ tables, tablesHash: hash, seed: 7, finance: false });
     const ledger = createLedger(PHASE1_CHECKS);

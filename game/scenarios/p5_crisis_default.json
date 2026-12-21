@@ -1,6 +1,6 @@
 {
   "about": "P5-budget s.6 tax crisis and default (auto nation; t5_a is the player so P7 does not act, fiscal.auto 1): bank capital 200,000, a 600,000 bond in the start block (re-expected 16 Dec 2026, integration audit: was 400,000; yearly output now rises to ~515,000 by midsummer, so 320,000 after the cut left the crisis at 0.66 x output and the quarterly raises stopped) takes debt past 0.8 x output (owner answer K (a), 16 Dec 2026: the credit limit is hard, so a bond past it sells only before the limit is known, at the start; the crisis and default move from week 12 to the first month end, week 3). Month end: crisis first: every tax that is on: rate += 0.25 x (max - rate), once a calendar quarter while in crisis (head 0.25 -> 0.3125 -> 0.359375 -> 0.39453 -> 0.42090); then the default test (interest only, D2) fails at week 3: auto reschedules (20% of face lost), 52-week cooldown. Unemployment pinned at 5.1% in t5_a (about the stand-in level): relief stays small and avg12 = 0.051 is not a good year (< 5%), so no repayment runs. Warm-up converge round: was pinned at exactly 5%, so avg12 (a labour-weighted mean of three 0.05s) sat on the 5% line and its last bit decided the good year; the migration board fix moved the weights and it came out 0.0499999, so repayment started at week 12.",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

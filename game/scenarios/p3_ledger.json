@@ -1,6 +1,6 @@
 {
   "about": "Phase 3 (i) the money ledger, every week (core/finance/checks.js PHASE3_CHECKS): two currencies (t5_b's money worth 0.5 gold; the metal is rescaled so the banks keep their value), ports on both coasts so money crosses borders by road, by sea and overseas, a lender of last resort at t5_b (Central bank law, T-29, T-38) and 2.6% world gold growth (Aurelith's mines mint at t5_b). Checks each week: money in banks (cash of every holder = deposits + coin), deposits (start + created - destroyed + cross in - cross out), bank balance (vault + loans + bonds + interbank = deposits + capital + central bank debt), loan book, bullion (world gold: start + mined + timeline = vaults + hoards + central banks + overseas purses) and hoards. Year totals per nation: start + created - destroyed + cross in - cross out = end; world gold the same.",
-  "map": "test5", "seed": 1, "years": 1,
+  "fixture": "chain", "seed": 1, "years": 1,
   "start": {
     "set": { "nations.par[t5_b]": 0.5, "continent.bullion.rate": 0.026 },
     "techs": { "t5_b": ["T-29", "T-38"] },

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { icon, iconTier, loadArt } from '../ui/kit/icons.js';
+import { stepIconId } from '../ui/screens/bmodel.js';
 import { checkClipped } from '../ui/selfcheck.js';
 import { scaleFor } from '../ui/kit/scale.js';
 
@@ -59,5 +60,20 @@ test('all goods, services, buildings and people have usable icons', async (t) =>
         assert.ok(existsSync(new URL(file)), file);
       }
     }
+  }
+});
+
+test('dedicated paintings reach every building and only active luxury options', async (t) => {
+  const rows = table => JSON.parse(readFileSync(new URL('../data/tables/' + table + '.json', import.meta.url))).rows;
+  const types = rows('buildings').map(row => row.id);
+  const images = [...types, 'garment_luxury', 'furniture_luxury'].map(type => ({
+    id: `bi-${type}`, files: [{ use: 'icon', width: 48, file: `bi-${type}-48.webp` }],
+  }));
+  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: () => ({ images }) }));
+  await loadArt(new URL('../art/manifest.json', import.meta.url));
+  for (const type of types) assert.ok(icon(`b-${type}`).includes(`bi-${type}-48.webp`), type);
+  for (const row of rows('methodsteps').filter(r => r.group === 'luxury')) {
+    const painting = `bi-${row.building}_luxury`;
+    assert.equal(stepIconId(row, row.group) === painting, row.step > 0 && ['garment', 'furniture'].includes(row.building), row.id);
   }
 });

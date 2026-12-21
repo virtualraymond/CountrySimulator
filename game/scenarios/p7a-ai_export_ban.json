@@ -1,6 +1,6 @@
 {
   "about": "P7a Trade watch (P7-ai s.7): t5_b AI (Standard: lag 4). Grain output in both t5_b states cut to 10% for weeks 0-11 (the spec says 0-20; on this test map t5_b4 grain drifts back up to 1.5 x base from week ~28 with or without a ban, so a 21-week shock leaves no 8-week window under 1.3 x base and the ban would only end by the 26-week limit) -> grain at the ceiling from week 6; after max(4, lag) = 4 weeks at the ceiling the desk issues override export_ban { grain, 26 weeks } (present the week after: first ceiling week + 4 <= + 5). The ban is cancelled once (here about week 25; P4 / P5 move the exact week) every t5_b state has been under 1.3 x base for 8 weeks (never longer than 26 weeks: P2 expiry). No ban on a non-food good. Budget off (init.fiscal false): P5-budget is built in parallel.",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

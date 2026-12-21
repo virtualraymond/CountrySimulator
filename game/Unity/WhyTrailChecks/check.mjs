@@ -14,7 +14,7 @@ import {listServices} from '../../core/state.js';
 import '../../core/tick.js';
 import '../../worker/explain/watch.js';
 
-const root=process.argv[2], map=process.argv[3]??'test5', read=file=>readFileSync(join(root,map+file));
+const root=process.argv[2], map=process.argv[3]??'aurelith', read=file=>readFileSync(join(root,map+file));
 
 const tables=JSON.parse(read('.runtime.json'));
 for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));

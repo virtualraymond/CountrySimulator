@@ -1,6 +1,6 @@
 {
   "about": "P4-pop s.5.3-5.4 famine: a0 farmhands fed 0.70, a1 farmhands fed 0.55 from week 0; vital only. Famine alert for a1 at week 11 (12 weeks below 0.60); a0 at 0.70 is hungry, not in famine. Deaths follow the standard of living (17 Dec 2026), pinned here: a0 sol 25 (factor 1.25), a1 sol 0 (factor 4), so a1 hits the -4% a year net cap every month. Births 46 x fB(fed) x (1 - 0.25 x 0.15); deaths 21 x fS(sol) x age multipliers.",
-  "map": "test5", "seed": 1, "years": 1, "ledger": "all",
+  "fixture": "chain", "seed": 1, "years": 1, "ledger": "all",
   "start": {
     "people": { "clear": true, "groups": { "t5_a0:hands": [370, 560, 70], "t5_a1:hands": [370, 560, 70] } },
     "popPin": { "fed": { "t5_a0": 0.70, "t5_a1": 0.55 }, "sol": { "t5_a0": 25, "t5_a1": 0 }, "lit": { "*": 0.15 }, "r": { "*": 1 }, "cityShare": { "*": 0 } },

@@ -1,6 +1,6 @@
 {
-  "about": "Owner rule 3 of 16 Dec 2026: family plots are subsistence. test5 with 100 Cottagers in t5_a2 (as p4_cottagers: wl 55, incE 553.8462; budgets and population off so only the plot rule moves them). Every week the plot families eat what they grow up to the staple of their basket and the rest spoils: made = eaten + spoiled, no sale (revenue 0, no dues), the plot's grain never reaches the market. Their income is the food eaten in kind (V_eat = eaten x grain price), far under the money income their level-55 basket needs, so their wealth level falls through the year (low living standard of subsistence families, as the reference game's peasants). The Cottager wage (what a plot worker gets, read by hiring and quits) = V_eat ÷ W.",
-  "map": "test5",
+  "about": "Owner rule 3 of 16 Dec 2026: family plots are subsistence. chain with 100 Cottagers in t5_a2 (as p4_cottagers: wl 55, incE 553.8462; budgets and population off so only the plot rule moves them). Every week the plot families eat what they grow up to the staple of their basket and the rest spoils: made = eaten + spoiled, no sale (revenue 0, no dues), the plot's grain never reaches the market. Their income is the food eaten in kind (V_eat = eaten x grain price), far under the money income their level-55 basket needs, so their wealth level falls through the year (low living standard of subsistence families, as the reference game's peasants). The Cottager wage (what a plot worker gets, read by hiring and quits) = V_eat ÷ W.",
+  "fixture": "chain",
   "seed": 1,
   "years": 1,
   "init": { "fiscal": false, "pop": false },

@@ -39,7 +39,7 @@ try {
   execFileSync(process.execPath,['campaign-week.mjs',scratch,'2','aurelith','--reload','--orders','--timers'],opts);
   execFileSync(process.execPath,['campaign-week.mjs',scratch,'2','aurelith','--legacy','--reload'],opts);
   // Reload all six possible workday checkpoints using the network freight path.
-  execFileSync(process.execPath,['campaign-week.mjs',scratch,'6','test5','--network','--reload','--ledger-fault'],opts);
+  execFileSync(process.execPath,['campaign-week.mjs',scratch,'6','aurelith','--network','--reload','--ledger-fault'],opts);
   const input = execFileSync(process.execPath,['../ForecastChecks/check.mjs'],
     {cwd:import.meta.dirname,windowsHide:true,maxBuffer:64*1024*1024});
   execFileSync('dotnet',['run','--project','../ForecastChecks','-c','Release'],

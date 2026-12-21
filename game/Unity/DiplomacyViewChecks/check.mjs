@@ -33,7 +33,7 @@ for(const map of MAPS.filter(m=>process.argv.length===2||process.argv.slice(2).i
       w.week=20;
       for(let i=1;i<N;i++) d.rel[i]=d.rel[i*N]=[60,-45,25.5,35.2][i%4];
       d.agree[1]=d.agree[N]=1;
-    if(map.id==='mid12'||map.id==='aurelith'){
+    if(map.id==='aurelith'){
       d.blocs=[{leader:0,members:[0,1],cohesion:65,mandateProgress:1,mandates:1,formed:1,joined:{0:1,1:2},
         principles:{advanced_research:3},free:0,principleWeek:-1e9}];
       d.union[0]=d.union[1]=0;

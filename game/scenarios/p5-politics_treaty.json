@@ -1,6 +1,6 @@
 {
   "about": "P5-politics s.10 trade pact: rel 45, t5_a Moderate (10%); t5_a proposes a pact at week 0, the AI t5_b accepts (rel >= threshold, its groups no worse off): agree 2, tariff on t5_b grain 0.10 x 0.4 = 0.04; relations step 1 - 0.99^4 = 0.0394040 toward the target; rel -30 at week 20 closes lending (rel < -25)",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

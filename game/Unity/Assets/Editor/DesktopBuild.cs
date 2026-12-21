@@ -20,6 +20,14 @@ namespace Ledger.Editor
                 throw new InvalidDataException("Legacy browser fixtures in StreamingAssets. Use Tools/native-release.mjs to stage a clean Windows build.");
             if (!File.Exists(Path.Combine(content, "catalog.json")) || !File.Exists(Path.Combine(content, "events.json")))
                 throw new FileNotFoundException("Run node Tools/content.mjs before building.");
+            var maps = Newtonsoft.Json.Linq.JArray.Parse(File.ReadAllText(Path.Combine(content, "catalog.json")));
+            if (maps.Count != 2 || (string)maps[0]["id"] != "earth1836" || (string)maps[1]["id"] != "aurelith" ||
+                Directory.GetFiles(content, "*.opening.gz").Length != 2 ||
+                !File.Exists(Path.Combine(content, "earth1836.opening.gz")) ||
+                !File.Exists(Path.Combine(content, "aurelith.opening.gz")) ||
+                !File.Exists(Path.Combine(content, "earth1836", "land.webp")) ||
+                !File.Exists(Path.Combine(content, "aurelith.map")))
+                throw new InvalidDataException("Stage clean campaign content with Earth 1836 and Aurelith before building.");
             PlayerSettings.companyName = "Kingdom Simulator";
             PlayerSettings.productName = "Ledger of Nations";
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;

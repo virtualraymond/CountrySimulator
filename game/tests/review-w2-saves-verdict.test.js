@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // REVIEW-W2 items 6, 7 and 4: an older save without later sections loads with a new game's values; the Verdict screen
 // shows the core's 1-based rank (the leader reads "rank 1"); a creditor answers a Receivership default with the debt
 // commission (PROVISIONAL rule, core/ai/cabinet.js chooseCard).
@@ -17,7 +18,7 @@ import { MILL, SQ } from '../core/politics/consts.js';
 import '../core/politics/diplomacy.js'; // registers P5_DEFAULT
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5, hash: H5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5, hash: H5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const newSim = () => createSim({ tables: T5, tablesHash: H5, seed: 'w2', startYear: 1836 });
 const run = (sim, weeks) => { for (let w = 0; w < weeks; w++) runWeek(sim); return sim; };
 

@@ -1,6 +1,6 @@
 {
   "about": "P4-labour s.4.4 sticky wages: t5_a2 Operatives L 333.33 > D 300 -> t = w x (1 - 0.5 x 33.33/300) < w, but w' >= 0.99 x wageMonth. Week 0: 0.99 x 6.923077 = 6.853846; same through week 3; week 4 (new month) 0.99^2 w0 = 6.785308; week 51 0.99^12 w0 = 6.136511. RETIRED by P10 (the national sticky wage is replaced by building wages; labour.wage is now the staff-weighted mean of the building wages). Re-expected to the P10 rule on the same set-up: the t5_a2 mill loses at the start (margin <= 10%) with no reserve and its workers are above 1.2 x their target level (owner Q3), so it cuts 10% at weeks 0, 4, 8, 12, 16, 20 (4-week cooldown): 6.230769, 5.607692, ..., 3.679207; the next cut (3.311) would go below the floor 3.461538, so none.",
-  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
+  "fixture": "chain", "tables": "maps/testmodel", "seed": 1, "years": 1,
   "init": { "fiscal": false, "pop": false },
   "print": { "every": "monthly", "fields": [ "labour.wage[t5_a2][operatives]", "labour.wageMonth[t5_a2][operatives]", "households.heads[t5_a2][operatives]", "labour.openProd[t5_a2][operatives]" ] },
   "expect": [

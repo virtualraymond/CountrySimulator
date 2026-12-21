@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHost } from '../worker/host.js';
@@ -13,7 +14,7 @@ import { projectCost } from '../core/finance/investment.js';
 async function session() {
   const messages = [];
   const host = createHost({ post: msg => messages.push(msg) });
-  const sources = ['testmodel', 'test5'].map(name => new URL('../maps/' + name + '/', import.meta.url).href);
+  const sources = [new URL('../maps/testmodel/', import.meta.url).href, economyFixture('chain').href];
   await host.handle({ type: IN.INIT, sources, seed: '1' });
   assert.equal(messages.at(-1).type, OUT.READY);
   const plan = async (id, args = {}) => {

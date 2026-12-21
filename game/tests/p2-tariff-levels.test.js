@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Per-good tariff and subvention levels on real cross-border shipments (core/trade/tariffs.js, design/markets-trade.md "Tariffs and
 // subventions per good"): the player's goal end to end: set a level, the right treasury pays or receives the right share, landed cost moves,
 // money is conserved. Free Trade allows no tariffs, subventions work.
@@ -15,7 +16,7 @@ import * as traders from '../core/trade/traders.js';
 import { moneyNation } from '../core/trade/checks.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 const A = 0, B = 1, Q = 10, SRC = 10, BORDER = 12;
 

@@ -1,5 +1,6 @@
+import { economyFixture } from './economy-fixture.js';
 // P6-paths (specs/P6-paths-verdict.md s.4, s.5, s.7-s.9, s.11): services outputs, goals, Receivership and Collapse
-// tests, commands and the batch-1 event engine on a test5 world.
+// tests, commands and the batch-1 event engine on a chain world.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -11,7 +12,7 @@ import { goalPoints, progressOf, GOALS } from '../core/progress/paths.js';
 import { COMMANDS } from '../core/progress/commands.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const t5 = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const t5 = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const near = (a, b, eps = 1e-12) => assert.ok(Math.abs(a - b) <= eps, `${a} vs ${b}`);
 const W = (y, m = 0) => (y - 1836) * 52 + m;
 

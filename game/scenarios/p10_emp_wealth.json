@@ -1,6 +1,6 @@
 {
   "about": "P10 s.7.3 wealth-level steps on the 99-level scale (owner decision 16 Dec 2026: λ = wl / 24.75; the 40-level version used wl 26 and targets 36 / 16 / 6, here converted by the same λ: floor(24.75 λ)) (reference: up 20% of the gap a week, down 10%, 50% when deep; at least one level): t5_a2 Hands set to wl 64; pinned targets 89 (weeks 0-19), 39 (weeks 20-39), 14 deep (weeks 40-51). Up: 64 -> 69 -> 73 -> 76 ... -> 89 (week 11); down: 89 -> 84 -> 79 -> 75 -> 71 -> ... -> 44 (week 39: the 1-level tail of a 50-level fall does not reach 39 in 20 weeks); deep: 44 -> 29 -> 21 -> 17 -> 15 -> 14 (week 44). 'needs' records for this group when floor(wl / 24.75) (the table basket) changes: up at week 2 (73 -> 76), down at weeks 23 (75 -> 71), 34 (50 -> 49), 41 (29 -> 21).",
-  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
+  "fixture": "chain", "tables": "maps/testmodel", "seed": 1, "years": 1,
   "init": { "fiscal": false, "pop": false },
   "start": {
     "p10wealth": { "t5_a2:hands": { "wl": 64, "norm": 64 } },

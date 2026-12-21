@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Owner rules of 16 Dec 2026 in the warm-up tool (specs/P10-employment.md, top owner block): rule 1 capacity step by
 // the type's return in the nation (tools/warmup.js capacityStep) and rule 4 stage A budgets (tools/stagea.js); the
 // owner's decisions (a)-(c) of the same day: (a) no plot dues (plotFloor), (b) stage A bonds and the 1836 start debt
@@ -16,9 +17,9 @@ import { plotFloor } from '../core/labour/market.js';
 import { stapleGood } from '../core/labour/params.js';
 import { candidates, placeHold, staffCap, INVEST } from '../core/finance/investment.js';
 
-const TEST5 = [new URL('../maps/testmodel/', import.meta.url), new URL('../maps/test5/', import.meta.url)];
+const CHAIN = [new URL('../maps/testmodel/', import.meta.url), economyFixture('chain')];
 const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
-const load = async () => (await loadTables(TEST5)).tables;
+const load = async () => (await loadTables(CHAIN)).tables;
 const loadSeed = async () => stageTables((await loadTables(SRC)).tables, 1);
 
 /**

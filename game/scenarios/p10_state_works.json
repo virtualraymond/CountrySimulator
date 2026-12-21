@@ -1,6 +1,6 @@
 {
   "about": "Phase 10 scope-gaps, budget side: state_build queue (t5_a0 wagon yard, size 2): starts at the first month end when treasury - 13-week buffer >= 1.2 x 4 x cost / buildWeeks (cost = P3 projectCost), funded every month end on line STATE_WORKS (level 1); building stamp duty 5% on new private sites (T-36 open on the test model); a 5% subsidy on private mills (TREASURY -> mill, line SUBSIDIES). AI off; money and goods ledgers 'all' every week.",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

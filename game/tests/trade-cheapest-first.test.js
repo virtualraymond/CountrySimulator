@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Import need to the cheapest sources first (design/markets-trade.md, 18 Dec 2026): a destination's import need goes to its
 // routes in booking order (margin over landed cost), each up to its source's spare goods, so a cheaper source with spare
 // displaces dearer incumbents within weeks; sources landing within the minimum margin share it steadily by spare.
@@ -9,7 +10,7 @@ import { createSim, runWeek } from '../core/tick.js';
 import * as traders from '../core/trade/traders.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 
 function ctxOf(sim) {
   return { world: sim.world, tables: sim.tables, rng: sim.rng, date: dateOf(sim.world.week, sim.world.startYear), scratch: {},

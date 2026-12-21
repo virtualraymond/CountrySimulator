@@ -68,8 +68,8 @@ suite('PlayerForecastChecks',build,check(content),['alerts.mjs',content]);
 suite('SaveReaderChecks',build,check(content),['exports.mjs',content]);
 suite('NativeOrderChecks',build,check(content),
   ...(values.campaign ? [['campaign.mjs',content,'6','aurelith','--reload','--network']] : []));
-suite('NativeSessionChecks',check(content,'test5','--slots-only'),['panels.mjs',content],
-  ...(values.campaign ? [check(content,'test5','--network')] : []));
+suite('NativeSessionChecks',check(content,'aurelith','--slots-only'),['panels.mjs',content],
+  ...(values.campaign ? [check(content,'aurelith','--network')] : []));
 suite('NativeMigrationChecks',check(content),check(content,'--overseas'));
 suite('NativeLabourChecks',check(content),check(content,'aurelith','changed'));
 for (const name of ['HouseholdChecks','MovementChecks','NativeBankChecks','NativeFreightChecks',
@@ -78,7 +78,7 @@ for (const name of ['HouseholdChecks','MovementChecks','NativeBankChecks','Nativ
   'PopulationViewChecks','ProgressViewsChecks',
   'PopulationNativeChecks','NativeProgressChecks','NativeResearchChecks']) suite(name,build,check(content));
 
-const maps = ['test5','mid12','aurelith','earth','earth1836'];
+const maps = ['aurelith','earth1836'];
 suite('NativeChecks',['compare.test.mjs'],build,
   ...maps.map(map => check(content,map,'--roundtrip')),
   ...(values.campaign ? maps.map(map => check(content,map,'--weeks=4','--reload','--network')) : []));

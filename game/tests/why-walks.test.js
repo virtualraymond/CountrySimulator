@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Why? walks (docs/ledger/design/ui.md Why? trail): a record walks to a cause, a dear price walks to its route or its makers and the
 // input they lack, falling demand is worded right, a service id does not throw, a leaf says so, and orders ride only on the player's states.
 import { test } from 'node:test';
@@ -12,7 +13,7 @@ const GAME = new URL('../', import.meta.url);
 async function boot() {
   const out = [];
   const h = createHost({ post: (m) => out.push(m) });
-  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, new URL('maps/mid12/', GAME).href], checks: false });
+  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, economyFixture('network').href], checks: false });
   const sim = h.sim, w = sim.world, t = sim.tables, nid = t.nations.rows[0].id;
   await h.handle({ type: IN.COMMAND, cmd: { kind: 'progress_setup', nation: nid, args: { player: nid } } });
   await h.handle({ type: IN.STEP, weeks: 3 });

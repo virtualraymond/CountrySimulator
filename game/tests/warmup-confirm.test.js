@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Warm-up confirmation run (16 Dec 2026, WARMUP-REPORT.md): stage A did not converge. These isolated tests reproduce the
 // two money sinks found behind it (the owners' pools of 7 of 10 nations at 0 by year 60, so losses go uncovered and
 // levels are mothballed: 21.8% of private capacity, capacity shrinking from year 29, unemployment 3.6% -> 12%). Neither
@@ -39,7 +40,7 @@ import { bondRate, premiumOf } from '../core/finance/bonds.js';
 import { bankRateOf } from '../core/finance/banks.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')]);
 const A = 0, B = 1;
 // the Schools institution at its top level: the surplus order's school step (V3 AI invests in institutions) has nothing left to raise, so these tests see the steps after it
 const fresh = () => { const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836 }); const nN = sim.world.dims.nNations; sim.world.schools = { level: new Array(nN).fill(5), size: new Array(nN).fill(5) }; return sim; };

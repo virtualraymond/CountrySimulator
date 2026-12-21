@@ -1,7 +1,7 @@
 {
   "name": "p1_shock_grain",
   "about": "Phase 1 shock sample (one year, one seed): grain output in t5_b4 (a capital short of grain) cut 40% from week 8 to week 24. Price rises toward the ceiling within 4 weeks; 26 weeks after output returns (week 49) it is within 10% of the pre-shock level.",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "startYear": 1836,
   "years": 1,

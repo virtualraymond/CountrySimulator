@@ -1,6 +1,6 @@
 {
   "about": "P5-budget s.5.2 auto switch (fiscal.auto 1, the Part-A stand-in; t5_a is the player so P7 does not act): unemployment pinned at 8% in every t5_a state, 5% from week 26. Month end avg3 = mean of the last 3 recorded months: on when avg3 > 0.07 (week 3), off when avg3 < 0.055: weeks 29 (0.07) and 33 (0.06) stay on, week 38 (0.05) off.",
-  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
+  "fixture": "chain", "tables": "maps/testmodel", "seed": 1, "years": 1,
   "start": {
     "setup": { "player": "t5_a" },
     "set": { "fiscal.auto[t5_a]": 1, "fiscal.uOverride[t5_a0]": 0.08, "fiscal.uOverride[t5_a1]": 0.08, "fiscal.uOverride[t5_a2]": 0.08 }

@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Audit of the labour cluster (specs/AUDIT-labour.md): each mechanism tested on its own, on small hand-built worlds
 // or by direct calls (no multi-year runs, no warm-up). Wages per building (raise / cut / hold, step, cooldown, floor),
 // hiring and lay-offs, poaching (+10%), wealth levels (99), expected living standard and rho, baskets, family plots,
@@ -23,7 +24,7 @@ import { POP } from '../core/pop/params.js';
 import { workplaceLevel } from '../core/politics/workplace.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const T5 = (await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)])).tables;
+const T5 = (await loadTables([new URL('testmodel/', MAPS), economyFixture('chain')])).tables;
 const LP = labourParams(T5), nP = LP.nP;
 const S = (id) => T5.states.index.get(id);
 const gi = (s, id) => s * nP + LP.ids.indexOf(id);
@@ -133,7 +134,7 @@ test('FIXED L5: households.basicCost = the Basic basket per worker of the wage p
   const after = floorOf(world, LP, bd, lines);
   const want = Math.max(...lines.filter((x) => x.lad > 0).map((x) => (1 + 0.1 * workplaceLevel(world, n)) * bc[a1] / x.lad));
   near(after, Math.max(before, want), 1e-9);
-  assert.ok(after > before, 'the law floor binds on test5');
+  assert.ok(after > before, 'the law floor binds on chain');
 });
 
 test('FIXED L3 (owner M3): a raise only when the margin after it stays >= 15%, so the true margin never lands in the cut zone (<= 10%)', () => {

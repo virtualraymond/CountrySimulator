@@ -1,6 +1,6 @@
 {
-  "about": "P7b scheduler with every desk (P7-ai s.3, s.9): mid12, every nation AI, Standard, budget, politics and population on (P4-P6 merged). The ledger holds every week; every nation leaves at least one AI reason; no command any desk issues (set_works, set_tax, set_tax_on, set_spending, startCampaign, concede, proposeAgreement, override embargo, truce, tariffException, event_choose ...) is rejected or unknown; the work units stay under U_MAX 400 every week; ai.ms (mean wall-clock ms of the AI stage, outside the world) is printed (target < 6 ms).",
-  "map": "mid12",
+  "about": "P7b scheduler with every desk (P7-ai s.3, s.9): network, every nation AI, Standard, budget, politics and population on (P4-P6 merged). The ledger holds every week; every nation leaves at least one AI reason; no command any desk issues (set_works, set_tax, set_tax_on, set_spending, startCampaign, concede, proposeAgreement, override embargo, truce, tariffException, event_choose ...) is rejected or unknown; the work units stay under U_MAX 400 every week; ai.ms (mean wall-clock ms of the AI stage, outside the world) is printed (target < 6 ms).",
+  "fixture": "network",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

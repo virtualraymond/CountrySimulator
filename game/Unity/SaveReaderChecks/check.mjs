@@ -19,7 +19,7 @@ for (const {id,saveShape,hash} of JSON.parse(read('catalog.json'))) {
   for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
   const options={tables,tablesHash:hash};
   const cases={opening};
-  if(id==='test5' || id==='aurelith') {
+  if(id==='aurelith') {
     const {sim}=openEnvelope(opening,options);
     runWeek(sim);
     cases.week=makeEnvelope(sim,{gameVersion:opening.gameVersion});

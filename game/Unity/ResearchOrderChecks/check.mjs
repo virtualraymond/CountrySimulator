@@ -50,7 +50,7 @@ function fixture(t,active) {
 }
 
 try {
-  for(const map of ['aurelith','test5','earth']) {
+  for(const map of ['aurelith','earth1836']) {
     const tables=JSON.parse(read(map+'.runtime.json'));
     for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
     const id=tables.nations.rows[1].id, seller=tables.nations.rows[0].id;

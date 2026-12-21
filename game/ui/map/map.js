@@ -1092,7 +1092,7 @@ export function mount(target, ctx) {
     + `<div class="mp-head"></div><div class="mp-body"><div class="mp-view"><div class="mp-zoom"></div></div><div class="mp-legend"></div></div></section>`;
   mode = 'loading'; mountGen++;
   drawChrome(); drawMap();
-  if (['earth','earth1836'].includes(runningMap()) && ctx.store.static?.geometry?.[0]?.rings) {
+  if (runningMap() === 'earth1836' && ctx.store.static?.geometry?.[0]?.rings) {
     mode = 'atlas';
     atlasView = createAtlas(el.querySelector('.mp-view'),ctx);
     drawMap();

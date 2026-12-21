@@ -1,7 +1,7 @@
 {
   "finance": false,
   "about": "Phase 2 ledger (core/trade/checks.js PHASE2_CHECKS, every week): goods in transit and money across borders. Two currencies (t5_b's money is worth 0.5 gold), a 10% tariff on t5_a's imports with a 25-point protect on cloth, ports on both coasts (t5_a0 west_sea, t5_b4 east_sea) so trade runs by road, by sea between Aurelith ports and with both overseas regions. Every week: goods (made - used - spoiled + shipped in - shipped out = change in stock + goods in transit), stock owners (traders' held stock and waiting goods counted), transit (lots = inTransit), shipments, overseas goods, money in gold (with the 0.5% exchange fee and the overseas purses) and money per nation (own currency, goldNet).",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

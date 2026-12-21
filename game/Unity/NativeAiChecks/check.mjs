@@ -15,7 +15,7 @@ const {DESKS,runAiStage}=await import(pathToFileURL(join(root,'Runtime/core/ai/i
 for(const desk of DESKS) if(!['trade_watch','trade_review','central'].includes(desk.id))
   desk.cost=desk.run=()=>1;
 execFileSync('dotnet',['build',import.meta.dirname,'-c','Release'],{stdio:'inherit'});
-for(const map of ['test5','mid12','aurelith']) {
+for(const map of ['aurelith']) {
   const tables=JSON.parse(readFileSync(join(root,map+'.runtime.json')));
   for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
   // Treat unclaimed as a scheduled nation here so its separate treasury callback is isolated too.

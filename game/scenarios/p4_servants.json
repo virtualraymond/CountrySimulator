@@ -1,6 +1,6 @@
 {
   "about": "P4-labour s.8 servants: t5_a1 servants 10. a1 Proprietors (27 heads) at Prosperous want 0.6 x 27 = 16.2 su (start planning pass); hired 10; servants' income 10 x 0.9 x 6.923077 = 62.3077; t = w x (1 + 0.5 x 6.2/10) = 1.31 w, w' = w x 1.0775 = 6.713654.",
-  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
+  "fixture": "chain", "tables": "maps/testmodel", "seed": 1, "years": 1,
   "init": { "fiscal": false, "pop": false },
   "start": { "heads": { "t5_a1": { "servants": 10 } } },
   "print": { "every": [0, 1, 3, 7, 25, 51], "fields": [ "households.svcWant[t5_a1][proprietors]", "labour.hired[t5_a1][servants]", "households.incomeLast[t5_a1][servants]", "labour.wage[t5_a1][servants]", "households.level[t5_a1][proprietors]" ] },

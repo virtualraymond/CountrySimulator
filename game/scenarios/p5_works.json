@@ -1,6 +1,6 @@
 {
   "about": "P5-budget s.5.2 public works programme (player switch) and s.5.1 relief: t5_a0 unemployment pinned at 10%, a1 and a2 at 0; works on at week 0, level 1. Month end: J* = 0.6 x (0.10 - 0.03) x L(a0) / CREW (test model CREW 1; L = labour force, 1000 at the start so J* ~ 42), jobs += 0.25 x (J* - jobs); a new TREASURY wagon-yard site (railways open 1840) when gap = jobs - live crews >= max(1, 0.05 x jobs), size = gap x 69 / 34.667; funded by monthly 20-year works bonds. Relief a0 = 0.4 x Wf x 0.10 x L a week. The lower income band is opened at 5% (start tax, no ramp) so revenue keeps the 40% default test away. Spec numbers (jobs 10.5 / 40.670, relief 14,400) assumed L = 1000 and Wf = 90/13 fixed; P4 now moves both, so the rules are checked against the live L and Wf. seam-2 (wave 2 join): AI off (start.ai.nations []), because P7b now changes taxes, works, laws and crisis cards for every nation the scenario does not pin, which moves the numbers this scenario checks.",
-  "map": "test5",
+  "fixture": "chain",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

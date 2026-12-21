@@ -1,6 +1,6 @@
 {
   "about": "Phase 10 scope-gaps, harvest cards with budget / works rules (core/events/harvest.js): seed 1 draws a flood in yorvalia (wensolmark) at the April draw (week 13) -> card H08 for wensolmark, the human nation. Week 14 the player answers C (event_choose at stage 0, applied at that week's cards step): a levee as named state works (fiscal/statebuild.js addProject): cost = 100,000 x farmhand wage(yorvalia) / (28.8 / 52) (PROVISIONAL), paid weekly TREASURY -> yorvalia's households (crew wages, basis heads) over 26 weeks on line STATE_WORKS; paid weeks 14-39, done by week 40: fiscal.levee = 1 (flood odds 0 from next April). Wensolmark's treasury is near 0, so the levee runs on deficit bonds (treasury about -121,000 at the end). Frozen start, finance on, every ledger check.",
-  "map": "../data/aurelith",
+  "map": "aurelith",
   "tables": "data/tables",
   "seed": 1,
   "years": 1,

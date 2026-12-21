@@ -1,6 +1,6 @@
 {
   "about": "P10 s.13 loss lay-off (owner bands Q3: lay off only at rho <= 0.66, so the spec's pin rho 0.80 becomes 0.60): t5_a1:ironworks pinned margin -0.05 (owner answer M2, 16 Dec 2026: a loss lay-off only at a real loss; was 0.05), rho 0.60, reserve 0.2 for 52 weeks, run pinned 1. Losing, reserve under half, old, workers poor: 5% of the staff laid off at weeks 0, 4, 8, ... (cooldown 4), no hiring, no wage change: staff 90 x 0.95^k (above the M2 floor KEEP x need = 31.5 all year), wage 6.923077. Spec correction: the pinned ironworks floods t5_a1 with unsold iron and firms.weekly mothballs it after 26 loss weeks, so the spec's week-51 values (90 x 0.95^13 = 46.200787) are never reached; checked to week 25: 7 lay-offs (weeks 0-24), staff 90 x 0.95^7 = 62.850357, wages 62.850357 x 6.923077 = 435.11785.",
-  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
+  "fixture": "chain", "tables": "maps/testmodel", "seed": 1, "years": 1,
   "init": { "fiscal": false, "pop": false },
   "start": {
     "p10pin": [ { "building": "t5_a1:ironworks", "margin": -0.05, "rho": 0.60, "reserve": 0.2, "weeks": 52 } ],

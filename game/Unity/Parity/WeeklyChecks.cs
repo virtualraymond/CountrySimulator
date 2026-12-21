@@ -11,7 +11,7 @@ internal static class WeeklyChecks
     {
         var content = Directory.GetParent(root).FullName;
         var entry = JArray.Parse(File.ReadAllText(Path.Combine(content, "catalog.json")))
-            .OfType<JObject>().Single(e => (string)e["id"] == "test5");
+            .OfType<JObject>().Single(e => (string)e["id"] == "aurelith");
         var setup = new CampaignSetup(content, entry);
         var start = new SaveEnvelope(File.ReadAllText(Path.Combine(root, "initial.json")));
         var slots = new SaveSlots(Path.Combine(root,"slots"));

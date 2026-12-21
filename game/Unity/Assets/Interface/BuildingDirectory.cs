@@ -16,6 +16,22 @@ namespace Ledger.Player
             "urban_centre"=>"b-exchange","construction"=>"ui-ic-crane",_=>"b-"+type
         };
 
+        // Luxury furniture's first step still has a secondary.* ID. Use the
+        // production group and step from the catalog instead of parsing names.
+        static string BuildingVariant(string type,bool luxury)
+        {
+            if(luxury && type is ("garment" or "furniture"))
+            {
+                string key="bi-"+type+"_luxury";
+                if(paintings?[key]!=null)return key;
+            }
+            return BuildingPaintingKey(type);
+        }
+
+        internal static string LuxuryChoice(string type,JToken step)=>
+            type is ("garment" or "furniture") && (string)step?["group"]=="luxury"
+                ?BuildingVariant(type,(int?)step["step"]>0):null;
+
         // A step-zero modifier means no add-on. Muscle is a real power source.
         void MarkEmptyStep(VisualElement plate,string id)
         {
@@ -365,14 +381,22 @@ namespace Ledger.Player
                     row.name="directory-row-"+type;
                     row.style.backgroundColor=(Color)new Color32(38,40,37,255);
                     Edge(row,new Color32(54,51,45,255));
-                    var cover=Art(row,BuildingPaintingKey(type),74,74);
-                    var primary=tables.Find("methods",((string)group.First()["method"]??"").Split('+')[0]);
-                    string product=(string)primary?["outputs"]?.First?["good"];
-                    if(product!=null && paintings?["g-"+product]!=null)
+                    bool luxury=type is ("garment" or "furniture") && byType[type].All(site=>
+                        Methods(site).Any(slot=>(string)slot["group"]=="luxury" &&
+                            (int?)tables.Find("methodsteps",(string)slot["id"])?["step"]>0));
+                    string illustration=BuildingVariant(type,luxury);
+                    bool dedicated=illustration.StartsWith("bi-",StringComparison.Ordinal);
+                    var cover=Art(row,illustration,76,76,directoryTile:dedicated);
+                    if(!dedicated)
                     {
-                        var badge=Art(row,"g-"+product,31,31);
-                        badge.style.position=Position.Absolute;
-                        badge.style.left=40;badge.style.bottom=1;
+                        var primary=tables.Find("methods",((string)group.First()["method"]??"").Split('+')[0]);
+                        string product=(string)primary?["outputs"]?.First?["good"];
+                        if(product!=null && paintings?["g-"+product]!=null)
+                        {
+                            var badge=Art(row,"g-"+product,31,31);
+                            badge.style.position=Position.Absolute;
+                            badge.style.left=40;badge.style.bottom=1;
+                        }
                     }
                     if(cover.image==null)cover.image=Painting("b-"+type,true);
                     cover.scaleMode=ScaleMode.ScaleAndCrop;
@@ -427,6 +451,8 @@ namespace Ledger.Player
                     string IconKey(JObject item)
                     {
                         string id=(string)item["id"];
+                        if(type is ("garment" or "furniture") &&
+                            LuxuryChoice(type,tables.Find("methodsteps",id)) is string art)return art;
                         if(paintings?["pm-"+id]!=null)return "pm-"+id;
                         var method=tables.Find("methods",id)??tables.Find("methodsteps",id);
                         string good=(string)(method?["outputs"]?.First?["good"]??method?["delta"]?["inputs"]?.First?["good"]);

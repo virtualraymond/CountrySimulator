@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Audit of the investment cluster (specs/AUDIT-investment.md): each mechanism tested on its own, on small hand-built
 // worlds or direct calls (no warm-up, no multi-year run; owner direction of 16 Dec 2026).
 // The audit's findings were todo tests; with the owner's answers of 16 Dec 2026 (mothballed levels out of K, growth: the
@@ -86,8 +87,8 @@ const cand = (ctx, n, s, type) => inv.candidates(ctx, n).find((c) => c.state ===
 const ringFor = (c, ret, conf = 60) => ret * c.perUnit.cost * (1 + c.perUnit.hurdle * c.perUnit.T) / (12 * (0.7 + 0.6 * conf / 100));
 const liveSites = (world, s, type) => world.sites.filter((x) => !x.done && !x.abandoned && x.state === s && (!type || x.type === type));
 
-// ---- test5 / full-map worlds (professions on: staff gate, fiscal on: state works queue)
-const TEST5 = [new URL('../maps/testmodel/', import.meta.url), new URL('../maps/test5/', import.meta.url)];
+// ---- chain / full-map worlds (professions on: staff gate, fiscal on: state works queue)
+const CHAIN = [new URL('../maps/testmodel/', import.meta.url), economyFixture('chain')];
 const FULL = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
 const simOf = async (srcs) => { const tables = (await loadTables(srcs)).tables; const sim = createSim({ tables, tablesHash: 'h', seed: 'audit', startYear: 1836 }); return { tables, w: sim.world }; };
 
@@ -258,7 +259,7 @@ test('FIXED B4 (replaced): no sells gate on the planned run (reference oversuppl
 });
 
 test('labour room: free = jobless + on plots + donors\' jobless - staff of live sites; plan never promises the same workers twice', async () => {
-  const { tables, w } = await simOf(TEST5);
+  const { tables, w } = await simOf(CHAIN);
   const ctx = { world: w, tables, scratch: {}, reason() {}, date: { monthEnd: true } };
   const s = 1;
   const c0 = cand(ctx, 0, s, 'farm');
@@ -276,7 +277,7 @@ test('labour room: free = jobless + on plots + donors\' jobless - staff of live 
 
 test('FIXED M3 labour room counts the unfilled jobs of existing buildings as taken',
   async () => {
-    const { tables, w } = await simOf(TEST5);
+    const { tables, w } = await simOf(CHAIN);
     const ctx = { world: w, tables, scratch: {}, reason() {}, date: { monthEnd: true } };
     const s = 1;
     const free0 = cand(ctx, 0, s, 'farm').place.staff.free;
@@ -472,7 +473,7 @@ test('construction money: loan draws never exceed the credit line set at plan (s
 
 test('FIXED M8 AI works: a queued state_build of an AI nation is started only if it still passes the private rules (placeHold) at its start',
   async () => {
-    const { tables, w } = await simOf(TEST5);
+    const { tables, w } = await simOf(CHAIN);
     const ctx = { world: w, tables, scratch: {}, reason() {}, date: { monthEnd: true } };
     const n = 0, s = 1;
     const c = cand(ctx, n, s, 'mill');
@@ -548,7 +549,7 @@ test('collapse B4: a state whose mothballed levels all wait (no open level) reop
 });
 
 test('ANSWER K (warm-up): ret_nt and ret_st divide by OPEN capacity; growth only in states whose own return >= h_A and with no mothballed level left (reopen first)', async () => {
-  const { tables, w } = await simOf(TEST5);
+  const { tables, w } = await simOf(CHAIN);
   const LP = (await import('../core/labour/params.js')).labourParams(tables);
   const ids = ['t5_a1:mill', 't5_a2:mill'].map((id) => w.buildings.findIndex((b) => b.id === id));
   const [a, m] = ids, n = w.states.nation[w.buildings[a].state];

@@ -1,6 +1,6 @@
 {
-  "about": "P7a scheduler (P7-ai s.3, s.9): mid12, every nation AI, Standard. The ledger holds every week; every nation leaves at least one AI reason; no command the AI issues is rejected or unknown; the work units stay under U_MAX 400 every week; ai.ms (mean wall-clock ms of the AI stage, kept outside the world) is printed (target < 6 ms). Budget off (init.fiscal false): P5-budget is built in parallel.",
-  "map": "mid12",
+  "about": "P7a scheduler (P7-ai s.3, s.9): network, every nation AI, Standard. The ledger holds every week; every nation leaves at least one AI reason; no command the AI issues is rejected or unknown; the work units stay under U_MAX 400 every week; ai.ms (mean wall-clock ms of the AI stage, kept outside the world) is printed (target < 6 ms). Budget off (init.fiscal false): P5-budget is built in parallel.",
+  "fixture": "network",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,

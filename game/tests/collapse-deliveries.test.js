@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // Collapse stage 1 A (docs/ledger/COLLAPSE-STAGE1.md), as changed on 18 Dec 2026: production follows the input stock above the 50% floor;
 // a building orders its week's use plus a refill of its 4-week stock.
 import { test } from 'node:test';
@@ -9,12 +10,12 @@ import * as P from '../core/production.js';
 import * as stocks from '../core/market/stocks.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
-const TEST5 = [new URL('testmodel/', MAPS), new URL('test5/', MAPS)];
+const CHAIN = [new URL('testmodel/', MAPS), economyFixture('chain')];
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(a), Math.abs(b)), `${a} != ${b}`);
 
-/** The test5 mill (cotton -> cloth) given a second input, grain, so two slots can bottleneck each other. */
+/** The chain mill (cotton -> cloth) given a second input, grain, so two slots can bottleneck each other. */
 async function mill2() {
-  const { tables: t0 } = await loadTables(TEST5);
+  const { tables: t0 } = await loadTables(CHAIN);
   const rows = t0.buildings.rows.map((x) => (x.id === 'mill' ? { ...x, inputsPerUnit: { ...x.inputsPerUnit, grain: 1 } } : x));   // a second input
   const tables = { ...t0, buildings: { ...t0.buildings, rows } };
   const world = createWorld(tables);

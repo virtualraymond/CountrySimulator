@@ -1,3 +1,4 @@
+import { economyFixture } from './economy-fixture.js';
 // The famine card's granary lever (famine.js B3): when the state's own store holds the staple while households go short, the card offers a
 // release order; sent, the store sells onto the market (stores.postSells), the treasury is paid and households get more of the staple.
 import { test } from 'node:test';
@@ -11,7 +12,7 @@ const GAME = new URL('../', import.meta.url);
 async function boot() {
   const out = [];
   const h = createHost({ post: (m) => out.push(m) });
-  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, new URL('maps/mid12/', GAME).href], checks: false });
+  await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', GAME).href, economyFixture('network').href], checks: false });
   const w = h.sim.world, t = h.sim.tables, nid = t.nations.rows[0].id;
   await h.handle({ type: IN.COMMAND, cmd: { kind: 'progress_setup', nation: nid, args: { player: nid } } });
   let req = 0;
