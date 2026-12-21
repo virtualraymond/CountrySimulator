@@ -1733,6 +1733,19 @@ namespace Ledger.Player
                                             string basis=type=="railway"?"railway project":"construction per level";
                                             details=$"£{cost:N2} {basis} · {duration:0} weeks\n";
                                         }
+                                        if(type!="railway" && option?["materials"] is JArray materials && materials.Count>0)
+                                        {
+                                            var lines=new System.Text.StringBuilder(details);
+                                            lines.Append("Materials per level\n");
+                                            foreach(var material in materials)
+                                            {
+                                                lines.Append(Name("goods",(string)material["good"])).Append(" × ")
+                                                    .Append(((double)material["qty"]).ToString("N2"));
+                                                if((bool)material["shortage"])lines.Append(" · short");
+                                                lines.Append('\n');
+                                            }
+                                            details=lines.ToString();
+                                        }
                                         buildHint=$"{(siteId==null?"Build":"Expand")} {building} in {State(sid)}\n{details}Open planner";
                                     }
                                     var slot=new VisualElement {tooltip=buildHint};

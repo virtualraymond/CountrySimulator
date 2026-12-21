@@ -158,6 +158,12 @@ namespace Ledger.Simulation
                             {
                                 entry["cost"]=quote["cost"];
                                 entry["weeks"]=quote["weeks"];
+                                if(type!="railway" && quote["materials"] is JArray materials && materials.Count>0)
+                                {
+                                    // Transfer the local quote's rows without cloning each material.
+                                    quote["materials"]=null;
+                                    entry["materials"]=materials;
+                                }
                             }
                             entry["room"]=quote["room"];
                             if((string)quote["reason"]=="locked" && !Flag(row,"start") && row["unlockTechs"] is JArray unlock && unlock.Count>0)
