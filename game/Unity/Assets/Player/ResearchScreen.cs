@@ -237,11 +237,11 @@ namespace Ledger.Player
             var legend=Box(panel,true);
             legend.style.height=22;
             foreach(var pair in new[]{("Known",Gold),("Studying",(Color)new Color32(92,181,218,255)),
-                    ("Available",Cream),("Locked",Dim),("Needs",Unfinished),("Needs, known",Gold),("Queued",Jade)}){
+                    ("Available",Cream),("Locked",Dim),("Incomplete link",Unfinished),("Completed link",Gold),("Queued",Jade)}){
                 var key=Box(legend);key.style.width=14;
-                key.style.height=pair.Item1.StartsWith("Needs")?2:9;
+                key.style.height=pair.Item1.EndsWith(" link",StringComparison.Ordinal)?2:9;
                 key.style.backgroundColor=pair.Item2;
-                Type(legend,pair.Item1,12,Dim).style.marginRight=14;
+                Type(legend,pair.Item1,12,Dim).style.marginRight=8;
             }
             foreach(var (symbol,label) in new[]{("ui-ic-timer","Ahead of its time"),("ui-ic-flag","Rivals know it"),("tc-society","Needs a tech of another branch")}){
                 CampaignScreen.Art(legend,symbol,13,13);
