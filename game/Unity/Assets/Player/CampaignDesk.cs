@@ -1060,7 +1060,7 @@ namespace Ledger.Player
             DrawAtlas();
             if (session == null) return;
             TryShowEarlyReport();
-            if (shownOrders != session.OrderVersion)
+            if (!repaying && shownOrders != session.OrderVersion)
             {
                 shownOrders = session.OrderVersion;
                 if (string.IsNullOrEmpty(pending)) pending = "Order queued for settlement.";

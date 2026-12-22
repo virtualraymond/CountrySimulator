@@ -23,7 +23,6 @@ namespace Ledger.Simulation
     {
         readonly List<Sample> samples=new List<Sample>();
         readonly List<(int week,double confidence,double reserves,double? price)> cycle=new List<(int,double,double,double?)>();
-        JArray bondBook;
         JObject[] health;
         static readonly string[] Phases={"recovery","expansion","overheating","panic","depression"};
         static readonly string[] Standards={"Silver","Bimetallic","Gold","Paper"};
@@ -83,9 +82,8 @@ namespace Ledger.Simulation
             samples.Add(new Sample(w,n));
             if(samples.Count>52) samples.RemoveAt(0);
             if(!(w.State["fin"] is JObject) || !(w.State["banks"] is JObject) || !(w.State["credit"] is JObject)) return;
-            if(bondBook==null || new GameDate(week-1).MonthEnd)
+            if(health==null || new GameDate(week-1).MonthEnd)
             {
-                bondBook=(JArray)w.State["credit"]["bonds"].DeepClone();
                 health=Enumerable.Range(0,Count(w,"nNations")).Select(i=>BankHealth(w,i)).ToArray();
             }
             cycle.Add((week,(float)B(w,"conf",n),(float)Reserves(w,n),(float?)Price(w,n)));
@@ -153,7 +151,7 @@ namespace Ledger.Simulation
                     parts,id=$"fx:{Id(n)}:{Id(i)}"}));
             }
             double raised=0,diverted=0;
-            foreach(var x in bondBook??(JArray)cr["bonds"])
+            foreach(var x in (JArray)cr["bonds"])
             {
                 int issuer=(int)x["issuer"],holder=(int)x["holder"],start=(int)x["start"];
                 string holderType=(string)x["holderType"],kind=(string)x["kind"];

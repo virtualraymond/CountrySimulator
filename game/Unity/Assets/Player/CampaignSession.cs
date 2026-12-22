@@ -49,7 +49,7 @@ namespace Ledger.Player
         // The published inbox retains orders that missed the current week's opening.
         readonly List<JObject> pendingOrders = new List<JObject>();
         internal IReadOnlyList<JObject> PendingOrders => pendingOrders;
-        bool reading;
+        bool reading, repaying;
         JObject latest, displayed;
         SimulationDay displayedDay;
         public JObject View => displayed ?? latest;
@@ -98,6 +98,7 @@ namespace Ledger.Player
             int beforeStep;
             lock (orders)
             {
+                if (repaying) throw new InvalidOperationException("Repayment in progress.");
                 displayed = latest;
                 // A tooltip may still be reading the inbox. Orders accepted
                 // before this click belong to this opening, even in that case.
@@ -383,12 +384,44 @@ namespace Ledger.Player
             }
         }
 
-        int orderVersion;
-        public int OrderVersion
+        internal double RepayNow(double amount)
         {
-            get=>System.Threading.Volatile.Read(ref orderVersion);
-            private set=>System.Threading.Volatile.Write(ref orderVersion,value);
+            lock (worker)
+            {
+                if (disposed) throw new ObjectDisposedException(nameof(CampaignSession));
+                lock (orders)
+                {
+                    if (displayed != null) throw new InvalidOperationException("Wait for the simulation step to finish.");
+                    reading = repaying = true;
+                }
+                try
+                {
+                    JObject view = null;
+                    double paid = transaction.RepayNow(nation, amount, w =>
+                    {
+                        view = Describe(w, null);
+                        view["alerts"] = latest["alerts"];
+                        if (latest["orderDiagnostics"] != null) view["orderDiagnostics"] = latest["orderDiagnostics"];
+                    });
+                    scratch = null;
+                    reasons = null;
+                    latest = view;
+                    System.Threading.Interlocked.Increment(ref orderVersion);
+                    return paid;
+                }
+                finally
+                {
+                    lock (orders)
+                    {
+                        reading = repaying = false;
+                        FlushOrders();
+                    }
+                }
+            }
         }
+
+        int orderVersion;
+        public int OrderVersion => System.Threading.Volatile.Read(ref orderVersion);
         public void Issue(JObject command)
         {
             if (disposed) throw new ObjectDisposedException(nameof(CampaignSession));
@@ -402,7 +435,7 @@ namespace Ledger.Player
                 FlushOrders();
             }
             nextSequence++;
-            OrderVersion++;
+            System.Threading.Interlocked.Increment(ref orderVersion);
         }
 
         internal SaveSlots.Campaign SaveInfo() =>
