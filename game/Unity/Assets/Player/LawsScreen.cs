@@ -1880,18 +1880,46 @@ namespace Ledger.Player
                         offers=new VisualElement{name="law-negotiation-offers"};
                         offers.style.display=DisplayStyle.None;
                         bool expanded=false,reveal=false;
-                        string Caption()=> (expanded?"▼ ":"▶ ")+"Negotiate ("+opponents.Count+")";
-                        Button toggle=null;
-                        toggle=ActionButton(page,Caption(),()=>{
+                        Label arrow=null;
+                        var toggle=ActionButton(page,"",()=>{
                             expanded=!expanded;
                             reveal=expanded;
-                            toggle.text=Caption();
+                            arrow.text=expanded?"▼":"▶";
                             offers.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
                         });
                         toggle.name="law-negotiation-toggle";
                         CampaignScreen.Enamel(toggle);
-                        toggle.style.fontSize=14;
                         toggle.style.marginTop=3;
+                        toggle.style.flexDirection=FlexDirection.Row;
+                        toggle.style.justifyContent=Justify.Center;
+                        toggle.style.alignItems=Align.Center;
+                        toggle.style.paddingTop=toggle.style.paddingBottom=0;
+                        Label ToggleLabel(string id,string caption,int size){
+                            var label=new Label(caption){name="law-negotiation-"+id,pickingMode=PickingMode.Ignore};
+                            label.style.marginLeft=label.style.marginRight=label.style.marginTop=label.style.marginBottom=0;
+                            label.style.paddingLeft=label.style.paddingRight=label.style.paddingTop=label.style.paddingBottom=0;
+                            label.style.whiteSpace=WhiteSpace.NoWrap;
+                            label.style.fontSize=size;
+                            label.style.color=Cream;
+                            label.style.unityTextAlign=TextAnchor.MiddleCenter;
+                            toggle.Add(label);
+                            return label;
+                        }
+                        arrow=ToggleLabel("arrow","▶",11);
+                        arrow.style.position=Position.Absolute;
+                        arrow.style.left=7;
+                        arrow.style.top=arrow.style.bottom=0;
+                        CampaignScreen.Art(toggle,"ui-politics-negotiation",28,28).name="law-negotiation-icon";
+                        ToggleLabel("title","Negotiate",14).style.marginLeft=4;
+                        var counter=ToggleLabel("count",opponents.Count.ToString(),11);
+                        counter.style.position=Position.Absolute;
+                        counter.style.right=counter.style.top=0;
+                        counter.style.width=counter.style.height=19;
+                        var plate=CampaignScreen.Art(toggle,"action-plates-badge",19,19);
+                        plate.style.marginLeft=plate.style.marginRight=plate.style.marginTop=plate.style.marginBottom=0;
+                        plate.style.position=Position.Absolute;
+                        plate.style.right=plate.style.top=0;
+                        counter.BringToFront();
                         page.Add(offers);
                         offers.RegisterCallback<GeometryChangedEvent>(evt=>{
                             if(!reveal||evt.newRect.height<=0)return;
