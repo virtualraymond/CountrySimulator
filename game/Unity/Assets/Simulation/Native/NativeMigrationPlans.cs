@@ -79,11 +79,13 @@ namespace Ledger.Simulation
                 if(w.Demography!=null) w.Demography.Travel=cache;
             }
             var legs=w.State["legs"] as JObject;
+            var rail=w.State["infra"]?["rail"] is JObject built?w.Column<double>(built):null;
             var effective=new (int,int,int)[cache.Edges.Length];
             for(int i=0;i<effective.Length;i++)
             {
                 var (a,b,flags)=cache.Edges[i];
-                bool tracks=At(w,legs?["railOwn"],2*i)+At(w,legs?["railOwn"],2*i+1)>0 || At(w,legs?["railLevels"],i)>0;
+                // A leg counts as rail when both end states have a railway.
+                bool tracks=rail!=null && rail[a]>0 && rail[b]>0;
                 effective[i]=(a,b,(At(w,legs?["closed"],i)!=0?1:0)|(tracks?flags&2:0)|
                     ((flags&4)!=0 || At(w,legs?["canal"],i)!=0?4:0));
             }

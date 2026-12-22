@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using Ledger.Simulation.Markets;
 
 namespace Ledger.Simulation
@@ -9,6 +10,25 @@ namespace Ledger.Simulation
     public static class TradeModel
     {
         internal const double Tier=.03, Step=.02, Weeks=8, Eps=1e-12;
+        // Shipments below this size are not worth a booking.
+        internal const double Minimum=.01;
+
+        public static double CashScale(double cash,double needed) =>
+            !(needed>0) ? 1 : !(cash>0) ? 0 : Math.Min(1,cash/needed);
+
+        static readonly ConditionalWeakTable<GameTables,PriceCurve[]> Curves=new ConditionalWeakTable<GameTables,PriceCurve[]>();
+        internal static PriceCurve[] Prices(GameTables tables) => Curves.GetValue(tables,BuildCurves);
+        static PriceCurve[] BuildCurves(GameTables tables)
+        {
+            var all=new PriceCurve[tables["goods"].Count];
+            for(int g=0;g<all.Length;g++)
+            {
+                var row=tables["goods"][g];
+                all[g]=PriceCurve.ForGood((string)row["id"],(string)row["spoil"],
+                    (double?)row["spoilWeek"]??0,(double?)row["cover"]??0,(double?)row["eta"]??0);
+            }
+            return all;
+        }
         internal const int Rounds=16;
 
         // This week's values by state and good, in local currency. Written by
@@ -92,7 +112,7 @@ namespace Ledger.Simulation
             return total>0 ? Math.Max(0,1-c.Cover*c.Sales*curve.ReserveRatio(p/anchor)/total) : 0;
         }
 
-        static double Release(in Cell c,in PriceCurve curve,double v)
+        internal static double Release(in Cell c,in PriceCurve curve,double v)
         {
             if(c.Sea!=0)return c.Sea>0 ? Math.Max(0,c.Flow+(c.Slope>0?(v-c.Price)/c.Slope:0)) : 0;
             if(v<c.Replace*(1-Eps))return 0;
@@ -116,7 +136,7 @@ namespace Ledger.Simulation
             return Math.Max(0,need+(Reserve(c,curve,x)+lag*Math.Max(0,need)-c.Stock)/Weeks);
         }
 
-        static double Size(in Cell c,in PriceCurve curve,double x,double lag)
+        internal static double Size(in Cell c,in PriceCurve curve,double x,double lag)
         {
             if(c.Sea!=0)return Math.Max(0,c.Flow+(c.Slope>0?.25*(c.Price-x)/c.Slope:0));
             return Size(c,Reserve(c,curve,x),lag);
@@ -130,7 +150,7 @@ namespace Ledger.Simulation
 
         static double Near(double x,double low) => low!=0 ? Math.Max(0,1-(x-low)/(Tier*Math.Abs(low))) : 1;
 
-        static void Settle(ref Cell c,in PriceCurve curve,double cost)
+        internal static void Settle(ref Cell c,in PriceCurve curve,double cost)
         {
             c.Parity=cost<double.PositiveInfinity ? Math.Max(cost,c.Base*PriceCurve.Floor) : double.PositiveInfinity;
             c.Replace=c.Sea==0 && c.Parity<double.PositiveInfinity &&
@@ -240,7 +260,7 @@ namespace Ledger.Simulation
         }
 
         // A jammed route neither supplies a market nor sets its price.
-        static bool Usable(in Route r) => r.Room>=FlowPlanning.Minimum;
+        static bool Usable(in Route r) => r.Room>=Minimum;
 
         // Nor does a route that needs its subsidy at expected prices and
         // cannot use it this week.
@@ -699,7 +719,7 @@ namespace Ledger.Simulation
                     double q=routes[into[d.Start+i]].Order;
                     if(!(q>0))continue;
                     if(big<0 || q>routes[big].Order)big=into[d.Start+i];
-                    dust|=q<FlowPlanning.Minimum;
+                    dust|=q<Minimum;
                 }
                 if(!dust)continue;
                 double spare=0;
@@ -707,13 +727,13 @@ namespace Ledger.Simulation
                 {
                     int k=into[d.Start+i];
                     double q=routes[k].Order;
-                    if(k==big || !(q>0) || !(q<FlowPlanning.Minimum))continue;
+                    if(k==big || !(q>0) || !(q<Minimum))continue;
                     spare+=q; Add(k,-q); routes[k].Order=0;
                 }
                 double x=Math.Min(spare,Avail(routes[big]));
                 if(x>0)Add(big,x);
                 double kept=routes[big].Order;
-                if(kept<FlowPlanning.Minimum){Add(big,-kept); routes[big].Order=0;}
+                if(kept<Minimum){Add(big,-kept); routes[big].Order=0;}
             }
             // Routes that pay only through a subsidy: own surplus, one way.
             if(late==0)return;
@@ -735,7 +755,7 @@ namespace Ledger.Simulation
                 ref Cell d=ref cells[r.Dst];
                 double x=Math.Min(Math.Min(Wants(r,d.Met,d.Wait),Avail(r)),a.Own);
                 // Too small to ship, so it leaves the need to the next supplier.
-                if(r.Order+x<FlowPlanning.Minimum)continue;
+                if(r.Order+x<Minimum)continue;
                 if(x>0){a.Own-=x; Add(rest[j],x); a.Out=true; d.In=true;}
                 Cover(r,r.Order+Math.Min(Avail(r),a.Own),ref d.Met,ref d.Wait);
             }

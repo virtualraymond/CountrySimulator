@@ -105,7 +105,6 @@ namespace Ledger.Player
                 }
                 levelChanges.TryGetValue((type,id),out double change);
                 levelChanges[(type,id)]=change+count;
-                if((int?)row["leg"]>=0)return;
                 var key=(Ledger.Simulation.BuildingViews.RoomGroup(type),id);
                 pendingRoom.TryGetValue(key,out double occupied);
                 pendingRoom[key]=occupied+count;
@@ -203,7 +202,7 @@ namespace Ledger.Player
         static string WeeklyEstimate(JToken quote)
         {
             if(!((double?)quote?["cost"] is double cost) || !((double?)quote["weeks"] is double weeks) || weeks<=0)return null;
-            return $"About £{cost/weeks:N2} per week for one "+((int?)quote["leg"]!=null?"rail project":"level")+" at full pace";
+            return $"About £{cost/weeks:N2} per week for one "+"level at full pace";
         }
 
         static double? ExpansionEarnings(JObject expansion,double existing)
@@ -347,7 +346,7 @@ namespace Ledger.Player
                     double earn=ExpansionEarnings(estimate?["expand"] as JObject,existing)??(double?)estimate?["bal"]??double.NegativeInfinity;
                     string why=(string)x["reason"];
                     why=RoomReason(why,estimate,capacity.HasValue?room:(double?)null,reserved);
-                    return new {id,name=(string)setup.Tables.Find("states",id)?["name"]??id,why,earn,room,leg=(int?)x["leg"]};
+                    return new {id,name=(string)setup.Tables.Find("states",id)?["name"]??id,why,earn,room};
                 }).Where(x=>state==null||x.id==state).OrderByDescending(x=>x.why==null).ThenByDescending(x=>x.earn).ThenBy(x=>x.name);
                 var best=rows.FirstOrDefault();
                 if(best==null||best.why!=null)
@@ -358,7 +357,6 @@ namespace Ledger.Player
                 }
                 double count=Math.Min(Math.Max(1,size),best.room);
                 var args=new JObject {["type"]=type,["state"]=best.id,["size"]=count};
-                if(best.leg.HasValue)args["leg"]=best.leg.Value;
                 if(front)args["front"]=true;
                 session.IssueChecked(JObject.FromObject(new {kind="state_build",nation,args}));
                 SyncBuildOrders(active.Clock.Next.Week);
@@ -422,7 +420,6 @@ namespace Ledger.Player
                     "locked"=>"Research the required technology first.",
                     "no_room" or "limit" when (double?)investor?["cap"]==0=>place+" cannot support "+name+".",
                     "no_room" or "limit"=>"No free levels remain here. Existing and queued projects count toward the limit.",
-                    "no_leg"=>"There is no eligible rail link in this state.",
                     "law"=>"The economic system reserves this industry for private investment.",
                     "law_share"=>"Government construction has reached its permitted share.",
                     "full"=>"The construction queue is full.",
@@ -454,6 +451,8 @@ namespace Ledger.Player
                 }
                 if((double?)quote["cost"] is double cost)
                     Fact("ui-ic-crane",$"£{cost:N2} construction per level · {quote["weeks"]} weeks",cream,13,true);
+                if((double?)quote["infra"] is double adds)
+                    Fact("ui-ic-rail",$"+{adds:0.#} infrastructure per level",green,13,true);
                 if(WeeklyEstimate(quote) is string weekly)Fact(null,weekly,muted);
                 bool idle=(double?)expansion?["run"]==0;
                 if(!idle)foreach(string side in new[]{"out","in"})
@@ -548,7 +547,7 @@ namespace Ledger.Player
             Button Tile(string name)=>dock.Query<Button>().ToList()
                 .FirstOrDefault(b=>b.Query<Label>().ToList().Any(x=>x.text==name));
             foreach(var (tab,building) in new[]{("Mines","Coal mine"),("Public","School"),("Town services","Tenements"),
-                ("Transport","Wagon yard"),("Works","Clothing works"),("Land","Grain farm")})
+                ("Transport","Port"),("Works","Clothing works"),("Land","Grain farm")})
             {
                 await activate(dock.Query<Button>().ToList().FirstOrDefault(b=>b.text==tab));
                 if(Tile(building)==null)
@@ -1222,8 +1221,7 @@ namespace Ledger.Player
                 var weeklyCosts=timed.Select(x=>(double)x["cost"]/(double)x["weeks"]).OrderBy(x=>x).ToArray();
                 static double Median(double[] sorted)=> (sorted[(sorted.Length-1)/2]+sorted[sorted.Length/2])/2;
                 static string Figure(double value)=>value>=100000?ConstructionScreen.DisplayMoney(value):$"£{value:N0}";
-                string unit=priced.Any(x=>(int?)x["leg"]!=null)?"project":"level";
-                estimate.text=prices.Length==0?"No construction estimate":$"{Figure(Median(prices))} per {unit}"+
+                estimate.text=prices.Length==0?"No construction estimate":$"{Figure(Median(prices))} per level"+
                     (weeks.Length==0?"":$" · {Median(weeks):0.#} wk · ≈{Figure(Median(weeklyCosts))}/wk");
                 defaultEstimate=estimate.text;
                 mapReadout=estimate;
@@ -1270,7 +1268,7 @@ namespace Ledger.Player
                         // Follow the map in the header without jumping the player's scroll position.
                         if(found && r.allowed)
                         {
-                            string total=$"{place} · {r.size:0} "+(r.size==1?unit:unit+"s")+$" · £{r.size*r.cost:N2} total";
+                            string total=$"{place} · {r.size:0} "+(r.size==1?"level":"levels")+$" · £{r.size*r.cost:N2} total";
                             if(r.size==1 && (double?)r.quote["weeks"] is double duration && duration>0)
                             {
                                 string rate=$" · ≈{Figure(r.cost.Value/duration)}/wk";
@@ -1350,7 +1348,6 @@ namespace Ledger.Player
                 foreach(var r in ranking.Where(x=>x.allowed))
                 {
                     var args=new JObject {["state"]=r.id,["type"]=selected,["size"]=r.size};
-                    if(r.quote["leg"]?.Type==JTokenType.Integer)args["leg"]=r.quote["leg"];
                     orders.Add((r.id,r.room,args));
                 }
                 // Keep the originating state visible below the controls. This
@@ -1465,7 +1462,7 @@ namespace Ledger.Player
                     else
                     {
                         Cell(line,r.reason switch {
-                            "locked"=>"Requires research","no_room"=>"No room","no_leg"=>"No eligible rail link",
+                            "locked"=>"Requires research","no_room"=>"No room",
                             "no_fiscal"=>"No government construction", _=>r.reason?.Replace('_',' ')??"Unavailable"
                         },220);
                         var unavailable=Cell(line,"×",32);
@@ -1489,10 +1486,10 @@ namespace Ledger.Player
                                 Text(details,$"One level needs {need*1000:N0} {r.inv["staffProf"]??"workers"}. Up to {r.workers*1000:N0} local workers can fill those jobs."+
                                     (peasants>0?$" Includes {peasants*1000:N0} peasants who can switch jobs. Wages and land laws affect how quickly they join.":""),13);
                             }
-                            if(r.cost.HasValue)Text(details,$"{r.size:0.##} "+(r.size==1?unit:unit+"s")+
-                                $" · £{r.size*r.cost:N2} at today’s prices · {r.quote["weeks"]} weeks per {unit}",13,true);
+                            if(r.cost.HasValue)Text(details,$"{r.size:0.##} "+(r.size==1?"level":"levels")+
+                                $" · £{r.size*r.cost:N2} at today’s prices · {r.quote["weeks"]} weeks per level",13,true);
                             if(WeeklyEstimate(r.quote) is string weekly)Text(details,weekly,13);
-                            if((string)r.quote["end"] is string end)Text(details,"Rail to "+State(end),13);
+                            if((double?)r.quote["infra"] is double adds)Text(details,$"+{adds:0.#} infrastructure per level",13,true);
                             if((string)r.inv?["hold"] is string hold)Text(details,"Private investors · "+hold.Replace('_',' '),13);
                             var materials=Row(details);
                             foreach(var m in r.quote["materials"])

@@ -1,8 +1,8 @@
 using System;
 using Ledger.Simulation;
 
-if ((args.Length == 2 && (args[0] == "ledger" || args[0] == "politicalOrders" || args[0] == "treasuryOrders" || args[0] == "carrierNeeds" || args[0] == "constructionNeed")) ||
-    args.Length == 1 && (args[0] == "currency" || args[0] == "bankRuns" || args[0] == "populationTotals" || args[0] == "emigration" || args[0] == "deskCalendar" || args[0] == "tradeMonth" || args[0] == "currencyOrders" || args[0] == "reopenLevels" || args[0] == "lawEffects" || args[0] == "politicalEffects" || args[0] == "politicalHistory" || args[0] == "lawCampaigns" || args[0] == "groupLeaders" || args[0] == "privateQuotes" || args[0] == "ownerPlanning" || args[0] == "hostCapacity" || args[0] == "siteCapacity" || args[0] == "placementLimits" || args[0] == "budgetDesk" || args[0] == "publicWorks" || args[0] == "treasuryDesk"))
+if ((args.Length == 2 && (args[0] == "ledger" || args[0] == "politicalOrders" || args[0] == "treasuryOrders" || args[0] == "constructionNeed")) ||
+    args.Length == 1 && (args[0] == "currency" || args[0] == "bankRuns" || args[0] == "populationTotals" || args[0] == "emigration" || args[0] == "deskCalendar" || args[0] == "currencyOrders" || args[0] == "reopenLevels" || args[0] == "lawEffects" || args[0] == "politicalEffects" || args[0] == "politicalHistory" || args[0] == "lawCampaigns" || args[0] == "groupLeaders" || args[0] == "privateQuotes" || args[0] == "ownerPlanning" || args[0] == "hostCapacity" || args[0] == "siteCapacity" || args[0] == "placementLimits" || args[0] == "budgetDesk" || args[0] == "publicWorks" || args[0] == "treasuryDesk"))
 {
     GameTables projectTables=null;
     if(args.Length==2)
@@ -27,7 +27,6 @@ if ((args.Length == 2 && (args[0] == "ledger" || args[0] == "politicalOrders" ||
         var result = args[0] switch
         {
             "currency" => Currency.Close(packet),
-            "tradeMonth" => TradeMonth.Run(packet),
             "politicalOrders" => PoliticalOrders.Run(packet,projectTables),
             "treasuryOrders" => TreasuryOrders.Run(packet,projectTables),
             "currencyOrders" => CurrencyOrders.Run(packet),
@@ -44,7 +43,7 @@ if ((args.Length == 2 && (args[0] == "ledger" || args[0] == "politicalOrders" ||
             "placementLimits" => PlacementLimits.Run(packet),
             "budgetDesk" => BudgetDesk.Run(packet),
             "constructionNeed" => ConstructionNeed.Run(packet,projectTables),
-            "carrierNeeds" => CarrierNeeds.Run(packet,projectTables),
+            
             "publicWorks" => PublicWorks.Run(packet),
             "treasuryDesk" => TreasuryDesk.Run(packet),
             "deskCalendar" => DeskCalendar.Run(packet),
@@ -104,21 +103,52 @@ if (args.Length == 1 && args[0] == "arrayCodec")
     }
     return;
 }
-if (args.Length == 1 && args[0] == "capacity")
+if (args.Length == 2 && (args[1] == "floors" || args[1] == "tradeRoll"))
 {
+    var worlds = new System.Collections.Generic.Dictionary<string,NativeWorld>();
     string line;
     while ((line = Console.ReadLine()) != null)
-        Console.WriteLine(FreightCapacity.Allocate(GameTables.ReadJson(line)));
-    return;
-}
-if (args.Length == 2 && args[1] == "floors")
-{
-    var entries = Newtonsoft.Json.Linq.JArray.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(args[0],"catalog.json")));
-    foreach (Newtonsoft.Json.Linq.JObject entry in entries)
     {
-        var setup = new CampaignSetup(args[0],entry);
-        for (int i = 0; i < 2; i++)
-            Console.WriteLine(FreightFloors.Compute(GameTables.ReadJson(Console.ReadLine()),setup.Tables));
+        var packet = GameTables.ReadJson(line);
+        string map = (string)packet["id"];
+        if (!worlds.TryGetValue(map, out var world) || args[1] == "floors")
+        {
+            using var file = System.IO.File.OpenRead(System.IO.Path.Combine(args[0], map + ".opening.gz"));
+            using var zip = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionMode.Decompress);
+            using var reader = new System.IO.StreamReader(zip);
+            worlds[map] = world = new NativeWorld(new SaveEnvelope(reader.ReadToEnd()), NativeData.Load(args[0], map));
+        }
+        if (args[1] == "floors")
+        {
+            var services = world.State["services"];
+            if ((int)packet["variant"] != 0)
+            {
+                var basis = world.Column<double>(services["base"]);
+                for (int i = 0; i < basis.Length; i++) basis[i] *= new[] { 0, .001, 100, 1.1 }[i % 4];
+                int index = 0;
+                foreach (Newtonsoft.Json.Linq.JObject b in world.State["buildings"])
+                {
+                    b["closed"] = true;
+                    if (index++ % 5 == 0) b["capacity"] = 0;
+                }
+            }
+            NativeServices.MonthEnd(world, new Newtonsoft.Json.Linq.JArray(), new Newtonsoft.Json.Linq.JObject());
+            Console.WriteLine(Newtonsoft.Json.Linq.JArray.FromObject(world.Column<double>(services["floor"]))
+                .ToString(Newtonsoft.Json.Formatting.None));
+        }
+        else
+        {
+            var book = new Newtonsoft.Json.Linq.JObject();
+            foreach (string field in new[] { "month", "ring", "year" })
+                book[field] = world.AddColumn(packet[field].ToObject<double[]>());
+            world.State["week"] = packet["week"];
+            world.State["trade"]["book"] = book;
+            NativeTrade.Month(world, new Newtonsoft.Json.Linq.JArray(), new Newtonsoft.Json.Linq.JObject());
+            var reply = new Newtonsoft.Json.Linq.JObject();
+            foreach (string field in new[] { "month", "ring", "year" })
+                reply[field] = Newtonsoft.Json.Linq.JArray.FromObject(world.Column<double>(book[field]));
+            Console.WriteLine(reply.ToString(Newtonsoft.Json.Formatting.None));
+        }
     }
     return;
 }

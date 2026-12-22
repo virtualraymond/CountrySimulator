@@ -7,16 +7,21 @@ namespace Ledger.Simulation
 {
     public static partial class NativeInvestment
     {
+        // What each block still lacks of each good, with the price and fee
+        // there. Forecasts sell into blocks, as merchants plan.
         sealed class MarketPaths
         {
             public int Week;
-            public NativePaths Paths;
-            public RouteUnits Units;
+            public TradeBlocks Blocks;
+            public Infrastructure.Reading Infra;
+            public TradeMap Units;
+            public int Goods;
+            public double[] Lack,Price,Fee;          // block*goods
             public Dictionary<int,double[]> Foreign = new Dictionary<int,double[]>();
         }
 
         // A published world must not expose scratch rows borrowed by the
-        // following week. Panel previews build their own graph on demand.
+        // following week. Panel previews build their own on demand.
         internal static void ReleaseMarketPaths(NativeWorld w)=>w.State.RemoveAnnotations<MarketPaths>();
 
         static MarketPaths Markets(NativeWorld w)
@@ -26,10 +31,33 @@ namespace Ledger.Simulation
             if (p != null && p.Week == week) return p;
             w.State.RemoveAnnotations<MarketPaths>();
             p = new MarketPaths { Week = week };
-            if (w.State["legs"] is JObject)
+            var m=w.State["markets"];
+            if (w.State["legs"] is JObject && m["buyLocal"] is JObject && m["fill"] is JObject)
             {
-                p.Paths = new NativePaths(w, NativeRoutes.Book(w),costsOnly:true,storage:w.ForecastBuffers);
-                p.Units = RouteUnits.For(NativeData.Tables(w.Data));
+                p.Blocks=TradeBlocks.For(w);
+                p.Infra=Infrastructure.Report(w);
+                p.Units=TradeMap.For(NativeData.Tables(w.Data));
+                int ng=p.Goods=Scalar.Integer(w.State["dims"]["nGoods"]);
+                p.Lack=new double[p.Blocks.Count*ng];
+                p.Price=new double[p.Lack.Length];
+                p.Fee=new double[p.Lack.Length];
+                var wait=Col(w,m["localWait"]); var buy=Col(w,m["buyLocal"]); var fill=Col(w,m["fill"]);
+                var price=Col(w,m["pe"]);
+                for(int s=0;s<p.Blocks.Of.Length;s++)
+                {
+                    int b=p.Blocks.Of[s];
+                    for(int g=0;g<ng;g++)
+                    {
+                        int i=s*ng+g,cell=b*ng+g;
+                        double lack=wait?[i]??buy[i]*Math.Max(0,1-fill[i]);
+                        if(!(lack>0))continue;
+                        p.Lack[cell]+=lack;
+                        p.Price[cell]+=lack*price[i];
+                        p.Fee[cell]+=lack*p.Infra.Half[s];
+                    }
+                }
+                for(int cell=0;cell<p.Lack.Length;cell++)
+                    if(p.Lack[cell]>0){p.Price[cell]/=p.Lack[cell];p.Fee[cell]/=p.Lack[cell];}
             }
             w.State.AddAnnotation(p);
             return p;
@@ -39,87 +67,25 @@ namespace Ledger.Simulation
             Col(w,w.State["markets"]["base"])?[s*Scalar.Integer(w.State["dims"]["nGoods"])+g] ??
             Scalar.OptionalReal(NativeData.Tables(w.Data)["goods"][g]["basePrice"]) ?? 1;
 
+        // What other nations' blocks lack and this nation's blocks could reach.
         static double[] ForeignNeed(NativeWorld w, int n)
         {
-            int ns=Scalar.Integer(w.State["dims"]["nStates"]), ng=Scalar.Integer(w.State["dims"]["nGoods"]);
+            int ng=Scalar.Integer(w.State["dims"]["nGoods"]);
             var cache=Markets(w);
             if (cache.Foreign.TryGetValue(n,out var result)) return result;
             result=cache.Foreign[n]=new double[ng];
-            var m=w.State["markets"];
-            if (cache.Paths==null || !(m["expWait"] is JObject) || !(m["buyLocal"] is JObject)) return result;
-            var wait=Col(w,m["localWait"]); var buy=Col(w,m["buyLocal"]); var fill=Col(w,m["fill"]);
-            var nat=w.Column<int>(w.State["states"]["nation"]);
-            // Goods of one path kind share a solver. Visit each origin once
-            // per kind and sum reachable destinations in ascending state order.
-            var groups=new Dictionary<int,List<int>>();
-            for(int g=0;g<ng;g++)
+            var blocks=cache.Blocks;
+            if (blocks==null) return result;
+            var lands=new HashSet<int>();
+            bool port=false;
+            for(int b=0;b<blocks.Count;b++)
+                if(blocks.Nation[b]==n){lands.Add(blocks.Land[b]);port|=blocks.PortState[b]>=0;}
+            for(int d=0;d<blocks.Count;d++)
             {
-                if(cache.Units.ClassAt(g)>2) continue;
-                int kind=cache.Paths.Kind(g);
-                if(!groups.TryGetValue(kind,out var goods)) groups.Add(kind,goods=new List<int>());
-                goods.Add(g);
+                if(blocks.Nation[d]==n || !lands.Contains(blocks.Land[d]) && !(port && blocks.PortState[d]>=0))continue;
+                for(int g=0;g<ng;g++)
+                    if(cache.Units.ClassAt(g)<=2)result[g]+=cache.Lack[d*ng+g];
             }
-            // Monthly planning visits the whole map. Resolve disjoint source
-            // blocks in parallel, leaving one-off previews lazy.
-            bool fullPlan=w.State.Annotation<BuildingIndex>()?.AllOwners==true;
-            bool prepared=false;
-            void Sum(int nation,double[] amounts)
-            {
-                var reachable=new bool[ns];
-                int foreign=ns;
-                if(prepared)for(int s=0;s<ns;s++)if(nat[s]==nation)foreign--;
-                foreach(var goods in groups.Values)
-                {
-                    Array.Clear(reachable,0,ns);
-                    int remaining=foreign;
-                    for(int s=0;s<ns && remaining!=0;s++)
-                    {
-                        if(nat[s]!=nation)continue;
-                        var costs=cache.Paths.CostsFrom(goods[0],s);
-                        for(int d=0;d<ns;d++)
-                            if(!reachable[d] && nat[d]!=nation && costs[d]<double.PositiveInfinity)
-                            {
-                                reachable[d]=true;
-                                if(prepared)remaining--;
-                            }
-                    }
-                    for(int d=0;d<ns;d++)
-                    {
-                        if(!reachable[d])continue;
-                        int start=d*ng;
-                        foreach(int g in goods)
-                        {
-                            int i=start+g;
-                            amounts[g]+=wait?[i]??buy[i]*Math.Max(0,1-fill[i]);
-                        }
-                    }
-                }
-            }
-            // Read-only cost rows can be shared only after the solver has
-            // prepared every source. Small maps keep their lazy serial solver.
-            if(fullPlan && groups.Count!=0 && groups.Values.All(items=>cache.Paths.PrepareGood(items[0])))
-            {
-                // Once all foreign destinations are represented, later
-                // prepared rows cannot change the union or its summation order.
-                prepared=true;
-                int count=Scalar.Integer(w.State["dims"]["nNations"]);
-                var outputs=new double[count][];
-                for(int nation=0;nation<count;nation++)
-                {
-                    if(nation==n)outputs[nation]=result;
-                    else if(!cache.Foreign.ContainsKey(nation))outputs[nation]=new double[ng];
-                }
-                System.Threading.Tasks.Parallel.For(0,count,new System.Threading.Tasks.ParallelOptions {
-                    MaxDegreeOfParallelism=Math.Min(16,Math.Max(1,Environment.ProcessorCount/2))
-                },nation=>
-                {
-                    if(outputs[nation]!=null)Sum(nation,outputs[nation]);
-                });
-                for(int nation=0;nation<count;nation++)
-                    if(outputs[nation]!=null)cache.Foreign[nation]=outputs[nation];
-                if((uint)n>=(uint)count)Sum(n,result);
-            }
-            else Sum(n,result);
             return result;
         }
 
@@ -137,7 +103,7 @@ namespace Ledger.Simulation
         {
             readonly int width;
             readonly int[] nations;
-            readonly double[] par,prices,wanted,waiting;
+            readonly double[] par,prices;
             // Queued projects may ask for a single state. Allocate a row
             // on first use instead of a world-sized table per such request.
             readonly (bool Known,double Price)[][] best;
@@ -153,10 +119,10 @@ namespace Ledger.Simulation
             }
             internal readonly struct Destination
             {
-                internal readonly int State,Nation;
-                internal readonly double Price,Orders;
-                internal Destination(int state,int nation,double price,double orders)
-                { State=state;Nation=nation;Price=price;Orders=orders; }
+                internal readonly int Block,Nation;
+                internal readonly double Price,Fee,Lack;
+                internal Destination(int block,int nation,double price,double fee,double lack)
+                { Block=block;Nation=nation;Price=price;Fee=fee;Lack=lack; }
             }
             // Only the monthly all-owner scan borrows campaign storage.
             // Valid rows and lengths are private to each new scan. Older
@@ -165,10 +131,10 @@ namespace Ledger.Simulation
             {
                 internal (bool Known,double Price)[][] Best;
                 internal double[][] Rates;
-                internal Destination[][] Buyers,Unfilled;
+                internal Destination[][] Buyers;
             }
             readonly Buffers buffers;
-            readonly (Destination[] Items,int Count)[] buyers,unfilled;
+            readonly (Destination[] Items,int Count)[] buyers;
             readonly MarketPaths graph;
 
             public PriceScan(NativeWorld w,DemandPool pool=null)
@@ -180,54 +146,52 @@ namespace Ledger.Simulation
                 if(par!=null)conversion=new double[par.Length][];
                 var m=state["markets"];
                 prices=Col(w,m["pe"]);
-                wanted=Col(w,m["localWanted"])??Col(w,m["buyLocal"])??Col(w,m["demand"]);
                 best=new (bool,double)[nations.Length][];
-                buyers=new (Destination[],int)[width]; unfilled=new (Destination[],int)[width];
+                buyers=new (Destination[],int)[width];
                 if(pool!=null)
                 {
                     buffers=pool.MarketRows??=new Buffers();
                     DemandBuffers.Rent(ref buffers.Best,nations.Length,false);
                     if(par!=null)DemandBuffers.Rent(ref buffers.Rates,par.Length,false);
                     DemandBuffers.Rent(ref buffers.Buyers,width,false);
-                    DemandBuffers.Rent(ref buffers.Unfilled,width,false);
                 }
-                waiting=Col(w,m["localWait"]);
                 graph=Markets(w);
             }
 
-            (Destination[] Items,int Count) OrderingStates(double[] orders,int g,Destination[][] storage)
+            // Blocks that lack the good, in block order.
+            (Destination[] Items,int Count) Lacking(int g)
             {
+                if(buyers[g].Items!=null)return buyers[g];
+                var blocks=graph.Blocks;
                 int count=0;
-                for(int i=g;i<nations.Length*width;i+=width)if(orders[i]>0)count++;
-                if(count==0)return (Array.Empty<Destination>(),0);
-                var rows=storage==null ? new Destination[count] :
-                    DemandBuffers.Rent(ref storage[g],count,false);
+                for(int b=0;b<blocks.Count;b++)if(blocks.Nation[b]>=0 && graph.Lack[b*width+g]>0)count++;
+                if(count==0)return buyers[g]=(Array.Empty<Destination>(),0);
+                var rows=buffers==null ? new Destination[count] :
+                    DemandBuffers.Rent(ref buffers.Buyers[g],count,false);
                 int next=0;
-                for(int d=0;d<nations.Length;d++)
+                for(int b=0;b<blocks.Count;b++)
                 {
-                    int i=d*width+g;
-                    if(orders[i]>0)rows[next++]=new Destination(d,nations[d],prices[i],orders[i]);
+                    int i=b*width+g;
+                    if(blocks.Nation[b]>=0 && graph.Lack[i]>0)
+                        rows[next++]=new Destination(b,blocks.Nation[b],graph.Price[i],graph.Fee[i],graph.Lack[i]);
                 }
-                return (rows,count);
+                return buyers[g]=(rows,count);
             }
 
             public double Abroad(int host,int s,int g)
             {
-                if(waiting==null || graph.Paths==null) return 0;
-                if(unfilled[g].Items==null)unfilled[g]=OrderingStates(waiting,g,buffers?.Unfilled);
-                var destinations=unfilled[g];
+                if(graph.Blocks==null) return 0;
+                var destinations=Lacking(g);
                 if(destinations.Count==0) return 0;
-                var costs=graph.Paths.CostsFrom(g,s);
-                double bulk=graph.Units.BulkAt(g),local=prices[s*width+g],abroad=0;
+                double bulk=graph.Units.BulkAt(g),local=prices[s*width+g],abroad=0,half=graph.Infra.Half[s];
+                int home=graph.Blocks.Of[s];
                 var rates=Rates(host);
                 for(int i=0;i<destinations.Count;i++)
                 {
                     ref readonly var buyer=ref destinations.Items[i];
-                    if(buyer.Nation==host)continue;
-                    double cost=costs[buyer.State];
-                    if(double.IsInfinity(cost)||double.IsNaN(cost))continue;
-                    double net=(buyer.Price-bulk*cost)*(rates==null?1:rates[buyer.Nation]);
-                    if(net>=local)abroad+=buyer.Orders;
+                    if(buyer.Nation==host || !graph.Blocks.Reach(home,buyer.Block))continue;
+                    double net=(buyer.Price-bulk*buyer.Fee)*(rates==null?1:rates[buyer.Nation])-bulk*half;
+                    if(net>=local)abroad+=buyer.Lack;
                 }
                 return abroad;
             }
@@ -243,20 +207,17 @@ namespace Ledger.Simulation
                     DemandBuffers.Rent(ref buffers.Best[s],width));
                 if(row[g].Known)return row[g].Price;
                 double value=prices[key];
-                if(graph.Units.ClassAt(g)<=2)
+                if(graph.Blocks!=null && graph.Units.ClassAt(g)<=2)
                 {
-                    if(buyers[g].Items==null)buyers[g]=OrderingStates(wanted,g,buffers?.Buyers);
-                    var active=buyers[g];
-                    double bulk=graph.Units.BulkAt(g);
-                    var costs=graph.Paths.CostsFrom(g,s);
+                    var active=Lacking(g);
+                    double bulk=graph.Units.BulkAt(g),half=graph.Infra.Half[s];
+                    int home=graph.Blocks.Of[s];
                     var rates=Rates(nations[s]);
                     for(int i=0;i<active.Count;i++)
                     {
                         ref readonly var buyer=ref active.Items[i];
-                        if(buyer.State==s)continue;
-                        double cost=costs[buyer.State];
-                        if(!(cost<double.PositiveInfinity))continue;
-                        double net=(buyer.Price-bulk*cost)*(rates==null?1:rates[buyer.Nation]);
+                        if(!graph.Blocks.Reach(home,buyer.Block))continue;
+                        double net=(buyer.Price-bulk*buyer.Fee)*(rates==null?1:rates[buyer.Nation])-bulk*half;
                         if(net>value)value=net;
                     }
                 }
@@ -320,6 +281,9 @@ namespace Ledger.Simulation
             readonly Recipes recipes;
             readonly int ng;
             readonly double[] basis,marketPrices,servicePrices,outputModifiers,wages,openingFactor;
+            // This week's local orders by state and good, before queued projects.
+            readonly double[] wanted;
+            internal double Wanted(int state,int g)=>wanted[state*ng+g];
             readonly int professions,hands;
 
             // One scoring pass at a time per forecast book. Preserve the
@@ -390,7 +354,7 @@ namespace Ledger.Simulation
                 professions=t.Has("professions") ? t["professions"].Count : 1;
                 hands=t.Has("professions") ? Math.Max(0,t["professions"].IndexOf("hands")) : 0;
                 var use=Col(w,m["recurring"])??Col(w,m["localWanted"]); var industry=Col(w,m["buildingUse"]);
-                var buy=Col(w,m["localWanted"])??Col(w,m["buyLocal"])??Col(w,m["demand"]);
+                var buy=wanted=Col(w,m["localWanted"])??Col(w,m["buyLocal"])??Col(w,m["demand"]);
                 var made=Col(w,f["made"]); var from=Col(w,f["shippedOut"]); var to=Col(w,f["shippedIn"]);
                 var demand=Col(w,sv?["demand"]); var supply=Col(w,sv?["supply"]);
                 // HostCells retains the original ascending state order.
@@ -436,13 +400,13 @@ namespace Ledger.Simulation
                 {
                     int s=Scalar.Integer(q["state"]); string type=Scalar.Text(q["type"]);
                     var row=t.Find("buildings",type);
-                    if(nations[s]==n && Scalar.OptionalReal(q["size"])>0 && row!=null && row["output"]?.Type!=JTokenType.String && type!="railway")
+                    if(nations[s]==n && Scalar.OptionalReal(q["size"])>0 && row!=null && row["output"]?.Type!=JTokenType.String)
                         Add(s,type,Scalar.Real(q["size"]));
                 }
                 foreach(var q in SitesFor(world,n))
-                    if(Live(q) && !(q["retool"] is JObject) && !Yes(q["retool"]) && !(Scalar.OptionalInteger(q["leg"])>=0)) Include(q);
+                    if(Live(q) && !(q["retool"] is JObject) && !Yes(q["retool"])) Include(q);
                 foreach(var q in CurrentSites(world)?.Queue(n) ?? ((x["fiscal"] as JObject)?["queue"] as JArray??new JArray()))
-                    if(!(Scalar.OptionalInteger(q["leg"])>=0)) Include(q);
+                    Include(q);
                 if(pending!=null) foreach(var q in pending) Include(q);
             }
 

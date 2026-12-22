@@ -40,29 +40,17 @@ namespace Ledger.Simulation
             var totals=new ForeignTotals[width];
             var partners=new Dictionary<int,ForeignTotals>();
             var perGood=new Dictionary<int,ForeignTotals>[width];
-            var native=trade["routes"]?.Annotation<TradeRows>();
-            var legacy=native==null?trade["routes"] as JArray:null;
-            int count=native?.Count??legacy?.Count??0;
-            for(int i=0;i<count;i++)
+            var list=ShipmentList.Get(w);
+            for(int i=0;i<list.Count;i++)
             {
-                var route=native?[i];
-                var row=legacy?[i];
-                int src=route?.Src??(int)row["src"], dst=route?.Dst??(int)row["dst"];
+                ref var route=ref list.Rows[i];
+                int src=route.Src, dst=route.Dst, g=route.Good;
                 bool from=src>=0 && owner[src]==n, to=dst>=0 && owner[dst]==n;
-                if(from==to || !string.IsNullOrEmpty(route!=null?route.Blocked:(string)row["blocked"]))continue;
-                double shipped=route!=null?route.Avg??0:(double?)row["avg"]??0;
-                if(shipped==0)continue;
-                int g=route?.Good??(int)row["good"];
-                if(shipped<0)
-                {
-                    // The detailed report includes negative adjustments only
-                    // in physical totals, never as a priced partner shipment.
-                    totals[g].Add(from,shipped,0);
-                    continue;
-                }
+                double shipped=route.Bought;
+                if(from==to || !(shipped>0))continue;
                 int other=from?dst:src, key=other<0?other:owner[other];
-                // Match the full report: smoothed quantity at the domestic
-                // endpoint price, even when current requested flow is zero.
+                // Match the full report: this week's quantity at the domestic
+                // endpoint price.
                 double value=shipped*prices[(from?src:dst)*width+g];
                 totals[g].Add(from,shipped,value);
                 void Accumulate(Dictionary<int,ForeignTotals> group)
@@ -85,7 +73,7 @@ namespace Ledger.Simulation
                     bool sea=key<0;
                     var entry=sea?(t.Has("overseas_regions") && ~key<t["overseas_regions"].Count?
                         t["overseas_regions"][~key]:null):t["nations"][key];
-                    string id=sea?NativeRoutes.End(t,key):(string)entry["id"];
+                    string id=sea?(string)entry?["id"]??$"region {~key}":(string)entry["id"];
                     var item=pair.Value.Json();
                     item["id"]=id;
                     item["panel"]=sea?"overseas":"diplomacy";

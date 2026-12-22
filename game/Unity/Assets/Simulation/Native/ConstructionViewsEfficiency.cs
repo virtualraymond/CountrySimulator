@@ -99,7 +99,7 @@ namespace Ledger.Simulation
                     foreach (JObject c in NativeInvestment.Candidates(w,new JArray(),scratch,n,n,true,stopped:stopped))
                     {
                         Check();
-                        if (c["place"] is JObject place && place["room"]!=null && c["leg"]==null)
+                        if (c["place"] is JObject place && place["room"]!=null)
                             place["room"]=Math.Max(0,Num(place,"room")-NativeInvestment.QueuedLevels(w,(int)c["state"],(string)c["type"]));
                         audit.Record(c,(string)NativeInvestment.PrivateQuote(w,n,c)["why"]??"forecast");
                     }
@@ -110,7 +110,6 @@ namespace Ledger.Simulation
             bool Fits(JToken row)
             {
                 Check();
-                if ((int?)row["leg"]!=null) return true;
                 int s=(int)w.Data["states"]["index"][(string)row["state"]]; string type=(string)row["type"];
                 return NativeConstruction.LimitRoom(w,s,type)-NativeInvestment.QueuedLevels(w,s,type)>=1;
             }

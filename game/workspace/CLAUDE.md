@@ -22,7 +22,7 @@ Before each phase follow all matching local links even across checkouts. A new p
 - Quote installed sources before proposing or building model rules → [`ledger-victoria`](.claude/skills/ledger-victoria/SKILL.md)
 - Formulas, actors and household needs → [`ledger-economics`](.claude/skills/ledger-economics/SKILL.md)
 - Before affecting 1836 supply, demand, jobs or laws, including diagnosis, sizing, rebuilding and settlement. Diagnose read-only and regenerate only as required → [`ledger-start-balance`](.claude/skills/ledger-start-balance/SKILL.md)
-- Trade between states, imports, merchant buying, freight, stranded goods and transport supply → [`ledger-trade`](.claude/skills/ledger-trade/SKILL.md)
+- Trade between states, imports, merchant buying, freight fees and state infrastructure → [`ledger-trade`](.claude/skills/ledger-trade/SKILL.md)
 - Approved reforms → [`ledger-reform`](.claude/skills/ledger-reform/SKILL.md)
 - Stability and recovery → [`ledger-convergence`](.claude/skills/ledger-convergence/SKILL.md)
 - Permitted simulations → [`ledger-scenario`](.claude/skills/ledger-scenario/SKILL.md)

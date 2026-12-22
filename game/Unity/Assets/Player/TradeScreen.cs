@@ -62,13 +62,13 @@ namespace Ledger.Player
         {
             "Running"=>"Traders carry it now.",
             "Winding down"=>"The route no longer covers its costs. Traders only finish moving what they already bought.",
-            "No transport"=>"The route pays, but no carrier serves part of the way. Traders buy nothing they cannot move.",
-            "Freight full"=>"Carriers on the way have no room left for this cargo. More carriers would move the rest.",
+            "No port"=>"The route pays, but it crosses water and one end has no port.",
+            "Infrastructure full"=>"The route pays, but a state at one end has no spare infrastructure, so its transport fee rises.",
             "Would pay"=>"The route pays after costs, but traders do not need it now. Buyers are supplied, or cheaper sources fill the need.",
-            "Blocked"=>"An embargo, export ban or closed road stops the route.",
+            "Blocked"=>"An embargo or export ban stops the route.",
             "No price gap"=>"The good costs at least as much at the source as the buyer pays.",
-            "Freight cost"=>"Freight alone costs more than the price gap. A railway or more carriers could reduce it.",
-            "Tariff"=>"Tariffs consume the gap left after freight.",
+            "Freight cost"=>"Transport fees alone cost more than the price gap.",
+            "Tariff"=>"Tariffs consume the gap left after transport fees.",
             "Too thin"=>"Profit falls below the 3% traders need.",
             _=>"Traders do not carry this good between markets."
         };
@@ -311,12 +311,10 @@ namespace Ledger.Player
             string Good(string id) => Name("goods", id);
             string State(string id) => Name("states", id);
             string Country(string id) => Name("nations", id);
-            string Leg(JToken leg) => $"{State((string)leg["from"])} – {State((string)leg["to"])} · {leg["id"]}";
             bool policyOnly=(bool?)data["policyOnly"]==true;
             var states = policyOnly?null:view["states"].Values<string>().ToList();
             var own = policyOnly?null:new HashSet<string>(states);
             var targets = policyOnly?null:data["targets"].Values<string>().ToList();
-            var legs = policyOnly?null:tables.Rows("legs").Where(l => own.Contains((string)l["from"]) || own.Contains((string)l["to"])).OrderBy(Leg).ToList();
             var embargoes = new HashSet<string>(data["embargoes"].Values<string>());
             bool canCancel = !policyOnly && (bool)data["canCancel"];
             var keys = goods.Select(g => (string)g["good"]).ToList();
@@ -539,7 +537,8 @@ namespace Ledger.Player
             void Routes()
             {
                 root.userData="routes:"+(chosen<keys.Count?keys[chosen]:"");
-                Begin($"Trade routes   ·   {data["count"]} routes   ·   {data["interrupted"]} blocked","Routes");
+                Begin($"Trade routes   ·   {data["count"]} routes   ·   {data["noSpace"]} no space   ·   {data["noCash"]} no cash","Routes");
+                Text(body,"No space: a state at one end is full. No cash: the merchant could not pay.",12);
                 TradeLists(false);
             }
 
@@ -662,8 +661,6 @@ namespace Ledger.Player
                         var summary=Row(route);
                         summary.style.marginBottom=0;
                         Text(summary,$"  {r["from"]}  –  {r["to"]}    {r["modes"]}",12);
-                        if((double?)r["margin"] is double margin)
-                            Text(summary,Math.Abs(margin)<=.005?"No margin left after freight and tariff":Money(Math.Abs(margin))+(margin>0?" more after freight and tariff":" short after freight and tariff (winding down)"),12).style.color=margin<-.005?Deficit:margin>.005?Surplus:Cream;
                         var ends=Row(detail);
                         ButtonFor(ends,Good(id),()=>navigate("good",id),navigate!=null);
                         foreach(string side in new[]{"from","to"})
@@ -674,10 +671,10 @@ namespace Ledger.Player
                             if(!overseas)CampaignScreen.ContextLink(link,"state",place);
                         }
                         Text(detail,$"{(double)r["asked"]:N2} requested    ·    {(double)r["shipped"]:N2} shipped per week");
-                        var landed=Text(detail,$"Landed {Money((double)r["landed"])}    ·    Freight {Money((double)r["freight"])}    ·    Tariff {Money((double)r["tariff"])} per unit");
+                        var landed=Text(detail,$"Landed {Money((double)r["landed"])}    ·    Transport fee {Money((double)r["freight"])}    ·    Tariff {Money((double)r["tariff"])} per unit");
                         if(!(bool)r["toSea"])CampaignScreen.ContextLink(landed,"good",id,(string)r["dst"],"price:"+r["dst"]+":"+id);
                         if((string)r["last"] is string last)Text(detail,last,12,true);
-                        else if(r["margin"]==null)Text(detail,"No recorded change to this route.",12);
+                        else Text(detail,"No recorded change to this route.",12);
                         if((string)r["nation"] is string trader)
                         {
                             var link=ButtonFor(detail,"Traders   ·   "+(trader==nation?"You":Country(trader)),()=>open("diplomacy",trader),open!=null&&trader!=nation);
@@ -701,7 +698,7 @@ namespace Ledger.Player
                     "industrial"=>"Industrial goods","consumer"=>"Consumer goods",
                     "luxury"=>"Luxury goods","military"=>"Military goods","service"=>"Services",_=>id
                 };
-                var mode = Choice(filters, new[] { "Trade value", "Most routes", "Most blocked", "Name", "Exports", "Imports", "Name Z–A", "Fewest exports", "Fewest imports", "Lowest trade value", "Fewest routes", "Fewest blocked", "Internal, highest", "Internal, lowest" },memory.goodsSort);
+                var mode = Choice(filters, new[] { "Trade value", "Most routes", "Most refused", "Name", "Exports", "Imports", "Name Z–A", "Fewest exports", "Fewest imports", "Lowest trade value", "Fewest routes", "Fewest refused", "Internal, highest", "Internal, lowest" },memory.goodsSort);
                 mode.style.width=219;
                 var list = new VisualElement();
                 var medallions=Row(goodsSection);
@@ -742,7 +739,9 @@ namespace Ledger.Player
                 SortLink(Column(header,"Imports",62),mode,8,5);
                 SortLink(Column(header,"Internal",63),mode,13,12);
                 SortLink(Column(header,"Routes",43),mode,10,1);
-                SortLink(Column(header,"Blocked",44),mode,11,2);
+                var refusedHead=Column(header,"Refused",44);
+                refusedHead.tooltip="Routes turned away this week. No space: a state at one end is full. No cash: the merchant could not pay.";
+                SortLink(refusedHead,mode,11,2);
                 goodsSection.Add(list);
                 void Populate()
                 {
@@ -753,7 +752,7 @@ namespace Ledger.Player
                         (Good(keys[i])+" "+keys[i]).IndexOf(search.value??"",StringComparison.OrdinalIgnoreCase)>=0);
                     var sorted=mode.index switch {
                         1=>matches.OrderByDescending(i=>(int)goods[i]["count"]),
-                        2=>matches.OrderByDescending(i=>(int)goods[i]["blocked"]),
+                        2=>matches.OrderByDescending(i=>(int)goods[i]["noSpace"]+(int)goods[i]["noCash"]),
                         3=>matches.OrderBy(i=>Good(keys[i])),
                         4=>matches.OrderByDescending(i=>(double)goods[i]["exports"]),
                         5=>matches.OrderByDescending(i=>(double)goods[i]["imports"]),
@@ -762,7 +761,7 @@ namespace Ledger.Player
                         8=>matches.OrderBy(i=>(double)goods[i]["imports"]),
                         9=>matches.OrderBy(i=>(double)goods[i]["exportValue"]+(double)goods[i]["importValue"]).ThenBy(i=>Good(keys[i])),
                         10=>matches.OrderBy(i=>(int)goods[i]["count"]),
-                        11=>matches.OrderBy(i=>(int)goods[i]["blocked"]),
+                        11=>matches.OrderBy(i=>(int)goods[i]["noSpace"]+(int)goods[i]["noCash"]),
                         12=>matches.OrderByDescending(i=>(double)goods[i]["internal"]),
                         13=>matches.OrderBy(i=>(double)goods[i]["internal"]),
                         _=>matches.OrderByDescending(i=>(double)goods[i]["exportValue"]+(double)goods[i]["importValue"]).ThenBy(i=>Good(keys[i]))
@@ -796,8 +795,9 @@ namespace Ledger.Player
                             if(v>0)cell.style.color=field=="exports"?Surplus:field=="imports"?Blue:Cream;
                         }
                         Column(row,g["count"].ToString(),43);
-                        var stopped=Column(row,g["blocked"].ToString(),44);
-                        if((int)g["blocked"]>0)stopped.style.color=Deficit;
+                        var stopped=Column(row,((int)g["noSpace"]+(int)g["noCash"]).ToString(),44);
+                        stopped.tooltip="No space "+g["noSpace"]+" (a state at one end is full)   ·   No cash "+g["noCash"]+" (the merchant could not pay)";
+                        if((int)g["noSpace"]+(int)g["noCash"]>0)stopped.style.color=Deficit;
                         var rates=Row(entryRow);
                         var policy=Column(rates,embargoes.Contains(keys[i])?"Embargo":$"Tariffs   Import {(int)g["import"]["level"]:+0;-0;0}   Export {(int)g["export"]["level"]:+0;-0;0}",178,true);
                         CampaignScreen.ContextLink(policy,"good",keys[i],explain:"tariff:"+nation+":"+keys[i]);
@@ -888,7 +888,7 @@ namespace Ledger.Player
             {
                 Text(orderHost,"New trade order",15,true);
                 var form = Row(orderHost);
-                var kind = Choice(form, new[] { "Ban export", "Guarantee supply", "Embargo a nation", "Close a leg" });
+                var kind = Choice(form, new[] { "Ban export", "Guarantee supply", "Embargo a nation" });
                 Text(form, "Weeks");
                 var duration = Control(form, new IntegerField { value = weeks });
                 duration.style.width = 76;
@@ -900,11 +900,10 @@ namespace Ledger.Player
                 void Configure()
                 {
                     fields.Clear();
-                    int mode = new[]{1,0,2,3}[kind.index];
+                    int mode = new[]{1,0,2}[kind.index];
                     bool all = mode == 1 || mode == 2;
                     var row = Row(fields);
                     DropdownField good = null, location = null;
-                    if (mode != 3)
                     {
                         if(orderGoods.Count==0){Text(fields,"No eligible goods.");return;}
                         Text(row,"Good").style.width=58;
@@ -921,19 +920,18 @@ namespace Ledger.Player
                             if(i>=0)chosen=keys.IndexOf(orderGoods[i]);
                         });
                     }
-                    var options = mode == 3 ? legs.Select(Leg).ToList() : mode == 2 ?
+                    var options = mode == 2 ?
                         targets.Select(id => Country(id) + " · " + id).ToList() : states.Select(id => State(id) + " · " + id).ToList();
                     if (mode == 1) options.Insert(0, "whole nation");
                     if (mode == 0 && options.Count>0) options.Insert(0, "— choose a state —");
                     if (options.Count == 0) { Text(fields, "No eligible target for this order."); return; }
                     var targetRow=Row(fields);
-                    Text(targetRow,mode==3?"Leg":mode==2?"Nation":"State").style.width=58;
+                    Text(targetRow,mode==2?"Nation":"State").style.width=58;
                     location=Choice(targetRow,options);
                     location.style.width=346;
                     Text(fields, new[] { "Treasury payments can cover merchant losses on deliveries to this state.",
                         "Keeps goods at home and reduces opportunities for export sales.",
-                        "Blocks trade with the named nation. Power bloc rules can exclude partners.",
-                        "Closes the selected connection for all traffic." }[mode]);
+                        "Blocks trade with the named nation. Power bloc rules can exclude partners." }[mode]);
                     var error=Text(fields,"",12);
                     error.style.color=Deficit;
                     error.style.display=DisplayStyle.None;
@@ -944,15 +942,14 @@ namespace Ledger.Player
                         if(length<1||length>weeks){Invalid($"Choose 1–{weeks} weeks.");return;}
                         if(mode==0&&(good.index==0||location.index==0)){Invalid("A guarantee needs a state and one good.");return;}
                         if(mode==1&&good.index==0){Invalid("Choose a good or All goods.");return;}
-                        var args = new JObject { ["weeks"] = length, ["kind"] = new[] { "guarantee", "export_ban", "embargo", "close_leg" }[mode] };
+                        var args = new JObject { ["weeks"] = length, ["kind"] = new[] { "guarantee", "export_ban", "embargo" }[mode] };
                         if (good != null)
                         {
                             int i=good.index-(all?2:1);
                             args["good"] = i < 0 ? null : orderGoods[i];
                         }
                         int pos = location.index;
-                        if (mode == 3) args["leg"] = legs[pos]["id"];
-                        else if (mode == 2) args["target"] = targets[pos];
+                        if (mode == 2) args["target"] = targets[pos];
                         else if (mode == 1) args["state"] = pos == 0 ? null : states[pos - 1];
                         else args["state"] = states[pos-1];
                         Submit("override", args, $"{kind.value} · {good?.value ?? ""} · {location.value} · {length} weeks");
@@ -1094,45 +1091,6 @@ namespace Ledger.Player
                     :"Even with no tariff of yours, their duty or freight still prevents this route from opening.";
             }
 
-            void Savings()
-            {
-                root.userData="railways:"+(chosen<keys.Count?keys[chosen]:"");
-                Begin("Railway savings","Railways");
-                RailSavings(body);
-            }
-
-            void RailSavings(VisualElement target)
-            {
-                Text(target,"Annual freight savings on busy roads at current prices and traffic. Construction and operating costs are excluded.",13);
-                foreach(string tech in data["railwayResearch"]?.Values<string>()??Array.Empty<string>())
-                {
-                    var requirement=Row(target);
-                    CampaignScreen.Art(requirement,"ui-ic-lock",17,17);
-                    Text(requirement,"Build railways after researching",12);
-                    var research=ButtonFor(requirement,Name("techs",tech),()=>open("research",tech),open!=null);
-                    CampaignScreen.ContextLink(research,"research",tech);
-                }
-                var savings=(JArray)data["savings"];
-                if(savings.Count==0)Text(target,"No domestic road shows a saving from new track at current prices.");
-                foreach(var item in Sortable(target,savings,memory.Sort("rail:"+memory.tab),
-                    ("From",115,t=>State((string)t["from"]),false),("To",115,t=>State((string)t["to"]),false),
-                    ("Routes",65,t=>(int)t["routes"],true),("Savings",90,t=>(double)t["perYear"],true)))
-                {
-                    var row=Row(target);CampaignScreen.MarketSurface(row);
-                    CampaignScreen.Art(row,"ui-ic-rail",22,22);
-                    Text(row,State((string)item["from"])+" – "+State((string)item["to"]),13,true).style.marginLeft=4;
-                    Text(row,Money((double)item["perYear"])+"/yr",13).style.marginLeft=8;
-                    Text(target,$"{item["routes"]} routes   ·   "+string.Join(", ",item["goods"].Values<string>().Select(Good)),12);
-                    var links=Row(target);
-                    foreach(string side in new[]{"from","to"})
-                    {
-                        string id=(string)item[side];
-                        ButtonFor(links,State(id),()=>navigate("state",id),navigate!=null);
-                    }
-                    ButtonFor(links,"Build railway",()=>plan("railway",(string)item["from"]),plan!=null);
-                }
-            }
-
             void BestMoves()
             {
                 var list=(JArray)data["moves"];
@@ -1207,7 +1165,7 @@ namespace Ledger.Player
                         segment.style.flexShrink=0;
                         bar.Add(segment);
                     }
-                    Part(freight,Blue,"Freight");
+                    Part(freight,Blue,"Transport fee");
                     Part(mine+other-sub,Gold,"Net duties");
                     Part(fee,Cream,"Exchange");
                     Part(profit,Surplus,"Profit");
@@ -1236,7 +1194,7 @@ namespace Ledger.Player
                 }
                 Account("Revenue   ·   Sell in "+q["to"],buyer,true);
                 Account("Buy in "+q["from"],source);
-                if(freight>.00005)Account("Freight",freight);
+                if(freight>.00005)Account("Transport fee",freight);
                 if(mine>.00005)Account("Tariff, yours",mine);
                 if(other>.00005)Account("Tariff, theirs",other);
                 if(sub>.00005)Account("Subvention",-sub);
@@ -1246,7 +1204,6 @@ namespace Ledger.Player
                 Text(details,$"Traders require {QuoteMoney(margin)} profit, 3% of the price at the source.",12);
                 double flow=(double)q["flow"];
                 if(flow>.01)Account($"Carried {Amount(flow)} per week",profit*flow,true);
-                if((double?)q["turned"]>.01)Text(details,$"{Amount((double)q["turned"])} per week found no carrier",12).style.color=Deficit;
                 foreach(var option in q["actions"])ActionFor(details,option,index);
             }
 
@@ -1268,10 +1225,10 @@ namespace Ledger.Player
                     CampaignScreen.Art(tally,"ui-ic-"+symbol,15,15).style.marginRight=3;
                     Text(tally,name+" "+c[name],12);
                 }
-                Obstacle("No transport","wagon");Obstacle("Freight full","crate");
+                Obstacle("No port","ship");Obstacle("Infrastructure full","wagon");
                 Obstacle("Freight cost","rail");Obstacle("Tariff","coin");
                 Obstacle("Blocked","barred-gate");Obstacle("No price gap","scales");
-                if(stopped.Count==0)Text(groups,"No route with a price gap is stopped by transport, tariffs or an order.");
+                if(stopped.Count==0)Text(groups,"No route with a price gap is stopped by ports, infrastructure, fees, tariffs or an order.");
                 foreach(var obstacle in Sortable(groups,stopped,memory.Sort("blocked"),
                     ("Good",150,t=>Good(keys[(int)t["g"]]),false),("Status",145,t=>(string)t["report"]["status"],false),
                     ("Gap",90,t=>(double)t["gain"],true)))
@@ -1280,7 +1237,6 @@ namespace Ledger.Player
                     var report=obstacle["report"];
                     Fold(groups,$"{Good(keys[i])}   ·   {report["status"]}   ·   Gap {Money((double)obstacle["gain"])}/wk",false,foldId:"blocked:"+keys[i],build:sub=>QuoteReport(sub,report,i));
                 }
-                Fold(groups,"Where a railway would save most",emblem:"rail",build:RailSavings);
             }
 
             void Quotes()
@@ -1339,7 +1295,8 @@ namespace Ledger.Player
                         ButtonFor(links,"Orders",()=>{chosen=index;memory.good=keys[chosen];memory.filter=filterSelection=true;Orders();});
                         ButtonFor(links,"Tariffs",()=>{chosen=index;memory.good=keys[chosen];memory.filter=filterSelection=true;Tariffs();});
                         ButtonFor(links,"Shipments",()=>{chosen=index;memory.good=keys[chosen];memory.filter=filterSelection=true;Routes();});
-                        if(quotes.Count==0)Text(details,"No route reaches this market by road, river, rail or port.");
+                        if(quotes.Count==0)Text(details,item["at"]==null?"Made and used in the same state. It is never traded between states."
+                            :"No other market can be reached or "+(imp?"offers":"buys")+" it. Goods move between your connected states and land neighbours; crossing water needs a working port on both sides.");
                         if((string)item["at"] is string at)Text(details,(imp?"Into ":"Out of ")+State(at),13,true);
                         string Party(JToken q)=>(string)q["partner"] is string partner && partner!=nation
                             ?Country(partner):(string)q[imp?"from":"to"];
@@ -1686,18 +1643,16 @@ namespace Ledger.Player
             ButtonFor(tabs, "Charts", Charts);
             ButtonFor(tabs, "Routes", Routes);
             ButtonFor(tabs, "Orders", Orders);
-            ButtonFor(tabs, "Railways", Savings);
             ButtonFor(tabs, "Overseas", Overseas);
             foreach(var b in tabs.Children().OfType<Button>()){
                 b.style.fontSize=12;b.style.marginRight=2;b.style.paddingLeft=b.style.paddingRight=0;
-                b.style.width=b.text=="Trade desk"?84:b.text=="Overseas"||b.text=="Railways"?71:61;
+                b.style.width=b.text=="Trade desk"?84:b.text=="Overseas"?71:61;
             }
             if(entry[0]=="agreements")Agreements();
             else if(entry[0]=="orders")Orders();
             else if(entry[0]=="tariffs")Tariffs();
             else if(entry[0]=="routes")Routes();
             else if(entry[0]=="quotes")Quotes();
-            else if(entry[0]=="railways")Savings();
             else if(entry[0]=="charts")Charts();
             else if(entry[0]=="overseas")Overseas();
             else Quotes();

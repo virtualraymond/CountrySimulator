@@ -16,7 +16,7 @@ internal static class ContentChecks
             var campaign = new CampaignSetup(dir, (JObject)map);
             var tables = campaign.Tables;
             string player = (string)campaign.Nations[0]["id"];
-            var opening = SaveEnvelope.NewGame(dir, campaign, player, "Port_42", "hard", true);
+            var opening = SaveEnvelope.NewGame(dir, campaign, player, "Port_42", "hard");
             File.WriteAllText(Path.Combine(dir,id+".initial"),opening.Serialize());
             using (var session = new Ledger.Player.CampaignSession(dir,dir,
                 new SaveSlots(Path.Combine(dir,"slots")),campaign,opening,true))

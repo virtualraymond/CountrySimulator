@@ -112,17 +112,6 @@ namespace Ledger.Simulation
             TransferLoan(w,site,index,holder,held,all);
             if(Scalar.Real(site["cash"])>0)NativeMoney.Pay(w,6,i,1,index,Scalar.Real(site["cash"]));
             site["done"]=true;
-            if(type=="railway"&&Scalar.OptionalInteger(site["leg"])>=0){
-                var t=NativeData.Tables(w.Data);
-                var legs=w.State["legs"];
-                int l=Scalar.Integer(site["leg"]);
-                double length=LegSize(w,t,RouteUnits.For(t),l);
-                if(length>0){
-                    EnsureRail(w,t,RouteUnits.For(t));
-                    w.Column<double>(legs["railOwn"])[2*l+(Yes(site["end"])?1:0)]+=size/length;
-                    legs["railVer"]=(Scalar.OptionalInteger(legs["railVer"])??0)+1;
-                }
-            }
             return index;
         }
         sealed class RetoolRows

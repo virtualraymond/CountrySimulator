@@ -8,7 +8,7 @@ namespace Ledger.Simulation
     public sealed partial class BudgetViews
     {
         static readonly string[] TaxKeys={"head","land","duty","profit","income","tariffs"};
-        static readonly string[] TaxLabels={"Head tax","Land tax","Duties","Profit tax","Income tax","Tariffs"};
+        static readonly string[] TaxLabels={"Head tax","Land tax","Duties","Profit tax","Income tax","Tariffs and road tolls"};
         static readonly string[] LineKeys={"admin","education","health","police","subsidies","infra","state_works","relief","works",
             "interest","repay","food_guarantee","export_subsidy","politics","buyout","bank_rescue","licences","embassies"};
         static readonly string[] LineLabels={"Administration","Universities and trade schools","Health","Police","Subsidies",

@@ -16,7 +16,7 @@ internal static class ProductionChecks
             var setup = new CampaignSetup(directory, entry);
             string path = Path.Combine(directory, setup.Map);
             var recipes = new Recipes(setup.Tables);
-            var save = SaveEnvelope.NewGame(directory, setup, (string)setup.Nations[0]["id"], "1", "standard", false);
+            var save = SaveEnvelope.NewGame(directory, setup, (string)setup.Nations[0]["id"], "1", "standard");
             var tables = NativeData.Load(directory, setup);
             var commandWorld = new NativeWorld(save, tables);
             var commands = JArray.Parse(File.ReadAllText(path + ".commands"));

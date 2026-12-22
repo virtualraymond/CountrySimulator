@@ -65,7 +65,6 @@ internal static class Program
             int weeks=int.Parse(args[4]);
             if (weeks<1) throw new ArgumentOutOfRangeException(nameof(weeks));
             System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
-            NativeRoutes.EnableTable(world);
             NativeMigration.EnableOrigins(world);
             world.EnableAccountRows();
             var journal=new JArray();

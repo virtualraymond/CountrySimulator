@@ -3,13 +3,12 @@ import { execFileSync } from 'node:child_process';
 import { deepStrictEqual, equal } from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
-import { sizeCentres } from '../../core/trade/centre.js';
 import { moodOutputs, temperament } from '../../core/politics/groups.js';
 import { roll } from '../../core/trade/book.js';
+import { dateOf } from '../../core/state.js';
 
 const dir=resolve(process.argv[2]);
 const load=file=>import(pathToFileURL(resolve(dir,'Runtime',file)));
-const {tradeMonth}=await load('views/trade-month.mjs');
 const {DESKS,U_MAX}=await load('core/ai/index.js');
 const opts={cwd:import.meta.dirname,encoding:'utf8',windowsHide:true,maxBuffer:32*1024*1024};
 execFileSync('dotnet',['build','-c','Release'],opts);
@@ -31,25 +30,21 @@ run('deskCalendar',calendars).forEach(({jobs,unclaimed,budgets,works,limit},week
   deepStrictEqual(works,[1,4].filter(n=>(n+week)%4===0));
   equal(limit,U_MAX);
 });
-const fixtures=[];
+// Annual trade balances: each month replaces its own slot in the twelve.
+const books=[];
 for(let month=0;month<12;month++) {
-  const tables={buildings:{index:new Map([['trade_centre',0]])}};
   const values=n=>Float64Array.from({length:n},(_,i)=>i%3===1?0:(month+1)/(1+i));
-  const book={month:values(37),ring:values(12*37),year:values(37)};
-  const world={dims:{nStates:4},states:{nation:[0,0,1,1]},
-    buildings:[0,1,2,3].map(state=>({state,type:'trade_centre',closed:state===3,capacity:1,built:1,levels:1})),
-    trade:{routes:[{src:-1,dst:0,avg:5000},{src:0,dst:1,flow:4500},{src:2,dst:-1,avg:0,flow:2100}],
-      book:month===2?undefined:book}};
-  const ref=structuredClone(world);
-  sizeCentres({world:ref,tables});
-  roll(ref,month);
-  const gen=tradeMonth({world,tables,date:{month}});
-  fixtures.push({world,ref,gen,packet:gen.next().value.packet});
+  const world={trade:{book:{month:values(37),ring:values(12*37),year:values(37)}}};
+  let week=0;
+  while(dateOf(week).month!==month) week++;
+  const packet={id:'aurelith',week,...Object.fromEntries(Object.entries(world.trade.book).map(([k,v])=>[k,Array.from(v)]))};
+  roll(world,month);
+  books.push({packet,expected:world.trade.book});
 }
-run('tradeMonth',fixtures.map(f=>f.packet)).forEach((result,i)=>{
-  const {gen,world,ref}=fixtures[i];
-  equal(gen.next(result).done,true);
-  deepStrictEqual(world,ref);
+execFileSync('dotnet',['bin/Release/net8.0/Parity.dll',dir,'tradeRoll'],
+  {...opts,input:books.map(b=>JSON.stringify(b.packet)).join('\n')+'\n'}).trim().split(/\r?\n/).forEach((line,i)=>{
+  const actual=JSON.parse(line);
+  for(const [key,value] of Object.entries(books[i].expected)) deepStrictEqual(actual[key],Array.from(value),'month '+i+' '+key);
 });
 const {politicalEffects}=await load('views/political-effects.mjs');
 const politics=[];
@@ -106,4 +101,4 @@ run('politicalHistory',history.map(t=>t.packet)).forEach((result,i)=>{
   deepStrictEqual(world,ref);
 });
 console.log('Eight year-end wage and monthly earnings histories matched');
-console.log('52 weekly desk calendars and 12 trade centre and annual balance cases matched');
+console.log('52 weekly desk calendars and 12 annual balance cases matched');

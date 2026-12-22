@@ -97,7 +97,7 @@ namespace Ledger.Simulation
                 Grain = T["goods"].IndexOf(Scalar.Text(T.Find("needs","staple_food")?["goods"]?.First?["good"]) ?? "grain");
                 if (Grain < 0) Grain = T["goods"].IndexOf("grain");
                 Sector = recipes.ServiceIndex("construction");
-                Cart = recipes.ServiceIndex("haulage");
+                Cart = -1;   // haulage demand is retired
             }
             public JObject Building(int b) => (JObject)buildings[b];
             public void Reason(JObject obj) { obj["week"] = W.State["week"]; Reasons.Add(obj); }
@@ -232,9 +232,6 @@ namespace Ledger.Simulation
                 return;
             }
             if (p.Plan.Methods[b].MainGood?.Index == idx) WeeklyAccount.Add(a,WeeklyAccount.Field.MainSold,got);
-            double bulk = p.Bulk[idx];
-            if (p.Cart >= 0 && bulk > 0)
-                p.Plan.Carting[b] += .01 * bulk * got * (p.Plan.Rail[s] ? .5 : 1);
         }
 
         public static void NoteSold(NativeWorld w,int b,string id,double got)

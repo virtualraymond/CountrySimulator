@@ -57,12 +57,11 @@ namespace Ledger.Simulation
         }
 
         public static SaveEnvelope NewGame(string directory, CampaignSetup setup, string nation,
-            string seed, string difficulty, bool network)
+            string seed, string difficulty)
         {
             var command = setup.Command(difficulty, nation);
             var save = Defaults(directory, setup, CampaignSetup.CleanSeed(seed));
             save.root["nation"] = nation;
-            if (setup.UsesEarthAtlas && network) save.State["trade"]["network"] = true;
             command["seq"] = 0;
             save.Inbox.Add(command);
             return save;

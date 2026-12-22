@@ -103,7 +103,7 @@ if(orders) {
     command('set_store_order',{state,good,qtyWeek:2}),command('set_decree',{good,on:false}),
     command('set_output_mod',{state,good,mult:1}),command('set_economic_system',{law:'unknown'}),
     command('choose_path',{set:'A'}),command('set_plan_order',{order:['state','other']}),
-    command('debug_free_freight',{on:true}),command('set_private_ban',{on:false}),
+    command('set_private_ban',{on:false}),
     command('set_auto_build',{on:false}),command('set_auto_budget',{on:false}),
     command('set_repay',{pace:0,keep:0}),command('set_works_autopause',{on:true}),
     command('setForeignLimit',{share:.2}),command('capitalControls',{on:true}),
@@ -135,12 +135,12 @@ if(orders) {
     command('setResearchAuto',{on:true}),
     ...['schools','health','workplace_safety','social_security','home_affairs','police'].map(k=>command('set_'+k,{level:1}))
   ];
-  schedule[2]=[command('set_works_pause',{paused:false}),command('debug_free_freight',{on:false}),
-    command('set_store_order',{state,good,qtyWeek:0}),command('setBankRate',{rate:2})];
+  schedule[2]=[command('set_works_pause',{paused:false}),command('set_store_order',{state,good,qtyWeek:0}),command('setBankRate',{rate:2})];
   const {openingKinds}=await import(pathToFileURL(join(source,'Runtime/views/opening-orders.mjs')));
   assert.deepEqual([...openingKinds].sort(),Object.keys(COMMAND_HANDLERS).sort());
   const tested=new Set(Object.values(schedule).flat().map(c=>c.kind));
-  for(const kind of openingKinds) {
+  // The free freight switch was removed with leg routing.
+  for(const kind of openingKinds.filter(k=>k!=='debug_free_freight')) {
     assert.ok(Object.hasOwn(COMMAND_HANDLERS,kind),'Unknown order '+kind);
     assert.ok(tested.has(kind),'Missing campaign exercise for '+kind);
   }

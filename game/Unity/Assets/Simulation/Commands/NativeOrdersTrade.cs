@@ -12,24 +12,10 @@ namespace Ledger.Simulation
 
     public static partial class NativeTrade
     {
-        static void SyncClosed(NativeWorld w)
-        {
-            if(!(w.State["legs"]?["closed"] is JObject marker)) return;
-            var closed=w.Column<byte>(marker);
-            Array.Clear(closed,0,closed.Length);
-            foreach(var item in w.State["trade"]["overrides"])
-            {
-                if(Scalar.Text(item["kind"])!="close_leg") continue;
-                int i=Scalar.OptionalInteger(w.Data["legs"]?["index"]?[Scalar.Text(item["leg"])])??-1;
-                if(i>=0 && i<closed.Length) closed[i]=1;
-            }
-        }
-
         public static void Expire(NativeWorld w,JArray reasons,JObject scratch)
         {
             if(!(w.State["trade"]?["overrides"] is JArray list)) return;
             int week=Scalar.Integer(w.State["week"]);
-            bool rebuild=false;
             foreach(var item in list.ToList())
             {
                 double left=(Scalar.OptionalReal(item["until"])??double.NaN)-week;
@@ -39,10 +25,8 @@ namespace Ledger.Simulation
                     ["nation"]=item["nation"],["override"]=item["kind"],["good"]=item["good"]
                 });
                 if(left>0) continue;
-                if(Scalar.Text(item["kind"])=="close_leg") rebuild=true;
                 item.Remove();
             }
-            if(rebuild) SyncClosed(w);
         }
 
         public static void ApplyTradeLaw(NativeWorld w,int n,int step,bool opening=false)
@@ -101,8 +85,6 @@ namespace Ledger.Simulation
                 int target=tables["nations"].IndexOf(Scalar.Text(args["target"])??"");
                 int leader=Leader(w,n);
                 p["barred"]=target>=0 && target!=n && leader==Leader(w,target) && HasPrinciple(w,leader,"market_unification");
-                var leg=tables.Find("legs",Scalar.Text(args["leg"]));
-                if(leg!=null) { p["from"]=Owner(leg["from"]);p["to"]=Owner(leg["to"]); }
                 p["owner"]=Owner(args["state"]);
             }
             var result=TradeOrders.Run(p,tables,kind=="override" ? tr?["overrides"] as JArray : null);
@@ -113,7 +95,6 @@ namespace Ledger.Simulation
                 ((JArray)s["alerts"]).Add(record);
                 return;
             }
-            if(result["freeFreight"]!=null) tr["freeFreight"]=result["freeFreight"];
             if(result["law"]!=null) ApplyTradeLaw(w,n,Scalar.Integer(result["law"]));
             if(result["exception"] is JObject ex)
             {
@@ -133,16 +114,12 @@ namespace Ledger.Simulation
                 w.Column<sbyte>(nat[key])[i]=(sbyte)Scalar.Integer(result["level"]);
             }
             if(result["cancel"]!=null)
-            {
                 ((JArray)tr["overrides"]).RemoveAt(Scalar.Integer(result["cancel"]));
-                SyncClosed(w);
-            }
             else if(result["order"] is JObject order)
             {
                 var list=(JArray)tr["overrides"];
                 foreach(int i in result["drop"].Values<int>().Reverse()) list.RemoveAt(i);
                 list.Add(order);
-                if(Scalar.Text(order["kind"])=="close_leg") SyncClosed(w);
             }
         }
     }

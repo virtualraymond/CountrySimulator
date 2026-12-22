@@ -126,37 +126,16 @@ namespace Ledger.Simulation
                     return true;
                 }
             }
-            var routes=WalkRoutes(s,g).Where(r=>(int)r["dst"]==s && (int)r["good"]==g).ToList();
-            double Fill(JObject r)
+            var space=Infrastructure.Report(world);
+            int crowded=space.Full(s) ? s : src>=0 && space.Full(src) ? src : -1;
+            if(crowded>=0)
             {
-                if(r["fill"] is JArray a) return a.Values<double>().DefaultIfEmpty(1).Min();
-                if(r["fill"] is JObject marker) return world.Column(marker).Cast<object>().Select(Convert.ToDouble).DefaultIfEmpty(1).Min();
-                return 1;
-            }
-            var full=routes.Where(r=>(double?)r["flow"]>0 && Fill(r)<.9).OrderBy(Fill).FirstOrDefault();
-            var blocked=routes.FirstOrDefault(r=>WalkFlag(r["blocked"]));
-            var ramp=routes.FirstOrDefault(r=>(double?)r["target"]>0 && (double?)r["flow"]<.8*(double)r["target"]);
-            if(full!=null)
-            {
-                int end=(int)full["src"];
-                StepLink(trail,"wagon",$"Freight is full on the way from {EndLabel(end)}: {WalkPct(Fill(full))} of the cargo gets through",Fill(full),"pct",Ref(full));
-                var lever=WalkFreight(s,end);
+                StepLink(trail,"wagon",$"No spare infrastructure in {EndLabel(crowded)}",null,"word",Ref(into));
+                var lever=WalkFreight(s,crowded);
                 if(lever!=null && WalkMine(s)) ((JArray)trail["acts"]).Insert(0,lever);
             }
             else if(Get(w["trade"],"noCash",(int)Get(w["states"],"nation",s))!=0)
                 StepLink(trail,"coin","Imports are cut for lack of trade cash",null,"word",Ref(into));
-            else if(blocked!=null)
-            {
-                StepLink(trail,"barred-gate",$"The route from {EndLabel((int)blocked["src"])} is blocked",null,"word",Ref(blocked));
-                trail["stop"]="decision";
-                return true;
-            }
-            else if(ramp!=null)
-            {
-                double got=0,want=0;
-                foreach(var r in routes) { double q=(double?)r["flow"]??0;got+=q;want+=Math.Max((double?)r["target"]??0,q); }
-                StepLink(trail,"trade",$"Imports are still rising: {WalkNumber(got)} {WalkGood(g)} a week arrives, traders aim for {WalkNumber(want)}",got,"qty",Ref(ramp));
-            }
             else if(src>=0 && !seen.Contains((src,g)) && WhyLinks(trail).Count<5 && (Get(w["markets"],"band",WalkCell(src,g))>0 || DearSource()))
             {
                 if(StepLink(trail,"trade","Short at the source too: "+from,null,"word",Ref(into))) WalkPrice(src,g,trail);

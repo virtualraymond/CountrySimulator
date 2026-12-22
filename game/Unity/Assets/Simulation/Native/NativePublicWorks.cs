@@ -33,34 +33,12 @@ namespace Ledger.Simulation
         static bool Live(JToken site) => Scalar.OptionalFlag(site["done"]) != true && Scalar.OptionalFlag(site["abandoned"]) != true &&
             Scalar.OptionalInteger(site["ownerType"]) == 4 && Scalar.Text(site["purpose"]) == "works";
 
-        static string ChooseWorks(NativeWorld w, GameTables tables, int n, int s, ref NativeConstruction.RailPlan railPlan, out JToken line, out double bulk)
+        // Relief crews build a railway where cargo space is short.
+        static string ChooseWorks(NativeWorld w, GameTables tables, int n, int s)
         {
-            line = null;
-            bulk = 0;
-            if (tables.Find("buildings", "railway") != null && NativeConstruction.BuildingOpen(w, n, "railway"))
-            {
-                if (!tables.Has("methods")) return "railway";
-                var recipes = Recipes.Shared(tables);
-                int rail = recipes.ServiceIndex("railfreight");
-                var recipe = recipes.ForType("railway");
-                bulk = (recipe.Outputs.FirstOrDefault(x => x.IsService && x.Index == rail)?.PerCapacity ?? 0) / .0125;
-                if (w.State["legs"] is JObject && bulk > 0)
-                {
-                    line = NativeConstruction.LegsAt(w, tables, s, railPlan ??= new NativeConstruction.RailPlan())
-                        .OrderByDescending(x => Scalar.Real(x["gap"])).ThenByDescending(x => Scalar.Real(x["want"]))
-                        .ThenBy(x => Scalar.Integer(x["leg"])).FirstOrDefault();
-                    if (Scalar.OptionalReal(line?["gap"]) > 0) return "railway";
-                    line = null;
-                }
-                else
-                {
-                    string id = Scalar.Text(tables["states"][s]["id"]);
-                    if (tables.Rows("legs").Any(l => (Scalar.Text(l["from"]) == id || Scalar.Text(l["to"]) == id) &&
-                        l["modes"] is JArray modes && modes.Values<string>().Contains("rail"))) return "railway";
-                }
-            }
-            if (tables.Find("buildings", "wagons") != null) return "wagons";
-            return tables.Find("buildings", "wagonyard") != null ? "wagonyard" : null;
+            if (tables.Find("buildings", "railway") != null && NativeConstruction.BuildingOpen(w, n, "railway") &&
+                Infrastructure.Cover(w,s) < 1) return "railway";
+            return tables.Find("buildings", "wagons") != null ? "wagons" : null;
         }
 
         internal sealed class WorksSites
@@ -123,7 +101,6 @@ namespace Ledger.Simulation
 
             var jobs = w.Column<double>(f["jobs"]);
             double level = NativePublicFinance.LevelOf(w,n,8), crew = tables.Has("methods") ? 20 : 1;
-            NativeConstruction.RailPlan railPlan = null;
             int count = districts?.Count ?? jobs.Length;
             for (int i = 0; i < count; i++)
             {
@@ -144,18 +121,16 @@ namespace Ledger.Simulation
                 }
                 double gap = jobs[s] - live;
                 if (!(gap >= Math.Max(1, .05 * jobs[s]))) continue;
-                string type = ChooseWorks(w, tables, n, s, ref railPlan, out var line, out var bulk);
+                string type = ChooseWorks(w, tables, n, s);
                 if (type == null) continue;
                 var row = tables["buildings"][type];
                 double cpu = Scalar.OptionalReal((row["output"]?.Type == JTokenType.String ? row["buildLabourWeeks"] : row["build"]?["crewWeeks"])) ?? 0;
                 if (!(cpu > 0)) continue;
                 double size = gap * Math.Max(1, Math.Ceiling(cpu / 20)) / cpu;
-                if (line != null) size = Math.Min(size, Scalar.Real(line["size"]) * Scalar.Real(line["gap"]) / bulk);
                 if (!(size > 0)) continue;
                 var spec = new JObject { ["state"]=s, ["type"]=type, ["owner"]=n, ["ownerType"]=4, ["purpose"]="works",
                     ["size"]=size, ["cost"]=NativeInvestment.ProjectCost(w,type,s,size), ["equity"]=0, ["loan"]=0, ["bank"]=-1,
                     ["priority"]=false };
-                if (line != null) { spec["leg"] = line["leg"]; spec["end"] = line["end"]; }
                 int index = NativeConstruction.StartSite(w,reasons,scratch,spec);
                 reasons.Add(new JObject { ["week"]=week, ["kind"]="invest", ["actor"]=actor, ["act"]="build",
                     ["target"]=new JObject { ["type"]="building", ["id"]=type }, ["where"]=new JObject { ["state"]=s },

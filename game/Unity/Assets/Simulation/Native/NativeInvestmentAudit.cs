@@ -13,7 +13,6 @@ namespace Ledger.Simulation
         {
             internal string State,Type,Reason;
             internal string[] Goods;
-            internal int? Leg;
             internal double Exp,Cost,Time,Variation,Score;
             internal double? Prior;
             internal bool Selected,Ranked;
@@ -27,7 +26,6 @@ namespace Ledger.Simulation
                     ["rate"]=null,["missing"]=Quote.Missing,["size"]=Quote.Size };
                 if(Ranked)row["priority"]=new JObject { ["score"]=Score,["earnings"]=Earnings,["output"]=Output,
                     ["price"]=Price,["industry"]=Industry,["shortage"]=Shortage,["divisor"]=Divisor,["variation"]=Variation };
-                if(Leg.HasValue)row["leg"]=Leg.Value;
                 row["exp"]=Exp;row["cost"]=Cost;row["ret"]=Quote.Return;row["T"]=Time;row["hurdle"]=Quote.Hurdle;
                 if(Prior.HasValue)row["prior"]=Prior.Value;
                 return row;
@@ -145,7 +143,7 @@ namespace Ledger.Simulation
             var hit=c.Annotation<Match>();
             var row=new JObject {["state"]=t["states"][Scalar.Integer(c["state"])]["id"],["type"]=c["type"],
                 ["goods"]=hit?.Goods??new JArray(),["why"]=reason,["selected"]=started};
-            foreach (string key in new[]{"funding","priority","leg"}) if (c[key]!=null) row[key]=c[key];
+            foreach (string key in new[]{"funding","priority"}) if (c[key]!=null) row[key]=c[key];
             foreach (string key in new[]{"exp","cost","ret","T","hurdle"}) if (c["perUnit"][key]!=null) row[key]=c["perUnit"][key];
             if (hit?.Prior!=null) row["prior"]=hit.Prior.Value;
             ranking.Add(row);
@@ -155,7 +153,7 @@ namespace Ledger.Simulation
             if(summary==null){Record(bid.Report,why,null,selected);return;}
             var item=bid.Display;
             item.State=Scalar.Text(t["states"][bid.State]["id"]);
-            item.Type=bid.Type;item.Reason=why;item.Selected=selected;item.Leg=bid.Leg;
+            item.Type=bid.Type;item.Reason=why;item.Selected=selected;
             item.Quote=quote;item.Variation=variation;item.Score=score;
             item.Exp=bid.Project.Exp;item.Cost=bid.Project.Cost;item.Time=bid.Project.Time;
             summary.Ranking.Add(item);

@@ -9,7 +9,7 @@ namespace Ledger.Simulation
     public sealed partial class ExplanationViews
     {
         static readonly string[] MoneyTax={"head","land","duty","profit","income","tariffs"};
-        static readonly string[] MoneyTaxes={"Head tax","Land tax","Duties","Profit tax","Income tax","Tariffs"};
+        static readonly string[] MoneyTaxes={"Head tax","Land tax","Duties","Profit tax","Income tax","Tariffs and road tolls"};
         static readonly string[] MoneySpend={"admin","education","health","police","subsidies","infra","state_works","relief","works","interest","repay","food_guarantee","export_subsidy","politics","buyout","bank_rescue","licences","embassies"};
         static readonly string[] MoneyExpenses={"Administration","Universities and trade schools","Health","Police","Subsidies","Infrastructure","Government Construction","Relief payments","Works programme","Interest on bonds","Debt repayment","Food guarantees","Subventions","Politics: campaigns, patronage, press, settlements","Nationalisation: compensation to private owners","Bank rescues","Past patent payments","Embassies"};
         static readonly string[] MoneyIcons={"scroll","book","bandage","shield","coin","rail","building","life-ring","shovel-rail","scroll","scroll","grain","push-arrow","scroll","building","broken-bank","book","diplomacy"};
@@ -156,6 +156,11 @@ namespace Ledger.Simulation
                 Add("eff","Collected share of what is due (offices, ramp)","gauge",eff,"pct");
                 Add("paid","Paid since the start","coin",Get(F,"revTotal",n*6+k));
                 Add("due","Due since the start","scroll",Get(F,"baseTotal",n*6+k));
+                if(k==5)
+                {
+                    Add("tariffpart","Tariffs this week","coin",Get(w["nations"],"tariffWeek",n));
+                    Add("tollpart","Road tolls this week","coin",Get(flows,"roadTolls",n));
+                }
                 entry=MoneyEntry(id,MoneyTaxes[k]+": "+name,"tax","money",Get(flows,"taxWeek",n*6+k),false,lines,
                     k==1?"Collected weekly from Peasants and Farmers. They are exempt from head tax.":k==0?"Peasants and Farmers are exempt.":k==3?"Paid at month ends on the month's profit.":"Uncollected tax stays with the taxpayer.",balance);
             }

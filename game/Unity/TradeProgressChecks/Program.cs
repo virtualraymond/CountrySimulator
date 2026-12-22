@@ -8,6 +8,10 @@ var data=NativeData.Load(args[0],args[1]);
 var input=JObject.Parse(Console.ReadLine());
 var w=new NativeWorld(new SaveEnvelope((JObject)input["save"]),data);
 var before=w.Capture().Serialize();
+var list=ShipmentList.Get(w);
+foreach(var s in input["shipments"])
+    list.Add(new Shipment {Src=(int)s["src"],Dst=(int)s["dst"],Good=0,Nation=0,Guarantor=-1,Bought=(double)s["bought"],
+        Tariff=.03,Border=50,SrcPrice=1,Conv=1,Fixed=999});
 var views=new ExplanationViews();
 views.Record(w,0,new JObject(),new JArray());
 foreach(string id in input["ids"].Values<string>())
@@ -24,17 +28,16 @@ if(w.State["trade"] is JObject trade)
 {
     var tables=NativeData.Tables(data);
     int width=tables["goods"].Count;
-    var owners=NativeRoutes.Book(w).Nation;
+    var owners=w.Column<int>(w.State["states"]["nation"]);
     int nation=owners.First(n=>n>=0 && Array.IndexOf(owners,n)!=Array.LastIndexOf(owners,n));
     int home=Array.IndexOf(owners,nation), other=Array.LastIndexOf(owners,nation);
     int foreign=Array.FindIndex(owners,n=>n>=0 && n!=nation);
     int abroad=Array.FindIndex(owners,n=>n>=0 && n!=nation && n!=owners[foreign]);
-    var routes=new JArray();
-    trade["routes"]=routes;
+    list.Clear(owners.Length*width);
     void Route(int src,int dst,int good,int avg,bool blocked=false)
     {
-        routes.Add(new JObject {["key"]="summary:"+routes.Count,["src"]=src,["dst"]=dst,["good"]=good,
-            ["nation"]=owners[src],["avg"]=avg,["flow"]=avg+1,["landed"]=3.0,["blocked"]=blocked?"embargo":null});
+        list.Add(new Shipment {Src=src,Dst=dst,Good=good,Nation=owners[src],Guarantor=-1,Bought=blocked?0:avg,
+            Order=blocked?0:avg,Conv=1,Fixed=3});
     }
     Route(foreign,home,0,2);
     Route(foreign,home,0,3);
@@ -43,15 +46,12 @@ if(w.State["trade"] is JObject trade)
     Route(home,other,0,13);
     Route(abroad,foreign,0,17);
     Route(home,foreign,0,19,true);
-    routes[4]["shipped"]=6;
-    routes[4]["freightWait"]=2;
-    routes[4]["arrived"]=4;
     var supply=w.Column<double>(w.State["markets"]["supply"]);
     var demand=w.Column<double>(w.State["markets"]["demand"]);
     var prices=w.Column<double>(w.State["markets"]["price"]);
     prices[home*width]=2;
     prices[other*width]=3.25;
-    var local=Enumerable.Range(0,width).Where(g=>RouteUnits.BulkClassOf((JObject)tables["goods"][g])==RouteUnits.Local).ToArray();
+    var local=Enumerable.Range(0,width).Where(g=>TradeMap.BulkClassOf((JObject)tables["goods"][g])==TradeMap.Local).ToArray();
     if(local.Length==0)throw new Exception("Missing nontransportable good fixture");
     foreach(int g in local)
     {
@@ -142,11 +142,9 @@ if(w.State["trade"] is JObject trade)
                 throw new Exception("Nontransportable good listed in domestic trade: "+id);
         }
         Equal(12,shortfall["surplus"],"domestic surplus");
-        Equal(.75,shortfall["freight"],"domestic freight fill");
         foreach(var row in new[]{shortfall,total})
         {
-            Equal(6,row["sent"],"weekly dispatch");
-            Equal(4,row["arrived"],"weekly arrival");
+            Equal(13,row["sent"],"weekly dispatch");
             Equal(9,row["transit"],"saved plus live domestic cargo");
         }
         return summary;
@@ -154,13 +152,15 @@ if(w.State["trade"] is JObject trade)
     var first=Check(5);
     w.Inbox.Add(new JObject {["kind"]="setTariffLevel",["nation"]=tables["nations"][nation]["id"],
         ["args"]=new JObject {["good"]=tables["goods"][0]["id"],["dir"]="import",["level"]=2}});
-    routes[0]["avg"]=23;
+    list.Rows[0].Bought=23;
     var changed=Check(26);
     Equal((int)first["pending"]+1,changed["pending"],"pending count");
     Equal(2,changed["goods"][0]["import"]["pending"],"pending tariff");
     Equal(5,first["goods"][0]["imports"],"previous report");
-    TradeRows.Enable(w);
-    if(routes.Annotation<TradeRows>()?.Count!=7)throw new Exception("Native route fixture missing");
+    // Reload the shipments from their saved columns.
+    list.Save(w);
+    w.Shipments=null;
+    if(ShipmentList.Get(w).Count!=7)throw new Exception("Saved shipment fixture missing");
     Check(26);
 
     supply[other*width]=10;

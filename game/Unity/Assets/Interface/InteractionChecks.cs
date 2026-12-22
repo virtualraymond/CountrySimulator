@@ -818,7 +818,7 @@ namespace Ledger.Player
                 await Layout();
                 Require(Body().Q<DropdownField>("state-building-sort")?.index==2,"Settlement reset the Buildings tab or sort");
                 var choices=Body().Query<Button>().ToList().Where(b=>b.name?.StartsWith("state-build-")==true).ToList();
-                Require(setup.Tables.Rows("buildings").All(row=>choices.Any(b=>b.name=="state-build-"+row["id"])),"Missing state building cards");
+                Require(setup.Tables.Rows("buildings").Where(row=>(bool?)row["retired"]!=true).All(row=>choices.Any(b=>b.name=="state-build-"+row["id"])),"Missing state building cards");
                 Require(choices.Any(b=>!b.enabledSelf) && choices.All(b=>b.text=="Build" && (b.enabledSelf || !string.IsNullOrEmpty(b.parent.tooltip))),"Missing construction reason");
                 var choice=choices.First(b=>b.enabledSelf);
                 await Activate(choice);
@@ -894,7 +894,7 @@ namespace Ledger.Player
                     Require(left.width>0&&left.xMax<=right.xMin&&Mathf.Abs(left.yMin-right.yMin)<1,"Trade charts overlap or stack");
                 }
                 await Pass(current);
-                foreach(var tab in new[]{"Routes","Orders","Railways","Trade desk","Tariffs"})await Tab(tab);
+                foreach(var tab in new[]{"Routes","Orders","Trade desk","Tariffs"})await Tab(tab);
             });
             await Sequence("population",async ()=>{
                 await Switch("Population","population");

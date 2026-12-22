@@ -11,18 +11,16 @@ namespace Ledger.Simulation
         sealed partial class Report
         {
             readonly List<JObject> recommended = new List<JObject>();
-            readonly JObject counts=new JObject {["No transport"]=0,["Freight full"]=0,["Freight cost"]=0,["Tariff"]=0,["Blocked"]=0,["No price gap"]=0};
+            readonly JObject counts=new JObject {["No port"]=0,["Infrastructure full"]=0,["Freight cost"]=0,["Tariff"]=0,["Blocked"]=0,["No price gap"]=0};
             // The largest price gap for each good that something stops.
             readonly Dictionary<int,JObject> stopped = new Dictionary<int,JObject>();
 
             readonly Dictionary<(string state,string type),JObject> quotesBySite = new Dictionary<(string,string),JObject>();
-            NativeWorld planning;
 
             JObject BuildOrder(string state,string type)
             {
                 if(quotesBySite.TryGetValue((state,type),out var cached))return cached;
-                // Rail checks may rebuild the legacy leg cache. Keep that work off the live campaign.
-                var source=type=="railway" && !NativeConstruction.RailReady(w)?(planning??=w.Fork()):w;
+                var source=w;
                 var args=new JObject {["state"]=state,["type"]=type,["size"]=1};
                 var row=t.Find("buildings",type);
                 int s=t["states"].IndexOf(state);
@@ -112,7 +110,7 @@ namespace Ledger.Simulation
                     .ThenBy(x=>Name("goods",x.g),names).Take(20)).ToList();
                 var importsOnly=new bool[width];
                 foreach(var request in ranked) importsOnly[request.g]=request.dir=="imp";
-                var quotes=NativeRoutes.DeskQuotes(w,n,ranked.Select(x=>x.g),importsOnly).ToDictionary(x=>(string)x["good"]);
+                var quotes=FlatQuotes.Desk(w,n,ranked.Select(x=>x.g),importsOnly).ToDictionary(x=>(string)x["good"]);
                 var makers=Producers();
                 foreach(var (g,dir,qty,_) in ranked)
                 {
@@ -159,13 +157,12 @@ namespace Ledger.Simulation
                 bool imp=dir=="imp";
                 string field=imp?"import":"export", duty=imp?"impDuty":"expDuty";
                 var p=q["parts"];
-                double pay=Num(q,"pay"), flow=Num(q,"flow"), turned=Num(q,"turned"), mine=Num(p,duty),
+                double pay=Num(q,"pay"), flow=Num(q,"flow"), mine=Num(p,duty),
                     other=Num(p,imp?"expDuty":"impDuty"), gap=Num(q,"buyer")-Num(p,"src"), profit=pay+Num(p,"margin");
-                // A paying route that no carrier serves, or whose carriers took better cargo.
                 var missing=q["missing"] as JObject;
-                bool closed=missing!=null && Num(missing,"room")<FlowPlanning.Minimum;
-                string status=block!=null?"Blocked":flow>.01?profit<0?"Winding down":turned>flow*.25?"Freight full":"Running":
-                    pay>=0?closed?"No transport":turned>.01?"Freight full":"Would pay":gap<=1e-6?"No price gap":gap<Num(p,"freight")?"Freight cost":
+                bool noPort=(bool)q["noPort"], full=(bool)q["full"];
+                string status=block!=null?"Blocked":flow>.01?profit<0?"Winding down":"Running":
+                    pay>=0?noPort?"No port":full?"Infrastructure full":"Would pay":gap<=1e-6?"No price gap":gap<Num(p,"freight")?"Freight cost":
                     gap-Num(p,"freight")<mine+other-Num(p,"sub")?"Tariff":"Too thin";
                 var actions=new JArray();
                 void Add(string label,JObject order,string text,double? after=null)
@@ -205,8 +202,7 @@ namespace Ledger.Simulation
                     {
                         bool Match(JToken o) => (string)o["nation"]==nation && ((string)o["good"]==null || (string)o["good"]==id) &&
                             (block=="embargo" && (string)o["kind"]=="embargo" && (string)o["target"]==partner ||
-                             block=="export_ban" && (string)o["kind"]=="export_ban" && ((string)o["state"]==null || (string)o["state"]==(string)q["src"]) ||
-                             block=="closed_leg" && (string)o["kind"]=="close_leg");
+                             block=="export_ban" && (string)o["kind"]=="export_ban" && ((string)o["state"]==null || (string)o["state"]==(string)q["src"]));
                         int match=-1;
                         for(int i=0;i<orders.Count;i++) if(Match(orders[i]))
                         {
@@ -219,22 +215,12 @@ namespace Ledger.Simulation
                         else if(partner!=null) Add("Diplomacy",new JObject {["kind"]="diplomacy",["partner"]=partner},"Review restrictions with the other nation.");
                     }
                 }
-                if((status=="No transport" || status=="Freight full") && missing!=null)
+                if((status=="No port" || status=="Infrastructure full") && missing!=null)
                 {
                     string type=(string)missing["build"],state=(string)missing["state"];
-                    string text=((string)missing["service"] switch { "railfreight"=>"Rail freight","shipping"=>"Shipping",_=>"Haulage" })+
-                        (closed?" is missing at ":" is full at ")+Place(state)+".";
-                    int more=(int)missing["missing"]-1;
-                    if(closed && more>0) text+=$" {more} more {(more==1?"stop":"stops")} on this route also {(more==1?"lacks":"lack")} carriers.";
+                    string text=status=="No port"?Place(state)+" has no port.":"Infrastructure is full in "+Place(state)+".";
                     if((bool)missing["mine"]) Add("Build "+((string)t.Find("buildings",type)?["name"]??type),BuildOrder(state,type),text);
                     else Add("",new JObject {["kind"]="note"},text+" That state is abroad.");
-                }
-                if(status=="Freight cost" && q["dear"] is JObject dear)
-                {
-                    string type=(string)dear["mode"] switch { "road" or "river" or "canal"=>"wagonyard","rail"=>"railway","coast" or "sea"=>"port",_=>null };
-                    string state=(string)dear["state"];
-                    if(type!=null && (bool)dear["mine"]) Add("Build "+((string)t.Find("buildings",type)?["name"]??type),BuildOrder(state,type),"Highest freight cost at "+Place(state)+".");
-                    else if(type!=null) Add("",new JObject {["kind"]="note"},"The most expensive freight leg starts abroad in "+Place(state)+".");
                 }
                 if(status=="No price gap" && local!=null)
                 {
@@ -245,10 +231,10 @@ namespace Ledger.Simulation
                 if(flow>.01 && imp && partner!=null && partner!=nation && block==null)
                     Add("Embargo for 26 weeks",new JObject {["kind"]="override",["impact"]=-profit*flow,["args"]=new JObject {["kind"]="embargo",
                         ["target"]=partner,["good"]=id,["weeks"]=26}},"Stops this good in both directions and worsens relations.");
-                var report=new JObject {["dir"]=dir,["partner"]=partner,["region"]=q["region"],["src"]=q["src"],["dst"]=q["dst"],["from"]=from,["to"]=to,["block"]=block,["flow"]=flow,["turned"]=turned,["missing"]=missing?.DeepClone(),
+                var report=new JObject {["dir"]=dir,["partner"]=partner,["region"]=q["region"],["src"]=q["src"],["dst"]=q["dst"],["from"]=from,["to"]=to,["block"]=block,["flow"]=flow,["missing"]=missing?.DeepClone(),
                     ["parts"]=p,["buyer"]=q["buyer"],["landed"]=q["landed"],["pay"]=pay,["status"]=status,["actions"]=actions};
                 if((gap>1e-6 || status=="No price gap") && counts[status]!=null) counts[status]=(int)counts[status]+1;
-                if(gap>1e-6 && flow<=.01 && status is "No transport" or "Freight full" or "Freight cost" or "Tariff" or "Blocked" &&
+                if(gap>1e-6 && flow<=.01 && status is "No port" or "Infrastructure full" or "Freight cost" or "Tariff" or "Blocked" &&
                     (!stopped.TryGetValue(g,out var known) || Num(known,"gain")<gap*qty))
                     stopped[g]=new JObject {["g"]=g,["report"]=report,["gain"]=gap*qty};
                 return report;

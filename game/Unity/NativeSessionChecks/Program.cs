@@ -86,7 +86,7 @@ CampaignSession Open(SaveEnvelope save){
 }
 var priorDate = new GameDate(-1, 1840);
 Require(priorDate.Year==1839 && priorDate.WeekOfYear==51 && priorDate.MonthEnd,"preparation calendar");
-var opening = SaveEnvelope.NewGame(content,setup,ReadEnvelope("start").Nation,"1","standard",false);
+var opening = SaveEnvelope.NewGame(content,setup,ReadEnvelope("start").Nation,"1","standard");
 int initialWeeks=(int)opening.State["nations"]["ringWeeks"];
 using(var fresh=new CampaignSession(content,root,slots,setup,opening,true,consumeOpeningRows:true)){
     var prepared=fresh.Snapshot();

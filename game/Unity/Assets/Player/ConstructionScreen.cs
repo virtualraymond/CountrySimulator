@@ -242,7 +242,7 @@ namespace Ledger.Player
                 if(!(size>0))return;
                 bool front=(string)cmd["src"]!="ai" && (bool?)build["front"]==true;
                 var row=new JObject {["state"]=build["state"],["type"]=build["type"],["size"]=size,
-                    ["leg"]=build["leg"],["front"]=front};
+                    ["front"]=front};
                 if(front)queue.Insert(0,row);
                 else if((bool?)build["priority"]==true)
                 {
@@ -1033,7 +1033,7 @@ namespace Ledger.Player
                     Figure(Rate(Raw(x)),56);
                     Figure(Rate((double?)x["ret"])+"\n"+Score(x),67,true);
                     var order=new VisualElement();line.Add(order);order.style.width=29;
-                    if((bool?)x["full"]!=true && (int?)x["leg"]==null && (double?)x["cost"]>0)desktop.QueueBuild(order,type,sid);
+                    if((bool?)x["full"]!=true && (double?)x["cost"]>0)desktop.QueueBuild(order,type,sid);
                     double ordered=levels(type,sid);
                     Text(strip,reason+(Goods(x).Length>0?" · +75% "+string.Join(", ",Goods(x).Select(Good)):"")+(ordered>0?$" · Government orders {ordered:0.#}":""),12,true);
                 }
@@ -1278,7 +1278,6 @@ namespace Ledger.Player
             const string automaticResume="Government construction resumes automatically when the treasury has funds again.";
             if(cashHold)Text(body,automaticResume,16,true).name="construction-cash-hold";
             var pointsNotice=Text(body,"",13,true);
-            RouteUnits routes=null;
             // Mirror QueueView on the projected lists. Active site left already includes rail scale.
             double? ProjectedPoints()
             {
@@ -1295,24 +1294,7 @@ namespace Ledger.Player
                     double? crew=definition["output"]?.Type==JTokenType.String
                         ?(double?)definition["buildLabourWeeks"]:(double?)definition["build"]?["crewWeeks"];
                     if(!crew.HasValue)return null;
-                    double scale=1;
-                    if((int?)order["leg"] is int leg && leg>=0)
-                    {
-                        if(!tables.Has("legs") || leg>=tables["legs"].Count)return null;
-                        routes??=new RouteUnits(tables);
-                        var edge=routes.GetLeg(leg);
-                        double factor=edge.Rail;
-                        // A barred leg can only be ordered after a pass opens it. If both
-                        // factors are viable, the report lacks passBuilt to distinguish them.
-                        if((bool?)tables["legs"][leg]["needsPass"]==true)
-                        {
-                            if(factor>0 && factor!=3.5)return null;
-                            factor=3.5;
-                        }
-                        if(!(factor>0))return null;
-                        scale=factor*edge.Length;
-                    }
-                    total+=crew.Value*size*scale;
+                    total+=crew.Value*size;
                 }
                 return total;
             }
@@ -1393,11 +1375,11 @@ namespace Ledger.Player
                     double? room = (double?)b["room"];
                     double size = quantities[quantity] == 0 ? Math.Max(1, room ?? 1) : quantities[quantity];
                     if (room >= 1) size = Math.Min(size, room.Value);
-                    string route = (string)b["end"] != null ? " to " + State(b["end"]) : "";
                     int queued = queue.Count(x => (string)x["type"] == type && (string)x["state"] == state);
                     int active = sites.Count(x => (string)x["type"] == type && (string)x["state"] == state);
-                    Text(quote, $"{Building(type)} in {State(state)}{route} · {active} sites · {queued} waiting orders", 18, true);
+                    Text(quote, $"{Building(type)} in {State(state)} · {active} sites · {queued} waiting orders", 18, true);
                     if (room.HasValue) Text(quote, $"Remaining capacity · {Math.Max(0, room.Value):N2} levels");
+                    if ((double?)b["infra"] is double adds) Text(quote, $"+{adds * size:0.#} infrastructure");
                     if ((double?)b["cost"] is double unitCost)
                     {
                         Text(quote, $"{size:0.##} levels · About £{unitCost * size:N2} in total · {b["weeks"]} weeks per level at full pace");
@@ -1412,7 +1394,6 @@ namespace Ledger.Player
                         {
                             "locked" => "Research the required technology first.",
                             "no_room" => "No room for another level here. Choose a different state.",
-                            "no_leg" => "No eligible rail connection starts here.",
                             "no_fiscal" => "Government construction is unavailable in this scenario.",
                             _ => reason.Replace('_', ' ')
                         }, 16, true);
@@ -1422,7 +1403,6 @@ namespace Ledger.Player
                     Click(quote, "Add to construction queue", () =>
                     {
                         var args = new JObject { ["state"] = state, ["type"] = type, ["size"] = size };
-                        if ((int?)b["leg"] is int leg) args["leg"] = leg;
                         if (position == 1) args["priority"] = true;
                         if (position == 2) args["front"] = true;
                         Send("state_build", args);

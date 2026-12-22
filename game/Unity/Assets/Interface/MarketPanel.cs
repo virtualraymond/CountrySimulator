@@ -820,16 +820,16 @@ namespace Ledger.Player
                 string Why(JToken q)=>((string)q["cause"]) switch {
                     "Blocked"=>"Blocked · "+(((string)q["block"]) switch {
                         "embargo_good"=>"embargo on this good","export_ban"=>"export ban",
-                        "closed_leg"=>"road or river closed",_=> (string)q["block"]??"embargo"}),
-                    "No transport"=>"No transport","No route"=>"No import route","Supply short"=>"Sources sold out",
-                    "Growing"=>"Imports growing",_=>"Imports at full flow"};
+                        _=> (string)q["block"]??"embargo"}),
+                    "Infrastructure full"=>"Infrastructure full","No port"=>"No port","Supply short"=>"Sources sold out",
+                    _=>"Imports would not pay"};
                 string Tip(JToken q)=>((string)q["cause"]) switch {
                     "Blocked"=>"Routes that would bring it are blocked.",
-                    "No transport"=>"Traders would bring it, but carriers on the way are missing or full. See Freight.",
-                    "No route"=>"No source lands it cheaper after freight and duty.",
-                    "Supply short"=>"The source market sold out. More freight will not help.",
-                    "Growing"=>"Traders plan to bring more than they carry now.",
-                    _=>"All profitable routes are full. Remaining bids are below import costs."};
+                    "Infrastructure full"=>"This state or the source has no spare infrastructure. See Freight.",
+                    "No port"=>(bool?)q["abroad"]==true?"Sources are across the water and have no port.":
+                        "Sources are across the water and there is no port here.",
+                    "Supply short"=>"The sources sold out. More infrastructure will not help.",
+                    _=>"Remaining bids are below the cost of bringing it in."};
                 int Affected(string cause)=>matches.Count(x=>losses[x.Index].Any(q=>(string)q["cause"]==cause));
                 var plate=BarBox(table,422,35);
                 plate.style.backgroundImage=Lacquer();
@@ -867,10 +867,10 @@ namespace Ledger.Player
                     plate.tooltip="Unfilled buy orders valued at each state's price";
                 }
                 var totals=BarBox(table,422,30);
-                Cell(totals,$"{matches.Count} goods unfilled",120,12,Paper,TextAnchor.MiddleCenter);
-                Cell(totals,Affected("Blocked")+" blocked",76,12,BarGold,TextAnchor.MiddleCenter);
-                Cell(totals,Affected("No transport")+" no transport",104,12,BarGold,TextAnchor.MiddleCenter);
-                Cell(totals,Affected("No route")+" no import route",122,12,BarGold,TextAnchor.MiddleCenter);
+                Cell(totals,$"{matches.Count} goods unfilled",130,12,Paper,TextAnchor.MiddleCenter);
+                Cell(totals,Affected("Blocked")+" blocked",80,12,BarGold,TextAnchor.MiddleCenter);
+                Cell(totals,Affected("Infrastructure full")+" infrastructure full",124,12,BarGold,TextAnchor.MiddleCenter);
+                Cell(totals,Affected("No port")+" no port",82,12,BarGold,TextAnchor.MiddleCenter);
                 var head=BarBox(table,422,24);
                 MarketFold(head);
                 unmetOrder.Bind(Cell(head,"  Good",207,12,dim,TextAnchor.MiddleLeft),"Good",false,Draw);
@@ -940,7 +940,7 @@ namespace Ledger.Player
                     var actions=BarBox(card,414,34);
                     BuildMaker(actions,x);
                     ButtonAt(actions,"Trade orders",119,()=>Open("trade","orders:"+x.Id));
-                    if((string)main["cause"]=="No transport")ButtonAt(actions,"Freight",84,()=>Navigate("freight"));
+                    if((string)main["cause"] is "Infrastructure full" or "No port")ButtonAt(actions,"Freight",84,()=>Navigate("freight"));
                     else ButtonAt(actions,"Routes",84,()=>Open("trade","routes:"+x.Id));
                     ButtonAt(actions,"Open",68,OpenGood).name="market-unfilled-open-"+x.Id;
                     WorldPrices(card,x).style.marginLeft=6;
@@ -1100,7 +1100,7 @@ namespace Ledger.Player
                         var report=BarBox(card,410,23);
                         Cell(report,State(s),160,13,BarGold,TextAnchor.MiddleLeft);
                         Cell(report,MarketQty((double)loss["lost"])+" unfilled",100,12,dim);
-                        Cell(report,(string)loss["cause"]=="No route"?"No import route":(string)loss["cause"],138,13,Paper);
+                        Cell(report,(string)loss["cause"],138,13,Paper);
                         BarAction(report,"Open state",()=>Navigate("state",states[s]));
                     }
                 }

@@ -89,6 +89,17 @@ namespace Ledger.Simulation
                     if(type=="construction") Construction.Add(state);
                 }
             }
+            // Unfinished railway and port projects of one nation.
+            internal int Infrastructure(NativeWorld w,int n)
+            {
+                int count=0;
+                foreach(var q in Items(w.State["fiscal"]?["queue"]))
+                    if(Scalar.Integer(q["nation"])==n && Carrier(Scalar.Text(q["type"])))count++;
+                foreach(var site in Items(w.State["sites"]))
+                    if(Active(site) && Government(site) && Carrier(Scalar.Text(site["type"])) && Owner(w,Scalar.Integer(site["state"]))==n)count++;
+                return count;
+                static bool Carrier(string type) => type=="railway" || type=="port";
+            }
             bool loaded;
             internal void Observe(NativeWorld w)
             {
@@ -161,32 +172,28 @@ namespace Ledger.Simulation
             return 1+sum;
         }
 
-        internal static JArray Freight(NativeWorld w,JObject scratch,int n,int[] states,Recipes recipes)
+        // Where space is short: a railway, or a port on the coast. Every coastal
+        // land block without a port also needs one.
+        internal static JArray Freight(NativeWorld w,int[] states)
         {
-            var x=w.State;
+            var needs=new JArray();
             var t=NativeData.Tables(w.Data);
-            var input=new ProductionInputs(x,t,recipes,plan:scratch.Annotation<ProductionPlan>(),native:w);
-            var services=new[]{"haulage","shipping","railfreight"}.Select(recipes.ServiceIndex).ToArray();
-            var firms=new JArray();
-            foreach(var b in NativeAi.Hosts(w,scratch).Firms[n])
-            {
-                int s=Scalar.Integer(b["state"]);
-                if(Flag(b["closed"]) || !(Scalar.OptionalReal(b["capacity"])>0) || Owner(w,s)!=n) continue;
-                if(!recipes.ForBuilding(b).Outputs.Any(o=>o.IsService && services.Contains(o.Index))) continue;
-                firms.Add(new JObject { ["s"]=s, ["type"]=b["type"], ["method"]=b["method"],
-                    ["capacity"]=b["capacity"],["moth"]=Scalar.OptionalReal(b["moth"])??0,
-                    ["bloc"]=Bloc(w,n,Scalar.Text(b["type"])),["scale"]=input.EconomyOfScale(b) });
-            }
-            var ports=NativeAi.Hosts(w,scratch).Ports(w);
-            var rows=new JArray();
+            var blocks=TradeBlocks.For(w);
+            // Levels that would bring supply to 1.2 times what was used.
+            void Add(int s,string type,double ratio) => needs.Add(new JObject { ["s"]=s,["type"]=type,["ratio"]=ratio,
+                ["size"]=Math.Max(1,Math.Ceiling(Infrastructure.Missing(w,s)/Math.Max(1e-9,Infrastructure.LevelSupply(w,type))-1e-9)) });
+            bool Coastal(int s) => t["states"][s]["seaZone"] is JToken zone && zone.Type!=JTokenType.Null;
+            var done=new HashSet<int>();
             foreach(int s in states)
             {
-                var row=new JArray(s);
-                foreach(int k in services) row.Add(k<0?0:At(w,x["services"]["demand"],s*recipes.ServiceCount+k));
-                row.Add(ports[s]); row.Add(At(w,x["legs"]["portUsed"],s)); row.Add(At(w,x["legs"]["held"],s*4+3));
-                rows.Add(row);
+                int block=blocks.Of[s];
+                if(Coastal(s) && blocks.PortState[block]<0 && done.Add(block))Add(s,"port",0);
+                double ratio=Infrastructure.Cover(w,s);
+                if(!(ratio<1))continue;
+                Add(s,"railway",ratio);
+                if(Coastal(s))Add(s,"port",ratio);
             }
-            return (JArray)CarrierNeeds.Run(new JObject { ["states"]=rows,["firms"]=firms },t)["needs"];
+            return needs;
         }
 
         static bool Paused(NativeWorld w,int n)
@@ -203,18 +210,20 @@ namespace Ledger.Simulation
             var t=NativeData.Tables(w.Data);
             var hosts=NativeAi.Hosts(w,scratch);
             var projects=hosts.Projects??=new Projects(w);
-            if(projects.Count(n)>=(mode=="construction"?8:4)) return;
+            // Infrastructure does not wait behind other works: its limit counts only itself.
+            if(mode!="freight" && projects.Count(n)>=(mode=="construction"?8:4)) return;
             projects.Observe(w);
             bool Busy(int s,string type) => projects.Orders.Contains((n,s,type)) || projects.Sites.Contains((s,type));
             var states=hosts.States[n].ToArray();
             var recipes=w.State.Annotation<NativeInvestment.BuildingIndex>()?.Recipes ?? Recipes.Shared(t);
             JObject need=null;
-            if(mode=="construction" || !projects.Room.ContainsKey(n))
+            if(mode=="freight") { if(projects.Infrastructure(w,n)>=4) return; }
+            else if(mode=="construction" || !projects.Room.ContainsKey(n))
             {
                 need=Need(w,n,states,recipes,mode!="construction",hosts.Firms[n],projects);
                 projects.Room[n]=Scalar.Flag(need["room"]);
             }
-            if(!projects.Room[n]) return;
+            if(mode!="freight" && !projects.Room[n]) return;
             var rows=new JArray();
             var packet=new JObject { ["mode"]=mode, ["rows"]=rows };
             JArray because=null;
@@ -254,12 +263,14 @@ namespace Ledger.Simulation
             }
             else
             {
-                if(x["legs"]?["held"] is not JObject) return;
-                foreach(JObject item in Freight(w,scratch,n,states,recipes))
+                if(x["infra"] is not JObject) return;
+                foreach(JObject item in Freight(w,states))
                 {
                     int s=Scalar.Integer(item["s"]); string type=Scalar.Text(item["type"]);
-                    if(Busy(s,type)) continue;
-                    if(type!="railway") item["room"]=NativeConstruction.LimitRoom(w,s,type)-NativeInvestment.QueuedLevels(w,s,type);
+                    // A railway or a port on the way already covers a state's shortage.
+                    // A block's first port waits only for a port.
+                    if(Scalar.Real(item["ratio"])>0 ? Busy(s,"railway") || Busy(s,"port") : Busy(s,type)) continue;
+                    item["room"]=NativeConstruction.LimitRoom(w,s,type)-NativeInvestment.QueuedLevels(w,s,type);
                     rows.Add(item);
                 }
                 packet["step"]=3; packet["critical"]=.8;
@@ -283,8 +294,8 @@ namespace Ledger.Simulation
         public static void Auto(NativeWorld w,JArray reasons,JObject scratch,int n,JObject d)
         {
             if(Paused(w,n)) return;
-            Project(w,reasons,scratch,n,"construction");
             Project(w,reasons,scratch,n,"freight");
+            Project(w,reasons,scratch,n,"construction");
         }
     }
 }
