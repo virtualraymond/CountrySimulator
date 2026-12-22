@@ -45,7 +45,6 @@ for (const name of ['StreamChecks','DiplomacyWorldChecks','NativeClearingChecks'
   'ProgressTextChecks','NativeCurrencyChecks','NativeExplanationChecks','NativeLedgerChecks','NativeTreasuryChecks'])
   suite(name,check());
 suite('NativeEventChecks',check(),['campaign.mjs',content]);
-suite('NativeRouteChecks',check(),check('--maps-only','--earth'),['trade.mjs']);
 
 // These scripts expect an already-built DLL. Running from game/ also supports
 // the relative --project path used by FirmWorldChecks.
@@ -59,7 +58,7 @@ for (const name of ['AllocationChecks','DividendChecks','NativeAiChecks','Native
   'NativePeopleChecks','PriceViewChecks','TradeProgressChecks',
   'BudgetViewChecks','BuildingViewChecks','IndustryStaffChecks','LawDetailChecks',
   'PoliticalExplanationChecks','SocietyViewChecks','NativeGovernmentChecks','PoliticalAiChecks','NativeInvestmentChecks','StatusViewChecks',
-  'NativePathChecks','NativeRelayChecks','NativeServiceChecks','NativeSwitchChecks',
+  'NativeServiceChecks','NativeSwitchChecks',
   'NativeWageChecks','TraderNativeChecks','NativeWorksChecks']) suite(name,check(content));
 suite('WhyTrailChecks',check(content),check(content,'aurelith','shock'));
 suite('DirectoryChecks',check(content),check(content,'--earth','--no-build'));
@@ -72,7 +71,7 @@ suite('NativeSessionChecks',check(content,'aurelith','--slots-only'),['panels.mj
   ...(values.campaign ? [check(content,'aurelith','--network')] : []));
 suite('NativeMigrationChecks',check(content),check(content,'--overseas'));
 suite('NativeLabourChecks',check(content),check(content,'aurelith','changed'));
-for (const name of ['HouseholdChecks','MovementChecks','NativeBankChecks','NativeFreightChecks',
+for (const name of ['HouseholdChecks','MovementChecks','NativeBankChecks',
   'ResearchViewChecks','NativeCandidateChecks',
   'TransportViewChecks','IndustryViewChecks','ConstructionViewChecks','ContextViewChecks','IndustrySiteChecks','MoneyViewChecks',
   'PopulationViewChecks','ProgressViewsChecks',

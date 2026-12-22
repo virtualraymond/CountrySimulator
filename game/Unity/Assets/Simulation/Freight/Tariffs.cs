@@ -9,45 +9,6 @@ namespace Ledger.Simulation
         public const int Gold = -1;
         public const double ExchangeFee = .005;
 
-        // Keep input order. Warnings and expiry alerts are emitted while the old
-        // list is still installed. Only an expired closure rebuilds the leg flags.
-        public static JObject Expire(JObject packet, GameTables tables)
-        {
-            var list = packet["overrides"] as JArray ?? new JArray();
-            int week = (int)packet["week"];
-            var drop = new JArray();
-            var alerts = new JArray();
-            bool rebuild = false;
-            for (int i = 0; i < list.Count; i++)
-            {
-                var item = list[i];
-                double left = ((double?)item["until"] ?? double.NaN) - week;
-                if (!(left <= 0 || left == 2)) continue;
-                if (left <= 0)
-                {
-                    drop.Add(i);
-                    if ((string)item["kind"] == "close_leg") rebuild = true;
-                }
-                alerts.Add(new JObject {
-                    ["kind"] = left <= 0 ? "override-expired" : "override-expiring",
-                    ["nation"] = item["nation"], ["override"] = item["kind"], ["good"] = item["good"]
-                });
-            }
-            var result = new JObject { ["drop"] = drop, ["alerts"] = alerts };
-            if (rebuild)
-            {
-                var closed = new JArray();
-                if (tables.Has("legs")) foreach (var item in list)
-                {
-                    if ((string)item["kind"] != "close_leg" || (double?)item["until"] <= week) continue;
-                    int leg = tables["legs"].IndexOf((string)item["leg"] ?? "");
-                    if (leg >= 0) closed.Add(leg);
-                }
-                result["closed"] = closed;
-            }
-            return result;
-        }
-
         public static double FxRate(double[] par, int from, int to)
         {
             if (from == to || par == null) return 1;

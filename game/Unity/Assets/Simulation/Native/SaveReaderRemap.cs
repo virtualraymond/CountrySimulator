@@ -215,14 +215,6 @@ namespace Ledger.Simulation
                     if (Typed(legs[key]) && Typed(next[key]) && Read(legs[key]).Length==Read(next[key]).Length)
                         next[key]=SaveArrays.Encode("Float64Array",Read(legs[key]).Cast<object>().Select(Convert.ToDouble).ToArray());
                 if (legs["railOwn"]!=null) next["railVer"]=((int?)next["railVer"]??0)+1;
-                var closed=Read(next["closed"]);
-                foreach (var o in state["trade"]?["overrides"] as JArray ?? new JArray())
-                    if ((string)o["kind"]=="close_leg" && tables.Has("legs"))
-                    {
-                        int i=tables["legs"].IndexOf((string)o["leg"]??"");
-                        if (i>=0) closed.SetValue(Convert.ChangeType(1,closed.GetType().GetElementType()),i);
-                    }
-                next["closed"]=SaveArrays.Encode((string)next["closed"]["$ta"],closed);
                 state["legs"]=next;
             }
             if (state["continent"]?["overseas"] is JObject overseas)

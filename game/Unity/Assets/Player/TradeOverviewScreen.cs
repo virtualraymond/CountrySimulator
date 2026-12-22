@@ -551,7 +551,7 @@ namespace Ledger.Player
                 Figures(body,("States",rows.Select(State).Distinct().Count().ToString(),"States with shortages"),
                     ("Goods",shortages.Count.ToString(),"Goods with shortages"),
                     ("Shortfalls",rows.Length.ToString(),"State and good pairs with demand above supply"),
-                    ("No transport",rows.Count(Held).ToString(),"Shortfalls behind full infrastructure or a missing port"));
+                    ("Transport",rows.Count(Held).ToString(),"Shortfalls behind full infrastructure or a missing port"));
                 Heading(body,"Domestic shipments","National totals by good");
                 if(flows.Length==0)Explain(body,"No shipment figures available.");
                 Directory(flows,true);
