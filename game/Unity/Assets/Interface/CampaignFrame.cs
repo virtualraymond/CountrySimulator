@@ -119,7 +119,7 @@ namespace Ledger.Player
             s.left=left;s.top=top;s.width=width;s.height=height;
         }
 
-        static Button Seal(VisualElement root,string key,string title,int diameter,Action action,bool selected=false)
+        static Button Seal(VisualElement root,string key,string title,int diameter,Action action,bool selected=false,bool lawHeader=false)
         {
             var b=new Button(action){tooltip=title};
             root.Add(b);
@@ -145,6 +145,15 @@ namespace Ledger.Player
                     s.borderTopColor=selected?Brass:(Color)new Color32(184,168,135,255);
                     s.borderBottomColor=(Color)new Color32(122,99,68,255);
                 }
+                return b;
+            }
+            if(lawHeader && Resources.Load<Texture2D>("LawIcons/round-button-base-01") is Texture2D plate &&
+                Resources.Load<Texture2D>(key=="ui-ic-back"?"LawIcons/back-arrow-01":"LawIcons/close-x-01") is Texture2D glyph)
+            {
+                s.backgroundImage=plate;
+                var mark=new Image{image=glyph,scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
+                mark.style.width=mark.style.height=diameter*.52f;
+                b.Add(mark);
                 return b;
             }
             s.backgroundImage=Medallion(selected);
@@ -729,7 +738,7 @@ namespace Ledger.Player
                     heading.style.borderBottomWidth=1;
                     heading.style.borderBottomColor=Brass;
                     heading.style.paddingLeft=heading.style.paddingRight=7;
-                    Seal(heading,"ui-ic-back","Back",compact?27:39,Back);
+                    Seal(heading,"ui-ic-back","Back",compact?27:39,Back,lawHeader:route=="laws");
                     var title=RailItems.FirstOrDefault(x=>x.route==route).title??route switch{
                         "lens"=>"Map", "planner"=>"Construction","olmarket"=>"Market prices","olgoods"=>"Pinned goods",
                         "oligs"=>"Interest Groups","interests"=>"Interest Groups","registry"=>"Building Registry","census"=>"Census Data",
@@ -775,7 +784,7 @@ namespace Ledger.Player
                         summary.style.borderTopColor = Brass;
                         summary.style.color = BarIvory;
                     }
-                    Seal(heading,"ui-ic-close","Close",compact?27:39,Desk);
+                    Seal(heading,"ui-ic-close","Close",compact?27:39,Desk,lawHeader:route=="laws");
                 }
                 box.Add(content);
                 content.style.width=Length.Percent(100);
