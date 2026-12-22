@@ -306,6 +306,35 @@ The original `NavigatorCorner` in `Unity/Assets/Interface/CampaignFrame.cs` draw
 
 The reference `Victoria-3/24-usa-paused.jpg` shows North Carolina hovered, with different map treatment and outliner contents. No visual parity signoff. The national Influence and convoy capacity gaps remain separate from trim verification.
 
+## Validations 116–133 and 136–137 · Coordinator checks
+
+Evidence folders below are relative to `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/`. Each pass has a `check.log` in the named folder or its individual route folders. PNG headers confirmed 3840 × 2160 except for the small map runs at 1024 × 768. Desktop reference capture remains paused. Matching references and visual parity remain unresolved. These observations do not confer signoff.
+
+The existing hover entries for 120 and 124 document the 70-point recheck. The lower-left map trim entry preserves the rejected bronze wedge from 130 and its correction in 133 at both resolutions.
+
+### Population and Census
+
+- **116 · `3d22885d`** · In `validation116/population-strength-review/`, the opening USA report supplied Political Strength. The keyboard legend opened Workforce for Cottagers and Back restored the expanded chart. Ten swatches retained their colors and eleven small positive shares showed `<0.1%`. In `validation116/13-population-strength-week13-review/`, the imported report lacked strength and displayed the unavailable message. Five swatches and three small positive shares passed. Both checks included the States chart and ended with zero orders.
+- **128 · `28ea72a3`** · `validation128/census-columns-review/` and `validation128/13-census-columns-review/` each compared 742 state–profession rows with the report and checked both sort directions for Radicals, Loyalists, living standards and Political Strength. The first three had 742 readings in both runs. Strength had 742 readings at opening and none after import. Missing cells showed a dash, distinct from measured zero. The opening Pennsylvania Laborers filter survived trips to Workforce and State and back. Both runs preserved time, inbox, orders and slots.
+- **137 · `cbdc00c7`** · Both `validation137/census-summary-review/` and `validation137/13-census-summary-review/` restored 742 rows after filtering. Pennsylvania narrowed each view to 14 rows. At opening the strength summary changed from 86.1k to 7.7k for Pennsylvania and 6.2k for one matching row. The imported day-91 strength summary stayed unavailable. Both runs preserved time, inbox, orders and slots.
+
+### Markets, Trade and Emigration
+
+- **118** · `validation118/trade-fresh/` passed on day zero with order version zero. In `validation118/trade-populated/`, the day-364 Sugar tariff check recorded exactly one pending order through Back and report refresh. It did not establish a settlement result.
+- **119 and 121** · Four cold checks in `validation119/cold1/` through `cold4/` stopped at the hidden National market selector. The follow-up expanded Goods filters before selecting the scope. Change `0b6d464b` drew Emigration counts and Market price direction independently of missing font triangles. Both cold runs in `validation121/cold1/` and `cold2/` completed the inland and coastal Hamilton links and returns, then National, Pennsylvania and reset price views with the source bytes and campaign unchanged. The arrow correction covers these views. Earlier prewarming alone had failed intermittently in 102 and 105.
+- **123** · Market rows, Goods, Trade and Freight passed in `validation123/market-scope-review/` and `validation123/market-scope-settled-review/`. Clock, inbox, orders and slots stayed unchanged on days zero and 91.
+
+### Registry, Site and State
+
+- **117 and 126** · The initial staffing hover, comparison, pin, unpin and close passed in `validation117/site-label-review/`. The consolidated `a60074c6` replay in `validation126/` completed nine opening routes and four imported day-91 routes, with 66 captures and no change to time, inbox, orders or slots. Registry covered 258 sites and 400 levels across 20 building types, folded filters, individual rows, expansion and return. Site checks repeated the staffing actions and verified nine ordered Construction method lines with Construction points, Fabric and Timber icons and hint dismissal. State checks included blocked construction, forecast navigation, Local Prices, Overview, Population and three occupation portraits. The portrait check saw one GDP reading. It did not establish a GDP time series.
+- **129 and 132** · `validation129/state-worker-review/` and `validation132/state-worker-review/` each checked 15 reported cards and two explicitly synthetic thresholds with no change to orders or version. In 132 the signed figures `+(<£0.0001)` and `−(<£0.0001)` retained the corresponding £0.00001 magnitude and sign in the hints. On the reported cards, Furniture showed +£0.0222 with +£0.022174 in the hint and Construction showed −£0.0011 with −£0.001057. Both hints began at 488.8, clear of the panel edge at 464.1. The live captures are separate from `synthetic-state-worker-thresholds.png`.
+- **136 · `24a47ef8`** · In three separate fresh USA sessions, the Site controls displayed a submission acknowledgement and left exactly one order pending on day zero. `validation136/guarantee/` requested a 5% return guarantee on the Grain farm `usa:farm`. `validation136/offer/` offered the same site for privatisation with zero state-owned levels, a standing instruction only. `validation136/paid/` requested paid nationalisation of one level at `usa_8:farm`. No settlement or save followed. No bank holding, active guarantee, voluntary listing or unpaid option appeared among 311 sites. Bank purchase and its outcome, stopping a guarantee, withdrawal from sale and uncompensated nationalisation remain unverified. The acknowledgement appears after submission. There is no separate confirmation dialog for these three commands.
+
+### Law negotiation
+
+- **122, 125 and 127** · The first attempt stopped with a null reference after the week-one offer. Pass 125 remounted the offers and completed the negotiation. In `validation127/check.log` the real USA Traditionalism run issued one enactment and one concession over two weeks without saving. The receipt remained attached to the active panel before and after capture, including reopening at order and visit version 2. The week-two settled view is separate from the pending receipt.
+- **131** · `validation131/check.log` found no eligible cabinet with two opposing groups and issued no orders. The single-opponent run cannot verify that a pending concession disables alternatives across multiple opponents. That check remains open.
+
 ## Verified controls
 
 20 Dec 2026 · Unity Windows IL2CPP · Earth 1836, USA · 3840 × 2160 · integrated at `b558b94b`, retested at `72fc6a8a`. The two revisions have identical Unity code.
