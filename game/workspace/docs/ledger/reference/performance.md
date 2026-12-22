@@ -1,5 +1,7 @@
 # Measuring simulation performance
 
+For live stalls, use the [whole player profiler](../runs/Method-profiling/README.md#whole-player-capture). Its [USA timeline and opportunities](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/README.md) separate simulation, navigation, frame, image decode and memory costs.
+
 Use the [profiling skill](../../../.agents/skills/ledger-profile/SKILL.md) for first triage, [Unity traces](../../../.agents/skills/unity-tick-trace/SKILL.md) for attribution and [runtime comparisons](../../../.agents/skills/runtime-benchmark/SKILL.md) for measured results. Both assistants have the same readers. The scripts work offline on saved captures.
 
 [Perf](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/README.md) owns optimization proposals, investigations and raw captures. The [104-week series](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/earth-usa-104) and [worker comparison](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/earth-usa-6-vs-16) also have six matching CSVs under [runs](../runs) for local evidence links. Exclude the 48-week capture from complete comparisons. Preserve cited snapshots when adding new runs. For a correction, verify provenance, update both copies together and compare SHA-256 before reusing the results.

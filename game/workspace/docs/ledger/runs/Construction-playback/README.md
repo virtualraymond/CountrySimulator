@@ -270,6 +270,12 @@ On the lighter tab tour, Buildings was requested at 21,558.509 ms, returned its 
 
 Exclude the separate tour-standard attempt. It stopped on day 36 in EarthImages.Decode during Buildings navigation. The complete orders-standard recovery stayed on the desk. Duplicate order log markers in the Standard build were checked as pairs against the 12 accepted orders and matching final hash. The new offline reader rejects partial logs. The [profiling workflow](../../workflows/ledger-profile.md) and paired skills remain applicable. The capture guide documents the required workload injection order, daily trace grouping and launch isolation.
 
+## Follow-up with continuous frame timing
+
+The [maintained player profiler](../Method-profiling/README.md#whole-player-capture) now covers the gaps between weekly steps. In its [single visible tour](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/README.md), Buildings waited 917 ms for the active step, then spent 112 ms reading and 447 ms mounting. Frame 8303 recorded 87 image decodes for 401 ms on the main thread. The next two mounts took about 20 ms with no main-thread decode. This explains the new hitch. The earlier 917 ms mount lacked method evidence, so its exact breakdown remains unknown.
+
+The script issued nationwide orders. A one-state quote alone cannot fix that measured workload. Ten Construction reads took 11.69 s, including initial and superseded requests. This profile includes probe overhead. Compare the [recorded actions](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/actions.csv) with the [timeline](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/player.html). The Market result arrived early during a simulation step. The first mount took 170 ms, well before its next refresh.
+
 ## Reuse
 
 See [Codex profiling](../../../../.agents/skills/ledger-profile/SKILL.md) and [Claude profiling](../../../../.claude/skills/ledger-profile/SKILL.md).
