@@ -13,7 +13,7 @@ namespace Ledger.Player
         static readonly Color BarGreen = new Color32(144,214,114,255), BarBlue = new Color32(141,206,246,255);
         static readonly Color BarRed = new Color32(255,127,108,255);
         const string InfluenceHint="Influence is unavailable. The game does not track national diplomatic influence.";
-        const string ConvoysHint="Convoys are unavailable. The game tracks local shipping, but has no national convoy pool.";
+        const string SupplyShipsHint="Supply Ships are unavailable. Ledger does not track ships assigned to armies or fleets.";
         static readonly double[] WheelRates = {1,2,5,20,double.PositiveInfinity};
         VisualElement barMetrics, barDayFill, barWheel, barWarnings, barSituationAnchor;
         VisualElement barPause, barPlay, barPressed;
@@ -801,7 +801,8 @@ namespace Ledger.Player
                 Inventory("flag",barMetrics.parent[0]);
                 Inventory("bureaucracy",Metric("Bureaucracy"));
                 Inventory("authority",Metric("Authority"));
-                foreach(var unavailable in new[]{("influence",InfluenceHint),("convoys",ConvoysHint)})
+                // Keep the existing capture ID for comparisons with earlier HUD reviews.
+                foreach(var unavailable in new[]{("influence",InfluenceHint),("convoys",SupplyShipsHint)})
                 {
                     var wrapper=Metric(unavailable.Item2);
                     var icon=wrapper?.Q<Image>();
@@ -1086,7 +1087,7 @@ namespace Ledger.Player
                 badge.generateVisualContent+=DrawUnavailable;
             }
             Unavailable("ui-rail-diplomacy",InfluenceHint);
-            Unavailable("ui-ic-ship",ConvoysHint);
+            Unavailable("ui-ic-ship",SupplyShipsHint);
             var creditCell=BarBox(upper,111,43);
             creditCell.style.marginRight=10;
             var gauge=BarBox(creditCell,43,30);
