@@ -1148,11 +1148,13 @@ namespace Ledger.Player
                     // The frame extends 5.5% beyond each edge. Keep both painted layers behind the live tiles.
                     var surround=new VisualElement{pickingMode=PickingMode.Ignore};
                     column.Add(surround);
-                    surround.style.width=surround.style.height=172;surround.style.maxWidth=Length.Percent(90);
+                    bool expandedJobs=jobs&&visit.chartDetails;
+                    int side=expandedJobs?106:172;
+                    surround.style.width=surround.style.height=side;surround.style.maxWidth=Length.Percent(90);
                     surround.style.alignSelf=Align.Center;surround.style.marginTop=15;surround.style.marginBottom=14;
                     FrameMarketChart(surround,true);
                     var chart=new VisualElement();surround.Add(chart);
-                    chart.style.width=chart.style.height=172;chart.style.maxWidth=Length.Percent(100);
+                    chart.style.width=chart.style.height=side;chart.style.maxWidth=Length.Percent(100);
                     chart.style.backgroundColor=(Color)new Color32(21,24,25,255);
                     chart.style.overflow=Overflow.Hidden;
                     Edge(chart,new Color32(112,87,58,255),1,5);
@@ -1234,24 +1236,32 @@ namespace Ledger.Player
                         if(detail)legend.AddToClassList("population-chart-detail");
                         legend.name="population-chart-"+field+"-"+(id??"aggregate");
                         legend.style.height=legend.style.minHeight=19;legend.style.marginBottom=1;
-                        legend.style.backgroundImage=Binding("stratum");
+                        if(!expandedJobs)legend.style.backgroundImage=Binding("stratum");
                         legend.style.paddingLeft=legend.style.paddingRight=3;
                         var swatch=new VisualElement();legend.Add(swatch);
-                        swatch.style.width=swatch.style.height=10;swatch.style.backgroundColor=tile.style.backgroundColor;
+                        swatch.style.width=swatch.style.height=expandedJobs?14:10;swatch.style.backgroundColor=tile.style.backgroundColor;
                         swatch.style.marginRight=4;Edge(swatch,FineRule,.6f,2);
                         if(jobs&&id!=null&&Painting("pf-"+id)!=null)
                             Art(legend,"pf-"+id,14,14).style.marginRight=2;
-                        var label=ReportCopy(legend,caption,11);
+                        var label=ReportCopy(legend,caption,expandedJobs?13:11);
                         label.style.whiteSpace=WhiteSpace.NoWrap;
                         label.style.overflow=Overflow.Hidden;label.style.textOverflow=TextOverflow.Ellipsis;
                         label.style.minWidth=0;
                         label.style.unityTextAlign=TextAnchor.MiddleLeft;
                         label.style.flexGrow=1;label.style.flexBasis=0;label.style.color=BarGold;
-                        var fraction=ReportCopy(legend,share,12,true);
+                        var fraction=ReportCopy(legend,share,expandedJobs?13:12,true);
                         fraction.style.color=BarIvory;fraction.style.width=tiny?50:42;fraction.style.unityTextAlign=TextAnchor.MiddleRight;
                         if(tiny){fraction.style.whiteSpace=WhiteSpace.NoWrap;fraction.style.flexShrink=0;}
-                        var count=ReportCopy(legend,political?PoliticalAmount(value):ReportHeads(value),11);
+                        string amount=political?PoliticalAmount(value):ReportHeads(value);
+                        var count=ReportCopy(legend,expandedJobs?"("+amount+")":amount,expandedJobs?13:11);
                         count.style.color=MutedInk;count.style.width=43;count.style.unityTextAlign=TextAnchor.MiddleRight;
+                        if(expandedJobs)
+                        {
+                            fraction.style.width=count.style.width=StyleKeyword.Auto;
+                            fraction.style.flexShrink=count.style.flexShrink=0;
+                            fraction.style.whiteSpace=count.style.whiteSpace=WhiteSpace.NoWrap;
+                            count.style.marginLeft=3;
+                        }
                         BarAction(legend,tip,SelectEntry);
                         Submit(legend,SelectEntry);
                     }
