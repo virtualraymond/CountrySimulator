@@ -283,7 +283,7 @@ namespace Ledger.Player
         void MapLayer(VisualElement panel,string mode,Color32[] palette,string[] values,JArray links)
         {
             // The visit owns its overlay. Back reattaches the same card and picker.
-            if(setup.Map!="earth1836")return;
+            if(!setup.UsesEarthAtlas)return;
             var layer=new VisualElement{name="map-values",pickingMode=PickingMode.Ignore};
             layer.StretchToParentSize();
             var labels=new List<Label>();

@@ -45,7 +45,7 @@ namespace Ledger.Player
         void StartEarth(CampaignSetup selected)
         {
             CancelEarth();
-            if(selected.Map!="earth1836")return;
+            if(!selected.UsesEarthAtlas)return;
             var load=earthLoad=new EarthLoad { Setup=selected };
             load.Ready=PrepareEarth(selected);
         }
@@ -60,7 +60,7 @@ namespace Ledger.Player
                 var tables=selected.Tables;
                 var rows=tables["states"].Rows;
                 var nations=tables["nations"].Rows;
-                string folder=Path.Combine(directory,selected.Map);
+                string folder=Path.Combine(directory,"earth1836");
                 bool high=SystemInfo.maxTextureSize>=16384;
                 load.Geography=Task.Run(()=>new EarthGeography(rows,nations));
                 load.Read=Task.Run(async ()=>EarthPackage.Read(await load.Geography.ConfigureAwait(false),folder,high,null,token),token);
@@ -532,7 +532,8 @@ namespace Ledger.Player
                 camera.clearFlags = CameraClearFlags.SolidColor;
                 var earth = atlasCamera.AddComponent<EarthView>();
                 terrain = new EarthTerrain(package,earth, camera, geography, tables["nations"].Rows.Select(n => (string)n["id"]).ToArray(),
-                    Path.Combine(directory, setup.Map), Screen.width, Screen.height, activity: CurrentActivity());
+                    Path.Combine(directory, "earth1836"), Screen.width, Screen.height, activity: CurrentActivity(),
+                    americas: setup.Map == "americas");
                 lastFrame = default;
                 var ids = tables["states"].Rows.Select(s => (string)s["name"] + " · " + (string)s["id"]).ToList();
                 int start = tables["states"].IndexOf((string)tables["nations"][nation]["capital"] ?? "");

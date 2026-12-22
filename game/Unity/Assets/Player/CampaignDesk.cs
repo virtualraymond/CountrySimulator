@@ -58,7 +58,7 @@ namespace Ledger.Player
             panel.style.maxWidth = 1100;
             panel.style.flexGrow = 1;
             panel.style.paddingTop = panel.style.paddingBottom = 18;
-            if (session != null && setup.Map == "earth1836")
+            if (session != null && setup.UsesEarthAtlas)
             {
                 panel.style.backgroundColor = (Color)new Color32(17, 30, 39, 245);
             }
@@ -372,8 +372,8 @@ namespace Ledger.Player
                     Application.Quit(0);
                     return;
                 }
-                bool earthReports=setup.Map=="earth1836" && Environment.GetEnvironmentVariable("LEDGER_UI_EARTH_REPORTS")=="1";
-                if (setup.Map == "earth1836" && (!earthReports || Environment.GetEnvironmentVariable("LEDGER_CARD_CHECK")=="1"))
+                bool earthReports=setup.UsesEarthAtlas && Environment.GetEnvironmentVariable("LEDGER_UI_EARTH_REPORTS")=="1";
+                if (setup.UsesEarthAtlas && (!earthReports || Environment.GetEnvironmentVariable("LEDGER_CARD_CHECK")=="1"))
                 {
                     async Task Submit(string name)
                     {
@@ -552,7 +552,7 @@ namespace Ledger.Player
                 bool returningFromMenu=false;
                 void VerifyBackdrop(string route)
                 {
-                    if(setup.Map!="earth1836") return;
+                    if(!setup.UsesEarthAtlas) return;
                     if(route is "front" or "settings" or "setup" or "saves" or "saves-bottom" or "saves-actions")
                     {
                         // These screens leave the campaign frame by design.
@@ -891,7 +891,7 @@ namespace Ledger.Player
             Control(links, "Population", () => Open("population"));
             Control(links, "Events", () => Open("events"));
             Control(links, "National paths and verdict", () => Open("verdict"));
-            if (setup.Map == "earth1836") Control(links, "World map", Desk);
+            if (setup.UsesEarthAtlas) Control(links, "World map", Desk);
             Control(links, "Save and load", ()=>SaveMenu());
             var leave=Control(links, "New game", NewGame);
             leave.AddToClassList("campaign-exit-warning");

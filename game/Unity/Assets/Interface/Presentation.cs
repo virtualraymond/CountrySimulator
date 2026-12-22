@@ -337,7 +337,7 @@ namespace Ledger.Player
                 switch(route)
                 {
                     case "laws":
-                        if(setup.Map=="earth1836" && nation=="usa")
+                        if(setup.UsesEarthAtlas && nation=="usa")
                         {
                             batch.Add("bn-usa-1836-office",true);
                             batch.Add("ru-usa-1836",true);

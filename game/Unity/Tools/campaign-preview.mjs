@@ -1,4 +1,5 @@
-// Stage an isolated player with both campaign maps and separate saves.
+// Stage an isolated player with all campaign maps and separate saves.
+import {MAPS} from './campaigns.mjs';
 import {cp,mkdir,mkdtemp,readFile,readdir,writeFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
@@ -22,6 +23,6 @@ await writeFile(screen,(await readFile(screen,'utf8')).replace('Application.pers
 const target=join(assets,'StreamingAssets/Ledger');
 execFileSync(process.execPath,[join(root,'Tools/content.mjs'),target,'--campaign-preview',...(earthInput?[earthInput]:[])],{stdio:'inherit',windowsHide:true});
 const catalog=JSON.parse(await readFile(join(target,'catalog.json'),'utf8'));
-if(catalog.length!==2||catalog[0].id!=='earth1836'||catalog[1].id!=='aurelith')
+if(catalog.length!==MAPS.length||catalog.some((m,i)=>m.id!==MAPS[i].id))
   throw Error('Unexpected preview content');
 console.log(project);

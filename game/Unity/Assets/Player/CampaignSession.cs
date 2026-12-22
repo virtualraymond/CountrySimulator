@@ -313,7 +313,7 @@ namespace Ledger.Player
             if(budgetOverview)panel="budget";
             // Let each reader finish updating its own state before stopping.
             Check();
-            var view = CampaignOverview.Read(w, nation, result, map == "earth1836" && panel == null, typedActivity: true, categories: activityCategories);
+            var view = CampaignOverview.Read(w, nation, result, CampaignSetup.IsEarthMap(map) && panel == null, typedActivity: true, categories: activityCategories);
             Check();
             status.Read(w, nation, panel, view, compact:true);
             Check();
