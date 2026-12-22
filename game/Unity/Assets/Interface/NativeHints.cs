@@ -254,7 +254,7 @@ namespace Ledger.Player
                     if(anchor.ClassListContains("technology-hint"))TechnologyHint(box,anchor,layer.plain);
                     else if(anchor.ClassListContains("construction-detail-hint"))ConstructionDetailHint(box,anchor,layer.plain);
                     else if(anchor.ClassListContains("registry-expanded-type"))RegistryTypeHint(box,anchor,layer.plain);
-                    else if(anchor.ClassListContains("site-method-tile"))SiteMethodHint(box,anchor,layer.plain);
+                    else if(anchor.ClassListContains("site-method-tile"))SiteMethodHint(box,anchor,layer.plain,limit);
                     else if(!StatusHint(box,anchor))HintLabel(box,layer.plain,14);
                 }
             }
@@ -370,12 +370,14 @@ namespace Ledger.Player
             return true;
         }
 
-        static void SiteMethodHint(VisualElement box,VisualElement tile,string text)
+        static void SiteMethodHint(VisualElement box,VisualElement tile,string text,float limit)
         {
             // ForecastTip supplies seven lines, followed by optional method news and the action.
             var lines=text.Split('\n');
             if(lines.Length<8 || lines.Length>9){HintLabel(box,text,14);return;}
-            box.style.width=370;
+            bool wideJobs=tile.userData is JObject method && method["staff"] is JObject staff && staff.Count>=3;
+            if(wideJobs)box.style.maxWidth=Mathf.Min(410,limit);
+            box.style.width=wideJobs?410:370;
             box.style.backgroundColor=(Color)new Color32(48,35,40,255);
             box.style.unityBackgroundImageTintColor=new Color(1.08f,.82f,.94f,1);
             var header=BarBox(box,0,0);
