@@ -38,7 +38,6 @@ namespace Ledger.Simulation
             int Index(string table,string id)=>tables[table].IndexOf(id) switch { -1=>tables[table].Count, var i=>i };
             int nn=tables["nations"].Count;
             var markets=x["markets"];
-            var legs=x["legs"];
             var diplo=x["diplo"] as JObject;
             var valuesByState=new double[ns];
             var extra=new double[ns];
@@ -156,54 +155,57 @@ namespace Ledger.Simulation
                 case "railways":
                 case "bottlenecks":
                 {
-                    var recipesForMap=Recipes.Shared(tables);
-                    int haul=recipesForMap.ServiceIndex("haulage");
+                    var space=Infrastructure.Report(world);
+                    var tracks=new double[ns];
+                    if(mode=="railways")
+                        foreach(var building in x["buildings"])
+                            if(BuildingMetrics.KindOf((JObject)building)=="railway" && Scalar.OptionalFlag(building["closed"])!=true &&
+                                Scalar.OptionalFlag(building["mothballed"])!=true)
+                                tracks[BuildingMetrics.StateOf((JObject)building)]+=(double?)building["levels"]??(double?)building["capacity"]??0;
                     for(int s=0;s<ns;s++)
                     {
-                        if(mode=="freight" && haul>=0)
+                        if(mode=="freight")valuesByState[s]=space.Half[s];
+                        else if(mode=="railways")valuesByState[s]=tracks[s];
+                        else
                         {
-                            int i=s*recipesForMap.ServiceCount+haul;
-                            valuesByState[s]=Num(x["services"],"price",i);
-                            extra[s]=Num(x["services"],"band",i);
-                        }
-                        if(mode=="bottlenecks")for(int j=0;j<4;j++)
-                        {
-                            double held=Num(legs,"held",4*s+j);
-                            if(held>=.5)valuesByState[s]+=held;
+                            valuesByState[s]=space.Supply(s)>0 ? space.Used[s]/space.Supply(s) : 0;
+                            extra[s]=space.Used[s];
+                            count[s]=space.Full(s) ? 1 : 0;
                         }
                     }
-                    var ids=tables.Rows("states").Select((r,i)=>(id:(string)r["id"],i)).ToDictionary(p=>p.id,p=>p.i);
-                    int l=-1;
-                    if(tables.Has("legs"))foreach(var leg in tables.Rows("legs"))
+                    if(mode=="railways" && tables.Has("legs"))
                     {
-                        l++;
-                        if(!ids.TryGetValue((string)leg["from"],out int a)||!ids.TryGetValue((string)leg["to"],out int b))continue;
-                        double qty=0;
-                        if(mode=="railways")
+                        // A line runs where both ends have a railway.
+                        var ids=tables.Rows("states").Select((r,i)=>(id:(string)r["id"],i)).ToDictionary(p=>p.id,p=>p.i);
+                        foreach(var leg in tables.Rows("legs"))
                         {
-                            qty=Num(legs,"railOwn",l*2)+Num(legs,"railOwn",l*2+1);
-                            if(qty<=0)qty=Num(legs,"railLevels",l);
-                            valuesByState[a]+=qty;valuesByState[b]+=qty;
+                            if(!ids.TryGetValue((string)leg["from"],out int a)||!ids.TryGetValue((string)leg["to"],out int b))continue;
+                            double qty=Math.Min(tracks[a],tracks[b]);
+                            if(qty>0)links.Add(new JObject { ["from"]=a,["to"]=b,["value"]=qty });
                         }
-                        else for(int j=mode=="freight"?0:1;j<4;j++)qty+=Num(legs,mode=="freight"?"used":"over",6*l+j);
-                        bool closed=Num(legs,"closed",l)>0;
-                        if(qty>0 || closed)links.Add(new JObject { ["from"]=a,["to"]=b,["value"]=qty,["closed"]=closed });
                     }
                     min=valuesByState.Min();max=valuesByState.Max();
-                    if(mode=="bottlenecks")Scale("Severe","Constrained","Clear");
+                    if(mode=="bottlenecks")Scale("Full","Busy","Clear");
                     else if(mode=="railways")Scale("No track","Connected");
                     else { Array.Reverse(palette);Scale("Lowest","Low","Middle","High","Highest"); }
                     break;
                 }
                 case "flows":
-                    foreach(var route in NativeWorld.RouteView((x["trade"] as JObject)?["routes"]))
+                    if(x["trade"] is JObject)
                     {
-                        double flow=(double?)route["flow"]??0;
-                        if(flow<=0 || !string.IsNullOrEmpty((string)route["blocked"]))continue;
-                        int a=(int)route["src"],b=(int)route["dst"],g=(int)route["good"];
-                        if(a>=0 && a<ns)valuesByState[a]+=flow;
-                        if(b>=0 && b<ns)extra[b]+=flow;
-                        if(a>=0 && a<ns && b>=0 && b<ns)links.Add(new JObject { ["from"]=a,["to"]=b,["value"]=flow,["good"]=tables["goods"][g]["id"],["sea"]=Scalar.OptionalFlag(route["sea"])==true });
+                        var list=ShipmentList.Get(world);
+                        var blocks=TradeBlocks.For(world);
+                        for(int k=0;k<list.Count;k++)
+                        {
+                            ref var route=ref list.Rows[k];
+                            double flow=route.Bought;
+                            if(!(flow>0))continue;
+                            int a=route.Src,b=route.Dst,g=route.Good;
+                            if(a>=0 && a<ns)valuesByState[a]+=flow;
+                            if(b>=0 && b<ns)extra[b]+=flow;
+                            if(a>=0 && a<ns && b>=0 && b<ns)links.Add(new JObject { ["from"]=a,["to"]=b,["value"]=flow,
+                                ["good"]=tables["goods"][g]["id"],["sea"]=blocks.Land[blocks.Of[a]]!=blocks.Land[blocks.Of[b]] });
+                        }
                     }
                     Scale("Net exporter","Balanced","Net importer");break;
                 case "shortages": Scale("Food or energy","Other shortages","Clear");break;
@@ -312,10 +314,10 @@ namespace Ledger.Simulation
                         }
                         Show(worst>=10?0:total>0?1:2,score,total==1?"1 shortage":total+" shortages",worst>=10);break;
                     }
-                    case "freight": Set((max>min?Math.Min(4,(int)(5*(v-min)/(max-min))):2).ToString(),v,$"{v:N2} / haulage",other<0?"below_cost":null);break;
+                    case "freight": Set((max>min?Math.Min(4,(int)(5*(v-min)/(max-min))):2).ToString(),v,$"£{v:N2} fee");break;
                     case "flows": Show(v>other?0:v==other?1:2,v+other,$"{v:N1} out · {other:N1} in");break;
                     case "railways": Show(v>0?1:0,v,$"{v:N1} track levels");break;
-                    case "bottlenecks": Show(v<.5?2:v>=max/3?0:1,v,$"{v:N1} turned away / week",v>=.5);break;
+                    case "bottlenecks": Show(count[s]>0?0:v>=.8?1:2,v,count[s]>0?"Infrastructure full":$"{v:P0} of infrastructure used",count[s]>0);break;
                     case "output": if(v>0)Show(ranks[v],v,$"{v:N0} / week");break;
                     case "foreign":
                         if(v>0){v=other/v;Show(v<=0?0:v<.1?1:v<.25?2:v<.5?3:4,v,$"{v:P1} foreign");}break;

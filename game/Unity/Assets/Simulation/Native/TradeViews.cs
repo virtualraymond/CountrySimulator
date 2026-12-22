@@ -138,26 +138,15 @@ namespace Ledger.Simulation
                     }
                 }
                 double Money(string key) => w.State["nations"][key] is JObject col ? w.Column<double>(col)[n] : 0;
-                var native=trade["routes"]?.Annotation<TradeRows>();
-                var legacy=native==null?NativeWorld.RouteView(trade["routes"]):null;
-                int routeCount=native?.Count??legacy.Count;
+                var list=ShipmentList.Get(w);
                 if(policy)
                 {
                     // Tariffs sorts traded goods first on equal duty income.
                     var traded=new bool[width];
-                    for(int i=0;i<routeCount;i++)
+                    for(int i=0;i<list.Count;i++)
                     {
-                        if(native!=null)
-                        {
-                            var r=native[i];
-                            if(r.Avg>0 && string.IsNullOrEmpty(r.Blocked) && Own(r.Src)!=Own(r.Dst)) traded[r.Good]=true;
-                        }
-                        else
-                        {
-                            var r=legacy[i];
-                            if(Num(r,"avg")>0 && string.IsNullOrEmpty((string)r["blocked"]) && Own((int)r["src"])!=Own((int)r["dst"]))
-                                traded[(int)r["good"]]=true;
-                        }
+                        ref var r=ref list.Rows[i];
+                        if(r.Bought>0 && Own(r.Src)!=Own(r.Dst)) traded[r.Good]=true;
                     }
                     var services=new HashSet<string>((t.Has("services")?t.Rows("services"):
                         t.Rows("goods").Where((_,i)=>MarketOrder.ServiceSlot(t,i))).Select(r=>(string)r["id"]));
@@ -174,21 +163,23 @@ namespace Ledger.Simulation
                 var perGood = goods.Select(_ => new Dictionary<string,JObject>()).ToArray();
                 var live = new JArray();
                 int count=0, interrupted=0;
-                for(int index=0;index<routeCount;index++)
+                var units=RouteUnits.For(t);
+                var pars=w.State["nations"]["par"] is JObject marker ? w.Column<double>(marker) : null;
+                var owners=w.Column<int>(w.State["states"]["nation"]);
+                var blocks=TradeBlocks.For(w);
+                for(int index=0;index<list.Count;index++)
                 {
-                    var route=native?[index];
-                    var r=legacy?[index];
-                    int src=route?.Src??(int)r["src"],dst=route?.Dst??(int)r["dst"],g=route?.Good??(int)r["good"];
+                    ref var r=ref list.Rows[index];
+                    int src=r.Src,dst=r.Dst,g=r.Good;
                     bool from=Own(src),to=Own(dst);
-                    bool blocked=!string.IsNullOrEmpty(route!=null?route.Blocked:(string)r["blocked"]);
-                    if((route?.Flow??Num(r,"flow"))>0 && !blocked)
-                    {
-                        int owner=route?.Nation??(int)r["nation"];
-                        live.Add(Live((JObject)r,route,src,dst,g,owner,from||to||owner==n));
-                    }
+                    // A row the merchant could not pay for bought nothing.
+                    bool blocked=!(r.Order>0);
+                    if(r.Bought>0)
+                        live.Add(Live(ShipmentViews.Key(r),r,ShipmentViews.Fee(r,units,pars,owners),
+                            src<0 || dst<0 || blocks.Land[blocks.Of[src]]!=blocks.Land[blocks.Of[dst]],from||to||r.Nation==n));
                     if (!from && !to) continue;
                     var row=goods[g];
-                    double shipped=blocked?0:(route!=null?route.Avg??0:Num(r,"avg"));
+                    double shipped=r.Bought;
                     string field=from && to ? "internal" : from ? "exports" : "imports";
                     row[field]=Num(row,field)+shipped;
                     if (from != to && shipped>0)
@@ -196,7 +187,7 @@ namespace Ledger.Simulation
                         int s=from ? dst : src;
                         string key=s<0 ? "sea"+s : "nation"+book.Nation[s], side=from ? "exportValue" : "importValue";
                         string name=s<0 ? End(s) : (string)t["nations"][book.Nation[s]]["name"] ?? End(s);
-                        string id=s<0?NativeRoutes.End(t,s):(string)t["nations"][book.Nation[s]]["id"];
+                        string id=s<0?EndId(s):(string)t["nations"][book.Nation[s]]["id"];
                         string panel=s<0?"overseas":"diplomacy";
                         if(!perGood[g].TryGetValue(key,out var link))
                             perGood[g][key]=link=new JObject {["id"]=id,["panel"]=panel,["name"]=name,["imports"]=0,["exports"]=0,["value"]=0};
@@ -223,7 +214,7 @@ namespace Ledger.Simulation
                         .Take(200).Where(r=>(string)row["good"]==null || (string)r["target"]?["id"]==(string)row["good"]).Sum(r=>Num(r,"amount")):(double?)null;
                     active.Add(row);
                 }
-                return new JObject { ["goods"]=new JArray(goods),["desk"]=desk,["live"]=live,["counts"]=counts,["agreements"]=NativeDiplomacy.Agreements(w,n),["moves"]=Moves(),["savings"]=Savings(),
+                return new JObject { ["goods"]=new JArray(goods),["desk"]=desk,["live"]=live,["counts"]=counts,["agreements"]=NativeDiplomacy.Agreements(w,n),["moves"]=Moves(),
                     ["railwayResearch"]=RailwayResearch(),
                     ["stopped"]=new JArray(stopped.Values.OrderByDescending(x=>Num(x,"gain")).ThenBy(x=>(int)x["g"]).Take(10)),["law"]=law,["bands"]=bands,["partners"]=new JArray(partners.Values),
                     ["count"]=count,["interrupted"]=interrupted,["markets"]=Markets(),["weeks"]=26,["income"]=Money("tariffWeek"),

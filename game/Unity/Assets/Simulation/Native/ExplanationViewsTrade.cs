@@ -62,7 +62,7 @@ namespace Ledger.Simulation
             else if ((string)args["kind"] == "embargo")
             {
                 int count = 0; double flow = 0;
-                foreach (var x in NativeWorld.RouteView(w["trade"]["routes"],good:g)) if ((int)x["good"] == g && (double?)x["flow"] > 0 && string.IsNullOrEmpty((string)x["blocked"]) && ImportedRoute(x, n))
+                foreach (var x in ShipmentViews.Rows(world,good:g)) if ((int)x["good"] == g && (double?)x["flow"] > 0 && string.IsNullOrEmpty((string)x["blocked"]) && ImportedRoute(x, n))
                     {
                         count++;
                         flow += (double)x["flow"];
@@ -76,20 +76,18 @@ namespace Ledger.Simulation
             return result;
         }
 
-        JArray RouteArray(JToken a) => a as JArray ?? (a is JObject ? new JArray(world.Column(a)) : new JArray());
         JObject RouteEntry(string key, string id)
         {
-            var r = (NativeWorld.RouteView((w["trade"] as JObject)?["routes"],key:key) as JArray)?.FirstOrDefault(x => (string)x["key"] == key);
+            var r = ShipmentViews.Rows(world,key:key).OfType<JObject>().FirstOrDefault();
             if (r == null) return Readout(id, "Trade route", "trade", "money", null, false, new JArray(), "This route is no longer traded.");
             int g = (int)r["good"], src = (int)r["src"], dst = (int)r["dst"];
             string source = EndLabel(src), destination = EndLabel(dst), gid = (string)Row("goods", g)["id"];
             double Num(string field) => (double?)r[field] ?? 0;
             var lines = new JArray(Info("flow", "Flow a week", "trade", Num("flow"), ViewUnit("qty")),
-                Info("target", "Flow the traders aim for", "trade", Num("target"), ViewUnit("qty")),
+                Info("ordered", "Ordered this week", "trade", Num("order"), ViewUnit("qty")),
                 Info("source", "Source price in " + source, "coin", Num("srcPrice"), ViewUnit("money")),
-                Info("freight", "Freight a unit", "wagon", Num("freightUnit"), new JObject { ["unit"] = "money", ["modes"] = RouteArray(r["modes"]) }),
+                Info("freight", "Freight a unit", "wagon", Num("freightUnit"), ViewUnit("money")),
                 Info("tariff", "Tariff rate", "tax", Num("tariff"), ViewUnit("pct")),
-                Info("margin", "Buyer's price less landed cost, a unit", "trade", Num("margin"), ViewUnit("money")),
                 Info("landed", "Landed cost a unit", "coin", Num("landed"), ViewUnit("money")));
             int n = r["nation"]?.Type == JTokenType.Integer ? (int)r["nation"] : (int?)t["nations"]["index"][(string)r["nation"] ?? ""] ?? -1;
             if (n >= 0) foreach (var item in BlocInfo(n, "tradeAdv")) lines.Add(item);

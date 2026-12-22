@@ -78,6 +78,9 @@ namespace Ledger.Simulation
             return JObject.FromObject(new {on=true,states,hands,homeMonth=count>0?(double?)(total/count*52/12):null,regions,handWageRef});
         }
 
+        static double Open(JToken b) => On(b["mothballed"])?0:Math.Max(0,(double)b["capacity"]-Math.Max(0,(double?)b["moth"]??0));
+        static bool Own(NativeWorld w,int n,int s) => At(w,w.State["states"]["nation"],s)==n;
+
         void Overseas(NativeWorld w,int n,GameTables t,Recipes recipes,JObject view)
         {
             var state=w.State;
@@ -88,15 +91,16 @@ namespace Ledger.Simulation
             var regions=new JArray();
             view["regions"]=regions;
             if(!(state["continent"]?["overseas"] is JObject o)) return;
-            var graph=new RouteUnits(t);
-            int ship=recipes.ServiceIndex("shipping"),grain=t["goods"].IndexOf("grain");
+            var graph=RouteUnits.For(t);
+            var infra=Infrastructure.Report(w);
+            int grain=t["goods"].IndexOf("grain");
             var levels=new double[t["states"].Count];
             var steam=new bool[levels.Length];
             foreach(JObject b in state["buildings"])
             {
                 int s=(int)b["state"];
                 if(!Own(w,n,s)) continue;
-                if(ship>=0 && recipes.ForBuilding(b).Outputs.Any(x=>x.IsService && x.Index==ship))
+                if((string)b["type"]=="port")
                     levels[s]+=(double)b["capacity"];
                 if((string)b["type"]=="port" && !On(b["closed"]) && Open(b)>0 && b["method"]?.Type==JTokenType.String &&
                     ((string)b["method"]).IndexOf("sail",StringComparison.OrdinalIgnoreCase)<0) steam[s]=true;
@@ -126,11 +130,7 @@ namespace Ledger.Simulation
                     double weeks=Sail(row,t["states"][s]);
                     if(weeks<0 || levels[s]<=0) continue;
                     double? freight=null;
-                    if(ship>=0 && grain>=0)
-                    {
-                        double units=graph.SeaUnitsOf(grain,new RouteUnits.Voyage {SailWeeks=weeks,Steam=steam[s]});
-                        freight=units*D(w,state["services"]["price"])[s*recipes.ServiceCount+ship];
-                    }
+                    if(grain>=0) freight=graph.BulkAt(grain)*infra.Half[s];
                     ports.Add(JObject.FromObject(new {state=(string)t["states"][s]["id"],sailWeeks=weeks,steam=steam[s],freight}));
                 }
                 var sorted=ports.OrderBy(x=>(double)x["sailWeeks"]).ThenBy(x=>(double?)x["freight"]??double.PositiveInfinity).ToArray();
@@ -142,7 +142,7 @@ namespace Ledger.Simulation
                 if(prospects!=null) result["wage"]=prospects["there"];
                 regions.Add(result);
             }
-            foreach(var route in NativeWorld.RouteView(state["trade"]?["routes"],overseas:true) as JArray??new JArray())
+            foreach(var route in ShipmentViews.Rows(w,overseas:true))
             {
                 int dst=(int)route["dst"],src=(int)route["src"];
                 bool outgoing=dst<0;
@@ -151,7 +151,7 @@ namespace Ledger.Simulation
                 int trader=(int)route["nation"];
                 var good=t["goods"][(int)route["good"]];
                 var x=JObject.FromObject(new {state=Name(t["states"][s]),stateId=(string)t["states"][s]["id"],mine=Own(w,n,s),
-                    goodId=(string)good["id"],nation=trader,outgoing,blocked=On(route["blocked"]),flow=(double?)route["flow"]??0});
+                    goodId=(string)good["id"],nation=trader,outgoing,blocked=!((double?)route["order"]>0),flow=(double?)route["flow"]??0});
                 if(good["name"]!=null) x["good"]=good["name"];
                 if(route["key"]!=null) x["key"]=route["key"];
                 if(trader>=0 && trader<t["nations"].Count && t["nations"][trader]["name"]!=null) x["trader"]=t["nations"][trader]["name"];
