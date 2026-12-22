@@ -1,0 +1,205 @@
+diff --git a/game/Unity/Assets/Player/CampaignSession.cs b/game/Unity/Assets/Player/CampaignSession.cs
+index aba9b63e..d39858f0 100644
+--- a/game/Unity/Assets/Player/CampaignSession.cs
++++ b/game/Unity/Assets/Player/CampaignSession.cs
+@@ -299,6 +299,88 @@ namespace Ledger.Player
+             latest = view;
+         }
+
++        // Worker-owned only. The complete route also distinguishes unknown IDs and their
++        // picker fallback. Session identity fixes the viewer, map and content. Never serve
++        // a private step or retain the annotated campaign overview with the selection.
++        internal bool ReuseGoods = Environment.GetEnvironmentVariable("LEDGER_DISABLE_GOODS_REUSE") != "1";
++        internal int GoodsHits { get; private set; }
++        sealed class GoodsSlice
++        {
++            internal readonly string route;
++            internal readonly int version;
++            readonly JObject fields;
++
++            internal GoodsSlice(string route,int version,JObject source)
++            {
++                this.route=route;
++                this.version=version;
++                fields=(JObject)source.DeepClone();
++            }
++
++            internal void CopyTo(JObject view) => Attach(view,(JObject)fields.DeepClone());
++
++            internal static void Attach(JObject view,JObject source)
++            {
++                while(source.First is JProperty field)
++                {
++                    field.Remove();
++                    view.Add(field);
++                }
++            }
++
++            internal static bool Fits(JObject source)
++            {
++                // Conservative allowance per JSON node plus UTF-16 storage. Decline
++                // unknown annotations and mutable values rather than sharing aliases.
++                long remaining=1024*1024;
++                foreach(var token in source.DescendantsAndSelf())
++                {
++                    remaining-=token is JObject ? 1024 : 224;
++                    if(token is JProperty p)remaining-=2L*p.Name.Length;
++                    if(token is JValue value)
++                    {
++                        if(value.Value is string s)remaining-=2L*s.Length;
++                        else if(value.Value!=null && !value.Value.GetType().IsValueType)return false;
++                    }
++                    if(remaining<0)return false;
++                    // Parsed table labels carry immutable Json.NET source coordinates.
++                    if(token.Annotation<object>()!=null)
++                        foreach(var annotation in token.Annotations<object>())
++                            if(annotation.GetType().FullName!="Newtonsoft.Json.Linq.JToken+LineInfoAnnotation")return false;
++                }
++                return true;
++            }
++        }
++
++        GoodsSlice recentGood,previousGood;
++
++        void ReadIndustry(NativeWorld w,string route,JObject view)
++        {
++            if(!ReuseGoods || displayed!=null || route==null || route.Length>256 ||
++                !(route=="ui/good" || route.StartsWith("ui/good|",StringComparison.Ordinal)))
++            {
++                industry.Read(w,nation,route,view,selectedGoodOnly:true);
++                return;
++            }
++            int version=OrderVersion;
++            if(previousGood?.route==route && previousGood.version==version)
++                (recentGood,previousGood)=(previousGood,recentGood);
++            if(recentGood?.route==route && recentGood.version==version)
++            {
++                recentGood.CopyTo(view);
++                GoodsHits++;
++                return;
++            }
++            var fields=new JObject();
++            industry.Read(w,nation,route,fields,selectedGoodOnly:true);
++            if(GoodsSlice.Fits(fields))
++            {
++                previousGood=recentGood;
++                recentGood=new GoodsSlice(route,version,fields);
++            }
++            GoodsSlice.Attach(view,fields);
++        }
++
+         JObject Describe(NativeWorld w, string panel, bool omitHouseholds=false, Func<bool> stopped=null)
+         {
+             void Check()
+@@ -338,7 +420,7 @@ namespace Ledger.Player
+             context.Read(w, nation, panel, view);
+             Check();
+             var industryPanel=(string)view["selectedBuilding"] is string siteId ? "ui/site|"+siteId : panel;
+-            industry.Read(w, nation, industryPanel, view, selectedGoodOnly: true);
++            ReadIndustry(w,industryPanel,view);
+             Check();
+             laws.Read(w, nation, panel, view);
+             Check();
+@@ -482,6 +564,7 @@ namespace Ledger.Player
+             if (transaction.Next.Index != day.Index) throw new InvalidOperationException("Campaign clock mismatch");
+             // Later days in a multi-day batch no longer match the displayed publication.
+             earlyWindow=displayed!=null && displayedDay.Index==day.Index && !day.WeekEnd;
++            recentGood=previousGood=null;
+             try { LastStage = transaction.StepDay(); }
+             finally { earlyWindow=false; }
+         }
+@@ -506,6 +589,7 @@ namespace Ledger.Player
+             {
+                 if (disposed) return;
+                 autosave.GetAwaiter().GetResult();
++                recentGood=previousGood=null;
+                 transaction.Dispose();
+                 disposed = true;
+             }
+diff --git a/game/Unity/NativeSessionChecks/EarlyReportChecks.cs b/game/Unity/NativeSessionChecks/EarlyReportChecks.cs
+index 8228ce08..2489d622 100644
+--- a/game/Unity/NativeSessionChecks/EarlyReportChecks.cs
++++ b/game/Unity/NativeSessionChecks/EarlyReportChecks.cs
+@@ -153,6 +153,62 @@ internal static class EarlyReportChecks
+         early.Issue((JObject)command.DeepClone());
+     }
+
++    static void Goods(CampaignSession session,string nation)
++    {
++        const string grain="ui/good|grain";
++        JObject Read(string route,bool hit)
++        {
++            session.ReuseGoods=false;
++            var expected=session.Inspect(route);
++            int before=session.GoodsHits;
++            session.ReuseGoods=true;
++            var actual=session.Inspect(route,false,()=>false);
++            if(!JToken.DeepEquals(expected,actual) ||
++                !Annotations(expected,out _).SequenceEqual(Annotations(actual,out _)))
++                throw new InvalidDataException("Goods mismatch "+route+" "+Difference(expected,actual,"$"));
++            if(session.GoodsHits!=before+(hit?1:0))
++            {
++                var nodes=((JArray)actual["commodities"]).DescendantsAndSelf().ToArray();
++                string annotations=string.Join(",",nodes.SelectMany(t=>t.Annotations<object>()).Select(a=>a.GetType().FullName).Distinct());
++                throw new InvalidDataException($"Unexpected Goods reuse {route} expected hit={hit} day={session.DisplayDay.Index} nodes={nodes.Length} objects={nodes.OfType<JObject>().Count()} annotations={annotations}");
++            }
++            return actual;
++        }
++        string beforeReads=Hash(session.Snapshot().Serialize());
++        var opening=Read(grain,false);
++        string other=(string)opening["commodities"].First(x=>(string)x["id"]!="grain")["id"];
++        var held=opening.DeepClone();
++        Read("ui/good|"+other,false);
++        ((JArray)Read(grain,true)["commodities"]).Clear();
++        Read(grain,true);
++        Read("ui/good",false);
++        Read("ui/good|missing-id",false);
++        Read(grain,false);
++        try
++        {
++            session.Inspect(grain,false,()=>true);
++            throw new InvalidDataException("Cancelled Goods read succeeded");
++        }
++        catch(OperationCanceledException) { }
++        Read(grain,true);
++        if(beforeReads!=Hash(session.Snapshot().Serialize()))throw new InvalidDataException("Goods reads changed save");
++        session.Issue(JObject.FromObject(new{kind="setTariffLevel",nation,args=new{good="grain",level=1}}));
++        Read(grain,false);
++        Read(grain,true);
++        session.StartStep(false,1,()=>false).GetAwaiter().GetResult();
++        session.AcceptStep();
++        Read(grain,false);
++        Read(grain,true);
++        for(int i=0;i<2;i++)
++        {
++            session.StartStep(true,0,()=>false).GetAwaiter().GetResult();
++            session.AcceptStep();
++            Read(grain,false);
++            Read(grain,true);
++        }
++        if(!JToken.DeepEquals(opening,held))throw new InvalidDataException("Opening Goods report mutated");
++        Console.WriteLine($"Goods parity passed, {session.GoodsHits} hits");
++    }
+     static void Costs(CampaignSession session,string[] names)
+     {
+         Console.WriteLine("source,week,first_ms,second_ms");
+@@ -184,6 +240,19 @@ internal static class EarlyReportChecks
+     {
+         string map=args.ElementAtOrDefault(3)??"earth1836";
+         string nation=args.ElementAtOrDefault(4)??"usa";
++        if(args.ElementAtOrDefault(6)=="goods")
++        {
++            using var session=Fresh(Path.Combine(args[0],"goods"),args[1],map,nation);
++            Goods(session,nation);
++            return;
++        }
++        if(args.ElementAtOrDefault(6)=="goods-costs")
++        {
++            using var session=Fresh(Path.Combine(args[0],"goods-costs"),args[1],map,nation);
++            Costs(session,Enumerable.Repeat("ui/good|grain",10).ToArray());
++            Console.WriteLine($"Goods hits {session.GoodsHits}");
++            return;
++        }
+         if(args.ElementAtOrDefault(6)=="costs")
+         {
+             using var session=Fresh(Path.Combine(args[0],"costs"),args[1],map,nation);

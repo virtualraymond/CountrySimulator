@@ -1,5 +1,7 @@
 # Measuring simulation performance
 
+[Goods report reuse](../runs/Goods-reuse/README.md) covers 40 Real Earth USA Windows IL2CPP Master launches and 53-week session checks. Median return and reopen times fell. First-open and tail benefits remain unproven, and the UI has yet to consume the early Max handoff.
+
 [Legacy disease saves](../runs/Disease-removal/README.md) covers retired orders, population columns and clean reloads.
 
 [Food shortages and famine retirement](../runs/Famine-removal/README.md) tracks household outcomes, political participation and campaign migration across matched Earth openings.

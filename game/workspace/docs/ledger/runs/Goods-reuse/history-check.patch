@@ -1,0 +1,182 @@
+diff --git a/game/Unity/NativeSessionChecks/EarlyReportChecks.cs b/game/Unity/NativeSessionChecks/EarlyReportChecks.cs
+index 8228ce08..337a76eb 100644
+--- a/game/Unity/NativeSessionChecks/EarlyReportChecks.cs
++++ b/game/Unity/NativeSessionChecks/EarlyReportChecks.cs
+@@ -153,6 +153,152 @@ internal static class EarlyReportChecks
+         early.Issue((JObject)command.DeepClone());
+     }
+
++    static void Goods(CampaignSession session,string nation)
++    {
++        const string grain="ui/good|grain";
++        JObject Read(string route,bool hit)
++        {
++            session.ReuseGoods=false;
++            var expected=session.Inspect(route);
++            int before=session.GoodsHits;
++            session.ReuseGoods=true;
++            var actual=session.Inspect(route,false,()=>false);
++            if(!JToken.DeepEquals(expected,actual) ||
++                !Annotations(expected,out _).SequenceEqual(Annotations(actual,out _)))
++                throw new InvalidDataException("Goods mismatch "+route+" "+Difference(expected,actual,"$"));
++            if(session.GoodsHits!=before+(hit?1:0))
++            {
++                var nodes=((JArray)actual["commodities"]).DescendantsAndSelf().ToArray();
++                string annotations=string.Join(",",nodes.SelectMany(t=>t.Annotations<object>()).Select(a=>a.GetType().FullName).Distinct());
++                throw new InvalidDataException($"Unexpected Goods reuse {route} expected hit={hit} day={session.DisplayDay.Index} nodes={nodes.Length} objects={nodes.OfType<JObject>().Count()} annotations={annotations}");
++            }
++            return actual;
++        }
++        string beforeReads=Hash(session.Snapshot().Serialize());
++        var opening=Read(grain,false);
++        string other=(string)opening["commodities"].First(x=>(string)x["id"]!="grain")["id"];
++        var held=opening.DeepClone();
++        Read("ui/good|"+other,false);
++        ((JArray)Read(grain,true)["commodities"]).Clear();
++        Read(grain,true);
++        Read("ui/good",false);
++        Read("ui/good|missing-id",false);
++        Read(grain,false);
++        try
++        {
++            session.Inspect(grain,false,()=>true);
++            throw new InvalidDataException("Cancelled Goods read succeeded");
++        }
++        catch(OperationCanceledException) { }
++        Read(grain,true);
++        if(beforeReads!=Hash(session.Snapshot().Serialize()))throw new InvalidDataException("Goods reads changed save");
++        session.Issue(JObject.FromObject(new{kind="setTariffLevel",nation,args=new{good="grain",level=1}}));
++        Read(grain,false);
++        Read(grain,true);
++        session.StartStep(false,1,()=>false).GetAwaiter().GetResult();
++        session.AcceptStep();
++        Read(grain,false);
++        Read(grain,true);
++        for(int i=0;i<2;i++)
++        {
++            session.StartStep(true,0,()=>false).GetAwaiter().GetResult();
++            session.AcceptStep();
++            Read(grain,false);
++            Read(grain,true);
++        }
++        if(!JToken.DeepEquals(opening,held))throw new InvalidDataException("Opening Goods report mutated");
++        Console.WriteLine($"Goods parity passed, {session.GoodsHits} hits");
++    }
++    static void GoodsHistory(string root,string content,string map,string nation)
++    {
++        const string route="ui/good|grain";
++        static void Step(CampaignSession session,bool week=true)
++        {
++            session.StartStep(week,week?0:1,()=>false).GetAwaiter().GetResult();
++            session.AcceptStep();
++        }
++        static void Match(JObject expected,JObject actual,string label)
++        {
++            if(actual==null || !JToken.DeepEquals(expected,actual) ||
++                !Annotations(expected,out _).SequenceEqual(Annotations(actual,out _)))
++                throw new InvalidDataException($"Goods {label} differs "+(actual==null?"missing":Difference(expected,actual)));
++        }
++        static string State(CampaignSession session)=>Hash(session.Snapshot().Serialize());
++        JObject Check(CampaignSession reference,CampaignSession cached,string label)
++        {
++            string hash=State(reference);
++            if(hash!=State(cached) || !reference.PendingOrders.SequenceEqual(cached.PendingOrders,JToken.EqualityComparer))
++                throw new InvalidDataException($"Goods {label} continuation mismatch");
++            var expected=reference.Inspect(route);
++            int hits=cached.GoodsHits;
++            Match(expected,cached.Inspect(route),label);
++            if(cached.GoodsHits!=hits)throw new InvalidDataException($"Goods {label} stale hit");
++            try
++            {
++                cached.Inspect(route,false,()=>true);
++                throw new InvalidDataException($"Goods {label} ignored cancellation");
++            }
++            catch(OperationCanceledException) { }
++            Match(expected,cached.Inspect(route),label);
++            if(cached.GoodsHits!=hits+1)
++            {
++                var nodes=((JArray)expected["commodities"]).DescendantsAndSelf().ToArray();
++                throw new InvalidDataException($"Goods {label} expected repeat hit, nodes={nodes.Length}, objects={nodes.OfType<JObject>().Count()}, chars={expected.ToString(Newtonsoft.Json.Formatting.None).Length}");
++            }
++            if(hash!=State(reference) || hash!=State(cached))
++                throw new InvalidDataException($"Goods {label} reads changed save");
++            Console.WriteLine($"Goods {label} {hash}, hits={cached.GoodsHits}, pending={cached.PendingOrders.Count}");
++            return expected;
++        }
++        string save;
++        using(var reference=Fresh(Path.Combine(root,"reference"),content,map,nation))
++        using(var cached=Fresh(Path.Combine(root,"cached"),content,map,nation))
++        {
++            reference.ReuseGoods=false;
++            cached.ReuseGoods=true;
++            CampaignSession.EarlyRequest delayed=null;
++            JObject held=null;
++            for(int week=1;week<=53;week++)
++            {
++                Step(reference);
++                Step(cached);
++                if(week is 1 or 4 or 52 or 53)
++                {
++                    var expected=Check(reference,cached,$"week {week}");
++                    if(week==1)
++                    {
++                        held=expected;
++                        delayed=new CampaignSession.EarlyRequest(cached.DisplayDay.Index,route);
++                        cached.earlyRequest=delayed;
++                        try { Step(cached,false); }
++                        finally { cached.earlyRequest=null; }
++                        Step(reference,false);
++                    }
++                }
++                if(week==4)Match(held,delayed.result,"delayed week 1");
++            }
++            Step(reference,false);
++            Step(cached,false);
++            IssueBoth(reference,cached,JObject.FromObject(new{kind="setTariffLevel",nation,args=new{good="grain",level=1}}));
++            Check(reference,cached,"midweek");
++            save=cached.Snapshot().Serialize();
++        }
++        CampaignSession Reload(string name,bool reuse)
++        {
++            string path=Path.Combine(root,name);
++            var catalog=JArray.Parse(File.ReadAllText(Path.Combine(content,"catalog.json")));
++            var setup=new CampaignSetup(content,catalog.OfType<JObject>().Single(x=>(string)x["id"]==map));
++            return new CampaignSession(content,path,new SaveSlots(Path.Combine(path,"slots")),setup,new SaveEnvelope(save),false)
++                {AutosaveEnabled=false,ReuseGoods=reuse};
++        }
++        using var baseline=Reload("reference",false);
++        using var resumed=Reload("cached",true);
++        Check(baseline,resumed,"reload");
++        Step(baseline);
++        Step(resumed);
++        Check(baseline,resumed,"after reload close");
++    }
++
+     static void Costs(CampaignSession session,string[] names)
+     {
+         Console.WriteLine("source,week,first_ms,second_ms");
+@@ -184,6 +330,24 @@ internal static class EarlyReportChecks
+     {
+         string map=args.ElementAtOrDefault(3)??"earth1836";
+         string nation=args.ElementAtOrDefault(4)??"usa";
++        if(args.ElementAtOrDefault(6)=="goods-history")
++        {
++            GoodsHistory(Path.Combine(args[0],"goods-history"),args[1],map,nation);
++            return;
++        }
++        if(args.ElementAtOrDefault(6)=="goods")
++        {
++            using var session=Fresh(Path.Combine(args[0],"goods"),args[1],map,nation);
++            Goods(session,nation);
++            return;
++        }
++        if(args.ElementAtOrDefault(6)=="goods-costs")
++        {
++            using var session=Fresh(Path.Combine(args[0],"goods-costs"),args[1],map,nation);
++            Costs(session,Enumerable.Repeat("ui/good|grain",10).ToArray());
++            Console.WriteLine($"Goods hits {session.GoodsHits}");
++            return;
++        }
+         if(args.ElementAtOrDefault(6)=="costs")
+         {
+             using var session=Fresh(Path.Combine(args[0],"costs"),args[1],map,nation);
