@@ -191,6 +191,7 @@ namespace Ledger.Player
 
         async Task Connect(SaveEnvelope save, CampaignSetup selected, bool fresh)
         {
+            artWarmup?.Hurry();
             if(earthLoad==null || earthLoad.Setup!=selected)StartEarth(selected);
             int generation=earthGeneration;
             var load=earthLoad;
@@ -208,6 +209,12 @@ namespace Ledger.Player
             if(load!=null)
             {
                 await FinishEarth(load,next);
+                if(this==null || generation!=earthGeneration)return;
+            }
+            // Every packed picture is on the GPU before the campaign opens.
+            if(artWarmup!=null)
+            {
+                await artWarmup.All;
                 if(this==null || generation!=earthGeneration)return;
             }
             session?.Dispose();
@@ -993,7 +1000,6 @@ namespace Ledger.Player
             internal int orders,version;
             internal Action fallback;
             internal Action<JObject> show;
-            internal PaintingBatch art;
         }
         PendingEarlyReport pendingEarlyReport;
         bool automaticStep;
@@ -1019,7 +1025,6 @@ namespace Ledger.Player
             if(pending==null)return;
             pendingEarlyReport=null;
             pending.owner.earlyRequest=null;
-            pending.art?.Dispose();
             if(retry && session==pending.owner && navigationVersion==pending.version)
                 nextAction??=pending.fallback;
         }
@@ -1039,12 +1044,9 @@ namespace Ledger.Player
             }
             var report=pending.request.result;
             if(report==null || !session.earlyWindow || activeStep.IsCompleted)return;
-            var prior=mountingArt;
-            mountingArt=pending.art;
             try
             {
                 pending.show(report);
-                if(pending.art!=null)preparedRoutes.Add(pending.request.source);
                 if(pendingEarlyReport==pending)opening=null;
             }
             catch(Exception error)
@@ -1054,7 +1056,6 @@ namespace Ledger.Player
             }
             finally
             {
-                mountingArt=prior;
                 if(pendingEarlyReport==pending)ClearEarlyRequest(false);
             }
         }
@@ -1190,15 +1191,13 @@ namespace Ledger.Player
                    detail==null && refreshVisit==null && recoverBack==null && !goingBack && queuedActions.Count==0 &&
                    EarlyOrdersMatch(source) && !session.DisplayDay.WeekEnd)
                 {
-                    // Own the deferred navigation while preparing its normal artwork.
+                    // Own the deferred navigation while the worker reads early.
                     // Ready restores the original action if the worker misses this frame.
                     var request=new CampaignSession.EarlyRequest(session.DisplayDay.Index,source,omitHouseholds,goodsRequest);
                     pendingEarlyReport=new PendingEarlyReport{owner=session,request=request,step=activeStep,
                         orders=session.OrderVersion,version=++navigationVersion,fallback=nextAction,show=show};
                     nextAction=null;
                     session.earlyRequest=request;
-                    pendingEarlyReport.art=PreparePaintings(source,navigationVersion);
-                    pendingEarlyReport.art?.Start(false);
                 }
                 return;
             }
@@ -1219,7 +1218,6 @@ namespace Ledger.Player
                 "workforce" when readOnlyReport && reload==null=>3, _=>-1
             };
             if(reload==null)Opening(source);
-            using var art=reload==null ? PreparePaintings(source,version) : null;
             busy=readingReport=true;
             try
             {
@@ -1248,10 +1246,7 @@ namespace Ledger.Player
                         }
                         catch(OperationCanceledException){return null;}
                     });
-                    if(art!=null && source!="buildings-directory")art.Start(false);
                     view=await reportTask;
-                    if(art!=null && source=="buildings-directory" && view!=null && this!=null &&
-                        session==active && !Stopped())art.Directory(view);
                     // Even a fast cache hit must let the initiating click and feedback paint first.
                     if(requestedFrame==Time.frameCount && this!=null && session==active &&
                         version==navigationVersion && nextAction==null)await Awaitable.NextFrameAsync();
@@ -1273,8 +1268,6 @@ namespace Ledger.Player
                 // and preselected forecasts evaluate availability as they mount.
                 if(reload!=null && (!NeedsReport() || activeVisit!=reload))return;
                 var prior=refreshVisit;
-                var priorArt=mountingArt;
-                mountingArt=art;
                 refreshVisit=reload;
                 try
                 {
@@ -1282,12 +1275,11 @@ namespace Ledger.Player
                     // Keep the original scheduled element only on this same visit.
                     var receipt=reload==null?null:page.Children().FirstOrDefault(child=>child.name=="build-notice");
                     show(view);
-                    if(art!=null)preparedRoutes.Add(source);
                     if(receipt!=null && receipt.parent==null && activeVisit?.route==reload.route)
                         page.Add(receipt);
                     if(activeVisit!=null && !busy)activeVisit.orders=orders;
                 }
-                finally { refreshVisit=prior; mountingArt=priorArt; }
+                finally { refreshVisit=prior; }
             }
             catch(Exception error)
             {
