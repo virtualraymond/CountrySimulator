@@ -1,5 +1,7 @@
 # Trace a simulation slowdown
 
+Only Raymond initiates and batches performance tests, profiling, traces and performance comparisons. Never start them automatically, including during delegated work or close-out. Use saved evidence and label unmeasured effects as estimates.
+
 ## Whole player workflow
 
 Start with the [annotated USA tour](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/USA-1836-full-profile.html#findings) or [capture notes](../runs/Method-profiling/README.md#whole-player-capture). In the private game folder, follow `Unity/MethodProfiler/PLAYER.md` for prerequisites, preview creation, build flags and the short player copy. Use PowerShell 7. The commands below name the entry points for each phase.
@@ -41,7 +43,7 @@ Open report.html locally. Use report.json, hotspots.csv and bias.csv for analysi
 - Check allocation availability before ranking bytes. Negative sentinels mean unavailable. Stage heap deltas are signed net decimal MB, including collection effects. Allocated bytes include instrumentation and can nest. A collection may reclaim work from another stage.
 - Compare calls, visits per call and setup costs against metrics.csv. Count every path that emits a result. At `0a2c3ed5`, GovernmentResults includes successful live single-nation refreshes and packet rows. Earlier captures can omit the live path. Check the revision before reconciling counts.
 
-## Capture new evidence only when needed
+## Capture new evidence only when Raymond requests it
 
 Read STATUS and follow ledger-coordination. Obtain clearance separately for builds and game time. Use PowerShell, Git, Python, Node, .NET 8 SDK and the Unity editor in `Unity/ProjectSettings/ProjectVersion.txt` with Windows IL2CPP support. Use Release for diagnosis or Master for target attribution. Keep each configuration and mode separate.
 
