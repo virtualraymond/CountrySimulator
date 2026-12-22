@@ -1601,7 +1601,7 @@ namespace Ledger.Player
             return line;
         }
 
-        static void CampaignSummary(VisualElement page,JObject view,JObject model,JArray groups,JObject campaign,Action back,bool stacked,
+        static void CampaignSummary(VisualElement page,JObject view,JObject model,JToken running,JObject campaign,Action back,bool stacked,
             out VisualElement warnings,out VisualElement cancellation,out VisualElement negotiation)
         {
             warnings=cancellation=negotiation=page;
@@ -1613,7 +1613,6 @@ namespace Ledger.Player
             var head=CampaignRow(page);
             head.style.backgroundImage=CampaignScreen.Lacquer();
             head.style.minHeight=38;
-            var running=groups.SelectMany(g=>g["steps"]).FirstOrDefault(s=>(bool?)s["running"]==true);
             string seal=running==null?"ui-ic-scales":"law-"+((string)running["id"]).Replace('.','-');
             int diameter=stacked?38:34;
             var emblem=CampaignScreen.Art(head,seal,diameter,diameter);
@@ -1781,9 +1780,13 @@ namespace Ledger.Player
             root.Add(page);
             VisualElement warningHost=page,cancellationHost=page,negotiationHost=page;
             var activeCampaign=view["laws"]?["campaign"] as JObject;
+            JToken runningLaw=null;
             if(activeCampaign!=null && view["laws"]["groups"] is JArray available && available.Count>0)
-                CampaignSummary(page,view,(JObject)view["laws"],available,activeCampaign,back,stackedCampaign,
+            {
+                runningLaw=available.SelectMany(g=>g["steps"]).FirstOrDefault(s=>(bool?)s["running"]==true);
+                CampaignSummary(page,view,(JObject)view["laws"],runningLaw,activeCampaign,back,stackedCampaign,
                     out warningHost,out cancellationHost,out negotiationHost);
+            }
             else{
                 ActionButton(page, "Back", back);
                 Text(page, "Laws and enactment", 28, true);
@@ -1969,8 +1972,9 @@ namespace Ledger.Player
                 {
                     var footer=CampaignRow(cancellationHost);
                     footer.style.backgroundColor=new Color(0,0,0,.22f);
-                    var warning=Text(footer, "Abandoning forfeits money spent." + ((int)campaign["checks"] > 0 ?
-                        $" This proposal will be locked for {campaign["cooldown"]} weeks." : ""));
+                    string lockNotice=runningLaw!=null && (int)campaign["checks"]>0 ?
+                        $"This proposal will be locked for {campaign["cooldown"]} weeks." : "";
+                    var warning=Text(footer, "Abandoning forfeits money spent." + (lockNotice.Length>0?" "+lockNotice:""));
                     warning.style.fontSize=14;
                     if(stackedCampaign){
                         footer.style.flexDirection=FlexDirection.Column;
@@ -1981,8 +1985,7 @@ namespace Ledger.Player
                     }
                     var abandon=Order(footer, "Abandon enactment", "cancelCampaign", new { });
                     abandon.tooltip=$"Cease Enacting {campaign["name"]}\nAll progress and money spent will be lost." +
-                        ((int)campaign["checks"] > 0 ?
-                            $"\nThis proposal will be locked for {campaign["cooldown"]} weeks." : "");
+                        (lockNotice.Length>0?"\n"+lockNotice:"");
                 }
                 else Text(cancellationHost, "A foreign demand prevents cancellation.", 16, true);
             }
