@@ -48,6 +48,8 @@ USES = {
     "picture": (640, 1280),   # event pictures
     "title":   (1280, 1920),  # title screen (1280 window, 1920 full HD); also full-panel background paintings
     "flag":    (64, 128),     # small flat nation flags on rows, labels and trade partners
+    "populationGilt": (64, 128),
+    "populationStrip": (600, 1200),
 }
 # Category folder in the masters -> uses made for it.
 PROFILES = {
@@ -74,6 +76,7 @@ PROFILES = {
     "rulers":      ["emblem", "card"],     # ru-<nation>: 3:4 half-figure, 128/256 and 320/640 for the large card
     "avatars":     ["icon", "emblem"],     # ru-<nation>-av: round ruler avatar
     "uiicons":     ["icon"],               # ui-<stat>, ui-rail-<screen>: painted top-bar and rail icons
+    "population": ["nativeProfession"],
     "nativeprofessions": ["nativeProfession"],
     "strata":      ["nativeStratum"],
     "uiic":        ["icon"],               # ui-ic-<id>: painted small interface icons, shown at text size (14-40 px)
@@ -194,6 +197,30 @@ def check(out_dir):
     return 1 if bad else 0
 
 
+# Only include layers used by the Population, Census and Workforce screens.
+POPULATION_LAYERS = (
+    ("profession-symbols-01", "nativeProfession", "straw-hat spade pitchfork spectacles register inkwell prayer compass"),
+    ("profession-symbols-02", "nativeProfession", "signet top-hat mortarboard medal cloche"),
+    ("gilt-details-01", "populationGilt", "corner-left corner-right fold previous next"),
+    ("panel-surfaces-01", "populationStrip", "wood-normal wood-hover wood-pressed wood-selected reset-disabled profession-heading filters-heading"),
+    ("chart-rim-01", "card", "chart-rim"),
+)
+
+
+def population_crop(img, use):
+    # The untouched rim surrounds the live tile area at its authored coordinates.
+    if use == "card":
+        return img
+    # Ignore faint gutter noise when locating the silhouette, retaining the actual alpha.
+    left, top, right, bottom = img.getchannel("A").point(lambda a: 255 if a > 5 else 0).getbbox()
+    if use == "populationStrip":
+        return img.crop((left-1, top-1, right+1, bottom+1))
+    side = round(max(right-left, bottom-top) * 1.09)
+    side += side % 2
+    x, y = (left+right-side)//2, (top+bottom-side)//2
+    return img.crop((x, y, x+side, y+side))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--masters", default=DEFAULT_MASTERS)
@@ -224,6 +251,14 @@ def main(argv=None):
         {"category": "banners", "name": "bn-temperate-woodland", "master": "banners/bn-temperate-woodland.png"},
         {"category": "banners", "name": "bn-usa-1836-office", "master": "_original/politics/usa-1836/office.png"},
     ]
+    population_uses = {}
+    for folder, use, names in POPULATION_LAYERS:
+        for stem in names.split():
+            name = "bn-pop-" + stem
+            population_uses[name] = use
+            png = "original" if stem == "chart-rim" else stem
+            layers.append({"category": "population", "name": name,
+                           "master": f"_original/population-approval/{folder}/{png}.png"})
     catalogued = {rec["name"] for rec in source}
     for layer in layers:
         if layer["name"] not in catalogued and os.path.isfile(os.path.join(masters, layer["master"])):
@@ -248,7 +283,7 @@ def main(argv=None):
         if not os.path.isfile(src_path):
             problems.append(f"{name}: master missing at {rec['master']}")
             continue
-        uses = PROFILES[cat]
+        uses = [population_uses[name]] if cat == "population" and name in population_uses else PROFILES[cat]
         prev = previous.get(name)
         # Opt in on the master record, retaining the profile on subsequent regenerations.
         if cat == "bicons" and rec.get("nativeBuilding", any(
@@ -259,6 +294,8 @@ def main(argv=None):
         if cat == "construction" and name == "queue-progress-leading-edge":
             uses = ["queueEdge"]
         key = settings_key(cat, uses) + ("-center1" if market else "-action2" if cat == "buildingactions" else "")
+        if cat == "population":
+            key += "-trim1-lossless"
         if not args.force and prev and prev.get("sourceHash") == src_hash and prev.get("settings") == key \
                 and outputs_present(prev, out_dir):
             images.append(prev)
@@ -270,12 +307,14 @@ def main(argv=None):
             has_alpha = im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info
             img = im.convert("RGBA" if has_alpha else "RGB")
         mw, mh = img.size
+        if cat == "population":
+            img = population_crop(img, uses[0])
         files = []
         os.makedirs(os.path.join(out_dir, cat), exist_ok=True)
         for use in uses:
             for scale, want in enumerate(sizes(cat, use), 1):
                 width = min(want, mw)
-                data, height = encode(img, width, has_alpha, use in ("nativeBuilding", "nativeAction", "queueProgress", "queueEdge"), market, use == "nativeAction")
+                data, height = encode(img, width, has_alpha, cat == "population" or use in ("nativeBuilding", "nativeAction", "queueProgress", "queueEdge"), market, use == "nativeAction")
                 rel = f"{cat}/{name}-{width}.webp"
                 # The same width can serve two uses (never happens with today's table,
                 # but a capped size could collide): write once, list under both.
