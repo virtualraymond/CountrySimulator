@@ -306,6 +306,12 @@ The original `NavigatorCorner` in `Unity/Assets/Interface/CampaignFrame.cs` draw
 
 The reference `Victoria-3/24-usa-paused.jpg` shows North Carolina hovered, with different map treatment and outliner contents. No visual parity signoff. The national Influence and convoy capacity gaps remain separate from trim verification.
 
+## Validation 142 · Bottom lens hints
+
+Revision `70d71b50` · Paused USA with `LEDGER_UI_LENS_HOVERS=1`. At each resolution, 12 synthetic hits tested the center and inset rim of all six lenses. Hint titles, dock clearance and dismissal passed. Day and orders stayed unchanged. Each run saved six lens captures. Visual review confirmed National paths cleared the dock at both sizes. Only Map was clicked. The tools, menu, Turmoil and Back sequence passed with 28 figures at 3840 × 2160 and 23 at 1024 × 768.
+
+See `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation142/` under `hud-map-review/` and `hud-map-small/` for `check.log` and `hud-map-review-*-lens-national-paths.png`. Other lens destinations and visual parity remain open.
+
 ## Validations 116–133 and 136–137 · Coordinator checks
 
 Evidence folders below are relative to `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/`. Each pass has a `check.log` in the named folder or its individual route folders. PNG headers confirmed 3840 × 2160 except for the small map runs at 1024 × 768. Desktop reference capture remains paused. Matching references and visual parity remain unresolved. These observations do not confer signoff.
