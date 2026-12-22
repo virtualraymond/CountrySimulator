@@ -11,7 +11,26 @@ reader.Record(w,n,null,new JArray());
 reader.ReadCore(w,n,null,result);
 reader.ReadCore(w,n,"population",result);
 reader.ReadCore(w,n,"workforce",result);
+var compact=new JObject();
+reader.Read(w,n,"population",compact,omitHouseholds:true);
+var expectedPopulation=new JObject { ["report"]=result["report"],["unemployment"]=result["unemployment"] };
+if(!JToken.DeepEquals(compact,expectedPopulation) ||
+    compact["report"]["rows"].SelectMany(r=>r["profs"]).Any(p=>p.Annotation<PopulationViews.CensusPurchases>()!=null))
+    throw new InvalidDataException("Population summary differs from core or includes Census cells");
+var censusOpening=new JObject();
+reader.Read(w,n,"population",censusOpening);
+if(!JToken.DeepEquals(censusOpening["households"],result["households"]) || censusOpening["households"]==null)
+    throw new InvalidDataException("Opening Census lost households after Population");
+var refreshed=new JObject();
+reader.Read(w,n,"population",refreshed,omitHouseholds:true);
+if(!JToken.DeepEquals(refreshed,expectedPopulation))
+    throw new InvalidDataException("Refreshing Population after Census changed the report");
 if(opening!=w.Capture().Serialize()) throw new InvalidDataException("Inspection mutated the opening");
+if(args.Contains("--opening-only"))
+{
+    File.WriteAllText(args[4],result.ToString(Newtonsoft.Json.Formatting.None));
+    return;
+}
 int groups=w.Column(w.State["households"]["heads"]).Length;
 int cells=groups*(int)w.State["dims"]["nGoods"];
 var hh=new JObject();

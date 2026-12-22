@@ -20,6 +20,34 @@ Paused HUD outliner review passed
 
 Separately, `NativeSessionChecks panels` matched all 20 reports across 18 sources and the saves over the first four USA weeks. It visited `ui/good` once in week 3. `IndustryViewChecks` compared the selected details and all 64 picker entries for Earth nation 0 at opening and after settlement, covering a nonfirst good, a direct state suffix, absent selection and invalid ID.
 
+### Visible report candidate · opening checks
+
+This candidate starts from `12f981b0`. The observations above belong to earlier code. The checks below cover opening data only. They establish no latency change, settlement or live behavior, visual signoff or delivery.
+
+Goods keeps the ordered ID and name picker and resolves an absent or stale good to the first visible entry. The request carries the good, optional state, destination tab and partner requirement. Each tab retains producer actions and actual weekly tally availability. Week zero without a tally remains pending. A missing section cannot stand in for a measured zero.
+
+| Tab | Data requested |
+|---|---|
+| World | Production, converted quote rankings, totals, median, spread and overseas regions |
+| Market | Capital quote, national totals, chart, policy controls, tally or estimated orders, host eligibility, production rank and share, and partners. An owned state adds one local row and positive quote extremes. Market still requests partners even with the fold closed so reopening it has data. |
+| Local Prices | All sortable owned rows with levels, queue and hosting data |
+| Applications | Recipes, active sites, locks, accounting amounts and household needs |
+
+The session checks response identity, completeness and required sections. An invalid request or incomplete response falls back to the selected good with all tabs. For rollback, stop passing `GoodsRequest` at the navigation and capture entry points and retain `selectedGoodOnly`. The default full reader remains the comparison source.
+
+Buildings directory accounts retain revenue, inputs, wages and profit, preserving absent and null values. Full site detail remains available. Population refresh keeps report rows and unemployment while Census retains households and purchase details. Budget overview keeps state books, forecasts, finance totals and tax controls with `returnsKnown=false` and null `types`. Investment still requires the full report. To reverse these changes restore full directory accounts and the previous Population and Budget routing guards together with their navigation check. Trade keeps its summary, policy and full readers. Filtering route cards at the source risks changing selector coverage, comparison totals, traded flags used in policy sorting and pending directions.
+
+**Reproduction.** Use the existing Unity check projects with matching data directory and map key as their first two arguments. Use the decompressed opening envelope for the same map and a scratch output file. The checks below passed on the listed fixtures.
+
+| Check | Remaining arguments and input | Fixture |
+|---|---|---|
+| IndustryViewChecks | `<opening.json> ui/good\|grain <output.json> --opening-only` with the panel passed as one quoted argument | Earth and Aurelith |
+| BuildingViewChecks | No additional arguments. Supply `{}` on standard input for the opening directory. | Earth |
+| PopulationViewChecks | `<opening.json> 0 <output.json> --opening-only` | Earth |
+| BudgetViewChecks | `--opening-only` and a single JSON line on standard input containing the opening object under `save` and nation index `n` set to 0 | Earth |
+
+The Goods check compares tab fields and omissions against the full report, including picker order, producer actions, rankings, partner lists and state context. It also exercises synthetic quote and ownership cases on a fork. The other checks compare directory accounts, Population before and after Census and Budget overview before and after Investment. These are reader comparisons. They do not exercise player navigation, pending commands or rendered frames.
+
 ## Reuse
 
 Start with the [Codex runtime benchmark guide](../../../../.agents/skills/runtime-benchmark/SKILL.md) or [Claude runtime benchmark guide](../../../../.claude/skills/runtime-benchmark/SKILL.md). For an offline review, use the Python block under Offline check in this directory. Keep each series separate and match the player revision, backend, campaign state, visit order and completion condition before comparing new measurements.
