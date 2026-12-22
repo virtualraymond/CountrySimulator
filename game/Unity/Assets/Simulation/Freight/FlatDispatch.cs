@@ -125,8 +125,24 @@ namespace Ledger.Simulation
                 if(w.LiveAccounts)(w.Dispatched??=new List<ShipmentLedger.Shipment>()).Add(lot);
                 else lots.Add(lot.Export());
             }
+            Carry(w,list,states);
             PayFees(w,reasons,scratch,owed,infra,payments);
             list.Save(w);
+        }
+
+        // Goods into and out of each state a week, smoothed, for trade centres.
+        static void Carry(NativeWorld w,ShipmentList list,int states)
+        {
+            if(!(w.State["infra"] is JObject row))return;
+            var carried=Ensure(w,row,"carried",states);
+            for(int s=0;s<states;s++)carried[s]*=.75;
+            for(int k=0;k<list.Count;k++)
+            {
+                ref var r=ref list.Rows[k];
+                if(!(r.Bought>0))continue;
+                if(r.Src>=0)carried[r.Src]+=.25*r.Bought;
+                if(r.Dst>=0)carried[r.Dst]+=.25*r.Bought;
+            }
         }
 
         static void PayFees(NativeWorld w,JArray reasons,JObject scratch,
