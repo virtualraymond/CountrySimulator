@@ -336,6 +336,7 @@ namespace Ledger.Simulation
                 }
             }
             NativeTraders.Orders traders=null;
+            double[] pooled=null,parity=scratch.Annotation<TradeModel.Values>()?.Parity;
             NativePosting.Week production=null;
             NativeHouseholds.Orders households=null;
             if (!end && order.Length == 0) yield return "first markets";
@@ -406,6 +407,7 @@ namespace Ledger.Simulation
                         policies[slot]=Policy(c,w,reasons,week,book);
                         stamps[slot]=o+1;
                     }
+                    book.Pool((pooled??=w.Column<double>(markets["flowAvg"]))[i],parity==null ? double.PositiveInfinity : parity[i]);
                     book.ClearUniform(basePrices[i], curve, policies[slot], current[i], cap);
                     if(watched)observe(book);
                     if(book.SellCount==0 && householdCount==book.BuyCount &&

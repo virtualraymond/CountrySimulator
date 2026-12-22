@@ -28,8 +28,9 @@ namespace Ledger.Simulation
 
         internal sealed class InventoryScratch
         {
-            internal double[] Shelf,Own,Idle,Gap,Spare;
+            internal double[] Shelf,Own,Idle,Gap,Spare,Withheld;
             internal byte[] Makers;
+            internal double[] Kept,Merchants;
             internal double[] Take(ref double[] buffer,int size,bool reset=true)
             {
                 if(buffer==null || buffer.Length!=size)buffer=new double[size];
@@ -70,10 +71,17 @@ namespace Ledger.Simulation
             var shelf = work.Take(ref work.Shelf,cells);
             var own = work.Take(ref work.Own,cells);
             var idle = work.Take(ref work.Idle,cells);
+            var politics = state["politics"] as JObject;
+            var offers = politics?["offerMult"] is JObject multiplier ? w.Column<double>(multiplier) : null;
+            var classes = politics?["typeCls"] as JObject;
+            // Usually no class holds back, so skip the lookup for every building.
+            if (offers != null && !Array.Exists(offers, x => x < 1)) offers = null;
+            double[] withheld = null;
             foreach (JObject b in state["buildings"])
             {
                 int s = BuildingMetrics.StateOf(b);
-                void Accumulate(JToken lots, double[] totals)
+                // One pass also counts the part that politics keeps back.
+                void Accumulate(JToken lots, double[] totals, double[] kept = null, double part = 0)
                 {
                     if (!(lots is JObject items)) return;
                     if(items.Annotation<NativeWorld.Shelf>() is NativeWorld.Shelf row)
@@ -82,17 +90,29 @@ namespace Ledger.Simulation
                         {
                             var item=row.Items[k];
                             int g=t["goods"].IndexOf(item.Good);
-                            if(g>=0)totals[s*width+g]+=item.Quantity;
+                            if(g<0)continue;
+                            totals[s*width+g]+=item.Quantity;
+                            if(kept!=null)kept[s*width+g]+=part*item.Quantity;
                         }
                         return;
                     }
                     foreach (var lot in items.Properties())
                     {
                         int g = t["goods"].IndexOf(lot.Name);
-                        if (g >= 0) totals[s * width + g] += Scalar.Real(lot.Value);
+                        if (g < 0) continue;
+                        double amount = Scalar.Real(lot.Value);
+                        totals[s * width + g] += amount;
+                        if (kept != null) kept[s * width + g] += part * amount;
                     }
                 }
-                Accumulate(b["held"], shelf);
+                double keep=0;
+                if(offers!=null && !BuildingMetrics.Plot(b))
+                {
+                    int cls=Scalar.OptionalInteger(classes?[BuildingMetrics.KindOf(b)])??3;
+                    keep=1-Math.Max(0,offers[s*4+cls]);
+                }
+                if(keep>0)Accumulate(b["held"],shelf,withheld??=work.Take(ref work.Withheld,cells),keep);
+                else Accumulate(b["held"],shelf);
                 Accumulate(b["outAvg"], own);
                 double idleSales=BuildingMetrics.Read(b,BuildingMetrics.Field.IdleSales)??0;
                 if (BuildingMetrics.Plot(b) || Scalar.OptionalFlag(b["closed"]) == true || Scalar.OptionalFlag(b["mothballed"]) == true ||
@@ -109,20 +129,44 @@ namespace Ledger.Simulation
                     idle[i] += full * idleSales;
                 }
             }
-            var held = w.TradeValues(state["trade"]["held"]);
-            foreach (int j in held.Positions()) if (held[j] > 0) shelf[j % cells] += held[j];
             var markets = state["markets"];
             var flow = Values(w, markets["flowAvg"]);
             var exports = Values(w, markets["exportAvg"]);
-            var wait = Values(w, markets["seedWaitAvg"]);
             var gap = work.Take(ref work.Gap,cells,false);
             var spare = work.Take(ref work.Spare,cells,false);
+            // Route search uses the same shortfall and release as the orders.
+            var bases = Values(w, markets["base"]);
+            var price = Values(w, markets["pe"]);
+            var curves = FlowPlanning.Prices(t);
+            // Local stock decides the shortfall. Merchant stock joins the shelf
+            // afterwards, because every seller can supply an export.
+            // One ordinary three-week delivery counts towards the target.
             for (int i = 0; i < cells; i++)
             {
-                gap[i] = flow[i] - (wait?[i] ?? 0) - own[i];
-                double excess = Math.Max(0, shelf[i] - c.Cover[i % width] * flow[i]) / 8;
-                spare[i] = excess + Math.Max(0, own[i] - Math.Max(0, flow[i] - (exports?[i] ?? 0))) + idle[i];
+                gap[i] = 0;
+                if (!(flow[i] > 0)) continue;
+                double need = flow[i] - own[i] - TradeModel.Ready(own[i], idle[i]);
+                gap[i] = Math.Max(0, need + (c.Cover[i % width] * flow[i] + 3 * Math.Max(0, need) - shelf[i]) / TradeModel.Weeks);
             }
+            var held = w.TradeValues(state["trade"]["held"]);
+            var merchants = work.Take(ref work.Merchants, cells);
+            foreach (int j in held.Positions())
+            {
+                double q = held[j];
+                if (!(q > 0)) continue;
+                shelf[j % cells] += q; merchants[j % cells] += q;
+            }
+            for (int i = 0; i < cells; i++)
+            {
+                spare[i] = 0;
+                double total = shelf[i] + own[i] - (withheld?[i] ?? 0), local = Math.Max(0, flow[i] - (exports?[i] ?? 0));
+                // Most goods are neither made, stocked nor sold in most states.
+                if (total <= local) continue;
+                double reserve = c.Cover[i % width] * flow[i];
+                double ratio = bases[i] > 0 && reserve > 0 ? curves[i % width].ReserveRatio(price[i] / bases[i]) : 0;
+                spare[i] = Math.Max(0, total - reserve * ratio - local);
+            }
+            work.Kept = withheld;
             return (makers, shelf, own, gap, spare, idle);
         }
 
@@ -137,11 +181,13 @@ namespace Ledger.Simulation
         {
             // Only the scheduled freight pass retains its inventory through booking.
             // Forecasts, network opening offers and UI inspections get private buffers.
-            var workspace=includeIdle && w.RouteBuffers!=null ? w.RouteBuffers.Inventory??=new InventoryScratch() : null;
+            var workspace=includeIdle && w.RouteBuffers!=null ? w.RouteBuffers.Inventory??=new InventoryScratch() : new InventoryScratch();
             var (makers, shelf, own, gap, spare, idle) = ComputeInventory(w,workspace);
             var result = new JObject { ["makers"] = w.AddColumn(makers), ["shelf"] = w.AddColumn(shelf),
                 ["own"] = w.AddColumn(own), ["gap"] = w.AddColumn(gap), ["spare"] = w.AddColumn(spare) };
             if (includeIdle) result["idle"] = w.AddColumn(idle);
+            if (includeIdle) result["merchants"] = w.AddColumn(workspace.Merchants);
+            if (includeIdle && workspace.Kept != null) result["withheld"] = w.AddColumn(workspace.Kept);
             return result;
         }
 
