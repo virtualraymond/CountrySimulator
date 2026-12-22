@@ -26,13 +26,6 @@ namespace Ledger.Simulation
             return .00045;
         }
 
-        static (double births, double deaths) Hunger(double food)
-        {
-            if (double.IsNaN(food) || double.IsInfinity(food) || food >= .4) return (1, 1);
-            double severity = Math.Max(0, Math.Min(1, (.4 - food) / .4));
-            return food < .2 ? (1 - .9 * severity, 1 + severity) : (1 - .7 * severity, 1 + .6 * severity);
-        }
-
         internal struct State
         {
             public double Land, City, Servants, Slums, Police, Principle, Food, Health, Wealth, Conditions;
@@ -118,15 +111,14 @@ namespace Ledger.Simulation
                     var b = groups[g];
                     double size = ages[o] + ages[o + 1] + ages[o + 2];
                     if (!(size > 0)) { groups[g].DeathRate=0; groups[g].Survivors=size; continue; }
-                    var hunger = Hunger(b.Food + a.Food);
-                    double birth = BirthRate(b.Sol) * 12000 * hunger.births * (1 - .25 * b.Lit) *
+                    double birth = BirthRate(b.Sol) * 12000 * (1 - .25 * b.Lit) *
                         (1 - .15 * a.City) * frontier * birthFactor[p];
                     double births = birth / 1000 * size * k;
                     double urban = city[p] == 1 ? 1.25 * (1 + a.Slums * (b.Slum / size)) :
                         city[p] == 2 ? a.Servants * 1.25 + (1 - a.Servants) : 1;
                     double risk = b.Risk > 0 && ages[o + 1] > 0 ? Math.Min(1, b.Risk / ages[o + 1]) : 0;
                     double modifier = Math.Max(0, 1 + a.Principle + a.Police + (a.Health + a.Wealth * b.Sol));
-                    double rate = Mortality(b.Sol) * 12000 * hunger.deaths * urban * (1 + risk) * modifier;
+                    double rate = Mortality(b.Sol) * 12000 * urban * (1 + risk) * modifier;
                     double deaths = 0;
                     for (int i = 0; i < 3; i++)
                     {

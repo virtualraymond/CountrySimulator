@@ -6,6 +6,7 @@ import { ALERTS } from '../../ui/screens/alerts.js';
 import { TITLES } from '../../ui/screens/situation.js';
 const rows={};
 for(const [kind,{sev,icon,bar,levers}] of Object.entries(ALERTS)){
+  if(kind==='famine') continue;
   const buttons=maker=>levers({state:'$state',good:'$good',maker}).filter(Boolean);
   rows[kind]={sev,icon,bar,title:TITLES[kind]?.replace(/[{}]/g,''),levers:buttons(null)};
   if(kind==='shortage-forecast') rows[kind].withMaker=buttons('$maker');

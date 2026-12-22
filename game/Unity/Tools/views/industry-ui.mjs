@@ -427,6 +427,7 @@ export function industry(sim, n, route, selected, hhBuy) {
     const p=w.politics;
     extra.mood=stateMood({pHead:w.households.heads,radG:p?.rad,loyG:p?.loy,gainR:p?.gainR,
       gainL:p?.gainL,monthHeads:p?.monthHeads},s,t.professions?.rows?.length??0);
+    if(extra.mood?.srcR) delete extra.mood.srcR.hunger;
     extra.land={
       farmed:hasArable(t,s)?arableUsed(w,s):null,
       jobs:snapshot.plotJobs?.[s],worked:snapshot.plotWork?.[s],works:snapshot.works?.[w.states.nation[s]],

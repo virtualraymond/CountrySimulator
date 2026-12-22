@@ -23,4 +23,35 @@ views.Read(w,0,null,view);
 if (view.Count!=0) throw new Exception("Unrelated reader changed");
 views.Read(w,0,"construction",view);
 if (before!=w.Capture().Serialize()) throw new Exception("Construction view changed campaign");
+CheckInPlace();
 Console.WriteLine(view["construction"].ToString(Formatting.None));
+
+// Reports read a ready world in place. They must leave no trace, and must match
+// a report built on a private copy. Worlds without rail columns keep the copy.
+void CheckInPlace()
+{
+    var tables=NativeData.Tables(w.Data);
+    bool legacy=!NativeConstruction.RailReady(w);
+    if(legacy && w.State["legs"]["railOwn"] is JObject) throw new Exception("Legacy rail check");
+    for(int s=0;legacy && !NativeConstruction.RailReady(w) && s<tables["states"].Count;s++) NativeConstruction.LegsAt(w,tables,s);
+    if(!NativeConstruction.RailReady(w)) throw new Exception("Rail columns missing");
+    var ready=w.Capture().Serialize();
+    var notes=System.Linq.Enumerable.ToArray(w.State.Annotations<object>());
+    string Report(NativeWorld world,string panel)
+    {
+        var result=new JObject();
+        if(panel=="budget") new BudgetViews().Read(world,0,panel,result);
+        else if(panel.StartsWith("plan/")) new BuildingViews(views).Read(world,0,panel,result);
+        else views.Read(world,0,panel,result);
+        return result.ToString(Formatting.None);
+    }
+    foreach(string panel in new[]{"construction","plan/railway","plan/farm","budget"})
+    {
+        string copied=Report(w.Fork(),panel);
+        if(copied!=Report(w,panel) || copied!=Report(w,panel)) throw new Exception(panel+" differs in place");
+        if(ready!=w.Capture().Serialize()) throw new Exception(panel+" changed campaign");
+        if(!System.Linq.Enumerable.SequenceEqual(notes,w.State.Annotations<object>())) throw new Exception(panel+" left planning data on the world");
+    }
+    using(var inspection=new NativeInvestment.Inspection(w))
+        if(!ReferenceEquals(inspection.World,w)) throw new Exception("Ready world was copied");
+}

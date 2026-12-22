@@ -223,13 +223,9 @@ namespace Ledger.Simulation
             }
             var people=w.Column<double>(h["heads"]);
             int width=people.Length/Scalar.Integer(s["dims"]["nStates"]);
-            double law=Math.Max(0,Math.Min(3,At(w,s["nations"]["poorRelief"],n)));
-            double size=At(w,s["socsec"]?["size"],n,2);
-            double level=size<=0 ? 0 : Math.Max(1,Math.Min(5,size));
-            double bonus=At(w,s["health"]?["food"],n)+(law==0 ? 0 : level*(law==3?.03:.02));
             foreach (int state in states)
             {
-                double heads=0, starving=0, fed=0;
+                double heads=0, fed=0;
                 for (int p=0;p<width;p++)
                 {
                     int i=state*width+p;
@@ -237,10 +233,9 @@ namespace Ledger.Simulation
                     if (count<=0) continue;
                     heads+=count;
                     fed+=count*At(w,h["foodFill"],i);
-                    if (h["fE"]!=null && At(w,h["fE"],i)+bonus<.4) starving+=count;
                 }
                 double fallback=staple<0?1:At(w,s["markets"]["hhFill"],state*t["goods"].Count+staple);
-                food.Add(new JObject { ["heads"]=heads, ["starving"]=starving, ["famine"]=At(w,s["pop"]?["famState"],state)!=0,
+                food.Add(new JObject { ["heads"]=heads,
                     ["fed"]=heads>0 ? fed/heads : fallback });
             }
             return food;

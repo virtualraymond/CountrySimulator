@@ -22,7 +22,7 @@ namespace Ledger.Simulation
             {
                 if(quotesBySite.TryGetValue((state,type),out var cached))return cached;
                 // Rail checks may rebuild the legacy leg cache. Keep that work off the live campaign.
-                var source=type=="railway"?(planning??=w.Fork()):w;
+                var source=type=="railway" && !NativeConstruction.RailReady(w)?(planning??=w.Fork()):w;
                 var args=new JObject {["state"]=state,["type"]=type,["size"]=1};
                 var row=t.Find("buildings",type);
                 int s=t["states"].IndexOf(state);

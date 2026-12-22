@@ -1,5 +1,7 @@
 # Measuring simulation performance
 
+[Food shortages and famine retirement](../runs/Famine-removal/README.md) tracks household outcomes, political participation and campaign migration across matched Earth openings.
+
 For live stalls, open the [complete interactive report](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/USA-1836-full-profile.html#findings) or follow the [capture and method search instructions](../workflows/unity-tick-trace.md#whole-player-workflow) for the [whole player profiler](../runs/Method-profiling/README.md#whole-player-capture). Its [USA timeline and opportunities](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/README.md) separate simulation, navigation, frame, image decode and memory costs.
 
 Use the [profiling skill](../../../.agents/skills/ledger-profile/SKILL.md) for first triage, [Unity traces](../../../.agents/skills/unity-tick-trace/SKILL.md) for attribution and [runtime comparisons](../../../.agents/skills/runtime-benchmark/SKILL.md) for measured results. Both assistants have the same readers. The scripts work offline on saved captures.
@@ -37,6 +39,8 @@ The profiler update at `0a2c3ed5` counts GovernmentResults from both successful 
 The settlement team used the [Unity Deep report](../runs/Method-profiling/deep16.html) and [.NET allocation report](../runs/Method-profiling/alloc16.html) for diagnosis. These captures do not establish clean player speed.
 
 ## Freight and trade
+
+[Why settlement slowed as trade grew](../runs/Settlement-columns/README.md) traces the week 8 peak to taxed shipments. Dispatch and merchant sales now reuse account columns with identical weekly saves. The gain in game speed is unmeasured.
 
 The [current trade rules](trade.md#results-on-real-earth) took 63.3 and 62.9 seconds for two years on Real Earth in clean IL2CPP Master players, against 93.6 to 96.0 seconds in three launches of the rules before and 111.8 in a fourth. The gain comes mostly from fewer trade routes and nothing stuck. The timed build predates the final accounting fixes. [Race logs and weekly rows](../runs/trade-model/README.md)
 

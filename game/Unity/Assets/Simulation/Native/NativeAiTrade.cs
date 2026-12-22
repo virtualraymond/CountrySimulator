@@ -231,10 +231,6 @@ namespace Ledger.Simulation
                 p["levels"]=levels;
                 if(dip!=null)
                 {
-                    var famine=new bool[nn];
-                    if(Scalar.OptionalFlag(s["pop"]?["on"])==true) for(int i=0;i<ns;i++)
-                        if(Value(w,s["pop"]["famState"],i)>0) famine[index.Owner[i]]=true;
-                    p["famine"]=new JArray(famine);
                     p["relations"]=new JArray(Enumerable.Range(0,nn).Select(m=>Value(w,dip["rel"],n*nn+m)));
                     int leader=dip["union"]==null?-1:(int)Value(w,dip["union"],n);
                     var bloc=leader<0?null:dip["blocs"].FirstOrDefault(b=>Scalar.Integer(b["leader"])==leader);

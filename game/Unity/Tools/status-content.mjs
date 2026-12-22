@@ -8,7 +8,6 @@ export async function packageStatus(runtime) {
     await copyFile(new URL(source,ui),join(runtime,'views',source.split('/').pop()));
   // Share the Chrome readers only. UI Toolkit draws the controls.
   const population = await readFile(new URL('screens/population.js',ui),'utf8');
-  const food = await readFile(new URL('screens/foodsec.js',ui),'utf8');
   const names = await readFile(new URL('kit/pricetip.js',ui),'utf8');
   function part(source,first,last) {
     const start=source.indexOf(first), end=source.indexOf(last,start);
@@ -21,15 +20,10 @@ export async function packageStatus(runtime) {
     part(charts,'export const TM_COLORS','export function treemap(items'),
     "import { stapleGood, labourParams } from '../core/labour/params.js';",
     "import { ownStatesOf } from './own.js';",
-    "import { POP } from '../core/pop/params.js';",
-    "import { HARVEST } from '../core/events/harvest.js';",
     ...names.split('\n').filter(line=>/^(const rowOf|export const (goodName|stateName)) =/.test(line)),
-    part(population,'export function coreFamine','/** fedCell'),
-    part(population,'function stateLiving','/** growthHtml'),
+    part(population,'function stateLiving','/** growthHtml').replace('famine: coreFamine(A, s), ',''),
     part(population,'export const STRATA','const pctOr'),
     part(population,'export function nationLiving','const box ='),
-    part(food,'export const FOOD_NEED','const nav ='),
-    part(food,'export function stapleGoods','export const foodSecBadge')
   ];
   await writeFile(join(runtime,'views/population-model.js'),models.join('\n'));
   const effects=await readFile(new URL('kit/laweffects.js',ui),'utf8');

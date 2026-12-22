@@ -87,7 +87,6 @@ namespace Ledger.Simulation
             var pop = state["pop"] as JObject;
             bool enabled = On(pop?["on"]);
             var lit = enabled ? Values(pop["lit"]) : null;
-            var famine = enabled ? Values(pop["famState"]) : null;
             var unrest = Values((state["politics"] as JObject)?["unrest"]);
             var spending = Values(state["flows"]["treasuryOut"]);
             var works = Values((state["fiscal"] as JObject)?["greatWorks"]);
@@ -101,7 +100,6 @@ namespace Ledger.Simulation
             data.Add(heads);
             data.Add(Values(h["labour"]));
             data.Add(Values(h["jobless"]));
-            data.Famine=famine;
             bool hasLit = lit?.Length == heads.Length;
             if (hasLit) data.Add(lit);
             else
@@ -194,7 +192,7 @@ namespace Ledger.Simulation
             data.Add(Values(state["markets"]["price"]));
             data.Add(Values(state["flows"]["made"]));
             data.Add(Values(state["services"]["sold"]));
-            foreach (string k in new[]{"inc","wkInc","workers","pop","unemp","unrest","famineShare"})
+            foreach (string k in new[]{"inc","wkInc","workers","pop","unemp","unrest"})
                 data.Add(Values(p["feed"][k]));
             var columns=Financial.Select(k=>acc[k]).Concat(Annual.Select(k=>year[k])).ToArray();
             foreach (var column in columns) data.Add(Values(column));

@@ -69,7 +69,6 @@ namespace Ledger.Simulation
             var pol=world["politics"];
             var additions=new NativeWorld.NumericColumn(w,health?["solAdd"]);
             var wl=Values(h["wl"]);
-            var food=Values(h["fE"]);
             double At(JToken col,int index,double fallback=0)
             {
                 if (col==null || index<0) return fallback;
@@ -82,7 +81,6 @@ namespace Ledger.Simulation
             for(int s=0;s<S;s++)
             {
                 int n=nation[s];
-                double step=Math.Min(3,Math.Max(0,At(nat["poorRelief"],n))),size=At(world["socsec"]?["size"],n,2);
                 double level=At(pol?["law"],21*n+4)>0?Math.Max(1,Math.Min(5,At(world["workplace"]?["size"],n))):0;
                 double police=At(nat["policing"],n)==3?.004*Math.Max(1,At(world["security"]?["police"]?["size"],n)):0;
                 string id=Id(s);
@@ -90,7 +88,6 @@ namespace Ledger.Simulation
                     Land=land[s], City=PopulationInputs.Pin(pins,"cityShare",id)??shares[s], Servants=servants[s],
                     Slums=At(nat["housing"],n)==1?.1:.2,Police=police*At(pol?["unrest"],s),
                     Principle=NativeBlocs.Fx(w,n,"mortality"),
-                    Food=At(health?["food"],n)+(step==0 || size<=0?0:Math.Max(1,Math.Min(5,size))*(step==3?.03:.02)),
                     Health=At(health?["mort"],n),Wealth=At(health?["mortW"],n),Conditions=Math.Max(0,1-.2*level),
                     Born=flows[s*8],Died=flows[s*8+1]
                 };
@@ -98,7 +95,7 @@ namespace Ledger.Simulation
                 {
                     int g=s*P+q;
                     groups[g]=new Vital.Group {
-                        Lit=lit[g],Slum=slum[g],Food=PopulationInputs.Pin(pins,"fed",id,ids[q])??food?[g]??1,
+                        Lit=lit[g],Slum=slum[g],
                         Sol=PopulationInputs.Pin(pins,"sol",id,ids[q])??(wl?[g]>0?Math.Max(0,Math.Min(99,wl[g]+additions.At(g))):5)
                     };
                 }

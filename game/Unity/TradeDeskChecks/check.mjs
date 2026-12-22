@@ -125,11 +125,14 @@ try {
       const world=structuredClone(opening);
       setup(world,tables,mode);
       const actual=context(world,tables,mode), expected=context(structuredClone(world),tables,mode);
+      expected.world.pop?.famState?.fill(0);
       for(let n=0;n<Math.min(4,world.dims.nNations);n++) {
         const d=mode==='opening'?dialsOf(world,tables,n):{arch:'granary_crown',lag:4,K:12,reacts:true};
         for(const [id,fn] of [['trade_watch',watch],['trade_review',review]]) {
           const units=fn(expected,n,d);
           assert.equal(await drive(tradeDesk(actual,n,d,id),map),units);
+          stripRetiredReason(expected.events);
+          stripRetiredReason(expected.world.ai);
           assert.deepEqual(actual.events,expected.events);
           assert.deepEqual(actual.world.ai,expected.world.ai);
           assert.deepEqual(actual.scratch,expected.scratch);
@@ -145,4 +148,15 @@ try {
 } finally {
   worker.stdin.end();
   await closed;
+}
+
+// The historical reader stores each explanation in both events and AI history.
+function stripRetiredReason(value) {
+  if(!value || typeof value!=='object' || ArrayBuffer.isView(value))return;
+  if(Array.isArray(value.because))value.because=value.because.filter(reason=>{
+    if(reason.factor!=='famine')return true;
+    assert.equal(reason.value,0);
+    return false;
+  });
+  for(const child of Object.values(value))stripRetiredReason(child);
 }

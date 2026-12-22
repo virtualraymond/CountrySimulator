@@ -216,13 +216,13 @@ namespace Ledger.Simulation
             {
                 double[] Input(string key,int size)
                 {
-                    var source=key is "heads" or "cpi" or "fE" ? h : key=="svcPaid" ? scratch["lab"] : hh;
+                    var source=key is "heads" or "cpi" ? h : key=="svcPaid" ? scratch["lab"] : hh;
                     var values=Values(w,source[key]);
                     if (values.Length!=size) throw new ArgumentException("Invalid household column "+key);
-                    return key=="fE" ? (double[])values.Clone() : values;
+                    return values;
                 }
                 var mask=hh["curves"]!=null ? w.Column<byte>(hh["mask"]) : null;
-                var result=HouseholdOutcome.Calculate(ns,needs,Input,h["fE"]!=null,mask,PackageValues.Value);
+                var result=HouseholdOutcome.Calculate(ns,needs,Input,false,mask,PackageValues.Value);
                 foreach (var column in result) Copy(w,h[column.Key],column.Value);
             }
             if (needs.Packages == null && !monthEnd) return;

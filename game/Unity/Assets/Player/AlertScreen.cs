@@ -49,19 +49,7 @@ namespace Ledger.Player
         IEnumerable<IGrouping<string,JObject>> ActiveAlerts()
         {
             int now = (int)session.View["week"];
-            var live = session.View["standingFamine"] as JArray;
             var records = feed.AsEnumerable();
-            if (live != null && live.Count > 0)
-            {
-                var fresh = live.OfType<JObject>().ToDictionary(a => (string)a["state"]);
-                foreach (var pair in fresh)
-                {
-                    var previous = feed.LastOrDefault(a => (string)a["kind"] == "famine" && (string)a["state"] == pair.Key);
-                    pair.Value["serial"] = (int?)previous?["serial"] ?? 0;
-                    pair.Value["journalIndex"] = previous?["journalIndex"];
-                }
-                records = records.Where(a => (string)a["kind"] != "famine" || !fresh.ContainsKey((string)a["state"] ?? "")).Concat(fresh.Values);
-            }
             return records.Where(a => {
                 string kind = (string)a["kind"];
                 if (!VisibleNote(a)) return false;

@@ -78,9 +78,7 @@ static class ReportsAgree
         Is("Map total for the same states",mine2.Sum(i=>Num(shown[i]["value"])),own);
         Is("Freight states the map leaves clear",needs.Select(x=>t["states"].IndexOf((string)x["state"])).Distinct().Count(i=>Num(shown[i]["value"])<.5),0);
 
-        var food=PopulationTriage.Read(w,n,null);
-        foreach(JObject x in food.OfType<JObject>().Where(x=>(string)x["code"]=="A3b").Take(5))Console.WriteLine("  Food: "+x["text"]);
-        Console.WriteLine($"{nation}: {needs.Count} freight shortages, {food.Count(x=>(string)x["code"]=="A3b")} food rows blame carriers, {into:0} goods a week turned away");
+        Console.WriteLine($"{nation}: {needs.Count} freight shortages, {into:0} goods a week turned away");
         foreach(var x in needs.Take(5))Console.WriteLine($"  Freight: {x["name"]} {x["kind"]} {Num(x["goods"]):0}");
         return failed>0?1:0;
     }

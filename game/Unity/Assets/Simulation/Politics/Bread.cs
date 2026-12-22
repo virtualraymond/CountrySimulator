@@ -28,14 +28,6 @@ namespace Ledger.Simulation
             return new JObject { ["data"] = flags };
         }
 
-        static (double rate, double cap) Hunger(double fed)
-        {
-            if (!(fed < .4)) return (0, 0);
-            double t = (Math.Max(0, fed) - (fed >= .2 ? .2 : 0)) / .2;
-            return fed >= .2 ? (.008 + (.002 - .008) * t, .5 + (.15 - .5) * t)
-                : (.02 + (.008 - .02) * t, .75 + (.5 - .75) * t);
-        }
-
         static int Level(double value) => value >= 75 ? 3 : value >= 50 ? 2 : value >= 25 ? 1 : 0;
 
         public static JObject Unrest(JObject packet)
@@ -65,7 +57,8 @@ namespace Ledger.Simulation
             var heads = Read(G); var expected = Read(G);
             var rad = Read(G); var loy = Read(G); var oldHeads = Read(G);
             var prior = Read(G); var fired = Read(G);
-            var wealth = Read(G, 0); var health = Read(G, 1); var fed = Read(G, 2); var members = Read(G * groups, 3);
+            var wealth = Read(G, 0); var health = Read(G, 1); Read(G, 2); // Reserved in legacy packets.
+             var members = Read(G * groups, 3);
             var origins = new Dictionary<int, (int from, double heads)[]>();
             while (source.Position < source.Length)
             {
@@ -95,7 +88,7 @@ namespace Ledger.Simulation
             {
                 int n = (int)nation[s] * 6;
                 if (n < 0) continue;
-                double relief = nations[n + 2], bonus = nations[n + 3], legitimacy = nations[n + 5];
+                double relief = nations[n + 2], legitimacy = nations[n + 5];
                 double rate = nations[n + 4] == 4 ? 0 : legitimacy < 50 ? (legitimacy - 50) * .0006 :
                     legitimacy >= 75 ? (legitimacy - 74) * .0005 : 0;
                 int start = s * P, e = 4 * s;
@@ -160,8 +153,6 @@ namespace Ledger.Simulation
                     }
                     double gap = Math.Max(0, expected[g] - living), cap = .075 * gap;
                     if (rad[g] < cap) Push(true, 1, Math.Min(.003 * gap, cap - rad[g]));
-                    var hunger = Hunger((fed?[g] ?? 1) + bonus);
-                    if (rad[g] < hunger.cap) Push(true, 2, Math.Min(hunger.rate, hunger.cap - rad[g]));
                     if (fired[g] > 0) { Push(true, 3, .1 * fired[g] / h * relief); fired[g] = 0; }
                 }
                 double unrest = 0, loyal = 0;

@@ -100,6 +100,8 @@ foreach(bool live in new[]{false,true})
         census.Record(w,nation,scratch,new JArray());
         var output=new JObject();
         census.Read(w,nation,"population",output);
+        if(output["report"]["food"]!=null || output["report"]["rows"].Any(row=>row["famine"]!=null))
+            throw new InvalidDataException("Retired emergency report is still published");
         if(before!=w.Capture().Serialize())throw new InvalidDataException("Census changed world state");
         foreach(var row in output["report"]["rows"])
         {

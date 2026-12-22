@@ -398,7 +398,6 @@ namespace Ledger.Simulation
                 var rows = world.Data["professions"]?["rows"] as JArray;
                 int professions = Math.Max(1, rows?.Count ?? 0);
                 int states = (int)state["dims"]["nStates"];
-                var food = new double[nations];
                 var mort = new double[nations];
                 var mortW = new double[nations];
                 var bonus = new double[nations];
@@ -414,7 +413,7 @@ namespace Ledger.Simulation
                     int system = healthColumn == null ? Read(healthSystem, n) : NativeWorld.IntegerAt(healthColumn, n);
                     switch (system)
                     {
-                        case 1: food[n] = .02 * level; mort[n] = -.03 * level; break;
+                        case 1: mort[n] = -.03 * level; break;
                         case 2: mortW[n] = -.002 * level; upper[n] = .5 * level; break;
                         case 3: mort[n] = -.05 * level; bonus[n] = .5 * level; break;
                     }
@@ -447,7 +446,6 @@ namespace Ledger.Simulation
                             sol[baseIndex + p] = b + (upperProfession[p] ? u : 0);
                     }
                 }
-                health["food"] = new JArray(food);
                 health["mort"] = new JArray(mort);
                 health["mortW"] = new JArray(mortW);
                 health["solAdd"] = new JArray(sol);

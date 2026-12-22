@@ -90,7 +90,7 @@ namespace Ledger.Simulation
                 double x=PolGet("gainR",11*i+j);if(x!=0)lines.Add(Line(code,text,icon,x));
             }
             Gain(0,"sol_fall","Living standard fell","coin");Gain(1,"below_expected","Living standard below what people expect","basket");
-            Gain(2,"hunger","Hunger (too few fed)","grain");Gain(3,"fired","People who lost their jobs","worker");
+            Gain(3,"fired","People who lost their jobs","worker");
             Gain(4,"events","Events (petitions, bank failures, patronage, …)","scroll");Gain(7,"legitimacy","Low legitimacy","crown");
             Gain(8,"movements","Political movements","ig");Gain(9,"moves","Living standard fell after moving","worker");
             Gain(10,"revolution","Revolution","unrest");Gain(5,"cooled","Radicals calmed (living standard rose, good news)","coin");

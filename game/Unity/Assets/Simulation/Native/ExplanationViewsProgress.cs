@@ -211,7 +211,7 @@ namespace Ledger.Simulation
                     break;
                 case "stability":
                     parts.Add(Line("base", "Start", "flag", 100));
-                    parts.Add(Line("marks", "Marks: defaults, famines, turbulent years, falls", "warning", -Get(p, "marks", n)));
+                    parts.Add(Line("marks", "Marks: defaults, turbulent years, falls", "warning", -Get(p, "marks", n)));
                     rest = Remainder("clamp", "Kept within 0-100; an early end scores 0");
                     break;
                 case "destiny":

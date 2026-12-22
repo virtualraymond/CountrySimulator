@@ -31,7 +31,7 @@ namespace Ledger.Simulation
 
         static JObject HealthEffects(int step, double level) => JObject.FromObject(new {
             mort = new[] { 0, -.03, 0, -.05 }[step] * level,
-            mortWealth = step == 2 ? -.002 * level : 0, food = step == 1 ? .02 * level : 0,
+            mortWealth = step == 2 ? -.002 * level : 0,
             solAll = step == 3 ? .5 * level : 0, solUpper = step == 2 ? .5 * level : 0,
             clout = step == 1 || step == 2 ? new { group = step == 1 ? 2 : 6, value = .1 * level } : null,
             pollution = new[] { 0, -.1, -.1, -.15 }[step] * level
@@ -183,7 +183,6 @@ namespace Ledger.Simulation
                     if (step == 3) lines.Add(JObject.FromObject(new { factor = "old_age_pension", value = .1 * eff, per = .1, level = eff }));
                     result["eff"] = eff; result["relief"] = relief; result["reliefLines"] = lines;
                     result["wagePer"] = wagePer; result["wageTarget"] = wagePer * eff;
-                    result["food"] = step == 0 ? 0 : eff * (step == 3 ? .03 : .02);
                     result["jobless"] = Math.Max(0, 1 - relief / 2);
                 }
                 return result;

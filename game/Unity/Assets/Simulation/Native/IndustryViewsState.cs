@@ -19,7 +19,7 @@ namespace Ledger.Simulation
     {
         sealed partial class Projection
         {
-            static readonly string[] Rad={"sol_fall","below_expected","hunger","fired","events","cooled","diluted","legitimacy","movements","moves","revolution"};
+            static readonly string[] Rad={"sol_fall","below_expected",null,"fired","events","cooled","diluted","legitimacy","movements","moves","revolution"};
             static readonly string[] Loy={"sol_rise","events","turned","diluted","legitimacy","movements","moves"};
             internal static readonly HashSet<string> Farms=new HashSet<string> {
                 "farm","opiump","orchard","cottonp","sugarp","tobaccop","teap","coffeep","silkp","vineyard","stock" };
@@ -41,7 +41,7 @@ namespace Ledger.Simulation
                     bool active=ready && politics[key] is JObject col && w.Column(col).Length==nations.Length*names.Length;
                     var result=new JObject();
                     for (int j=0;j<names.Length;j++)
-                        result[names[j]]=active ? At(politics[key],state*names.Length+j)*At(politics["monthHeads"],state,pop)/100 : 0;
+                        if(names[j]!=null) result[names[j]]=active ? At(politics[key],state*names.Length+j)*At(politics["monthHeads"],state,pop)/100 : 0;
                     return result;
                 }
                 var sr=Causes("gainR",Rad); var sl=Causes("gainL",Loy);

@@ -113,7 +113,7 @@ namespace Ledger.Simulation
             if(!Has("guarantee"))
                 acts.Add(WalkLever("guarantee",$"Guarantee {name} supply in {place}",Order("guarantee"),state,good,
                     "the treasury pays the gap between the cost of landed goods and the price here (Food guarantee line)",
-                    "a few weeks: the route steps up a quarter a week",$"draws {name} from your other states that have a surplus, so it can starve them"));
+                    "a few weeks: the route steps up a quarter a week",$"draws {name} from your other states that have a surplus, which can reduce their supply"));
             double leaving=0;
             foreach(var r in WalkRoutes(s,g))
                 if((int)r["src"]==s && (int)r["good"]==g && (double?)r["flow"]>0 && !WalkFlag(r["blocked"]) && !WalkMine((int)r["dst"]))

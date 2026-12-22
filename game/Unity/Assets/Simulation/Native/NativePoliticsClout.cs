@@ -33,7 +33,7 @@ namespace Ledger.Simulation
                     int fr=LawAt(n,"FRANCHISE");
                     var confidence=fr==0?0:(1-Get("confidence",n,1))*Math.Max(0,(fr==1?.8:1)-Get("reliefNow",n));
                     foreach(double x in new[]{Get("cabinet",n),At(state["schools"]?["level"],n),At(state["schools"]?["size"],n),
-                        At(state["health"]?["food"],n),confidence,police==1?.05*ps:0,police==3?.1*ps:0,
+                        0,confidence,police==1?.05*ps:0,police==3?.1*ps:0,
                         home==1?.05*hs:0,home==1?-.25:home==2?.25:0,health==1?2:health==2?6:-1,
                         (health==1||health==2)&&size>0?.1*Math.Max(1,Math.Min(5,size)):0}) policy.Add(x);
                     foreach(string id in new[]{"S-PT12","S-PT5","S-ED4","S-PT10"}) policy.Add(Knows(n,id)?1:0);
@@ -46,7 +46,7 @@ namespace Ledger.Simulation
                 }
                 var fix=p["fix"] as JObject;
                 var h=state["households"];
-                JToken[] optional={h["wl"],state["health"]?["solAdd"],h["fE"],p["rad"],p["loy"],
+                JToken[] optional={h["wl"],state["health"]?["solAdd"],null,p["rad"],p["loy"],
                     fix?["sol"],fix?["lit"],fix?["city"],fix?["clout"],scratch?["localSupport"]};
                 double[] ReadColumn(JToken token)=>Exists(token)?NativeMovements.Numbers(world,token):null;
                 pass.Policy=policy.ToArray();
