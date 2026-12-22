@@ -12,6 +12,8 @@ namespace Ledger.Player
         static readonly Color BarGold = new Color32(215,182,100,255), BarIvory = new Color32(241,230,200,255);
         static readonly Color BarGreen = new Color32(144,214,114,255), BarBlue = new Color32(141,206,246,255);
         static readonly Color BarRed = new Color32(255,127,108,255);
+        const string InfluenceHint="Influence is unavailable. The game does not track national diplomatic influence.";
+        const string ConvoysHint="Convoys are unavailable. The game tracks local shipping, but has no national convoy pool.";
         static readonly double[] WheelRates = {1,2,5,20,double.PositiveInfinity};
         VisualElement barMetrics, barDayFill, barWheel, barWarnings, barSituationAnchor;
         VisualElement barPause, barPlay, barPressed;
@@ -528,8 +530,9 @@ namespace Ledger.Player
                     throw new InvalidOperationException("Alert review requires a fresh paused Earth nation without orders");
             }
             RequireOpening();
-            if(Screen.width!=3840 || Screen.height!=2160 || busy)
-                throw new InvalidOperationException("HUD controls require an idle 3840 × 2160 player");
+            bool hoverReview=!clockOnly && !alertOnly && !yearReview && Environment.GetEnvironmentVariable("LEDGER_UI_HUD_HOVERS")=="1";
+            if(busy || !(Screen.width==3840 && Screen.height==2160 || hoverReview && Screen.width==1024 && Screen.height==768))
+                throw new InvalidOperationException("HUD controls require an idle 3840 × 2160 player. Hover review also supports 1024 × 768.");
             var campaign=session;
             int orders=session.OrderVersion;
             var week=session.Clock.Next.Week;
@@ -699,7 +702,7 @@ namespace Ledger.Player
                 await Shot(null);
                 return;
             }
-            if(!clockOnly && !alertOnly && !yearReview && Environment.GetEnvironmentVariable("LEDGER_UI_HUD_HOVERS")=="1")
+            if(hoverReview)
             {
                 var probes=new System.Collections.Generic.List<(string name,VisualElement owner,string part,Vector2 point,string expected)>();
                 void Add(string name,VisualElement owner,string part,Vector2 point,string expected)
@@ -733,6 +736,21 @@ namespace Ledger.Player
                 Inventory("flag",barMetrics.parent[0]);
                 Inventory("bureaucracy",Metric("Bureaucracy"));
                 Inventory("authority",Metric("Authority"));
+                foreach(var unavailable in new[]{("influence",InfluenceHint),("convoys",ConvoysHint)})
+                {
+                    var wrapper=Metric(unavailable.Item2);
+                    var icon=wrapper?.Q<Image>();
+                    Require(wrapper!=null && wrapper.enabledInHierarchy && !wrapper.focusable &&
+                        !wrapper.ClassListContains(PrimaryClickClass) && wrapper.tooltip==unavailable.Item2 &&
+                        icon?.image!=null && !icon.enabledInHierarchy && icon.visible && icon.resolvedStyle.opacity>0 &&
+                        icon.worldBound.width>0 && icon.worldBound.height>0 &&
+                        barMetrics.parent.worldBound.Contains(wrapper.worldBound.min) &&
+                        barMetrics.parent.worldBound.Contains(wrapper.worldBound.max) &&
+                        wrapper.parent.Children().All(cell=>cell==wrapper ||
+                            cell.worldBound.xMax<=wrapper.worldBound.xMin+.5f || cell.worldBound.xMin>=wrapper.worldBound.xMax-.5f),
+                        unavailable.Item1+" disabled indicator bounds and state");
+                    Inventory(unavailable.Item1,wrapper,unavailable.Item2);
+                }
                 Inventory("treasury",Metric("Treasury"),"Treasury");
                 Inventory("gdp",Metric("Annual GDP"),"Annual GDP");
                 Inventory("literacy",Metric("Literacy"),"Literacy");
@@ -752,7 +770,6 @@ namespace Ledger.Player
                 var figures=queue.Q<Label>().worldBound;
                 Add("construction",queue,"active",new Vector2(figures.xMin+figures.width*.15f,figures.center.y),queue.tooltip);
                 Add("construction",queue,"queued",new Vector2(figures.xMax-figures.width*.15f,figures.center.y),queue.tooltip);
-                Debug.Log("HUD unavailable: Influence and Convoys have no top bar controls");
                 if(barWarnings.childCount==0)Debug.Log("HUD unavailable: empty alert tray, alert hover untested");
                 else for(int i=0;i<barWarnings.childCount;i++)Inventory("alert-"+i,barWarnings[i]);
                 // Month and playback status are plain labels outside the day track.
@@ -798,6 +815,17 @@ namespace Ledger.Player
                         var display=barView["statusUI"]["display"];
                         var text=hint.Query<Label>().ToList().Where(l=>l.visible).Select(l=>l.text).ToList();
                         Require(text.Contains((string)display[key]) && (key!="cash" || text.Contains((string)display["week"])),id+" reported values");
+                    }
+                    if(probe.name is "influence" or "convoys")
+                    {
+                        Require(hit==probe.owner,id+" hover wrapper");
+                        var before=actions;
+                        var focus=page.focusController.focusedElement;
+                        Press(probe.owner,probe.point);
+                        await Awaitable.NextFrameAsync();
+                        RequireOpening();
+                        Require(!busy && openPanel=="desk" && actions==before && page.focusController.focusedElement==focus &&
+                            session.Clock.Next.Index==reviewDay,id+" disabled press changed campaign or focus");
                     }
                     Debug.Log($"HUD hover {id} point={probe.point} picked={hit.GetType().Name} hit={hit.worldBound} hint={hint.worldBound}");
                     Move(barMetrics);
@@ -855,6 +883,17 @@ namespace Ledger.Player
             Debug.Log(clockOnly?"HUD clock reviewed with unchanged orders":"HUD controls reviewed with unchanged orders");
         }
 
+        static void DrawUnavailable(MeshGenerationContext context)
+        {
+            var p=context.painter2D;
+            p.fillColor=new Color32(28,31,36,255);
+            p.strokeColor=new Color32(213,181,135,255);
+            p.lineWidth=1.3f;
+            p.BeginPath();p.Arc(new Vector2(6,6),5,Angle.Degrees(0),Angle.Degrees(360));p.Fill();p.Stroke();
+            p.lineWidth=1.8f;
+            p.BeginPath();p.MoveTo(new Vector2(2.5f,9.5f));p.LineTo(new Vector2(9.5f,2.5f));p.Stroke();
+        }
+
         void StatusRefresh()
         {
             if (barMonth==null || session==null) return;
@@ -896,17 +935,17 @@ namespace Ledger.Player
             VisualElement Meter(string key,string title,string pageName,string value,JToken actual,JToken best,Color color,string tab=null)
             {
                 var cell=BarBox(upper,0,43);
-                cell.style.marginRight=12;
+                cell.style.marginRight=7;
                 BarAction(cell,title,()=>Open(pageName,tab));
                 if(key=="ui-treasury" || key=="ui-gdp" || key=="ui-ic-laurel")
                     cell.AddToClassList("status-hint-"+key);
-                Art(cell,key,30,30).style.marginRight=5;
+                Art(cell,key,28,28).style.marginRight=4;
                 var stack=BarBox(cell,0,35,false);
                 var line=BarBox(stack,0,25);
                 if(key=="ui-treasury") SetContextKey(line,"balance:"+nation);
                 BarText(line,value,19,key=="ui-research"?BarBlue:tab=="movements"?color:BarIvory);
                 line.style.alignSelf=Align.Center;
-                var track=BarBox(stack,tab=="movements"?56:77,9);
+                var track=BarBox(stack,tab=="movements"?52:70,9);
                 track.style.alignSelf=Align.Center;
                 BarRim(track,new Color32(145,120,77,255),4);
                 track.style.backgroundColor=(Color)new Color32(17,24,30,255);
@@ -938,6 +977,23 @@ namespace Ledger.Player
                 Meter("ui-ic-crown",$"Authority · {(double)free:N0} free of {(double)authority["capacity"]:N0} · {(double)authority["usage"]:N0} held · Open Movements",
                     "laws",((double)free).ToString("+0;-0;0"),free,authority["capacity"],Sign(free),"movements");
             }
+            // Keep the explanations pickable without giving these unavailable resources an action.
+            void Unavailable(string key,string explanation)
+            {
+                var wrapper=BarBox(upper,30,43);
+                wrapper.tooltip=explanation;
+                wrapper.focusable=false;
+                wrapper.style.justifyContent=Justify.Center;
+                var icon=Art(wrapper,key,26,26);
+                icon.SetEnabled(false);
+                icon.style.opacity=.76f;
+                var badge=BarBox(wrapper,12,12);
+                BarPlace(badge,17,24);
+                badge.pickingMode=PickingMode.Ignore;
+                badge.generateVisualContent+=DrawUnavailable;
+            }
+            Unavailable("ui-rail-diplomacy",InfluenceHint);
+            Unavailable("ui-ic-ship",ConvoysHint);
             var creditCell=BarBox(upper,0,43);
             creditCell.style.marginRight=10;
             var gauge=BarBox(creditCell,43,30);
