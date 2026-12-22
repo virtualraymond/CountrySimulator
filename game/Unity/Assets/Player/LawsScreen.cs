@@ -936,8 +936,6 @@ namespace Ledger.Player
             {
                 tabs.style.display=DisplayStyle.None;
                 var top=ReportLine(body,38);
-                var all=Link(top,"All laws",()=>Draw("laws"));
-                BindBack(all,()=>Draw("laws"));
                 var heading=ReportCopy(top,(string)group["name"],22,true);
                 heading.style.flexGrow=1;
                 // Frame adds the scroll view after the initial report is built.
@@ -955,12 +953,7 @@ namespace Ledger.Player
                     caption.style.fontSize=27;
                     caption.style.color=(Color)new Color32(244,214,148,255);
                     top.style.display=DisplayStyle.None;
-                    band.Add(all);
-                    all.style.position=Position.Absolute;
-                    all.style.left=56;
-                    all.style.top=12;
                     restoreLawHeader=()=>{
-                        all.RemoveFromHierarchy();
                         caption.text=prior;
                         caption.style.fontSize=priorSize;
                         caption.style.color=priorColor;
@@ -973,6 +966,7 @@ namespace Ledger.Player
                 }
                 Display(heading);
                 var line=ReportLine(body);line.style.alignItems=Align.Stretch;
+                BindBack(line,()=>Draw("laws"));
                 line.style.marginLeft=line.style.marginRight=7;
                 line.style.backgroundImage=Lacquer(true);
                 line.style.unityBackgroundImageTintColor=new Color(.68f,.83f,.8f);
