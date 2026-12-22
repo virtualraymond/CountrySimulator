@@ -70,7 +70,7 @@ test('U3: V cycles inside the group and skips locked overlays; Shift+V goes to t
   assert.equal(cycle('living', 'next', locked), 'wages');
   assert.equal(cycle('jobless', 'next', locked), 'workers', 'workers has data (17 Dec night)');
   assert.equal(cycle('cottagers', 'next', locked), 'migration', 'migration has data (17 Dec)');
-  assert.equal(cycle('migration', 'next', locked), 'health', 'health has data (17 Dec night)');
+  assert.equal(cycle('migration', 'next', locked), 'famine', 'the reference menu advances past the retired health lens');
   assert.equal(cycle('unrest', 'next', locked), 'unrest', 'one lens in the politics group');
   assert.equal(cycle('railways', 'group', new Set()), 'living', 'with every phase built the people group opens');
   for (const o of OVERLAY_MENU) assert.ok(!locked.has(cycle(o.id, 'next', locked)) || locked.has(o.id));
