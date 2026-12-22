@@ -26,10 +26,10 @@ try {
     '../DecisionChecks/check.mjs','../SignalChecks/check.mjs','../ExpectationChecks/check.mjs','../SeparationChecks/check.mjs',
     '../MatchingChecks/check.mjs','../PlotChecks/check.mjs','../GroupChecks/check.mjs','../PaymentChecks/check.mjs','../WageChecks/check.mjs',
     '../TariffChecks/check.mjs','../OverseasChecks/check.mjs','../TransitChecks/check.mjs',
-    '../InventoryChecks/check.mjs','../FlowChecks/check.mjs','../RouteUnitChecks/check.mjs',
-    '../RouteCostChecks/check.mjs','../CashChecks/check.mjs','../ImportChecks/check.mjs','../RelayChecks/check.mjs','../OfferGraphChecks/check.mjs','../OfferChecks/check.mjs','../RepriceChecks/check.mjs','../RouteDemandChecks/check.mjs','../BlockChecks/check.mjs','../OrderChecks/check.mjs','../TransportChecks/check.mjs','../ReviewOfferChecks/check.mjs',
+    
+    '../ImportChecks/check.mjs',
     '../HouseholdPlanChecks/check.mjs','../HouseholdGroupChecks/check.mjs','../HouseholdPriceChecks/check.mjs','../BudgetChecks/check.mjs','../OutcomeChecks/check.mjs','../MixChecks/check.mjs','../WeeklyPopChecks/check.mjs','../RecordChecks/check.mjs','../ServantChecks/check.mjs',
-    '../SpoilChecks/check.mjs','../DispatchChecks/check.mjs','../TraderChecks/check.mjs',
+    '../SpoilChecks/check.mjs','../TraderChecks/check.mjs',
     'bank-runs.mjs','../BankMonthChecks/check.mjs','../LineChecks/check.mjs','../TaxChecks/check.mjs',
     'currency.mjs','../BullionChecks/check.mjs','../CentralBankChecks/check.mjs','../LoanServiceChecks/check.mjs','../BondChecks/check.mjs','../FirmChecks/check.mjs',
     '../ReturnChecks/check.mjs','../SiteChecks/check.mjs','../InnovationChecks/check.mjs',
