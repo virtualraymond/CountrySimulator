@@ -20,7 +20,7 @@ This single file combines two generated reports with a separately prepared analy
 
 ### Rebuild offline in PowerShell 7
 
-From the guarded game folder run this example with Python 3. It copies the recorded data to a fresh folder, omits private save directories and existing HTML, and needs no Unity installation or game launch. For another capture, set `$source` to its folder. Use a writable copy because the reader publishes files into its input directory.
+From the private game folder run this example with Python 3. It copies the recorded data to a fresh folder, omits private save directories and existing HTML, and needs no Unity installation or game launch. For another capture, set `$source` to its folder. Use a writable copy because the reader publishes files into its input directory.
 
 ```powershell
 $tool = 'Unity/MethodProfiler'
@@ -56,7 +56,7 @@ If the reader rejects missing frames, a player exception, a `rejected` marker or
 
 ## Prepare and build
 
-Start in a guarded game folder. Read STATUS, follow ledger-coordination and obtain separate permission for game time. Stage a new copy for each build. The installed Earth input must match the workload. Preserve its printed hash. Use PowerShell 7 on Windows, Python 3, Node, .NET 8 and the Windows IL2CPP editor indicated by the project. Record the exact revisions and preserve dirty source changes. Use a cleared compile window for the Weaver and Unity.
+Start in a private game folder. Read STATUS, follow ledger-coordination and obtain separate permission for game time. Stage a new copy for each build. The installed Earth input must match the workload. Preserve its printed hash. Use PowerShell 7 on Windows, Python 3, Node, .NET 8 and the Windows IL2CPP editor indicated by the project. Record the exact revisions and preserve dirty source changes. Use a cleared compile window for the Weaver and Unity.
 
 ```powershell
 $tool = 'Unity/MethodProfiler'
@@ -113,7 +113,7 @@ Use the [report guide](#find-method-names-and-interpret-the-evidence) to trace a
 
 - The frame recorder starts before the first scene. It cannot see OS launch time or Unity initialization before that callback. The gap between consecutive Update calls includes work after the previous frame. A quit frame with no end timestamp has no measured completion.
 - Input callbacks record event type and dispatch time. They omit text, coordinates and key values. Automated tour actions call game functions. Neither path measures hardware latency. The next end of frame is a response proxy. It does not prove what the display presented.
-- FrameTimingManager returns delayed samples. A missing GPU or present counter is unknown. Use distributions, never sum delayed counters. Main thread UI scopes can nest. Artwork decode timers omit background workers. Managed heap size and collection counts do not establish allocation totals or collection pause time.
+- FrameTimingManager returns delayed samples. A missing GPU or present counter is unknown. Use distributions, never sum delayed counters. Main thread UI scopes can nest. Artwork decode timers and `decode-<filename>` action timeline events omit background workers. Managed heap size and collection counts do not establish allocation totals or collection pause time.
 - The automated method window opens before initial Construction navigation. Its first block includes startup orders. Each subsequent block begins at the next weekly step after the preceding refresh. The last block closes at day 84. Frame capture also covers the intervals that the simulation profiler omits. The Standard Weaver measures selected simulation methods. UI timing comes from separate scopes. Summed worker time can exceed elapsed time.
 - Manual capture provides frames, actions and the top Standard methods from closed intervals when available. The open interval at exit is excluded. A manual game can begin or end midweek. Never label those intervals as complete automated weeks.
 - Treat one instrumented run as evidence for investigation. Check performance changes separately in matched clean builds. Follow the [method profiler reference](README.md) for deeper call paths, exclusions and parity.

@@ -1,6 +1,6 @@
 # Day-one seed balancing
 
-Run from a guarded game checkout with Node 24 and .NET 8. Schedule packaging, compilation and simulation in the desktop STATUS before running. Each command uses a fresh local directory outside Git. The importer needs the supported local Victoria 3 installation. The player only needs packaged content.
+Run from a private game checkout with Node 24 and .NET 8. Schedule packaging, compilation and simulation in the desktop STATUS before running. Each command uses a fresh local directory outside Git. The importer needs the supported local Victoria 3 installation. The player only needs packaged content.
 
 ```powershell
 $cli = 'tools/seed-balance/cli.mjs'

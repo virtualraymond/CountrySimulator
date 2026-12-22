@@ -169,6 +169,7 @@ namespace Ledger.Player
 
         void OnDestroy()
         {
+            CancelEarth();
             ClearEarlyRequest(false);
             navigationVersion++;
             Pause();
@@ -186,15 +187,30 @@ namespace Ledger.Player
 
         async Task Connect(SaveEnvelope save, CampaignSetup selected, bool fresh)
         {
+            if(earthLoad==null || earthLoad.Setup!=selected)StartEarth(selected);
+            int generation=earthGeneration;
+            var load=earthLoad;
+            CampaignSession incoming=null;
+            try
+            {
             if(isolatedHudYear && (!fresh || selected.Map!="earth1836" || save.Nation!="usa"))
                 throw new InvalidOperationException("Annual HUD review requires a new USA Earth campaign");
             string temp = Application.temporaryCachePath;
+            await ReadOutlines(load);
+            if(this==null || generation!=earthGeneration)return;
             var next = await Task.Run(() => new CampaignSession(directory, temp, slots, selected, save, fresh, consumeOpeningRows:fresh));
-            if (this == null) { next.Dispose(); return; }
+            incoming=next;
+            if (this == null || generation!=earthGeneration) return;
+            if(load!=null)
+            {
+                await FinishEarth(load,next);
+                if(this==null || generation!=earthGeneration)return;
+            }
             session?.Dispose();
             CloseAtlas();
             Pause();
             session = next;
+            incoming=null;
             reportCache=new ReportSnapshot[4];
             shownOrders = 0;
             CancelNavigation();
@@ -700,22 +716,40 @@ namespace Ledger.Player
                 Debug.Log("Desktop campaign and detail panels checked");
                 Application.Quit();
             }
+            }
+            finally
+            {
+                incoming?.Dispose();
+                if(generation==earthGeneration)CancelEarth();
+            }
         }
 
         async void Restore(SaveEnvelope save, string mapId, int chapter = 0)
         {
+            CancelEarth();
+            int generation=earthGeneration;
             Pause();
             var panel = Panel();
             Text(panel, "Opening campaign…", 24);
             try
             {
                 var entry = await Task.Run(() => save.ResolveMap(directory, maps, mapId));
+                if(this==null || generation!=earthGeneration)return;
                 if (entry == null) throw new InvalidDataException("This save needs a map that is not installed.");
                 var selected = await Task.Run(() => new CampaignSetup(directory, entry));
+                if(this==null || generation!=earthGeneration)return;
+                StartEarth(selected);
+                generation=earthGeneration;
                 lesson = chapter;
                 await Connect(save, selected, false);
+                if(this==null)return;
             }
-            catch (Exception e) { Failed(panel, e); }
+            catch (Exception e)
+            {
+                if(this==null)return;
+                if(generation==earthGeneration)CancelEarth();
+                Failed(panel,e);
+            }
         }
 
         void Failed(VisualElement panel, Exception e)

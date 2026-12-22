@@ -31,6 +31,13 @@ class PlayerCaptureTests(unittest.TestCase):
         self.assertIn("enableFrameTimingStats: 1", (self.project / "ProjectSettings/ProjectSettings.asset").read_text(encoding="utf8"))
         self.assertEqual(probe.count("RegisterCallback<PointerDownEvent>"), 1)
         self.assertIn('Event("input-"+ev.GetType().Name)', probe)
+        earth = (self.project / "Assets/RealEarth/EarthImages.cs").read_text(encoding="utf8")
+        self.assertEqual(earth.count("global::ExperienceCapture.DecodeEvent(path);"), 1)
+        self.assertIn("global::ExperienceCapture.Measure(2);\n"
+                      "            global::ExperienceCapture.DecodeEvent(path);", earth)
+        self.assertIn("static bool MainThread=>Thread.CurrentThread.ManagedThreadId==owner;", probe)
+        self.assertIn("Measure(int i)=>MainThread?new SpanTimer(i):default;", probe)
+        self.assertIn('if(MainThread)Event("decode-"+Path.GetFileName(path));', probe)
         self.assertIn("double qp=-1", probe)
         self.assertIn("frame,qp_ms,label,clock_ms", probe)
         self.assertIn("frame,update_ms,gap_ms,end_ms", probe)

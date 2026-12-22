@@ -16,7 +16,7 @@ namespace Ledger.RealEarth
             return ()=> (state=unchecked(state*1664525u+1013904223u))/4294967296.0;
         }
 
-        sealed class Batch
+        internal sealed class Batch
         {
             readonly List<Vector3> verts=new();
             readonly List<Vector2> uv=new();
@@ -93,7 +93,21 @@ namespace Ledger.RealEarth
             Town(null,null,population);
         }
 
-        void Town(Texture2D masonry,Shader shader,double population)
+        static Color ParseTint(string tint)
+        {
+            if(tint==null || tint.Length!=7 || tint[0]!='#')throw new FormatException(tint);
+            int Digit(char c)
+            {
+                if(c>='0' && c<='9')return c-'0';
+                if(c>='a' && c<='f')return c-'a'+10;
+                if(c>='A' && c<='F')return c-'A'+10;
+                throw new FormatException(tint);
+            }
+            byte Channel(int i)=>(byte)(Digit(tint[i])*16+Digit(tint[i+1]));
+            return new Color32(Channel(1),Channel(3),Channel(5),255);
+        }
+
+        internal static Batch[] BuildTown(int lots,bool riverfront)
         {
             var batches=new[]{new Batch(),new Batch(),new Batch()};
             var palette=new Dictionary<string,Color32>();
@@ -103,8 +117,7 @@ namespace Ledger.RealEarth
                 return (type,i,j,y,w,h,d,tint,spin)=>{
                     if(!palette.TryGetValue(tint,out var color))
                     {
-                        if(!ColorUtility.TryParseHtmlString(tint,out var rgb))throw new FormatException(tint);
-                        palette[tint]=color=rgb.linear;
+                        palette[tint]=color=ParseTint(tint).linear;
                     }
                     Vector3 center=new Vector3((float)(x+(riverfront?0:2.4)+i*c+j*s),(float)y,(float)(-z+(riverfront?0:5.4)-j*c+i*s))*10;
                     var size=new Vector3((float)w,(float)h,(float)d)*10;
@@ -112,8 +125,14 @@ namespace Ledger.RealEarth
                     batches[batch].Add(type,center,(float)(angle+spin),size,color);
                 };
             }
-            lots=EarthActivity.IndianapolisLots(population);
             Layout(lot,riverfront?100:lots,riverfront);
+            return batches;
+        }
+
+        void Town(Texture2D masonry,Shader shader,double population,Batch[] prepared=null,int preparedLots=-1)
+        {
+            lots=EarthActivity.IndianapolisLots(population);
+            var batches=prepared!=null && preparedLots==lots ? prepared : BuildTown(lots,riverfront);
             string[] names={"Trim","Buildings","Trees"};
             for(int i=0;i<3;i++)
             {

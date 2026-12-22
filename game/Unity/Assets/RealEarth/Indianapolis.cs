@@ -20,11 +20,18 @@ namespace Ledger.RealEarth
         const string Digest="0244B7835D08D075D7E440F00D6C97128913BE2B83756AFEB737915B53F9A534";
         T Own<T>(T item) where T:Object { owned.Add(item); return item; }
 
-        public Indianapolis(string folder, Transform parent,double population)
+        internal sealed class Piece
         {
-            model=Own(new GameObject("Indianapolis street"));
-            model.transform.SetParent(parent,false);
-            try
+            internal string Name;
+            internal Vector3[] Points,Normals;
+            internal Color[] Colors;
+            internal Vector2[] UV;
+            internal int[] Indices;
+        }
+
+        internal static List<Piece> Read(string folder)
+        {
+            var pieces=new List<Piece>();
             {
                 var bytes=File.ReadAllBytes(Path.Combine(folder,"indy.glb"));
                 using var sha=System.Security.Cryptography.SHA256.Create();
@@ -32,10 +39,6 @@ namespace Ledger.RealEarth
                     throw new InvalidDataException("Unrecognized Indianapolis model version");
                 int size=BitConverter.ToInt32(bytes,12), start=28+size;
                 var gltf=JObject.Parse(Encoding.UTF8.GetString(bytes,20,size));
-                var masonry=Masonry=Own(EarthImages.Png(Path.Combine(folder,"indy-block.png")));
-                var surfaces=Ground=Own(EarthImages.Png(Path.Combine(folder,"indy-surfaces.png")));
-                var shader=Resources.Load<Shader>("EarthBlock");
-                Town(masonry,shader,population);
                 foreach(var mesh in gltf["meshes"])
                 {
                     string name=(string)mesh["name"];
@@ -69,12 +72,35 @@ namespace Ledger.RealEarth
                         indices[j+1]=BitConverter.ToUInt16(bytes,offset+4);
                         indices[j+2]=BitConverter.ToUInt16(bytes,offset+2);
                     }
+                    pieces.Add(new Piece {
+                        Name=name,Points=points,Normals=normals,Colors=colors,UV=uv,Indices=indices
+                    });
+                }
+            }
+            return pieces;
+        }
+
+        internal Indianapolis(EarthPackage package,Transform parent,double population)
+        {
+            model=Own(new GameObject("Indianapolis street"));
+            model.transform.SetParent(parent,false);
+            try
+            {
+                if(package.StreetError!=null)throw new InvalidDataException(package.StreetError);
+                var masonry=Masonry=Own(package.Take("masonry"));
+                var surfaces=Ground=Own(package.Take("ground"));
+                var shader=Resources.Load<Shader>("EarthBlock");
+                Town(masonry,shader,population,package.Town,package.Lots);
+                package.Town=null;
+                foreach(var data in package.Pieces)
+                {
+                    string name=data.Name;
                     var geometry=Own(new Mesh {name=name});
-                    geometry.vertices=points;
-                    geometry.normals=normals;
-                    geometry.colors=colors;
-                    geometry.uv=uv;
-                    geometry.triangles=indices;
+                    geometry.vertices=data.Points;
+                    geometry.normals=data.Normals;
+                    geometry.colors=data.Colors;
+                    geometry.uv=data.UV;
+                    geometry.triangles=data.Indices;
                     geometry.UploadMeshData(true);
                     var piece=new GameObject(name,typeof(MeshFilter),typeof(MeshRenderer));
                     piece.transform.SetParent(model.transform,false);

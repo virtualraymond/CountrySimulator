@@ -55,6 +55,30 @@ namespace Ledger.RealEarth.Editor
             finally { UnityEngine.Object.DestroyImmediate(frame); }
         }
 
+        static void CompareStreet(string path,EarthImages.StreetImage decoded)
+        {
+            if(decoded==null)throw new InvalidDataException("Missing decoded street image "+path);
+            var reference=new Texture2D(2,2,TextureFormat.RGBA32,true,false);
+            try
+            {
+                if(!reference.LoadImage(File.ReadAllBytes(path)) ||
+                    reference.width!=decoded.Width || reference.height!=decoded.Height)
+                    throw new InvalidDataException("Street PNG dimensions differ "+path);
+                var pixels=reference.GetPixels32();
+                var bytes=decoded.Pixels;
+                if(bytes.Length!=pixels.Length*4)throw new InvalidDataException("Street PNG length differs "+path);
+                for(int i=0;i<pixels.Length;i++)
+                {
+                    var pixel=pixels[i];
+                    int p=i*4;
+                    if(pixel.r!=bytes[p] || pixel.g!=bytes[p+1] || pixel.b!=bytes[p+2] || pixel.a!=bytes[p+3])
+                        throw new InvalidDataException($"Street PNG mismatch {path} at {i%decoded.Width},{i/decoded.Width}");
+                }
+                Debug.Log($"Street PNG matches LoadImage {Path.GetFileName(path)} {decoded.Width}x{decoded.Height}");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(reference); }
+        }
+
         public static void Run()
         {
             var face=Resources.Load<Font>("PlayfairDisplay-Regular");
@@ -86,7 +110,24 @@ namespace Ledger.RealEarth.Editor
                     previewWater[i][2]=lake.Value;
                 }
             }
-            var geo=new EarthGeography(states["rows"].Children<JObject>(),countries.Children<JObject>());
+            bool packageCheck=Environment.GetEnvironmentVariable("LEDGER_PACKAGE_CHECK")=="1";
+            bool highResolution=SystemInfo.maxTextureSize>=16384;
+            using var package=packageCheck ? System.Threading.Tasks.Task.Run(()=>
+            {
+                var data=EarthPackage.Read(states["rows"].Children<JObject>(),countries.Children<JObject>(),
+                    folder,highResolution,previewWater,System.Threading.CancellationToken.None);
+                int indy=data.Geography.Towns.IndexOf("Indianapolis");
+                if(indy>=0)data.PrepareTown(data.Geography.OpeningPopulation[indy]);
+                return data;
+            }).GetAwaiter().GetResult() : null;
+            var geo=package?.Geography??new EarthGeography(states["rows"].Children<JObject>(),countries.Children<JObject>());
+            if(packageCheck)
+            {
+                if(package.StreetError!=null)throw new InvalidDataException(package.StreetError);
+                CompareStreet(Path.Combine(folder,"indy-block.png"),package.Masonry);
+                CompareStreet(Path.Combine(folder,"indy-surfaces.png"),package.Ground);
+                foreach(var step in package.Upload()){}
+            }
             for(int i=0;i<geo.Ids.Count;i++)
             {
                 var p=geo.Centers[i];
@@ -108,7 +149,8 @@ namespace Ledger.RealEarth.Editor
                 var view=owner.AddComponent<EarthView>();
                 var detail=Environment.GetEnvironmentVariable("LEDGER_DETAIL");
                 var watch=System.Diagnostics.Stopwatch.StartNew();
-                using var earth=new EarthTerrain(view,cam,geo,nations,folder,rt.width,rt.height,detail,previewWater);
+                using var earth=new EarthTerrain(package,view,cam,geo,nations,folder,rt.width,rt.height,detail,previewWater);
+                if(packageCheck)Debug.Log($"Earth package constructor {watch.Elapsed.TotalMilliseconds:F1} ms");
                 if(Environment.GetEnvironmentVariable("LEDGER_REQUIRE_CLIMATE")=="1" && !earth.ClimateReady)
                     throw new System.InvalidOperationException("Climate package unavailable");
                 if(Environment.GetEnvironmentVariable("LEDGER_REQUIRE_COAST")=="1" && !earth.CoastReady)
