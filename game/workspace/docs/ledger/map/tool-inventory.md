@@ -77,7 +77,6 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/BuildingOrderChecks/check.mjs` | context, drive | via `tools/verify.mjs` --native BuildingOrderChecks |
 | G | `Unity/BuildingViewChecks/check.mjs` | Run BuildingViewChecks | via `tools/verify.mjs` --native BuildingViewChecks |
 | G | `Unity/BullionChecks/check.mjs` | weekly | via `tools/verify.mjs` --native BullionChecks |
-| G | `Unity/CarrierChecks/check.mjs` | setup, drive | via `tools/verify.mjs` --native CarrierChecks |
 | G | `Unity/CentralBankChecks/check.mjs` | dotnet, fixture | via `tools/verify.mjs` --native CentralBankChecks |
 | G | `Unity/CentralDeskChecks/check.mjs` | dotnet, fixture | via `tools/verify.mjs` --native CentralDeskChecks |
 | G | `Unity/CityChecks/check.mjs` | fixture | via `tools/verify.mjs` --native CityChecks |
@@ -507,7 +506,6 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/Tools/views/laws.mjs` | laws | Review |
 | G | `Unity/Tools/views/leadership.mjs` | leadershipInputs, applySetup, applyLeadership | `Unity/Tools/views/desks.mjs`, `Unity/LeadershipChecks/check.mjs` |
 | G | `Unity/Tools/views/legacy-save.mjs` | earlyUpgrades, lateUpgrades | `Unity/Tools/save-adapter.mjs` |
-| G | `Unity/Tools/views/licences.mjs` | licences | `Unity/LicenceChecks/check.mjs`, `Unity/Tools/month-adapter.mjs` |
 | G | `Unity/Tools/views/loan-service.mjs` | loanService | `Unity/Tools/views/finance.mjs`, `Unity/LoanServiceChecks/check.mjs` |
 | G | `Unity/Tools/views/market-ui.mjs` | marketUI | `Unity/Tools/settlement.mjs` |
 | G | `Unity/Tools/views/matching.mjs` | matchingInputs, applyMatching | `Unity/Tools/week.mjs`, `Unity/MatchingChecks/check.mjs` |
