@@ -261,6 +261,7 @@ namespace Ledger.Player
                         var next=ReportLink(picker,"›",()=>PickState((at+1)%states.Length));
                         previous.style.width=next.style.width=32;
                         previous.style.fontSize=next.style.fontSize=18;
+                        PopulationArrow(previous,"bn-pop-previous");PopulationArrow(next,"bn-pop-next");
                         previous.tooltip="Previous state";
                         next.tooltip="Next state";
                     }
@@ -757,7 +758,7 @@ namespace Ledger.Player
                 surround.style.alignSelf=Align.Center;
                 surround.style.width=surround.style.height=98;surround.style.maxWidth=Length.Percent(90);
                 surround.style.marginTop=surround.style.marginBottom=6;
-                FrameMarketChart(surround,true);
+                PopulationFrame(surround);
                 var map=new VisualElement{name=prefix+"-map"};
                 surround.Add(map);
                 map.style.width=map.style.height=Length.Percent(100);map.style.overflow=Overflow.Hidden;
@@ -793,7 +794,7 @@ namespace Ledger.Player
                     var key=new VisualElement();line.Add(key);
                     key.style.width=key.style.height=11;key.style.marginRight=4;key.style.backgroundColor=tint;
                     Edge(key,FineRule,.6f,2);
-                    if(jobs&&Painting("pf-"+id)!=null)Art(line,"pf-"+id,14,14).style.marginRight=3;
+                    if(jobs&&Painting(PopulationSymbol(id))!=null)Art(line,PopulationSymbol(id),14,14).style.marginRight=3;
                     var caption=ReportCopy(line,label,12);
                     caption.style.color=BarGold;caption.style.flexGrow=1;caption.style.flexBasis=0;caption.style.minWidth=0;
                     caption.style.unityTextAlign=TextAnchor.MiddleLeft;
