@@ -1275,19 +1275,19 @@ namespace Ledger.Player
                 for(int i=0;i<5;i++)await Task.Yield();
                 var visit=activeVisit;
                 int version=session.OrderVersion;
-                async Task ClickQueue(Button button,bool ctrl=false)
+                async Task ClickQueue(Button button,EventModifiers modifiers=EventModifiers.None)
                 {
                     for(int i=0;i<3;i++)await Task.Yield();
                     button.GetFirstAncestorOfType<ScrollView>().ScrollTo(button);
                     for(int i=0;i<4;i++)await Task.Yield();
                     var hit=button.panel.Pick(button.worldBound.center);
-                    if(!ctrl){ClickControl(button,hit);return;}
-                    if(hit==null || hit!=button && !button.Contains(hit))throw new InvalidDataException("Blocked Ctrl click");
+                    if(modifiers==EventModifiers.None){ClickControl(button,hit);return;}
+                    if(hit==null || hit!=button && !button.Contains(hit))throw new InvalidDataException($"Blocked {modifiers} click");
                     var mouse=new Event{type=EventType.MouseDown,button=0,mousePosition=button.worldBound.center,
-                        clickCount=1,modifiers=EventModifiers.Control};
+                        clickCount=1,modifiers=modifiers};
                     using(var down=PointerDownEvent.GetPooled(mouse))
                     {
-                        if(!down.ctrlKey)throw new InvalidDataException("Ctrl modifier missing from pointer down");
+                        if(down.modifiers!=modifiers)throw new InvalidDataException($"Expected {modifiers} on pointer down, got {down.modifiers}");
                         down.target=hit;
                         hit.SendEvent(down);
                     }
@@ -1310,7 +1310,7 @@ namespace Ledger.Player
                     }
                     async Task MoveProject(int row,string label,string direction,bool ctrl=false)
                     {
-                        await ClickQueue(Arrow(row,label),ctrl);
+                        await ClickQueue(Arrow(row,label),ctrl?EventModifiers.Control:EventModifiers.None);
                         var order=session.PendingOrders.Last();
                         var args=order["args"];
                         if(session.OrderVersion!=++version || (string)order["kind"]!="state_build_move" ||
@@ -1350,11 +1350,11 @@ namespace Ledger.Player
                         if(!line.Query<Label>().ToList().Any(l=>l.text?.Contains($"× {size} · ")==true))
                             throw new InvalidOperationException($"Wrong construction order at row {row}, expected {size} levels");
                     }
-                    async Task Move(int row,string label,int index,string direction)
+                    async Task Move(int row,string label,int index,string direction,EventModifiers modifiers=EventModifiers.None)
                     {
                         var action=Waiting()[row].parent.Query<Button>().ToList()
                             .First(b=>b.tooltip==label || b.tooltip?.StartsWith(label+" · ")==true);
-                        await ClickQueue(action);
+                        await ClickQueue(action,modifiers);
                         var order=session.PendingOrders.Last();
                         version++;
                         if(session.OrderVersion!=version || (string)order["kind"]!="state_build_move" ||
@@ -1370,10 +1370,10 @@ namespace Ledger.Player
                         throw new InvalidOperationException("Unexpected last page");
                     await Move(0,"Up",10,"up");
                     CheckLevel(0,11);
-                    await Move(1,"First",11,"top");
+                    await Move(1,"Up",11,"top",EventModifiers.Control);
                     await ClickQueue(PageButton("‹"));
                     CheckLevel(0,12);
-                    await Move(0,"Last",0,"bottom");
+                    await Move(0,"Down",0,"bottom",EventModifiers.Alt);
                     CheckLevel(0,1);
                     CheckLevel(9,10);
                     Debug.Log("Verified four queue moves across two pages without reloading the panel");

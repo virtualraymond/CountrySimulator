@@ -17,6 +17,38 @@ namespace Ledger.Player
             surface.style.borderRightColor=(Color)new Color32(66,60,49,255);
         }
 
+        static VisualElement RegistryScene(Texture2D painting)
+        {
+            var scene=new VisualElement();
+            scene.generateVisualContent+=context=>{
+                var rect=scene.contentRect;
+                if(rect.width<=0 || rect.height<=0)return;
+                // Center-crop the cached portrait to fill the strip. Unity 6 maps
+                // normalized texture UVs into the dynamic atlas during rendering.
+                float scale=Mathf.Max(rect.width/painting.width,rect.height/painting.height);
+                float spanU=rect.width/(painting.width*scale);
+                float spanV=rect.height/(painting.height*scale);
+                var mesh=context.Allocate(6,12,painting);
+                void Column(float fraction,byte alpha)
+                {
+                    float x=rect.x+rect.width*fraction;
+                    float u=.5f+(fraction-.5f)*spanU;
+                    var tint=new Color32(255,255,255,alpha);
+                    mesh.SetNextVertex(new Vertex{position=new Vector3(x,rect.yMin,Vertex.nearZ),
+                        uv=new Vector2(u,.5f+.5f*spanV),tint=tint});
+                    mesh.SetNextVertex(new Vertex{position=new Vector3(x,rect.yMax,Vertex.nearZ),
+                        uv=new Vector2(u,.5f-.5f*spanV),tint=tint});
+                }
+                Column(0,0);Column(.38f,255);Column(1,255);
+                for(ushort i=0;i<4;i+=2)
+                {
+                    mesh.SetNextIndex(i);mesh.SetNextIndex((ushort)(i+2));mesh.SetNextIndex((ushort)(i+1));
+                    mesh.SetNextIndex((ushort)(i+1));mesh.SetNextIndex((ushort)(i+2));mesh.SetNextIndex((ushort)(i+3));
+                }
+            };
+            return scene;
+        }
+
         sealed class IndustrySortMemory : Dictionary<string,ListSort.State>
         {
             internal ListSort For(string section)
@@ -662,9 +694,13 @@ namespace Ledger.Player
                         "farm"=>"wheat","fishery"=>"fishing","shipyard"=>"shipyard",
                         "cannery"=>"food","plots"=>"subsistence",_=>null
                     };
-                    if(scene!=null && Painting("action-reg-vignettes-"+scene,true) is Texture2D landscape)
+                    var landscape=scene!=null?Painting("action-reg-vignettes-"+scene,true):null;
+                    VisualElement backdrop=landscape!=null
+                        ?new Image{image=landscape,scaleMode=ScaleMode.StretchToFill}
+                        :Painting(BuildingPaintingKey(type),large:true,tilePixels:236) is Texture2D painting?RegistryScene(painting):null;
+                    if(backdrop!=null)
                     {
-                        var backdrop=new Image{image=landscape,pickingMode=PickingMode.Ignore,scaleMode=ScaleMode.StretchToFill};
+                        backdrop.pickingMode=PickingMode.Ignore;
                         backdrop.style.position=Position.Absolute;
                         backdrop.style.right=backdrop.style.top=backdrop.style.bottom=0;
                         backdrop.style.width=grouped?108:84;

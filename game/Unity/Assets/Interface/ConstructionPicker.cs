@@ -385,20 +385,20 @@ namespace Ledger.Player
             var s=tip.style;
             s.position=Position.Absolute;
             s.width=354;
-            s.paddingLeft=s.paddingRight=10;
-            s.paddingTop=s.paddingBottom=8;
+            s.paddingLeft=s.paddingRight=14;
+            s.paddingTop=s.paddingBottom=11;
             s.backgroundColor=(Color)new Color32(39,34,33,253);
             Edge(tip,new Color32(146,117,72,255),1,3);
             Color green=new Color32(147,211,140,255),red=new Color32(237,133,109,255),
                 cream=new Color32(233,222,195,255),muted=new Color32(181,173,157,255);
-            string Money(double v)=>(v<0?"−£":"+£")+Math.Abs(v).ToString("N2");
+            string Money(double v)=>Math.Abs(v)<.005?"£0.00":(v<0?"−£":"+£")+Math.Abs(v).ToString("N2");
             void Fact(string key,string caption,Color color,int font=13,bool section=false)
             {
                 var band=new VisualElement{pickingMode=PickingMode.Ignore};
                 band.style.flexDirection=FlexDirection.Row;
                 band.style.alignItems=Align.Center;
                 band.style.marginTop=section?6:1;
-                if(section){band.style.borderTopWidth=1;band.style.borderTopColor=(Color)new Color32(103,87,68,255);}
+                if(section){band.style.paddingTop=4;band.style.borderTopWidth=1;band.style.borderTopColor=(Color)new Color32(103,87,68,255);}
                 tip.Add(band);
                 if(key!=null)Art(band,key,font>14?25:16,font>14?25:16).pickingMode=PickingMode.Ignore;
                 var text=Text(band,caption,font);
@@ -440,9 +440,9 @@ namespace Ledger.Player
                 if(earnings.HasValue)
                 {
                     Fact(null,"Forecast for the next level only",muted,13,true);
-                    Fact("ui-ic-coin",Money(earnings.Value)+" change in weekly earnings",earnings>=0?green:red);
+                    Fact("ui-ic-coin",Money(earnings.Value)+" change in weekly earnings",Math.Abs(earnings.Value)<.005?cream:earnings>0?green:red);
                     double delta=earnings.Value-(double)expansion["bal"];
-                    if((double?)expansion["run"]==0)Fact(null,"No additional sales forecast after pending production.",muted);
+                    if((double?)expansion["run"]==0)Fact(null,"No additional sales expected. The new level is forecast to sit idle, with no production or hiring.",muted);
                     else if(built+queued>0 && Math.Abs(delta)>=.005)
                         Fact(null,$"New level {Money((double)expansion["bal"])}. Price changes on existing and queued levels {Money(delta)}.",muted,12);
                     if((double?)expansion["prod"] is double productivity)
@@ -455,14 +455,15 @@ namespace Ledger.Player
                 if((double?)quote["cost"] is double cost)
                     Fact("ui-ic-crane",$"£{cost:N2} construction per level · {quote["weeks"]} weeks",cream,13,true);
                 if(WeeklyEstimate(quote) is string weekly)Fact(null,weekly,muted);
-                foreach(string side in new[]{"out","in"})
+                bool idle=(double?)expansion?["run"]==0;
+                if(!idle)foreach(string side in new[]{"out","in"})
                 {
                     if(!(expansion?[side] is JArray flows) || flows.Count==0)continue;
                     Fact(null,side=="out"?"Goods produced per level":"Goods consumed per level",muted,13,true);
                     foreach(var g in flows)
                         Fact((string)g["kind"]=="good"?"g-"+g["id"]:"ui-ic-coin",$"{g["name"]}   {(double)g["qty"]:N2}   (£{(double)g["value"]:N2})",side=="out"?green:red);
                 }
-                if(expansion?["jobs"] is JArray jobs && jobs.Count>0)
+                if(!idle && expansion?["jobs"] is JArray jobs && jobs.Count>0)
                 {
                     Fact(null,"Employment per level",muted,13,true);
                     foreach(var job in jobs)
@@ -471,7 +472,11 @@ namespace Ledger.Player
                 if((double?)investor?["jobless"] is double jobless)
                     Fact("ui-ic-people",$"{jobless*1000:N0} jobless in this state · all occupations",cream,13,true);
                 if((double?)investor?["staffFree"] is double free && (double?)investor["staffPerUnit"] is double need && need>0)
+                {
                     Fact("ui-ic-people",$"{investor["staffProf"]??"Main occupation"} · {free*1000:N0} available to hire · {need*1000:N0} needed per level",free>=need?green:red,13,true);
+                    if((double?)investor["staffPool"] is double pool && pool>0)
+                        Fact(null,$"Includes {pool*1000:N0} peasants who can change jobs. They are already working.",muted,12);
+                }
                 if((string)investor?["hold"] is string hold)
                     Fact(null,"Private investors · "+hold.Replace('_',' '),muted);
                 else if((bool?)investor?["candidate"]==true && (double?)expansion?["run"]!=0)
@@ -1294,7 +1299,7 @@ namespace Ledger.Player
                         PaintRows();
                     },sort==name);
                     Strip(button,sort==name);
-                    button.style.height=22;
+                    button.style.height=28;
                     button.style.marginLeft=button.style.marginRight=0;
                     button.style.paddingLeft=button.style.paddingRight=1;
                     button.style.fontSize=11;
@@ -1305,20 +1310,20 @@ namespace Ledger.Player
                     string symbol=name switch {"Levels"=>"cq-measure","Workers"=>"cq-wheat","Output"=>"cq-productivity",_=>null};
                     if(symbol!=null && Painting(symbol)!=null)
                     {
-                        button.style.paddingLeft=16;
-                        button.style.fontSize=name=="Output" || width==45?9:11;
+                        button.style.paddingLeft=18;
+                        button.style.fontSize=width==45?9:11;
                         var glyph=Art(button,symbol,13,14);
                         glyph.style.position=Position.Absolute;
-                        glyph.style.left=1;
-                        glyph.style.top=4;
+                        glyph.style.left=3;
+                        glyph.style.top=7;
                     }
                 }
                 Column("State","State",0,"Sort by state");
                 int levelWidth=PickerMineral(selected)!=null?60:45;
-                Column("Levels","Levels",levelWidth,levelWidth==60
+                Column("Levels","Size",levelWidth,levelWidth==60
                     ?"Built + queued or underway / known deposit levels":"Levels built, waiting and underway");
-                Column("Workers","Labour",68,"Workers available for the largest occupation per level, including eligible peasants. Hover for total state unemployment.");
-                Column("Output","Productivity",72,"Predicted annual output less inputs per 1,000 workers");
+                Column("Workers","Workers",68,"Workers available for the largest occupation per level, including eligible peasants. Hover for total state unemployment.");
+                Column("Output","Prod.",72,"Predicted annual output less inputs per 1,000 workers");
                 Column("Balance","Earnings +1",72,"Forecast weekly change in earnings from one more level");
                 Art(header,Painting("cq-edit")!=null?"cq-edit":"ui-ic-crane",32,17);
                 var ranking=entries.OrderByDescending(x=>x.allowed).ThenByDescending(x=>x.earn??(double?)x.inv?["bal"]??double.NegativeInfinity).ThenBy(x=>State(x.id));
@@ -1369,19 +1374,20 @@ namespace Ledger.Player
                     line.style.backgroundImage=Lacquer(true);
                     line.style.unityBackgroundImageTintColor=new Color(1,1,1,.22f);
                     line.style.marginBottom=1;
-                    line.style.minHeight=26;
+                    line.style.minHeight=48;
+                    line.style.alignItems=Align.Center;
                     var stateLink=ButtonAt(line,place,()=>Navigate("state",r.id));
                     stateLink.style.flexGrow=1;stateLink.style.flexShrink=1;
                     stateLink.style.width=116;stateLink.style.minWidth=0;
-                    stateLink.style.paddingLeft=stateLink.style.paddingRight=2;
-                    stateLink.style.paddingTop=stateLink.style.paddingBottom=1;
+                    stateLink.style.paddingLeft=stateLink.style.paddingRight=7;
+                    stateLink.style.paddingTop=stateLink.style.paddingBottom=4;
+                    stateLink.style.fontSize=12;
                     stateLink.style.whiteSpace=WhiteSpace.Normal;
                     stateLink.style.height=StyleKeyword.Auto;
-                    stateLink.style.minHeight=24;
+                    stateLink.style.minHeight=46;
                     stateLink.style.overflow=Overflow.Hidden;
                     stateLink.style.unityTextAlign=TextAnchor.MiddleLeft;
                     stateLink.style.marginLeft=stateLink.style.marginRight=0;
-                    stateLink.style.paddingLeft=5;
                     stateLink.style.backgroundImage=Lacquer(true);
                     stateLink.tooltip=place;
                     var deposits=setup.Tables.Find("states",r.id)?["deposits"] as JArray;
@@ -1397,13 +1403,12 @@ namespace Ledger.Player
                             resources.style.flexDirection=FlexDirection.Row;
                             line.Add(resources);
                             stateLink.RegisterCallback<GeometryChangedEvent>(ev=>{
-                                resources.style.left=ev.newRect.xMax-30;
-                                resources.style.top=ev.newRect.yMin+2;
+                                resources.style.left=ev.newRect.xMax-33;
+                                resources.style.top=ev.newRect.center.y-(knownGoods.Length>2?14:7);
                             });
                             resources.style.width=28;
                             resources.style.flexWrap=Wrap.Wrap;
-                            stateLink.style.paddingRight=30;
-                            if(knownGoods.Length>2)stateLink.style.minHeight=33;
+                            stateLink.style.paddingRight=36;
                             foreach(var d in knownGoods)
                             {
                                 Art(resources,"g-"+d["good"],14,14);
@@ -1445,8 +1450,9 @@ namespace Ledger.Player
                         }
 
                         Cell(line,r.productivity.HasValue?ConstructionScreen.DisplayMoney(r.productivity.Value):"—",72);
-                        var gain=Cell(line,r.earn.HasValue?(r.earn>=0?"▲ +":"▼ ")+ConstructionScreen.DisplayMoney(r.earn.Value):"—",72);
-                        if(r.earn.HasValue)gain.style.color=(Color)(r.earn>=0?new Color32(155,214,138,255):new Color32(244,139,116,255));
+                        bool signedGain=r.earn.HasValue && Math.Abs(r.earn.Value)>=.005;
+                        var gain=Cell(line,signedGain?(r.earn>0?"▲ +":"▼ ")+ConstructionScreen.DisplayMoney(r.earn.Value):r.earn.HasValue?"£0.00":"—",72);
+                        if(signedGain)gain.style.color=(Color)(r.earn>=0?new Color32(155,214,138,255):new Color32(244,139,116,255));
                         var add=Order(line,"+",r.id);
                         add.name="construct-in-"+r.id;
                         add.style.width=32;

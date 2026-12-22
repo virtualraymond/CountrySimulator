@@ -20,6 +20,8 @@ Closed ordinary and month controls recorded zero hits. The repeat month-closed-o
 
 The driver checks UI geometry at frame end. Physical input, pixel presentation, memory plateau and sustained scrolling were not measured. First visibility can precede a refresh. Live opening began during Max, while repeat actions could occur at the weekly gate. The UI did not consume TryTakeGoods, so these timings cannot establish a benefit from that early transfer.
 
+Use the [offline reader](player/summarize_goods.py) on each extracted batch with the matching MethodProfiler helpers. The [staging script](player/stage_goods.py) is needed only for authorized new captures.
+
 <!-- offline-input: player/matrix.zip -->
 <!-- offline-input: player/repeat.zip -->
 <!-- offline-input: player/summarize_goods.py -->
