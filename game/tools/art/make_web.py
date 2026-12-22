@@ -40,6 +40,7 @@ USES = {
     "nativeHud": (48, 96),
     "hudFrame": (64, 128),
     "queueEdge": (49, 98),
+    "queueIcon": (48, 96),  # Lossless centered queue controls, independent of Registry actions.
     "queueProgress": (1015, 2030),  # Queue tracks are exported at half and full native width.
     "nativeAction": (48, 96),  # Complete button surfaces, loaded on demand by building panels.
     "registryPanel": (192, 352),  # Preserve the authored native bevel at full panel size.
@@ -200,7 +201,7 @@ QUEUE_UI = {
     f"queue-ui-{name}": (
         f"_original/construction/queue-controls/queue-control-{name}-01.png" if folder == "original"
         else f"construction/queue-atlases/{folder}-01/{name}.png",
-        "registryPanel" if folder == "surfaces" else "nativeAction",
+        "registryPanel" if folder == "surfaces" else "queueIcon",
     )
     for folder, names in (
         ("controls", "move-up move-down add expand collapse all"),
@@ -223,7 +224,7 @@ def queue_crop(img, name):
     return img.crop((x - 1, y - 1, right + 1, bottom + 1))
 
 
-def building_crop(img, name):
+def building_source_box(img, name):
     # The thin brass frame is the edge of the painting. Ignore faint atlas
     # gutter noise when locating it, retaining two pixels for antialiasing.
     bounds = img.getchannel("A").point([0] * 64 + [255] * 192).getbbox()
@@ -232,7 +233,7 @@ def building_crop(img, name):
     left, top, right, bottom = bounds
     extent = max(right - left, bottom - top) + 4
     x, y = (left + right - extent) // 2, (top + bottom - extent) // 2
-    return img.crop((x, y, x + extent, y + extent))
+    return x, y, x + extent, y + extent
 
 
 def registry_crop(img, name):
@@ -435,7 +436,7 @@ def main(argv=None):
         if cat in ("hud", "population"):
             key += "-trim1-lossless"
         if framed:
-            key += "-building-frame64-pad2-i40-c54-a50-native4"
+            key += "-building-frame64-pad2-i40-c54-a50-native4-sourcebox"
         if not args.force and prev and prev.get("sourceHash") == src_hash and prev.get("settings") == key \
                 and outputs_present(prev, out_dir):
             images.append(prev)
@@ -455,7 +456,8 @@ def main(argv=None):
                 raise ValueError("Empty HUD master: " + name)
             img = img.crop(bounds)
         elif framed:
-            img = building_crop(img, name)
+            source_box = building_source_box(img, name)
+            img = img.crop(source_box)
         elif registry:
             img = registry_crop(img, name)
         elif queue:
@@ -467,8 +469,9 @@ def main(argv=None):
         for use in uses:
             for scale, want in enumerate(sizes(cat, use), 1):
                 width = min(want, img.width if framed else mw)
-                data, height = encode(img, width, has_alpha, cat in ("hud", "population", "registry") or use in ("nativeBuilding", "nativeAction", "queueProgress", "queueEdge"), market, use == "nativeAction",
-                                      use if framed else None)
+                action = use in ("nativeAction", "queueIcon")
+                lossless = action or cat in ("hud", "population", "registry") or use in ("nativeBuilding", "queueProgress", "queueEdge")
+                data, height = encode(img, width, has_alpha, lossless, market, action, use if framed else None)
                 rel = f"{cat}/{name}-{width}.webp"
                 # The same width can serve two uses (never happens with today's table,
                 # but a capped size could collide): write once, list under both.
@@ -482,9 +485,13 @@ def main(argv=None):
                 files.append(entry)
         images.append({
             "id": name, "category": cat, "alpha": has_alpha,
-            "source": rec["master"], "sourceSize": [mw, mh], "sourceHash": src_hash,
+            "source": rec["master"], "sourceSize": list(img.size) if framed else [mw, mh], "sourceHash": src_hash,
             "settings": key, "files": files,
         })
+        if framed:
+            # Cards cap at the painted square. Keep the PNG's original
+            # dimensions and its exact (left, top, right, bottom) crop too.
+            images[-1].update(masterSize=[mw, mh], sourceBox=list(source_box))
         if market:
             images[-1]["marketGood"] = True
         made += 1
