@@ -222,6 +222,8 @@ namespace Ledger.Player
             };
         }
 
+        internal void SyncQueueRoom()=>SyncBuildOrders(session.DisplayDay.Week);
+
         // Reports contain settled rows. Replay accepted edits on private lists only,
         // including when reopening a panel before the next weekly publication.
         internal void PendingConstruction(List<JObject> sites,List<JObject> queue,string nation)
@@ -1618,6 +1620,7 @@ namespace Ledger.Player
                 choices.kind=kind;
                 choices.page=page;
                 redraw=()=>{
+                    desktop?.SyncQueueRoom();
                     CountLevels();
                     UpdateQueueSummary();
                     refreshSectors?.Invoke();
