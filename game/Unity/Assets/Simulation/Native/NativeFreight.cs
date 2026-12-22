@@ -121,10 +121,8 @@ namespace Ledger.Simulation
             readonly double[] landed,flows,waitingQty,orders;
             readonly RouteUnits.Route[] paths;
             readonly RouteUnits.Steps[] units;
-            readonly double[] pipe,shelf,margin,basis;
+            readonly double[] shelf,margin,basis;
             readonly bool[] prior;
-            readonly List<int> plan,solo;
-            int[] order,starts;
             double[] A(JToken marker) => w.Column<double>(marker);
             byte[] B(JToken marker) => w.Column<byte>(marker);
             static double D(JToken r,string key) => Scalar.OptionalReal(r[key])??0;
@@ -172,8 +170,24 @@ namespace Ledger.Simulation
                 int count=0;
                 var bids=workspace.ExportBids;
                 bids.Clear();
+                double[] onShelf=A(inventory["shelf"]),owned=inventory["merchants"] is JObject own ? A(own) : null;
+                NativeWorld.TradeColumn store=null;
                 foreach(TradeRow r in routes)
                 {
+                    // Goods that could not leave in eight weeks at the route's
+                    // recent pace are stranded. Their merchant sells them where
+                    // they are. A shorter delay keeps its cargo.
+                    if(r.Src>=0 && r.Waiting>0)
+                    {
+                        double pace=r.Avg??r.Flow, stranded=r.Waiting-TradeModel.Weeks*(pace+.25*((r.Shipped??0)-pace));
+                        if(stranded>1e-9)
+                        {
+                            int i=r.Src*G+r.Good;
+                            (store??=w.TradeValues(trade["held"]))[r.Nation*S*G+i]+=stranded;
+                            onShelf[i]+=stranded; if(owned!=null)owned[i]+=stranded;
+                            r.Waiting-=stranded; r.Unpaid=Math.Min(r.Unpaid,r.Waiting);
+                        }
+                    }
                     if (!Kept(r) && r.Flow<=0 && r.Waiting<=0 && Guarantee(r)<0) continue;
                     flows[count]=r.Flow;
                     waitingQty[count]=r.Waiting;
@@ -192,8 +206,6 @@ namespace Ledger.Simulation
                 }
                 rows=active;
                 activeCount=count;
-                plan=workspace.Plan; solo=workspace.Solo;
-                plan.Clear();solo.Clear();
                 guarantees=Cells.Buffer(ref workspace.Guarantees,count);
                 landed=Cells.Buffer(ref workspace.Landed,count);
                 orders=Cells.Buffer(ref workspace.Orders,count);
@@ -202,22 +214,7 @@ namespace Ledger.Simulation
                 margin=Cells.Reset(ref workspace.Margin,count);
                 basis=Cells.Buffer(ref workspace.Basis,count);
                 prior=Cells.Buffer(ref workspace.Prior,count);
-                shelf=A(inventory["shelf"]); pipe=Cells.Reset(ref workspace.Pipe,shelf.Length);
-                var queued=workspace.Queued;
-                queued.Clear();
-                foreach (var lot in trade["lots"])
-                    if (I(lot,"dst")>=0 && lot["route"]?.Type==JTokenType.String)
-                    {
-                        string key=Scalar.Text(lot["route"]);
-                        queued.TryGetValue(key,out double value);
-                        queued[key]=value+D(lot,"qty");
-                    }
-                if(w.Dispatched!=null)foreach(var lot in w.Dispatched)
-                    if(lot.Destination>=0 && lot.Route!=null)
-                    {
-                        queued.TryGetValue(lot.Route,out double value);
-                        queued[lot.Route]=value+lot.Quantity;
-                    }
+                shelf=A(inventory["shelf"]);
             }
 
             double Quote(int k,int from,int to)
@@ -234,19 +231,14 @@ namespace Ledger.Simulation
             {
                 var closed=activeCount>0 ? B(legs["closed"]) : null;
                 bool closures=closed!=null && Array.Exists(closed,value=>value!=0);
-                var queued=workspace.Queued;
-                var rates=Cells.Buffer(ref workspace.Rates,activeCount);
                 var lanes=Cells.Buffer(ref workspace.Lanes,activeCount);
-                var needs=Cells.Buffer(ref workspace.Needs,activeCount);
+                var lags=Cells.Buffer(ref workspace.Lags,activeCount);
                 // Each row owns its path cache. Prices and policy are read-only.
                 // Build the funding lists in the original order after the join.
                 void Price(int k)
                 {
                     var r=rows[k];
                     int src=rows[k].Src, dst=rows[k].Dst, g=rows[k].Good;
-                    // The orders buffer is unused until Targets. Resolve
-                    // immutable lot totals here, then reduce in route order.
-                    if(dst>=0)queued.TryGetValue(r.Key,out orders[k]);
                     int from=costs.NationOfEnd(src), to=costs.NationOfEnd(dst);
                     r.Bought=0;
                     paths[k]=r.Path;
@@ -275,12 +267,8 @@ namespace Ledger.Simulation
                     lanes[k]=new Lane { Src=src*G+g,Dst=dst*G+g,Good=g,Nation=r.Nation,Kept=kept,Blocked=blocked };
                     if(kept)
                     {
-                        // Needs visits exactly plan and solo. Initialize only these
-                        // rows while each path is hot, before compacting cell IDs.
-                        needs[k]=new ImportNeeds.Route { Base=basis[k],Previous=r.Anchor,
-                            Landed=landed[k],Lag=dst<0 ? 0 : graph.LagOf(paths[k]) };
+                        lags[k]=dst<0 ? 1 : Math.Max(1,graph.LagOf(paths[k]));
                         margin[k]=dst<0 ? workspace.ExportBids[(~dst)*G+g]-landed[k] : r.Margin;
-                        if(!blocked && guarantees[k]<0)rates[k]=Rate(k);
                     }
                 }
                 int blocks=activeCount>=4096 ? Math.Min(16,Math.Max(1,Environment.ProcessorCount/2)) : 1;
@@ -289,61 +277,11 @@ namespace Ledger.Simulation
                     for(int k=activeCount*b/blocks;k<end;k++)Price(k);
                 });
                 else for(int k=0;k<activeCount;k++)Price(k);
-                queued.Clear();
-                var ends=starts=Cells.Reset(ref workspace.Starts,G+1);
-                for(int k=0;k<activeCount;k++)
-                {
-                    ref var r=ref lanes[k];
-                    if(r.Dst>=0)
-                    {
-                        int i=r.Dst;
-                        pipe[i]=pipe[i]+orders[k]+waitingQty[k];
-                    }
-                    if(!r.Kept)continue;
-                    if(r.Blocked || guarantees[k]>=0)solo.Add(k);
-                    else { plan.Add(k); ends[r.Good]++; }
-                }
-                // Plan is populated in route order. Bucket by good, then use
-                // that original index as the tie breaker for equal rates.
-                order=Cells.Buffer(ref workspace.Order,plan.Count);
-                ends[G]=plan.Count;
-                for(int g=1;g<G;g++)ends[g]+=ends[g-1];
-                for(int i=plan.Count-1;i>=0;i--)
-                {
-                    int k=plan[i];
-                    order[--ends[lanes[k].Good]]=k;
-                }
-                // Save stable route order within each good before price sorting.
-                var dense=Cells.Buffer(ref workspace.Sequence,plan.Count+solo.Count);
-                Array.Copy(order,dense,plan.Count);
-                solo.CopyTo(dense,plan.Count);
-                var temp=Cells.Buffer(ref workspace.Sort,plan.Count);
-                void Sort(int g)
-                {
-                    // Stable merge within a good. Equal rates retain route order.
-                    int first=ends[g],last=ends[g+1];
-                    var src=order; var dst=temp;
-                    for(int width=1;width<last-first;width*=2)
-                    {
-                        for(int i=first;i<last;i+=2*width)
-                        {
-                            int mid=Math.Min(i+width,last),end=Math.Min(mid+width,last);
-                            int a=i,b=mid;
-                            for(int j=i;j<end;j++)
-                                dst[j]=b==end || (a<mid && rates[src[a]].CompareTo(rates[src[b]])>=0)
-                                    ? src[a++] : src[b++];
-                        }
-                        var swap=src;src=dst;dst=swap;
-                    }
-                    if(src!=order)Array.Copy(src,first,order,first,last-first);
-                }
-                EachGood(Sort);
-                Needs();
             }
 
             void EachGood(Action<int> run)
             {
-                if(plan.Count<4096 || Environment.ProcessorCount<4)
+                if(activeCount<4096 || Environment.ProcessorCount<4)
                 {
                     for(int g=0;g<G;g++)run(g);
                     return;

@@ -21,6 +21,7 @@ namespace Ledger.Player
         Image dayIcon;
         int barGear = 2;
         JObject barView;
+        const int MetricWidth=852;
 
         static VisualElement BarBox(VisualElement parent, int width, int height, bool row=true)
         {
@@ -139,21 +140,13 @@ namespace Ledger.Player
                 image.style.width=Mathf.Max(122f,89f*image.image.width/image.image.height);
             }
             BarAction(flag,(string)setup.Tables["nations"][nation]["name"],()=>Navigate("state"));
-            barMetrics=BarBox(nationBox,0,84,false);
-            barMetrics.style.paddingLeft=5;
+            // Widths include every optional figure. Only the enclosing strip responds to viewport changes.
+            barMetrics=BarBox(nationBox,MetricWidth,84,false);
+            barMetrics.style.marginLeft=5;
             barMetrics.style.justifyContent=Justify.Center;
-            // Keep all figures reachable when debt, prestige or growth first appear.
-            var metrics=barMetrics;
-            void FitFigures(GeometryChangedEvent _)
-            {
-                float room=nationBox.contentRect.width-flag.layout.width;
-                if (room<=0 || !(metrics.layout.width>0)) return;
-                float factor=Mathf.Min(1,room/metrics.layout.width);
-                metrics.style.transformOrigin=new TransformOrigin(Length.Percent(0),Length.Percent(50));
-                metrics.style.scale=new Scale(new Vector3(factor,factor,1));
-            }
-            metrics.RegisterCallback<GeometryChangedEvent>(FitFigures);
-            nationBox.RegisterCallback<GeometryChangedEvent>(FitFigures);
+            const float metricScale=(nationWidth-150-3-122-5f)/MetricWidth;
+            barMetrics.style.transformOrigin=new TransformOrigin(Length.Percent(0),Length.Percent(50));
+            barMetrics.style.scale=new Scale(new Vector3(metricScale,metricScale,1));
             // Anchor the popup below both national rows.
             var center=barSituationAnchor=BarBox(national,150,92,false);
             center.pickingMode=PickingMode.Ignore;
@@ -531,7 +524,8 @@ namespace Ledger.Player
             }
             RequireOpening();
             bool hoverReview=!clockOnly && !alertOnly && !yearReview && Environment.GetEnvironmentVariable("LEDGER_UI_HUD_HOVERS")=="1";
-            if(busy || !(Screen.width==3840 && Screen.height==2160 || hoverReview && Screen.width==1024 && Screen.height==768))
+            bool geometryReview=!clockOnly && !alertOnly && !yearReview && Environment.GetEnvironmentVariable("LEDGER_UI_HUD_GEOMETRY")=="1";
+            if(busy || !(Screen.width==3840 && Screen.height==2160 || (hoverReview || geometryReview) && Screen.width==1024 && Screen.height==768))
                 throw new InvalidOperationException("HUD controls require an idle 3840 × 2160 player. Hover review also supports 1024 × 768.");
             var campaign=session;
             int orders=session.OrderVersion;
@@ -627,6 +621,75 @@ namespace Ledger.Player
             }
             if(openPanel!="desk")Desk();
             await WaitPanel("desk");
+            var baseline=default(System.Collections.Generic.Dictionary<string,Rect>);
+            float maximumDelta=0;
+            async System.Threading.Tasks.Task VerifyFigures(string stage)
+            {
+                await Awaitable.NextFrameAsync();
+                await Awaitable.EndOfFrameAsync();
+                RequireOpening();
+                Require(session.Clock.Next.Index==reviewDay && !busy && openPanel=="desk",stage);
+                var boxes=new System.Collections.Generic.Dictionary<string,Rect>();
+                int figures=0,icons=0;
+                void Check(VisualElement node,string key)
+                {
+                    var rect=node.worldBound;
+                    // Gauge fills vary with their readings. Their frames stay fixed.
+                    if(node.style.width.value.unit==LengthUnit.Percent)return;
+                    boxes.Add(key,rect);
+                    if(baseline!=null)
+                    {
+                        Require(baseline.TryGetValue(key,out var previous),"new HUD slot "+key);
+                        maximumDelta=Mathf.Max(maximumDelta,Vector2.Distance(previous.min,rect.min),Vector2.Distance(previous.max,rect.max));
+                    }
+                    if(node is Label label)
+                    {
+                        figures++;
+                        float width=label.MeasureTextSize(label.text,0,VisualElement.MeasureMode.Undefined,
+                            0,VisualElement.MeasureMode.Undefined).x;
+                        Require(width<=label.layout.width+1,$"{stage} overflow {key} {label.text} needs {width}, slot {label.layout.width}");
+                    }
+                    if(node is Image)icons++;
+                    Require(rect.xMin>=barMetrics.parent.worldBound.xMin-.5f && rect.xMax<=barMetrics.parent.worldBound.xMax+.5f,
+                        stage+" out of frame "+key);
+                    for(int i=0;i<node.childCount;i++)Check(node[i],key+"."+i);
+                }
+                Check(barMetrics,"national");
+                baseline??=boxes;
+                Debug.Log($"HUD geometry {stage} week {week}, {boxes.Count} fixed boxes, {figures} labels, {icons} icons, maximum delta {maximumDelta:F3}");
+                Require(boxes.Count==baseline.Count && maximumDelta<.5f,stage+" shifted national figures");
+            }
+            if(geometryReview)
+            {
+                await VerifyFigures("opening");
+                await Shot("geometry-opening");
+                var opening=barView["statusUI"];
+                var sample=(JObject)opening.DeepClone();
+                var display=sample["display"];
+                sample["treasury"]["cash"]=-8900000;display["cash"]="−£8.9M";
+                sample["treasury"]["week"]=-800000;display["week"]="−£800k";
+                sample["econ"]["gdp"]=12500000000d;display["gdp"]="£12,500M";
+                sample["econ"]["gReal"]=1.6;display["growth"]="+160%";
+                sample["econ"]["debt"]=5400000;display["debt"]="£5.4M";
+                sample["standing"]=100;sample["standingRank"]=100;sample["standingBest"]=150;display["standing"]="100";
+                sample["credit"]["strain"]=3;sample["credit"]["bankRate"]=.12;display["bank"]="12%";
+                sample["food"]["famines"]=2;sample["food"]["starving"]=.125;display["starving"]="13%";
+                sample["works"]["underway"]=12;sample["works"]["waiting"]=38;
+                sample["bureaucracy"]=new JObject {["produced"]=400,["used"]=520,["balance"]=-120};
+                try
+                {
+                    PaintFigures(sample);
+                    await VerifyFigures("display fixture");
+                    await Shot("geometry-fixture");
+                    sample["treasury"]["week"]=800000;display["week"]="+£800k";
+                    PaintFigures(sample);
+                    await VerifyFigures("positive weekly balance");
+                }
+                finally { PaintFigures(opening); }
+                await VerifyFigures("restored");
+                await Shot(null);
+                return;
+            }
             if(yearReview)
             {
                 bool firstAlertOnly=Environment.GetEnvironmentVariable("LEDGER_HUD_FIRST_ALERT_ONLY")=="1";
@@ -636,6 +699,7 @@ namespace Ledger.Player
                 {
                     RequireOpening();
                     Require(session.DisplayDay.Week==week && barView==session.View,"accepted weekly publication");
+                    if(firstAlertOnly)await VerifyFigures("published");
                     if(page.Q("discovery-dialog")!=null || page.Q("campaign-help")!=null ||
                         page.Q("context-menu")!=null || situationPopup!=null || openPanel!="desk")
                     {
@@ -666,7 +730,8 @@ namespace Ledger.Player
                         string score=(string)status["display"]["standing"];
                         int rank=(int?)status["standingRank"]??0;
                         Require(rank>0 && (double?)status["standingBest"]>0 && !string.IsNullOrEmpty(score) &&
-                            cell.Query<Label>().ToList().Any(l=>l.visible && l.text==score+" #"+rank),"scored prestige and rank");
+                            cell.Query<Label>().ToList().Any(l=>l.visible && l.text==score) &&
+                            cell.Query<Label>().ToList().Any(l=>l.visible && l.text=="#"+rank),"scored prestige and rank");
                         await Shot("year-scored");
                         await Hover(cell,"year-prestige");
                         Press(cell);
@@ -767,9 +832,9 @@ namespace Ledger.Player
                     Add("speed",barWheel,"sector "+(sector+1),barWheel.LocalToWorld(DialPoint(70,66,39,(sector+.5f)/5)),barWheel.tooltip);
                 var queue=Metric("Construction queue");
                 Inventory("construction",queue);
-                var figures=queue.Q<Label>().worldBound;
-                Add("construction",queue,"active",new Vector2(figures.xMin+figures.width*.15f,figures.center.y),queue.tooltip);
-                Add("construction",queue,"queued",new Vector2(figures.xMax-figures.width*.15f,figures.center.y),queue.tooltip);
+                var counts=queue.Query<Label>().ToList();
+                Add("construction",queue,"active",counts[0].worldBound.center,queue.tooltip);
+                Add("construction",queue,"queued",counts[2].worldBound.center,queue.tooltip);
                 if(barWarnings.childCount==0)Debug.Log("HUD unavailable: empty alert tray, alert hover untested");
                 else for(int i=0;i<barWarnings.childCount;i++)Inventory("alert-"+i,barWarnings[i]);
                 // Month and playback status are plain labels outside the day track.
@@ -918,12 +983,17 @@ namespace Ledger.Player
             barWheel.MarkDirtyRepaint();
             if (barView==session.View) return;
             barView=session.View;
-            barMetrics.Clear();barWarnings.Clear();
-            var m=barView["statusUI"];
+            PaintFigures(barView["statusUI"]);
+            RefreshWarnings(barView["statusUI"]);
+        }
+
+        void PaintFigures(JToken m)
+        {
+            barMetrics.Clear();
             if(m==null) return;
             var fmt=m["display"];
-            var upper=BarBox(barMetrics,0,44);
-            var lower=BarBox(barMetrics,0,35);
+            var upper=BarBox(barMetrics,MetricWidth,44);
+            var lower=BarBox(barMetrics,MetricWidth,35);
             lower.style.backgroundColor=new Color(.02f,.03f,.04f,.29f);
             lower.style.borderTopRightRadius=lower.style.borderBottomRightRadius=16;
             lower.style.paddingRight=12;
@@ -932,18 +1002,33 @@ namespace Ledger.Player
             string F(string key)=>(string)fmt[key]??"—";
             bool Has(JToken x)=>x!=null && x.Type!=JTokenType.Null;
             Color Sign(JToken x)=>(double?)x>0?BarGreen:(double?)x<0?BarRed:BarIvory;
-            VisualElement Meter(string key,string title,string pageName,string value,JToken actual,JToken best,Color color,string tab=null)
+            // Only shorten the painted amount. Hints retain the published display text.
+            string Amount(string key,JToken token)
             {
-                var cell=BarBox(upper,0,43);
-                cell.style.marginRight=7;
+                if(!((double?)token is double value) || Math.Abs(value)<999500000)return F(key);
+                double a=Math.Abs(value);
+                string sign=value<0?"−":key=="week"?"+":"";
+                return sign+"£"+(a>=999500000000?(a/1e12).ToString("0.#")+"T":(a/1e9).ToString(a<1e10?"0.#":"0")+"B");
+            }
+            Label Figure(VisualElement parent,string text,int width,int size,Color ink)
+            {
+                var label=BarText(parent,text,size,ink);
+                label.style.width=width;
+                label.style.height=22;
+                label.style.unityTextAlign=TextAnchor.MiddleCenter;
+                return label;
+            }
+            VisualElement Meter(int width,int primary,string key,string title,string pageName,string value,JToken actual,JToken best,Color color,string tab=null)
+            {
+                var cell=BarBox(upper,width,43);
                 BarAction(cell,title,()=>Open(pageName,tab));
                 if(key=="ui-treasury" || key=="ui-gdp" || key=="ui-ic-laurel")
                     cell.AddToClassList("status-hint-"+key);
                 Art(cell,key,28,28).style.marginRight=4;
-                var stack=BarBox(cell,0,35,false);
-                var line=BarBox(stack,0,25);
+                var stack=BarBox(cell,width-36,35,false);
+                var line=BarBox(stack,width-36,25);
                 if(key=="ui-treasury") SetContextKey(line,"balance:"+nation);
-                BarText(line,value,19,key=="ui-research"?BarBlue:tab=="movements"?color:BarIvory);
+                Figure(line,value,primary,key=="ui-research"?14:16,key=="ui-research"?BarBlue:tab=="movements"?color:BarIvory);
                 line.style.alignSelf=Align.Center;
                 var track=BarBox(stack,tab=="movements"?52:70,9);
                 track.style.alignSelf=Align.Center;
@@ -958,25 +1043,26 @@ namespace Ledger.Player
                 return line;
             }
             var t=m["treasury"];var e=m["econ"];var r=m["research"];var cr=m["credit"];
-            var money=Meter("ui-treasury","Treasury and weekly balance · Cash against annual revenue","budget",F("cash"),t["cash"],e["rev"],(double)t["cash"]<0?BarRed:BarGold);
-            BarText(money,"("+F("week"),15,Sign(t["week"])).style.marginLeft=6;
-            BarText(money,"/wk)",11,BarIvory);
-            var gdp=Meter("ui-gdp","Annual GDP against the largest economy · "+(Has(e["gReal"])?"Real annual growth "+F("growth"):"Growth appears after a quarter"),"budget",F("gdp"),e["gdp"],e["gdpBest"],BarGreen);
-            BarText(gdp,"/yr",11,BarIvory);
-            if(Has(e["gReal"]))BarText(gdp,F("growth"),12,Sign(e["gReal"])).style.marginLeft=5;
-            var research=Meter("ui-research","Weekly innovation · "+((string)r["studying"]??"Nothing being researched"),
-                "research",Has(r["rp"])?"+"+F("research"):"—",r["rp"],r["best"],BarBlue);
-            BarText(research,"/wk",11,BarIvory);
+            var money=Meter(188,72,"ui-treasury","Treasury and weekly balance · Cash against annual revenue","budget",Amount("cash",t["cash"]),t["cash"],e["rev"],(double)t["cash"]<0?BarRed:BarGold);
+            Figure(money,Amount("week",t["week"]),58,13,Sign(t["week"]));
+            Figure(money,"/wk",22,11,BarIvory);
+            var gdp=Meter(155,65,"ui-gdp","Annual GDP against the largest economy · "+(Has(e["gReal"])?"Real annual growth "+F("growth"):"Growth appears after a quarter"),"budget",Amount("gdp",e["gdp"]),e["gdp"],e["gdpBest"],BarGreen);
+            Figure(gdp,Has(e["gReal"])?F("growth"):"/yr",54,13,Sign(e["gReal"]));
+            string innovation=Has(r["rp"])?(double)r["rp"]>=1000?"+"+((double)r["rp"]/1000).ToString("0.#k"):"+"+F("research"):"—";
+            var research=Meter(111,53,"ui-research","Weekly innovation · "+F("research")+" /wk · "+((string)r["studying"]??"Nothing being researched"),
+                "research",innovation,r["rp"],r["best"],BarBlue);
+            Figure(research,"/wk",22,11,BarIvory);
             bool hasPrestige=Has(m["standing"]);
             string prestigeTip=hasPrestige?"Prestige against the leading nation":"Prestige unavailable · First assessment at the end of the first year";
-            string prestige=hasPrestige?F("standing")+(Has(m["standingRank"])?" #"+m["standingRank"]:""):"—";
-            Meter("ui-ic-laurel",prestigeTip+" · Open the Verdict","verdict",prestige,m["standing"],m["standingBest"],BarGold);
+            var prestige=Meter(120,42,"ui-ic-laurel",prestigeTip+" · Open the Verdict","verdict",hasPrestige?F("standing"):"—",m["standing"],m["standingBest"],BarGold);
+            Figure(prestige,hasPrestige && Has(m["standingRank"])?"#"+m["standingRank"]:"",42,13,BarIvory);
             if(m["authority"] is JObject authority)
             {
                 var free=authority["free"];
-                Meter("ui-ic-crown",$"Authority · {(double)free:N0} free of {(double)authority["capacity"]:N0} · {(double)authority["usage"]:N0} held · Open Movements",
+                Meter(95,59,"ui-ic-crown",$"Authority · {(double)free:N0} free of {(double)authority["capacity"]:N0} · {(double)authority["usage"]:N0} held · Open Movements",
                     "laws",((double)free).ToString("+0;-0;0"),free,authority["capacity"],Sign(free),"movements");
             }
+            else BarBox(upper,95,43);
             // Keep the explanations pickable without giving these unavailable resources an action.
             void Unavailable(string key,string explanation)
             {
@@ -994,7 +1080,7 @@ namespace Ledger.Player
             }
             Unavailable("ui-rail-diplomacy",InfluenceHint);
             Unavailable("ui-ic-ship",ConvoysHint);
-            var creditCell=BarBox(upper,0,43);
+            var creditCell=BarBox(upper,111,43);
             creditCell.style.marginRight=10;
             var gauge=BarBox(creditCell,43,30);
             gauge.generateVisualContent+=ctx=>{
@@ -1012,28 +1098,27 @@ namespace Ledger.Player
                 p.strokeColor=(int?)cr["panic"]>0?Color.gray:BarIvory;p.lineWidth=2;
                 p.BeginPath();p.MoveTo(DialPoint(20,21,11,.2f));p.LineTo(DialPoint(20,21,19,.2f));p.Stroke();
             };
-            var bankRate=BarText(creditCell,F("bank"),19,BarIvory);
-            if((int?)cr["strain"]>0)Art(creditCell,"ui-ic-warning",14,14);
+            var bankRate=Figure(creditCell,F("bank"),54,16,BarIvory);
+            Art(creditCell,"ui-ic-warning",14,14).visible=(int?)cr["strain"]>0;
             SetContextKey(bankRate,"conf:"+nation);
             string credit=Has(cr["conf"])?$"Confidence {(double)cr["conf"]:0} of 100 · {cr["phase"]} · Bank rate {F("bank")}":"Credit";
             if((int?)cr["panic"]>0)credit+=" · Bank panic";
             if((int?)cr["strain"]>0)credit+=$" · Strain for {cr["strain"]} weeks";
             BarAction(creditCell,credit+" · Open credit and central bank",()=>Open("debt"));
-            VisualElement Minor(string icon,string value,string tip,Action click,Color tint)
+            VisualElement Minor(int width,string icon,string value,string tip,Action click,Color tint,int valueWidth=0)
             {
-                var cell=BarBox(lower,0,33);
+                var cell=BarBox(lower,width,33);
                 BarAction(cell,tip,click);
                 Art(cell,icon,20,20).style.marginRight=3;
-                var figure=BarText(cell,value,13,tint);
-                cell.style.marginRight=7;
+                Figure(cell,value,valueWidth>0?valueWidth:width-27,13,tint);
                 return cell;
             }
-            if((double?)e["debt"]>0)Minor("ui-ic-scroll",F("debt"),"National debt",()=>Open("debt"),BarGold);
-            Minor("ui-population",F("people"),"Population · Literacy "+F("literacy"),()=>Open("population"),BarIvory);
-            Minor("ui-literacy",F("literacy"),"Literacy · Open Population",()=>Open("population"),BarIvory)
+            Minor(80,"ui-ic-scroll",Amount("debt",e["debt"]),"National debt · "+F("debt"),()=>Open("debt"),BarGold);
+            Minor(80,"ui-population",F("people"),"Population · "+F("people")+" · Literacy "+F("literacy"),()=>Open("population"),BarIvory);
+            Minor(65,"ui-literacy",F("literacy"),"Literacy · Open Population",()=>Open("population"),BarIvory)
                 .AddToClassList("status-hint-ui-literacy");
-            if((double?)m["people"]?["living"] is double living)
-                Minor("ui-ic-level",living.ToString("N1"),"Standard of living · Population-weighted average · Open Population",()=>Open("population"),BarIvory);
+            string living=((double?)m["people"]?["living"])?.ToString("N1")??"—";
+            Minor(60,"ui-ic-level",living,"Standard of living · "+living+" · Population-weighted average · Open Population",()=>Open("population"),BarIvory);
             string bureauValue="—",bureauTip="Bureaucracy · No service assessment yet";
             Color bureauColor=BarIvory;
             if(m["bureaucracy"] is JObject bureau)
@@ -1043,25 +1128,30 @@ namespace Ledger.Player
                 bureauColor=Sign(bureau["balance"]);
                 bureauTip=$"Bureaucracy · Last service assessment · {(double)bureau["produced"]:N1} produced · {(double)bureau["used"]:N1} used · {net:+0.0;-0.0;0} balance";
             }
-            Minor("ui-ic-capitol",bureauValue,bureauTip+" · Open Institutions",()=>Open("laws","institutions"),bureauColor);
+            Minor(78,"ui-ic-capitol",bureauValue,bureauTip+" · Open Institutions",()=>Open("laws","institutions"),bureauColor);
             var job=m["jobless"];
             double unemployment=(double?)job["rate"]??0;
-            string jobsTip="Unemployed · "+F("rate")+" of the labour force";
+            string jobsTip="Unemployed · "+F("jobless")+" · "+F("rate")+" of the labour force";
             if(Has(job["onPlot"]))jobsTip+=$" · {(double)job["onPlot"]*1000:N0} in Subsistence Farming";
-            Minor("ui-rail-workforce",F("jobless")+" "+F("rate"),jobsTip,()=>Open("workforce"),unemployment>.15?BarRed:unemployment>.05?BarGold:BarIvory);
+            Color jobInk=unemployment>.15?BarRed:unemployment>.05?BarGold:BarIvory;
+            var workforce=Minor(106,"ui-rail-workforce",F("jobless"),jobsTip,()=>Open("workforce"),jobInk,45);
+            Figure(workforce,F("rate"),36,12,jobInk);
             var food=m["food"];
-            Minor("ui-food",F("starving")+" starving"+((int?)food["famines"]>0?$" · {food["famines"]} famine":""),$"Share below 40% food security · {food["famines"]} states in famine · Open Food Security",()=>FoodScope("own"),
-                (int?)food["famines"]>0?BarRed:(double?)food["starving"]>0?BarGold:BarIvory);
+            var hunger=Minor(79,"ui-food",F("starving"),$"{F("starving")} below 40% food security · {food["famines"]} states in famine · Open Food Security",()=>FoodScope("own"),
+                (int?)food["famines"]>0?BarRed:(double?)food["starving"]>0?BarGold:BarIvory,39);
+            var famine=Art(hunger,"ui-ic-warning",14,14);
+            BarPlace(famine,63,9);
+            famine.visible=(int?)food["famines"]>0;
             var people=m["people"];
             if(Has(people["rad"]))
             {
-                var radicals=Minor("ui-unrest",F("rad"),"Radicals "+F("rad")+" · Loyalists "+F("loy"),()=>Navigate("radicals"),
-                    (double)people["rad"]>=.25?BarRed:(double)people["rad"]>=.1?BarGold:BarIvory);
+                var radicals=Minor(151,"ui-unrest",F("rad"),"Radicals "+F("rad")+" · Loyalists "+F("loy"),()=>Navigate("radicals"),
+                    (double)people["rad"]>=.25?BarRed:(double)people["rad"]>=.1?BarGold:BarIvory,39);
                 var crown=Art(radicals,"ui-ic-crown",16,16);
-                crown.style.marginLeft=7;
+                crown.style.marginLeft=3;
                 crown.style.marginRight=3;
-                BarText(radicals,F("loy"),13,BarGreen);
-                var ratio=BarBox(radicals,43,6);
+                Figure(radicals,F("loy"),39,13,BarGreen);
+                var ratio=BarBox(radicals,21,6);
                 ratio.style.marginLeft=5;
                 ratio.style.backgroundColor=(Color)new Color32(78,88,91,255);
                 ratio.style.justifyContent=Justify.SpaceBetween;
@@ -1069,7 +1159,15 @@ namespace Ledger.Player
                 BarBox(ratio,0,6).style.width=Length.Percent((float)people["loy"]*100);
                 ratio[0].style.backgroundColor=BarRed;ratio[1].style.backgroundColor=BarGreen;
             }
-            Minor("ui-ic-crane",$"{m["works"]["underway"]} / {m["works"]["waiting"]}",$"Construction queue · {m["works"]["underway"]} active · {m["works"]["waiting"]} queued",()=>Open("construction"),BarIvory);
+            else BarBox(lower,151,33);
+            string Projects(string key)
+            {
+                int? count=(int?)m["works"][key];
+                return count>=1000?(count.Value/1000d).ToString("0.#k"):count?.ToString()??"—";
+            }
+            var queue=Minor(85,"ui-ic-crane",Projects("underway"),$"Construction queue · {m["works"]["underway"]} active · {m["works"]["waiting"]} queued",()=>Open("construction"),BarIvory,27);
+            Figure(queue,"/",6,11,BarIvory);
+            Figure(queue,Projects("waiting"),27,13,BarIvory);
             var hud=barView["outliner"];
             if(hud?["binding"] is JObject binding)
             {
@@ -1078,11 +1176,12 @@ namespace Ledger.Player
                 string label=kind=="capital"?"Capital":kind=="labour"?"Labour":"Resources and markets";
                 var factor=BarBox(lower,36,25);
                 Art(factor,kind=="capital"?"ui-ic-coin":kind=="labour"?"ui-rail-workforce":"ui-ic-crate",18,18);
-                BarText(factor,"▲",11,kind=="resources"?BarIvory:BarGold);
+                Figure(factor,"▲",18,11,kind=="resources"?BarIvory:BarGold);
                 factor.tooltip=$"Binding factor now · {label}\nCapital · {cap["count"]} unfunded projects costing £{(double)cap["cost"]:N2}"+
                     $"\nLabour · {labour["count"]} buildings with vacancies for at least four weeks and no candidate at the going wage. {labour["quotaStates"]} quota states excluded."+
                     $"\nResources and markets · {resource["short"]} short of inputs, {resource["loss"]} selling below cost.";
             }
+            else BarBox(lower,36,25);
             var ring=BarBox(lower,20,20);
             BarAction(ring,"Interest groups and clout",()=>Navigate("interests"));
             if(m["voice"] is JArray groups)
@@ -1106,6 +1205,13 @@ namespace Ledger.Player
                     }
                 };
             }
+        }
+
+        void RefreshWarnings(JToken m)
+        {
+            barWarnings.Clear();
+            if(m==null)return;
+            var r=m["research"];var job=m["jobless"];
             void Warning(string tip,Action go,string art="ui-ic-warning")
             {
                 var button=BarBox(barWarnings,28,28);

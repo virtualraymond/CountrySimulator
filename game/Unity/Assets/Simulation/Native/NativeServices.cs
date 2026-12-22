@@ -106,6 +106,7 @@ namespace Ledger.Simulation
             var prepared=freight?.PrepareServices(w);
             using var receipts=prepared==null ? null : freight.BeginReceipts(w);
             var curve=new PriceCurve(PriceCurve.ServiceCover,4,true);
+            var room=sv["room"] is JObject marker ? w.Column<double>(marker) : null;
             for (int k = 0; k < names.Length; k++)
             {
                 if (names[k] == "construction")
@@ -156,6 +157,14 @@ namespace Ledger.Simulation
                     var policy=policies[slot];
                     if(compact)policy.TiedService=freight;
                     book.ClearUniform(basis,curve,policy,current:currentPrices[cell],cap:limit,floor:floor);
+                    if(room!=null)
+                    {
+                        // What merchants can have at their next bid, beside every
+                        // other buyer. Carriers hold back at lower prices.
+                        double others=0;
+                        foreach(ref readonly var buyer in book.Buyers)if(buyer.Type!=Holder.Trader)others+=buyer.Got;
+                        room[cell]=Math.Max(0,book.OfferedAt(book.Price*1.75,curve)-others);
+                    }
                     if(watched)observe(book);
                     if(compact)NativeClearing.SettleFreight(w,reasons,scratch,book,freight);
                     else NativeClearing.SettleBook(w,reasons,scratch,book,book.Price);

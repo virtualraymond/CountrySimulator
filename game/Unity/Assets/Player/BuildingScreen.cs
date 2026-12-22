@@ -77,14 +77,10 @@ namespace Ledger.Player
             var summary=Row(page);
             Art(summary,"ui-ic-crane",30,30);
             // Pending edits already hide cancelled rows. The last one may still await settlement.
-            // Pending public submissions are separate from published sites and waiting orders.
-            SyncBuildOrders(session.DisplayDay.Week);
-            submittedLevels.TryGetValue((type,sid),out double submitted);
-            string receipt=$"Pending settlement · {submitted:#,0.##} "+(submitted==1?"level":"levels");
             bool cancelling=levels<=0 && (q["sites"].Any(Match) || q["queue"].Any(Match));
             string status=levels>0
                 ? (sites.Length>0?"Under construction":"Waiting in queue")+$" · 0 built + {levels:N0}"
-                : cancelling?"Cancellation pending":submitted>0?receipt:"No construction planned";
+                : cancelling?"Cancellation pending":"No construction planned";
             Text(summary,status,16,true).style.flexGrow=1;
             if(own)
             {
@@ -95,13 +91,13 @@ namespace Ledger.Player
             var header=Row(page);
             Text(header,"Construction",16,true).style.flexGrow=1;
             ActionButton(header,"Open queue",()=>Open("construction"));
-            if(submitted>0 && (levels>0 || cancelling))Text(page,receipt,14,true);
-            if(levels<=0 && !cancelling && submitted<=0)Text(page,$"No {title} is being built in {state} now.",14);
+            if(levels<=0 && !cancelling)Text(page,$"No {title} is being built in {state} now.",14);
             var feedback=Text(page,cancelling?"Cancellation queued for weekly settlement.":notice,14,true);
             var orders=new VisualElement();page.Add(orders);
+            if(own)WatchBuilds(orders,()=>ProjectSheet(page,view,type,sid,own));
             void IssueProject(string kind,object args)
             {
-                if(session.Ended||!orders.enabledSelf)return;
+                if(session.Ended||orders.panel==null||!orders.enabledSelf)return;
                 try
                 {
                     IssueConstructionEdit(JObject.FromObject(new {kind,nation=(string)view["nation"],args}));

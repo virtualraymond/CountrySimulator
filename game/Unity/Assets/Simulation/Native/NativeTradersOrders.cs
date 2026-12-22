@@ -15,7 +15,7 @@ namespace Ledger.Simulation
             public readonly NativeWorld.TradeColumn Held, Inflow, Landed, Sold;
             internal readonly int[] FirstSeller;
             internal (int Key,int Next)[] Sellers;
-            internal double[] Prices;
+            internal double[] Prices,Worth;
             public readonly int Stride, Goods;
             public Orders(NativeWorld w)
             {
@@ -78,7 +78,8 @@ namespace Ledger.Simulation
                 for(int i=routes.Count-1;i>=0;i--)
                 {
                     var route=routes[i];
-                    if(route.Src<0)continue;
+                    // Orders are final here. Most routes buy nothing this week.
+                    if(route.Src<0 || !(route.Order>0))continue;
                     int cell=route.Src*width+route.Good;
                     NextRoute[i]=FirstRoute[cell];
                     FirstRoute[cell]=i+1;
@@ -95,7 +96,7 @@ namespace Ledger.Simulation
         internal static Orders OrdersFor(NativeWorld w,JObject scratch)
         {
             var orders=scratch.Annotation<Orders>();
-            if (orders==null) scratch.AddAnnotation(orders=new Orders(w));
+            if (orders==null) scratch.AddAnnotation(orders=new Orders(w) { Worth=scratch.Annotation<TradeModel.Values>()?.Worth });
             return orders;
         }
 
@@ -166,6 +167,7 @@ namespace Ledger.Simulation
         {
             if (dst >= 0)
             {
+                if(orders.Worth!=null)return orders.Worth[dst*orders.Goods+g];
                 // Read the live price at posting time, even for repeated destinations.
                 var prices=orders.Prices;
                 if(prices==null)
@@ -209,6 +211,10 @@ namespace Ledger.Simulation
         {
             internal List<(int Route,int Tag,double Share,double Units)>[] Cells;
             internal int Width, Blocks;
+            internal double[] Ranks;
+            // Cargo by freight market that found no room this week.
+            internal double[] Unserved;
+            double Unbooked(int key) => Unserved!=null && key<Unserved.Length ? Unserved[key] : 0;
             internal void Reset(int count,int routes,int blocks=1)
             {
                 Width=count;
@@ -232,13 +238,17 @@ namespace Ledger.Simulation
             (int Count,double Total)[] totals;
             internal Ready[] PrepareServices(NativeWorld w)
             {
-                if(Blocks<=1 || !w.LiveAccounts)return null;
+                // Network pooling groups across routes and keeps its own path.
+                if(!w.LiveAccounts || Blocks<=1 && Scalar.OptionalFlag(w.State["trade"]["network"])==true)return null;
                 var routes=TradeRows.Get(w);
                 if(Prepared==null || Prepared.Length!=Cells.Length)Prepared=new Ready[Cells.Length];
                 if(totals==null || totals.Length!=Width)totals=new (int,double)[Width];
                 // Each worker owns whole service markets. Visit the original
                 // contiguous route blocks in order, never sum block subtotals.
-                System.Threading.Tasks.Parallel.For(0,Blocks,worker=>
+                if(Blocks<=1)Prepare(0);
+                else System.Threading.Tasks.Parallel.For(0,Blocks,Prepare);
+                return Prepared;
+                void Prepare(int worker)
                 {
                     int end=(worker+1)*Width/Blocks;
                     for(int key=worker*Width/Blocks;key<end;key++)
@@ -265,15 +275,17 @@ namespace Ledger.Simulation
                         }
                         totals[key]=(count,total);
                     }
-                });
-                return Prepared;
+                }
             }
 
             // Cleared and settled serially before advancing to another cell.
             // A trader has the same priority as every other trader at this
             // bid under every law. No blocked-building rule applies.
             internal int CompactCell,CompactCount;
-            internal double Share,LastFill;
+            // Fills by posting order when the best cargo goes first.
+            internal double[] Fills;
+            internal bool Filled;
+            double[] keys; int[] queue,tied;
             internal bool TryCompact(NativeWorld w,OrderBook book,int key,double bid)
             {
                 if((uint)key>=(uint)Width || book.SellCount>1 || !(bid>0 && bid<double.PositiveInfinity))return false;
@@ -285,7 +297,8 @@ namespace Ledger.Simulation
                     CompactCell=key;
                     double total=AddTo(book.BuyTotal);
                     if(!(total<double.PositiveInfinity))return false;
-                    book.AppendUnservedFreight(total,orders.Total,bid);
+                    double missing=Unbooked(key);
+                    book.AppendUnservedFreight(total,orders.Total+missing,bid);
                     return true;
                 }
                 if(book.SellCount!=0)
@@ -297,47 +310,97 @@ namespace Ledger.Simulation
                 }
                 CompactCell=key;
                 CompactCount=orders.Count;
-                Share=1;
-                LastFill=-1;
+                Filled=false;
                 book.AddBuy(Holder.Trader,-1,orders.Total,bid,BuyerClass.Trader);
+                book.AddUnbooked(Unbooked(key),bid);
                 return true;
             }
 
             public double AddTo(double prefix)
             {
-                if(prefix==0)return totals[CompactCell].Total;
+                double missing=Unbooked(CompactCell);
+                if(prefix==0)return totals[CompactCell].Total+missing;
                 for(int i=CompactCell;i<Prepared.Length;i+=Width)
                 {
                     ref readonly var cell=ref Prepared[i];
                     for(int j=0;j<cell.Count;j++)prefix+=cell.Rows[j].Quantity;
                 }
-                return prefix;
+                return prefix+missing;
             }
 
             (double Got,double Min,double Max) ITiedServiceOrders.Allocate(double supply,double demand)
             {
-                Share=supply/demand;
-                int index=0;
-                double sum=0,min=1,max=0;
+                return BestFirst(supply);
+            }
+
+            // Highest earnings per unit of freight cost first. Equal earnings
+            // share what is left. Scarce freight moves few cargoes, so take
+            // them from a heap instead of sorting the whole queue.
+            (double Got,double Min,double Max) BestFirst(double supply)
+            {
+                int n=CompactCount,index=0;
+                if(Fills==null || Fills.Length<n){Fills=new double[n*2];keys=new double[n*2];queue=new int[n*2];tied=new int[n*2];}
                 for(int i=CompactCell;i<Prepared.Length;i+=Width)
                 {
                     ref readonly var cell=ref Prepared[i];
                     for(int j=0;j<cell.Count;j++)
                     {
-                        double wanted=cell.Rows[j].Quantity;
-                        double got=index==CompactCount-1 ? Math.Min(wanted,Math.Max(0,supply-sum)) : wanted*Share;
-                        if(!(got>=0) || got>wanted*(1+1e-9)+1e-12)
-                            throw new InvalidOperationException("Invalid ration for buyer "+index);
-                        sum+=got;
-                        double fill=got/wanted;
-                        min=Math.Min(min,fill);
-                        max=Math.Max(max,fill);
-                        LastFill=got;
-                        index++;
+                        keys[index]=Ranks[cell.Rows[j].Tag/64];
+                        Fills[index]=cell.Rows[j].Quantity;
+                        queue[index]=index++;
                     }
                 }
+                for(int i=n/2-1;i>=0;i--)Sink(i,n);
+                double left=supply,min=1,max=0;
+                int size=n;
+                while(size>0 && left>0)
+                {
+                    double rank=keys[queue[0]],total=0;
+                    int count=0;
+                    while(size>0 && keys[queue[0]]==rank)
+                    {
+                        int top=queue[0];
+                        tied[count++]=top;
+                        queue[0]=queue[--size]; Sink(0,size);
+                    }
+                    // Posting order, exactly like the ordinary queue.
+                    if(count>1)Array.Sort(tied,0,count);
+                    for(int k=0;k<count;k++)total+=Fills[tied[k]];
+                    bool full=total<=left;
+                    double share=full ? 1 : left/total,given=0;
+                    for(int k=0;k<count;k++)
+                    {
+                        // The last of an equal group takes the rounding residue.
+                        ref double fill=ref Fills[tied[k]];
+                        fill=full ? fill : k==count-1 ? Math.Min(fill,Math.Max(0,left-given)) : fill*share;
+                        given+=fill;
+                    }
+                    min=Math.Min(min,share); max=Math.Max(max,share);
+                    left=total<=left ? left-total : 0;
+                }
+                if(size>0)min=0;
+                for(int k=0;k<size;k++)Fills[queue[k]]=0;
+                double sum=0;
+                for(int k=0;k<n;k++)sum+=Fills[k];
+                Filled=true;
                 return (sum,min,max);
             }
+
+            void Sink(int at,int size)
+            {
+                int item=queue[at]; double key=keys[item];
+                while(true)
+                {
+                    int child=2*at+1;
+                    if(child>=size)break;
+                    if(child+1<size && keys[queue[child+1]]>keys[queue[child]])child++;
+                    if(!(keys[queue[child]]>key))break;
+                    queue[at]=queue[child]; at=child;
+                }
+                queue[at]=item;
+            }
+
+            internal void PostUnbooked(OrderBook book,int key,double bid) => book.AddUnbooked(Unbooked(key),bid);
 
             internal void PostPrepared(OrderBook book,Ready[] data,double[] prices,int key)
             {
@@ -349,9 +412,11 @@ namespace Ledger.Simulation
                     for(int j=0;j<cell.Count;j++)
                     {
                         ref readonly var row=ref cell.Rows[j];
-                        book.AddBuy(Holder.Trader,row.Nation,row.Quantity,bid,BuyerClass.Trader,tag:row.Tag);
+                        int at=book.AddBuy(Holder.Trader,row.Nation,row.Quantity,bid,BuyerClass.Trader,tag:row.Tag);
+                        book.Rank(at,Ranks[row.Tag/64]);
                     }
                 }
+                book.AddUnbooked(Unbooked(key),bid);
             }
 
             // During service clearing no consumer reads the leg fills.
@@ -451,7 +516,7 @@ namespace Ledger.Simulation
             double bid = prices[key] * 1.75;
             // Each block owns a consecutive range of route IDs. Read blocks in
             // order so that bids, rounding, rationing and receipts stay identical.
-            if(freight.Blocks==1 && (list==null || list.Count==0))return;
+            if(freight.Blocks==1 && (list==null || list.Count==0)){freight.PostUnbooked(book,key,bid);return;}
             if(freight.Blocks>1 || list.Count==1 || Scalar.OptionalFlag(w.State["trade"]["network"])!=true)
             {
                 TradeRows routes=null;
@@ -464,14 +529,17 @@ namespace Ledger.Simulation
                     {
                         var r=routes[order.Route];
                         double qty=FreightBasis(r)*order.Share*order.Units;
-                        if(qty>0)book.AddBuy(Holder.Trader,r.Nation,qty,bid,BuyerClass.Trader,tag:order.Tag);
+                        if(!(qty>0))continue;
+                        int at=book.AddBuy(Holder.Trader,r.Nation,qty,bid,BuyerClass.Trader,tag:order.Tag);
+                        if(freight.Ranks!=null)book.Rank(at,freight.Ranks[order.Route]);
                     }
                 }
+                freight.PostUnbooked(book,key,bid);
                 return;
             }
             var groups = new List<Group>();
             var activeRows=TradeRows.Get(w);
-            var index = new Dictionary<(int, int?, int?, int?), Group>();
+            var index = new Dictionary<(int, int?, int?, int?, double), Group>();
             foreach(var order in list)
             {
                 var r = activeRows[order.Route];
@@ -480,7 +548,7 @@ namespace Ledger.Simulation
                 if (!(qty > 0)) continue;
                 int slot = tag % 64, i = slot % 16;
                 int? mode = slot >= 16 && slot < 32 ? 0 : At(r.Path.LegMode ?? r.Path.Modes, i);
-                var groupKey = (n, mode, At(r.Path.Legs, mode == 5 ? i + 1 : i), At(r.Path.Dir, i));
+                var groupKey = (n, mode, At(r.Path.Legs, mode == 5 ? i + 1 : i), At(r.Path.Dir, i), freight.Ranks?[order.Route] ?? 0);
                 if (!index.TryGetValue(groupKey, out var group))
                 {
                     index[groupKey] = group = new Group { Nation = n, First = tag };
@@ -498,8 +566,10 @@ namespace Ledger.Simulation
                     pools.Add(group.Tags);
                     tag = -1 - pools.Count;
                 }
-                book.AddBuy(Holder.Trader, group.Nation, group.Quantity, bid, BuyerClass.Trader, tag: tag);
+                int at=book.AddBuy(Holder.Trader, group.Nation, group.Quantity, bid, BuyerClass.Trader, tag: tag);
+                if(freight.Ranks!=null)book.Rank(at,freight.Ranks[group.First/64]);
             }
+            freight.PostUnbooked(book,key,bid);
         }
 
         internal sealed class Purchases

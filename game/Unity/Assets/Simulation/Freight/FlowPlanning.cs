@@ -8,7 +8,8 @@ namespace Ledger.Simulation
 {
     public static class FlowPlanning
     {
-        const double Horizon=8, Minimum=.01;
+        const double Horizon=8;
+        internal const double Minimum=.01;
         static readonly ConditionalWeakTable<GameTables,PriceCurve[]> Curves=new ConditionalWeakTable<GameTables,PriceCurve[]>();
 
         public static double TargetFlow(double flow,double margin,double slopeDst,double slopeSrc)
@@ -104,7 +105,7 @@ namespace Ledger.Simulation
         internal struct Route
         {
             internal int Src, Dst;
-            internal bool Kept, Blocked, Guaranteed, New;
+            internal bool Kept, Blocked, Guaranteed, New, Direct;
             internal double Margin, Conv, Flow, Waiting, Anchor, Extra, Seed, First, Cost, Target;
             internal double? Average;
 
@@ -145,6 +146,7 @@ namespace Ledger.Simulation
                 }
                 else flow=StepFlow(Flow,Target,New,losing && Kept,Blocked);
                 bool unship=Blocked && !source && Waiting>0;
+                if(Direct)flow=Target;   // merchant planning already sized this order
                 double order=source || unship ? flow : Math.Max(0,flow-Waiting);
                 double basis=Average??flow;
                 return (seed,flow,order,unship,basis+(flow-basis)/52);

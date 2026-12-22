@@ -222,6 +222,8 @@ namespace Ledger.Player
             };
         }
 
+        internal void SyncQueueRoom()=>SyncBuildOrders(session.DisplayDay.Week);
+
         // Reports contain settled rows. Replay accepted edits on private lists only,
         // including when reopening a panel before the next weekly publication.
         internal void PendingConstruction(List<JObject> sites,List<JObject> queue,string nation)
@@ -233,6 +235,23 @@ namespace Ledger.Player
         internal static void ApplyConstructionEdit(List<JObject> sites,List<JObject> queue,JObject cmd)
         {
             string kind=(string)cmd["kind"];
+            if(kind=="state_build" && cmd["args"] is JObject build &&
+                build["state"]?.Type==JTokenType.String && build["type"]?.Type==JTokenType.String)
+            {
+                double size=(double?)build["size"]??1;
+                if(!(size>0))return;
+                bool front=(string)cmd["src"]!="ai" && (bool?)build["front"]==true;
+                var row=new JObject {["state"]=build["state"],["type"]=build["type"],["size"]=size,
+                    ["leg"]=build["leg"],["front"]=front};
+                if(front)queue.Insert(0,row);
+                else if((bool?)build["priority"]==true)
+                {
+                    int before=queue.FindIndex(x=>(bool?)x["front"]!=true);
+                    queue.Insert(before<0?queue.Count:before,row);
+                }
+                else queue.Add(row);
+                return;
+            }
             if(kind!="state_site_cancel" && kind!="state_build_cancel" && kind!="state_build_move")return;
             var args=cmd["args"];
             bool Matches(JToken row)=>(string)row["type"]==(string)args["type"] && (string)row["state"]==(string)args["state"];
@@ -355,28 +374,16 @@ namespace Ledger.Player
         internal void QueuePlanner() => Plan(null);
         sealed class SectorChoices { public bool? expanded; }
 
-        internal event Action SectorSubmitted;
+        event Action BuildSubmitted;
 
-        internal double PendingSectors(string nation,Dictionary<string,double> byState)
+        internal void WatchBuilds(VisualElement owner,Action refresh)
         {
-            byState.Clear();
-            double total=0;
-            foreach(var cmd in session.PendingOrders)
-            {
-                if((string)cmd["kind"]!="state_build" || (string)cmd["nation"]!=nation ||
-                    !(cmd["args"] is JObject args) || (string)args["type"]!="construction" ||
-                    args["state"]?.Type!=JTokenType.String)continue;
-                string state=(string)args["state"];
-                double size=(double?)args["size"]??1;
-                byState.TryGetValue(state,out double previous);
-                byState[state]=previous+size;
-                total+=size;
-            }
-            return total;
+            if(owner.panel!=null)BuildSubmitted+=refresh;
+            owner.RegisterCallback<AttachToPanelEvent>(_=>BuildSubmitted+=refresh);
+            owner.RegisterCallback<DetachFromPanelEvent>(_=>BuildSubmitted-=refresh);
         }
 
-        internal void QueueSector(VisualElement root,JObject q,Func<string,string,double> ordered,
-            Dictionary<string,double> pendingByState,ref Action refreshSectors)
+        internal void QueueSector(VisualElement root,JObject q,Func<string,string,double> ordered,ref Action refreshSectors)
         {
             var line=Row(root);
             line.style.flexWrap=Wrap.NoWrap;
@@ -489,9 +496,7 @@ namespace Ledger.Player
                     void UpdateLevel()
                     {
                         double added=ordered("construction",state);
-                        pendingByState.TryGetValue(state,out double submitted);
-                        open.text=$"{name} · {r["levels"]} {unit}"+(added>0?$" +{added:0.#} building":"")+
-                            (submitted>0?$" +{submitted:0.#} pending":"");
+                        open.text=$"{name} · {r["levels"]} {unit}"+(added>0?$" +{added:0.#} building":"");
                         open.tooltip=open.text+"\n"+methods+"\n"+output+"\nOpen production methods";
                     }
                     UpdateLevel();
@@ -802,7 +807,7 @@ namespace Ledger.Player
 
         sealed class QueueChoices
         {
-            public bool filters, spending;
+            public bool filters, spending, automaticPrivate;
             public bool? returns;
             public int? category;
             public int page, returnPage, sort, filter, projectSort;
@@ -1025,6 +1030,7 @@ namespace Ledger.Player
             }
             scroll.Add(body);
             var states = q["states"].OfType<JObject>().ToArray();
+            Action redraw=null;
             bool Send(string kind, object args)
             {
                 status.style.display=DisplayStyle.Flex;
@@ -1033,7 +1039,12 @@ namespace Ledger.Player
                     var cmd=JObject.FromObject(new { kind, nation, args });
                     issue(cmd);
                     CampaignScreen.ApplyConstructionEdit(sites,queue,cmd);
-                    status.text = "Order submitted for the next weekly settlement.";
+                    if(kind=="state_build")
+                    {
+                        status.text="Added to the queue.";
+                        redraw?.Invoke();
+                    }
+                    else status.text = "Order submitted for the next weekly settlement.";
                     return true;
                 }
                 catch(Exception e){ status.text="Order failed. "+e.Message;scroll.scrollOffset=Vector2.zero;return false; }
@@ -1042,10 +1053,8 @@ namespace Ledger.Player
             var p = q["points"];
             string eta = (int?)p["weeks"] is int weeks ? $"About {weeks} weeks left" :
                 (double)p["queued"] > .05 ? "No construction points available" : "Queue empty";
-            var pendingByState=new Dictionary<string,double>();
-            double submittedSectors=desktop?.PendingSectors(nation,pendingByState)??0;
             desktop?.RememberBuildRoom(q);
-            desktop?.QueueSector(body,q,Ordered,pendingByState,ref refreshSectors);
+            desktop?.QueueSector(body,q,Ordered,ref refreshSectors);
             var summary=Row(body);
             summary.style.backgroundImage=CampaignScreen.Lacquer(true);
             summary.style.unityBackgroundImageTintColor=new Color(.53f,.62f,.64f);
@@ -1124,13 +1133,12 @@ namespace Ledger.Player
             void UpdateQueueSummary()
             {
                 bool empty=sites.Count+queue.Count==0;
-                bool edited=sites.Count!=((JArray)q["sites"]).Count || queue.Count!=((JArray)q["queue"]).Count;
-                if(edited || (empty && submittedSectors>0))
-                {
-                    fundingLabel.text=empty && submittedSectors==0?"Queue empty":"Pending settlement";
-                    pointsLeft.text=empty?"0.0":"—";
-                    pointsLeft.tooltip="Remaining points and completion dates update at weekly settlement.";
-                }
+                // New orders have no settled cost or duration yet. Keep the report immutable.
+                bool added=queue.Any(order=>order.Parent==null);
+                bool edited=added || sites.Count!=((JArray)q["sites"]).Count || queue.Count!=((JArray)q["queue"]).Count;
+                fundingLabel.text=!edited?eta:empty?"Queue empty":added?"Queued":"Pending settlement";
+                pointsLeft.text=!edited?$"{(double)p["queued"]:N1}":empty?"0.0":"—";
+                pointsLeft.tooltip=edited?"Points and completion dates update with the next weekly report.":"";
                 int waitingForPoints=0,governmentWaiting=0;
                 foreach(var site in sites)
                 {
@@ -1140,25 +1148,13 @@ namespace Ledger.Player
                 }
                 string payer=governmentWaiting==0?"private ":governmentWaiting==waitingForPoints?"government ":"";
                 string project=waitingForPoints==1?"project":"projects";
-                pointsNotice.style.display=waitingForPoints>0 || submittedSectors>0?DisplayStyle.Flex:DisplayStyle.None;
-                pointsNotice.text=(waitingForPoints>0?$"{waitingForPoints} {payer}{project} waiting for construction points":"")+
-                    (submittedSectors>0?(waitingForPoints>0?" · ":"")+$"Construction Sector +{submittedSectors:0.#} pending weekly settlement":"");
-                heading.tooltip=submittedSectors==0 && waitingForPoints==0 && !paused && queue.Count==0
+                pointsNotice.style.display=waitingForPoints>0?DisplayStyle.Flex:DisplayStyle.None;
+                pointsNotice.text=waitingForPoints>0?$"{waitingForPoints} {payer}{project} waiting for construction points":"";
+                heading.tooltip=waitingForPoints==0 && !paused && queue.Count==0
                     ? sites.Count==0?"Nothing under construction":
                         sites.All(s=>(double?)s["got"]>0)?"Every project has its construction points":"" : "";
             }
             UpdateQueueSummary();
-            if(desktop!=null)
-            {
-                void RefreshSubmitted()
-                {
-                    submittedSectors=desktop.PendingSectors(nation,pendingByState);
-                    UpdateQueueSummary();
-                    refreshSectors?.Invoke();
-                }
-                desktop.SectorSubmitted+=RefreshSubmitted;
-                body.RegisterCallback<DetachFromPanelEvent>(_=>desktop.SectorSubmitted-=RefreshSubmitted);
-            }
             var controls = Row(body);
             controls.style.justifyContent=Justify.Center;
             controls.style.alignItems=Align.Center;
@@ -1332,7 +1328,6 @@ namespace Ledger.Player
             waitingCount.style.flexGrow=1;
             var commands=new VisualElement();
             waiting.Add(commands);
-            Action redraw=null;
             Button clearQueue=null;
             // Intercept the second press before the replacement button's Clickable can arm.
             // Its target may have changed from Clear filtered to Clear queue between presses.
@@ -1433,6 +1428,7 @@ namespace Ledger.Player
                 var actions = Row(line);
                 void SubmitQueue(string kind,object args)
                 {
+                    if(line.panel==null || (uint)index>=(uint)queue.Count || queue[index]!=item)return;
                     if(Send(kind,args))redraw();
                 }
                 void Move(string label,string dir,bool enabled)
@@ -1624,11 +1620,18 @@ namespace Ledger.Player
                 choices.kind=kind;
                 choices.page=page;
                 redraw=()=>{
+                    desktop?.SyncQueueRoom();
                     CountLevels();
                     UpdateQueueSummary();
                     refreshSectors?.Invoke();
                     returns?.Clear();
-                    ShowProjects(category,kind,page);
+                    if(choices.returns==true && desktop!=null)Returns(choices,returns,tables,q,desktop,Ordered);
+                    if(choices.automaticPrivate && queue.Count>0 && group=="All" && kind==null)
+                    {
+                        choices.automaticPrivate=false;
+                        ShowProjects(1);
+                    }
+                    else ShowProjects(category,kind,page);
                 };
                 BindClear(group,kind,waitingIndices);
                 waiting.style.display=commands.childCount>0?DisplayStyle.Flex:DisplayStyle.None;
@@ -1883,7 +1886,7 @@ namespace Ledger.Player
             foreach(var option in new[]{"All projects","Government","Private"})
             {
                 int category=tabs.childCount;
-                var tab=Click(tabs,option,()=>ShowProjects(category));
+                var tab=Click(tabs,option,()=>{choices.automaticPrivate=false;ShowProjects(category);});
                 tab.style.fontSize=12;
                 tab.style.whiteSpace=WhiteSpace.Normal;
             }
@@ -1892,8 +1895,22 @@ namespace Ledger.Player
             body.Add(pager);
             body.Add(debug);
             Text(body,"Construction points go to projects from the top, each at full pace, until they run out. The Economic system law sets the government share. Unused points pass to the other side.",13);
-            ShowProjects(choices.category ?? (queue.Count==0 && sites.Count>0 && sites.All(s=>!(bool)s["public"])?2:1),
-                choices.kind,choices.page);
+            desktop?.WatchBuilds(body,()=>{
+                sites.Clear();
+                sites.AddRange(q["sites"].OfType<JObject>());
+                queue.Clear();
+                queue.AddRange(q["queue"].OfType<JObject>());
+                desktop.PendingConstruction(sites,queue,nation);
+                redraw();
+            });
+            if(choices.category==null)choices.automaticPrivate=queue.Count==0 && sites.Count>0 && sites.All(s=>!(bool)s["public"]);
+            if(choices.automaticPrivate && queue.Count>0 && choices.group=="All" && choices.kind==null)
+            {
+                choices.automaticPrivate=false;
+                choices.category=1;
+                choices.page=0;
+            }
+            ShowProjects(choices.category ?? (choices.automaticPrivate?2:1),choices.kind,choices.page);
         }
 
         static Label Text(VisualElement parent, string text, int size = 17, bool gold = false)

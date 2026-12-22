@@ -152,6 +152,8 @@ namespace Ledger.Simulation
                 for(int k=0;k<count;k++)
                 {
                     ref var r=ref routes[k];
+                    // An idle route uses no capacity, closed or not.
+                    if(!(r.Order>0) && !(r.Waiting>0))continue;
                     var modes=r.Modes; var path=r.Path;
                     for(int j=0;j<modes.Length;j++)
                     {

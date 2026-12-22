@@ -649,6 +649,56 @@ namespace Ledger.Player
                 await Save("back");
                 Back();
                 await Ready(()=>openPanel=="desk" && page.Q("world-map")!=null,"return to desk");
+                if(Environment.GetEnvironmentVariable("LEDGER_UI_DESK_HOVER")=="1")
+                {
+                    var campaign=session;
+                    var camera=terrain.Camera;
+                    var opening=(camera.X,camera.South,camera.Zoom);
+                    void VerifyDesk()
+                    {
+                        if(session!=campaign || day!=session.Clock.Next.Index || orders!=session.OrderVersion ||
+                            speed!=0 || busy || openPanel!="desk" || toolsVisible || lensValues!=null ||
+                            projectLens!=null || page.Q("map-values")!=null || (camera.X,camera.South,camera.Zoom)!=opening)
+                            throw new InvalidDataException("Plain desk hover changed campaign, camera or map mode");
+                    }
+                    VerifyDesk();
+                    var point=new Ledger.RealEarth.EarthCamera.Point(-79,-35.6);
+                    int nc=terrain.Geography.Pick(point);
+                    if(nc<0 || (string)setup.Tables["states"][nc]["name"]!="North Carolina" ||
+                        atlasOwners[nc]<0 || (string)setup.Tables["nations"][atlasOwners[nc]]["id"]!="usa")
+                        throw new InvalidDataException("Expected USA North Carolina at desk review point");
+                    var projected=camera.Project(point);
+                    var position=mapSurface.LocalToWorld(new Vector2((float)projected.X,(float)projected.Y));
+                    if(!mapSurface.worldBound.Contains(position) || page.panel.Pick(position)!=mapSurface)
+                        throw new InvalidDataException($"North Carolina blocked at {position} on {w} x {h} desk");
+                    using(var move=PointerMoveEvent.GetPooled(new Event{type=EventType.MouseMove,mousePosition=position}))
+                    {
+                        move.target=mapSurface;
+                        mapSurface.SendEvent(move);
+                    }
+                    await Ready(()=>terrain.HoveredState==nc && cardState==nc &&
+                        hoverCard.resolvedStyle.display==DisplayStyle.Flex && hoverCard.layout.height>0,"plain North Carolina hover");
+                    await Save("desk-NC");
+                    VerifyDesk();
+                    var bounds=hoverCard.worldBound;
+                    var words=hoverCard.Query<Label>().ToList().Where(l=>l.visible && l.resolvedStyle.display==DisplayStyle.Flex &&
+                        l.resolvedStyle.opacity>0 && l.worldBound.width>0 && l.worldBound.height>0 && bounds.Overlaps(l.worldBound))
+                        .Select(l=>l.text??"").ToArray();
+                    string country=AtlasCountry(atlasOwners[nc]);
+                    if(terrain.HoveredState!=nc || cardState!=nc || !hoverCard.visible || hoverCard.resolvedStyle.opacity<=0 ||
+                        !words.Any(text=>text.Contains("North Carolina")) || !words.Any(text=>text.Contains(country)) ||
+                        hoverCard.pickingMode!=PickingMode.Ignore || hoverCard.Query<VisualElement>().ToList().Any(e=>e.pickingMode!=PickingMode.Ignore) ||
+                        page.panel.Pick(bounds.center)!=mapSurface || bounds.Contains(position) ||
+                        !mapSurface.worldBound.Contains(bounds.min) || !mapSurface.worldBound.Contains(bounds.max) ||
+                        bounds.yMin<Mathf.Max(barMetrics.parent.worldBound.yMax,barWheel.parent.worldBound.yMax)-.5f)
+                        throw new InvalidDataException($"Invalid plain hover at {position}, card {bounds}, text {string.Join(" / ",words)}");
+                    ClearOf(hoverCard,outline,"plain hover and outliner");
+                    ClearOf(hoverCard,page.Q("map-menu").parent,"plain hover and dock");
+                    using(var leave=PointerLeaveEvent.GetPooled()){leave.target=mapSurface;mapSurface.SendEvent(leave);}
+                    await Ready(()=>cardState<0 && hoverCard.resolvedStyle.display==DisplayStyle.None,"plain hover dismissal");
+                    VerifyDesk();
+                    Debug.Log($"Plain desk hover North Carolina, {country}, pointer {position}, card {bounds}, dismissed on leave");
+                }
                 if(Environment.GetEnvironmentVariable("LEDGER_UI_LENS_HOVERS")=="1")
                 {
                     var dock=page.Q<Button>("map-menu").parent;

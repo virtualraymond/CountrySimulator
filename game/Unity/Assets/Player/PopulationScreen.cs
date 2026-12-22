@@ -410,7 +410,7 @@ namespace Ledger.Player
             var loyalistTotal=SummaryCell(5,"Loyalists in the filtered population");
             var livingMean=SummaryCell(6,"Average standard of living weighted by the filtered population");
             var strengthTotal=SummaryCell(7,"Political strength of the filtered population at the last political update");
-            const string purchaseTip="Actual weekly spending on goods, excluding services. This does not measure how fully needs were met.";
+            const string purchaseTip="Actual weekly spending on goods. This does not measure how fully needs were met.";
             var purchaseTotal=ReportCopy(summary,"",13,true);
             purchaseTotal.name="census-total-purchases";purchaseTotal.style.width=Length.Percent(43);
             purchaseTotal.pickingMode=PickingMode.Position;purchaseTotal.tooltip=purchaseTip;
@@ -581,7 +581,7 @@ namespace Ledger.Player
                     SortRows();
                 });
             }
-            var purchaseHeading=ReportCopy(headers,"Weekly goods purchases · Services excluded",13,true);
+            var purchaseHeading=ReportCopy(headers,"Weekly goods purchases",13,true);
             purchaseHeading.name="census-purchases-heading";purchaseHeading.tooltip=purchaseTip;
             purchaseHeading.pickingMode=PickingMode.Position;purchaseHeading.style.color=BarGold;
             purchaseHeading.style.width=Length.Percent(43);purchaseHeading.style.height=36;

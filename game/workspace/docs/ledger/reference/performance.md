@@ -10,6 +10,8 @@ The [private Earth 104-week trial](../runs/Earth-104-20pct/README.md) measured 3
 
 ## UI responsiveness
 
+[Construction playback](../runs/Construction-playback/README.md) separates report delays, live construction orders, navigation and frame gaps on USA Earth 1836. The linked Deep capture covers report reads only.
+
 The [Census purchases study](../runs/Census-purchases/README.md) measured 165,824 additional allocated bytes per full Population query on .NET 8. The eight paired batches could not establish a timing effect. Unity rendering and weekly simulation were outside the measurement.
 
 The [UI latency diagnostics](../runs/UI-latency/README.md) separate click feedback, report preparation and rendering. Use these instrumented traces for diagnosis. For final timings, compare matched runs of clean players with the same confirmed backend, build configuration, resolution and campaign state. Measure paused and live play separately.
@@ -30,15 +32,11 @@ The settlement team used the [Unity Deep report](../runs/Method-profiling/deep16
 
 ## Freight and trade
 
-Delayed delivery was restored. Follow the [approved rules](../design/markets-trade.md#freight) and [clearing sequence](trade-clearing.md). Verify current master separately. The private reversal changed economic activity as well as delivery timing. Six reverse-order measurements found no consistent gain from the retained settlement changes. See the [measurement limits](performance-history.md#freight-and-trade).
+The [current trade rules](trade.md#results-on-real-earth) took 63.3 and 62.9 seconds for two years on Real Earth in clean IL2CPP Master players, against 93.6 to 96.0 seconds in three launches of the rules before and 111.8 in a fourth. The gain comes mostly from fewer trade routes and nothing stuck. The timed build predates the final accounting fixes. [Race logs and weekly rows](../runs/trade-model/README.md)
 
-[Six reverse-order measurements](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/Settlement-104-042b0fea/repeats/README.md) / [Master 926d9939 with settlement optimizations](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/Settlement-104-042b0fea/combined/README.md) / [Earth 1836 paired run](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/Settlement-104-042b0fea/previous-freight/README.md) / [104 weekly measurements](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/Settlement-104-042b0fea/previous-freight/comparison.csv)
+A profile of the first weeks showed a gain for a version that later proved 18% slower over two years. Profile late weeks as well.
 
-Historical same-week research and earlier controls
-
-- [Failed same-week trading design](../runs/failed-same-week-trade/README.md) / [Private same-week profile and offline reader](../runs/failed-same-week-trade/profile/README.md)
-- [Superseded native trade handoff](trade-implementation.md) / [Clearing algorithm and proofs](trade-clearing.md) / [Stopped CPU freight profile, 57 weeks](../runs/market-lab/native-cpu/profile/README.md) / [Private native CPU solver handoff](../runs/market-lab/native-cpu/README.md) / [Exact regional settlement and timing study](../runs/market-lab/gpu_trade/README.md) / [CPU/GPU clearing and settlement checks](../runs/market-lab/MATRIX.md) / [Standalone Market lab](../runs/market-lab/README.md) / [Stress tests](../runs/market-lab/STRESS.md)
-- [Approved rules](../design/markets-trade.md#freight) / [Superseded implementation and proofs](https://chatgpt.com/space/page_cd73d935d880819186471de0fca4deb3) / [Earth samples, original controls and offline verification](../runs/freight-2026-12-20/README.md)
+[Settlement measurements of 20 December 2026](performance-history.md#freight-and-trade) apply to earlier rules.
 
 ## Six versus sixteen workers on Real Earth, 20 December 2026
 

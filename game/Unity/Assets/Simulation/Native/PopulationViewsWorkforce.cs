@@ -76,6 +76,41 @@ namespace Ledger.Simulation
             return result;
         }
 
+        // Prices belong to the state. Share one immutable snapshot across its professions.
+        public sealed class WorkforcePrices
+        {
+            readonly double[] quotes;
+            internal WorkforcePrices(double[] prices,double[] bases,int s,int count,int width)
+            {
+                quotes=new double[2*width];
+                if(prices?.Length==count*width)Array.Copy(prices,s*width,quotes,0,width);
+                if(bases?.Length==count*width)Array.Copy(bases,s*width,quotes,width,width);
+            }
+            static double? Valid(double v)=>v>0&&!double.IsInfinity(v)?v:(double?)null;
+            public (double? Price,double? BasePrice) For(CensusPurchase item)=>
+                (Valid(quotes[item.Index]),Valid(quotes[quotes.Length/2+item.Index]));
+        }
+
+        // Workforce serializes byState into each profession. Annotate only the final report tokens.
+        void WorkforcePurchases(JToken rows)
+        {
+            var attach=PurchaseReader();
+            if(attach==null)return;
+            var markets=world.State["markets"];
+            var prices=Column(markets?["price"]);
+            var bases=Column(markets?["base"]);
+            for(int i=0;i<own.Length;i++)
+            {
+                var snapshot=new WorkforcePrices(prices,bases,own[i],ns,ng);
+                foreach(var row in rows)
+                {
+                    var state=row["byState"][i];
+                    attach(state,own[i],(int)row["p"]);
+                    state.AddAnnotation(snapshot);
+                }
+            }
+        }
+
         void Shortages(JArray rows,double hireable,JObject result)
         {
             var adj=Enumerable.Range(0,ns).Select(_=>new List<int>()).ToArray();

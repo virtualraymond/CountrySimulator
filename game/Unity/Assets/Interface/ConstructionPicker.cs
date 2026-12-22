@@ -13,8 +13,10 @@ namespace Ledger.Player
         static readonly EventCallback<PointerLeaveEvent> RestorePickerPaint=e=>
             ((Button)e.currentTarget).style.unityBackgroundImageTintColor=PickerPaint;
 
-        // Pending orders have not yet reached the worker's queue. Account for
-        // them when reopening the picker before settlement.
+        // The outline appends new levels only. Picker totals also subtract removed published rows.
+        readonly Dictionary<(string type,string state),double> levelChanges=new Dictionary<(string,string),double>();
+        JArray publishedWaiting;
+        string pickerNation;
         readonly Dictionary<(string type,string state),double> submittedLevels = new Dictionary<(string,string),double>();
         readonly Dictionary<(string group,string state),double> pendingRoom = new Dictionary<(string,string),double>();
         readonly Dictionary<(string type,string state),double> knownRoom = new Dictionary<(string,string),double>();
@@ -23,33 +25,74 @@ namespace Ledger.Player
         CampaignSession pickerSession;
         int pickerWeek;
 
-        void SyncBuildOrders(int week)
+        void SyncBuildOrders(int week,JArray waiting=null)
         {
-            if(pickerSession!=session || pickerWeek!=week)
+            if(pickerSession!=session || pickerWeek!=week || pickerNation!=nation)
             {
                 knownRoom.Clear();
                 quotedStates=Array.Empty<string>();
                 pickerSession=session;
                 pickerWeek=week;
+                pickerNation=nation;
+                publishedWaiting=null;
+                pickerOrders=-1;
             }
-            else if(pickerOrders==session.OrderVersion)return;
+            // Detach just the national waiting list, never retain its full report or mutate it.
+            if(publishedWaiting==null && waiting!=null)
+            {
+                publishedWaiting=(JArray)waiting.DeepClone();
+                pickerOrders=-1;
+            }
+            if(pickerOrders==session.OrderVersion)return;
             pickerOrders=session.OrderVersion;
             submittedLevels.Clear();
+            levelChanges.Clear();
             pendingRoom.Clear();
-            foreach(var order in session.PendingOrders)
+
+            void Count(JToken row,double count)
             {
-                if((string)order["kind"]!="state_build" || (string)order["nation"]!=nation ||
-                    !(order["args"] is JObject args) || args["type"]?.Type!=JTokenType.String ||
-                    args["state"]?.Type!=JTokenType.String)continue;
-                string id=(string)args["state"],type=(string)args["type"];
-                double count=(double?)args["size"]??1;
-                submittedLevels.TryGetValue((type,id),out double sent);
-                submittedLevels[(type,id)]=sent+count;
+                string id=(string)row["state"],type=(string)row["type"];
+                if(count>0)
+                {
+                    submittedLevels.TryGetValue((type,id),out double sent);
+                    submittedLevels[(type,id)]=sent+count;
+                }
+                levelChanges.TryGetValue((type,id),out double change);
+                levelChanges[(type,id)]=change+count;
+                if((int?)row["leg"]>=0)return;
                 var key=(Ledger.Simulation.BuildingViews.RoomGroup(type),id);
                 pendingRoom.TryGetValue(key,out double occupied);
                 pendingRoom[key]=occupied+count;
             }
+
+            // An index identifies a row only after all earlier moves, front inserts and removals.
+            // Without a published baseline, reserve additions but never infer a cancellation size.
+            bool replay=publishedWaiting!=null && session.PendingOrders.Any(cmd=>
+                (string)cmd["nation"]==nation && (string)cmd["kind"]=="state_build_cancel");
+            var rows=replay?publishedWaiting.OfType<JObject>().ToList():null;
+            foreach(var order in session.PendingOrders)
+            {
+                if((string)order["nation"]!=nation || !(order["args"] is JObject args))continue;
+                string kind=(string)order["kind"];
+                if(!replay)
+                {
+                    if(kind=="state_build" && args["type"]?.Type==JTokenType.String && args["state"]?.Type==JTokenType.String)
+                        Count(args,(double?)args["size"]??1);
+                    continue;
+                }
+                if(kind!="state_build" && kind!="state_build_cancel" && !(kind=="state_build_move" && args["site"]==null))continue;
+                var removed=kind=="state_build_cancel" && (int?)args["index"] is int index && (uint)index<(uint)rows.Count
+                    ?rows[index]:null;
+                int before=rows.Count;
+                ApplyConstructionEdit(null,rows,order);
+                // Only a validated removal of a published row frees already-quoted capacity.
+                if(rows.Count<before && removed?.Parent==publishedWaiting && (double?)removed["size"] is double size && size>0)
+                    Count(removed,-size);
+            }
+            if(replay)foreach(var row in rows)if(row.Parent==null)Count(row,(double)row["size"]);
         }
+
+        double ChangedLevels(string type)=>levelChanges.Where(x=>x.Key.type==type).Sum(x=>x.Value);
 
         double PendingRoom(string type,string state)
         {
@@ -57,10 +100,19 @@ namespace Ledger.Player
             return sent;
         }
 
+        static string RoomReason(string reason,JToken estimate,double? room,double reserved)
+        {
+            if(reason!=null && reason!="no_room")return reason;
+            if((double?)estimate?["cap"]==0 || room<1)return "no_room";
+            // A previously full quote can reopen only with a proven net release and a whole free level.
+            if(reserved<0 && room>=1)return null;
+            return (string)estimate?["hold"]=="limit"?"no_room":reason;
+        }
+
         internal void RememberBuildRoom(JObject q)
         {
             if(!(q["states"] is JArray states) || (int?)q["week"]!=session.DisplayDay.Week)return;
-            SyncBuildOrders(session.DisplayDay.Week);
+            SyncBuildOrders(session.DisplayDay.Week,q["queue"] as JArray);
             quotedStates=states.Select(s=>(string)s["state"]).ToArray();
             foreach(var state in states)
                 if(state["choices"] is JArray choices)
@@ -207,20 +259,22 @@ namespace Ledger.Player
                     choices=plan["states"];
                 }
                 if(this==null || session!=active || active.Ended || active.Clock.Next.Week!=pickerWeek)return;
+                SyncBuildOrders(pickerWeek,plan?["queue"] as JArray);
                 var investors=(plan?["investors"] as JObject)?["states"] as JArray??new JArray();
                 var estimates=investors.ToDictionary(x=>(string)x["state"]);
                 if(type!="construction" && quotedStates.Length==0)quotedStates=choices.Select(x=>(string)x["state"]).ToArray();
                 var rows=choices.Select(x=>{
                     string id=(string)x["state"];
                     estimates.TryGetValue(id,out var estimate);
-                    submittedLevels.TryGetValue((type,id),out var sent);
+                    levelChanges.TryGetValue((type,id),out var sent);
                     double? capacity=(double?)estimate?["room"]??(double?)x["room"];
                     if(capacity.HasValue)knownRoom[(type,id)]=capacity.Value;
-                    double room=Math.Floor((capacity??double.PositiveInfinity)-PendingRoom(type,id)+1e-9);
+                    double reserved=PendingRoom(type,id);
+                    double room=Math.Floor((capacity??double.PositiveInfinity)-reserved+1e-9);
                     double existing=((double?)x["built"]??0)+((double?)x["queued"]??0)+((double?)x["building"]??0)+sent;
                     double earn=ExpansionEarnings(estimate?["expand"] as JObject,existing)??(double?)estimate?["bal"]??double.NegativeInfinity;
                     string why=(string)x["reason"];
-                    if(why==null && (room<1 || (double?)estimate?["cap"]==0 || (string)estimate?["hold"]=="limit"))why="no_room";
+                    why=RoomReason(why,estimate,capacity.HasValue?room:(double?)null,reserved);
                     return new {id,name=(string)setup.Tables.Find("states",id)?["name"]??id,why,earn,room,leg=(int?)x["leg"]};
                 }).Where(x=>state==null||x.id==state).OrderByDescending(x=>x.why==null).ThenByDescending(x=>x.earn).ThenBy(x=>x.name);
                 var best=rows.FirstOrDefault();
@@ -237,9 +291,9 @@ namespace Ledger.Player
                 session.Issue(JObject.FromObject(new {kind="state_build",nation,args}));
                 SyncBuildOrders(active.Clock.Next.Week);
                 RefreshBuildRoom();
-                if(type=="construction")SectorSubmitted?.Invoke();
+                BuildSubmitted?.Invoke();
                 lastOutline=null;UpdateOutline();
-                pending=$"{title} × {count:0} in {best.name} submitted for settlement.";
+                pending=$"Added {title} × {count:0} in {best.name} to the queue.";
                 Note(pending,false);
             }
             catch(Exception error){if(this!=null && session==active)Note(error.Message,true);}
@@ -458,7 +512,6 @@ namespace Ledger.Player
                 Control(panel,"Construction queue",()=>Open("construction"));
                 return;
             }
-            SyncBuildOrders((int)view["week"]);
             RememberBuildRoom(plan);
             // Rebuilding the planner discards its controls. The most recent national
             // request survives in PendingOrders until the session drains the inbox.
@@ -783,7 +836,7 @@ namespace Ledger.Player
                     Art(item,Icon(id),36,36);
                     double built=(double?)plan["builtByType"]?[id]??0;
                     double queued=plan["queue"].Concat(plan["sites"]).Where(x=>(string)x["type"]==id)
-                        .Sum(x=>(double?)x["size"]??1)+submittedLevels.Where(x=>x.Key.type==id).Sum(x=>x.Value);
+                        .Sum(x=>(double?)x["size"]??1)+ChangedLevels(id);
                     void Corner(string text,bool right)
                     {
                         var tag=Text(item,text,13,true);
@@ -974,6 +1027,7 @@ namespace Ledger.Player
                 {
                     if(request==forecastRequest)heading.name=null;
                 }
+                SyncBuildOrders(pickerWeek);
                 filter.SetEnabled(true);
                 PaintDock();
                 PaintRows();
@@ -987,6 +1041,7 @@ namespace Ledger.Player
                     status.text="Refresh the construction panel before ordering.";
                     return;
                 }
+                SyncBuildOrders(pickerWeek);
                 double total=0;
                 int count=0;
                 string error=null;
@@ -1012,11 +1067,12 @@ namespace Ledger.Player
                 if(count>0)
                 {
                     SyncBuildOrders(pickerWeek);
+                    BuildSubmitted?.Invoke();
                     HideLens();
                     palette=null;
                     RedrawOutline();
                 }
-                pending=$"{Name(selected)} · {total:0.##} {(total==1?"level":"levels")} submitted in {count} {(count==1?"state":"states")}. Check the queue after settlement.";
+                pending=count==0?"No orders added.":$"Added {Name(selected)} × {total:0.##} in {count} {(count==1?"state":"states")} to the queue.";
                 status.text=pending+(error==null?"":" "+error);
                 LoadForecast();
             }
@@ -1064,13 +1120,14 @@ namespace Ledger.Player
                     var quote=state["choices"][column];
                     string reason=(string)quote["reason"];
                     double? room=(double?)quote["room"],cost=(double?)quote["cost"];
-                    submittedLevels.TryGetValue((selected,id),out double sent);
-                    if(room.HasValue)room=Math.Max(0,Math.Floor(room.Value-PendingRoom(selected,id)+1e-9));
-                    if(reason==null && (room<1 || (string)inv?["hold"]=="limit" || (double?)inv?["cap"]==0))reason="no_room";
+                    levelChanges.TryGetValue((selected,id),out double sent);
+                    double reserved=PendingRoom(selected,id);
+                    if(room.HasValue)room=Math.Max(0,Math.Floor(room.Value-reserved+1e-9));
+                    reason=RoomReason(reason,inv,room,reserved);
                     double size=levels==0?room??1:Math.Min(levels,room??levels);
                     bool allowed=reason==null && cost.HasValue && !session.Ended;
                     double built=(double?)detail?["built"]??0;
-                    double queued=((double?)detail?["queued"]??0)+((double?)detail?["building"]??0)+sent;
+                    double queued=Math.Max(0,((double?)detail?["queued"]??0)+((double?)detail?["building"]??0)+sent);
                     var expansion=inv?["expand"] as JObject;
                     double? earn=ExpansionEarnings(expansion,built+queued);
                     return new {id,quote,room,cost,size,reason,allowed,built,queued,inv,earn,
@@ -1503,7 +1560,7 @@ namespace Ledger.Player
                     card.style.flexDirection=FlexDirection.Row;
                     Art(card,Icon(id),35,35);
                     double built=(double?)plan["builtByType"]?[id]??0;
-                    double queued=busyLevels.Where(x=>(string)x["type"]==id).Sum(x=>(double?)x["size"]??1);
+                    double queued=busyLevels.Where(x=>(string)x["type"]==id).Sum(x=>(double?)x["size"]??1)+ChangedLevels(id);
                     var caption=Text(card,Name(id)+"\n"+$"{built:0.#} built"+(queued>0?$" · {queued:0.#} queued":""),12);
                     caption.style.flexShrink=1;
                     caption.pickingMode=PickingMode.Ignore;
@@ -1511,7 +1568,7 @@ namespace Ledger.Player
                     card.tooltip=locked?"Locked · check Technology":Name(id)+" · compare states";
                     if(locked)card.style.opacity=.6f;
                 }
-                Text(overviewBody,$"{busyLevels.Sum(x=>(double?)x["size"]??1):0.#} levels queued or under construction. Pick a building to see where it pays best.",13);
+                Text(overviewBody,$"{busyLevels.Sum(x=>(double?)x["size"]??1)+levelChanges.Values.Sum():0.#} levels queued or under construction. Pick a building to see where it pays best.",13);
             }
             if(overview)
             {
