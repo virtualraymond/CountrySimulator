@@ -171,7 +171,7 @@ namespace Ledger.Simulation
         {
             var states=new JArray();
             var rows=w.Data["buildings"]["rows"].OfType<JObject>().Where(b=>(string)b["id"]!="trade_centre" &&
-                (string)b["id"]!="school" && (string)b["id"]!="wagonyard" && Crew(b)>0).ToArray();
+                (string)b["id"]!="school" && (bool?)b["retired"]!=true && Crew(b)>0).ToArray();
             for (int s=0;s<(int)w.State["dims"]["nStates"];s++)
             {
                 if(Host(w,s)!=n)continue;

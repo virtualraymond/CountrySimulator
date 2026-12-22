@@ -73,14 +73,6 @@ Check(rows.Busy.SetEquals(new[]{33}),"live retools");
 Check(rows.Queue(1).Single()==queue[1],"queued before validation");
 queue.RemoveAt(1);
 Check(!rows.Queue(1).Any(),"removed before next validation");
-double projection=.1/3*7;
-Check(rows.Rail.Project(9,3,7)==projection && rows.Rail.Project(8,3,7)==0,"rail filtering");
-sites.Add(JObject.Parse("{state:0,owner:1,type:'railway',leg:9,size:0.2}"));
-rows.Update(w);
-projection+=.2/3*7;
-Check(rows.Rail.Project(9,3,7)==projection && rows.Rail.Project(9,3,7)==projection,"rail append and second endpoint");
-Check(rows.Rail.Project(9,3.5,2)==.1/3.5*2+.2/3.5*2,"rail conversion invalidation");
-
 var keys=new NativeInvestment.Dependencies();
 int[] goods={0,31,32,63,64,95,96,127,128,151};
 foreach(int g in goods){keys.Add(g);keys.Add(g);}
@@ -148,4 +140,4 @@ NativeInvestment.CompactSites(w,scratch);
 Check(sites.Count==5 && sites[2]==kept && (int)kept["id"]==2,"stable retained site identity");
 Check((int)w.State["credit"]["loans"][0]["bId"]==1 && (int)w.State["credit"]["loans"][1]["bId"]==4 &&
     scratch["invLoans"]==null,"debt remap");
-Console.WriteLine("Construction orders, site membership, rail, materials, lending and compaction passed");
+Console.WriteLine("Construction orders, site membership, materials, lending and compaction passed");

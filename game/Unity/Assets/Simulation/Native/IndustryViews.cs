@@ -175,10 +175,11 @@ namespace Ledger.Simulation
                     bool owned=own.Contains(selected);
                     foreach(var row in t.Rows("buildings"))
                     {
+                        if((bool?)row["retired"]==true)continue;
                         string type=(string)row["id"];
                         var entry=new JObject {["type"]=type,["levels"]=0};
                         Sector(entry,type,(string)row["group"]??"");
-                        if(owned && type!="school" && type!="trade_centre" && type!="wagonyard" && ConstructionViews.Crew(row)>0)
+                        if(owned && type!="school" && type!="trade_centre" && ConstructionViews.Crew(row)>0)
                         {
                             var quote=ConstructionViews.Choice(w,n,selected,row);
                             entry["reason"]=(string)quote["reason"]??((double?)quote["cost"]==null?"no_quote":null);
