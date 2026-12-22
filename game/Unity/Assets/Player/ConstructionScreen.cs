@@ -372,6 +372,25 @@ namespace Ledger.Player
             QueueArt(button,type,25);
         }
         internal void QueuePlanner() => Plan(null);
+
+        internal (int week,int orders) EstimateVersion => (session.DisplayDay.Week,session.OrderVersion);
+
+        internal async void FetchReturns((int week,int orders) version,Func<bool> cancelled,Action<JObject> finish)
+        {
+            var active=session;
+            int navigation=navigationVersion;
+            bool Stopped()=>cancelled() || active.OrderVersion!=version.orders ||
+                System.Threading.Volatile.Read(ref navigationVersion)!=navigation;
+            JObject result=null;
+            try
+            {
+                result=await System.Threading.Tasks.Task.Run(()=>active.Estimates(version.week,Stopped));
+            }
+            catch(OperationCanceledException) when(Stopped()){}
+            catch(Exception e){Debug.LogException(e);}
+            if(this==null || session!=active || cancelled())return;
+            finish(!Stopped() && EstimateVersion==version ? result : null);
+        }
         sealed class SectorChoices { public bool? expanded; }
 
         event Action BuildSubmitted;
@@ -577,7 +596,7 @@ namespace Ledger.Player
             string poolTip=$"Investment Pool\nOwners’ cash {cash}\nChange since last week · {delta}\n"+
                 $"Private spending this week · £{(double)q["spend"]["priv"]["week"]:N2}\n"+
                 (q["pool"]["reinvested"]?.Value<double?>() is double reinvested?$"Dividends reinvested last week · £{reinvested:N2}\n":"")+
-                "Private projects need their full cost in cash and loans to start.";
+                "The pool must cover the full cost before a private project can start.";
             var history=q["pool"]["history"]?.Values<double?>().ToArray()??Array.Empty<double?>();
             void PoolHint(Label label)
             {
@@ -759,7 +778,7 @@ namespace Ledger.Player
         static string Reason(string why) => why switch {
             "below_hurdle"=>"Below required return", "state_return"=>"Local return too low", "no_staff"=>"Too few workers",
             "mothballed"=>"Idle levels must reopen","low_employment"=>"Understaffed and not hiring","limit"=>"No room to expand",
-            "site_limit"=>"Private construction slots full","owners_cash"=>"Insufficient cash and credit","minimum_size"=>"Below minimum size",
+            "site_limit"=>"Private construction slots full","owners_cash"=>"Insufficient investment pool cash","minimum_size"=>"Below minimum size",
             "forecast"=>"Passes initial checks","different_output_method"=>"Other production method needed","government_only"=>"Government only",
             "not_buildable"=>"Cannot expand","no_build_cost"=>"No construction cost","no_output"=>"No output","restricted"=>"Restricted location",
             "year"=>"Not yet available",_=>why?.StartsWith("locked:")==true?"Requires research":why?.Replace('_',' ')
@@ -783,20 +802,10 @@ namespace Ledger.Player
             var tip=title+$"\nExpected annual profit £{x["exp"]:N2} ÷ building cost £{x["cost"]:N2} = {Rate(Raw(x))}";
             if(x["funding"] is JObject f)
             {
-                double loan=(double?)f["loan"]??0,equity=(double?)f["equity"]??0;
-                tip+=$"\nAvailable cash £{f["available"]:N2} · owner contribution £{equity:N2}\nLoan needed £{loan:N2}";
-                if((bool?)f["missing"]==true)tip+=" · no lender has room";
-                else {
-                    tip+=loan>0?" at "+Rate((double?)f["rate"]):" · cash only";
-                    tip+=$"\nRequired return = borrowing share {Rate(loan+equity>0?loan/(loan+equity):(double?)null)} × interest {Rate((double?)f["rate"]??0)}";
-                }
+                tip+=$"\nInvestment pool available £{f["available"]:N2} · contribution £{f["equity"]:N2}";
+                if((bool?)f["missing"]==true)tip+="\nThe pool cannot cover the full project cost.";
             }
-            if(x["funding"] is JObject funds && (bool?)funds["missing"]==true)tip+="\nFinancing unavailable · returns shown before interest";
-            else {
-                string hurdle=Rate((double?)x["hurdle"]);
-                double years=(double?)x["T"]??0;
-                tip+=$"\nRequired return {hurdle} · construction {years:0.00} years\nOwner return = {Rate(Raw(x))} ÷ (1 + {hurdle} × {years:0.00}) = {Rate((double?)x["ret"])}";
-            }
+            tip+=$"\nRequired return {Rate((double?)x["hurdle"])} · construction {(double?)x["T"]??0:0.00} years\nOwner return {Rate((double?)x["ret"])}";
             if(x["priority"] is JObject p)
                 tip+=$"\nPrivate priority {p["score"]:0.0} points\nBase 1,000 + profit per worker {p["earnings"]:0.0} + output {p["output"]:0.0}"+
                      $"\nPrice adjustment {p["price"]:0.0} · industrial and military demand {p["industry"]:0.0}"+
@@ -807,7 +816,7 @@ namespace Ledger.Player
 
         sealed class QueueChoices
         {
-            public bool filters, spending, automaticPrivate;
+            public bool filters, spending, automaticPrivate, fetched;
             public bool? returns;
             public int? category;
             public int page, returnPage, sort, filter, projectSort;
@@ -818,9 +827,8 @@ namespace Ledger.Player
                 =new Dictionary<(string,string,string,int?,int?,int),bool>();
         }
 
-        static void Returns(QueueChoices choices,VisualElement root,GameTables tables,JObject q,CampaignScreen desktop,Func<string,string,double> levels)
+        static void Returns(QueueChoices choices,VisualElement root,GameTables tables,JObject plan,CampaignScreen desktop,Func<string,string,double> levels)
         {
-            if(!(q["returns"] is JObject plan)){Text(root,"Investment estimates unavailable.");return;}
             string Name(string table,string id)=>(string)tables.Find(table,id)?["name"]??id;
             string Building(string id)=>Name("buildings",id);
             string Good(string id)=>Name("goods",id);
@@ -842,7 +850,7 @@ namespace Ledger.Player
                 var month=System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName((int)d["month"]+1);
                 var title=Text(root,(preview?"Current estimates":"Private investment")+$" · wk {(int)d["weekOfMonth"]+1} {month} {d["year"]}",17,true);
                 title.style.backgroundColor=(Color)new Color32(39,65,66,255);
-                Text(root,"Owners use cash first and borrow the rest. Returns must beat the interest on the borrowed share. Priority ranks eligible projects. "+
+                Text(root,"The investment pool pays the full project cost. Private projects need a positive return. Priority ranks eligible projects. "+
                     ((string)plan["why"]!=null?"Private construction was disabled.":preview?"Local estimates until the next monthly decision. Funding and competing projects can change the result.":
                     picks.Length>0?"Numbers reflect each decision. Earlier starts can change later forecasts.":"Owners started no projects this month."),13);
                 var controls=Row(root);
@@ -1002,6 +1010,48 @@ namespace Ledger.Player
             Action refreshSectors=null;
             var choices=CampaignScreen.ReportMemory<QueueChoices>(root);
             VisualElement returns=null;
+            JObject estimates=null;
+            (int week,int orders) quoted=default;
+            bool fetching=false,failed=false;
+            int fetchGeneration=0;
+            void CancelFetch()
+            {
+                if(!fetching)return;
+                System.Threading.Interlocked.Increment(ref fetchGeneration);
+                fetching=false;
+            }
+            void PaintReturns()
+            {
+                if(returns==null)return;
+                returns.Clear();
+                if(choices.returns!=true)return;
+                if(estimates!=null && quoted==desktop.EstimateVersion)
+                {
+                    Returns(choices,returns,tables,estimates,desktop,Ordered);
+                    return;
+                }
+                estimates=null;
+                if(fetching){Text(returns,"Loading investment estimates…");return;}
+                if(choices.fetched)Text(returns,"Estimates are out of date.");
+                if(failed)Text(returns,"Investment estimates unavailable.");
+                Text(returns,"Compare the expected returns on private construction projects.",14);
+                var fetch=Click(returns,"Fetch estimates",()=>{
+                    if(fetching || estimates!=null || choices.returns!=true)return;
+                    quoted=desktop.EstimateVersion;
+                    fetching=true;
+                    PaintReturns();
+                    int generation=System.Threading.Interlocked.Increment(ref fetchGeneration);
+                    bool Cancelled()=>System.Threading.Volatile.Read(ref fetchGeneration)!=generation;
+                    desktop.FetchReturns(quoted,Cancelled,result=>{
+                        fetching=false;
+                        estimates=result;
+                        failed=result==null;
+                        if(result!=null)choices.fetched=true;
+                        PaintReturns();
+                    });
+                });
+                fetch.name="fetch-estimates";
+            }
             var body = new VisualElement();
             if(desktop!=null)
             {
@@ -1012,6 +1062,8 @@ namespace Ledger.Player
                 sections.style.marginBottom=5;
                 returns=new VisualElement();
                 scroll.Add(returns);
+                root.RegisterCallback<DetachFromPanelEvent>(_=>CancelFetch());
+                root.RegisterCallback<AttachToPanelEvent>(_=>{if(choices.returns==true)PaintReturns();});
                 returns.style.display=DisplayStyle.None;
                 var national=Click(sections,"National Queue",()=>{});
                 var investment=Click(sections,"Returns",()=>{});
@@ -1022,14 +1074,14 @@ namespace Ledger.Player
                     body.style.display=showReturns?DisplayStyle.None:DisplayStyle.Flex;
                     returns.style.display=showReturns?DisplayStyle.Flex:DisplayStyle.None;
                     Tab(national,!showReturns);Tab(investment,showReturns);
-                    if(showReturns && returns.childCount==0)Returns(choices,returns,tables,q,desktop,Ordered);
+                    if(showReturns)PaintReturns();else CancelFetch();
                 }
                 national.clicked+=()=>Switch(false);
                 investment.clicked+=()=>Switch(true);
                 if(choices.returns ?? (Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="construction-returns"))Switch(true);
             }
             scroll.Add(body);
-            var states = q["states"].OfType<JObject>().ToArray();
+            var states = (q["states"] as JArray)?.OfType<JObject>().ToArray() ?? Array.Empty<JObject>();
             Action redraw=null;
             bool Send(string kind, object args)
             {
@@ -1079,6 +1131,7 @@ namespace Ledger.Player
                 return value;
             }
             var pointsLeft=Metric("Points needed",$"{(double)p["queued"]:N1}");
+            pointsLeft.name="queue-points-needed";
             Metric("Points used",$"{(double)q["eff"]["used"]:N1}");
             Metric("Produced /wk",$"{(double)p["made"]:N1}");
             var funding=Row(body);
@@ -1108,6 +1161,7 @@ namespace Ledger.Player
             }
             else Click(funding,"Spending",Spending);
             var fundingLabel=Text(funding,eta,14);
+            fundingLabel.name="queue-duration";
             fundingLabel.style.marginLeft=6;
             fundingLabel.style.flexShrink=1;
             fundingLabel.style.unityFontStyleAndWeight=FontStyle.Bold;
@@ -1130,15 +1184,55 @@ namespace Ledger.Player
             const string automaticResume="Government construction resumes automatically when the treasury has funds again.";
             if(cashHold)Text(body,automaticResume,16,true).name="construction-cash-hold";
             var pointsNotice=Text(body,"",13,true);
+            RouteUnits routes=null;
+            // Mirror QueueView on the projected lists. Active site left already includes rail scale.
+            double? ProjectedPoints()
+            {
+                double total=0;
+                foreach(var site in sites)
+                {
+                    if(!((double?)site["left"] is double left))return null;
+                    total+=left;
+                }
+                foreach(var order in queue)
+                {
+                    var definition=tables.Find("buildings",(string)order["type"]);
+                    if(definition==null || !((double?)order["size"] is double size))return null;
+                    double? crew=definition["output"]?.Type==JTokenType.String
+                        ?(double?)definition["buildLabourWeeks"]:(double?)definition["build"]?["crewWeeks"];
+                    if(!crew.HasValue)return null;
+                    double scale=1;
+                    if((int?)order["leg"] is int leg && leg>=0)
+                    {
+                        if(!tables.Has("legs") || leg>=tables["legs"].Count)return null;
+                        routes??=new RouteUnits(tables);
+                        var edge=routes.GetLeg(leg);
+                        double factor=edge.Rail;
+                        // A barred leg can only be ordered after a pass opens it. If both
+                        // factors are viable, the report lacks passBuilt to distinguish them.
+                        if((bool?)tables["legs"][leg]["needsPass"]==true)
+                        {
+                            if(factor>0 && factor!=3.5)return null;
+                            factor=3.5;
+                        }
+                        if(!(factor>0))return null;
+                        scale=factor*edge.Length;
+                    }
+                    total+=crew.Value*size*scale;
+                }
+                return total;
+            }
             void UpdateQueueSummary()
             {
-                bool empty=sites.Count+queue.Count==0;
-                // New orders have no settled cost or duration yet. Keep the report immutable.
-                bool added=queue.Any(order=>order.Parent==null);
-                bool edited=added || sites.Count!=((JArray)q["sites"]).Count || queue.Count!=((JArray)q["queue"]).Count;
-                fundingLabel.text=!edited?eta:empty?"Queue empty":added?"Queued":"Pending settlement";
-                pointsLeft.text=!edited?$"{(double)p["queued"]:N1}":empty?"0.0":"—";
-                pointsLeft.tooltip=edited?"Points and completion dates update with the next weekly report.":"";
+                bool edited=sites.Count!=((JArray)q["sites"]).Count || queue.Count!=((JArray)q["queue"]).Count ||
+                    queue.Any(order=>order.Parent==null);
+                double? needed=edited?ProjectedPoints():(double)p["queued"];
+                pointsLeft.text=needed.HasValue?$"{needed.Value:N1}":"—";
+                pointsLeft.tooltip=needed.HasValue?"":"The current report lacks the work estimate for a queued project.";
+                double made=(double)p["made"];
+                fundingLabel.text=!edited?eta:!needed.HasValue?"Estimate unavailable":
+                    needed.Value<=.05?"Queue empty":made<=.05?"No construction points available":
+                    $"About {Math.Ceiling(needed.Value/made):0} weeks left";
                 int waitingForPoints=0,governmentWaiting=0;
                 foreach(var site in sites)
                 {
@@ -1624,8 +1718,7 @@ namespace Ledger.Player
                     CountLevels();
                     UpdateQueueSummary();
                     refreshSectors?.Invoke();
-                    returns?.Clear();
-                    if(choices.returns==true && desktop!=null)Returns(choices,returns,tables,q,desktop,Ordered);
+                    PaintReturns();
                     if(choices.automaticPrivate && queue.Count>0 && group=="All" && kind==null)
                     {
                         choices.automaticPrivate=false;
@@ -1824,7 +1917,7 @@ namespace Ledger.Player
                     timing.style.marginTop=timing.style.marginBottom=0;
                     timing.style.flexShrink=0;
                     string payer=(string)cost["payer"] switch {
-                        "treasury"=>"Government treasury","owners"=>"Owners’ cash and loan","bank"=>"Bank",
+                        "treasury"=>"Government treasury","owners"=>"Private owners","bank"=>"Bank",
                         _=>government?"Government":"Private"
                     };
                     string delay=held?"Government payments are paused.":noPoints?"No points were produced this week. Check construction sector staffing and inputs.":

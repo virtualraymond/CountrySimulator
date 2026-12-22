@@ -649,6 +649,7 @@ namespace Ledger.Player
             }
             void Finance()
             {
+                Button bondShortcut=null;
                 var creditPanel=new VisualElement();
                 creditPanel.style.minWidth=0;
                 creditPanel.style.maxWidth=Length.Percent(100);
@@ -724,7 +725,7 @@ namespace Ledger.Player
                         Art(remaining,"ui-ic-lock",14,14);
                         ReportCopy(remaining," Not yet",13).style.color=MutedInk;
                     }
-                    ReportLink(body,"Issue or repay bonds",()=>panel.ScrollTo(creditPanel.Q<VisualElement>("debt-issue")??creditPanel));
+                    bondShortcut=ReportLink(body,"Issue or repay bonds",null);
                 }else{
                     var types=books["types"].Children<JObject>().ToList();
                     string Name(string type)=>(string)setup.Tables.Find("buildings",type)?["name"]??type;
@@ -787,7 +788,6 @@ namespace Ledger.Player
                         var links=ReportLine(outlook);links.style.flexWrap=Wrap.Wrap;
                         switch(holds.FirstOrDefault()?.Key){
                             case "below_hurdle":
-                                ReportLink(links,"Open credit tools",()=>panel.ScrollTo(creditPanel));
                                 var first=holds[0].First();
                                 ReportLink(links,"Build "+Name((string)first["type"]),()=>Plan((string)first["type"],StateId(first["state"])));
                                 break;
@@ -817,7 +817,7 @@ namespace Ledger.Player
                         Art(clear,"ui-ic-check",15,15);
                         ReportCopy(clear,"None · Investors are not holding back",13).style.color=BarGreen;
                     }
-                    ReportCopy(body,"Owners pay a new building from the pool as far as it reaches. Only the shortfall is borrowed from the banks.");
+                    ReportCopy(body,"The investment pool pays the full cost of new private construction, including railways and projects abroad.");
                     body=page;
                     void Fold(string label,Action<VisualElement> draw){
                         var button=ReportLink(body,"›   "+label,()=>{});
@@ -837,7 +837,7 @@ namespace Ledger.Player
                         if(openBudgetLines.Contains(label))Toggle();
                     }
                     void Sorted(VisualElement parent,System.Collections.Generic.IEnumerable<JToken> rows,Action<VisualElement,JToken> render,
-                        params (string title,Func<JToken,IComparable> key)[] columns)
+                        params (string title,bool numeric,Func<JToken,IComparable> key)[] columns)
                     {
                         var strip=ReportLine(parent);strip.style.flexWrap=Wrap.Wrap;
                         var list=new VisualElement();parent.Add(list);
@@ -845,18 +845,19 @@ namespace Ledger.Player
                             list.Clear();
                             foreach(var x in items)render(list,x);
                         }
-                        Button active=null;bool descending=false;
-                        foreach(var col in columns){
-                            Button sort=null;
-                            sort=ReportLink(strip,col.title,()=>{
-                                descending=active==sort&&!descending;
-                                if(active!=null)active.text=active.name;
-                                active=sort;sort.text=col.title+(descending?" ↓":" ↑");
-                                Show(descending?rows.OrderByDescending(col.key):rows.OrderBy(col.key));
-                            });
-                            sort.name=col.title;sort.style.fontSize=12;sort.style.flexGrow=1;
+                        var order=new ListSort(ReportOrder(panel,"capital:"+columns[0].title));
+                        void Refresh(){
+                            if(order.Key==null){Show(rows);return;}
+                            var column=columns.First(c=>c.title==order.Key);
+                            Show(order.Descending?rows.OrderByDescending(column.key):rows.OrderBy(column.key));
                         }
-                        Show(rows);
+                        foreach(var col in columns){
+                            var label=ReportCopy(strip,col.title,12,true);
+                            label.style.flexGrow=1;label.style.marginRight=6;
+                            label.style.minHeight=24;label.style.flexShrink=0;label.style.color=BarGold;
+                            order.Bind(label,col.title,col.numeric,Refresh);
+                        }
+                        Refresh();
                     }
                     Fold("Being built, by good",parent=>{
                         if(!books["coming"].HasValues){
@@ -871,7 +872,7 @@ namespace Ledger.Player
                             var change=ReportCopy(row,(double)x["value"]==-1?"New good · none made yet":(excess?"▼ ":"")+"+"+ReportRate(x["value"])+" coming");
                             if(excess)change.style.color=BarRed;
                             change.pickingMode=PickingMode.Position;
-                        },("Good",x=>Good((string)x["id"])),("Being built vs made now",x=>(double)x["value"]));
+                        },("Good",false,x=>Good((string)x["id"])),("Being built vs made now",true,x=>(double)x["value"]));
                         ReportCopy(parent,$"▼ More than the {ReportRate(books["growth"])} demand growth expected over a build.",12);
                     });
                     Fold("Investor returns by building type",parent=>{
@@ -897,8 +898,8 @@ namespace Ledger.Player
                             if(state!=null)ReportLink(note,Place(type["state"]),()=>Navigate("state",state));
                             else ReportCopy(note,"Best place —");
                             var verdict=ReportCopy(note,Reason(type),13);verdict.style.flexShrink=1;verdict.style.flexGrow=1;
-                        },("Building type",x=>Name((string)x["type"])),("Return",x=>(double?)x["ret"]),("Needed",x=>(double?)x["hurdle"]),
-                          ("Margin",x=>(double?)x["gap"]),("Best place",x=>Place(x["state"])),("Investors",Reason));
+                        },("Building type",false,x=>Name((string)x["type"])),("Return",true,x=>(double?)x["ret"]),("Needed",true,x=>(double?)x["hurdle"]),
+                          ("Margin",true,x=>(double?)x["gap"]),("Best place",false,x=>Place(x["state"])),("Investors",false,Reason));
                         ReportCopy(parent,"As of the last month end. Investors compare national and local returns against the required return and check available workers. Idle levels reopen first. New lines require more local orders than production.",12);
                     });
                     if((bool?)books["levies"]?["on"]==true)Fold("Your incentives",parent=>{
@@ -918,11 +919,13 @@ namespace Ledger.Player
                             string rate=(string)x["kind"]=="guarantee"?"5% a year on book":$"{100*(double)x["rate"]:0}% of sales";
                             string left=(int?)x["until"] is int until?$"{Math.Max(0,Math.Ceiling((until-(int)books["week"])/52d*10)/10)} years left":"until stopped";
                             ReportCopy(list,rate+" · "+left);
-                        },("Incentive",Incentive),("On",Target),("Rate",x=>(double?)x["rate"]),("Time",x=>(double?)x["until"]));
+                        },("Incentive",false,Incentive),("On",false,Target),("Rate",true,x=>(double?)x["rate"]),("Time",true,x=>(double?)x["until"]));
                     });
                     Fold("Building sites",parent=>{
                         if(sites.Count==0){ReportCopy(parent,"No sites being built");return;}
                         if(sites.Count>60)ReportCopy(parent,$"60 furthest along of {sites.Count}");
+                        System.Collections.Generic.IEnumerable<JProperty> Required(JToken site)=>
+                            (site["want"] as JObject)?.Properties().Where(x=>(double)x.Value>0)??Enumerable.Empty<JProperty>();
                         Sorted(parent,sites.Take(60),(list,site)=>{
                             string type=(string)site["type"];
                             var state=setup.Tables["states"][(int)site["state"]];
@@ -950,23 +953,24 @@ namespace Ledger.Player
                             var waiting=ReportLine(card);waiting.style.flexWrap=Wrap.Wrap;
                             if(Flag(site["priority"]))ReportCopy(waiting,"Priority    ",12,true).style.color=BarGold;
                             ReportCopy(waiting,"Waiting for   ",12).style.color=MutedInk;
-                            var required=(site["want"] as JObject)?.Properties().Where(x=>(double)x.Value>0).Take(3).ToArray();
-                            if(required==null||required.Length==0)ReportCopy(waiting,"nothing",12);
+                            var required=Required(site).Take(3).ToArray();
+                            if(required.Length==0)ReportCopy(waiting,"nothing",12);
                             else foreach(var good in required){
                                 var item=ReportLine(waiting,25);
                                 Art(item,"g-"+good.Name,20,20);
-                                string name=(string)setup.Tables.Find("goods",good.Name)?["name"]??good.Name;
+                                string name=Good(good.Name);
                                 ReportCopy(item,$"{name} · {(double)good.Value:0.##}    ",12).style.color=BarBlue;
                                 BarAction(item,"Open "+name,()=>Navigate("good",good.Name));
                             }
-                        },("Building",x=>Name((string)x["type"])),("State",x=>Place(x["state"])),("Size",x=>(double?)x["size"]),
-                          ("Done",x=>(double?)x["frac"]),("Build time",x=>(double?)x["weeks"]),("Age",x=>(double?)x["age"]),
-                          ("Status",Status),("Waiting for",x=>(x["want"] as JObject)?.Properties().FirstOrDefault()?.Name));
+                        },("Building",false,x=>Name((string)x["type"])),("State",false,x=>Place(x["state"])),("Size",true,x=>(double?)x["size"]),
+                          ("Done",true,x=>(double?)x["frac"]),("Build time",true,x=>(double?)x["weeks"]),("Age",true,x=>(double?)x["age"]),
+                          ("Status",false,Status),("Priority",true,x=>Flag(x["priority"])),
+                          ("Waiting for",false,x=>Required(x).FirstOrDefault() is JProperty good?Good(good.Name):"nothing"));
                         ReportCopy(parent,"Sites as of the last month end.",12);
                     });
                 }
                 page.Add(creditPanel);
-                Debt(view,creditPanel,tab,SelectBudgetTab);
+                Debt(view,creditPanel,tab,SelectBudgetTab,bondShortcut);
             }
             void SelectBudgetTab(int next)
             {

@@ -84,6 +84,67 @@ namespace Ledger.Simulation
             return Published.Capture();
         }
 
+        public double RepayNow(int nation, double amount, Action<NativeWorld> prepareView)
+        {
+            CheckIdle();
+            if (!(amount > 0) || double.IsInfinity(amount))
+                throw new InvalidOperationException("Enter a positive repayment amount.");
+            var nations = Published.State["nations"];
+            double cash = Published.Column<double>(nations["treasury"])[nation];
+            double debt = Published.Column<double>(nations["debt"])[nation];
+            if (!(debt > 0)) throw new InvalidOperationException("No outstanding debt to repay.");
+            if (!(cash > 0)) throw new InvalidOperationException("The treasury has no cash available.");
+
+            stepping = true;
+            try
+            {
+                var next = Published.Fork();
+                var reasons = new JArray();
+                var scratch = new JObject();
+                double limit = Math.Min(amount, Math.Min(cash, debt));
+                double paid = NativeCurrency.RedeemEarly(next, reasons, scratch, nation, limit);
+                if (!(paid > 0)) throw new InvalidOperationException("No outstanding bonds to repay.");
+                // Match WeeklyBonds without charging another coupon or advancing maturity.
+                bool fiscal = next.State["fiscal"] is JObject;
+                double outstanding = 0, service = 0;
+                foreach (JObject bond in next.State["credit"]["bonds"])
+                {
+                    if (Scalar.Integer(bond["issuer"]) != nation) continue;
+                    double face = Scalar.Real(bond["face"]);
+                    if (!(face > 0)) continue;
+                    int term = Scalar.OptionalInteger(bond["term"]) ?? 0;
+                    outstanding += face;
+                    service += face * (Scalar.Real(bond["rate"]) + (!fiscal && term > 0 ? 52d / term : 0));
+                }
+                // Summing and redeeming the same faces in different orders can leave rounding residue.
+                if (limit == debt && outstanding <= debt * 1e-12 && debt - paid <= debt * 1e-12)
+                {
+                    if (outstanding > 0)
+                        foreach (var bond in NativeCurrency.RepaymentOrder(next, nation))
+                            NativeCurrency.RedeemBond(next, bond, Scalar.Real(bond["face"]), reasons, scratch);
+                    paid = debt;
+                    outstanding = service = 0;
+                }
+                var updated = next.State["nations"];
+                next.Column<double>(updated["serviceYear"])[nation] = service;
+                next.Column<double>(updated["debt"])[nation] = outstanding;
+                next.Column<double>(updated["treasury"])[nation] = cash - paid;
+                NativePublicFinance.BookSpend(next, nation, 10, paid);
+                prepareView(next);
+
+                // Resume from the published day and opening inbox cutoff as on load.
+                // The private week's calculations used the old cash and bond balances.
+                Discard();
+                ReleaseBuffers();
+                spareRoutes = null;
+                spareColumns = null;
+                copyState = null;
+                Published = next;
+                return paid;
+            }
+            finally { stepping = false; }
+        }
+
         void Begin()
         {
             var copy=copyState;
@@ -398,7 +459,6 @@ namespace Ledger.Simulation
                 var rows = world.Data["professions"]?["rows"] as JArray;
                 int professions = Math.Max(1, rows?.Count ?? 0);
                 int states = (int)state["dims"]["nStates"];
-                var food = new double[nations];
                 var mort = new double[nations];
                 var mortW = new double[nations];
                 var bonus = new double[nations];
@@ -414,7 +474,7 @@ namespace Ledger.Simulation
                     int system = healthColumn == null ? Read(healthSystem, n) : NativeWorld.IntegerAt(healthColumn, n);
                     switch (system)
                     {
-                        case 1: food[n] = .02 * level; mort[n] = -.03 * level; break;
+                        case 1: mort[n] = -.03 * level; break;
                         case 2: mortW[n] = -.002 * level; upper[n] = .5 * level; break;
                         case 3: mort[n] = -.05 * level; bonus[n] = .5 * level; break;
                     }
@@ -447,7 +507,6 @@ namespace Ledger.Simulation
                             sol[baseIndex + p] = b + (upperProfession[p] ? u : 0);
                     }
                 }
-                health["food"] = new JArray(food);
                 health["mort"] = new JArray(mort);
                 health["mortW"] = new JArray(mortW);
                 health["solAdd"] = new JArray(sol);

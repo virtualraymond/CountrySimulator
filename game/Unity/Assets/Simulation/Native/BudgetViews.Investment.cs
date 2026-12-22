@@ -63,7 +63,7 @@ namespace Ledger.Simulation
             return new JArray(rows.OrderByDescending(r=>(double)r["frac"]).ThenBy(r=>(int)r["id"]));
         }
         static string Hold(string key)=>key switch {
-            "owners_cash"=>"insufficient pool cash and bank credit","minimum_size"=>"below the minimum project size",
+            "owners_cash"=>"insufficient investment pool cash","minimum_size"=>"below the minimum project size",
             "below_hurdle"=>"return is below what investors need","no_imports"=>"new line: buyers here order no more than the state already makes",
             "state_return"=>"it does not pay in this state","mothballed"=>"idle levels reopen first",
             "limit"=>"no room left (land, deposits or harbour)","no_staff"=>"too few local workers for a new level",
@@ -81,8 +81,9 @@ namespace Ledger.Simulation
                     V(w,w.State["states"]["nation"],(int)b["state"])==n && (double)b["capacity"]>Math.Max(0,(double?)b["moth"]??0))
                     active.Add((string)b["type"]);
             var by=new Dictionary<string,JObject>();
-            // Forecast calculations can create temporary caches. Keep them off the live world.
-            var preview=NativeInvestment.ReportFork(w);
+            // Forecast calculations create temporary caches. Release them before returning.
+            using var inspection=new NativeInvestment.Inspection(w);
+            var preview=inspection.World;
             foreach(JObject c in NativeInvestment.Candidates(preview,new JArray(),new JObject(),n,n))
             {
                 string hold=(string)NativeInvestment.PrivateQuote(preview,n,c)["why"],type=(string)c["type"];

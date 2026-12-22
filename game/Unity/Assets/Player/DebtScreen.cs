@@ -8,7 +8,15 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
-        void Debt(JObject view,VisualElement host=null,int section=-1,Action<int> changeTab=null)
+        sealed class DebtSelection
+        {
+            public int tab=-1;
+            public double face=1000, amount=1000;
+            public string term="20y", receipt="";
+        }
+        bool repaying;
+
+        void Debt(JObject view,VisualElement host=null,int section=-1,Action<int> changeTab=null,Button bondShortcut=null)
         {
             var panel = host??Panel();
             var finance=host==null?view["debt"]:view["books"]["finance"];
@@ -17,6 +25,7 @@ namespace Ledger.Player
                 Copy(panel, "This map does not run the banking system.");
                 return;
             }
+            var selection=ReportMemory<DebtSelection>(panel);
             var c = d["credit"];
             var orders = d["pending"].Values<string>().ToList();
             var intro=host==null?Line(panel):panel;
@@ -62,27 +71,31 @@ namespace Ledger.Player
                 line.tooltip=tip??title;
             }
             string nation=(string)view["nation"];
-            void Book(JToken[] rows,string[] keys,string[] titles,Action<VisualElement,JToken> draw)
+            void Book(string id,JToken[] rows,string[] keys,string[] titles,Action<VisualElement,JToken> draw)
             {
                 if(rows.Length==0)return;
                 var bar=Line(content);
                 var table=new VisualElement();content.Add(table);
                 table.style.flexShrink=0;
-                int column=-1;
-                bool reverse=false;
-                void Sort(int i)
+                var order=new ListSort(ReportOrder(panel,id));
+                void Show()
                 {
-                    reverse=i==column&&!reverse;
-                    column=i;
                     table.Clear();
-                    var sorted=reverse?rows.OrderByDescending(x=>(JValue)x[keys[i]]):rows.OrderBy(x=>(JValue)x[keys[i]]);
-                    foreach(var r in sorted)draw(table,r);
-                    for(int k=0;k<keys.Length;k++)
-                        ((Button)bar[k]).text=titles[k]+(k==column?(reverse?" ▼":" ▲"):"");
+                    foreach(var row in order.Apply(rows,(x,k)=>(string)x[k],(x,k)=>(double?)x[k]??double.NaN))
+                        draw(table,row);
                 }
-                foreach(int i in Enumerable.Range(0,keys.Length))
-                    ReportLink(bar,titles[i],()=>Sort(i)).tooltip="Sort by "+titles[i];
-                foreach(var r in rows)draw(table,r);
+                for(int i=0;i<keys.Length;i++)
+                {
+                    var label=ReportCopy(bar,titles[i],13,true);
+                    label.style.marginRight=8;label.style.minHeight=24;
+                    label.style.flexShrink=0;label.style.color=BarGold;
+                    bool numeric=keys[i] switch {
+                        "kind" or "issuer" or "holder" or "nation" or "health" or "phase" or "standard"=>false,
+                        _=>true
+                    };
+                    order.Bind(label,keys[i],numeric,Show);
+                }
+                Show();
             }
             var stack=content;
             panel.Add(stack);
@@ -117,16 +130,17 @@ namespace Ledger.Player
             void StartTab(int selected)
             {
                 if(host!=null)return;
+                selection.tab=selected;
                 for(int i=0;i<tabButtons.Count;i++)ReportTab(tabButtons[i],i==selected);
                 expand.Clear();stack.Clear();content=stack;
-                Reveal(feedback);
+                if(refreshVisit==null)Reveal(feedback);
             }
             bool Send(string kind, object args, string label)
             {
                 try
                 {
                     var command=new JObject { ["kind"] = kind, ["nation"] = (string)view["nation"], ["args"] = JObject.FromObject(args) };
-                    if(kind is "issue_bond" or "repay_now" or "set_repay")
+                    if(kind is "issue_bond" or "set_repay")
                         IssueLocal(command,host==null?"debt":"budget");
                     else session.Issue(command);
                     orders.Add(kind);
@@ -143,6 +157,22 @@ namespace Ledger.Player
                     Reveal(feedback);
                     return false;
                 }
+            }
+            void FitEditor(VisualElement field,float width)
+            {
+                field.style.width=width;
+                field.style.height=40;
+                field.style.flexShrink=0;
+                field.style.fontSize=15;
+                var input=field.Q<VisualElement>(className:"unity-base-field__input");
+                if(input==null)return;
+                input.style.paddingTop=input.style.paddingBottom=2;
+                input.style.paddingLeft=input.style.paddingRight=5;
+                var text=input.Q<TextElement>();
+                if(text==null)return;
+                text.style.marginTop=text.style.marginBottom=0;
+                text.style.paddingTop=text.style.paddingBottom=0;
+                text.style.unityTextAlign=TextAnchor.MiddleLeft;
             }
             DoubleField Number(VisualElement parent, double initial)
             {
@@ -239,16 +269,16 @@ namespace Ledger.Player
                 Section("Borrow and repay","scroll");
                 content.name="debt-issue";
                 var loan = Line(content);
-                Copy(loan, "Face value £");
-                var face = Number(loan, 1000);
+                Copy(loan, "New bond £");
+                var face = Number(loan, selection.face);
+                FitEditor(face,145);
                 var kinds = f["kinds"].Values<string>().ToList();
                 var term = new DropdownField(kinds.Select(x => x == "perpetual" ? "Perpetual" : x.Replace("y"," years")).ToList(),
-                    Math.Max(0,kinds.IndexOf("20y")));
-                term.style.width = 113;
-                term.style.minWidth=0;
-                term.style.height = 32;
+                    Math.Max(0,kinds.IndexOf(selection.term)));
+                FitEditor(term,150);
                 term.style.color = (Color)new Color32(245, 237, 209, 255);
                 loan.Add(term);
+                term.RegisterValueChangedCallback(_=>selection.term=kinds[term.index]);
                 var bondActions=Line(content);
                 ReportLink(bondActions, "Issue bonds", () =>
                 {
@@ -275,18 +305,70 @@ namespace Ledger.Player
                         effect.text=$"New rate {rate:P2}   ·   Can sell £{sales:N2}, buyers permitting.\nAnnual coupon if sold £{sales*rate:N2}   ·   Debt ÷ output after {after}\n"+lines[3]["label"]+" "+quote["hint"];
                     }catch(Exception e){if(current==request)effect.text="Quote unavailable. "+e.Message;}
                 }
-                face.RegisterValueChangedCallback(_=>{request++;effect.text="";});
+                face.RegisterValueChangedCallback(_=>{selection.face=face.value;request++;effect.text="";});
                 var preview=ReportLink(bondActions,"Show effect",Quote);
                 preview.PlaceBehind(bondActions.Children().OfType<Button>().First());
-                Copy(content, "Repay early", 15, true).name="debt-repay";
+                Copy(content, "Repay at face value", 15, true).name="debt-repay";
+                Copy(content,$"Treasury £{(double)view["treasury"]:N2}    ·    Principal £{balance:N2}",14);
                 var payment = Line(content);
                 Copy(payment, "Amount £");
-                var amount = Number(payment, 1000);
-                ReportLink(payment, "Repay at month end", () =>
-                {
-                    if (Check(amount.value,1,double.PositiveInfinity))
-                        Send("repay_now", new { amount = amount.value }, $"Repay £{amount.value:N0} at month end");
+                var amount = Number(payment, selection.amount);
+                FitEditor(amount,145);
+                const string invalidAmount="Enter a positive, finite amount.";
+                var receipt=Copy(content,selection.receipt,14,true);
+                receipt.name="repayment-result";
+                receipt.style.display=selection.receipt.Length==0?DisplayStyle.None:DisplayStyle.Flex;
+                amount.RegisterValueChangedCallback(e=>{
+                    selection.amount=e.newValue;
+                    if(selection.receipt!=invalidAmount)return;
+                    selection.receipt=receipt.text="";
+                    receipt.style.display=DisplayStyle.None;
                 });
+                void Result(string message)
+                {
+                    selection.receipt=receipt.text=message;
+                    receipt.style.display=DisplayStyle.Flex;
+                    Reveal(receipt);
+                }
+                var repay=ReportLink(payment,"Repay now",null);
+                repay.clicked+=Repay;
+                repay.tooltip="Pay at face value, up to the treasury balance or outstanding debt.";
+                void Repay()
+                {
+                    if(repaying)return;
+                    // Move focus off the numeric editor so it commits and permits report refresh.
+                    repay.Focus();
+                    double requested=amount.value;
+                    if(!(requested>0) || double.IsInfinity(requested)){
+                        Result(invalidAmount);
+                        return;
+                    }
+                    var active=session;
+                    repaying=true;
+                    repay.SetEnabled(false);
+                    Result("Repaying…");
+                    // Queue the payment separately from navigation, which can be superseded.
+                    if(!QueueAction(Pay))Pay();
+                    async void Pay()
+                    {
+                        busy=true;
+                        try{
+                            if(session!=active)return;
+                            var paymentTask=System.Threading.Tasks.Task.Run(()=>active.RepayNow(requested));
+                            activeStep=paymentTask;
+                            double paid=await paymentTask;
+                            if(this==null || session!=active)return;
+                            Result(pending=$"Repaid £{paid:G15} at face value.");
+                        }catch(Exception error){
+                            if(this!=null && session==active)Result(error.Message);
+                        }finally{
+                            activeStep=System.Threading.Tasks.Task.CompletedTask;
+                            repaying=false;
+                            repay.SetEnabled(true);
+                            Ready();
+                        }
+                    }
+                }
                 Copy(content, $"Repayment orders £{(double)f["repay"]:N0}    ·    Pending issues £{(double)f["issues"]:N0}    ·    Treasury buffer {(double)f["keep"]:N1} weeks", 15);
                 Copy(content, $"Monthly pace (% of remaining debt, up to {(double)f["maximum"]:P0})");
                 var paceRow = Line(content);
@@ -323,8 +405,9 @@ namespace Ledger.Player
                     if(rows.Length==0){Copy(content,"No bonds out");continue;}
                     int count=issued?40:20;
                     if(rows.Length>count)Copy(content,$"{count} largest of {rows.Length}");
-                    Book(rows.Take(count).ToArray(),new[]{"kind","face","rate","start","term","holder"},
-                        new[]{"Bond","Face","Rate","Issued","Term","Held by"},(parent,b)=>{
+                    Book(issued?"issued-bonds":"held-bonds",rows.Take(count).ToArray(),
+                        new[]{"kind","issuer","face","rate","start","term","holder"},
+                        new[]{"Bond","Issuer","Face","Rate","Issued","Term","Held by"},(parent,b)=>{
                         var row=new VisualElement();parent.Add(row);row.style.backgroundImage=Binding("inset");
                         row.style.paddingLeft=6;row.style.marginTop=2;
                         string kind=(string)b["kind"]=="perpetual"?"Perpetual":((string)b["kind"])?.Replace("y"," years");
@@ -413,8 +496,8 @@ namespace Ledger.Player
                 Copy(content,(bool)c["panic"]?"Bank panic. Depositors run and banks call in loans. Choose a response above.":
                     scarce?$"Credit is scarce (confidence {confidence}). Banks lend less and charge more. Bad loans age out over 12 months.":
                     hot?"Credit is overheating. Lending grows over 15% a year, pushing up wages and prices.":
-                    falling?$"Credit confidence is sliding ({confidence}, heading for {target}). Below 40 investment stalls.":
-                    $"Credit is healthy ({phase}, confidence {confidence}). Banks lend at normal rates. Investors can borrow for new buildings.",14,true);
+                    falling?$"Credit confidence is sliding ({confidence}, heading for {target}). Banks may tighten lending.":
+                    $"Credit is healthy ({phase}, confidence {confidence}). Banks lend at normal rates for operating costs.",14,true);
                 var levers=Line(content);
                 if((bool)c["policy"]["rate"])ReportLink(levers,scarce||falling?"Lower bank rate":hot?"Raise bank rate":"Set bank rate",()=>ShowTools("bank-tools"));
                 else{
@@ -543,8 +626,8 @@ namespace Ledger.Player
                 if(own!=null){
                     string health=(string)own["health"];
                     string advice=health switch {
-                        "sound"=>"Banks can keep lending. Investors can borrow for new buildings.",
-                        "stretched"=>"Banks are near the lending limit, so fewer buildings expand.",
+                        "sound"=>"Banks can keep lending to cover operating costs.",
+                        "stretched"=>"Banks are near the lending limit. Businesses may struggle to cover operating costs.",
                         "weak"=>"Thin capital leaves banks vulnerable to a panic.",
                         "failing"=>"Owners pay first. Depositors share losses remaining after a bailout.",
                         "rebuilding"=>"Banks rebuild capital before returning to normal lending.",
@@ -560,7 +643,7 @@ namespace Ledger.Player
                     }
                 }
                 Copy(content,"Health is assessed monthly. The other figures are weekly.",13);
-                Book(d["banks"].ToArray(),new[]{"nation","health","deposits","loans","capital","ratio","conf","phase","failures","timers"},
+                Book("banks",d["banks"].ToArray(),new[]{"nation","health","deposits","loans","capital","ratio","conf","phase","failures","timers"},
                     new[]{"Nation","Health","Deposits","Loans","Capital","Capital ÷ loans","Confidence","Cycle","Failures","Weeks left"},(parent,b)=>{
                     var block=new VisualElement();parent.Add(block);
                     block.style.backgroundImage=Binding("inset");block.style.marginTop=3;block.style.paddingLeft=6;
@@ -620,7 +703,7 @@ namespace Ledger.Player
                 Section("Exchange","coin",true);
                 Copy(content,"One of ours buys the amount shown after fees. Select a rate for its parts.",13);
                 if(!d["exchange"].Any())Copy(content,"No other nations");
-                Book(d["exchange"].ToArray(),new[]{"nation","standard","rate"},new[]{"Nation","Standard","One of ours buys"},(parent,x)=>{
+                Book("exchange",d["exchange"].ToArray(),new[]{"nation","standard","rate"},new[]{"Nation","Standard","One of ours buys"},(parent,x)=>{
                     var row=ReportLine(parent);
                     Copy(row,$"{x["nation"]} · {x["standard"]}").style.flexGrow=1;
                     var rate=Readout(row,$"{(double)x["rate"]:N4}");
@@ -656,7 +739,13 @@ namespace Ledger.Player
                 expand.Clear();stack.Clear();content=stack;Credit();Currency();Reveal(feedback);
             }
             if(host!=null){
-                if(section==2){Assets();Holdings();}
+                if(section==2){
+                    Assets();Holdings();
+                    if(bondShortcut!=null){
+                        bondShortcut.SetEnabled(stack.Q<VisualElement>("debt-issue")!=null);
+                        bondShortcut.clicked+=()=>ShowTools("debt-issue");
+                    }
+                }
                 else{Credit();Currency();}
                 return;
             }
@@ -677,6 +766,10 @@ namespace Ledger.Player
             Tab("Bonds","Bond holders",Holdings);
             Tab("Credit","Credit and banks",Credit);
             Tab("Currency","Currency and exchange",Currency);
+            if(selection.tab>=0){
+                new Action[]{Assets,Holdings,Credit,Currency}[selection.tab]();
+                return;
+            }
             switch((string)view["selectedState"]){
                 case "credit": case "central": case "banks": Credit();break;
                 case "currency": Currency();break;

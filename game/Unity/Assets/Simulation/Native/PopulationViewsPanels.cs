@@ -30,8 +30,6 @@ namespace Ledger.Simulation
             ReadCore(w,n,panel,view,omitHouseholds);
             if(panel=="population"&&!omitHouseholds)CensusCells(view["report"]["rows"]);
             if(panel=="workforce")WorkforcePurchases(view["workforce"]["rows"]);
-            if(panel=="population" || panel?.StartsWith("population|",System.StringComparison.Ordinal)==true)
-                view["report"]["food"]=PopulationFood.Read(w,n,panel,purchases);
         }
 
         void CensusCells(JToken rows)

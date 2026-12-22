@@ -1,5 +1,11 @@
 # Measuring simulation performance
 
+[Legacy disease saves](../runs/Disease-removal/README.md) covers retired orders, population columns and clean reloads.
+
+[Food shortages and famine retirement](../runs/Famine-removal/README.md) tracks household outcomes, political participation and campaign migration across matched Earth openings.
+
+For live stalls, open the [complete interactive report](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/USA-1836-full-profile.html#findings) or follow the [capture and method search instructions](../workflows/unity-tick-trace.md#whole-player-workflow) for the [whole player profiler](../runs/Method-profiling/README.md#whole-player-capture). Its [USA timeline and opportunities](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/README.md) separate simulation, navigation, frame, image decode and memory costs.
+
 Use the [profiling skill](../../../.agents/skills/ledger-profile/SKILL.md) for first triage, [Unity traces](../../../.agents/skills/unity-tick-trace/SKILL.md) for attribution and [runtime comparisons](../../../.agents/skills/runtime-benchmark/SKILL.md) for measured results. Both assistants have the same readers. The scripts work offline on saved captures.
 
 [Perf](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/README.md) owns optimization proposals, investigations and raw captures. The [104-week series](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/earth-usa-104) and [worker comparison](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/earth-usa-6-vs-16) also have six matching CSVs under [runs](../runs) for local evidence links. Exclude the 48-week capture from complete comparisons. Preserve cited snapshots when adding new runs. For a correction, verify provenance, update both copies together and compare SHA-256 before reusing the results.
@@ -10,15 +16,31 @@ The [private Earth 104-week trial](../runs/Earth-104-20pct/README.md) measured 3
 
 ## UI responsiveness
 
+[Startup and first-visit loading](../runs/Startup-loading/README.md) explains the long frames at map ready, session ready and first page visits. Map data and small icons now load on workers during the loading screen. Checked maps and pages are pixel-identical. The speed gain is unmeasured.
+
+[Construction playback](../runs/Construction-playback/README.md) explains why eight projects triggered 3,074 placement checks per weekly refresh in the USA opening. It traces report waits, capacity checks and navigation, with separate evidence for calendar progress and input responsiveness.
+
+The [queued USA frame check](../runs/Construction-playback/README.md#queued-usa-frame-check) compares Update gaps with six government orders and includes a separate manual session.
+
 The [Census purchases study](../runs/Census-purchases/README.md) measured 165,824 additional allocated bytes per full Population query on .NET 8. The eight paired batches could not establish a timing effect. Unity rendering and weekly simulation were outside the measurement.
 
 The [UI latency diagnostics](../runs/UI-latency/README.md) separate click feedback, report preparation and rendering. Use these instrumented traces for diagnosis. For final timings, compare matched runs of clean players with the same confirmed backend, build configuration, resolution and campaign state. Measure paused and live play separately.
 
+[Weeks 9 and 10](../runs/Construction-playback/README.md#why-weeks-9-and-10-stalled) stalled during famine alert preparation even on the main map with no orders. The full weekly profile separates those stalls from Construction refreshes and a Buildings frame hitch.
+
+**Reports no longer copy the world.** Construction, building plans and the budget copied the whole campaign on every read to hold a planning index and to protect worlds without rail columns. `NativeInvestment.Inspection` now reads a ready world in place while the session worker lock is held. On exit it removes its index and restores the market paths it found. Worlds without rail columns still get a private copy. A new report that writes to the world must take its own copy.
+
+Console .NET checks used Real Earth, USA and seed 1 for two weeks, with eight reports opened each week. World copies fell from 4 to 0. Allocation for those reports fell from 1,093 to 339 MB in the first week and from 1,182 to 368 MB in the second. World hashes matched with and without reports. Player speed, pauses and memory growth over longer play are unmeasured.
+
+**Tabs open during a running step.** Most reports waited for the whole step, and an obsolete report kept running while an order waited. Reports in `CampaignDesk.EarlyReports` are now read on the session worker between settlement stages on the first day of a playback batch. A superseded or outdated read stops between readers, so queued orders run sooner. An early read lengthens the running step. Diplomacy stays off the list because it took about 2.6 seconds after a settled week. Keep Construction, building plans and the full budget off it too, since `NativeInvestment.Inspection` edits the published world in place. Final days, later batch days and long stages can still make a tab wait.
+
+Console .NET checks used Real Earth, USA. Early reports and saves matched normal ones over four weeks. Tab switching, session replacement, order cancellation, a week boundary and a burst of 12 orders passed. Run `node Unity/NativeSessionChecks/panels.mjs CONTENT early earth1836 usa 4` before adding a report, append `costs` with one week to see its cost, and run `node Unity/NativeSessionChecks/queue.mjs CONTENT` after changing the desk queue. The speed gain in the player is unmeasured.
+
 ## Method profiling
 
-The method profiler reached master at `6f2cef84` and the settlement report fixes at `ce87e3e4`. It uses separate Standard and Deep IL2CPP builds. Follow `Unity/MethodProfiler/README.md` in the guarded checkout for build isolation, workload definitions, CSV and JSON exports and the interactive offline report. Compare matched hashes, report overhead without a threshold and use clean builds for speed claims. See the [method profiler checks and saved inputs](../runs/Method-profiling/README.md), [Standard report](../runs/Method-profiling/verified/standard/report.html) and [Deep report](../runs/Method-profiling/verified/deep/report.html).
+The method profiler reached master at `6f2cef84` and the settlement report fixes at `ce87e3e4`. It uses separate Standard and Deep IL2CPP builds. Follow `Unity/MethodProfiler/README.md` in the private checkout for build isolation, workload definitions, CSV and JSON exports and the interactive offline report. Compare matched hashes, report overhead without a threshold and use clean builds for speed claims. See the [method profiler checks and saved inputs](../runs/Method-profiling/README.md), [Standard report](../runs/Method-profiling/verified/standard/report.html) and [Deep report](../runs/Method-profiling/verified/deep/report.html).
 
-Start with the [worked 104-week analysis](../runs/Earth-104-20pct/README.md#reuse). For an offline example copy the entire [four-week Deep folder](../runs/Method-profiling/verified/deep/run.json) to a writable directory. Set `$run` to the copy. From the guarded game folder use Python 3.12+.
+Start with the [worked 104-week analysis](../runs/Earth-104-20pct/README.md#reuse). For an offline example copy the entire [four-week Deep folder](../runs/Method-profiling/verified/deep/run.json) to a writable directory. Set `$run` to the copy. From the private game folder use Python 3.12+.
 
     python -B Unity/MethodProfiler/report.py "$run"
 
@@ -30,9 +52,17 @@ The settlement team used the [Unity Deep report](../runs/Method-profiling/deep16
 
 ## Freight and trade
 
+[Why settlement slowed as trade grew](../runs/Settlement-columns/README.md) traces the week 8 peak to taxed shipments. Dispatch and merchant sales now reuse account columns with identical weekly saves. The gain in game speed is unmeasured.
+
 The [current trade rules](trade.md#results-on-real-earth) took 63.3 and 62.9 seconds for two years on Real Earth in clean IL2CPP Master players, against 93.6 to 96.0 seconds in three launches of the rules before and 111.8 in a fourth. The gain comes mostly from fewer trade routes and nothing stuck. The timed build predates the final accounting fixes. [Race logs and weekly rows](../runs/trade-model/README.md)
 
 A profile of the first weeks showed a gain for a version that later proved 18% slower over two years. Profile late weeks as well.
+
+**Method probes exaggerate freight planning about twentyfold.** In the [same Release player with the same orders](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/construction-28e4d371/attribution/README.md), `p.Book` took a median 41 ms a week with stage timers and 1,113 ms with method probes. One launch each. Route search read 4.6 times higher and book settlement 4.3 times. Check stage timers or an unprobed replay before ranking methods that are called millions of times.
+
+The [import auction](../runs/trade-model/README.md#auction-speed) now asks a market again only when a supplier that matters to it changes price. Planning results are identical. Planning all goods fell from 4.8–6.7 ms to 3.1–3.3 ms in week 26 and from 4.1 to 3.3 ms in week 13 on .NET. No player timing was taken, so no whole-game gain is claimed.
+
+The [weekly route search study](../runs/Route-search/README.md) replays one route step on frozen worlds and matched every result across a speed change delivered at `dcde25c6`. In six pairs of 20-week USA players, weeks 1 to 5 took 10 to 13% less time, but weeks 17 to 20 showed no clear gain (+2.1%, 95% −6.0 to +11.0).
 
 [Settlement measurements of 20 December 2026](performance-history.md#freight-and-trade) apply to earlier rules.
 

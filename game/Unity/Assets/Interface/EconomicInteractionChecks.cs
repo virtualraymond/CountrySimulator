@@ -96,8 +96,28 @@ namespace Ledger.Player
             Require(term.value=="20 years","bond term "+term.value);
             await Order(Find("Issue bonds",tools),"issue_bond",new{face=1234d,kind="20y"},"Submitted · Issue £");
             inputs[1].value=321;
-            await Order(Find("Repay at month end",tools),"repay_now",new{amount=321d},"at month end. Awaiting settlement.");
-            Require(inputs[0].value==1234 && term.value=="20 years" && inputs[1].value==321,"bond inputs changed");
+            async Task Repay(double amount)
+            {
+                int count=session.PendingOrders.Count, version=session.OrderVersion;
+                double cash=(double)session.View["treasury"],debt=(double)session.View["debt"];
+                double paid=Math.Max(0,Math.Min(amount,Math.Min(cash,debt)));
+                await Press(Find("Repay now",Body().Q("debt-issue")));
+                var deadline=UnityEngine.Time.realtimeSinceStartupAsDouble+30;
+                while((busy || activeVisit.orders!=session.OrderVersion) &&
+                    UnityEngine.Time.realtimeSinceStartupAsDouble<deadline)await Task.Yield();
+                await Layout();
+                Require(!busy && session.PendingOrders.Count==count && session.OrderVersion==version+(paid>0?1:0)
+                    && session.Clock.Next.Index==0,"repayment queued, delayed or duplicated");
+                Require(Math.Abs((double)session.View["treasury"]-cash+paid)<1e-6 &&
+                    Math.Abs((double)session.View["debt"]-debt+paid)<1e-6,"wrong repayment balances");
+                var receipt=Body().Q<Label>("repayment-result");
+                string result=paid>0?"Repaid £":debt<=0?"No outstanding debt":"no cash";
+                Require(receipt!=null && Visible(receipt) && receipt.text.Contains(result),"missing repayment result "+receipt?.text);
+            }
+            await Repay(321);
+            tools=Body().Q("debt-issue");
+            inputs=tools.Query<DoubleField>().ToList();
+            Require(inputs[0].value==1234 && tools.Q<DropdownField>().value=="20 years" && inputs[1].value==321,"bond inputs changed");
 
             await Show("marketorders");
             string grain=(string)setup.Tables.Find("goods","grain")["name"]??"grain";
@@ -202,7 +222,7 @@ namespace Ledger.Player
             }
             await Tabs("trade","Charts","Routes","Tariffs","Agreements","Trade");
             await Tabs("diplomacy","Moves","Trade League","Nations");
-            await Tabs("freight","Routes","Debug","Bottlenecks");
+            await Tabs("freight","Transport Network","Debug","Overview");
             await Tabs("overseas","Emigration","Regions");
             await Tabs("debt","Bond holders","Credit and banks","Currency","Assets and repayment");
             Desk();

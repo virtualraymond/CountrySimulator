@@ -14,6 +14,7 @@ import { pressure } from '../core/politics/loyalty.js';
 // A save never half-loads: every check and every migration runs on a copy before a sim is returned.
 
 import { createWorld, dateOf, STATE_SHAPE_VERSION, upgradeLevels } from '../core/state.js';
+import { NCOL_FLOW, NCOL_MONTH } from '../core/pop/params.js';
 import { remapBuildings } from '../core/production.js';
 import { upgradeShares } from '../core/finance/firms.js';
 import { ensureCentres } from '../core/trade/centre.js';
@@ -160,6 +161,7 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
 
   const { env: cur, notes } = migrate(env, tables, { migrations, target });
   checkEnvelope(cur, target);
+  removeLegacyDisease(cur);
 
   let world = cur.state;
   if (tablesHash && cur.tablesHash && tablesHash !== cur.tablesHash) {
@@ -284,6 +286,28 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   return { sim, notes: notes.map((n) => ({ week: world.week, ...n })) };
 }
 
+// Strip retired state before remapping. Column 2 stays reserved so migration columns never move.
+function removeLegacyDisease(save) {
+  const { pop, nations, flows, alerts } = save.state;
+  if (isObj(pop)) {
+    for (const key of ['pressure', 'trafficAcc', 'portAcc', 'cholera', 'immune', 'cholSrc', 'cholDead', 'pressHigh', 'regionChol']) delete pop[key];
+    delete pop.switch?.epidemics;
+    delete pop.pin?.traffic;
+    delete pop.pin?.pressure;
+  }
+  delete nations?.quarantine;
+  for (const [values, stride] of [[pop?.month, NCOL_MONTH], [pop?.year, NCOL_FLOW], [pop?.lastYear, NCOL_FLOW], [flows?.pop, NCOL_FLOW]]) {
+    if (ArrayBuffer.isView(values)) for (let i = 2; i < values.length; i += stride) values[i] = 0;
+  }
+  if (Array.isArray(alerts)) save.state.alerts = alerts.filter(a => a?.kind !== 'cholera' && a?.kind !== 'disease-pressure');
+  const opening = save.openingCount;
+  save.inbox = save.inbox.filter((cmd, i) => {
+    if (cmd?.kind !== 'quarantine') return true;
+    if (opening != null && i < opening) save.openingCount--;
+    return false;
+  });
+}
+
 // Every typed array a new game has must be there, of the same kind and length (a short or missing
 // array would otherwise load and be read as NaN or crash later in the run).
 function checkShape(world, tables) {
@@ -335,7 +359,7 @@ export const KEY_AXES = {
   'events.hold': [], 'events.last': [], 'events.stage': [], 'events.endHold': [], // per event card
   'invest.unfunded': ['nations'], 'invest.unfundedCost': ['nations'], 'invest.poolIn': ['nations'],   // DEPEASANTING s.8: the unfunded queue per nation
   'labour.wp': [], 'labour.unemp': ['nations'], 'labour.emancWeek': ['nations'], 'labour.lrPrev': ['nations'],
-  'pop.ties': ['states', 'states'], 'pop.arrived': ['nations'], 'pop.immNoted': ['nations'], 'pop.regionChol': [],
+  'pop.ties': ['states', 'states'], 'pop.arrived': ['nations'], 'pop.immNoted': ['nations'],
   'diplo.rel': ['nations', 'nations'], 'diplo.relTarget': ['nations', 'nations'], 'diplo.agree': ['nations', 'nations'],
   'diplo.pact': ['nations', 'nations'], 'diplo.ally': ['nations', 'nations'], 'diplo.leverage': ['nations', 'nations'], 'diplo.blocCooldown': ['nations'],
   'diplo.lendPrev': ['nations', 'nations'], 'diplo.strained': ['nations', 'nations'],

@@ -1,6 +1,5 @@
 import {buildSnapshot,staticOf} from '../worker/snapshot.js';
-import {answerDetail} from '../worker/detail.js';
-import {populationModel,foodSecModel,nationLiving,totalsOf,solName,treemapLayout,TM_COLORS} from './population-model.js';
+import {populationModel,nationLiving,totalsOf,solName,treemapLayout,TM_COLORS} from './population-model.js';
 
 export function populationReport(sim,n,hhBuy,panel='population') {
   const tables=sim.tables, statik=staticOf(sim);
@@ -28,13 +27,5 @@ export function populationReport(sim,n,hhBuy,panel='population') {
   report.palette=palette;
   report.byProfession=composition([...profs.values()]);
   report.byState=composition(report.rows.map(r=>({id:r.id,label:r.name,value:r.people})));
-  const [,scope,state]=panel.split('|');
-  const country=scope==='all'?'all':scope && scope!=='own'?Number(scope):'own';
-  const env={sim,me:n,hhBuy};
-  const food=foodSecModel({tables,statik,snap,me:n,filter:{country,state},
-    detail:answerDetail(env,{what:'foodsec'}),triage:answerDetail(env,{what:'famine'})});
-  delete food.states;
-  delete food.sel;
-  report.food=food;
   return report;
 }

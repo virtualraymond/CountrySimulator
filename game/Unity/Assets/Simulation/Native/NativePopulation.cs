@@ -13,9 +13,9 @@ namespace Ledger.Simulation
             internal JToken Metadata;
             internal string[] Ids;
             internal double[] Weights,Lodging,Births,Month,Year,Shadow;
-            internal int[] Relief,Types,Destinations;
+            internal int[] Types,Destinations;
             internal MigrationLimits.Exit[] Exits;
-            internal double[] City,Slum,Crowd,Pressure,Caps;
+            internal double[] City,Slum,Crowd,Caps;
             internal static T[] Size<T>(ref T[] buffer,int length)
             {
                 if(buffer?.Length!=length) buffer=new T[length];
@@ -106,7 +106,6 @@ namespace Ledger.Simulation
 
         void Accumulate()
         {
-            var legs = world["legs"];
             if (h["wl"] != null)
             {
                 Ensure("subWeeks",G);
@@ -116,26 +115,12 @@ namespace Ledger.Simulation
                     p["distressCash"] = w.AddColumn(new double[S*R]);
                 }
             }
-            Ensure("famState",S);
-            var famine=w.Column<byte>(p["famState"]);
-            var relief=Values(world["nations"]?["poorRelief"]);
-            var steps=relief==null?Array.Empty<int>():MonthBuffers.Size(ref buffers.Relief,relief.Length);
-            for(int i=0;i<steps.Length;i++) steps[i]=Convert.ToInt32(relief[i]);
-            WeeklyPopulation.Accumulate(t,Values(p["n"]),Values(h["heads"]),Values(h["foodFill"]),
-                w.Column<double>(p["fedSum"]),Values(h["fE"]),Values(h["wl"]),Values(world["health"]?["solAdd"]),
-                Values(world["socsec"]?["size"]),Values(world["health"]?["food"]),steps,nation,famine,
-                (p["pin"] as JObject)?["fed"] as JObject,w.Column<double>(p["lodgAcc"]),w.Column<double>(p["trafficAcc"]),
-                w.Column<double>(p["portAcc"]),Lodging("sold"),Values(legs?["used"]),Values(legs?["portUsed"]),
-                h["wl"]!=null?w.Column<byte>(p["subWeeks"]):null,Change);
+            WeeklyPopulation.Accumulate(t,Values(p["n"]),Values(h["foodFill"]),
+                w.Column<double>(p["fedSum"]),Values(h["wl"]),Values(world["health"]?["solAdd"]),
+                (p["pin"] as JObject)?["fed"] as JObject,w.Column<double>(p["lodgAcc"]),
+                Lodging("sold"),
+                h["wl"]!=null?w.Column<byte>(p["subWeeks"]):null);
             p["weeksAcc"]=Scalar.Integer(p["weeksAcc"])+1;
-
-            void Change(int s,byte on,double starving,double severe)
-            {
-                famine[s]=on;
-                Reason(new JObject { ["kind"]="pop", ["actor"]=Actor(s), ["act"]=on!=0?"famine":"fed", ["target"]=Actor(s),
-                    ["amount"]=starving, ["because"]=new JArray(Factor("starving",starving),Factor("severe",severe)) });
-                if (on!=0) Alert(new JObject { ["kind"]="famine", ["state"]=Id(s), ["starving"]=starving, ["severe"]=severe, ["fed"]=1-starving });
-            }
         }
     }
 }

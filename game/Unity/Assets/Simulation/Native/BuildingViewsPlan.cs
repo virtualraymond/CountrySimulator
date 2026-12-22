@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 
@@ -59,10 +60,87 @@ namespace Ledger.Simulation
             return projects;
         }
 
-        static void CompletePlan(NativeWorld world,int n,string type,int size,JObject plan,BuildingViews reader)
+        // One command needs eligibility, capacity and (for automatic placement)
+        // earnings. Leave project cards, materials and subsidy details to the planner.
+        public static JObject DirectPlan(NativeWorld world,int n,string type,string selected)
         {
-            // Rail checks can upgrade a legacy rail cache. Keep inspection isolated.
-            var w=NativeInvestment.ReportFork(world);
+            using var inspection=new NativeInvestment.Inspection(world);
+            var w=inspection.World;
+            var index=w.State.Annotation<NativeInvestment.BuildingIndex>();
+            var prior=index.Sites;
+            try
+            {
+                index.Sites??=new NativeInvestment.SiteRows(w);
+                return DirectQuote(w,n,type,selected);
+            }
+            finally { index.Sites=prior; }
+        }
+
+        static JObject DirectQuote(NativeWorld w,int n,string type,string selected)
+        {
+            var t=NativeData.Tables(w.Data);
+            var row=t.Find("buildings",type);
+            var plan=Funding(w,n);
+            int? target=selected==null?(int?)null:t["states"].IndexOf(selected);
+            var states=new JArray();
+            plan["states"]=states;
+            if(target<0 || row==null)return plan;
+            plan["investors"]=Investors(w,n,type,row,target,true);
+            var built=new Dictionary<int,double>();
+            var building=new Dictionary<int,double>();
+            if(!target.HasValue)
+            {
+                foreach(var b in w.State["buildings"])
+                {
+                    if((string)b["type"]!=type || Has(b["into"]))continue;
+                    int s=(int)b["state"];
+                    built.TryGetValue(s,out var prior);
+                    built[s]=prior+((double?)b[Flag(b,"plot") || type=="plots"?"built":"levels"]??0);
+                }
+                bool rail=type=="railway" && NativeConstruction.LinesOn(w);
+                foreach(var site in w.State["sites"] as JArray??new JArray())
+                {
+                    if((string)site["type"]!=type || Flag(site,"done") || Flag(site,"abandoned"))continue;
+                    int s=(int)site["state"],leg=(int?)site["leg"]??-1;
+                    building.TryGetValue(s,out var prior);
+                    building[s]=prior+(double)site["size"]/(rail && leg>=0?NativeConstruction.LegSize(w,leg):1);
+                }
+            }
+            int end=target.HasValue?target.Value+1:t["states"].Count;
+            for(int s=target??0;s<end;s++)
+            {
+                if(Nation(w,s)!=n)continue;
+                string id=(string)t["states"][s]["id"];
+                var args=new JObject {["type"]=type,["size"]=1,["state"]=id};
+                var quote=type=="railway"?ConstructionViews.Choice(w,n,s,row):
+                    new JObject {["reason"]=w.State["fiscal"] is JObject?NativeConstruction.Check(w,n,args):"no_fiscal"};
+                quote.Remove("room");
+                quote["state"]=id;
+                if(!target.HasValue)
+                {
+                    built.TryGetValue(s,out var levels);
+                    building.TryGetValue(s,out var inProgress);
+                    quote["built"]=levels;
+                    quote["building"]=inProgress;
+                    quote["queued"]=plan["queue"].Where(a=>(string)a["type"]==type && (string)a["state"]==id).Sum(a=>(double)a["size"]);
+                }
+                states.Add(quote);
+            }
+            return plan;
+        }
+
+        public JObject PlannerForecast(NativeWorld world,int n,string type,Func<bool> stopped)
+        {
+            var plan=Funding(world,n);
+            CompletePlan(world,n,type,1,plan,this,true,stopped);
+            return plan;
+        }
+
+        static void CompletePlan(NativeWorld world,int n,string type,int size,JObject plan,BuildingViews reader,
+            bool planner=false,Func<bool> stopped=null)
+        {
+            using var inspection=new NativeInvestment.Inspection(world);
+            var w=inspection.World;
             var t=NativeData.Tables(w.Data);
             var row=t.Find("buildings",type);
             var history=reader?.history??new ConstructionViews();
@@ -70,10 +148,11 @@ namespace Ledger.Simulation
             var f=w.State["fiscal"] as JObject;
             for(int s=0;s<t["states"].Count;s++) if(Nation(w,s)==n)
             {
+                if(stopped?.Invoke()==true)throw new OperationCanceledException();
                 var id=t["states"][s]["id"];
                 var q=row==null?new JObject { ["reason"]=f==null?"no_fiscal":"unknown_type",["cost"]=null,
                     ["weeks"]=null,["leg"]=null,["end"]=null,["materials"]=new JArray() }:ConstructionViews.Choice(w,n,s,row);
-                q.Remove("room"); q.Remove("type");
+                if(!planner){q.Remove("room"); q.Remove("type");}
                 q["state"]=id;
                 double crew=(double?)(row?["build"] as JObject)?["crewWeeks"]??(double?)row?["buildLabourWeeks"]??0;
                 if(crew<=0 || size<=0) { q["cost"]=null; q["materials"]=new JArray(); }
@@ -109,7 +188,9 @@ namespace Ledger.Simulation
             plan["subsidy"]=new JObject { ["reason"]=f==null?"no_fiscal":row==null?"unknown_type":null,["active"]=active,
                 ["eligible"]=eligible.Count,["weekly"]=eligible.Sum(b=>-Math.Min(0,WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Profit)??0)) };
             plan["receipt"]=null;
-            plan["investors"]=Investors(w,n,type,row);
+            if(stopped?.Invoke()==true)throw new OperationCanceledException();
+            plan["investors"]=Investors(w,n,type,row,stopped:stopped);
+            if(stopped?.Invoke()==true)throw new OperationCanceledException();
             if(reader==null) return;
             var byType=new JObject();
             var built=new JObject();

@@ -33,7 +33,7 @@ try {
     ['capitalControls',{on:true}],['repay_now',{amount:5}],['issue_bond',{face:100,kind:'10y'}],
     ['nudge',{kind:'licence',type:building.type,rate:.01}],['nudge',{kind:'subsidy',type:building.type}],
     ['nudge',{kind:'subsidy',building:building.id}],['nudge',{kind:'privatize',building:building.id,on:true}],
-    ['lend_abroad',{to:nation,amount:10}],['crisisCard',{choice:'invalid'}],['quarantine',{on:true}],
+    ['lend_abroad',{to:nation,amount:10}],['crisisCard',{choice:'invalid'}],
     ['set_tax',{tax:'head',rate:.25}],['set_tax_on',{tax:'head',on:false}],['set_tax',{tax:'head',rate:.1}],['set_duty',{good,rate:.1}],
     ['set_spending',{line:'admin',level:.75}],['set_stamp',{kind:'invalid',rate:0}],
     ['setStandard',{standard:'silver'}],['suspendGold',{}],['researchQueue',{ids:[]}],
@@ -42,7 +42,7 @@ try {
     ['set_stamp',{kind:'building',rate:.01}],['set_duty',{good:'sugar',rate:.1}],
     ['set_works',{on:false}],['set_repay',{pace:.01}],['set_store_order',{state,good,qtyWeek:0}],
     ['nudge',{kind:'guarantee',building:building.id}],['nudge',{cancel:1}],
-    ['quarantine',{on:false},'ai'],['unknown-fixture',{}]
+    ['set_works',{on:true},'ai'],['unknown-fixture',{}]
   ];
   opening.inbox=cases.map(([kind,args,src],i)=>({kind,args:{...args,receiptId:String(i)},nation,src}));
   const input=join(dir,'opening.json'),output=join(dir,'result.json');

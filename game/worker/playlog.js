@@ -45,7 +45,7 @@ export const KEY_GOODS = Object.freeze(['grain', 'meat', 'fish', 'timber', 'fabr
 export const QUIET = new Set(['trade', 'ration', 'price', 'profession', 'migrate/move', 'migrate/cap', 'produce',
   'finance/cover', 'finance/reserve_low', 'finance/reserve_full', 'wage', 'plots', 'needs', 'fire/excess', 'fire/quit',
   'hire', 'freight', 'cottagers', 'politics/pleased', 'politics/angry', 'invest/hold', 'lend/loan', 'harvest/quality',
-  'unrest', 'disease']);
+  'unrest']);
 
 const isQuiet = (k, kind) => QUIET.has(kind) || QUIET.has(k);
 

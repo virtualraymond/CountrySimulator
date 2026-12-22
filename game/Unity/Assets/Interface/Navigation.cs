@@ -623,7 +623,7 @@ namespace Ledger.Player
             await Wait("buildings");
             var directory=reportCache[2].data;
             Require(directory!=null && activeVisit.content.Q("directory-row-farm")!=null,"missing directory");
-            var freshDirectory=await Task.Run(()=>session.Inspect("buildings"));
+            var freshDirectory=await Task.Run(()=>session.Inspect("buildings-directory"));
             void CheckDirectory()
             {
                 var entry=reportCache[2];
@@ -636,7 +636,7 @@ namespace Ledger.Player
                 b["into"]?.Type is null or JTokenType.Null);
             string id=(string)farm["id"];
             var content=activeVisit.content;
-            OpenSite(directory,id);
+            Open("buildings","site:"+id);
             await Wait("site");
             Require(activeVisit.selection==id && !string.IsNullOrEmpty(id),"wrong site");
             CheckDirectory();
@@ -883,7 +883,7 @@ namespace Ledger.Player
             }
             else if(capture=="site" || capture.StartsWith("site-")){
                 var detail=await Task.Run(()=>session.Inspect("buildings"));
-                OpenSite(detail,(string)detail["buildings"].First()["id"]);
+                Open("buildings","site:"+(string)detail["buildings"].First()["id"]);
                 while(busy)await Task.Yield();
             }
             else if(capture=="construction-cancel" || capture=="construction-move" || capture=="construction-active")
@@ -1031,10 +1031,19 @@ namespace Ledger.Player
                         throw new InvalidOperationException("Cancellation reloaded the report or advanced time");
                 }
                 Render("construction",report);
+                // Both routes restore sizes 1 through 12 before removing the first two.
+                var sectorDefinition=setup.Tables.Find("buildings","construction");
+                double sectorCrew=sectorDefinition["output"]?.Type==JTokenType.String
+                    ?(double)sectorDefinition["buildLabourWeeks"]:(double)sectorDefinition["build"]["crewWeeks"];
+                double remainingPoints=Enumerable.Range(3,10).Sum()*sectorCrew;
+                double weeklyOutput=(double)q["eff"]["made"];
+                string expectedDuration=weeklyOutput>.05
+                    ?$"About {Math.Ceiling(remainingPoints/weeklyOutput):0} weeks left":"No construction points available";
                 if(Active()!=null || Waiting().Length!=10 ||
                     !page.Query<Label>().ToList().Any(l=>l.text=="Waiting orders · 10") ||
-                    !page.Query<Label>().ToList().Any(l=>l.text=="Pending settlement"))
-                    throw new InvalidOperationException("Reopening restored canceled orders");
+                    page.Q<Label>("queue-points-needed")?.text!=$"{remainingPoints:N1}" ||
+                    page.Q<Label>("queue-duration")?.text!=expectedDuration)
+                    throw new InvalidOperationException($"Reopened queue expected ten orders, {remainingPoints:N1} points and {expectedDuration}");
                 await CaptureInterface(Path.Combine(Path.GetDirectoryName(path),"cancel-reopened.png"));
                 await ClickQueue(page.Query<Button>().ToList().First(b=>b.text=="Clear queue"));
                 if(Waiting().Length!=0 || NeedsReport() || session.OrderVersion!=version+12 ||

@@ -111,14 +111,21 @@ namespace Ledger.Player
 
         internal void RememberBuildRoom(JObject q)
         {
-            if(!(q["states"] is JArray states) || (int?)q["week"]!=session.DisplayDay.Week)return;
+            if((int?)q["week"]!=session.DisplayDay.Week)return;
             SyncBuildOrders(session.DisplayDay.Week,q["queue"] as JArray);
+            if(!(q["states"] is JArray states))return;
             quotedStates=states.Select(s=>(string)s["state"]).ToArray();
             foreach(var state in states)
+            {
                 if(state["choices"] is JArray choices)
-                    foreach(var quote in choices)
-                        if((double?)quote["room"] is double room)
-                            knownRoom[((string)quote["type"],(string)state["state"])]=room;
+                    foreach(var quote in choices)Remember(quote);
+                else if(state["type"]!=null)Remember(state);
+                void Remember(JToken quote)
+                {
+                    if((double?)quote["room"] is double room)
+                        knownRoom[((string)quote["type"],(string)state["state"])]=room;
+                }
+            }
         }
 
         void CheckBuildRoom(Button button,string type,string state)
@@ -189,12 +196,23 @@ namespace Ledger.Player
             return button;
         }
 
+        static string PickerMineral(string id)=>id switch {
+                "rubberp"=>"rubber","coalmine"=>"coal","ironmine"=>"iron","goldmine"=>"gold",
+                "silvermine"=>"silver","sulfurpit"=>"sulphur","derrick"=>"oil","coppermine"=>"copper",_=>null};
+
+        static string DepositLevels(string type,JToken investor,double built,double queued,bool compact=false)
+        {
+            if(!(investor?["deposit"] is JObject deposit) || !(PickerMineral(type) is string good) ||
+                (string)deposit["good"]!=good || !((double?)investor["cap"] is double cap) || cap<=0)return null;
+            string levels=$"{built:0.##}"+(queued>0?$" +{queued:0.##}":"");
+            string denominator="/"+cap.ToString("G");
+            return levels+(compact && levels.Length+denominator.Length>9?"\n":"")+denominator;
+        }
+
         string MissingBuildingResource(string id,JObject[] states)
         {
             if(states.Length==0)return null;
-            string mineral=id switch {
-                "rubberp"=>"rubber","coalmine"=>"coal","ironmine"=>"iron","goldmine"=>"gold",
-                "silvermine"=>"silver","sulfurpit"=>"sulphur","derrick"=>"oil","coppermine"=>"copper",_=>null};
+            string mineral=PickerMineral(id);
             if(mineral!=null)
             {
                 if(states.Any(s=>s["deposits"]?.Any(d=>(string)d["good"]==mineral && (double?)d["known"]>0)==true))return null;
@@ -217,10 +235,10 @@ namespace Ledger.Player
             _=>null};
 
         // Same one-level quote and ordering as the browser's directbuild and stateRows.
-        async void DirectBuild(string type,string state=null,int size=1,bool front=false)
+        async void DirectBuild(string type,string state=null,int size=1,bool front=false,bool received=false,VisualElement receipt=null)
         {
             string title=(string)setup.Tables.Find("buildings",type)?["name"]??type;
-            void Note(string message,bool blocked)
+            void Note(string message,bool blocked,bool receiving=false)
             {
                 page.Q("build-notice")?.RemoveFromHierarchy();
                 var toast=new VisualElement{name="build-notice"};
@@ -234,16 +252,24 @@ namespace Ledger.Player
                 Text(toast,title,16,true);
                 Text(toast,message,14);
                 var links=Row(toast);
-                if(blocked)Control(links,"Choose a state",()=>{Plan(type);});
+                if(receiving)receipt=toast;
+                else if(blocked)Control(links,"Choose a state",()=>{Plan(type);});
                 else Control(links,"Construction queue",()=>Open("construction"));
                 Control(links,"Close",toast.RemoveFromHierarchy);
                 Decorate(toast);
                 page.Add(toast);
                 toast.schedule.Execute(toast.RemoveFromHierarchy).StartingIn(8000);
             }
-            if(QueueAction(()=>DirectBuild(type,state,size,front)))return;
+            if(!received && !session.Ended && FixedBuildingNote(type)==null)
+            {
+                int ahead=queuedActions.Count;
+                string message=state==null?"Order received. Choosing a site…":"Order received.";
+                if(ahead>0)message+=ahead==1?" 1 order ahead.":$" {ahead} orders ahead.";
+                Note(message,false,true);
+            }
+            if(QueueAction(()=>DirectBuild(type,state,size,front,true,receipt)))return;
             if(session.Ended){Note("Construction orders are unavailable right now.",true);return;}
-            if(FixedBuildingNote(type)!=null){Plan(type,state);return;}
+            if(FixedBuildingNote(type)!=null){receipt?.RemoveFromHierarchy();Plan(type,state);return;}
             var active=session;
             busy=true;
             try
@@ -255,14 +281,14 @@ namespace Ledger.Player
                     choices=await System.Threading.Tasks.Task.Run(()=>active.SectorChoices(state));
                 else
                 {
-                    plan=await System.Threading.Tasks.Task.Run(()=>active.Inspect("plan/"+type)["plan"]);
+                    plan=await System.Threading.Tasks.Task.Run(()=>active.DirectPlan(type,state));
                     choices=plan["states"];
                 }
                 if(this==null || session!=active || active.Ended || active.Clock.Next.Week!=pickerWeek)return;
                 SyncBuildOrders(pickerWeek,plan?["queue"] as JArray);
                 var investors=(plan?["investors"] as JObject)?["states"] as JArray??new JArray();
                 var estimates=investors.ToDictionary(x=>(string)x["state"]);
-                if(type!="construction" && quotedStates.Length==0)quotedStates=choices.Select(x=>(string)x["state"]).ToArray();
+                if(type!="construction" && state==null && quotedStates.Length==0)quotedStates=choices.Select(x=>(string)x["state"]).ToArray();
                 var rows=choices.Select(x=>{
                     string id=(string)x["state"];
                     estimates.TryGetValue(id,out var estimate);
@@ -297,7 +323,11 @@ namespace Ledger.Player
                 Note(pending,false);
             }
             catch(Exception error){if(this!=null && session==active)Note(error.Message,true);}
-            finally{Ready();}
+            finally
+            {
+                receipt?.RemoveFromHierarchy();
+                Ready();
+            }
         }
 
         Action<int> plannerPreview;
@@ -336,9 +366,12 @@ namespace Ledger.Player
                 text.pickingMode=PickingMode.Ignore;
             }
             var expansion=investor?["expand"] as JObject;
+            string depositSize=DepositLevels(type,investor,built,queued);
+            void ShowDeposit()=>Fact(null,"Size "+depositSize+(room.HasValue?$" · {room:0} free":""),muted);
             if(reason!=null)
             {
                 Fact("ui-ic-warning","Cannot build "+name+" in "+place,red,16);
+                if(depositSize!=null)ShowDeposit();
                 Fact(null,reason switch {
                     "locked"=>"Research the required technology first.",
                     "no_room" or "limit" when (double?)investor?["cap"]==0=>place+" cannot support "+name+".",
@@ -355,7 +388,8 @@ namespace Ledger.Player
             else
             {
                 Fact(BuildingPaintingKey(type),(built+queued>0?"Expand ":"Build ")+name+" in "+place,cream,16);
-                Fact(null,$"Size {built:0}"+(queued>0?$" + {queued:0} in progress or queued":"")+(room.HasValue?$" · {room:0} free":""),muted);
+                if(depositSize!=null)ShowDeposit();
+                else Fact(null,$"Size {built:0}"+(queued>0?$" + {queued:0} in progress or queued":"")+(room.HasValue?$" · {room:0} free":""),muted);
                 Fact("ui-ic-crane",$"Order total · {size:0} "+(size==1?"level":"levels")+$" · £{size*(double?)quote["cost"]:N2}",cream,15,true);
                 if(earnings.HasValue)
                 {
@@ -404,14 +438,17 @@ namespace Ledger.Player
 
         // Hover cards live outside the ScrollView, so the list cannot clip
         // forecasts at its right edge. They never intercept pointer input.
+        VisualElement rowForecast;
+
         void BindExpansion(VisualElement line,string type,string name,string place,
             JToken quote,JToken investor,string reason,double built,double queued,double size,double? room,double? earnings)
         {
             VisualElement card=null;
             void Close()
             {
+                if(card==null || rowForecast!=card)return;
                 var closing=card;
-                card=null;
+                rowForecast=card=null;
                 // A page clear sends PointerLeave and Detach while the tip still
                 // has a parent but is no longer in that parent's child list.
                 if(closing!=null&&closing.parent==page&&page.hierarchy.IndexOf(closing)>=0)
@@ -420,8 +457,16 @@ namespace Ledger.Player
             line.RegisterCallback<DetachFromPanelEvent>(_=>Close());
             line.RegisterCallback<PointerLeaveEvent>(_=>Close());
             line.RegisterCallback<PointerEnterEvent>(_=>{
-                if(card!=null || line.panel==null)return;
-                var tip=card=ExpansionCard(type,name,place,quote,investor,reason,built,queued,size,room,earnings);
+                if(line.panel==null || (card!=null && rowForecast==card))return;
+                // Scrolling can enter the next row before the old row receives its leave.
+                var previous=rowForecast;
+                if(previous!=null && previous.parent==page && page.hierarchy.IndexOf(previous)>=0)
+                    previous.RemoveFromHierarchy();
+                var tip=rowForecast=card=ExpansionCard(type,name,place,quote,investor,reason,built,queued,size,room,earnings);
+                tip.RegisterCallback<DetachFromPanelEvent>(_=>{
+                    if(rowForecast==tip)rowForecast=null;
+                    if(card==tip)card=null;
+                });
                 var s=tip.style;
                 var anchor=page.WorldToLocal(line.worldBound.position);
                 s.left=Mathf.Max(0,Mathf.Min(page.layout.width-358,anchor.x+line.worldBound.width+8));
@@ -496,7 +541,7 @@ namespace Ledger.Player
 
         sealed class ConstructionVisit
         {
-            public string type,group,sort="gdp",ranking="Balance";
+            public string type,group,sort="gdp",ranking;
             public bool reverse;
             public int levels=1;
             public bool availableOnly,descending=true;
@@ -997,6 +1042,17 @@ namespace Ledger.Player
                 panel.scrollOffset=Vector2.zero;
                 LoadForecast();
             }
+            bool resumeForecast=false;
+            panel.RegisterCallback<DetachFromPanelEvent>(_=>{
+                if(heading.name!="forecast-loading")return;
+                System.Threading.Interlocked.Increment(ref forecastRequest);
+                resumeForecast=true;
+            });
+            panel.RegisterCallback<AttachToPanelEvent>(_=>{
+                if(!resumeForecast)return;
+                resumeForecast=false;
+                if(!overview)LoadForecast();
+            });
             async void LoadForecast()
             {
                 if(session!=pickerSession || session.DisplayDay.Week!=pickerWeek)
@@ -1007,21 +1063,31 @@ namespace Ledger.Player
                 heading.name="forecast-loading";
                 var type=selected;
                 var active=session;
-                int request=++forecastRequest;
+                int request=System.Threading.Interlocked.Increment(ref forecastRequest);
+                bool Superseded()=>System.Threading.Volatile.Read(ref forecastRequest)!=request;
                 bool Current()=>this!=null && panel.panel!=null && session==active && request==forecastRequest &&
                     session.DisplayDay.Week==pickerWeek && !overview;
                 try
                 {
-                    var report=await System.Threading.Tasks.Task.Run(()=>active.Inspect("plan/"+type));
+                    var report=await System.Threading.Tasks.Task.Run(()=>active.PlannerForecast(type,Superseded));
                     if(!Current())return;
-                    forecast=(JObject)report["plan"];
-                    if(forecast==null)throw new InvalidOperationException("Missing construction forecast.");
+                    if((string)report?["type"]!=selected || (int?)report?["week"]!=pickerWeek ||
+                        !(report["states"] is JArray rows) || rows.Count!=plan["states"].Count())
+                        throw new InvalidOperationException("Missing construction forecast.");
+                    forecast=report;
+                    RememberBuildRoom(report);
                 }
                 catch(Exception e)
                 {
                     if(!Current())return;
-                    forecast=null;
                     status.text="Forecast unavailable. "+e.Message;
+                    if(forecast==null)
+                    {
+                        heading.text=Name(type);
+                        list.Clear();
+                        ButtonAt(list,"Retry forecast",()=>Choose(type));
+                        return;
+                    }
                 }
                 finally
                 {
@@ -1074,7 +1140,7 @@ namespace Ledger.Player
                 }
                 pending=count==0?"No orders added.":$"Added {Name(selected)} × {total:0.##} in {count} {(count==1?"state":"states")} to the queue.";
                 status.text=pending+(error==null?"":" "+error);
-                LoadForecast();
+                if(count>0)LoadForecast();
             }
             void PaintRows()
             {
@@ -1094,8 +1160,7 @@ namespace Ledger.Player
                 list.Clear();
                 orders.Clear();
                 filter.text=availableOnly?"Eligible only":"All states";
-                int column=Array.IndexOf(types,selected);
-                var quotes=plan["states"].Select(x=>x["choices"][column]).ToArray();
+                var quotes=(JArray)forecast["states"];
                 // Pair each state’s cost with its own full-pace duration before taking the median.
                 var priced=quotes.Where(x=>(double?)x["cost"] is double cost && cost>=0 && !double.IsInfinity(cost)).ToArray();
                 var prices=priced.Select(x=>(double)x["cost"]).OrderBy(x=>x).ToArray();
@@ -1112,12 +1177,11 @@ namespace Ledger.Player
                 estimate.tooltip=prices.Length==0?"":$"Local prices range from £{prices.First():N2} to £{prices.Last():N2}. "+
                     "The overview shows state medians. Weekly cost estimates divide each local quote by its duration at full pace. Actual spending can vary.";
                 var forecasts=((forecast?["investors"] as JObject)?["states"] as JArray ?? new JArray()).ToDictionary(x=>(string)x["state"]);
-                var predicted=(forecast?["states"] as JArray ?? new JArray()).ToDictionary(x=>(string)x["state"]);
-                var entries=plan["states"].Select(state=>{
-                    string id=(string)state["state"];
+                var predicted=quotes.ToDictionary(x=>(string)x["state"]);
+                var entries=quotes.Select(quote=>{
+                    string id=(string)quote["state"];
                     forecasts.TryGetValue(id,out var inv);
-                    predicted.TryGetValue(id,out var detail);
-                    var quote=state["choices"][column];
+                    var detail=quote;
                     string reason=(string)quote["reason"];
                     double? room=(double?)quote["room"],cost=(double?)quote["cost"];
                     levelChanges.TryGetValue((selected,id),out double sent);
@@ -1175,7 +1239,12 @@ namespace Ledger.Player
                 header.style.backgroundImage=Lacquer(true);
                 void Column(string name,string caption,int width,string tooltip)
                 {
-                    var button=ButtonAt(header,caption,()=>{visit.reverse=reverse=sort==name&&!reverse;visit.ranking=sort=name;PaintRows();},sort==name);
+                    var button=ButtonAt(header,caption,()=>{
+                        bool reset=sort==name&&reverse;
+                        visit.reverse=reverse=sort==name&&!reverse;
+                        visit.ranking=sort=reset?null:name;
+                        PaintRows();
+                    },sort==name);
                     Strip(button,sort==name);
                     button.style.height=22;
                     button.style.marginLeft=button.style.marginRight=0;
@@ -1187,7 +1256,9 @@ namespace Ledger.Player
                     button.tooltip=tooltip;
                 }
                 Column("State","State",0,"Sort by state");
-                Column("Levels","Levels",45,"Levels built, waiting and underway");
+                int levelWidth=PickerMineral(selected)!=null?60:45;
+                Column("Levels","Levels",levelWidth,levelWidth==60
+                    ?"Built + queued or underway / known deposit levels":"Levels built, waiting and underway");
                 Column("Workers","Labour",68,"Workers available for the largest occupation per level, including eligible peasants. Hover for total state unemployment.");
                 Column("Output","Productivity",72,"Predicted annual output less inputs per 1,000 workers");
                 Column("Balance","Earnings +1",72,"Forecast weekly change in earnings from one more level");
@@ -1198,6 +1269,7 @@ namespace Ledger.Player
                     "Levels"=>entries.OrderByDescending(x=>x.built+x.queued),
                     "Workers"=>entries.OrderByDescending(x=>x.workers),
                     "Output"=>entries.OrderByDescending(x=>x.productivity),
+                    "Balance"=>entries.OrderByDescending(x=>x.earn),
                     _=>ranking
                 };
                 Label Cell(VisualElement line,string caption,int width)
@@ -1285,7 +1357,9 @@ namespace Ledger.Player
 
                     if(r.id==origin)Edge(line,BarGold,1,2);
                     string count=Qty(r.built)+(r.queued>0?" +"+Qty(r.queued):"");
-                    Cell(line,count,45);
+                    string depositCount=DepositLevels(selected,r.inv,r.built,r.queued,true);
+                    var levelCell=Cell(line,depositCount??count,levelWidth);
+                    if(depositCount?.Length==9)levelCell.style.fontSize=10.5f;
 
                     if(r.allowed)
                     {

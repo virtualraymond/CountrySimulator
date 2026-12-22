@@ -1,7 +1,10 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Ledger.RealEarth;
+using Ledger.Simulation;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -9,6 +12,150 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
+        sealed class EarthLoad
+        {
+            internal readonly CancellationTokenSource Cancellation=new();
+            internal CampaignSetup Setup;
+            // The session compacts the shared state outlines in place. Finish
+            // reading them before it starts.
+            internal Task<EarthGeography> Geography;
+            internal Task<EarthPackage> Read;
+            internal Task<EarthPackage> Ready;
+            internal EarthPackage Package;
+        }
+
+        EarthLoad earthLoad;
+        EarthPackage preparedEarth;
+        int earthGeneration;
+
+        void CancelEarth()
+        {
+            earthGeneration++;
+            var load=earthLoad;
+            earthLoad=null;
+            preparedEarth?.Dispose();
+            preparedEarth=null;
+            if(load==null)return;
+            load.Cancellation.Cancel();
+            load.Package?.Dispose();
+            load.Package=null;
+            load.Cancellation.Dispose();
+        }
+
+        void StartEarth(CampaignSetup selected)
+        {
+            CancelEarth();
+            if(selected.Map!="earth1836")return;
+            var load=earthLoad=new EarthLoad { Setup=selected };
+            load.Ready=PrepareEarth(selected);
+        }
+
+        async Task<EarthPackage> PrepareEarth(CampaignSetup selected)
+        {
+            var load=earthLoad;
+            var token=load.Cancellation.Token;
+            EarthPackage package=null;
+            try
+            {
+                var tables=selected.Tables;
+                var rows=tables["states"].Rows;
+                var nations=tables["nations"].Rows;
+                string folder=Path.Combine(directory,selected.Map);
+                bool high=SystemInfo.maxTextureSize>=16384;
+                load.Geography=Task.Run(()=>new EarthGeography(rows,nations));
+                load.Read=Task.Run(async ()=>EarthPackage.Read(await load.Geography.ConfigureAwait(false),folder,high,null,token),token);
+                package=await load.Read;
+                if(this==null || load!=earthLoad || token.IsCancellationRequested)
+                {
+                    package.Dispose();
+                    return null;
+                }
+                load.Package=package;
+                foreach(var step in package.Upload())
+                {
+                    await Awaitable.NextFrameAsync();
+                    if(this==null || load!=earthLoad || token.IsCancellationRequested)
+                    {
+                        package.Dispose();
+                        return null;
+                    }
+                }
+                return package;
+            }
+            catch(Exception error)
+            {
+                package?.Dispose();
+                load.Package=null;
+                if(this!=null && load==earthLoad && !token.IsCancellationRequested)
+                    Debug.LogWarning("Earth preload failed: "+error.Message);
+                return null;
+            }
+        }
+
+        static async Task ReadOutlines(EarthLoad load)
+        {
+            if(load?.Geography==null)return;
+            // PrepareEarth reports the failure and the normal map path retries.
+            try { await load.Geography; }
+            catch(Exception) { }
+        }
+
+        async Task FinishEarth(EarthLoad load,CampaignSession next)
+        {
+            if(load==null)return;
+            var token=load.Cancellation.Token;
+            try
+            {
+                if(load.Read!=null)
+                {
+                    EarthPackage data;
+                    try { data=await load.Read; }
+                    catch(Exception)
+                    {
+                        // PrepareEarth owns read failure reporting and cleanup.
+                        return;
+                    }
+                    if(this==null || load!=earthLoad || token.IsCancellationRequested)return;
+                    if(data.Geography!=null)
+                    {
+                        int indy=data.Geography.Towns.IndexOf("Indianapolis");
+                        if(indy>=0 && data.Pieces!=null)
+                        {
+                            var frame=next.View["earth"]??throw new InvalidDataException("Missing Earth activity");
+                            if((int)frame["version"]!=EarthActivity.Version)
+                                throw new InvalidDataException("Unsupported Earth activity format");
+                            var channels=frame.Annotation<float[][]>();
+                            int offset=checked(indy*EarthActivity.Stride);
+                            double population=channels!=null ? channels[0][offset] :
+                                BitConverter.ToSingle(Convert.FromBase64String((string)frame["landscape"]),checked(offset*4));
+                            await Task.Run(()=>data.PrepareTown(population),token);
+                            if(this==null || load!=earthLoad || token.IsCancellationRequested)return;
+                        }
+                    }
+                }
+                var package=await load.Ready;
+                if(this==null || load!=earthLoad || token.IsCancellationRequested)return;
+                preparedEarth=package;
+                load.Package=null;
+            }
+            catch(Exception error)
+            {
+                if(this!=null && load==earthLoad && !token.IsCancellationRequested)
+                    Debug.LogWarning("Earth town preload failed: "+error.Message);
+            }
+            finally
+            {
+                if(load==earthLoad)
+                {
+                    earthLoad=null;
+                    load.Cancellation.Cancel();
+                    load.Package?.Dispose();
+                    load.Package=null;
+                    load.Cancellation.Dispose();
+                }
+            }
+        }
+
         EarthTerrain terrain;
         EarthActivity activity;
         CampaignSession activitySource;
@@ -368,7 +515,9 @@ namespace Ledger.Player
             try
             {
                 var tables = setup.Tables;
-                var geography = new EarthGeography(tables["states"].Rows,tables["nations"].Rows);
+                using var package=preparedEarth;
+                preparedEarth=null;
+                var geography = package?.Geography ?? new EarthGeography(tables["states"].Rows,tables["nations"].Rows);
                 // The opaque atlas covers the entire viewport. Avoid drawing its meshes twice.
                 var background = GameObject.Find("Map camera")?.GetComponent<Camera>();
                 if (background != null && background.enabled)
@@ -382,7 +531,7 @@ namespace Ledger.Player
                 camera.backgroundColor = (Color)new Color32(26, 51, 68, 255);
                 camera.clearFlags = CameraClearFlags.SolidColor;
                 var earth = atlasCamera.AddComponent<EarthView>();
-                terrain = new EarthTerrain(earth, camera, geography, tables["nations"].Rows.Select(n => (string)n["id"]).ToArray(),
+                terrain = new EarthTerrain(package,earth, camera, geography, tables["nations"].Rows.Select(n => (string)n["id"]).ToArray(),
                     Path.Combine(directory, setup.Map), Screen.width, Screen.height, activity: CurrentActivity());
                 lastFrame = default;
                 var ids = tables["states"].Rows.Select(s => (string)s["name"] + " · " + (string)s["id"]).ToList();

@@ -224,13 +224,13 @@ test('T17 Population: famine = the core flag (35% starving and 15% severely) ⇒
   assert.match(watchCell, /tn-warn/); assert.match(watchCell, /aria-label="warning"/); assert.match(watchCell, /20% starving/);
   assert.doesNotMatch(population.fedCell(0.99, population.coreFamine(F, 2)), /famine|starving/);
   const pHead = new Float64Array(nS * nP).fill(2);
-  const snap = { arrays: { ...F, fed, pHead, unrest: Float64Array.from([70, 40, 5, 0, 0]), disease: Int16Array.from([0, 3, 0, 0, 0]) } };
+  const snap = { arrays: { ...F, fed, pHead, unrest: Float64Array.from([70, 40, 5, 0, 0]) } };
   const m = population.populationModel({ ...tables, states: { rows: [] } }, snap, statik, 0);
   assert.equal(m.rows.length, 3);
   assert.equal(m.rows[0].people, 2 * nP);
   const html = population.populationScreenHtml(m, { tab: 'states', open: new Set(m.rows.map((r) => r.id)) }) + population.populationHtml(m);
   assert.match(html, /class="tn tn-neg" title="famine/);
-  assert.match(html, /cholera/);
+  assert.doesNotMatch(html, /cholera|quarantine/i);
   assert.equal(pairsOk(html), 0);
   assert.doesNotMatch(html, BAD);
   const empty = population.populationHtml(population.populationModel(tables, { arrays: {} }, statik, 0));

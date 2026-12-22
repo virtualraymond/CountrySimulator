@@ -18,7 +18,7 @@ const fixtures=[];
 const field=(n,f)=>Float64Array.from({length:n},(_,i)=>f(i));
 function fixture(label,world,t,first,mf,raw){
   const actual={world,tables:t},expected={world:structuredClone(world),tables:t};
-  const I={first,fed:field(world.pop.city.length,i=>.74+(i%9)*.0421)};
+  const I={first};
   const packet=cityInputs(actual,I,mf);
   if(raw)packet.fixture=JSON.stringify(raw);
   const C=update(expected,I,mf);
@@ -37,11 +37,11 @@ for(const mode of ['full','no lodging','no professions']){
   const m=meta(t),states=5,groups=states*m.nP;
   for(let j=0;j<5;j++){
     const pop={on:true,weeksAcc:j,city:field(groups,()=>8),slum:field(groups,()=>9),
-      n:field(groups*3,i=>i<3*m.nP?0:(i%17)*1.14),trafficAcc:field(states,i=>j===0?0:i**3),
+      n:field(groups*3,i=>i<3*m.nP?0:(i%17)*1.14),
       lodgAcc:field(states,i=>i*.7512),rentAvg:field(states,i=>i*2.1)};
-    for(const k of ['crowd','pressure','places','rentCap','cov']) pop[k]=field(states,i=>i+.85);
+    for(const k of ['crowd','places','rentCap']) pop[k]=field(states,i=>i+.85);
     if(j>=2)pop.pin={places:{'*':12,[t.states.rows[2].id]:0},housed:{[t.states.rows[2].id]:324,'*':j===3?1e4:-1},
-      pressure:{[t.states.rows[1].id]:106},rent:{'*':3.7},traffic:{[t.states.rows[3].id]:0}};
+      rent:{'*':3.7}};
     const world={pop,dims:{nStates:states},states:{nation:[0,1,0,1,0]},nations:{housing:[2,1]},
       services:{price:field(states*m.nK,i=>.45+i*.25)},buildings:mode==='full'?[
         {state:2,type:'tenements',method:'tenements.timber_rows',capacity:3.819},
@@ -62,4 +62,4 @@ for(const [j,{label,actual,expected,C}] of fixtures.entries()){
 }
 ok(fixtures[1].expected.world.pop.places[2]>0);
 ok(fixtures[1].C.Pc[2]>fixtures[1].C.Pr[2]);
-console.log(fixtures.length,'isolated city updates matched including lodging, servant shares, slums, pressure, rent controls and pins');
+console.log(fixtures.length,'isolated city updates matched including lodging, servant shares, slums, rent controls and pins');

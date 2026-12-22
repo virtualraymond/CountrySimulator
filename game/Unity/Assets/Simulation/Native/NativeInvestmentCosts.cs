@@ -21,7 +21,6 @@ namespace Ledger.Simulation
             internal Dictionary<int,HostCells> HostRows;
             internal ProjectBill[] Bills;
             internal double[] ProfitScratch;
-            internal LenderRules Lending;
             internal Dictionary<Recipe,Dependencies> RecipeKeys;
             public bool Planning,AllOwners;
             internal SiteRows Sites;
@@ -51,11 +50,36 @@ namespace Ledger.Simulation
                 ? (IEnumerable<JToken>)buildings[s] : Array.Empty<JToken>();
         }
 
-        internal static NativeWorld ReportFork(NativeWorld source)
+        // A report reads the published world in place. Disposal removes its
+        // planning index and restores the market paths it found.
+        // Rail checks add columns to worlds that lack them, so those worlds
+        // still get a private copy. The caller must hold the reader lock and
+        // finish with World before disposing.
+        internal readonly struct Inspection : IDisposable
         {
-            var preview=source.Fork();
-            preview.State.AddAnnotation(new BuildingIndex(preview));
-            return preview;
+            internal readonly NativeWorld World;
+            readonly BuildingIndex index;
+            readonly MarketPaths paths;
+
+            internal Inspection(NativeWorld source)
+            {
+                World=NativeConstruction.RailReady(source)?source:source.Fork();
+                var state=World.State;
+                paths=state.Annotation<MarketPaths>();
+                index=state.Annotation<BuildingIndex>()==null?new BuildingIndex(World):null;
+                if(index!=null)state.AddAnnotation(index);
+            }
+
+            public void Dispose()
+            {
+                if(index!=null)World.State.RemoveAnnotations<BuildingIndex>();
+                // The next week can inherit this annotation from the published
+                // world, so leave exactly the instance the report found.
+                var state=World.State;
+                if(ReferenceEquals(state.Annotation<MarketPaths>(),paths))return;
+                ReleaseMarketPaths(World);
+                if(paths!=null)state.AddAnnotation(paths);
+            }
         }
 
         internal static IEnumerable<JToken> LocalBuildings(NativeWorld w,int s) =>
@@ -281,7 +305,8 @@ namespace Ledger.Simulation
         static SiteRows CurrentSites(NativeWorld w)
         {
             var index=w.State.Annotation<BuildingIndex>();
-            if(index?.Planning!=true)return null;
+            // A command quote can explicitly supply a short-lived read-only site index.
+            if(index==null || (!index.Planning && index.Sites==null))return null;
             var rows=index.Sites??=new SiteRows(w);
             rows.Update(w);
             return rows;

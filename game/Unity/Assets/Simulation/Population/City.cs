@@ -79,13 +79,11 @@ namespace Ledger.Simulation
             int states = (int)packet["states"];
             double mf = (double)packet["mf"], weeks = (double)packet["weeks"];
             var people = Read("people");
-            var fed = Read("fed");
-            var traffic = Read("traffic");
             var lodgingSales = Read("lodged");
             var rent = Read("rent");
             var prices = lodging >= 0 ? Read("prices") : new double[states];
             var places = Places(packet, states);
-            var values=Calculate(states,mf,weeks,people,fed,traffic,lodgingSales,rent,prices,places,
+            var values=Calculate(states,mf,weeks,people,lodgingSales,rent,prices,places,
                 (bool)packet["first"],packet["owners"].ToObject<int[]>(),packet["housing"].ToObject<int[]>(),packet["pins"]);
             var result=new JObject();
             foreach(var pair in values)result[pair.Key]=Encode(pair.Value);
@@ -95,8 +93,8 @@ namespace Ledger.Simulation
         internal static City For(GameTables tables)=>Cache.GetValue(tables,t=>new City(t));
 
         internal Dictionary<string,double[]> Calculate(int states,double mf,double weeks,double[] people,
-            double[] fed,double[] traffic,double[] lodgingSales,double[] rent,double[] prices,double[] places,
-            bool first,int[] owners,int[] housing,JToken pins,NativePopulation.MonthBuffers buffers=null,double[] smoke=null)
+            double[] lodgingSales,double[] rent,double[] prices,double[] places,
+            bool first,int[] owners,int[] housing,JToken pins,NativePopulation.MonthBuffers buffers=null)
         {
             buffers??=new NativePopulation.MonthBuffers();
             static double[] Clear(ref double[] data,int size)
@@ -109,7 +107,6 @@ namespace Ledger.Simulation
             var city = Clear(ref buffers.City,groups);
             var slum = Clear(ref buffers.Slum,groups);
             var crowd = Clear(ref buffers.Crowd,states);
-            var pressure = Clear(ref buffers.Pressure,states);
             var caps = Clear(ref buffers.Caps,states);
             var svCity = new double[states];
             var pc = new double[states];
@@ -117,9 +114,6 @@ namespace Ledger.Simulation
             var ps = new double[states];
             var cityShare = new double[states];
             var heads = new double[professions];
-            double mean = 0;
-            for (int s = 0; s < states; s++) mean += traffic[s];
-            mean /= states;
 
             for (int s = 0; s < states; s++)
             {
@@ -144,13 +138,11 @@ namespace Ledger.Simulation
                 // Servants contribute to the urban population in proportion to
                 // their employers' urban beds. They do not pay their own rent.
                 svCity[s] = allBeds > 0 ? urbanBeds / allBeds : 0;
-                double fedWeight = 0;
                 for (int p = 0; p < professions; p++)
                 {
                     int g = offset + p;
                     double count = urban[p] ? heads[p] : p == servants ? svCity[s] * heads[p] : 0;
                     pc[s] += count;
-                    fedWeight += count * fed[g];
                     city[g] = urban[p] ? heads[p] : 0;
                     pr[s] += city[g];
                 }
@@ -172,10 +164,6 @@ namespace Ledger.Simulation
                 }
                 crowd[s] = !active ? 1 : pr[s] > 0
                     ? Math.Min(4, .5 * (pr[s] + ps[s]) / Math.Max(places[s], .05 * pr[s])) : 0;
-                double fedCity = pc[s] > 0 ? fedWeight / pc[s] : 1;
-                double bonus = Math.Max(0, Math.Min(1, (fedCity - .8) / .2));
-                double flow = Pin("traffic") ?? (mean > 0 ? 10 * Math.Min(2, traffic[s] / mean) : 0);
-                pressure[s] = Pin("pressure") ?? Math.Max(0, Math.Min(100, 60 * crowd[s] * (1 - .5 * bonus) + flow + 10 * (population > 0 ? smoke?[s] ?? 0 : 0)));
                 double price = Pin("rent") ?? prices[s];
                 rent[s] = first ? price : rent[s] + (price - rent[s]) * mf / 60;
                 int owner = owners[s];
@@ -184,7 +172,7 @@ namespace Ledger.Simulation
             return new Dictionary<string,double[]>
             {
                 ["city"] = city, ["slum"] = slum, ["places"] = places,
-                ["crowd"] = crowd, ["pressure"] = pressure, ["rentAvg"] = rent, ["rentCap"] = caps,
+                ["crowd"] = crowd, ["rentAvg"] = rent, ["rentCap"] = caps,
                 ["svCity"] = svCity, ["Pc"] = pc, ["Pr"] = pr, ["Ps"] = ps, ["cityShare"] = cityShare
             };
         }

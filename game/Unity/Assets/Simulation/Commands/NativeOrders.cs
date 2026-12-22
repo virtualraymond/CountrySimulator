@@ -29,7 +29,7 @@ namespace Ledger.Simulation
             Register(Tax, "set_tax_on","set_tax","set_duty","set_spending","set_stamp");
             Register(Trade, "setTariff","tariffException","setTariffLevel","override","debug_free_freight");
             Register(Research, "researchQueue","setResearchAuto","setAutoMethods");
-            Register(Policy, "quarantine","set_economic_system","set_plan_order","set_decree","set_store_order","set_output_mod","progress_setup","choose_path");
+            Register(Policy, "set_economic_system","set_plan_order","set_decree","set_store_order","set_output_mod","progress_setup","choose_path");
             Register(Bank, "setBankRate","setLendingLimit","setForeignLimit","capitalControls","crisisCard");
             Register(Institution, "set_schools","set_workplace_safety","set_health","set_social_security","set_police","set_home_affairs");
             Register(Works, "set_works_pause","set_private_ban","set_works_autopause","set_works","set_auto_budget","set_auto_build","set_repay");
@@ -188,7 +188,6 @@ namespace Ledger.Simulation
                 case "set_decree": Include("nations","decrees"); break;
                 case "set_plan_order": Include("nations","planOrder"); break;
                 case "set_economic_system": Include("nations","econ"); break;
-                case "quarantine": Include("nations","quarantine"); break;
             }
             if (kind is "choose_path" or "progress_setup") ProgressCommands.Apply(view,tables,cmd,reasons,new ColumnAccess(w.Column));
             else StandingOrders.Apply(view,tables,cmd,new ColumnAccess(w.Column));

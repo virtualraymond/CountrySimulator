@@ -77,16 +77,28 @@ namespace Ledger.Simulation
 
         JObject plan;
         NativeInvestmentAudit.Summary summary;
-        JObject Returns(NativeWorld w,int n)
+        public JObject Estimates(NativeWorld world,int n,Func<bool> stopped)
         {
+            using var inspection=new NativeInvestment.Inspection(world);
+            return Returns(inspection.World,n,stopped);
+        }
+
+        JObject Returns(NativeWorld w,int n,Func<bool> stopped=null)
+        {
+            void Check()
+            {
+                if(stopped?.Invoke()==true)throw new OperationCanceledException();
+            }
+            Check();
             var source=plan??summary?.View();
             if (source==null)
             {
                 var scratch=new JObject();
                 var audit=NativeInvestmentAudit.Begin(w,scratch,n,"preview");
                 if ((w.State["invest"] as JObject)?["profitRing"] is JObject)
-                    foreach (JObject c in NativeInvestment.Candidates(w,new JArray(),scratch,n,n,true))
+                    foreach (JObject c in NativeInvestment.Candidates(w,new JArray(),scratch,n,n,true,stopped:stopped))
                     {
+                        Check();
                         if (c["place"] is JObject place && place["room"]!=null && c["leg"]==null)
                             place["room"]=Math.Max(0,Num(place,"room")-NativeInvestment.QueuedLevels(w,(int)c["state"],(string)c["type"]));
                         audit.Record(c,(string)NativeInvestment.PrivateQuote(w,n,c)["why"]??"forecast");
@@ -97,6 +109,7 @@ namespace Ledger.Simulation
             }
             bool Fits(JToken row)
             {
+                Check();
                 if ((int?)row["leg"]!=null) return true;
                 int s=(int)w.Data["states"]["index"][(string)row["state"]]; string type=(string)row["type"];
                 return NativeConstruction.LimitRoom(w,s,type)-NativeInvestment.QueuedLevels(w,s,type)>=1;

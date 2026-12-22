@@ -9,6 +9,7 @@
 //   --v3 <game dir>                         Victoria 3's game folder (default: the Steam install; read only)
 
 import fs from 'node:fs';
+import { currentLaws } from './md2json.js';
 import path from 'node:path';
 
 // Append only. Old saves index law rows by position.
@@ -146,7 +147,8 @@ function apply(rows, igIds, v3) {
 }
 
 /** rewrite(file, rows): keep the file's header and layout (one row per line), replace the rows. */
-function rewrite(file, rows) {
+export function rewrite(file, rows) {
+  rows = currentLaws(rows);
   const text = fs.readFileSync(file, 'utf8'), eol = text.includes('\r\n') ? '\r\n' : '\n';
   const at = text.indexOf('"rows"'), open = text.indexOf('[', at);
   const head = text.slice(0, open + 1), indent = text.slice(open + 1).match(/^\s*?(\r?\n)?([ \t]*)\{/)?.[2] ?? '  ';

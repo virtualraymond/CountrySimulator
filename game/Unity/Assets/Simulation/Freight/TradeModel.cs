@@ -41,7 +41,7 @@ namespace Ledger.Simulation
             internal int Pace,Slow,Far,Start,Count,Head;
             // Quiet markets already have enough coming at the lowest price
             // and the longest delivery. They can never order this week.
-            internal bool Seen,Raised,In,Out,Done,Known,Quiet;
+            internal bool Seen,Raised,In,Out,Done,Known,Quiet,Dirty;
             internal double Value => Math.Max(Price,Replace);
             internal double Short => Sales-Output-Idle;
         }
@@ -64,12 +64,19 @@ namespace Ledger.Simulation
         {
             internal int[] Used=new int[32],Into=new int[16],Rank=new int[16],Rest=new int[16],Tier=new int[16],Ask=new int[16];
             internal double[] Key=new double[16],Weight=new double[16],Caps=new double[16];
+            // Values per supplier slot of the current good.
+            // Watched marks suppliers whose price rise could change that market's request.
+            internal int[] From=new int[16];
+            internal byte[] Watched=new byte[16];
+            internal double[] Costs=new double[16],Frees=new double[16],Rooms=new double[16],Asks=new double[16];
             internal void Fit(int n)
             {
                 if(Into.Length>=n)return;
                 n=Math.Max(n,Into.Length*2);
                 Used=new int[2*n];Into=new int[n];Rank=new int[n];Rest=new int[n];Tier=new int[n];Ask=new int[n];
                 Key=new double[n];Weight=new double[n];Caps=new double[n];
+                From=new int[n];Watched=new byte[n];
+                Costs=new double[n];Frees=new double[n];Rooms=new double[n];Asks=new double[n];
             }
         }
 
@@ -218,7 +225,7 @@ namespace Ledger.Simulation
             {
                 ref Cell c=ref cells[used[i]];
                 if(c.Sea!=0 || c.Count==0)continue;
-                c.Low=c.Quiet ? Lowest(cells,routes,into,c) : Price(cells,routes,into,c,curve,s);
+                c.Low=c.Quiet ? Lowest(cells,routes,into,c) : Price(c,curve,s);
             }
             // Settling changes what a source releases, so price every market first.
             for(int i=0;i<n;i++)
@@ -271,15 +278,14 @@ namespace Ledger.Simulation
         // The cost of the last supplier a market needs, cheapest first. If the
         // supply so far already covers its need at the next supplier's cost,
         // the price settles between the two, where need equals that supply.
-        static double Price(Cell[] cells,Route[] routes,int[] into,in Cell d,in PriceCurve curve,Scratch s)
+        static double Price(in Cell d,in PriceCurve curve,Scratch s)
         {
             double[] cost=s.Key,free=s.Weight;
             int count=d.Count;
             for(int j=0;j<count;j++)
             {
-                ref Route r=ref routes[into[d.Start+j]];
-                cost[j]=Cost(cells,r);
-                free[j]=Math.Min(Free(ref cells[r.Src],curve),r.Cap);
+                cost[j]=s.Costs[d.Start+j];
+                free[j]=s.Frees[d.Start+j];
             }
             Sort(cost,free,count);
             double top=Top(d),have=0;
@@ -312,22 +318,26 @@ namespace Ledger.Simulation
         }
 
         // What one market asks of its suppliers at the current prices, left in
-        // s.Weight. A group with little room is used up first and the rest of
+        // s.Asks. A group with little room is used up first and the rest of
         // the need moves on to dearer suppliers.
-        static void Request(Cell[] cells,Route[] routes,int[] into,ref Cell d,in PriceCurve curve,Scratch s)
+        static void Request(in Cell d,in PriceCurve curve,Scratch s)
         {
-            double[] asks=s.Weight,cost=s.Key,part=s.Caps;
+            double[] asks=s.Asks,cost=s.Key,part=s.Caps;
             int start=d.Start,count=d.Count;
             double low=double.PositiveInfinity,top=Top(d);
             for(int j=0;j<count;j++)
             {
-                asks[j]=0;
-                double x=cost[j]=Cost(cells,routes[into[start+j]]);
+                asks[start+j]=0;
+                s.Watched[start+j]=0;
+                double x=cost[j]=s.Costs[start+j];
                 if(x<low)low=x;
             }
             double given=0;
-            while(low<top)
+            while(true)
             {
+                // Even a price that stops buying can change the result.
+                for(int j=0;j<count;j++)if(cost[j]==low)s.Watched[start+j]=1;
+                if(!(low<top))return;
                 double need=Math.Max(0,Need(d,curve,low)-given);
                 if(!(need>0))return;
                 double room=0,sum=0; int near=0;
@@ -338,9 +348,9 @@ namespace Ledger.Simulation
                     if(cost[j]>=top)continue;
                     double close=Near(cost[j],low);
                     if(!(close>0))continue;
-                    ref Route r=ref routes[into[start+j]];
-                    part[j]=Math.Min(Free(ref cells[r.Src],curve),r.Cap)*close;
-                    sum+=part[j]; room+=r.Cap; near++;
+                    s.Watched[start+j]=1;
+                    part[j]=s.Frees[start+j]*close;
+                    sum+=part[j]; room+=s.Rooms[start+j]; near++;
                 }
                 if(room<need)
                 {
@@ -349,7 +359,7 @@ namespace Ledger.Simulation
                     {
                         if(part[j]>=0)
                         {
-                            asks[j]=routes[into[start+j]].Cap; given+=asks[j];
+                            asks[start+j]=s.Rooms[start+j]; given+=asks[start+j];
                             cost[j]=double.PositiveInfinity;
                         }
                         else if(cost[j]<low)low=cost[j];
@@ -363,9 +373,9 @@ namespace Ledger.Simulation
                     for(int j=0;j<count;j++)
                     {
                         if(!(part[j]>=0))continue;
-                        double ask=sum>0 ? each*part[j] : each,cap=routes[into[start+j]].Cap;
-                        if(ask>cap){asks[j]=cap;spent+=cap;part[j]=-1;full++;}
-                        else asks[j]=ask;
+                        double ask=sum>0 ? each*part[j] : each,cap=s.Rooms[start+j];
+                        if(ask>cap){asks[start+j]=cap;spent+=cap;part[j]=-1;full++;}
+                        else asks[start+j]=ask;
                     }
                     if(full==0)break;
                     need=Math.Max(0,need-spent); near-=full; sum=0;
@@ -379,8 +389,16 @@ namespace Ledger.Simulation
         // release raises its price. Prices only rise and rounds are capped.
         static int Auction(Cell[] cells,Route[] routes,int[] used,int n,int[] into,int total,in PriceCurve curve,Scratch s)
         {
-            var asks=s.Weight;
-            var order=s.Rest;
+            var asks=s.Asks; var next=s.Tier; var order=s.Rest;
+            for(int i=0;i<n;i++)cells[used[i]].Dirty=!cells[used[i]].Quiet;
+            for(int p=0;p<total;p++)
+            {
+                ref Route r=ref routes[into[p]];
+                s.From[p]=r.Src; s.Rooms[p]=r.Cap;
+                s.Costs[p]=Cost(cells,r);
+                s.Frees[p]=Math.Min(Free(ref cells[r.Src],curve),r.Cap);
+                asks[p]=0; s.Watched[p]=0;
+            }
             int round=0,m=0;
             while(round<Rounds)
             {
@@ -389,34 +407,37 @@ namespace Ledger.Simulation
                 for(int i=0;i<n;i++)
                 {
                     ref Cell d=ref cells[used[i]];
-                    if(d.Quiet)continue;
-                    Request(cells,routes,into,ref d,curve,s);
-                    for(int j=0;j<d.Count;j++)
-                        if(asks[j]>0)cells[routes[into[d.Start+j]].Src].Asked+=asks[j];
+                    if(!d.Dirty)continue;
+                    Request(d,curve,s);
+                    d.Dirty=false;
                 }
+                // Slot order preserves the original sum for each source.
+                for(int p=0;p<total;p++)if(asks[p]>0)cells[s.From[p]].Asked+=asks[p];
                 bool more=false;
                 for(int i=0;i<n;i++)
                 {
                     ref Cell a=ref cells[used[i]];
                     if(!(a.Asked>a.Give*(1+1e-6)+1e-9))continue;
                     more=true;
+                    if(m==0)
+                    {
+                        // Build ascending customer lists only if prices move.
+                        for(int k=0;k<n;k++)cells[used[k]].Head=-1;
+                        for(int p=total-1;p>=0;p--)
+                        {
+                            ref Cell b=ref cells[s.From[p]];
+                            next[p]=b.Head; b.Head=p;
+                        }
+                    }
                     if(!a.Raised){a.Raised=true;order[m++]=used[i];}
                     a.Last=a.Bid;
                     double over=a.Give>0 ? a.Asked/a.Give : 8;
                     a.Bid*=1+Step*Math.Min(4,Math.Max(1,over/2));
-                    a.Known=false;
+                    Refresh(ref a,curve,true);
                 }
                 if(!more)break;
             }
             if(m==0)return round;
-            // Every raised source needs its own customers, so list them once.
-            var next=s.Tier;
-            for(int i=0;i<n;i++)cells[used[i]].Head=-1;
-            for(int j=total-1;j>=0;j--)
-            {
-                ref Cell a=ref cells[routes[into[j]].Src];
-                next[j]=a.Head; a.Head=j;
-            }
             // Settle each raised source inside its last step, where release
             // meets what its markets would ask at that same price.
             for(int i=0;i<m;i++)s.Key[i]=cells[order[i]].Id;
@@ -426,27 +447,53 @@ namespace Ledger.Simulation
                 int source=order[i];
                 ref Cell a=ref cells[source];
                 double lo=a.Last,hi=a.Bid;
+                // Weight is free until Price. Only this source moves now.
+                var skip=s.Weight;
+                for(int p=a.Head;p>=0;p=next[p])skip[p]=double.PositiveInfinity;
                 for(int step=0;step<10;step++)
                 {
-                    a.Bid=(lo+hi)/2; a.Give=Math.Max(0,Release(a,curve,a.Bid)-a.Taken); a.Known=true;
+                    a.Bid=(lo+hi)/2;
+                    Refresh(ref a,curve,false);
                     double asked=0;
-                    int before=-1;
-                    for(int p=a.Head;p>=0;p=next[p])
+                    for(int p=a.Head;p>=0;)
                     {
-                        int dst=routes[into[p]].Dst;
-                        if(dst==before)continue;
-                        before=dst;
-                        ref Cell d=ref cells[dst];
-                        if(d.Quiet)continue;
-                        Request(cells,routes,into,ref d,curve,s);
-                        for(int j=0;j<d.Count;j++)
-                            if(asks[j]>0 && routes[into[d.Start+j]].Src==source)asked+=asks[j];
+                        int first=p;
+                        ref Cell d=ref cells[routes[into[p]].Dst];
+                        int end=d.Start+d.Count;
+                        bool check=!d.Quiet && a.Bid<skip[first],relevant=false;
+                        if(check)Request(d,curve,s);
+                        do
+                        {
+                            if(check)
+                            {
+                                relevant|=s.Watched[p]!=0;
+                                if(asks[p]>0)asked+=asks[p];
+                            }
+                            p=next[p];
+                        }while(p>=0 && p<end);
+                        if(asked>a.Give)break;
+                        // Every route stayed outside the groups at this bid.
+                        if(check && !relevant)skip[first]=a.Bid;
                     }
                     if(a.Give>=asked)hi=a.Bid; else lo=a.Bid;
                 }
-                a.Bid=hi; a.Known=false;
+                a.Bid=hi;
+                Refresh(ref a,curve,false);
             }
             return round;
+
+            void Refresh(ref Cell seller,in PriceCurve priceCurve,bool mark)
+            {
+                seller.Known=false;
+                double give=Free(ref seller,priceCurve);
+                for(int p=seller.Head;p>=0;p=next[p])
+                {
+                    ref Route r=ref routes[into[p]];
+                    s.Costs[p]=Cost(cells,r);
+                    s.Frees[p]=Math.Min(give,s.Rooms[p]);
+                    if(mark && s.Watched[p]!=0)cells[r.Dst].Dirty=true;
+                }
+            }
         }
 
         static void Orders(Cell[] cells,Route[] routes,int begin,int end,PriceCurve curve,Scratch s)

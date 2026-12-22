@@ -44,6 +44,33 @@ const stages = STAGES.map((s) => {
 });
 
 function newSim(seed = 'round-trip') { return createSim({ tables, tablesHash: hash, seed }); }
+test('older saves discard disease data without shifting migration or midweek orders', () => {
+  const sim = newSim(), w = sim.world, p = w.pop;
+  w.dayOfWeek = w.institutionDays = 1;
+  const keys = ['pressure', 'trafficAcc', 'portAcc', 'cholera', 'immune', 'cholSrc', 'cholDead', 'pressHigh', 'regionChol'];
+  for (const key of keys) p[key] = Float64Array.of(1);
+  p.switch.epidemics = 1;
+  p.pin = { traffic: {}, pressure: {}, housed: { '*': 100 } };
+  w.nations.quarantine = Uint8Array.of(1);
+  w.alerts.push({ kind: 'cholera' }, { kind: 'famine' }, { kind: 'disease-pressure' });
+  sim.inbox.push({ kind: 'quarantine' }, { kind: 'stockpile', seq: 1 }, { kind: 'stockpile', seq: 2 }, { kind: 'quarantine' });
+  sim.openingCount = 2;
+  const reports = world => [world.pop.month, world.pop.year, world.pop.lastYear, world.flows.pop];
+  for (const a of reports(w)) a.set([10, 11, 12, 13, 14, 15, 16, 17]);
+  const roundTrip = s => openEnvelope(serialiseSave(makeEnvelope(s)), { tables }).sim;
+  const loaded = roundTrip(roundTrip(sim)), pop = loaded.world.pop;
+  for (const key of keys) assert.equal(Object.hasOwn(pop, key), false);
+  assert.equal(pop.switch.epidemics, undefined);
+  assert.deepEqual(pop.pin.housed['*'], 100);
+  assert.equal(pop.pin.traffic, undefined);
+  assert.equal(pop.pin.pressure, undefined);
+  assert.equal(loaded.world.nations.quarantine, undefined);
+  assert.deepEqual(loaded.world.alerts.map(a => a.kind), ['famine']);
+  assert.deepEqual(loaded.inbox.map(cmd => cmd.seq), [1, 2]);
+  assert.equal(loaded.openingCount, 1);
+  for (const a of reports(loaded.world)) assert.deepEqual([...a.slice(0, 8)], [10, 11, 0, 13, 14, 15, 16, 17]);
+});
+
 test('older saves retain unresolved defaults and clear recovered ones on load', () => {
   const sim = newSim(), nat = sim.world.nations;
   nat.lastDefault = new Int32Array(sim.world.dims.nNations);

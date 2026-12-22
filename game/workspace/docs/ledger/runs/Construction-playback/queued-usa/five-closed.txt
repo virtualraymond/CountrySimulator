@@ -1,0 +1,24 @@
+QP setup closed earth1836 usa 1 1 False 3840x2160
+QP order construction 1 Added Construction sector × 1 in Alabama to the queue.
+QP order timbercamp 1 Added Timber camp × 1 in Alabama to the queue.
+QP order ironmine 1 Added Iron mine × 1 in Maryland and the District to the queue.
+QP order toolworks 1 Added Tool works × 1 in Alabama to the queue.
+QP order farm 1 Added Grain farm × 1 in Alabama to the queue.
+QP order construction 1 Added Construction sector × 1 in Alabama to the queue.
+QP 8332.748 start 0 desk
+QP 9695.132 accepted 7 desk
+QP 9699.876 refreshed 7 desk
+QP 9701.209 start 7 desk
+QP 10331.295 accepted 14 desk
+QP 10333.257 refreshed 14 desk
+QP 10335.471 start 14 desk
+QP 11270.942 accepted 21 desk
+QP 11273.078 refreshed 21 desk
+QP 11275.106 start 21 desk
+QP 12502.924 accepted 28 desk
+QP 12537.258 refreshed 28 desk
+QP 12539.821 start 28 desk
+QP 13316.650 accepted 35 desk
+QP 13320.257 refreshed 35 desk
+QP 13321.726 start 35 desk
+QP hash b881a98f63917dc4

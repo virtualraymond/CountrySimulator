@@ -49,7 +49,7 @@ namespace Ledger.Player
         // The published inbox retains orders that missed the current week's opening.
         readonly List<JObject> pendingOrders = new List<JObject>();
         internal IReadOnlyList<JObject> PendingOrders => pendingOrders;
-        bool reading;
+        bool reading, repaying;
         JObject latest, displayed;
         SimulationDay displayedDay;
         public JObject View => displayed ?? latest;
@@ -61,9 +61,15 @@ namespace Ledger.Player
         {
             internal readonly long day;
             internal readonly string source;
+            internal readonly bool omitHouseholds;
             internal volatile JObject result;
             internal volatile bool failed;
-            internal EarlyRequest(long day,string source) { this.day=day; this.source=source; }
+            internal EarlyRequest(long day,string source,bool omitHouseholds=false)
+            {
+                this.day=day;
+                this.source=source;
+                this.omitHouseholds=omitHouseholds;
+            }
         }
         internal volatile EarlyRequest earlyRequest;
         internal volatile bool earlyWindow;
@@ -75,7 +81,7 @@ namespace Ledger.Player
                 transaction.Next.Index!=request.day || transaction.Next.WeekEnd)return;
             try
             {
-                var report=Describe(transaction.Published,request.source);
+                var report=Describe(transaction.Published,request.source,request.omitHouseholds);
                 if(earlyRequest==request)request.result=(JObject)report.DeepClone();
             }
             catch(Exception)
@@ -92,6 +98,7 @@ namespace Ledger.Player
             int beforeStep;
             lock (orders)
             {
+                if (repaying) throw new InvalidOperationException("Repayment in progress.");
                 displayed = latest;
                 // A tooltip may still be reading the inbox. Orders accepted
                 // before this click belong to this opening, even in that case.
@@ -292,30 +299,56 @@ namespace Ledger.Player
             latest = view;
         }
 
-        JObject Describe(NativeWorld w, string panel, bool omitHouseholds=false)
+        JObject Describe(NativeWorld w, string panel, bool omitHouseholds=false, Func<bool> stopped=null)
         {
+            void Check()
+            {
+                if(stopped?.Invoke()==true)throw new OperationCanceledException();
+            }
             bool marketPanel=panel=="market-panel";
             if(marketPanel)panel="markets";
             bool budgetOverview=panel=="budget-overview";
             if(budgetOverview)panel="budget";
+            // Let each reader finish updating its own state before stopping.
+            Check();
             var view = CampaignOverview.Read(w, nation, result, map == "earth1836" && panel == null, typedActivity: true, categories: activityCategories);
+            Check();
             status.Read(w, nation, panel, view, compact:true);
+            Check();
             markets.Read(w, nation, panel, view, includeWeekly: !marketPanel);
+            Check();
             society.Read(w, nation, panel, view);
+            Check();
             research.Read(w, nation, panel, view);
+            Check();
             transport.Read(w, nation, panel, view);
+            Check();
             diplomacy.Read(w, nation, panel, view);
+            Check();
             construction.Read(w, nation, panel, view);
+            Check();
             buildings.Read(w, nation, panel, view);
+            Check();
             budget.Read(w, nation, panel, view, omitReturns: budgetOverview);
+            Check();
             trade.Read(w, nation, panel, view);
+            Check();
             population.Read(w, nation, panel, view, omitHouseholds);
+            Check();
             context.Read(w, nation, panel, view);
-            industry.Read(w, nation, panel, view);
+            Check();
+            var industryPanel=(string)view["selectedBuilding"] is string siteId ? "ui/site|"+siteId : panel;
+            industry.Read(w, nation, industryPanel, view, selectedGoodOnly: true);
+            Check();
             laws.Read(w, nation, panel, view);
+            Check();
             progress.Read(w, nation, panel, view);
             if(panel!=null && panel.StartsWith("map/",StringComparison.Ordinal))
+            {
+                Check();
                 view["mapMode"]=PopulationViews.MapMode(w,nation,panel);
+            }
+            Check();
             return view;
         }
 
@@ -327,13 +360,26 @@ namespace Ledger.Player
         public JObject Inspect(string panel) => Inspect(panel,false);
         internal JObject Inspect(string panel,bool omitHouseholds) => ReadPublished(w=>Describe(w,panel,omitHouseholds));
 
+        internal JObject Inspect(string panel,bool omitHouseholds,Func<bool> stopped) =>
+            ReadPublished(w=>Describe(w,panel,omitHouseholds,stopped),stopped);
+
+        internal JObject Estimates(int week,Func<bool> stopped) =>
+            ReadPublished(w=>(int)w.State["week"]==week ? construction.Estimates(w,nation,stopped) : null,stopped);
+
+        internal JObject PlannerForecast(string type,Func<bool> stopped) =>
+            ReadPublished(w=>buildings.PlannerForecast(w,nation,type,stopped),stopped);
+
+        internal JObject DirectPlan(string type,string state) =>
+            ReadPublished(w=>BuildingViews.DirectPlan(w,nation,type,state));
+
         internal JArray SectorChoices(string state) =>
             ReadPublished(w=>ConstructionViews.SectorChoices(w,nation,state));
 
-        T ReadPublished<T>(Func<NativeWorld,T> read)
+        T ReadPublished<T>(Func<NativeWorld,T> read,Func<bool> stopped=null)
         {
             lock (worker)
             {
+                if(stopped?.Invoke()==true)throw new OperationCanceledException();
                 if (disposed) throw new ObjectDisposedException(nameof(CampaignSession));
                 lock (orders) reading = true;
                 try { return read(transaction.Published); }
@@ -348,7 +394,44 @@ namespace Ledger.Player
             }
         }
 
-        public int OrderVersion { get; private set; }
+        internal double RepayNow(double amount)
+        {
+            lock (worker)
+            {
+                if (disposed) throw new ObjectDisposedException(nameof(CampaignSession));
+                lock (orders)
+                {
+                    if (displayed != null) throw new InvalidOperationException("Wait for the simulation step to finish.");
+                    reading = repaying = true;
+                }
+                try
+                {
+                    JObject view = null;
+                    double paid = transaction.RepayNow(nation, amount, w =>
+                    {
+                        view = Describe(w, null);
+                        view["alerts"] = latest["alerts"];
+                        if (latest["orderDiagnostics"] != null) view["orderDiagnostics"] = latest["orderDiagnostics"];
+                    });
+                    scratch = null;
+                    reasons = null;
+                    latest = view;
+                    System.Threading.Interlocked.Increment(ref orderVersion);
+                    return paid;
+                }
+                finally
+                {
+                    lock (orders)
+                    {
+                        reading = repaying = false;
+                        FlushOrders();
+                    }
+                }
+            }
+        }
+
+        int orderVersion;
+        public int OrderVersion => System.Threading.Volatile.Read(ref orderVersion);
         public void Issue(JObject command)
         {
             if (disposed) throw new ObjectDisposedException(nameof(CampaignSession));
@@ -362,7 +445,7 @@ namespace Ledger.Player
                 FlushOrders();
             }
             nextSequence++;
-            OrderVersion++;
+            System.Threading.Interlocked.Increment(ref orderVersion);
         }
 
         internal SaveSlots.Campaign SaveInfo() =>
@@ -418,10 +501,14 @@ namespace Ledger.Player
         public void FinishWeek(int week) { }
         public void Dispose()
         {
-            if (disposed) return;
-            autosave.GetAwaiter().GetResult();
-            transaction.Dispose();
-            disposed = true;
+            // A detached planner or Returns tab may still be leaving its read scope.
+            lock(worker)
+            {
+                if (disposed) return;
+                autosave.GetAwaiter().GetResult();
+                transaction.Dispose();
+                disposed = true;
+            }
         }
     }
 }

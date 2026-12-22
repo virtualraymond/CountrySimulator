@@ -6,7 +6,7 @@ namespace Ledger.Simulation
 {
     public static partial class NativeConstruction
     {
-        static double HostRate(NativeWorld w,int n,int h)=>n==h?1:NativeTrade.Convert(w,1,n,h)*(1-.005);
+        internal static double HostRate(NativeWorld w,int n,int h)=>n==h?1:NativeTrade.Convert(w,1,n,h)*(1-.005);
         public static double OwnersToSite(NativeWorld w,JArray reasons,JObject scratch,int n,int i,double amount){
             double rate=HostRate(w,n,Scalar.Integer(w.State["sites"][i]["nation"]));
             double from=Math.Min(amount/rate,Math.Max(0,At(w,w.State["nations"]["ownersCash"],n)));
@@ -23,6 +23,8 @@ namespace Ledger.Simulation
             bool test=row["output"]?.Type==JTokenType.String;
             var rt=spec["retool"] as JObject;
             double size=Scalar.Real(spec["size"]),cost=Scalar.Real(spec["cost"]),equity=Scalar.OptionalReal(spec["equity"])??0,loan=Scalar.OptionalReal(spec["loan"])??0;
+            int holder=Scalar.OptionalInteger(spec["ownerType"])??3;
+            if(holder==3 && loan>0) throw new InvalidOperationException("New private sites require investment pool funding");
             if(rt==null&&!test&&!(Scalar.OptionalInteger(spec["leg"])>=0)&&size>0){
                 double levels=Math.Max(1,Math.Floor(size+.5)),k=levels/size;
                 size=levels;cost*=k;equity*=k;loan*=k;
@@ -47,7 +49,6 @@ namespace Ledger.Simulation
                 ["done"]=false,["abandoned"]=false};
             if(rt!=null)site["retool"]=new JObject{["b"]=rt["b"],["method"]=rt["method"]};
             if(Scalar.OptionalInteger(spec["leg"])>=0){site["leg"]=spec["leg"];site["end"]=Yes(spec["end"])?1:0;}
-            int holder=Scalar.OptionalInteger(spec["ownerType"])??3;
             if(w.State["fiscal"] is JObject||spec["ownerType"]!=null){site["ownerType"]=holder;site["purpose"]=Scalar.Text(spec["purpose"])??"private";}
             sites.Add(site);
             if(equity>0){

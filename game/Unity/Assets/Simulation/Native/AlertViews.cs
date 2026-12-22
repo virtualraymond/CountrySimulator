@@ -8,7 +8,6 @@ namespace Ledger.Simulation
 {
     public sealed partial class AlertViews
     {
-        readonly Dictionary<int,Dictionary<string,double>> recovery=new Dictionary<int,Dictionary<string,double>>();
         static readonly string[] AlertKeys={"state","nation","with","good","group","building"};
         // A null C# string becomes a String JValue with a null payload, unlike parsed JSON null.
         static bool Has(JToken x) => x!=null && x.Type!=JTokenType.Null &&
@@ -62,48 +61,6 @@ namespace Ledger.Simulation
             Math.Abs(v)>=1?Num(v,Math.Abs(v)<10?1:0)+"k":Num(Math.Floor(v*1000+.5));
         static string Qty(double x) => x<10?Num(x,1):x<1e4?Num(x):x<1e6?Num(x/1e3,x<1e5?1:0)+"k":Num(x/1e6,x<1e7?1:0)+"M";
 
-        internal void Standing(GameTables t,string me,JObject view,int week,JArray triage)
-        {
-            foreach (int old in recovery.Keys.Where(k=>k<week-4).ToArray()) recovery.Remove(old);
-            var current=new Dictionary<string,double>();
-            recovery[week]=current;
-            var output=new JArray();
-            foreach (var source in triage.Where(x=>On(x["famine"])))
-            {
-                var x=(JObject)source.DeepClone();
-                string state=Value(x["state"]);
-                double fed=(double)x["fed"], then=Number(x["fedThen"]), shortage=Number(x["short"]);
-                current[state]=fed;
-                if (recovery.TryGetValue(week-4,out var prior) && prior.TryGetValue(state,out double old)) then=old;
-                // Browser recoveryText compares null as zero, while pct(null) prints a dash.
-                bool missing=double.IsNaN(then) && x["fedThen"]?.Type==JTokenType.Null;
-                double delta=fed-(missing?0:then);
-                string change=delta>=.03?"recovering":delta<=-.03?"getting worse":"no change";
-                x["summary"]=Heads(Number(x["hungry"]))+" hungry"+(shortage>=.5?", "+Qty(shortage)+" "+Value(x["goodName"])+" a week short":"");
-                x["recovery"]="Fed "+Percent(fed)+" this week"+(missing || then>=0?", "+Percent(then)+" four weeks ago: "+change:"");
-                void Action(JToken b)
-                {
-                    if (!(b is JObject)) return;
-                    var bits=new List<string>();
-                    if (On(b["cost"]) && (string)b["cost"]!="-") bits.Add("Cost: "+b["cost"]);
-                    if (On(b["time"])) bits.Add("Takes: "+b["time"]);
-                    if (On(b["side"])) bits.Add("Side effect: "+b["side"]);
-                    if (On(b["note"])) bits.Add((string)b["note"]);
-                    b["tip"]=Value(b["label"],Value(b["kind"]))+(bits.Count>0?". "+string.Join(". ",bits)+".":"");
-                }
-                Action(x["best"]);
-                if (x["also"] is JArray others)
-                {
-                    x["also"]=new JArray(others.Take(2));
-                    foreach (var b in x["also"]) Action(b);
-                }
-                var alert=new JObject { ["kind"]="famine",["state"]=source["state"],["week"]=week,
-                    ["starving"]=x["share"],["severe"]=x["severe"],["triage"]=x };
-                alert["info"]=Info(t,me,alert);
-                output.Add(alert);
-            }
-            view["standingFamine"]=output;
-        }
 
         internal static JObject Info(GameTables t,string me,JObject a)
         {

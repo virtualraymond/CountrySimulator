@@ -460,7 +460,10 @@ namespace Ledger.Player
         {
             var lines=text.Split('\n');
             int separator=lines[0].IndexOf(" · ",StringComparison.Ordinal);
-            if((lines.Length!=6 && lines.Length!=7) || separator<0){HintLabel(box,text,14);return;}
+            int sections=lines.Length-3;
+            bool hasBase=sections>0 && lines[sections-1]=="Weekly base per unit of capacity";
+            int cash=sections-(hasBase?2:1);
+            if((cash!=2 && cash!=3) || separator<0){HintLabel(box,text,14);return;}
             box.style.width=264;
             box.style.backgroundColor=(Color)new Color32(48,35,40,255);
             box.style.unityBackgroundImageTintColor=new Color(1.08f,.82f,.94f,1);
@@ -489,10 +492,10 @@ namespace Ledger.Player
             HintLabel(title,lines[0].Substring(0,separator),17,true).style.color=BarIvory;
             HintLabel(title,lines[0].Substring(separator+3),12).style.color=BarGold;
             HintLabel(box,lines[1],13);
-            int cash=lines.Length-4;
             if(cash==3)HintLabel(box,lines[2],13);
             HintLabel(box,lines[cash],14,true).style.color=BarGold;
-            for(int i=cash+1;i<lines.Length;i++)
+            if(hasBase)HintLabel(box,lines[sections-1],13,true).style.color=BarIvory;
+            for(int i=sections;i<lines.Length;i++)
             {
                 var section=BarBox(box,0,0);
                 section.pickingMode=PickingMode.Ignore;
@@ -505,7 +508,7 @@ namespace Ledger.Player
                 var caption=BarBox(section,72,0,false);
                 caption.pickingMode=PickingMode.Ignore;
                 HintLabel(caption,lines[i].Substring(0,split),13).style.color=BarGold;
-                int side=i-cash-1;
+                int side=i-sections;
                 if(side<2 && anchor.userData is string[][] ids && side<ids.Length && ids[side].Length>0)
                 {
                     var icons=BarBox(caption,0,0);

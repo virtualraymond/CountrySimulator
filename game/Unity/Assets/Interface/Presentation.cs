@@ -102,6 +102,28 @@ namespace Ledger.Player
                 }
             }
 
+            // The report identifies active production methods. Reserve the bounded
+            // batch for these and the actual directory tiles before optional icons.
+            internal void Directory(JObject view)
+            {
+                if(view["directory"]?["byId"] is JObject facts)
+                    foreach(var site in facts.Properties())
+                        if(site.Value["plates"] is JArray plates)
+                            foreach(var plate in plates)Add("pm-"+(string)plate["id"]);
+                if(view["buildings"] is JArray rows)
+                    foreach(var type in rows.Select(b=>(string)b["type"]).Distinct())
+                    {
+                        if(string.IsNullOrEmpty(type) || type=="plots")continue;
+                        string key=BuildingVariant(type,false);
+                        Add(key,true,key.StartsWith("bi-",StringComparison.Ordinal)?176:0);
+                        if(type is "garment" or "furniture")Add(BuildingVariant(type,true),true,176);
+                    }
+                foreach(var finish in new[]{"normal","disabled","mixed","active"})Add("action-plates-"+finish,true);
+                foreach(var entry in paintings.Properties())
+                    if(entry.Name.StartsWith("action-",StringComparison.Ordinal))Add(entry.Name);
+                Start(false);
+            }
+
             void Decode()
             {
                 try
@@ -138,15 +160,171 @@ namespace Ledger.Player
             }
         }
 
+        sealed class ArtWarmup : IDisposable
+        {
+            readonly struct Work
+            {
+                internal readonly string path;
+                internal readonly int width,height;
+                internal readonly bool method;
+
+                internal Work(string path,int width,int height,bool method)
+                {
+                    this.path=path;
+                    this.width=width;
+                    this.height=height;
+                    this.method=method;
+                }
+            }
+
+            readonly string root=Path.Combine(Application.streamingAssetsPath,"Ledger","Paintings");
+            readonly SemaphoreSlim slots=new SemaphoreSlim(16);
+            readonly Queue<(int index,int width,int height,byte[] pixels)> ready=
+                new Queue<(int,int,int,byte[])>();
+            readonly TaskCompletionSource<bool> front=
+                new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            int index=-1;
+            volatile bool stopped;
+
+            internal Task Front=>front.Task;
+
+            internal ArtWarmup()
+            {
+                try
+                {
+                    var files=new List<Work>();
+                    var seen=new HashSet<string>(StringComparer.Ordinal);
+                    void Add(string key,bool large,bool limited)
+                    {
+                        if(!(paintings[key] is JArray choices) || choices.Count==0)return;
+                        try
+                        {
+                            var file=PaintingFile(choices,large,0,out _);
+                            string path=(string)file[0];
+                            int w=(int)file[1],h=(int)file[2];
+                            if(string.IsNullOrEmpty(path) || w<=0 || h<=0)return;
+                            if(limited && (w>128 || h>128))return;
+                            if(textures.ContainsKey(path) || !seen.Add(path))return;
+                            files.Add(new Work(path,w,h,key.StartsWith("pm-",StringComparison.Ordinal)));
+                        }
+                        catch(Exception) { }
+                    }
+
+                    Add("title",true,false);
+                    foreach(var entry in paintings.Properties())
+                        if(entry.Name.StartsWith("ui-",StringComparison.Ordinal))Add(entry.Name,false,false);
+                    int priority=files.Count;
+                    foreach(var entry in paintings.Properties())
+                        if(entry.Name!="title" && !entry.Name.StartsWith("ui-",StringComparison.Ordinal))
+                            Add(entry.Name,false,true);
+                    _=Pump(files.ToArray(),priority);
+                }
+                catch(Exception)
+                {
+                    Dispose();
+                    slots.Dispose();
+                }
+            }
+
+            async Task Decode(Work[] files)
+            {
+                while(!stopped)
+                {
+                    int next=Interlocked.Increment(ref index);
+                    if(next>=files.Length)return;
+                    await slots.WaitAsync().ConfigureAwait(false);
+                    if(stopped)return;
+                    var file=files[next];
+                    int w=file.width,h=file.height;
+                    byte[] pixels=null;
+                    try
+                    {
+                        var raw=Ledger.RealEarth.EarthImages.Decode(Path.Combine(root,file.path),w,h);
+                        if(file.method)raw=CenterMethodIcon(raw,ref w,ref h);
+                        pixels=FlipPainting(raw,w,h);
+                    }
+                    catch(Exception) { }
+                    lock(ready)
+                    {
+                        if(stopped)return;
+                        ready.Enqueue((next,w,h,pixels));
+                    }
+                }
+            }
+
+            async Task Pump(Work[] files,int priority)
+            {
+                Task first=Task.CompletedTask,second=Task.CompletedTask;
+                try
+                {
+                    if(priority==0)front.TrySetResult(true);
+                    if(files.Length==0)return;
+                    first=Task.Run(()=>Decode(files));
+                    if(files.Length>1)second=Task.Run(()=>Decode(files));
+                    int remaining=files.Length,pending=priority;
+                    var clock=new System.Diagnostics.Stopwatch();
+                    while(!stopped && remaining>0)
+                    {
+                        clock.Restart();
+                        while(!stopped && clock.Elapsed.TotalMilliseconds<(pending>0?6:2))
+                        {
+                            (int index,int width,int height,byte[] pixels) item;
+                            lock(ready)
+                            {
+                                if(ready.Count==0)break;
+                                item=ready.Dequeue();
+                            }
+                            try
+                            {
+                                string path=files[item.index].path;
+                                if(item.pixels!=null && !textures.ContainsKey(path))
+                                    UploadPainting(path,item.pixels,item.width,item.height,false);
+                            }
+                            catch(Exception) { }
+                            finally { slots.Release(); }
+                            remaining--;
+                            if(item.index<priority && --pending==0)front.TrySetResult(true);
+                        }
+                        if(remaining==0 || stopped || first.IsFaulted || second.IsFaulted)break;
+                        await Awaitable.NextFrameAsync();
+                    }
+                }
+                catch(Exception) { }
+                finally
+                {
+                    Dispose();
+                    try { await Task.WhenAll(first,second).ConfigureAwait(false); }
+                    catch(Exception) { }
+                    slots.Dispose();
+                }
+            }
+
+            public void Dispose()
+            {
+                lock(ready)
+                {
+                    if(stopped)return;
+                    stopped=true;
+                    ready.Clear();
+                    // Wake both workers even if all upload slots were occupied.
+                    slots.Release(2);
+                }
+                front.TrySetResult(true);
+            }
+        }
+
+        ArtWarmup artWarmup;
         static PaintingBatch mountingArt;
         readonly HashSet<string> preparedRoutes=new HashSet<string>();
 
         PaintingBatch PreparePaintings(string route,int version)
         {
-            if(route!="laws" && route!="buildings" && route!="market-panel" &&
+            if(preparedRoutes.Contains(route))return null;
+            if(route=="buildings-directory")route="buildings";
+            if(route is "construction-queue" or "construction-returns" or "construction-planner")route="construction";
+            if(route!="laws" && route!="buildings" && route!="construction" && route!="market-panel" &&
                 route!="research" && route!="budget-overview" &&
                 (route!="trade-summary" || session.DisplayDay.Week<=0))return null;
-            if(preparedRoutes.Contains(route))return null;
             var batch=new PaintingBatch(()=>Volatile.Read(ref navigationVersion)!=version ||
                 Volatile.Read(ref nextAction)!=null);
             void Group(string prefix,bool large=false,int tile=0)
@@ -174,10 +352,28 @@ namespace Ledger.Player
                         batch.Add("bn-directory-building-title",true);
                         batch.Add("bn-directory-registry-footer",true);
                         batch.Add("bn-filter-gradient",true);
-                        Group("action-");
-                        Group("bi-",true,176);
+                        batch.Add("bn-directory-sort-normal");
+                        batch.Add("bn-directory-sort-selected");
+                        batch.Add("bn-filter-normal");
+                        batch.Add("bn-filter-selected");
                         break;
-                    case "market-panel": Group("g-"); break;
+                    case "construction":
+                        batch.Add("bg-directory-header",true);
+                        batch.Add("bn-directory-building-title",true);
+                        batch.Add("bi-construction",true);
+                        if(!(paintings["bi-construction"] is JArray))batch.Add("ui-ic-crane",true);
+                        batch.Add("queue-progress-track",true);
+                        batch.Add("queue-progress-fill",true);
+                        batch.Add("queue-progress-leading-edge",true);
+                        batch.Add("bn-directory-sort-normal",true);
+                        batch.Add("bn-directory-sort-selected",true);
+                        batch.Add("bn-filter-normal",true);
+                        batch.Add("bn-filter-selected",true);
+                        break;
+                    case "market-panel":
+                        batch.Add("bn-harvest",true);
+                        Group("g-");
+                        break;
                     case "trade-summary":
                         batch.Add("bn-port",true);
                         Group("g-");
@@ -240,13 +436,31 @@ namespace Ledger.Player
                     pixels[p+2]=(byte)Math.Min(198,25+light/2+glint/2);
                 }
             }
+            return UploadPainting(cacheKey,FlipPainting(pixels,w,h),w,h,native);
+        }
+
+        static byte[] FlipPainting(byte[] pixels,int w,int h)
+        {
             var flip=new byte[pixels.Length];
             for(int y=0;y<h;y++) Buffer.BlockCopy(pixels,y*w*4,flip,(h-1-y)*w*4,w*4);
-            tex=new Texture2D(w,h,TextureFormat.RGBA32,!native);
-            tex.wrapMode=TextureWrapMode.Clamp;
-            tex.SetPixelData(flip,0);
-            tex.Apply(!native,true);
-            return textures[cacheKey]=tex;
+            return flip;
+        }
+
+        static Texture2D UploadPainting(string cacheKey,byte[] flip,int w,int h,bool native)
+        {
+            var tex=new Texture2D(w,h,TextureFormat.RGBA32,!native);
+            try
+            {
+                tex.wrapMode=TextureWrapMode.Clamp;
+                tex.SetPixelData(flip,0);
+                tex.Apply(!native,true);
+                return textures[cacheKey]=tex;
+            }
+            catch
+            {
+                Destroy(tex);
+                throw;
+            }
         }
 
         static byte[] CenterMethodIcon(byte[] pixels,ref int w,ref int h)
@@ -614,8 +828,10 @@ namespace Ledger.Player
                 f.Query<TextElement>().ForEach(text=>text.style.color=Paper);
             });
         }
-        static void FlushArt()
+        void FlushArt()
         {
+            artWarmup?.Dispose();
+            artWarmup=null;
             foreach(var t in textures.Values) Destroy(t);
             textures.Clear();
             if(pageFace)Destroy(pageFace);

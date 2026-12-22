@@ -57,6 +57,7 @@ namespace Ledger.Simulation
             var graph = RouteUnits.For(t);
             var costs = new RouteCosts(t,graph,book);
             var paths = new NativePaths(w,book);
+            var carriers = FreightGap.Read(w,graph,book,n);
             var ports = SeaPorts(w,t,book);
             var (spare,gap) = NativeTraders.InventoryValues(w);
             var trade = w.State["trade"];
@@ -117,7 +118,8 @@ namespace Ledger.Simulation
                         sn,dn,src,g,null) ?? ClosedLandLeg(closed,route);
                     var offer = new JObject { ["src"]=src, ["dst"]=dst, ["parts"]=parts, ["landed"]=landed,
                         ["buyer"]=buyer*k, ["pay"]=(buyer-c.Landed)*k, ["block"]=block,
-                        ["flow"]=old?.Flow ?? 0, ["waiting"]=old?.Waiting ?? 0,
+                        ["flow"]=old?.Flow ?? 0, ["turned"]=old?.FreightWait ?? 0,
+                        ["missing"]=carriers?.Report(t,carriers.Weakest(route,steps,graph.SeaUnitsOf(g,sea),old?.FreightWait>.01)),
                         ["dear"]=new JObject { ["state"]=state, ["mode"]=mode }, ["partner"]=partner, ["region"]=region };
                     if (found) side[previous.index] = offer; else side.Add(offer);
                 }

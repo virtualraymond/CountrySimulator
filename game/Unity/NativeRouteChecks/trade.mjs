@@ -8,6 +8,17 @@ import {encodeValue} from '../../saves/codec.js';
 import {listServices} from '../../core/state.js';
 import {createHistory} from '../../worker/history.js';
 import {isDeepStrictEqual} from 'node:util';
+import {registerHooks} from 'node:module';
+import {liveTraders} from './rules.mjs';
+
+// Quotes follow the live trade rules. The campaign fixture keeps the reference.
+registerHooks({
+  resolve(spec,ctx,next){
+    const found=next(spec,ctx);
+    return ctx.parentURL?.endsWith('/worker/detail.js') && found.url.endsWith('/core/trade/traders.js') ? {...found,url:found.url+'?live'} : found;
+  },
+  load:(url,ctx,next)=>url.endsWith('/traders.js?live') ? {format:'module',source:liveTraders(),shortCircuit:true} : next(url,ctx)
+});
 
 // Pass a private UI revision while the presentation and simulation branches are separate.
 const cwd=import.meta.dirname,ref=process.argv[2];

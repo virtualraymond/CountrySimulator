@@ -15,7 +15,7 @@ const tables=JSON.parse(read('runtime.json'));
 for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
 const world=decodeValue(JSON.parse(gunzipSync(read('opening.gz'))).state);
 const ctx={world,tables}, cases=[];
-let financed=0,smaller=0,rejected=0;
+let funded=0,smaller=0,rejected=0,short=0;
 for(let i=0;i<160;i++) {
   const n=i%world.dims.nNations;
   const available=[0,25,50,80,110,140,800][i%7];
@@ -28,8 +28,12 @@ for(let i=0;i<160;i++) {
       employ:{share:i%13===0?.5:1,hired:false},moth:i%17===0,room:i%19===0?0:Infinity}
   }}));
   const expected=items.map(({c})=>{
-    const copy=structuredClone(c), quote=privateQuote(ctx,n,copy,available,room,0,[]);
-    if(quote.lender)financed++;
+    // The historical no-lender outcome preserves sizing and returns.
+    const copy=structuredClone(c), quote=privateQuote(ctx,n,copy,available,new Float64Array(room.length),0,[]);
+    quote.loan=copy.funding.loan=0;
+    if(quote.size<quote.planned)quote.size=copy.funding.size=quote.equity/copy.perUnit.cost;
+    if(!quote.why)funded++;
+    if(quote.why==='owners_cash')short++;
     if(quote.size<quote.planned)smaller++;
     if(quote.why)rejected++;
     return {quote,copy};
@@ -40,6 +44,9 @@ for(let i=0;i<160;i++) {
   cases.push({packet:step.value.packet,check(reply){
     for(let j=0;j<items.length;j++){
       const result=j===0?first.next(reply):quote(j).next();
+      equal(result.value.loan,0);
+      equal(result.value.lender,null);
+      if(!result.value.why)equal(result.value.cost,result.value.equity);
       deepStrictEqual(result,{done:true,value:expected[j].quote});
       deepStrictEqual(items[j].c,expected[j].copy);
     }
@@ -51,5 +58,5 @@ const input=cases.map(c=>JSON.stringify(c.packet)).join('\n')+'\n';
 const answers=execFileSync('dotnet',['bin/Release/net8.0/Parity.dll','privateQuotes'],{...options,input}).trim().split(/\r?\n/);
 equal(answers.length,cases.length);
 cases.forEach(({check},i)=>check(JSON.parse(answers[i])));
-ok(financed&&smaller&&rejected);
-console.log('800 private quotes matched',{financed,smaller,rejected});
+ok(funded&&smaller&&rejected&&short);
+console.log('800 private quotes matched',{funded,smaller,rejected,short});

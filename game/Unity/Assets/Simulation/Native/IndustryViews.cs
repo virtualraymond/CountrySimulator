@@ -43,14 +43,14 @@ namespace Ledger.Simulation
             if (history.Count>52) history.Dequeue();
         }
 
-        public void Read(NativeWorld w,int n,string panel,JObject view)
+        public void Read(NativeWorld w,int n,string panel,JObject view,bool selectedGoodOnly=false)
         {
             if (panel==null || !panel.StartsWith("ui/",StringComparison.Ordinal)) return;
             var parts=panel.Substring(3).Split(new[]{'|'},2);
             string route=parts[0], id=parts.Length==2?parts[1]:"";
             if (route=="registry") { IndustryDirectory.Read(w,n,view); return; }
             if (route is not ("state" or "good" or "site")) return;
-            new Projection(this,w,n).Fill(view,route,id);
+            new Projection(this,w,n).Fill(view,route,id,selectedGoodOnly);
         }
 
         static double D(JToken row,string key,double fallback=0) => (double?)row?[key]??fallback;
@@ -109,7 +109,7 @@ namespace Ledger.Simulation
                 return defaults.TryGetValue((string)b["type"],out var def)?def:null;
             }
 
-            public void Fill(JObject view,string route,string id)
+            public void Fill(JObject view,string route,string id,bool selectedGoodOnly)
             {
                 if (route=="site")
                 {
@@ -159,8 +159,7 @@ namespace Ledger.Simulation
                         if(owned && type!="school" && type!="trade_centre" && ConstructionViews.Crew(row)>0)
                         {
                             // Only legacy rail quotes can initialize columns. Never write them to the published world.
-                            var source=type=="railway" && NativeConstruction.LinesOn(w) && !(s["legs"]["railOwn"] is JObject)
-                                ? NativeInvestment.ReportFork(w) : w;
+                            var source=type=="railway" && !NativeConstruction.RailReady(w) ? w.Fork() : w;
                             var quote=ConstructionViews.Choice(source,n,selected,row);
                             entry["reason"]=(string)quote["reason"]??((double?)quote["cost"]==null?"no_quote":null);
                             if((string)entry["reason"]==null)
@@ -225,11 +224,12 @@ namespace Ledger.Simulation
                         sites.Add(site);
                     }
                     StateDetails(view,selected);
-                    view["books"]=Books(totals);
+                    view["books"]=Books(totals,selectedGoodOnly ? selected : -1);
                     view["land"]=Land(target<0?cap:target);
                     view["mood"]=Mood(target<0?cap:target);
                 }
-                view["commodities"]=Commodities(cap,route=="good",target<0?cap:target);
+                view["commodities"]=Commodities(cap,route=="good",target<0?cap:target,
+                    selectedGoodOnly && route=="good" ? id.Split('|')[0] : null,selectedGoodOnly && route=="state");
             }
 
             JObject Process(JToken b)

@@ -25,12 +25,15 @@ namespace Ledger.Player
             internal ListSort(State state=null) => this.state = state ?? new State();
             internal string Key => state.Key;
             internal bool Descending => state.Descending;
-            readonly Dictionary<string,(Label label,string title,EventCallback<ClickEvent> click)> headers = new Dictionary<string,(Label,string,EventCallback<ClickEvent>)>();
+            readonly Dictionary<string,(Label label,string title,EventCallback<ClickEvent> click,EventCallback<NavigationSubmitEvent> submit)> headers = new();
 
             internal void Bind(Label header, string key, bool numeric, Action refresh)
             {
                 if (headers.TryGetValue(key, out var old))
+                {
                     old.label.UnregisterCallback(old.click);
+                    old.label.UnregisterCallback(old.submit);
+                }
                 string title = old.label == header ? old.title : header.text;
                 if (old.label != header)
                 {
@@ -38,19 +41,31 @@ namespace Ledger.Player
                     header.tooltip = string.IsNullOrEmpty(header.tooltip) ? hint : header.tooltip + "\n" + hint;
                 }
                 header.pickingMode = PickingMode.Position;
+                header.focusable = true;
                 void ClickHeader(ClickEvent evt)
                 {
                     if (evt.button != 0) return;
                     evt.StopPropagation();
+                    Cycle();
+                }
+                void SubmitHeader(NavigationSubmitEvent evt)
+                {
+                    if (evt.target != header) return;
+                    evt.StopPropagation();
+                    Cycle();
+                }
+                void Cycle()
+                {
                     if (Key != key) { state.Key = key; state.Numeric = numeric; state.Descending = numeric; }
                     else if (Descending == numeric) state.Descending = !Descending;
                     else { state.Key = null; state.Descending = false; }
                     foreach (string field in headers.Keys) Mark(field);
                     refresh();
                 }
-                headers[key] = (header,title,ClickHeader);
+                headers[key] = (header,title,ClickHeader,SubmitHeader);
                 header.AddToClassList(CampaignScreen.PressSurface);
                 header.RegisterCallback<ClickEvent>(ClickHeader);
+                header.RegisterCallback<NavigationSubmitEvent>(SubmitHeader);
                 Mark(key);
             }
 
@@ -252,6 +267,7 @@ namespace Ledger.Player
                 string initial = flags.Contains("-ledgerAurelith") ? "aurelith" : "earth1836";
                 map = maps.OfType<JObject>().ToList().FindIndex(m => (string)m["id"] == initial);
                 if (map < 0) throw new InvalidOperationException("Missing campaign map " + initial);
+                artWarmup = new ArtWarmup();
                 LoadMap();
             }
             catch (Exception error) { ShowError(error); }
@@ -339,6 +355,11 @@ namespace Ledger.Player
             {
                 var loaded = await Task.Run(() => new CampaignSetup(directory, entry));
                 if (this == null || request != id) return;
+                if (id == 1 && artWarmup != null)
+                {
+                    await artWarmup.Front;
+                    if (this == null || request != id) return;
+                }
                 setup = loaded;
                 if (id == 1)
                 {
@@ -645,6 +666,8 @@ namespace Ledger.Player
 
         async void Begin(ScrollView scroll)
         {
+            CancelEarth();
+            int generation=earthGeneration;
             scroll.Clear();
             Text(scroll, "Preparing the 1836 campaign…", 23, true);
             var difficulty = (string)labels["difficulties"][level]["id"];
@@ -656,13 +679,18 @@ namespace Ledger.Player
                     Application.Quit(0);
                     return;
                 }
-                var save = await Task.Run(() => SaveEnvelope.NewGame(directory, setup, nation, seed, difficulty, network));
-                if (this == null) return;
-                await Connect(save, setup, true);
+                var selected=setup;
+                StartEarth(selected);
+                generation=earthGeneration;
+                var save = await Task.Run(() => SaveEnvelope.NewGame(directory, selected, nation, seed, difficulty, network));
+                if (this == null || generation!=earthGeneration) return;
+                await Connect(save, selected, true);
+                if(this==null)return;
             }
             catch (Exception error)
             {
                 if (this == null) return;
+                if(generation==earthGeneration)CancelEarth();
                 if(isolatedEarthSlots) { Debug.LogException(error); Application.Quit(1); return; }
                 scroll.Add(new Button(Draw) { text = "Back to setup" });
                 ShowError(error);

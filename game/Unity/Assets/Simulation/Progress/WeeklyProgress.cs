@@ -10,7 +10,7 @@ namespace Ledger.Simulation
         internal sealed class Workspace
         {
             internal (int Nation,bool Public,double Value,double Wage)[] Rows;
-            internal double[] Population,Workers,Jobless,Hungry,Literacy,Weight,Fallback,Turmoil,Wages,Income,Prices,ValueAdded;
+            internal double[] Population,Workers,Jobless,Literacy,Weight,Fallback,Turmoil,Wages,Income,Prices,ValueAdded;
             internal int[] Danger,States;
             internal static T[] Clear<T>(ref T[] values,int length)
             {
@@ -22,7 +22,6 @@ namespace Ledger.Simulation
         internal sealed class Columns
         {
             internal int[] Owners,Previous;
-            internal Array Famine;
             internal JArray History;
             readonly byte[] data;
             readonly System.Collections.Generic.List<double[]> inputs;
@@ -159,19 +158,19 @@ namespace Ledger.Simulation
         {
             int P = (int)packet["P"], U = (int)packet["U"];
             double[] owner = c.Owners==null?c.Read(S):null, previous = c.Previous==null?c.Read(S):null, heads = c.Read(S * P),
-                labour = c.Read(S), jobless = c.Read(S), famine = c.Owners==null?c.Read(S):null;
+                labour = c.Read(S), jobless = c.Read(S);
             bool hasLit = (bool)packet["hasLit"];
             double[] lit = c.Read(hasLit ? S * P : S), unrest = c.Read(U),
                 spending = (bool)packet["out"] ? c.Read(N) : null, works = (bool)packet["works"] ? c.Read(N) : null,
                 ring = c.Read(N * 13), treasury = c.Read(N);
-            const int fields = 10;
+            const int fields = 9;
             var feed = new double[fields][];
             var pin = new double[fields][];
             for (int i = 0; i < fields; i++) feed[i] = c.Read(N);
             for (int i = 0; i < fields; i++) pin[i] = c.Read(N);
             void Set(int i, int n, double value) { if (pin[i][n] == 0) feed[i][n] = value; }
 
-            double[] pop = Workspace.Clear(ref c.Scratch.Population,N), workers = Workspace.Clear(ref c.Scratch.Workers,N), outOfWork = Workspace.Clear(ref c.Scratch.Jobless,N), hungry = Workspace.Clear(ref c.Scratch.Hungry,N),
+            double[] pop = Workspace.Clear(ref c.Scratch.Population,N), workers = Workspace.Clear(ref c.Scratch.Workers,N), outOfWork = Workspace.Clear(ref c.Scratch.Jobless,N),
                 literacy = Workspace.Clear(ref c.Scratch.Literacy,N), weight = Workspace.Clear(ref c.Scratch.Weight,N), fallback = Workspace.Clear(ref c.Scratch.Fallback,N), turmoil = Workspace.Clear(ref c.Scratch.Turmoil,N),
                 wages = Workspace.Clear(ref c.Scratch.Wages,N), income = Workspace.Clear(ref c.Scratch.Income,N), average = new double[N];
             var changed = new JArray();
@@ -180,15 +179,12 @@ namespace Ledger.Simulation
                 int n=c.Owners==null?(int)owner[s]:c.Owners[s];
                 if (c.Owners==null ? owner[s]!=previous[s] : n!=c.Previous[s]) changed.Add(s);
                 if (n < 0) continue;
-                bool starving=c.Famine!=null && NativeWorld.NumberAt(c.Famine,s)>0;
-                double hunger=0;
                 double total = 0;
                 for (int p = 0; p < P; p++)
                 {
                     int i = s * P + p;
                     double h = heads[i];
                     total += h;
-                    if(starving)hunger+=Math.Max(0,h);
                     if (!(h > 0)) continue;
                     weight[n] += h;
                     literacy[n] += h * lit[hasLit ? i : s];
@@ -196,7 +192,6 @@ namespace Ledger.Simulation
                 pop[n] += total;
                 workers[n] += labour[s];
                 outOfWork[n] += jobless[s];
-                hungry[n] += famine==null?hunger:famine[s];
                 fallback[n] += total * lit[hasLit ? s * P : s];
                 if (U == S && U != N) turmoil[n] += total * unrest[s];
             }
@@ -215,8 +210,7 @@ namespace Ledger.Simulation
                 Set(5, n, wages[n]);
                 Set(6, n, income[n]);
                 if (spending != null) Set(7, n, spending[n]);
-                Set(8, n, pop[n] > 0 ? hungry[n] / pop[n] : 0);
-                if (works != null) Set(9, n, works[n]);
+                if (works != null) Set(8, n, works[n]);
                 ring[n * 13 + slot] = feed[7][n];
                 double sum = 0;
                 for (int i = 0; i < 13; i++) sum += ring[n * 13 + i];
@@ -224,7 +218,7 @@ namespace Ledger.Simulation
                 danger[n] = feed[1][n] >= 45 && treasury[n] < 8 * average[n] ? 1 : 0;
             }
             return new JObject { ["data"] = c.Pack(feed[0], feed[1], feed[2], feed[3], feed[4], feed[5], feed[6],
-                feed[7], feed[8], feed[9], ring, average), ["weeks"] = weeks, ["danger"] = new JArray(danger),
+                feed[7], feed[8], ring, average), ["weeks"] = weeks, ["danger"] = new JArray(danger),
                 ["defaults"] = Defaults(packet,c.History), ["changed"] = changed };
         }
 
@@ -234,10 +228,10 @@ namespace Ledger.Simulation
             double[] owners = c.Owners==null?c.Read(S):null, par = c.Read(N), goods = c.Read(G),
                 prices = c.Read(S * G), production = c.Read(S * G), sold = c.Read(S * K),
                 income = c.Read(N), wages = c.Read(N), workers = c.Read(N), population = c.Read(N),
-                unemployment = c.Read(N), unrest = c.Read(N), famine = c.Read(N),
+                unemployment = c.Read(N), unrest = c.Read(N),
                 va = c.Read(N), inc = c.Read(N), wk = c.Read(N), labour = c.Read(N), pop = c.Read(N),
                 statePrices = c.Read(S * G), gp = c.Read(N * G), made = c.Read(N * G), services = c.Read(N * K),
-                annualUnemployment = c.Read(N), annualUnrest = c.Read(N), annualFamine = c.Read(N);
+                annualUnemployment = c.Read(N), annualUnrest = c.Read(N);
             var valueAdded = Workspace.Clear(ref c.Scratch.ValueAdded,N);
             c.Accounts(valueAdded);
             var weeklyPrices = Workspace.Clear(ref c.Scratch.Prices,N * G);
@@ -275,14 +269,12 @@ namespace Ledger.Simulation
                         if (goods[g] != 0) gp[n * G + g] += weeklyPrices[n * G + g] / states[n];
                 annualUnemployment[n] += unemployment[n];
                 annualUnrest[n] += unrest[n];
-                if (famine[n] > annualFamine[n]) annualFamine[n] = famine[n];
                 if (!close || yearWeeks <= 0) continue;
                 if (annualUnemployment[n] / yearWeeks > .15) marks.Add(new JArray(n, "ruinous"));
-                if (annualFamine[n] >= .10) marks.Add(new JArray(n, "famine"));
                 if (annualUnrest[n] / yearWeeks >= 50) marks.Add(new JArray(n, "turbulent"));
             }
             return new JObject { ["data"] = c.Pack(va, inc, wk, labour, pop, statePrices, gp, made, services,
-                annualUnemployment, annualUnrest, annualFamine), ["weeks"] = (int)packet["weeks"] + 1,
+                annualUnemployment, annualUnrest), ["weeks"] = (int)packet["weeks"] + 1,
                 ["yearWeeks"] = yearWeeks, ["close"] = close, ["marks"] = marks };
         }
 

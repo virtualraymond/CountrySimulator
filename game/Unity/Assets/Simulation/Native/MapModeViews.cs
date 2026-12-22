@@ -213,8 +213,6 @@ namespace Ledger.Simulation
                 case "migration": Scale("Below −0.2%","Loss","Stable","Gain","Above 0.2%");break;
                 case "jobless": Scale("Above 15%","5–15%","Up to 5%");break;
                 case "unrest": Scale("50%+","25–50%","Under 25%");break;
-                case "health": Scale("Above 70","40–70","Up to 40");break;
-                case "famine": Scale("Famine","Some starving","Up to 0.5%");break;
             }
             for(int s=0;s<ns;s++)
             {
@@ -336,11 +334,6 @@ namespace Ledger.Simulation
                     case "unrest":
                         v=Num(x["politics"],"unrest",s);
                         Show(v>=50?0:v>=25?1:2,v,$"{v:N1}%",v>=75);break;
-                    case "health":
-                        if(Pop?["pressure"]==null)break;
-                        v=Num(Pop,"pressure",s);
-                        double slum=Num(Pop,"month",9*s+8);
-                        Show(v>70?0:v>40?1:2,v,$"{v:N1} / 100 · {slum:P1} in slums",slum>.1);break;
                     case "jobless":
                         double force=Num(H,"labour",s);
                         if(force<=0)break;
@@ -356,11 +349,9 @@ namespace Ledger.Simulation
                     case "living":
                     case "literacy":
                     case "migration":
-                    case "famine":
                     {
-                        double all=0,sum=0,bonus=0;
+                        double all=0,sum=0;
                         int best=0;
-                        if(mode=="famine" && n>=0){int player=me;me=n;bonus=FoodBonus();me=player;}
                         for(int p=0;p<np;p++)
                         {
                             int i=s*np+p;
@@ -369,7 +360,6 @@ namespace Ledger.Simulation
                             if(mode=="workers" && heads>sum){best=p;sum=heads;}
                             if(mode=="living")sum+=heads*Living(i);
                             if(mode=="literacy")sum+=heads*Num(Pop,"lit",i,Num(H,"lit0",s,.3));
-                            if(mode=="famine" && Num(H,"fE",i,1)+bonus<.4)sum+=heads;
                         }
                         if(all<=0)break;
                         v=sum/all;
@@ -381,11 +371,6 @@ namespace Ledger.Simulation
                         }
                         if(mode=="living")Show(v<5?0:v<10?1:v<15?2:v<25?3:4,v,$"{v:N1} SoL",v<5);
                         if(mode=="literacy")Show(v<.05?0:v<.15?1:v<.30?2:v<.60?3:4,v,$"{v:P1}");
-                        if(mode=="famine")
-                        {
-                            bool declared=Num(Pop,"famState",s)>0;
-                            Show(declared?0:v>.005?1:2,v,$"{v:P1} starving",declared);
-                        }
                         if(mode=="migration" && Pop?["month"]!=null)
                         {
                             double M(int i)=>Num(Pop,"month",s*9+i);

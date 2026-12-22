@@ -96,15 +96,26 @@ Check(result.Bill==38*1.05 && stock[0].Want==99 && stock[3].Want==99,"material s
 Check(stock[1].Want==2 && stock[2].Want==3,"material wants");
 
 var project=new PrivateQuotes.Project {Cost=100,Scale=100,Time=1,Exp=20,Employment=1};
-var banks=new[]{
-    new PrivateQuotes.Bank {Id=3,Rate=.15,Fx=1,Room=10000},
-    new PrivateQuotes.Bank {Id=8,Rate=.05,Fx=1,Room=10000},
-    new PrivateQuotes.Bank {Id=1,Rate=.05,Fx=1,Room=10000}};
-var quote=PrivateQuotes.Calculate(project,banks,0,1);
-Check(quote.Size<quote.Planned && quote.Lender?.Bank==8,"fractional debt and first tied lender");
-banks[1].Room=0;
-Check(PrivateQuotes.Calculate(project,banks,0,1).Lender?.Bank==1,"exhausted lender");
-Check(PrivateQuotes.Calculate(project,banks,10000,1).Lender==null,"cash purchase");
+var empty=PrivateQuotes.Calculate(project,0,1);
+Check(empty.Missing && empty.Why=="owners_cash" && empty.Equity==0,"no pool cash");
+var fractional=PrivateQuotes.Calculate(project,75,1);
+Check(fractional.Size==.75 && fractional.Cost==75 && fractional.Equity==75 && !fractional.Missing &&
+    fractional.Why==null && fractional.Hurdle==0,"fractional rail fits pool");
+Check(PrivateQuotes.Calculate(project,49,1).Why=="owners_cash","below half-level minimum");
+project.Whole=true;
+Check(PrivateQuotes.Calculate(project,99,1).Why=="owners_cash","whole level cannot borrow");
+var abroad=PrivateQuotes.Calculate(project,50,2);
+Check(abroad.Size==1 && abroad.Available==100 && abroad.Equity==100 && abroad.Why==null,"host-currency pool");
+Check(PrivateQuotes.Calculate(project,49,2).Why=="owners_cash","foreign site cannot borrow");
+var priorSiteCount=sites.Count;
+bool refused=false;
+try
+{
+    NativeConstruction.StartSite(w,reasons,new JObject(),
+        JObject.Parse("{type:'farm',state:0,owner:0,ownerType:3,size:1,cost:100,equity:0,loan:100,bank:0}"));
+}
+catch(InvalidOperationException){refused=true;}
+Check(refused && sites.Count==priorSiteCount,"reject private debt before opening a site");
 
 sites.Clear();
 for(int i=0;i<13;i++)sites.Add(new JObject {["id"]=i,["ownerType"]=i==4?3:4,["owner"]=0,["state"]=0,

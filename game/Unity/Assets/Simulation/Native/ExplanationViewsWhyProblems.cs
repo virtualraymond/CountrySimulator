@@ -8,8 +8,6 @@ namespace Ledger.Simulation
 {
     public sealed partial class ExplanationViews
     {
-        public PopulationViews WhyPopulation { get; set; }
-        JArray WhyFamine() => PopulationTriage.Read(world,me,WhyPopulation?.Purchases);
         public JObject Problems()
         {
             var groups=new JArray();
@@ -30,17 +28,6 @@ namespace Ledger.Simulation
                     ["sizeLabel"]=label,["ref"]=reference,["trail"]=trail,["acts"]=acts??trail["acts"],
                     ["open"]=new JObject {["screen"]=screen,["args"]=new JObject{[field]=target}}};
             }
-            var hungry=new HashSet<int>();
-            foreach(JObject x in WhyFamine())
-            {
-                string id=(string)x["state"], good=(string)x["good"];
-                hungry.Add(Idx("states",id));
-                double amount=(double)x["hungry"];
-                items.Add((amount,()=>Problem("fed:"+id,"basket",x["name"]+": hungry",(string)x["text"],amount,"heads","hungry",
-                    string.IsNullOrEmpty(good)?"explain:fed:"+id:$"explain:price:{id}:{good}","population","tab","famine",
-                    new JArray(new[]{x["best"]}.Concat((x["also"] as JArray??new JArray()).Take(2)).OfType<JObject>()))));
-            }
-            Finish("hunger");
             int ng=(int)w["dims"]["nGoods"], staple=WhyIndex("goods","grain");
             var needs=t["labourParams"]?["needs"];
             if((int?)needs?["staple"]>=0)
@@ -56,7 +43,7 @@ namespace Ledger.Simulation
                 for(int g=0;g<ng;g++)
                 {
                     int i=s*ng+g;
-                    if(Get(m,"band",i)<=0 || g==staple && hungry.Contains(s))continue;
+                    if(Get(m,"band",i)<=0)continue;
                     double demand=Get(m,"demand",i);
                     if(demand<=0)continue;
                     double amount=demand*(1-Get(m,"fill",i))*Get(m,"price",i);

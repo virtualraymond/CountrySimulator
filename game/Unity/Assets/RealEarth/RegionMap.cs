@@ -11,7 +11,7 @@ namespace Ledger.RealEarth
     internal static class RegionMap
     {
         const int Width=8192, Height=3868;
-        public static Texture2D Index(EarthGeography geo,JArray water,out List<EarthTypePaths.Path> paths)
+        public static ushort[] Index(EarthGeography geo,JArray water,out List<EarthTypePaths.Path> paths)
         {
             var pixels=new ushort[Height*Width];
             var hits=new List<double>[Height];
@@ -60,20 +60,20 @@ namespace Ledger.RealEarth
             }
             Flush(current);
             paths=EarthTypePaths.Build(pixels,geo);
-            var texture=new Texture2D(Width,Height,TextureFormat.R16,false,true);
-            texture.filterMode=FilterMode.Point;
-            texture.wrapModeV=TextureWrapMode.Clamp;
-            texture.SetPixelData(pixels,0);
-            texture.Apply(false,true);
-            return texture;
+            return pixels;
         }
+
+        internal static Texture2D UploadIndex(ushort[] pixels) =>
+            EarthImages.Upload(Width,Height,TextureFormat.R16,pixels,false,true,true,FilterMode.Point);
 
         // Compact vector lookup for close views. A quarter-degree cell stores
         // either a uniform state ID or clipped polygon outlines. Clip in double
         // precision and store vertices relative to the cell for the shader.
-        public static void Outlines(EarthGeography geo,JArray water,Action<string,Texture2D> set)
+        const int CellWidth=1440,CellHeight=680,EdgeStride=2048;
+
+        public static void Outlines(EarthGeography geo,JArray water,out float[] cells,out Vector4[] edges)
         {
-            const int w=1440,h=680,stride=2048;
+            const int w=CellWidth,h=CellHeight,stride=EdgeStride;
             var grid=new float[w*h];
             var paths=new Dictionary<int,List<Vector4>>();
             var a=new List<EarthCamera.Point>();
@@ -156,18 +156,17 @@ namespace Ledger.RealEarth
                 records.AddRange(pair.Value);
                 grid[pair.Key]=-1-offset;
             }
-            var index=new Texture2D(w,h,TextureFormat.RFloat,false,true){filterMode=FilterMode.Point};
-            index.wrapModeV=TextureWrapMode.Clamp;
-            index.SetPixelData(grid,0);
-            index.Apply(false,true);
-            set("_Cells",index);
+            cells=grid;
             int rows=Max(1,(records.Count+stride-1)/stride);
             while(records.Count<rows*stride)records.Add(Vector4.zero);
-            var edges=new Texture2D(stride,rows,TextureFormat.RGBAFloat,false,true){filterMode=FilterMode.Point};
-            edges.SetPixelData(records.ToArray(),0);
-            edges.Apply(false,true);
-            set("_Edges",edges);
+            edges=records.ToArray();
         }
+
+        internal static Texture2D UploadCells(float[] cells) =>
+            EarthImages.Upload(CellWidth,CellHeight,TextureFormat.RFloat,cells,false,true,true,FilterMode.Point);
+
+        internal static Texture2D UploadEdges(Vector4[] edges) =>
+            EarthImages.Upload(EdgeStride,edges.Length/EdgeStride,TextureFormat.RGBAFloat,edges,false,true,false,FilterMode.Point);
 
         // Reuse the browser's named pigments and stable golden-angle sequence.
         static Dictionary<string,string> Pigments() => new Dictionary<string,string>{

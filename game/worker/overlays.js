@@ -35,7 +35,7 @@ const LIST = [
   ['output', 'economy', 'Output', null], ['industry', 'economy', 'Industry', null], ['room', 'economy', 'Room and return', null], ['railways', 'economy', 'Railways', null],
   ['living', 'people', 'Standard of Living', null], ['wages', 'people', 'Wages', null], ['jobless', 'people', 'Unemployment', null],
   ['workers', 'people', 'Workers', null], ['literacy', 'people', 'Literacy', null], ['cottagers', 'people', 'Peasant share', null],
-  ['migration', 'people', 'Migration', null], ['health', 'people', 'Health and housing', null], ['famine', 'people', 'Famine', null],
+  ['migration', 'people', 'Migration', null], ['famine', 'people', 'Famine', null],
   ['unrest', 'politics', 'Turmoil', null],
 ];
 export const OVERLAY_GROUPS = Object.freeze(['nation', 'land', 'market', 'money', 'economy', 'people', 'politics']);
@@ -574,7 +574,7 @@ function migration(env) {
 
 // ---------------------------------------------------------------- 17 Dec 2026: the five lenses that said "Not yet"
 // (their phases P4, P5 and P8 are built). Bible screens s.3.1 rows Orbits, Weather and harvest, Foreign capital,
-// Workers, Health and housing. Read-only.
+// Workers. Read-only.
 
 const sname = (t, s) => t.states.rows[s].id;
 const nname = (t, n) => t.nations.rows[n].name ?? t.nations.rows[n].id;
@@ -659,20 +659,6 @@ function workersLens(env) {
     explain: (s) => `jobless:${sname(t, s)}` };
 }
 
-/** health(env): disease pressure 0–100 per state (under 40 neutral, 40–70 warn, over 70 neg); warning on slums. */
-function health(env) {
-  const { sim } = env, w = sim.world, P = w.pop;
-  if (!P?.pressure) return peopleOff('health', 'The population model is off in this game.');
-  const states = Array.from({ length: w.dims.nStates }, (_, s) => {
-    const v = P.pressure[s], sl = P.month ? P.month[s * NCOL_MONTH + PCOL.SLUM] : 0;
-    return { v, band: v > 70 ? 'jl-neg' : v > 40 ? 'jl-warn' : 'jl-ok', label: v, unit: 'qty', mark: sl > 0.1 ? 'warning' : null,
-      note: sl > 0 ? `${Math.round(sl * 100)}% of city people in slums` : null, foreign: w.states.nation[s] !== env.me };
-  });
-  return { id: 'health', group: 'people', compare: 'Disease pressure (0–100): crowding, slums, food and ports',
-    legend: [{ band: 'jl-ok', word: 'under 40', icon: '·' }, { band: 'jl-warn', word: '40–70', icon: '▲' }, { band: 'jl-neg', word: 'over 70', icon: 'warning' }], states,
-    explain: (s) => (Number.isFinite(states[s].v) && sim.world.states.nation[s] >= 0 ? `disease:${sim.tables.states.rows[s].id}` : null) };
-}
-
 /** famine(env): fed share per state (people.fedState): 95% or more none, 80-95% warn, under 80% neg; a state in famine (35% of its people starving, 15% severely: Victoria 3) is marked "fed N%". */
 function famine(env) {
   const { sim } = env, w = sim.world, t = sim.tables, H = w.households;
@@ -690,7 +676,7 @@ function famine(env) {
     explain: (s) => (w.states.nation[s] >= 0 ? `fed:${t.states.rows[s].id}` : null) };
 }
 
-const BUILD = { famine, orbits, weather, foreign, workers: workersLens, health, prices, political, terrain, resources, freight, bottlenecks, shortages, flows, confidence, industry, room, railways, jobless, wages, living, literacy, unrest, relations, cottagers, output, migration };
+const BUILD = { famine, orbits, weather, foreign, workers: workersLens, prices, political, terrain, resources, freight, bottlenecks, shortages, flows, confidence, industry, room, railways, jobless, wages, living, literacy, unrest, relations, cottagers, output, migration };
 
 /** overlay(env, id, args) -> overlay data (s.9); a phase not built yet -> { locked: true, phase }. */
 export function overlay(env, id, args = {}) {

@@ -106,7 +106,7 @@ if (!nativeOnly) for (let i = 1; i <= 9; i++) {
   await copyFile(new URL('../../data/tutorial/' + file, import.meta.url), join(target, file));
 }
 await writeFile(join(target, 'catalog.json'), JSON.stringify(catalog));
-await writeFile(join(target, 'setup.json'), JSON.stringify({ alerts:Object.fromEntries(Object.keys(ALERTS).map(kind=>{
+await writeFile(join(target, 'setup.json'), JSON.stringify({ alerts:Object.fromEntries(Object.keys(ALERTS).filter(kind=>kind!=='famine').map(kind=>{
   const {sev,bar,levers}=alertInfo({kind});
   return [kind,{sev,bar,keep:SEV[sev].keep,links:levers.map(x=>x.screen==='money' ? x.args?.tab ?? 'budget' : x.screen)}];
 })), goals: GOALS, difficulties: DIFFS, forks: FORK_NAMES, starts: START }));
@@ -169,9 +169,16 @@ if (!process.argv.includes('--simulation-only')) {
     await cp(new URL('../../data/earth1836/' + name,import.meta.url),join(earth,name),{recursive:true});
 }
 const rows = JSON.parse(await readFile(join(target, (selection??'aurelith')+'.runtime.json'),'utf8')).events.rows;
+// Preserve the historical table hash for existing campaigns. The player
+// publishes only current card choices, even when loading old tables.
+const retiredCards=new Set(['H04','D03','X06']);
+const currentCards=entries=>Object.fromEntries(Object.entries(entries).filter(([id])=>!retiredCards.has(id)));
 await writeFile(join(target,'events.json'), JSON.stringify({
-  CODE_CHOICES, CARD_TITLES, STATE_UNIT:[...STATE_UNIT],
-  rows:Object.fromEntries(rows.map(row=>[row.id, optionsFor({event:row.id},row)]))
+  CODE_CHOICES:currentCards(CODE_CHOICES), CARD_TITLES:currentCards(CARD_TITLES), STATE_UNIT:[...STATE_UNIT].filter(id=>!retiredCards.has(id)),
+  rows:Object.fromEntries(rows.filter(row=>!retiredCards.has(row.id)).map(row=>{
+    const current=row.id==='H03'?{...row,choices:row.choices.split(' Stage 2 (if famine starts)')[0]}:row;
+    return [row.id,optionsFor({event:row.id},current)];
+  }))
 }));
 
 if (!nativeOnly) await browserFixtures();

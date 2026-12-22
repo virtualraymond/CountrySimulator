@@ -25,7 +25,7 @@ namespace Ledger.Simulation
         {
             readonly NativeWorld world;
             internal readonly double[] Heads,Population,Cash,Education,Literacy,Income,Previous,Fired,Rad,Loy,Qualifications;
-            internal readonly Array Wealth,Food;
+            internal readonly Array Wealth;
             internal readonly int Professions;
             internal Transfers(NativeWorld w)
             {
@@ -43,7 +43,6 @@ namespace Ledger.Simulation
                 Professions=Scalar.OptionalInteger(p?["nP"])??0;
                 Income=Read(h?["incE"]);
                 Wealth=h?["wl"] is JObject wl?w.Column(wl):null;
-                Food=h?["fE"] is JObject food?w.Column(food):null;
                 Previous=Read(politics?["headsPrev"]);
                 if(Previous!=null)
                 {
@@ -199,7 +198,6 @@ namespace Ledger.Simulation
             if(dest<=0)
             {
                 if(pass.Wealth!=null)Array.Copy(pass.Wealth,from,pass.Wealth,to,1);
-                if(pass.Food!=null)Array.Copy(pass.Food,from,pass.Food,to,1);
             }
             var prev=pass.Previous;
             if(prev==null)return;

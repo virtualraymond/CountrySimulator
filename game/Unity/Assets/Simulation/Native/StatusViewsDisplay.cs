@@ -67,7 +67,6 @@ namespace Ledger.Simulation
             ["people"] = Format((double?)m["people"]["pop"],"heads"),
             ["jobless"] = Format((double?)m["jobless"]["count"],"heads"),
             ["rate"] = Format((double?)m["jobless"]["rate"],"pct"),
-            ["starving"] = Format((double?)m["food"]["starving"],"pct"),
             ["rad"] = Format((double?)m["people"]["rad"],"pct"),
             ["loy"] = Format((double?)m["people"]["loy"],"pct"),
             ["literacy"] = Format((double?)m["people"]["literacy"],"pct")

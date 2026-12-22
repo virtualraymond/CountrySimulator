@@ -32,6 +32,92 @@ internal static class PanelChecks
         }
     }
 
+    // Paused Earth campaign. No week, month-end budget pass or new borrowing is required.
+    public static void Repayment(string root,string content)
+    {
+        var catalog=JArray.Parse(File.ReadAllText(Path.Combine(content,"catalog.json")));
+        var setup=new CampaignSetup(content,catalog.OfType<JObject>().Single(e=>(string)e["id"]=="earth1836"));
+        int n=setup.Tables["nations"].IndexOf("usa");
+        var data=NativeData.Load(content,setup);
+        var slots=new SaveSlots(Path.Combine(root,"slots"));
+        using var opening=EarlyReportChecks.Fresh(root,content,"earth1836","usa");
+        var w=new NativeWorld(opening.Snapshot(),data);
+        double[] Field(NativeWorld world,string table,string key)=>world.Column<double>(world.State[table][key]);
+        var book=(JArray)w.State["credit"]["bonds"];
+        foreach(var row in book.Where(b=>(int)b["issuer"]==n).ToArray()) row.Remove();
+        void Bond(int id,double face,double rate,string holder) => book.Add(JObject.FromObject(new {
+            id,issuer=n,kind="perpetual",face,rate,start=0,term=0,holderType=holder,holder=n,purpose="start"}));
+        Bond(99001,500,.03,"bank");
+        Bond(99002,100,.08,"owners");
+        Field(w,"banks","bondsHeld")[n]=500;
+        Field(w,"nations","debt")[n]=600;
+        Field(w,"nations","serviceYear")[n]=23;
+        Field(w,"nations","treasury")[n]=700;
+        Field(w,"fiscal","pace")[n]=.01;
+        Field(w,"fiscal","keep")[n]=100;
+        double owners=Field(w,"nations","ownersCash")[n], spent=Field(w,"fiscal","spendTotal")[18*n+10];
+        CampaignSession Load(NativeWorld world)=>new CampaignSession(content,root,slots,setup,world.Capture(),false);
+        using var session=Load(w);
+        session.Issue(new JObject {["kind"]="set_works_pause",["nation"]="usa",["args"]=new JObject{["paused"]=true}});
+        int version=session.OrderVersion;
+        void Reject(CampaignSession s,double request,string reason)
+        {
+            int before=s.OrderVersion;
+            try { s.RepayNow(request); throw new InvalidDataException("Accepted "+reason); }
+            catch(InvalidOperationException e) { Require(e.Message.Contains(reason),e.Message); }
+            Require(s.OrderVersion==before,"rejected payment invalidated the view");
+        }
+        foreach(var invalid in new[]{0,-1,double.NaN,double.PositiveInfinity}) Reject(session,invalid,"positive");
+        Require(session.RepayNow(321.25)==321.25,"partial payment");
+        Require(session.OrderVersion==version+1 && session.PendingOrders.Count==1 && session.DisplayDay.Index==0,"queued or advanced");
+        Require((double)session.View["treasury"]==378.75 && (double)session.View["debt"]==278.75,"stale headline");
+        var debt=session.Inspect("debt")["debt"];
+        Require((double)debt["debt"]==278.75 && (double)debt["fiscal"]["pace"]==.01 &&
+            (double)debt["fiscal"]["repay"]==0 && Math.Abs((double)debt["service"]-278.75*.03)<1e-8,"debt terms");
+        Require(debt["bonds"].Where(b=>(bool)b["own"]).Sum(b=>(double)b["face"])==278.75,"stale holder rows");
+        Require((double)session.Inspect("budget")["books"]["finance"]["debt"]==278.75,"stale Budget");
+        var paid=new NativeWorld(session.Snapshot(),data);
+        Require(Math.Abs(Field(paid,"nations","ownersCash")[n]-owners-100)<1e-6 &&
+            Field(paid,"banks","bondsHeld")[n]==278.75,"highest rate first, bank and owner settlement");
+        Require(Math.Abs(Field(paid,"fiscal","spendTotal")[18*n+10]-spent-321.25)<1e-6,"repayment accounting");
+        using var restored=Load(paid);
+        Require(restored.RepayNow(1000)==278.75 && (double)restored.View["treasury"]==100 &&
+            (double)restored.View["debt"]==0,"reload and full payoff");
+        Reject(restored,1,"No outstanding debt");
+        Field(paid,"nations","treasury")[n]=.25;
+        using var limited=Load(paid);
+        Require(limited.RepayNow(100)==.25 && (double)limited.View["treasury"]==0 &&
+            (double)limited.View["debt"]==278.50,"cash cap");
+        Reject(limited,1,"no cash");
+        // A stand-in for the settlement iterator exercises rollback and the
+        // opening cutoff without playing a campaign or running the economy.
+        var openingOrders=paid.Inbox.DeepClone();
+        Require(paid.Inbox.Any(order=>(string)order["kind"]=="set_works_pause" &&
+            (string)order["nation"]=="usa"),"lost player order");
+        int cutoff=paid.Inbox.Count,starts=0;
+        System.Collections.Generic.IEnumerable<string> Settle(NativeWorld candidate)
+        {
+            starts++;
+            Require(JToken.DeepEquals(candidate.Inbox,openingOrders),"opening orders changed");
+            candidate.Inbox.Clear();
+            for(int day=0;day<6;day++)yield return "pause";
+            candidate.State["dayOfWeek"]?.Parent.Remove();
+            candidate.State["institutionDays"]?.Parent.Remove();
+            candidate.State["week"]=1;
+        }
+        using var tx=new Transactions(paid,Settle);
+        tx.StepDay();
+        tx.Issue(new JObject{["kind"]="late"});
+        try { tx.RepayNow(n,1,_=>throw new InvalidDataException("view failed")); }
+        catch(InvalidDataException e) when(e.Message=="view failed") {}
+        Require(Field(tx.Published,"nations","treasury")[n]==.25 && tx.Published.OpeningCount==cutoff,"failed payment leaked");
+        Require(tx.RepayNow(n,1,_=>{})==.25 && tx.Next.DayOfWeek==1 && tx.Published.OpeningCount==cutoff,"midweek payment");
+        while(tx.Next.Week==0)tx.StepDay();
+        Require(starts==2 && Field(tx.Published,"nations","debt")[n]==278.5 && tx.Published.Inbox.Count==1 &&
+            (string)tx.Published.Inbox[0]["kind"]=="late","old work overwrote payment or lost late order");
+        Console.WriteLine("PASS paused USA repayment, both holders, reports, reload, debt/cash caps, invalid input, rollback and midweek orders");
+    }
+
     static void CheckStorage()
     {
         const int width=701;

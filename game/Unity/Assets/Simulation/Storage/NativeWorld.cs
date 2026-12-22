@@ -705,6 +705,23 @@ namespace Ledger.Simulation
             root = snapshot;
             envelope = new SaveEnvelope(root);
             State = envelope.State;
+            // Drop obsolete markers before binding columns so forks never retain their buffers.
+            if (source == null)
+            {
+                if (State["pop"] is JObject pop)
+                {
+                    foreach (var field in new[] { "pressure", "trafficAcc", "portAcc", "cholera", "immune",
+                        "cholSrc", "cholDead", "pressHigh", "regionChol" })
+                        pop.Remove(field);
+                    (pop["switch"] as JObject)?.Remove("epidemics");
+                    if (pop["pin"] is JObject pins)
+                    {
+                        pins.Remove("traffic");
+                        pins.Remove("pressure");
+                    }
+                }
+                (State["nations"] as JObject)?.Remove("quarantine");
+            }
             ForkCampaign(source);
             if (source?.State["trade"]?["routes"]?.Annotation<ITradeRows>() is ITradeRows routes)
             {
@@ -759,13 +776,76 @@ namespace Ledger.Simulation
                     identities.Add(clone, id);
                 }
             }
-            if (source == null) RetireTechnologyLicences();
+            if (source == null)
+            {
+                RetireLegacyFeatures();
+                RetireFamine();
+            }
         }
 
-        // Keep the legacy save layout and learned technologies. Pending purchases
-        // and royalty contracts expire on import, before the first view or tick.
-        void RetireTechnologyLicences()
+        // Upgrade imports once, before an old campaign can expose emergency actions.
+        void RetireFamine()
         {
+            (State["households"] as JObject)?.Remove("fE");
+            (State["health"] as JObject)?.Remove("food");
+            var pop = State["pop"] as JObject;
+            bool legacy = pop?.Remove("famState") == true;
+            var progress = State["progress"] as JObject;
+            (progress?["feed"] as JObject)?.Remove("famineShare");
+            (progress?["pin"] as JObject)?.Remove("famineShare");
+            (progress?["yearAcc"] as JObject)?.Remove("famineMax");
+            if (State["alerts"] is JArray alerts)
+                for (int i = alerts.Count - 1; i >= 0; --i)
+                    if ((string)(alerts[i] as JObject)?["kind"] == "famine") alerts.RemoveAt(i);
+            // Keep the historical cause stride. Zero only the retired third contribution.
+            if (legacy && State["politics"]?["gainR"] is JObject gain && gain[Key] != null)
+            {
+                var gains = Column(gain);
+                for (int i = 2; i < gains.Length; i += 11) Array.Clear(gains, i, 1);
+            }
+            if (legacy && State["politics"]?["window"] is JObject windows && windows[Key] != null)
+            {
+                var values = Column<int>(windows);
+                // Legacy saves use 21 law groups per nation. Famine opened
+                // relief and land reform together. Bread riots also opened
+                // relief and tariffs together, potentially on the same week.
+                const int width = 21, tariff = 1, relief = 6, land = 7;
+                for (int i = 0; i + width <= values.Length; i += width)
+                {
+                    if (values[i + relief] == values[i + land])
+                        values[i + relief] = Math.Min(values[i + relief], values[i + tariff]);
+                    values[i + land] = 0;
+                }
+            }
+            if (progress?["markLog"] is JArray log && progress["marks"] is JObject marks && marks[Key] != null)
+            {
+                var totals = Column<double>(marks);
+                for (int i = log.Count - 1; i >= 0; --i)
+                {
+                    if (!(log[i] is JObject entry) || (string)entry["kind"] != "famine") continue;
+                    int n = (int?)entry["nation"] ?? -1;
+                    if ((uint)n < totals.Length) totals[n] = Math.Max(0, totals[n] - ((double?)entry["pts"] ?? 6));
+                    log.RemoveAt(i);
+                }
+            }
+        }
+
+        // Retire obsolete state on import, before the first view or tick.
+        void RetireLegacyFeatures()
+        {
+            // Reserve the old epidemic death slot without shifting migration or housing data.
+            void ClearDeaths(JToken token, int stride)
+            {
+                if (token is JObject marker && marker[Key] != null && Column(marker) is double[] values)
+                    for (int i = 2; i < values.Length; i += stride) values[i] = 0;
+            }
+            if (State["pop"] is JObject pop)
+            {
+                ClearDeaths(pop["month"], 9);
+                ClearDeaths(pop["year"], 8);
+                ClearDeaths(pop["lastYear"], 8);
+            }
+            ClearDeaths((State["flows"] as JObject)?["pop"], 8);
             if (State["research"] is JObject research)
             {
                 (research["orders"] as JArray)?.Clear();
@@ -782,14 +862,15 @@ namespace Ledger.Simulation
                 // Midweek saves hold next week's commands after the opening batch.
                 for (int i = inbox.Count - 1; i >= 0; --i)
                 {
-                    if (!(inbox[i] is JObject cmd) || Text(cmd["kind"]) != "buyLicence") continue;
+                    if (!(inbox[i] is JObject cmd) || Text(cmd["kind"]) is not ("buyLicence" or "quarantine")) continue;
                     if (OpeningCount is int count && i < count) OpeningCount = count - 1;
                     inbox.RemoveAt(i);
                 }
             }
             if (State["alerts"] is JArray alerts)
                 for (int i = alerts.Count - 1; i >= 0; --i)
-                    if (alerts[i] is JObject alert && (Text(alert["command"]) == "buyLicence" ||
+                    if (alerts[i] is JObject alert && (Text(alert["command"]) is "buyLicence" or "quarantine" ||
+                        Text(alert["kind"]) is "cholera" or "disease-pressure" ||
                         (Text(alert["kind"]) == "tech" && Text(alert["how"]) == "licence")))
                         alerts.RemoveAt(i);
         }

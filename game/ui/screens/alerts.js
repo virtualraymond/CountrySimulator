@@ -92,8 +92,6 @@ const A = {
   'servants-dismissed': ['amber', 'worker', (a, N) => `Servants dismissed in ${N.state(a.state)}: a quarter or more of their places gone this month (about ${kHeads(a.amount)} people)`, (a) => [st(a), L.workforce]],
   'plots-full': ['amber', 'grain', (a, N) => `Subsistence Farming in ${N.state(a.state)} is full: the unemployed there stay unemployed`, (a) => [st(a), L.workforce]],   // P10 s.12.1
   'mine-exhausted': ['amber', 'g-raw', (a, N) => `The ${N.good(a.good)} deposit in ${N.state(a.state)} is worked out`, (a) => [st(a), L.invest]],
-  'disease-pressure': ['amber', 'warning', (a, N) => `Disease pressure is high in ${N.state(a.state)}`, (a) => [st(a), L.population, L.budget]],
-  cholera: ['red', 'warning', (a, N) => `Cholera in ${N.state(a.state)}`, (a) => [st(a), L.population, L.budget]],
   famine: ['red', 'grain', (a, N) => `Famine in ${N.state(a.state)}: ${a.starving != null ? `${pct(a.starving)} starving, ${pct(a.severe ?? 0)} severely` : `fed ${pct(a.fed)}`}`, (a) => [L.famine, st(a), a.state != null ? { acts: true, state: a.state, screen: 'state', args: { state: a.state, tab: 'prices' }, label: 'Act', icon: 'shield' } : null]],   // workflow audit: Guarantee / Ban export / Build the staple's building, right on the card
   // P5 (budget, politics, diplomacy)
   'treasury-overdrawn': ['red', 'treasury', (a, N) => `The treasury of ${N.nation(a.nation)} is overdrawn${a.amount != null ? ` (${money(a.amount)})` : ''}`, () => [L.budget, L.debt]],

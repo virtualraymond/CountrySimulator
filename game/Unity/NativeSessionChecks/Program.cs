@@ -8,7 +8,12 @@ using Ledger.Player;
 #endif
 
 #if !SLOTS_ONLY
+if(args.Length==3 && args[2]=="repayment"){PanelChecks.Repayment(args[0],args[1]); return;}
 if(args.Length==3 && args[2]=="panels"){PanelChecks.Run(args[0],args[1]); return;}
+if(args.Length>=3 && args[2]=="early"){EarlyReportChecks.Run(args); return;}
+#if QUEUE_CHECK
+if(args.Length>=3 && args[2]=="queue"){NavigationDesk.Run(args[0],args[1],args.Contains("--measure")); return;}
+#endif
 #endif
 
 string root=args[0],content=args[1],map=args[2];

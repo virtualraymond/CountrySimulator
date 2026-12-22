@@ -174,7 +174,10 @@ namespace Ledger.Simulation
                 switch (a.Type)
                 {
                     case Holder.Building: c.Stocks.TakeHeld((JObject)c.buildings[a.Id], g, a.Got); break;
-                    case Holder.Trader: NativeTraders.TakeHeld(w, a.Id, s, g, a.Got); break;
+                    case Holder.Trader:
+                        if(c.TraderOrders!=null) NativeTraders.TakeHeld(c.TraderOrders, c.Stocks.Qty, a.Id, s, g, a.Got);
+                        else NativeTraders.TakeHeld(w, a.Id, s, g, a.Got);
+                        break;
                     case Holder.Treasury: c.Stocks.TakeStore(s, g, a.Got); break;
                     default: throw new InvalidOperationException("Seller holds no stock");
                 }

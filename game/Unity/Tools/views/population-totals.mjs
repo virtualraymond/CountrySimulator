@@ -38,6 +38,6 @@ export function applyTotals(ctx,result,fitStaff) {
   copy(p.month);
   copy(p.year);
   if(offset!==values.length) throw new Error('Population report length');
-  for(const a of [p.fedSum,p.lodgAcc,p.trafficAcc,p.portAcc]) a.fill(0);
+  for(const a of [p.fedSum,p.lodgAcc]) a.fill(0);
   p.weeksAcc=0;
 }

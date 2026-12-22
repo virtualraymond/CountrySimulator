@@ -39,7 +39,7 @@ namespace Ledger.Simulation
             }
         }
 
-        static bool RailCandidates(NativeWorld w,GameTables t,Recipes recipes,int s,JObject row,Recipe r,
+        static bool RailCandidates(NativeWorld w,GameTables t,Recipes recipes,int s,int? host,JObject row,Recipe r,
             double conf,double need,double cost,double signal,double duration,List<Bid> output,ForecastBook book,bool report,bool deferred,ref double[] railCapacity)
         {
             int service=recipes.ServiceIndex("railfreight");
@@ -68,7 +68,7 @@ namespace Ledger.Simulation
                 double exp=52*f*margin*conf;
                 var bid=new Bid { ScanOrder=output.Count,
                     Display=deferred?new NativeInvestmentAudit.Entry():null,
-                    State=s,Type="railway",Signal=signal,Leg=l,End=edge.From==s?0:1,
+                    State=s,Host=host,Type="railway",Signal=signal,Leg=l,End=edge.From==s?0:1,
                     Staff=(-1,0,double.PositiveInfinity,0),Hurdle=need,Return=exp/(cost*(1+need*duration)),
                     Project=new PrivateQuotes.Project { Cost=cost,Exp=exp,Time=duration,Employment=1,
                         Max=size*gap/capacity,Scale=size*Math.Max(1,gap/capacity) }
@@ -79,6 +79,7 @@ namespace Ledger.Simulation
                     ["T"]=duration, ["coming"]=0, ["trend"]=0, ["hurdle"]=need }, ["scale"]=size*Math.Max(1,gap/capacity),
                     ["place"]=new JObject { ["newLine"]=false, ["imports"]=true, ["buys"]=0, ["makes"]=0,
                     ["staff"]=new JObject { ["prof"]=-1, ["perCap"]=0, ["free"]=double.PositiveInfinity } } };
+                if(report && host.HasValue) bid.Report["host"]=host.Value;
                 if(book!=null) bid.Priority=Priority(book,s,Crew(row),r,exp,f,bid.Report,bid.Display);
                 output.Add(bid);
             }

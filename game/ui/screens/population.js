@@ -1,8 +1,8 @@
 // Population (P9 U9; specs/P9-screens.md s.8 T17, design ui_screens.md s.13). One row per own state from the P4 S
-// arrays (fed, jobless, literacy, city share, housing, rent, disease, births / deaths / migration) and P5 unrest,
+// arrays (fed, jobless, literacy, city share, housing, rent, births / deaths / migration) and P5 unrest,
 // people = Σ pHead over professions. Famine (Victoria 3): 35% of a state's people starving and 15% severely ⇒ `--neg` + warning; some
 // starving ⇒ `--warn`. Every field read with ?. (R8). Relief orders: P2 `override` guarantee /
-// export ban of the staple, P4 `quarantine { on }`; open granaries, soup kitchens, buy abroad: owed (lock).
+// export ban of the staple; open granaries, soup kitchens, buy abroad: owed (lock).
 //
 // Pure (Node-testable): coreFamine(A, s), populationModel(...), populationHtml(model). The Food Security tab is ui/screens/foodsec.js.
 
@@ -21,7 +21,7 @@ import { ownStatesOf } from '../kit/own.js';
 
 /** Sort keys of the states table. */
 export const PP_SORT = Object.freeze({ name: (r) => r.name, people: (r) => r.people, fed: (r) => r.fed, jobless: (r) => r.jobless, onPlot: (r) => r.onPlot,
-  unrest: (r) => r.unrest, living: (r) => r.living, literacy: (r) => r.literacy, city: (r) => r.city, housing: (r) => r.housing, rent: (r) => r.rent, disease: (r) => r.disease,
+  unrest: (r) => r.unrest, living: (r) => r.living, literacy: (r) => r.literacy, city: (r) => r.city, housing: (r) => r.housing, rent: (r) => r.rent,
   births: (r) => r.births, deaths: (r) => r.deaths, migIn: (r) => r.migIn, migOut: (r) => r.migOut });
 
 export const id = 'population';
@@ -85,7 +85,7 @@ export function populationModel(tables, snap, statik, me = 0) {
     }
     const g = (k) => S(k)?.[s];
     rows.push({ s, id: ids[s], name: names(s), people, profs, fed: g('fed'), famine: coreFamine(A, s), jobless: g('jobless'), onPlot: g('onPlot'), unrest: g('unrest'),
-      literacy: g('literacy'), city: g('cityShare'), housing: g('housing'), rent: g('rent'), disease: g('disease'),
+      literacy: g('literacy'), city: g('cityShare'), housing: g('housing'), rent: g('rent'),
       births: g('births'), deaths: g('deaths'), migIn: g('migIn'), migOut: g('migOut'), outCapped: g('outCapped') === 1,
       living: stateLiving(A, s, nP),
       ages: A.ageS?.length === nS * 3 ? [A.ageS[s * 3], A.ageS[s * 3 + 1], A.ageS[s * 3 + 2]] : null, slum: g('slumS') });
@@ -144,11 +144,6 @@ function growthHtml(n, nid = null) {
 export const heads = (v, explain = null) => (Number.isFinite(v)
   ? `<span class="num${explain ? ' ex' : ''}"${explain ? ` data-explain="${esc(explain)}" tabindex="0"` : ''}>${esc(kHeads(v))}</span>` : notYet());   // night 3: one unit across the table (was 6,786 beside 504k)
 const k = (v, explain = null) => (Number.isFinite(v) ? `<span class="num"${explain ? ` data-explain="${esc(explain)}"` : ''}>${icon('people', { label: 'people' })}${kHeads(v)}</span>` : notYet());   // night 3: "0.0k" read as broken
-
-function diseaseCell(v, sid) {
-  if (!Number.isFinite(v)) return notYet();
-  return v > 0 ? chip('neg', 'cholera', { icon: 'warning', explain: `disease:${sid}` }) : `<span class="chip tn tn-neutral" data-explain="disease:${esc(sid)}">${icon('check')}none</span>`;
-}
 
 const sbar = (v, colour) => (Number.isFinite(v) ? `<span class="pp-bar" style="--c:${colour}"><i style="width:${Math.max(0, Math.min(100, v * 100)).toFixed(1)}%"></i></span>` : '');
 
@@ -357,7 +352,7 @@ function mapChipsHtml(profs) {
 /** populationHtml(model, open, sort, shut, openSt) -> the Overview tab as V3: the three strata columns, then Census Data (the States tab). */
 export function populationHtml(model, open = new Set(), sort = null, shut = new Set(), openSt = new Set()) {
   return strataHtml(model.strata ?? null, openSt)
-    + `<button type="button" class="pp-census" data-pp-tab="states" title="Every state: people, fed, jobless, literacy, housing and disease">Census Data</button>`;
+    + `<button type="button" class="pp-census" data-pp-tab="states" title="Every state: people, fed, jobless, literacy and housing">Census Data</button>`;
 }
 
 /** compositionHtml(model, shut) -> your people by profession and by state, as two treemaps stacked (the sim keeps no culture per person). */
@@ -394,12 +389,10 @@ function stateRowHtml(r, isOpen, model) {
   const relief = r.famine?.share > 0 && model?.staple ? `<button type="button" class="pp-guar" ${attrs({ 'data-state': r.id })} title="Order a guaranteed supply of the staple to this state from next week">${icon('shield')}Guarantee ${esc(model.staple)} supply</button>` : '';
   const acts = `<div class="pp-acts"><button type="button" ${nav('workforce', { state: r.id })}>${icon('worker')}See workers</button>`
     + (r.famine?.share > 0 || r.famine?.famine ? `<button type="button" class="pp-tabgo" data-pp-tab="food">${icon('grain')}Food Security: causes and relief</button>` : '') + relief
-    + `<button type="button" class="pp-q" data-on="1" title="Close the ports to sick arrivals (all your ports)">${icon('lock')}Quarantine the ports</button><button type="button" class="pp-q" data-on="0">${icon('check')}Lift the quarantine</button>`
     + `<button type="button" ${nav('planner', { type: 'tenements' })}>${icon('crane')}Build tenements</button>`
     + `<button type="button" ${nav('laws', { tab: 'institutions' })} title="The Health System institution lowers deaths in every state">${icon('bandage')}Health System</button></div>`;
   return `<div class="pp-r open" data-state="${esc(r.id)}">${head}<div class="pp-more"><div class="pp-kv4">`
     + kv('book', 'Literacy', value(r.literacy, 'pct', { icon: null, explain: `literacy:${r.id}` })) + kv('building', 'In cities', value(r.city, 'pct', { icon: null }))
-    + kv('warning', 'Disease', diseaseCell(r.disease, r.id))
     + `</div><div class="pp-fedl">${icon('grain', { size: 13 })}Fed ${fedCell(r.fed, r.famine ?? { famine: false, share: 0, severe: 0 }, `fed:${r.id}`)}</div>${comp}${facts}${acts}</div></div>`;
 }
 
@@ -536,8 +529,6 @@ export function mount(target, ctx) {
     const g = e.target.closest('.pp-guar');
     if (g) { ctxRef.send({ kind: 'override', args: { kind: 'guarantee', state: g.dataset.state, good: staplePick(ctxRef.tables) } });
       g.outerHTML = chip('info', 'guarantee ordered: from next week', { icon: 'shield' }); return; }
-    const q = e.target.closest('.pp-q');
-    if (q) { ctxRef.send({ kind: 'quarantine', args: { on: q.dataset.on === '1' } }); return; }
     if (e.target.closest('button, a, input, select, [data-explain], [data-open]')) return;
     const sc = e.target.closest('[data-stratum]');   // a click anywhere on a column / row unfolds it
     if (sc) { flip(openStrata, sc.dataset.stratum); redo(); return; }

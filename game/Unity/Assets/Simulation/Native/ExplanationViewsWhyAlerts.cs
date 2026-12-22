@@ -62,8 +62,6 @@ namespace Ledger.Simulation
                         Add("worker","unemployed in "+place,max,"heads","jobless:"+place);
                     }
                     return;
-                case "famine":
-                    if(WhyFed(s,a["fed"],trail))return;break;
                 case "treasury-overdrawn":case "forced-budget":
                     var flows=w["flows"];
                     if(n<0 || flows?["taxWeek"]==null || flows["spendWeek"]==null)break;
@@ -77,14 +75,6 @@ namespace Ledger.Simulation
                     Add("treasury","This week's budget balance",tax-spend,"money","balance:"+nation);
                     if(big>=0)Add("coin","Largest spending: "+WhyLabels[big],-largest,"money","spend:"+nation+":"+WhyLines[big]);
                     WhyBonds(trail,n,nation,13);return;
-                case "cholera":
-                    if(s<0)break;
-                    Add("warning","disease pressure in "+state,a["pressure"],"qty","disease:"+state,week);
-                    if((double?)a["slum_share"]!=null)Add("building","city people in slums in "+state,a["slum_share"],"pct","rent:"+state,week);
-                    if(a["source"]?.Type==JTokenType.Integer && (int)a["source"]==3 && a["from"]?.Type==JTokenType.Integer &&
-                       Row("states",(int)a["from"]) is JObject origin)
-                        Add("migration","spread from "+origin["id"],null,"word","disease:"+origin["id"],week);
-                    break;
                 case "plots-full":case "servants-dismissed":
                     if(s<0)break;
                     if(kind=="plots-full")

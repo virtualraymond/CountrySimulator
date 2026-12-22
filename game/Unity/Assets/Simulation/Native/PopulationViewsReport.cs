@@ -19,19 +19,11 @@ namespace Ledger.Simulation
             return new JObject{["id"]=r["id"],["p"]=p,["name"]=r["name"]??r["id"]};
         }
 
-        double FoodBonus()
-        {
-            int step=Math.Min(3,Math.Max(0,(int)Num(world.State["nations"],"poorRelief",me)));
-            double size=Num(world.State["socsec"],"size",me,2);
-            return Num(world.State["health"],"food",me)+(step==0 || size<=0 ? 0 : Math.Max(1,Math.Min(5,size))*(step==3?.03:.02));
-        }
-
         JObject Row(int s)
         {
             var profs=new JArray();
-            double people=0,fed=0,lit=0,living=0,starve=0,severe=0,slum=0,beds=0,urbanBeds=0;
+            double people=0,fed=0,lit=0,living=0,slum=0,beds=0,urbanBeds=0;
             var ages=new double[3];
-            double bonus=FoodBonus();
             var town=new double[np]; int sv=-1;
             bool active=(bool?)Pop?["on"]==true;
             for(int p=0;p<np;p++)
@@ -46,9 +38,6 @@ namespace Ledger.Simulation
                     fed+=heads*Num(H,"foodFill",i);
                     living+=heads*Living(i);
                     lit+=heads*(active?Num(Pop,"lit",i,Num(H,"lit0",s,.3)):Num(H,"lit0",s,.3));
-                    double security=Num(H,"fE",i,1)+bonus;
-                    if(security<.4) starve+=heads;
-                    if(security<.2) severe+=heads;
                 }
                 slum+=Num(Pop,"slum",i);
                 double total=0;
@@ -72,7 +61,6 @@ namespace Ledger.Simulation
             }
             bool hasAges=Pop?["n"]!=null && Pop["slum"]!=null && np>0;
             var r=JObject.FromObject(new {s,id=(string)tables["states"][s]["id"],name=StateName(s),people,profs,
-                famine=new {famine=Num(Pop,"famState",s)>0,share=people>0?starve/people:0,severe=people>0?severe/people:0},
                 literacy=people>0?lit/people:active?Num(Pop,"lit",s*np,.30):Num(H,"lit0",s,.30),
                 outCapped=Num(Pop,"outNoted",s,1)<1,ages=hasAges?ages:null});
             if(people>0) r["living"]=living/people;
@@ -84,13 +72,13 @@ namespace Ledger.Simulation
                 if(src is JObject && src[key]!=null && Column(src[key]).Length==ns) r[dest]=Num(src,key,s);
             }
             Field(H,"jobless","jobless"); Field(H,"onPlotS","onPlot"); Field(world.State["politics"],"unrest","unrest");
-            Field(Pop,"places","housing"); Field(Pop,"cholera","disease");
+            Field(Pop,"places","housing");
             int k=recipes.ServiceIndex("lodging");
             if(Pop!=null && k>=0) r["rent"]=Num(world.State["services"],"price",s*recipes.ServiceCount+k);
             if(active && Column(Pop["month"])?.Length==ns*9)
             {
                 double M(int j)=>Num(Pop,"month",s*9+j);
-                r["births"]=M(0);r["deaths"]=M(1)+M(2);
+                r["births"]=M(0);r["deaths"]=M(1);
                 r["migIn"]=M(3)+M(6)+M(7);r["migOut"]=M(4)+M(5);
             }
             return r;

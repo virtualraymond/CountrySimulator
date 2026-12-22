@@ -101,7 +101,7 @@ export function trade(sim, n) {
     t.methods?.rows.forEach((m,i)=>{if(methodOpen(w,t,n,i))producer(m.building,m.outputs);});
     for(const step of t.methodsteps?.rows??[])if(stepOpen(w,t,n,step))producer(step.building,step.delta?.outputs);
   }
-  const recommended=[], obstacles=[], counts={'Freight':0,'Tariff':0,'Blocked':0,'No price gap':0};
+  const recommended=[], obstacles=[], counts={'No transport':0,'Freight full':0,'Freight cost':0,'Tariff':0,'Blocked':0,'No price gap':0};
   const desk=ask.map(({g,dir,qty})=>{
     const row=goods[g],id=row.good,side=quotes.get(id)?.[dir];
     const list=(side?.quotes??[]).slice().sort((a,b)=>b.pay-a.pay);
@@ -112,8 +112,10 @@ export function trade(sim, n) {
       const imp=dir==='imp', field=imp?'import':'export', duty=imp?'impDuty':'expDuty';
       const mine=p[duty],other=p[imp?'expDuty':'impDuty'],gap=q.buyer-p.src;
       const profit=pay+p.margin,volume=flow>.01?flow:qty;
-      const status=block?'Blocked':flow>.01?profit<0?'Winding down':q.waiting>flow*.25?'Goods wait':'Running':
-        pay>=0?'Would pay':gap<=1e-6?'No price gap':gap<p.freight?'Freight':
+      // The browser reference records no freight room, so no leg is named here.
+      const turned=q.turned??0, missing=null;
+      const status=block?'Blocked':flow>.01?profit<0?'Winding down':turned>flow*.25?'Freight full':'Running':
+        pay>=0?turned>.01?'Freight full':'Would pay':gap<=1e-6?'No price gap':gap<p.freight?'Freight cost':
         gap-p.freight<mine+other-p.sub?'Tariff':'Too thin';
       const actions=[];
       const add=(label,order,catchText,after=null)=>{
@@ -149,7 +151,7 @@ export function trade(sim, n) {
           else if(partner) add('Diplomacy',{kind:'diplomacy',partner},'Review restrictions with the other nation.');
         }
       }
-      if((status==='Freight'||status==='Goods wait')&&q.dear){
+      if(status==='Freight cost'&&q.dear){
         const type={road:'wagonyard',river:'wagonyard',canal:'wagonyard',rail:'railway',coast:'port',sea:'port'}[q.dear.mode];
         if(type && q.dear.mine)add('Build '+(t.buildings?.rows[t.buildings.index.get(type)]?.name??type),
           build(q.dear.state,type),'Highest freight cost at '+place(q.dear.state)+'.');
@@ -161,10 +163,10 @@ export function trade(sim, n) {
       if(flow>.01 && imp && partner && partner!==nation && !block)
         add('Embargo for 26 weeks',{kind:'override',impact:-profit*flow,args:{kind:'embargo',target:partner,good:id,weeks:26}},
           'Stops this good in both directions and worsens relations.');
-      const report={dir,partner,region:q.region,src:q.src,dst:q.dst,from:place(q.src),to:place(q.dst),block,flow,waiting:q.waiting,parts:p,buyer:q.buyer,
+      const report={dir,partner,region:q.region,src:q.src,dst:q.dst,from:place(q.src),to:place(q.dst),block,flow,turned,missing,parts:p,buyer:q.buyer,
         landed:q.landed,pay,status,actions};
-      if(gap>1e-6 && status in counts)counts[status]++;
-      if(gap>1e-6 && ['Freight','Tariff','Blocked'].includes(status))
+      if((gap>1e-6 || status==='No price gap') && status in counts)counts[status]++;
+      if(gap>1e-6 && flow<=.01 && ['Freight full','Freight cost','Tariff','Blocked'].includes(status))
         obstacles.push({g,report,gain:gap*qty});
       return report;
     });
@@ -180,9 +182,10 @@ export function trade(sim, n) {
     if(seen.has(key))return false;
     seen.add(key);return true;
   }).slice(0,5);
-  // Chrome fills blocked during the two make() passes, after its initial sort.
-  // Keep the visible desk order and the first ten, including ties.
-  const stopped=obstacles.slice(0,10);
+  // The largest price gap for each good that something stops.
+  const widest=new Map();
+  for(const o of obstacles)if(!(widest.get(o.g)?.gain>=o.gain))widest.set(o.g,o);
+  const stopped=[...widest.values()].sort((a,b)=>b.gain-a.gain||a.g-b.g).slice(0,10);
   const live=[], perGood=goods.map(()=>new Map());
   const endpoint=s=>s<0?regions[-1-s]?.id:t.states.rows[s]?.id;
   let count = 0, interrupted = 0;

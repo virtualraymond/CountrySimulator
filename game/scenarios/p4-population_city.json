@@ -1,25 +1,21 @@
 {
-  "about": "P4-pop s.6.2-6.3 cities: a1 hands 400 (city) + farmhands 600; housed 200 (lodging at the 0.3 place), places 120, fed 1, cover 0, traffic 0; vital + epidemics. Slum 200 (hands 50%), crowding 2.5, pressure 75, no spark; hands D = 30 x 1.25 x 1.1 (Q8; spec 32 -> 44.0).",
+  "about": "P4-pop s.6.2-6.3 cities: a1 hands 400 (city) + farmhands 600; housed 200 (lodging at the 0.3 place), places 120, fed 1, cover 0; vital only. Slum 200 (hands 50%), crowding 2.5; hands D = 30 x 1.25 x 1.1 (Q8; spec 32 -> 44.0).",
   "fixture": "chain", "seed": 1, "years": 1, "ledger": "all",
   "start": {
     "people": { "clear": true, "groups": { "t5_a1:hands": [370, 560, 70] } },
-    "popPin": { "housed": { "t5_a1": 200 }, "places": { "t5_a1": 120 }, "fed": { "*": 1 }, "cov": { "*": 0 }, "traffic": { "*": 0 },
+    "popPin": { "housed": { "t5_a1": 200 }, "places": { "t5_a1": 120 }, "fed": { "*": 1 }, "cov": { "*": 0 },
       "lit": { "*": 0.15 }, "r": { "*": 1 } },
-    "popSwitch": { "only": ["vital", "epidemics"] }
+    "popSwitch": { "only": ["vital"] }
   },
   "print": { "fields": [ { "path": "pop.slum[t5_a1][hands]", "label": "slum" }, { "path": "pop.crowd[t5_a1]", "label": "kappa" },
-    { "path": "pop.pressure[t5_a1]", "label": "pressure" }, { "path": "pop.dRate[t5_a1][hands]", "label": "D hands" },
+    { "path": "pop.dRate[t5_a1][hands]", "label": "D hands" },
     { "path": "pop.dRate[t5_a1][hands]", "label": "D farm" }, { "path": "pop.last.slumShare[t5_a1]", "label": "slum sh" } ] },
   "expect": [
     "pop.slum[t5_a1][hands] == 200 at week 3",
     "pop.city[t5_a1][hands] == 400 at week 3",
     "pop.crowd[t5_a1] == 2.5 at week 3",
-    "pop.pressure[t5_a1] == 75 at week 3",
     "pop.last.slumShare[t5_a1] == 0.5 at week 3",
     "pop.dRate[t5_a1][hands] == 41.25 at week 3",
-    "pop.dRate[t5_a1][hands] == 30 at week 3",
-    "pop.pressure[t5_a1] <= 80 always",
-    "pop.cholera[t5_a1] == 0 always",
-    "alerts.cholera == 0"
+    "pop.dRate[t5_a1][hands] == 30 at week 3"
   ]
 }

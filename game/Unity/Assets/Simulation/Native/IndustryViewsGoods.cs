@@ -47,22 +47,25 @@ namespace Ledger.Simulation
                     (row["crops"] as JArray)?.Values<string>().Contains(crop)==true);
             }
 
-            void Index(bool detailed)
+            void Index(bool detailed,string focus)
             {
-                var primary=new HashSet<string>();
-                foreach (var b in t.Rows("buildings"))
+                if (!detailed)
                 {
-                    string type=(string)b["id"];
-                    if (!defaults.TryGetValue(type,out var def)) continue;
-                    int i=0;
-                    foreach (var x in def["outputs"] as JArray??new JArray())
+                    var primary=new HashSet<string>();
+                    foreach (var b in t.Rows("buildings"))
                     {
-                        string id=(string)x["good"];
-                        if (D(x,"qty")>0 && ((i==0 && primary.Add(id)) || !maker.ContainsKey(id))) maker[id]=type;
-                        i++;
+                        string type=(string)b["id"];
+                        if (!defaults.TryGetValue(type,out var def)) continue;
+                        int i=0;
+                        foreach (var x in def["outputs"] as JArray??new JArray())
+                        {
+                            string id=(string)x["good"];
+                            if (D(x,"qty")>0 && ((i==0 && primary.Add(id)) || !maker.ContainsKey(id))) maker[id]=type;
+                            i++;
+                        }
                     }
+                    return;
                 }
-                if (!detailed) return;
                 var active=new Dictionary<string,int>();
                 foreach (var b in buildings)
                 {
@@ -74,7 +77,7 @@ namespace Ledger.Simulation
                     {
                         foreach (string part in (method??"undefined").Split('+')) active[part]=active.GetValueOrDefault(part)+1;
                         foreach (string id in (recipe?["outputs"] as JArray??new JArray()).Select(x=>(string)x["good"]).Distinct())
-                            levels[(state,id)]=levels.GetValueOrDefault((state,id))+D(b,"levels",D(b,"built"));
+                            if (focus==null || id==focus) levels[(state,id)]=levels.GetValueOrDefault((state,id))+D(b,"levels",D(b,"built"));
                     }
                     if (method==null || !(recipe?["outputs"] is JArray outputs) || outputs.Count==0 || D(outputs[0],"qty")<=0) continue;
                     var a=WeeklyAccount.View(b["acct"]);
@@ -82,7 +85,7 @@ namespace Ledger.Simulation
                     foreach (var side in Sides)
                     foreach (var line in recipe[side] as JArray??new JArray())
                     {
-                        if (D(line,"qty")<=0) continue;
+                        if ((focus!=null && (string)line["good"]!=focus) || D(line,"qty")<=0) continue;
                         var key=((string)line["good"],side);
                         if (!amounts.TryGetValue(key,out var byType)) amounts[key]=byType=new Dictionary<string,JObject>();
                         if (!byType.TryGetValue(type,out var r)) byType[type]=r=new JObject { ["type"]=type };
@@ -103,13 +106,14 @@ namespace Ledger.Simulation
                     var delta=row["delta"] as JObject;
                     if (string.IsNullOrEmpty(type) || (string)row["group"]=="alias" || (delta!=null && type=="plots")) continue;
                     var tech=delta==null ? t.Find("buildings",type)?["unlockTechs"] as JArray : null;
-                    var needs=new JArray((row["needs"] as JArray??new JArray()).Values<string>()
-                        .Concat((tech??new JArray()).Values<string>()).Distinct().Where(Missing));
+                    JArray needs=null;
                     foreach (var side in Sides)
                     foreach (var x in (delta??row)[side] as JArray??new JArray())
                     {
-                        if (D(x,"qty")<=0) continue;
                         string id=(string)x["good"];
+                        if ((focus!=null && id!=focus) || D(x,"qty")<=0) continue;
+                        needs??=new JArray((row["needs"] as JArray??new JArray()).Values<string>()
+                            .Concat((tech??new JArray()).Values<string>()).Distinct().Where(Missing));
                         if (!uses.TryGetValue(id,out var list)) uses[id]=list=new List<JObject>();
                         list.Add(new JObject { ["side"]=side,["type"]=type,["name"]=row["name"]??row["id"],
                             ["qty"]=x["qty"],["needs"]=needs,["sites"]=active.GetValueOrDefault((string)row["id"]) });
@@ -127,19 +131,37 @@ namespace Ledger.Simulation
                 }
             }
 
-            JArray Commodities(int cap,bool detailed,int selected)
+            JArray Commodities(int cap,bool detailed,int selected,string requested,bool localOnly)
             {
-                Index(detailed);
+                bool hasServices=t.Has("services");
+                bool Visible(JToken row)=>hasServices || (string)row["kind"] is not ("service" or "freight");
+                // Match the goods picker, including its fallback for stale or missing IDs.
+                string focus=null;
+                if (requested!=null)
+                {
+                    for (int g=0;g<G;g++)
+                    {
+                        var row=t["goods"][g];
+                        if (!Visible(row)) continue;
+                        string key=(string)row["id"];
+                        focus??=key;
+                        if (key==requested) { focus=key; break; }
+                    }
+                    if (focus==null) return new JArray();
+                }
+                Index(detailed,focus);
                 var output=new JArray(); var stock=s["stocks"];
                 bool cleared=detailed && Enumerable.Range(0,G*nations.Length).Any(i=>At(m["supply"],i)+At(m["demand"],i)>0);
                 for (int g=0;g<G;g++)
                 {
                     var good=t["goods"][g]; string id=(string)good["id"];
-                    if (!t.Has("services") && (string)good["kind"] is "service" or "freight") continue;
+                    if (!Visible(good)) continue;
+                    var item=new JObject { ["id"]=id,["name"]=string.IsNullOrEmpty((string)good["name"])?good["id"]:good["name"] };
+                    if (focus!=null && id!=focus) { output.Add(item); continue; }
                     int idx=cap*G+g;
                     var local=new JObject();
-                    var item=new JObject { ["id"]=id,["name"]=string.IsNullOrEmpty((string)good["name"])?good["id"]:good["name"],
-                        ["price"]=At(m["price"],idx),["base"]=At(m["base"],idx),["local"]=local,["maker"]=maker.GetValueOrDefault(id) };
+                    item["price"]=At(m["price"],idx); item["base"]=At(m["base"],idx);
+                    item["local"]=local;
                     if (detailed)
                     {
                         var list=new JArray((uses.GetValueOrDefault(id)??new List<JObject>()).OrderBy(x=>x["needs"].HasValues)
@@ -147,6 +169,7 @@ namespace Ledger.Simulation
                         item["uses"]=list;
                         item["maker"]=list.FirstOrDefault(x=>(string)x["side"]=="outputs" && !x["needs"].HasValues)?["type"];
                     }
+                    else item["maker"]=maker.GetValueOrDefault(id);
                     double supply=0,demand=0,qty=0;
                     foreach (int st in states)
                     {
@@ -154,6 +177,8 @@ namespace Ledger.Simulation
                         double shelf=At(stock["qty"],i), inputs=At(stock["inQty"],i), store=At(stock["store"],i);
                         double sell=At(m["supply"],i), buy=At(m["demand"],i);
                         supply+=sell; demand+=buy; qty+=shelf+inputs+store;
+                        // State tabs share the selected location. Keep national totals for the picker.
+                        if(localOnly && st!=selected) continue;
                         var row=new JObject { ["price"]=At(m["price"],i),["base"]=At(m["base"],i),["supply"]=sell,
                             ["demand"]=buy,["fill"]=At(m["fill"],i),["made"]=At(flows["made"],i,sell),["used"]=At(flows["used"],i,buy),
                             ["imp"]=At(flows["shippedIn"],i),["exp"]=At(flows["shippedOut"],i),["balance"]=sell-buy,

@@ -19,7 +19,7 @@ namespace Ledger.Simulation
     {
         sealed partial class Projection
         {
-            static readonly string[] Rad={"sol_fall","below_expected","hunger","fired","events","cooled","diluted","legitimacy","movements","moves","revolution"};
+            static readonly string[] Rad={"sol_fall","below_expected",null,"fired","events","cooled","diluted","legitimacy","movements","moves","revolution"};
             static readonly string[] Loy={"sol_rise","events","turned","diluted","legitimacy","movements","moves"};
             internal static readonly HashSet<string> Farms=new HashSet<string> {
                 "farm","opiump","orchard","cottonp","sugarp","tobaccop","teap","coffeep","silkp","vineyard","stock" };
@@ -41,7 +41,7 @@ namespace Ledger.Simulation
                     bool active=ready && politics[key] is JObject col && w.Column(col).Length==nations.Length*names.Length;
                     var result=new JObject();
                     for (int j=0;j<names.Length;j++)
-                        result[names[j]]=active ? At(politics[key],state*names.Length+j)*At(politics["monthHeads"],state,pop)/100 : 0;
+                        if(names[j]!=null) result[names[j]]=active ? At(politics[key],state*names.Length+j)*At(politics["monthHeads"],state,pop)/100 : 0;
                     return result;
                 }
                 var sr=Causes("gainR",Rad); var sl=Causes("gainL",Loy);
@@ -53,7 +53,7 @@ namespace Ledger.Simulation
             {
                 var row=PopulationViews.CensusRow(w,n,i);
                 var census=new JObject { ["hhCash"]=Enumerable.Range(0,P).Sum(p=>At(h["cash"],i*P+p)) };
-                Copy(census,row,"onPlot","literacy","disease","births","deaths","migIn","migOut","rent","housing","jobless","fed");
+                Copy(census,row,"onPlot","literacy","births","deaths","migIn","migOut","rent","housing","jobless","fed");
                 if(row["city"]!=null) census["cityShare"]=row["city"];
                 view["census"]=census;
                 var goods=Enumerable.Range(0,G).Select(g=>(id:(string)t["goods"][g]["id"],k:i*G+g)).ToArray();
@@ -121,11 +121,12 @@ namespace Ledger.Simulation
                 return land;
             }
 
-            JObject Books((double output,double transport,double used)[] totals)
+            JObject Books((double output,double transport,double used)[] totals,int selected)
             {
                 var result=new JObject();
                 foreach (int i in states)
                 {
+                    if(selected>=0 && i!=selected) continue;
                     var profs=new JArray(); var workforce=new JArray();
                     bool headsAvailable=P>0;
                     double heads=0, living=0, fed=0;

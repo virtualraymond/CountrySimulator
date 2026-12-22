@@ -13,12 +13,10 @@ namespace Ledger.Player
     {
         static readonly (string id,string title,string question)[] MapModes={
             ("confidence","Confidence","Each nation’s credit phase. Panic and depression stop lending."),
-            ("famine","Famine","Where are people starving? Food security below 40% signals starvation."),
             ("flows","Flows","Which states trade the most? Wider arrows show more goods shipped."),
             ("foreign","Foreign capital","How much of each state’s industry foreigners own."),
             ("freight","Freight","What moving goods costs in each state. Dear freight makes everything dearer."),
             ("bottlenecks","Freight bottlenecks","Where goods are turned away for lack of freight, and what to build."),
-            ("health","Health and housing","Disease pressure from crowding and slums. Housing and food lower it."),
             ("industry","Industry","Where your industry stands, and where it sits idle."),
             ("literacy","Literacy","Who can read? The Schools institution raises literacy."),
             ("migration","Migration","Where people are arriving and leaving."),
@@ -32,7 +30,7 @@ namespace Ledger.Player
             ("resources","Resources","Which mines and plantations each state can hold: they can only go where the land allows."),
             ("room","Room and return","Where this building pays best and has room to grow."),
             ("shortages","Shortages","Where goods ran out this week. Food or fuel short means hunger and cold."),
-            ("living","Standard of Living","How well people live. Falling below expectations can turn people radical. Check Food Security for starvation."),
+            ("living","Standard of Living","How well people live. Falling below expectations can turn people radical."),
             ("terrain","Terrain","What can each state farm or mine on its land?"),
             ("unrest","Turmoil","Where are at least a quarter of people radical? Taxes are wasted, building slows, migrants stay away."),
             ("jobless","Unemployment","Where wage workers have no job. Build where idle hands are."),
@@ -194,8 +192,8 @@ namespace Ledger.Player
                     inspect.style.minHeight=36;
                     Enamel(inspect);
                     inspect.style.unityTextAlign=TextAnchor.MiddleLeft;
-                    if(id is "room" or "resources" or "jobless" or "health" or "freight" or "railways")
-                        Control(line,"Plan",()=>Plan(id switch{"room"=>choice,"health"=>"tenements","railways" or "freight"=>"railway",_=>null},sid));
+                    if(id is "room" or "resources" or "jobless" or "freight" or "railways")
+                        Control(line,"Plan",()=>Plan(id switch{"room"=>choice,"railways" or "freight"=>"railway",_=>null},sid));
                     else if(id=="literacy")Control(line,"Schools",()=>Open("budget"));
                     else if(nations)Control(line,country==nation?"Overview":"Diplomacy",InspectRow);
                     else if(id is "shortages" or "prices")
@@ -630,6 +628,12 @@ namespace Ledger.Player
                 var menu=page.Q<Button>("map-unrest").GetFirstAncestorOfType<ScrollView>();
                 ClearOf(menu,page.Q("map-menu").parent,"menu and dock");
                 await Save("menu");
+                if(page.Q("map-famine")!=null)throw new InvalidDataException("Retired map mode");
+                await Click(page.Q<Button>("map-living"));
+                await Ready(()=>page.Q("map-card-living")!=null && lensValues!=null,"Standard of Living");
+                await Save("living");
+                Back();
+                await Ready(()=>openPanel=="map" && lensValues==null && page.Q("map-unrest")!=null,"return from living standards");
                 await Click(page.Q<Button>("map-unrest"));
                 await Ready(()=>page.Q("map-card-unrest")!=null && lensValues!=null,"Turmoil");
                 await Save("turmoil");
@@ -810,7 +814,7 @@ namespace Ledger.Player
                 await Ready(()=>openPanel=="desk","return without Earth");
                 return;
             }
-            if(MapModes.Length!=27 || MapModes.Any(m=>page.Q<Button>("map-"+m.id)==null))
+            if(MapModes.Length!=26 || MapModes.Any(m=>page.Q<Button>("map-"+m.id)==null))
                 throw new InvalidDataException("Incomplete map menu");
             var path=Environment.GetEnvironmentVariable("LEDGER_UI_CAPTURE");
             async Task Capture(string mode)
@@ -891,7 +895,7 @@ namespace Ledger.Player
             await Ready(()=>page.Q("atlas-state")!=null && lensValues==null,"desk");
             if(day!=session.Clock.Next.Index || orders!=session.OrderVersion || page.Q("map-values")!=null)
                 throw new InvalidDataException("Map check changed campaign or retained overlay");
-            Debug.Log("All 27 map legends, labels, state counts, overlay cleanup, prices, comparison, state, Back, room and political reset passed while paused");
+            Debug.Log("All 26 map legends, labels, state counts, overlay cleanup, prices, comparison, state, Back, room and political reset passed while paused");
         }
     }
 }

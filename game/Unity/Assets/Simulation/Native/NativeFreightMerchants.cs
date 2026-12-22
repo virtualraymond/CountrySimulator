@@ -217,38 +217,15 @@ namespace Ledger.Simulation
             // Several legs may use one freight market, so add their needs.
             double Reach(int k)
             {
-                var path=paths[k]; var u=units[k];
-                Span<int> cells=stackalloc int[48]; Span<double> needs=stackalloc double[48];
-                int n=0;
-                for(int i=0;i<path.Legs.Length;i++)
-                {
-                    int mode=(path.LegMode??path.Modes)[i],start=u.Start[i],l=path.Legs[i];
-                    double here=RouteUnits.StepUnits(u,path,i,mode),share=path.LegMode==null ? 1 : path.LegShare?[i]??1;
-                    if(mode==RouteUnits.Rail && book.LegacyRail[l]==0 && book.RailCapacity[l]>0)
-                    {
-                        var edge=graph.GetLeg(l);
-                        double a=book.RailWeight[l*2],b=book.RailWeight[l*2+1];
-                        bool both=a>0 && b>0;
-                        Need(cells,needs,ref n,b>a ? edge.To : edge.From,mode,here*share*(both ? Math.Max(a,b) : 1));
-                        if(both)Need(cells,needs,ref n,b>a ? edge.From : edge.To,mode,here*share*Math.Min(a,b));
-                    }
-                    else Need(cells,needs,ref n,start,mode,here*share);
-                    if(share<1)Need(cells,needs,ref n,start,RouteUnits.Road,u.Road[i]*(1-share));
-                }
-                if(path.Sea!=null)Need(cells,needs,ref n,path.Sea.Port,RouteUnits.Sea,rows[k].SeaUnits*(path.Sea.Steam ? 1 : .5));
+                Span<int> markets=stackalloc int[FreightGap.Most]; Span<double> needs=stackalloc double[FreightGap.Most];
+                int n=FreightGap.Needs(graph,book,paths[k],units[k],rows[k].SeaUnits,markets,needs);
                 double most=double.PositiveInfinity;
-                for(int i=0;i<n;i++)most=Math.Min(most,freightRoom[cells[i]]/needs[i]);
+                for(int i=0;i<n;i++)
+                {
+                    int kind=markets[i]%3,service=modeService[kind==0 ? RouteUnits.Road : kind==1 ? RouteUnits.Rail : RouteUnits.Sea];
+                    if(service>=0)most=Math.Min(most,freightRoom[markets[i]/3*serviceCount+service]/needs[i]);
+                }
                 return most;
-            }
-
-            void Need(Span<int> cells,Span<double> needs,ref int n,int state,int mode,double amount)
-            {
-                int service=modeService[mode];
-                if(service<0 || !(amount>0))return;
-                int cell=state*serviceCount+service;
-                for(int i=0;i<n;i++)if(cells[i]==cell){needs[i]+=amount;return;}
-                if(n==cells.Length)throw new InvalidOperationException("Freight path is too long");
-                cells[n]=cell; needs[n++]=amount;
             }
 
             // Active price caps by state and good, or null when there are none.

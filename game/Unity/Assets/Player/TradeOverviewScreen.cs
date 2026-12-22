@@ -224,7 +224,10 @@ namespace Ledger.Player
             var goods=(data?["goods"] as JArray??new JArray()).ToArray();
             var flows=(data?["domesticGoods"] as JArray??new JArray()).ToArray();
             var shortages=(data?["domestic"] as JArray??new JArray()).ToLookup(Key);
-            bool Held(JToken r)=>(double?)r["freight"] is double sent && sent<1;
+            bool Held(JToken r)=>Value(r,"turned")>=.01;
+            // The stop that keeps goods from this state, when one has no room.
+            string Carriers(JToken r)=>(string)r["missing"]?["service"] switch {"haulage"=>"Haulage","railfreight"=>"Rail freight","shipping"=>"Shipping",_=>null};
+            string Stop(JToken r)=>Name("states",(string)r["missing"]?["state"]);
             int week=(int?)data?["week"]??(int?)view["week"]??0;
             var banner=Strip(panel,60);
             CampaignScreen.ReportPainting(banner,"bn-port",.62f);
@@ -306,9 +309,14 @@ namespace Ledger.Player
                     ("Transport","Inspect railways",()=>open?.Invoke("trade","railways"),null),
                     ("Transport","Open construction",()=>open?.Invoke("construction",null),null)
                 };
+                if(Held(r) && (bool?)r["missing"]?["mine"]==true && plan!=null)
+                {
+                    string type=(string)r["missing"]["build"],stop=(string)r["missing"]["state"];
+                    links.Insert(2,("Transport","Plan "+Name("buildings",type)+" · "+Stop(r),()=>plan(type,stop),null));
+                }
                 string source=(string)r["source"];
                 string footer="No domestic surplus reported.";
-                if(!string.IsNullOrEmpty(source))
+                if(!string.IsNullOrEmpty(source) && Value(r,"surplus")>=.01)
                 {
                     string name=Name("states",source);
                     footer=name+" has "+Quantity(r["surplus"])+" surplus units. Potential supplier.";
@@ -477,14 +485,32 @@ namespace Ledger.Player
                 Directory(goods,false);
             }
 
+            double TradeUnits(JToken row,string key)=>key=="net"?Value(row,"exports")-Value(row,"imports"):Value(row,key);
+
+            void Headers(VisualElement header,CampaignScreen.ListSort order,Action redraw,
+                params (string key,string title)[] fields)
+            {
+                foreach(var field in fields)
+                {
+                    var label=Caption(header,field.title,11,Wheat,TextAnchor.MiddleRight);
+                    Share(label);
+                    order.Bind(label,field.key,true,redraw);
+                }
+            }
+
+            void ForeignHeaders(VisualElement header,CampaignScreen.ListSort order,Action redraw)=>
+                Headers(header,order,redraw,("exports","Exports"),("imports","Imports"),("net","Net units"));
+
             void Partners(VisualElement host,JToken item,Detail detail,Action refresh)
             {
                 string good=Key(item);
-                var partners=(item["partners"] as JArray??new JArray()).Where(r=>Total(r)>0 && !string.IsNullOrEmpty((string)r["id"])).OrderByDescending(Total).ToArray();
+                var order=new CampaignScreen.ListSort(CampaignScreen.ReportOrder(root,"partners:"+good));
+                var partners=order.Apply((item["partners"] as JArray??new JArray()).Where(r=>Total(r)>0 && !string.IsNullOrEmpty((string)r["id"])).OrderByDescending(Total),
+                    (r,_)=>Partner(r),TradeUnits).ToArray();
                 int index=Array.FindIndex(partners,r=>(string)r["id"]==detail.selected);
                 if(index>=0)detail.page=index/PageSize;
                 Explain(host,"Import policy   "+Policy(item["import"])+"     ·     Export policy   "+Policy(item["export"]));
-                var bar=Heading(host,"Trading partners","By total value");
+                var bar=Heading(host,"Trading partners",order.Key==null?"By total value":"By "+order.Key);
                 detail.page=Math.Min(detail.page,Math.Max(0,(partners.Length-1)/PageSize));
                 Pages(bar,detail.page,partners.Length,i=>{detail.page=i;detail.selected=null;refresh();});
                 if(partners.Length==0)Explain(host,"No foreign trade recorded for "+Good(item)+" this week.");
@@ -493,9 +519,11 @@ namespace Ledger.Player
                     var header=Strip(host,23);
                     header.style.paddingLeft=34;
                     header.style.paddingRight=6;
-                    Share(Caption(header,"Partner",11,Wheat,TextAnchor.MiddleLeft),2);
-                    foreach(string title in new[]{"Exports","Imports","Net units"})
-                        Share(Caption(header,title,11,Wheat,TextAnchor.MiddleRight));
+                    var title=Caption(header,"Partner",11,Wheat,TextAnchor.MiddleLeft);
+                    Share(title,2);
+                    void Rank(){detail.page=0;refresh();}
+                    order.Bind(title,"partner",false,Rank);
+                    ForeignHeaders(header,order,Rank);
                 }
                 foreach(var r in partners.Skip(detail.page*PageSize).Take(PageSize))
                 {
@@ -527,7 +555,7 @@ namespace Ledger.Player
                 Figures(body,("States",rows.Select(State).Distinct().Count().ToString(),"States with shortages"),
                     ("Goods",shortages.Count.ToString(),"Goods with shortages"),
                     ("Shortfalls",rows.Length.ToString(),"State and good pairs with demand above supply"),
-                    ("Freight held",rows.Count(Held).ToString(),"Shortfalls with inbound cargo waiting for freight"));
+                    ("No transport",rows.Count(Held).ToString(),"Shortfalls that traders would fill if carriers had room"));
                 Heading(body,"Domestic shipments","National totals by good");
                 if(flows.Length==0)Explain(body,"No shipment figures available.");
                 Directory(flows,true);
@@ -536,12 +564,14 @@ namespace Ledger.Player
             void Shortfalls(VisualElement host,JToken item,Detail detailState,Action refresh)
             {
                 string good=Key(item);
-                var rows=shortages[good].OrderByDescending(Held).ThenByDescending(r=>Value(r,"shortfallValue"))
-                    .ThenByDescending(r=>Value(r,"shortfall")/Math.Max(1e-12,Value(r,"demand"))).ToArray();
+                var order=new CampaignScreen.ListSort(CampaignScreen.ReportOrder(root,"destinations:"+good));
+                var rows=order.Apply(shortages[good].OrderByDescending(Held).ThenByDescending(r=>Value(r,"shortfallValue"))
+                    .ThenByDescending(r=>Value(r,"shortfall")/Math.Max(1e-12,Value(r,"demand"))),
+                    (r,_)=>Place(r),(r,key)=>(double?)r[key]??(order.Descending?double.NegativeInfinity:double.PositiveInfinity)).ToArray();
                 int index=Array.FindIndex(rows,r=>State(r)==detailState.selected);
                 if(index>=0)detailState.page=index/PageSize;
-                var bar=Heading(host,"Regional shortfalls","Freight delays first");
-                bar.tooltip="Cargo waiting for freight comes first. Within each group, rank by shortfall × local price, then share of demand unmet.";
+                var bar=Heading(host,"Regional shortfalls",order.Key==null?"Missing transport first":"By "+(order.Key=="available"?"supply":order.Key));
+                bar.tooltip="Default order. Shortfalls that lack carriers come first. Within each group, rank by shortfall × local price, then share of demand unmet.";
                 detailState.page=Math.Min(detailState.page,Math.Max(0,(rows.Length-1)/PageSize));
                 Pages(bar,detailState.page,rows.Length,i=>{
                     detailState.page=i;
@@ -554,9 +584,11 @@ namespace Ledger.Player
                     var header=Strip(host,23);
                     header.style.paddingLeft=27;
                     header.style.paddingRight=4;
-                    Share(Caption(header,"Destination",11,Wheat,TextAnchor.MiddleLeft),2);
-                    foreach(string title in new[]{"Demand","Supply","Shortfall","Unit price"})
-                        Share(Caption(header,title,11,Wheat,TextAnchor.MiddleRight));
+                    var title=Caption(header,"Destination",11,Wheat,TextAnchor.MiddleLeft);
+                    Share(title,2);
+                    void Rank(){detailState.page=0;refresh();}
+                    order.Bind(title,"destination",false,Rank);
+                    Headers(header,order,Rank,("demand","Demand"),("available","Supply"),("shortfall","Shortfall"),("price","Unit price"));
                 }
                 var visible=rows.Skip(detailState.page*PageSize).Take(PageSize);
                 var focus=visible.FirstOrDefault(r=>State(r)==detailState.selected);
@@ -577,7 +609,7 @@ namespace Ledger.Player
                     Metric(row,"price",(double?)r["price"] is double price?Cash(price):"—",Ivory);
                     string detail=((double?)r["shortfallValue"] is double cost?"Shortfall at local prices   "+Cash(cost)+"\n":"")+
                         "Demand "+Quantity(r["demand"])+"   ·   Supply "+Quantity(r["available"])+"   ·   Unmet "+Unmet(Value(r,"shortfall"),r["demand"])+
-                        "\nSent = inbound dispatches ÷ (dispatches + units waiting for freight). A dash means no cargo.";
+                        "\nSent = inbound dispatches ÷ (dispatches + units no carrier could take). A dash means no cargo.";
                     DomesticMenu(row,r,"Shortfall "+Quantity(r["shortfall"])+"   ·   Sent "+sent,detail);
                 }
                 if(focus==null)return;
@@ -585,13 +617,24 @@ namespace Ledger.Player
                     "Inbound sent   "+((double?)focus["freight"] is double fill?Number(100*fill)+"%":"—"));
                 Explain(host,"Demand "+Quantity(focus["demand"])+"   ·   Supply "+Quantity(focus["available"])+
                     "   ·   Shortfall "+Quantity(focus["shortfall"])+"\n"+
-                    ((string)focus["source"] is string sourceId?Name("states",sourceId)+" has "+Quantity(focus["surplus"])+" surplus units. ":"No domestic surplus reported. ")+
-                    (Held(focus)?"Some inbound cargo is waiting for freight.":"Review local supply and incoming shipments."));
+                    ((string)focus["source"] is string sourceId && Value(focus,"surplus")>=.01?Name("states",sourceId)+" has "+Quantity(focus["surplus"])+" surplus units. ":Held(focus)?"":"No domestic surplus reported. ")+
+                    (!Held(focus)?"Review local supply and incoming shipments.":
+                        Quantity(focus["turned"])+" units a week found no carrier."+(Carriers(focus)==null?"":" "+Carriers(focus)+" is short at "+Stop(focus)+".")));
+                if(Held(focus) && (bool?)focus["missing"]?["mine"]==true && buildSeal!=null)
+                {
+                    string type=(string)focus["missing"]["build"],stop=(string)focus["missing"]["state"];
+                    var line=Strip(host,38);
+                    line.name="TradeShortageBuild";
+                    string hint="Build "+Name("buildings",type)+"   ·   "+Stop(focus);
+                    buildSeal(line,type,stop,hint,31);
+                    Caption(line,hint,12,Ivory,TextAnchor.MiddleLeft).style.marginLeft=6;
+                }
             }
             void Directory(JToken[] items,bool local)
             {
                 var tab=Current();
-                var labels=local?new[]{"Sent","Arrived","In transit","Shortfall"}:new[]{"Exports","Imports","Net units"};
+                double UnitsByGood(JToken item,string key)=>key=="shortfall"?
+                    shortages[Key(item)].Sum(r=>Value(r,"shortfall")):TradeUnits(item,key);
                 string Category(JToken item)=>((string)tables.Find("goods",Key(item))?["category"]) switch {
                     "staple"=>"Staple goods","raw"=>"Raw materials","energy"=>"Energy",
                     "industrial"=>"Industrial goods","consumer"=>"Consumer goods","luxury"=>"Luxury goods",
@@ -612,8 +655,12 @@ namespace Ledger.Player
                     var category=Caption(bar,group.Key,12,Wheat,TextAnchor.MiddleLeft);
                     category.style.marginRight=13;
                     Share(category,2);
-                    foreach(string label in labels)Share(Caption(bar,label,11,Wheat,TextAnchor.MiddleRight));
-                    foreach(var item in group.OrderByDescending(Activity))
+                    var order=new CampaignScreen.ListSort(CampaignScreen.ReportOrder(root,(local?"domestic:":"foreign:")+group.Key));
+                    order.Bind(category,"good",false,Draw);
+                    category.tooltip="Sort goods by name within "+group.Key+". Click again to reverse, then restore activity order.";
+                    if(local)Headers(bar,order,Draw,("sent","Sent"),("arrived","Arrived"),("transit","In transit"),("shortfall","Shortfall"));
+                    else ForeignHeaders(bar,order,Draw);
+                    foreach(var item in order.Apply(group.OrderByDescending(Activity),(r,_)=>Good(r),UnitsByGood))
                     {
                         string id=Key(item);
                         if(!tab.goods.TryGetValue(id,out var state))tab.goods[id]=state=new Detail();

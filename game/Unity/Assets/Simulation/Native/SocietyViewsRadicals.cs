@@ -7,7 +7,9 @@ namespace Ledger.Simulation
 {
     public sealed partial class SocietyViews
     {
-        static readonly string[] RadicalSources = "sol_fall below_expected hunger fired events cooled diluted legitimacy movements moves revolution".Split(' ');
+        // Preserve the 11-column history stride when reading pre-retirement campaigns.
+        static readonly string[] RadicalSources = { "sol_fall", "below_expected", null, "fired", "events", "cooled",
+            "diluted", "legitimacy", "movements", "moves", "revolution" };
         static readonly string[] LoyalSources = "sol_rise events turned diluted legitimacy movements moves".Split(' ');
 
         static void Radicals(NativeWorld w, int n, JObject data)
@@ -32,7 +34,7 @@ namespace Ledger.Simulation
             var total = new JObject { ["people"] = 0, ["rad"] = 0, ["loy"] = 0 };
             var causes = new JObject();
             foreach (string key in RadicalSources.Concat(LoyalSources).Distinct())
-                causes[key] = new JObject { ["rad"] = 0, ["loy"] = 0 };
+                if(key!=null) causes[key] = new JObject { ["rad"] = 0, ["loy"] = 0 };
             var history = new JArray();
             int now = (int)state["week"];
             bool tracking = p["historyStart"]?.Type == JTokenType.Integer;
@@ -118,6 +120,7 @@ namespace Ledger.Simulation
                     if (!(p[field] is JObject) || w.Column(p[field]).Length != owner.Length * keys.Length) return;
                     for (int i = 0; i < keys.Length; i++)
                     {
+                        if (keys[i] == null) continue; // Retired slot in old saves.
                         var row = causes[keys[i]];
                         double basis = tracking ? PVal(w, "monthHeads", s, people) : people;
                         Add(row, side, PVal(w, field, s * keys.Length + i) * basis / 100);

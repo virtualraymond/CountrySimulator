@@ -96,7 +96,7 @@ namespace Ledger.Simulation
         sealed class Policy
         {
             public readonly int Land, Education, Bureau, Church, Speech, Franchise, Economy, Cabinet;
-            public readonly double Investment, Schools, Food, Loss, Landowners, Armed, Petty, Officers, Health;
+            public readonly double Investment, Schools, Loss, Landowners, Armed, Petty, Officers, Health;
             public readonly int HealthGroup;
             public readonly bool Agitation, Labour, Academia, Corporatism;
             public Policy(Func<double> next)
@@ -104,7 +104,7 @@ namespace Ledger.Simulation
                 int Code() => (int)next();
                 Land = Code(); Education = Code(); Bureau = Code(); Church = Code();
                 Speech = Code(); Franchise = Code(); Economy = Code(); Cabinet = Code();
-                Investment = next(); Schools = next(); Food = next(); Loss = next();
+                Investment = next(); Schools = next(); next(); Loss = next();
                 Landowners = next(); Armed = next(); Petty = next(); Officers = next();
                 HealthGroup = Code(); Health = next();
                 Agitation = Code() != 0; Labour = Code() != 0; Academia = Code() != 0; Corporatism = Code() != 0;
@@ -115,7 +115,7 @@ namespace Ledger.Simulation
         static double Pick(double[] entries, int i, double fallback) =>
             entries == null || !Finite(entries[i]) ? fallback : entries[i];
         static bool Finite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
-        static double Activity(string type, bool upper, double lit, double fed, Policy law, double org)
+        static double Activity(string type, double lit, Policy law, double org)
         {
             var (basis, factor) = type switch
             {
@@ -124,12 +124,9 @@ namespace Ledger.Simulation
                 "bureaucrats" or "clergymen" => (.5, .5), "shopkeepers" => (.3, .6),
                 _ => (.7, .3)
             };
-            bool severe = fed < .2;
-            double distress = !Finite(fed) || fed >= .4 ? 0 : upper ? 1 :
-                type == "peasants" ? (severe ? .75 : .25) : type == "laborers" ? (severe ? 1 : .25) : (severe ? 1.5 : .5);
             double labour = !law.Labour && (type == "laborers" || type == "machinists") ? .75 : 1;
             bool agitation = law.Agitation && (type is "clerks" or "engineers" or "farmers" or "laborers" or "machinists" or "peasants");
-            return Clamp((basis + factor * lit) * (1 + distress) * labour * (agitation ? 1.5 : 1) * (1 + org));
+            return Clamp((basis + factor * lit) * labour * (agitation ? 1.5 : 1) * (1 + org));
         }
 
         // Weights are in Ledger group order, with Devout in the third slot.
@@ -204,7 +201,7 @@ namespace Ledger.Simulation
             var literacy = pass?.Literacy??Read(input,cells);
             var city = pass?.City??Read(input,states);
             double[] Optional(int i,int count)=>pass!=null?pass.Optional[i]:(bool)packet["optional"][i]?Read(input,count):null;
-            var levels = Optional(0, cells); var additions = Optional(1, cells); var fed = Optional(2, cells);
+            var levels = Optional(0, cells); var additions = Optional(1, cells); Optional(2, cells); // Legacy packed field.
             var radicals = Optional(3, cells); var loyal = Optional(4, cells);
             var fixSol = Optional(5, cells); var fixLit = Optional(6, cells); var fixCity = Optional(7, states);
             fixedClout = Optional(8, size);
@@ -297,7 +294,7 @@ namespace Ledger.Simulation
                         if (rural == -1) rural = 1 - Clamp(Pick(fixCity, s, city[s]));
                         Weights(country, type, strata, sol, lit, true, law);
                         Weights(town, type, strata, sol, lit, false, law);
-                        double active = Activity(type, strata == "upper", lit, (fed?[i] ?? double.NaN) + law.Food, law, org[n * P + p]);
+                        double active = Activity(type, lit, law, org[n * P + p]);
                         double total = 0;
                         for (int g = 0; g < Groups; g++)
                         {

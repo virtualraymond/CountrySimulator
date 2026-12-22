@@ -74,10 +74,6 @@ namespace Ledger.Simulation
                 case "servants-dismissed": return $"Servants dismissed in {State()}: a quarter or more of their places gone this month (about {Heads(Number(a["amount"]))} people)";
                 case "plots-full": return $"Subsistence Farming in {State()} is full: the unemployed there stay unemployed";
                 case "mine-exhausted": return $"The {Good()} deposit in {State()} is worked out";
-                case "disease-pressure": return $"Disease pressure is high in {State()}";
-                case "cholera": return "Cholera in "+State();
-                case "famine": return $"Famine in {State()}: "+(Has(a["starving"])?
-                    $"{P("starving")} starving, {Percent(Number(a["severe"],0))} severely":"fed "+P("fed"));
                 case "treasury-overdrawn": return $"The treasury of {nation} is overdrawn"+(Has(a["amount"])?" ("+M("amount")+")":"");
                 case "works-advice": return $"Unemployment in {nation} has stayed past the works line ({P("avg3")})";
                 case "budget-act": return $"A budget act for the {Words("tax")} tax goes to the Interest Groups{Where()}";

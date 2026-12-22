@@ -635,7 +635,7 @@ namespace Ledger.Player
                     if(id=="police")note+=" · Turmoil penalties −"+ReportRate(s["effects"]["turmoil"]);
                     if(id=="home_affairs")note+=" · Revolution progress −"+ReportRate(s["effects"]["revolution"]);
                     if(id=="health"&&s["effects"] is JObject effects){
-                        foreach(var (key,label) in new[]{("mort","Deaths"),("mortWealth","Deaths per living standard point"),("food","Food security"),("solAll","Standard of living"),("solUpper","Upper strata standard of living")})
+                        foreach(var (key,label) in new[]{("mort","Deaths"),("mortWealth","Deaths per living standard point"),("solAll","Standard of living"),("solUpper","Upper strata standard of living")})
                             if((double?)effects[key] is double v&&v!=0)note+=" · "+label+" "+(key.StartsWith("sol")?v.ToString("+0.00;-0.00"):v.ToString("+0.#%;-0.#%"));
                     }
                     row.tooltip=$"Level {s["min"]} to {max} · Investment commits Bureaucracy immediately. Size follows over time.";
@@ -756,14 +756,37 @@ namespace Ledger.Player
                     var line=ReportLine(parent,compact?19:29);
                     line.style.paddingLeft=5;
                     string label=sign>0?"For":sign<0?"Against":"Indifferent";
-                    var number=ReportCopy(line,label+"  "+votes.Sum(x=>(double)x["voice"]).ToString("P1"),compact?11:13,true);
-                    number.style.width=compact?102:138;
+                    double share=votes.Sum(x=>(double)x["voice"]);
+                    var readout=compact?line:new VisualElement();
+                    if(!compact){
+                        line.Add(readout);
+                        readout.style.width=99;
+                        ReportCopy(readout,label,13,true).style.unityTextAlign=TextAnchor.MiddleLeft;
+                    }
+                    var number=ReportCopy(readout,(compact?label+"  ":"")+(share*100).ToString("F1")+"%",compact?12:15,true);
+                    number.style.width=compact?138:90;
+                    number.style.whiteSpace=WhiteSpace.NoWrap;
+                    number.style.flexShrink=0;
                     number.style.unityTextAlign=TextAnchor.MiddleLeft;
                     number.style.color=sign>0?BarGreen:sign<0?BarRed:MutedInk;
+                    var meter=new VisualElement{pickingMode=PickingMode.Ignore};
+                    readout.Add(meter);
+                    meter.style.flexDirection=FlexDirection.Row;
+                    meter.style.width=compact?52:74;
+                    meter.style.height=6;
+                    meter.style.flexShrink=0;
+                    meter.style.marginRight=6;
+                    meter.style.backgroundColor=new Color(0,0,0,.5f);
+                    if(share>0){
+                        var segment=new VisualElement{pickingMode=PickingMode.Ignore};
+                        meter.Add(segment);
+                        segment.style.width=Length.Percent((float)(share*100));
+                        segment.style.backgroundColor=number.style.color;
+                    }
                     if(votes.Count==0)ReportCopy(line,"None",12).style.color=MutedInk;
                     foreach(var vote in votes){
                         var g=groups.FirstOrDefault(x=>(string)x["id"]==(string)vote["id"]);
-                        int size=compact?16:24;
+                        int size=compact?16:36;
                         var icon=Art(line,"ig-"+vote["id"],size,size);
                         icon.pickingMode=PickingMode.Position;
                         icon.tooltip=$"{g?["name"]} · {label} · {ReportRate(vote["voice"])} clout · Position {(double)vote["stance"]:+0.#;-0.#;0}";
@@ -843,7 +866,7 @@ namespace Ledger.Player
                     row.style.backgroundColor=new Color(.055f,.05f,.045f,.36f);
                     row.style.borderBottomWidth=.5f;row.style.borderBottomColor=FineRule;
                     var name=ReportCopy(row,(string)effect[0],13,true);
-                    name.style.width=Length.Percent(31);name.style.color=planned?MutedInk:BarGold;
+                    name.style.width=Length.Percent(34);name.style.color=planned?MutedInk:BarGold;
                     var label=ReportCopy(row,effect[1]+(planned?" · Not yet in the game":""),13);
                     label.style.flexGrow=1;label.style.flexBasis=0;
                     label.style.color=planned?MutedInk:BarIvory;
@@ -908,41 +931,93 @@ namespace Ledger.Player
                 return button;
             }
             string requestedLaw=tab.StartsWith("enact-")?tab.Substring(6):null;
+            Action restoreLawHeader=null;
             void LawDetail(JToken group,JToken runningStep)
             {
-                var top=ReportLine(body,51);
-                BindBack(Link(top,"All laws",()=>Draw("laws")),()=>Draw("laws"));
-                ReportCopy(top,(string)group["name"],19,true).style.flexGrow=1;
-                ReportCopy(top,"Only groups in government vote. Shares are national clout.",13);
+                tabs.style.display=DisplayStyle.None;
+                var top=ReportLine(body,38);
+                var heading=ReportCopy(top,(string)group["name"],22,true);
+                heading.style.flexGrow=1;
+                // Frame adds the scroll view after the initial report is built.
+                top.schedule.Execute(()=>{
+                    var frame=panel.parent;
+                    if(top.panel==null||frame==null||frame.childCount<2)return;
+                    var band=frame[0];
+                    if(band==panel)return;
+                    var caption=band.Query<Label>().ToList().FirstOrDefault(x=>x.text=="Politics");
+                    if(caption==null)return;
+                    string prior=caption.text;
+                    var priorColor=caption.style.color;
+                    var priorSize=caption.style.fontSize;
+                    caption.text=heading.text.ToUpperInvariant();
+                    caption.style.fontSize=27;
+                    caption.style.color=(Color)new Color32(244,214,148,255);
+                    top.style.display=DisplayStyle.None;
+                    restoreLawHeader=()=>{
+                        caption.text=prior;
+                        caption.style.fontSize=priorSize;
+                        caption.style.color=priorColor;
+                    };
+                });
+                void Display(Label text){
+                    text.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
+                    text.style.unityFontStyleAndWeight=FontStyle.Bold;
+                    text.style.color=Paper;
+                }
+                Display(heading);
                 var line=ReportLine(body);line.style.alignItems=Align.Stretch;
-                var left=Box(line,"Law in force");left.style.flexGrow=25;
-                var options=Box(line,"Laws and alternatives");options.style.flexGrow=47;
-                var right=Box(line,"Selected law");right.style.flexGrow=28;
-                left.style.paddingLeft=left.style.paddingRight=6;
-                right.style.paddingLeft=right.style.paddingRight=6;
+                BindBack(line,()=>Draw("laws"));
+                line.style.marginLeft=line.style.marginRight=7;
+                line.style.backgroundImage=Lacquer(true);
+                line.style.unityBackgroundImageTintColor=new Color(.68f,.83f,.8f);
+                VisualElement Column(string id,float weight){
+                    var column=new VisualElement{name=id};
+                    line.Add(column);
+                    column.style.flexBasis=0;column.style.flexGrow=weight;column.style.minWidth=0;
+                    return column;
+                }
+                var left=Column("law-current",768);
+                var options=Column("law-options",1880);
+                var right=Column("law-selected",779);
+                options.style.marginLeft=options.style.marginRight=19;
+                foreach(var lawPanel in new[]{left,right}){
+                    lawPanel.style.backgroundImage=Lacquer(true);
+                    lawPanel.style.unityBackgroundImageTintColor=new Color(.78f,.9f,.85f);
+                    lawPanel.style.paddingLeft=lawPanel.style.paddingRight=7;
+                    Edge(lawPanel,lawPanel==left?Brass:(Color)new Color32(178,201,212,255),1,3);
+                }
                 var currentStep=group["steps"].First(x=>(bool)x["active"]);
                 VisualElement Title(VisualElement host,JToken step){
-                    var title=ReportLine(host);title.style.minHeight=78;
-                    Art(title,LawIcon(step),66,66).style.marginRight=5;
-                    var name=ReportCopy(title,(string)step["name"],17,true);
-                    name.style.flexGrow=1;name.style.flexBasis=0;name.style.minWidth=0;
+                    var title=ReportLine(host);title.style.minHeight=110;
+                    Art(title,LawIcon(step),78,78).style.marginRight=8;
+                    var titles=new VisualElement();title.Add(titles);
+                    titles.style.flexGrow=1;titles.style.flexBasis=0;titles.style.minWidth=0;
+                    ReportCopy(titles,host==left?"Law in force":"Selected law",15,true).style.unityTextAlign=TextAnchor.MiddleLeft;
+                    var name=ReportCopy(titles,(string)step["name"],21,true);
+                    Display(name);
+                    name.style.minWidth=0;
                     name.style.unityTextAlign=TextAnchor.MiddleLeft;
                     return title;
                 }
-                void Positions(VisualElement host,JToken step){
+                void Positions(VisualElement host,JToken step,bool compact=false){
                     var votes=new VisualElement();host.Add(votes);
-                    Ballot(votes,step,true);
+                    Ballot(votes,step,compact);
                     foreach(var row in votes.Children()){
-                        row.style.height=StyleKeyword.Auto;row.style.minHeight=20;
+                        row.style.height=StyleKeyword.Auto;row.style.minHeight=compact?17:46;
+                        if(!compact){
+                            Edge(row,new Color(.82f,.8f,.7f,.28f),1,6);
+                            row.style.marginBottom=7;
+                            row.style.backgroundColor=new Color(0,0,0,.14f);
+                        }
                         row.style.flexWrap=Wrap.Wrap;
                     }
                 }
                 var currentTitle=Title(left,currentStep);
                 ContextLink(currentTitle,"laws",(string)group["id"],null,"lawstep:"+nation+":"+group["id"]);
-                CurrentRequirements(left,currentStep);
-                ReportStrip(left,"Government positions","ui-ic-scales");
                 Positions(left,currentStep);
-                ReportStrip(left,"Effects","ui-nav-laws");
+                CurrentRequirements(left,currentStep);
+                ReportCopy(left,"Only groups in government vote. Shares are national clout.",13);
+                ReportCopy(left,"Effects",17,true);
                 LawEffects(left,currentStep,true);
                 var inspector=new VisualElement{name="law-inspector"};right.Add(inspector);
                 var prompt=ReportCopy(inspector,"Select a law to inspect its effects and requirements.",15);
@@ -955,16 +1030,17 @@ namespace Ledger.Player
                     campaignPanel=new VisualElement();
                     LawsScreen.Show(campaignPanel,setup.Tables,view,issue,()=>Draw("laws"),
                         (string)group["id"],campaignOnly:true,orders:session.PendingOrders,stackedCampaign:true);
+                    Positions(campaignPanel.Q("law-campaign-positions"),runningStep);
                 }
                 void SelectLaw(JToken step,Button card){
                     if(selectedCard==card)return;
                     if(selectedCard!=null){
-                        selectedCard.style.borderLeftWidth=1;
+                        selectedCard.style.borderLeftWidth=selectedCard.style.borderRightWidth;
                         selectedCard.style.borderLeftColor=selectedCard.style.borderRightColor;
                     }
                     selectedCard=card;
                     card.style.borderLeftWidth=5;
-                    card.style.borderLeftColor=BarGold;
+                    card.style.borderLeftColor=card==runningCard?card.style.borderRightColor.value:BarGold;
                     inspector.Clear();
                     bool active=(bool)step["active"],running=(bool)step["running"];
                     if(campaignPanel!=null&&step==runningStep)inspector.Add(campaignPanel);
@@ -976,7 +1052,7 @@ namespace Ledger.Player
                         Title(inspector,step);
                     }
                     if(active||running){
-                        ReportCopy(inspector,active?"In force":"Enactment running",14,true);
+                        if(active)ReportCopy(inspector,"In force",14,true);
                         CurrentRequirements(inspector,step);
                     }else if(step["blocked"].HasValues){
                         foreach(string reason in step["blocked"].Values<string>())
@@ -986,9 +1062,9 @@ namespace Ledger.Player
                         Link(inspector,"Reform Government",()=>Draw("government","reform"));
                         Link(inspector,"Movements",()=>Draw("movements"));
                     }
-                    ReportStrip(inspector,"Government positions","ui-ic-scales");
-                    Positions(inspector,step);
-                    ReportStrip(inspector,"Effects","ui-nav-laws");
+
+                    if(step!=runningStep)Positions(inspector,step);
+                    ReportCopy(inspector,"Effects",17,true);
                     LawEffects(inspector,step,true);
                     if(active)return;
                     var cost=ReportCopy(inspector,"Cost and benefit in your economy now",14,true);
@@ -1001,23 +1077,57 @@ namespace Ledger.Player
                     var card=new Button{name="law-option-"+step["id"]};options.Add(card);
                     Enamel(card);card.clicked+=()=>SelectLaw(step,card);
                     card.style.flexDirection=FlexDirection.Row;card.style.alignItems=Align.Center;
-                    card.style.height=StyleKeyword.Auto;card.style.minHeight=68;
-                    card.style.backgroundImage=active?Binding("row"):Lacquer();
-                    card.style.marginLeft=card.style.marginRight=5;
-                    card.style.marginTop=0;card.style.marginBottom=4;
+                    card.style.height=StyleKeyword.Auto;card.style.minHeight=66;
+                    card.style.backgroundImage=running?Binding("tab"):active?Binding("lower"):Lacquer();
+                    if(active||running){
+                        var shade=active?new Color(.96f,1f,.85f):new Color(1.48f,1.12f,.88f);
+                        card.style.unityBackgroundImageTintColor=shade;
+                        card.RegisterCallback<PointerLeaveEvent>(_=>card.style.unityBackgroundImageTintColor=shade);
+                        card.style.overflow=Overflow.Visible;
+                        var marker=new VisualElement{pickingMode=PickingMode.Ignore};
+                        marker.style.position=Position.Absolute;
+                        marker.style.width=12;
+                        marker.style.top=0;marker.style.bottom=0;
+                        if(active)marker.style.left=-15;else marker.style.right=-15;
+                        marker.generateVisualContent+=ctx=>{
+                            float w=marker.contentRect.width,h=marker.contentRect.height;
+                            if(w<=0||h<=0)return;
+                            var paint=ctx.painter2D;
+                            var tip=new Vector2(active?0:w,h*.5f);
+                            var spine=new Vector2(active?w:0,h*.5f);
+                            void Facet(float y,Color color){
+                                paint.BeginPath();
+                                paint.MoveTo(tip);paint.LineTo(new Vector2(spine.x,y));paint.LineTo(spine);
+                                paint.ClosePath();paint.fillColor=color;paint.Fill();
+                            }
+                            Facet(0,new Color32(238,199,118,255));
+                            Facet(h,new Color32(149,96,39,255));
+                        };
+                        card.Add(marker);
+                    }
+                    card.style.marginLeft=card.style.marginRight=0;
+                    card.style.marginTop=0;card.style.marginBottom=10;
                     card.style.paddingLeft=card.style.paddingRight=5;
-                    card.style.paddingTop=card.style.paddingBottom=2;
-                    Edge(card,active?Brass:FineRule,1,3);
-                    Art(card,LawIcon(step),48,48).style.marginRight=6;
+                    card.style.paddingTop=card.style.paddingBottom=0;
+                    Edge(card,running?(Color)new Color32(183,214,237,255):active?Brass:FineRule,running||active?2:1,3);
+                    int diameter=running?54:48;
+                    var seal=Art(card,LawIcon(step),diameter,diameter);
+                    seal.style.marginRight=6;
+                    if(running){
+                        Edge(seal,Brass,2,diameter/2);
+                        seal.style.backgroundColor=Slate;
+                    }
                     var label=new VisualElement{pickingMode=PickingMode.Ignore};card.Add(label);
                     label.style.flexGrow=1;label.style.flexBasis=0;label.style.minWidth=0;
-                    ReportCopy(label,(string)step["name"],15,true).style.unityTextAlign=TextAnchor.MiddleLeft;
-                    var statusLine=ReportCopy(label,active?"In force":running?"Enactment running":blocked?"Blocked":"Can be enacted",12);
+                    var lawName=ReportCopy(label,(string)step["name"],21,true);
+                    Display(lawName);
+                    lawName.style.unityTextAlign=TextAnchor.MiddleLeft;
+                    var statusLine=ReportCopy(label,active?"In force":running?"Enactment running":blocked?"Blocked":"Can be enacted",14);
                     statusLine.style.unityTextAlign=TextAnchor.MiddleLeft;
-                    statusLine.style.color=active?BarGold:blocked?BarRed:MutedInk;
+                    statusLine.style.color=active?BarGold:running?Paper:blocked?BarRed:MutedInk;
                     if(blocked)card.style.opacity=.72f;
                     var ballot=new VisualElement();card.Add(ballot);ballot.style.width=Length.Percent(46);
-                    Positions(ballot,step);
+                    Positions(ballot,step,true);
                     if(step==runningStep)runningCard=card;
                     if(requestedLaw==(string)step["id"]){
                         initialStep=step;
@@ -1301,6 +1411,9 @@ namespace Ledger.Player
                 else if(selected=="reform"&&draft==null)draft=(int)current["mask"];
                 memory.draft=draft;
                 panel.userData=(key,selected);
+                restoreLawHeader?.Invoke();
+                restoreLawHeader=null;
+                tabs.style.display=DisplayStyle.Flex;
                 tab=key;tabs.Clear();body.Clear();panel.scrollOffset=Vector2.zero;
                 foreach(string name in new[]{"Overview","Government","Laws","Institutions"}){
                     string code=name.ToLowerInvariant();
@@ -1503,7 +1616,10 @@ namespace Ledger.Player
                     int Stance(JToken x)=>(int?)x["stances"]?[(string)group["id"]]??0;
                     var positions=model["groups"].Select(g=>new{
                         law=g,now=g["steps"].First(x=>(bool)x["active"]),best=g["steps"].OrderByDescending(Stance).First()}).ToList();
-                    foreach(var x in positions){
+                    var positionOrder=new ListSort(ReportOrder(panel,"law-positions"));
+                    positionOrder.Strip(stances,()=>Draw(key,selected),("law","Law",false),("best","Preferred",false),("stance","Stance",true));
+                    stances[stances.childCount-1].style.flexWrap=Wrap.Wrap;
+                    foreach(var x in positionOrder.Apply(positions,(p,k)=>(string)(k=="law"?p.law:p.best)["name"],(p,k)=>Stance(p.now))){
                         var row=ReportLine(stances,51);row.style.backgroundImage=Binding("row");
                         Art(row,LawIcon(x.now),35,35);
                         var text=new VisualElement();row.Add(text);text.style.flexGrow=1;text.style.flexBasis=0;
@@ -1538,6 +1654,26 @@ namespace Ledger.Player
             }
             else if(tab=="reform")Draw("government","reform");
             else Draw(tab);
+        }
+        internal static void LawHeading(Label title)
+        {
+            title.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
+            title.style.unityFontStyleAndWeight=FontStyle.Bold;
+        }
+        internal static void LawCorners(Button button)
+        {
+            if(!marketChartCorner)marketChartCorner=Resources.Load<Texture2D>("chart-corner");
+            if(!marketChartCorner)return;
+            for(int i=0;i<4;i++){
+                var corner=new VisualElement{pickingMode=PickingMode.Ignore};
+                corner.style.position=Position.Absolute;
+                corner.style.width=26;corner.style.height=22.5f;
+                if((i&1)==0)corner.style.left=0;else corner.style.right=0;
+                if(i<2)corner.style.top=0;else corner.style.bottom=0;
+                corner.style.scale=new Scale(new Vector3((i&1)==0?1:-1,i<2?1:-1,1));
+                corner.style.backgroundImage=marketChartCorner;
+                button.Add(corner);
+            }
         }
     }
 
@@ -1601,39 +1737,64 @@ namespace Ledger.Player
             return line;
         }
 
-        static void CampaignSummary(VisualElement page,JObject view,JObject model,JArray groups,JObject campaign,Action back,bool stacked)
+        static void CampaignSummary(VisualElement page,JObject view,JObject model,JToken running,JObject campaign,Action back,bool stacked,
+            out VisualElement warnings,out VisualElement cancellation,out VisualElement negotiation)
         {
-            CampaignScreen.Edge(page,Gold,1,3);
+            warnings=cancellation=negotiation=page;
+            if(!stacked)CampaignScreen.Edge(page,Gold,1,3);
             page.style.backgroundImage=CampaignScreen.Lacquer(true);
             page.style.unityBackgroundImageTintColor=new Color(.73f,.79f,.83f);
             page.style.paddingLeft=page.style.paddingRight=page.style.paddingBottom=3;
             page.style.flexShrink=0;
             var head=CampaignRow(page);
-            head.style.backgroundImage=CampaignScreen.Lacquer();
-            head.style.minHeight=38;
-            var running=groups.SelectMany(g=>g["steps"]).FirstOrDefault(s=>(bool?)s["running"]==true);
+            head.style.backgroundImage=CampaignScreen.Lacquer(stacked);
+            head.style.minHeight=stacked?116:38;
             string seal=running==null?"ui-ic-scales":"law-"+((string)running["id"]).Replace('.','-');
-            int diameter=stacked?48:34;
-            var emblem=CampaignScreen.Art(head,seal,diameter,diameter);
+            int diameter=stacked?64:34;
+            var mount=head;
+            if(stacked){
+                mount=new VisualElement{name="law-medallion"};
+                head.Add(mount);
+                mount.style.width=mount.style.height=91;
+                mount.style.flexShrink=0;
+                mount.style.alignItems=Align.Center;
+                mount.style.justifyContent=Justify.Center;
+                var bezel=CampaignScreen.Art(mount,"ui-politics-brass-bezel",91,91);
+                bezel.style.position=Position.Absolute;
+                bezel.style.left=bezel.style.top=0;
+            }
+            var emblem=CampaignScreen.Art(mount,seal,diameter,diameter);
             if(emblem.image==null){
                 emblem.RemoveFromHierarchy();
-                emblem=CampaignScreen.Art(head,"ui-ic-scales",diameter,diameter);
+                emblem=CampaignScreen.Art(mount,"ui-ic-scales",diameter,diameter);
             }
             Label Caption(VisualElement parent,string value,bool gold=false,int size=14){
                 var copy=Text(parent,value,size,gold);
                 copy.style.marginTop=copy.style.marginBottom=2;
                 return copy;
             }
-            var title=Caption(head,"Enacting · "+campaign["name"],true,19);
-            title.style.marginLeft=8;
-            title.style.flexGrow=1;
-            title.style.flexBasis=0;
+            var heading=head;
+            if(stacked){
+                heading=new VisualElement{name="law-campaign-heading"};
+                head.Add(heading);
+                heading.style.marginLeft=8;
+                heading.style.flexGrow=1;
+                heading.style.flexBasis=0;
+                heading.style.minWidth=0;
+            }
+            var title=Caption(heading,"Enacting · "+campaign["name"],true,19);
+            title.style.unityFontStyleAndWeight=FontStyle.Bold;
+            if(!stacked){
+                title.style.marginLeft=8;
+                title.style.flexGrow=1;
+                title.style.flexBasis=0;
+            }else title.style.marginTop=title.style.marginBottom=0;
             string balance=$"Legitimacy {(double?)model["legitimacy"]:N0}   ·   Treasury {Money(view["treasury"])}";
             if(stacked){
-                CampaignScreen.Edge(emblem,Gold,1,diameter/2);
-                emblem.style.backgroundColor=Ink;
-                head.style.paddingTop=head.style.paddingBottom=3;
-                Caption(page,balance).style.unityTextAlign=TextAnchor.MiddleCenter;
+                title.style.fontSize=21;
+                title.style.color=Cream;
+                CampaignScreen.LawHeading(title);
+                head.style.paddingTop=9;head.style.paddingBottom=3;
             }else{
                 Caption(head,balance).style.marginRight=16;
                 var previous=ActionButton(head,"Back",back);
@@ -1644,7 +1805,10 @@ namespace Ledger.Player
             }
 
             var columns=CampaignRow(page);
-            if(stacked)columns.style.flexDirection=FlexDirection.Column;
+            if(stacked){
+                columns.style.flexDirection=FlexDirection.Column;
+                columns.style.paddingLeft=columns.style.paddingRight=0;
+            }
             columns.style.alignItems=Align.Stretch;
             columns.style.paddingTop=columns.style.paddingBottom=4;
             VisualElement Cell(int weight){
@@ -1669,9 +1833,21 @@ namespace Ledger.Player
                 }
                 return cell;
             }
+            var odds=campaign["forecast"];
+            string checkpoint=$"Next checkpoint in {campaign["next"]} paid weeks";
+            string weekly=$"Enactment {Money(model["cost"])} per week";
+            // In the inspector reserve the live controls in reading order before the forecast.
+            VisualElement summary=null;
+            if(stacked){
+                summary=new VisualElement();
+                warnings=new VisualElement();
+                cancellation=new VisualElement();
+
+                columns.Add(cancellation);
+            }
             var progress=Cell(19);
-            void Pips(string caption,int filled,int total,Color tint){
-                var line=CampaignRow(progress);
+            void Pips(VisualElement host,string caption,int filled,int total,Color tint){
+                var line=CampaignRow(host);
                 line.style.paddingLeft=line.style.paddingRight=0;
                 Caption(line,$"{caption} {filled} of {total}").style.flexGrow=1;
                 for(int i=0;i<total;i++){
@@ -1703,24 +1879,42 @@ namespace Ledger.Player
                     if(current){
                         stage.AddToClassList("law-stage-current");
                         stage.style.backgroundImage=CampaignScreen.Lacquer();
+                        stage.style.color=Cream;
+                        stage.style.unityFontStyleAndWeight=FontStyle.Bold;
+                        stage.style.unityBackgroundImageTintColor=new Color(1.2f,1.35f,1.4f);
                         stage.style.borderBottomWidth=2;
                         stage.style.borderBottomColor=Gold;
                     }
                 }
-            }else Pips("Phase",(int)campaign["phase"],(int)campaign["phases"],Gold);
-            Pips("Setbacks",(int)campaign["setbacks"],(int)campaign["limit"],new Color32(205,94,73,255));
+            }else Pips(progress,"Phase",(int)campaign["phase"],(int)campaign["phases"],Gold);
+            if(stacked){
+                var nextCheck=Caption(heading,checkpoint,true,13);
+                nextCheck.style.marginTop=nextCheck.style.marginBottom=0;
+            }
+            Pips(stacked?heading:progress,"Setbacks",(int)campaign["setbacks"],(int)campaign["limit"],new Color32(205,94,73,255));
+            if(stacked){
+                negotiation=new VisualElement();
+                columns.Add(negotiation);
+                var positions=new VisualElement{name="law-campaign-positions"};
+                positions.style.marginTop=8;
+                columns.Add(positions);
+                columns.Add(summary);
+                Caption(summary,weekly,true);
+                columns.Add(warnings);
+            }
             var funding=Cell(17);
-            Caption(funding,$"Enactment {Money(model["cost"])} per week",true);
+            if(!stacked)Caption(funding,weekly,true);
             Caption(funding,"Spent "+Money(campaign["spent"]));
-            var odds=campaign["forecast"];
+            if(stacked)Caption(funding,balance);
             var schedule=Cell(23);
-            Caption(schedule,$"Next checkpoint in {campaign["next"]} paid weeks",true);
+            if(!stacked)Caption(schedule,checkpoint,true);
             Caption(schedule,$"Every {odds["interval"]} paid weeks · {campaign["checks"]} completed");
             var outlook=Cell(20);
             Caption(outlook,"Chance of enactment "+Percent(odds["win"]),true);
             Caption(outlook,$"Expected duration {(double?)odds["weeks"]:N0} weeks");
             var chances=Cell(21);
             if(stacked){
+                outlook.style.backgroundColor=chances.style.backgroundColor=new Color(.025f,.05f,.06f,.58f);
                 void Pair(string first,string second,bool gold){
                     var pair=CampaignRow(chances);
                     pair.style.paddingLeft=pair.style.paddingRight=0;
@@ -1760,18 +1954,18 @@ namespace Ledger.Player
             page.style.paddingRight = 12;
             page.style.paddingBottom = 18;
             root.Add(page);
+            VisualElement warningHost=page,cancellationHost=page,negotiationHost=page;
             var activeCampaign=view["laws"]?["campaign"] as JObject;
+            JToken runningLaw=null;
             if(activeCampaign!=null && view["laws"]["groups"] is JArray available && available.Count>0)
-                CampaignSummary(page,view,(JObject)view["laws"],available,activeCampaign,back,stackedCampaign);
+            {
+                runningLaw=available.SelectMany(g=>g["steps"]).FirstOrDefault(s=>(bool?)s["running"]==true);
+                CampaignSummary(page,view,(JObject)view["laws"],runningLaw,activeCampaign,back,stackedCampaign,
+                    out warningHost,out cancellationHost,out negotiationHost);
+            }
             else{
                 ActionButton(page, "Back", back);
                 Text(page, "Laws and enactment", 28, true);
-            }
-            // Keep the warning and action together directly below the inspector progress.
-            var cancellationHost=page;
-            if(stackedCampaign && (bool?)activeCampaign?["canCancel"]==true){
-                cancellationHost=new VisualElement();
-                page.Add(cancellationHost);
             }
             if (view["result"]?.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string)view["result"]))
                 Text(page, (string)view["result"], 17, true);
@@ -1783,7 +1977,7 @@ namespace Ledger.Player
             string nation = (string)view["nation"];
             if(activeCampaign==null)Text(page, $"Legitimacy {(double?)model["legitimacy"]:N0}   ·   Treasury {Money(view["treasury"])}   ·   Enactment {Money(model["cost"])} per week");
             if ((double?)view["treasury"] < (double?)model["cost"])
-                Text(page, "The treasury cannot cover the next paid week. Restore funding to keep enactment moving.", 16, true);
+                Text(warningHost, "The treasury cannot cover the next paid week. Restore funding to keep enactment moving.", 16, true);
             // A campaign accepts one concession across all opponents. Match the
             // command identifiers, since different groups can request the same law.
             System.Collections.Generic.List<(Button button,JObject args)> promises=null;
@@ -1817,7 +2011,7 @@ namespace Ledger.Player
                     }
                 }
             }
-            void Order(VisualElement target, string caption, string kind, object args)
+            Button Order(VisualElement target, string caption, string kind, object args)
             {
                 var box = new VisualElement();
                 target.Add(box);
@@ -1849,6 +2043,7 @@ namespace Ledger.Player
                     box.style.alignSelf=stackedCampaign?Align.Stretch:Align.Center;
                     action.style.paddingLeft=action.style.paddingRight=16;
                 }
+                return action;
             }
             if (model["demand"] is JObject demand)
             {
@@ -1868,8 +2063,8 @@ namespace Ledger.Player
             }
             if (model["campaign"] is JObject campaign)
             {
-                if ((bool)campaign["stalled"]) Text(page, "Enactment halted. The treasury cannot pay.", 16, true);
-                if ((bool)campaign["needsMovement"]) Text(page, "Restore legitimacy to 25 or secure an active movement’s support.", 16, true);
+                if ((bool)campaign["stalled"]) Text(warningHost, "Enactment halted. The treasury cannot pay.", 16, true);
+                if ((bool)campaign["needsMovement"]) Text(warningHost, "Restore legitimacy to 25 or secure an active movement’s support.", 16, true);
                 foreach (var mod in campaign["modifiers"])
                     Text(page, $"{mod["name"]} · Success {Percent(mod["success"])} · Speed {Percent(mod["speed"])}");
                 var opponents = (JArray)campaign["opponents"];
@@ -1881,7 +2076,7 @@ namespace Ledger.Player
                         offers.style.display=DisplayStyle.None;
                         bool expanded=false,reveal=false;
                         Label arrow=null;
-                        var toggle=ActionButton(page,"",()=>{
+                        var toggle=ActionButton(negotiationHost,"",()=>{
                             expanded=!expanded;
                             reveal=expanded;
                             arrow.text=expanded?"▼":"▶";
@@ -1889,6 +2084,7 @@ namespace Ledger.Player
                         });
                         toggle.name="law-negotiation-toggle";
                         CampaignScreen.Enamel(toggle);
+                        toggle.style.height=toggle.style.minHeight=29;
                         toggle.style.marginTop=3;
                         toggle.style.flexDirection=FlexDirection.Row;
                         toggle.style.justifyContent=Justify.Center;
@@ -1910,7 +2106,9 @@ namespace Ledger.Player
                         arrow.style.left=7;
                         arrow.style.top=arrow.style.bottom=0;
                         CampaignScreen.Art(toggle,"ui-politics-negotiation",28,28).name="law-negotiation-icon";
-                        ToggleLabel("title","Negotiate",14).style.marginLeft=4;
+                        var negotiate=ToggleLabel("title","Negotiate",16);
+                        negotiate.style.unityFontStyleAndWeight=FontStyle.Bold;
+                        negotiate.style.marginLeft=4;
                         var counter=ToggleLabel("count",opponents.Count.ToString(),11);
                         counter.style.position=Position.Absolute;
                         counter.style.right=counter.style.top=0;
@@ -1920,7 +2118,7 @@ namespace Ledger.Player
                         plate.style.position=Position.Absolute;
                         plate.style.right=plate.style.top=0;
                         counter.BringToFront();
-                        page.Add(offers);
+                        negotiationHost.Add(offers);
                         offers.RegisterCallback<GeometryChangedEvent>(evt=>{
                             if(!reveal||evt.newRect.height<=0)return;
                             reveal=false;
@@ -1953,19 +2151,36 @@ namespace Ledger.Player
                 {
                     var footer=CampaignRow(cancellationHost);
                     footer.style.backgroundColor=new Color(0,0,0,.22f);
-                    var warning=Text(footer, "Abandoning forfeits money spent." + ((int)campaign["checks"] > 0 ?
-                        $" This proposal will be locked for {campaign["cooldown"]} weeks." : ""));
+                    string lockNotice=runningLaw!=null && (int)campaign["checks"]>0 ?
+                        $"This proposal will be locked for {campaign["cooldown"]} weeks." : "";
+                    var warning=Text(stackedCampaign?warningHost:footer, "Abandoning forfeits money spent." + (lockNotice.Length>0?" "+lockNotice:""));
                     warning.style.fontSize=14;
                     if(stackedCampaign){
+                        footer.style.paddingLeft=footer.style.paddingRight=0;
                         footer.style.flexDirection=FlexDirection.Column;
                         footer.style.alignItems=Align.Stretch;
                     }else{
                         warning.style.flexBasis=0;
                         warning.style.flexGrow=1;
                     }
-                    Order(footer, "Abandon enactment", "cancelCampaign", new { });
+                    var abandon=Order(footer, "Abandon enactment", "cancelCampaign", new { });
+                    if(stackedCampaign){
+                        abandon.style.marginLeft=abandon.style.marginRight=0;
+                        abandon.style.minHeight=38;
+                        abandon.style.fontSize=17;
+                        abandon.style.unityFontStyleAndWeight=FontStyle.Bold;
+                        CampaignScreen.Edge(abandon,Gold,1,5);
+                        var rim=new VisualElement{pickingMode=PickingMode.Ignore};
+                        rim.style.position=Position.Absolute;
+                        rim.style.left=rim.style.right=rim.style.top=rim.style.bottom=2;
+                        CampaignScreen.Edge(rim,new Color(.84f,.79f,.59f,.45f),1,3);
+                        abandon.Add(rim);
+                        CampaignScreen.LawCorners(abandon);
+                    }
+                    abandon.tooltip=$"Cease Enacting {campaign["name"]}\nAll progress and money spent will be lost." +
+                        (lockNotice.Length>0?"\n"+lockNotice:"");
                 }
-                else Text(page, "A foreign demand prevents cancellation.", 16, true);
+                else Text(cancellationHost, "A foreign demand prevents cancellation.", 16, true);
             }
 
             if(campaignOnly)return;

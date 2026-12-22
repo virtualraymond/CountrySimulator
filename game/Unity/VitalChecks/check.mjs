@@ -65,13 +65,29 @@ for (const {id} of read('catalog.json')) {
   for (const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
   const modes=['mixed','legacy','pins','health','work'];
   const fixtures=modes.map(mode=>fixture(tables,mode));
+  const coverage=[0,.19,.20,.39,.40,1];
+  const controls=coverage.map(fill=>{
+    const ctx=fixture(tables,'mixed');
+    ctx.world.households.fE.fill(fill);
+    return JSON.stringify(vitalInputs(ctx,{},ctx.C,ctx.mf));
+  });
+  const outputs=dotnet(['bin/Release/net8.0/VitalChecks.dll'],controls.join('\n')).split(/\r?\n/);
+  assert.equal(outputs.length,coverage.length);
+  for(const [i,line] of outputs.entries())
+    assert.ok(line===outputs.at(-1),id+' direct demographic penalty at '+coverage[i]);
   const input=fixtures.map(ctx=>JSON.stringify(vitalInputs(ctx,{},ctx.C,ctx.mf))).join('\n');
   const results=dotnet(['bin/Release/net8.0/VitalChecks.dll'],input).split(/\r?\n/);
   assert.equal(results.length,modes.length);
   fixtures.forEach((ctx,i)=>{
     const expected=fixture(tables,modes[i]), label=id+' '+modes[i];
     if (modes[i]==='work') risk+=workMortality(expected.world,tables,meta(tables)).filter(x=>x>0).length;
+    // The historical reference applies extra penalties. Give it full staple
+    // coverage for the demographic calculation only, preserving all other inputs.
+    const oldFill=expected.world.households.fE, oldPins=expected.world.pop.pin;
+    expected.world.pop.pin={...oldPins,fed:{'*':1}};
     month(expected,{},expected.C,expected.mf);
+    if(oldPins) expected.world.pop.pin=oldPins; else delete expected.world.pop.pin;
+    assert.equal(expected.world.households.fE,oldFill);
     applyVital(ctx,JSON.parse(results[i]));
     for (const key of ['pop','politics','households','flows']) {
       const actual=ctx.world[key], target=expected.world[key];

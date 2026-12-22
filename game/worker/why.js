@@ -211,20 +211,6 @@ function walkAlert(env, a, out) {
       if (big >= 0) out.links.push({ week: w.week, icon: 'coin', label: `Largest spending: ${LINE_LABEL[LINE_IDS[big]] ?? LINE_IDS[big]}`, value: -bv, unit: 'money', ref: `explain:spend:${nId}:${LINE_IDS[big]}` });
       return bondRecs(env, out, n, nId, 13);
     }
-    case 'cholera': {
-      // night 3: stopped at itself; on to the disease pressure there (and its parts), the slum share, and where it came from
-      const s = a.state != null ? stateIdx(t, a.state) : -1;
-      if (s < 0) break;
-      const sId = t.states.rows[s].id;
-      out.links.push({ week: a.week, icon: 'warning', label: `disease pressure in ${sId}`, value: a.pressure ?? null, unit: 'qty', ref: `explain:disease:${sId}` });
-      if (a.slum_share != null) out.links.push({ week: a.week, icon: 'building', label: `city people in slums in ${sId}`, value: a.slum_share, unit: 'pct', ref: `explain:rent:${sId}` });
-      if (a.source === 3 && Number.isInteger(a.from) && t.states.rows[a.from]) {
-        const fId = t.states.rows[a.from].id;
-        out.links.push({ week: a.week, icon: 'migration', label: `spread from ${fId}`, value: null, unit: 'word', ref: `explain:disease:${fId}` });
-      }
-      out.stop = 'event';
-      return;
-    }
     case 'plots-full': {
       // night 3: stopped at itself; the plots are full: every free arable level's peasant jobs are taken (core/labour/plots.js absorb),
       // so on to the people on plots against that room, then the jobless left over

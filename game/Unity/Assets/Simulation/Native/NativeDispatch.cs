@@ -32,7 +32,6 @@ namespace Ledger.Simulation
         {
             var result=new Delivery { Held=-1 };
             double basis=row.Src<0 ? row.Order : Math.Max(0,row.Waiting-row.Unpaid);
-            row.FreightWait=0;
             if(!(basis>0))return result;
             var path=row.Path;
             double fill=1,worst=1;
@@ -52,7 +51,8 @@ namespace Ledger.Simulation
                     book=group;
                 }
             }
-            if(fill<1)row.FreightWait=result.Wait=basis*(1-fill);
+            // The planner has set the goods that found no carrier this week.
+            if(fill<1)row.FreightWait+=result.Wait=basis*(1-fill);
             row.Carry=null;
             if(fill>0)
             {
@@ -148,6 +148,7 @@ namespace Ledger.Simulation
             var held = legs == null ? null : Ensure(w, legs, "heldWk", states * 4);
             var owner = w.Column<int>(world["states"]["nation"]);
             var par = w.Column<double>(world["nations"]["par"]);
+            var payments = new NativeTrade.MarketPayments(w);
             double[] Col(string obj, string key) => w.Column<double>(world[obj][key]);
             var trade = world["trade"];
             var lots = (JArray)trade["lots"];
@@ -158,6 +159,8 @@ namespace Ledger.Simulation
             var ready=w.LiveAccounts && cells!=null && routes.OwnsFills && routes.Count>=4096
                 ? Prepare(routes,graph,cells) : null;
             double[] stock=null,outgoing=null,incoming=null,transit=null;
+            double[] servicePrice=null,marketPrice=null,inbound=null,wkSent=null;
+            double[] spendWeek=null,spendTotal=null,spendMonth=null;
             int? week=null;
             for(int k=0;k<routes.Count;k++)
             {
@@ -178,7 +181,7 @@ namespace Ledger.Simulation
                     double ask = NativeTrade.AskPrice(w, -1-src, g);
                     q = NativeTrade.BuyFrom(w, reasons, scratch, -1-src, g, q, n);
                     if (!(q > 0)) continue;
-                    spent[n] += NativeTrade.Convert(w, q * ask, Gold, n);
+                    spent[n] += q * ask * Tariffs.FxRate(payments.Par, Gold, n);
                 }
                 else
                 {
@@ -190,10 +193,9 @@ namespace Ledger.Simulation
                 }
                 if (dst < 0)
                 {
-                    var ocean = world["continent"]["overseas"];
                     int i = (-1-dst) * goods + g;
-                    w.Column<double>(ocean["inbound"])[i] += q;
-                    w.Column<double>(ocean["wkSent"])[i] += q;
+                    (inbound??=w.Column<double>(world["continent"]["overseas"]["inbound"]))[i] += q;
+                    (wkSent??=w.Column<double>(world["continent"]["overseas"]["wkSent"]))[i] += q;
                 }
                 else
                 {
@@ -207,45 +209,45 @@ namespace Ledger.Simulation
                 {
                     double border = q * r.Border, value = q * r.SrcPrice;
                     if (dst >= 0 && r.Tariff > 0)
-                        duty = NativeTrade.ChargeTariff(w, reasons, scratch, n, border, r.Tariff, g);
+                        duty = NativeTrade.ChargeTariff(w, reasons, scratch, n, border, r.Tariff, g, payments);
                     if (dst >= 0 && r.ImpSub > 0)
-                        NativeTrade.PaySubsidy(w, reasons, scratch, b, n, border, r.ImpSub, g, "import");
-                    if (a != Gold && b != Gold) NativeTrade.NoteTrade(w, b, a, g, border * par[b]);
+                        NativeTrade.PaySubsidy(w, reasons, scratch, b, n, border, r.ImpSub, g, "import", payments);
+                    if (a != Gold && b != Gold) NativeTrade.NoteTrade(w, b, a, g, border * par[b], payments);
                     if (a != Gold && r.Subsidy > 0)
-                        NativeTrade.PaySubsidy(w, reasons, scratch, a, n, value, r.Subsidy, g, "export");
+                        NativeTrade.PaySubsidy(w, reasons, scratch, a, n, value, r.Subsidy, g, "export", payments);
                     if (a != Gold && r.ExpTariff > 0)
                     {
-                        NativeTrade.ChargeExportTariff(w, reasons, scratch, a, n, value, r.ExpTariff, g);
-                        duty += NativeTrade.Convert(w, value * r.ExpTariff, a, n);
+                        NativeTrade.ChargeExportTariff(w, reasons, scratch, a, n, value, r.ExpTariff, g, payments);
+                        duty += value * r.ExpTariff * Tariffs.FxRate(payments.Par, a, n);
                     }
                 }
                 spent[n] += duty;
                 var sea = path.Sea;
                 if (sea != null && !sea.Steam && sea.Region.HasValue && r.SeaUnits > 0)
                 {
-                    double price = shipping < 0 ? 0 : Col("services", "price")[sea.Port * services.Length + shipping];
+                    double price = shipping < 0 ? 0 : (servicePrice??=Col("services", "price"))[sea.Port * services.Length + shipping];
                     double share = CarrierShare * q * r.SeaUnits * price;
-                    double amount = NativeTrade.Convert(w, share, owner[sea.Port], n);
+                    double amount = share * Tariffs.FxRate(payments.Par, owner[sea.Port], n);
                     if (amount > 0)
                     {
-                        NativeTrade.PayAcross(w, reasons, scratch, Trader, n, Region, sea.Region.Value, amount);
+                        NativeTrade.PayAcross(w, reasons, scratch, Trader, n, Region, sea.Region.Value, amount, null, n, -1, payments);
                         spent[n] += amount;
                     }
                 }
                 int guarantor = r.Guaranteed;
                 if (guarantor >= 0 && dst >= 0)
                 {
-                    double loss = Math.Max(0, r.CostUnit - Col("markets", "price")[dst * goods + g]) * q;
+                    double loss = Math.Max(0, r.CostUnit - (marketPrice??=Col("markets", "price"))[dst * goods + g]) * q;
                     if (loss > 0)
                     {
-                        double paid = NativeTrade.Convert(w, loss, owner[dst], guarantor);
-                        NativeTrade.PayAcross(w, reasons, scratch, Treasury, guarantor, Trader, n, paid);
+                        double paid = loss * Tariffs.FxRate(payments.Par, owner[dst], guarantor);
+                        NativeTrade.PayAcross(w, reasons, scratch, Treasury, guarantor, Trader, n, paid, null, guarantor, n, payments);
                         if (world["fiscal"] is JObject && paid > 0)
                         {
                             int i = guarantor * BudgetLines + FoodGuarantee;
-                            Col("flows", "spendWeek")[i] += paid;
-                            Col("fiscal", "spendTotal")[i] += paid;
-                            Col("fiscal", "spendMonth")[guarantor] += paid;
+                            (spendWeek??=Col("flows", "spendWeek"))[i] += paid;
+                            (spendTotal??=Col("fiscal", "spendTotal"))[i] += paid;
+                            (spendMonth??=Col("fiscal", "spendMonth"))[guarantor] += paid;
                         }
                         reasons.Add(new JObject {
                             ["kind"] = "finance", ["actor"] = new JObject { ["type"] = "nation", ["id"] = tables["nations"][guarantor]["id"] },

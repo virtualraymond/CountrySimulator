@@ -161,19 +161,39 @@ namespace Ledger.Simulation
 
         public void Read(NativeWorld w,int n,string panel,JObject view)
         {
-            if (panel!="construction") return;
-            // Rail eligibility can initialize older rail columns. Keep all such writes private to inspection.
-            var snapshot=NativeInvestment.ReportFork(w);
+            bool planner=panel is "construction" or "construction-planner";
+            bool returns=panel is "construction" or "construction-returns";
+            if(!planner && !returns && panel!="construction-queue")return;
+            // The published queue is already read directly by WorksQueue.
+            using var inspection=planner || returns ? new NativeInvestment.Inspection(w) : (NativeInvestment.Inspection?)null;
+            var snapshot=inspection?.World??w;
             var q=QueueView(snapshot,n);
+            if(planner)AddPlanner(w,snapshot,n,q,panel=="construction");
+            if(returns)q["returns"]=Returns(snapshot,n);
+            FiscalContext(w,n,q);
+            view["construction"]=q;
+        }
+
+        static void AddPlanner(NativeWorld w,NativeWorld snapshot,int n,JObject q,bool full)
+        {
             var states=new JArray();
             var rows=w.Data["buildings"]["rows"].OfType<JObject>().Where(b=>(string)b["id"]!="trade_centre" &&
                 (string)b["id"]!="school" && Crew(b)>0).ToArray();
             for (int s=0;s<(int)w.State["dims"]["nStates"];s++)
-                if (Host(w,s)==n) states.Add(new JObject {["state"]=State(w,s),
-                    ["choices"]=new JArray(rows.Select(b=>Choice(snapshot,n,s,b)))});
+            {
+                if(Host(w,s)!=n)continue;
+                var state=new JObject {["state"]=State(w,s)};
+                // The dock reads types and national locks from the first state.
+                // Local comparisons arrive with the selected building forecast.
+                if(full || states.Count==0)state["choices"]=new JArray(rows.Select(b=>Choice(snapshot,n,s,b)));
+                states.Add(state);
+            }
             q["states"]=states;
             Details(w,n,q,rows);
-            q["returns"]=Returns(snapshot,n);
+        }
+
+        static void FiscalContext(NativeWorld w,int n,JObject q)
+        {
             var f=w.State["fiscal"] as JObject;
             bool forced=At(w,f?["forced"],n)!=0;
             double step=At(w,w.State["nations"]["publicSpending"],n);
@@ -182,7 +202,6 @@ namespace Ledger.Simulation
             q["cap"]=f==null?0:forced ? .8 : cap;
             q["budgetRoom"]=f==null?0:At(w,w.State["nations"]["treasury"],n)-At(w,f["keep"],n)*At(w,f["spendMonth"],n)/weeks;
             q["forced"]=forced;
-            view["construction"]=q;
         }
     }
 }

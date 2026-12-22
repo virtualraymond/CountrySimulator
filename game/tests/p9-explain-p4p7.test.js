@@ -44,7 +44,7 @@ test('P4-P7 explain: every screen id answers, ledgers sum exactly, values = the 
   const s = 3, n = 1, p = P.indexOf('hands');
   const ids = [
     `wage:${S[s]}:${P[p]}`, `wage:${S[s]}:${p}`, `realwage:${S[s]}:${P[p]}`, `needs:${S[s]}:${p}`, `jobless:${S[s]}`, `jobless:${N[n]}`,
-    `literacy:${S[s]}`, `literacy:${S[s]}:${p}`, `fed:${S[s]}`, `disease:${S[s]}`, `rent:${S[s]}`, `deaths:${S[s]}`, `migration:${S[s]}`, `moves:${S[s]}`,
+    `literacy:${S[s]}`, `literacy:${S[s]}:${p}`, `fed:${S[s]}`, `rent:${S[s]}`, `deaths:${S[s]}`, `migration:${S[s]}`, `moves:${S[s]}`,
     `balance:${N[n]}`, `cashband:${N[n]}`, `taxrate:${N[n]}:head`, `spend:${N[n]}:relief`, `works:${N[n]}`,
     `voice:${n}:2`, `mood:${n}:2`, `wants:${N[n]}:leagues`, `campaign:${n}`, `unrest:${S[s]}`, `unrest:${N[n]}`, `lawstep:${n}:3`,
     `relations:${N[0]}:${N[1]}`, `pull:${N[0]}:${N[1]}`, `verdict:${N[n]}:total`, `verdict:${N[n]}:destiny`, `standing:${N[n]}`,

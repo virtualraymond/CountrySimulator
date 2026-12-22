@@ -21,7 +21,7 @@ export const TITLES = Object.freeze({
   panic: '{Bank Panic}', strain: '{Banking Strain}', 'continent-crisis': 'Continental {Banking Crisis}', 'bank-failure': '{Bank Failures}',
   'tax-crisis': '{Tax Crisis}', 'gold-drain': '{Gold Drain}',
   unemployment: 'High {Unemployment}', 'servants-dismissed': 'Dismissed {Servants}', 'plots-full': 'Full {Subsistence Farms}',
-  'mine-exhausted': 'Exhausted {Deposits}', 'disease-pressure': 'High {Disease Pressure}', cholera: '{Cholera} Outbreak', famine: '{Famine}',
+  'mine-exhausted': 'Exhausted {Deposits}', famine: '{Famine}',
   'treasury-overdrawn': 'Overdrawn {Treasury}', 'works-advice': 'Lasting {Unemployment}', 'budget-act': '{Budget Acts}',
   'relations-hit': 'Damaged {Relations}', 'default-card': '{Debt} Decision', 'forced-budget': 'Forced {Budget}', 'law-enacted': '{Laws} Enacted',
   'campaign-stalled': 'Stalled {Law Enactment}', 'campaign-failed': 'Failed {Law Enactment}', 'reserves-short': 'Short {Reserves}',

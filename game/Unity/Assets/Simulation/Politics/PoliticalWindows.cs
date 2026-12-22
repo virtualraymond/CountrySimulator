@@ -12,16 +12,6 @@ namespace Ledger.Simulation
             var data = (byte[])packet["data"];
             using var source = new MemoryStream(data, false);
             using var input = new BinaryReader(source);
-            var famine = new bool[count];
-            // The tail identifies the owners of affected states, including
-            // duplicate and unowned states. Each nation opens at most once.
-            source.Position = 23 * count;
-            while (source.Position < source.Length)
-            {
-                int n = input.ReadInt32();
-                if (n >= 0 && n < count) famine[n] = true;
-            }
-            source.Position = 0;
             var windows = new JArray();
             var ended = new JArray();
             var mods = new JArray();
@@ -38,7 +28,7 @@ namespace Ledger.Simulation
                     input.ReadByte(),input.ReadSByte(),input.ReadByte(),input.ReadByte());
             }
             Apply(count,week,until,crisis,(bool)packet["panic"],(bool)packet["phase"],(bool)packet["card"],
-                league,famine,Read,(n,i)=>current[i],(n,i,to)=>windows.Add(new JArray(n,i,to)),
+                league,Read,(n,i)=>current[i],(n,i,to)=>windows.Add(new JArray(n,i,to)),
                 (n,phase)=>ended.Add(new JArray(n,phase)),mod=>mods.Add(mod),item=>memory.Add(item));
             return result;
         }
@@ -54,7 +44,7 @@ namespace Ledger.Simulation
         }
 
         internal static void Apply(int count,int week,int until,bool crisis,bool hasPanic,bool hasPhase,bool hasCard,
-            int[] league,bool[] famine,Func<int,Row> read,Func<int,int,int> window,
+            int[] league,Func<int,Row> read,Func<int,int,int> window,
             Action<int,int,int> open,Action<int,int> end,Action<JObject> addMod,Action<JObject> remember)
         {
             for(int n=0;n<count;n++)
@@ -63,8 +53,8 @@ namespace Ledger.Simulation
                 int prevPanic=row.PreviousPanic,prevPhase=row.PreviousPhase,prevCard=row.PreviousCard;
                 int panic=row.Panic,phase=row.Phase,card=row.Card,combination=row.Combination;
                 bool financial = crisis || (hasPanic && panic == 1 && prevPanic == 0);
-                for (int i = 0; i < 4; i++)
-                    if ((i < 2 ? financial : famine[n]) && until > window(n,i)) open(n,i,until);
+                for (int i = 0; i < 2; i++)
+                    if (financial && until > window(n,i)) open(n,i,until);
                 if (hasPhase && phase != prevPhase)
                 {
                     if (prevPhase >= 0) end(n,prevPhase);

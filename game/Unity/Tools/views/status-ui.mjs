@@ -1,7 +1,6 @@
 import { bankRateOf } from '../core/finance/banks.js';
 import { unempNation } from '../core/fiscal/budget.js';
 import { priceLevel, serviceGoods, gdpGrowth } from '../core/stats/gdp.js';
-import { stateStarvation } from '../core/pop/starve.js';
 import { literacy } from '../core/people.js';
 import { topbarModel } from './status-model.js';
 import { money,pct,num,kHeads,signed } from './fmt.js';
@@ -26,10 +25,8 @@ export function statusUI(sim,n) {
   if (r?.queue) a.studying=here(r.queue[n*r.queue.length/w.dims.nNations] ?? -1);
   if (w.fiscal?.uOverride) a.joblessRate=here(unempNation(w,n));
   if (w.pop && h?.heads) {
-    a.starveS=[]; a.famineS=w.pop.famState; a.literacy=[];
+    a.literacy=[];
     for (let s=0;s<own.length;s++) if (own[s]===n) {
-      const st=stateStarvation(w,s);
-      a.starveS[s]=st.heads>0?st.starving/st.heads:0;
       let people=0,educated=0;
       for(let j=0;j<ids.professions.length;j++) {
         const v=h.heads[s*ids.professions.length+j];
@@ -40,10 +37,10 @@ export function statusUI(sim,n) {
   }
   a.gdpReal=here(gdpGrowth(w,n,priceLevel(w,t,n,serviceGoods(t)))?.real);
   const m=topbarModel(k=>a[k],{me:n,meId:t.nations.rows[n].id,ids,stateNation:own});
-  const {treasury:T,people:P,research:R,econ:E,jobless:J,food:F}=m;
+  const {treasury:T,people:P,research:R,econ:E,jobless:J}=m;
   m.display={cash:money(T.cash),week:signed(money,T.week),gdp:money(E.gdp),growth:signed(pct,E.gReal),
     debt:money(E.debt),research:num(R.rp,1),standing:num(m.standing,0),bank:pct(m.credit.bankRate),
-    people:kHeads(P.pop),jobless:kHeads(J.count),rate:pct(J.rate),starving:pct(F.starving),
+    people:kHeads(P.pop),jobless:kHeads(J.count),rate:pct(J.rate),
     rad:pct(P.rad),loy:pct(P.loy),literacy:pct(P.literacy)};
   const rank=w.verdict?.rank?.[n] ?? 0;
   m.rank=rank<0 && w.verdict.rank instanceof Int8Array ? rank+256 : rank;

@@ -239,9 +239,7 @@ namespace Ledger.Simulation
                     jobs["rate"] = workers > 0 ? unemployed / workers : 0;
                 }
                 m["jobless"] = jobs;
-                var food = new JObject();
                 var people = new JObject();
-                m["food"] = food;
                 m["people"] = people;
                 var heads = Col("households","heads");
                 if (heads == null || own.Length == 0) return;
@@ -257,14 +255,10 @@ namespace Ledger.Simulation
                 bool pop = state["pop"] is JObject;
                 bool lit = pop && (bool?)state["pop"]["on"] == true && Col("pop","lit")?.Length == heads.Length;
                 bool political = Col("politics","rad")?.Length == heads.Length && Col("politics","loy")?.Length == heads.Length;
-                int step = Math.Min(3,Math.Max(0,(int)(At("nations","poorRelief",n) ?? 0)));
-                double size = At("socsec","size",n) ?? 2;
-                double bonus = (At("health","food",n) ?? 0) + (step == 0 || size <= 0 ? 0 : Math.Max(1,Math.Min(5,size)) * (step == 3 ? .03 : .02));
-                double total = 0, reading = 0, unrest = 0, rad = 0, loy = 0, starving = 0, worst = -1;
-                int famines = 0, worstState = own[0];
+                double total = 0, reading = 0, unrest = 0, rad = 0, loy = 0;
                 foreach (int s in own)
                 {
-                    double h = 0, hungry = 0, educated = 0;
+                    double h = 0, educated = 0;
                     for (int p = 0; p < width; p++)
                     {
                         int i = s * width + p;
@@ -278,14 +272,9 @@ namespace Ledger.Simulation
                         if (count <= 0) continue;
                         if(compact)living+=count*Math.Max(0,Math.Min(99,
                             LivingValue(levels,levelList,i)+LivingValue(additions,additionList,i)));
-                        if ((At("households","fE",i) ?? 1) + bonus < .4) hungry += count;
                         educated += count * (lit ? At("pop","lit",i).Value : At("households","lit0",s) ?? .30);
                     }
                     total += h;
-                    double share = h > 0 ? hungry / h : 0;
-                    starving += h * share;
-                    if (share > worst) { worst = share; worstState = s; }
-                    if (At("pop","famState",s) > 0) famines++;
                     if (h > 0) reading += h * (educated / h);
                     unrest += h * (At("politics","unrest",s) ?? 0);
                 }
@@ -293,9 +282,6 @@ namespace Ledger.Simulation
                 if(compact && total>0)people["living"]=living/total;
                 if (pop)
                 {
-                    food["starving"] = total > 0 ? starving / total : 0;
-                    food["famines"] = famines;
-                    food["state"] = t["states"][worstState]["id"];
                     if (total > 0) people["literacy"] = reading / total;
                 }
                 if (total > 0 && Col("politics","unrest") != null) people["unrest"] = unrest / total;

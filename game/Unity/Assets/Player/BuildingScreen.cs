@@ -13,17 +13,13 @@ namespace Ledger.Player
         internal static Texture MethodPainting(string key)=>Painting(key);
 
         // An order for a building without a finished level has no building record yet.
-        // Re-read both desks on entry so a completed level always opens the operating site.
+        // Check the current publication so a newly completed level opens its operating site.
         internal void OpenBuildingProject(string type,string sid)
         {
-            ReadReport("buildings",buildings=>{
-                var existing=buildings["buildings"].FirstOrDefault(x=>(string)x["type"]==type&&
-                    (string)setup.Tables["states"][(int)x["state"]]["id"]==sid&&(double?)x["levels"]>0);
-                if(existing!=null){OpenSite(buildings,(string)existing["id"]);return;}
-                ReadReport("construction",view=>{
-                    ProjectSheet(Panel(),view,type,sid,buildings["states"].Values<string>().Contains(sid));
-                    Frame("site",()=>OpenBuildingProject(type,sid),type+"|"+sid);
-                });
+            ReadReport("project/"+type+"/"+sid,view=>{
+                if((string)view["finishedSite"] is string id){ShowSite(view,id,view["record"] as JObject);return;}
+                ProjectSheet(Panel(),view,type,sid,view["states"].Values<string>().Contains(sid));
+                Frame("site",()=>OpenBuildingProject(type,sid),type+"|"+sid);
             });
         }
 
@@ -106,6 +102,24 @@ namespace Ledger.Player
                 ProjectSheet(page,view,type,sid,own,"Cancellation queued for weekly settlement.");
             }
             int cancellable=sites.Count(x=>x["cancel"] is JObject);
+            var projectOrder=ReportOrder(page,"building-projects");
+            if(pendingOrders.Length<2 && projectOrder.Key=="queue")projectOrder.Key=null;
+            double MissingValue()=>projectOrder.Descending?double.NegativeInfinity:double.PositiveInfinity;
+            var projects=new SortRows<(JObject site,string payer,string status,int? queueIndex)>(
+                (x,key)=>key=="payer"?x.payer:x.status,
+                (x,key)=>key switch {
+                    "size"=>(double?)x.site["size"]??0,
+                    "work"=>(double?)x.site["work"]??0,
+                    "queue"=>x.queueIndex.HasValue?x.queueIndex.Value:MissingValue(),
+                    _=>(double?)x.site["cost"]?[key]??MissingValue()
+                },projectOrder);
+            if(sites.Length+pendingOrders.Length>1)
+            {
+                projects.Strip(orders,("work","Progress",true),("size","Levels",true),("payer","Funding",false),("status","Status",false));
+                if(pendingOrders.Length>1)
+                    projects.Strip(orders,("paid","Paid",true),("week","Weekly",true),("left","Left",true),("queue","Queue #",true));
+                else projects.Strip(orders,("paid","Paid",true),("week","Weekly",true),("left","Left",true));
+            }
             foreach(var site in sites)
             {
                 var cost=site["cost"] as JObject;
@@ -116,7 +130,9 @@ namespace Ledger.Player
                     _=>government?"Government treasury":"Private owners"
                 };
                 double work=Math.Max(0,Math.Min(1,(double?)site["work"]??0));
-                var strip=Row(orders);
+                var card=new VisualElement();
+                orders.Add(card);
+                var strip=Row(card);
                 strip.style.backgroundColor=(Color)new Color32(22,29,31,255);
                 strip.style.marginBottom=1;
                 var fill=new VisualElement{pickingMode=PickingMode.Ignore};
@@ -136,14 +152,15 @@ namespace Ledger.Player
                     (bool?)site["stalled"]==true?"Stalled · work has stopped":
                     (weeks.HasValue?$"About {weeks:N0} weeks left":"Under way")+
                     ((double?)site["got"] is double assignedPoints?$" · {assignedPoints:N1} points this week":"");
-                Text(orders,progress,14);
-                if(cost!=null)Text(orders,$"£{(double?)cost["paid"]:N2} paid · £{(double?)cost["week"]:N2} this week · £{(double?)cost["left"]:N2} left",13)
+                projects.Add((site,payer,progress,null),card);
+                Text(card,progress,14);
+                if(cost!=null)Text(card,$"£{(double?)cost["paid"]:N2} paid · £{(double?)cost["week"]:N2} this week · £{(double?)cost["left"]:N2} left",13)
                     .tooltip="Remaining cost at current prices";
-                if(!government)Text(orders,"Owners’ project",13).tooltip="Only the private owners can stop this project.";
+                if(!government)Text(card,"Owners’ project",13).tooltip="Only the private owners can stop this project.";
                 else if(site["cancel"] is JObject cancel)
                 {
                     void Stop(bool all)=>IssueProject("state_site_cancel",new {site=(int)cancel["site"],started=(int)cancel["started"],state=sid,type,all});
-                    var line=Row(orders);
+                    var line=Row(card);
                     void CancelButton(string label,bool all)
                     {
                         var button=ActionButton(line,label,()=>Stop(all));
@@ -156,19 +173,24 @@ namespace Ledger.Player
             }
             foreach(var (order,index) in pendingOrders)
             {
-                var row=Row(orders);
+                var card=new VisualElement();
+                orders.Add(card);
+                var row=Row(card);
                 Text(row,$"Government queue · {index+1} of {queue.Count} × {order["size"]}",14,true).style.flexGrow=2;
                 var cancel=ActionButton(row,"Cancel",()=>IssueProject("state_build_cancel",new {index,state=sid,type}));
                 cancel.SetEnabled(!session.Ended);
                 cancel.tooltip="No payment has been made on this waiting order.";
-                Text(orders,(string)order["why"] switch
+                string reason=(string)order["why"] switch
                 {
                     "paused"=>"Government construction is paused.",
                     "share"=>"The economic system limits government construction until private projects finish or the law changes.",
                     "private_site"=>"A private project uses the last free level. This order drops if no room remains when it finishes.",
                     _=>"Waiting for construction points and budget."
-                },14);
+                };
+                Text(card,reason,14);
+                projects.Add((order,"Government treasury",reason,index),card);
             }
+            projects.Restore();
             BandTitle("Process");
             Text(page,"Consumption and production start with the first finished level. The owners choose its method then.",14);
             BandTitle("Vacancies");
@@ -468,9 +490,23 @@ namespace Ledger.Player
                     foreach(var group in list.Where(g=>selected==null||selected==g))
                     {
                         if(selected==null)Heading(choices,(string)group["label"]);
-                        foreach(var card in group["cards"])
+                        var order=new ListSort(ReportOrder(page,"building-methods:"+id+":"+GroupKey(group)));
+                        if(group["cards"].Count()>1)
+                            order.Strip(choices,()=>Compare(selected),("name","Method",false),("profit","Profit",true),
+                                ("status","Status",false),("workers","Workers",true));
+                        double Workers(JToken method)=>((JObject)method["staff"]).Properties().Sum(p=>(double)p.Value)*1000/scale;
+                        string Status(JToken method)
                         {
-                            bool on=(bool?)card["current"]==true;
+                            if((bool?)method["current"]==true)return "Active";
+                            if((bool?)method["switchTo"]==true)return "Switching";
+                            return (bool?)method["open"]==true&&(bool?)methodsData["canSwitch"]==true&&(int?)methodsData["lockLeft"]==0
+                                &&methodsData["switching"] is not JObject&&!Active("bankHeld")&&!session.Ended?"Switch":"Locked";
+                        }
+                        foreach(var card in order.Apply(group["cards"],(m,k)=>k=="status"?Status(m):(string)m["name"],
+                            (m,k)=>k=="profit"?(double)m["profit"]:Workers(m)))
+                        {
+                            string methodStatus=Status(card);
+                            bool on=methodStatus=="Active";
                             bool available=(bool?)card["open"]==true;
                             var frame=new VisualElement();
                             Edge(frame,on?Brass:new Color32(52,57,59,255));
@@ -484,9 +520,8 @@ namespace Ledger.Player
                             var delta=((double)card["profit"]-current)/scale;
                             Caption(line,$"£{(double)card["profit"]/scale:N2}\n{delta:+£0.00;-£0.00;£0.00}",true).tooltip=tip;
                             if(on)Caption(line,"Active",true);
-                            else if((bool?)card["switchTo"]==true)Caption(line,$"Switching · {(double?)methodsData["switching"]?["got"]:P0}");
-                            else if(available&&(bool?)methodsData["canSwitch"]==true&&(int?)methodsData["lockLeft"]==0&&methodsData["switching"] is not JObject
-                                && !Active("bankHeld")&&!session.Ended)
+                            else if(methodStatus=="Switching")Caption(line,$"Switching · {(double?)methodsData["switching"]?["got"]:P0}");
+                            else if(methodStatus=="Switch")
                                 Link(line,"Switch",()=>send("set_method",new {building=id,method=(string)card["send"]??(string)card["id"],methodName=(string)card["name"],buildingName=title}))
                                     .tooltip="Change at no cost. "+string.Join(", ",card["with"]?.Values<string>()??Enumerable.Empty<string>());
                             else Caption(line,"Locked");
@@ -513,7 +548,7 @@ namespace Ledger.Player
                                 }
                             }
                             Art(flowLine,"ui-ic-worker",18,18);
-                            Text(flowLine,Compact(((JObject)card["staff"]).Properties().Sum(p=>(double)p.Value)*1000/scale),13);
+                            Text(flowLine,Compact(Workers(card)),13);
                             if(card["unskilled"] is JObject un)
                                 Caption(frame,$"{un["prof"]} · better above £{(double?)un["wStar"]:N2}, now £{(double?)un["wageNow"]:N2}");
                             else if(card["breakEven"] is JObject be)
@@ -639,17 +674,18 @@ namespace Ledger.Player
                     if(rows.Length==0)continue;
                     var buttons=Strip(info);
                     var body=new VisualElement();info.Add(body);
-                    int order=-2;
-                    bool reverse=false;
+                    var choice=ReportOrder(page,goods?"building-trade-goods":"building-trade-partners");
+                    var order=new ListSort(choice);
                     string[] keys=goods?new[]{"good","in","out","value"}:new[]{"name","in","out"};
                     string[] titles=goods?new[]{"Good","In","Out","Value"}:new[]{"Partner","From","To"};
-                    void Draw(int sort)
+                    var headings=new Button[titles.Length];
+                    void Draw()
                     {
                         body.Clear();
-                        reverse=sort==order?!reverse:sort>0;
-                        order=sort;
-                        IEnumerable<JToken> sorted=sort<0?rows:sort==0?rows.OrderBy(x=>(string)x[keys[0]]):rows.OrderBy(x=>(double?)x[keys[sort]]);
-                        foreach(var item in reverse?sorted.Reverse():sorted)
+                        for(int n=0;n<headings.Length;n++)
+                            headings[n].text=titles[n]+(choice.Key!=keys[n]?" ↕":choice.Descending?" ↓":" ↑");
+                        foreach(var item in order.Apply(rows,(x,_)=>goods?Name("goods",(string)x["good"]):(string)x["name"],
+                            (x,k)=>(double?)x[k]??(choice.Descending?double.NegativeInfinity:double.PositiveInfinity)))
                         {
                             var row=Strip(body);
                             if(goods)
@@ -667,9 +703,20 @@ namespace Ledger.Player
                     for(int k=0;k<titles.Length;k++)
                     {
                         int column=k;
-                        Link(buttons,titles[k],()=>Draw(column));
+                        headings[k]=Link(buttons,titles[k],()=>{
+                            bool numeric=column>0;
+                            if(choice.Key!=keys[column])
+                            {
+                                choice.Key=keys[column];
+                                choice.Descending=choice.Numeric=numeric;
+                            }
+                            else if(choice.Descending==numeric)choice.Descending=!numeric;
+                            else choice.Key=null;
+                            Draw();
+                        });
+                        headings[k].tooltip="Sort by "+titles[k]+". Click again to reverse, then restore the original order.";
                     }
-                    Draw(-1);
+                    Draw();
                 }
                 Link(Strip(info),"Open trade",()=>Open("trade"));
             }

@@ -11,8 +11,9 @@ namespace Ledger.Simulation
         sealed partial class Report
         {
             readonly List<JObject> recommended = new List<JObject>();
-            readonly JObject counts=new JObject {["Freight"]=0,["Tariff"]=0,["Blocked"]=0,["No price gap"]=0};
-            readonly JArray stopped = new JArray();
+            readonly JObject counts=new JObject {["No transport"]=0,["Freight full"]=0,["Freight cost"]=0,["Tariff"]=0,["Blocked"]=0,["No price gap"]=0};
+            // The largest price gap for each good that something stops.
+            readonly Dictionary<int,JObject> stopped = new Dictionary<int,JObject>();
 
             readonly Dictionary<(string state,string type),JObject> quotesBySite = new Dictionary<(string,string),JObject>();
             NativeWorld planning;
@@ -21,7 +22,7 @@ namespace Ledger.Simulation
             {
                 if(quotesBySite.TryGetValue((state,type),out var cached))return cached;
                 // Rail checks may rebuild the legacy leg cache. Keep that work off the live campaign.
-                var source=type=="railway"?(planning??=w.Fork()):w;
+                var source=type=="railway" && !NativeConstruction.RailReady(w)?(planning??=w.Fork()):w;
                 var args=new JObject {["state"]=state,["type"]=type,["size"]=1};
                 var row=t.Find("buildings",type);
                 int s=t["states"].IndexOf(state);
@@ -158,10 +159,13 @@ namespace Ledger.Simulation
                 bool imp=dir=="imp";
                 string field=imp?"import":"export", duty=imp?"impDuty":"expDuty";
                 var p=q["parts"];
-                double pay=Num(q,"pay"), flow=Num(q,"flow"), waiting=Num(q,"waiting"), mine=Num(p,duty),
+                double pay=Num(q,"pay"), flow=Num(q,"flow"), turned=Num(q,"turned"), mine=Num(p,duty),
                     other=Num(p,imp?"expDuty":"impDuty"), gap=Num(q,"buyer")-Num(p,"src"), profit=pay+Num(p,"margin");
-                string status=block!=null?"Blocked":flow>.01?profit<0?"Winding down":waiting>flow*.25?"Goods wait":"Running":
-                    pay>=0?"Would pay":gap<=1e-6?"No price gap":gap<Num(p,"freight")?"Freight":
+                // A paying route that no carrier serves, or whose carriers took better cargo.
+                var missing=q["missing"] as JObject;
+                bool closed=missing!=null && Num(missing,"room")<FlowPlanning.Minimum;
+                string status=block!=null?"Blocked":flow>.01?profit<0?"Winding down":turned>flow*.25?"Freight full":"Running":
+                    pay>=0?closed?"No transport":turned>.01?"Freight full":"Would pay":gap<=1e-6?"No price gap":gap<Num(p,"freight")?"Freight cost":
                     gap-Num(p,"freight")<mine+other-Num(p,"sub")?"Tariff":"Too thin";
                 var actions=new JArray();
                 void Add(string label,JObject order,string text,double? after=null)
@@ -215,7 +219,17 @@ namespace Ledger.Simulation
                         else if(partner!=null) Add("Diplomacy",new JObject {["kind"]="diplomacy",["partner"]=partner},"Review restrictions with the other nation.");
                     }
                 }
-                if((status=="Freight" || status=="Goods wait") && q["dear"] is JObject dear)
+                if((status=="No transport" || status=="Freight full") && missing!=null)
+                {
+                    string type=(string)missing["build"],state=(string)missing["state"];
+                    string text=((string)missing["service"] switch { "railfreight"=>"Rail freight","shipping"=>"Shipping",_=>"Haulage" })+
+                        (closed?" is missing at ":" is full at ")+Place(state)+".";
+                    int more=(int)missing["missing"]-1;
+                    if(closed && more>0) text+=$" {more} more {(more==1?"stop":"stops")} on this route also {(more==1?"lacks":"lack")} carriers.";
+                    if((bool)missing["mine"]) Add("Build "+((string)t.Find("buildings",type)?["name"]??type),BuildOrder(state,type),text);
+                    else Add("",new JObject {["kind"]="note"},text+" That state is abroad.");
+                }
+                if(status=="Freight cost" && q["dear"] is JObject dear)
                 {
                     string type=(string)dear["mode"] switch { "road" or "river" or "canal"=>"wagonyard","rail"=>"railway","coast" or "sea"=>"port",_=>null };
                     string state=(string)dear["state"];
@@ -231,11 +245,12 @@ namespace Ledger.Simulation
                 if(flow>.01 && imp && partner!=null && partner!=nation && block==null)
                     Add("Embargo for 26 weeks",new JObject {["kind"]="override",["impact"]=-profit*flow,["args"]=new JObject {["kind"]="embargo",
                         ["target"]=partner,["good"]=id,["weeks"]=26}},"Stops this good in both directions and worsens relations.");
-                var report=new JObject {["dir"]=dir,["partner"]=partner,["region"]=q["region"],["src"]=q["src"],["dst"]=q["dst"],["from"]=from,["to"]=to,["block"]=block,["flow"]=flow,["waiting"]=waiting,
+                var report=new JObject {["dir"]=dir,["partner"]=partner,["region"]=q["region"],["src"]=q["src"],["dst"]=q["dst"],["from"]=from,["to"]=to,["block"]=block,["flow"]=flow,["turned"]=turned,["missing"]=missing?.DeepClone(),
                     ["parts"]=p,["buyer"]=q["buyer"],["landed"]=q["landed"],["pay"]=pay,["status"]=status,["actions"]=actions};
-                if(gap>1e-6 && counts[status]!=null) counts[status]=(int)counts[status]+1;
-                if(stopped.Count<10 && gap>1e-6 && (status=="Freight" || status=="Tariff" || status=="Blocked"))
-                    stopped.Add(new JObject {["g"]=g,["report"]=report,["gain"]=gap*qty});
+                if((gap>1e-6 || status=="No price gap") && counts[status]!=null) counts[status]=(int)counts[status]+1;
+                if(gap>1e-6 && flow<=.01 && status is "No transport" or "Freight full" or "Freight cost" or "Tariff" or "Blocked" &&
+                    (!stopped.TryGetValue(g,out var known) || Num(known,"gain")<gap*qty))
+                    stopped[g]=new JObject {["g"]=g,["report"]=report,["gain"]=gap*qty};
                 return report;
             }
 

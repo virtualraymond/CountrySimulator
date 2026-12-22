@@ -10,7 +10,6 @@ import { distressInputs,applyDistress } from './distress.mjs';
 import { fitStaff } from '../core/labour/market.js';
 import { populationInputs } from './pop-inputs.mjs';
 import { cityInputs, applyCity } from './city.mjs';
-import { diseaseInputs, applyDisease } from './disease.mjs';
 
 // Monthly stage 8. The caller yields the population day after all moves,
 // reports and accumulator resets, including when population is disabled.
@@ -18,12 +17,11 @@ export function* population(ctx) {
   const { world, date } = ctx, Pp = world.pop;
   if (!Pp?.on) return;
   const S = world.dims.nStates, sw = Pp.switch;
-  const weeks = MONTH_WEEKS[date.month], mf = weeks * 12 / 52;
+  const mf = MONTH_WEEKS[date.month] * 12 / 52;
   if (date.month === 0) { Pp.lastYear.set(Pp.year); Pp.year.fill(0); }
   // 1. inputs; first month end: freeze the reference values
   const I = yield* populationInputs(ctx);
   const C = applyCity(ctx, yield {phase:'city',packet:cityInputs(ctx, I, mf)});
-  if (sw.epidemics) applyDisease(ctx, yield {phase:'disease',packet:diseaseInputs(ctx, C, weeks)});
   if (sw.vital) applyVital(ctx,yield {phase:'vital',packet:vitalInputs(ctx,I,C,mf)});
   if (sw.professions) applyProfessions(ctx,yield {phase:'professions',packet:professionInputs(ctx,I,mf)});
   // 6. moves: internal + between nations, emigration -> out-cap -> moves in dense order

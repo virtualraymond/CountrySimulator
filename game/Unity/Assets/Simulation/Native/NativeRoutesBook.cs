@@ -64,6 +64,7 @@ namespace Ledger.Simulation
         internal double ExpTariff { get => amounts.ExpTariff; set { amounts.ExpTariff=value; amounts.Present|=Field.ExpTariff; } }
         internal double ImpSub { get => amounts.ImpSub; set { amounts.ImpSub=value; amounts.Present|=Field.ImpSub; } }
         internal double SeaUnits { get => amounts.SeaUnits; set { amounts.SeaUnits=value; amounts.Present|=Field.SeaUnits; } }
+        internal double? FreightQuote => Has(Field.FreightUnit) ? FreightUnit : (double?)null;
         internal double FreightUnit { get => amounts.FreightUnit; set { amounts.FreightUnit=value; amounts.Present|=Field.FreightUnit; } }
         internal double Conv { get => amounts.Conv; set { amounts.Conv=value; amounts.Present|=Field.Conv; } }
         internal double FreightWait { get => amounts.FreightWait; set { amounts.FreightWait=value; amounts.Present|=Field.FreightWait; } }
@@ -486,15 +487,37 @@ namespace Ledger.Simulation
             internal readonly JArray Source;
             internal readonly int Count;
             internal readonly List<(int State,JObject Building)> Ports=new(),Railways=new();
-            internal TransportBuildings(JArray rows)
+            internal readonly List<JObject> Shipping=new();
+            static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,HashSet<string>> shippingTypes=new();
+
+            static HashSet<string> ShippingTypes(GameTables t)
+            {
+                var types=new HashSet<string>();
+                var recipes=Recipes.Shared(t);
+                int shipping=recipes.ServiceIndex("shipping");
+                if(shipping<0)return types;
+                // A building can switch methods without invalidating the index.
+                foreach(var recipe in recipes.All)
+                    foreach(var output in recipe.Outputs)
+                        if(output.IsService && output.Index==shipping)
+                        {
+                            types.Add(recipe.Type);
+                            break;
+                        }
+                return types;
+            }
+
+            internal TransportBuildings(JArray rows,GameTables t)
             {
                 Source=rows;
                 Count=rows.Count;
+                var types=shippingTypes.GetValue(t,tables=>ShippingTypes(tables));
                 foreach(JObject b in rows)
                 {
                     string type=BuildingMetrics.KindOf(b);
                     if(type=="port")Ports.Add((BuildingMetrics.StateOf(b),b));
                     else if(type=="railway")Railways.Add((BuildingMetrics.StateOf(b),b));
+                    if(types.Contains(type))Shipping.Add(b);
                 }
             }
         }
@@ -504,7 +527,7 @@ namespace Ledger.Simulation
             var rows=(JArray)w.State["buildings"];
             var index=w.TransportIndex;
             if(index!=null && index.Source==rows && index.Count==rows.Count)return index;
-            index=new TransportBuildings(rows);
+            index=new TransportBuildings(rows,NativeData.Tables(w.Data));
             if(w.LiveAccounts)w.TransportIndex=index;
             return index;
         }

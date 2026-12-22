@@ -9,9 +9,17 @@ import { HOLDER, pay } from '../money.js';
 import { payAcross } from '../trade/tariffs.js';
 import { OVERSEAS } from '../trade/overseas.js';
 import { ports, PORT_TYPE } from '../trade/legs.js';
-import { portLevelsOf } from './disease.js';
 import { canMigrate } from '../labour/landReform.js';
 import { prospects, homeProspects, mobility, chain, UNREACHABLE } from './migration.js';
+
+/** portLevelsOf(world, tables) -> port levels per state (test model: capacity x outPerJobWeek / 40, s.8.3). */
+export function portLevelsOf(world, tables) {
+  const lv = ports(world, tables).levels;
+  if (tables.methods) return lv;
+  const row = tables.buildings?.rows?.[tables.buildings.index.get('port')];
+  const k = (row?.outPerJobWeek ?? POP.TEST_PORT_LEVEL) / POP.TEST_PORT_LEVEL;
+  return Float64Array.from(lv, (x) => x * k);
+}
 
 const MONTH_TO_WEEK = 12 / 52;
 const par = (world, n) => world.nations.par?.[n] ?? 1;

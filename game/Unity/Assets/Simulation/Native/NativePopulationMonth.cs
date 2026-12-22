@@ -25,7 +25,6 @@ namespace Ledger.Simulation
             }
             var inputs = Inputs();
             var city = NativeMigration.City(w,reasons,scratch,inputs,mf);
-            if (IsOn(switches["epidemics"])) Epidemics(city,weeks);
             if (IsOn(switches["vital"])) VitalRates(city,mf);
             if (IsOn(switches["professions"])) NativeProfessions.Run(w,reasons,scratch,inputs,mf);
             NativeMigration.Run(w,reasons,scratch,inputs,mf);
@@ -110,7 +109,7 @@ namespace Ledger.Simulation
             NativeAllocation.FitStaff(w,reasons,scratch);
             month.CopyTo(w.Column<double>(p["month"]),0);
             year.CopyTo(w.Column<double>(p["year"]),0);
-            foreach (var key in new[]{"fedSum","lodgAcc","trafficAcc","portAcc"})
+            foreach (var key in new[]{"fedSum","lodgAcc"})
             {
                 var target=w.Column(p[key]);
                 Array.Clear(target,0,target.Length);

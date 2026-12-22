@@ -81,7 +81,7 @@ const schedule={};
     command('formBloc',{}),command('inviteToBloc',{target:partner}),command('imposeLaw',{target:partner}),
     command('imposeAnswer',{choice:'A'}),command('askToJoin',{leader:partner}),command('adoptPrinciple',{group:'missing'}),
     command('changePrinciple',{group:'missing'}),command('leaveBloc',{}),
-    command('crisisCard',{choice:'invalid'}),command('quarantine',{on:true}),
+    command('crisisCard',{choice:'invalid'}),
     command('set_tax_on',{tax:'head',on:true}),command('set_tax',{tax:'head',rate:.1}),
     command('set_duty',{good,rate:.1}),command('set_spending',{line:'admin',level:.75}),
     command('set_stamp',{kind:'invalid',rate:0}),command('setStandard',{standard:'silver'}),
@@ -91,7 +91,7 @@ const schedule={};
     command('setResearchAuto',{on:true}),
     ...['schools','health','workplace_safety','social_security','home_affairs','police'].map(k=>command('set_'+k,{level:1}))
   ];
-  schedule[2]=[command('quarantine',{on:false}),command('set_works_pause',{paused:false}),command('debug_free_freight',{on:false}),
+  schedule[2]=[command('set_works_pause',{paused:false}),command('debug_free_freight',{on:false}),
     command('set_store_order',{state,good,qtyWeek:0}),command('setBankRate',{rate:2})];
 }
 const kinds=Object.keys(COMMAND_HANDLERS).sort();

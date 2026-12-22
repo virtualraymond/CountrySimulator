@@ -14,7 +14,7 @@ export const guides = [
   ['convergence','convergence.mjs'],['review','compare.mjs'],['reform','invariants.mjs']
 ];
 export const impact = [
-  [/^Unity\/(MethodProfiler\/|Assets\/Simulation\/LedgerProfiling\.cs$)/, 'Check staged method selection, workload counters, runtime scopes and matched reports with the MethodProfiler fixtures'],
+  [/^Unity\/(MethodProfiler\/|Assets\/Simulation\/LedgerProfiling\.cs$)/, 'Check staged method selection, workload counters, runtime scopes and matched reports with the MethodProfiler fixtures. For full player capture follow Unity/MethodProfiler/README.md and check player_stage.py, player_launch.ps1, player_capture.py and player_report.py with test_player_*.py for session guards, input, rendering and frame coverage'],
   [/^Unity\/Parity\/earth[-_]/, 'Check benchmark inputs, timer coverage, load exclusions and 4-4-5 month ends with the offline tests'],
   [/^Unity\//, 'Run native smoke checks, inspect affected Unity projects and check player behavior in the editor for interface changes'],
   [/^tools\/earth-street\.py$/, 'Rebuild data/earth1836/indy.glb, run tests/earth-atlas.test.js and inspect the Indiana Street and Town views'],

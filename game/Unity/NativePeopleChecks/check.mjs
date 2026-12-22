@@ -23,7 +23,6 @@ for(const {id} of JSON.parse(read('catalog.json'))){
   const actor={type:'state',id:state},other={type:'state',id:tables.states.rows[1].id};
   const reasons=[
     {week:0,kind:'profession',actor,act:'promote',target:{type:'profession',id:'mechanics'},amount:1.25},
-    {week:0,kind:'disease',actor,act:'begin',because:[{factor:'city_pressure',value:78}]},
     {week:0,kind:'migrate',actor:other,act:'move',target:actor,amount:.3},
     {week:0,kind:'migrate',actor,act:'move',target:other,amount:1.5,because:[{factor:'gap',value:.12},{factor:'cost_weeks',value:3}]}
   ];
@@ -31,7 +30,7 @@ for(const {id} of JSON.parse(read('catalog.json'))){
   env.hist.push({week:0,reasons,arrays:{}});
   for(const kind of ['pop','literacy','jobless'])ids.push(kind+':'+nation);
   for(const kind of ['births','deaths','natural','net'])ids.push('vital:'+nation+':'+kind);
-  for(const kind of ['pop','literacy','jobless','needs','mix','moves','fed','rent','disease','deaths','migration'])
+  for(const kind of ['pop','literacy','jobless','needs','mix','moves','fed','rent','deaths','migration'])
     ids.push(kind+':'+state);
   for(const {id:p} of tables.professions.rows){
     for(const kind of ['wage','realwage','literacy','needs'])ids.push(kind+':'+state+':'+p);

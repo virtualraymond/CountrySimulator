@@ -206,7 +206,6 @@ namespace Ledger.Simulation
                 if(top && kind=="unrest")
                 {
                     if(term=="fired")reference="explain:jobless:"+key;
-                    if(term=="hunger")reference="explain:fed:"+key;
                     if(term=="events")record=Journal?.Reasons(new[]{"politics","bank","law"},WhyWeek-26,1).First as JObject;
                 }
                 if(top && kind=="mood")

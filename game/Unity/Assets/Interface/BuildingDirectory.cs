@@ -791,7 +791,7 @@ namespace Ledger.Player
                     var first=group.First();
                     var nationwide=byType[type];
                     var best=nationwide.OrderByDescending(x=>(double?)x["acct"]?["profit"]??double.NegativeInfinity).First();
-                    void Details(JObject site)=>OpenSite(view,(string)site["id"]);
+                    void Details(JObject site)=>Open("buildings","site:"+(string)site["id"]);
                     IEnumerable<JObject> Methods(JObject b)=>Selection(b)["plates"]?.OfType<JObject>()??Enumerable.Empty<JObject>();
                     string IconKey(JObject item)
                     {

@@ -416,16 +416,25 @@ namespace Ledger.Player
                 }
                 var header=ReportLine(region,25);
                 header.style.backgroundImage=Lacquer();
+                var order=new ListSort(ReportOrder(panel,"workforce-local-"+profession));
                 foreach(var (label,width) in new[]{("Good",38),("Local price",24),("Paid",20),("Share",18)})
-                    ReportCopy(Cell(header,width,null,label=="Good"),label,12,true).style.color=BarGold;
+                {
+                    var heading=ReportCopy(Cell(header,width,null,label=="Good"),label,12,true);
+                    heading.style.color=BarGold;
+                    order.Bind(heading,label,label!="Good",Draw);
+                }
                 header.tooltip="Prices are compared with the local base price. Share is the fraction of weekly goods spending.";
-                for(int i=0;i<goods.Count;i++)
+                int stripe=0;
+                foreach(int i in order.Apply(Enumerable.Range(0,goods.Count),(index,key)=>goods[index].Name,
+                    (index,key)=>key=="Local price" ? prices.For(goods[index]).Price??
+                        (order.Descending?double.NegativeInfinity:double.PositiveInfinity) :
+                        key=="Share"?goods[index].Value/goods.Total:goods[index].Value))
                 {
                     var item=goods[i];
                     string id=item.Good;
                     var row=ReportLine(region);
                     row.name="workforce-local-good-"+profession+"-"+id;
-                    row.style.backgroundImage=Binding(i%2==0?"census":"stratum");
+                    row.style.backgroundImage=Binding(stripe++%2==0?"census":"stratum");
                     row.style.minHeight=39;row.style.marginBottom=1;
                     var good=Cell(row,38,null,true);
                     good.style.backgroundImage=Binding("purchase");

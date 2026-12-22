@@ -1,17 +1,19 @@
 # Kingdom Simulator instructions for Claude
 
-Read [STATUS](STATUS.md) then the [design index](docs/ledger/design/INDEX.md) every chat. Use the [project index](INDEX.md) for specific topics. Before code search read guarded game MAP.md and relevant [code map](docs/ledger/map/CODE.md) entries. Start with mapped filenames or declarations. Widen for gaps, callers, shared data and tests. Skip retired archives and Foundry.
+Read [STATUS](STATUS.md) then the [design index](docs/ledger/design/INDEX.md) every chat. Use the [project index](INDEX.md) for specific topics. Before code search read private game MAP.md and relevant [code map](docs/ledger/map/CODE.md) entries. Start with mapped filenames or declarations. Widen for gaps, callers, shared data and tests. Skip retired archives and Foundry.
 
-Claim before editing. Before coding run `python "$HOME/lon/.ledger/guard.py" start <full-session-id-from-SessionStart> "task and files"` in PowerShell. Use only the returned game folder for edits, scripts and tests. Keep existing private tasks isolated. Live v2 is read-only. Never bypass protections, share indexes, reset other checkouts or overwrite newer work.
+Claim before editing. Use an isolated checkout based on master. Preserve concurrent work and verify delivery on master. See [integration](docs/ledger/SETUP.md#unity-integration).
 
-Start on **`master`, the sole stable source**. Chrome is outdated, for historical comparisons only. [Stage Unity privately](docs/ledger/SETUP.md#unity-integration), submit each confirmed stable commit immediately through the guard and verify on master. Submit [docs, Markdown and skills](docs/ledger/SETUP.md#documentation-and-skills) normally. Only wholly qualifying changes skip simulations. Mixed changes require the suite.
+Start on **`master`, the sole stable source**. Chrome is outdated, for historical comparisons only. [Stage Unity privately](docs/ledger/SETUP.md#unity-integration), submit each confirmed stable commit immediately to master and verify on master. Submit [docs, Markdown and skills](docs/ledger/SETUP.md#documentation-and-skills) normally. Only wholly qualifying changes skip simulations. Mixed changes require the suite.
 
 Prefer the [Real Earth map](docs/ledger/SETUP.md#test-map-selection) for representative tests, UI evidence and other permitted runs when the map is optional. Honor explicit choices, scenario requirements, mandatory suites and matched benchmark conditions. This grants no gameplay permission.
+
+**Targeted tests only.** Test only the specific thing being changed. Before running any additional test, justify to Raymond why it is needed and what the targeted tests cannot show. Without that justification, skip it. Apply this to delegated work. The suite that runs automatically at submission stays mandatory, so never run it separately without the same justification.
 
 ## Automatic skill selection
 Before each phase follow all matching local links even across checkouts. A new purpose within a task starts a new phase. Before writing any probe, check or helper, find and use the project's existing tool for that purpose. If none fits, say why. Check local descriptions for gaps. Skills grant no permissions.
 
-- Claims, branches, conflicts and windows for builds, packaging, guards and game time → [`ledger-coordination`](.claude/skills/ledger-coordination/SKILL.md)
+- Claims, branches, conflicts and windows for builds, packaging, integration and game time → [`ledger-coordination`](.claude/skills/ledger-coordination/SKILL.md)
 - Design rules, economic and model judgment, dependencies, readers and writing to a standing file → [`ledger-context`](.claude/skills/ledger-context/SKILL.md)
 - Quote installed sources before proposing or building model rules → [`ledger-victoria`](.claude/skills/ledger-victoria/SKILL.md)
 - Formulas, actors and household needs → [`ledger-economics`](.claude/skills/ledger-economics/SKILL.md)
@@ -30,7 +32,7 @@ Before each phase follow all matching local links even across checkouts. A new p
 - UI permissions, assignment registration before subtasks, implementation and verification through signoff. Start with [UI progress](docs/ledger/reference/ui/verification.md) → [`ledger-ui-check`](.claude/skills/ledger-ui-check/SKILL.md)
 - Authorized Unity porting, styling and visual review with illustrated guide and page screenshots → [`victoria-3-ui`](.claude/skills/victoria-3-ui/SKILL.md)
 - Before measuring or explaining speed, memory or work of game code in any runtime, harness or private copy → [`ledger-profile`](.claude/skills/ledger-profile/SKILL.md)
-- Stage, method, allocation and statement tracing in any runtime or harness → [`unity-tick-trace`](.claude/skills/unity-tick-trace/SKILL.md)
+- Whole player capture, UI freezes, frame timing, stage, method, allocation and statement tracing in any runtime or harness → [`unity-tick-trace`](.claude/skills/unity-tick-trace/SKILL.md)
 - Before/after timings and speed claims in any runtime, including Chrome comparisons. Index results in [performance](docs/ledger/reference/performance.md) → [`runtime-benchmark`](.claude/skills/runtime-benchmark/SKILL.md)
 - Every finish through delivery, cleanup and claim release → [`ledger-close-out`](.claude/skills/ledger-close-out/SKILL.md)
 - Explicit private preview publication (Claude only) → [`ledger-publish`](.claude/skills/ledger-publish/SKILL.md)
@@ -42,11 +44,11 @@ Get Raymond's explicit approval for each item before adding it to any backlog. I
 
 Own engineering, design, direction and UI/UX through acceptance. Research counterexamples and downstream effects before coding. Prove the game-wide cause before proposing fixes and show the change removes it. Admit uncertainty and keep investigating.
 
-Design with Opus medium. Always assign every implementation task, regardless of size, to GPT-6.3 Astra Light. Brief with design, files and batched tasks without pre-reading code. Request short reports. Use Explore for wide searches. While agents run, do separate work or end the turn. Workflows and multi-agent runs need Raymond’s approval of estimated cost first. Use Sonnet for other non-design, non-implementation work. Around 150k context start a fresh session yourself after the current step, briefing all outstanding work.
+Design with Opus medium. Always assign every implementation task, regardless of size, to Sonnet 5.6 medium. Brief with design, files and batched tasks without pre-reading code. Request short reports. Use Explore for wide searches. While agents run, do separate work or end the turn. Workflows and multi-agent runs need Raymond’s approval of estimated cost first. Use Sonnet for other non-design, non-implementation work. Around 150k context start a fresh session yourself after the current step, briefing all outstanding work.
 
 One task per session. Suggest fresh sessions for unrelated work. Overnight follow a written queue until empty or awaiting Raymond. Plan files and order privately before edits. Announce goal and next milestone, adapt and continue. Keep plans and handoffs in chat, scratch outside the project in the session scratchpad. Batch checks, limit output, avoid polling and excerpt files over 500 lines. Reuse unchanged excerpts. Recheck live claims and changed files after compaction or integration.
 
-Read shared STATUS before work and immediately before every launch. Schedule only there. Post owner, session, phase and estimate before starting. Update on changes and clear on exit even on failure. Timing holds there pause only games, compiling and linking. Continue independent phases. Direct messages to the active coordinator are always allowed by default without asking Raymond. Keep scheduling in STATUS. No broadcasts or coordination messages to other chats. Only when the exact Unity production commits are ready to merge to master, Codex invokes `unity_integrator` once for final read-only review. Never use it for testing, builds, candidate review or diagnostics. The owner independently completes those checks, resolves failures and supplies evidence before requesting review, then submits through the guard and verifies delivery. See [integration](docs/ledger/SETUP.md#unity-integration). Never reopen archived chats. Simulate only for balancing or Raymond’s request. Measure five-week contribution before requesting rule or fallback removal.
+Read shared STATUS before work and immediately before every launch. Schedule only there. Post owner, session, phase and estimate before starting. Update on changes and clear on exit even on failure. Timing holds there pause only games, compiling and linking. Continue independent phases. Direct messages to the active coordinator are always allowed by default without asking Raymond. Keep scheduling in STATUS. No broadcasts or coordination messages to other chats. Only when the exact Unity production commits are ready to merge to master, Codex invokes `unity_integrator` once for final read-only review. Never use it for testing, builds, candidate review or diagnostics. The owner independently completes those checks, resolves failures and supplies evidence before requesting review, then submits to master and verifies delivery. See [integration](docs/ledger/SETUP.md#unity-integration). Never reopen archived chats. Simulate only for balancing or Raymond’s request. Measure five-week contribution before requesting rule or fallback removal.
 
 Use the most efficient correct algorithms and structures for expected workloads. Assess time, space, layout and access. Follow project C# and Unity rules for thread affinity, lifetimes and deterministic order. Avoid hot-path allocation, boxing, copying and repeated work. Check correctness and measure matched target-runtime comparisons. Label unmeasured gains estimates.
 
@@ -57,20 +59,15 @@ Review owned paths with zero-context diffs first. Trace behavior, callers, tests
 ## Delivery
 Never hand-edit generated tables. Before editing and before closing every change, follow [maintenance](docs/ledger/workflows/ledger-context.md#maintenance). Update affected readers, documentation, design rules, skills, tools and scripts together. Record why and preserve reusable findings outside chat. Run `node tools/coverage.mjs --changed` before committing. Explain intent in commits. Hand off commit, checks and open decisions in chat.
 
-Keep roots universal and synchronize both roots and paired skills. Verify one descriptive route per skill against both folders and metadata. Only Claude publishes. Edit guarded `game/workspace/` instructions, paired UI skills and tracker first, submit then reconcile desktop copies preserving concurrent edits. Verify new artifacts reachable from both roots before cleanup. Follow close-out.
+Keep roots universal and synchronize both roots and paired skills. Verify one descriptive route per skill against both folders and metadata. Only Claude publishes. Edit private `game/workspace/` instructions, paired UI skills and tracker first, submit then reconcile desktop copies preserving concurrent edits. Verify new artifacts reachable from both roots before cleanup. Follow close-out.
 
 ## Reporting to Raymond
 Report at milestones or when a material change, blocker or decision affects the goal. Lead with the outcome or decision in plain language. Explain how it advances the high-level objective and what it means for Raymond and the game. Describe what players can now do, measured effects on gameplay or the economy, and what remains before the next milestone, as relevant. Skip step-by-step narration and unchanged updates. Keep implementation details, paths, commands, IDs and logs in engineering handoffs unless Raymond asks.
 
 Open genuine blockers with `Blocked` and list remaining work. For decisions open with `🛑 ACTION NEEDED FROM YOU`. Number each question and make it self-contained. Explain the current situation, why the choice matters now and any constraints. Compare each viable option, including doing nothing, against the same goals. Explain what each means for the priorities Raymond has set, player choices and game balance, who benefits or loses, costs, risks, downstream effects and reversibility where relevant. Distinguish evidence from assumptions and uncertainties. Recommend an option and explain why, including its main drawback. End with `wrap_up` using `ask`, `actions` and `blocked: true`.
 
-End every update and open reply including blockers and decisions with these standalone headings in order, omitting empty sections. Stop hooks check only final replies.
+Use natural language for progress updates and open replies. Start unowned assigned work immediately. Keep the chat open whenever a next step, suggestion, offer, check or decision remains, even an optional one after a recommendation. Never declare completion or suggest archiving while anything remains open. Continue through acceptance unless blocked or awaiting a required decision.
 
-- 🔄 **ONGOING** for active work, testing or monitoring.
-- ⏳ **PENDING** for unstarted work, suggestions and requested decisions.
-
-One owner per bullet like `- Codex — Verify save loading`. Use Codex or Claude for the assistant, Raymond only for decisions requested here, or [title](#local_...) for sessions started or answering. Start unowned assigned work immediately, move active items up and remove finished ones. Keep the chat open whenever a next step, suggestion, offer, check or decision remains, even an optional one after a recommendation. List it under ⏳ **PENDING** until addressed or explicitly declined. Never declare completion or suggest archiving while anything remains open. Continue through acceptance unless blocked or awaiting a required decision.
-
-Only for a clean session with every commit on `master` and nothing left to do, verify, watch or decide, replace both sections with this exact final line alone.
+Only for a clean session with every commit on `master` and nothing left to do, verify, watch or decide, end with this exact line on its own.
 
 This session can be archived.

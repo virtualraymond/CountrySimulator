@@ -51,7 +51,8 @@ function liveLimit(world,gap,i,price){return gap[i]>.01?Math.max(price,1.75*worl
 `;
 
 const file=new URL('../../core/trade/traders.js',import.meta.url);
-export async function loadTraders(extra=''){
+// Source text with absolute imports, for a check that loads it by hook.
+export function liveTraders(extra=''){
   let source=readFileSync(file,'utf8').replace(/\r\n/g,'\n');
   const swap=(from,to)=>{
     if(source.split(from).length!==2)throw Error('Expected one reference line: '+from);
@@ -59,6 +60,8 @@ export async function loadTraders(extra=''){
   };
   swap('function spareGoods(world, tables, own = ownOutput(world, tables), stock = shelvesOf(world, tables)) {\n',
     'function spareGoods(world, tables, own = ownOutput(world, tables)) {\n  return liveSpare(world, tables, own);\n}\nfunction retiredSpare(world, tables, own = ownOutput(world, tables), stock = shelvesOf(world, tables)) {\n');
+  swap('const use = (s) => importGap(world.markets, ownOut, s * nG + g),','const use = (s) => gapAt[s * nG + g],');
+  swap('spare = spareGoods(world, tables, ownOut);\n  const live','spare = spareGoods(world, tables, ownOut), gapAt = liveGap(world, tables, ownOut);\n  const live');
   swap('  const shelf = shelvesOf(world, tables);\n  const spareAt','  const shelf = shelvesOf(world, tables), gapAt = liveGap(world, tables, ownOut);\n  const spareAt');
   swap('const dN = natOf[d], pd = asks[d],','const dN = natOf[d], pd = liveLimit(world, gapAt, d * nG + g, asks[d]),');
   swap('const top = [], N = Math.max(0, importGap(world.markets, ownOut, d * nG + g));','const top = [], N = gapAt[d * nG + g];');
@@ -66,5 +69,6 @@ export async function loadTraders(extra=''){
   swap('    const price = world.markets.pe[dst * nG + g];\n    const route = {','    const price = liveLimit(world, gapAt, dst * nG + g, world.markets.pe[dst * nG + g]);\n    const route = {');
   source=source.replace(/from '([.][^']+)'/g,(_,path)=>"from '"+new URL(path,file).href+"'")+live+
     '\nexport {ownOutput,spareGoods,liveGap};\n'+extra;
-  return import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+  return source;
 }
+export const loadTraders=extra=>import('data:text/javascript;base64,'+Buffer.from(liveTraders(extra)).toString('base64'));

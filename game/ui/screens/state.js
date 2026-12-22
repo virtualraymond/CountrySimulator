@@ -340,7 +340,7 @@ function workforce(store, tables, m, d = null) {
 const PEOPLE = [
   ['fed', 'Fed (staple filled)', 'grain', 'pct', 'fed'], ['jobless', 'Unemployed', 'worker', 'heads', 'jobless'], ['onPlot', 'In subsistence farming', 'plot', 'heads', 'plots'],   // night 3: heads, not bare thousands
   ['literacy', 'Literacy', 'book', 'pct', 'literacy'],
-  ['disease', 'Cholera (weeks left)', 'warning', 'weeks', 'disease'], ['births', 'Births last month', 'people', 'heads', null], ['deaths', 'Deaths last month', 'people', 'heads', 'deaths'],
+  ['births', 'Births last month', 'people', 'heads', null], ['deaths', 'Deaths last month', 'people', 'heads', 'deaths'],
   ['migIn', 'Moved in last month', 'migration', 'heads', 'migration'], ['migOut', 'Moved out last month', 'migration', 'heads', 'migration'],
   ['cityShare', 'Living in towns', 'building', 'pct', null], ['rent', 'Rent (lodging price)', 'coin', 'money', 'rent'], ['housing', 'Housing places', 'state', 'heads', null],
   ['hhCash', 'Pops\' cash', 'coin', 'money', null],

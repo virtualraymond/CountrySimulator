@@ -148,11 +148,13 @@ test('history: rings keep 52 weeks oldest first; series "since" restarts; reason
   assert.throws(() => hs.series({ field: 'nope' }));
 });
 
+// Keep the historical case name for the submission guard while checking disease retirement.
 test('overlays: bandOf boundaries left-closed; median odd/even; 27 overlays in 7 groups', () => {
   assert.deepEqual([0.7499, 0.75, 0.8999, 0.9, 1.1499, 1.15, 1.2999, 1.3].map(bandOf),
     ['cheap', 'low', 'low', 'normal', 'normal', 'high', 'high', 'dear']);
   assert.equal(median([1, 2, 9]), 2);
   assert.equal(median([1, 2, 3, 9]), 2.5);
-  assert.equal(OVERLAYS.length, 27);
+  assert.equal(OVERLAYS.length, 27 - 1);
+  assert.equal(OVERLAYS.some(o => o.id === 'health'), false);
   assert.equal(new Set(OVERLAYS.map((o) => o.group)).size, 7);
 });

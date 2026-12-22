@@ -29,12 +29,9 @@ if (args[2]=="alerts")
     if(!TaxMessage().EndsWith(" enacted test law",StringComparison.Ordinal))
         throw new InvalidDataException("Named law lost in the alert.");
     var result=new JObject();
-    var presenter=new AlertViews();
     var rows=new JArray();
     foreach (JObject alert in input["alerts"]) rows.Add(AlertViews.Info(t,nation,alert));
     result["rows"]=rows;
-    foreach (JObject step in input["steps"])
-        presenter.Standing(t,nation,result,(int)step["week"],(JArray)step["triage"]);
     File.WriteAllText(args[4],result.ToString(Newtonsoft.Json.Formatting.None));
     return;
 }

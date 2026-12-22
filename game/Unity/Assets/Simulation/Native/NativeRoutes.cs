@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Newtonsoft.Json.Linq;
 using Route = Ledger.Simulation.RouteUnits.Route;
 using Voyage = Ledger.Simulation.RouteUnits.Voyage;
@@ -21,21 +22,33 @@ namespace Ledger.Simulation
             public Quote Cost;
         }
 
-        // Worker results stay private to a good until the serial publication
-        // pass. Swap scratch paths so accepted arrays never return to the pool.
-        internal sealed class Pending
+        sealed class RouteNames
         {
-            internal readonly List<Candidate> Rows=new();
-            internal int Count;
-            internal void Append(Candidate offer)
+            static readonly ConditionalWeakTable<GameTables,RouteNames> cache=new();
+            internal readonly string[] Nations,Goods,States,Regions;
+
+            RouteNames(GameTables t)
             {
-                if(Count==Rows.Count)Rows.Add(new Candidate());
-                var row=Rows[Count++];
-                row.Nation=offer.Nation; row.Src=offer.Src; row.Dst=offer.Dst;
-                row.Cost=offer.Cost;
-                (row.Path,offer.Path)=(offer.Path,row.Path);
+                string[] Names(string table)
+                {
+                    var rows=t[table];
+                    var names=new string[rows.Count];
+                    for(int i=0;i<names.Length;i++)names[i]=Scalar.Text(rows[i]["id"]);
+                    return names;
+                }
+                Nations=Names("nations");
+                Goods=Names("goods");
+                States=Names("states");
+                Regions=t.Has("overseas_regions") ? Names("overseas_regions") : Array.Empty<string>();
             }
+
+            internal static RouteNames For(GameTables t)=>cache.GetValue(t,x=>new RouteNames(x));
+            internal string End(int x)=>x>=0 ? States[x] : ~x<Regions.Length ? Regions[~x] : "region"+~x;
         }
+
+        static ulong PackedKey(int nation,int src,int dst,int good) =>
+            ((ulong)(ushort)nation<<48) | ((ulong)unchecked((ushort)(short)src)<<32) |
+            ((ulong)unchecked((ushort)(short)dst)<<16) | (ushort)good;
 
         internal sealed class Factors
         {
@@ -46,6 +59,7 @@ namespace Ledger.Simulation
             // This worker alone owns its heap and uncommitted offers. A
             // retained route is detached before the next search can reuse it.
             internal readonly List<Candidate> Offers=new();
+            internal readonly string[] KeyParts={null,":",null,">",null,":",null};
             internal readonly Route[] Spares=new Route[64];
             internal readonly OfferHeap Bounds;
             internal readonly int States;
@@ -80,8 +94,7 @@ namespace Ledger.Simulation
             return -1;
         }
 
-        // Most searches stop after a prefix. Use the original tuple comparison
-        // (double bound, then ascending state) even when trimming the heap.
+        // Most searches stop after a prefix.
         internal sealed class OfferHeap
         {
             readonly (double Bound,int Src)[] entries;
@@ -91,13 +104,22 @@ namespace Ledger.Simulation
             public void Reset() => count = 0;
             public void Add(double bound,int src) => entries[count++] = (bound,src);
 
+            static int CompareEntry((double Bound,int Src) a,(double Bound,int Src) b)
+            {
+                if(a.Bound<b.Bound)return -1;
+                if(a.Bound>b.Bound)return 1;
+                if(a.Bound==b.Bound)return a.Src.CompareTo(b.Src);
+                int order=a.Bound.CompareTo(b.Bound);
+                return order!=0 ? order : a.Src.CompareTo(b.Src);
+            }
+
             void Sink(int i)
             {
                 var item = entries[i];
                 for (int child = 2*i+1; child < count; child = 2*i+1)
                 {
-                    if (child+1 < count && entries[child+1].CompareTo(entries[child]) < 0) child++;
-                    if (entries[child].CompareTo(item) >= 0) break;
+                    if (child+1 < count && CompareEntry(entries[child+1],entries[child]) < 0) child++;
+                    if (CompareEntry(entries[child],item) >= 0) break;
                     entries[i] = entries[child];
                     i = child;
                 }
@@ -148,6 +170,9 @@ namespace Ledger.Simulation
             var t = NativeData.Tables(w.Data);
             var trade = (JObject)w.State["trade"];
             int states = t["states"].Count, goods = t["goods"].Count;
+            int countries=t["nations"].Count;
+            if(states>short.MaxValue || goods>short.MaxValue || countries>short.MaxValue)
+                throw new InvalidOperationException("Packed route keys support at most 32767 states, goods or nations.");
             int week = Scalar.Integer(w.State["week"]), slice = ((week % 4) + 4) % 4;
             int stride = Math.Max(1, Math.Min(4, (states + 15) / 16));
             if (slice >= stride) return;
@@ -155,7 +180,8 @@ namespace Ledger.Simulation
             bool all = stride == 1 || (week == 0 && prior.Count == 0);
             bool InSlice(int dst) => all || (dst < 0 ? ~dst : dst) % stride == slice;
             int expected = all ? prior.Count : prior.Count / stride;
-            var byKey=w.RouteBuffers?.ByKey??new Dictionary<(int,int,int,int),TradeRow>(expected);
+            var names=RouteNames.For(t);
+            var byKey=w.RouteBuffers?.ByKey??new Dictionary<ulong,TradeRow>(expected);
             var changed=w.RouteBuffers?.Changes??new List<(TradeRow Route,int WasKept)>(expected);
             byKey.Clear();
             changed.Clear();
@@ -171,7 +197,7 @@ namespace Ledger.Simulation
                 if(write!=read)routes[write]=old;
                 write++;
                 if (!active) continue;
-                byKey[(old.Nation,old.Src,old.Dst,old.Good)] = old;
+                byKey[PackedKey(old.Nation,old.Src,old.Dst,old.Good)] = old;
                 changed.Add((old, old.Kept));
                 old.Kept = 0;
             }
@@ -187,31 +213,40 @@ namespace Ledger.Simulation
                 ClosedLandLeg(closed,path)!=null;
             double Price(int dst, int g) => dst >= 0 ? book.Expected[dst * goods + g] : Bid(w, ~dst, g);
 
-            // Keep runs serially, including publication after the search join.
-            // Match Key's exact separators and null handling without allocating
-            // a seven-element params array for every new route.
-            string[] keyParts={null,":",null,">",null,":",null};
-            string RouteKey(int n,int src,int dst,int g)
+            string[] serialParts=null;
+            string RouteKey(int n,int src,int dst,int g,string[] parts)
             {
-                keyParts[0]=Scalar.Text(t["nations"][n]["id"]);
-                keyParts[2]=End(t,src);
-                keyParts[4]=End(t,dst);
-                keyParts[6]=Scalar.Text(t["goods"][g]["id"]);
-                return string.Concat(keyParts);
+                parts[0]=names.Nations[n];
+                parts[2]=names.End(src);
+                parts[4]=names.End(dst);
+                parts[6]=names.Goods[g];
+                return string.Concat(parts);
             }
 
-            void Keep(int n, int src, int dst, Route path, Quote cost,Candidate owner=null)
+            TradeRow NewRow(int n,int src,int dst,int g,string[] parts)
             {
-                var key = (n,src,dst,path.Good);
-                if (!byKey.TryGetValue(key, out var row))
+                var row=new TradeRow { Key=RouteKey(n,src,dst,g,parts), Nation=n, Good=g,
+                    Src=src, Dst=dst, Guaranteed=-1, Noted=0 };
+                if(dst<0)row.Avg52=0;
+                return row;
+            }
+
+            void Keep(int n,int src,int dst,Route path,Quote cost,Candidate owner=null)
+            {
+                var key=PackedKey(n,src,dst,path.Good);
+                if(!byKey.TryGetValue(key,out var row))
                 {
-                    row = new TradeRow { Key=RouteKey(n,src,dst,path.Good), Nation=n, Good=path.Good,
-                        Src=src, Dst=dst, Guaranteed=-1, Noted=0 };
-                    if (dst < 0) row.Avg52 = 0;
+                    serialParts??=new string[]{null,":",null,">",null,":",null};
+                    row=NewRow(n,src,dst,path.Good,serialParts);
                     byKey.Add(key,row);
                     routes.Add(row);
                     changed.Add((row,0));
                 }
+                Attach(row,path,cost,Price(dst,path.Good),owner);
+            }
+
+            void Attach(TradeRow row,Route path,Quote cost,double price,Candidate owner)
+            {
                 // Planned units depend only on immutable path data. Keep them
                 // when the search returns the same trip. UnitsOf also checks
                 // the active map, freight policy and steam at every port.
@@ -243,7 +278,7 @@ namespace Ledger.Simulation
                 if (row.Fill?.Length==size) Array.Clear(row.Fill,0,size);
                 else row.Fill=new double[size];
                 row.Kept = 1;
-                StoreCosts(row,cost,Price(dst,path.Good));
+                StoreCosts(row,cost,price);
             }
 
             var ports = SeaPorts(w,t,book);
@@ -259,15 +294,15 @@ namespace Ledger.Simulation
                 // Keep only changes prices, paths and flags. New rows start
                 // with zero flow, so the route index also answers this query.
                 bool Flowing(int n,int src,int dst,int g) =>
-                    byKey.TryGetValue((n,src,dst,g),out var route) && route.Flow>0;
+                    byKey.TryGetValue(PackedKey(n,src,dst,g),out var route) && route.Flow>0;
                 var paths = new NativePaths(w,book,false,w.RouteBuffers);
                 // A path class shares the same frozen graph across goods. Include
                 // the destination for local port exports, but skip it on imports.
-                var columns = new Dictionary<(int,int),List<(int Src,double Floor)>>();
-                List<(int Src,double Floor)> Sources(int good,int dst)
+                var columns=new Dictionary<(int,int),NativePaths.SourceColumn>();
+                NativePaths.SourceColumn Sources(int good,int dst)
                 {
-                    var key = (paths.Kind(good),dst);
-                    if (columns.TryGetValue(key,out var column)) return column;
+                    var key=(paths.Kind(good),dst);
+                    if(columns.TryGetValue(key,out var column))return column;
                     column=paths.Sources(good,dst);
                     columns.Add(key,column);
                     return column;
@@ -278,7 +313,6 @@ namespace Ledger.Simulation
                 int Law(int n) => book.Law?[n] ?? 0;
                 int Level(int n,int g,sbyte[] levels) => levels != null ? levels[n*goods+g] : Law(n) == 0 ? 0 : 1;
                 double Subsidy(int n,int g) => Tariffs.SubsidyRate(n,Level(n,g,book.ExportLevel));
-                int countries=t["nations"].Count;
                 var storage=w.RouteBuffers;
                 int workers=storage==null || states<256 || goods<2 ? 1 :
                     Math.Min(goods,Math.Min(8,Math.Max(1,Environment.ProcessorCount/2)));
@@ -287,24 +321,35 @@ namespace Ledger.Simulation
                 double[] bids=null;
                 if(workers>1)
                 {
-                    // No world/JSON access or lazy matrix initialization on workers.
-                    // Sources solves every origin even when only one slice is kept.
                     bids=new double[ports.Length*goods];
-                    if(pending==null || pending.Length!=goods)storage.Pending=pending=new Pending[goods];
-                    var prepared=new HashSet<int>();
+                    if(pending==null || pending.Length!=goods)storage.Pending=pending=new List<TradeRow>[goods];
+                    var kinds=new HashSet<int>();
+                    var requests=storage.Requests;
+                    requests.Clear();
+                    void Request(int kind,int dst)
+                    {
+                        var key=(kind,dst);
+                        if(columns.ContainsKey(key))return;
+                        var column=paths.AllocateColumn();
+                        columns.Add(key,column);
+                        requests.Add((kind,dst,column));
+                    }
                     for(int g=0;g<goods;g++)
                     {
-                        (pending[g]??=new Pending()).Count=0;
+                        (pending[g]??=new List<TradeRow>()).Clear();
                         if(graph.ClassAt(g)==RouteUnits.Local)continue;
-                        if(prepared.Add(paths.Kind(g)))
-                            for(int d=0;d<states;d++)if(InSlice(d))Sources(g,d);
+                        int kind=paths.Kind(g);
+                        if(kinds.Add(kind))
+                            for(int d=0;d<states;d++)if(InSlice(d))Request(kind,d);
                         for(int r=0;r<ports.Length;r++)
                         {
                             double bid=bids[r*goods+g]=Price(~r,g);
                             if(!InSlice(~r) || bid<=0)continue;
-                            foreach(var port in ports[r])Sources(g,port.Port);
+                            foreach(var port in ports[r])Request(kind,port.Port);
                         }
                     }
+                    paths.FillColumns(requests,workers);
+                    requests.Clear();
                 }
                 if(tables==null || tables.Length!=workers)
                 {
@@ -371,8 +416,15 @@ namespace Ledger.Simulation
                         c.Cost.CostUnit < price && Flowing(c.Nation,c.Src,c.Dst,c.Path.Good)) && !Blocked(c.Src,c.Dst,c.Path);
                     void Commit(Candidate c)
                     {
-                        if(workers>1){pending[c.Path.Good].Append(c);return;}
-                        Keep(c.Nation,c.Src,c.Dst,c.Path,c.Cost,c);
+                        if(workers==1){Keep(c.Nation,c.Src,c.Dst,c.Path,c.Cost,c);return;}
+                        int n=c.Nation,src=c.Src,dst=c.Dst,g=c.Path.Good;
+                        // Each key is offered once and workers own disjoint goods.
+                        // New rows need no insertion into the shared read-only index.
+                        bool fresh=!byKey.TryGetValue(PackedKey(n,src,dst,g),out var row);
+                        if(fresh)row=NewRow(n,src,dst,g,cache.KeyParts);
+                        double price=dst>=0 ? book.Expected[dst*goods+g] : bids[(~dst)*goods+g];
+                        Attach(row,c.Path,c.Cost,price,c);
+                        if(fresh)pending[g].Add(row);
                     }
                     var ordering=Comparer<Candidate>.Create(Compare);
                     var top=new List<Candidate>();
@@ -475,9 +527,13 @@ namespace Ledger.Simulation
                             double carriage=bulk*(1-subvention)*(1-2e-9),most=pd;
                             var nations=book.Nation;
                             var column=workers>1 ? columns[(paths.Kind(g),d)] : Sources(g,d);
-                            for(int i=0;i<column.Count;i++)
+                            var sources=column.Src;
+                            var floors=column.Floor;
+                            int count=column.Count;
+                            for(int i=0;i<count;i++)
                             {
-                                var (s,floor)=column[i];
+                                int s=sources[i];
+                                double floor=floors[i];
                                 int sn = nations[s];
                                 if (sourcePrice[s]*least[sn]*(1-2e-9)+floor*carriage >= most || s == d) continue;
                                 double x = sourcePrice[s] * rates[sn];
@@ -547,8 +603,14 @@ namespace Ledger.Simulation
                                 double sea = units > 0 ? units * costs.ServicePrice(p,RouteUnits.Sea) * par : 0;
                                 double minimum = double.PositiveInfinity;
                                 bounds.Reset();
-                                foreach (var (s,floor) in workers>1 ? columns[(paths.Kind(g),p)] : Sources(g,p))
+                                var column=workers>1 ? columns[(paths.Kind(g),p)] : Sources(g,p);
+                                var sources=column.Src;
+                                var floors=column.Floor;
+                                int count=column.Count;
+                                for(int i=0;i<count;i++)
                                 {
+                                    int s=sources[i];
+                                    double floor=floors[i];
                                     int sn = book.Nation[s];
                                     double x = sourcePrice[s] * (book.Par?[sn] ?? 1);
                                     double bound = x * (1 - subsidy[sn]) + sea +
@@ -577,14 +639,16 @@ namespace Ledger.Simulation
                 else
                 {
                     System.Threading.Tasks.Parallel.For(0,workers,Search);
-                    // Flow never changes during search. Publish in original good,
-                    // destination and offer order only after all readers exit.
+                    // Publish new rows in the original good and offer order.
                     foreach(var list in pending)
-                        for(int i=0;i<list.Count;i++)
+                    {
+                        foreach(var row in list)
                         {
-                            var c=list.Rows[i];
-                            Keep(c.Nation,c.Src,c.Dst,c.Path,c.Cost,c);
+                            routes.Add(row);
+                            changed.Add((row,0));
                         }
+                        list.Clear();
+                    }
                 }
             }
 
@@ -608,8 +672,8 @@ namespace Ledger.Simulation
                 double fx = Tariffs.FxRate(book.Par,costs.NationOfEnd(src),costs.NationOfEnd(dst));
                 double price=row.SrcPrice;
                 new ReportEvent {
-                    Kind="trade", Actor=Scalar.Text(t["nations"][n]["id"]), Act=row.Kept!=0 ? "route" : "drop",
-                    Target="good", Item=Scalar.Text(t["goods"][g]["id"]), From=End(t,src), To=End(t,dst),
+                    Kind="trade", Actor=names.Nations[n], Act=row.Kept!=0 ? "route" : "drop",
+                    Target="good", Item=names.Goods[g], From=names.End(src), To=names.End(dst),
                     Amount=row.Landed, A=price, B=row.CostUnit-price*fx,
                     C=row.Tariff, D=fx, E=row.Margin
                 }.Emit(reasons);
@@ -628,7 +692,7 @@ namespace Ledger.Simulation
             int shipping = recipes.ServiceIndex("shipping");
             if (shipping < 0) return ports;
             var levels = new double[book.Nation.Length];
-            foreach (JObject building in w.State["buildings"])
+            foreach(var building in Transport(w).Shipping)
                 foreach(var output in recipes.ForBuilding(building).Outputs)
                     if(output.IsService && output.Index==shipping)
                     {

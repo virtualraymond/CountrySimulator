@@ -2191,7 +2191,7 @@ const OPEN_QUESTIONS = [
   'Answered (owner, 16 Dec 2026), the previous report\'s questions 1-8, now in the tool:',
   '1. **T3 prices per cell**: prices are reported, not tested. T3 tests capacity stationarity only; the report shows per good the value-weighted mean of price ÷ base and its change, and the per-cell moves and swings.',
   '2. **T4 plots ≤ 25% of labour**: no cap; the plot share of every state is reported (table above).',
-  '3. **T4 jobs per state with no migration**: the population stage\'s migration runs in stage A (internal and cross-border moves; births, deaths, epidemics, profession changes and overseas emigration stay off). Per-state unemployment ≤ 12% stays tested.',
+  '3. **T4 jobs per state with no migration**: the population stage\'s migration runs in stage A (internal and cross-border moves; births, deaths, profession changes and overseas emigration stay off). Per-state unemployment ≤ 12% stays tested.',
   '4. **T7 reserves against the seed\'s service capacity**: before stage A the seed is right-sized to its markets (section "Seed right-sized"; a data step of the tool), and T7 counts only the (nation, type)s at or above h_A.',
   '5. **T1 continent-wide against rule 1 per nation**: T1 is judged per (nation, type) against that nation\'s return; a profitable (nation, type) held back only because its good does not sell (month run < 0.75, no labour-room or level-limit hold) counts as constrained.',
   '6. **A first line of a missing staple**: the households\' unmet staple need (staple ordered - bought, after their own plot food) counts as the state\'s orders for every staple good nobody in the state could order, in rule 2\'s imports test (game: investment; warm-up: new lines).',

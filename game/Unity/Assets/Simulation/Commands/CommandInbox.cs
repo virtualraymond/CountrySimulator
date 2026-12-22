@@ -18,7 +18,7 @@ namespace Ledger.Simulation
             next = NextSequence(save.Inbox);
             foreach (var kind in new[] { "choose_path", "progress_setup" })
                 Register(kind, (cmd, reasons) => ProgressCommands.Apply(save, tables, cmd, reasons));
-            foreach (var kind in new[] { "quarantine", "set_economic_system", "set_plan_order", "set_decree", "set_store_order", "set_output_mod" })
+            foreach (var kind in new[] { "set_economic_system", "set_plan_order", "set_decree", "set_store_order", "set_output_mod" })
                 Register(kind, (cmd, _) => StandingOrders.Apply(save, tables, cmd));
         }
 
