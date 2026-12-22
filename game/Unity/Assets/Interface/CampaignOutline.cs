@@ -166,16 +166,40 @@ namespace Ledger.Player
                 await Press(actions.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip=="Back" && b.enabledInHierarchy));
                 await Shot("desk",route+"-return");
             }
-            Button Toggle(string action)=>outline.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip==action+" Markets");
+            Button Toggle(string action,string title="Markets")=>outline.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip==action+" "+title);
             string marketTitle=(string)setup.Tables["nations"][nation]["name"]+" Market";
             VisualElement Market()=>outline.Query<VisualElement>().ToList().FirstOrDefault(e=>e.tooltip==marketTitle);
             const string pref="ledger.outliner.fold.market";
             bool existed=PlayerPrefs.HasKey(pref);
             int original=PlayerPrefs.GetInt(pref);
+            const string journalPref="ledger.outliner.fold.journal";
+            bool journalSaved=PlayerPrefs.HasKey(journalPref);
+            int journalInitial=PlayerPrefs.GetInt(journalPref);
+            Button EventsRow()=>outline.Q<Button>("journal-events");
             if(openPanel!="desk")Desk();
             await Shot("desk","start");
             try
             {
+                if(journalInitial!=0)
+                {
+                    await Press(Toggle("Expand","Journal"));
+                    await Awaitable.NextFrameAsync();
+                }
+                await Press(Toggle("Collapse","Journal"));
+                await Shot("desk","journal-folded");
+                if(EventsRow()!=null || Toggle("Expand","Journal")==null)
+                    throw new InvalidOperationException("Journal did not fold");
+                await Press(Toggle("Expand","Journal"));
+                await Shot("desk","journal-expanded");
+                var journal=Toggle("Collapse","Journal");
+                var events=EventsRow();
+                var count=(session.View["eventStatus"] as JObject)?["pending"];
+                string expected=count?.Type==JTokenType.Integer?$"{count} pending":"—";
+                if(journal==null || events==null ||
+                    !journal.Query<Label>().ToList().Any(l=>l.text==expected && l.worldBound.width>0) ||
+                    !events.Query<Label>().ToList().Any(l=>l.text=="Events") ||
+                    events.worldBound.Overlaps(journal.worldBound) || Mathf.Abs(events.layout.height-28)>1)
+                    throw new InvalidOperationException("Journal count, Events row or spacing incorrect");
                 if(original!=0)
                 {
                     await Press(Toggle("Expand"));
@@ -199,15 +223,16 @@ namespace Ledger.Player
                     hint.worldBound.Overlaps(outline.worldBound))
                     throw new InvalidOperationException("Market tooltip covers the outliner despite room on the left");
                 await VisitReport(Market(),"markets");
-                await VisitReport(outline.Query<Button>().ToList().FirstOrDefault(b=>
-                    b.Query<Label>().ToList().Any(l=>l.text=="Events")),"events");
+                await VisitReport(EventsRow(),"events");
                 await VisitReport(outline.Q("construction-queue-row"),"construction");
             }
             finally
             {
                 if(existed)PlayerPrefs.SetInt(pref,original);
                 else PlayerPrefs.DeleteKey(pref);
-                if(openPanel=="desk" && original!=0)RedrawOutline();
+                if(journalSaved)PlayerPrefs.SetInt(journalPref,journalInitial);
+                else PlayerPrefs.DeleteKey(journalPref);
+                if(outline?.panel!=null)RedrawOutline();
             }
             Verify("desk");
             Debug.Log("Paused HUD outliner review passed");
@@ -239,14 +264,14 @@ namespace Ledger.Player
             outline.Clear();
             outline.style.backgroundImage=Binding("inset");
             Button Header(string title,string art,Action act,string value="")=>OutlineHeader(outline,title,art,act,value);
-            bool Expanded(string key,string title,string art,int count)
+            bool Expanded(string key,string title,string art,int? count,string suffix="")
             {
                 string pref="ledger.outliner.fold."+key;
                 bool open=PlayerPrefs.GetInt(pref)==0;
                 var b=Header(title,art,()=>{
                     PlayerPrefs.SetInt(pref,open?1:0);
                     RedrawOutline();
-                },count.ToString());
+                },count.HasValue?count.Value.ToString()+suffix:"—");
                 var arrow=Art(b,"action-status-expand",13,13);
                 arrow.style.marginRight=2;
                 if(open)arrow.style.rotate=new Rotate(Angle.Degrees(90));
@@ -255,6 +280,39 @@ namespace Ledger.Player
                 return open;
             }
             OutlineConstruction(data);
+            // ProgressViews publishes the waiting count and the nearest remaining
+            // week. Keep the shortcut present and the same height even at zero.
+            var status=v["eventStatus"] as JObject;
+            int? waiting=(int?)status?["pending"];
+            if(Expanded("journal","Journal","ui-ic-scroll",waiting," pending"))
+            {
+                int? due=(int?)status?["due"];
+                string detail=waiting switch
+                {
+                    null=>"Decisions and outcomes",
+                    0=>"Decisions and notices",
+                    _=>due switch
+                    {
+                        null=>"Decisions pending",
+                        0=>"Due this week",
+                        1=>"Due next week",
+                        _=>$"Due in {due} weeks"
+                    }
+                };
+                var events=Header("Events","ui-ic-cards",()=>Open("events"));
+                events.name="journal-events";
+                events.style.height=28;
+                events.style.paddingLeft=16;
+                events.style.backgroundImage=Lacquer();
+                var deadline=Inscription(events,detail,12);
+                deadline.style.width=148;
+                deadline.style.flexShrink=0;
+                deadline.style.unityTextAlign=TextAnchor.MiddleRight;
+                deadline.style.whiteSpace=WhiteSpace.NoWrap;
+                deadline.style.overflow=Overflow.Hidden;
+                deadline.style.textOverflow=TextOverflow.Ellipsis;
+                deadline.style.color=waiting>0 && due==0?BarGold:BarIvory;
+            }
             WatchDetails(outline,v,true);
             var goods=data["goods"].Where(g=>(double?)g["base"]>0 && (double?)g["price"]!=null).ToList();
             double Delta(JToken g)=>(double)g["price"]/(double)g["base"]-1;
@@ -332,7 +390,6 @@ namespace Ledger.Player
                 }
                 interests.Restore();
             }
-            Header("Events","ui-ic-cards",()=>Open("events"));
             Header("National accounts","ui-gdp",()=>Open("history"));
             Header("Debt and credit","ui-ic-bank",()=>Open("debt"));
             Decorate(outline);

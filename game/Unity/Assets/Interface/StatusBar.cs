@@ -923,18 +923,25 @@ namespace Ledger.Player
             }
             try
             {
-                // Inspect two distinct sectors, then resume at the slowest rate for one capture.
-                foreach(int gear in new[]{1,0})
+                // End on I. No frame may run at a higher speed, even during capture.
+                string[] rates={"1 week per second","2 weeks per second","5 weeks per second","20 weeks per second","Maximum"};
+                foreach(int gear in clockOnly ? new[]{1,2,3,4,0} : new[]{1,0})
                 {
                     var point=barWheel.LocalToWorld(DialPoint(70,66,46,(gear+.5f)/5));
                     var offset=barWheel.WorldToLocal(point)-new Vector2(70,66);
                     Require(offset.y<0 && offset.magnitude>28 && offset.magnitude<65 &&
                         (int)(Mathf.Atan2(-offset.y,-offset.x)*5/Mathf.PI)==gear,"wheel sector "+gear);
                     Press(barWheel,point);
-                    Require(barGear==gear && speed==WheelRates[gear] && barPressed==barPlay,"gear "+gear);
+                    string shown=barRun.text;
+                    bool selected=barGear==gear && speed==WheelRates[gear] && barPressed==barPlay;
                     Press(barPause);
-                    Require(speed==0 && barPressed==barPause && barGear==gear,"pause "+gear);
+                    Require(selected && shown==rates[gear],$"gear {gear+1} displayed {shown}");
+                    Require(speed==0 && barPressed==barPause && barGear==gear && barRun.text=="(Paused)","pause "+gear);
+                    RequireOpening();
                     await Shot("gear-"+(gear+1)+"-paused");
+                    RequireOpening();
+                    Require(!busy && session.Clock.Next.Index==reviewDay && openPanel=="desk","paused gear "+gear);
+                    if(clockOnly)Debug.Log($"HUD gear {gear+1} verified {shown} and paused on day {reviewDay}");
                 }
                 Press(barPlay);
                 Require(speed==WheelRates[0] && barPressed==barPlay && barRun.text=="1 week per second","resume");
