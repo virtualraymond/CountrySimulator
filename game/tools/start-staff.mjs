@@ -23,7 +23,7 @@ import { ruleSetStartOnly } from './start-guard.mjs';
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 ruleSetStartOnly(GAME, 'start-staff');
 const DRY = process.argv.includes('--dry');
-const CHAIN = new Set(['farm', 'timbercamp', 'ironmine', 'coalmine', 'wagonyard', 'toolworks', 'steelworks']);
+const CHAIN = new Set(['farm', 'timbercamp', 'ironmine', 'coalmine', 'toolworks', 'steelworks']);
 const KEEP = 0.3, EPS = 1e-6;   // KEEP: where the unstaffed start settled by itself after two years (peasants 29% of people)
 const sig = (x) => +x.toPrecision(6);
 
