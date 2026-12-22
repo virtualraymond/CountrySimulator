@@ -1147,6 +1147,7 @@ namespace Ledger.Player
             "ui/good",
             "buildings-directory","building-site",
             "population",
+            "budget-overview","budget",
         };
         ReportStore reports;
 
