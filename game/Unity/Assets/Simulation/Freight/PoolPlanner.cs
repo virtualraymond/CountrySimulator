@@ -696,7 +696,7 @@ namespace Ledger.Simulation
                 {
                     ref var s=ref list.Rows[rows[k]];
                     double need=Math.Max(0,Need(s));
-                    if(left<need)s.Order*=left/need;
+                    if(left<need){s.Order*=left/need;s.Unfunded=true;}
                     left=Math.Max(0,left-need);
                 }
             }
