@@ -759,7 +759,58 @@ namespace Ledger.Simulation
                     identities.Add(clone, id);
                 }
             }
-            if (source == null) RetireTechnologyLicences();
+            if (source == null)
+            {
+                RetireTechnologyLicences();
+                RetireFamine();
+            }
+        }
+
+        // Upgrade imports once, before an old campaign can expose emergency actions.
+        void RetireFamine()
+        {
+            (State["households"] as JObject)?.Remove("fE");
+            (State["health"] as JObject)?.Remove("food");
+            var pop = State["pop"] as JObject;
+            bool legacy = pop?.Remove("famState") == true;
+            var progress = State["progress"] as JObject;
+            (progress?["feed"] as JObject)?.Remove("famineShare");
+            (progress?["pin"] as JObject)?.Remove("famineShare");
+            (progress?["yearAcc"] as JObject)?.Remove("famineMax");
+            if (State["alerts"] is JArray alerts)
+                for (int i = alerts.Count - 1; i >= 0; --i)
+                    if ((string)(alerts[i] as JObject)?["kind"] == "famine") alerts.RemoveAt(i);
+            // Keep the historical cause stride. Zero only the retired third contribution.
+            if (legacy && State["politics"]?["gainR"] is JObject gain && gain[Key] != null)
+            {
+                var gains = Column(gain);
+                for (int i = 2; i < gains.Length; i += 11) Array.Clear(gains, i, 1);
+            }
+            if (legacy && State["politics"]?["window"] is JObject windows && windows[Key] != null)
+            {
+                var values = Column<int>(windows);
+                // Legacy saves use 21 law groups per nation. Famine opened
+                // relief and land reform together. Bread riots also opened
+                // relief and tariffs together, potentially on the same week.
+                const int width = 21, tariff = 1, relief = 6, land = 7;
+                for (int i = 0; i + width <= values.Length; i += width)
+                {
+                    if (values[i + relief] == values[i + land])
+                        values[i + relief] = Math.Min(values[i + relief], values[i + tariff]);
+                    values[i + land] = 0;
+                }
+            }
+            if (progress?["markLog"] is JArray log && progress["marks"] is JObject marks && marks[Key] != null)
+            {
+                var totals = Column<double>(marks);
+                for (int i = log.Count - 1; i >= 0; --i)
+                {
+                    if (!(log[i] is JObject entry) || (string)entry["kind"] != "famine") continue;
+                    int n = (int?)entry["nation"] ?? -1;
+                    if ((uint)n < totals.Length) totals[n] = Math.Max(0, totals[n] - ((double?)entry["pts"] ?? 6));
+                    log.RemoveAt(i);
+                }
+            }
         }
 
         // Keep the legacy save layout and learned technologies. Pending purchases

@@ -903,7 +903,7 @@ namespace Ledger.Player
                 var places=Body().Q("population-byState");
                 Require(jobs!=null&&places!=null&&jobs.worldBound.xMax<=places.worldBound.xMin+1 &&
                     Mathf.Abs(jobs.worldBound.yMin-places.worldBound.yMin)<1,"Population charts overlap or stack");
-                await Tab("Food Security");
+                await Tab("States");
                 await Tab("Overview");
                 var overview=Body();
                 string overviewText=Copy();

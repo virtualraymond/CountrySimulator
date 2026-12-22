@@ -1,31 +1,13 @@
-import { kHeads, qtyText, fmtOf, money } from '../ui/kit/fmt.js';
-import { alertInfo, names, recoveryText, TITLES, rowKey, leverTitle } from '../ui/screens/alerts.js';
-import { famineTriage } from '../worker/famine.js';
+import { fmtOf, money } from '../ui/kit/fmt.js';
+import { alertInfo, names, TITLES, rowKey } from '../ui/screens/alerts.js';
 
-// Format copies only. Standing emergencies are not new history records.
-const recovery = new WeakMap();
 export function presentAlerts(sim,n,v) {
   const N = names(sim.tables,v.nation);
   function decorate(a) {
     const info = alertInfo(a,N);
     return {...a,info:{...info,key:rowKey(a),title:TITLES[a.kind]?.replace(/[{}]/g,'')}};
   }
-  v.alerts = v.alerts.map(decorate);
-  const w = sim.world;
-  if (!w.pop?.famState?.some((flag,i)=>flag && w.states.nation[i]===n)) return;
-  const memo = recovery.get(sim) ?? new Map();
-  recovery.set(sim,memo);
-  const week = w.week;
-  for (const old of memo.keys()) if (old < week-4) memo.delete(old);
-  const current = new Map();
-  memo.set(week,current);
-  const action = b => b && {...b,tip:leverTitle(b)};
-  v.standingFamine = famineTriage({sim,me:n}).filter(x=>x.famine).map(x=>{
-    current.set(x.state,x.fed);
-    const fedThen = memo.get(week-4)?.get(x.state) ?? x.fedThen;
-    return decorate({kind:'famine',state:x.state,week,starving:x.share,severe:x.severe,
-      triage:{...x,summary:kHeads(x.hungry)+' hungry'+(x.short>=.5?', '+qtyText(x.short)+' '+x.goodName+' a week short':''),recovery:recoveryText({...x,fedThen}),best:action(x.best),also:x.also?.slice(0,2).map(action)}});
-  });
+  v.alerts = v.alerts.filter(a=>a.kind!=='famine').map(decorate);
 }
 
 import { readFileSync } from 'node:fs';

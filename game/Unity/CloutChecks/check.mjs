@@ -50,6 +50,10 @@ for (const {id} of JSON.parse(read('catalog.json'))) {
         rng:live?createRng('clout-fixture'):null};
     };
     const a=context(),b=context();
+    // The JS reference still increases political participation below the
+    // old thresholds. Isolate normal engagement while the candidate receives
+    // the fixture's actual food column, including values below both cutoffs.
+    b.world.households={...b.world.households,fE:new Float64Array(G).fill(1)};
     computeClout(b,inputs);
     const gen=cloutNative(a,inputs);
     let stage=gen.next();

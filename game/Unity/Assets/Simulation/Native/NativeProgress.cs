@@ -14,9 +14,9 @@ namespace Ledger.Simulation
         readonly GameDate date;
         readonly int[] owners;
         readonly double[] heads;
-        static readonly string[] Feeds = "unemp unrest literacy pop workers wkInc inc spendWeek famineShare greatWorks".Split(' ');
+        static readonly string[] Feeds = "unemp unrest literacy pop workers wkInc inc spendWeek greatWorks".Split(' ');
         static readonly string[] Financial = "va inc wkInc workers pop stateP gp made svcSold".Split(' ');
-        static readonly string[] Annual = "unemp unrest famineMax".Split(' ');
+        static readonly string[] Annual = "unemp unrest".Split(' ');
 
         NativeProgress(NativeWorld world, JArray log, JObject context)
         {
@@ -84,7 +84,7 @@ namespace Ledger.Simulation
         void Mark(int n, string kind)
         {
             int pts = kind switch {
-                "ruinous" => 6, "famine" => 6, "turbulent" => 3, "reschedule" => 5,
+                "ruinous" => 6, "turbulent" => 3, "reschedule" => 5,
                 "partial" => 10, "full" => 20, "charter" => 5, "crushed" => 10,
                 "regime_fall" => 20, "state_lost" => 8, _ => 0
             };

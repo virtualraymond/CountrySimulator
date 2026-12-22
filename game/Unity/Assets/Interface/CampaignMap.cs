@@ -13,7 +13,6 @@ namespace Ledger.Player
     {
         static readonly (string id,string title,string question)[] MapModes={
             ("confidence","Confidence","Each nation’s credit phase. Panic and depression stop lending."),
-            ("famine","Famine","Where are people starving? Food security below 40% signals starvation."),
             ("flows","Flows","Which states trade the most? Wider arrows show more goods shipped."),
             ("foreign","Foreign capital","How much of each state’s industry foreigners own."),
             ("freight","Freight","What moving goods costs in each state. Dear freight makes everything dearer."),
@@ -32,7 +31,7 @@ namespace Ledger.Player
             ("resources","Resources","Which mines and plantations each state can hold: they can only go where the land allows."),
             ("room","Room and return","Where this building pays best and has room to grow."),
             ("shortages","Shortages","Where goods ran out this week. Food or fuel short means hunger and cold."),
-            ("living","Standard of Living","How well people live. Falling below expectations can turn people radical. Check Food Security for starvation."),
+            ("living","Standard of Living","How well people live. Falling below expectations can turn people radical."),
             ("terrain","Terrain","What can each state farm or mine on its land?"),
             ("unrest","Turmoil","Where are at least a quarter of people radical? Taxes are wasted, building slows, migrants stay away."),
             ("jobless","Unemployment","Where wage workers have no job. Build where idle hands are."),

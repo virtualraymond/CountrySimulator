@@ -19,7 +19,6 @@ import { NG } from '../core/politics/consts.js';
 import { ensureTurmoil, SRC_R, SRC_L } from '../core/politics/unrest.js';
 import { profInfo } from '../core/politics/inputs.js';
 import { reliefJobless } from '../core/fiscal/socialSecurity.js';
-import { foodBonus } from '../core/pop/starve.js';
 
 function unrestInputs({world:w,tables,scratch},pin) {
   const p=w.politics, h=w.households, S=w.dims.nStates, N=w.dims.nNations;
@@ -31,7 +30,7 @@ function unrestInputs({world:w,tables,scratch},pin) {
   // Welfare and public health remain owned by the existing institution hooks.
   const nations=new Float64Array(N*6);
   for (let n=0;n<N;n++) nations.set([w.nations.policing?.[n]??0,w.security?.police?.size[n]??0,
-    reliefJobless(w,n),foodBonus(w,n),p.governance?.[n]??0,p.legitimacy?.[n]??50],6*n);
+    reliefJobless(w,n),0,p.governance?.[n]??0,p.legitimacy?.[n]??50],6*n);
   add(nations);
   for (const a of [w.states.nation,pin.unrestFix,p.unrest,p.turmoilTax,p.revAcc,p.evAcc,p.eventsByHead,p.movementAcc,
     p.previousMood,pin.heads,pin.expected,p.rad,p.loy,p.headsPrev,p.solPrev,p.fired]) add(a);

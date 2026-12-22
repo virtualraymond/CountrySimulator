@@ -18,7 +18,6 @@ function compare(a,b,path='') {
   for(const k of Object.keys(a))compare(a[k],b[k],path+'.'+k);
 }
 const load=file=>import(pathToFileURL(join(root,'Runtime/views',file)));
-const {populationReport}=await load('population.mjs');
 const {industry,recordIndustry,industryObserver}=await load('industry-ui.mjs');
 const {recordWork}=await load('construction.mjs');
 for(const map of (process.argv.slice(4).length ? process.argv.slice(4) : ['aurelith','earth1836'])) {
@@ -27,13 +26,8 @@ for(const map of (process.argv.slice(4).length ? process.argv.slice(4) : ['aurel
   const opening=JSON.parse(gunzipSync(read(join(root,map+'.opening.gz'))));
   const nation=opening.nation=tables.nations.rows[0].id;
   const {sim}=openEnvelope(opening,{tables,tablesHash:opening.tablesHash});
-  const panels=['population','population|all','population|1','population|all|'+tables.states.rows[0].id];
+  const panels=[];
   const expected={};
-  for(const panel of panels) {
-    const food=populationReport(sim,0,null,panel).food;
-
-    expected[panel]=food;
-  }
   recordIndustry(sim);recordWork(sim);
   const own=sim.world.buildings.find(b=>sim.world.states.nation[b.state]===0&&!b.plot);
   for(const panel of ['ui/registry','ui/site|'+own?.id,'ui/state|'+tables.states.rows[0].id,'ui/state|'+tables.states.rows.at(-1).id,'ui/good|grain']){

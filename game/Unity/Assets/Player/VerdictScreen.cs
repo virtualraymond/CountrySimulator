@@ -271,7 +271,7 @@ namespace Ledger.Player
             string[] links={"Build…","See Market","See Workforce","See Technology","See Debt","See Paths"};
             string[] notes={"Share and growth of continental real output.","Real income per person against the median nation.",
                 "Level and growth of workers’ real income.","Technologies owned and literacy.",
-                "Defaults, famines and falls reduce stability.","Three national goals and completed great works."};
+                "Defaults and falls reduce stability.","Three national goals and completed great works."};
             void Explain(VisualElement e,string key,string tip){
                 e.tooltip=tip.Replace("Explain ","");
             }

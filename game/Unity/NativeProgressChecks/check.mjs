@@ -49,6 +49,7 @@ for(const [week,mode] of [[0,'opening'],[51,'year'],[15*52,'fork'],[30*52-1,'dea
     p.lastOwner[1]=world.states.nation[1]===0?1:0;
   }
   input.push(JSON.stringify({...env,week,state:encodeValue(world)}));
+  world.pop?.famState?.fill(0); // Legacy flags in the native input must have no effect.
   const date=dateOf(week,world.startYear);
   const ctx={world,date,tables,reason:r=>reasons.push({week,...r}),alert:a=>world.alerts.push({week,...a})};
   const wasOver=p.over;
@@ -58,6 +59,7 @@ for(const [week,mode] of [[0,'opening'],[51,'year'],[15*52,'fork'],[30*52-1,'dea
   paths.weekly(ctx);verdict.accumulate(ctx);
   if(date.weekOfYear===51){losses.markYear(ctx);paths.yearEnd(ctx);verdict.closeYear(ctx);}
   if(p.over&&!p.scored){verdict.score(ctx,{early:true});p.scored=1;}
+  delete p.feed.famineShare; delete p.pin.famineShare; delete p.yearAcc.famineMax;
   expected.push({mode,values:JSON.parse(JSON.stringify(encodeValue({progress:p,verdict:world.verdict,alerts:world.alerts,reasons,fire})))});
 }
 const actual=execFileSync('dotnet',[join(import.meta.dirname,'bin/Release/net8.0/NativeProgressChecks.dll'),dir,map],

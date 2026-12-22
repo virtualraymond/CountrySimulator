@@ -62,8 +62,6 @@ namespace Ledger.Simulation
                         Add("worker","unemployed in "+place,max,"heads","jobless:"+place);
                     }
                     return;
-                case "famine":
-                    if(WhyFed(s,a["fed"],trail))return;break;
                 case "treasury-overdrawn":case "forced-budget":
                     var flows=w["flows"];
                     if(n<0 || flows?["taxWeek"]==null || flows["spendWeek"]==null)break;

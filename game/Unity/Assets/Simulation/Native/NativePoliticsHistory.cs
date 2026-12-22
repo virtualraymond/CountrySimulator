@@ -81,7 +81,7 @@ namespace Ledger.Simulation
             var state = w.State;
             var p = state["politics"];
             int count = Scalar.Integer(state["dims"]["nNations"]), week = Scalar.Integer(state["week"]);
-            var groups = new[] { "banking", "monetary_standard", "poor_relief", "land_reform" }
+            var groups = new[] { "banking", "monetary_standard" }
                 .Select(name => Array.IndexOf(LawKeys, name)).ToArray();
             int combination = Array.IndexOf(LawKeys, "combination");
             var window = w.Column<int>(p["window"]);
@@ -95,11 +95,6 @@ namespace Ledger.Simulation
             var phase = Optional<sbyte>(banks?["phase"]);
             var card = Optional<sbyte>((state["central"] as JObject)?["card"]);
             var crisis = ((state["continent"] as JObject)?["crisis"] as JObject)?["lastWeek"];
-            var owner=w.Column<int>(state["states"]["nation"]);
-            var famine=scratch["politicsPin"]["famine"];
-            var affected=new bool[count];
-            for(int s=0;s<owner.Length;s++)
-                if(owner[s]>=0 && owner[s]<count && Scalar.Flag(famine[s])) affected[owner[s]]=true;
             bool changed=crisis!=null && !JToken.DeepEquals(crisis,p["prevCrisisWeek"]);
             if(changed) p["prevCrisisWeek"]=crisis;
             int width=LawKeys.Length;
@@ -111,7 +106,7 @@ namespace Ledger.Simulation
                 w.Column<int>(p["phaseEnd"])[n]=week;
             }
             PoliticalWindows.Apply(count,week,week+52,changed,panic!=null,phase!=null,card!=null,
-                LeagueJobs(w),affected,Read,(n,i)=>window[n*width+groups[i]],
+                LeagueJobs(w),Read,(n,i)=>window[n*width+groups[i]],
                 (n,i,to)=>window[n*width+groups[i]]=to,End,
                 mod=>((JArray)p["orgMods"]).Add(mod),entry=>((JArray)p["memory"]).Add(entry));
             panic?.CopyTo(prevPanic,0);

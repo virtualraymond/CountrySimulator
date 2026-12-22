@@ -673,7 +673,6 @@ namespace Ledger.Player
                 sample["econ"]["debt"]=5400000;display["debt"]="£5.4M";
                 sample["standing"]=100;sample["standingRank"]=100;sample["standingBest"]=150;display["standing"]="100";
                 sample["credit"]["strain"]=3;sample["credit"]["bankRate"]=.12;display["bank"]="12%";
-                sample["food"]["famines"]=2;sample["food"]["starving"]=.125;display["starving"]="13%";
                 sample["works"]["underway"]=12;sample["works"]["waiting"]=38;
                 sample["bureaucracy"]=new JObject {["produced"]=400,["used"]=520,["balance"]=-120};
                 try
@@ -1154,12 +1153,6 @@ namespace Ledger.Player
             Color jobInk=unemployment>.15?BarRed:unemployment>.05?BarGold:BarIvory;
             var workforce=Minor(106,"ui-rail-workforce",F("jobless"),jobsTip,()=>Open("workforce"),jobInk,45);
             Figure(workforce,F("rate"),36,12,jobInk);
-            var food=m["food"];
-            var hunger=Minor(79,"ui-food",F("starving"),$"{F("starving")} below 40% food security · {food["famines"]} states in famine · Open Food Security",()=>FoodScope("own"),
-                (int?)food["famines"]>0?BarRed:(double?)food["starving"]>0?BarGold:BarIvory,39);
-            var famine=Art(hunger,"ui-ic-warning",14,14);
-            BarPlace(famine,63,9);
-            famine.visible=(int?)food["famines"]>0;
             var people=m["people"];
             if(Has(people["rad"]))
             {

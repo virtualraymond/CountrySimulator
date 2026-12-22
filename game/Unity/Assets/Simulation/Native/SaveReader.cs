@@ -62,6 +62,14 @@ namespace Ledger.Simulation
                     foreach (var field in obj.Properties())
                         if (Typed(field.Value))
                             shapes[section.Name+"."+field.Name] = new JArray(field.Value["$ta"],(world.SparseTrade(field.Value)?.Length ?? world.Column(field.Value).Length));
+            // Older content packages still list this retired column.
+            if (schema?["pop.famState"] != null || schema?["households.fE"] != null || schema?["health.food"] != null)
+            {
+                schema = (JObject)schema.DeepClone();
+                schema.Remove("pop.famState");
+                schema.Remove("households.fE");
+                schema.Remove("health.food");
+            }
             SaveMigration.Validate(schema, shapes);
         }
 

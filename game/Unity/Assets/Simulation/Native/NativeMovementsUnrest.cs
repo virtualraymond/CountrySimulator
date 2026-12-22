@@ -6,7 +6,8 @@ namespace Ledger.Simulation
 {
     public static partial class NativeMovements
     {
-        static readonly string[] Causes="sol_fall below_expected hunger fired events cooled diluted legitimacy movements moves revolution".Split(' ');
+        static readonly string[] Causes = { "sol_fall", "below_expected", null, "fired", "events", "cooled",
+            "diluted", "legitimacy", "movements", "moves", "revolution" };
 
         static (double,double) Push(double[] rad,double[] loy,int g,double amount,bool radical)
         {
@@ -95,7 +96,6 @@ namespace Ledger.Simulation
             double[] Col(string key)=>w.Column<double>(p[key]);
             var tax=Col("stateTaxMult");
             var standards=new LivingStandards(w);
-            var foodFill=new NativeWorld.NumericColumn(w,w.State["households"]?["fE"]);
             var police=Col("policeRelief");
             var gr=new double[11];var gl=new double[7];
             int[] crossings={25,50,75};
@@ -131,7 +131,6 @@ namespace Ledger.Simulation
                 level=level<=0?0:Math.Max(1,Math.Min(5,level));
                 int step=Math.Max(0,Math.Min(3,(int)At(w,w.State["nations"]["poorRelief"],n)));
                 double relief=step==0?1:Math.Max(0,1-(.2+(step==3?.1:0))*level/2);
-                double food=At(w,w.State["health"]?["food"],n)+(step==0?0:level*(step==3?.03:.02));
                 double points=At(w,p["legitimacy"],n,50);
                 double rate=At(w,p["governance"],n)==4?0:points<50?(points-50)*.0006:points>=75?(points-74)*.0005:0;
                 double total=0;
@@ -198,14 +197,6 @@ namespace Ledger.Simulation
                     }
                     double gap=Math.Max(0,expected[g]-sol),cap=.075*gap;
                     if(rad[g]<cap) Move(1,Math.Min(.003*gap,cap-rad[g]));
-                    double f=foodFill.At(g,1)+food;
-                    if(f<.4)
-                    {
-                        double t=(Math.Max(0,f)-(f>=.2?.2:0))/.2;
-                        double hunger=f<.2?.02+(.008-.02)*t:.008+(.002-.008)*t;
-                        double limit=f<.2?.75+(.5-.75)*t:.5+(.15-.5)*t;
-                        if(rad[g]<limit) Move(2,Math.Min(hunger,limit-rad[g]));
-                    }
                     if(fired[g]>0){Move(3,.1*fired[g]/h*relief);fired[g]=0;}
                 }
                 StateShares(w,s,np,heads);
@@ -229,8 +220,8 @@ namespace Ledger.Simulation
                 foreach(int c in crossings)
                     if((before<c)!=(after<c))
                         Record(w,reasons,new JObject {["kind"]="unrest",["actor"]=new JObject {["type"]="state",["id"]=w.Data["states"]["rows"][s]["id"]},
-                            ["act"]=after>before?"rise":"fall",["amount"]=after,["because"]=new JArray(Enumerable.Range(0,11)
-                                .OrderByDescending(i=>gr[i]).Take(3).Select(i=>Line(Causes[i],gr[i])))});
+                            ["act"]=after>before?"rise":"fall",["amount"]=after,["because"]=new JArray(Enumerable.Range(0,Causes.Length)
+                                .Where(i=>Causes[i]!=null).OrderByDescending(i=>gr[i]).Take(3).Select(i=>Line(Causes[i],gr[i])))});
             }
             p["origins"]=new JObject();
             if(w.Origins!=null)Array.Clear(w.Origins.Rows,0,w.Origins.Rows.Length);

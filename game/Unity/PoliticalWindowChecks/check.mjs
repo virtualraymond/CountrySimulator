@@ -68,6 +68,7 @@ const results=dotnet(['bin/Release/net8.0/PoliticalWindowChecks.dll'],input).spl
 assert.equal(results.length,trials.length);
 let nations=0,memory=0,mods=0;
 trials.forEach(({ctx,expected,gen,id,mode},i)=>{
+  expected.pin.famine.fill(0); // Reference control without emergency law windows.
   edges(expected,expected.pin);
   assert.ok(gen.next(JSON.parse(results[i])).done);
   assert.deepEqual(ctx.world,expected.world,id+' '+mode);
