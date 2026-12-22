@@ -353,6 +353,16 @@ namespace Ledger.Simulation
                         else (extra??=new Dictionary<int,double>())[k]=orders.add;
                     }
                 }
+                // Rail transport cannot leave its state, and nobody has spent
+                // on it where none is sold. Size a railway by the local orders
+                // that built and ordered levels do not already cover.
+                var rail=r.Outputs[0];
+                if(book!=null && type=="railway" && !rail.IsService)
+                {
+                    double levels=book.Levels(s,type),produced=book.Produced(s,r,rail),q=scale*produced;
+                    double left=Math.Max(0,book.Wanted(s,rail.Index)-levels*book.Mult(s,type,levels)*produced);
+                    sold=q>0?Math.Min(1,left/q):0;
+                }
             }
             double run=Math.Min(1,Math.Max(0,sold));
             int priorKey=-1;

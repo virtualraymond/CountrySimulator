@@ -281,6 +281,9 @@ namespace Ledger.Simulation
             readonly Recipes recipes;
             readonly int ng;
             readonly double[] basis,marketPrices,servicePrices,outputModifiers,wages,openingFactor;
+            // This week's local orders by state and good, before queued projects.
+            readonly double[] wanted;
+            internal double Wanted(int state,int g)=>wanted[state*ng+g];
             readonly int professions,hands;
 
             // One scoring pass at a time per forecast book. Preserve the
@@ -351,7 +354,7 @@ namespace Ledger.Simulation
                 professions=t.Has("professions") ? t["professions"].Count : 1;
                 hands=t.Has("professions") ? Math.Max(0,t["professions"].IndexOf("hands")) : 0;
                 var use=Col(w,m["recurring"])??Col(w,m["localWanted"]); var industry=Col(w,m["buildingUse"]);
-                var buy=Col(w,m["localWanted"])??Col(w,m["buyLocal"])??Col(w,m["demand"]);
+                var buy=wanted=Col(w,m["localWanted"])??Col(w,m["buyLocal"])??Col(w,m["demand"]);
                 var made=Col(w,f["made"]); var from=Col(w,f["shippedOut"]); var to=Col(w,f["shippedIn"]);
                 var demand=Col(w,sv?["demand"]); var supply=Col(w,sv?["supply"]);
                 // HostCells retains the original ascending state order.
