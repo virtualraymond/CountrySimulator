@@ -703,6 +703,44 @@ namespace Ledger.Player
                         }
                     }
                 }
+                if(Environment.GetEnvironmentVariable("LEDGER_UI_LENS_LINKS")=="1")
+                {
+                    var campaign=session;
+                    var links=new[]{("Map","map"),("National paths","paths"),("Construction","planner"),
+                        ("Politics","laws"),("Diplomacy","diplomacy"),("Trade","trade")};
+                    void VerifyLink(string route,string title)
+                    {
+                        if(session!=campaign || busy || openPanel!=route || speed!=0 || day!=session.Clock.Next.Index ||
+                            orders!=session.OrderVersion || (route=="desk" && page.Q("atlas-state")==null))
+                            throw new InvalidDataException($"Lens expected paused {route}, found {openPanel} or campaign changed");
+                        var dock=page.Q<Button>("map-menu")?.parent;
+                        // The planner replaces the lenses with its own controls. Laws uses the wide report.
+                        if(route=="planner" && page.Q("plans")==null)
+                            throw new InvalidDataException("Missing construction planner controls");
+                        if(dock==null && (route=="planner" || route=="laws"))return;
+                        if(dock==null || !dock.visible || dock.resolvedStyle.display==DisplayStyle.None)
+                            throw new InvalidDataException("Missing lens dock on "+route);
+                        var seals=dock.Children().OfType<Button>().ToArray();
+                        if(!seals.Select(b=>b.tooltip).SequenceEqual(links.Select(link=>link.Item1)) ||
+                            seals.Any(b=>b.ClassListContains("current-seal")!=(b.tooltip==title)))
+                            throw new InvalidDataException("Unexpected lens selection on "+route);
+                    }
+                    VerifyLink("desk",null);
+                    foreach(var (title,route) in links)
+                    {
+                        var seal=page.Q<Button>("map-menu").parent.Children().OfType<Button>().Single(b=>b.tooltip==title);
+                        await Click(seal);
+                        await Ready(()=>openPanel==route && activeVisit?.route==route,"open "+title);
+                        if(route=="planner")await WaitForForecast();
+                        VerifyLink(route,title);
+                        await Save("link-"+route);
+                        VerifyLink(route,title);
+                        await Click(actions.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip=="Back" && b.enabledInHierarchy));
+                        await Ready(()=>openPanel=="desk" && page.Q("map-menu")!=null,"return from "+title);
+                        VerifyLink("desk",null);
+                        Debug.Log($"Lens {title} opened {route} and returned to desk with unchanged day and orders");
+                    }
+                }
                 await Save("desk");
                 if(speed!=0 || day!=session.Clock.Next.Index || orders!=session.OrderVersion ||
                     projectLens!=null || page.Q("map-values")!=null)
