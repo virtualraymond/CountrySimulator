@@ -14,6 +14,16 @@ static class TradeVectors
     internal static int Run(string file)
     {
         int count=0,bad=0; double worst=0;
+        ulong hash=14695981039346656037UL;
+        void Hash(double value)
+        {
+            ulong bits=unchecked((ulong)BitConverter.DoubleToInt64Bits(value));
+            for(int b=0;b<8;b++)
+            {
+                hash=unchecked((hash^(bits&255UL))*1099511628211UL);
+                bits>>=8;
+            }
+        }
         foreach(string line in File.ReadLines(file))
         {
             var j=JObject.Parse(line);
@@ -37,11 +47,15 @@ static class TradeVectors
             double error=0;
             for(int k=0;k<routes.Length;k++)
             {
+                Hash(routes[k].Order);
+                Hash(routes[k].Landed);
                 double want=N(j["orders"][k]);
                 error=Math.Max(error,Math.Abs(routes[k].Order-want)/Math.Max(1,Math.Abs(want)));
             }
             for(int i=0;i<cells.Length;i++)
             {
+                Hash(cells[i].Parity);
+                Hash(cells[i].Value);
                 double want=N(j["values"][i]);
                 error=Math.Max(error,Math.Abs(cells[i].Value-want)/Math.Max(1e-9,Math.Abs(want)));
             }
@@ -49,7 +63,7 @@ static class TradeVectors
             if(!(error<1e-6)){ if(bad++<5){Console.WriteLine($"case {j["id"]}: difference {error}"); if(count==1)Console.WriteLine(string.Join(" ",routes.Select((r,k)=>$"{k}:{r.Order:0.###}/{(double)j["orders"][k]:0.###}")));} }
             if(error>worst)worst=error;
         }
-        Console.WriteLine($"{count} planning cases, {bad} different, largest relative difference {worst:g3}");
+        Console.WriteLine($"{count} planning cases, {bad} different, largest relative difference {worst:g3}, exact results {hash:x16}");
         return bad==0?0:1;
     }
 }
