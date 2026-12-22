@@ -88,6 +88,9 @@ namespace Ledger.Player
             public string good,filter="";
             public int priceSort,localSort;
             public bool localDescending;
+            // Stale Back rebuilds Goods without the previous panel. Keep choices only.
+            public HashSet<string> goodSections;
+            public IndustrySortMemory goodSorts;
         }
 
         void RegistryTable(VisualElement parent, List<JObject> sites, HashSet<JObject> selected, Action changed, VisualElement batch, JObject view, Action<JObject> saleOrder, Func<JObject,string,bool?> pendingIntent)
@@ -215,7 +218,7 @@ namespace Ledger.Player
                     searchWell.Add(glass);
                 }
             }
-            var clearSearch=Seal(searchWell,Painting("action-close")!=null?"action-close":"ui-ic-close",
+            var clearSearch=Seal(searchWell,HasPainting("action-close")?"action-close":"ui-ic-close",
                 "Clear search",22,()=>{search.value="";search.Focus();});
             clearSearch.name="registry-search-clear";
             clearSearch.AddToClassList("registry-filter-hint");
@@ -1287,8 +1290,8 @@ namespace Ledger.Player
                 button.style.whiteSpace=WhiteSpace.Normal;
                 return button;
             }
-            var collapsed=ReportMemory<HashSet<string>>(panel);
-            var industrySorts=ReportMemory<IndustrySortMemory>(panel);
+            var collapsed=route=="good" ? (retained.goodSections??=new HashSet<string>()) : ReportMemory<HashSet<string>>(panel);
+            var industrySorts=route=="good" ? (retained.goodSorts??=new IndustrySortMemory()) : ReportMemory<IndustrySortMemory>(panel);
             VisualElement Fold(VisualElement parent,string title,string key=null,bool buildingSection=false){
                 key??=title;
                 var contents=new VisualElement();
@@ -1341,11 +1344,16 @@ namespace Ledger.Player
                 var bar=Strip(panel);
                 var body=new VisualElement();
                 panel.Add(body);
-                void Change(int at)
+                void Change(int at,bool clicked=false)
                 {
                     if(route=="good" && view["goodsReport"] is JObject report && (int)report["tab"]!=at){
                         NavigateReport(route,selection,0,retained,at);
                         return;
+                    }
+                    // A local tab click supersedes an older destination even when this tab is already visible.
+                    if(clicked && route=="good"){
+                        if(opening!=null && !goingBack)CancelNavigation();
+                        if(retained.tab==at)return;
                     }
                     retained.tab=at;
                     body.Clear();
@@ -1355,14 +1363,14 @@ namespace Ledger.Player
                 }
                 for(int i=0;i<names.Length;i++) {
                     int at=i;
-                    var button=Small(bar,names[i],()=>Change(at));
+                    var button=Small(bar,names[i],()=>Change(at,true));
                     button.style.flexGrow=1;
                     button.style.flexBasis=0;
                     button.style.height=32;
                     button.style.fontSize=11;
                     button.style.paddingLeft=button.style.paddingRight=1;
                 }
-                chooseTab=Change;
+                chooseTab=at=>Change(at);
                 Change(retained.tab>=0&&retained.tab<names.Length?retained.tab:initial);
             }
             void Plate(string key,string subtitle,List<string> choices,int index,Action<int> change,Action pin)
@@ -2520,7 +2528,7 @@ namespace Ledger.Player
                 else Plan(actionType);
             });
             Plate("g-"+Id(good),"in the "+country+" Market",goods.Select(Good).ToList(),goods.IndexOf(good),
-                i=>Navigate("good",Id(goods[i])),()=>Pin("good",Id(good),Good(good)));
+                i=>Navigate("good",Id(goods[i])+(localState==null?"":"|"+localState)),()=>Pin("good",Id(good),Good(good)));
             Tabs(new[]{"World overview","Market","Local Prices","Applications"},GoodsDefaultTab(layoutRoute),(body,tab)=>{
                 if(tab==2){
                     var marketQuote=Text(body,$"Market Price   £{(double)good["price"]:N2}"+(awaitingReport?"   ·   Weekly flows pending":""),16,true);
@@ -2555,6 +2563,7 @@ namespace Ledger.Player
                         return label;
                     }
                     const int placeWidth=104,flowWidth=46,balanceWidth=58,priceWidth=93,levelsWidth=68;
+                    var localRows=new Dictionary<string,(VisualElement block,Action updateTrade)>();
                     void LocalHeading(int index,int width)
                     {
                         var heading=Column(headings,keys[index],width);
@@ -2577,15 +2586,22 @@ namespace Ledger.Player
                     LocalHeading(7,priceWidth);
                     LocalHeading(8,levelsWidth);
                     void DrawLocal(){
-                        list.Clear();
                         retained.localSort=sort.index;
                         retained.localDescending=desc;
                         order.text=desc?"Descending":"Ascending";
                         order.SetEnabled(sort.index!=0);
-                        disclosure.text=(showTrade?"▼ ":"› ")+"Imports / Exports";
-                        var ranked=sort.index==0?states.OrderBy(_=>0):states.OrderBy(State);
-                        if(sort.index>1)ranked=states.OrderBy(s=>(double)good["local"][s][fields[sort.index]]).ThenBy(State);
-                        foreach(var sid in desc?ranked.Reverse():ranked){
+                        IEnumerable<string> ranked=states;
+                        if(sort.index==1)ranked=states.OrderBy(State);
+                        else if(sort.index>1)ranked=states.OrderBy(s=>(double)good["local"][s][fields[sort.index]]).ThenBy(State);
+                        if(desc)ranked=ranked.Reverse();
+                        if(localRows.Count!=0){
+                            // Assign positions after reversal so equal values reverse in the same order too.
+                            var positions=new Dictionary<VisualElement,int>(localRows.Count);
+                            foreach(var sid in ranked)positions.Add(localRows[sid].block,positions.Count);
+                            list.Sort((left,right)=>positions[left].CompareTo(positions[right]));
+                            return;
+                        }
+                        foreach(var sid in ranked){
                             var local=good["local"][sid];
                             var block=BarBox(list,415,0,false);
                             var line=BarBox(block,415,37);
@@ -2629,24 +2645,36 @@ namespace Ledger.Player
                             var levelsCell=Column(line,local["levels"]+(queued>0?"+"+Qty(queued):""),levelsWidth-(hostable?25:0),11);
                             levelsCell.tooltip=$"{local["levels"]} levels · {queued:R} queued";
                             if(hostable)BuildSeal(line,(string)good["maker"],sid,"Build in "+stateName,25);
-                            if(showTrade){
-                                var tradeLine=BarBox(block,415,22);
+                            VisualElement tradeLine=null;
+                            void UpdateTrade(){
+                                if(tradeLine!=null){
+                                    tradeLine.style.display=showTrade?DisplayStyle.Flex:DisplayStyle.None;
+                                    return;
+                                }
+                                if(!showTrade)return;
+                                tradeLine=BarBox(block,415,22);
                                 MarketSurface(tradeLine);
                                 Column(tradeLine,"Imports",placeWidth);
                                 Quantity(tradeLine,3,94);
                                 Column(tradeLine,"Exports",placeWidth);
                                 Quantity(tradeLine,5,94);
                             }
+                            localRows.Add(sid,(block,UpdateTrade));
                         }
+                    }
+                    void UpdateDisclosure(){
+                        disclosure.text=(showTrade?"▼ ":"› ")+"Imports / Exports";
+                        foreach(var row in localRows.Values)row.updateTrade();
                     }
                     disclosure.clicked+=()=>{
                         showTrade=!showTrade;
                         if(showTrade)collapsed.Add(flowKey);else collapsed.Remove(flowKey);
-                        DrawLocal();
+                        UpdateDisclosure();
                     };
                     sort.RegisterValueChangedCallback(_=>{desc=sort.index>1;DrawLocal();});
                     order.clicked+=()=>{desc=!desc;DrawLocal();};
                     DrawLocal();
+                    UpdateDisclosure();
                     return;
                 }
                 if(tab==3)
@@ -2895,20 +2923,56 @@ namespace Ledger.Player
                     int current=(int)policy["level"];
                     var tariff=Strip(body);
                     Cell(tariff,i==0?"Imports":"Exports");
+                    var tariffSession=session;
+                    string tariffNation=nation,tariffGood=Id(good),prefix="good-tariff-"+direction+"-";
+                    var status=Text(body,"",12,true);
+                    status.name=prefix+"status";
+                    status.style.whiteSpace=WhiteSpace.NoWrap;
+                    status.style.height=18;
+                    var choices=new List<(Button button,int level,bool blocked,string tip)>(7);
+                    int? requested=null;
+                    foreach(var order in tariffSession.PendingOrders)
+                        if((string)order["kind"]=="setTariffLevel" && (string)order["nation"]==tariffNation &&
+                           order["args"] is JObject args && (string)args["good"]==tariffGood && (string)args["dir"]==direction)
+                            requested=(int?)args["level"];
+                    void ShowTariff()
+                    {
+                        status.text=$"Settled {current:+0;-0;0}"+(requested is int target?$" · Queued {target:+0;-0;0}":"");
+                        foreach(var choice in choices){
+                            bool pressed=choice.level==(requested??current);
+                            Edge(choice.button,pressed?BarGold:Color.clear,2,3);
+                            choice.button.tooltip=choice.tip+(requested==choice.level?" · queued":"");
+                            choice.button.style.opacity=pressed || !choice.blocked?1f:.55f;
+                            choice.button.SetEnabled(!tariffSession.Ended && !choice.blocked && !pressed);
+                        }
+                    }
                     foreach(var step in policy["steps"]){
                         int level=(int)step["level"];
                         string label=(string)step["name"];
                         bool blocked=(bool)policy["locked"]||level!=0&&(double)step["cap"]<=0;
-                        var button=Small(tariff,level==0?"0":(level>0?"▲":"▼")+Math.Abs(level),
-                            ()=>Submit("setTariffLevel",new {good=Id(good),dir=direction,level},Good(good)+" · "+direction+" · "+label));
+                        var button=Small(tariff,level.ToString("+0;-0;0",System.Globalization.CultureInfo.InvariantCulture),()=>{
+                            if(blocked || level==(requested??current) || tariff.panel==null)return;
+                            if(session!=tariffSession || nation!=tariffNation || session.Ended || session.DisplayDay.Week!=(int)view["week"]){
+                                status.text="Refresh the panel before placing an order.";
+                                return;
+                            }
+                            try{
+                                IssueLocal(JObject.FromObject(new {kind="setTariffLevel",nation=tariffNation,
+                                    args=new {good=tariffGood,dir=direction,level}}),route);
+                            }
+                            catch(Exception error){status.text="Order failed. "+error.Message;return;}
+                            requested=level;
+                            ShowTariff();
+                        });
+                        button.name=prefix+level;
                         button.style.width=39;
                         button.style.paddingLeft=button.style.paddingRight=0;
                         button.style.color=level<0?BarGreen:level>0?BarGold:Color.white;
                         button.tooltip=label+$" · {(double)step["rate"]:P1} · law cap {(double)step["cap"]:P0}"+
                             (level==current?" · active":(bool)policy["locked"]?" · locked until week "+policy["until"]:blocked?" · unavailable under current law":"");
-                        if(level==current)Edge(button,BarGold,2,3);
-                        button.SetEnabled(!session.Ended&&level!=current&&!blocked);
+                        choices.Add((button,level,blocked,button.tooltip));
                     }
+                    ShowTariff();
                     if((int?)policy["undoUntil"] is int until)Text(body,$"Undo until week {until}, then locked until week {policy["until"]}.",12);
                     if((bool)policy["locked"])Text(body,$"{direction} level locked until week {policy["until"]}",13);
                 }

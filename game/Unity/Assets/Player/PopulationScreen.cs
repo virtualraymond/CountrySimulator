@@ -19,7 +19,7 @@ namespace Ledger.Player
                 "professionals"=>"bn-pop-mortarboard","proprietors"=>"bn-pop-top-hat","gentry"=>"bn-pop-signet",
                 "clergymen"=>"bn-pop-prayer","officers"=>"bn-pop-medal",_=>null
             };
-            return key!=null&&Painting(key)!=null?key:"pf-"+id;
+            return key!=null&&HasPainting(key)?key:"pf-"+id;
         }
 
         static void PopulationFrame(VisualElement area)
@@ -69,7 +69,7 @@ namespace Ledger.Player
 
         static void PopulationArrow(Button button,string key)
         {
-            if(!Painting(key))return;
+            if(!HasPainting(key))return;
             button.text="";
             button.style.alignItems=Align.Center;button.style.justifyContent=Justify.Center;
             Art(button,key,14,14).pickingMode=PickingMode.Ignore;
@@ -278,6 +278,7 @@ namespace Ledger.Player
         {
             public readonly System.Collections.Generic.Dictionary<string,ListSort.State> purchases=new System.Collections.Generic.Dictionary<string,ListSort.State>();
             public string sort;
+            public int tab=-1;
             public string stateSearch="";
             public bool chartDetails;
             public bool desc;
@@ -378,7 +379,7 @@ namespace Ledger.Player
                 strip.style.backgroundImage=Painting("bn-pop-filters-heading",true)??Painting("bn-directory-building-title",true);
                 strip.style.paddingLeft=7;
                 strip.style.borderBottomColor=FineRule;strip.style.borderBottomWidth=1;
-                var glyph=Art(strip,Painting("bn-pop-fold")?"bn-pop-fold":"action-filter-chevron",16,16);
+                var glyph=Art(strip,HasPainting("bn-pop-fold")?"bn-pop-fold":"action-filter-chevron",16,16);
                 glyph.style.marginRight=4;
                 ReportCopy(strip,title,14,true).style.color=BarIvory;
                 var content=new VisualElement();parent.Add(content);
@@ -811,20 +812,17 @@ namespace Ledger.Player
             Refresh();
         }
 
-        void Population(JObject view,int tab=0,PopulationVisit visit=null)
+        void Population(JObject view,int tab=0,ReportChoices choices=null)
         {
-            var panel=Panel();
+            var panel=Panel(choices);
             var report=view["report"];
             var totals=report["totals"];
             var ids=view["states"].Values<string>().ToArray();
             var labelsByState=ReportStateNames(ids);
             string expanded=(string)view["selectedState"];
-            visit??=new PopulationVisit();
+            var visit=ReportMemory<PopulationVisit>(panel);
             var folded=visit.folded;
-            if(refreshVisit?.content?.userData is ValueTuple<int,PopulationVisit> prior)
-            {
-                tab=prior.Item1;visit=prior.Item2;folded=visit.folded;
-            }
+            if(visit.tab>=0)tab=visit.tab;
             else if(expanded=="charts")tab=1;
             else if(expanded=="states"||expanded!=null&&ids.Contains(expanded))
             {
@@ -1244,7 +1242,7 @@ namespace Ledger.Player
                         var swatch=new VisualElement();legend.Add(swatch);
                         swatch.style.width=swatch.style.height=expandedJobs?14:10;swatch.style.backgroundColor=tile.style.backgroundColor;
                         swatch.style.marginRight=4;Edge(swatch,FineRule,.6f,2);
-                        if(jobs&&id!=null&&Painting(PopulationSymbol(id))!=null)
+                        if(jobs&&id!=null&&HasPainting(PopulationSymbol(id)))
                             Art(legend,PopulationSymbol(id),14,14).style.marginRight=2;
                         var label=ReportCopy(legend,caption,expandedJobs?13:11);
                         label.style.whiteSpace=WhiteSpace.NoWrap;
@@ -1460,7 +1458,7 @@ namespace Ledger.Player
                         ColorUtility.TryParseHtmlString((string)report["palette"][(int)prof["p"]],out var tint);
                         swatch.style.width=swatch.style.height=10;swatch.style.backgroundColor=tint;
                         swatch.style.marginRight=5;
-                        if(Painting(PopulationSymbol(profId))!=null)Art(key,PopulationSymbol(profId),16,16).style.marginRight=3;
+                        if(HasPainting(PopulationSymbol(profId)))Art(key,PopulationSymbol(profId),16,16).style.marginRight=3;
                         var job=ReportCopy(key,(string)prof["name"],12);
                         job.style.flexGrow=job.style.flexShrink=1;
                         job.style.color=BarBlue;
@@ -1492,7 +1490,7 @@ namespace Ledger.Player
             void Draw()
             {
                 if(tab<0 || tab>2)tab=0;
-                panel.userData=(tab,visit);
+                visit.tab=tab;
                 banner.style.display=tab==0?DisplayStyle.Flex:DisplayStyle.None;
                 footer.style.display=tab==0||tab==1?DisplayStyle.Flex:DisplayStyle.None;
                 tabs.Clear();body.Clear();

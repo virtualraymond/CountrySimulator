@@ -364,7 +364,7 @@ namespace Ledger.Player
             var reveal=BarBox(tools,102,28);
             reveal.style.backgroundImage=Lacquer();Edge(reveal,outline,1,3);
             var chevron=BarText(reveal,"  › ",15,BarGold);
-            if(Painting("action-status-expand")!=null)
+            if(HasPainting("action-status-expand"))
             {
                 // Keep the rotated marker inside the left edge of the Filters button.
                 chevron.style.width=chevron.style.height=18;

@@ -196,9 +196,16 @@ namespace Ledger.Player
             Step("›",index+1,(index+1)*PageSize<count);
         }
 
+        internal static string ReopenSelection(Dictionary<Type,object> choices,string fallback)
+        {
+            if(choices==null || !choices.TryGetValue(typeof(Choices),out var value) ||
+                !(value is Choices memory) || memory.domestic==null)return fallback;
+            return memory.domestic==true?"domestic:"+memory.home.selected:"foreign:"+memory.foreign.selected;
+        }
+
         public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue,
             Action back, Action<string,string> open=null, Action<string,string> navigate=null,
-            Action<string,string> plan=null, Func<VisualElement,string,string,string,int,Button> buildSeal=null)
+            Action<string,string> plan=null, Func<VisualElement,string,string,string,int,Button> buildSeal=null,bool revealSelection=false)
         {
             root.Clear();
             var panel=root as ScrollView ?? new ScrollView();
@@ -208,7 +215,7 @@ namespace Ledger.Player
             bool firstVisit=memory.domestic==null;
             memory.domestic??=entry[0]=="domestic";
             Tab Current()=>memory.domestic==true?memory.home:memory.foreign;
-            string jump=firstVisit && entry.Length>1 && entry[1]!=""?entry[1]:null;
+            string jump=(firstVisit || revealSelection) && entry.Length>1 && entry[1]!=""?entry[1]:null;
             if(jump!=null)Current().selected=jump;
             var reveal=new Dictionary<string,Action>();
             var tileBorders=new List<Action>();

@@ -86,11 +86,11 @@ namespace Ledger.Player
         int directoryUnfunded;
 
         // One card per type. Expanding it exposes the exact sites and their orders.
-        void BuildingDirectory(JObject view)
+        void BuildingDirectory(JObject view,ReportChoices retained=null)
         {
             directoryQueuedLevels=(double?)view["directory"]?["queuedLevels"]??0;
             directoryUnfunded=(int?)view["directory"]?["unfunded"]??0;
-            var panel=Panel();
+            var panel=Panel(retained);
             panel.AddToClassList("building-directory");
             var tables=setup.Tables;
             int owner=tables["nations"].IndexOf((string)view["nation"]);
