@@ -389,13 +389,17 @@ namespace Ledger.Player
             }
             var button=Seal(root,painted && key=="close"?"ui-ic-coin":"ui-ic-"+key,tip,24,action);
             button.AddToClassList("construction-side-hint");
+            button.style.marginLeft=button.style.marginRight=2;
             var image=button.Q<Image>();
             if(painted)
             {
                 button.style.backgroundImage=face;
                 var ring=new Image{image=rim,pickingMode=PickingMode.Ignore,scaleMode=ScaleMode.ScaleToFit};
                 PlaceBox(ring,0,0,24,24);
+                ring.tintColor=new Color32(213,205,186,255);
                 button.Add(ring);
+                button.RegisterCallback<PointerEnterEvent>(_=>ring.tintColor=Color.white);
+                button.RegisterCallback<PointerLeaveEvent>(_=>ring.tintColor=new Color32(213,205,186,255));
                 if(key=="close")
                 {
                     if(image==null)
@@ -410,34 +414,10 @@ namespace Ledger.Player
             }
             if(key=="close")return button;
             bool up=key=="up-arrow";
-            var arrow=glyph is "⇈" or "⇊"?null:Painting(up?"queue-ui-move-up":"queue-ui-move-down");
+            var arrow=Painting(up?"queue-ui-move-up":"queue-ui-move-down");
             if(arrow!=null && image!=null)image.style.width=image.style.height=15;
             arrow??=Painting(up?"action-status-sort-up":"action-status-sort-down");
-            if(glyph is "⇈" or "⇊")
-            {
-                // The queue font lacks double arrows. Mark the destination end of the rail instead.
-                if(image==null || (arrow==null && image.image==null))
-                {
-                    image?.RemoveFromHierarchy();
-                    button.text=up?"F":"L";
-                    button.style.fontSize=13;
-                    return button;
-                }
-                button.text="";
-                if(arrow!=null)image.image=arrow;
-                image.style.position=Position.Absolute;
-                image.style.width=image.style.height=14;
-                image.style.left=5;
-                image.style.top=up?7:3;
-                var cap=new VisualElement{pickingMode=PickingMode.Ignore};
-                cap.style.position=Position.Absolute;
-                cap.style.left=cap.style.right=6;
-                cap.style.height=2;
-                cap.style.top=up?4:18;
-                cap.style.backgroundColor=(Color)new Color32(233,194,124,255);
-                button.Add(cap);
-            }
-            else if(image!=null && arrow!=null)
+            if(image!=null && arrow!=null)
             {
                 image.image=arrow;
                 button.text="";
@@ -708,8 +688,11 @@ namespace Ledger.Player
             band.style.flexWrap=Wrap.NoWrap;
             band.style.flexShrink=0;
             band.style.marginBottom=0;
-            band.style.paddingLeft=band.style.paddingRight=6;
-            band.style.paddingTop=band.style.paddingBottom=5;
+            band.style.paddingLeft=band.style.paddingRight=10;
+            band.style.borderTopWidth=band.style.borderBottomWidth=1;
+            band.style.borderTopColor=(Color)new Color32(9,22,24,154);
+            band.style.borderBottomColor=(Color)new Color32(172,157,116,99);
+            band.style.paddingTop=band.style.paddingBottom=9;
             // Reserve the right edge for the count. Only the change may wrap below the balance.
             var money=Row(band);
             money.style.flexGrow=1;
@@ -729,22 +712,23 @@ namespace Ledger.Player
                 return label;
             }
             // Keep exact large amounts in the shared tooltip.
-            string Compact(double amount,string exact)
+            string Compact(double amount)
             {
-                if(exact.Length<=11)return exact;
+                if(Math.Abs(amount)<1000)return $"£{amount:N2}";
                 if(Math.Abs(amount)>=1e13)return $"£{amount:0.##E+0}";
                 if(Math.Abs(amount)>=1e9)return $"£{amount/1e9:0.##}B";
-                return ConstructionScreen.DisplayMoney(amount);
+                if(Math.Abs(amount)>=1e6)return $"£{amount/1e6:0.#}M";
+                return $"£{amount/1000:0.#}K";
             }
             var pool=Figure(principal,"Investment Pool",14,true);
-            pool.style.marginRight=4;
-            var balance=Figure(principal,Compact((double)q["pool"]["cash"],cash),14);
+            pool.style.marginRight=7;
+            var balance=Figure(principal,Compact((double)q["pool"]["cash"]),14);
             PoolHint(pool);
             PoolHint(balance);
             balance.style.color=Paper;
             if(change.HasValue)
             {
-                string movement=delta.Length<=11?delta:(change>0?"+":"−")+Compact(Math.Abs(change.Value),delta);
+                string movement=(change>0?"+":change<0?"−":"")+Compact(Math.Abs(change.Value));
                 var flow=Figure(money,$"({movement})",13);
                 flow.style.marginLeft=4;
                 flow.style.color=(Color)(change>0?new Color32(159,218,137,255):
@@ -792,8 +776,9 @@ namespace Ledger.Player
         static void QueueLine(VisualElement row,int number)
         {
             row.style.flexWrap=Wrap.NoWrap;
-            row.style.minHeight=30;
-            row.style.marginBottom=1;
+            row.style.minHeight=36;
+            row.style.marginBottom=2;
+            row.style.paddingRight=3;
             row.style.backgroundImage=CampaignScreen.Lacquer(true);
             CampaignScreen.Edge(row,new Color32(84,76,63,255),1,3);
             row.style.unityBackgroundImageTintColor=new Color(.84f,.83f,.77f);
@@ -834,8 +819,8 @@ namespace Ledger.Player
             well.style.position=Position.Absolute;
             well.style.left=well.style.right=3;
             // Leave space for the painted shadow below the lower rail.
-            well.style.top=stacked?2:3;
-            well.style.bottom=stacked?2:5;
+            well.style.top=stacked?5:3;
+            well.style.bottom=stacked?8:showLip?6:5;
             // Queue rows retain the grain under a charcoal wash. The sector meter keeps its own palette.
             well.style.backgroundColor=(Color)(showLip?new Color32(43,45,49,169):new Color32(2,6,9,174));
             well.style.overflow=Overflow.Hidden;
@@ -1608,28 +1593,32 @@ namespace Ledger.Player
                 var caption=Row(line);
                 ProjectTrack(caption,track);
                 caption.style.flexWrap=Wrap.NoWrap;
-                caption.style.paddingLeft=caption.style.paddingRight=8;
+                caption.style.paddingLeft=caption.style.paddingRight=10;
                 caption.style.minWidth=0;
                 caption.style.flexBasis=0;caption.style.flexGrow=1;
                 bool ordinary=why=="Waiting to start";
-                if(ordinary)caption.style.paddingTop=caption.style.paddingBottom=3;
+                caption.style.paddingTop=6;
+                caption.style.paddingBottom=9;
                 var identity=Text(caption,ordinary?name:name+" · "+why,12);
                 identity.pickingMode=PickingMode.Ignore;
                 identity.style.flexGrow=1;
                 identity.style.flexShrink=1;
                 identity.style.minWidth=0;
-                identity.style.marginTop=identity.style.marginBottom=ordinary?0:6;
+                identity.style.marginTop=identity.style.marginBottom=0;
+                identity.style.color=(Color)new Color32(249,237,208,255);
                 identity.style.unityTextAlign=TextAnchor.MiddleLeft;
                 if(ordinary)
                 {
                     var tag=Text(caption,"Queued",11);
                     tag.pickingMode=PickingMode.Ignore;
                     tag.style.flexShrink=0;
-                    tag.style.marginLeft=5;
+                    tag.style.marginLeft=8;
                     tag.style.marginTop=tag.style.marginBottom=0;
                     tag.style.color=(Color)new Color32(207,196,166,255);
                 }
                 var actions = Row(line);
+                actions.style.flexWrap=Wrap.NoWrap;
+                actions.style.flexShrink=0;
                 void SubmitQueue(string kind,object args)
                 {
                     if(line.panel==null || (uint)index>=(uint)queue.Count || queue[index]!=item)return;
@@ -1644,24 +1633,19 @@ namespace Ledger.Player
                         jump=false;
                         SubmitQueue("state_build_move",new {index,state,type,dir=direction});
                     }
+                    bool up=dir=="up";
                     var control=desktop==null?Click(actions,label,Act):CampaignScreen.QueueSeal(actions,
-                        dir=="top" || dir=="up"?"up-arrow":"down-arrow",label,Act,
-                        dir=="top"?"⇈":dir=="bottom"?"⇊":dir=="up"?"↑":"↓");
-                    if(dir=="up" || dir=="down")
-                    {
-                        control.tooltip=label+(dir=="up"?" · Ctrl to move first":" · Ctrl to move last")+" · Alt also works";
-                        control.AddToClassList("construction-detail-hint");
-                        EnablePriorityClick(control);
-                        control.RegisterCallback<PointerDownEvent>(e=>jump=e.ctrlKey||e.altKey,TrickleDown.TrickleDown);
-                        control.RegisterCallback<KeyDownEvent>(e=>jump=e.ctrlKey||e.altKey,TrickleDown.TrickleDown);
-                    }
+                        up?"up-arrow":"down-arrow",label,Act,up?"↑":"↓");
+                    control.tooltip=label+(up?" · Ctrl to move first":" · Ctrl to move last")+" · Alt also works";
+                    control.AddToClassList("construction-detail-hint");
+                    EnablePriorityClick(control);
+                    control.RegisterCallback<PointerDownEvent>(e=>jump=e.ctrlKey||e.altKey,TrickleDown.TrickleDown);
+                    control.RegisterCallback<KeyDownEvent>(e=>jump=e.ctrlKey||e.altKey,TrickleDown.TrickleDown);
                     control.SetEnabled(enabled);
                     if(!enabled)control.style.opacity=.45f;
                 }
-                Move("First","top",index>0);
                 Move("Up","up",index>0);
                 Move("Down","down",index<queue.Count-1);
-                Move("Last","bottom",index<queue.Count-1);
                 void Remove()=>SubmitQueue("state_build_cancel",new {index,state,type});
                 if(desktop==null)Click(actions,"Cancel order",Remove);
                 else CampaignScreen.QueueSeal(actions,"close","Cancel order",Remove);
@@ -1895,7 +1879,8 @@ namespace Ledger.Player
                     var siteRow=Row(projects);
                     siteRow.AddToClassList("construction-project-row");
                     QueueLine(siteRow,Array.IndexOf(filtered,site)+1);
-                    siteRow.style.height=30;
+                    bool stacked=track!=null && name.Length>26;
+                    siteRow.style.height=stacked?48:36;
                     if(desktop!=null)desktop.QueueProject(siteRow,(string)site["type"],(string)site["state"]);
                     var cost = site["cost"];
                     var samples = site["weeklyWork"] as JArray;
@@ -1923,34 +1908,15 @@ namespace Ledger.Player
                     title.AddToClassList("construction-detail-hint");
                     if(track==null)CampaignScreen.QueueStyle(title);
                     ProjectTrack(title,track);
-                    title.style.height=23;
-                    title.style.paddingTop=title.style.paddingBottom=0;
+                    title.style.height=stacked?42:29;
+                    title.style.paddingTop=0;
+                    title.style.paddingBottom=stacked?4:2;
                     title.style.flexDirection=FlexDirection.Row;
                     title.style.alignItems=Align.Center;
                     title.style.marginTop=title.style.marginBottom=0;
                     title.style.paddingLeft=title.style.paddingRight=0;
-                    bool stacked=track!=null && name.Length>26;
-                    title.style.overflow=stacked?Overflow.Visible:Overflow.Hidden;
+                    title.style.overflow=Overflow.Hidden;
                     VisualElement surface=title;
-                    if(stacked)
-                    {
-                        // Extend only the artwork into the row gutters, keeping the button at 23.
-                        title.style.backgroundImage=StyleKeyword.None;
-                        surface=new VisualElement{pickingMode=PickingMode.Ignore};
-                        surface.style.position=Position.Absolute;
-                        surface.style.left=surface.style.right=0;
-                        surface.style.top=surface.style.bottom=-2.5f;
-                        surface.style.overflow=Overflow.Hidden;
-                        title.Add(surface);
-                        var frame=new VisualElement{pickingMode=PickingMode.Ignore};
-                        ProjectTrack(frame,track);
-                        frame.style.position=Position.Absolute;
-                        frame.style.marginRight=0;
-                        frame.style.left=frame.style.right=0;
-                        frame.style.top=-3;
-                        frame.style.bottom=-4;
-                        surface.Add(frame);
-                    }
                     if(track==null)
                     {
                         title.style.backgroundColor=(Color)new Color32(17,29,33,255);
@@ -1968,16 +1934,16 @@ namespace Ledger.Player
                     var captionBox=stacked?new VisualElement{pickingMode=PickingMode.Ignore}:null;
                     if(stacked)
                     {
-                        captionBox.style.height=22;
+                        captionBox.style.height=26;
                         captionBox.style.alignSelf=Align.Center;
                         title.Add(captionBox);
                     }
                     for(int line=0;line<(stacked?2:1);line++)
                     {
-                        var label=Text(captionBox??title,stacked?(line==0?buildingName:location):name,stacked?10:13);
+                        var label=Text(captionBox??title,stacked?(line==0?buildingName:location):name,stacked?11:13);
                         if(stacked)
                         {
-                            label.style.height=label.style.minHeight=label.style.maxHeight=11;
+                            label.style.height=label.style.minHeight=label.style.maxHeight=13;
                             label.style.marginLeft=label.style.marginRight=0;
                             label.style.paddingLeft=label.style.paddingRight=0;
                         }
@@ -1987,7 +1953,7 @@ namespace Ledger.Player
                             column.style.flexBasis=0;
                             column.style.flexGrow=1;
                             column.style.minWidth=0;
-                            column.style.marginLeft=7;
+                            column.style.marginLeft=10;
                             column.style.marginRight=3;
                         }
                         label.style.whiteSpace=WhiteSpace.NoWrap;
@@ -2017,7 +1983,7 @@ namespace Ledger.Player
                         allocation.style.marginTop=allocation.style.marginBottom=0;
                         allocation.style.flexShrink=0;
                     }
-                    string progressText=firstAllocation?"First allocation pending":held?"Paused":noPoints?"No points":waitingOnPoints?"Queued":needs.Length>0?"Materials":stalled?"Stalled":
+                    string progressText=firstAllocation?"Queued":held?"Paused":noPoints?"No points":waitingOnPoints?"Queued":needs.Length>0?"Materials":stalled?"Stalled":
                         weeksLeft.HasValue?$"~{weeksLeft:0}w":"—";
                     var timing=Text(title,progressText,12);
                     timing.style.textShadow=shadow;
@@ -2026,7 +1992,7 @@ namespace Ledger.Player
                     timing.style.minWidth=progressText=="—"?14:43;
                     timing.style.whiteSpace=WhiteSpace.NoWrap;
                     timing.style.unityTextAlign=TextAnchor.MiddleRight;
-                    timing.style.marginRight=5;
+                    timing.style.marginRight=10;
                     timing.style.marginTop=timing.style.marginBottom=0;
                     timing.style.flexShrink=0;
                     string payer=(string)cost["payer"] switch {
