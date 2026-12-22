@@ -132,4 +132,48 @@ foreach(bool live in new[]{false,true})
     Inspect(12,n,null,false,true);
     Inspect(13,n,new double[1],false);
 }
+// Census uses actual weekly household payments, independent of national estimated purchases.
+{
+    var fixture=new NativeWorld(new SaveEnvelope(File.ReadAllText(args[2])),w.Data);
+    var owners=fixture.Column<int>(fixture.State["states"]["nation"]);
+    if(owners.Length>1)owners[0]=owners[1]=n;
+    var census=new PopulationViews();
+    var tables=NativeData.Tables(fixture.Data);
+    int width=tables["goods"].Count;
+    int good=Enumerable.Range(0,width).First(g=>!MarketOrder.ServiceSlot(tables,g));
+    var costs=new double[cells];
+    var households=(JObject)fixture.State["households"];
+    households["buyG"]=fixture.AddColumn(costs);
+    JToken[] Rows()
+    {
+        var before=fixture.Capture().Serialize();
+        var view=new JObject();
+        census.Read(fixture,n,"population",view,false);
+        if(before!=fixture.Capture().Serialize())throw new InvalidDataException("Census purchases mutated the world");
+        return view["report"]["rows"].ToArray();
+    }
+    var initial=Rows();
+    var same=initial.SelectMany(r=>r["profs"].Select(j=>(s:(int)r["s"],p:(int)j["p"])))
+        .GroupBy(x=>x.p).OrderByDescending(g=>g.Count()).First().Take(2).ToArray();
+    for(int i=0;i<same.Length;i++)costs[(same[i].s*jobs+same[i].p)*width+good]=i+1.25;
+    PopulationViews.CensusPurchases snapshot=null;
+    double sum=0;
+    foreach(var row in Rows())foreach(var job in row["profs"])
+    {
+        var purchases=job.Annotation<PopulationViews.CensusPurchases>();
+        double expected=costs[((int)row["s"]*jobs+(int)job["p"])*width+good];
+        if(purchases==null||purchases.Week!=(int)fixture.State["week"]||purchases.Total!=expected||
+           purchases.Count!=(expected==0?0:1)||expected>0&&(purchases[0].Value!=expected||purchases[0].Good!=(string)tables["goods"][good]["id"]))
+            throw new InvalidDataException("Incorrect state and profession goods spending");
+        sum+=purchases.Total;
+        if(expected>0)snapshot=purchases;
+    }
+    if(sum!=costs.Sum()||snapshot==null)throw new InvalidDataException("Census goods payments do not reconcile");
+    System.Array.Clear(costs,0,costs.Length);
+    if(snapshot[0].Value==0||Rows().SelectMany(r=>r["profs"]).Any(j=>j.Annotation<PopulationViews.CensusPurchases>()?.Count!=0))
+        throw new InvalidDataException("Census retained old purchases or exposed live storage");
+    households.Remove("buyG");
+    if(Rows().SelectMany(r=>r["profs"]).Any(j=>j.Annotation<PopulationViews.CensusPurchases>()!=null))
+        throw new InvalidDataException("Census invented goods payments for an unavailable week");
+}
 File.WriteAllText(args[4],result.ToString(Newtonsoft.Json.Formatting.None));
