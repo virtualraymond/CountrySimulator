@@ -329,7 +329,7 @@ namespace Ledger.Player
             for(int i=0;i<7;i++)Fitting(rail,46+i*49,0,50);
             var lowerRule=new VisualElement{pickingMode=PickingMode.Ignore};
             PlaceBox(lowerRule,31,77,373,3);
-            lowerRule.style.backgroundColor=new Color32(117,86,42,255);
+            lowerRule.style.backgroundColor=(Color)new Color32(117,86,42,255);
             lowerRule.style.borderTopWidth=1;
             lowerRule.style.borderTopColor=Brass;
             heading.Add(lowerRule);
@@ -373,6 +373,11 @@ namespace Ledger.Player
                 button.Add(ring);
                 if(key=="close")
                 {
+                    if(image==null)
+                    {
+                        image=new Image{pickingMode=PickingMode.Ignore,scaleMode=ScaleMode.ScaleToFit};
+                        button.Insert(0,image);
+                    }
                     image.image=cross;
                     image.style.width=image.style.height=13;
                     button.text="";
