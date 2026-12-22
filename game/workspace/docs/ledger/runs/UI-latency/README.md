@@ -29,6 +29,14 @@ Start with the [Codex runtime benchmark guide](../../../../.agents/skills/runtim
 - Limits — Production acceptance covers the tested latency work only. Neither final-frame equality nor the control checks establish complete visual parity with reference screens, performance on every device or responsiveness in every campaign.
 - Maintenance — The [performance reference](../../reference/performance.md#ui-responsiveness) indexes this report and separates diagnostic attribution from matched player timings. Keep that distinction when adding a revision or changing measurement boundaries.
 
+## Construction Interaction selector
+
+The overview previously priced all 58 building types in the first US state to obtain an ordered list and lock indicators. It now reads the eligible building definitions and the national construction unlock rules directly. No state receives a placement quote before selection. The list still displays existing levels, queued work, base prices and state statistics. Selecting one building compares only that type across the 53 US states in the Earth opening.
+
+ConstructionViewChecks verified the absence of overview choices on Earth and Aurelith, the order of types, national locks and selected quotes against the full reference calculation. A private 3840 × 2160 Windows IL2CPP Release player opened the planner in a fresh paused USA campaign. Eight checks covered all six categories, Grain farm and the eligibility filter with restoration. A separate Ohio click issued one five-level order while paused. The staging copy isolated the existing planner controls check. No timing comparison was made for this follow-up.
+
+Evidence is under `~/.codex/visualizations/2026/12/22/01a29c70-a5cd-7472-be87-e13cc6111eea/selector/` in `categories/`, `ohio/` and `cv.log`.
+
 ## Queue and menu fixes · 22 December 2026
 
 Opening National Queue now reads existing projects and waiting orders. It still calculates displayed progress, completion estimates, capacity, costs and shortages. It does not run the investment ranking or test every possible building location. Government and private construction still progress through the simulation. The queue screen cannot complete work by itself.

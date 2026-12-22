@@ -95,7 +95,7 @@ namespace Ledger.Player
                     verifyBackdrop("population-"+tab);
                     Debug.Log("Population checked "+tab);
                 }
-                ConstructionPicker(await Task.Run(()=>session.Inspect("construction")));
+                ConstructionPicker(await Task.Run(()=>session.Inspect("construction-planner")));
                 Frame("planner");
                 await Task.Yield();
                 verifyBackdrop("planner");
@@ -131,7 +131,7 @@ namespace Ledger.Player
         async Task CheckOrderRefresh(string route)
         {
             RequirePausedUsa();
-            string source=route switch{"planner"=>"construction","outline"=>"research",_=>route};
+            string source=route switch{"planner"=>"construction-planner","outline"=>"research",_=>route};
             async Task Show()
             {
                 var report=await Task.Run(()=>session.Inspect(source));
@@ -764,7 +764,7 @@ namespace Ledger.Player
                 ShowInterface(parts[0],details);
             }
             else if(capture=="planner" || capture.StartsWith("planner-")){
-                ConstructionPicker(await Task.Run(()=>session.Inspect("construction")));
+                ConstructionPicker(await Task.Run(()=>session.Inspect("construction-planner")));
                 Frame("planner");
                 await WaitForForecast();
                 if(capture.StartsWith("planner-ohio",StringComparison.Ordinal))

@@ -8,7 +8,7 @@
 
 The [complete USA example](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/USA-1836-full-profile.html#findings) connects measured methods to eight findings. The [capture notes](../runs/Method-profiling/README.md#whole-player-capture) explain the difference between this annotated example and generated reports.
 
-Use the private game checkout for commands. Read STATUS and follow ledger-coordination before compiling, linking or running the game. Static analysis and reading saved data can continue during timing holds.
+Use the private game checkout for commands. Read STATUS and follow ledger-coordination before compiling, linking or running the game. Only active profiling opens a timing window. During that window only other profiling and compilation wait. All other work, including play and standalone linking, can continue.
 
 ## Start offline
 

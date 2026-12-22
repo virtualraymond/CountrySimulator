@@ -62,7 +62,7 @@ A profile of the first weeks showed a gain for a version that later proved 18% s
 
 The [import auction](../runs/trade-model/README.md#auction-speed) now asks a market again only when a supplier that matters to it changes price. Planning results are identical. Planning all goods fell from 4.8–6.7 ms to 3.1–3.3 ms in week 26 and from 4.1 to 3.3 ms in week 13 on .NET. No player timing was taken, so no whole-game gain is claimed.
 
-The [weekly route search study](../runs/Route-search/README.md) replays one route step on frozen worlds and matched every result across a speed change delivered at `dcde25c6`. Late weeks took less time in two of two pairs. First and early weeks were inconclusive and no player was timed.
+The [weekly route search study](../runs/Route-search/README.md) replays one route step on frozen worlds and matched every result across a speed change delivered at `dcde25c6`. In six pairs of 20-week USA players, weeks 1 to 5 took 10 to 13% less time, but weeks 17 to 20 showed no clear gain (+2.1%, 95% −6.0 to +11.0).
 
 [Settlement measurements of 20 December 2026](performance-history.md#freight-and-trade) apply to earlier rules.
 
