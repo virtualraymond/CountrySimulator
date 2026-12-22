@@ -29,6 +29,7 @@ namespace Ledger.Simulation
         {
             ReadCore(w,n,panel,view,omitHouseholds);
             if(panel=="population"&&!omitHouseholds)CensusCells(view["report"]["rows"]);
+            if(panel=="workforce")WorkforcePurchases(view["workforce"]["rows"]);
             if(panel=="population" || panel?.StartsWith("population|",System.StringComparison.Ordinal)==true)
                 view["report"]["food"]=PopulationFood.Read(w,n,panel,purchases);
         }
@@ -40,11 +41,7 @@ namespace Ledger.Simulation
             bool Valid(JToken marker)=>marker is JObject&&world.Column(marker).Length==count;
             bool allegiance=Valid(H["heads"])&&politics is JObject&&Valid(politics["rad"])&&Valid(politics["loy"]);
             bool living=Valid(H["wl"]);
-            // buyG stores actual settled goods costs. Services are recorded separately in buyK.
-            var spending=Column(H["buyG"]);
-            bool measured=spending!=null&&spending.Length==count*ng;
-            var buffer=measured?new CensusPurchase[ng]:null;
-            var zero=measured?new CensusPurchases(week,0,System.Array.Empty<CensusPurchase>()):null;
+            var attach=PurchaseReader();
             foreach(var row in rows)
             {
                 int s=(int)row["s"];
@@ -60,27 +57,37 @@ namespace Ledger.Simulation
                     }
                     if(living)job["living"]=Living(k);
                     if(weights!=null)job["strength"]=weights[p];
-                    if(!measured)continue;
-                    int used=0;
-                    double total=0;
-                    for(int g=0;g<ng;g++)
-                    {
-                        double cost=spending[k*ng+g];
-                        if(cost==0||MarketOrder.ServiceSlot(tables,g))continue;
-                        if(!(cost>0)||double.IsInfinity(cost)){used=-1;break;}
-                        var good=tables["goods"][g];
-                        string id=(string)good["id"];
-                        buffer[used++]=new CensusPurchase(g,id,(string)good["name"]??id,cost);
-                        total+=cost;
-                    }
-                    if(used<0)continue;
-                    if(used==0){job.AddAnnotation(zero);continue;}
-                    var goods=new CensusPurchase[used];
-                    System.Array.Copy(buffer,goods,used);
-                    System.Array.Sort(goods,(a,b)=>a.Value==b.Value?a.Index.CompareTo(b.Index):b.Value.CompareTo(a.Value));
-                    job.AddAnnotation(new CensusPurchases(week,total,goods));
+                    attach?.Invoke(job,s,p);
                 }
             }
+        }
+
+        // One scratch buffer per report. buyG is settled spending, independent of current prices and services.
+        System.Action<JToken,int,int> PurchaseReader()
+        {
+            var spending=Column(H["buyG"]);
+            if(spending==null||spending.Length!=ns*np*ng)return null;
+            var buffer=new CensusPurchase[ng];
+            var zero=new CensusPurchases(week,0,System.Array.Empty<CensusPurchase>());
+            return (cell,s,p)=>{
+                int used=0,offset=(s*np+p)*ng;
+                double total=0;
+                for(int g=0;g<ng;g++)
+                {
+                    double cost=spending[offset+g];
+                    if(cost==0||MarketOrder.ServiceSlot(tables,g))continue;
+                    if(!(cost>0)||double.IsInfinity(cost))return;
+                    var good=tables["goods"][g];
+                    string id=(string)good["id"];
+                    buffer[used++]=new CensusPurchase(g,id,(string)good["name"]??id,cost);
+                    total+=cost;
+                }
+                if(used==0){cell.AddAnnotation(zero);return;}
+                var goods=new CensusPurchase[used];
+                System.Array.Copy(buffer,goods,used);
+                System.Array.Sort(goods,(a,b)=>a.Value==b.Value?a.Index.CompareTo(b.Index):b.Value.CompareTo(a.Value));
+                cell.AddAnnotation(new CensusPurchases(week,total,goods));
+            };
         }
     }
 }

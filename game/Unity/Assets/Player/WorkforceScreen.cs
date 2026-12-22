@@ -4,6 +4,7 @@ using System.Linq;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
+using CensusPurchases=Ledger.Simulation.PopulationViews.CensusPurchases;
 
 namespace Ledger.Player
 {
@@ -22,10 +23,15 @@ namespace Ledger.Player
             public string State, ReadingProfession, ReadingField;
         }
         readonly System.Runtime.CompilerServices.ConditionalWeakTable<CampaignSession,WorkforceVisit> workforceVisits=new();
+        sealed class WorkforceDetails
+        {
+            public readonly HashSet<string> Consumption=new();
+        }
 
         void Workforce(JObject view,int tab=0)
         {
             var panel=Panel();
+            var consumption=ReportMemory<WorkforceDetails>(panel).Consumption;
             var data=view["workforce"];
             var rows=data["rows"].Children<JObject>().ToArray();
             string[] colours={"#c9a27a","#a8d27a","#8fae5a","#8fb0cc","#6fb6de","#c8735a","#d8b45a","#b994e0","#e08fa6","#b3ab9a","#e2c27c","#d9d2b0","#c7b6e8","#a9524a"};
@@ -231,7 +237,7 @@ namespace Ledger.Player
                 if(Fold("Professions","ui-ic-worker",rows.Length.ToString()))
                 {
                     var picker=ReportLine(body);picker.style.flexWrap=Wrap.Wrap;
-                    picker.tooltip="Wage, living standard and food coverage use the selected state.";
+                    picker.tooltip="Wage, living standard, food coverage and Consumption use the selected state.";
                     Art(picker,"ui-nav-state",14,14);
                     ReportCopy(picker," Wages in  ");
                     void PickState(int index){
@@ -382,8 +388,91 @@ namespace Ledger.Player
                 }
                 LawLink();
             }
+            void LocalGoods(JToken r,JToken local,string profession)
+            {
+                var goods=local.Annotation<CensusPurchases>();
+                var prices=local.Annotation<Ledger.Simulation.PopulationViews.WorkforcePrices>();
+                var region=new VisualElement{name="workforce-local-"+profession};
+                body.Add(region);
+                string sid=(string)states[at]["id"];
+                var culture=System.Globalization.CultureInfo.InvariantCulture;
+                string Amount(double? value)=>value is double cost?
+                    cost>0&&cost<.01?"<£0.01":"£"+cost.ToString("N2",culture):"—";
+                var title=ReportStrip(region,r["name"]+" · "+LocalName(at),"ui-ic-basket");
+                title.style.height=StyleKeyword.Auto;title.style.minHeight=29;
+                title[1].style.flexShrink=1;title[1].style.minWidth=0;
+                title[1].style.color=BarGold;
+                var summary=ReportLine(region,27);
+                summary.style.backgroundImage=Binding("summary");
+                ReportCopy(summary,"Weekly goods purchases · Services excluded",12).style.flexGrow=1;
+                var total=ReportCopy(summary,Amount(goods?.Total),14,true);
+                total.name="workforce-local-total-"+profession;total.style.color=BarGold;
+                total.style.marginRight=6;
+                if(goods==null||goods.Count==0)
+                {
+                    var status=ReportCopy(region,goods==null?"Weekly goods purchases unavailable":"No goods purchased",13);
+                    status.name="workforce-local-status-"+profession;
+                    return;
+                }
+                var header=ReportLine(region,25);
+                header.style.backgroundImage=Lacquer();
+                foreach(var (label,width) in new[]{("Good",38),("Local price",24),("Paid",20),("Share",18)})
+                    ReportCopy(Cell(header,width,null,label=="Good"),label,12,true).style.color=BarGold;
+                header.tooltip="Prices are compared with the local base price. Share is the fraction of weekly goods spending.";
+                for(int i=0;i<goods.Count;i++)
+                {
+                    var item=goods[i];
+                    string id=item.Good;
+                    var row=ReportLine(region);
+                    row.name="workforce-local-good-"+profession+"-"+id;
+                    row.style.backgroundImage=Binding(i%2==0?"census":"stratum");
+                    row.style.minHeight=39;row.style.marginBottom=1;
+                    var good=Cell(row,38,null,true);
+                    good.style.backgroundImage=Binding("purchase");
+                    good.style.minHeight=37;
+                    GoodsPicture(good,id,26);
+                    var name=ReportCopy(good,item.Name,13,true);
+                    name.style.color=BarGold;name.style.flexShrink=1;name.style.minWidth=0;
+                    var price=Cell(row,24);
+                    price.style.flexDirection=FlexDirection.Column;price.style.alignItems=Align.FlexEnd;
+                    var quote=prices.For(item);
+                    ReportCopy(price,Amount(quote.Price),12);
+                    double? difference=(quote.Price/quote.BasePrice-1)*100;
+                    string change=difference is double delta?delta.ToString("+0.0;-0.0;0.0",culture)+"%":"—";
+                    ReportCopy(price,change,11).style.color=difference>0?BarRed:difference<0?BarGreen:MutedInk;
+                    ReportCopy(Cell(row,20),Amount(item.Value),12,true);
+                    ReportCopy(Cell(row,18),ReportShare(item.Value/goods.Total),12);
+                    string tip=item.Name+" · "+LocalName(at)+"\nLocal price "+Amount(quote.Price)+" · base "+Amount(quote.BasePrice)+
+                        " ("+change+")\nPaid "+Amount(item.Value)+" in week "+goods.Week;
+                    void OpenGood()=>Navigate("good",id+"|"+sid);
+                    ContextLink(row,"good",id,sid);
+                    BarAction(row,tip,OpenGood);
+                    row.focusable=true;
+                    row.RegisterCallback<NavigationSubmitEvent>(evt=>{
+                        if(evt.target!=row)return;
+                        evt.StopPropagation();OpenGood();
+                    });
+                }
+            }
             void Details(JToken r,JToken local)
             {
+                string professionId=(string)r["id"];
+                bool showGoods=consumption.Contains(professionId);
+                var modes=ReportLine(body,30);
+                void Mode(bool goods)
+                {
+                    string key=(goods?"workforce-consumption-":"workforce-overview-")+professionId;
+                    var button=ReportLink(modes,goods?"Consumption":"Overview",()=>{
+                        if(goods==showGoods)return;
+                        Toggle(consumption,professionId);
+                        body.Q<Button>(key)?.Focus();
+                    });
+                    button.name=key;button.style.width=Length.Percent(49);
+                    ReportTab(button,goods==showGoods);
+                    if(goods==showGoods)button.style.color=BarGold;
+                }
+                Mode(false);Mode(true);
+                if(showGoods){LocalGoods(r,local,professionId);return;}
                 var facts=ReportLine(body);facts.style.flexWrap=Wrap.Wrap;
                 facts.style.backgroundImage=Binding("summary");
                 facts.style.marginBottom=5;
@@ -484,7 +573,6 @@ namespace Ledger.Player
                         if((double?)x["fill"]<.9)chip.style.color=BarGold;
                     }
                 }
-                string professionId=(string)r["id"];
                 var buys=ReportStrip(body,"Buys · All states","ui-ic-basket");
                 buys.name="workforce-buys-"+professionId;
                 bool measured=(int?)d["week"]!=null;

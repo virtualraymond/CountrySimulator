@@ -144,18 +144,50 @@ foreach(bool live in new[]{false,true})
     var costs=new double[cells];
     var households=(JObject)fixture.State["households"];
     households["buyG"]=fixture.AddColumn(costs);
+    var quotes=new double[owners.Length*width];
+    var bases=new double[quotes.Length];
+    fixture.State["markets"]["price"]=fixture.AddColumn(quotes);
+    fixture.State["markets"]["base"]=fixture.AddColumn(bases);
     JToken[] Rows()
     {
         var before=fixture.Capture().Serialize();
         var view=new JObject();
         census.Read(fixture,n,"population",view,false);
+        census.Read(fixture,n,"workforce",view);
         if(before!=fixture.Capture().Serialize())throw new InvalidDataException("Census purchases mutated the world");
-        return view["report"]["rows"].ToArray();
+        var states=view["report"]["rows"].ToDictionary(row=>(int)row["s"]);
+        int checkedCells=0;
+        foreach(var row in view["workforce"]["rows"])foreach(var state in row["byState"])
+        {
+            int s=(int)state["s"],p=(int)row["p"];
+            var expected=states[s]["profs"].Single(job=>(int)job["p"]==p).Annotation<PopulationViews.CensusPurchases>();
+            var observed=state.Annotation<PopulationViews.CensusPurchases>();
+            if(observed?.Total!=expected?.Total||observed?.Count!=expected?.Count||observed?.Week!=expected?.Week)
+                throw new InvalidDataException("Workforce and Census disagree on state purchases");
+            checkedCells++;
+            if(observed==null)continue;
+            for(int i=0;i<observed.Count;i++)
+            {
+                var item=observed[i];
+                var quote=state.Annotation<PopulationViews.WorkforcePrices>().For(item);
+                int k=s*width+tables["goods"].IndexOf(item.Good);
+                if(item.Good!=expected[i].Good||item.Value!=expected[i].Value||
+                    quote.Price!=(quotes[k]>0?(double?)quotes[k]:null)||quote.BasePrice!=(bases[k]>0?(double?)bases[k]:null))
+                    throw new InvalidDataException("Wrong local Workforce price or spending");
+            }
+        }
+        if(checkedCells!=states.Count*jobs)throw new InvalidDataException("Incomplete Workforce purchase coverage");
+        return states.Values.ToArray();
     }
     var initial=Rows();
     var same=initial.SelectMany(r=>r["profs"].Select(j=>(s:(int)r["s"],p:(int)j["p"])))
         .GroupBy(x=>x.p).OrderByDescending(g=>g.Count()).First().Take(2).ToArray();
-    for(int i=0;i<same.Length;i++)costs[(same[i].s*jobs+same[i].p)*width+good]=i+1.25;
+    for(int i=0;i<same.Length;i++)
+    {
+        costs[(same[i].s*jobs+same[i].p)*width+good]=i+1.25;
+        quotes[same[i].s*width+good]=2+i;
+        bases[same[i].s*width+good]=2.5;
+    }
     PopulationViews.CensusPurchases snapshot=null;
     double sum=0;
     foreach(var row in Rows())foreach(var job in row["profs"])
@@ -169,6 +201,8 @@ foreach(bool live in new[]{false,true})
         if(expected>0)snapshot=purchases;
     }
     if(sum!=costs.Sum()||snapshot==null)throw new InvalidDataException("Census goods payments do not reconcile");
+    System.Array.Clear(bases,0,bases.Length);
+    Rows(); // A missing local base must not erase paid amounts or imply a price difference.
     System.Array.Clear(costs,0,costs.Length);
     if(snapshot[0].Value==0||Rows().SelectMany(r=>r["profs"]).Any(j=>j.Annotation<PopulationViews.CensusPurchases>()?.Count!=0))
         throw new InvalidDataException("Census retained old purchases or exposed live storage");
