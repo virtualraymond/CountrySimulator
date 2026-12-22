@@ -47,99 +47,39 @@ namespace Ledger.Player
         static PaintingPack pack;
         static string PaintingRoot => Path.Combine(Application.streamingAssetsPath,"Ledger","Paintings");
 
-        // Upload a visit's large pictures ahead of its mount. Without a pack
-        // (editor play mode) each picture is decoded when first shown instead.
-        sealed class PaintingBatch : IDisposable
-        {
-            const int MaxImages=128;
-            const int MaxBytes=48*1024*1024;
-            readonly List<string> keys=new List<string>();
-            readonly Func<bool> obsolete;
-            int remaining=MaxBytes;
-            PaintingPack.Load load;
-
-            internal PaintingBatch(Func<bool> obsolete) { this.obsolete=obsolete; }
-
-            internal void Add(string key,bool large=false,int tile=0)
-            {
-                if(pack==null || keys.Count>=MaxImages || !(paintings?[key] is JArray choices))return;
-                var file=PaintingFile(choices,large,tile,out bool native);
-                if(tile!=0 && !native)return;
-                string path=(string)file[0];
-                if(textures.ContainsKey(path) || !pack.TryGetLength(path,out int length) ||
-                    length>remaining || keys.Contains(path))return;
-                remaining-=length;
-                keys.Add(path);
-            }
-
-            internal void Start(bool singleWorker)
-            {
-                if(load==null && (pack==null || keys.Count==0))return;
-                load??=pack.Prepare(keys,obsolete);
-                load.Start();
-            }
-
-            // The report identifies active production methods. Reserve the bounded
-            // batch for these and the actual directory tiles before optional icons.
-            internal void Directory(JObject view)
-            {
-                if(view["directory"]?["byId"] is JObject facts)
-                    foreach(var site in facts.Properties())
-                        if(site.Value["plates"] is JArray plates)
-                            foreach(var plate in plates)Add("pm-"+(string)plate["id"]);
-                if(view["buildings"] is JArray rows)
-                    foreach(var type in rows.Select(b=>(string)b["type"]).Distinct())
-                    {
-                        if(string.IsNullOrEmpty(type) || type=="plots")continue;
-                        string key=BuildingVariant(type,false);
-                        Add(key,true,key.StartsWith("bi-",StringComparison.Ordinal)?176:0);
-                        if(type is "garment" or "furniture")Add(BuildingVariant(type,true),true,176);
-                    }
-                foreach(var finish in new[]{"normal","disabled","mixed","active"})Add("action-plates-"+finish,true);
-                foreach(var entry in paintings.Properties())
-                    if(entry.Name.StartsWith("action-",StringComparison.Ordinal))Add(entry.Name);
-                Start(false);
-            }
-
-            public void Dispose() => load?.Dispose();
-        }
-
-        // Title and ui- icons first, then every other small picture. The baker lays
-        // the pack out in this order so the warmup reads it front to back.
-        public static List<string> WarmupPaintings(JObject catalog,out int priority)
+        // Title and ui- icons, read ahead of everything else. The baker puts them at
+        // the front of the pack.
+        public static List<string> WarmupPaintings(JObject catalog)
         {
             var paths=new List<string>();
             var seen=new HashSet<string>(StringComparer.Ordinal);
-            void Add(string key,bool large,bool limited)
+            void Add(string key,bool large)
             {
                 if(!(catalog[key] is JArray choices) || choices.Count==0)return;
-                var file=PaintingFile(choices,large,0,out _);
-                string path=(string)file[0];
-                if(limited && ((int)file[1]>128 || (int)file[2]>128))return;
+                string path=(string)PaintingFile(choices,large,0,out _)[0];
                 if(seen.Add(path))paths.Add(path);
             }
 
-            Add("title",true,false);
+            Add("title",true);
             foreach(var entry in catalog.Properties())
-                if(entry.Name.StartsWith("ui-",StringComparison.Ordinal))Add(entry.Name,false,false);
-            priority=paths.Count;
-            foreach(var entry in catalog.Properties())
-                if(entry.Name!="title" && !entry.Name.StartsWith("ui-",StringComparison.Ordinal))
-                    Add(entry.Name,false,true);
+                if(entry.Name.StartsWith("ui-",StringComparison.Ordinal))Add(entry.Name,false);
             return paths;
         }
 
+        // Upload the whole pack behind the title screen; campaigns open after All.
+        // Without a pack (editor play mode) each picture is decoded when first shown.
         sealed class ArtWarmup : IDisposable
         {
             readonly PaintingPack.Load load;
 
             internal Task Front=>load?.Front??Task.CompletedTask;
+            internal Task All=>load?.All??Task.CompletedTask;
+            internal void Hurry() => load?.Hurry();
 
             internal ArtWarmup()
             {
                 if(pack==null)return;
-                var keys=WarmupPaintings(paintings,out int priority);
-                load=pack.Prepare(keys,null,priority);
+                load=pack.PrepareAll(WarmupPaintings(paintings));
                 load.Start();
             }
 
@@ -147,126 +87,6 @@ namespace Ledger.Player
         }
 
         ArtWarmup artWarmup;
-        static PaintingBatch mountingArt;
-        readonly HashSet<string> preparedRoutes=new HashSet<string>();
-
-        PaintingBatch PreparePaintings(string route,int version)
-        {
-            if(preparedRoutes.Contains(route))return null;
-            if(route=="buildings-directory")route="buildings";
-            if(route is "construction-queue" or "construction-returns" or "construction-planner")route="construction";
-            // Report pages arrive as ui/name|selection.
-            string selection=null;
-            if(route.StartsWith("ui/",StringComparison.Ordinal))
-            {
-                int bar=route.IndexOf('|');
-                if(bar>=0)
-                {
-                    selection=route.Substring(bar+1).Split('|')[0];
-                    route=route.Substring(0,bar);
-                }
-            }
-            bool industry=route is "ui/state" or "ui/good" or "ui/registry" or "ui/olmarket" or "ui/olgoods";
-            if(!industry && route!="laws" && route!="buildings" && route!="construction" && route!="market-panel" &&
-                route!="research" && route!="budget-overview" && route!="budget" && route!="population" &&
-                (route!="trade-summary" || session.DisplayDay.Week<=0))return null;
-            var batch=new PaintingBatch(()=>Volatile.Read(ref navigationVersion)!=version ||
-                Volatile.Read(ref nextAction)!=null);
-            void Group(string prefix,bool large=false,int tile=0)
-            {
-                foreach(var entry in paintings.Properties())
-                    if(entry.Name.StartsWith(prefix,StringComparison.Ordinal))batch.Add(entry.Name,large,tile);
-            }
-            try
-            {
-                switch(route)
-                {
-                    case "laws":
-                        if(setup.UsesEarthAtlas && nation=="usa")
-                        {
-                            batch.Add("bn-usa-1836-office",true);
-                            batch.Add("ru-usa-1836",true);
-                        }
-                        batch.Add("ru-"+nation,true);
-                        batch.Add("ui-politics-brass-bezel",true);
-                        batch.Add("bn-parliament",true);
-                        Group("pt-",true);
-                        break;
-                    case "buildings":
-                        batch.Add("bg-directory-header",true);
-                        batch.Add("bn-directory-building-title",true);
-                        batch.Add("bn-directory-registry-footer",true);
-                        batch.Add("bn-filter-gradient",true);
-                        batch.Add("bn-directory-sort-normal");
-                        batch.Add("bn-directory-sort-selected");
-                        batch.Add("bn-filter-normal");
-                        batch.Add("bn-filter-selected");
-                        break;
-                    case "construction":
-                        batch.Add("bg-directory-header",true);
-                        batch.Add("bn-directory-building-title",true);
-                        batch.Add("bi-construction",true);
-                        if(!(paintings["bi-construction"] is JArray))batch.Add("ui-ic-crane",true);
-                        batch.Add("queue-progress-track",true);
-                        batch.Add("queue-progress-fill",true);
-                        batch.Add("queue-progress-leading-edge",true);
-                        batch.Add("bn-directory-sort-normal",true);
-                        batch.Add("bn-directory-sort-selected",true);
-                        batch.Add("bn-filter-normal",true);
-                        batch.Add("bn-filter-selected",true);
-                        // Match the size requested by the queue's Art and Painting calls.
-                        foreach(var entry in paintings.Properties())
-                            if(entry.Name.StartsWith("queue-ui-",StringComparison.Ordinal))
-                                batch.Add(entry.Name,entry.Name is not ("queue-ui-bricks" or "queue-ui-expand" or
-                                    "queue-ui-collapse" or "queue-ui-all" or "queue-ui-administration" or
-                                    "queue-ui-agriculture" or "queue-ui-industry"));
-                        break;
-                    case "market-panel":
-                        batch.Add("bn-harvest",true);
-                        Group("g-");
-                        break;
-                    case "trade-summary":
-                        batch.Add("bn-port",true);
-                        Group("g-");
-                        break;
-                    case "research":
-                        batch.Add("bg-techtree",true);
-                        batch.Add("bn-laboratory",true);
-                        Group("bi-");
-                        break;
-                    case "budget": case "budget-overview": batch.Add("bn-bank",true); break;
-                    case "population":
-                        batch.Add("bn-directory-building-title",true);
-                        batch.Add("bn-directory-registry-footer",true);
-                        batch.Add("pt-grange",true);
-                        batch.Add("pt-reform_clubs",true);
-                        batch.Add("pt-squires",true);
-                        Group("bn-pop-",true);
-                        batch.Add("bn-pop-corner-left");
-                        batch.Add("bn-pop-corner-right");
-                        break;
-                    default:
-                        batch.Add("bn-filter-gradient",true);
-                        batch.Add("bn-directory-building-title",true);
-                        batch.Add("action-plates-normal",true);
-                        Group("action-reg-surfaces-",true);
-                        Group("action-reg-buttons-");
-                        Group("action-reg-symbols-");
-                        if(route=="ui/state")
-                            foreach(var key in new[]{"bn-temperate-woodland","bn-port","bn-harvest","bn-workers"})
-                                batch.Add(key,true);
-                        else if(route=="ui/good" && !string.IsNullOrEmpty(selection))batch.Add("g-"+selection,true);
-                        else if(route=="ui/registry")Group("action-reg-vignettes-",true);
-                        break;
-                }
-                return batch;
-            }
-            catch(Exception)
-            {
-                batch.Dispose();
-                return null;
-            }
-        }
 
         public static JToken PaintingFile(JArray choices,bool large,int tilePixels,out bool native)
         {

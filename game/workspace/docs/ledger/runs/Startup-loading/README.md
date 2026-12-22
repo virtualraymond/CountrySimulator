@@ -26,13 +26,16 @@ Victoria 3 ships its interface art as textures the graphics card can read direct
 
 - `Assets/Editor/PaintingBake.cs` runs inside every player build. It applies the same decode, centring, tint, flip and mips as before, then writes `paintings.pack` and `paintings.json` beside the pictures. An unchanged source hash skips the bake. The build then removes the WebP copies from the player only.
 - `Assets/Interface/Pack/PaintingPack.cs` reads each picture straight into texture memory in the background. A picture needed sooner is read at once.
+- Every picture in the pack is loaded before a campaign opens. The title and `ui-` pictures load first so the title screen can appear, then the rest load behind it. `Connect`, the only way into a campaign, waits for whatever is left. New art in `interface.json` is covered automatically, so do not add per-screen lists. This holds about 579 MB of texture memory. If the pack cannot be read, the game still opens and loads pictures when shown.
 - Pictures of 512 × 512 pixels or more use BC7 only at 45 dB or better with an alpha error of at most 2. Set `UseBC7` to false in the baker to keep every picture uncompressed.
 - Raise `PaintingPack.Version` when the pixel processing changes. Test existence with `HasPainting`, which loads nothing.
 - The editor's play mode has no pack unless one was baked. It decodes the WebP files when first shown.
 
 `PaintingBake.Check` compares every entry with the old path and loads all of them through the player's loader. On 22 Dec 2026, 1,558 of 1,563 entries were byte-identical over all mips and five used BC7, the lowest at 49.18 dB. The pack is 579 MB, against about 39 MB of WebP. Most large pictures stay uncompressed because a side is not a multiple of four or they fail the gate.
 
-Run it on a staged project without `-nographics`, or the graphics check is skipped. Add `-force-d3d11` to match the game. Expect the entry counts in the log and one line per large picture in `Logs/paintings-report.txt`.
+On the same day a Windows IL2CPP build of master `4f09fa54` repeated the check with the full preload: 1,614 entries matched and the pack was 588 MB. That player showed its pictures on ten USA Real Earth pages, saved and restored a campaign in a throwaway folder, and closed cleanly 1.5 seconds into loading, all without errors. Page speed, loading time and memory were not measured.
+
+On a fresh stage run `PaintingBake.Bake` before `PaintingBake.Check`. Run it on a staged project without `-nographics`, or the graphics check is skipped. Add `-force-d3d11` to match the game. Expect the entry counts in the log and one line per large picture in `Logs/paintings-report.txt`.
 
 ```powershell
 & 'C:/6000.7.1f1/Editor/Unity.exe' -batchmode -quit -force-d3d11 -projectPath $project -executeMethod Ledger.Editor.PaintingBake.Check -logFile "$project/paintings.log"
@@ -57,7 +60,7 @@ Windows IL2CPP Release players of 6f78bf64 (before) and a6979ab7 (after), Direct
 
 - The setup screen, map, Construction, Buildings, Trade, Market, goods and state pages are pixel-identical. See the [before](pages/before.csv) and [after](pages/after.csv) pixel hashes.
 - The changed player passed the built-in Earth button and save checks, which save, return to the title, restore the campaign and rebuild the map in a throwaway save folder.
-- 814 pictures are preloaded, about 36 MB of texture memory. Closing the campaign screen stops the preload and frees them. No picture file is used with two kinds of processing, so preloading cannot change what a row shows.
+- In these players 814 pictures were preloaded, about 36 MB of texture memory. The picture pack above replaced this. Closing the campaign screen stops the preload and frees them. No picture file is used with two kinds of processing, so preloading cannot change what a row shows.
 - A Windows build of delivered master `f5b1d021` repeated the save, title and restore check. It also closed normally, without errors, when the window was closed once during the map read and twice after the upload but before the campaign opened.
 - Not exercised: starting a second campaign while the first is still loading. The screen offers no control for it.
 
