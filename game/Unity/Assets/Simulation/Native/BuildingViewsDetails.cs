@@ -116,8 +116,26 @@ namespace Ledger.Simulation
 
         static readonly string[] DirectoryFields={
             "id","state","type","levels","built","method","emp","ownerType","ownerNation",
-            "closed","mothballed","short","cash","acct"
+            "closed","mothballed","short","cash"
         };
+
+        static readonly string[] DirectoryAccountFields={"revenue","inputs","wages","profit"};
+
+        // Opening status, productivity and the best-site link distinguish missing values from zero.
+        internal static JToken DirectoryAccount(JToken account)
+        {
+            if (!(account is JObject row)) return account;
+            if (row.Annotation<WeeklyAccount>()!=null)
+                return new JObject {
+                    ["revenue"]=WeeklyAccount.Read(row,WeeklyAccount.Field.Revenue),
+                    ["inputs"]=WeeklyAccount.Read(row,WeeklyAccount.Field.Inputs),
+                    ["wages"]=WeeklyAccount.Read(row,WeeklyAccount.Field.Wages),
+                    ["profit"]=WeeklyAccount.Read(row,WeeklyAccount.Field.Profit) };
+            var result=new JObject();
+            foreach (string name in DirectoryAccountFields)
+                if (row[name] is JToken value) result[name]=value;
+            return result;
+        }
 
         public void Read(NativeWorld w,int n,string panel,JObject view)
         {
@@ -182,6 +200,7 @@ namespace Ledger.Simulation
                     copy=new JObject();
                     foreach(string field in DirectoryFields)
                         if(b[field] is JToken value)copy[field]=value;
+                    if(b["acct"] is JToken account)copy["acct"]=DirectoryAccount(account);
                 }
                 else
                 {
@@ -189,8 +208,8 @@ namespace Ledger.Simulation
                     NativeFirms.SoleOwner.Restore(b,copy);
                     BuildingMetrics.Project(b,copy,BuildingMetrics.Field.StaffFill);
                     BuildingMetrics.Project(b,copy,BuildingMetrics.Field.Run);
+                    if(b["acct"]?.Annotation<WeeklyAccount>()!=null)copy["acct"]=WeeklyAccount.View(b["acct"]);
                 }
-                if(b["acct"]?.Annotation<WeeklyAccount>()!=null)copy["acct"]=WeeklyAccount.View(b["acct"]);
                 string type=(string)b["type"];
                 copy["subsidised"]=!Flag(b,"plot") && !Flag(b,"closed") && type!="construction" &&
                     ((bool?)b["subsidyOrder"]??subsidies.Values<string>().Contains(type));

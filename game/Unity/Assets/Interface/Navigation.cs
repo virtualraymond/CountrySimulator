@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using GoodsRequest = Ledger.Simulation.GoodsRequest;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -36,17 +37,47 @@ namespace Ledger.Player
         void Navigate(string route,string selection=null,int initialTab=0)
             =>NavigateReport(route,selection,initialTab,null);
 
-        void NavigateReport(string route,string selection,int initialTab,IndustryVisit industry)
+        static readonly bool GoodsLayoutCheck=Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck");
+
+        static int GoodsDefaultTab(string layout)=>layout switch {
+            "good-world"=>0,"good-local"=>2,"good-applications"=>3,_=>1};
+
+        static GoodsRequest? GoodsSelection(string selection,int tab,string layout)
+        {
+            // The context capture resolves its capital inside the full selected report.
+            if(layout=="good-context")return null;
+            var parts=(selection??"").Split('|');
+            if(tab<0 || tab>3)tab=GoodsDefaultTab(layout);
+            return new GoodsRequest(parts[0],parts.Length>1?parts[1]:"",tab,tab==1);
+        }
+
+        void NavigateReport(string route,string selection,int initialTab,IndustryVisit industry,int destination=-1)
         {
             if(route=="site"){Open("buildings","site:"+selection);return;}
             if(route=="interests"){Open("laws","government");return;}
+            var replacing=destination>=0?activeVisit:null;
+            GoodsRequest? request=null;
+            if(route=="good"){
+                string layout=GoodsLayoutCheck?
+                    Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE"):null;
+                request=GoodsSelection(selection,destination>=0?destination:industry?.tab??-1,layout);
+            }
             ReadReport("ui/"+route+"|"+selection,BackMount(view=>{
+                if(replacing!=null && activeVisit!=replacing)return;
                 if (selection != null) view["selection"] = selection;
                 view["initialTab"]=initialTab;
                 if(route=="state" && selection!=null) LessonEvent("select",new {type="state",id=selection});
-                LessonEvent("open",new {screen=route});
-                ShowInterface(route,view,industry);
-            },out var recover),recoverBack:recover);
+                if(replacing==null)LessonEvent("open",new {screen=route});
+                var prior=refreshVisit;
+                try {
+                    if(replacing!=null){
+                        refreshVisit=replacing;
+                        industry.tab=destination;
+                    }
+                    ShowInterface(route,view,industry);
+                }
+                finally { refreshVisit=prior; }
+            },out var recover),goodsRequest:request,recoverBack:recover);
         }
 
         void ShowInterface(string route,JObject view,IndustryVisit industry=null)
@@ -1013,7 +1044,8 @@ namespace Ledger.Player
             {
                 string route=capture.Split('-')[0];
                 string state=route=="state"?Environment.GetEnvironmentVariable("LEDGER_UI_STATE"):null;
-                var report=await Task.Run(()=>session.Inspect("ui/"+route+(string.IsNullOrEmpty(state)?"":"|"+state)));
+                var request=route=="good"?GoodsSelection(state,-1,capture):null;
+                var report=await Task.Run(()=>session.Inspect("ui/"+route+(string.IsNullOrEmpty(state)?"":"|"+state),false,null,request));
                 if(!string.IsNullOrEmpty(state))report["selection"]=state;
                 ShowInterface(route,report);
                 if(!string.IsNullOrEmpty(state)&&terrain!=null){

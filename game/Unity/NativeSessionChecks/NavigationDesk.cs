@@ -172,7 +172,9 @@ partial class NavigationDesk
             }
             catch(Exception e){failure=e;}
         },readOnlyReport:(name is "buildings" or "workforce") && state==null && reload==null,
-            omitHouseholds:name=="population" && state==null && reload==null);
+            omitHouseholds:name=="population",
+            budgetOverview:name=="budget" && reload==null &&
+                (state is "overview" or "budget" or "states" or "assets" or "debt"));
     }
 
     void Click(string route)
@@ -277,20 +279,46 @@ partial class NavigationDesk
         string second=(string)goods.First(row=>(string)row["id"]!="grain")["id"];
         Require(!string.IsNullOrEmpty(state) && !string.IsNullOrEmpty(second),"Goods fixture");
         string source="ui/good|grain|"+state;
-        var expected=session.Inspect(source,false,()=>false);
+        var request=new Ledger.Simulation.GoodsRequest("grain",state,2,false);
+        var expected=session.Inspect(source,false,()=>false,request);
         int orders=session.OrderVersion;
         int accepted=0;
+        JObject result=null;
         void Superseded(JObject view)=>failure=new InvalidDataException("superseded Goods callback");
-        ReadReport(source,Superseded);
+        void Accept(JObject view){accepted++;result=view;}
+        void CheckLocal()
+        {
+            var report=result?["goodsReport"];
+            Require(accepted==1 && opening==null && session.OrderVersion==orders,
+                "scoped Goods changed orders, left feedback or mounted incorrectly");
+            Require(report!=null && result["goodsFallback"]==null && (bool?)report["complete"]==true &&
+                (string)report["requested"]=="grain" && (string)report["good"]=="grain" &&
+                (string)report["state"]==state && (int?)report["tab"]==2 && (bool?)report["partners"]==false,
+                "wrong scoped Local Prices report or fallback");
+        }
+        ReadReport(source,Superseded,goodsRequest:new Ledger.Simulation.GoodsRequest("grain",state,1,true));
         Require(readingReport,"first Goods read did not stay pending");
-        ReadReport("ui/good|"+second+"|"+state,Superseded);
-        ReadReport(source,view=>{
-            accepted++;
-            Require(JToken.DeepEquals(view,expected),"wrong scoped Goods report");
-        });
+        ReadReport("ui/good|"+second+"|"+state,Superseded,
+            goodsRequest:new Ledger.Simulation.GoodsRequest(second,state,1,true));
+        ReadReport(source,Accept,goodsRequest:request);
         Idle();
-        Require(accepted==1 && opening==null && session.OrderVersion==orders,
-            "repeated Goods intent changed orders, left feedback or mounted incorrectly");
+        CheckLocal();
+        Require(JToken.DeepEquals(result,expected),"wrong scoped Goods report");
+
+        Console.Error.WriteLine("queue scoped Goods during automatic step");
+        WeekStart();
+        orders=session.OrderVersion;
+        accepted=0;
+        result=null;
+        StartDay();
+        ReadReport(source,Accept,goodsRequest:request);
+        // The worker can finish before admission or delivery. Both paths must retain the slice.
+        if(pendingEarlyReport!=null)
+            Require(pendingEarlyReport.request.goodsRequest is Ledger.Simulation.GoodsRequest early &&
+                early.Good=="grain" && early.State==state && early.Tab==2 && !early.Partners,
+                "early Goods request lost scope");
+        Idle();
+        CheckLocal();
     }
 
     void Replace(CampaignSession other,bool early)
