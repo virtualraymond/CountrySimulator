@@ -32,6 +32,8 @@ namespace Ledger.Player
             settings.referenceResolution=new Vector2Int((int)CampaignWidth,936);
             settings.match=0;
             paintings=JObject.Parse(File.ReadAllText(Path.Combine(directory,"interface.json")));
+            pack?.Dispose();
+            pack=PaintingPack.Open(PaintingRoot,textures);
             face=Font.CreateDynamicFontFromOSFont(new[]{"Palatino Linotype","Georgia"},42);
             displayFace=Font.CreateDynamicFontFromOSFont(new[]{"Baskerville Old Face","Georgia","Times New Roman"},64);
             // OS family selection does not guarantee per-glyph fallback for sort arrows and chevrons.
@@ -42,64 +44,39 @@ namespace Ledger.Player
             page.style.unityFontDefinition=pageFace?FontDefinition.FromSDFFont(pageFace):FontDefinition.FromFont(face);
             page.style.color=Paper;
         }
-        // A visit may use decoded pixels only while mounting its own controls.
-        // Workers receive immutable catalog values and never touch Unity objects.
+        static PaintingPack pack;
+        static string PaintingRoot => Path.Combine(Application.streamingAssetsPath,"Ledger","Paintings");
+
+        // Upload a visit's large pictures ahead of its mount. Without a pack
+        // (editor play mode) each picture is decoded when first shown instead.
         sealed class PaintingBatch : IDisposable
         {
-            sealed class ImageFile
-            {
-                internal string path;
-                internal int width,height;
-                internal volatile bool taken;
-                internal byte[] pixels;
-            }
-
-            const int MaxWorkers=3;
             const int MaxImages=128;
             const int MaxBytes=48*1024*1024;
-            static int workers;
-            readonly Dictionary<string,ImageFile> files=new Dictionary<string,ImageFile>();
-            readonly List<ImageFile> queue=new List<ImageFile>();
-            readonly string root=Path.Combine(Application.streamingAssetsPath,"Ledger","Paintings");
+            readonly List<string> keys=new List<string>();
             readonly Func<bool> obsolete;
-            int remaining=MaxBytes,index=-1;
-            volatile bool stopped;
+            int remaining=MaxBytes;
+            PaintingPack.Load load;
 
             internal PaintingBatch(Func<bool> obsolete) { this.obsolete=obsolete; }
 
             internal void Add(string key,bool large=false,int tile=0)
             {
-                if(queue.Count>=MaxImages || !(paintings?[key] is JArray choices))return;
+                if(pack==null || keys.Count>=MaxImages || !(paintings?[key] is JArray choices))return;
                 var file=PaintingFile(choices,large,tile,out bool native);
                 if(tile!=0 && !native)return;
                 string path=(string)file[0];
-                if(textures.ContainsKey(path) || files.ContainsKey(path))return;
-                int w=(int)file[1],h=(int)file[2];
-                if(w<=0 || h<=0 || (long)w*h>remaining/4)return;
-                remaining-=w*h*4;
-                var image=new ImageFile{path=Path.Combine(root,path),width=w,height=h};
-                files.Add(path,image);
-                queue.Add(image);
+                if(textures.ContainsKey(path) || !pack.TryGetLength(path,out int length) ||
+                    length>remaining || keys.Contains(path))return;
+                remaining-=length;
+                keys.Add(path);
             }
 
             internal void Start(bool singleWorker)
             {
-                int limit=Math.Min(queue.Count,singleWorker?1:MaxWorkers);
-                for(int i=0;i<limit;i++)
-                {
-                    if(Interlocked.Increment(ref workers)>MaxWorkers)
-                    {
-                        Interlocked.Decrement(ref workers);
-                        break;
-                    }
-                    try { _=Task.Run(Decode); }
-                    catch(Exception)
-                    {
-                        // Prefetch is optional. Keep the report reader busy until its task completes.
-                        Interlocked.Decrement(ref workers);
-                        break;
-                    }
-                }
+                if(load==null && (pack==null || keys.Count==0))return;
+                load??=pack.Prepare(keys,obsolete);
+                load.Start();
             }
 
             // The report identifies active production methods. Reserve the bounded
@@ -124,193 +101,49 @@ namespace Ledger.Player
                 Start(false);
             }
 
-            void Decode()
+            public void Dispose() => load?.Dispose();
+        }
+
+        // Title and ui- icons first, then every other small picture. The baker lays
+        // the pack out in this order so the warmup reads it front to back.
+        public static List<string> WarmupPaintings(JObject catalog,out int priority)
+        {
+            var paths=new List<string>();
+            var seen=new HashSet<string>(StringComparer.Ordinal);
+            void Add(string key,bool large,bool limited)
             {
-                try
-                {
-                    while(!stopped && !obsolete())
-                    {
-                        int next=Interlocked.Increment(ref index);
-                        if(next>=queue.Count)return;
-                        var file=queue[next];
-                        if(file.taken)continue;
-                        try
-                        {
-                            var pixels=Ledger.RealEarth.EarthImages.Decode(file.path,file.width,file.height);
-                            if(!stopped && !file.taken)Volatile.Write(ref file.pixels,pixels);
-                        }
-                        // Retry on demand so an unused asset cannot fail navigation.
-                        catch(Exception) { }
-                    }
-                }
-                finally { Interlocked.Decrement(ref workers); }
+                if(!(catalog[key] is JArray choices) || choices.Count==0)return;
+                var file=PaintingFile(choices,large,0,out _);
+                string path=(string)file[0];
+                if(limited && ((int)file[1]>128 || (int)file[2]>128))return;
+                if(seen.Add(path))paths.Add(path);
             }
 
-            internal byte[] Take(string path)
-            {
-                if(!files.TryGetValue(path,out var file))return null;
-                file.taken=true;
-                return Interlocked.Exchange(ref file.pixels,null);
-            }
-
-            public void Dispose()
-            {
-                stopped=true;
-                foreach(var file in queue)Interlocked.Exchange(ref file.pixels,null);
-            }
+            Add("title",true,false);
+            foreach(var entry in catalog.Properties())
+                if(entry.Name.StartsWith("ui-",StringComparison.Ordinal))Add(entry.Name,false,false);
+            priority=paths.Count;
+            foreach(var entry in catalog.Properties())
+                if(entry.Name!="title" && !entry.Name.StartsWith("ui-",StringComparison.Ordinal))
+                    Add(entry.Name,false,true);
+            return paths;
         }
 
         sealed class ArtWarmup : IDisposable
         {
-            readonly struct Work
-            {
-                internal readonly string path;
-                internal readonly int width,height;
-                internal readonly bool method;
+            readonly PaintingPack.Load load;
 
-                internal Work(string path,int width,int height,bool method)
-                {
-                    this.path=path;
-                    this.width=width;
-                    this.height=height;
-                    this.method=method;
-                }
-            }
-
-            readonly string root=Path.Combine(Application.streamingAssetsPath,"Ledger","Paintings");
-            readonly SemaphoreSlim slots=new SemaphoreSlim(16);
-            readonly Queue<(int index,int width,int height,byte[] pixels)> ready=
-                new Queue<(int,int,int,byte[])>();
-            readonly TaskCompletionSource<bool> front=
-                new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            int index=-1;
-            volatile bool stopped;
-
-            internal Task Front=>front.Task;
+            internal Task Front=>load?.Front??Task.CompletedTask;
 
             internal ArtWarmup()
             {
-                try
-                {
-                    var files=new List<Work>();
-                    var seen=new HashSet<string>(StringComparer.Ordinal);
-                    void Add(string key,bool large,bool limited)
-                    {
-                        if(!(paintings[key] is JArray choices) || choices.Count==0)return;
-                        try
-                        {
-                            var file=PaintingFile(choices,large,0,out _);
-                            string path=(string)file[0];
-                            int w=(int)file[1],h=(int)file[2];
-                            if(string.IsNullOrEmpty(path) || w<=0 || h<=0)return;
-                            if(limited && (w>128 || h>128))return;
-                            if(textures.ContainsKey(path) || !seen.Add(path))return;
-                            files.Add(new Work(path,w,h,key.StartsWith("pm-",StringComparison.Ordinal)));
-                        }
-                        catch(Exception) { }
-                    }
-
-                    Add("title",true,false);
-                    foreach(var entry in paintings.Properties())
-                        if(entry.Name.StartsWith("ui-",StringComparison.Ordinal))Add(entry.Name,false,false);
-                    int priority=files.Count;
-                    foreach(var entry in paintings.Properties())
-                        if(entry.Name!="title" && !entry.Name.StartsWith("ui-",StringComparison.Ordinal))
-                            Add(entry.Name,false,true);
-                    _=Pump(files.ToArray(),priority);
-                }
-                catch(Exception)
-                {
-                    Dispose();
-                    slots.Dispose();
-                }
+                if(pack==null)return;
+                var keys=WarmupPaintings(paintings,out int priority);
+                load=pack.Prepare(keys,null,priority);
+                load.Start();
             }
 
-            async Task Decode(Work[] files)
-            {
-                while(!stopped)
-                {
-                    int next=Interlocked.Increment(ref index);
-                    if(next>=files.Length)return;
-                    await slots.WaitAsync().ConfigureAwait(false);
-                    if(stopped)return;
-                    var file=files[next];
-                    int w=file.width,h=file.height;
-                    byte[] pixels=null;
-                    try
-                    {
-                        var raw=Ledger.RealEarth.EarthImages.Decode(Path.Combine(root,file.path),w,h);
-                        if(file.method)raw=CenterMethodIcon(raw,ref w,ref h);
-                        pixels=FlipPainting(raw,w,h);
-                    }
-                    catch(Exception) { }
-                    lock(ready)
-                    {
-                        if(stopped)return;
-                        ready.Enqueue((next,w,h,pixels));
-                    }
-                }
-            }
-
-            async Task Pump(Work[] files,int priority)
-            {
-                Task first=Task.CompletedTask,second=Task.CompletedTask;
-                try
-                {
-                    if(priority==0)front.TrySetResult(true);
-                    if(files.Length==0)return;
-                    first=Task.Run(()=>Decode(files));
-                    if(files.Length>1)second=Task.Run(()=>Decode(files));
-                    int remaining=files.Length,pending=priority;
-                    var clock=new System.Diagnostics.Stopwatch();
-                    while(!stopped && remaining>0)
-                    {
-                        clock.Restart();
-                        while(!stopped && clock.Elapsed.TotalMilliseconds<(pending>0?6:2))
-                        {
-                            (int index,int width,int height,byte[] pixels) item;
-                            lock(ready)
-                            {
-                                if(ready.Count==0)break;
-                                item=ready.Dequeue();
-                            }
-                            try
-                            {
-                                string path=files[item.index].path;
-                                if(item.pixels!=null && !textures.ContainsKey(path))
-                                    UploadPainting(path,item.pixels,item.width,item.height,false);
-                            }
-                            catch(Exception) { }
-                            finally { slots.Release(); }
-                            remaining--;
-                            if(item.index<priority && --pending==0)front.TrySetResult(true);
-                        }
-                        if(remaining==0 || stopped || first.IsFaulted || second.IsFaulted)break;
-                        await Awaitable.NextFrameAsync();
-                    }
-                }
-                catch(Exception) { }
-                finally
-                {
-                    Dispose();
-                    try { await Task.WhenAll(first,second).ConfigureAwait(false); }
-                    catch(Exception) { }
-                    slots.Dispose();
-                }
-            }
-
-            public void Dispose()
-            {
-                lock(ready)
-                {
-                    if(stopped)return;
-                    stopped=true;
-                    ready.Clear();
-                    // Wake both workers even if all upload slots were occupied.
-                    slots.Release(2);
-                }
-                front.TrySetResult(true);
-            }
+            public void Dispose() => load?.Dispose();
         }
 
         ArtWarmup artWarmup;
@@ -322,8 +155,20 @@ namespace Ledger.Player
             if(preparedRoutes.Contains(route))return null;
             if(route=="buildings-directory")route="buildings";
             if(route is "construction-queue" or "construction-returns" or "construction-planner")route="construction";
-            if(route!="laws" && route!="buildings" && route!="construction" && route!="market-panel" &&
-                route!="research" && route!="budget-overview" &&
+            // Report pages arrive as ui/name|selection.
+            string selection=null;
+            if(route.StartsWith("ui/",StringComparison.Ordinal))
+            {
+                int bar=route.IndexOf('|');
+                if(bar>=0)
+                {
+                    selection=route.Substring(bar+1).Split('|')[0];
+                    route=route.Substring(0,bar);
+                }
+            }
+            bool industry=route is "ui/state" or "ui/good" or "ui/registry" or "ui/olmarket" or "ui/olgoods";
+            if(!industry && route!="laws" && route!="buildings" && route!="construction" && route!="market-panel" &&
+                route!="research" && route!="budget-overview" && route!="budget" && route!="population" &&
                 (route!="trade-summary" || session.DisplayDay.Week<=0))return null;
             var batch=new PaintingBatch(()=>Volatile.Read(ref navigationVersion)!=version ||
                 Volatile.Read(ref nextAction)!=null);
@@ -389,7 +234,30 @@ namespace Ledger.Player
                         batch.Add("bn-laboratory",true);
                         Group("bi-");
                         break;
-                    case "budget-overview": batch.Add("bn-bank",true); break;
+                    case "budget": case "budget-overview": batch.Add("bn-bank",true); break;
+                    case "population":
+                        batch.Add("bn-directory-building-title",true);
+                        batch.Add("bn-directory-registry-footer",true);
+                        batch.Add("pt-grange",true);
+                        batch.Add("pt-reform_clubs",true);
+                        batch.Add("pt-squires",true);
+                        Group("bn-pop-",true);
+                        batch.Add("bn-pop-corner-left");
+                        batch.Add("bn-pop-corner-right");
+                        break;
+                    default:
+                        batch.Add("bn-filter-gradient",true);
+                        batch.Add("bn-directory-building-title",true);
+                        batch.Add("action-plates-normal",true);
+                        Group("action-reg-surfaces-",true);
+                        Group("action-reg-buttons-");
+                        Group("action-reg-symbols-");
+                        if(route=="ui/state")
+                            foreach(var key in new[]{"bn-temperate-woodland","bn-port","bn-harvest","bn-workers"})
+                                batch.Add(key,true);
+                        else if(route=="ui/good" && !string.IsNullOrEmpty(selection))batch.Add("g-"+selection,true);
+                        else if(route=="ui/registry")Group("action-reg-vignettes-",true);
+                        break;
                 }
                 return batch;
             }
@@ -400,7 +268,7 @@ namespace Ledger.Player
             }
         }
 
-        static JToken PaintingFile(JArray choices,bool large,int tilePixels,out bool native)
+        public static JToken PaintingFile(JArray choices,bool large,int tilePixels,out bool native)
         {
             // Use the native 4K tile export without a mip chain. Keep
             // the normal full-size fallback for older painting catalogs.
@@ -417,6 +285,9 @@ namespace Ledger.Player
             return file;
         }
 
+        // Whether Painting(key) would return a picture, without loading it.
+        static bool HasPainting(string key) => !string.IsNullOrEmpty(key) && paintings?[key] is JArray;
+
         static Texture2D Painting(string key,bool large=false,bool gilded=false,int tilePixels=0)
         {
             if(string.IsNullOrEmpty(key) || !(paintings?[key] is JArray choices)) return null;
@@ -424,10 +295,29 @@ namespace Ledger.Player
             string path=(string)file[0];
             string cacheKey=gilded?"gilded/"+path:path;
             if(textures.TryGetValue(cacheKey,out var tex))return tex;
+            if(pack!=null)
+            {
+                tex=pack.Take(cacheKey);
+                if(tex)return tex;
+            }
+            string source=Path.Combine(PaintingRoot,path);
+            // A packaged player ships no sources for packed pictures.
+            if(pack!=null && !File.Exists(source))return null;
             int w=(int)file[1],h=(int)file[2];
-            var pixels=mountingArt?.Take(path) ?? Ledger.RealEarth.EarthImages.Decode(Path.Combine(Application.streamingAssetsPath,"Ledger","Paintings",path),w,h);
-            if(key.StartsWith("pm-",StringComparison.Ordinal))
-                pixels=CenterMethodIcon(pixels,ref w,ref h);
+            var pixels=PaintingPixels(source,key.StartsWith("pm-",StringComparison.Ordinal),gilded,ref w,ref h);
+            return UploadPainting(cacheKey,pixels,w,h,native);
+        }
+
+        // Pictures shown with a gilded tint, baked as their own pack entries.
+        public static bool GildedPainting(string key) => key.StartsWith("law-",StringComparison.Ordinal) ||
+            key.StartsWith("tc-",StringComparison.Ordinal) || key=="ui-ic-scales";
+
+        // Everything between a source file and level 0 of its texture. The pack baker
+        // uses this too; raise PaintingPack.Version when the output changes.
+        public static byte[] PaintingPixels(string file,bool method,bool gilded,ref int w,ref int h)
+        {
+            var pixels=Ledger.RealEarth.EarthImages.Decode(file,w,h);
+            if(method)pixels=CenterMethodIcon(pixels,ref w,ref h);
             // Filter emblems share the painted alpha and relief of the original
             // icon. Cache the brass variant separately from full-colour goods.
             if(gilded)
@@ -442,7 +332,7 @@ namespace Ledger.Player
                     pixels[p+2]=(byte)Math.Min(198,25+light/2+glint/2);
                 }
             }
-            return UploadPainting(cacheKey,FlipPainting(pixels,w,h),w,h,native);
+            return FlipPainting(pixels,w,h);
         }
 
         static byte[] FlipPainting(byte[] pixels,int w,int h)
@@ -840,6 +730,9 @@ namespace Ledger.Player
         {
             artWarmup?.Dispose();
             artWarmup=null;
+            // Ends any read in flight before its texture memory is released.
+            pack?.Dispose();
+            pack=null;
             foreach(var t in textures.Values) Destroy(t);
             textures.Clear();
             if(pageFace)Destroy(pageFace);

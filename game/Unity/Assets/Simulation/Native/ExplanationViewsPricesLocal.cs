@@ -38,7 +38,7 @@ namespace Ledger.Simulation
                     double tariff=(double?)lines.FirstOrDefault(x=>(string)x["key"]=="tariff")?["value"]??0;
                     if(price>0) e["hint"]=tariff>freight && tariff>.05*price
                         ? $"Your tariff adds {Money(tariff)} a unit ({Share(tariff)} of the price): a tariff exception on this good would take it off."
-                        : freight>.1*price ? $"Freight is {Money(freight)} a unit ({Share(freight)} of the price): a railway or a better road on this route would cut it."
+                        : freight>.1*price ? $"Freight is {Money(freight)} a unit ({Share(freight)} of the price): more infrastructure, such as a railway, at either end would cut it."
                         : "Most of the price is the source price: cheaper makers at the source, or your own, would bring it down.";
                 }
                 else

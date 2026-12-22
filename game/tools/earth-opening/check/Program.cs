@@ -31,7 +31,7 @@ if(args.Length==3)
     return;
 }
 using(var run=new CampaignSession(content,root,slots,setup,
-    SaveEnvelope.NewGame(content,setup,args.Length>=5?args[3]:"usa",args.Length>=5?args[4]:"1",args.Length>=6?args[5]:"standard",false),true))
+    SaveEnvelope.NewGame(content,setup,args.Length>=5?args[3]:"usa",args.Length>=5?args[4]:"1",args.Length>=6?args[5]:"standard"),true))
 {
     var world=Field<Transactions>(run,"transaction").Published;
 

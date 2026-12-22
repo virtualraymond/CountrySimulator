@@ -366,7 +366,7 @@ namespace Ledger.Player
         {
             if(key is not ("close" or "up-arrow" or "down-arrow"))
             {
-                bool spending=key=="coin" && Painting("queue-ui-balance")!=null;
+                bool spending=key=="coin" && HasPainting("queue-ui-balance");
                 var ordinary=spending?ConstructionSeal(root,"queue-ui-balance",tip,24,action):
                     Seal(root,"ui-ic-"+key,tip,24,action);
                 if(spending && ordinary.Q<Image>() is Image coin)

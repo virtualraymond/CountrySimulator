@@ -296,7 +296,7 @@ namespace Ledger.Player
             var links=view.Annotation<List<FreightLink>>();
             if(links==null || links.Count==0)
             {
-                Text(body,links==null?"Route report unavailable.":"No active freight routes for your nation.",14);
+                Text(body,links==null?"Route report unavailable.":"No active trade routes for your nation.",14);
                 return;
             }
             const int pageSize=6;
@@ -542,9 +542,9 @@ namespace Ledger.Player
                             else if(isFull && !(bool)option["can"])Text(card,"No room for another "+building+".",14,true);
                         });
                     },("     State",157,false,"State",x=>(string)x["name"]),
-                      ("Used",92,true,"Infrastructure used against supply",x=>(double)x["supply"]>0?(double)x["used"]/(double)x["supply"]:0),
-                      ("Fee",66,true,"Fee to load or unload one unit of bulk",x=>(double)x["fee"]),
-                      ("Build",107,false,"Full states first",x=>(bool)x["full"]?1:0));
+                      ("Used",86,true,"Infrastructure used against supply",x=>(double)x["supply"]>0?(double)x["used"]/(double)x["supply"]:0),
+                      ("Fee",62,true,"Fee to load or unload one unit of bulk",x=>(double)x["fee"]),
+                      ("     Build",107,false,"Full states first",x=>(bool)x["full"]?1:0));
                 }
                 else if(tab==1)FreightNetwork(body,view);
                 else

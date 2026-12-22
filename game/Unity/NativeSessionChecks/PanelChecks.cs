@@ -23,7 +23,7 @@ internal static class PanelChecks
         {
             var setup = new CampaignSetup(content, catalog.OfType<JObject>().Single(e => (string)e["id"] == id));
             var nation = (string)setup.Nations.First()["id"];
-            var start = SaveEnvelope.NewGame(content, setup, nation, "1", "standard", false);
+            var start = SaveEnvelope.NewGame(content, setup, nation, "1", "standard");
             var slots = new SaveSlots(Path.Combine(root, id));
             using var session = new CampaignSession(content, root, slots, setup, start, true);
             Inspect(session, setup, nation, 0, hasCatalog);

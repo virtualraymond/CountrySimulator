@@ -162,13 +162,13 @@ namespace Ledger.Player
                     button.style.unityTextAlign=TextAnchor.MiddleLeft;
                     button.tooltip=(kind!=null?kind+" · ":"")+date+"  "+title;
                     var keyArt=causes?"ui-ic-broken-bank":"ui-ic-"+item["icon"];
-                    Art(button,Painting(keyArt)!=null?keyArt:"ui-ic-scroll",16,16);
+                    Art(button,HasPainting(keyArt)?keyArt:"ui-ic-scroll",16,16);
                     string tone=(string)item["tone"] switch {
                         "pos"=>"check","neg"=>"warning","warn"=>"timer","info"=>"info","fame"=>"laurel",_=>null};
                     var headline=Row(details);
                     headline.style.marginBottom=1;
                     headline.style.flexWrap=Wrap.NoWrap;
-                    if(tone!=null&&Painting("ui-ic-"+tone)!=null)
+                    if(tone!=null&&HasPainting("ui-ic-"+tone))
                         Art(news?button:headline,"ui-ic-"+tone,15,15).style.marginLeft=3;
                     var label=JLine(button,title);
                     label.style.flexGrow=1;
@@ -227,7 +227,7 @@ namespace Ledger.Player
                         if(!memory.closed.Add(sectionId))memory.closed.Remove(sectionId);
                     };
                     toggle.clicked+=()=>marker.text=content.style.display.value==DisplayStyle.None?"▶":"▼";
-                    Art(toggle,icon=="grain"?"ui-ic-wheat":Painting("ui-ic-"+icon)!=null?"ui-ic-"+icon:"ui-ic-scroll",18,18);
+                    Art(toggle,icon=="grain"?"ui-ic-wheat":HasPainting("ui-ic-"+icon)?"ui-ic-"+icon:"ui-ic-scroll",18,18);
                     var heading=JLine(toggle,title,true);
                     heading.style.flexGrow=1;
                     heading.style.unityTextAlign=TextAnchor.MiddleLeft;

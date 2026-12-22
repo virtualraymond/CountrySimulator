@@ -1,5 +1,7 @@
 # Diagnose a slowdown
 
+Only Raymond initiates and batches performance tests, profiling, traces and performance comparisons. Never start them automatically, including during delegated work or close-out. Use saved evidence and label unmeasured effects as estimates.
+
 ## Choose the clock that matches the complaint
 
 - **A tab opens late or a frame freezes.** Use the [whole player workflow](unity-tick-trace.md#whole-player-workflow). Check the first matching mount, including early responses during simulation. Compare time waiting to start the read, the read itself, rendering work and the next frame end.
@@ -14,7 +16,7 @@ Use the private game checkout for commands. Read STATUS and follow ledger-coordi
 
 1. Open the [16-week Unity Deep report](../runs/Method-profiling/deep16.html). Check scenario, backend, week coverage and warnings. Compare ordinary weeks with month ends. Pick a stage that accounts for a large share of wall time or grows substantially over the campaign.
 2. Sort methods by self time. Open a hotspot, inspect child calls and check Probe risk. Separate waiting on workers from CPU work. For each candidate, ask whether there are more calls, more items visited per call or more time per item. Compare the [allocation companion](../runs/Method-profiling/alloc16.html) only for leads. Its .NET byte counts include probes and nested calls.
-3. Read the caller and consumer. Predict a measurable change before editing, such as fewer full loan scans with the same lookup requests. Check the prediction with counters and a lighter capture. Preserve float reduction order, ties, mutable ownership and cache invalidation across stages.
+3. Read the caller and consumer. Predict a measurable change before editing, such as fewer full loan scans with the same lookup requests. Check the prediction with counters or a lighter capture only when Raymond includes them in the batch. Preserve float reduction order, ties, mutable ownership and cache invalidation across stages.
 
 ## Select the tool
 
