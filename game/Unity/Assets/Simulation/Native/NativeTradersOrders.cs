@@ -144,12 +144,31 @@ namespace Ledger.Simulation
             }
         }
 
+        internal static void NoteSold(Orders orders, int id, int state, int good, double got)
+        {
+            var sold = orders.Sold;
+            if (sold == null) return;
+            int k = id * orders.Stride + state * orders.Goods + good;
+            sold[k] = sold[k] >= 0 ? sold[k] + (got - sold[k]) / 13 : got;
+        }
+
         public static void NoteSold(NativeWorld w, int id, int state, int good, double got)
         {
             var sold = w.TradeValues(w.State["trade"]["soldAvg"]);
             if (sold == null) return;
             int k = id * Area(w) + state * Width(w) + good;
             sold[k] = sold[k] >= 0 ? sold[k] + (got - sold[k]) / 13 : got;
+        }
+
+        internal static void TakeHeld(Orders orders, double[] stock, int id, int state, int good, double qty)
+        {
+            if (!(qty > 0)) return;
+            int i = state * orders.Goods + good, j = id * orders.Stride + i;
+            var held = orders.Held;
+            double left = held[j] - qty;
+            if (left < -1e-9 * Math.Max(1, qty)) throw new InvalidOperationException("Trader stock underflow");
+            held[j] = Math.Max(0, left);
+            stock[i] -= qty;
         }
 
         public static void TakeHeld(NativeWorld w, int id, int state, int good, double qty)
