@@ -14,7 +14,7 @@ namespace Ledger.Simulation
             public int Week;
             public TradeBlocks Blocks;
             public Infrastructure.Reading Infra;
-            public RouteUnits Units;
+            public TradeMap Units;
             public int Goods;
             public double[] Lack,Price,Fee;          // block*goods
             public Dictionary<int,double[]> Foreign = new Dictionary<int,double[]>();
@@ -36,7 +36,7 @@ namespace Ledger.Simulation
             {
                 p.Blocks=TradeBlocks.For(w);
                 p.Infra=Infrastructure.Report(w);
-                p.Units=RouteUnits.For(NativeData.Tables(w.Data));
+                p.Units=TradeMap.For(NativeData.Tables(w.Data));
                 int ng=p.Goods=Scalar.Integer(w.State["dims"]["nGoods"]);
                 p.Lack=new double[p.Blocks.Count*ng];
                 p.Price=new double[p.Lack.Length];

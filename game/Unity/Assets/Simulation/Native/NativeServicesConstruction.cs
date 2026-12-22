@@ -240,7 +240,6 @@ namespace Ledger.Simulation
                 NativePosting.PostBuys(w,reasons,scratch,book,s,k,true);
                 NativeHouseholds.PostServiceBuys(w,reasons,scratch,book,s,k);
             }
-            if (n < 0) NativeTraders.PostFreightBuys(w,reasons,scratch,book,states[0],k);
             var prices = w.Column<double>(w.State["markets"]["price"]);
             int goods = t["goods"].Count;
             double sum = 0, weighted = 0, total = 0;

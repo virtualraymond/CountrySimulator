@@ -14,7 +14,7 @@ static class SavedState
         var catalog=JArray.Parse(File.ReadAllText(Path.Combine(content,"catalog.json")));
         var setup=new CampaignSetup(content,catalog.OfType<JObject>().Single(x=>(string)x["id"]==map));
         var world=new NativeWorld(SaveEnvelope.NewGame(content,setup,(string)setup.Nations.First()["id"],"1","standard",false),NativeData.Load(content,setup));
-        NativeRoutes.EnableTable(world); NativeMigration.EnableOrigins(world); world.EnableAccountRows();
+        world.CompactTrade(); NativeMigration.EnableOrigins(world); world.EnableAccountRows();
         using var tx=new Transactions(world,w=>NativeWeek.Run(w,new JArray()),reuseColumns:true);
         for(int d=0;d<7*weeks;d++)tx.StepDay();
         string text=tx.Snapshot().Serialize();

@@ -38,7 +38,7 @@ namespace Ledger.Simulation
             var ids=new string[width];
             for(int g=0;g<width;g++)
             {
-                if(RouteUnits.BulkClassOf((JObject)t["goods"][g])==RouteUnits.Local) continue;
+                if(TradeMap.BulkClassOf((JObject)t["goods"][g])==TradeMap.Local) continue;
                 ids[g]=(string)t["goods"][g]["id"];
                 // Demand includes satisfied states, even when the shortage table is empty.
                 double totalDemand=0;

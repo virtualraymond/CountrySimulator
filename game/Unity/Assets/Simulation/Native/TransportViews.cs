@@ -52,7 +52,7 @@ namespace Ledger.Simulation
             var owners=w.Column<int>(w.State["states"]["nation"]);
             var par=w.State["nations"]["par"] is JObject marker?D(w,marker):null;
             var blocks=shortage.Blocks;
-            var units=RouteUnits.For(t);
+            var units=TradeMap.For(t);
             int Owner(int state)=>state<0?Tariffs.Gold:owners[state];
             string Place(int end)=>end>=0?Name(t["states"][end]):
                 t.Has("overseas_regions") && ~end<t["overseas_regions"].Count?Name(t["overseas_regions"][~end]):"Overseas";

@@ -15,21 +15,9 @@ namespace Ledger.Simulation
         static int Area(NativeWorld w) => Width(w) * Scalar.Integer(w.State["dims"]["nStates"]);
 
         // core/map/land.js level limits used by the inventory maker catalog.
-        static readonly JObject Limits = JObject.Parse(@"{
-            'farm':['slot','arable'],'opiump':['slot','arable'],'orchard':['slot','arable'],
-            'cottonp':['slot','arable','cotton'],'sugarp':['slot','arable','sugar'],
-            'tobaccop':['slot','arable','tobacco'],'teap':['slot','arable','tea'],
-            'coffeep':['slot','arable','coffee'],'silkp':['slot','arable','silk'],
-            'vineyard':['slot','arable','vine'],'stock':['slot','arable','pasture'],
-            'timbercamp':['slot','forest'],'fishery':['slot','fish'],
-            'rubberp':['dep','rubber'],'coalmine':['dep','coal'],'ironmine':['dep','iron'],
-            'goldmine':['dep','gold'],'silvermine':['dep','silver'],'sulfurpit':['dep','sulphur'],
-            'derrick':['dep','oil'],'coppermine':['dep','copper']}");
-
         internal sealed class InventoryScratch
         {
             internal double[] Shelf,Own,Idle,Gap,Spare,Withheld;
-            internal byte[] Makers;
             internal double[] Kept,Merchants;
             internal double[] Take(ref double[] buffer,int size,bool reset=true)
             {
@@ -39,34 +27,15 @@ namespace Ledger.Simulation
             }
         }
 
-        static (byte[] makers, double[] shelf, double[] own, double[] gap, double[] spare, double[] idle) ComputeInventory(NativeWorld w,InventoryScratch work=null)
+        // Gap and spare are worked out only for the screens that ask.
+        static (double[] shelf, double[] own, double[] gap, double[] spare, double[] idle) ComputeInventory(NativeWorld w,InventoryScratch work=null,bool balance=false)
         {
             var t = Tables(w);
-            var c = Simulation.Inventory.Catalogs.GetValue(t, x => new Catalog(x, Limits));
+            var c = Simulation.Inventory.Catalogs.GetValue(t, x => new Catalog(x));
             var state = w.State;
             int width = Width(w), cells = Area(w);
-            var nations = NativeWorld.Integers(w.Column(state["states"]["nation"]));
             var fertility = Values(w, state["states"]["fertility"]) ?? c.Fertility;
-            var tech = state["nations"]["tech"] is JObject marker ? w.Column<byte>(marker) : Array.Empty<byte>();
             work??=new InventoryScratch();
-            var principles=Array.Empty<JObject>();
-            if(state["diplo"]?["union"] is JObject unions)
-            {
-                var leaders=w.Column(unions);
-                principles=new JObject[leaders.Length];
-                var byLeader=new System.Collections.Generic.Dictionary<int,JObject>();
-                if(state["diplo"]["blocs"] is JArray blocs)foreach(var bloc in blocs)
-                {
-                    int leader=Scalar.Integer(bloc["leader"]);
-                    if(!byLeader.ContainsKey(leader))byLeader.Add(leader,bloc["principles"] as JObject);
-                }
-                for(int i=0;i<leaders.Length;i++)
-                {
-                    int id=NativeWorld.IntegerAt(leaders,i);
-                    if(id>=0)byLeader.TryGetValue(id,out principles[i]);
-                }
-            }
-            var makers=work.Makers=c.MakerStates(nations,tech,principles,work.Makers);
             var mods = Values(w, state["mods"]["output"]);
             var shelf = work.Take(ref work.Shelf,cells);
             var own = work.Take(ref work.Own,cells);
@@ -130,24 +99,22 @@ namespace Ledger.Simulation
                 }
             }
             var markets = state["markets"];
-            var flow = Values(w, markets["flowAvg"]);
-            var exports = Values(w, markets["exportAvg"]);
-            var gap = work.Take(ref work.Gap,cells,false);
-            var spare = work.Take(ref work.Spare,cells,false);
-            // Route search uses the same shortfall and release as the orders.
-            var bases = Values(w, markets["base"]);
-            var price = Values(w, markets["pe"]);
-            var curves = FlowPlanning.Prices(t);
-            // Local stock decides the shortfall. Merchant stock joins the shelf
-            // afterwards, because every seller can supply an export.
+            var flow = balance ? Values(w, markets["flowAvg"]) : null;
+            double[] gap = null, spare = null;
+            // Local stock decides the shortfall, the same one the orders use.
             // One ordinary three-week delivery counts towards the target.
-            for (int i = 0; i < cells; i++)
+            if(balance)
             {
-                gap[i] = 0;
-                if (!(flow[i] > 0)) continue;
-                double need = flow[i] - own[i] - TradeModel.Ready(own[i], idle[i]);
-                gap[i] = Math.Max(0, need + (c.Cover[i % width] * flow[i] + 3 * Math.Max(0, need) - shelf[i]) / TradeModel.Weeks);
+                gap = work.Take(ref work.Gap,cells);
+                for (int i = 0; i < cells; i++)
+                {
+                    if (!(flow[i] > 0)) continue;
+                    double need = flow[i] - own[i] - TradeModel.Ready(own[i], idle[i]);
+                    gap[i] = Math.Max(0, need + (c.Cover[i % width] * flow[i] + 3 * Math.Max(0, need) - shelf[i]) / TradeModel.Weeks);
+                }
             }
+            // Merchant stock joins the shelf afterwards, because every seller
+            // can supply an export.
             var held = w.TradeValues(state["trade"]["held"]);
             var merchants = work.Take(ref work.Merchants, cells);
             foreach (int j in held.Positions())
@@ -156,9 +123,15 @@ namespace Ledger.Simulation
                 if (!(q > 0)) continue;
                 shelf[j % cells] += q; merchants[j % cells] += q;
             }
+            work.Kept = withheld;
+            if(!balance)return (shelf, own, gap, spare, idle);
+            var exports = Values(w, markets["exportAvg"]);
+            var bases = Values(w, markets["base"]);
+            var price = Values(w, markets["pe"]);
+            var curves = TradeModel.Prices(t);
+            spare = work.Take(ref work.Spare,cells);
             for (int i = 0; i < cells; i++)
             {
-                spare[i] = 0;
                 double total = shelf[i] + own[i] - (withheld?[i] ?? 0), local = Math.Max(0, flow[i] - (exports?[i] ?? 0));
                 // Most goods are neither made, stocked nor sold in most states.
                 if (total <= local) continue;
@@ -166,14 +139,13 @@ namespace Ledger.Simulation
                 double ratio = bases[i] > 0 && reserve > 0 ? curves[i % width].ReserveRatio(price[i] / bases[i]) : 0;
                 spare[i] = Math.Max(0, total - reserve * ratio - local);
             }
-            work.Kept = withheld;
-            return (makers, shelf, own, gap, spare, idle);
+            return (shelf, own, gap, spare, idle);
         }
 
         // UI inspections must not register transient arrays in the published world.
         public static (double[] spare, double[] gap) InventoryValues(NativeWorld w)
         {
-            var view = ComputeInventory(w);
+            var view = ComputeInventory(w,balance:true);
             return (view.spare, view.gap);
         }
 
@@ -181,10 +153,9 @@ namespace Ledger.Simulation
         {
             // Only the scheduled freight pass retains its inventory through booking.
             // Forecasts, network opening offers and UI inspections get private buffers.
-            var workspace=includeIdle && w.RouteBuffers!=null ? w.RouteBuffers.Inventory??=new InventoryScratch() : new InventoryScratch();
-            var (makers, shelf, own, gap, spare, idle) = ComputeInventory(w,workspace);
-            var result = new JObject { ["makers"] = w.AddColumn(makers), ["shelf"] = w.AddColumn(shelf),
-                ["own"] = w.AddColumn(own), ["gap"] = w.AddColumn(gap), ["spare"] = w.AddColumn(spare) };
+            var workspace=includeIdle && w.InventoryBuffers!=null ? w.InventoryBuffers : new InventoryScratch();
+            var (shelf, own, _, _, idle) = ComputeInventory(w,workspace);
+            var result = new JObject { ["shelf"] = w.AddColumn(shelf), ["own"] = w.AddColumn(own) };
             if (includeIdle) result["idle"] = w.AddColumn(idle);
             if (includeIdle) result["merchants"] = w.AddColumn(workspace.Merchants);
             if (includeIdle && workspace.Kept != null) result["withheld"] = w.AddColumn(workspace.Kept);

@@ -60,9 +60,8 @@ namespace Ledger.Simulation
         readonly int G,S,N,R;
         Infrastructure infra;
         TradeBlocks blocks;
-        RouteCosts.Book book;
-        RouteCosts costs;
-        RouteUnits graph;
+        TradeBook book;
+        TradeMap graph;
         Tariffs.Policy policy;
         PriceCurve[] curves;
         Buffers buffers;
@@ -78,22 +77,6 @@ namespace Ledger.Simulation
             var dims=w.State["dims"];
             G=Scalar.Integer(dims["nGoods"]); S=Scalar.Integer(dims["nStates"]); N=Scalar.Integer(dims["nNations"]);
             R=tables.Has("overseas_regions") ? tables["overseas_regions"].Count : 0;
-        }
-
-        // Goods an old campaign left waiting on a route go to their merchant
-        // where they are.
-        internal static void Retire(NativeWorld w)
-        {
-            var dims=w.State["dims"];
-            int goods=Scalar.Integer(dims["nGoods"]), states=Scalar.Integer(dims["nStates"]);
-            NativeWorld.TradeColumn held=null;
-            foreach(TradeRow r in TradeRows.Get(w))
-            {
-                if(r.Src<0 || !(r.Waiting>0))continue;
-                held??=w.TradeValues(w.State["trade"]["held"]);
-                held[r.Nation*states*goods+r.Src*goods+r.Good]+=r.Waiting;
-                r.Waiting=0; r.Unpaid=0; r.Order=0;
-            }
         }
 
         internal static void Run(NativeWorld w,JArray reasons,JObject scratch)
@@ -117,14 +100,12 @@ namespace Ledger.Simulation
                 Array.Clear(column,0,column.Length);
             }
             infra=Infrastructure.Read(w);
-            blocks=TradeBlocks.For(w);
-            blocks.Overseas(tables);
-            book=NativeRoutes.Book(w);
-            graph=RouteUnits.For(tables);
-            costs=new RouteCosts(tables,graph,book);
+            blocks=TradeBlocks.Plan(w);
+            book=NativeTrade.Book(w);
+            graph=TradeMap.For(tables);
             policy=(trade["overrides"] as JArray)?.Count>0 || (trade["exceptions"] as JArray)?.Count>0 ?
                 new Tariffs.Policy(tables,trade["overrides"],trade["exceptions"]) : null;
-            curves=FlowPlanning.Prices(tables);
+            curves=TradeModel.Prices(tables);
             var last=ShipmentList.Get(w);
             buffers=w.PoolBuffers??=new Buffers();
             LoadSea();
@@ -197,7 +178,7 @@ namespace Ledger.Simulation
                     double bid=purse==0 ? 0 : A(o["ref"])[i]*A(o["cycle"])[i]*
                         Overseas.DepthFactor(total+Math.Max(0,A(o["inbound"])[i]),normal[i])*purse;
                     seaSlope[i]=normal[i]>0 ? bid*.3*52/normal[i] : 0;
-                    seaPrice[i]=NativeRoutes.PlanBid(w,region,i%G);
+                    seaPrice[i]=NativeTrade.PlanBid(w,region,i%G);
                 }
             }
         }
@@ -321,7 +302,7 @@ namespace Ledger.Simulation
                     int s=blocks.States[i];
                     ref var c=ref data[s*G+g];
                     double fee=bulk*infra.Half[s];
-                    double net=TradeModel.Size(c,curves[g],Math.Min(p+fee,c.Cap),1)-TradeModel.Release(c,curves[g],(p-fee)/(1+RouteCosts.MinimumMargin));
+                    double net=TradeModel.Size(c,curves[g],Math.Min(p+fee,c.Cap),1)-TradeModel.Release(c,curves[g],(p-fee)/(1+TradeBook.MinimumMargin));
                     x.Want[s]=Math.Max(0,net); x.Give[s]=Math.Max(0,-net);
                     supply+=x.Give[s]; demand+=x.Want[s];
                 }
@@ -360,19 +341,19 @@ namespace Ledger.Simulation
         (double Factor,double Border,double Tariff,double Subsidy,double ExpTariff,double ImpSub) Terms(int from,int to,int g,double margin)
         {
             if(from==to)return (1+margin,1,0,0,0,0);
-            var d=Duties(costs,book,G,from,to,g);
+            var d=Duties(book,G,from,to,g);
             var parts=Tariffs.LandedInto(1,0,0,Tariffs.FxRate(book.Par,from,to),d.Tariff,d.Subsidy,margin,d.ExpTariff,d.ImpSub);
             return (parts.landed,parts.border,d.Tariff,d.Subsidy,d.ExpTariff,d.ImpSub);
         }
         // Duty and subvention rates between two owners.
-        internal static (double Tariff,double Subsidy,double ExpTariff,double ImpSub) Duties(RouteCosts costs,RouteCosts.Book book,
+        internal static (double Tariff,double Subsidy,double ExpTariff,double ImpSub) Duties(TradeBook book,
             int goods,int from,int to,int g)
         {
             if(from==to)return (0,0,0,0);
             int Law(int n) => n<0 || book.Law==null ? 0 : book.Law[n];
             int Level(int n,sbyte[] levels) => n<0 ? 0 : levels!=null ? levels[n*goods+g] : Law(n)==0 ? 0 : 1;
             int exports=Level(from,book.ExportLevel), imports=Level(to,book.ImportLevel);
-            return (Math.Max(0,costs.ImportTariff(to,from,g)),Tariffs.SubsidyRate(from,exports),
+            return (Math.Max(0,book.ImportTariff(to,from,g)),Tariffs.SubsidyRate(from,exports),
                 Tariffs.ExportTariffRate(from,Law(from),exports),Tariffs.ImportSubventionRate(to,Law(to),imports));
         }
         // The auction's factor, and the same without export subsidy and import
@@ -385,7 +366,7 @@ namespace Ledger.Simulation
             var terms=Terms(from,to,g,0);
             var unaided=Tariffs.LandedInto(1,0,0,Tariffs.FxRate(book.Par,from,to),terms.Tariff,0,0,terms.ExpTariff,0);
             found=(terms.Factor,unaided.landed);
-            if(from>=0 && to>=0 && costs.ImportTariff(to,from,g)<0)found=(double.PositiveInfinity,double.PositiveInfinity);
+            if(from>=0 && to>=0 && book.ImportTariff(to,from,g)<0)found=(double.PositiveInfinity,double.PositiveInfinity);
             return x.Terms[key]=found;
         }
         int Law(int n) => n<0 || book.Law==null ? 0 : book.Law[n];
@@ -445,7 +426,7 @@ namespace Ledger.Simulation
         {
             if(policy==null || b>=blocks.Count && a==b)return i;
             int to=b<blocks.Count ? blocks.Nation[b] : Tariffs.Gold;
-            while(i<blocks.Start[a+1] && (x.Give[blocks.States[i]]<FlowPlanning.Minimum ||
+            while(i<blocks.Start[a+1] && (x.Give[blocks.States[i]]<TradeModel.Minimum ||
                 Block(blocks.Nation[a],to,blocks.States[i],g)!=null))i++;
             return i;
         }
@@ -456,14 +437,14 @@ namespace Ledger.Simulation
         {
             int B=blocks.Count;
             double moved=0;
-            while(q>=FlowPlanning.Minimum)
+            while(q>=TradeModel.Minimum)
             {
                 int src,dst;
                 double give=double.PositiveInfinity,want=double.PositiveInfinity;
                 if(a<B)
                 {
                     int i=x.Sellers[a];
-                    while(i<blocks.Start[a+1] && x.Give[blocks.States[i]]<FlowPlanning.Minimum)x.Sellers[a]=++i;
+                    while(i<blocks.Start[a+1] && x.Give[blocks.States[i]]<TradeModel.Minimum)x.Sellers[a]=++i;
                     // A banned seller is passed over for this buyer only.
                     i=Seller(i,a,b,g,x);
                     if(i>=blocks.Start[a+1])break;
@@ -475,7 +456,7 @@ namespace Ledger.Simulation
                     int i=x.Buyers[b];
                     if(i>=blocks.Start[b+1])break;
                     dst=blocks.States[i]; want=x.Want[dst];
-                    if(want<FlowPlanning.Minimum){x.Buyers[b]=i+1;continue;}
+                    if(want<TradeModel.Minimum){x.Buyers[b]=i+1;continue;}
                 }
                 else dst=~(b-B);
                 double amount=Math.Min(q,Math.Min(give,want));
@@ -491,14 +472,14 @@ namespace Ledger.Simulation
         {
             int B=blocks.Count;
             int from=src>=0 ? blocks.Nation[a] : Tariffs.Gold, to=dst>=0 ? blocks.Nation[b] : Tariffs.Gold;
-            var terms=Terms(from,to,g,RouteCosts.MinimumMargin);
+            var terms=Terms(from,to,g,TradeBook.MinimumMargin);
             double price=src>=0 ? data[src*G+g].Price : seaPrice[(~src)*G+g];
             double bulk=Bulk(g);
             double outFee=src>=0 ? infra.Half[src] : 0, inFee=dst>=0 ? infra.Half[dst] : 0;
             double fx=Tariffs.FxRate(book.Par,from,to);
-            var parts=from==to ? (border:price+bulk*outFee,duty:0d,sub:0d,margin:RouteCosts.MinimumMargin*price,
-                    landed:price+bulk*(outFee+inFee)+RouteCosts.MinimumMargin*price) :
-                Tariffs.LandedInto(price,bulk*outFee,bulk*inFee,fx,terms.Tariff,terms.Subsidy,RouteCosts.MinimumMargin,
+            var parts=from==to ? (border:price+bulk*outFee,duty:0d,sub:0d,margin:TradeBook.MinimumMargin*price,
+                    landed:price+bulk*(outFee+inFee)+TradeBook.MinimumMargin*price) :
+                Tariffs.LandedInto(price,bulk*outFee,bulk*inFee,fx,terms.Tariff,terms.Subsidy,TradeBook.MinimumMargin,
                     terms.ExpTariff,terms.ImpSub);
             double conv=terms.Factor;
             x.Buffer.Add(new Shipment { Src=src,Dst=dst,Good=g,Nation=dst>=0 ? to : from,Guarantor=guarantor,
@@ -512,7 +493,7 @@ namespace Ledger.Simulation
         {
             x.Buffer=buffers.Found[g];
             x.Buffer.Clear();
-            if(graph.ClassAt(g)==RouteUnits.Local)return;
+            if(graph.ClassAt(g)==TradeMap.Local)return;
             int B=blocks.Count;
             x.Fit(S,B,R);
             x.Terms.Clear();
@@ -555,7 +536,7 @@ namespace Ledger.Simulation
             for(int i=0;i<n;i++)
             {
                 ref var r=ref x.Routes[i];
-                if(!(r.Order>=FlowPlanning.Minimum))continue;
+                if(!(r.Order>=TradeModel.Minimum))continue;
                 x.Exports[r.Src]+=r.Order; x.Imports[r.Dst]+=r.Order;
             }
             for(int b=0;b<B;b++)Level(b,g,x.Imports[b],x.Exports[b],x);
@@ -573,7 +554,7 @@ namespace Ledger.Simulation
             for(int i=0;i<n;i++)
             {
                 ref var r=ref x.Routes[i];
-                if(r.Order>=FlowPlanning.Minimum)Match(r.Src,r.Dst,g,r.Order,-1,x);
+                if(r.Order>=TradeModel.Minimum)Match(r.Src,r.Dst,g,r.Order,-1,x);
             }
             Value(g,x);
             Decay(g,x);
@@ -589,17 +570,17 @@ namespace Ledger.Simulation
                 int i=dst*G+g;
                 double q=buffers.Basis[i]+(waits==null ? 0 : waits[i]);
                 int home=blocks.Of[dst];
-                for(int a=0;a<B && q>=FlowPlanning.Minimum;a++)
+                for(int a=0;a<B && q>=TradeModel.Minimum;a++)
                 {
                     if(blocks.Nation[a]!=nation || !blocks.Reach(a,home) ||
                         Block(nation,blocks.Nation[home],-1,g)!=null)continue;
                     Level(a,g,x.Imports[a],x.Exports[a],x);
-                    for(int k=blocks.Start[a];k<blocks.Start[a+1] && q>=FlowPlanning.Minimum;k++)
+                    for(int k=blocks.Start[a];k<blocks.Start[a+1] && q>=TradeModel.Minimum;k++)
                     {
                         int src=blocks.States[k];
                         double give=x.Give[src];
                         foreach(var s in x.Guaranteed)if(s.Src==src)give-=s.Order;
-                        if(src==dst || give<FlowPlanning.Minimum || Block(nation,blocks.Nation[home],src,g)!=null)continue;
+                        if(src==dst || give<TradeModel.Minimum || Block(nation,blocks.Nation[home],src,g)!=null)continue;
                         double amount=Math.Min(q,give);
                         Add(g,src,dst,amount,a,home,nation,x);
                         x.Guaranteed.Add(x.Buffer[x.Buffer.Count-1]);
@@ -676,7 +657,7 @@ namespace Ledger.Simulation
             for(int i=0;i<list.Count;i++)needed[list.Rows[i].Nation]+=Math.Max(0,Need(list.Rows[i]));
             for(int n=0;n<N;n++)
             {
-                double scale=FlowPlanning.CashScale(cash[n],needed[n]);
+                double scale=TradeModel.CashScale(cash[n],needed[n]);
                 byte no=(byte)(needed[n]>0 && scale==0 ? 1 : 0);
                 if(no!=noCash[n])
                 {

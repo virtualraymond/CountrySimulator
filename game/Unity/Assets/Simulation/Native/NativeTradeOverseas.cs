@@ -118,11 +118,11 @@ namespace Ledger.Simulation
             if(!(o["normal0"] is JObject) || D(w,o,"normal0").Length!=side.Length)
                 o["normal0"]=w.AddColumn((double[])normal.Clone());
             var initial=D(w,o,"normal0");
-            var totals=w.RouteBuffers?.BoughtVolume;
+            var totals=w.VolumeBuffers?.Bought;
             if(totals==null || totals.Length<side.Length)
             {
                 totals=new double[side.Length];
-                if(w.RouteBuffers!=null)w.RouteBuffers.BoughtVolume=totals;
+                if(w.VolumeBuffers!=null)w.VolumeBuffers.Bought=totals;
             }
             double phi=DMath.Pow(2,-1.0/156),sd=.15*Math.Sqrt(1-phi*phi);
             var stream=Scalar.Flag(o["cycleOn"])?w.Random["overseas"]:null;

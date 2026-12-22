@@ -91,7 +91,7 @@ namespace Ledger.Simulation
             var regions=new JArray();
             view["regions"]=regions;
             if(!(state["continent"]?["overseas"] is JObject o)) return;
-            var graph=RouteUnits.For(t);
+            var graph=TradeMap.For(t);
             var infra=Infrastructure.Report(w);
             int grain=t["goods"].IndexOf("grain");
             var levels=new double[t["states"].Count];

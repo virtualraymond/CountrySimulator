@@ -41,7 +41,7 @@ namespace Ledger.Simulation
                 return trade;
             }
             double[] ports;
-            internal double[] Ports(NativeWorld world) => ports??=NativeRoutes.Ports(world);
+            internal double[] Ports(NativeWorld world) => ports??=NativeCarriers.Ports(world);
             internal HostIndex(NativeWorld w,GameTables t)
             {
                 Owner=w.Column<int>(w.State["states"]["nation"]);

@@ -8,7 +8,9 @@ namespace Ledger.Simulation
     // readers and small standalone kernels can link the base world alone.
     public sealed partial class NativeWorld
     {
-        internal NativePaths.RouteStorage RouteBuffers;
+        internal sealed class VolumeScratch { internal double[] Bought; }
+        internal VolumeScratch VolumeBuffers;
+        internal NativeTraders.InventoryScratch InventoryBuffers;
         internal NativeClearing.Workspace ClearingBuffers;
         internal HouseholdBudget.Workspace BudgetBuffers;
         internal LabourMatching.Workspace Matching;
@@ -114,11 +116,16 @@ namespace Ledger.Simulation
         WeeklyProgress.Workspace progressBuffers;
         Experience.Workspace experienceBuffers;
         ReportEvent.Buffer reports;
-        NativePaths.RouteStorage routeBuffers;
+        NativeWorld.VolumeScratch volumeBuffers;
+        PoolPlanner.Buffers poolBuffers;
+        NativeTraders.InventoryScratch inventoryBuffers;
 
         partial void BeginBuffers(NativeWorld world)
         {
-            world.RouteBuffers=routeBuffers??=new NativePaths.RouteStorage();
+            world.VolumeBuffers=volumeBuffers??=new NativeWorld.VolumeScratch();
+            // Weekly working arrays only. Plans, fees and results are copied out.
+            world.PoolBuffers=poolBuffers??=new PoolPlanner.Buffers();
+            world.InventoryBuffers=inventoryBuffers??=new NativeTraders.InventoryScratch();
             // Only hh scratch references these arrays. PopulationViews.Record
             // reduces purchases into its own arrays before the next Begin,
             // and payPackages belongs to the private state column. No published
@@ -140,11 +147,6 @@ namespace Ledger.Simulation
         {
             // The ledger has accepted the new publication and all checkpoint
             // readers are finished. Only the detached table may be overwritten.
-            if(previous.State["trade"]?["routes"] is JArray marker && marker.Annotation<TradeRows>() is TradeRows table)
-            {
-                marker.RemoveAnnotations<TradeRows>();
-                spareRoutes=table;
-            }
             if(!previous.LiveAccounts || !(previous.State["buildings"] is JArray spare))return;
             // Detach the array itself. Removing its property leaves the array
             // parented, which causes Newtonsoft to clone it on insertion.
@@ -152,7 +154,7 @@ namespace Ledger.Simulation
             var politics=previous.State["politics"] as JObject;
             politics?.Replace(new JObject());
             // Retain the other large, plain containers with the same lifetime
-            // as the detached buildings. Routes and annotated rows have their
+            // as the detached buildings. Annotated rows have their
             // own fork logic and must not be recycled through this path.
             var sections=new Dictionary<string,JToken>();
             foreach(string key in Reusable)
@@ -389,7 +391,9 @@ namespace Ledger.Simulation
         partial void FinishBuffers(NativeWorld world)
         {
             NativeInvestment.ReleaseMarketPaths(world);
-            world.RouteBuffers=null;
+            world.VolumeBuffers=null;
+            world.PoolBuffers=null;
+            world.InventoryBuffers=null;
             world.Reports=null;
             world.Demography=null;
             world.InvestmentBuffers=null;
@@ -410,7 +414,9 @@ namespace Ledger.Simulation
         {
             clearing=null;
             budget=null;
-            routeBuffers=null;
+            volumeBuffers=null;
+            poolBuffers=null;
+            inventoryBuffers=null;
             demography=null;
             investments=null;
             progressBuffers=null;
@@ -856,7 +862,6 @@ namespace Ledger.Simulation
         public static IEnumerable<string> Run(NativeWorld w, JArray reasons,
             Action<string> boundary = null, JObject scratch = null,bool journalOnly=false,bool deferJournal=false)
         {
-            using var routeScope = TradeRows.Open(w);
             int week = Scalar.Integer(w.State["week"]), seen = reasons.Count;
             var alerts = (JArray)w.State["alerts"];
             int previous = alerts.Count;

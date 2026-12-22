@@ -18,7 +18,7 @@ static class FlatCampaign
         Transactions Open(SaveEnvelope save)
         {
             var world=new NativeWorld(save,NativeData.Load(content,setup));
-            NativeRoutes.EnableTable(world); NativeMigration.EnableOrigins(world); world.EnableAccountRows();
+            world.CompactTrade(); NativeMigration.EnableOrigins(world); world.EnableAccountRows();
             return new Transactions(world,w=>NativeWeek.Run(w,new JArray()),reuseColumns:true);
         }
         var start=SaveEnvelope.NewGame(content,setup,(string)setup.Nations.First()["id"],"1","standard",false);
@@ -55,7 +55,7 @@ static class FlatCampaign
             var infra=w.State["infra"];
             double[] C(JToken t)=>w.Column<double>(t);
             var basic=C(infra["basic"]);var rail=C(infra["rail"]);var port=C(infra["port"]);var used=C(infra["used"]);var half=C(infra["half"]);
-            var graph=RouteUnits.For(tables);
+            var graph=TradeMap.For(tables);
             var load=new double[basic.Length];
             double ordered=0,bought=0,bulk=0,inland=0;int over=0;
             for(int i=0;i<list.Count;i++)

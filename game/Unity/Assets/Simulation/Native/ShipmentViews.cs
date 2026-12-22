@@ -8,7 +8,7 @@ namespace Ledger.Simulation
         internal static string Key(in Shipment r) => r.Nation+":"+r.Src+":"+r.Dst+":"+r.Good;
 
         // Both halves of the fee for one unit, in the buyer's money.
-        internal static double Fee(in Shipment r,RouteUnits units,double[] par,int[] owners)
+        internal static double Fee(in Shipment r,TradeMap units,double[] par,int[] owners)
         {
             int from=r.Src<0 ? Tariffs.Gold : owners[r.Src], to=r.Dst<0 ? Tariffs.Gold : owners[r.Dst];
             return units.BulkAt(r.Good)*(r.HalfOut*Tariffs.FxRate(par,from,to)+r.HalfIn);
@@ -18,7 +18,7 @@ namespace Ledger.Simulation
         {
             var rows=new JArray();
             if(w.State["trade"]==null)return rows;
-            var units=RouteUnits.For(NativeData.Tables(w.Data));
+            var units=TradeMap.For(NativeData.Tables(w.Data));
             var owners=w.Column<int>(w.State["states"]["nation"]);
             var par=w.State["nations"]["par"] is JObject marker ? w.Column<double>(marker) : null;
             var list=ShipmentList.Get(w);

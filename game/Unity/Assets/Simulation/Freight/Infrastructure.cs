@@ -24,15 +24,24 @@ namespace Ledger.Simulation
             return 3+Math.Min(limit,rate*people/100000)*(1+(coastal?.05:0)+(capital?.10:0));
         }
 
+        static Infrastructure Make(int states) => new Infrastructure { Basic=new double[states],Rail=new double[states],
+            Port=new double[states],Supply=new double[states],Used=new double[states],Half=new double[states],
+            Rest=new double[states],Refused=new double[states] };
+
+        // The weekly planner's own numbers, kept on its world.
         internal static Infrastructure Read(NativeWorld w)
+        {
+            int states=Scalar.Integer(w.State["dims"]["nStates"]);
+            if(w.Infra==null || w.Infra.Basic.Length!=states)w.Infra=Make(states);
+            Fill(w,w.Infra);
+            return w.Infra;
+        }
+
+        static void Fill(NativeWorld w,Infrastructure infra)
         {
             var t=NativeData.Tables(w.Data);
             var s=w.State;
             int S=Scalar.Integer(s["dims"]["nStates"]), N=Scalar.Integer(s["dims"]["nNations"]);
-            var infra=w.Infra;
-            if(infra==null || infra.Basic.Length!=S)
-                w.Infra=infra=new Infrastructure { Basic=new double[S],Rail=new double[S],Port=new double[S],
-                    Supply=new double[S],Used=new double[S],Half=new double[S],Rest=new double[S],Refused=new double[S] };
             Array.Clear(infra.Rail,0,S); Array.Clear(infra.Port,0,S);
             Array.Clear(infra.Used,0,S); Array.Clear(infra.Refused,0,S);
             var owner=w.Column<int>(s["states"]["nation"]);
@@ -60,14 +69,14 @@ namespace Ledger.Simulation
                 if(cars!=null && i<cars.Length)infra.Basic[i]+=cars[i]*(owned && Knows(n,lorries) ? 2*PerCar : PerCar);
             }
             var perLevel=Levels(t);
-            var bonus=NativeRoutes.RailBonus(w,N);
-            var transport=NativeRoutes.Transport(w);
+            var bonus=NativeCarriers.RailBonus(w,N);
+            var transport=NativeCarriers.Transport(w);
             foreach(var (state,b) in transport.Ports)
-                infra.Port[state]+=NativeRoutes.Open(b)*PerLevel(perLevel,b,"port");
+                infra.Port[state]+=NativeCarriers.Open(b)*PerLevel(perLevel,b,"port");
             foreach(var (state,b) in transport.Railways)
             {
                 int n=owner[state];
-                infra.Rail[state]+=NativeRoutes.Open(b)*PerLevel(perLevel,b,"railway")*(1+((uint)n<(uint)N ? bonus[n] : 0));
+                infra.Rail[state]+=NativeCarriers.Open(b)*PerLevel(perLevel,b,"railway")*(1+((uint)n<(uint)N ? bonus[n] : 0));
             }
             var saved=s["infra"]?["half"] is JObject h ? w.Column<double>(h) : null;
             var par=Par(w);
@@ -79,7 +88,6 @@ namespace Ledger.Simulation
                 infra.Rest[i]=Fee/2*local;
                 infra.Half[i]=saved!=null && saved.Length==S ? saved[i]*local : infra.Rest[i];
             }
-            return infra;
         }
 
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,Dictionary<string,double>> levels=new();
@@ -131,9 +139,10 @@ namespace Ledger.Simulation
                 for(int s=0;s<states;s++)r.Half[s]=gold[s]*Local(par,owner[s]);
                 return r;
             }
-            var live=Read(w);
-            return new Reading { Basic=(double[])live.Basic.Clone(),Rail=(double[])live.Rail.Clone(),
-                Port=(double[])live.Port.Clone(),Used=new double[states],Half=(double[])live.Half.Clone() };
+            // A reader fills its own copy and leaves the planner's alone.
+            var live=Make(states);
+            Fill(w,live);
+            return new Reading { Basic=live.Basic,Rail=live.Rail,Port=live.Port,Used=live.Used,Half=live.Half };
         }
 
         // Public works order more infrastructure when a fifth more cargo would not fit.
@@ -155,7 +164,7 @@ namespace Ledger.Simulation
             var all=Levels(NativeData.Tables(w.Data));
             string method=NativeInvestment.OpeningMethod(w,n,type,s);
             if((method==null || !all.TryGetValue(method,out double v)) && !all.TryGetValue(type,out v))return 0;
-            if(type=="railway")v*=1+NativeRoutes.RailBonus(w,Scalar.Integer(w.State["dims"]["nNations"]))[n];
+            if(type=="railway")v*=1+NativeCarriers.RailBonus(w,Scalar.Integer(w.State["dims"]["nNations"]))[n];
             return v*PerInfra;
         }
 

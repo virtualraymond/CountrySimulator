@@ -19,7 +19,7 @@ static class TradeCampaign
         var setup=new CampaignSetup(content,catalog.OfType<JObject>().Single(x=>(string)x["id"]==map));
         var save=SaveEnvelope.NewGame(content,setup,(string)setup.Nations.First()["id"],seed,"standard",false);
         var world=new NativeWorld(save,NativeData.Load(content,setup));
-        NativeRoutes.EnableTable(world); NativeMigration.EnableOrigins(world); world.EnableAccountRows();
+        world.CompactTrade(); NativeMigration.EnableOrigins(world); world.EnableAccountRows();
         using var tx=new Transactions(world,w=>NativeWeek.Run(w,new JArray()),reuseColumns:true);
         var tables=NativeData.Tables(world.Data); var goods=tables["goods"];
         int G=goods.Count,S=(int)world.State["dims"]["nStates"],A=S*G;
@@ -41,9 +41,9 @@ static class TradeCampaign
             var bases=C("markets","base"); var price=C("markets","price"); var want=C("markets","localWanted"); var wait=C("markets","localWait");
             var hh=C("markets","hhFill"); var flow=C("markets","flowAvg"); var use=C("markets","recurring"); var late=C("markets","useWait");
             var held=w.TradeValues(w.State["trade"]["held"]);
-            double[] merchant=new double[G],ask=new double[G],got=new double[G],worth=new double[G],level=new double[G],bought=new double[G],shipped=new double[G],moving=new double[G];
+            double[] merchant=new double[G],ask=new double[G],got=new double[G],worth=new double[G],level=new double[G];
             foreach(int k in held.Positions())merchant[k%G]+=held[k];
-            int cells=0,low=0,stapleCells=0,stapleLow=0,severe=0; double stapleWant=0,stapleGot=0,all=0,filled=0,input=0,missing=0,freight=0;
+            int cells=0,low=0,stapleCells=0,stapleLow=0,severe=0; double stapleWant=0,stapleGot=0,all=0,filled=0,input=0,missing=0;
             for(int i=0;i<A;i++)
             {
                 int g=i%G; if(!(want[i]>1e-9))continue;
@@ -70,12 +70,6 @@ static class TradeCampaign
             }
             for(int i=0;i<employed.Length;i++){int n=nation[i/(employed.Length/S)]; if(n>=0)by[n][4]+=employed[i];}
             if(people!=null)for(int i=0;i<people.Length;i++){int n=nation[i/(people.Length/S)]; if(n>=0)by[n][5]+=people[i];}
-            int routes=0;
-            foreach(var r in TradeRows.Get(w))
-            {
-                routes++;
-                bought[r.Good]+=r.Bought; double q=r.Shipped??0; shipped[r.Good]+=q; freight+=q*r.FreightUnit; moving[r.Good]+=r.Waiting;
-            }
             var services=new JObject();
             var supply=C("services","supply"); var sold=C("services","sold"); var asked=C("services","demand");
             foreach(string id in new[]{"haulage","railfreight","shipping"})
@@ -91,17 +85,16 @@ static class TradeCampaign
                         Array column=null; try{column=w.Column((JObject)p.Value);}catch{}
                         if(column is double[] x)sha.AppendData(MemoryMarshal.AsBytes(x.AsSpan()));
                     }
-            foreach(var r in TradeRows.Get(w))sha.AppendData(MemoryMarshal.AsBytes(new[]{r.Order,r.Bought,r.Waiting,r.Landed,r.Shipped??-1}.AsSpan()));
             var hash=Convert.ToHexString(sha.GetCurrentHash()).Substring(0,16);
             double planMs=0;
 #if PROBE
             planMs=(Probe.Ticks[2]-plan)*1000.0/Stopwatch.Frequency; plan=Probe.Ticks[2];
 #endif
             writer.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(new {
-                week,ms,planMs,stages=Stages(),alloc=GC.GetTotalAllocatedBytes()-gc,hash,routes,cells,low,stapleCells,stapleLow,severe,
-                want=all,filled,stapleWant,stapleGot,input,missing,freight,jobs=C("households","employed").Sum(),people=C("households","pop")?.Sum()??0,
+                week,ms,planMs,stages=Stages(),alloc=GC.GetTotalAllocatedBytes()-gc,hash,cells,low,stapleCells,stapleLow,severe,
+                want=all,filled,stapleWant,stapleGot,input,missing,jobs=C("households","employed").Sum(),people=C("households","pop")?.Sum()??0,
                 owners=C("nations","ownersCash").Sum(),broke=C("nations","ownersCash").Count(x=>x<=0),services,nations=week<=4 || week%13==0 ? by.Select(R).ToArray() : null,
-                merchant=R(merchant),ask=R(ask),got=R(got),level=R(level),bought=R(bought),shipped=R(shipped),waiting=R(moving) }));
+                merchant=R(merchant),ask=R(ask),got=R(got),level=R(level) }));
             if(week%13==0)writer.Flush();
         }
         return 0;
@@ -116,7 +109,7 @@ static class TradeCampaign
         Transactions Open(SaveEnvelope save)
         {
             var world=new NativeWorld(save,NativeData.Load(content,setup));
-            NativeRoutes.EnableTable(world); NativeMigration.EnableOrigins(world); world.EnableAccountRows();
+            world.CompactTrade(); NativeMigration.EnableOrigins(world); world.EnableAccountRows();
             return new Transactions(world,w=>NativeWeek.Run(w,new JArray()),reuseColumns:true);
         }
         void Play(Transactions tx,int weeks){for(int d=0;d<7*weeks;d++)tx.StepDay();}
