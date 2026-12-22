@@ -230,6 +230,46 @@ Day 56 to 63 took 6.105 s on Trade, including 6.057 s from Step request to Accep
 
 Only live/player.log represents the measured visible tour. Exclude demo/ from timings because the demonstration launched under disk load. The measured run waited for five quiet samples, then recorded 45 load samples without another player, compiler or external Node CPU activity. All four measured launches exited successfully. Run python check.py in the capture directory to recompute periods, navigation markers and frame gaps. A fresh build requires the historical local inputs described in the [capture instructions](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/construction-28e4d371/README.md).
 
+## Why weeks 9 and 10 stalled
+
+**The same two stalls occurred on the main map without any player orders.** A weekly famine alert synchronously built a national set of relief options before the player could advance. Construction refreshes added a separate recurring wait. Opening Buildings produced a third, shorter hitch on this tour.
+
+The [raw traces and reproduction steps](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/construction-28e4d371/attribution/README.md) cover 12 weeks per visible launch at 0993de76, with the same Unity sources as 28e4d371, seed, historical input, resolution, backend and Max speed as above. Four lighter runs used daily stage tracing. Times are seconds. Elapsed starts at Run, including initial order processing. Weeks start at the first step for that week. Report wait sums read to return, including attempted refreshes superseded by new orders. Do not add overlapping measurements.
+
+| Visible run | Elapsed | Step to acceptance, summed | Report wait | Week 9 | Week 10 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Map, no orders | 20.71 | 20.56 | 0 | 5.86 | 5.82 |
+| Map, 12 orders | 25.10 | 21.97 | 0 | 6.02 | 6.66 |
+| Construction, 12 orders | 35.33 | 21.91 | 9.53 | 7.19 | 6.33 |
+| Tab tour, 12 orders | 34.60 | 22.03 | 7.51 | 6.54 | 5.71 |
+
+The desk submitted the orders together and the two panel runs spaced requests by at least 350 ms. All were issued on day zero without pausing. Desk order handling took 2.95 s. The 1.41 s difference in summed step time between the two desk launches cannot establish a general order cost from one pair. All three ordered runs and the separate Standard profiler run issued the same building and state sequence and finished with serialized hash 2944850cbe79a7f6. The no-order hash was 8bfe0acc83526bb0.
+
+### Where the time went
+
+In the light desk run with orders, publication took 5.294 and 5.942 s versus 0.042–0.125 s in the other ten weeks. Without orders, publication still took 5.184 and 5.137 s. In the tour, the managed heap increased by 1,525 and 1,958 decimal MB during these two publication intervals. This is net heap change across collections, not allocated bytes or proof of a leak.
+
+The [Standard method report](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/construction-28e4d371/attribution/orders-standard/report.html) covers all 84 days at the desk with orders. Probes increased elapsed time. Use the method data to explain the path and the lighter runs for gameplay timing. Inclusive measurements nest.
+
+| Standard profiler evidence | Week 9 | Week 10 |
+| --- | ---: | ---: |
+| Publication | 6.343 s | 6.379 s |
+| PopulationTriage.Read inside AlertViews.Present | 6.245 s | 6.276 s |
+| TradeRows.Export inside triage | 2.720 s | 2.891 s |
+| Full route objects created | 74,689 | 77,991 |
+| PopulationTriage.State across 53 states | 3.521 s | 3.381 s |
+| Calls to BuildingViews.Room across the week | 1,007 | 954 |
+
+1. CampaignSession.Publish calls AlertViews.Present after settlement even with no panel. In AlertViews.Present.cs an owned state with famState set triggers PopulationTriage.Read once. The profiler recorded that call only in weeks 9 and 10. The alert is triggered by the simulation state independently of any menu.
+2. PopulationTriage.cs requests NativeWorld.RouteView without filters. NativeRoutesBook.cs exports every route to JSON objects with paths, modes, trade details and other fields. The outgoing and incoming searches then filter for just the staple good and state. They repeatedly traverse the materialized array.
+3. Triage also evaluates relief options. It caches a plan by building type but rechecks placement for each affected state. Build ran 18 and 17 times. BuildingViews.Room took 1.522 and 1.495 s inclusive across the weeks respectively. NativeConstruction.LimitRoom can scan buildings and sites when placement and planning indexes are absent. A targeted optimization would filter the staple routes before conversion, group by endpoint once and reuse eligible placement results within the same read. Preserve route order, state preference, ranking, capacity and all relief actions. No optimization or rule change was tested here.
+
+### A separate frame hitch
+
+On the lighter tab tour, Buildings was requested at 21,558.509 ms, returned its data at 21,873.197 ms and finished mounting at 22,790.135 ms. The 916.938 ms mounting interval coincided with a 930.8 ms gap between Update calls. That gap was absent in the earlier 15-week tour. During the multi-second publication waits the map kept updating. Neither measure establishes physical screen presentation. No lighter run recorded a ten-second week.
+
+Exclude the separate tour-standard attempt. It stopped on day 36 in EarthImages.Decode during Buildings navigation. The complete orders-standard recovery stayed on the desk. Duplicate order log markers in the Standard build were checked as pairs against the 12 accepted orders and matching final hash. The new offline reader rejects partial logs. The [profiling workflow](../../workflows/ledger-profile.md) and paired skills remain applicable. The capture guide documents the required workload injection order, daily trace grouping and launch isolation.
+
 ## Reuse
 
 See [Codex profiling](../../../../.agents/skills/ledger-profile/SKILL.md) and [Claude profiling](../../../../.claude/skills/ledger-profile/SKILL.md).
