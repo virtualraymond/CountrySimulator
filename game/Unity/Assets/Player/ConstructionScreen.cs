@@ -819,8 +819,8 @@ namespace Ledger.Player
             well.style.position=Position.Absolute;
             well.style.left=well.style.right=3;
             // Leave space for the painted shadow below the lower rail.
-            well.style.top=stacked?2:3;
-            well.style.bottom=stacked?2:5;
+            well.style.top=stacked?5:3;
+            well.style.bottom=stacked?8:showLip?6:5;
             // Queue rows retain the grain under a charcoal wash. The sector meter keeps its own palette.
             well.style.backgroundColor=(Color)(showLip?new Color32(43,45,49,169):new Color32(2,6,9,174));
             well.style.overflow=Overflow.Hidden;
@@ -1598,7 +1598,7 @@ namespace Ledger.Player
                 caption.style.flexBasis=0;caption.style.flexGrow=1;
                 bool ordinary=why=="Waiting to start";
                 caption.style.paddingTop=6;
-                caption.style.paddingBottom=7;
+                caption.style.paddingBottom=9;
                 var identity=Text(caption,ordinary?name:name+" · "+why,12);
                 identity.pickingMode=PickingMode.Ignore;
                 identity.style.flexGrow=1;
@@ -1880,7 +1880,7 @@ namespace Ledger.Player
                     siteRow.AddToClassList("construction-project-row");
                     QueueLine(siteRow,Array.IndexOf(filtered,site)+1);
                     bool stacked=track!=null && name.Length>26;
-                    siteRow.style.height=stacked?44:36;
+                    siteRow.style.height=stacked?48:36;
                     if(desktop!=null)desktop.QueueProject(siteRow,(string)site["type"],(string)site["state"]);
                     var cost = site["cost"];
                     var samples = site["weeklyWork"] as JArray;
@@ -1908,8 +1908,9 @@ namespace Ledger.Player
                     title.AddToClassList("construction-detail-hint");
                     if(track==null)CampaignScreen.QueueStyle(title);
                     ProjectTrack(title,track);
-                    title.style.height=stacked?38:29;
-                    title.style.paddingTop=title.style.paddingBottom=0;
+                    title.style.height=stacked?42:29;
+                    title.style.paddingTop=0;
+                    title.style.paddingBottom=stacked?4:2;
                     title.style.flexDirection=FlexDirection.Row;
                     title.style.alignItems=Align.Center;
                     title.style.marginTop=title.style.marginBottom=0;

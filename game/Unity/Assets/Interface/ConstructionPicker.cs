@@ -391,7 +391,7 @@ namespace Ledger.Player
             Edge(tip,new Color32(146,117,72,255),1,3);
             Color green=new Color32(147,211,140,255),red=new Color32(237,133,109,255),
                 cream=new Color32(233,222,195,255),muted=new Color32(181,173,157,255);
-            string Money(double v)=>(v<0?"−£":"+£")+Math.Abs(v).ToString("N2");
+            string Money(double v)=>Math.Abs(v)<.005?"£0.00":(v<0?"−£":"+£")+Math.Abs(v).ToString("N2");
             void Fact(string key,string caption,Color color,int font=13,bool section=false)
             {
                 var band=new VisualElement{pickingMode=PickingMode.Ignore};
@@ -440,7 +440,7 @@ namespace Ledger.Player
                 if(earnings.HasValue)
                 {
                     Fact(null,"Forecast for the next level only",muted,13,true);
-                    Fact("ui-ic-coin",Money(earnings.Value)+" change in weekly earnings",earnings>=0?green:red);
+                    Fact("ui-ic-coin",Money(earnings.Value)+" change in weekly earnings",Math.Abs(earnings.Value)<.005?cream:earnings>0?green:red);
                     double delta=earnings.Value-(double)expansion["bal"];
                     if((double?)expansion["run"]==0)Fact(null,"No additional sales expected. The new level is forecast to sit idle, with no production or hiring.",muted);
                     else if(built+queued>0 && Math.Abs(delta)>=.005)
@@ -1320,9 +1320,9 @@ namespace Ledger.Player
                 }
                 Column("State","State",0,"Sort by state");
                 int levelWidth=PickerMineral(selected)!=null?60:45;
-                Column("Levels",levelWidth==45?"Size":"Levels",levelWidth,levelWidth==60
+                Column("Levels","Size",levelWidth,levelWidth==60
                     ?"Built + queued or underway / known deposit levels":"Levels built, waiting and underway");
-                Column("Workers","Hireable",68,"Workers available for the largest occupation per level, including eligible peasants. Hover for total state unemployment.");
+                Column("Workers","Workers",68,"Workers available for the largest occupation per level, including eligible peasants. Hover for total state unemployment.");
                 Column("Output","Prod.",72,"Predicted annual output less inputs per 1,000 workers");
                 Column("Balance","Earnings +1",72,"Forecast weekly change in earnings from one more level");
                 Art(header,Painting("cq-edit")!=null?"cq-edit":"ui-ic-crane",32,17);
@@ -1450,8 +1450,9 @@ namespace Ledger.Player
                         }
 
                         Cell(line,r.productivity.HasValue?ConstructionScreen.DisplayMoney(r.productivity.Value):"—",72);
-                        var gain=Cell(line,r.earn.HasValue?(r.earn>=0?"▲ +":"▼ ")+ConstructionScreen.DisplayMoney(r.earn.Value):"—",72);
-                        if(r.earn.HasValue)gain.style.color=(Color)(r.earn>=0?new Color32(155,214,138,255):new Color32(244,139,116,255));
+                        bool signedGain=r.earn.HasValue && Math.Abs(r.earn.Value)>=.005;
+                        var gain=Cell(line,signedGain?(r.earn>0?"▲ +":"▼ ")+ConstructionScreen.DisplayMoney(r.earn.Value):r.earn.HasValue?"£0.00":"—",72);
+                        if(signedGain)gain.style.color=(Color)(r.earn>=0?new Color32(155,214,138,255):new Color32(244,139,116,255));
                         var add=Order(line,"+",r.id);
                         add.name="construct-in-"+r.id;
                         add.style.width=32;
