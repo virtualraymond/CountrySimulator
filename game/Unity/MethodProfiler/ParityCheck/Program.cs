@@ -11,7 +11,7 @@ int weeks = int.Parse(args[3]);
 var catalog = JArray.Parse(File.ReadAllText(Path.Combine(content, "catalog.json")));
 var setup = new CampaignSetup(content, catalog.OfType<JObject>().Single(x => (string)x["id"] == "aurelith"));
 string nation = (string)setup.Nations.First()["id"];
-var save = SaveEnvelope.NewGame(content, setup, nation, "1", "standard", false);
+var save = SaveEnvelope.NewGame(content, setup, nation, "1", "standard");
 var world = new NativeWorld(save, NativeData.Load(content, setup));
 NativeMigration.EnableOrigins(world);
 world.EnableAccountRows();

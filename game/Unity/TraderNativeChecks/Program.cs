@@ -25,7 +25,7 @@ NativeTraders.NoteSold(world, 0, 0, 0, .23);
 // One shipment stands for the load the merchant buys at its source.
 var list = ShipmentList.Get(world);
 list.Add(new Shipment { Src = 0, Dst = 1, Good = 0, Nation = 0, Guarantor = -1 });
-NativeTraders.NoteBuy(world, reasons, scratch, 0, 0, 3, 2, 12, false, 0);
+NativeTraders.NoteBuy(world, reasons, scratch, 0, 0, 3, 2, 12, 0);
 NativeTraders.Settle(world, reasons, scratch);
 Console.WriteLine(new JObject { ["inventory"] = inventory, ["orders"] = orders,
     ["spare"] = JArray.FromObject(spare), ["gap"] = JArray.FromObject(gap), ["bought"] = list.Rows[0].Bought,

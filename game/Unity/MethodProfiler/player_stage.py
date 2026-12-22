@@ -16,7 +16,7 @@ CONNECT = """            if(Environment.GetEnvironmentVariable("QUEUE_RUN") is s
             {
                 Application.runInBackground=true;
                 try {
-                    Debug.Log($"QP setup {mode} {setup.Map} {nation} {seed} {level} {network} {Screen.width}x{Screen.height}");
+                    Debug.Log($"QP setup {mode} {setup.Map} {nation} {seed} {level} {Screen.width}x{Screen.height}");
                     experiment=mode;
                     if(!profileStarted){
                         LedgerProfiling.Probe.Start(Environment.GetEnvironmentVariable("CHECK_PLAY"),false);
@@ -25,7 +25,7 @@ CONNECT = """            if(Environment.GetEnvironmentVariable("QUEUE_RUN") is s
                     }
                     tracedWeek=session.Clock.Next.Week;
                     if(mode!="manual"){
-                        if(!isolatedEarthSlots || !fresh || setup.Map!="earth1836" || nation!="usa" || seed!="1" || network || level!=1)throw new Exception("bad setup");
+                        if(!isolatedEarthSlots || !fresh || setup.Map!="earth1836" || nation!="usa" || seed!="1" || level!=1)throw new Exception("bad setup");
                         for(int i=0;i<15;i++)await Task.Yield();
                         if(mode=="tour" || mode=="panel")Open("construction");
                         while(busy || NeedsReport())await Task.Yield();
