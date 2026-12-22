@@ -206,6 +206,57 @@ namespace Ledger.Player
             var slot=Painting("action-plates-normal",true);
             var idleBase=Painting("bn-filter-normal");
             var litBase=Painting("bn-filter-selected");
+            var stateFace=Painting("action-reg-surfaces-state",true);
+            var stateHover=Painting("action-reg-surfaces-state-hover",true);
+            var staffFace=Painting("action-reg-surfaces-employment",true);
+            var cashFace=Painting("action-reg-surfaces-reserves",true);
+            var buildFace=Painting("action-reg-buttons-brass");
+            var buildHover=Painting("action-reg-buttons-brass-hover");
+            var buildGlyph=Painting("action-reg-symbols-add");
+            var openFace=Painting("action-reg-buttons-pewter");
+            var openHover=Painting("action-reg-buttons-pewter-hover");
+            var openGlyph=Painting("action-reg-symbols-open");
+            void ActionFace(Button button,Texture2D normal,Texture2D hover,Texture2D glyph)
+            {
+                // CheckBuildRoom can replace the image and disable a build seal after a click.
+                if(!button.enabledSelf||normal==null||hover==null||glyph==null)return;
+                button.style.backgroundImage=normal;
+                button.RegisterCallback<PointerEnterEvent>(_=>{if(button.enabledSelf)button.style.backgroundImage=hover;});
+                button.RegisterCallback<PointerLeaveEvent>(_=>{if(button.enabledSelf)button.style.backgroundImage=normal;});
+                // Paint on the button itself so the unavailable seal never has an active glyph over it.
+                button.generateVisualContent+=context=>{
+                    if(!button.enabledSelf)return;
+                    var rect=button.contentRect;
+                    float radius=Mathf.Min(rect.width,rect.height)*.34f;
+                    if(radius<=0)return;
+                    var middle=rect.center;
+                    var mesh=context.Allocate(4,6,glyph);
+                    void Corner(float x,float y,float u,float v)=>mesh.SetNextVertex(new Vertex{
+                        position=new Vector3(middle.x+x,middle.y+y,Vertex.nearZ),uv=new Vector2(u,v),tint=Color.white});
+                    Corner(-radius,-radius,0,1);Corner(radius,-radius,1,1);
+                    Corner(radius,radius,1,0);Corner(-radius,radius,0,0);
+                    mesh.SetNextIndex(0);mesh.SetNextIndex(1);mesh.SetNextIndex(2);
+                    mesh.SetNextIndex(2);mesh.SetNextIndex(3);mesh.SetNextIndex(0);
+                };
+            }
+            void InsetFace(VisualElement target,Texture2D face)
+            {
+                if(face==null)return;
+                var style=target.style;
+                style.backgroundImage=face;
+                style.backgroundSize=new BackgroundSize(Length.Percent(100),Length.Percent(100));
+                style.unitySliceLeft=style.unitySliceRight=Mathf.RoundToInt(face.width*.16f);
+                style.unitySliceTop=style.unitySliceBottom=Mathf.RoundToInt(face.height*.16f);
+                style.unitySliceScale=40f/face.width;
+                style.unityBackgroundImageTintColor=new Color(1,1,1,.65f);
+            }
+            void StateFace(Button button)
+            {
+                InsetFace(button,stateFace);
+                if(stateFace==null||stateHover==null)return;
+                button.RegisterCallback<PointerEnterEvent>(_=>button.style.backgroundImage=stateHover);
+                button.RegisterCallback<PointerLeaveEvent>(_=>button.style.backgroundImage=stateFace);
+            }
             void Highlight(Button button,bool selected)
             {
                 if(idleBase==null || litBase==null)
@@ -441,7 +492,8 @@ namespace Ledger.Player
             double Fill(List<JObject> set)=>Sum(set,"need")>0?Math.Min(1,Sum(set,"staff")/Sum(set,"need")):-1;
             double Reserve(List<JObject> set)=>set.Average(ReserveRatio);
             scroll.Add(table);
-            int[] widths={0,81,53,90,53,53,80,75,75,69,64,77,100};
+            int[] summaryWidths={0,0,110,0,184,0,148,148};
+            int[] siteWidths={0,146,53,90,53,53,80,75,75,69,64,77,100};
             string OwnerLabel(string owner)=>owner=="Government"?"State":owner;
             Toggle SelectionBox(bool selectedNow,string label)
             {
@@ -456,8 +508,9 @@ namespace Ledger.Player
                 return toggle;
             }
             double Sum(IEnumerable<JObject> set,string key)=>set.Sum(x=>(double?)x[key]??0);
-            double Productivity(List<JObject> set)=>Sum(set,"staff")>0 ?
-                52*(Sum(set,"revenue")-Sum(set,"inputs"))/Sum(set,"staff"):double.NegativeInfinity;
+            static double AnnualProductivity(double staff,double revenue,double inputs)=>
+                staff>0?52*(revenue-inputs)/staff:double.NegativeInfinity;
+            double Productivity(List<JObject> set)=>AnnualProductivity(Sum(set,"staff"),Sum(set,"revenue"),Sum(set,"inputs"));
             const string firstReport="Awaiting first weekly report";
             bool opening=(int?)view["week"]==0;
             static bool EmptyAccount(JObject site)=>
@@ -498,7 +551,7 @@ namespace Ledger.Player
                 activeGrouping.style.unityBackgroundImageTintColor=Color.white;
                 (grouped?flat:byType).style.unityBackgroundImageTintColor=(Color)new Color32(184,194,209,255);
                 // The flexible name column yields space for full state names in site view.
-                widths[1]=grouped?81:146;
+                var widths=grouped?summaryWidths:siteWidths;
                 visit.search=search.value;
                 visit.area=location.index>0?ids[location.index-1]:null;
                 var words=search.value.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);
@@ -553,7 +606,8 @@ namespace Ledger.Player
                 Key(pager,"Next",()=>Draw(offset+page),81).SetEnabled(offset+page<rows.Count);
                 var header=Line(table);
                 var titles=new[]{"Name","State","Levels","Methods","Staff","Cash","Productivity","Balance/wk","Profitability","Prof. vs all","Owner","Status","Actions"};
-                foreach(int at in new[]{0,1,10,2,3,4,5,7,8,9,6,11,12})
+                if(grouped)titles[7]="Weekly balance";
+                foreach(int at in grouped?new[]{0,2,4,6,7}:new[]{0,1,10,2,3,4,5,7,8,9,6,11,12})
                 {
                     string title=titles[at];
                     if(at==12){Text(header,title,13,true).style.width=widths[at];continue;}
@@ -601,6 +655,19 @@ namespace Ledger.Player
                     if(expandFirst){open.Add(key);expandFirst=false;}
                     var entry=Line(table);
                     IndustryInset(entry,num++%2==0?new Color32(43,43,39,246):new Color32(33,35,34,246));
+                    string scene=type switch {
+                        "farm"=>"wheat","fishery"=>"fishing","shipyard"=>"shipyard",
+                        "cannery"=>"food","plots"=>"subsistence",_=>null
+                    };
+                    if(scene!=null && Painting("action-reg-vignettes-"+scene,true) is Texture2D landscape)
+                    {
+                        var backdrop=new Image{image=landscape,pickingMode=PickingMode.Ignore,scaleMode=ScaleMode.StretchToFill};
+                        backdrop.style.position=Position.Absolute;
+                        backdrop.style.right=backdrop.style.top=backdrop.style.bottom=0;
+                        backdrop.style.width=grouped?108:84;
+                        backdrop.style.opacity=.29f;
+                        entry.Add(backdrop);
+                    }
                     var tick=SelectionBox(set.All(selected.Contains),Title(first));
                     tick.showMixedValue=!tick.value && set.Any(selected.Contains);
                     tick.RegisterValueChangedCallback(e=>{
@@ -608,7 +675,7 @@ namespace Ledger.Player
                         tick.showMixedValue=false;SelectionChanged();Draw(offset);
                     });
                     entry.Add(tick);
-                    int portraitSize=grouped?46:36;
+                    const int portraitSize=36;
                     var portrait=Art(entry,BuildingPaintingKey(type),portraitSize,portraitSize);
                     bool expanded=open.Contains(key);
                     string marker=expandIcon!=null?"":expanded?"▼":"▶";
@@ -623,7 +690,7 @@ namespace Ledger.Player
                         if(!open.Add(key))open.Remove(key);
                         Draw(offset);
                     });
-                    name.style.height=grouped?51:39;
+                    name.style.height=39;
                     name.style.backgroundImage=titleSurface;
                     if(expandIcon!=null)
                     {
@@ -672,6 +739,7 @@ namespace Ledger.Player
                         {
                             double ratio=at==4?Fill(set):Reserve(set);
                             IndustryInset(text,new Color32(26,24,21,255));
+                            if(ratio>=0)InsetFace(text,at==4?staffFace:cashFace);
                             text.style.paddingBottom=4;
                             text.style.height=25;
                             var meter=new VisualElement{pickingMode=PickingMode.Ignore};
@@ -685,13 +753,10 @@ namespace Ledger.Player
                         text.style.whiteSpace=WhiteSpace.Normal;
                         text.style.unityTextAlign=TextAnchor.MiddleCenter;
                     }
-                    if(set.Count==1)Key(entry,State(first),()=>Navigate("state",(string)first["state"],1),widths[1]).tooltip=State(first);
-                    else Cell(set.Count+" sites",1,string.Join(", ",set.Select(State)));
-                    var owners=set.Select(b=>(string)b["owner"]).Distinct().ToList();
-                    if(!grouped&&first["sale"] is JObject offer)
+                    void SaleButton(VisualElement row,JObject site,JObject offer)
                     {
-                        var ownerButton=Key(entry,OwnerLabel(owners[0]),()=>{saleOrder(first);Draw(offset);},widths[10]);
-                        bool? listingOrder=pendingIntent(first,"privatize");
+                        var ownerButton=Key(row,OwnerLabel((string)site["owner"]),()=>{saleOrder(site);Draw(offset);},siteWidths[10]);
+                        bool? listingOrder=pendingIntent(site,"privatize");
                         ownerButton.tooltip=(bool)offer["forced"]?"Sale required by law":(bool)offer["blocked"]?"Privatization prohibited":
                             listingOrder==true?"Sale queued · Withdraw from sale":
                             listingOrder==false?"Withdrawal queued · Privatize state levels":
@@ -699,59 +764,102 @@ namespace Ledger.Player
                         ownerButton.SetEnabled(!(bool)offer["forced"]&&!(bool)offer["blocked"]&&!session.Ended);
                         if(listingOrder??(bool)offer["on"])Edge(ownerButton,Brass);
                     }
-                    else Cell(owners.Count==1?OwnerLabel(owners[0]):"Mixed",10,string.Join(", ",owners));
-                    double queued=Sum(set,"queued");
-                    Cell(Sum(set,"levels").ToString("N0")+(queued>0?" +"+queued:""),2,"Built levels + levels under construction");
-                    var plates=Line(entry);
-                    string flatRecipe=grouped?null:BaseRecipe(first);
-                    plates.style.width=widths[3]+2;
-                    int plateWidth=grouped?(first["plates"] is JArray steps && steps.Count<=3?29:22):21;
-                    int plateHeight=grouped?29:25;
-                    foreach(var id in (first["plates"]?.Values<string>()??((string)first["method"]??"").Split('+')).Take(4))
-                    {
-                        var mount=new VisualElement();
-                        mount.style.width=plateWidth;mount.style.height=plateHeight;
-                        plates.Add(mount);
-                        var icon=Art(mount,"pm-"+id,plateWidth,plateHeight);
-                        MarkEmptyStep(mount,id);
-                        if(icon.image==null)icon.image=Painting("ui-ic-gear-run")??Painting("ui-ic-grid");
-                        if(slot==null)Edge(icon,new Color32(101,88,62,255));
-                        else
-                        {
-                            mount.style.backgroundImage=slot;
-                            mount.style.alignItems=Align.Center;
-                            mount.style.justifyContent=Justify.Center;
-                            icon.style.width=plateWidth-4;
-                            icon.style.height=plateHeight-4;
-                        }
-                        icon.tooltip=(string)(t.Find("methods",id)??t.Find("methodsteps",id))?["name"]??Methods(first);
-                        if(flatRecipe!=null)icon.tooltip+="\n"+flatRecipe;
-                        icon.AddToClassList(PressSurface);
-                        icon.RegisterCallback<ClickEvent>(_=>OpenBuildingType(type));
-                        icon.pickingMode=PickingMode.Position;
-                    }
-                    Cell(Fill(set)>=0?$"{Fill(set):P0}":"—",4,$"{Sum(set,"staff")*1000:N0} employed / {Sum(set,"need")*1000:N0} needed");
-                    Cell($"{Reserve(set):P0}",5,$"£{Sum(set,"cash"):N2} held · average share of target reserves");
                     bool groupPending=nationPending || (opening && set.All(EmptyAccount));
-                    if(groupPending)
+                    VisualElement actionRow=entry;
+                    if(grouped)
                     {
-                        Cell("—",7,firstReport);
-                        Cell("—",8,firstReport);
-                        Cell("—",9,firstReport);
-                        Cell("—",6,firstReport);
+                        Cell(Sum(set,"levels").ToString("N0"),2,"Total built levels");
+                        double employed=Sum(set,"staff")*1000,needed=Sum(set,"need")*1000;
+                        Cell(needed>0?$"{employed:N0}  ({Fill(set):P0})":$"{employed:N0}",4,$"{employed:N0} employed / {needed:N0} needed");
+                        var productivity=Productivity(set);
+                        Cell(groupPending||!double.IsFinite(productivity)?"—":$"£{productivity:N2}",6,
+                            groupPending?firstReport:"Annual value added per 1,000 workers");
+                        Cell(groupPending?"—":$"£{Qty(Sum(set,"profit"))}",7,
+                            groupPending?firstReport:$"Weekly balance £{Sum(set,"profit"):N2} · Revenue £{Sum(set,"revenue"):N2} less inputs and wages, plus subsidies less licence fees");
+                        if(!expanded)continue;
+                        actionRow=Line(table);
+                        actionRow.style.flexWrap=Wrap.Wrap;
+                        Text(actionRow,$"{set.Count} {(set.Count==1?"site":"sites")} · Sort types by",12,true);
+                        foreach(int field in new[]{1,10,3,5,8,9,11})
+                        {
+                            string label=field switch {8=>"vs type",9=>"vs all",_=>titles[field]};
+                            Key(actionRow,label+(sort==field?(desc?" ▼":" ▲"):""),()=>{
+                                desc=sort==field?!desc:field>=2;sort=field;Draw();
+                            },82);
+                        }
+                        Text(actionRow,"Group actions",12,true).style.marginLeft=StyleKeyword.Auto;
                     }
                     else
                     {
-                        Cell($"£{Qty(Sum(set,"profit"))}",7,$"Weekly balance £{Sum(set,"profit"):N2} · Revenue £{Sum(set,"revenue"):N2} less inputs and wages, plus subsidies less licence fees");
-                        var productivity=Productivity(set);
-                        Cell(Relative(productivity,(double?)first["typeAverage"]),8,"Productivity compared with the worldwide average for this building type");
-                        Cell(Relative(productivity,(double?)first["worldAverage"]),9,"Productivity compared with all buildings worldwide");
-                        Cell(double.IsNegativeInfinity(productivity)?"—":$"£{productivity:N2}",6,"Annual value added per 1,000 workers");
+                        if(set.Count==1)
+                        {
+                            var stateKey=Key(entry,State(first),()=>Navigate("state",(string)first["state"],1),widths[1]);
+                            stateKey.tooltip=State(first);
+                            StateFace(stateKey);
+                        }
+                        else Cell(set.Count+" sites",1,string.Join(", ",set.Select(State)));
+                        var owners=set.Select(b=>(string)b["owner"]).Distinct().ToList();
+                        if(first["sale"] is JObject offer)SaleButton(entry,first,offer);
+                        else Cell(owners.Count==1?OwnerLabel(owners[0]):"Mixed",10,string.Join(", ",owners));
+                        double queued=Sum(set,"queued");
+                        Cell(Sum(set,"levels").ToString("N0")+(queued>0?" +"+queued:""),2,"Built levels + levels under construction");
+                        var plates=Line(entry);
+                        string flatRecipe=BaseRecipe(first);
+                        plates.style.width=widths[3]+2;
+                        int plateWidth=21;
+                        int plateHeight=25;
+                        foreach(var id in (first["plates"]?.Values<string>()??((string)first["method"]??"").Split('+')).Take(4))
+                        {
+                            var mount=new VisualElement();
+                            mount.style.width=plateWidth;mount.style.height=plateHeight;
+                            plates.Add(mount);
+                            string emblem=id switch {
+                                "construction.iron_framing"=>"action-reg-method-variants-iron-frame",
+                                "farm.secondary.apple_orchards"=>"action-reg-method-variants-fruit",
+                                "plots.base.subsistence_farming"=>"action-reg-method-variants-subsistence",
+                                "farm.open_fields"=>"action-reg-methods-planting",
+                                "shipyard.wooden_sail"=>"action-reg-methods-ship",_=>null
+                            };
+                            var icon=Art(mount,emblem!=null&&paintings?[emblem]!=null?emblem:"pm-"+id,plateWidth,plateHeight);
+                            MarkEmptyStep(mount,id);
+                            if(icon.image==null)icon.image=Painting("ui-ic-gear-run")??Painting("ui-ic-grid");
+                            if(slot==null)Edge(icon,new Color32(101,88,62,255));
+                            else
+                            {
+                                mount.style.backgroundImage=slot;
+                                mount.style.alignItems=Align.Center;
+                                mount.style.justifyContent=Justify.Center;
+                                icon.style.width=plateWidth-4;
+                                icon.style.height=plateHeight-4;
+                            }
+                            icon.tooltip=(string)(t.Find("methods",id)??t.Find("methodsteps",id))?["name"]??Methods(first);
+                            if(flatRecipe!=null)icon.tooltip+="\n"+flatRecipe;
+                            icon.AddToClassList(PressSurface);
+                            icon.RegisterCallback<ClickEvent>(_=>OpenBuildingType(type));
+                            icon.pickingMode=PickingMode.Position;
+                        }
+                        Cell(Fill(set)>=0?$"{Fill(set):P0}":"—",4,$"{Sum(set,"staff")*1000:N0} employed / {Sum(set,"need")*1000:N0} needed");
+                        Cell($"{Reserve(set):P0}",5,$"£{Sum(set,"cash"):N2} held · average share of target reserves");
+                        if(groupPending)
+                        {
+                            Cell("—",7,firstReport);
+                            Cell("—",8,firstReport);
+                            Cell("—",9,firstReport);
+                            Cell("—",6,firstReport);
+                        }
+                        else
+                        {
+                            Cell($"£{Qty(Sum(set,"profit"))}",7,$"Weekly balance £{Sum(set,"profit"):N2} · Revenue £{Sum(set,"revenue"):N2} less inputs and wages, plus subsidies less licence fees");
+                            var productivity=Productivity(set);
+                            Cell(Relative(productivity,(double?)first["typeAverage"]),8,"Productivity compared with the worldwide average for this building type");
+                            Cell(Relative(productivity,(double?)first["worldAverage"]),9,"Productivity compared with all buildings worldwide");
+                            Cell(double.IsNegativeInfinity(productivity)?"—":$"£{productivity:N2}",6,"Annual value added per 1,000 workers");
+                        }
+                        var statuses=set.Select(Status).Distinct().ToList();
+                        Cell(statuses.Count==1?statuses[0]:"Mixed",11,string.Join(", ",statuses));
                     }
-                    var statuses=set.Select(Status).Distinct().ToList();
-                    Cell(statuses.Count==1?statuses[0]:"Mixed",11,string.Join(", ",statuses));
-                    var tools=Line(entry);
-                    tools.style.width=widths[12];
+                    var tools=Line(actionRow);
+                    tools.style.width=siteWidths[12];
                     var best=first;
                     foreach(var candidate in set)
                         if(Nullable.Compare((double?)candidate["profit"],(double?)best["profit"])>0)best=candidate;
@@ -761,8 +869,8 @@ namespace Ledger.Player
                     Seal(tools,"action-registry","Select only these sites for bulk actions",23,()=>{
                         selected.Clear();selected.UnionWith(set);SelectionChanged();Draw(offset);
                     });
-                    BuildSeal(tools,type,set.Count==1?(string)first["state"]:null,"Build "+Title(first),23);
-                    Seal(tools,"action-manage","Open "+Title(first)+" in "+State(first),23,()=>Navigate("site",(string)first["id"]));
+                    ActionFace(BuildSeal(tools,type,set.Count==1?(string)first["state"]:null,"Build "+Title(first),23),buildFace,buildHover,buildGlyph);
+                    ActionFace(Seal(tools,"action-manage","Open "+Title(first)+" in "+State(first),23,()=>Navigate("site",(string)first["id"])),openFace,openHover,openGlyph);
                     if(!open.Contains(key))continue;
                     foreach(var b in set)
                     {
@@ -780,7 +888,11 @@ namespace Ledger.Player
                         check.RegisterValueChangedCallback(e=>{if(e.newValue)selected.Add(b);else selected.Remove(b);SelectionChanged();Draw(offset);});
                         detail.Add(check);
                         string sid=(string)b["state"];
-                        Key(detail,State(b),()=>Navigate("state",sid,1),115);
+                        var stateButton=Key(detail,State(b),()=>Navigate("state",sid,1),154);
+                        stateButton.style.minHeight=27;
+                        stateButton.style.height=StyleKeyword.Auto;
+                        StateFace(stateButton);
+                        if(grouped && b["sale"] is JObject siteOffer)SaleButton(detail,b,siteOffer);
                         void Commodity(string good)
                         {
                             var art=Art(detail,"g-"+CommodityId(good),20,20);
@@ -803,7 +915,7 @@ namespace Ledger.Player
                         }
                         foreach(var good in b["makes"].Values<string>())Commodity(good);
                         if(!b["makes"].HasValues)Text(detail,"No output",12);
-                        var method=Key(detail,Methods(b),()=>Navigate("site",(string)b["id"]));
+                        var method=Key(detail,(grouped?"Methods · ":"")+Methods(b),()=>Navigate("site",(string)b["id"]));
                         method.style.maxWidth=380;
                         method.style.minWidth=96;
                         method.style.minHeight=38;
@@ -815,6 +927,7 @@ namespace Ledger.Player
                         {
                             var box=new VisualElement{tooltip=tip};
                             IndustryInset(box,new Color32(26,24,21,255));
+                            if(ratio>=0)InsetFace(box,money?cashFace:staffFace);
                             box.style.width=width;
                             box.style.height=27;
                             box.style.flexShrink=0;
@@ -845,19 +958,38 @@ namespace Ledger.Player
                         Figure(staff.HasValue?"Staff "+Qty(staff.Value):"Staff —",
                             (staff.HasValue?$"{staff:N0} employed":"Employment unavailable")+(need>0?$" / {need:N0} needed":""),
                             104,(double?)b["staffFill"]);
-                        Figure(cash.HasValue?"£"+Qty(cash.Value):"£—",
+                        Figure((grouped?"Cash ":"")+(cash.HasValue?"£"+Qty(cash.Value):"£—"),
                             (cash.HasValue?$"£{cash:N2} held":"Cash unavailable")+(reserve.HasValue?$" · {ReserveRatio(b):P0} of target reserves":""),
-                            93,reserve,true);
+                            grouped?135:93,reserve,true);
                         string staffing=((double?)b["staffFill"])?.ToString("0%")??"—";
-                        var status=Text(detail,$"{b["owner"]} · {Status(b)} · Staff {staffing} · Run {(double?)b["run"]:0%}",12);
+                        var status=Text(detail,$"Owner {b["owner"]} · Status {Status(b)} · Staff {staffing} · Run {(double?)b["run"]:0%}",12);
                         status.style.width=248;
                         status.style.whiteSpace=WhiteSpace.Normal;
-                        BuildSeal(detail,type,sid,"Build in "+State(b),24);
+                        if(grouped)
+                        {
+                            string siteId=(string)b["id"];
+                            bool pinned=pinnedSites.Contains(siteId);
+                            Seal(detail,pinned?"action-pinned":"action-pin","Pin "+Title(b)+" in "+State(b),24,
+                                ()=>Pin("site",siteId,Title(b)+" · "+State(b)),pinned);
+                            ActionFace(Seal(detail,"action-manage","Open "+Title(b)+" in "+State(b),24,
+                                ()=>Navigate("site",siteId)),openFace,openHover,openGlyph);
+                        }
+                        ActionFace(BuildSeal(detail,type,sid,"Build in "+State(b),24),buildFace,buildHover,buildGlyph);
                         string listing=b["sale"] is JObject sale?" · "+((bool)sale["blocked"]?"Private investment prohibited":(bool)sale["forced"]?"Sale required by law":(bool)sale["on"]?"For sale":"Unlisted")+" · "+sale["levels"]+" state levels "+sale["wait"]:"";
                         string account=groupPending || (opening && EmptyAccount(b))?firstReport:
                             $"Revenue £{(double?)b["revenue"]:N2} · Wages £{(double?)b["wages"]:N2} · Balance £{(double?)b["profit"]:N2}";
                         if(pendingIntent(b,"privatize") is bool offerOn)listing+=offerOn?" · Sale queued":" · Withdrawal queued";
                         if(pendingIntent(b,"subsidy") is bool subsidyOn)listing+=subsidyOn?" · Start subsidy queued":" · Stop subsidy queued";
+                        if(grouped)
+                        {
+                            bool pending=groupPending || (opening && EmptyAccount(b));
+                            double output=pending?double.NegativeInfinity:AnnualProductivity(
+                                (double?)b["staff"]??0,(double?)b["revenue"]??0,(double?)b["inputs"]??0);
+                            string value=double.IsFinite(output)?$"£{output:N2}":"—";
+                            var comparison=Text(child,$"Productivity {value} · vs worldwide type average {Relative(output,(double?)b["typeAverage"])} · vs all buildings {Relative(output,(double?)b["worldAverage"])} · Cash reserves {ReserveRatio(b):P0}",12);
+                            comparison.style.marginLeft=24;
+                            comparison.style.whiteSpace=WhiteSpace.Normal;
+                        }
                         var financial=Text(child,$"{account} · {((bool)b["subsidised"]?"Subsidised":"No subsidy")}{listing}",12,true);
                         financial.style.marginLeft=24;
                         financial.style.whiteSpace=WhiteSpace.Normal;
@@ -879,7 +1011,7 @@ namespace Ledger.Player
             }
             var panel = Panel();
             var t = setup.Tables;
-            string layoutRoute=Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck")?
+            string layoutRoute=GoodsLayoutCheck?
                 Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE"):null;
             var states = view["states"].Values<string>().ToList();
             string Name(string table,string id) => (string)t.Find(table,id)?["name"] ?? id;
@@ -1175,6 +1307,10 @@ namespace Ledger.Player
                 panel.Add(body);
                 void Change(int at)
                 {
+                    if(route=="good" && view["goodsReport"] is JObject report && (int)report["tab"]!=at){
+                        NavigateReport(route,selection,0,retained,at);
+                        return;
+                    }
                     retained.tab=at;
                     body.Clear();
                     for(int i=0;i<bar.childCount;i++)ReportTab((Button)bar[i],i==at);
@@ -1229,7 +1365,7 @@ namespace Ledger.Player
                 sub.style.marginTop=1;
                 sub.style.marginBottom=2;
                 sub.style.unityTextAlign=TextAnchor.MiddleCenter;
-                if(route=="state"&&setup.Map=="earth1836"){
+                if(route=="state"&&setup.UsesEarthAtlas){
                     var locate=Small(head,"Locate",()=>FocusState(states[index]));
                     locate.name="state-locate";
                     locate.tooltip="Centre the map on this state";
@@ -2274,7 +2410,10 @@ namespace Ledger.Player
             var good=goods.FirstOrDefault(g=>Id(g)==parts[0])??goods[0];
             string localState=layoutRoute=="good-context"?cap:parts.Length>1&&states.Contains(parts[1])?parts[1]:null;
             // An opening quote or existing building level does not imply a weekly flow report.
-            bool awaitingReport=(int?)view["week"]==0 && good["orders"]==null;
+            var projection=view["goodsReport"] as JObject;
+            bool narrow=projection!=null;
+            if(narrow)retained.tab=(int)projection["tab"];
+            bool awaitingReport=(int?)view["week"]==0 && !(narrow?(bool)good["hasOrders"]:good["orders"]!=null);
             bool HasOrders(JToken row)=>!awaitingReport || (double)row["supply"]!=0 || (double)row["demand"]!=0;
             string LocalFlow(double value)=>awaitingReport && value==0?"—":Qty(value);
             string BalanceText(double value,bool localRow)
@@ -2284,21 +2423,18 @@ namespace Ledger.Player
                 return localRow && value>0?"+"+Units(value):Units(value);
             }
             string BalanceTip(double value)=>$"Sell orders minus buy orders including traders: {value:R} units";
-            var products=good["uses"].Where(u=>(string)u["side"]=="outputs").ToList();
-            var primary=products.GroupBy(p=>(string)p["type"]).OrderByDescending(group=>group.Sum(p=>(int)p["sites"])).Select(group=>group.First()).FirstOrDefault();
-            if(primary!=null)panel.RegisterCallback<PointerDownEvent>(evt=>{
+            var products=narrow?null:good["uses"].Where(u=>(string)u["side"]=="outputs").ToList();
+            var primary=products?.GroupBy(p=>(string)p["type"]).OrderByDescending(group=>group.Sum(p=>(int)p["sites"])).Select(group=>group.First()).FirstOrDefault();
+            string actionType=narrow?(string)good["actionType"]:(string)primary?["type"];
+            if(actionType!=null)panel.RegisterCallback<PointerDownEvent>(evt=>{
                 if(evt.button!=1)return;
                 evt.StopPropagation();
-                var type=(string)primary["type"];
-                if((int)primary["sites"]>0)OpenBuildingType(type);
-                else Plan(type);
+                if((narrow?(int)good["actionSites"]:(int)primary["sites"])>0)OpenBuildingType(actionType);
+                else Plan(actionType);
             });
             Plate("g-"+Id(good),"in the "+country+" Market",goods.Select(Good).ToList(),goods.IndexOf(good),
                 i=>Navigate("good",Id(goods[i])),()=>Pin("good",Id(good),Good(good)));
-            Tabs(new[]{"World overview","Market","Local Prices","Applications"},layoutRoute switch {
-                "good-world"=>0,"good-local"=>2,"good-applications"=>3,_=>1},(body,tab)=>{
-                var world=good["world"];
-                double made=(double)world["made"], total=(double)world["total"];
+            Tabs(new[]{"World overview","Market","Local Prices","Applications"},GoodsDefaultTab(layoutRoute),(body,tab)=>{
                 if(tab==2){
                     var marketQuote=Text(body,$"Market Price   £{(double)good["price"]:N2}"+(awaitingReport?"   ·   Weekly flows pending":""),16,true);
                     marketQuote.style.unityTextAlign=TextAnchor.MiddleCenter;
@@ -2538,6 +2674,8 @@ namespace Ledger.Player
                     },("name","Need",false));
                     return;
                 }
+                var world=good["world"];
+                double made=(double)world["made"], total=(double)world["total"];
                 if(tab==1&&localState!=null){
                     var here=good["local"][localState];
                     Text(body,"In "+State(localState)+"   ·   "+here["levels"]+" maker levels",16,true);
@@ -2546,7 +2684,15 @@ namespace Ledger.Player
                     Cell(line,$"Made {LocalFlow((double)here["made"])}  ·  Used {LocalFlow((double)here["used"])} per week");
                     string cheapest=null,dearest=null;
                     double lowest=double.PositiveInfinity,highest=0;
-                    foreach(var sid in states){
+                    if(narrow){
+                        cheapest=(string)good["low"];
+                        dearest=(string)good["high"];
+                        if(cheapest!=null){
+                            lowest=(double)good["lowPrice"];
+                            highest=(double)good["highPrice"];
+                        }
+                    }
+                    else foreach(var sid in states){
                         double localPrice=(double)good["local"][sid]["price"];
                         if(!(localPrice>0))continue;
                         if(localPrice<lowest){lowest=localPrice;cheapest=sid;}
@@ -2818,7 +2964,7 @@ namespace Ledger.Player
                 Small(actions,"Embargo",()=>Open("trade","orders:"+Id(good)));
                 Small(actions,"Ban exports",()=>Submit("override",new {kind="export_ban",good=Id(good),weeks=26},Good(good)+" · 26 week export ban")).SetEnabled(!session.Ended);
                 Small(actions,"Guarantee supply",()=>Submit("override",new {kind="guarantee",state=cap,good=Id(good),weeks=26},Good(good)+" · 26 week guarantee in "+State(cap))).SetEnabled(!session.Ended);
-                if((string)good["maker"] is string maker && states.Any(s=>(bool?)good["local"][s]["host"]==true))
+                if((string)good["maker"] is string maker && (narrow?(bool)good["host"]:states.Any(s=>(bool?)good["local"][s]["host"]==true)))
                     Small(body,"Build "+Name("buildings",maker),()=>DirectBuild(maker)).SetEnabled(!session.Ended);
                 var partners=Fold(body,"Best partners for this good");
                 ShowPrices("sell","Sell to",true,partners);
@@ -2866,7 +3012,7 @@ namespace Ledger.Player
                                 link.style.minHeight=32;
                                 link.style.fontSize=12;
                             }else Cell(line,label);
-                            if(sold&&kind=="building"&&type!="plots"&&products.Any(x=>(string)x["type"]==type&&!x["needs"].HasValues))
+                            if(sold&&kind=="building"&&type!="plots"&&(narrow?good["producers"].Values<string>().Contains(type):products.Any(x=>(string)x["type"]==type&&!x["needs"].HasValues)))
                                 BuildSeal(line,type,null,"Build "+label,22);
                             var qty=Cell(line,"≈"+Qty((double)entry["amount"]),55,true);
                             qty.tooltip=((double)entry["amount"]).ToString("N3")+" units";

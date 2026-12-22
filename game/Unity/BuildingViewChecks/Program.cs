@@ -40,9 +40,31 @@ for(int i=0;i<visible.Length;i++)
     var compact=directory["buildings"][i];
     if(compact["nat"]!=null)throw new Exception("Directory includes nationalization details");
     foreach(string field in new[]{"id","state","type","levels","built","method","ownerType","ownerNation",
-        "closed","mothballed","short","cash","acct","sale","subsidised"})
+        "closed","mothballed","short","cash","sale","subsidised"})
         if(!JToken.DeepEquals(compact[field],visible[i][field]))throw new Exception("Directory differs on "+field);
+    CheckAccount(visible[i]["acct"],compact["acct"]);
 }
+static void CheckAccount(JToken full,JToken compact)
+{
+    if(full is JObject account)
+    {
+        var expected=new JObject();
+        foreach(string key in new[]{"revenue","inputs","wages","profit"})
+            if(account[key] is JToken value)expected[key]=value;
+        if(!JToken.DeepEquals(expected,compact))throw new Exception("Directory account scope or values changed");
+    }
+    else if(!JToken.DeepEquals(full,compact))throw new Exception("Directory account availability changed");
+}
+foreach(var raw in new JToken[]{null,JValue.CreateNull(),new JObject(),
+    new JObject { ["revenue"]=0,["inputs"]=null,["profit"]=-2.25,["made"]=7 }})
+    CheckAccount(raw,BuildingViews.DirectoryAccount(raw));
+var typed=new JObject { ["other"]=4 };
+WeeklyAccount.Reset(typed,false);
+WeeklyAccount.Put(typed,WeeklyAccount.Field.Revenue,12.5);
+WeeklyAccount.Put(typed,WeeklyAccount.Field.Inputs,10);
+WeeklyAccount.Put(typed,WeeklyAccount.Field.Wages,3);
+WeeklyAccount.Put(typed,WeeklyAccount.Field.Profit,-.5);
+CheckAccount(WeeklyAccount.View(typed),BuildingViews.DirectoryAccount(typed));
 var finished=visible.First(b=>(double?)b["levels"]>0);
 string finishedId=(string)finished["id"],finishedType=(string)finished["type"];
 int finishedState=(int)finished["state"];

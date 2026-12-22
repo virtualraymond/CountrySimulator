@@ -63,7 +63,20 @@ namespace Ledger.Player
             async Task Change(string label)
             {
                 string before=TextOf(IndustryBody());
+                bool goods=openPanel=="good";
+                int depth=visits.Count;
                 await activate(Named(label));
+                if(goods){
+                    string expected=label switch {
+                        "Applications"=>"Can be produced by","World overview"=>"World production",
+                        "Local Prices"=>"Market Price   £","Market"=>"Best partners for this good",
+                        _=>throw new InvalidDataException(label)};
+                    double deadline=UnityEngine.Time.realtimeSinceStartupAsDouble+(setup.Map=="earth1836"?240:15);
+                    while((busy || nextAction!=null) && UnityEngine.Time.realtimeSinceStartupAsDouble<deadline)await Task.Yield();
+                    if(busy || nextAction!=null || activeVisit?.selection!="grain" || visits.Count!=depth ||
+                        !TextOf(IndustryBody()).Contains(expected))
+                        throw new InvalidDataException("Wrong Grain report or history after "+label);
+                }
                 if(before==TextOf(IndustryBody()))throw new InvalidDataException(openPanel+" unchanged after "+label);
                 await pass("industry-"+openPanel+"-"+label.ToLowerInvariant().Replace(' ','-'));
             }

@@ -457,7 +457,7 @@ namespace Ledger.Player
             DrawOptions();
             right.Add(info);
             Describe(info);
-            if (setup.Map == "earth1836")
+            if (setup.UsesEarthAtlas)
             {
                 var trade = WelcomeGroup(right,"ui-rail-trade","Trade");
                 var toggle = new Toggle("Living trade network (experimental)") { value=network };
@@ -644,7 +644,7 @@ namespace Ledger.Player
             var type = t.Find("archetypes",arch);
             if (setup.Nations.Count > 20)
                 Text(info,$"{setup.Nations.Count} playable nations · {type?["name"]} · {(double?)n["pop"]*1000:N0} people · {(double?)n["literacy"]:P0} literacy",13);
-            if (setup.Map == "earth1836")
+            if (setup.UsesEarthAtlas)
                 Text(info,"1836 historical scenario with approximate borders, regional groupings and estimated starting industries and laws.",12);
             WelcomeCopy(info,"ui-ic-flag",(string)n["name"]+(type==null ? "" : " · "+type["name"]),16);
             if (labels["forks"][arch] is JArray paths)

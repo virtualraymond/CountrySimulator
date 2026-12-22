@@ -300,10 +300,66 @@ namespace Ledger.Player
             Edge(icon,Brass,1,3);
         }
         internal static Texture2D QueueLayer(string key) => Painting(key,true);
+        static void QueueFrameArt(VisualElement heading,Texture2D frame)
+        {
+            var upperLeft=QueueLayer("cq-upper-left");
+            var upperRight=QueueLayer("cq-upper-right");
+            var lowerLeft=QueueLayer("cq-lower-left");
+            var lowerRight=QueueLayer("cq-lower-right");
+            var crest=QueueLayer("cq-crest");
+            var rail=QueueLayer("cq-rail");
+            if(!upperLeft || !upperRight || !lowerLeft || !lowerRight || !crest || !rail)
+            {
+                heading.style.backgroundImage=frame;
+                return;
+            }
+            // Sample the uninterrupted painted field below the directory eagle.
+            // Fit the trim independently so the gilded curves keep their native proportions.
+            var field=new Image{image=frame,uv=new Rect(.21f,.09f,.58f,.54f),
+                scaleMode=ScaleMode.ScaleAndCrop,pickingMode=PickingMode.Ignore};
+            PlaceBox(field,0,0,438,80);
+            heading.Add(field);
+            void Fitting(Texture2D texture,float left,float top,float width)
+            {
+                var piece=new Image{image=texture,scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
+                PlaceBox(piece,left,top,width,width*texture.height/texture.width);
+                heading.Add(piece);
+            }
+            // Exclude the dark end caps, then overlap the inner enamel by one unit.
+            for(int i=0;i<7;i++)
+            {
+                var tile=new Image{image=rail,uv=new Rect(.055f,0,.89f,1),
+                    scaleMode=ScaleMode.StretchToFill,pickingMode=PickingMode.Ignore};
+                PlaceBox(tile,46+i*49,0,50,50f*rail.height/(.89f*rail.width));
+                heading.Add(tile);
+            }
+            var lowerRule=new VisualElement{pickingMode=PickingMode.Ignore};
+            PlaceBox(lowerRule,31,77,373,3);
+            lowerRule.style.backgroundColor=(Color)new Color32(117,86,42,255);
+            lowerRule.style.borderTopWidth=1;
+            lowerRule.style.borderTopColor=Brass;
+            heading.Add(lowerRule);
+            Fitting(upperLeft,0,0,50);
+            Fitting(upperRight,388,0,50);
+            Fitting(lowerLeft,0,80-49f*lowerLeft.height/lowerLeft.width,49);
+            Fitting(lowerRight,389,80-49f*lowerRight.height/lowerRight.width,49);
+            Fitting(crest,192.5f,0,53);
+        }
+
         internal static void QueueStyle(Button button) => Enamel(button);
         internal static Button QueueSeal(VisualElement root,string key,string tip,Action action,string glyph=null)
         {
-            if(key=="close" && Painting("action-close") is Texture2D disc)
+            if(key is not ("close" or "up-arrow" or "down-arrow"))
+            {
+                var ordinary=Seal(root,"ui-ic-"+key,tip,24,action);
+                ordinary.AddToClassList("construction-side-hint");
+                return ordinary;
+            }
+            var face=QueueLayer("cq-queue-control-navy-face-01");
+            var rim=QueueLayer("cq-queue-control-rim-01");
+            var cross=key=="close"?QueueLayer("cq-queue-control-cancel-x-01"):null;
+            bool painted=face && rim && (key!="close" || cross!=null);
+            if(!painted && key=="close" && Painting("action-close") is Texture2D disc)
             {
                 var close=Seal(root,"ui-ic-coin",tip,24,action);
                 close.Clear();
@@ -312,10 +368,28 @@ namespace Ledger.Player
                 close.AddToClassList("construction-side-hint");
                 return close;
             }
-            var button=Seal(root,"ui-ic-"+key,tip,24,action);
+            var button=Seal(root,painted && key=="close"?"ui-ic-coin":"ui-ic-"+key,tip,24,action);
             button.AddToClassList("construction-side-hint");
-            if(key!="up-arrow" && key!="down-arrow")return button;
             var image=button.Q<Image>();
+            if(painted)
+            {
+                button.style.backgroundImage=face;
+                var ring=new Image{image=rim,pickingMode=PickingMode.Ignore,scaleMode=ScaleMode.ScaleToFit};
+                PlaceBox(ring,0,0,24,24);
+                button.Add(ring);
+                if(key=="close")
+                {
+                    if(image==null)
+                    {
+                        image=new Image{pickingMode=PickingMode.Ignore,scaleMode=ScaleMode.ScaleToFit};
+                        button.Insert(0,image);
+                    }
+                    image.image=cross;
+                    image.style.width=image.style.height=13;
+                    button.text="";
+                }
+            }
+            if(key=="close")return button;
             bool up=key=="up-arrow";
             var arrow=Painting(up?"action-status-sort-up":"action-status-sort-down");
             if(glyph is "⇈" or "⇊")
@@ -656,6 +730,17 @@ namespace Ledger.Player
             }
             int count=q["sites"].Count(x=>!(bool)x["public"]);
             Figure(band,count==1?"1 private project":$"{count} private projects",13).style.marginLeft=6;
+            if(QueueLayer("cq-divider") is Texture2D divider)
+            {
+                var flourish=new Image{image=divider,pickingMode=PickingMode.Ignore,scaleMode=ScaleMode.ScaleToFit};
+                flourish.style.position=Position.Absolute;
+                flourish.style.left=Length.Percent(50);
+                flourish.style.marginLeft=-16;
+                flourish.style.bottom=1;
+                flourish.style.width=32;
+                flourish.style.height=6;
+                band.Add(flourish);
+            }
         }
     }
 

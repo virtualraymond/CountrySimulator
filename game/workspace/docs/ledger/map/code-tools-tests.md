@@ -170,7 +170,8 @@ Groups by prefix (the file name says the phase):
 - Convert or check tables: `node tools/md2json.js --check`, `node tools/check-tables.js`.
 - Add a scenario key or ledger check for a package: `tools/scenario-keys/<pkg>.js`.
 - Regenerate shared economy test tables: `node tools/make-test-maps.js`.
-- Regenerate web art from masters: `python tools/art/make_web.py`.
+- Regenerate web art from masters with `python tools/art/make_web.py`. Add `--masters "PATH/TO/assets/masters"` if the masters are outside the default desktop folder.
+- Refresh only Construction controls and ornaments with `python tools/art/make_web.py --queue-layers`. This requires an existing `art/manifest.json` and preserves unrelated catalogue entries and files. The approved individual PNGs live under `assets/masters/_original/construction/` in `queue-controls`, `header-buttons`, `header-ornaments-01`, `picker-symbols-01` and `picker-buttons-01`. Contact sheets are excluded.
 - Run the harness against golden traces: `npm run harness`; record with `node harness/run.js --scenario <name> --record`.
 - Log yearly series of the real start: `node tools/full-log.mjs <gameDirFileUrl> <years> <out.jsonl>`.
 - In `tools/earth-opening/*`, history.mjs and generate.mjs import local 1836 population and ownership levels through mapping.csv. test.mjs verifies allocations and override restoration. The check subfolder and report.mjs compare new and reloaded private campaigns. See the folder README.

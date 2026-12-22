@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {cp,copyFile,mkdir,mkdtemp,readFile,readdir,rm,stat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {basename,join,relative,resolve,sep} from 'node:path';
-import {MAPS} from '../../ui/session.js';
+import {MAPS} from './campaigns.mjs';
 
 const root=resolve(import.meta.dirname,'..');
 const forbidden=/^(?:Runtime|node_modules|node(?:\.exe|\.dll)?|package(?:-lock)?\.json|.*\.(?:[mc]?js|node|jsc|asar)|(?:lib)?(?:v8|javascriptcore|quickjs|chakra|node)\.dll)$/i;

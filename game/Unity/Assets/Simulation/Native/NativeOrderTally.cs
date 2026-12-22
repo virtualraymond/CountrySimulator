@@ -85,10 +85,15 @@ namespace Ledger.Simulation
             }
         }
 
+        static bool TryWeek(NativeWorld w,int n,out Week week) =>
+            Books.TryGetValue(w,out week) && week.Number==Scalar.Integer(w.State["week"])-1 && week.Nation==n;
+
+        internal static bool Available(NativeWorld w,int n)=>TryWeek(w,n,out _);
+
         public static JObject Rows(NativeWorld w,int n,int g)
         {
             var result=new JObject { ["week"]=null,["buy"]=new JArray(),["sell"]=new JArray(),["buyTotal"]=0,["sellTotal"]=0 };
-            if (!Books.TryGetValue(w,out var week) || week.Number!=Scalar.Integer(w.State["week"])-1 || week.Nation!=n) return result;
+            if (!TryWeek(w,n,out var week)) return result;
             result["week"]=week.Number;
             week.Items.TryGetValue(g,out var e);
             result["normalTotal"]=e?.Normal??0;
