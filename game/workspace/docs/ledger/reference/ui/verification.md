@@ -6,6 +6,8 @@ For authorized checks, stay within the approved scope. Start with the remaining 
 
 **22 December 2026 · Registry.** Raymond requested a high-level Registry overview with dropdowns. We chose a five-column layout that intentionally differs from the Victoria 3 reference. The private 3840 × 2160 USA preview on day 0 of 1836 showed 258 sites across 20 types, including 48 Grain farm sites. A temporary `NavigationSubmitEvent` diagnostic on the earlier Goods base `e2c7ad3e` with the same Registry edits expanded Grain farm, confirmed the owner shown for Maryland and the District and the presence of selection, open and pin controls, collapsed the group, switched to the table and restored the view. No orders were activated and the economy was unchanged. Pixel parity remains unverified.
 
+**22 December 2026 · Registry end artwork.** The five dedicated scenes remain in place. Catalog review confirmed packaged paintings for all 60 building IDs. Of these, 59 have a 236 px version and the research laboratory uses a larger painting. In paused USA on day 0 at 3840 × 2160, stage `4af2394d` showed artwork for all 20 available types across two pages. We activated Next via `NavigationSubmitEvent` and checked expanded and individual views. These checks preceded the concurrent artwork rebase.
+
 ## Queue and menu clicks
 
 The [Construction Interaction selector](../../runs/UI-latency/README.md#construction-interaction-selector) passed all six category checks, the Grain farm state list, filter and restore, and a separate five-level Ohio order in paused USA. This verifies behavior only.
