@@ -29,6 +29,63 @@ Start with the [Codex runtime benchmark guide](../../../../.agents/skills/runtim
 - Limits — Production acceptance covers the tested latency work only. Neither final-frame equality nor the control checks establish complete visual parity with reference screens, performance on every device or responsiveness in every campaign.
 - Maintenance — The [performance reference](../../reference/performance.md#ui-responsiveness) indexes this report and separates diagnostic attribution from matched player timings. Keep that distinction when adding a revision or changing measurement boundaries.
 
+## Queue and menu fixes · 22 December 2026
+
+Opening National Queue now reads existing projects and waiting orders. It still calculates displayed progress, completion estimates, capacity, costs and shortages. It does not run the investment ranking or test every possible building location. Government and private construction still progress through the simulation. The queue screen cannot complete work by itself.
+
+Returns opens with **Fetch estimates**. The button requests the ranking. Tab changes reuse valid estimates within a visit. A stale visit or a new week requires another explicit fetch. The planner overview requests one set of building types and locks instead of 53 sets. Selecting a type requests its state comparisons. New selections can cancel obsolete forecasts. Named orders quote the chosen location and automatic orders retain the national comparison. A completed project opens the site and its ranking peers in a single request.
+
+The Buildings directory projects list fields and prepares relevant art. State limits local goods and books to the selection. Politics shares the scan for affected production methods. Diplomacy groups construction and debt records and reads native trade rows directly.
+
+### Paused click diagnostics
+
+Each cell shows first and repeat milliseconds to the settled frame, rounded. USA, Earth 1836, seed 1, 3840 × 2160 Windows IL2CPP Release. One fresh private player per column, two passes, same click sequence with an additional explicit fetch in the changed player. The original includes estimates in queue opening. The first screenshot follows measurement. Other work was running on this PC. These are individual diagnostic observations, with visible variation including a slower repeat Politics visit. They do not establish a typical release speed. Both builds predate the separate change to private construction finance.
+
+| Action | Before, f1af72a8 | After, 179b37a4 |
+|---|---:|---:|
+| Politics | 387 / 69 | 171 / 113 |
+| State | 143 / 229 | 131 / 83 |
+| Buildings | 249 / 46 | 131 / 30 |
+| Diplomacy | 185 / 310 | 176 / 171 |
+| Construction planner | 692 / 665 | 247 / 36 |
+| National Queue from HUD | 543 / 307 | 20 / 14 |
+| Returns | 39 / 7 | 1 / 1 |
+| Fetch estimates | included earlier | 92 / 169 |
+| Back to National Queue | 8 / 1 | 1 / 1 |
+
+The paired native report check on the earlier 1dfdf4ee base found identical Laws and Diplomacy report hashes at opening and after a week. All 12 paired reads left serialized saves unchanged. The State payload deliberately changed. The four-week native comparison on the updated game matched all 19 served reports against paused reads, including the queue and directory. A separate Unity check showed two pending orders, one named and one automatic, and zero waiting after a week. It checked stale Back, estimates and refresh. A paused Ohio order added exactly five levels. This covers the tested workflows only.
+
+Local evidence under `~/.codex/visualizations/2026/12/22/01a29c70-a5cd-7472-be87-e13cc6111eea/buttons/` includes `original/player.log`, `manual/player.log`, captures beside those logs, `fresh/player.log`, `order/player.log`, `site/player.log`, `early.log`, paired `base.log` and `candidate.log`, the diagnostic source and build logs. Bee inputs identified Release. Both Windows players included GameAssembly.dll and IL2CPP metadata without MonoBleedingEdge.
+
+
+## Pool funding for new private construction
+
+Raymond chose pool-only funding on 22 December 2026. The investment pool must cover a new private project, including a private railway or investment abroad. Eligible divisible work can shrink to fit. A whole project that is too expensive waits. Positive expected returns and the applicable local return test still matter. No new project selects a lender or reserves a construction credit line. Existing credit agreements and operating overdrafts keep their original rules.
+
+The installed Victoria 3 file `game/common/laws/01_economic_system.txt`, lines 25–33, includes `state_capitalists_investment_pool_efficiency_mult = -0.5` and `country_private_construction_allocation_mult = 0.25` under Traditionalism. They distinguish contributions and private capacity. The funding and legacy debt decisions here are Raymond’s. No new allocation fraction or efficiency was imported.
+
+### Matched five-week check
+
+Two native Unity simulation runs started from the same Earth 1836 USA opening (compressed SHA-256 `34afc12416d5c385dde02792777186c8657cfbf603d524aa89dd16791bf65509`). Neither issued player orders. The first used 179b37a4. The second included the pool change. Both passed all five weekly ledger checks. All starts counted below occurred in week four.
+
+| Private construction | Previous financing | Pool only |
+|---|---:|---:|
+| Worldwide starts | 137 | 126 |
+| Starts with a new credit line | 13 | 0 |
+| Fully paid by the pool | 124 | 126 |
+| USA starts | 2 | 2 |
+
+This is 11 fewer starts worldwide (8%). It measures starts, not completed levels or long-run growth. Credit lines in the original run remained undrawn at week five. The two USA projects cost 52,377.76 in domestic currency in each run. No currencies were added across countries. This comparison does not measure a performance gain from changing the funding rule.
+
+The Earth opening had no outstanding loans. In separate disposable fixtures, a legacy site drew one unit for interest, another paid arrears, and a business opened a 25-unit operating overdraft. The quote test covered 800 cases, including 171 smaller projects. Unity verified named and automatic builds through a week and a separate five-level state order.
+
+The final estimates reader fetches only ranking data. Leaving the tab cancels pending work. A private Unity check detached the planner while the forecast was loading and returned through Back. The state list and Build All recovered without issuing an order. The same run confirmed stale estimates stayed cleared through Back and settlement. See verified/player.log. The cash-only comparison adapts the historical ranking rate before assigning random weights. All 23 owner decisions matched.
+
+### Reuse
+
+The buttons evidence folder above contains `old/old.json`, `new/new.json`, five per-country weekly files for each run, `PoolObservation.cs`, `pool.mjs`, and the targeted fixture logs. The private driver copies NativeChecks into TEMP, observes site creation, banking postings and successful weekly ledger closure, then runs five settlements from the opening. These counters were excluded from production. Use the separate player logs for click times.
+
+
 ## Main menu and construction button audit
 
 **Start with National Queue.** A player checking progress also pays for a nationwide building picker and investment rankings. The same work can recur while the player leaves the queue open. The closest match to the Goods bug is **Build in a specific state**. For ordinary buildings the game chooses a single row only after preparing a plan for the whole country.

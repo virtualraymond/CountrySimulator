@@ -36,7 +36,7 @@ namespace Ledger.Simulation
             return list as JArray ?? new JArray("wagonyard","railway","port");
         }
 
-        static JObject Inputs(NativeWorld w,int n)
+        static JObject Inputs(NativeWorld w,int n,int selectedState)
         {
             var x=w.State;
             var m=x["markets"];
@@ -48,7 +48,7 @@ namespace Ledger.Simulation
             var services=price is JObject?w.Column(price):null;
             int nk=services==null?0:services.Length/ns;
             Array prices=null,sales=null,demand=null,wages=null,basis=null;
-            for(int i=0;i<ns;i++) if(Nation(w,i)==n)
+            for(int i=0;i<ns;i++) if((selectedState<0 || i==selectedState) && Nation(w,i)==n)
             {
                 if(prices==null)
                 {
@@ -114,6 +114,11 @@ namespace Ledger.Simulation
             return locks;
         }
 
+        static readonly string[] DirectoryFields={
+            "id","state","type","levels","built","method","emp","ownerType","ownerNation",
+            "closed","mothballed","short","cash","acct"
+        };
+
         public void Read(NativeWorld w,int n,string panel,JObject view)
         {
             if(panel?.StartsWith("plan/",StringComparison.Ordinal) == true)
@@ -123,28 +128,84 @@ namespace Ledger.Simulation
                 view["plan"]=plan;
                 return;
             }
-            if(panel!="buildings") return;
+            JObject selected=null;
+            bool siteRequest=panel?.StartsWith("building-site/",StringComparison.Ordinal)==true;
+            if(siteRequest)
+            {
+                string id=panel.Substring("building-site/".Length);
+                selected=w.State["buildings"].OfType<JObject>().FirstOrDefault(b=>
+                    (string)b["id"]==id && Nation(w,(int)b["state"])==n);
+            }
+            else if(panel?.StartsWith("project/",StringComparison.Ordinal)==true)
+            {
+                var parts=panel.Split('/');
+                if(parts.Length!=3)return;
+                int state=NativeData.Tables(w.Data)["states"].IndexOf(parts[2]);
+                if(state>=0 && Nation(w,state)==n)
+                    foreach(JObject b in w.State["buildings"])
+                        if((int)b["state"]==state && (string)b["type"]==parts[1] && (double?)b["levels"]>0)
+                        {
+                            view["finishedSite"]=b["id"];
+                            selected=b;
+                            break;
+                        }
+                if(selected==null)
+                {
+                    history.Read(w,n,"construction-queue",view);
+                    return;
+                }
+                siteRequest=true;
+            }
+            bool directoryOnly=panel=="buildings-directory";
+            if(!directoryOnly && panel!="buildings" && !siteRequest) return;
+            // A removed site still needs the full domestic list for the fallback picker.
+            if(selected!=null)view["selectedBuilding"]=selected["id"];
+            string selectedType=(string)selected?["type"];
+            int selectedState=(int?)selected?["state"]??-1;
             var list=new JArray();
             var subsidies=Subsidies(w,n);
-            foreach(JObject b in w.State["buildings"]) if(Nation(w,(int)b["state"])==n)
+            foreach(JObject b in w.State["buildings"])
             {
-                var copy=(JObject)b.DeepClone();
-                NativeFirms.SoleOwner.Restore(b,copy);
-                BuildingMetrics.Project(b,copy,BuildingMetrics.Field.StaffFill);
-                BuildingMetrics.Project(b,copy,BuildingMetrics.Field.Run);
+                if(selected!=null && (string)b["type"]!=selectedType)continue;
+                if(Nation(w,(int)b["state"])!=n)continue;
+                if(selected!=null && !ReferenceEquals(selected,b))
+                {
+                    // Stable domestic balance ranking uses only type and weekly profit.
+                    list.Add(new JObject { ["type"]=selectedType,["id"]=b["id"],
+                        ["acct"]=new JObject { ["profit"]=WeeklyAccount.Read(b["acct"],WeeklyAccount.Field.Profit) } });
+                    continue;
+                }
+                JObject copy;
+                if(directoryOnly)
+                {
+                    if(Flag(b,"plot") || (string)b["type"]=="plots" || Has(b["into"]))continue;
+                    copy=new JObject();
+                    foreach(string field in DirectoryFields)
+                        if(b[field] is JToken value)copy[field]=value;
+                }
+                else
+                {
+                    copy=(JObject)b.DeepClone();
+                    NativeFirms.SoleOwner.Restore(b,copy);
+                    BuildingMetrics.Project(b,copy,BuildingMetrics.Field.StaffFill);
+                    BuildingMetrics.Project(b,copy,BuildingMetrics.Field.Run);
+                }
                 if(b["acct"]?.Annotation<WeeklyAccount>()!=null)copy["acct"]=WeeklyAccount.View(b["acct"]);
                 string type=(string)b["type"];
                 copy["subsidised"]=!Flag(b,"plot") && !Flag(b,"closed") && type!="construction" &&
                     ((bool?)b["subsidyOrder"]??subsidies.Values<string>().Contains(type));
                 if(!Flag(b,"closed") && !Flag(b,"plot") && !Has(b["into"]) && !Fixed(type) &&
                     !Flag(NativeData.Tables(w.Data).Find("buildings",type),"public"))
-                    Offers(w,n,b,copy);
+                    Offers(w,n,b,copy,saleOnly:directoryOnly);
                 list.Add(copy);
             }
-            view["directory"]=IndustryDirectory.Facts(w,n);
+            if(!siteRequest)view["directory"]=IndustryDirectory.Facts(w,n);
             view["buildings"]=list;
-            view["methodInputs"]=Inputs(w,n);
-            view["methodLocks"]=Locks(w,n);
+            if(!directoryOnly)
+            {
+                view["methodInputs"]=Inputs(w,n,selectedState);
+                view["methodLocks"]=Locks(w,n);
+            }
             var seen=new HashSet<int>();
             var ids=new JArray();
             foreach(var site in w.State["sites"] as JArray ?? new JArray())

@@ -13,17 +13,13 @@ namespace Ledger.Player
         internal static Texture MethodPainting(string key)=>Painting(key);
 
         // An order for a building without a finished level has no building record yet.
-        // Re-read both desks on entry so a completed level always opens the operating site.
+        // Check the current publication so a newly completed level opens its operating site.
         internal void OpenBuildingProject(string type,string sid)
         {
-            ReadReport("buildings",buildings=>{
-                var existing=buildings["buildings"].FirstOrDefault(x=>(string)x["type"]==type&&
-                    (string)setup.Tables["states"][(int)x["state"]]["id"]==sid&&(double?)x["levels"]>0);
-                if(existing!=null){OpenSite(buildings,(string)existing["id"]);return;}
-                ReadReport("construction",view=>{
-                    ProjectSheet(Panel(),view,type,sid,buildings["states"].Values<string>().Contains(sid));
-                    Frame("site",()=>OpenBuildingProject(type,sid),type+"|"+sid);
-                });
+            ReadReport("project/"+type+"/"+sid,view=>{
+                if((string)view["finishedSite"] is string id){ShowSite(view,id,view["record"] as JObject);return;}
+                ProjectSheet(Panel(),view,type,sid,view["states"].Values<string>().Contains(sid));
+                Frame("site",()=>OpenBuildingProject(type,sid),type+"|"+sid);
             });
         }
 

@@ -4,6 +4,7 @@ import {pathToFileURL} from 'node:url';
 import {MAPS} from '../../ui/session.js';
 import {loadTables} from '../../data/load.js';
 import {createSim} from '../../core/tick.js';
+import {loanRate} from '../../core/finance/banks.js';
 import {serviceOf} from '../../core/finance/construction.js';
 import {makeEnvelope} from '../../saves/envelope.js';
 const root=process.argv[2];
@@ -31,7 +32,14 @@ for(const {id,tables,map} of MAPS.filter(x=>!process.argv[3]||x.id===process.arg
     balances.push(w.nations.ownersCash[0]==null?null:Math.fround(w.nations.ownersCash[0]));
     recordWork(sim);
   }
+  // The reference ranks candidates before quoting them. Zero lending room alone
+  // still discounts long projects at the bank rate during that first sort.
+  // Offset the domestic spread for the reader only, after saving the native input.
+  w.banks?.room?.fill(0);
+  const rate=-loanRate(0,w.banks?.conf?.[0]??60);
+  w.central={...w.central,on:{...w.central?.on,0:1},rate:{...w.central?.rate,0:rate}};
   const expected=JSON.parse(JSON.stringify(construction(sim,0,true)));
+  for(const row of expected.returns.ranking)if(row.funding)row.funding.loan=0;
   expected.pool.history=balances.slice(-52);
   if(w.week>0 && w.flows?.divPool!=null) expected.pool.reinvested=w.flows.divPool[0];
   // Both fixture sites are cancellable government projects. Resolve IDs after queue sorting.

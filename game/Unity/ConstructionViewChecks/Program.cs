@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Ledger.Simulation;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -22,6 +23,65 @@ var before=w.Capture().Serialize();
 views.Read(w,0,null,view);
 if (view.Count!=0) throw new Exception("Unrelated reader changed");
 views.Read(w,0,"construction",view);
+if(!JToken.DeepEquals(views.Estimates(w,0,null),view["construction"]["returns"]))
+    throw new Exception("Manual estimates changed investment results");
+try
+{
+    views.Estimates(w,0,()=>true);
+    throw new Exception("Cancelled estimates completed");
+}
+catch(OperationCanceledException){}
+foreach(string route in new[]{"construction-queue","construction-returns","construction-planner"})
+{
+    var compact=new JObject();
+    views.Read(w,0,route,compact);
+    var q=(JObject)compact["construction"];
+    if((q["states"]!=null)!=(route=="construction-planner") || (q["returns"]!=null)!=(route=="construction-returns"))
+        throw new Exception("Wrong construction sections for "+route);
+    foreach(var field in ((JObject)view["construction"]).Properties())
+    {
+        if(route!="construction-planner" && field.Name is "states" or "later" or "sold" or "missing" or "builtByType")continue;
+        if(field.Name=="returns" && route!="construction-returns")continue;
+        if(field.Name=="states")
+        {
+            var expected=(JArray)field.Value.DeepClone();
+            foreach(JObject state in expected.Skip(1))state.Remove("choices");
+            if(!JToken.DeepEquals(q["states"],expected))throw new Exception("Planner overview changed");
+            if(expected.Count==0)continue;
+            var reader=new BuildingViews(views);
+            var states=(JArray)field.Value;
+            var types=states[0]["choices"].Select(x=>(string)x["type"]).ToArray();
+            foreach(string type in types.Take(1).Concat(types.Where(t=>t is "railway" or "farm")).Distinct())
+            {
+                var forecast=reader.PlannerForecast(w,0,type,null);
+                var legacy=new JObject();
+                reader.Read(w,0,"plan/"+type,legacy);
+                foreach(JObject quote in forecast["states"])
+                {
+                    var state=states.Single(x=>(string)x["state"]==(string)quote["state"]);
+                    var choice=(JObject)state["choices"].Single(x=>(string)x["type"]==type);
+                    foreach(var item in choice.Properties())
+                        if(!JToken.DeepEquals(quote[item.Name],item.Value))
+                            throw new Exception("Selected "+type+" changed "+item.Name);
+                    quote.Remove("type");
+                    quote.Remove("room");
+                }
+                if(!JToken.DeepEquals(forecast,legacy["plan"]))throw new Exception("Selected forecast changed "+type);
+            }
+            if(types.Length>0)
+            {
+                try
+                {
+                    reader.PlannerForecast(w,0,types[0],()=>true);
+                    throw new Exception("Obsolete forecast completed");
+                }
+                catch(OperationCanceledException){}
+            }
+            continue;
+        }
+        if(!JToken.DeepEquals(q[field.Name],field.Value))throw new Exception(route+" changed "+field.Name);
+    }
+}
 if (before!=w.Capture().Serialize()) throw new Exception("Construction view changed campaign");
 CheckInPlace();
 Console.WriteLine(view["construction"].ToString(Formatting.None));

@@ -20,6 +20,23 @@ File.WriteAllText(args[4]+".settled",settled.ToString(Newtonsoft.Json.Formatting
 
 void CheckSelection(JToken full)
 {
+    CheckState("ui/state",(string)full["capital"]);
+    var other=(JObject)full["commodities"][0]["local"];
+    foreach(var location in other.Properties())
+        if(location.Name!=(string)full["capital"]) { CheckState("ui/state|"+location.Name,location.Name); break; }
+
+    void CheckState(string route,string state)
+    {
+        var expected=new JObject();
+        var compact=new JObject();
+        industry.Read(world,0,route,expected);
+        industry.Read(world,0,route,compact,selectedGoodOnly:true);
+        expected["books"]=new JObject { [state]=expected["books"][state] };
+        foreach(var item in expected["commodities"])
+            item["local"]=new JObject { [state]=item["local"][state] };
+        if(!JToken.DeepEquals(expected,compact)) throw new InvalidDataException(route+" state projection");
+    }
+
     var goods=(JArray)full["commodities"];
     string panel="ui/good|"+(string)goods[1]["id"];
     Check(panel,1);

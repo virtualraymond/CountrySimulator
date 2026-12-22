@@ -44,7 +44,9 @@ internal static class EarlyReportChecks
         var items=Regex.Replace(set.Groups["items"].Value,@"//[^\r\n]*|/\*[\s\S]*?\*/","");
         var names=Regex.Matches(items,"\"([^\"]+)\"").Cast<Match>()
             .Select(m=>m.Groups[1].Value).Distinct(StringComparer.Ordinal).ToArray();
-        if(names.Length==0)throw new InvalidDataException("Empty EarlyReports");
+        if(!names.Contains("construction-queue") || !names.Contains("buildings-directory") ||
+            names.Any(name=>name is "construction" or "construction-planner" or "construction-returns" or "buildings"))
+            throw new InvalidDataException("Early construction and buildings reads must use the queue and directory projections.");
         return names;
     }
 

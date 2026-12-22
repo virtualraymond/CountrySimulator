@@ -4,6 +4,10 @@ Raymond authorizes autonomous UI implementation and validation throughout the cu
 
 For authorized checks, stay within the approved scope. Start with the remaining fixes, then choose an uncovered action. Move an item to verified only when the observed result supports it. Keep partial results and the untested part together. Reuse unrelated evidence only when the action, its readers and the shared refresh path are unchanged. Retest affected actions after a change or a new failure report. For affected screens compare current 3840 × 2160 Unity captures with matching reference states and verify player actions and visible results separately. Fix and recheck each UI discrepancy. Track missing mechanics separately.
 
+## Queue and menu clicks
+
+At 179b37a4, [paused USA clicks and one week of construction](../../runs/UI-latency/README.md#queue-and-menu-fixes--22-december-2026) verified the queue, explicit Fetch estimates, stale Back, named and automatic orders, state placement and the affected menu destinations. Functional evidence only. Visual parity remains open.
+
 ## Selected Goods clicks
 
 At `e18b86a55fe68035d78f056fb45b2602f4d9c165`, two hit-tested visits each to pinned Iron ore and Grain opened the correct dropdown selection. Each Back restored the exact desk image. The paused USA clock, orders and temporary pins stayed unchanged. Styling is unchanged. This [functional check](../../runs/UI-latency/README.md#selected-goods-clicks--22-december-2026) supports no visual parity or speedup claim.

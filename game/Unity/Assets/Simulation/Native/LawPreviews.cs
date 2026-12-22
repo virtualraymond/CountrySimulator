@@ -151,6 +151,28 @@ namespace Ledger.Simulation
                 else if(rate>0)lines.Add(Line("coin","info",$"Peasants would owe {Count(rate*100)}% of the plot product to the Landowners"));
             }
 
+            // One projection covers every proposed law. Keep building and part order
+            // so repeated matches, sales sums and first-seen names stay identical.
+            List<(JObject building,string id)> activeRestrictions;
+            List<(JObject building,string id)> ActiveRestrictions()
+            {
+                if(activeRestrictions!=null)return activeRestrictions;
+                var restricted=new HashSet<string>(restrictedMethods.Select(r=>(string)r["id"]));
+                var matches=new List<(JObject building,string id)>();
+                foreach(var b in domesticBuildings)
+                {
+                    if(Flag(b["closed"])||b["method"]?.Type!=JTokenType.String)continue;
+                    var parts=NativeMethodGates.ReadParts(tables,(string)b["method"]);
+                    if(parts==null)continue;
+                    foreach(var part in parts.Properties().Skip(1))
+                    {
+                        var id=(string)part.Value;
+                        if(id!=null&&restricted.Contains(id))matches.Add((b,id));
+                    }
+                }
+                return activeRestrictions=matches;
+            }
+
             void MethodChanges(int lg,int now,int step,JArray lines)
             {
                 string from=(string)Row(lg,now)["id"],to=(string)Row(lg,step)["id"];
@@ -161,20 +183,13 @@ namespace Ledger.Simulation
                 double levels=0,sales=0;
                 int count=0;
                 var names=new List<string>();
-                if(banned.Count>0)foreach(var b in domesticBuildings)
+                if(banned.Count>0)foreach(var (b,id) in ActiveRestrictions())
                 {
-                    if(Flag(b["closed"])||b["method"]?.Type!=JTokenType.String)continue;
-                    var parts=NativeMethodGates.Parts(tables,(string)b["method"]);
-                    if(parts==null)continue;
-                    foreach(var part in parts.Properties().Skip(1))
-                    {
-                        var id=(string)part.Value;
-                        if(id==null||!banned.TryGetValue(id,out var r))continue;
-                        count++;
-                        levels+=(double?)b["levels"]??Math.Max(1,Math.Ceiling(((double?)b["built"]??(double?)b["capacity"]??0)-1e-6));
-                        sales+=Math.Max(0,BuildingMetrics.Read(b,BuildingMetrics.Field.Revenue)??0);
-                        names.Add((string)(r["name"]??r["id"]));
-                    }
+                    if(!banned.TryGetValue(id,out var r))continue;
+                    count++;
+                    levels+=(double?)b["levels"]??Math.Max(1,Math.Ceiling(((double?)b["built"]??(double?)b["capacity"]??0)-1e-6));
+                    sales+=Math.Max(0,BuildingMetrics.Read(b,BuildingMetrics.Field.Revenue)??0);
+                    names.Add((string)(r["name"]??r["id"]));
                 }
                 if(count>0)
                     lines.Add(Cash("building","warn",$"{count} building{(count>1?"s":"")} ({(levels<10?One(levels):Count(levels))} levels) running "+

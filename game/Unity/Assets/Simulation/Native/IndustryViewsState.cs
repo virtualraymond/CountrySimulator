@@ -121,11 +121,12 @@ namespace Ledger.Simulation
                 return land;
             }
 
-            JObject Books((double output,double transport,double used)[] totals)
+            JObject Books((double output,double transport,double used)[] totals,int selected)
             {
                 var result=new JObject();
                 foreach (int i in states)
                 {
+                    if(selected>=0 && i!=selected) continue;
                     var profs=new JArray(); var workforce=new JArray();
                     bool headsAvailable=P>0;
                     double heads=0, living=0, fed=0;

@@ -447,7 +447,9 @@ namespace Ledger.Player
             goingBack=true;
             if(previous.week!=session.DisplayDay.Week || previous.orders!=session.OrderVersion || previous.content==null)
             {
-                previous.reopen();
+                if(previous.route=="construction" && previous.content!=null)
+                    Open("construction",null,previous.content);
+                else previous.reopen();
                 return;
             }
             page.Clear();
@@ -471,17 +473,12 @@ namespace Ledger.Player
 
         void Plan(string type,string state=null)
         {
-            ReadReport("construction",v=>{
+            ReadReport("construction-planner",v=>{
                 if(type!=null)v["pickedType"]=type;
                 if(state!=null)v["pickedState"]=state;
                 ConstructionPicker(v);
                 Frame("planner",()=>Plan(type,state));
             });
-        }
-
-        void OpenSite(JObject view,string buildingId)
-        {
-            ReadReport("ui/site|"+buildingId,detail=>ShowSite(view,buildingId,detail["record"] as JObject));
         }
 
         void ShowSite(JObject view,string buildingId,JObject record)

@@ -23,8 +23,8 @@ namespace Ledger.Simulation
             {
                 var row=new JObject { ["state"]=State,["type"]=Type,["goods"]=new JArray(Goods??Array.Empty<string>()),
                     ["why"]=Reason,["selected"]=Selected };
-                row["funding"]=new JObject { ["available"]=Quote.Available,["equity"]=Quote.Equity,["loan"]=Quote.Debt,
-                    ["rate"]=Quote.Lender?.Rate,["missing"]=Quote.Missing,["size"]=Quote.Size };
+                row["funding"]=new JObject { ["available"]=Quote.Available,["equity"]=Quote.Equity,["loan"]=0d,
+                    ["rate"]=null,["missing"]=Quote.Missing,["size"]=Quote.Size };
                 if(Ranked)row["priority"]=new JObject { ["score"]=Score,["earnings"]=Earnings,["output"]=Output,
                     ["price"]=Price,["industry"]=Industry,["shortage"]=Shortage,["divisor"]=Divisor,["variation"]=Variation };
                 if(Leg.HasValue)row["leg"]=Leg.Value;

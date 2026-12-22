@@ -337,7 +337,8 @@ namespace Ledger.Player
             Check();
             context.Read(w, nation, panel, view);
             Check();
-            industry.Read(w, nation, panel, view, selectedGoodOnly: true);
+            var industryPanel=(string)view["selectedBuilding"] is string siteId ? "ui/site|"+siteId : panel;
+            industry.Read(w, nation, industryPanel, view, selectedGoodOnly: true);
             Check();
             laws.Read(w, nation, panel, view);
             Check();
@@ -361,6 +362,15 @@ namespace Ledger.Player
 
         internal JObject Inspect(string panel,bool omitHouseholds,Func<bool> stopped) =>
             ReadPublished(w=>Describe(w,panel,omitHouseholds,stopped),stopped);
+
+        internal JObject Estimates(int week,Func<bool> stopped) =>
+            ReadPublished(w=>(int)w.State["week"]==week ? construction.Estimates(w,nation,stopped) : null,stopped);
+
+        internal JObject PlannerForecast(string type,Func<bool> stopped) =>
+            ReadPublished(w=>buildings.PlannerForecast(w,nation,type,stopped),stopped);
+
+        internal JObject DirectPlan(string type,string state) =>
+            ReadPublished(w=>BuildingViews.DirectPlan(w,nation,type,state));
 
         internal JArray SectorChoices(string state) =>
             ReadPublished(w=>ConstructionViews.SectorChoices(w,nation,state));
@@ -491,10 +501,14 @@ namespace Ledger.Player
         public void FinishWeek(int week) { }
         public void Dispose()
         {
-            if (disposed) return;
-            autosave.GetAwaiter().GetResult();
-            transaction.Dispose();
-            disposed = true;
+            // A detached planner or Returns tab may still be leaving its read scope.
+            lock(worker)
+            {
+                if (disposed) return;
+                autosave.GetAwaiter().GetResult();
+                transaction.Dispose();
+                disposed = true;
+            }
         }
     }
 }

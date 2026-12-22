@@ -159,22 +159,32 @@ namespace Ledger.Player
                 return (JObject)cmd["args"];
             }
 
-            var construction=await Task.Run(()=>session.Inspect("construction"));
+            var construction=await Task.Run(()=>session.Inspect("construction-queue"));
+            Require(construction["construction"]?["states"]==null && construction["construction"]?["returns"]==null,
+                "queue unexpectedly built planner details");
             Render("construction",construction);
             await Layout();
             await Submit(Find("Returns"),"Returns");
-            if(construction["construction"]?["returns"] is JObject plan)
-            {
-                int chosen=plan["ranking"].Count(x=>(bool?)x["selected"]==true);
-                await Submit(Find("Chosen · "+chosen),"chosen projects");
-                Require(chosen!=0 || Copy("No matching projects"),"missing empty chosen list");
-                await Submit(Find("+75% goods"),"ceiling goods");
-                await Submit(Find("Owner return"),"owner return");
-                Require(Find("Owner return ↓")!=null,"missing return sort indicator");
-                await Submit(Find("All projects"),"all projects");
-                UnityEngine.Debug.Log("Industry orders: checked Returns filters and sorting");
-            }
-            else Require(Copy("Investment estimates unavailable."),"missing Returns explanation");
+            Require(!busy && !NeedsReport() && Find("Fetch estimates")!=null && Find("All projects")==null &&
+                !Copy("Loading investment estimates…"),"Returns ran before explicit request");
+            await Submit(Find("Fetch estimates"),"Fetch estimates");
+            Require(!busy,"Fetching estimates blocked navigation");
+            for(int i=0;i<3000 && Copy("Loading investment estimates…");i++)await Task.Yield();
+            await Layout();
+            Require(!busy && !NeedsReport() && !Copy("Loading investment estimates…") && Find("All projects")!=null && Find("Fetch estimates")==null,"Returns did not load");
+            var chosen=activeVisit.content.Query<Button>().ToList().FirstOrDefault(b=>Shown(b) &&
+                b.text?.StartsWith("Chosen · ",StringComparison.Ordinal)==true);
+            Require(chosen!=null,"missing chosen projects filter");
+            await Submit(chosen,"chosen projects");
+            Require(chosen.text!="Chosen · 0" || Copy("No matching projects"),"missing empty chosen list");
+            await Submit(Find("+75% goods"),"ceiling goods");
+            await Submit(Find("Owner return"),"owner return");
+            Require(Find("Owner return ↓")!=null,"missing return sort indicator");
+            await Submit(Find("National Queue"),"National Queue");
+            await Submit(Find("Returns"),"Returns again");
+            Require(!busy && Find("Owner return ↓")!=null && Find("Fetch estimates")==null,"lost fetched estimates or sorting");
+            await Submit(Find("All projects"),"all projects");
+            UnityEngine.Debug.Log("Industry orders: checked Returns filters and sorting");
 
             var research=await Task.Run(()=>session.Inspect("research"));
             Render("research",research);

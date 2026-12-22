@@ -21,7 +21,6 @@ namespace Ledger.Simulation
             internal Dictionary<int,HostCells> HostRows;
             internal ProjectBill[] Bills;
             internal double[] ProfitScratch;
-            internal LenderRules Lending;
             internal Dictionary<Recipe,Dependencies> RecipeKeys;
             public bool Planning,AllOwners;
             internal SiteRows Sites;
@@ -306,7 +305,8 @@ namespace Ledger.Simulation
         static SiteRows CurrentSites(NativeWorld w)
         {
             var index=w.State.Annotation<BuildingIndex>();
-            if(index?.Planning!=true)return null;
+            // A command quote can explicitly supply a short-lived read-only site index.
+            if(index==null || (!index.Planning && index.Sites==null))return null;
             var rows=index.Sites??=new SiteRows(w);
             rows.Update(w);
             return rows;

@@ -85,13 +85,14 @@ namespace Ledger.Simulation
 
         static double? Finite(double value)=>double.IsInfinity(value)||double.IsNaN(value)?null:value;
 
-        internal static JObject Investors(NativeWorld w,int n,string type,JObject row)
+        internal static JObject Investors(NativeWorld w,int n,string type,JObject row,int? selected=null,bool direct=false,Func<bool> stopped=null)
         {
             if(row==null) return null;
             var pending=Pending(w,n);
+            var only=selected.HasValue?new JObject {["type"]=type,["state"]=selected.Value}:null;
             var t=NativeData.Tables(w.Data);
             var all=w.State["invest"]?["profitRing"] is JObject ?
-                NativeInvestment.Candidates(w,new JArray(),new JObject { ["pending"]=pending },n,n,reportType:type)
+                NativeInvestment.Candidates(w,new JArray(),new JObject { ["pending"]=pending },n,n,only:only,reportType:type,stopped:stopped)
                     .OfType<JObject>().Where(c=>(string)c["type"]==type).ToArray():Array.Empty<JObject>();
             string slot=Slot(type);
             string crop=type switch { "cottonp"=>"cotton","sugarp"=>"sugar","tobaccop"=>"tobacco","teap"=>"tea",
@@ -100,11 +101,13 @@ namespace Ledger.Simulation
                 "silvermine"=>"silver","sulfurpit"=>"sulphur","derrick"=>"oil","coppermine"=>"copper",_=>null };
             string kind=type is "port" or "shipyard"?"harbour":mineral!=null?"deposit":slot!=null?"land":null;
             var states=new JArray();
+            var quoteSite=direct?NativeInvestment.PreviewQuotes(w,n):null;
             // Match Population's state total. The staffing estimate below covers one profession.
             var jobless=w.State["households"]?["jobless"] is JObject field?w.Column(field):null;
             for(int s=0;s<t["states"].Count;s++)
             {
-                if(Nation(w,s)!=n) continue;
+                if(stopped?.Invoke()==true)throw new OperationCanceledException();
+                if((selected.HasValue && s!=selected.Value) || Nation(w,s)!=n) continue;
                 var st=t["states"][s];
                 var dep=mineral==null?null:st["deposits"]?.FirstOrDefault(d=>(string)d["good"]==mineral);
                 double? cap=null;
@@ -116,8 +119,19 @@ namespace Ledger.Simulation
                     else if(mineral!=null) cap=(double?)dep?["known"]??0;
                 }
                 var c=all.FirstOrDefault(j=>(int)j["state"]==s);
-                var hold=c==null?null:NativeInvestment.PrivateQuote(w,n,c)["why"];
+                var hold=c==null?null:(direct?quoteSite(c):NativeInvestment.PrivateQuote(w,n,c))["why"];
                 var u=c?["perUnit"] as JObject;
+                if(direct)
+                {
+                    var quote=new JObject { ["state"]=st["id"],["hold"]=hold,["cap"]=cap,["room"]=Finite(Room(w,s,type)) };
+                    if(!selected.HasValue)
+                    {
+                        quote["expand"]=Expansion(t,NativeInvestment.Detail(c));
+                        quote["bal"]=u?["bal"];
+                    }
+                    states.Add(quote);
+                    continue;
+                }
                 var p=c?["place"] as JObject;
                 var staff=p?["staff"] as JObject;
                 int prof=(int?)staff?["prof"]??-1;
@@ -134,6 +148,7 @@ namespace Ledger.Simulation
                 if(jobless?.Length==t["states"].Count)view["jobless"]=Finite(NativeWorld.NumberAt(jobless,s));
                 states.Add(view);
             }
+            if(direct)return new JObject { ["states"]=states };
             return new JObject { ["type"]=type,["public"]=Flag(row,"public"),["fixed"]=Fixed(type),
                 ["unlockTechs"]=row["unlockTechs"]??new JArray(),["limitKind"]=kind,["limitOf"]=slot??mineral,
                 ["minSize"]=Flag(all.FirstOrDefault(),"whole")?1:.5,["states"]=states,

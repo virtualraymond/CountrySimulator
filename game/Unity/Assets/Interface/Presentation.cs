@@ -102,6 +102,28 @@ namespace Ledger.Player
                 }
             }
 
+            // The report identifies active production methods. Reserve the bounded
+            // batch for these and the actual directory tiles before optional icons.
+            internal void Directory(JObject view)
+            {
+                if(view["directory"]?["byId"] is JObject facts)
+                    foreach(var site in facts.Properties())
+                        if(site.Value["plates"] is JArray plates)
+                            foreach(var plate in plates)Add("pm-"+(string)plate["id"]);
+                if(view["buildings"] is JArray rows)
+                    foreach(var type in rows.Select(b=>(string)b["type"]).Distinct())
+                    {
+                        if(string.IsNullOrEmpty(type) || type=="plots")continue;
+                        string key=BuildingVariant(type,false);
+                        Add(key,true,key.StartsWith("bi-",StringComparison.Ordinal)?176:0);
+                        if(type is "garment" or "furniture")Add(BuildingVariant(type,true),true,176);
+                    }
+                foreach(var finish in new[]{"normal","disabled","mixed","active"})Add("action-plates-"+finish,true);
+                foreach(var entry in paintings.Properties())
+                    if(entry.Name.StartsWith("action-",StringComparison.Ordinal))Add(entry.Name);
+                Start(false);
+            }
+
             void Decode()
             {
                 try
@@ -297,10 +319,12 @@ namespace Ledger.Player
 
         PaintingBatch PreparePaintings(string route,int version)
         {
+            if(preparedRoutes.Contains(route))return null;
+            if(route=="buildings-directory")route="buildings";
+            if(route is "construction-queue" or "construction-returns" or "construction-planner")route="construction";
             if(route!="laws" && route!="buildings" && route!="construction" && route!="market-panel" &&
                 route!="research" && route!="budget-overview" &&
                 (route!="trade-summary" || session.DisplayDay.Week<=0))return null;
-            if(preparedRoutes.Contains(route))return null;
             var batch=new PaintingBatch(()=>Volatile.Read(ref navigationVersion)!=version ||
                 Volatile.Read(ref nextAction)!=null);
             void Group(string prefix,bool large=false,int tile=0)
@@ -328,8 +352,10 @@ namespace Ledger.Player
                         batch.Add("bn-directory-building-title",true);
                         batch.Add("bn-directory-registry-footer",true);
                         batch.Add("bn-filter-gradient",true);
-                        Group("action-");
-                        Group("bi-",true,176);
+                        batch.Add("bn-directory-sort-normal");
+                        batch.Add("bn-directory-sort-selected");
+                        batch.Add("bn-filter-normal");
+                        batch.Add("bn-filter-selected");
                         break;
                     case "construction":
                         batch.Add("bg-directory-header",true);

@@ -8,10 +8,10 @@ namespace Ledger.Simulation
 {
     public sealed partial class NativeDiplomacy
     {
-        (double target,JArray rows) Breakdown(int a,int b,byte[] borders)
+        (double target,JArray rows) Breakdown(int a,int b,byte[] borders,double homeShare)
         {
             int i=a*N+b,h=(int)d["hegemon"];
-            double trade=Math.Min(20,50*(Share(a,b)+Share(b,a))/2);
+            double trade=Math.Min(20,50*(homeShare+Share(b,a))/2);
             double agree=new[]{0,10,15,25}[(int)D("agree",i)];
             double ally=Math.Max(D("ally",i),D("ally",b*N+a));
             double alliance=ally==2?30:ally==1?25:0;
@@ -67,17 +67,40 @@ namespace Ledger.Simulation
             var output=Enumerable.Range(0,N).Select(i=>Read(nations["outputYear"],i)).ToArray();
             double total=0;foreach(double v in output) total+=v;
             var borders=Borders(w);
-            var flows=new Dictionary<(int partner,bool sell),Dictionary<int,double>>();
-            foreach(var route in NativeWorld.RouteView(state["trade"]?["routes"]) as JArray??new JArray())
+            var debts=Debts(me);
+            // Match Share's partner order while sharing the home denominator across rows.
+            var mutual=new double[N];double homeTotal=0;
+            for(int i=0;i<N;i++) if(i!=me)
             {
-                if(Truth(route["blocked"]) || !((double?)route["avg"]>0)) continue;
-                int s=(int)route["src"],t=(int)route["dst"],g=(int)route["good"];
+                mutual[i]=Mutual(me,i);
+                homeTotal+=mutual[i];
+            }
+            var flows=new Dictionary<(int partner,bool sell),Dictionary<int,double>>();
+            var routes=state["trade"]?["routes"];
+            var native=routes?.Annotation<TradeRows>();
+            var legacy=native==null?NativeWorld.RouteView(routes) as JArray:null;
+            int count=native?.Count??legacy?.Count??0;
+            for(int r=0;r<count;r++)
+            {
+                int s,t,g;double avg;
+                if(native!=null)
+                {
+                    var route=native[r];
+                    if(!string.IsNullOrEmpty(route.Blocked) || !(route.Avg>0)) continue;
+                    s=route.Src;t=route.Dst;g=route.Good;avg=route.Avg.Value;
+                }
+                else
+                {
+                    var route=legacy[r];
+                    if(Truth(route["blocked"]) || !((double?)route["avg"]>0)) continue;
+                    s=(int)route["src"];t=(int)route["dst"];g=(int)route["good"];avg=(double)route["avg"];
+                }
                 if(s<0 || t<0) continue;
                 int a=Owner(s),b=Owner(t);
                 if(a==b || a!=me && b!=me) continue;
                 bool sell=a==me;
                 var key=(sell?b:a,sell);
-                double value=(double)route["avg"]*Read(state["markets"]["price"],(sell?s:t)*G+g);
+                double value=avg*Read(state["markets"]["price"],(sell?s:t)*G+g);
                 if(value<=0) continue;
                 if(!flows.TryGetValue(key,out var bucket)) flows[key]=bucket=new Dictionary<int,double>();
                 bucket.TryGetValue(g,out double prev);bucket[g]=prev+value;
@@ -98,7 +121,7 @@ namespace Ledger.Simulation
             {
                 if(i==me || (bool?)tables["nations"][i]["playable"]==false) continue;
                 string id=Id(i);var intent=ag["intents"][i];
-                var (target,lines)=Breakdown(me,i,borders);
+                var (target,lines)=Breakdown(me,i,borders,homeTotal>0?mutual[i]/homeTotal:0);
                 double rel=D("rel",me*N+i);
                 int phase=(int)Read(state["banks"]?["phase"],i,-1);
                 countries.Add(new JObject{["id"]=id,["actions"]=Actions(me,i,ag),["drift"]=Drift(rel,target),
@@ -106,7 +129,7 @@ namespace Ledger.Simulation
                     ["share"]=total>0?(double?)(output[i]/total):null,
                     ["rank"]=total>0?(int?)(1+output.Count(v=>v>output[i])):null,
                     ["ties"]=new JArray(Enumerable.Range(0,N).Select(k=>D("rel",i*N+k))),
-                    ["name"]=Name(i),["i"]=i,["debts"]=Debts(me,i),["phase"]=phase>=0 && phase<Phases.Length?Phases[phase]:null,
+                    ["name"]=Name(i),["i"]=i,["debts"]=debts[i],["phase"]=phase>=0 && phase<Phases.Length?Phases[phase]:null,
                     ["phaseOrder"]=phase,["confidence"]=state["banks"]?["conf"] is JObject col?(double?)Read(col,i):null,
                     ["buy"]=Top(i,false),["sell"]=Top(i,true),["moves"]=recent(id),["relations"]=rel,["target"]=target,["lines"]=lines});
             }

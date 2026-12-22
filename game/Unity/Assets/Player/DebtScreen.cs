@@ -496,8 +496,8 @@ namespace Ledger.Player
                 Copy(content,(bool)c["panic"]?"Bank panic. Depositors run and banks call in loans. Choose a response above.":
                     scarce?$"Credit is scarce (confidence {confidence}). Banks lend less and charge more. Bad loans age out over 12 months.":
                     hot?"Credit is overheating. Lending grows over 15% a year, pushing up wages and prices.":
-                    falling?$"Credit confidence is sliding ({confidence}, heading for {target}). Below 40 investment stalls.":
-                    $"Credit is healthy ({phase}, confidence {confidence}). Banks lend at normal rates. Investors can borrow for new buildings.",14,true);
+                    falling?$"Credit confidence is sliding ({confidence}, heading for {target}). Banks may tighten lending.":
+                    $"Credit is healthy ({phase}, confidence {confidence}). Banks lend at normal rates for operating costs.",14,true);
                 var levers=Line(content);
                 if((bool)c["policy"]["rate"])ReportLink(levers,scarce||falling?"Lower bank rate":hot?"Raise bank rate":"Set bank rate",()=>ShowTools("bank-tools"));
                 else{
@@ -626,8 +626,8 @@ namespace Ledger.Player
                 if(own!=null){
                     string health=(string)own["health"];
                     string advice=health switch {
-                        "sound"=>"Banks can keep lending. Investors can borrow for new buildings.",
-                        "stretched"=>"Banks are near the lending limit, so fewer buildings expand.",
+                        "sound"=>"Banks can keep lending to cover operating costs.",
+                        "stretched"=>"Banks are near the lending limit. Businesses may struggle to cover operating costs.",
                         "weak"=>"Thin capital leaves banks vulnerable to a panic.",
                         "failing"=>"Owners pay first. Depositors share losses remaining after a bailout.",
                         "rebuilding"=>"Banks rebuild capital before returning to normal lending.",

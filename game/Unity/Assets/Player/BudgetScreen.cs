@@ -788,7 +788,6 @@ namespace Ledger.Player
                         var links=ReportLine(outlook);links.style.flexWrap=Wrap.Wrap;
                         switch(holds.FirstOrDefault()?.Key){
                             case "below_hurdle":
-                                ReportLink(links,"Open credit tools",()=>panel.ScrollTo(creditPanel));
                                 var first=holds[0].First();
                                 ReportLink(links,"Build "+Name((string)first["type"]),()=>Plan((string)first["type"],StateId(first["state"])));
                                 break;
@@ -818,7 +817,7 @@ namespace Ledger.Player
                         Art(clear,"ui-ic-check",15,15);
                         ReportCopy(clear,"None · Investors are not holding back",13).style.color=BarGreen;
                     }
-                    ReportCopy(body,"Owners pay a new building from the pool as far as it reaches. Only the shortfall is borrowed from the banks.");
+                    ReportCopy(body,"The investment pool pays the full cost of new private construction, including railways and projects abroad.");
                     body=page;
                     void Fold(string label,Action<VisualElement> draw){
                         var button=ReportLink(body,"›   "+label,()=>{});

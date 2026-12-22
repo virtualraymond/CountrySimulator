@@ -249,13 +249,13 @@ namespace Ledger.Simulation
         }
 
         public static JArray Candidates(NativeWorld w,JArray reasons,JObject scratch,int n,int host,
-            bool privateRank=false,JObject only=null,string reportType=null)
+            bool privateRank=false,JObject only=null,string reportType=null,Func<bool> stopped=null)
         {
             var t=NativeData.Tables(w.Data);
             if(!t.Has("buildings")) return new JArray();
             bool scoped=w.State.Annotation<BuildingIndex>()==null;
             if(scoped) w.State.AddAnnotation(new BuildingIndex(w));
-            try { return new JArray(ScanCandidates(w,reasons,scratch,n,host,privateRank,only,reportType,true).Select(b=>b.Report)); }
+            try { return new JArray(ScanCandidates(w,reasons,scratch,n,host,privateRank,only,reportType,true,ownerRate:PrivateQuotes.PoolHurdle,stopped:stopped).Select(b=>b.Report)); }
             finally { if(scoped) w.State.RemoveAnnotations<BuildingIndex>(); }
         }
 
@@ -305,7 +305,7 @@ namespace Ledger.Simulation
         }
 
         // Repricing uses a shared host context and the original candidate
-        // inputs. The funding quote can replace Bid.Hurdle after scoring.
+        // inputs. Private bids use the pool hurdle throughout scoring and funding.
         static JObject Score(Bid bid,JObject target,ForecastBook book,bool withOwn=true,bool lines=false,bool detailOnly=false,bool batch=false)
         {
             var inputs=bid.Inputs;
@@ -467,7 +467,7 @@ namespace Ledger.Simulation
         }
 
         static List<Bid> ScanCandidates(NativeWorld w,JArray reasons,JObject scratch,int n,int host,
-            bool privateRank,JObject only,string reportType,bool report,bool worksOnly=false,double? ownerRate=null,BidRows rows=null)
+            bool privateRank,JObject only,string reportType,bool report,bool worksOnly=false,double? ownerRate=null,BidRows rows=null,Func<bool> stopped=null)
         {
             var t=NativeData.Tables(w.Data);
             var x=w.State; var inv=x["invest"];
@@ -645,6 +645,7 @@ namespace Ledger.Simulation
             int rate=ProjectRateForNation(w,host);
             foreach(int state in cells.States)
             {
+                if(stopped?.Invoke()==true)throw new OperationCanceledException();
                 int s=state;
                 if(only!=null && Scalar.Integer(only["state"])!=s) continue;
                 (int g,double q)[] points=null;
@@ -692,7 +693,7 @@ namespace Ledger.Simulation
                     double crew=bill.CrewWeeks;
                     double duration=bill.Years(rate,Math.Min(fill,pointFill));
                     if(type=="railway" && x["legs"] is JObject &&
-                        RailCandidates(w,t,recipes,s,row,r,conf,need,cost,signal,duration,output,privateRank?fc:null,report,audit?.Deferred==true,ref railCapacity)) continue;
+                        RailCandidates(w,t,recipes,s,host==n?null:host,row,r,conf,need,cost,signal,duration,output,privateRank?fc:null,report,audit?.Deferred==true,ref railCapacity)) continue;
                     // Regular projects also depend on the inputs of the local
                     // construction sector. Rail lines use their own bill above.
                     if(pointShortage) signal=1;
