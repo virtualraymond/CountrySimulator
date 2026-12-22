@@ -8,7 +8,7 @@ namespace Ledger.Simulation
     // readers and small standalone kernels can link the base world alone.
     public sealed partial class NativeWorld
     {
-        internal NativePaths.RouteStorage RouteBuffers,ForecastBuffers;
+        internal NativePaths.RouteStorage RouteBuffers;
         internal NativeClearing.Workspace ClearingBuffers;
         internal HouseholdBudget.Workspace BudgetBuffers;
         internal LabourMatching.Workspace Matching;
@@ -114,12 +114,11 @@ namespace Ledger.Simulation
         WeeklyProgress.Workspace progressBuffers;
         Experience.Workspace experienceBuffers;
         ReportEvent.Buffer reports;
-        NativePaths.RouteStorage routeBuffers,forecastBuffers;
+        NativePaths.RouteStorage routeBuffers;
 
         partial void BeginBuffers(NativeWorld world)
         {
             world.RouteBuffers=routeBuffers??=new NativePaths.RouteStorage();
-            world.ForecastBuffers=forecastBuffers??=new NativePaths.RouteStorage();
             // Only hh scratch references these arrays. PopulationViews.Record
             // reduces purchases into its own arrays before the next Begin,
             // and payPackages belongs to the private state column. No published
@@ -389,8 +388,8 @@ namespace Ledger.Simulation
         }
         partial void FinishBuffers(NativeWorld world)
         {
-            if(world.ForecastBuffers!=null)NativeInvestment.ReleaseMarketPaths(world);
-            world.RouteBuffers=world.ForecastBuffers=null;
+            NativeInvestment.ReleaseMarketPaths(world);
+            world.RouteBuffers=null;
             world.Reports=null;
             world.Demography=null;
             world.InvestmentBuffers=null;
@@ -411,7 +410,7 @@ namespace Ledger.Simulation
         {
             clearing=null;
             budget=null;
-            routeBuffers=forecastBuffers=null;
+            routeBuffers=null;
             demography=null;
             investments=null;
             progressBuffers=null;

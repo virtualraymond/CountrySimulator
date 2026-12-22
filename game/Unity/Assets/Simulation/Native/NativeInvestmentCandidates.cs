@@ -383,14 +383,14 @@ namespace Ledger.Simulation
                 if(b!=null) active+=Open(b)*(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??1)*(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1);
                 double units=active*book.Mult(s,type,levels);
                 double Delta(Recipe.Flow a,bool output=false)=>PriceOf(a,output:output)-PriceOf(a,false,false);
-                foreach(var a in r.Outputs) impact+=units*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*Delta(a,true);
+                foreach(var a in r.Outputs) if(!a.Unsold)impact+=units*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*Delta(a,true);
                 foreach(var a in r.Inputs) impact-=units*a.PerCapacity*Delta(a);
                 foreach(var a in r.Running) impact-=units*a.PerCapacity*Delta(a);
             }
             double Revenue(bool best)
             {
                 double sum=0;
-                foreach(var a in r.Outputs) sum+=scale*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*PriceOf(a,best,output:true);
+                foreach(var a in r.Outputs) if(!a.Unsold)sum+=scale*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*PriceOf(a,best,output:true);
                 return sum;
             }
             // Both valuations buy the same inputs and labour. Quote

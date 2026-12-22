@@ -91,6 +91,26 @@ namespace Ledger.Simulation
         static double Saved(NativeWorld w,string key,int s) =>
             w.State["infra"]?[key] is JObject column && w.Column<double>(column) is var values && s<values.Length ? values[s] : 0;
 
+        // What reports and forecasts read: this week's use and the fee now quoted.
+        // A campaign that has not planned a week yet is measured here.
+        internal sealed class Reading
+        {
+            internal double[] Basic,Rail,Port,Used,Half;
+            internal double Supply(int s) => Basic[s]+Rail[s]+Port[s];
+            internal bool Full(int s) => Used[s]>0 && Used[s]>=Supply(s)-1e-6;
+        }
+        internal static Reading Report(NativeWorld w)
+        {
+            int states=Scalar.Integer(w.State["dims"]["nStates"]);
+            double[] Get(string key) => w.State["infra"]?[key] is JObject column && w.Column<double>(column) is var values &&
+                values.Length==states ? values : null;
+            var r=new Reading { Basic=Get("basic"),Rail=Get("rail"),Port=Get("port"),Used=Get("used"),Half=Get("half") };
+            if(r.Basic!=null && r.Rail!=null && r.Port!=null && r.Used!=null && r.Half!=null)return r;
+            var live=Read(w);
+            return new Reading { Basic=(double[])live.Basic.Clone(),Rail=(double[])live.Rail.Clone(),
+                Port=(double[])live.Port.Clone(),Used=new double[states],Half=(double[])live.Half.Clone() };
+        }
+
         // Public works order more infrastructure when a fifth more cargo would not fit.
         internal static double Cover(NativeWorld w,int s)
         {

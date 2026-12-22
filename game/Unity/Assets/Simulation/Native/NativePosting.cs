@@ -232,9 +232,6 @@ namespace Ledger.Simulation
                 return;
             }
             if (p.Plan.Methods[b].MainGood?.Index == idx) WeeklyAccount.Add(a,WeeklyAccount.Field.MainSold,got);
-            double bulk = p.Bulk[idx];
-            if (p.Cart >= 0 && bulk > 0)
-                p.Plan.Carting[b] += .01 * bulk * got * (p.Plan.Rail[s] ? .5 : 1);
         }
 
         public static void NoteSold(NativeWorld w,int b,string id,double got)
