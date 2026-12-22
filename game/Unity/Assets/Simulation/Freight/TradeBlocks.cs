@@ -16,13 +16,24 @@ namespace Ledger.Simulation
         int[] owners;
         RouteUnits graph;
 
+        // Readers take the blocks as they are, on any thread. A missing or stale
+        // set is built completely before one assignment publishes it.
         internal static TradeBlocks For(NativeWorld w)
         {
-            var t=NativeData.Tables(w.Data);
             var owner=w.Column<int>(w.State["states"]["nation"]);
             var blocks=w.Blocks;
-            if(blocks==null || !blocks.Matches(owner))w.Blocks=blocks=new TradeBlocks(RouteUnits.For(t),owner);
+            if(blocks!=null && blocks.Matches(owner))return blocks;
+            blocks=new TradeBlocks(RouteUnits.For(NativeData.Tables(w.Data)),owner);
             blocks.Ports(w);
+            return w.Blocks=blocks;
+        }
+
+        // The weekly planner alone brings ports and sailing times up to date.
+        internal static TradeBlocks Plan(NativeWorld w)
+        {
+            var blocks=For(w);
+            blocks.Ports(w);
+            blocks.Overseas(NativeData.Tables(w.Data));
             return blocks;
         }
 

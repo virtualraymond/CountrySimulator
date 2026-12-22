@@ -181,7 +181,7 @@ namespace Ledger.Simulation
         {
             // Only the scheduled freight pass retains its inventory through booking.
             // Forecasts, network opening offers and UI inspections get private buffers.
-            var workspace=includeIdle && w.RouteBuffers!=null ? w.RouteBuffers.Inventory??=new InventoryScratch() : new InventoryScratch();
+            var workspace=includeIdle && w.InventoryBuffers!=null ? w.InventoryBuffers : new InventoryScratch();
             var (makers, shelf, own, gap, spare, idle) = ComputeInventory(w,workspace);
             var result = new JObject { ["makers"] = w.AddColumn(makers), ["shelf"] = w.AddColumn(shelf),
                 ["own"] = w.AddColumn(own), ["gap"] = w.AddColumn(gap), ["spare"] = w.AddColumn(spare) };

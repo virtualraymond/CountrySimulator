@@ -117,8 +117,7 @@ namespace Ledger.Simulation
                 Array.Clear(column,0,column.Length);
             }
             infra=Infrastructure.Read(w);
-            blocks=TradeBlocks.For(w);
-            blocks.Overseas(tables);
+            blocks=TradeBlocks.Plan(w);
             book=NativeRoutes.Book(w);
             graph=RouteUnits.For(tables);
             costs=new RouteCosts(tables,graph,book);

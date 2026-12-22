@@ -9,6 +9,7 @@ namespace Ledger.Simulation
     public sealed partial class NativeWorld
     {
         internal NativePaths.RouteStorage RouteBuffers;
+        internal NativeTraders.InventoryScratch InventoryBuffers;
         internal NativeClearing.Workspace ClearingBuffers;
         internal HouseholdBudget.Workspace BudgetBuffers;
         internal LabourMatching.Workspace Matching;
@@ -115,10 +116,15 @@ namespace Ledger.Simulation
         Experience.Workspace experienceBuffers;
         ReportEvent.Buffer reports;
         NativePaths.RouteStorage routeBuffers;
+        PoolPlanner.Buffers poolBuffers;
+        NativeTraders.InventoryScratch inventoryBuffers;
 
         partial void BeginBuffers(NativeWorld world)
         {
             world.RouteBuffers=routeBuffers??=new NativePaths.RouteStorage();
+            // Weekly working arrays only. Plans, fees and results are copied out.
+            world.PoolBuffers=poolBuffers??=new PoolPlanner.Buffers();
+            world.InventoryBuffers=inventoryBuffers??=new NativeTraders.InventoryScratch();
             // Only hh scratch references these arrays. PopulationViews.Record
             // reduces purchases into its own arrays before the next Begin,
             // and payPackages belongs to the private state column. No published
@@ -390,6 +396,8 @@ namespace Ledger.Simulation
         {
             NativeInvestment.ReleaseMarketPaths(world);
             world.RouteBuffers=null;
+            world.PoolBuffers=null;
+            world.InventoryBuffers=null;
             world.Reports=null;
             world.Demography=null;
             world.InvestmentBuffers=null;
@@ -411,6 +419,8 @@ namespace Ledger.Simulation
             clearing=null;
             budget=null;
             routeBuffers=null;
+            poolBuffers=null;
+            inventoryBuffers=null;
             demography=null;
             investments=null;
             progressBuffers=null;
