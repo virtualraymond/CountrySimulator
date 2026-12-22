@@ -955,16 +955,17 @@ namespace Ledger.Player
                         picked.SendEvent(click);
                     }
                     await Layout();
-                    Require(Named("All laws")!=null && Copy().Contains("Laws and alternatives") &&
+                    Require(Tip("Back")!=null && Body().Q("law-options")!=null &&
                         Body().Query<VisualElement>().ToList().Any(x=>ContextKey(x)==key),"Wrong law detail");
                     await Pass(current);
-                    await Activate(Named("All laws"));
+                    await Activate(Tip("Back"));
+                    Require(Body().Q("law-options")==null && Body().Q("laws-search")!=null,"Law grid did not return");
                 }
                 foreach(var tab in new[]{"Institutions","Overview","Interest Groups","Overview","All movements","Overview"})await Tab(tab);
                 if(Body().Q<Button>("overview-law-franchise") is Button franchise){
                     current="politics-overview-law";
                     await Activate(franchise);
-                    Require(Named("All laws")!=null&&Copy().Contains("Laws and alternatives"),"Missing franchise alternatives");
+                    Require(Tip("Back")!=null&&Body().Q("law-options")!=null,"Missing franchise alternatives");
                     await Pass(current);
                 }
             });
