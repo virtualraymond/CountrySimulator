@@ -71,7 +71,9 @@ const asList = (x) => (Array.isArray(x) ? x : []);
 export function grantsOf({ techs, methods, methodsteps, buildings, laws, movements }) {
   const out = new Map(techs.rows.map((t) => [t.id, []]));
   const add = (id, g) => { const l = out.get(id); if (l) l.push(g); };
-  for (const m of methods.rows) for (const t of asList(m.needs)) add(t, { kind: 'method', id: m.id, name: m.name, building: m.building, group: 'technique' });
+  // a retired building cannot be built, so its methods are no reward for research
+  const retired = new Set(buildings.rows.filter((b) => b.retired).map((b) => b.id));
+  for (const m of methods.rows.filter((x) => !retired.has(x.building))) for (const t of asList(m.needs)) add(t, { kind: 'method', id: m.id, name: m.name, building: m.building, group: 'technique' });
   for (const s of methodsteps.rows) if (s.group !== 'alias') for (const t of asList(s.needs)) add(t, { kind: 'method', id: s.id, name: s.name, building: s.building, group: s.group });
   for (const b of buildings.rows) asList(b.unlockTechs).forEach((t, i) => add(t, { kind: 'building', id: b.id, name: b.name, upgrade: i > 0 || undefined }));
   for (const l of laws.rows) for (const t of asList(l.needs)) add(t, { kind: 'law', id: l.id, name: l.name });
