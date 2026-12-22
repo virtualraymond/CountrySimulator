@@ -1174,7 +1174,7 @@ namespace Ledger.Player
             return "These figures are being updated. Choose again in a moment.";
         }
 
-        static readonly string[] PreparedMenus={};
+        static readonly string[] PreparedMenus={"markets","buildings","population","budget","trade"};
         readonly System.Collections.Generic.Dictionary<string,string> preparedKeys=new System.Collections.Generic.Dictionary<string,string>(StringComparer.Ordinal);
         readonly System.Collections.Generic.Dictionary<string,long> unreadable=new System.Collections.Generic.Dictionary<string,long>(StringComparer.Ordinal);
         volatile bool playing;
