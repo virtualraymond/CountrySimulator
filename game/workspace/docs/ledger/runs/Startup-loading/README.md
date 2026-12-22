@@ -33,7 +33,9 @@ Victoria 3 ships its interface art as textures the graphics card can read direct
 
 `PaintingBake.Check` compares every entry with the old path and loads all of them through the player's loader. On 22 Dec 2026, 1,558 of 1,563 entries were byte-identical over all mips and five used BC7, the lowest at 49.18 dB. The pack is 579 MB, against about 39 MB of WebP. Most large pictures stay uncompressed because a side is not a multiple of four or they fail the gate.
 
-Run it on a staged project without `-nographics`, or the graphics check is skipped. Add `-force-d3d11` to match the game. Expect the entry counts in the log and one line per large picture in `Logs/paintings-report.txt`.
+On the same day a Windows IL2CPP build of master `4f09fa54` repeated the check with the full preload: 1,614 entries matched and the pack was 588 MB. That player showed its pictures on ten USA Real Earth pages, saved and restored a campaign in a throwaway folder, and closed cleanly 1.5 seconds into loading, all without errors. Page speed, loading time and memory were not measured.
+
+On a fresh stage run `PaintingBake.Bake` before `PaintingBake.Check`. Run it on a staged project without `-nographics`, or the graphics check is skipped. Add `-force-d3d11` to match the game. Expect the entry counts in the log and one line per large picture in `Logs/paintings-report.txt`.
 
 ```powershell
 & 'C:/6000.7.1f1/Editor/Unity.exe' -batchmode -quit -force-d3d11 -projectPath $project -executeMethod Ledger.Editor.PaintingBake.Check -logFile "$project/paintings.log"
