@@ -211,6 +211,14 @@ namespace Ledger.Player
                     labels[i].style.unityTextAlign=TextAnchor.MiddleCenter;
                     labels[i].style.paddingRight=0;
                 }
+                // NoWrap drops leading spaces, so freight insets its headings by padding.
+                if(table=="states" && column.title=="State")labels[i].style.paddingLeft=22;
+                if(table=="states" && column.title=="Build")
+                {
+                    labels[i].style.unityTextAlign=TextAnchor.MiddleCenter;
+                    labels[i].style.paddingLeft=10;
+                    labels[i].style.paddingRight=0;
+                }
                 BarAction(hit,column.hint+" · Sort, reverse, restore",()=>{
                     int first=column.numeric?-1:1;
                     dir=key!=index?first:dir==first?-first:0;
@@ -483,7 +491,7 @@ namespace Ledger.Player
                 full==0?"infrastructure used · no state is full":
                 $"infrastructure used · {full} {(full==1?"state is":"states are")} full",
                 "Infrastructure used against supply in your states this week. A full state charges a higher transport fee.");
-            void Queue(VisualElement row,string caption,string type,string state,string tip)
+            Button Queue(VisualElement row,string caption,string type,string state,string tip)
             {
                 bool ten=false,front=false;
                 var button=Control(row,caption,()=>{
@@ -497,6 +505,7 @@ namespace Ledger.Player
                 button.style.fontSize=13;
                 button.SetEnabled(!session.Ended);
                 button.RegisterCallback<ClickEvent>(e=>e.StopPropagation());
+                return button;
             }
             string RailwayNeeds()
             {
@@ -522,10 +531,19 @@ namespace Ledger.Player
                             BarAction(link,"Open "+name,()=>Navigate("state",state));
                             ShippingText(line,$"{inUse:N0} / {of:N0}",86,13,true,isFull?BarGold:BarIvory);
                             ShippingText(line,Fee(fee),62,13,true,BarGold);
-                            if(option!=null && (bool)option["can"])Queue(line,"Build "+building,type,state,"Build one "+building+" level in "+name);
+                            var build=BarBox(line,112,24);
+                            build.style.paddingLeft=10;
+                            if(option!=null && (bool)option["can"])
+                            {
+                                var button=Queue(build,"Build "+building,type,state,"Build one "+building+" level in "+name);
+                                button.style.width=102;
+                                button.style.marginLeft=button.style.marginRight=0;
+                                button.style.paddingLeft=button.style.paddingRight=4;
+                            }
                             else if(isFull)
                             {
-                                var mark=BarBox(line,100,24);
+                                var mark=BarBox(build,102,24);
+                                mark.style.justifyContent=Justify.Center;
                                 mark.tooltip=type==null?RailwayNeeds():"No room for another "+building;
                                 Art(mark,"ui-ic-lock",18,18);
                             }
@@ -541,10 +559,10 @@ namespace Ledger.Player
                             if(isFull && type==null)Text(card,RailwayNeeds()+".",14,true);
                             else if(isFull && !(bool)option["can"])Text(card,"No room for another "+building+".",14,true);
                         });
-                    },("     State",157,false,"State",x=>(string)x["name"]),
+                    },("State",157,false,"State",x=>(string)x["name"]),
                       ("Used",86,true,"Infrastructure used against supply",x=>(double)x["supply"]>0?(double)x["used"]/(double)x["supply"]:0),
                       ("Fee",62,true,"Fee to load or unload one unit of bulk",x=>(double)x["fee"]),
-                      ("     Build",107,false,"Full states first",x=>(bool)x["full"]?1:0));
+                      ("Build",112,false,"Full states first",x=>(bool)x["full"]?1:0));
                 }
                 else if(tab==1)FreightNetwork(body,view);
                 else
