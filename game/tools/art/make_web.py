@@ -36,9 +36,17 @@ DEFAULT_OUT = os.path.join(GAME, "art")
 
 # Use -> (1x width, 2x width). build_plan.md 6.6.
 USES = {
+    "queueSymbol": (36, 72),
+    "queueFitting": (64, 128),
+    # Unity stages the first width >=96 and the largest. The two coincide here.
+    "nativeHud": (48, 96),
+    "hudFrame": (64, 128),
     "queueEdge": (49, 98),
     "queueProgress": (1015, 2030),  # Queue tracks are exported at half and full native width.
     "nativeAction": (48, 96),  # Complete button surfaces, loaded on demand by building panels.
+    "registryPanel": (192, 352),  # Preserve the authored native bevel at full panel size.
+    "registryHint": (96, 192),    # Matched cloth and nine-sliced frame.
+    "registryScene": (192, 384),  # Wide row illustrations preserve their aspect ratio.
     "nativeProfession": (48, 96),  # On-demand profession detail panels.
     "nativeStratum": (32, 64),  # Class emblems loaded only in Population.
     "nativeBuilding": (176, 236),  # Physical widths for building lists and state panels, lossless WebP.
@@ -53,8 +61,10 @@ USES = {
 }
 # Category folder in the masters -> uses made for it.
 PROFILES = {
+    "hud": ["nativeHud"],
     "construction": ["queueProgress"],
     "buildingactions": ["nativeAction"],
+    "registry": ["registryPanel"],
     "goods":     ["icon", "card"],
     "buildings": ["icon", "card"],
     "pmicons":   ["icon"],           # pm-<building>.<method>: production-method icons (Codex), shown at 24-30 px
@@ -164,6 +174,35 @@ def encode(img, width, has_alpha, lossless=False, market=False, action=False):
     return buf.getvalue(), height
 
 
+# The Registry crops retain their source sheet gutters. Trim only on export.
+REGISTRY = {
+    f"action-reg-{folder}-{name}": (f"_original/building-registry/{folder}/{name}.png", use)
+    for folder, names, use in (
+        ("buttons", "brass brass-hover pewter pewter-hover", "nativeAction"),
+        ("symbols", "add open", "nativeAction"),
+        ("methods", "ship planting", "nativeAction"),
+        ("method-variants", "iron-frame fruit subsistence", "nativeAction"),
+        ("surfaces", "employment reserves state state-hover", "registryPanel"),
+        ("surfaces", "tooltip-cloth tooltip-rim", "registryHint"),
+        ("vignettes", "shipyard wheat fishing food subsistence", "registryScene"),
+    )
+    for name in names.split()
+}
+
+
+def registry_crop(img, name):
+    bounds = img.getchannel("A").point([0] * 8 + [255] * 248).getbbox()
+    if not bounds:
+        raise ValueError(f"Empty Registry master: {name}")
+    crop = img.crop(bounds)
+    if name.startswith("action-reg-vignettes-"):
+        return crop
+    extent = max(crop.size) + 2
+    square = Image.new("RGBA", (extent, extent))
+    square.paste(crop, ((extent - crop.width) // 2, (extent - crop.height) // 2))
+    return square
+
+
 def load_previous(manifest_path):
     try:
         with open(manifest_path, "r", encoding="utf-8") as f:
@@ -226,6 +265,7 @@ def main(argv=None):
     ap.add_argument("--masters", default=DEFAULT_MASTERS)
     ap.add_argument("--out", default=DEFAULT_OUT)
     ap.add_argument("--force", action="store_true", help="re-encode everything")
+    ap.add_argument("--queue-layers", action="store_true", help="refresh only Construction interface layers in an existing catalogue")
     ap.add_argument("--check", action="store_true", help="verify outputs against the manifest")
     args = ap.parse_args(argv)
 
@@ -245,12 +285,40 @@ def main(argv=None):
     # The approved 1836 layers live alongside the catalogued masters. Read
     # their originals directly so a full export also retains them.
     layers = [
+        {"category": "hud", "name": "hud-idle", "master": "_original/campaign-hud/navigation/left-navigation-idle-rim-01.png"},
+        {"category": "hud", "name": "hud-government", "master": "_original/campaign-hud/navigation/left-navigation-government-02.png"},
         {"category": "politics", "name": "ru-usa-1836", "master": "_original/politics/usa-1836/president.png"},
         {"category": "politics", "name": "ui-politics-brass-bezel", "master": "_original/politics/sentiment/brass-bezel.png"},
         {"category": "uiic", "name": "ui-politics-negotiation", "master": "_original/politics/negotiation/glyph.png"},
         {"category": "banners", "name": "bn-temperate-woodland", "master": "banners/bn-temperate-woodland.png"},
         {"category": "banners", "name": "bn-usa-1836-office", "master": "_original/politics/usa-1836/office.png"},
     ]
+    queue_layers = {}
+    for folder, names, profile in (
+        ("queue-controls", "queue-control-cancel-x-01 queue-control-navy-face-01 queue-control-rim-01", "queueSymbol"),
+        ("header-buttons", "header-button-base-01 header-back-glyph-01 header-close-glyph-01", "queueFitting"),
+        ("header-ornaments-01", "upper-left crest upper-right lower-left divider lower-right rail", "queueFitting"),
+        ("picker-symbols-01", "measure productivity edit wheat check cross plus", "queueSymbol"),
+        ("picker-buttons-01", "rim-normal rim-focus rim-disabled face-normal face-hover face-pressed face-disabled rim-selected", "queueSymbol"),
+    ):
+        for stem in names.split():
+            name = "cq-" + stem
+            queue_layers[name] = profile
+            layers.append({"category": "construction", "name": name,
+                           "master": f"_original/construction/{folder}/{stem}.png"})
+    # Only mounted HUD art ships. Unused sheet crops stay in the master library.
+    hud_layers = {
+        "icons": ("alert authority briefcase budget bureaucracy construction-crane "
+                  "diplomacy-lens gdp globe industry influence innovation journal "
+                  "justice-lens literacy loyalists map-globe map-sign market pause play "
+                  "population population-pair prestige production-lens radicals research "
+                  "standard-of-living sun supply-ships treasury"),
+        "frames": "disabled hover lens meter outliner-row rank selected tooltip utility",
+    }
+    for folder, names in hud_layers.items():
+        for stem in names.split():
+            layers.append({"category": "hud", "name": "hud-" + stem,
+                           "master": f"campaign-hud/{folder}/{stem}.png"})
     population_uses = {}
     for folder, use, names in POPULATION_LAYERS:
         for stem in names.split():
@@ -266,7 +334,18 @@ def main(argv=None):
 
     manifest_path = os.path.join(out_dir, "manifest.json")
     previous = load_previous(manifest_path)
+    # A checkout may carry the published WebPs without the local PNG archive.
+    # Keep those entries through stale-file cleanup when no master is available.
+    for name, (master, use) in REGISTRY.items():
+        if name not in catalogued and (name in previous or os.path.isfile(os.path.join(masters, master))):
+            category = "buildingactions" if use == "nativeAction" else "registry"
+            source.append({"category": category, "name": name, "master": master})
     images, problems = [], []
+    if args.queue_layers:
+        source = [rec for rec in source if rec["name"] in queue_layers]
+        if not previous or len(source) != len(queue_layers):
+            sys.exit("Queue refresh requires an existing catalogue and all Construction layers")
+        images.extend(entry for key, entry in previous.items() if key not in queue_layers)
     made = skipped = 0
     seen = set()
 
@@ -280,7 +359,12 @@ def main(argv=None):
             continue
         seen.add(name)
         src_path = os.path.join(masters, rec["master"])
+        registry = REGISTRY.get(name)
         if not os.path.isfile(src_path):
+            if registry and name in previous and outputs_present(previous[name], out_dir):
+                images.append(previous[name])
+                skipped += 1
+                continue
             problems.append(f"{name}: master missing at {rec['master']}")
             continue
         uses = [population_uses[name]] if cat == "population" and name in population_uses else PROFILES[cat]
@@ -293,9 +377,18 @@ def main(argv=None):
         market = rec.get("marketGood", (prev or {}).get("marketGood", False))
         if cat == "construction" and name == "queue-progress-leading-edge":
             uses = ["queueEdge"]
+        if name in queue_layers:
+            uses = [queue_layers[name]]
+        if cat == "hud" and (name == "hud-idle" or rec["master"].startswith("campaign-hud/frames/")):
+            uses = ["hudFrame"]
         key = settings_key(cat, uses) + ("-center1" if market else "-action2" if cat == "buildingactions" else "")
-        if cat == "population":
+        if registry:
+            uses = [registry[1]]
+            key = settings_key(cat, uses) + "-registry-trim8-centered"
+        if cat in ("hud", "population"):
             key += "-trim1-lossless"
+        if name in queue_layers:
+            key += "-trim16-rgb-alpha100"
         if not args.force and prev and prev.get("sourceHash") == src_hash and prev.get("settings") == key \
                 and outputs_present(prev, out_dir):
             images.append(prev)
@@ -307,14 +400,31 @@ def main(argv=None):
             has_alpha = im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info
             img = im.convert("RGBA" if has_alpha else "RGB")
         mw, mh = img.size
-        if cat == "population":
+        if name in queue_layers:
+            # Bound visible art without letting isolated transparent fringe pixels
+            # shrink the painted control. Preserve the master and its native dimensions.
+            bounds = img.getchannel("A").point(lambda a: 255 if a >= 16 else 0).getbbox()
+            if not bounds:
+                sys.exit(f"Empty queue layer: {name}")
+            x, y, right, bottom = bounds
+            img = img.crop((max(0, x-2), max(0, y-2), min(mw, right+2), min(mh, bottom+2)))
+        if cat == "hud":
+            # Grid cells have uneven transparent gutters and occasional faint
+            # generation noise. Fit the visible shape, preserving wide frames.
+            bounds = img.getchannel("A").point([0]*64 + [255]*192).getbbox()
+            if not bounds:
+                raise ValueError("Empty HUD master: " + name)
+            img = img.crop(bounds)
+        elif registry:
+            img = registry_crop(img, name)
+        elif cat == "population":
             img = population_crop(img, uses[0])
         files = []
         os.makedirs(os.path.join(out_dir, cat), exist_ok=True)
         for use in uses:
             for scale, want in enumerate(sizes(cat, use), 1):
-                width = min(want, mw)
-                data, height = encode(img, width, has_alpha, cat == "population" or use in ("nativeBuilding", "nativeAction", "queueProgress", "queueEdge"), market, use == "nativeAction")
+                width = min(want, img.width if name in queue_layers else mw)
+                data, height = encode(img, width, has_alpha, cat in ("hud", "population", "registry") or use in ("nativeBuilding", "nativeAction", "queueProgress", "queueEdge"), market, use == "nativeAction")
                 rel = f"{cat}/{name}-{width}.webp"
                 # The same width can serve two uses (never happens with today's table,
                 # but a capped size could collide): write once, list under both.
@@ -339,7 +449,7 @@ def main(argv=None):
     # Drop stale outputs of ids that no longer exist, only inside our own category folders.
     keep = {f["file"].replace("\\", "/") for e in images for f in e["files"]}
     removed = 0
-    for cat in PROFILES:
+    for cat in (() if args.queue_layers else PROFILES):
         d = os.path.join(out_dir, cat)
         if not os.path.isdir(d):
             continue

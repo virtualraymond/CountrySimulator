@@ -449,6 +449,7 @@ function convertSeedBuildings(doc, stateByName, sink) {
       if (!m) { sink.skip(t, r, `seedBuildings ${s.id}: cannot read "${p}"`); continue; }
       const type = SEED_TYPE[m[1].toLowerCase()];
       if (!type) { sink.skip(t, r, `seedBuildings ${s.id}: no building type for "${m[1]}"`); continue; }
+      if (type === 'wagonyard') continue;   // wagon yards are retired (flat-fee freight, 22 Dec)
       let levels = Number(m[3] ?? m[2]);
       if (type === 'railway') levels = SEED_RAIL_STATES.includes(s.id) ? 1 : 0;
       if (!(levels > 0)) continue;

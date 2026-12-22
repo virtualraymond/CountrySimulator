@@ -201,6 +201,14 @@ namespace Ledger.Player
                 box.style.left=Mathf.Clamp(x,4,Mathf.Max(4,root.layout.width-w-4));
                 box.style.top=Mathf.Clamp(y,4,Mathf.Max(4,root.layout.height-h-4));
             }
+            bool HudAnchor(VisualElement anchor)
+            {
+                var strip=barWheel?.parent?.parent;
+                for(var node=anchor;node!=null && node!=root;node=node.parent)
+                    if(node==strip || node==outline || node.name=="campaign-rail" ||
+                        node.ClassListContains("campaign-lens-dock"))return true;
+                return false;
+            }
             void Show(VisualElement anchor,int depth,bool touch)
             {
                 string id=null;
@@ -246,10 +254,24 @@ namespace Ledger.Player
                 s.maxHeight=root.layout.height-8;
                 s.paddingLeft=s.paddingRight=9;
                 s.paddingTop=s.paddingBottom=6;
-                s.backgroundImage=Lacquer(true);
-                Edge(box,new Color32(136,108,69,255),1,3);
-                s.borderTopColor=BarGold;
-                s.borderBottomColor=(Color)new Color32(79,57,40,255);
+                var plate=depth==0 && HudAnchor(anchor)?Painting("hud-tooltip",true):null;
+                if(plate!=null)
+                {
+                    // Preserve the one-unit layout inset without painting a second gold rule.
+                    Edge(box,Color.clear,1,0);
+                    s.backgroundImage=plate;
+                    int corner=Mathf.RoundToInt(plate.height*.19f);
+                    s.unitySliceLeft=s.unitySliceRight=corner;
+                    s.unitySliceTop=s.unitySliceBottom=corner;
+                    s.unitySliceScale=40f/plate.height;
+                }
+                else
+                {
+                    s.backgroundImage=Lacquer(true);
+                    Edge(box,new Color32(136,108,69,255),1,3);
+                    s.borderTopColor=BarGold;
+                    s.borderBottomColor=(Color)new Color32(79,57,40,255);
+                }
                 box.RegisterCallback<GeometryChangedEvent>(_=>Place(layer,depth));
                 if(!string.IsNullOrEmpty(layer.plain))
                 {
@@ -257,7 +279,7 @@ namespace Ledger.Player
                     else if(anchor.ClassListContains("construction-detail-hint"))ConstructionDetailHint(box,anchor,layer.plain);
                     else if(anchor.ClassListContains("registry-expanded-type"))RegistryTypeHint(box,anchor,layer.plain);
                     else if(anchor.ClassListContains("site-method-tile"))SiteMethodHint(box,anchor,layer.plain,limit);
-                    else if(!StatusHint(box,anchor))HintLabel(box,layer.plain,14);
+                    else if(!StatusHint(box,anchor,plate!=null))HintLabel(box,layer.plain,14);
                 }
             }
             void Over(VisualElement node)
@@ -300,7 +322,7 @@ namespace Ledger.Player
             return label;
         }
 
-        bool StatusHint(VisualElement box,VisualElement anchor)
+        bool StatusHint(VisualElement box,VisualElement anchor,bool framed)
         {
             bool cash=anchor.ClassListContains("status-hint-ui-treasury");
             bool gdp=anchor.ClassListContains("status-hint-ui-gdp");
@@ -312,7 +334,7 @@ namespace Ledger.Player
             string Figure(string key)=>(string)display[key]??"—";
             Color Signed(double? value)=>value>0?BarGreen:value<0?BarRed:BarIvory;
             box.style.width=310;
-            box.style.unityBackgroundImageTintColor=new Color(1,.83f,.84f,1);
+            if(!framed)box.style.unityBackgroundImageTintColor=new Color(1,.83f,.84f,1);
             var heading=BarBox(box,0,0);
             heading.pickingMode=PickingMode.Ignore;
             heading.style.paddingBottom=4;
@@ -466,7 +488,25 @@ namespace Ledger.Player
             if((cash!=2 && cash!=3) || separator<0){HintLabel(box,text,14);return;}
             box.style.width=264;
             box.style.backgroundColor=(Color)new Color32(48,35,40,255);
-            box.style.unityBackgroundImageTintColor=new Color(1.08f,.82f,.94f,1);
+            var cloth=Painting("action-reg-surfaces-tooltip-cloth",true);
+            var rim=Painting("action-reg-surfaces-tooltip-rim",true);
+            if(cloth!=null && rim!=null)
+            {
+                box.style.backgroundImage=cloth;
+                // Keep the existing one-point border in layout and paint over it.
+                Edge(box,Color.clear,1,3);
+                var frame=new VisualElement{pickingMode=PickingMode.Ignore};
+                var style=frame.style;
+                style.position=Position.Absolute;
+                style.left=style.right=style.top=style.bottom=-1;
+                style.backgroundImage=rim;
+                int corner=Mathf.RoundToInt(rim.width*13f/96f);
+                style.unitySliceLeft=style.unitySliceRight=corner;
+                style.unitySliceTop=style.unitySliceBottom=corner;
+                style.unitySliceScale=48f/rim.width;
+                box.Add(frame);
+            }
+            else box.style.unityBackgroundImageTintColor=new Color(1.08f,.82f,.94f,1);
             var heading=BarBox(box,0,0);
             heading.pickingMode=PickingMode.Ignore;
             heading.style.backgroundColor=(Color)new Color32(97,62,76,125);

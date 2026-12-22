@@ -37,6 +37,9 @@ namespace Ledger.RealEarth
             public Point(double x, double y) { X = x; Y = y; }
         }
 
+        // The cut spans 187.36 W (Aleutians) through 11.40 W (Greenland).
+        const double AmericasCenter = -99.4, AmericasRadius = 91;
+        internal bool Americas { get; }
         public double X { get; private set; }
         public double South { get; private set; } = AtlasSouth;
         public double Width { get; private set; }
@@ -77,8 +80,10 @@ namespace Ledger.RealEarth
         readonly Func<double, double, double> elevation;
 
         // Elevation is a stable world height in degrees, relative to sea level.
-        public EarthCamera(double width, double height, Func<double, double, double> elevation = null)
+        public EarthCamera(double width, double height, Func<double, double, double> elevation = null, bool americas = false)
         {
+            Americas = americas;
+            if (americas) X = AmericasCenter;
             this.elevation = elevation ?? ((x, y) => 0);
             Resize(width, height);
         }
@@ -115,6 +120,11 @@ namespace Ledger.RealEarth
 
         void Constrain()
         {
+            if (Americas)
+            {
+                double travel = Max(0, AmericasRadius - Width / (2 * Scale));
+                X = AmericasCenter + Limit(Wrap(X - AmericasCenter), -travel, travel);
+            }
             X = Wrap(X);
             double v = Height / (2 * focal);
             double north = v * Distance / (cos - v * sin);
@@ -208,7 +218,7 @@ namespace Ledger.RealEarth
             if (ReducedMotion || seconds <= 0) { elapsed = duration; Advance(0); }
         }
 
-        public void World() => Focus(new Point(0, AtlasSouth), 1, .9);
+        public void World() => Focus(new Point(Americas ? AmericasCenter : 0, AtlasSouth), 1, .9);
 
         public void Advance(double seconds)
         {

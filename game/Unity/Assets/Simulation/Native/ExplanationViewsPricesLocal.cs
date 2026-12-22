@@ -112,15 +112,6 @@ namespace Ledger.Simulation
             if(gap>1e-9) notes.Add(Info("rationedQty","Unfilled at this price","warning",gap,PriceExtra("qty","ration:"+string.Join(":",args))));
             if(budget>1e-9) notes.Add(Info("budgetGap","Beyond household budgets","people",budget,PriceExtra("qty")));
             if(bid>1e-9) notes.Add(Info("bidGap","Bid below the price","coin",bid,PriceExtra("qty")));
-            double held=0,peak=0;
-            string key=null;
-            foreach(var route in PriceRoutes(g))
-            {
-                if((int)route["dst"]!=s || !((double?)route["freightWait"]>0)) continue;
-                double wait=(double)route["freightWait"];
-                held+=wait;
-                if(wait>peak) { peak=wait; key=(string)route["key"]; }
-            }
             int idle=0,capped=0;
             Recipes recipes=null;
             foreach(JObject b in w["buildings"])
@@ -132,7 +123,8 @@ namespace Ledger.Simulation
                 if(stopped && recipe.Outputs.Any(o=>!o.IsService && o.Index==g)) idle++;
                 if(limited && recipe.Running.Any(o=>!o.IsService && o.Index==g)) capped++;
             }
-            if(held>1e-9) notes.Add(Info("freightWait","Imports delayed by freight","wagon",held,PriceExtra("qty","route:"+key)));
+            var space=Infrastructure.Report(world);
+            if(space.Full(s)) notes.Add(Info("infraFull","Infrastructure full","wagon",space.Used[s],PriceExtra("qty")));
             if(capped>0) notes.Add(Info("budgetCap","Users limited by the state budget","coin",capped,PriceExtra("qty","balance:"+Row("nations",PriceNation(s))["id"])));
             if(idle>0) notes.Add(Info("idleSales","Makers limited by sales","factory",idle,PriceExtra("qty")));
             if(notes.Count==0) return e;

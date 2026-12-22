@@ -29,7 +29,7 @@ Before each phase follow all matching local links even across checkouts. A new p
 - Counterexamples and independent review → [`ledger-review`](.agents/skills/ledger-review/SKILL.md)
 - Tables and generators → [`ledger-data-check`](.agents/skills/ledger-data-check/SKILL.md)
 - Unity checks, reference tests and failures → [`ledger-test`](.agents/skills/ledger-test/SKILL.md)
-- UI permissions, assignment registration before subtasks, implementation and verification through signoff. Start with [UI progress](docs/ledger/reference/ui/verification.md) → [`ledger-ui-check`](.agents/skills/ledger-ui-check/SKILL.md)
+- UI permissions, owner registration before subtasks, implementation, owner evidence approval and verification. Start with [UI progress](docs/ledger/reference/ui/verification.md) → [`ledger-ui-check`](.agents/skills/ledger-ui-check/SKILL.md)
 - Authorized Unity porting, styling and visual review with illustrated guide and page screenshots → [`victoria-3-ui`](.agents/skills/victoria-3-ui/SKILL.md)
 - Before measuring or explaining speed, memory or work of game code in any runtime, harness or private copy → [`ledger-profile`](.agents/skills/ledger-profile/SKILL.md)
 - Whole player capture, UI freezes, frame timing, stage, method, allocation and statement tracing in any runtime or harness → [`unity-tick-trace`](.agents/skills/unity-tick-trace/SKILL.md)

@@ -47,6 +47,13 @@ namespace Ledger.Simulation
                     (row["crops"] as JArray)?.Values<string>().Contains(crop)==true);
             }
 
+            bool World=>Request==null || Request.Value.Tab==0;
+            bool Market=>Request==null || Request.Value.Tab==1;
+            bool Local=>Request==null || Request.Value.Tab==2;
+            bool Applications=>Request==null || Request.Value.Tab==3;
+            bool Quotes=>World || (Market && Request.Value.Partners);
+            readonly List<(string type,int sites,bool locked)> producers=new List<(string,int,bool)>();
+
             void Index(bool detailed,string focus)
             {
                 if (!detailed)
@@ -66,20 +73,23 @@ namespace Ledger.Simulation
                     }
                     return;
                 }
+                bool account=Applications || (Market && !NativeOrderTally.Available(w,n));
+                int context=Market && Request!=null?t["states"].IndexOf(Request.Value.State):-1;
                 var active=new Dictionary<string,int>();
                 foreach (var b in buildings)
                 {
                     int state=(int)b["state"];
                     if (!own.Contains(state)) continue;
                     string type=(string)b["type"], method=(string)b["method"];
-                    var recipe=Method(b);
+                    bool countLevels=Local || state==context;
+                    var recipe=account || countLevels ? Method(b) : null;
                     if (!Flag(b,"plot") && type!="plots" && b["into"]?.Type is null or JTokenType.Null)
                     {
                         foreach (string part in (method??"undefined").Split('+')) active[part]=active.GetValueOrDefault(part)+1;
-                        foreach (string id in (recipe?["outputs"] as JArray??new JArray()).Select(x=>(string)x["good"]).Distinct())
+                        if (countLevels) foreach (string id in (recipe?["outputs"] as JArray??new JArray()).Select(x=>(string)x["good"]).Distinct())
                             if (focus==null || id==focus) levels[(state,id)]=levels.GetValueOrDefault((state,id))+D(b,"levels",D(b,"built"));
                     }
-                    if (method==null || !(recipe?["outputs"] is JArray outputs) || outputs.Count==0 || D(outputs[0],"qty")<=0) continue;
+                    if (!account || method==null || !(recipe?["outputs"] is JArray outputs) || outputs.Count==0 || D(outputs[0],"qty")<=0) continue;
                     var a=WeeklyAccount.View(b["acct"]);
                     double k=(D(a,"made")!=0?D(a,"made"):D(a,"sold"))/D(outputs[0],"qty");
                     foreach (var side in Sides)
@@ -108,20 +118,29 @@ namespace Ledger.Simulation
                     var tech=delta==null ? t.Find("buildings",type)?["unlockTechs"] as JArray : null;
                     JArray needs=null;
                     foreach (var side in Sides)
-                    foreach (var x in (delta??row)[side] as JArray??new JArray())
                     {
-                        string id=(string)x["good"];
-                        if ((focus!=null && id!=focus) || D(x,"qty")<=0) continue;
-                        needs??=new JArray((row["needs"] as JArray??new JArray()).Values<string>()
-                            .Concat((tech??new JArray()).Values<string>()).Distinct().Where(Missing));
-                        if (!uses.TryGetValue(id,out var list)) uses[id]=list=new List<JObject>();
-                        list.Add(new JObject { ["side"]=side,["type"]=type,["name"]=row["name"]??row["id"],
-                            ["qty"]=x["qty"],["needs"]=needs,["sites"]=active.GetValueOrDefault((string)row["id"]) });
-                        if (side!="outputs" || delta!=null) continue;
-                        if (!products.TryGetValue(type,out var set)) products[type]=set=new HashSet<string>();
-                        set.Add(id);
+                        if (!Applications && side!="outputs") continue;
+                        foreach (var x in (delta??row)[side] as JArray??new JArray())
+                        {
+                            string id=(string)x["good"];
+                            if ((focus!=null && id!=focus) || D(x,"qty")<=0) continue;
+                            needs??=new JArray((row["needs"] as JArray??new JArray()).Values<string>()
+                                .Concat((tech??new JArray()).Values<string>()).Distinct().Where(Missing));
+                            if (Request!=null && side=="outputs")
+                                producers.Add((type,active.GetValueOrDefault((string)row["id"]),needs.HasValues));
+                            if (Applications)
+                            {
+                                if (!uses.TryGetValue(id,out var list)) uses[id]=list=new List<JObject>();
+                                list.Add(new JObject { ["side"]=side,["type"]=type,["name"]=row["name"]??row["id"],
+                                    ["qty"]=x["qty"],["needs"]=needs,["sites"]=active.GetValueOrDefault((string)row["id"]) });
+                            }
+                            if (!Local || side!="outputs" || delta!=null) continue;
+                            if (!products.TryGetValue(type,out var set)) products[type]=set=new HashSet<string>();
+                            set.Add(id);
+                        }
                     }
                 }
+                if (!Local) return;
                 foreach (var x in (s["sites"] as JArray??new JArray()).Concat(s["fiscal"]?["queue"] as JArray??new JArray()))
                 {
                     int state=(int)x["state"]; string type=(string)x["type"];
@@ -151,7 +170,7 @@ namespace Ledger.Simulation
                 }
                 Index(detailed,focus);
                 var output=new JArray(); var stock=s["stocks"];
-                bool cleared=detailed && Enumerable.Range(0,G*nations.Length).Any(i=>At(m["supply"],i)+At(m["demand"],i)>0);
+                bool cleared=detailed && Quotes && Enumerable.Range(0,G*nations.Length).Any(i=>At(m["supply"],i)+At(m["demand"],i)>0);
                 for (int g=0;g<G;g++)
                 {
                     var good=t["goods"][g]; string id=(string)good["id"];
@@ -159,41 +178,70 @@ namespace Ledger.Simulation
                     var item=new JObject { ["id"]=id,["name"]=string.IsNullOrEmpty((string)good["name"])?good["id"]:good["name"] };
                     if (focus!=null && id!=focus) { output.Add(item); continue; }
                     int idx=cap*G+g;
-                    var local=new JObject();
+                    var local=Market || Local ? new JObject() : null;
                     item["price"]=At(m["price"],idx); item["base"]=At(m["base"],idx);
-                    item["local"]=local;
-                    if (detailed)
+                    if (local!=null) item["local"]=local;
+                    if (Request!=null)
+                    {
+                        item["hasOrders"]=NativeOrderTally.Available(w,n);
+                        var sorted=producers.OrderBy(x=>x.locked).ThenByDescending(x=>x.sites).ToList();
+                        var unlocked=sorted.Where(x=>!x.locked).Select(x=>x.type).Distinct().ToArray();
+                        item["producers"]=new JArray((object)unlocked);
+                        item["maker"]=unlocked.Length==0 ? JValue.CreateNull() : new JValue(unlocked[0]);
+                        var action=sorted.GroupBy(x=>x.type).OrderByDescending(group=>group.Sum(x=>x.sites))
+                            .Select(group=>group.First()).FirstOrDefault();
+                        item["actionType"]=action.type==null ? JValue.CreateNull() : new JValue(action.type);
+                        item["actionSites"]=action.sites;
+                    }
+                    if (detailed && Applications)
                     {
                         var list=new JArray((uses.GetValueOrDefault(id)??new List<JObject>()).OrderBy(x=>x["needs"].HasValues)
                             .ThenByDescending(x=>(int)x["sites"]));
                         item["uses"]=list;
                         item["maker"]=list.FirstOrDefault(x=>(string)x["side"]=="outputs" && !x["needs"].HasValues)?["type"];
                     }
-                    else item["maker"]=maker.GetValueOrDefault(id);
-                    double supply=0,demand=0,qty=0;
-                    foreach (int st in states)
+                    else if (!detailed) item["maker"]=maker.GetValueOrDefault(id);
+                    if (local!=null)
                     {
-                        int i=st*G+g;
-                        double shelf=At(stock["qty"],i), inputs=At(stock["inQty"],i), store=At(stock["store"],i);
-                        double sell=At(m["supply"],i), buy=At(m["demand"],i);
-                        supply+=sell; demand+=buy; qty+=shelf+inputs+store;
-                        // State tabs share the selected location. Keep national totals for the picker.
-                        if(localOnly && st!=selected) continue;
-                        var row=new JObject { ["price"]=At(m["price"],i),["base"]=At(m["base"],i),["supply"]=sell,
-                            ["demand"]=buy,["fill"]=At(m["fill"],i),["made"]=At(flows["made"],i,sell),["used"]=At(flows["used"],i,buy),
-                            ["imp"]=At(flows["shippedIn"],i),["exp"]=At(flows["shippedOut"],i),["balance"]=sell-buy,
-                            ["stock"]=shelf+inputs+store,["shelf"]=shelf,["inputs"]=inputs,["store"]=store,["spoiled"]=At(flows["spoiled"],i) };
-                        double band=At(m["band"],i), price=At(m["price"],i), basis=At(m["base"],i), ratio=price/basis;
-                        row["band"]=band>0?"Short":band<0?"Glut":!(basis>0)?"no market":ratio<.75?"cheap":ratio<.9?"low":ratio<1.15?"normal":ratio<1.3?"high":"expensive";
-                        if(m["lastPrice"]!=null) row["last"]=At(m["lastPrice"],i);
-                        if (detailed)
+                        int context=Request!=null && Market?t["states"].IndexOf(Request.Value.State):-1;
+                        bool anyHost=false;
+                        double lowest=double.PositiveInfinity,highest=0;
+                        double supply=0,demand=0,qty=0;
+                        foreach (int st in states)
                         {
-                            row["levels"]=levels.GetValueOrDefault((st,id)); row["queued"]=queued.GetValueOrDefault((st,id));
-                            row["host"]=Host(t["states"][st],(string)item["maker"]);
+                            int i=st*G+g;
+                            double shelf=At(stock["qty"],i), inputs=At(stock["inQty"],i), store=At(stock["store"],i);
+                            double sell=At(m["supply"],i), buy=At(m["demand"],i);
+                            supply+=sell; demand+=buy; qty+=shelf+inputs+store;
+                            // State tabs share the selected location. Keep national totals for the picker.
+                            if(localOnly && st!=selected) continue;
+                            if (!Local)
+                            {
+                                anyHost=anyHost || Host(t["states"][st],(string)item["maker"]);
+                                if (!own.Contains(context)) continue;
+                                double quote=At(m["price"],i);
+                                if (quote>0 && quote<lowest) { lowest=quote; item["low"]=State(st); item["lowPrice"]=quote; }
+                                if (quote>0 && quote>=highest) { highest=quote; item["high"]=State(st); item["highPrice"]=quote; }
+                                if (st!=context) continue;
+                            }
+                            var row=new JObject { ["price"]=At(m["price"],i),["base"]=At(m["base"],i),["supply"]=sell,
+                                ["demand"]=buy,["fill"]=At(m["fill"],i),["made"]=At(flows["made"],i,sell),["used"]=At(flows["used"],i,buy),
+                                ["imp"]=At(flows["shippedIn"],i),["exp"]=At(flows["shippedOut"],i),["balance"]=sell-buy,
+                                ["stock"]=shelf+inputs+store,["shelf"]=shelf,["inputs"]=inputs,["store"]=store,["spoiled"]=At(flows["spoiled"],i) };
+                            double band=At(m["band"],i), price=At(m["price"],i), basis=At(m["base"],i), ratio=price/basis;
+                            row["band"]=band>0?"Short":band<0?"Glut":!(basis>0)?"no market":ratio<.75?"cheap":ratio<.9?"low":ratio<1.15?"normal":ratio<1.3?"high":"expensive";
+                            if(m["lastPrice"]!=null) row["last"]=At(m["lastPrice"],i);
+                            if (detailed)
+                            {
+                                row["levels"]=levels.GetValueOrDefault((st,id));
+                                if (Local) row["queued"]=queued.GetValueOrDefault((st,id));
+                                row["host"]=Host(t["states"][st],(string)item["maker"]);
+                            }
+                            local[State(st)]=row;
                         }
-                        local[State(st)]=row;
+                        item["supply"]=supply; item["demand"]=demand; item["stock"]=qty;
+                        if (!Local) item["host"]=anyHost;
                     }
-                    item["supply"]=supply; item["demand"]=demand; item["stock"]=qty;
                     if (detailed) Details(item,id,g,idx,cleared);
                     else
                     {
@@ -227,61 +275,51 @@ namespace Ledger.Simulation
 
             void Details(JObject item,string id,int g,int idx,bool cleared)
             {
-                var overseas=new JArray();
-                if(s["continent"]?["overseas"] is JObject ocean)
+                if (World)
                 {
-                    double rate=At(s["nations"]["par"],n,1);
-                    if(rate==0) rate=1;
-                    int regionIndex=0;
-                    foreach(var region in t.Rows("overseas_regions"))
+                    var overseas=new JArray();
+                    if(s["continent"]?["overseas"] is JObject ocean)
                     {
-                        int cell=regionIndex++*G+g;
-                        double direction=At(ocean["side"],cell);
-                        if(direction==0) continue;
-                        overseas.Add(new JObject { ["region"]=region["id"],["name"]=region["name"]??region["id"],
-                            ["side"]=direction>0?"buys":"sells",["price"]=At(ocean["price"],cell)/rate,["ref"]=At(ocean["ref"],cell)/rate });
+                        double rate=At(s["nations"]["par"],n,1);
+                        if(rate==0) rate=1;
+                        int regionIndex=0;
+                        foreach(var region in t.Rows("overseas_regions"))
+                        {
+                            int cell=regionIndex++*G+g;
+                            double direction=At(ocean["side"],cell);
+                            if(direction==0) continue;
+                            overseas.Add(new JObject { ["region"]=region["id"],["name"]=region["name"]??region["id"],
+                                ["side"]=direction>0?"buys":"sells",["price"]=At(ocean["price"],cell)/rate,["ref"]=At(ocean["ref"],cell)/rate });
+                        }
+                    }
+                    item["overseas"]=overseas;
+                }
+                if (Market)
+                {
+                    item["history"]=owner.prices.Prices(idx);
+                    var orders=NativeOrderTally.Rows(w,n,g);
+                    if (orders["week"]?.Type==JTokenType.Integer)
+                    {
+                        foreach (var row in orders["buy"].Concat(orders["sell"]))
+                        foreach (var part in row["parts"] as JArray??new JArray())
+                            if ((string)part["region"] is string region) part["regionName"]=t.Find("overseas_regions",region)?["name"]??region;
+                        item["orders"]=orders;
                     }
                 }
-                item["overseas"]=overseas;
-                item["history"]=owner.prices.Prices(idx);
-                var orders=NativeOrderTally.Rows(w,n,g);
-                if (orders["week"]?.Type==JTokenType.Integer)
+                if (Applications || (Market && item["orders"]==null))
                 {
-                    foreach (var row in orders["buy"].Concat(orders["sell"]))
-                    foreach (var part in row["parts"] as JArray??new JArray())
-                        if ((string)part["region"] is string region) part["regionName"]=t.Find("overseas_regions",region)?["name"]??region;
-                    item["orders"]=orders;
+                    JArray Side(string side) => amounts.TryGetValue((id,side),out var values)?
+                        new JArray(values.Values.OrderByDescending(x=>D(x,"amount"))):new JArray();
+                    item["sold"]=Side("outputs"); item["bought"]=Side("inputs");
                 }
-                JArray Side(string side) => amounts.TryGetValue((id,side),out var values)?
-                    new JArray(values.Values.OrderByDescending(x=>D(x,"amount"))):new JArray();
-                item["sold"]=Side("outputs"); item["bought"]=Side("inputs");
-                item["duty"]=At(s["fiscal"]?["duty"],n*G+g);
-                item["net"]=At(s["nations"]["dutyImp"],n*G+g)+At(s["nations"]["dutyExp"],n*G+g);
-                item["tariffs"]=new JArray(Tariff(g,true),Tariff(g,false));
-                var production=new Dictionary<int,double>(); var prices=new List<JObject>();
-                var par=s["nations"]["par"] is JObject marker ? w.Column<double>(marker) : null;
-                double supply=0,demand=0;
-                for (int st=0;st<nations.Length;st++)
+                if (Market)
                 {
-                    int i=st*G+g, country=nations[st];
-                    double sell=At(m["supply"],i), buy=At(m["demand"],i), price=At(m["price"],i);
-                    if (cleared ? sell+buy>0 : price>0)
-                        prices.Add(new JObject { ["state"]=State(st),["price"]=price*Tariffs.FxRate(par,country,n),["own"]=country==n });
-                    production[country]=production.GetValueOrDefault(country)+At(flows["made"],i,sell);
-                    supply+=sell; demand+=buy;
+                    item["duty"]=At(s["fiscal"]?["duty"],n*G+g);
+                    item["net"]=At(s["nations"]["dutyImp"],n*G+g)+At(s["nations"]["dutyExp"],n*G+g);
+                    item["tariffs"]=new JArray(Tariff(g,true),Tariff(g,false));
                 }
-                double made=production.GetValueOrDefault(n);
-                var cheap=prices.OrderBy(x=>D(x,"price")).ToList();
-                var dear=prices.OrderByDescending(x=>D(x,"price")).ToList();
-                IEnumerable<JObject> Abroad(List<JObject> list) => list.Take(40).Where(x=>!Flag(x,"own")).Take(3);
-                int k=cheap.Count/2;
-                item["world"]=new JObject { ["cheap"]=new JArray(cheap.Take(5)),["dear"]=new JArray(dear.Take(5)),
-                    ["buy"]=new JArray(Abroad(cheap).Where(x=>D(x,"price")<D(item,"price"))),
-                    ["sell"]=new JArray(Abroad(dear).Where(x=>D(x,"price")>D(item,"price"))),
-                    ["median"]=cheap.Count==0 ? (double?)null : cheap.Count%2==1?D(cheap[k],"price"):(D(cheap[k-1],"price")+D(cheap[k],"price"))/2,
-                    ["spread"]=cleared && cheap.Count>0 && D(cheap[0],"price")>0 ? D(dear[0],"price")/D(cheap[0],"price") : (double?)null,
-                    ["supply"]=supply,["demand"]=demand,["made"]=made,["total"]=production.Values.Sum(),
-                    ["rank"]=1+production.Values.Count(q=>q>made),["producers"]=production.Values.Count(q=>q>0) };
+                if (Market || World) Production(item,g,cleared);
+                if (!Applications) return;
                 item["needs"]=new JArray(t.Rows("needs").Where(r=>(r["goods"] as JArray)?.Any(x=>(string)x["good"]==id)==true)
                     .Select(r=>{
                         var need=new JObject { ["name"]=r["name"]??r["id"],["wealth"]=r["values"] is JArray };
@@ -298,6 +336,49 @@ namespace Ledger.Simulation
                         }
                         return need;
                     }));
+            }
+
+            void Production(JObject item,int g,bool cleared)
+            {
+                var production=new Dictionary<int,double>();
+                var prices=new List<(int state,double price)>();
+                bool quotes=Quotes, world=World;
+                var par=quotes && s["nations"]["par"] is JObject marker ? w.Column<double>(marker) : null;
+                double supply=0,demand=0;
+                for (int st=0;st<nations.Length;st++)
+                {
+                    int i=st*G+g, country=nations[st];
+                    double sell=At(m["supply"],i);
+                    production[country]=production.GetValueOrDefault(country)+At(flows["made"],i,sell);
+                    if (!quotes) continue;
+                    double buy=At(m["demand"],i), price=At(m["price"],i);
+                    if (cleared ? sell+buy>0 : price>0)
+                        prices.Add((st,price*Tariffs.FxRate(par,country,n)));
+                    if (world) { supply+=sell; demand+=buy; }
+                }
+                double made=production.GetValueOrDefault(n);
+                var summary=new JObject { ["made"]=made,["total"]=production.Values.Sum(),
+                    ["rank"]=1+production.Values.Count(q=>q>made),["producers"]=production.Values.Count(q=>q>0) };
+                item["world"]=summary;
+                if (!quotes) return;
+                var cheap=prices.OrderBy(x=>x.price).ToList();
+                var dear=prices.OrderByDescending(x=>x.price).ToList();
+                JObject Row((int state,double price) x)=>new JObject {
+                    ["state"]=State(x.state),["price"]=x.price,["own"]=nations[x.state]==n };
+                if (Market)
+                {
+                    IEnumerable<(int state,double price)> Abroad(List<(int state,double price)> list) =>
+                        list.Take(40).Where(x=>nations[x.state]!=n).Take(3);
+                    summary["buy"]=new JArray(Abroad(cheap).Where(x=>x.price<D(item,"price")).Select(Row));
+                    summary["sell"]=new JArray(Abroad(dear).Where(x=>x.price>D(item,"price")).Select(Row));
+                }
+                if (!world) return;
+                int k=cheap.Count/2;
+                summary["cheap"]=new JArray(cheap.Take(5).Select(Row));
+                summary["dear"]=new JArray(dear.Take(5).Select(Row));
+                summary["median"]=cheap.Count==0 ? (double?)null : cheap.Count%2==1?cheap[k].price:(cheap[k-1].price+cheap[k].price)/2;
+                summary["spread"]=cleared && cheap.Count>0 && cheap[0].price>0 ? dear[0].price/cheap[0].price : (double?)null;
+                summary["supply"]=supply; summary["demand"]=demand;
             }
         }
     }

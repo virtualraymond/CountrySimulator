@@ -155,7 +155,7 @@ namespace Ledger.Simulation
             }
         }
 
-        bool Coastal(int s) => t["states"][s]["seaZone"] is JToken zone && zone.Type!=JTokenType.Null;
+        internal bool Coastal(int s) => t["states"][s]["seaZone"] is JToken zone && zone.Type!=JTokenType.Null;
 
         // What a full state can build: a port where its block has none, else a
         // railway its owner knows, else a port. Null inland without railways.

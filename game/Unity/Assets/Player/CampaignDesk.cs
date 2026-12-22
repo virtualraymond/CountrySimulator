@@ -58,7 +58,7 @@ namespace Ledger.Player
             panel.style.maxWidth = 1100;
             panel.style.flexGrow = 1;
             panel.style.paddingTop = panel.style.paddingBottom = 18;
-            if (session != null && setup.Map == "earth1836")
+            if (session != null && setup.UsesEarthAtlas)
             {
                 panel.style.backgroundColor = (Color)new Color32(17, 30, 39, 245);
             }
@@ -372,8 +372,8 @@ namespace Ledger.Player
                     Application.Quit(0);
                     return;
                 }
-                bool earthReports=setup.Map=="earth1836" && Environment.GetEnvironmentVariable("LEDGER_UI_EARTH_REPORTS")=="1";
-                if (setup.Map == "earth1836" && (!earthReports || Environment.GetEnvironmentVariable("LEDGER_CARD_CHECK")=="1"))
+                bool earthReports=setup.UsesEarthAtlas && Environment.GetEnvironmentVariable("LEDGER_UI_EARTH_REPORTS")=="1";
+                if (setup.UsesEarthAtlas && (!earthReports || Environment.GetEnvironmentVariable("LEDGER_CARD_CHECK")=="1"))
                 {
                     async Task Submit(string name)
                     {
@@ -552,7 +552,7 @@ namespace Ledger.Player
                 bool returningFromMenu=false;
                 void VerifyBackdrop(string route)
                 {
-                    if(setup.Map!="earth1836") return;
+                    if(!setup.UsesEarthAtlas) return;
                     if(route is "front" or "settings" or "setup" or "saves" or "saves-bottom" or "saves-actions")
                     {
                         // These screens leave the campaign frame by design.
@@ -891,7 +891,7 @@ namespace Ledger.Player
             Control(links, "Population", () => Open("population"));
             Control(links, "Events", () => Open("events"));
             Control(links, "National paths and verdict", () => Open("verdict"));
-            if (setup.Map == "earth1836") Control(links, "World map", Desk);
+            if (setup.UsesEarthAtlas) Control(links, "World map", Desk);
             Control(links, "Save and load", ()=>SaveMenu());
             var leave=Control(links, "New game", NewGame);
             leave.AddToClassList("campaign-exit-warning");
@@ -1137,10 +1137,10 @@ namespace Ledger.Player
         ReportSnapshot[] reportCache;
 
         // Keep the current report mounted while the next one is being read.
-        async void ReadReport(string source,Action<JObject> show,Func<JObject,string> detail=null,bool readOnlyReport=false,bool omitHouseholds=false)
+        async void ReadReport(string source,Action<JObject> show,Func<JObject,string> detail=null,bool readOnlyReport=false,bool omitHouseholds=false,GoodsRequest? goodsRequest=null,bool budgetOverview=false)
         {
             if(session==null)return;
-            if(Defer(()=>ReadReport(source,show,detail,readOnlyReport,omitHouseholds),source))
+            if(Defer(()=>ReadReport(source,show,detail,readOnlyReport,omitHouseholds,goodsRequest,budgetOverview),source))
             {
                 if(EarlyReport(source) && (source!="buildings-directory" || readOnlyReport) && stepping && automaticStep && !activeStep.IsCompleted &&
                    detail==null && refreshVisit==null && !goingBack && queuedActions.Count==0 &&
@@ -1148,7 +1148,7 @@ namespace Ledger.Player
                 {
                     // Own the deferred navigation while preparing its normal artwork.
                     // Ready restores the original action if the worker misses this frame.
-                    var request=new CampaignSession.EarlyRequest(session.DisplayDay.Index,source,omitHouseholds);
+                    var request=new CampaignSession.EarlyRequest(session.DisplayDay.Index,source,omitHouseholds,goodsRequest);
                     pendingEarlyReport=new PendingEarlyReport{owner=session,request=request,step=activeStep,
                         orders=session.OrderVersion,version=++navigationVersion,fallback=nextAction,show=show};
                     nextAction=null;
@@ -1166,7 +1166,10 @@ namespace Ledger.Player
             bool Stopped()=>System.Threading.Volatile.Read(ref navigationVersion)!=version ||
                 System.Threading.Volatile.Read(ref nextAction)!=null || actionsWaiting || active.OrderVersion!=orders;
             var cache=reportCache;
-            int slot=detail!=null ? -1 : source switch {
+            // Explicit Budget links retain their original navigation and early-read eligibility.
+            // Only the publication read and its cache key use the reduced payload.
+            string reader=budgetOverview && source=="budget"?"budget-overview":source;
+            int slot=detail!=null ? -1 : reader switch {
                 "budget"=>0, "budget-overview"=>1,
                 "buildings-directory" when readOnlyReport && reload==null=>2,
                 "workforce" when readOnlyReport && reload==null=>3, _=>-1
@@ -1190,11 +1193,11 @@ namespace Ledger.Player
                                 var entry=cache[slot];
                                 var data=entry.data;
                                 if(data==null || entry.day!=day || entry.orders!=orders)
-                                    data=fresh=active.Inspect(source,false,Stopped);
+                                    data=fresh=active.Inspect(reader,false,Stopped);
                                 if(Stopped())return null;
                                 return slot is 2 or 3 ? data : (JObject)data.DeepClone();
                             }
-                            var report=active.Inspect(source,omitHouseholds,Stopped);
+                            var report=active.Inspect(reader,omitHouseholds,Stopped,goodsRequest);
                             if(Stopped())return null;
                             var selected=detail?.Invoke(report);
                             return selected==null?report:active.Inspect(selected,false,Stopped);
@@ -1211,7 +1214,7 @@ namespace Ledger.Player
                     if(this==null || session!=active || version!=navigationVersion || nextAction!=null)return;
                     if(view==null || queuedActions.Count>0 || active.OrderVersion!=orders || active.DisplayDay.Index!=day)
                     {
-                        if(reload==null)nextAction=()=>ReadReport(source,show,detail,readOnlyReport,omitHouseholds);
+                        if(reload==null)nextAction=()=>ReadReport(source,show,detail,readOnlyReport,omitHouseholds,goodsRequest,budgetOverview);
                         return;
                     }
                     if(fresh!=null)cache[slot]=new ReportSnapshot{day=day,orders=orders,data=fresh};
@@ -1261,7 +1264,7 @@ namespace Ledger.Player
             if(ExtraPages.Contains(name))return "ui/"+name+"|"+state;
             bool overview=name=="trade" && (string.IsNullOrEmpty(state) || state is "foreign" or "domestic" ||
                 state.StartsWith("foreign:",StringComparison.Ordinal) || state.StartsWith("domestic:",StringComparison.Ordinal));
-            return overview ? "trade-summary" : name=="budget" && state==null && lastBudgetTab!=3 ? "budget-overview" : PanelSource(name,state);
+            return overview ? "trade-summary" : name=="budget" && state==null && lastBudgetTab>=0 && lastBudgetTab<3 ? "budget-overview" : PanelSource(name,state);
         }
 
         void Open(string name,string state=null,VisualElement priorQueue=null)
@@ -1283,7 +1286,10 @@ namespace Ledger.Player
                 LessonEvent("open",new {screen=name=="budget"?"money":name});
                 Render(name, view, state,priorQueue);
             },readOnlyReport:readOnlyReport,
-                omitHouseholds:name=="population" && state==null && refreshVisit==null);
+                // Census shares the population source but needs the per-household cells.
+                omitHouseholds:name=="population",
+                budgetOverview:name=="budget" && refreshVisit==null &&
+                    (state is "overview" or "budget" or "states" or "assets" or "debt"));
         }
 
         static string PanelSource(string name,string state=null)=>name switch{

@@ -359,13 +359,20 @@ namespace Ledger.Simulation
         (double Factor,double Border,double Tariff,double Subsidy,double ExpTariff,double ImpSub) Terms(int from,int to,int g,double margin)
         {
             if(from==to)return (1+margin,1,0,0,0,0);
-            double duty=Math.Max(0,costs.ImportTariff(to,from,g));
-            int exports=OrderLevel(from,g,book.ExportLevel), imports=OrderLevel(to,g,book.ImportLevel);
-            double subsidy=Tariffs.SubsidyRate(from,exports);
-            double export=Tariffs.ExportTariffRate(from,Law(from),exports);
-            double sub=Tariffs.ImportSubventionRate(to,Law(to),imports);
-            var parts=Tariffs.LandedInto(1,0,0,Tariffs.FxRate(book.Par,from,to),duty,subsidy,margin,export,sub);
-            return (parts.landed,parts.border,duty,subsidy,export,sub);
+            var d=Duties(costs,book,G,from,to,g);
+            var parts=Tariffs.LandedInto(1,0,0,Tariffs.FxRate(book.Par,from,to),d.Tariff,d.Subsidy,margin,d.ExpTariff,d.ImpSub);
+            return (parts.landed,parts.border,d.Tariff,d.Subsidy,d.ExpTariff,d.ImpSub);
+        }
+        // Duty and subvention rates between two owners.
+        internal static (double Tariff,double Subsidy,double ExpTariff,double ImpSub) Duties(RouteCosts costs,RouteCosts.Book book,
+            int goods,int from,int to,int g)
+        {
+            if(from==to)return (0,0,0,0);
+            int Law(int n) => n<0 || book.Law==null ? 0 : book.Law[n];
+            int Level(int n,sbyte[] levels) => n<0 ? 0 : levels!=null ? levels[n*goods+g] : Law(n)==0 ? 0 : 1;
+            int exports=Level(from,book.ExportLevel), imports=Level(to,book.ImportLevel);
+            return (Math.Max(0,costs.ImportTariff(to,from,g)),Tariffs.SubsidyRate(from,exports),
+                Tariffs.ExportTariffRate(from,Law(from),exports),Tariffs.ImportSubventionRate(to,Law(to),imports));
         }
         // The auction's factor, and the same without export subsidy and import
         // subvention. A negative factor is an embargo.
@@ -381,7 +388,6 @@ namespace Ledger.Simulation
             return x.Terms[key]=found;
         }
         int Law(int n) => n<0 || book.Law==null ? 0 : book.Law[n];
-        int OrderLevel(int n,int good,sbyte[] levels) => n<0 ? 0 : levels!=null ? levels[n*G+good] : Law(n)==0 ? 0 : 1;
 
         // Block routes for the auction: the cheapest suppliers of each importer.
         int Pairs(int g,Worker x)

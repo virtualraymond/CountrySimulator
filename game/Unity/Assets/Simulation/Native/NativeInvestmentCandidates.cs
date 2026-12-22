@@ -611,7 +611,7 @@ namespace Ledger.Simulation
                     {
                         if(Scalar.OptionalInteger(row["fromYear"])>(Scalar.OptionalInteger(x["startYear"])??1836)+Scalar.Integer(x["week"])/52) denied="year";
                     }
-                    else if(!(row["build"] is JObject)) denied="not_buildable";
+                    else if(!(row["build"] is JObject) || Yes(row["retired"])) denied="not_buildable";
                     else if(row["unlockTechs"] is JArray unlock)
                         foreach(string tech in unlock) if(!Knows(w,n,tech)) { denied="locked:"+tech; break; }
                     gates[j]=(id,test,test && Yes(row["restricted"]),denied);

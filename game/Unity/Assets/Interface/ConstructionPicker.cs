@@ -13,6 +13,52 @@ namespace Ledger.Player
         static readonly EventCallback<PointerLeaveEvent> RestorePickerPaint=e=>
             ((Button)e.currentTarget).style.unityBackgroundImageTintColor=PickerPaint;
 
+        // Paint over the existing control so its caption, hit target and modifier bindings survive.
+        static void PickerOrderArt(TextElement control,bool available)
+        {
+            var face=Painting(available?"cq-face-normal":"cq-face-disabled");
+            var rim=Painting(available?"cq-rim-normal":"cq-rim-disabled");
+            var mark=Painting(available?"cq-plus":"cq-cross");
+            if(face==null || rim==null || mark==null)return;
+            var surface=new VisualElement {pickingMode=PickingMode.Ignore};
+            surface.style.position=Position.Absolute;
+            surface.style.left=surface.style.right=0;
+            surface.style.top=surface.style.bottom=0;
+            surface.style.alignItems=Align.Center;
+            surface.style.justifyContent=Justify.Center;
+            surface.style.backgroundImage=face;
+            control.Add(surface);
+            var frame=new VisualElement {pickingMode=PickingMode.Ignore};
+            frame.style.position=Position.Absolute;
+            frame.style.left=frame.style.right=frame.style.top=frame.style.bottom=0;
+            frame.style.backgroundImage=rim;
+            surface.Add(frame);
+            var icon=new Image {image=mark,scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
+            icon.style.width=icon.style.height=available?14:11;
+            surface.Add(icon);
+            control.style.color=Color.clear;
+            control.style.textShadow=new TextShadow();
+            if(!available)return;
+            Edge(control,Color.clear,0,3);
+            control.style.backgroundImage=StyleKeyword.None;
+            control.style.backgroundColor=Color.clear;
+            var hover=Painting("cq-face-hover")??face;
+            var pressed=Painting("cq-face-pressed")??face;
+            var focus=Painting("cq-rim-focus")??rim;
+            var selected=Painting("cq-rim-selected")??focus;
+            bool inside=false,down=false;
+            void Refresh()
+            {
+                surface.style.backgroundImage=inside?(down?pressed:hover):face;
+                frame.style.backgroundImage=inside?(down?selected:focus):rim;
+            }
+            control.RegisterCallback<PointerEnterEvent>(_=>{inside=true;Refresh();});
+            control.RegisterCallback<PointerLeaveEvent>(_=>{inside=false;Refresh();});
+            control.RegisterCallback<PointerDownEvent>(e=>{if(e.button==0){down=true;Refresh();}},TrickleDown.TrickleDown);
+            control.RegisterCallback<PointerUpEvent>(_=>{down=false;Refresh();},TrickleDown.TrickleDown);
+            control.RegisterCallback<PointerCaptureOutEvent>(_=>{down=false;Refresh();});
+        }
+
         // The outline appends new levels only. Picker totals also subtract removed published rows.
         readonly Dictionary<(string type,string state),double> levelChanges=new Dictionary<(string,string),double>();
         JArray publishedWaiting;
@@ -374,7 +420,6 @@ namespace Ledger.Player
                     "locked"=>"Research the required technology first.",
                     "no_room" or "limit" when (double?)investor?["cap"]==0=>place+" cannot support "+name+".",
                     "no_room" or "limit"=>"No free levels remain here. Existing and queued projects count toward the limit.",
-                    "no_leg"=>"There is no eligible rail link in this state.",
                     "law"=>"The economic system reserves this industry for private investment.",
                     "law_share"=>"Government construction has reached its permitted share.",
                     "full"=>"The construction queue is full.",
@@ -406,6 +451,8 @@ namespace Ledger.Player
                 }
                 if((double?)quote["cost"] is double cost)
                     Fact("ui-ic-crane",$"£{cost:N2} construction per level · {quote["weeks"]} weeks",cream,13,true);
+                if((double?)quote["infra"] is double adds)
+                    Fact("ui-ic-rail",$"+{adds:0.#} infrastructure per level",green,13,true);
                 if(WeeklyEstimate(quote) is string weekly)Fact(null,weekly,muted);
                 foreach(string side in new[]{"out","in"})
                 {
@@ -495,7 +542,7 @@ namespace Ledger.Player
             Button Tile(string name)=>dock.Query<Button>().ToList()
                 .FirstOrDefault(b=>b.Query<Label>().ToList().Any(x=>x.text==name));
             foreach(var (tab,building) in new[]{("Mines","Coal mine"),("Public","School"),("Town services","Tenements"),
-                ("Transport","Wagon yard"),("Works","Clothing works"),("Land","Grain farm")})
+                ("Transport","Railway"),("Works","Clothing works"),("Land","Grain farm")})
             {
                 await activate(dock.Query<Button>().ToList().FirstOrDefault(b=>b.text==tab));
                 if(Tile(building)==null)
@@ -1216,7 +1263,7 @@ namespace Ledger.Player
                         // Follow the map in the header without jumping the player's scroll position.
                         if(found && r.allowed)
                         {
-                            string total=$"{place} · {r.size:0} "+(r.size==1?unit:unit+"s")+$" · £{r.size*r.cost:N2} total";
+                            string total=$"{place} · {r.size:0} "+(r.size==1?"level":"levels")+$" · £{r.size*r.cost:N2} total";
                             if(r.size==1 && (double?)r.quote["weeks"] is double duration && duration>0)
                             {
                                 string rate=$" · ≈{Figure(r.cost.Value/duration)}/wk";
@@ -1253,6 +1300,16 @@ namespace Ledger.Player
                     if(width==0){button.style.flexBasis=0;button.style.flexGrow=1;}
                     else {button.style.width=width;button.style.flexShrink=0;}
                     button.tooltip=tooltip;
+                    string symbol=name switch {"Levels"=>"cq-measure","Workers"=>"cq-wheat","Output"=>"cq-productivity",_=>null};
+                    if(symbol!=null && Painting(symbol)!=null)
+                    {
+                        button.style.paddingLeft=16;
+                        button.style.fontSize=name=="Output" || width==45?9:11;
+                        var glyph=Art(button,symbol,13,14);
+                        glyph.style.position=Position.Absolute;
+                        glyph.style.left=1;
+                        glyph.style.top=4;
+                    }
                 }
                 Column("State","State",0,"Sort by state");
                 int levelWidth=PickerMineral(selected)!=null?60:45;
@@ -1261,7 +1318,7 @@ namespace Ledger.Player
                 Column("Workers","Labour",68,"Workers available for the largest occupation per level, including eligible peasants. Hover for total state unemployment.");
                 Column("Output","Productivity",72,"Predicted annual output less inputs per 1,000 workers");
                 Column("Balance","Earnings +1",72,"Forecast weekly change in earnings from one more level");
-                Art(header,"ui-ic-crane",32,17);
+                Art(header,Painting("cq-edit")!=null?"cq-edit":"ui-ic-crane",32,17);
                 var ranking=entries.OrderByDescending(x=>x.allowed).ThenByDescending(x=>x.earn??(double?)x.inv?["bal"]??double.NegativeInfinity).ThenBy(x=>State(x.id));
                 var sorted=sort switch {
                     "State"=>entries.OrderBy(x=>State(x.id)),
@@ -1363,7 +1420,8 @@ namespace Ledger.Player
                     {
                         double? need=(double?)r.inv?["staffPerUnit"];
                         bool known=need>0&&r.workers.HasValue;
-                        if(known && r.workers>=need)
+                        bool sufficient=known && r.workers>=need;
+                        if(sufficient || (known && Painting("cq-cross")!=null))
                         {
                             // Keep the indicator independent of font fallback and inside the Labour column.
                             var labour=new VisualElement{pickingMode=PickingMode.Ignore};
@@ -1373,8 +1431,9 @@ namespace Ledger.Player
                             labour.style.alignItems=Align.Center;
                             labour.style.overflow=Overflow.Hidden;
                             line.Add(labour);
-                            Cell(labour,Heads(r.workers),52).style.color=(Color)new Color32(143,211,138,255);
-                            Art(labour,"ui-ic-check",14,14);
+                            Cell(labour,Heads(r.workers),52).style.color=(Color)(sufficient
+                                ?new Color32(143,211,138,255):new Color32(244,139,116,255));
+                            Art(labour,sufficient?(Painting("cq-check")!=null?"cq-check":"ui-ic-check"):"cq-cross",14,14);
                         }
                         else
                         {
@@ -1392,14 +1451,18 @@ namespace Ledger.Player
                         add.style.color=(Color)new Color32(148,224,147,255);
                         add.tooltip="";
                         Edge(add,Brass,1,4);
+                        PickerOrderArt(add,true);
                     }
                     else
                     {
                         Cell(line,r.reason switch {
-                            "locked"=>"Requires research","no_room"=>"No room","no_leg"=>"No eligible rail link",
+                            "locked"=>"Requires research","no_room"=>"No room",
                             "no_fiscal"=>"No government construction", _=>r.reason?.Replace('_',' ')??"Unavailable"
                         },220);
-                        Cell(line,"×",32).style.color=(Color)new Color32(245,138,104,255);
+                        var unavailable=Cell(line,"×",32);
+                        unavailable.style.color=(Color)new Color32(245,138,104,255);
+                        unavailable.style.height=24;
+                        PickerOrderArt(unavailable,false);
                     }
                     var details=new VisualElement();
                     list.Add(details);
@@ -1417,10 +1480,10 @@ namespace Ledger.Player
                                 Text(details,$"One level needs {need*1000:N0} {r.inv["staffProf"]??"workers"}. Up to {r.workers*1000:N0} local workers can fill those jobs."+
                                     (peasants>0?$" Includes {peasants*1000:N0} peasants who can switch jobs. Wages and land laws affect how quickly they join.":""),13);
                             }
-                            if(r.cost.HasValue)Text(details,$"{r.size:0.##} "+(r.size==1?unit:unit+"s")+
-                                $" · £{r.size*r.cost:N2} at today’s prices · {r.quote["weeks"]} weeks per {unit}",13,true);
+                            if(r.cost.HasValue)Text(details,$"{r.size:0.##} "+(r.size==1?"level":"levels")+
+                                $" · £{r.size*r.cost:N2} at today’s prices · {r.quote["weeks"]} weeks per level",13,true);
                             if(WeeklyEstimate(r.quote) is string weekly)Text(details,weekly,13);
-                            if((string)r.quote["end"] is string end)Text(details,"Rail to "+State(end),13);
+                            if((double?)r.quote["infra"] is double adds)Text(details,$"+{adds:0.#} infrastructure per level",13,true);
                             if((string)r.inv?["hold"] is string hold)Text(details,"Private investors · "+hold.Replace('_',' '),13);
                             var materials=Row(details);
                             foreach(var m in r.quote["materials"])

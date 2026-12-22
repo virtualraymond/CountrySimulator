@@ -2,10 +2,9 @@
 // Chain industries at the start (docs/ledger/COLLAPSE-STAGE2.md, Raymond go 17 Dec 2026). Run after tools/warmup.js and
 // tools/start-construction.mjs have written data/aurelith/startBuildings.json; idempotent (it only adds what is missing).
 //   node tools/start-chain.mjs [--dry]
-// Why: haulage is bought in the state a route leg starts in, so a state with no wagon yard blocks every route through it,
-// and bulky goods have to be made near their buyers. The warm-up leaves 26 states with no wagon yard, bricks in 1 state
-// and iron in 1. This gives every state the carriers and bulk makers the map allows:
-//   - wagon yards 4 levels, tool works 4, iron and steel works 2, in every state;
+// Wagon yards and haulage are retired (flat-fee freight, 22 Dec). Bulky goods still want makers near their buyers.
+// The warm-up leaves bricks in 1 state and iron in 1. This gives every state the bulk makers the map allows:
+//   - tool works 4, iron and steel works 2, in every state;
 //   - iron and coal mines: the state's known deposit levels;
 //   - timber camps: three quarters of the state's forest slots;
 //   - grain farms: half the state's arable slots (depeasanting: wage farms feed the people who leave the plots), and at least
@@ -14,7 +13,7 @@
 //     as V3 1836 starts do; a farm level takes plot land). --farms runs only this step (the other levels were trimmed since).
 //   The map (states.json) was enlarged with it: forest slots x4, arable slots x2, so room to build is left.
 // Raymond, 17 Dec 2026: the shortage is solved by resources, not by limiting investors. Measured in COLLAPSE-STAGE2.md.
-// New levels start with no staff and hire in the first months (carriers are subsidised, so they hire to full).
+// New levels start with no staff and hire in the first months (subsidised types hire to full).
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -25,7 +24,7 @@ const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 ruleSetStartOnly(GAME, 'start-chain');
 const DRY = process.argv.includes('--dry'), FARMS_ONLY = process.argv.includes('--farms');
 const FILE = path.join(GAME, 'data/aurelith/startBuildings.json');
-const EVERYWHERE = { wagonyard: 4, toolworks: 4, steelworks: 2 };
+const EVERYWHERE = { toolworks: 4, steelworks: 2 };   // no wagon yards: retired with flat-fee freight (22 Dec)
 const MINES = { iron: 'ironmine', coal: 'coalmine' };
 
 const raw = fs.readFileSync(FILE, 'utf8'), crlf = raw.includes('\r\n');
@@ -96,7 +95,7 @@ function atLeastFarm(st, levels) {
 // Raymond, 17 Dec 2026: the enlarged buildings start with no loans (their old loans were sized for the smaller buildings
 // and 46 of them went bankrupt in two years). The banks' start book is the sum of these rows (banks.init), so the
 // nations' bankLoans figure is rewritten to match.
-const CHAIN_TYPES = new Set(['farm', 'timbercamp', 'ironmine', 'coalmine', 'wagonyard', 'toolworks', 'steelworks']);
+const CHAIN_TYPES = new Set(['farm', 'timbercamp', 'ironmine', 'coalmine', 'toolworks', 'steelworks']);
 let cleared = 0;
 if (!FARMS_ONLY) rows.forEach((r, i) => { if (CHAIN_TYPES.has(r.type) && r.loan > 0) { cleared += r.loan; rows[i] = { ...r, loan: 0 }; } });
 console.log('start-chain: start loans removed from the chain buildings: ' + cleared.toFixed(0));

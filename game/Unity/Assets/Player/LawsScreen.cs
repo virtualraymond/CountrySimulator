@@ -177,7 +177,7 @@ namespace Ledger.Player
             var head=data["groups"].ElementAtOrDefault((int?)model["head"]??0);
             int gov=(int?)model["governance"]??0;
             const string officePainting="bn-usa-1836-office";
-            bool jackson=setup.Map=="earth1836"&&nation=="usa"&&gov==2&&
+            bool jackson=setup.UsesEarthAtlas&&nation=="usa"&&gov==2&&
                 (int?)model["ruler"]?["serial"]==1&&paintings?["ru-usa-1836"] is JArray&&paintings?[officePainting] is JArray;
             string openingPortrait=jackson?"ru-usa-1836":"ru-"+nation;
             bool namedPortrait=!((int?)model["ruler"]?["serial"]>1)&&paintings?[openingPortrait]!=null;

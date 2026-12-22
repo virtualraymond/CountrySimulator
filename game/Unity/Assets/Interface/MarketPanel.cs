@@ -867,10 +867,10 @@ namespace Ledger.Player
                     plate.tooltip="Unfilled buy orders valued at each state's price";
                 }
                 var totals=BarBox(table,422,30);
-                Cell(totals,$"{matches.Count} goods unfilled",120,12,Paper,TextAnchor.MiddleCenter);
-                Cell(totals,Affected("Blocked")+" blocked",76,12,BarGold,TextAnchor.MiddleCenter);
-                Cell(totals,Affected("No transport")+" no transport",104,12,BarGold,TextAnchor.MiddleCenter);
-                Cell(totals,Affected("No route")+" no import route",122,12,BarGold,TextAnchor.MiddleCenter);
+                Cell(totals,$"{matches.Count} goods unfilled",130,12,Paper,TextAnchor.MiddleCenter);
+                Cell(totals,Affected("Blocked")+" blocked",80,12,BarGold,TextAnchor.MiddleCenter);
+                Cell(totals,Affected("Infrastructure full")+" infrastructure full",124,12,BarGold,TextAnchor.MiddleCenter);
+                Cell(totals,Affected("No port")+" no port",82,12,BarGold,TextAnchor.MiddleCenter);
                 var head=BarBox(table,422,24);
                 MarketFold(head);
                 unmetOrder.Bind(Cell(head,"  Good",207,12,dim,TextAnchor.MiddleLeft),"Good",false,Draw);

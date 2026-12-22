@@ -25,7 +25,7 @@ namespace Ledger.Player
             ("political","Political","Who owns each state? Click a state to open its report."),
             ("orbits","Power Blocs","Which Power Bloc each nation belongs to, and how much leverage its leader holds over it."),
             ("prices","Prices","Where is this good expensive? Check supply and its producers."),
-            ("railways","Railways","Your railway lines and the traffic they carry."),
+            ("railways","Railways","Your railway lines."),
             ("relations","Relations","How each nation feels about you. Hostile neighbours block pacts and trade."),
             ("resources","Resources","Which mines and plantations each state can hold: they can only go where the land allows."),
             ("room","Room and return","Where this building pays best and has room to grow."),
@@ -283,7 +283,7 @@ namespace Ledger.Player
         void MapLayer(VisualElement panel,string mode,Color32[] palette,string[] values,JArray links)
         {
             // The visit owns its overlay. Back reattaches the same card and picker.
-            if(setup.Map!="earth1836")return;
+            if(!setup.UsesEarthAtlas)return;
             var layer=new VisualElement{name="map-values",pickingMode=PickingMode.Ignore};
             layer.StretchToParentSize();
             var labels=new List<Label>();

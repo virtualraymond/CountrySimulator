@@ -89,7 +89,7 @@ namespace Ledger.Simulation
                 side:"the new levels need workers and inputs, and run costs a week",type:type,size:1);
         }
 
-        IEnumerable<JObject> WalkRoutes(int s,int g) => (NativeWorld.RouteView(w["trade"]?["routes"],good:g,state:s) as JArray??new JArray()).OfType<JObject>();
+        IEnumerable<JObject> WalkRoutes(int s,int g) => ShipmentViews.Rows(world,good:g,state:s).OfType<JObject>();
         JArray WalkActions(int s,int g,bool glut)
         {
             var acts=new JArray();
@@ -130,14 +130,15 @@ namespace Ledger.Simulation
             new TransportViews().Read(world,me,"ui/freight",view);
             foreach(int end in new[]{s,src})
             {
-                var x=view["needs"].FirstOrDefault(row=>(int)row["s"]==end && (double)row["levels"]>0);
+                var x=view["states"].FirstOrDefault(row=>(int)row["s"]==end && (bool)row["full"]);
                 if(x==null) continue;
                 string state=(string)x["state"],type=(string)x["build"];
-                double size=(double)x["levels"];
-                return WalkLever("build",$"Build {size} {x["buildName"]} in {x["name"]}",WalkCommand("state_build",new {type,state,size}),
+                if(!(bool)x[type=="port"?"harbour":"railway"]["can"])continue;
+                string name=(string)Row("buildings",type)["name"]??type;
+                return WalkLever("build",$"Build {name} in {x["name"]}",WalkCommand("state_build",new {type,state,size=1}),
                     state,cost:"Government Construction budget",time:"months to build",
-                    side:"the carriers need workers; the leg stays crowded until it opens",
-                    note:$"freight turns {WalkNumber((double)x["goods"])} goods a week away",type:type,size:size);
+                    side:"the carriers need workers",
+                    note:$"{x["name"]} has no spare infrastructure",type:type,size:1);
             }
             return null;
         }

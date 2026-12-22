@@ -211,7 +211,7 @@ namespace Ledger.RealEarth
 
         internal EarthTerrain(EarthPackage package,EarthView view, Camera target, EarthGeography geography,
             IReadOnlyList<string> nations,string folder,int width,int height,string detailFolder=null,
-            Newtonsoft.Json.Linq.JArray waterOverride=null,EarthActivity activity=null)
+            Newtonsoft.Json.Linq.JArray waterOverride=null,EarthActivity activity=null,bool americas=false)
         {
             this.view=view;
             Geography=geography;
@@ -256,7 +256,8 @@ namespace Ledger.RealEarth
                 Set("_Index",package.Take("_Index"));
                 Set("_Cells",package.Take("_Cells"));
                 Set("_Edges",package.Take("_Edges"));
-                BindCoast(folder);
+                // The global coastline adds unassigned land beyond the scenario polygons.
+                if(!americas)BindCoast(folder);
                 BindClimate(climate.GetAwaiter().GetResult());
                 material.SetFloat("_WaterPreview",package.WaterPreview?1:0);
                 rivers=package.Rivers;
@@ -292,7 +293,7 @@ namespace Ledger.RealEarth
                 SetOverlay(null);
                 Select(-1);
                 view.Bind(target,new EarthCamera(width,height,(east,south) =>
-                    Abs(south)>85 ? 0 : Sample(east,south)*Blend*Min(.55,110/Camera.Scale)));
+                    Abs(south)>85 ? 0 : Sample(east,south)*Blend*Min(.55,110/Camera.Scale),americas));
                 labels=new EarthLabels(target,geography,paths);
                 Camera.PointerMoved=Hover;
                 Camera.SurfaceChanged=mix=>material.SetFloat("_Blend",(float)mix);

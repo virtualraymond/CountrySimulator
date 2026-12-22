@@ -63,6 +63,8 @@ namespace Ledger.Simulation
                 landscape[7 * s] = (float)total;
             }
             categories??=new Dictionary<string,int>(StringComparer.Ordinal);
+            var tracks=new float[size];
+            var ports=new float[size];
             foreach (JObject b in state["buildings"])
             {
                 if (BuildingMetrics.Plot(b) || !(Scalar.OptionalReal(b["built"])>0)) continue;
@@ -75,20 +77,21 @@ namespace Ledger.Simulation
                         Regex.IsMatch(type,"^(construction|government_offices|fishery)")?6:4;
                     categories.Add(type,category);
                 }
+                if(Scalar.OptionalFlag(b["closed"])!=true && Scalar.OptionalFlag(b["mothballed"])!=true)
+                {
+                    if(type=="railway")tracks[BuildingMetrics.StateOf(b)]+=(float)(Scalar.OptionalReal(b["levels"]) ?? 0);
+                    else if(type=="port")ports[BuildingMetrics.StateOf(b)]+=(float)(Scalar.OptionalReal(b["levels"]) ?? 0);
+                }
                 landscape[i + category] = (float)(landscape[i + category] + (Scalar.OptionalReal(b["levels"]) ?? 0));
                 if (category == 4) landscape[i + 5] = (float)(landscape[i + 5] + (WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Made) ?? 0));
             }
-            float[] Channel(string key)
-            {
-                var marker = state["legs"]?[key];
-                if (marker == null || marker.Type == JTokenType.Null) return Array.Empty<float>();
-                var arr = w.Column(marker);
-                var values = new float[arr.Length];
-                for (int i = 0; i < arr.Length; i++) values[i] = (float)NativeWorld.NumberAt(arr,i);
-                return values;
-            }
-            var rails=Channel("railLevels");
-            var ports=Channel("portUsed");
+            // The atlas draws a line where both ends of a leg have a railway.
+            var legs=w.Data["legs"]?["rows"] as JArray ?? new JArray();
+            var index=w.Data["states"]?["index"];
+            var rails=new float[legs.Count];
+            for(int l=0;l<legs.Count;l++)
+                if(index?[(string)legs[l]["from"]??""] is JToken from && index[(string)legs[l]["to"]??""] is JToken to)
+                    rails[l]=Math.Min(tracks[(int)from],tracks[(int)to]);
             if (typed)
             {
                 var frame=new JObject { ["version"]=2 };

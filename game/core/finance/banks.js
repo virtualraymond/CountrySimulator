@@ -293,7 +293,8 @@ export function initFinance(world, tables, rng = null) {
 
   // start balance sheet: deposits = holder cash; loans from the nations row bankLoans spread over its buildings by capacity
   const B = world.banks, cash = nationCash(world);
-  const earthOpening = tables.nations.mapId === 'earth1836' && world.startYear === 1836 && world.week === 0
+  const earthOpening = (tables.nations.mapId === 'earth1836' || tables.nations.mapId === 'americas')
+    && world.startYear === 1836 && world.week === 0
     && !tables.startNations && !tables.startMeta;
   const rate0 = loanRate(BANK.CONTINENT_RATE, BANK.CONF_START);
   // P8-start s.6.5: per-building old loans from the frozen start (startBuildings.loan), else the nations row rule below

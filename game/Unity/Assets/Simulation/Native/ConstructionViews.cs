@@ -144,9 +144,12 @@ namespace Ledger.Simulation
             }
             if (row["output"]?.Type==JTokenType.String) Include("iron",Num(row,"buildIron"));
             else if (row["build"]?["materials"] is JArray mats) foreach (var m in mats) Include((string)m["good"],Num(m,"qty"));
-            return new JObject {["type"]=type,["reason"]=reason,["cost"]=cost,
+            var choice=new JObject {["type"]=type,["reason"]=reason,["cost"]=cost,
                 ["weeks"]=Math.Max(1,Math.Ceiling(Crew(row)*scale/NativeServices.ProjectRate(w,s))),
                 ["room"]=double.IsInfinity(room)||double.IsNaN(room)?(double?)null:room,["materials"]=materials};
+            double adds=Infrastructure.LevelAdds(w,n,s,type);
+            if(adds>0)choice["infra"]=adds;
+            return choice;
         }
 
         public void Read(NativeWorld w,int n,string panel,JObject view)
@@ -168,7 +171,7 @@ namespace Ledger.Simulation
         {
             var states=new JArray();
             var rows=w.Data["buildings"]["rows"].OfType<JObject>().Where(b=>(string)b["id"]!="trade_centre" &&
-                (string)b["id"]!="school" && Crew(b)>0).ToArray();
+                (string)b["id"]!="school" && (string)b["id"]!="wagonyard" && Crew(b)>0).ToArray();
             for (int s=0;s<(int)w.State["dims"]["nStates"];s++)
             {
                 if(Host(w,s)!=n)continue;

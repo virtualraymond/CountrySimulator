@@ -62,13 +62,15 @@ namespace Ledger.Player
             internal readonly long day;
             internal readonly string source;
             internal readonly bool omitHouseholds;
+            internal readonly GoodsRequest? goodsRequest;
             internal volatile JObject result;
             internal volatile bool failed;
-            internal EarlyRequest(long day,string source,bool omitHouseholds=false)
+            internal EarlyRequest(long day,string source,bool omitHouseholds=false,GoodsRequest? goodsRequest=null)
             {
                 this.day=day;
                 this.source=source;
                 this.omitHouseholds=omitHouseholds;
+                this.goodsRequest=goodsRequest;
             }
         }
         internal volatile EarlyRequest earlyRequest;
@@ -81,7 +83,7 @@ namespace Ledger.Player
                 transaction.Next.Index!=request.day || transaction.Next.WeekEnd)return;
             try
             {
-                var report=Describe(transaction.Published,request.source,request.omitHouseholds);
+                var report=Describe(transaction.Published,request.source,request.omitHouseholds,goodsRequest:request.goodsRequest);
                 if(earlyRequest==request)request.result=(JObject)report.DeepClone();
             }
             catch(Exception)
@@ -299,7 +301,7 @@ namespace Ledger.Player
             latest = view;
         }
 
-        JObject Describe(NativeWorld w, string panel, bool omitHouseholds=false, Func<bool> stopped=null)
+        JObject Describe(NativeWorld w, string panel, bool omitHouseholds=false, Func<bool> stopped=null, GoodsRequest? goodsRequest=null)
         {
             void Check()
             {
@@ -311,7 +313,7 @@ namespace Ledger.Player
             if(budgetOverview)panel="budget";
             // Let each reader finish updating its own state before stopping.
             Check();
-            var view = CampaignOverview.Read(w, nation, result, map == "earth1836" && panel == null, typedActivity: true, categories: activityCategories);
+            var view = CampaignOverview.Read(w, nation, result, CampaignSetup.IsEarthMap(map) && panel == null, typedActivity: true, categories: activityCategories);
             Check();
             status.Read(w, nation, panel, view, compact:true);
             Check();
@@ -338,7 +340,15 @@ namespace Ledger.Player
             context.Read(w, nation, panel, view);
             Check();
             var industryPanel=(string)view["selectedBuilding"] is string siteId ? "ui/site|"+siteId : panel;
-            industry.Read(w, nation, industryPanel, view, selectedGoodOnly: true);
+            industry.Read(w, nation, industryPanel, view, selectedGoodOnly: true, goodsRequest: goodsRequest);
+            if(goodsRequest is GoodsRequest expected && view["goodsFallback"]==null &&
+                view["commodities"] is JArray goods && goods.Count!=0 && !MatchesGoods(view,goods,expected))
+            {
+                Check();
+                view.Remove("goodsReport");
+                view["goodsFallback"]="incomplete";
+                industry.Read(w,nation,industryPanel,view,selectedGoodOnly:true);
+            }
             Check();
             laws.Read(w, nation, panel, view);
             Check();
@@ -357,11 +367,33 @@ namespace Ledger.Player
         internal JArray UnlockDetails(string id) =>
             transaction.Published.Data["techUnlocks"]?[id] as JArray;
 
+        // Validate against the picker's own stale-ID fallback before releasing the publication.
+        static bool MatchesGoods(JObject view,JArray goods,GoodsRequest expected)
+        {
+            if(!(view["goodsReport"] is JObject report) || (bool?)report["complete"]!=true ||
+                (string)report["requested"]!=expected.Good || (string)report["state"]!=expected.State ||
+                (int?)report["tab"]!=expected.Tab || (bool?)report["partners"]!=expected.Partners)return false;
+            var good=goods.FirstOrDefault(x=>(string)x["id"]==expected.Good)??goods[0];
+            if((string)report["good"]!=(string)good["id"] || good["hasOrders"]?.Type!=JTokenType.Boolean ||
+                !(good["producers"] is JArray))return false;
+            var world=good["world"];
+            return expected.Tab switch {
+                0=>world?["cheap"] is JArray && world["dear"] is JArray && good["overseas"] is JArray,
+                1=>world?["buy"] is JArray && world["sell"] is JArray && good["history"] is JArray &&
+                    good["tariffs"] is JArray && good["local"] is JObject && good["host"]!=null &&
+                    (good["orders"] is JObject || (good["sold"] is JArray && good["bought"] is JArray)),
+                2=>good["local"] is JObject rows && rows.Count==view["states"].Count(),
+                3=>good["uses"] is JArray && good["needs"] is JArray &&
+                    good["sold"] is JArray && good["bought"] is JArray,
+                _=>false
+            };
+        }
+
         public JObject Inspect(string panel) => Inspect(panel,false);
         internal JObject Inspect(string panel,bool omitHouseholds) => ReadPublished(w=>Describe(w,panel,omitHouseholds));
 
-        internal JObject Inspect(string panel,bool omitHouseholds,Func<bool> stopped) =>
-            ReadPublished(w=>Describe(w,panel,omitHouseholds,stopped),stopped);
+        internal JObject Inspect(string panel,bool omitHouseholds,Func<bool> stopped,GoodsRequest? goodsRequest=null) =>
+            ReadPublished(w=>Describe(w,panel,omitHouseholds,stopped,goodsRequest),stopped);
 
         internal JObject Estimates(int week,Func<bool> stopped) =>
             ReadPublished(w=>(int)w.State["week"]==week ? construction.Estimates(w,nation,stopped) : null,stopped);

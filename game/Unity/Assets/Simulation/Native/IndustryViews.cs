@@ -5,6 +5,17 @@ using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
 {
+    public readonly struct GoodsRequest
+    {
+        public readonly string Good,State;
+        public readonly int Tab;
+        public readonly bool Partners;
+        public GoodsRequest(string good,string state,int tab,bool partners)
+        {
+            Good=good??""; State=state??""; Tab=tab; Partners=partners;
+        }
+    }
+
     public sealed partial class IndustryViews
     {
         readonly Queue<(int week,double[] output,float[] sites)> history=new Queue<(int,double[],float[])>();
@@ -43,14 +54,24 @@ namespace Ledger.Simulation
             if (history.Count>52) history.Dequeue();
         }
 
-        public void Read(NativeWorld w,int n,string panel,JObject view,bool selectedGoodOnly=false)
+        public void Read(NativeWorld w,int n,string panel,JObject view,bool selectedGoodOnly=false,GoodsRequest? goodsRequest=null)
         {
             if (panel==null || !panel.StartsWith("ui/",StringComparison.Ordinal)) return;
             var parts=panel.Substring(3).Split(new[]{'|'},2);
             string route=parts[0], id=parts.Length==2?parts[1]:"";
             if (route=="registry") { IndustryDirectory.Read(w,n,view); return; }
             if (route is not ("state" or "good" or "site")) return;
-            new Projection(this,w,n).Fill(view,route,id,selectedGoodOnly);
+            var projection=new Projection(this,w,n);
+            if (route=="good" && goodsRequest is GoodsRequest request)
+            {
+                selectedGoodOnly=true;
+                var selection=id.Split('|');
+                if ((uint)request.Tab>3) view["goodsFallback"]="tab";
+                else if (selection.Length>2 || request.Good!=selection[0] || request.State!=(selection.Length>1?selection[1]:""))
+                    view["goodsFallback"]="selection";
+                else projection.Request=request;
+            }
+            projection.Fill(view,route,id,selectedGoodOnly);
         }
 
         static double D(JToken row,string key,double fallback=0) => (double?)row?[key]??fallback;
@@ -109,6 +130,7 @@ namespace Ledger.Simulation
                 return defaults.TryGetValue((string)b["type"],out var def)?def:null;
             }
 
+            internal GoodsRequest? Request;
             public void Fill(JObject view,string route,string id,bool selectedGoodOnly)
             {
                 if (route=="site")
@@ -156,7 +178,7 @@ namespace Ledger.Simulation
                         string type=(string)row["id"];
                         var entry=new JObject {["type"]=type,["levels"]=0};
                         Sector(entry,type,(string)row["group"]??"");
-                        if(owned && type!="school" && type!="trade_centre" && ConstructionViews.Crew(row)>0)
+                        if(owned && type!="school" && type!="trade_centre" && type!="wagonyard" && ConstructionViews.Crew(row)>0)
                         {
                             var quote=ConstructionViews.Choice(w,n,selected,row);
                             entry["reason"]=(string)quote["reason"]??((double?)quote["cost"]==null?"no_quote":null);
@@ -164,6 +186,7 @@ namespace Ledger.Simulation
                             {
                                 entry["cost"]=quote["cost"];
                                 entry["weeks"]=quote["weeks"];
+                                if(quote["infra"]!=null)entry["infra"]=quote["infra"];
                                 if(quote["materials"] is JArray materials && materials.Count>0)
                                 {
                                     // Transfer the local quote's rows without cloning each material.
@@ -183,7 +206,7 @@ namespace Ledger.Simulation
                         options[type]=entry;
                     }
                     var directory=new IndustryDirectory(w,n);
-                    var totals=new (double output,double transport,double used)[nations.Length];
+                    var totals=new double[nations.Length];
                     for(int index=0; index<buildings.Count; index++)
                     {
                         var b=(JObject)buildings[index];
@@ -191,13 +214,7 @@ namespace Ledger.Simulation
                         if(!own.Contains(i) && i!=target)continue;
                         // Books include plots and conversions too. Sum each state in original building order.
                         var acct=b["acct"] as JObject;
-                        totals[i].output+=(WeeklyAccount.Read(acct,WeeklyAccount.Field.Revenue)-WeeklyAccount.Read(acct,WeeklyAccount.Field.Inputs))*52;
-                        if((string)t.Find("buildings",(string)b["type"])?["group"]=="Transport" && !(D(b,"levels")<=0))
-                        {
-                            double levels=D(b,"levels");
-                            totals[i].transport+=levels;
-                            totals[i].used+=levels*Math.Max(0,Math.Min(1,BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??1));
-                        }
+                        totals[i]+=(WeeklyAccount.Read(acct,WeeklyAccount.Field.Revenue)-WeeklyAccount.Read(acct,WeeklyAccount.Field.Inputs))*52;
                         if (Flag(b,"plot") || b["into"]?.Type is not (null or JTokenType.Null)) continue;
                         var site=new JObject { ["state"]=State(i),["closed"]=Flag(b,"closed"),["short"]=Flag(b,"short") };
                         Copy(site,b,"id","type","method","levels","capacity");
@@ -223,11 +240,16 @@ namespace Ledger.Simulation
                     }
                     StateDetails(view,selected);
                     view["books"]=Books(totals,selectedGoodOnly ? selected : -1);
+                    Relieve(view,selected);
                     view["land"]=Land(target<0?cap:target);
                     view["mood"]=Mood(target<0?cap:target);
                 }
                 view["commodities"]=Commodities(cap,route=="good",target<0?cap:target,
                     selectedGoodOnly && route=="good" ? id.Split('|')[0] : null,selectedGoodOnly && route=="state");
+                if (Request is GoodsRequest request && view["commodities"].FirstOrDefault(x=>x["hasOrders"]!=null) is JToken focused)
+                    view["goodsReport"]=new JObject {
+                        ["good"]=focused["id"],["requested"]=request.Good,["state"]=request.State,
+                        ["tab"]=request.Tab,["partners"]=request.Partners,["complete"]=true };
             }
 
             JObject Process(JToken b)

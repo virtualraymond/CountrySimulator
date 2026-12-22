@@ -109,7 +109,8 @@ namespace Ledger.Player
             tile.tooltip=title switch{
                 "regions"=>"Overseas regions you can trade with",
                 "live routes"=>"Live trade routes to and from overseas regions",
-                "blocked"=>"Routes blocked this week",
+                "No space"=>"Routes turned away this week because one of your states is full",
+                "No cash"=>"Routes turned away this week because the merchant could not pay",
                 "left this year"=>"People who emigrated from your states so far this year",
                 _=>title
             };
@@ -273,7 +274,7 @@ namespace Ledger.Player
             else OverseasPanel(body,view);
         }
 
-        bool? shippingPendingFree,shippingPendingOff;
+        bool? shippingPendingOff;
         CampaignSession shippingSession;
 
         static void ShippingClear(VisualElement parent,string message)
@@ -300,7 +301,7 @@ namespace Ledger.Player
             }
             const int pageSize=6;
             var memory=ReportMemory<FreightSelection>(body);
-            string[] modes={"All","Road","River","Canal","Rail","Coast","Sea"};
+            string[] modes={"All","Land","Sea"};
             string ModeText(int mask)=>mask==0?"Mode unavailable":
                 string.Join(" / ",modes.Skip(1).Where((_,i)=>(mask&(1<<i))!=0));
             string Moved(double? q)=>!q.HasValue?"—":q>0 && q<.005?"<0.01":MarketQty(q.Value);
@@ -343,7 +344,7 @@ namespace Ledger.Player
             detail.name="freight-detail";
             var choices=new Button[modes.Length];
             var sorts=new Button[3];
-            string[] columns={"Route / cargo","Moved","Freight"};
+            string[] columns={"Route / cargo","Moved","Fee"};
             var matches=new List<int>();
             Button previous=null,next=null;
             Label position=null;
@@ -396,9 +397,9 @@ namespace Ledger.Player
             for(int i=0;i<modes.Length;i++)
             {
                 int k=i;
-                choices[i]=Key(filters,"mode-"+modes[i].ToLowerInvariant(),modes[i],60,()=>{memory.mode=k;Filter(true);});
+                choices[i]=Key(filters,"mode-"+modes[i].ToLowerInvariant(),modes[i],140,()=>{memory.mode=k;Filter(true);});
             }
-            string[] keys={"route","moved","freight"};
+            string[] keys={"route","moved","fee"};
             for(int i=0;i<3;i++)
             {
                 int k=i;
@@ -407,8 +408,8 @@ namespace Ledger.Player
                     memory.sort=k;Filter(true);
                 });
             }
-            sorts[1].tooltip="Estimated weekly shipments, smoothed over time. A dash means no estimate.";
-            sorts[2].tooltip="Freight per unit in your currency, excluding tariffs. A dash means no quote.";
+            sorts[1].tooltip="Goods bought for this route this week.";
+            sorts[2].tooltip="Transport fee per unit at both ends, in your currency, excluding tariffs.";
             search.RegisterValueChangedCallback(e=>{memory.query=e.newValue??"";Filter(true);});
             void Draw()
             {
@@ -419,7 +420,7 @@ namespace Ledger.Player
                 previous.SetEnabled(start>0);next.SetEnabled(end<matches.Count);
                 paging.style.display=pages>1?DisplayStyle.Flex:DisplayStyle.None;
                 position.text=$"Page {memory.page+1:N0} of {pages:N0}";
-                count.text=$"{matches.Count:N0} of {links.Count:N0} routes   ·   Weekly average   ·   Freight per unit";
+                count.text=$"{matches.Count:N0} of {links.Count:N0} routes   ·   This week   ·   Fee per unit";
                 for(int i=0;i<choices.Length;i++)MarketTab(choices[i],memory.mode==i);
                 for(int i=0;i<3;i++)
                 {
@@ -466,7 +467,7 @@ namespace Ledger.Player
                 title.style.whiteSpace=WhiteSpace.Normal;
                 var summary=ShippingText(detail,picked.Cargo+" · "+ModeText(picked.ModeMask)+" · "+picked.Trader,401,13);
                 summary.style.whiteSpace=WhiteSpace.Normal;
-                Text(detail,$"{Moved(picked.Shipped)} moved per week   ·   {Cost(picked.Cost)} freight per unit",13);
+                Text(detail,$"{Moved(picked.Shipped)} moved per week   ·   {Cost(picked.Cost)} fee per unit",13);
                 Key(detail,"good","Open "+picked.Cargo,401,()=>Navigate("good",picked.Good));
                 Decorate(rows);Decorate(detail);
             }
@@ -475,41 +476,18 @@ namespace Ledger.Player
 
         void FreightPanel(VisualElement panel,JObject view)
         {
-            string Icon(string kind)=>kind switch{"haulage"=>"ui-ic-wagon","railfreight"=>"ui-ic-rail",_=>"ui-ic-ship"};
-            var needs=view["needs"];
-            double refused=needs.Sum(x=>(double)x["goods"]);
-            string[] order={"port","haulage","railfreight","shipping"};
-            string Help(string kind)=>kind switch {
-                "port"=>"Port full · Each level can handle 40 goods a week.",
-                "shipping"=>"Not enough shipping for sale where the sea legs start.",
-                "haulage"=>"Not enough haulage for sale where road, river or canal legs start.",
-                _=>"Not enough rail freight for sale on railways serving this state."
-            };
-            var kinds=needs.GroupBy(x=>(string)x["kind"]).Where(g=>g.Sum(x=>(double)x["goods"])>=.5)
-                .OrderBy(g=>Array.IndexOf(order,g.Key)).ToList();
-            ShippingHead(panel,refused<.5?"ui-ic-check":Icon((string)needs.First()["kind"]),refused.ToString("N0"),
-                refused<.5?"nothing turned away for lack of freight":
-                "goods turned away a week"+(kinds.Count==1?" · "+needs.First()["word"]:""),
-                $"Recent weekly average in your states. Build orders appear under Coming next week. Other nations turned away {(double?)view["other"]??0:N0} goods.");
-            if(kinds.Count>1)
-            {
-                var tiles=BarBox(panel,422,64);
-                foreach(var group in kinds)
-                {
-                    ShippingTile(tiles,kinds.Count,Icon(group.Key),group.Sum(x=>(double)x["goods"]).ToString("N0"),(string)group.First()["word"]);
-                    tiles[tiles.childCount-1].tooltip=Help(group.Key);
-                }
-            }
-            void StateLink(VisualElement line,string name,string id,int width,bool wrap=false)
-            {
-                var link=ShippingStateLabel(line,name,width,26,BarIvory,wrap);
-                BarAction(link,"Open "+name,()=>Navigate("state",id));
-            }
-            void Queue(VisualElement row,string caption,string type,string state,int size,string tip)
+            var states=view["states"];
+            int full=states.Count(x=>(bool)x["full"]);
+            double used=states.Sum(x=>(double)x["used"]),supply=states.Sum(x=>(double)x["supply"]);
+            ShippingHead(panel,full==0?"ui-ic-check":"ui-ic-warning",$"{used:N0} / {supply:N0}",
+                full==0?"infrastructure used · no state is full":
+                $"infrastructure used · {full} {(full==1?"state is":"states are")} full",
+                "Infrastructure used against supply in your states this week. A full state charges a higher transport fee.");
+            void Queue(VisualElement row,string caption,string type,string state,string tip)
             {
                 bool ten=false,front=false;
                 var button=Control(row,caption,()=>{
-                    if(!session.Ended)DirectBuild(type,state,ten?10:size,front);
+                    if(!session.Ended)DirectBuild(type,state,ten?10:1,front);
                     ten=front=false;
                 });
                 button.RegisterCallback<PointerDownEvent>(e=>{ten=e.ctrlKey;front=e.altKey;},TrickleDown.TrickleDown);
@@ -520,102 +498,62 @@ namespace Ledger.Player
                 button.SetEnabled(!session.Ended);
                 button.RegisterCallback<ClickEvent>(e=>e.StopPropagation());
             }
+            string RailwayNeeds()
+            {
+                var id=setup.Tables.Find("buildings","railway")?["unlockTechs"]?.FirstOrDefault();
+                string tech=id==null?null:(string)setup.Tables.Find("techs",(string)id)?["name"];
+                return "Railways need "+(tech??"research");
+            }
+            string Fee(double value)=>value>0 && value<.005?"<£0.01":MarketMoney(value);
             ShippingTabs(panel,new[]{"Overview","Transport Network","Debug"},(body,tab)=>{
                 if(tab==0)
                 {
-                    if(!needs.Any())
-                    {
-                        ShippingClear(body,"None of your states turns goods away for lack of freight.");
-                        return;
-                    }
-                    var ranked=needs.GroupBy(x=>(string)x["state"]).Select(g=>g.Sum(x=>(double)x["goods"]))
-                        .OrderByDescending(q=>q).Take(6).ToList();
-                    var summary=BarBox(body,422,32);
-                    summary.name="freight-needs";
-                    MarketFold(summary);
-                    ShippingText(summary,$"  Top {ranked.Count} {(ranked.Count==1?"state":"states")} · {ranked.Sum()/refused:P1}",217,14,false,BarIvory);
-                    int count=view["detours"].Count();
-                    ShippingText(summary,count==0?"No road diversions":"See road diversions in Network",200,12,true,ShippingMuted);
-                    summary.tooltip="Local freight shortages can stop goods even when no traffic is diverted to roads.";
-                    BarText(body,"Local bottlenecks",15,BarGold).style.marginTop=4;
+                    if(!states.Any()){ShippingClear(body,"You own no states.");return;}
                     int number=0;
-                    ShippingTable(body,"needs",needs,(root,x)=>{
-                        string kind=(string)x["kind"],name=(string)x["name"],state=(string)x["state"],type=(string)x["build"];
-                        int levels=(int)x["levels"],blocked=(int)x["blocked"];
-                        ShippingRow(root,"need:"+kind+":"+state+":"+name,name+" · "+x["word"],line=>{
-                            line.name="freight-need-"+number++;
-                            StateLink(line,name,state,135,wrap:true);
-                            double share=(double)x["goods"]/refused;
-                            var track=BarBox(line,42,6);
-                            track.style.backgroundColor=Dark;
-                            var fill=BarBox(track,0,6);
-                            fill.style.width=(float)(42*share);
-                            fill.style.backgroundColor=BarGold;
-                            ShippingText(line,share.ToString("P1"),56,12,true,BarGold);
-                            ShippingText(line,$"{(double)x["goods"]:N0}",65,14,true);
-                            var cause=BarBox(line,38,28);
-                            cause.style.justifyContent=Justify.Center;
-                            cause.tooltip=Help(kind);
-                            Art(cause,Icon(kind),21,21);
-                            if(levels>0)Queue(line,"+"+levels,type,state,levels,$"Queue {levels} × {x["buildName"]} in {name}");
-                            else {
-                                var mark=BarBox(line,65,24);
-                                mark.tooltip=blocked>0?"At the level limit":"Enough levels are coming";
-                                Art(mark,blocked>0?"ui-ic-lock":"ui-ic-check",18,18);
+                    ShippingTable(body,"states",states,(root,x)=>{
+                        string name=(string)x["name"],state=(string)x["state"],type=(string)x["build"];
+                        bool isFull=(bool)x["full"];
+                        double inUse=(double)x["used"],of=(double)x["supply"],fee=(double)x["fee"];
+                        var option=type==null?null:x[type=="port"?"harbour":"railway"];
+                        string building=type=="port"?"port":"railway";
+                        ShippingRow(root,"infra:"+state,isFull?name+" · Infrastructure full":name,line=>{
+                            line.name="freight-state-"+number++;
+                            var link=ShippingStateLabel(line,name,135,26,BarIvory,true);
+                            BarAction(link,"Open "+name,()=>Navigate("state",state));
+                            ShippingText(line,$"{inUse:N0} / {of:N0}",86,13,true,isFull?BarGold:BarIvory);
+                            ShippingText(line,Fee(fee),62,13,true,BarGold);
+                            if(option!=null && (bool)option["can"])Queue(line,"Build "+building,type,state,"Build one "+building+" level in "+name);
+                            else if(isFull)
+                            {
+                                var mark=BarBox(line,100,24);
+                                mark.tooltip=type==null?RailwayNeeds():"No room for another "+building;
+                                Art(mark,"ui-ic-lock",18,18);
                             }
                         },card=>{
                             card.style.paddingLeft=card.style.paddingRight=6;
                             card.style.backgroundColor=(Color)new Color32(26,33,37,245);
                             Edge(card,Brass,1,3);
-                            var banner=BarBox(card,404,0);
-                            banner.style.minHeight=48;
-                            Art(banner,BuildingPaintingKey(type),42,42).style.marginRight=7;
-                            var title=ShippingText(banner,name+" · "+x["word"],351,15,false,BarGold);
-                            title.style.whiteSpace=WhiteSpace.Normal;
-                            Text(card,Help(kind),13);
-                            if(kind!="port" && (double)x["short"]>=.5)
-                            {
-                                string service=kind=="haulage"?"Haulage":kind=="shipping"?"Shipping":"Rail freight";
-                                Text(card,$"{service} needed · {(double)x["short"]:N0} extra per week (service units)",14);
-                            }
-                            Text(card,$"To build   ·   {levels} × {x["buildName"]}",14);
-                            Text(card,$"Coming   ·   {x["coming"]}      Room   ·   {((int?)x["room"])?.ToString("N0")??"no limit"}",14)
-                                .tooltip="Coming includes levels under construction and in the queue. Room is the remaining level allowance.";
-                            if(blocked>0)Text(card,$"No room for {blocked} more levels.",14,true);
-                            else if(levels==0)Text(card,"Enough levels are coming.",14,true);
-                            if((int)x["idle"]>0)Text(card,$"{x["idle"]} idle · Staff these levels first",14,true);
-                            if(levels>1)Queue(card,"Build 1 only",type,state,1,$"Queue one {x["buildName"]} level in {name}");
+                            Text(card,$"Infrastructure   {inUse:N0} used of {of:N0}",14);
+                            Text(card,$"Supplied by   ·   Basic {(double)x["basic"]:N0}   ·   Railway {(double)x["rail"]:N0}   ·   Port {(double)x["port"]:N0}",13);
+                            Text(card,$"Transport fee next week   ·   {Fee(fee)} to load or unload one unit of bulk",13);
+                            double rail=(double)x["railway"]["coming"],port=(double)x["harbour"]["coming"];
+                            if(rail>0 || port>0)Text(card,$"Coming   ·   Railway {rail:N0}   ·   Port {port:N0}",13);
+                            if(isFull && type==null)Text(card,RailwayNeeds()+".",14,true);
+                            else if(isFull && !(bool)option["can"])Text(card,"No room for another "+building+".",14,true);
                         });
-                    },("     State",157,false,"State",x=>(string)x["name"]),("Share",98,true,"Share of all goods turned away in your states",x=>(double)x["goods"]),
-                      ("Goods",65,true,"Goods turned away per week",x=>(double)x["goods"]),
-                      ("Type",38,false,"Freight constraint",x=>Array.IndexOf(order,(string)x["kind"])),("Build",64,true,"Levels to build",x=>(int)x["levels"]));
+                    },("     State",157,false,"State",x=>(string)x["name"]),
+                      ("Used",92,true,"Infrastructure used against supply",x=>(double)x["supply"]>0?(double)x["used"]/(double)x["supply"]:0),
+                      ("Fee",66,true,"Fee to load or unload one unit of bulk",x=>(double)x["fee"]),
+                      ("Build",107,false,"Full states first",x=>(bool)x["full"]?1:0));
                 }
-                else if(tab==1)
-                {
-                    FreightNetwork(body,view);
-                    if(!view["detours"].Any()){ShippingClear(body,"No recorded diversions onto roads.");return;}
-                    Text(body,"Largest road diversions",15,true);
-                    ShippingTable(body,"detours",view["detours"],(root,x)=>{
-                        ShippingRow(root,"road:"+x["fromId"]+":"+x["toId"],"Over capacity · The rest goes by road at a higher cost",line=>{
-                            Art(line,"ui-ic-rail",20,20);
-                            StateLink(line,(string)x["from"],(string)x["fromId"],124);
-                            ShippingText(line,"–",16);
-                            StateLink(line,(string)x["to"],(string)x["toId"],124);
-                            ShippingText(line,$"{(double)x["used"]:N0}",105,14,true);
-                        },card=>{
-                            Text(card,$"{x["modes"]} full · {(double)x["used"]:N0} a week sent by road instead",14);
-                            Queue(card,((string)x["modes"]).Contains("rail")?"More track":"Build railway","railway",(string)x["fromId"],1,"Queue one railway level from "+x["from"]);
-                        });
-                    },("     Route",306,false,"Route",x=>$"{x["from"]} {x["to"]}"),("By road",105,true,"Goods sent by road each week",x=>(double)x["used"]));
-                }
+                else if(tab==1)FreightNetwork(body,view);
                 else
                 {
-                    if(shippingSession!=session){shippingSession=session;shippingPendingFree=shippingPendingOff=null;}
-                    if(shippingPendingFree==(bool?)view["freeFreight"])shippingPendingFree=null;
+                    if(shippingSession!=session){shippingSession=session;shippingPendingOff=null;}
                     if(shippingPendingOff==(bool?)view["eventsOff"])shippingPendingOff=null;
-                    void Switch(bool events,bool current,string caption,string tip)
+                    void Switch(bool current,string caption,string tip)
                     {
-                        bool? sent=events?shippingPendingOff:shippingPendingFree;
+                        bool? sent=shippingPendingOff;
                         var row=BarBox(body,422,39);
                         row.style.marginBottom=5;
                         row.style.paddingLeft=5;
@@ -637,23 +575,21 @@ namespace Ledger.Player
                         BarAction(label,tip,()=>box.value=!box.value);
                         var receipt=ShippingText(row,"",100,12,true,BarGold);
                         receipt.style.whiteSpace=WhiteSpace.Normal;
-                        void Status()=>receipt.text=box.value==current?(events?(current?"Events OFF":"Events on"):(current?"ON":"Off"))
-                            :"Turns "+((events!=box.value)?"on":"off")+" next week";
+                        void Status()=>receipt.text=box.value==current?(current?"Events OFF":"Events on")
+                            :"Turns "+(box.value?"off":"on")+" next week";
                         Status();
                         box.SetEnabled(!session.Ended);
                         box.RegisterValueChangedCallback(e=>{
                             if(session.Ended){box.SetValueWithoutNotify(e.previousValue);return;}
                             try {
-                                session.Issue(new JObject{["kind"]=events?"debug_political_events":"debug_free_freight",
-                                    ["nation"]=nation,["args"]=new JObject{[events?"off":"on"]=e.newValue}});
-                                if(events)shippingPendingOff=e.newValue;else shippingPendingFree=e.newValue;
+                                session.Issue(new JObject{["kind"]="debug_political_events",
+                                    ["nation"]=nation,["args"]=new JObject{["off"]=e.newValue}});
+                                shippingPendingOff=e.newValue;
                                 Status();
                             } catch(Exception error){box.SetValueWithoutNotify(e.previousValue);receipt.text="Order failed · "+error.Message;}
                         });
                     }
-                    Switch(false,(bool)view["freeFreight"],"Debug · Free transport, unlimited capacity",
-                        "All routes ship without freight cost or capacity limits at ports, rivers, canals and railways. Paths and travel times stay the same.");
-                    if((bool?)view["eventsOff"] is bool off)Switch(true,off,"Debug · Political events off",
+                    if((bool?)view["eventsOff"] is bool off)Switch(off,"Debug · Political events off",
                         "All nations · Ends strikes and event effects. Suppresses political and money events, tariff-war and harvest cards, defiance and revolutions. Weather, tariff wars, unrest, moods, laws, campaigns, defaults and diplomatic offers continue.");
                 }
             },(int?)view["initialTab"]??0);
@@ -707,10 +643,12 @@ namespace Ledger.Player
             ShippingHead(panel,"ui-rail-overseas",live.Sum(x=>(double)x["flow"]).ToString("N0"),
                 "goods a week overseas","All live routes to and from overseas regions");
             var tiles=BarBox(panel,422,64);
-            int count=2+(routes.Count>live.Count?1:0)+(emigration?1:0);
+            int noSpace=routes.Count(x=>(string)x["why"]=="No space"),noCash=routes.Count(x=>(string)x["why"]=="No cash");
+            int count=2+(noSpace>0?1:0)+(noCash>0?1:0)+(emigration?1:0);
             ShippingTile(tiles,count,"ui-rail-overseas",regionCount.ToString(),"regions");
             ShippingTile(tiles,count,"ui-ic-scales",live.Count.ToString(),"live routes");
-            if(routes.Count>live.Count)ShippingTile(tiles,count,"ui-ic-barred-gate",(routes.Count-live.Count).ToString(),"blocked");
+            if(noSpace>0)ShippingTile(tiles,count,"ui-ic-wagon",noSpace.ToString(),"No space");
+            if(noCash>0)ShippingTile(tiles,count,"ui-ic-coin",noCash.ToString(),"No cash");
             if(emigration)ShippingTile(tiles,count,"ui-ic-migration",$"▼ {migration["states"].Sum(x=>(double)x["year"]["out"])*1000:N0}","left this year");
 
             void Catalogue(VisualElement body,JObject entry)
@@ -785,7 +723,7 @@ namespace Ledger.Player
                         entry.chip.BringToFront();
                 }
                 if(r["ports"].Count()>1)portOrder.Strip(body,OrderPorts,("port","Port",false),("sailWeeks","Weeks",true),
-                    ("mode","Mode",false),("freight","Freight",true));
+                    ("mode","Mode",false),("freight","Fee",true));
                 var ports=Row(body);
                 ports.style.flexWrap=Wrap.Wrap;ports.style.width=422;ports.style.marginBottom=2;
                 Art(ports,"ui-ic-ship",17,17);
@@ -801,7 +739,7 @@ namespace Ledger.Player
                     BarRim(chip,ShippingMuted,3);
                     Art(chip,"ui-ic-ship",15,15);
                     BarText(chip,$" {Name("states",port["state"])} {port["sailWeeks"]} wk{((bool)port["steam"]?" steam":"")} · {cost} ",12,ShippingMuted);
-                    BarAction(chip,((bool)port["steam"]?"Steam":"Sail")+" · Freight per unit of grain",
+                    BarAction(chip,((bool)port["steam"]?"Steam":"Sail")+" · Fee to load or unload one unit of grain",
                         ()=>Navigate("state",(string)port["state"]));
                 }
                 if(portOrder.Key!=null)OrderPorts();
@@ -865,7 +803,8 @@ namespace Ledger.Player
                                 Art(band,"ui-rail-state",17,17);
                                 ShippingText(band," "+x["state"],117);
                                 bool blocked=(bool)x["blocked"];
-                                ShippingText(band,blocked?"Blocked":$"{(double)x["flow"]:N1} /wk",105,13,true,blocked?BarRed:BarGold);
+                                var cell=ShippingText(band,blocked?(string)x["why"]:$"{(double)x["flow"]:N1} /wk",105,13,true,blocked?BarRed:BarGold);
+                                if(blocked)cell.tooltip=(string)x["why"]=="No space"?"No space: your state is full":"No cash: the merchant could not pay";
                                 band.tooltip=trader+" · "+x["state"];
                             },("   Trader",168,false,"Trader",x=>(string)x["trader"]??"Trader"),
                                 ("   State",134,false,"State",x=>(string)x["state"]),

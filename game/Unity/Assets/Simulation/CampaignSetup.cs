@@ -12,6 +12,8 @@ namespace Ledger.Simulation
         public readonly GameTables Tables;
         public readonly List<JObject> Nations;
         public readonly string Map;
+        public bool UsesEarthAtlas => IsEarthMap(Map);
+        public static bool IsEarthMap(string map) => map == "earth1836" || map == "americas";
         public readonly JObject SaveShape;
         public CampaignSetup(string directory, JObject entry)
         {

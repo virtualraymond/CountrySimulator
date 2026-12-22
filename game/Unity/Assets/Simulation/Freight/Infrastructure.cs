@@ -150,6 +150,17 @@ namespace Ledger.Simulation
         internal static double LevelSupply(NativeWorld w,string type) =>
             (Levels(NativeData.Tables(w.Data)).TryGetValue(type,out double v) ? v : 0)*PerInfra;
 
+        // What one new level of this building adds in this state, for build orders.
+        internal static double LevelAdds(NativeWorld w,int n,int s,string type)
+        {
+            if(type!="railway" && type!="port")return 0;
+            var all=Levels(NativeData.Tables(w.Data));
+            string method=NativeInvestment.OpeningMethod(w,n,type,s);
+            if((method==null || !all.TryGetValue(method,out double v)) && !all.TryGetValue(type,out v))return 0;
+            if(type=="railway")v*=1+NativeRoutes.RailBonus(w,Scalar.Integer(w.State["dims"]["nNations"]))[n];
+            return v*PerInfra;
+        }
+
         // Fees one more railway or port level would earn a week. Carriers split a
         // state's fees by the space each supplies.
         internal static double LevelFees(NativeWorld w,int s,string type)

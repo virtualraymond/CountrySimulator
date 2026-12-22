@@ -62,7 +62,7 @@ namespace Ledger.Simulation
             var command = setup.Command(difficulty, nation);
             var save = Defaults(directory, setup, CampaignSetup.CleanSeed(seed));
             save.root["nation"] = nation;
-            if (setup.Map == "earth1836" && network) save.State["trade"]["network"] = true;
+            if (setup.UsesEarthAtlas && network) save.State["trade"]["network"] = true;
             command["seq"] = 0;
             save.Inbox.Add(command);
             return save;
