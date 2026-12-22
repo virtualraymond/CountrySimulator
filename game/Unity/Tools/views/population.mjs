@@ -5,7 +5,6 @@ export function populationReport(sim,n,hhBuy,panel='population') {
   const tables=sim.tables, statik=staticOf(sim);
   const snap=buildSnapshot(sim,{me:n,compactRoutes:true});
   const report=populationModel(tables,snap,statik,n);
-  for(const row of report.rows) delete row.famine;
   report.totals=totalsOf(report.rows);
   report.living=nationLiving(report.strata);
   for(const row of report.strata??[]) row.standard=solName(row.living);
