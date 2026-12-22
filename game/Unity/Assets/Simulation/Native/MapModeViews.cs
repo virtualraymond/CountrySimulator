@@ -164,7 +164,7 @@ namespace Ledger.Simulation
                                 tracks[BuildingMetrics.StateOf((JObject)building)]+=(double?)building["levels"]??(double?)building["capacity"]??0;
                     for(int s=0;s<ns;s++)
                     {
-                        if(mode=="freight")valuesByState[s]=space.Half[s];
+                        if(mode=="freight")valuesByState[s]=owners[s]<0 ? 0 : space.Half[s]*Fx(s);
                         else if(mode=="railways")valuesByState[s]=tracks[s];
                         else
                         {
@@ -314,7 +314,7 @@ namespace Ledger.Simulation
                         }
                         Show(worst>=10?0:total>0?1:2,score,total==1?"1 shortage":total+" shortages",worst>=10);break;
                     }
-                    case "freight": Set((max>min?Math.Min(4,(int)(5*(v-min)/(max-min))):2).ToString(),v,$"£{v:N2} fee");break;
+                    case "freight": Set((max>min?Math.Min(4,(int)(5*(v-min)/(max-min))):2).ToString(),v,$"£{v:N2} to load or unload one unit of bulk");break;
                     case "flows": Show(v>other?0:v==other?1:2,v+other,$"{v:N1} out · {other:N1} in");break;
                     case "railways": Show(v>0?1:0,v,$"{v:N1} track levels");break;
                     case "bottlenecks": Show(count[s]>0?0:v>=.8?1:2,v,count[s]>0?"Infrastructure full":$"{v:P0} of infrastructure used",count[s]>0);break;

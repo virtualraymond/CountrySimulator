@@ -150,8 +150,10 @@ namespace Ledger.Simulation
                 if(s<0 || r<0 || r>=regions.Count) continue;
                 int trader=(int)route["nation"];
                 var good=t["goods"][(int)route["good"]];
+                bool full=infra.Full(s);
                 var x=JObject.FromObject(new {state=Name(t["states"][s]),stateId=(string)t["states"][s]["id"],mine=Own(w,n,s),
                     goodId=(string)good["id"],nation=trader,outgoing,blocked=!((double?)route["order"]>0),flow=(double?)route["flow"]??0});
+                if((bool)x["blocked"]) x["why"]=full?"No space":"No cash";
                 if(good["name"]!=null) x["good"]=good["name"];
                 if(route["key"]!=null) x["key"]=route["key"];
                 if(trader>=0 && trader<t["nations"].Count && t["nations"][trader]["name"]!=null) x["trader"]=t["nations"][trader]["name"];

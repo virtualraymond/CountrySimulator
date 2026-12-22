@@ -83,7 +83,7 @@ namespace Ledger.Simulation
                 if (book.Union?[n] >= 0 && w.State["diplo"]["blocs"] is JArray blocs)
                     bloc = (JObject)blocs.FirstOrDefault(b => (int)b["leader"] == book.Union[n]);
                 goods = t.Rows("goods").Select(r => new JObject { ["good"]=r["id"],["imports"]=0,["exports"]=0,
-                    ["internal"]=0,["count"]=0,["blocked"]=0,["exportValue"]=0,["importValue"]=0,["gap"]=0,["gapValue"]=0 }).ToArray();
+                    ["internal"]=0,["count"]=0,["noSpace"]=0,["noCash"]=0,["exportValue"]=0,["importValue"]=0,["gap"]=0,["gapValue"]=0 }).ToArray();
                 foreach (string dir in Directions)
                 {
                     bool imp = dir == "import";
@@ -162,7 +162,8 @@ namespace Ledger.Simulation
                 var partners = new Dictionary<string,JObject>();
                 var perGood = goods.Select(_ => new Dictionary<string,JObject>()).ToArray();
                 var live = new JArray();
-                int count=0, interrupted=0;
+                int count=0, noSpace=0, noCash=0;
+                var space=Infrastructure.Report(w);
                 var units=RouteUnits.For(t);
                 var pars=w.State["nations"]["par"] is JObject marker ? w.Column<double>(marker) : null;
                 var owners=w.Column<int>(w.State["states"]["nation"]);
@@ -172,8 +173,8 @@ namespace Ledger.Simulation
                     ref var r=ref list.Rows[index];
                     int src=r.Src,dst=r.Dst,g=r.Good;
                     bool from=Own(src),to=Own(dst);
-                    // A row the merchant could not pay for bought nothing.
-                    bool blocked=!(r.Order>0);
+                    // A turned away row bought nothing: an end was full, or the merchant had no cash.
+                    string refused=r.Order>0 ? null : src>=0 && space.Full(src) || dst>=0 && space.Full(dst) ? "noSpace" : "noCash";
                     if(r.Bought>0)
                         live.Add(Live(ShipmentViews.Key(r),r,ShipmentViews.Fee(r,units,pars,owners),
                             src<0 || dst<0 || blocks.Land[blocks.Of[src]]!=blocks.Land[blocks.Of[dst]],from||to||r.Nation==n));
@@ -199,7 +200,7 @@ namespace Ledger.Simulation
                         row[side]=Num(row,side)+value; partner[side]=Num(partner,side)+value;
                     }
                     count++; row["count"]=(int)row["count"]+1;
-                    if (blocked) { interrupted++; row["blocked"]=(int)row["blocked"]+1; }
+                    if (refused!=null) { if(refused=="noSpace")noSpace++; else noCash++; row[refused]=(int)row[refused]+1; }
                 }
                 Catalogue(perGood,live);
                 var desk=Desk();
@@ -215,26 +216,11 @@ namespace Ledger.Simulation
                     active.Add(row);
                 }
                 return new JObject { ["goods"]=new JArray(goods),["desk"]=desk,["live"]=live,["counts"]=counts,["agreements"]=NativeDiplomacy.Agreements(w,n),["moves"]=Moves(),
-                    ["railwayResearch"]=RailwayResearch(),
                     ["stopped"]=new JArray(stopped.Values.OrderByDescending(x=>Num(x,"gain")).ThenBy(x=>(int)x["g"]).Take(10)),["law"]=law,["bands"]=bands,["partners"]=new JArray(partners.Values),
-                    ["count"]=count,["interrupted"]=interrupted,["markets"]=Markets(),["weeks"]=26,["income"]=Money("tariffWeek"),
+                    ["count"]=count,["noSpace"]=noSpace,["noCash"]=noCash,["markets"]=Markets(),["weeks"]=26,["income"]=Money("tariffWeek"),
                     ["subsidy"]=Money("subsidyWeek"),["orders"]=active,["canCancel"]=canCancel,["pending"]=pending,
                     ["targets"]=new JArray(t.Rows("nations").Where((_,m)=>m!=n && !Barred(m)).Select(r=>r["id"])),
                     ["embargoes"]=new JArray(embargoes) };
-            }
-
-            JArray RailwayResearch()
-            {
-                var missing = new JArray();
-                if (!t.Has("techs") || t["techs"].Count == 0 || !(w.State["nations"]["tech"] is JObject marker) ||
-                    !(t.Find("buildings","railway")?["unlockTechs"] is JArray required)) return missing;
-                var known = w.Column<byte>(marker);
-                foreach (string id in required)
-                {
-                    int index = t["techs"].IndexOf(id);
-                    if (index < 0 || known[n*t["techs"].Count+index] != 1) missing.Add(id);
-                }
-                return missing;
             }
 
             JArray Markets()
