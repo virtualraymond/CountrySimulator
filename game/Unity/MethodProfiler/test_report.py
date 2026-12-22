@@ -58,6 +58,18 @@ class ReportTests(unittest.TestCase):
         with (self.main / "hotspots.csv").open(encoding="utf-8-sig") as stream:
             self.assertEqual(next(csv.DictReader(stream))["method"], "貨物.Tick</script>")
 
+    def test_budget_exclusions(self):
+        report.export(self.main)
+        self.assertNotIn("budget_exclusions", self.saved())
+        path = self.main / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf8"))
+        cost = dict(calls_per_week=30000, mean_ns=50, source="earlier")
+        manifest.append(dict(id=-1, key="A.Hot", included=False, file="a.cs", line=3, reason="budget",
+                             budget=cost))
+        path.write_text(json.dumps(manifest), encoding="utf8")
+        report.export(self.main)
+        self.assertEqual(self.saved()["budget_exclusions"], [dict(key="A.Hot", **cost)])
+
     def test_matched(self):
         clean = self.fixture("clean", mode="clean", elapsed_ms=100)
         repeat = self.fixture("repeat", elapsed_ms=130)

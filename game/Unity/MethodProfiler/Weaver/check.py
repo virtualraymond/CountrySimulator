@@ -75,6 +75,23 @@ def verify():
                 assert (key in keys)==(mode=="deep")
             subprocess.run(["dotnet","run","--project",root],cwd=HERE,check=True)
         manifest.unlink()
+        budget = root/"exclude.json"
+        budget.write_text(json.dumps(dict(source="earlier", rule=dict(max_mean_ns=2000), methods=[
+            dict(key=key, calls_per_week=30000, mean_ns=50)
+            for key in ("Demo.Workflow()", "Demo.Forced()", "Demo.Gone()")])))
+        source.write_text(SOURCE)
+        subprocess.run(command+["standard", f"--exclude={budget}"],cwd=HERE,check=True)
+        rows = {r["key"]: r for r in json.loads(manifest.read_text())}
+        assert rows["Demo.Workflow()"]["reason"]=="budget" and not rows["Demo.Workflow()"]["included"]
+        assert rows["Demo.Workflow()"]["budget"]==dict(calls_per_week=30000, mean_ns=50, source="earlier")
+        assert rows["Demo.Forced()"]["reason"]=="forced" and rows["Demo.Forced()"]["included"]
+        ids = [r["id"] for r in rows.values() if r["included"]]
+        assert ids==list(range(len(ids)))
+        record = json.loads((root/"manifest.budget.json").read_text())
+        assert record["matched"]==1 and record["unmatched"]==["Demo.Gone()"]
+        assert record["rule"]==dict(max_mean_ns=2000) and Path(record["list"])==budget.resolve()
+        subprocess.run(["dotnet","run","--project",root],cwd=HERE,check=True)
+        manifest.unlink()
         for replacement, message in [
             ("[Profile,NoProfile]", b"Conflicting attributes"),
             ("[Profile(false,DeepOnly=true)]", b"Unsupported profile arguments"),

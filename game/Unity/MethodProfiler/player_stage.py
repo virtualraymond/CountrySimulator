@@ -143,9 +143,10 @@ def patch(path, edits):
     path.write_text(text, encoding="utf8")
 
 
-def prepare(project, mode="standard", configuration="Release"):
+def prepare(project, mode="standard", configuration="Release", exclude=None):
     if mode not in ("light", "standard", "deep") or configuration not in ("Release", "Master"):
         raise ValueError("Use light, standard or deep and Release or Master")
+    exclude = stage.exclusion(exclude, mode)
     project = project.resolve(strict=True)
     stage.destination(project / "player.json")
     if (project / "Temp/UnityLockfile").exists() or (project / "manifest.json").exists():
@@ -159,6 +160,8 @@ def prepare(project, mode="standard", configuration="Release"):
     info = dict(schema=1, revision=revision, source_dirty=dirty, profiler_revision=profiler,
                 profiler_dirty=tools_dirty, source_sha256=stage.source_fingerprint(project),
                 backend="IL2CPP", configuration=configuration, mode=mode)
+    if exclude:
+        info["exclude"] = exclude
     patch(assets / "Player/CampaignScreen.cs", [
         ('Path.Combine(Application.persistentDataPath, "CampaignPreview")',
          'Path.Combine(Environment.GetEnvironmentVariable("CHECK_PLAY"), "slots")')])
@@ -186,7 +189,8 @@ def prepare(project, mode="standard", configuration="Release"):
         if not weaver.exists():
             subprocess.run(["dotnet", "build", "-c", "Release"], cwd=HERE / "Weaver", check=True)
         temp = str(Path(os.environ["TEMP"]).resolve())
-        subprocess.run(["dotnet", weaver, simulation, project / "manifest.json", mode],
+        budget = [f"--exclude={exclude['path']}"] if exclude else []
+        subprocess.run(["dotnet", weaver, simulation, project / "manifest.json", mode, *budget],
                        check=True, env=dict(os.environ, TEMP=temp, TMP=temp, LEDGER_WEAVER_DOTNET="0"))
     for path in simulation.rglob("*.cs"):
         source = path.read_text(encoding="utf-8-sig")
@@ -204,4 +208,5 @@ if __name__ == "__main__":
     parser.add_argument("project", type=Path)
     parser.add_argument("--mode", default="standard", choices=("light", "standard", "deep"))
     parser.add_argument("--configuration", default="Release", choices=("Release", "Master"))
+    parser.add_argument("--exclude", type=Path, help="Probe budget list from probe_budget.py")
     prepare(**vars(parser.parse_args()))

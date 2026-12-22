@@ -1,4 +1,5 @@
 """Source-only checks. No Unity, SDK build or game time."""
+import hashlib
 import json
 import os
 import re
@@ -102,6 +103,31 @@ class StageTests(unittest.TestCase):
                 self.assertEqual(record["profiler_revision"], "profiler")
         self.assertEqual(original, stage.source_fingerprint(candidate))
         self.assertFalse((candidate / "Assets/StreamingAssets").exists())
+
+    def test_exclude(self):
+        budget = self.base / "exclude.json"
+        budget.write_text("{}")
+        for mode in ("clean", "light"):
+            with self.assertRaisesRegex(ValueError, "--exclude"):
+                stage.stage(self.base / mode, mode, "Release", preflight=True, exclude=budget)
+            self.assertFalse((self.base / mode).exists())
+        run, woven = subprocess.run, []
+
+        def external(command, **kwargs):
+            if command[0] != "dotnet":
+                return run(command, stdout=subprocess.PIPE, **kwargs)
+            woven.append(command)
+            command[3].write_text("[]")
+
+        output = self.base / "budget"
+        with patch.object(stage, "checkout_info", return_value=("rev", False)), \
+                patch.object(subprocess, "run", external):
+            stage.stage(output, "standard", "Release", preflight=True,
+                        weaver=self.base / "Weaver.dll", exclude=budget)
+        self.assertEqual(woven[0][-2:], ["standard", f"--exclude={budget.resolve()}"])
+        record = json.loads((output / "Assets/StreamingAssets/MethodProfiler/run.json").read_text())
+        self.assertEqual(record["exclude"], dict(path=str(budget.resolve()),
+                                                 sha256=hashlib.sha256(b"{}").hexdigest()))
 
     def test_trace(self):
         target = self.base / "trace"

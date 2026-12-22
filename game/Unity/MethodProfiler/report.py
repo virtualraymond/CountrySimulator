@@ -238,7 +238,10 @@ def summarize(folder, *, coverage_only=False):
     del paths, shortest
     stages, stages_complete = stage_intervals(folder, expected, recorded)
     slow = list(capture("slow"))
-    return dict(run=run, manifest=manifest, weeks=weeks, warnings=warnings,
+    budget = sorted((dict(key=m["key"], **m["budget"]) for m in manifest if m.get("reason") == "budget"),
+                    key=lambda m: (-m["calls_per_week"], m["key"]))
+    extra = {"budget_exclusions": budget} if budget else {}
+    return dict(**extra, run=run, manifest=manifest, weeks=weeks, warnings=warnings,
                 missing_weeks=sorted(expected - recorded), overhead_pct=None,
                 hotspots=sorted(hot, key=lambda a: (a["week"], -a["self_ns"])),
                 stages=stages, stages_complete=stages_complete, bias=bias,
@@ -369,6 +372,8 @@ else{
  if(run.elapsed_ms!=null)meta.push('Elapsed '+fmt(run.elapsed_ms)+' ms');
  meta.push(d.overhead_pct==null?'Overhead unavailable':'Overhead '+fmt(d.overhead_pct)+'% (profile vs clean medians)')
 }
+const budgeted=d.budget_exclusions?.length||0;
+if(budgeted)meta.push(fmt(budgeted)+' methods left unprobed by budget');
 set('meta',meta.join('   ·   '));
 set('settings',JSON.stringify({run,timing_ms:d.timing_ms,reference:d.reference},null,2));
 set('alert',d.warnings.join(' ')+(d.missing_weeks.length?' Missing weeks '+d.missing_weeks.join(', '):''));
@@ -406,7 +411,11 @@ for(let i=1;i<=run.weeks;i++){
  el('trend').append(bar);
 }
 for(const s of [...new Set(d.manifest.map(stage))].sort())el('stage').add(new Option(s,s));
-d.exclusions=d.manifest.filter(m=>!m.included);
+d.exclusions=d.manifest.filter(m=>!m.included).map(m=>{
+ if(!budgeted)return m;
+ const {budget,...row}=m;
+ return {...row,calls_per_week:budget?.calls_per_week,mean_ns:budget?.mean_ns,source:budget?.source}
+});
 d.coverage=d.manifest.filter(m=>m.included);
 const tabs={
  hotspots:['Hotspots','self_ns','Select a row for weekly self time and call paths. Percentiles show histogram upper bounds.'],
@@ -461,7 +470,7 @@ function render(){
  const table=document.createElement('table'),head=table.createTHead().insertRow();
  const keys=Object.keys(list[0]).filter(k=>!['id','key','included'].includes(k));
  if(!['weeks','stages'].includes(tab))keys.unshift('method');
- const ms=k=>tab!=='bias'&&k.endsWith('_ns');
+ const ms=k=>tab!=='bias'&&tab!=='exclusions'&&k.endsWith('_ns');
  const labels={dropped_slow:'outside sample',busiest_child_id:'busiest child',net_heap_mb:'net heap MB'};
  for(const k of keys){
    const th=document.createElement('th');
@@ -481,7 +490,7 @@ function render(){
      td.textContent=fmt(ms(k)&&v!=null?v/1e6:v);
      if(k==='method'&&tab==='paths')td.textContent='  '.repeat(r.path.split('>').length-1)+'↳ '+v;
      if(k==='method'&&names.has(r.id))td.title=names.get(r.id).file+' · '+names.get(r.id).line;
-     if(k==='busiest_child_id')td.className='path';
+     if(k==='busiest_child_id'||k==='source')td.className='path';
      if(k==='path'){td.className='path';td.textContent=v.split('>').map(name).join(' › ')}
      if(k==='self_ns')td.style.color='#8bdac4'
    }

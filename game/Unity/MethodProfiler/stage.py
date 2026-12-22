@@ -93,7 +93,18 @@ def checkout_info(root, paths):
     return revision, bool(changes)
 
 
-def stage(path, mode, configuration, preflight=False, weaver=None, source_unity=UNITY):
+def exclusion(path, mode):
+    """Resolve a probe budget list and the record kept with the capture."""
+    if path is None:
+        return None
+    if mode not in ("standard", "deep"):
+        raise ValueError("--exclude needs standard or deep")
+    path = Path(path).resolve(strict=True)
+    return dict(path=str(path), sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+
+
+def stage(path, mode, configuration, preflight=False, weaver=None, source_unity=UNITY, exclude=None):
+    exclude = exclusion(exclude, mode)
     source_unity = source_unity.resolve(strict=True)
     project = destination(path, source_unity)
     revision, dirty = checkout_info(source_unity, ["Assets", "Packages", "ProjectSettings", "Tools"])
@@ -136,7 +147,8 @@ def stage(path, mode, configuration, preflight=False, weaver=None, source_unity=
             subprocess.run(["dotnet", "build", "-c", "Release"], cwd=HERE / "Weaver", check=True)
             weaver = HERE / "Weaver/bin/Release/net8.0/Weaver.dll"
         temp = str(Path(os.environ["TEMP"]).resolve(strict=True))
-        subprocess.run(["dotnet", weaver.resolve(), simulation, manifest, mode],
+        budget = [f"--exclude={exclude['path']}"] if exclude else []
+        subprocess.run(["dotnet", weaver.resolve(), simulation, manifest, mode, *budget],
                        env=dict(os.environ, LEDGER_WEAVER_DOTNET="0", TEMP=temp, TMP=temp), check=True)
         # Conditional calls are compiled at their call sites, including in the simulation asmdef.
         for item in simulation.rglob("*.cs"):
@@ -151,6 +163,8 @@ def stage(path, mode, configuration, preflight=False, weaver=None, source_unity=
                   profiler_revision=profiler_revision, profiler_dirty=profiler_dirty,
                   configuration=configuration, scenario="Earth 1836 USA standard",
                   seed=1, weeks=104, complete=False, world_hash=None, elapsed_ms=None, metrics=metrics)
+    if exclude:
+        record["exclude"] = exclude
     (bundle / "run.json").write_text(json.dumps(record, indent=2), encoding="utf8")
     print(project)
 
@@ -162,5 +176,6 @@ if __name__ == "__main__":
     cli.add_argument("--mode", required=True, choices=("clean", "standard", "deep"))
     cli.add_argument("--configuration", required=True, choices=("Release", "Master"))
     cli.add_argument("--weaver", type=Path, help="Use a previously built Weaver.dll")
+    cli.add_argument("--exclude", type=Path, help="Probe budget list from probe_budget.py")
     cli.add_argument("--preflight", action="store_true", help="Stage C# and metadata only, no content")
     stage(**vars(cli.parse_args()))

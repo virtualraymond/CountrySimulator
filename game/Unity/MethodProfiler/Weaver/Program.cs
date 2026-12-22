@@ -4,14 +4,35 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
-if (args.Length != 3 || args[2] is not ("standard" or "deep"))
-    throw new ArgumentException("Weaver <staged simulation> <manifest.json> standard|deep");
+const string ExcludeFlag = "--exclude=";
+if (args.Length is not (3 or 4) || args[2] is not ("standard" or "deep")
+    || (args.Length == 4 && !args[3].StartsWith(ExcludeFlag)))
+    throw new ArgumentException("Weaver <staged simulation> <manifest.json> standard|deep [--exclude=PATH]");
 var root = Path.GetFullPath(args[0]);
 var manifest = Path.GetFullPath(args[1]);
 CheckStaged(root);
 CheckStaged(manifest);
 if (File.Exists(manifest) || Path.GetExtension(manifest) != ".json")
     throw new InvalidOperationException("Use a fresh manifest.json");
+// Probe budget: signatures from an earlier capture to leave unprobed.
+var excluded = new Dictionary<string,(double Calls,double Mean)>();
+string? excludePath = null, excludeSource = null;
+JsonElement excludeRule = default;
+if (args.Length == 4)
+{
+    excludePath = Path.GetFullPath(args[3][ExcludeFlag.Length..]);
+    using var list = JsonDocument.Parse(File.ReadAllText(excludePath));
+    excludeSource = list.RootElement.GetProperty("source").GetString();
+    excludeRule = list.RootElement.GetProperty("rule").Clone();
+    foreach (var m in list.RootElement.GetProperty("methods").EnumerateArray())
+        excluded[m.GetProperty("key").GetString()!] =
+            (m.GetProperty("calls_per_week").GetDouble(), m.GetProperty("mean_ns").GetDouble());
+}
+var budgetPath = Path.ChangeExtension(manifest, ".budget.json");
+if (excludePath != null && File.Exists(budgetPath))
+    throw new InvalidOperationException("Use a fresh manifest.json");
+var found = new HashSet<string>();
+int matched = 0;
 var options = new CSharpParseOptions(preprocessorSymbols:
     Environment.GetEnvironmentVariable("LEDGER_WEAVER_DOTNET") == "1"
         ? new[] { "LEDGER_PARITY" } : new[] { "UNITY_5_3_OR_NEWER" });
@@ -81,10 +102,22 @@ foreach (var path in StagedSources(root).Order(StringComparer.Ordinal))
             getter && tiny ? "trivial" :
             tiny && !deep ? "small" : "automatic";
         bool included = reason is "forced" or "parallel" or "automatic";
+        bool listed = excluded.TryGetValue(key, out var cost);
+        if (listed) found.Add(key);
+        // An explicit [Profile] wins over the budget.
+        bool budgeted = listed && included && reason != "forced";
+        if ((included || budgeted) && !keys.Add(key))
+            throw new InvalidOperationException($"Duplicate {key} at {file}:{line}");
+        if (budgeted)
+        {
+            matched++;
+            rows.Add(new { id = -1,key,file,line,reason = "budget",included = false,
+                budget = new { calls_per_week = cost.Calls, mean_ns = cost.Mean, source = excludeSource } });
+            continue;
+        }
         int id = included ? nextId++ : -1;
         rows.Add(new { id,key,file,line,reason,included });
         if (!included) continue;
-        if (!keys.Add(key)) throw new InvalidOperationException($"Duplicate {key} at {file}:{line}");
         string scope = "__ledgerScope" + id;
         string enter = $"using(var {scope}=global::LedgerProfiling.Probe.Enter({id}))";
         if (body != null)
@@ -118,6 +151,12 @@ foreach (var path in StagedSources(root).Order(StringComparer.Ordinal))
 if (nextId == 0) throw new InvalidOperationException("No methods selected");
 foreach (var pair in outputs) File.WriteAllText(pair.Key,pair.Value);
 File.WriteAllText(manifest, JsonSerializer.Serialize(rows));
+if (excludePath != null)
+{
+    File.WriteAllText(budgetPath, JsonSerializer.Serialize(new { list = excludePath, rule = excludeRule, matched,
+        unmatched = excluded.Keys.Where(k => !found.Contains(k)).Order(StringComparer.Ordinal).ToArray() }));
+    Console.WriteLine($"{matched} methods left unprobed by budget, {excluded.Count - found.Count} unknown keys");
+}
 Console.WriteLine($"{nextId} probes in {outputs.Count} files");
 
 static void Check(SyntaxTree tree)

@@ -47,7 +47,7 @@ class PlayerStageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 tool.driver(text)
 
-    def staged(self, mode, configuration):
+    def staged(self, mode, configuration, exclude=None):
         """Run prepare on a tiny project with every external step replaced."""
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -67,7 +67,7 @@ class PlayerStageTests(unittest.TestCase):
                     mock.patch.object(tool.stage, "source_fingerprint", return_value="hash"), \
                     mock.patch.object(tool.workloads, "inject", return_value={}), \
                     mock.patch.object(tool, "patch"), mock.patch.object(player_capture, "apply"):
-                tool.prepare(project, mode, configuration)
+                tool.prepare(project, mode, configuration, exclude)
         finally:
             for key, value in previous.items():
                 if value is None:
@@ -92,6 +92,19 @@ class PlayerStageTests(unittest.TestCase):
         self.assertEqual([c[-1] for c in commands if any(a.endswith("Weaver.dll") for a in c)], ["deep"])
         desk = (project / "Assets/Player/CampaignDesk.cs").read_text(encoding="utf8")
         self.assertIn('GetEnvironmentVariable("CHECK_PLAY"),true)', desk)
+
+    def test_exclude_passes_to_weaver_and_metadata(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        budget = Path(temp.name).resolve() / "exclude.json"
+        budget.write_text("{}")
+        project, commands = self.staged("deep", "Release", budget)
+        self.assertEqual([c[-2:] for c in commands if any(a.endswith("Weaver.dll") for a in c)],
+                         [["deep", f"--exclude={budget}"]])
+        meta = json.loads((project / "player.json").read_text(encoding="utf8"))
+        self.assertEqual(meta["exclude"]["path"], str(budget))
+        with self.assertRaisesRegex(ValueError, "--exclude"):
+            self.staged("light", "Release", budget)
 
     def test_stage_refuses_live_project_and_open_preview(self):
         # Restoring all of os.environ drops unrelated empty Git settings on Windows.
