@@ -35,6 +35,8 @@ Delivered to master at `dcde25c6` (candidate `aa8050a1`). Search workers create 
 
 Hashes matched the previous code (`6f78bf64`) in every replay: 13 ordinary rounds from the opening, nine each from saves at weeks 65 and 91, and three forced full searches from the opening and from week 91. The week 91 rounds also matched with 2 and 6 processors, and both full searches with 2. A full search opened about 63,000 routes from the opening and left about 93,000 at week 91. `NativeRouteChecks`, `NativePathChecks`, `RouteCostChecks`, `RouteUnitChecks` and `NativeRelayChecks` passed. `NativeFreightChecks` failed with the same assertion before and after.
 
+A later test advanced Real Earth as USA, seed 1, by 20 weeks with `f2cdb949` and `dcde25c6`, which differ only by this change. All 20 weekly world hashes matched, as did all 9,830 saved values at week 20, including money, freight and routes. They also matched with the new code limited to 4 and 2 processors. [Weekly hashes](weekly-hashes.csv) come from the `state` mode of `Unity/TradeModelChecks`, with the nation set to USA and a hash printed each week in a private copy. Both versions used the content packaged at `dcde25c6`.
+
 ## Timings
 
 Medians for the route step on .NET 8, in milliseconds, from [times.csv](times.csv). The machine was running other test suites. Six pairs were planned. Collection stopped early when Raymond asked to close out, leaving three complete pairs for the forced first search and two for each other world.
@@ -54,8 +56,9 @@ Late weeks took less time in every pair, but two pairs under changing load canno
 
 - Change — Use [Program.cs](Program.cs) and [Replay.csproj](Replay.csproj) to compare two versions of the route search on one world without game time. [collect.py](collect.py) turns logs named `t-WORLD-NN-BUILD.txt` into a table, and [summary.py](summary.py) reports medians per pair.
 - Verification — Run `python -B summary.py times.csv` from this folder. It prints the medians above and rejects a file with an incomplete pair.
-- Limits — No IL2CPP player, no campaign weeks and no long-run hash comparison. Random price changes stand in for real weeks. Saves came from the older trade rules. The delivered merge itself was not replayed, though its three route files are identical to the replayed code.
+- Limits — No IL2CPP player, no player timing yet and no hash comparison beyond 20 weeks. Random price changes stand in for real weeks. Saves came from the older trade rules. The delivered merge itself was not replayed, though its three route files are identical to the replayed code.
 - Maintenance — Added this report to the [performance reference](../../reference/performance.md#freight-and-trade). The [trade design](../../reference/trade.md) needed no change because no rule or file role changed.
 
 <!-- offline-input: summary.py -->
 <!-- offline-input: times.csv -->
+<!-- offline-input: weekly-hashes.csv -->
