@@ -23,7 +23,7 @@ python "$tool/stage.py" $project --mode $mode --configuration Master
 if ($LASTEXITCODE) { throw 'Stage failed' }
 ```
 
-Choose a new directory for each stage. Use `clean`, `standard` or `deep` and explicitly select `Release` for diagnosis or `Master` for final comparisons. Staging applies the Earth harness and generates content. Profile modes also inject workload counters, build the Weaver and rewrite simulation sources. `--preflight` copies C# and metadata only and still builds the Weaver in profile modes unless you pass `--weaver <existing-Weaver.dll>`. A preflight directory cannot be used to build the player.
+Choose a new directory for each stage. Use `clean`, `standard` or `deep` and explicitly select `Release` for diagnosis or `Master` for final comparisons. Staging applies the Earth harness and generates content. Profile modes also turn on the checked-in workload counters and stage markers (`LEDGER_PROFILE`), build the Weaver and rewrite simulation sources. `--preflight` copies C# and metadata only and still builds the Weaver in profile modes unless you pass `--weaver <existing-Weaver.dll>`. A preflight directory cannot be used to build the player.
 
 Staging checks the copied standalone backend setting for IL2CPP. Each run records the source Git HEAD and `source_dirty` for changes under Assets, Packages, ProjectSettings or Tools. The separate `profiler_revision` and `profiler_dirty` fields describe the checkout providing the trace script, profiler and fallback runtime. The `source_sha256` fingerprint covers the staged C# paths and file contents plus ProjectSettings.asset before instrumentation. Match that fingerprint between modes, and separately preserve the content inputs and profiler version.
 
@@ -140,6 +140,10 @@ python Unity/MethodProfiler/Weaver/check.py
 dotnet run --project Unity/MethodProfiler/RuntimeTests
 dotnet run --project Unity/MethodProfiler/RuntimeTests -p:CleanCheck=true
 ```
+
+## Checked-in markers
+
+Workload counters and stage timers live in the game source (since 22 Dec 2026). `global::LedgerProfiling.Counter.Add(Metric.X, size)` and `Stage.Start/Mark/Begin/End/Finish` are `[Conditional("LEDGER_PROFILE")]`, so release builds drop each call and its arguments; accumulators that feed a counter sit in `#if LEDGER_PROFILE`. Staging defines `LEDGER_PROFILE` only in profile, light and `earth_trace.py trace` stages, never in clean ones. To add a counter, append the name to `Assets/Simulation/LedgerMetrics.cs`, add its row (cadence, source file, unit, description) to `workloads.METRICS` in the same order and put the call in that file; `workloads.check()` refuses a staged tree whose enum, registry and calls disagree. Stage timers use `enum Timer` in `LedgerProfiling.cs`, keeping the old `stages.txt` keys. Arguments must be side-effect free and nothing else may change around a marker. Revisions before this change need the staging tools from that revision (for example `git show a1964e12:game/Unity/MethodProfiler/workloads.py`) or the historical Deep40 patch. The added call overhead in profile builds equals the old injected lines; it is unmeasured.
 
 ## Windows CPU sampling (unverified)
 

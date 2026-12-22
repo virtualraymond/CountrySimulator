@@ -246,6 +246,7 @@ namespace Ledger.Simulation
                     void Search(double mobile, int[] cols)
                     {
                         if (!(mobile > 0)) return;
+                        global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.MigrationTargets, count);
                         int best = -1, column = -1;
                         double gap = 0, pay = 0;
                         for (int i = 0; i < count; i++)

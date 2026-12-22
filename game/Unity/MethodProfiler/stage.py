@@ -137,7 +137,7 @@ def stage(path, mode, configuration, preflight=False, weaver=None, source_unity=
         for name in ("LedgerProfiling.cs", "LedgerProfiling.cs.meta"):
             if not (simulation / name).exists():
                 shutil.copyfile(UNITY / "Assets/Simulation" / name, simulation / name)
-        metrics = workloads.inject(simulation)
+        metrics = workloads.check(simulation)
     legacy = "clean" if mode == "clean" else "trace"
     subprocess.run([sys.executable, UNITY / "Parity/earth_trace.py", project, legacy, configuration],
                    check=True)
@@ -151,9 +151,9 @@ def stage(path, mode, configuration, preflight=False, weaver=None, source_unity=
         subprocess.run(["dotnet", weaver.resolve(), simulation, manifest, mode, *budget],
                        env=dict(os.environ, LEDGER_WEAVER_DOTNET="0", TEMP=temp, TMP=temp), check=True)
         # Conditional calls are compiled at their call sites, including in the simulation asmdef.
-        for item in simulation.rglob("*.cs"):
+        for item in assets.rglob("*.cs"):
             source = item.read_text(encoding="utf-8-sig")
-            if "LedgerProfiling" in source:
+            if "LedgerProfiling" in source and not source.startswith("#define LEDGER_PROFILE\n"):
                 item.write_text("#define LEDGER_PROFILE\n" + source, encoding="utf8")
     if not preflight:
         subprocess.run(["node", source_unity / "Tools/content.mjs", assets / "StreamingAssets/Ledger",

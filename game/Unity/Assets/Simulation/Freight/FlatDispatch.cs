@@ -42,6 +42,9 @@ namespace Ledger.Simulation
             double[] stock=null,outgoing=null,incoming=null,transit=null;
             double[] marketPrice=null,inbound=null,wkSent=null;
             double[] spendWeek=null,spendTotal=null,spendMonth=null;
+#if LEDGER_PROFILE
+            long profileShipments=0;
+#endif
             int week=Scalar.Integer(world["week"]);
             for(int k=0;k<list.Count;k++)
             {
@@ -119,11 +122,17 @@ namespace Ledger.Simulation
                         });
                     }
                 }
+#if LEDGER_PROFILE
+                profileShipments++;
+#endif
                 var lot=new ShipmentLedger.Shipment { Route=null,Nation=n,Good=g,Source=src,Destination=dst,
                     Quantity=q,Arrival=week+Math.Max(1,r.Lag),Cost=r.CostUnit };
                 if(w.LiveAccounts)(w.Dispatched??=new List<ShipmentLedger.Shipment>()).Add(lot);
                 else lots.Add(lot.Export());
             }
+#if LEDGER_PROFILE
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.DispatchedLots, profileShipments);
+#endif
             Carry(w,list,states);
             PayFees(w,reasons,scratch,owed,infra,payments);
             list.Save(w);

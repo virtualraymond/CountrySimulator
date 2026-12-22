@@ -7,6 +7,8 @@
   <ItemGroup>
     <Compile Include="../Assets/Simulation/Population/PopulationInputs.cs" />
     <Compile Include="../Assets/Simulation/Population/MigrationPlans.cs" />
+    <Compile Include="../Assets/Simulation/LedgerProfiling.cs" />
+    <Compile Include="../Assets/Simulation/LedgerMetrics.cs" />
     <Compile Include="../Assets/Simulation/GameTables.cs" />
     <Compile Include="../Assets/Simulation/SaveNumbers.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />

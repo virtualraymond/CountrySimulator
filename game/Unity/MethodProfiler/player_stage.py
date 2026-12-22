@@ -165,15 +165,12 @@ def prepare(project, mode="standard", configuration="Release", exclude=None):
     patch(assets / "Player/CampaignScreen.cs", [
         ('Path.Combine(Application.persistentDataPath, "CampaignPreview")',
          'Path.Combine(Environment.GetEnvironmentVariable("CHECK_PLAY"), "slots")')])
-    metrics = workloads.inject(simulation)
-    # earth_trace installs its automated Earth loop. Keep its stage meters,
-    # replacing only that loop with the live campaign driver.
+    metrics = workloads.check(simulation)
+    # earth_trace installs its automated Earth loop and turns on the stage meters.
+    # Only that loop is replaced, with the live campaign driver.
     subprocess.run([sys.executable, "-B", UNITY / "Parity/earth_trace.py", project,
                     "trace", configuration], check=True)
     desk.write_text(campaign, encoding="utf8")
-    patch(assets / "Player/CampaignSession.cs", [
-        ("SpeedTrace.Start(); int before",
-         'SpeedTrace.Start(); SpeedTrace.Mark("day"+Clock.Next.Index); int before')])
     patch(assets / "Interface/ConstructionPicker.cs", [
         ("if(QueueAction(()=>DirectBuild(type,state,size,front,true,receipt,done)))return;",
          'if(QueueAction(()=>DirectBuild(type,state,size,front,true,receipt,done)))return;\n            if(probeOn)Mark("begin-"+type);'),
@@ -192,9 +189,9 @@ def prepare(project, mode="standard", configuration="Release", exclude=None):
         budget = [f"--exclude={exclude['path']}"] if exclude else []
         subprocess.run(["dotnet", weaver, simulation, project / "manifest.json", mode, *budget],
                        check=True, env=dict(os.environ, TEMP=temp, TMP=temp, LEDGER_WEAVER_DOTNET="0"))
-    for path in simulation.rglob("*.cs"):
+    for path in assets.rglob("*.cs"):
         source = path.read_text(encoding="utf-8-sig")
-        if "LedgerProfiling" in source:
+        if "LedgerProfiling" in source and not source.startswith("#define LEDGER_PROFILE\n"):
             path.write_text("#define LEDGER_PROFILE\n" + source, encoding="utf8")
     import player_capture
     player_capture.apply(project)

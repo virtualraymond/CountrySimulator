@@ -115,6 +115,7 @@ namespace Ledger.Simulation
                 }
             }
             double[] have = live?.Transit ?? Grid(packet["inTransit"]);
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.ShipmentLedgerChecks, have.Length);
             for (int i = 0; i < have.Length; i++)
                 if (!Near(want[i], have[i]))
                     breaks.Add(Break("transit",week,want[i],have[i],

@@ -65,7 +65,7 @@ class PlayerStageTests(unittest.TestCase):
             with mock.patch.object(tool.subprocess, "run") as run, \
                     mock.patch.object(tool.stage, "checkout_info", return_value=("rev", False)), \
                     mock.patch.object(tool.stage, "source_fingerprint", return_value="hash"), \
-                    mock.patch.object(tool.workloads, "inject", return_value={}), \
+                    mock.patch.object(tool.workloads, "check", return_value={}), \
                     mock.patch.object(tool, "patch"), mock.patch.object(player_capture, "apply"):
                 tool.prepare(project, mode, configuration, exclude)
         finally:

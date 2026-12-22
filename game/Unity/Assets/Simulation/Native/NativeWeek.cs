@@ -917,6 +917,7 @@ namespace Ledger.Simulation
                 }
                 Stamp();
                 if (pauses != 6) throw new InvalidOperationException("Expected six settlement breaks");
+                global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.PendingReports, reports.Count);
                 if(journalOnly && deferJournal)
                 {
                     // The campaign consumes this buffer after the transaction commits,

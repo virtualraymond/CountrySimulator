@@ -100,6 +100,7 @@ namespace Ledger.Simulation
                     due.Add(timer);
                 }
                 if(due!=null)e["timers"]=future;
+                global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.DueTimers, due?.Count ?? 0);
                 if(due!=null)foreach(var t in due)
                 {
                     dispatched=true;
@@ -108,6 +109,9 @@ namespace Ledger.Simulation
                 }
             }
             if(cards.Count==0) return dispatched;
+#if LEDGER_PROFILE
+            long profileApplied=0;
+#endif
             JArray keep=null;
             for(int i=0;i<cards.Count;i++)
             {
@@ -127,8 +131,14 @@ namespace Ledger.Simulation
                 }
                 if(stale)continue;
                 dispatched=true;
+#if LEDGER_PROFILE
+                profileApplied++;
+#endif
                 Apply(w,reasons,scratch,card,Scalar.Text(chosen?choice:choices?.First),chosen?"choose":"default");
             }
+#if LEDGER_PROFILE
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.AppliedCards, profileApplied);
+#endif
             if(keep!=null)e["cards"]=keep;
             return dispatched;
         }

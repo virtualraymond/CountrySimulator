@@ -21,6 +21,7 @@ namespace Ledger.Simulation
             scratch.AddAnnotation(plan);
             // Only standalone parity readers require the legacy column marker.
             if(buffers==null) scratch["carting"] = w.AddColumn(plan.Carting);
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.ProductionBuildings, count);
             plan.Plan(state,reasons,w.LiveAccounts);
         }
     }

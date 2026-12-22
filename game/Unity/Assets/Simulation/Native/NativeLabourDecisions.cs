@@ -223,6 +223,7 @@ namespace Ledger.Simulation
             var buildings=(JArray)w.State["buildings"];
             bool hasPins=w.State["labour"]?["pins"] is JArray pins && pins.Count!=0;
             var wageColumn=new NativeWorld.NumericColumn(w,w.State["labour"]?["wage"]);
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.LabourBuildings, buildings.Count);
             for(int i=0;i<buildings.Count;i++)
             {
                 var b=(JObject)buildings[i];if(!(plan?.Flags?[i].Active??IsActive(b)))continue;
@@ -243,6 +244,7 @@ namespace Ledger.Simulation
                 else {row.Subsidised=Flag(b["subsidised"]);row.Tau=hasPins ? Pin(w,b)?["tau"] : null;}
                 rows.Add(row);
             }
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.LabourDecisions, rows.Count);
             Signals(w,rows,plan);
             var result=LabourDecisions.Decide(Scalar.Integer(w.State["week"]),Scalar.Flag(lp["test"]),true,rows,
                 prior=>NationMean(w,rows,prior,plan),apply:true,live:reasons.Annotation<ReportEvent.Buffer>()!=null?reasons:null);
@@ -266,12 +268,26 @@ namespace Ledger.Simulation
         internal static void Settle(NativeWorld w,JArray reasons,JObject scratch)
         {
             BeginOpenings(w,reasons,scratch,true);
+            global::LedgerProfiling.Stage.Mark("allocation");
+            global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.NativeAllocation_Separate);
             NativeAllocation.Separate(w,reasons,scratch);
+            global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.NativeAllocation_Separate);
+            global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.NativeAllocation_Match);
             NativeAllocation.Match(w,reasons,scratch);
+            global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.NativeAllocation_Match);
+            global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.NativeAllocation_Plots);
             NativeAllocation.Plots(w,reasons,scratch);
+            global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.NativeAllocation_Plots);
+            global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.NativeAllocation_Groups);
             NativeAllocation.Groups(w,reasons,scratch);
+            global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.NativeAllocation_Groups);
+            global::LedgerProfiling.Stage.Mark("wages");
+            global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.NativeWages_Pay);
             NativeWages.Pay(w,reasons,scratch);
+            global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.NativeWages_Pay);
+            global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.NativeWages_Update);
             NativeWages.Update(w,reasons,scratch);
+            global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.NativeWages_Update);
         }
 
         public static void Openings(NativeWorld w,JArray reasons,JObject scratch)
@@ -287,7 +303,7 @@ namespace Ledger.Simulation
                 var l=w.State["labour"];
                 w.Column(l["wage"]).CopyTo(w.Column(l["wageMonth"]),0);
             }
-            PrepareNeeds(w,scratch,typedJobs);Decide(w,reasons,scratch);
+            global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.Needs); PrepareNeeds(w,scratch,typedJobs); global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.Needs);global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.Decide); Decide(w,reasons,scratch); global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.Decide);
         }
     }
 }

@@ -258,6 +258,9 @@ namespace Ledger.Player
             scratch = new JObject();
             bool journalOnly=Observe==null;
             Action<string> boundary = null;
+#if LEDGER_PROFILE
+            boundary = phase => global::LedgerProfiling.Stage.Mark(phase);
+#endif
 #if LEDGER_PARITY
             if (BeforeStage != null)
             {
@@ -646,10 +649,12 @@ namespace Ledger.Player
 
         public void Advance(bool week)
         {
+            global::LedgerProfiling.Stage.Start(); global::LedgerProfiling.Stage.Mark("day"+Clock.Next.Index);
             int before = Clock.Next.Week;
             if (week) Clock.FinishCurrentWeek();
             else Clock.StepDay();
             if (displayed == null && before != Clock.Next.Week) SyncPending();
+            global::LedgerProfiling.Stage.Finish();
             if (AutosaveEnabled && before != Clock.Next.Week && SaveSlots.AutosaveDue(Clock.Next.Week))
             {
                 try { autosave = slots.QueueAutosave(Snapshot(), map); }
@@ -669,6 +674,7 @@ namespace Ledger.Player
 
         public void SettleWeek(int week)
         {
+            global::LedgerProfiling.Stage.Mark("publish");
             var w = transaction.Published;
             if ((int)w.State["week"] != week + 1) throw new InvalidDataException("Missing final settlement");
             Observe?.Invoke(reasons, (JArray)w.State["alerts"]);

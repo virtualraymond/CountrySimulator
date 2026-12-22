@@ -191,6 +191,7 @@ namespace Ledger.Simulation
             if (stock != null)
                 for (int i = 0; i < stock.Length; i++)
                     if (!Near(stock[i], inside[i])) Report("stock-owners", inside[i], stock[i], "inputs " + Cell(i));
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.GoodsLedgerChecks, qty.Length + (long)(stock?.Length ?? 0));
             opening = null;
             return breaks;
         }

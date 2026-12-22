@@ -147,7 +147,9 @@ namespace Ledger.Simulation
         {
             var copy=copyState;
             copyState=null;
+            global::LedgerProfiling.Stage.Mark("clone");
             working = Published.Fork(spareColumns,copy);
+            global::LedgerProfiling.Stage.Mark("prepare");
             if(reuseColumns)BeginBuffers(working);
             spareColumns=null;
             count = working.OpeningCount ?? working.Inbox.Count;

@@ -7,6 +7,8 @@
   <ItemGroup>
     <Compile Include="../Assets/Simulation/CampaignSetup.cs;../Assets/Simulation/GameTables.cs;../Assets/Simulation/GameDate.cs;../Assets/Simulation/SaveNumbers.cs;../Assets/Simulation/RandomStreams.cs;../Assets/Simulation/Native/Streams.cs;../Assets/Simulation/DMath.cs;../Assets/Simulation/SaveArrays.cs;../Assets/Simulation/SaveEnvelope.cs;../Assets/Simulation/Storage/NativeData.cs;../Assets/Simulation/Storage/NativeWorld.cs;../Assets/Simulation/Politics/GovernmentRefresh.cs"/>
     <Compile Include="../Assets/Simulation/Native/NativePoliticsGovernment.cs"/>
+    <Compile Include="../Assets/Simulation/LedgerProfiling.cs" />
+    <Compile Include="../Assets/Simulation/LedgerMetrics.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 </Project>

@@ -3,7 +3,7 @@ using System.Linq;
 using LedgerProfiling;
 
 var assembly = typeof(Fixture).Assembly;
-foreach (string type in new[] { "Probe", "Counter", "Metric" })
+foreach (string type in new[] { "Probe" })
     if (assembly.GetType("LedgerProfiling." + type) != null)
         throw new Exception("Unexpected runtime type " + type);
 foreach (string name in new[] { nameof(Fixture.Include), nameof(Fixture.Exclude) })

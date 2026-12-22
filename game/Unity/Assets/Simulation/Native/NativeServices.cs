@@ -42,6 +42,7 @@ namespace Ledger.Simulation
             // Resolve the recipe once per building, then accumulate in original
             // building order for each service. Only the first matching output counts.
             var active = Enumerable.Range(0,names.Length).Where(k=>Running(names[k])).ToArray();
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.ActiveServices, active.Length);
             if (active.Length==0) return;
             var costs = new double[basis.Length];
             var outputs = new double[basis.Length];

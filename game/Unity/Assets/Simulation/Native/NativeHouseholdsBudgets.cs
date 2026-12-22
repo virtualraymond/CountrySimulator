@@ -111,6 +111,7 @@ namespace Ledger.Simulation
             var output = Values(w,state["mods"]["output"]);
             var plots = Enumerable.Repeat(-1,ns).ToArray();
             var buildings = (JArray)state["buildings"];
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.BudgetGroups, count);
             for (int i=0;i<buildings.Count;i++)
             {
                 var b = buildings[i];

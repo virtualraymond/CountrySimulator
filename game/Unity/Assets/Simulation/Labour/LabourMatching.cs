@@ -36,6 +36,9 @@ namespace Ledger.Simulation
         internal sealed class Region
         {
             public readonly List<Line> Lines=new List<Line>();
+#if LEDGER_PROFILE
+            internal long ProfilePoach, ProfileSkilled;
+#endif
             public readonly List<(int from,int to,double amount)> Moves=new List<(int,int,double)>();
             public double[] People, Shares, Plot, Qualifications;
             public double PlotWage, Owners, Quota, Crew, Servants;
@@ -278,6 +281,9 @@ namespace Ledger.Simulation
 
         void MatchState(Region s,BinaryWriter output,Scratch scratch,double[] origins=null,int start=0)
         {
+#if LEDGER_PROFILE
+            long profileWages=0, profileCandidates=0;
+#endif
             var demand=scratch.Demand;var free=s.Jobs??new double[count];var unmet=scratch.Unmet;
             var from=origins??new double[count*count];var plotOut=s.PlotOut??new double[count];
             if(s.PlotOut!=null)Array.Clear(plotOut,0,count);
@@ -363,6 +369,9 @@ namespace Ledger.Simulation
                 {
                     if(r.Open<=Eps)break;
                     // CompareTo puts NaNs first. A strict failure excludes the sorted tail.
+#if LEDGER_PROFILE
+                    profileWages++;
+#endif
                     if(d.Plant.Wage*1.10>r.Plant.Wage) break;
                     if(d.Plant==r.Plant) continue;
                     double amount=Math.Min(r.Open,Math.Min(d.Available,d.Staff));
@@ -385,6 +394,9 @@ namespace Ledger.Simulation
                 foreach(var d in candidates)
                 {
                     if(r.Open<=Eps)break;
+#if LEDGER_PROFILE
+                    profileCandidates++;
+#endif
                     if(d.P==r.P || !working[d.P] || d.Staff<=Eps || d.Pay*1.10>r.Pay)continue;
                     double ratio=pw[r.P]/pw[d.P];
                     double take=Math.Min(Math.Min(r.Open,Eligible(s,d.P,r.P)),Math.Min(ratio*d.Staff,ratio*d.Available));
@@ -414,6 +426,9 @@ namespace Ledger.Simulation
             foreach(var x in s.Lines){x.Staff+=x.Got;demand[x.P]+=x.Staff;}
             if(hands>=0)demand[hands]+=crew;
             if(servants>=0)demand[servants]+=service;
+#if LEDGER_PROFILE
+            s.ProfilePoach=profileWages; s.ProfileSkilled=profileCandidates;
+#endif
             Allocate(s,demand,free,unmet,from,start);
             if (output==null)
             {

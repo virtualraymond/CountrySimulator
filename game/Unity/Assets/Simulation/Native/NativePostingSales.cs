@@ -184,6 +184,9 @@ namespace Ledger.Simulation
                 if (made > 0)
                 {
                     p.Inputs.Stocks.AddHeld(bd,g,made);
+#if LEDGER_PROFILE
+                    p.ProfileOutput++;
+#endif
                     p.Made[i] += made;
                     WeeklyAccount.Add(bd["acct"],plot && g != p.Grain ? WeeklyAccount.Field.MadeF : WeeklyAccount.Field.Made,made);
                 }

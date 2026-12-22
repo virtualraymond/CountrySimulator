@@ -20,9 +20,11 @@ namespace Ledger.Simulation
             if (date.Month == 0)
             {
                 var year = Values(p["year"]);
+                global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.AnnualPopulationValues, year.Length);
                 year.CopyTo(Values(p["lastYear"]),0);
                 Array.Clear(year,0,year.Length);
             }
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.PopulationGroups, G);
             var inputs = Inputs();
             var city = NativeMigration.City(w,reasons,scratch,inputs,mf);
             if (IsOn(switches["vital"])) VitalRates(city,mf);

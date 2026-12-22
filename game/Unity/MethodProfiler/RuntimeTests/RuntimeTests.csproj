@@ -9,5 +9,6 @@
     <Compile Remove="Program.cs" Condition="'$(CleanCheck)' == 'true'" />
     <Compile Remove="CleanCheck.cs" Condition="'$(CleanCheck)' != 'true'" />
     <Compile Include="../../Assets/Simulation/LedgerProfiling.cs" />
+    <Compile Include="../../Assets/Simulation/LedgerMetrics.cs" Condition="'$(CleanCheck)' == 'true'" />
   </ItemGroup>
 </Project>

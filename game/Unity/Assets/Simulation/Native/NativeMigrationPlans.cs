@@ -81,6 +81,7 @@ namespace Ledger.Simulation
             var legs=w.State["legs"] as JObject;
             var rail=w.State["infra"]?["rail"] is JObject built?w.Column<double>(built):null;
             var effective=new (int,int,int)[cache.Edges.Length];
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.TravelEdges, effective.Length);
             for(int i=0;i<effective.Length;i++)
             {
                 var (a,b,flags)=cache.Edges[i];
@@ -90,6 +91,7 @@ namespace Ledger.Simulation
                     ((flags&4)!=0 || At(w,legs?["canal"],i)!=0?4:0));
             }
             if(cache.Travel!=null && effective.SequenceEqual(cache.Solved)) return cache;
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.TravelRebuilds, 1);
             var matrix=MigrationPlans.LandWeeks(count,effective);
             var sparse=new int[count][];
             for(int s=0;s<count;s++)
@@ -116,7 +118,9 @@ namespace Ledger.Simulation
         static byte[] Plans(NativeWorld w,GameTables t,JObject inputs,double mf,Departures exits)
         {
             int count=t["states"].Count;
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.MigrationStates, count);
             var geography=Resolve(w,t,count);
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.TravelLookups, 1);
             var travel=geography.Travel;
             var p=w.State["pop"];
             if(!Scalar.Flag(p["switch"]["migration"]))return travel;
@@ -149,6 +153,7 @@ namespace Ledger.Simulation
                 Read(inputs["wfh"]),Read(inputs["plotIncome"]),Read(inputs["yeomanShare"]),Read(inputs["rent"]),
                 Read(inputs["plotRoom"]),Read((w.State["politics"] as JObject)?["pullMult"]),Read(w.State["households"]["onPlot"]),
                 Read((w.State["labour"] as JObject)?["plotWage"]),D(w,"pop","ties"),exits.Domestic.Add,geography.Sparse);
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.MigrationProposals, exits.Domestic.Count);
             return travel;
         }
     }

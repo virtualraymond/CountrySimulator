@@ -51,6 +51,7 @@ namespace Ledger.Simulation
             var hired = w.Column<double>(l["hired"]);
             var from = w.Column<double>(l["from"]);
             int states = Scalar.Integer(state["dims"]["nStates"]), n = cash.Length / states;
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.WageGroups, cash.Length);
             var emp = Employment(w, scratch, cash.Length, states);
             var plan=emp.Annotation<NativeLabour.Staffing>();
             // Consume once, before servant affordability can edit the matrix.

@@ -80,6 +80,7 @@ namespace Ledger.Simulation
             int goods=Scalar.Integer(w.State["dims"]["nGoods"]);
             var prices=new NativeWorld.NumericColumn(w,w.State["markets"]["price"]);
             var wages=new NativeWorld.NumericColumn(w,w.State["labour"]["wage"]);
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.ConstructionSites, sites.Count);
             for(int i=0;i<sites.Count;i++)
             {
                 var a=sites[i];

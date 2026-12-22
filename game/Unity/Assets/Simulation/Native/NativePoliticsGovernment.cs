@@ -358,6 +358,7 @@ namespace Ledger.Simulation
             double bonus=GovernmentRefresh.Bonus(w.Column<int>(p["impositionUntil"])[n],week);
             int score=GovernmentRefresh.Score(live,cabinet[n],w.Column<byte>(p["governance"])[n],
                 w.Column<byte>(p["law"])[n*21+13],w.Column<double>(p["confidence"])[n],head,tier??2,relief,bonus,out _);
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.GovernmentResults, 1);
             w.Column<byte>(p["insurrection"])[n]=checked((byte)rebels);
             if(appoint)Appoint(w,n,head);
             if(tier.HasValue)w.Column<byte>(p["taxPressure"])[n]=(byte)tier.Value;
@@ -373,6 +374,7 @@ namespace Ledger.Simulation
             if(only>=0 && rebuild && w.LiveAccounts && RefreshLiveNation(w,only))return;
             var packet=GovernmentInputs(w,rebuild,only);var result=GovernmentRefresh.Run(packet);
             var p=w.State["politics"];int index=0;
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.GovernmentResults, ((JArray)result["rows"]).Count);
             foreach(var r in result["rows"])
             {
                 var nation=packet["nations"][index++];int n=Scalar.Integer(nation["n"]);

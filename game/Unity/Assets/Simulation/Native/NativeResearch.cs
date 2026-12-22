@@ -267,6 +267,7 @@ namespace Ledger.Simulation
 
         void Month()
         {
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.ResearchKnowledge, known.Length);
             var old = (byte[])known.Clone();
             int credit = Scalar.Integer(ResearchPoints.Begin(new JObject { ["week"]=Week, ["statWeek"]=r["statWeek"],
                 ["weekOfMonth"]=date.WeekOfMonth })["credit"]);

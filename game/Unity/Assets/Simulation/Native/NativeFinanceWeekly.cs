@@ -78,6 +78,7 @@ namespace Ledger.Simulation
                 // ShipMetal can append interbank loans. Keep reading the live count.
                 var loans=Loans;
                 if(w.LiveAccounts && loans.Count>=32)batch=new Batch(this);
+                global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.FinanceLoans, loans.Count);
                 for (int i=0;i<loans.Count;i++)
                 {
                     var l=(JObject)loans[i];

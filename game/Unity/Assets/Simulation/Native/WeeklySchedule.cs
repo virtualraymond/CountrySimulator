@@ -82,6 +82,7 @@ namespace Ledger.Simulation
             foreach (var label in clearing(w, reasons, scratch)) yield return label;
             if (!date.MonthEnd)
             {
+                global::LedgerProfiling.Stage.Mark("prepareInvestment");
                 NativeInvestment.Prepare(w, reasons, scratch);
                 yield return "clearing";
             }
@@ -98,6 +99,7 @@ namespace Ledger.Simulation
                 politics(w, reasons, scratch);
             }
             Invoke("ai", ai);
+            global::LedgerProfiling.Stage.Mark("ledger");
             if (late != null)
             {
                 var inbox = w.Inbox;

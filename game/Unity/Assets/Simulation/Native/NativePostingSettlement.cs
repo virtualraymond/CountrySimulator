@@ -35,6 +35,15 @@ namespace Ledger.Simulation
             var p = Active(w,reasons,scratch);
             int week = Scalar.Integer(w.State["week"]);
             bool monthEnd = new GameDate(week).MonthEnd;
+#if LEDGER_PROFILE
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.PositiveOutputs, p.ProfileOutput);
+#endif
+#if LEDGER_PROFILE
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.ProducerHits, p.ProfileReads-p.ProfileLoads);
+#endif
+#if LEDGER_PROFILE
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.ProducerLoads, p.ProfileLoads);
+#endif
             int nations = p.T["nations"].Count;
             var dividends = new double[nations];
             var covers = new double[nations];

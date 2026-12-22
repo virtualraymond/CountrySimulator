@@ -38,6 +38,7 @@ namespace Ledger.Simulation
             scratch["politicsPin"]=pin;
             var output=w.Column<double>(p["weekOutput"]);
             for(int n=0;n<count;n++)output[n]=Scalar.Real(pin["weekOutput"][n]);
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.PoliticalNations, count);
             NativeDiplomacy.Run(w,reasons,scratch,weeks);
             NativeDiplomacy.BlocMonth(w,reasons,scratch,weeks);
             NativeDiplomacy.UpdateRanks(w);
@@ -63,6 +64,7 @@ namespace Ledger.Simulation
             NativeBlocs.PrincipleMethods(w,reasons,scratch);
             if(month==11)
             {
+                global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.AnnualPoliticalNations, count);
                 Yearly(w,reasons,scratch);
                 Leaders(w,reasons,scratch,false);
                 RefreshGovernment(w);

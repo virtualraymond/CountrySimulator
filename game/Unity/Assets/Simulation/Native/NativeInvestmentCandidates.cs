@@ -481,6 +481,10 @@ namespace Ledger.Simulation
         static List<Bid> ScanCandidates(NativeWorld w,JArray reasons,JObject scratch,int n,int host,
             bool privateRank,JObject only,string reportType,bool report,bool worksOnly=false,double? ownerRate=null,BidRows rows=null,Func<bool> stopped=null)
         {
+#if LEDGER_PROFILE
+            global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.candidates);
+            try {
+#endif
             var t=NativeData.Tables(w.Data);
             var x=w.State; var inv=x["invest"];
             var recipes=CostRecipes(w);
@@ -516,6 +520,8 @@ namespace Ledger.Simulation
             }
             var placement=new NativeConstruction.Placement(w,cells.States,cells.Offset,host,only==null?null:Scalar.OptionalInteger(only["state"]));
             var scan=drain ? (buildingsIndex.QueueBuildings??=new BidRows()) : rows??new BidRows();
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.InvestmentHostReuse, reuse ? 1 : 0);
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.InvestmentHostBuild, reuse ? 0 : 1);
             if(!reuse)scan.StartHost(cells.Count,nt);
             else Array.Clear(scan.National,0,nt);
             var cap=scan.Capacity; var all=scan.Total; var moth=scan.Moth;
@@ -772,6 +778,9 @@ namespace Ledger.Simulation
                 return rank==0 ? a.ScanOrder.CompareTo(b.ScanOrder) : rank;
             });
             return output;
+#if LEDGER_PROFILE
+            } finally { global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.candidates); }
+#endif
         }
     }
 }

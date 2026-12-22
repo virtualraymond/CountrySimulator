@@ -251,7 +251,10 @@ namespace Ledger.Simulation
             if (state["fin"] is JObject && state["fiscal"]?["queue"] is JArray queue &&
                 queue.Any(q => Scalar.OptionalFlag(q["front"]) == true))
                 NativeConstruction.StartFront(w, reasons, scratch);
+            global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.NativeHouseholds_SetBudgets);
             NativeHouseholds.SetBudgets(w, reasons, scratch);
+            global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.NativeHouseholds_SetBudgets);
+            global::LedgerProfiling.Stage.Mark("markets");
             var c = Get(w, scratch);
             var order = c.Order.Value;
             var markets = (JObject)state["markets"];
@@ -332,6 +335,10 @@ namespace Ledger.Simulation
             NativeHouseholds.Orders households=null;
             if (!end && order.Length == 0) yield return "first markets";
             using var balances=w.LiveAccounts?new Balances(w,buffers):null;
+#if LEDGER_PROFILE
+            long profileBuys=0, profileSells=0, profileSettlements=0;
+#endif
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.GoodsBooks, (long)order.Length * states);
             for (int o = 0; o < order.Length; o++)
             {
                 if (!end && o == order.Length / 2) { balances?.Flush(); yield return "first markets"; }
@@ -371,24 +378,26 @@ namespace Ledger.Simulation
                     }
                     book.Reset(s, g, false);
                     production??=NativePosting.Active(w,reasons,scratch);
-                    if(production.Plan.GoodSellers[i]?.Count>0) NativePosting.PostSells(production,book);
+                    if(production.Plan.GoodSellers[i]?.Count>0) { global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.NativePosting_PostSells); NativePosting.PostSells(production,book); global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.NativePosting_PostSells); }
                     traders??=c.TraderOrders=NativeTraders.OrdersFor(w,scratch);
                     int tradeCell=s*traders.Goods+g;
-                    if(traders.FirstSeller[tradeCell]!=0)NativeTraders.PostSells(traders,book);
-                    if(localOrders!=null) Stores(localOrders, c, book, curve.Cover, false);
-                    if(production.Plan.GoodBuyers[i]?.Count>0) NativePosting.PostBuys(production,book,s,g,false);
+                    if(traders.FirstSeller[tradeCell]!=0){ global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.NativeTraders_PostSells); NativeTraders.PostSells(traders,book); global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.NativeTraders_PostSells); }
+                    if(localOrders!=null) { global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.Stores_sell); Stores(localOrders, c, book, curve.Cover, false); global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.Stores_sell); }
+                    if(production.Plan.GoodBuyers[i]?.Count>0) { global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.NativePosting_PostBuys); NativePosting.PostBuys(production,book,s,g,false); global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.NativePosting_PostBuys); }
                     households??=NativeHouseholds.OrdersFor(w,scratch);
                     int beforeHouseholds=book.BuyCount;
                     if(householdGood)
                     {
+                        global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.NativeHouseholds_PostBuys);
                         NativeHouseholds.Post(w,households,book,s,g,false);
+                        global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.NativeHouseholds_PostBuys);
                         if(s==0)householdGood=households.Needs.Uses[g].Length!=0;
                     }
                     int householdCount=book.BuyCount-beforeHouseholds;
-                    if(localOrders!=null) Stores(localOrders, c, book, curve.Cover, true);
-                    if(traders.FirstRoute[tradeCell]!=0)NativeTraders.PostBuys(w,traders,book);
+                    if(localOrders!=null) { global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.Stores_buy); Stores(localOrders, c, book, curve.Cover, true); global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.Stores_buy); }
+                    if(traders.FirstRoute[tradeCell]!=0){ global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.NativeTraders_PostBuys); NativeTraders.PostBuys(w,traders,book); global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.NativeTraders_PostBuys); }
                     if (siteOrders?[s] is List<int> indices && indices.Count>0)
-                        PostSites(w, reasons, scratch, book, grid, i, c, sites, indices);
+                        { global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.PostSites); PostSites(w, reasons, scratch, book, grid, i, c, sites, indices); global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.PostSites); }
                     if (defaultBases) basePrices[i] = basis;
                     if(book.BuyCount==0 && book.SellCount==0 && !watched &&
                         grid.TryRecordEmpty(i,cap))continue;
@@ -399,30 +408,64 @@ namespace Ledger.Simulation
                         stamps[slot]=o+1;
                     }
                     book.Pool((pooled??=w.Column<double>(markets["flowAvg"]))[i],parity==null ? double.PositiveInfinity : parity[i]);
+#if LEDGER_PROFILE
+                    profileBuys+=book.BuyCount; profileSells+=book.SellCount;
+#endif
+                    global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.book_ClearUniform);
                     book.ClearUniform(basePrices[i], curve, policies[slot], current[i], cap);
-                    if(watched)observe(book);
+                    global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.book_ClearUniform);
+                    if(watched){ global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.observe); observe(book); global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.observe); }
                     if(book.SellCount==0 && householdCount==book.BuyCount &&
                         book.AllUnserved && grid.TryRecordUnserved(i,book.BuyTotal))
                     {
+                        global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.grid_UpdatePrice);
                         grid.UpdatePrice(book,curve.Cover);
+                        global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.grid_UpdatePrice);
                         continue;
                     }
                     if(book.SellCount!=0)
                     {
-                        if(book.SellerFill>0 && book.BuyerFill>0)SettleBook(w, reasons, scratch, book, book.Price, c);
+#if LEDGER_PROFILE
+                        if(book.SellerFill>0 && book.BuyerFill>0)profileSettlements++;
+#endif
+                        if(book.SellerFill>0 && book.BuyerFill>0){ global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.SettleBook); SettleBook(w, reasons, scratch, book, book.Price, c); global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.SettleBook); }
+                        global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.RecordSales);
                         RecordSales(w, book, c.Goods.Id[g], c.TraderOrders);
+                        global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.RecordSales);
                     }
+                    global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.grid_RecordMarket);
                     grid.RecordMarket(book);
+                    global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.grid_RecordMarket);
+                    global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.grid_UpdatePrice);
                     grid.UpdatePrice(book, curve.Cover);
+                    global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.grid_UpdatePrice);
                 }
             }
+#if LEDGER_PROFILE
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.GoodsBids, profileBuys);
+#endif
+#if LEDGER_PROFILE
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.GoodsOffers, profileSells);
+#endif
+#if LEDGER_PROFILE
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.GoodsSettlements, profileSettlements);
+#endif
             balances?.Flush();
             yield return "goods";
+            global::LedgerProfiling.Stage.Mark("settlement");
+            global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.NativeServices_Run);
             NativeServices.Run(w, reasons, scratch);
+            global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.NativeServices_Run);
             balances?.Dispose();
+            global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.NativeFreight_Dispatch);
             NativeFreight.Dispatch(w, reasons, scratch);
+            global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.NativeFreight_Dispatch);
+            global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.NativePosting_Settle);
             NativePosting.Settle(w, reasons, scratch);
+            global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.NativePosting_Settle);
+            global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.NativeTraders_Settle);
             NativeTraders.Settle(w, reasons, scratch);
+            global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.NativeTraders_Settle);
             if (!end) yield break;
             var cash = w.Column<double>(state["nations"]["treasury"]);
             for (int n = 0; n < cash.Length; n++)

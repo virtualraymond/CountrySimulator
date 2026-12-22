@@ -77,6 +77,7 @@ namespace Ledger.Simulation
         public static void Run(NativeWorld w, JArray reasons, JObject scratch)
         {
             var batch = w.Inbox.Cast<JObject>().ToArray();
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.OpeningOrders, batch.Length);
             w.Inbox.Clear();
             try
             {

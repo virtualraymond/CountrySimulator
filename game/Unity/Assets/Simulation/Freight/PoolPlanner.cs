@@ -107,6 +107,7 @@ namespace Ledger.Simulation
                 new Tariffs.Policy(tables,trade["overrides"],trade["exceptions"]) : null;
             curves=TradeModel.Prices(tables);
             var last=ShipmentList.Get(w);
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.PriorShipments, last.Count);
             buffers=w.PoolBuffers??=new Buffers();
             LoadSea();
             LoadCells(scratch);
@@ -134,6 +135,7 @@ namespace Ledger.Simulation
             var list=Join(last);
             Fund(list,reasons);
             BookSpace(list);
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.PlannedShipments, list.Count);
             list.Chain(G);
             list.Save(w);
         }

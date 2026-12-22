@@ -201,6 +201,7 @@ namespace Ledger.Simulation
                 }
                 if(next>start)changes.Add((i,start,next-start,cut!=null,reserve?NativeLabour.Reserve(w,i):0,0));
             }
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.SeparationLines, next);
             work.Rows=rows;
             var room=work.Room;
             if(work.Available?.Length!=S*P)work.Available=new double[S*P];
@@ -345,11 +346,18 @@ namespace Ledger.Simulation
             // Final Allocate clears each state slice, including empty states.
             if(from.Length!=S*P*P) Array.Clear(from,0,from.Length);
             var plotOut=Stock(l["plotOut"]);
+#if LEDGER_PROFILE
+            long profileTransfers=0, profileLines=0, profilePoach=0, profileSkilled=0;
+#endif
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.MatchingPlants, solver.buildings.Count);
             solver.MatchRegions(qualifications,from);
             foreach(var plant in solver.buildings) solver.Report(plant);
             for(int s=0;s<S;s++)
             {
                 var region=solver.states[s];
+#if LEDGER_PROFILE
+                profileTransfers+=region.Moves.Count; profileLines+=region.Lines.Count; profilePoach+=region.ProfilePoach; profileSkilled+=region.ProfileSkilled;
+#endif
                 lab[s]=region.CrewGot;
                 if(plan?.CrewNeed!=null)
                 {
@@ -374,6 +382,18 @@ namespace Ledger.Simulation
                 }
                 foreach(var move in region.Moves) Transfer(s,move.from,move.to,move.amount);
             }
+#if LEDGER_PROFILE
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.LabourTransfers, profileTransfers);
+#endif
+#if LEDGER_PROFILE
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.MatchingLines, profileLines);
+#endif
+#if LEDGER_PROFILE
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.LabourWageChecks, profilePoach);
+#endif
+#if LEDGER_PROFILE
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.LabourSkilledChecks, profileSkilled);
+#endif
             foreach(var plant in solver.buildings)
             {
                 int i=plant.Id;var b=buildings[i];

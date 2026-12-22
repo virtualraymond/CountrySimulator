@@ -80,6 +80,7 @@ namespace Ledger.Simulation
         {
             var buildings=(JArray)w.State["buildings"];
             var date=new GameDate(Week(w));
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.FirmBuildings, buildings.Count);
             int blocks=w.LiveAccounts && buildings.Count>=1024 ? Math.Min(6,Math.Max(1,Environment.ProcessorCount/2)) : 1;
             void RecordLoss(int block)
             {

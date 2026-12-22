@@ -50,12 +50,21 @@ namespace Ledger.Simulation
                 foreach(var field in ((JObject)change["alert"]).Properties()) alert.Add(field.Name,field.Value);
                 ((JArray)s["alerts"]).Add(alert);
             }
+#if LEDGER_PROFILE
+            long profileLookups=0, profileMisses=0, profileProcessed=0;
+#endif
             var cache=new JObject[flags.Length];
             // The live desks read these settings. Keep an independent copy
             // for callers that supply their own delegates in standalone checks.
             JObject D(int n)
             {
+#if LEDGER_PROFILE
+                profileLookups++;
+#endif
                 if(cache[n]!=null)return cache[n];
+#if LEDGER_PROFILE
+                profileMisses++;
+#endif
                 var dial=(JObject)lead["dials"][Scalar.Integer(lead["index"][n])];
                 return cache[n]=w.LiveAccounts ? dial : (JObject)dial.DeepClone();
             }
@@ -87,6 +96,9 @@ namespace Ledger.Simulation
                     later.Add((n,key,original));
                     return;
                 }
+#if LEDGER_PROFILE
+                profileProcessed++;
+#endif
                 units+=key switch
                 {
                     "treasury"=>treasury(w,reasons,scratch,n,d,"normal"),
@@ -102,6 +114,7 @@ namespace Ledger.Simulation
                 foreach(var job in prior)Job(job.Nation,job.Desk,true,job.Original);
             else foreach(var job in queue)
                 Job(Scalar.Integer(job["n"]),Scalar.Text(job["desk"]),true,job);
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.AiJobs, plan.Jobs.Count);
             foreach(var job in plan.Jobs)Job(job.Nation,job.Desk,false);
             foreach(int n in plan.Unclaimed)
             {
@@ -115,6 +128,17 @@ namespace Ledger.Simulation
                 auto(w,reasons,scratch,n,D(n));
             }
             scratch.RemoveAnnotations<HostIndex>();
+#if LEDGER_PROFILE
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.AiProcessed, profileProcessed);
+#endif
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.AiDeferred, later.Count);
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.AiUnits, units);
+#if LEDGER_PROFILE
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.AiDialHits, profileLookups - profileMisses);
+#endif
+#if LEDGER_PROFILE
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.AiDialMisses, profileMisses);
+#endif
             if(w.LiveAccounts)a["deferred"].AddAnnotation(later);
             else a["deferred"]=later.Export();
             a["units"]=units;

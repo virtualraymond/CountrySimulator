@@ -32,6 +32,9 @@ namespace Ledger.Simulation
                 internal bool Ready,Public,Stopped,Sector;
                 internal JToken Account;
             }
+#if LEDGER_PROFILE
+            internal long ProfileOutput, ProfileReads, ProfileLoads;
+#endif
             readonly Producer[] producers;
             internal readonly double[] SmokeOutput;
             internal readonly double[] Output,PoliticalOutput,Fertility,Made,Offers;
@@ -44,6 +47,9 @@ namespace Ledger.Simulation
             internal ref readonly Producer GetProducer(int index,JObject row)
             {
                 ref var item=ref producers[index];
+#if LEDGER_PROFILE
+                ProfileReads++;
+#endif
                 if(!item.Ready)
                 {
                     string type=BuildingMetrics.KindOf(row);
@@ -53,6 +59,9 @@ namespace Ledger.Simulation
                     item.Public=Scalar.OptionalFlag(T.Find("buildings",type)?["public"])==true;
                     item.Stopped=Inputs.Stopped(index);
                     item.Sector=type=="construction" && Sector>=0;
+#if LEDGER_PROFILE
+                    ProfileLoads++;
+#endif
                     item.Ready=true;
                 }
                 return ref item;

@@ -2,7 +2,6 @@
 import hashlib
 import json
 import os
-import re
 from pathlib import Path
 import subprocess
 import sys
@@ -136,15 +135,15 @@ class StageTests(unittest.TestCase):
             copy.parent.mkdir(parents=True, exist_ok=True)
             copy.write_bytes(file.read_bytes())
         simulation = target / "Assets/Simulation"
-        workloads.inject(simulation)
+        workloads.check(simulation)
         subprocess.run([sys.executable, stage.UNITY / "Parity/earth_trace.py", target,
                         "trace", "Master"], check=True, stdout=subprocess.PIPE)
         clearing = (simulation / "Native/NativeClearing.cs").read_text(encoding="utf8")
         self.assertIn("profileSettlements++;", clearing)
-        self.assertIn(',"book.ClearUniform",_tick)', clearing)
-        slots = re.findall(r'SpeedTrace.Meter\((\d+),"grid.UpdatePrice",_tick\)', clearing)
-        self.assertEqual(len(slots), 2 if "grid.TryRecordUnserved(" in clearing else 1)
-        self.assertEqual(len(set(slots)), 1)
+        self.assertIn('Timer.book_ClearUniform', clearing)
+        self.assertTrue(clearing.startswith("#define LEDGER_PROFILE\n"))
+        session = (target / "Assets/Player/CampaignSession.cs").read_text(encoding="utf8")
+        self.assertTrue(session.startswith("#define LEDGER_PROFILE\n"))
         desk = target / "Assets/Player/CampaignDesk.cs"
         original = desk.read_bytes()
         for mode, deep in (("standard", "false"), ("deep", "true")):

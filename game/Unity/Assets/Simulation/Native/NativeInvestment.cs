@@ -185,6 +185,7 @@ namespace Ledger.Simulation
             // Ownership may change without any change to the number of buildings.
             var byOwner=new List<int>[N];
             var stateOwners=w.Column<int>(x["states"]["nation"]);
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.InvestmentBuildings, buildings.Count);
             for(int i=0;i<buildings.Count;i++)
             {
                 var building=buildings[i];
@@ -254,6 +255,7 @@ namespace Ledger.Simulation
                     return v;
                 }
                 int required=candidates.Count+switches.Count;
+                global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.InvestmentProposals, required);
                 if(queue.Length<required)
                 {
                     queue=new Proposal[Math.Max(required,queue.Length*2)];

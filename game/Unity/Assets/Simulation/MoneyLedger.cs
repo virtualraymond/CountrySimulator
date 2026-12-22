@@ -160,6 +160,7 @@ namespace Ledger.Simulation
             var bonds=new double[s.Count];
             var abroad=new double[s.Count];
             int loans=live==null ? r.ReadInt32() : live.Loans?.Count ?? 0;
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.MoneyLedgerLoans, loans);
             for (int i=0;i<loans;i++)
             {
                 var row=live?.Loans[i];
@@ -175,6 +176,7 @@ namespace Ledger.Simulation
             if (owed!=null)
                 for (int n=0;n<s.Count;n++) foreign[n]-=owed[n]/s.Price(n);
             int count=live==null ? r.ReadInt32() : live.Bonds?.Count ?? 0;
+            global::LedgerProfiling.Counter.Add(global::LedgerProfiling.Metric.MoneyLedgerBonds, count);
             for (int i=0;i<count;i++)
             {
                 var row=live?.Bonds[i];

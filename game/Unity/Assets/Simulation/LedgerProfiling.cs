@@ -3,6 +3,7 @@ using System.Diagnostics;
 #if LEDGER_PROFILE
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 #endif
 
 namespace LedgerProfiling
@@ -19,13 +20,165 @@ namespace LedgerProfiling
     [AttributeUsage(AttributeTargets.Method | AttributeTargets.Constructor)]
     public sealed class NoProfileAttribute : Attribute { }
 
-#if LEDGER_PROFILE
     public static class Counter
     {
         [Conditional("LEDGER_PROFILE")]
-        public static void Add(Metric metric, long count = 1) => Probe.Add(metric, count);
+        public static void Add(Metric metric, long count = 1)
+        {
+#if LEDGER_PROFILE
+            Probe.Add(metric, count);
+#endif
+        }
     }
 
+    // Timer slots of the weekly stage trace. Values fix the order of the pair lines.
+    public enum Timer
+    {
+        NativeHouseholds_SetBudgets = 1,
+        NativePosting_PostSells = 2,
+        NativeTraders_PostSells = 3,
+        Stores_sell = 4,
+        Stores_buy = 5,
+        NativePosting_PostBuys = 6,
+        NativeHouseholds_PostBuys = 7,
+        NativeTraders_PostBuys = 8,
+        PostSites = 9,
+        book_ClearUniform = 10,
+        observe = 11,
+        SettleBook = 12,
+        RecordSales = 13,
+        grid_RecordMarket = 14,
+        grid_UpdatePrice = 15,
+        NativeServices_Run = 16,
+        NativeFreight_Dispatch = 17,
+        NativePosting_Settle = 18,
+        NativeTraders_Settle = 19,
+        Needs = 20,
+        Decide = 21,
+        NativeAllocation_Separate = 22,
+        NativeAllocation_Match = 23,
+        NativeAllocation_Plots = 24,
+        NativeAllocation_Groups = 25,
+        NativeWages_Pay = 26,
+        NativeWages_Update = 27,
+        Land = 28,
+        PoolPlanner_Run = 29,
+        NativeServices_MonthEnd = 30,
+        candidates = 70
+    }
+
+    // Weekly stage and call timers, appended to CHECK_PLAY/stages.txt.
+    public static class Stage
+    {
+#if LEDGER_PROFILE
+        const int Slots = 80;
+        static readonly long[] totals = new long[Slots], maximum = new long[Slots], calls = new long[Slots];
+        // A read thread may scan candidates while the week runs, so starts are per thread.
+        [ThreadStatic] static long[] started;
+        static readonly Stopwatch clock = new Stopwatch();
+        static long prev;
+        static int gc;
+        static string stage;
+        static readonly StringBuilder output = new StringBuilder();
+        static readonly Dictionary<int, string> keys = new Dictionary<int, string>
+        {
+            { (int)Timer.NativeHouseholds_SetBudgets, "NativeHouseholds.SetBudgets" },
+            { (int)Timer.NativePosting_PostSells, "NativePosting.PostSells" },
+            { (int)Timer.NativeTraders_PostSells, "NativeTraders.PostSells" },
+            { (int)Timer.Stores_sell, "Stores.sell" },
+            { (int)Timer.Stores_buy, "Stores.buy" },
+            { (int)Timer.NativePosting_PostBuys, "NativePosting.PostBuys" },
+            { (int)Timer.NativeHouseholds_PostBuys, "NativeHouseholds.PostBuys" },
+            { (int)Timer.NativeTraders_PostBuys, "NativeTraders.PostBuys" },
+            { (int)Timer.PostSites, "PostSites" },
+            { (int)Timer.book_ClearUniform, "book.ClearUniform" },
+            { (int)Timer.observe, "observe" },
+            { (int)Timer.SettleBook, "SettleBook" },
+            { (int)Timer.RecordSales, "RecordSales" },
+            { (int)Timer.grid_RecordMarket, "grid.RecordMarket" },
+            { (int)Timer.grid_UpdatePrice, "grid.UpdatePrice" },
+            { (int)Timer.NativeServices_Run, "NativeServices.Run" },
+            { (int)Timer.NativeFreight_Dispatch, "NativeFreight.Dispatch" },
+            { (int)Timer.NativePosting_Settle, "NativePosting.Settle" },
+            { (int)Timer.NativeTraders_Settle, "NativeTraders.Settle" },
+            { (int)Timer.Needs, "Needs" },
+            { (int)Timer.Decide, "Decide" },
+            { (int)Timer.NativeAllocation_Separate, "NativeAllocation.Separate" },
+            { (int)Timer.NativeAllocation_Match, "NativeAllocation.Match" },
+            { (int)Timer.NativeAllocation_Plots, "NativeAllocation.Plots" },
+            { (int)Timer.NativeAllocation_Groups, "NativeAllocation.Groups" },
+            { (int)Timer.NativeWages_Pay, "NativeWages.Pay" },
+            { (int)Timer.NativeWages_Update, "NativeWages.Update" },
+            { (int)Timer.Land, "Land" },
+            { (int)Timer.PoolPlanner_Run, "PoolPlanner.Run" },
+            { (int)Timer.NativeServices_MonthEnd, "NativeServices.MonthEnd" },
+            { (int)Timer.candidates, "candidates" }
+        };
+#endif
+
+        [Conditional("LEDGER_PROFILE")]
+        public static void Start()
+        {
+#if LEDGER_PROFILE
+            Array.Clear(totals, 0, Slots);
+            Array.Clear(calls, 0, Slots);
+            Array.Clear(maximum, 0, Slots);
+            output.Clear();
+            stage = null;
+            Mark("opening");
+#endif
+        }
+
+        [Conditional("LEDGER_PROFILE")]
+        public static void Mark(string next)
+        {
+#if LEDGER_PROFILE
+            long ticks = clock.ElapsedTicks, total = GC.GetTotalMemory(false);
+            int count = GC.CollectionCount(0);
+            if (stage != null)
+                output.AppendLine($"{stage} {ticks * 1000.0 / Stopwatch.Frequency:F3} {(total - prev) / 1e6:F3} {count - gc}");
+            stage = next;
+            prev = GC.GetTotalMemory(false);
+            gc = count;
+            clock.Restart();
+#endif
+        }
+
+        [Conditional("LEDGER_PROFILE")]
+        public static void Begin(Timer t)
+        {
+#if LEDGER_PROFILE
+            (started ??= new long[Slots])[(int)t] = Stopwatch.GetTimestamp();
+#endif
+        }
+
+        [Conditional("LEDGER_PROFILE")]
+        public static void End(Timer t)
+        {
+#if LEDGER_PROFILE
+            int j = (int)t;
+            long d = Stopwatch.GetTimestamp() - started[j];
+            totals[j] += d;
+            calls[j]++;
+            if (d > maximum[j]) maximum[j] = d;
+#endif
+        }
+
+        [Conditional("LEDGER_PROFILE")]
+        public static void Finish()
+        {
+#if LEDGER_PROFILE
+            Mark(null);
+            for (int j = 0; j < Slots; j++)
+                if (calls[j] > 0)
+                    output.AppendLine($"pair {keys[j]} {totals[j] * 1000.0 / Stopwatch.Frequency:F5} {calls[j]} {maximum[j] * 1000.0 / Stopwatch.Frequency:F5}");
+            File.AppendAllText(Path.Combine(Environment.GetEnvironmentVariable("CHECK_PLAY"), "stages.txt"),
+                output.ToString() + "heap " + GC.GetTotalMemory(false) + "\n");
+#endif
+        }
+    }
+
+#if LEDGER_PROFILE
     // Begin/End bracket a joined batch. Workers register once per week.
     public static class Probe
     {
