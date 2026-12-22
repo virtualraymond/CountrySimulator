@@ -728,7 +728,8 @@ namespace Ledger.Player
             // Leave space for the painted shadow below the lower rail.
             well.style.top=stacked?2:3;
             well.style.bottom=stacked?2:5;
-            well.style.backgroundColor=(Color)new Color32(2,6,9,174);
+            // Queue rows retain the grain under a charcoal wash. The sector meter keeps its own palette.
+            well.style.backgroundColor=(Color)(showLip?new Color32(43,45,49,169):new Color32(2,6,9,174));
             well.style.overflow=Overflow.Hidden;
             CampaignScreen.Edge(well,Color.clear,0,3);
             title.Add(well);
@@ -746,7 +747,7 @@ namespace Ledger.Player
             var glaze=new VisualElement{pickingMode=PickingMode.Ignore};
             glaze.style.position=Position.Absolute;
             glaze.style.left=glaze.style.right=glaze.style.top=glaze.style.bottom=0;
-            glaze.style.backgroundColor=(Color)new Color32(30,119,149,125);
+            glaze.style.backgroundColor=(Color)(showLip?new Color32(49,103,130,122):new Color32(30,119,149,125));
             glaze.style.borderTopWidth=glaze.style.borderBottomWidth=1;
             glaze.style.borderTopColor=(Color)new Color32(133,211,222,117);
             glaze.style.borderBottomColor=(Color)new Color32(0,11,16,173);
@@ -755,10 +756,10 @@ namespace Ledger.Player
             var lip=new VisualElement{pickingMode=PickingMode.Ignore};
             lip.style.position=Position.Absolute;
             lip.style.right=lip.style.top=lip.style.bottom=0;
-            lip.style.width=4;
+            lip.style.width=2;
+            // The painted edge already contains a highlight. Only draw a solid one as a fallback.
             if(edge!=null)lip.style.backgroundImage=edge;
-            lip.style.borderRightWidth=1;
-            lip.style.borderRightColor=(Color)new Color32(153,217,222,207);
+            else lip.style.backgroundColor=(Color)new Color32(103,190,211,228);
             bar.Add(lip);
         }
 
@@ -1885,7 +1886,7 @@ namespace Ledger.Player
                         label.style.alignSelf=Align.Stretch;
                         label.style.unityTextAlign=TextAnchor.MiddleLeft;
                         label.style.textShadow=shadow;
-                        label.style.color=(Color)new Color32(249,237,208,255);
+                        label.style.color=(Color)new Color32(255,238,158,255);
                         label.pickingMode=PickingMode.Ignore;
                     }
                     var needs = site["needs"].Concat(site["shortages"]).Select(Good).Distinct().ToArray();
@@ -1899,7 +1900,7 @@ namespace Ledger.Player
                     {
                         var allocation=Text(title,$"{got:N1} pts",12,true);
                         allocation.style.textShadow=shadow;
-                        allocation.style.color=(Color)new Color32(231,210,165,255);
+                        allocation.style.color=(Color)new Color32(214,208,198,255);
                         allocation.pickingMode=PickingMode.Ignore;
                         allocation.style.marginTop=allocation.style.marginBottom=0;
                         allocation.style.flexShrink=0;
@@ -1908,7 +1909,7 @@ namespace Ledger.Player
                         weeksLeft.HasValue?$"~{weeksLeft:0}w":"—";
                     var timing=Text(title,progressText,12);
                     timing.style.textShadow=shadow;
-                    timing.style.color=(Color)new Color32(255,239,194,255);
+                    timing.style.color=(Color)(progressText=="Queued"?new Color32(174,170,163,255):new Color32(226,218,205,255));
                     timing.pickingMode=PickingMode.Ignore;
                     timing.style.minWidth=progressText=="—"?14:43;
                     timing.style.whiteSpace=WhiteSpace.NoWrap;
