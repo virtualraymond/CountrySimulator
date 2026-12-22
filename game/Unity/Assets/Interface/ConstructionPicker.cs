@@ -111,14 +111,21 @@ namespace Ledger.Player
 
         internal void RememberBuildRoom(JObject q)
         {
-            if(!(q["states"] is JArray states) || (int?)q["week"]!=session.DisplayDay.Week)return;
+            if((int?)q["week"]!=session.DisplayDay.Week)return;
             SyncBuildOrders(session.DisplayDay.Week,q["queue"] as JArray);
+            if(!(q["states"] is JArray states))return;
             quotedStates=states.Select(s=>(string)s["state"]).ToArray();
             foreach(var state in states)
+            {
                 if(state["choices"] is JArray choices)
-                    foreach(var quote in choices)
-                        if((double?)quote["room"] is double room)
-                            knownRoom[((string)quote["type"],(string)state["state"])]=room;
+                    foreach(var quote in choices)Remember(quote);
+                else if(state["type"]!=null)Remember(state);
+                void Remember(JToken quote)
+                {
+                    if((double?)quote["room"] is double room)
+                        knownRoom[((string)quote["type"],(string)state["state"])]=room;
+                }
+            }
         }
 
         void CheckBuildRoom(Button button,string type,string state)
@@ -274,14 +281,14 @@ namespace Ledger.Player
                     choices=await System.Threading.Tasks.Task.Run(()=>active.SectorChoices(state));
                 else
                 {
-                    plan=await System.Threading.Tasks.Task.Run(()=>active.Inspect("plan/"+type)["plan"]);
+                    plan=await System.Threading.Tasks.Task.Run(()=>active.DirectPlan(type,state));
                     choices=plan["states"];
                 }
                 if(this==null || session!=active || active.Ended || active.Clock.Next.Week!=pickerWeek)return;
                 SyncBuildOrders(pickerWeek,plan?["queue"] as JArray);
                 var investors=(plan?["investors"] as JObject)?["states"] as JArray??new JArray();
                 var estimates=investors.ToDictionary(x=>(string)x["state"]);
-                if(type!="construction" && quotedStates.Length==0)quotedStates=choices.Select(x=>(string)x["state"]).ToArray();
+                if(type!="construction" && state==null && quotedStates.Length==0)quotedStates=choices.Select(x=>(string)x["state"]).ToArray();
                 var rows=choices.Select(x=>{
                     string id=(string)x["state"];
                     estimates.TryGetValue(id,out var estimate);
@@ -1045,21 +1052,31 @@ namespace Ledger.Player
                 heading.name="forecast-loading";
                 var type=selected;
                 var active=session;
-                int request=++forecastRequest;
+                int request=System.Threading.Interlocked.Increment(ref forecastRequest);
+                bool Superseded()=>System.Threading.Volatile.Read(ref forecastRequest)!=request;
                 bool Current()=>this!=null && panel.panel!=null && session==active && request==forecastRequest &&
                     session.DisplayDay.Week==pickerWeek && !overview;
                 try
                 {
-                    var report=await System.Threading.Tasks.Task.Run(()=>active.Inspect("plan/"+type));
+                    var report=await System.Threading.Tasks.Task.Run(()=>active.PlannerForecast(type,Superseded));
                     if(!Current())return;
-                    forecast=(JObject)report["plan"];
-                    if(forecast==null)throw new InvalidOperationException("Missing construction forecast.");
+                    if((string)report?["type"]!=selected || (int?)report?["week"]!=pickerWeek ||
+                        !(report["states"] is JArray rows) || rows.Count!=plan["states"].Count())
+                        throw new InvalidOperationException("Missing construction forecast.");
+                    forecast=report;
+                    RememberBuildRoom(report);
                 }
                 catch(Exception e)
                 {
                     if(!Current())return;
-                    forecast=null;
                     status.text="Forecast unavailable. "+e.Message;
+                    if(forecast==null)
+                    {
+                        heading.text=Name(type);
+                        list.Clear();
+                        ButtonAt(list,"Retry forecast",()=>Choose(type));
+                        return;
+                    }
                 }
                 finally
                 {
@@ -1112,7 +1129,7 @@ namespace Ledger.Player
                 }
                 pending=count==0?"No orders added.":$"Added {Name(selected)} × {total:0.##} in {count} {(count==1?"state":"states")} to the queue.";
                 status.text=pending+(error==null?"":" "+error);
-                LoadForecast();
+                if(count>0)LoadForecast();
             }
             void PaintRows()
             {
@@ -1132,8 +1149,7 @@ namespace Ledger.Player
                 list.Clear();
                 orders.Clear();
                 filter.text=availableOnly?"Eligible only":"All states";
-                int column=Array.IndexOf(types,selected);
-                var quotes=plan["states"].Select(x=>x["choices"][column]).ToArray();
+                var quotes=(JArray)forecast["states"];
                 // Pair each state’s cost with its own full-pace duration before taking the median.
                 var priced=quotes.Where(x=>(double?)x["cost"] is double cost && cost>=0 && !double.IsInfinity(cost)).ToArray();
                 var prices=priced.Select(x=>(double)x["cost"]).OrderBy(x=>x).ToArray();
@@ -1150,12 +1166,11 @@ namespace Ledger.Player
                 estimate.tooltip=prices.Length==0?"":$"Local prices range from £{prices.First():N2} to £{prices.Last():N2}. "+
                     "The overview shows state medians. Weekly cost estimates divide each local quote by its duration at full pace. Actual spending can vary.";
                 var forecasts=((forecast?["investors"] as JObject)?["states"] as JArray ?? new JArray()).ToDictionary(x=>(string)x["state"]);
-                var predicted=(forecast?["states"] as JArray ?? new JArray()).ToDictionary(x=>(string)x["state"]);
-                var entries=plan["states"].Select(state=>{
-                    string id=(string)state["state"];
+                var predicted=quotes.ToDictionary(x=>(string)x["state"]);
+                var entries=quotes.Select(quote=>{
+                    string id=(string)quote["state"];
                     forecasts.TryGetValue(id,out var inv);
-                    predicted.TryGetValue(id,out var detail);
-                    var quote=state["choices"][column];
+                    var detail=quote;
                     string reason=(string)quote["reason"];
                     double? room=(double?)quote["room"],cost=(double?)quote["cost"];
                     levelChanges.TryGetValue((selected,id),out double sent);

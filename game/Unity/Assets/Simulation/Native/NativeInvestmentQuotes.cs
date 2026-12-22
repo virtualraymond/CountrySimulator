@@ -27,7 +27,18 @@ namespace Ledger.Simulation
         static double Budget(NativeWorld w,int n) =>
             Math.Min(1,Col(w,w.State["politics"]?["investMult"])?[n]??1)*Math.Max(0,Col(w,w.State["nations"]["ownersCash"])[n]);
 
-        public static JObject PrivateQuote(NativeWorld w,int n,JObject c,double? budget=null,double[] room=null,double reserved=0)
+        public static JObject PrivateQuote(NativeWorld w,int n,JObject c,double? budget=null,double[] room=null,double reserved=0) =>
+            QuoteReport(w,n,c,budget,room,reserved,null);
+
+        // A report compares alternative sites without issuing loans. Bank terms
+        // stay fixed for this read only. Each candidate still gets its own quote.
+        internal static Func<JObject,JObject> PreviewQuotes(NativeWorld w,int n)
+        {
+            var terms=new Terms[Scalar.Integer(w.State["dims"]["nNations"])];
+            return candidate=>QuoteReport(w,n,candidate,null,null,0,terms);
+        }
+
+        static JObject QuoteReport(NativeWorld w,int n,JObject c,double? budget,double[] room,double reserved,Terms[] terms)
         {
             var u=c["perUnit"]; var p=c["place"] as JObject; var own=p?["own"] as JObject;
             var employment=p?["employ"] as JObject;
@@ -36,7 +47,7 @@ namespace Ledger.Simulation
                 Local=own!=null && (Yes(own["ring"])||Yes(p["newLine"])),Room=Scalar.OptionalReal(p?["room"]),
                 Scale=Scalar.OptionalReal(c["scale"])??0,Max=Scalar.OptionalReal(c["maxSize"]),Moth=Yes(p?["moth"]),
                 Employment=Scalar.OptionalReal(employment?["share"])??1,Hired=Yes(employment?["hired"]),Free=Free(c,reserved) };
-            var quote=PrivateQuote(w,n,Scalar.OptionalInteger(c["host"])??n,row,budget,room,null);
+            var quote=PrivateQuote(w,n,Scalar.OptionalInteger(c["host"])??n,row,budget,room,null,terms);
             Funding(c,quote);
             return quote.Report();
         }

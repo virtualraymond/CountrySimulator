@@ -62,7 +62,7 @@ namespace Ledger.Simulation
         static bool Truth(JToken x)=>x!=null && x.Type!=JTokenType.Null &&
             (x.Type==JTokenType.String ? !string.IsNullOrEmpty((string)x) : x is JContainer || (bool)x);
         string Sid(int i)=>i>=0 && i<S?(string)tables["states"][i]["id"]:null;
-        JObject Intent(int n)
+        JObject Intent(int n,JArray works,JArray building)
         {
             JObject campaign=null;
             if(politics?["campaign"]?[n] is JObject c)
@@ -74,19 +74,21 @@ namespace Ledger.Simulation
                 campaign=new JObject{["law"]=row?["name"]??row?["id"],["progress"]=c["progress"]};
                 if(group!=null) campaign["group"]=group;
             }
-            var works=new JArray();var building=new JArray();
-            foreach(var q in state["fiscal"]?["queue"] as JArray??new JArray())
-                if((int?)q["nation"]==n && works.Count<3)
-                    works.Add(new JObject{["type"]=q["type"],["state"]=Sid((int)q["state"]),
-                        ["to"]=q["end"]?.Type==JTokenType.Integer?Sid((int)q["end"]):null});
-            foreach(var x in state["sites"] as JArray??new JArray())
-                if((int?)x["owner"]==n && !Truth(x["done"]) && !Truth(x["abandoned"]) &&
-                    (int?)x["ownerType"]==4 && (string)x["purpose"]=="state" && building.Count<3)
-                    building.Add(new JObject{["type"]=x["type"],["state"]=Sid((int)x["state"])});
             return new JObject{["campaign"]=campaign,["works"]=works,["building"]=building};
         }
         JObject Agreements(int me)
         {
+            var works=new JArray[N];var buildings=new JArray[N];
+            for(int n=0;n<N;n++){works[n]=new JArray();buildings[n]=new JArray();}
+            foreach(var q in state["fiscal"]?["queue"] as JArray??new JArray())
+                if((int?)q["nation"] is int owner && owner>=0 && owner<N && works[owner].Count<3)
+                    works[owner].Add(new JObject{["type"]=q["type"],["state"]=Sid((int)q["state"]),
+                        ["to"]=q["end"]?.Type==JTokenType.Integer?Sid((int)q["end"]):null});
+            foreach(var site in state["sites"] as JArray??new JArray())
+                if((int?)site["ownerType"]==4 && (string)site["purpose"]=="state" &&
+                    (int?)site["owner"] is int country && country>=0 && country<N && buildings[country].Count<3 &&
+                    !Truth(site["done"]) && !Truth(site["abandoned"]))
+                    buildings[country].Add(new JObject{["type"]=site["type"],["state"]=Sid((int)site["state"])});
             var list=new JArray();var wars=new JArray();var risk=new List<JObject>();
             var answers=new JArray();var intents=new JArray();var to=new JObject();var proposals=new JObject();
             foreach(var x in d["wars"])
@@ -99,7 +101,7 @@ namespace Ledger.Simulation
             }
             for(int b=0;b<N;b++)
             {
-                intents.Add(Intent(b));answers.Add(b==me?null:Answer(b,me));
+                intents.Add(Intent(b,works[b],buildings[b]));answers.Add(b==me?null:Answer(b,me));
                 if(b==me) continue;
                 int i=me*N+b,level=(int)D("agree",i),ally=(int)D("ally",i);
                 string id=Id(b);
@@ -108,9 +110,9 @@ namespace Ledger.Simulation
                     ["rel"]=D("rel",i)});
                 bool on=D("embassy",i)==1;
                 to[id]=new JObject{["on"]=on,["goodwill"]=GoodwillOf(w,me,b),["stalled"]=on && D("embassyStall",i)==1,
-                    ["blocked"]=on?null:CheckEmbassy(w,me,b)};
+                    ["blocked"]=on?null:EmbassyError(me,b)};
                 var codes=new JObject();
-                foreach(var p in Thresholds.Properties()) codes[p.Name]=CheckPropose(w,me,b,p.Name);
+                foreach(var p in Thresholds.Properties()) codes[p.Name]=ProposalError(me,b,p.Name);
                 proposals[id]=codes;
                 var row=tables["nations"][b];
                 if(wars.Any(x=>(string)x["with"]==id) || (string)row["capital"]==null && (string)row["archetype"]==null) continue;
@@ -155,26 +157,32 @@ namespace Ledger.Simulation
             return new JObject{["power"]=power,["bar"]=2,["rel"]=-25,["coolLeft"]=left,["pending"]=pending,["states"]=states};
         }
 
-        JObject Debts(int me,int other)
+        JObject[] Debts(int me)
         {
             double Par(int n){double p=Read(nations["par"],n);return p==0?1:p;}
-            double bh=0,bo=0,lh=0,lo=0;
+            var totals=new (double bh,double bo,double lh,double lo)[N];
             foreach(var b in state["credit"]?["bonds"] as JArray??new JArray())
             {
                 if((string)b["holderType"]!="bank" || (double)b["face"]<=0) continue;
                 int i=(int)b["issuer"],h=(int)b["holder"];
-                if(i==other && h==me) bh+=(double)b["face"]*Par(other)/Par(me);
-                if(i==me && h==other) bo+=(double)b["face"]*Par(me)/Par(me);
+                if(i>=0 && i<N && h==me) totals[i].bh+=(double)b["face"]*Par(i)/Par(me);
+                if(i==me && h>=0 && h<N) totals[h].bo+=(double)b["face"]*Par(me)/Par(me);
             }
             foreach(var l in state["credit"]?["loans"] as JArray??new JArray())
             {
                 if(!Truth(l["foreign"]) || (double)l["principal"]<=0) continue;
                 int i=(int)l["cur"],h=(int)l["bank"];
-                if(i==other && h==me) lh+=(double)l["principal"]*Par(other)/Par(me);
-                if(i==me && h==other) lo+=(double)l["principal"]*Par(me)/Par(me);
+                if(i>=0 && i<N && h==me) totals[i].lh+=(double)l["principal"]*Par(i)/Par(me);
+                if(i==me && h>=0 && h<N) totals[h].lo+=(double)l["principal"]*Par(me)/Par(me);
             }
-            return new JObject{["bondsHeld"]=bh,["bondsOwed"]=bo,["loansHeld"]=lh,["loansOwed"]=lo,
-                ["theyOwe"]=bh+lh,["weOwe"]=bo+lo};
+            var rows=new JObject[N];
+            for(int n=0;n<N;n++)
+            {
+                var (bh,bo,lh,lo)=totals[n];
+                rows[n]=new JObject{["bondsHeld"]=bh,["bondsOwed"]=bo,["loansHeld"]=lh,["loansOwed"]=lo,
+                    ["theyOwe"]=bh+lh,["weOwe"]=bo+lo};
+            }
+            return rows;
         }
     }
 }

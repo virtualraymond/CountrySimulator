@@ -306,7 +306,8 @@ namespace Ledger.Simulation
         static SiteRows CurrentSites(NativeWorld w)
         {
             var index=w.State.Annotation<BuildingIndex>();
-            if(index?.Planning!=true)return null;
+            // A command quote can explicitly supply a short-lived read-only site index.
+            if(index==null || (!index.Planning && index.Sites==null))return null;
             var rows=index.Sites??=new SiteRows(w);
             rows.Update(w);
             return rows;

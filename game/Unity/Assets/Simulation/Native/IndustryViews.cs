@@ -224,12 +224,12 @@ namespace Ledger.Simulation
                         sites.Add(site);
                     }
                     StateDetails(view,selected);
-                    view["books"]=Books(totals);
+                    view["books"]=Books(totals,selectedGoodOnly ? selected : -1);
                     view["land"]=Land(target<0?cap:target);
                     view["mood"]=Mood(target<0?cap:target);
                 }
                 view["commodities"]=Commodities(cap,route=="good",target<0?cap:target,
-                    selectedGoodOnly && route=="good" ? id.Split('|')[0] : null);
+                    selectedGoodOnly && route=="good" ? id.Split('|')[0] : null,selectedGoodOnly && route=="state");
             }
 
             JObject Process(JToken b)

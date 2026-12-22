@@ -372,6 +372,33 @@ namespace Ledger.Player
             QueueArt(button,type,25);
         }
         internal void QueuePlanner() => Plan(null);
+
+        internal (int week,int orders) EstimateVersion => (session.DisplayDay.Week,session.OrderVersion);
+
+        internal async void FetchReturns(VisualElement root,(int week,int orders) version,Action<JObject> finish)
+        {
+            if(root.panel==null || activeVisit?.content!=root || EstimateVersion!=version)
+            {
+                finish(null);
+                return;
+            }
+            if(QueueAction(()=>FetchReturns(root,version,finish)))return;
+            var active=session;
+            busy=readingReport=true;
+            JObject estimates=null;
+            try
+            {
+                var report=await System.Threading.Tasks.Task.Run(()=>active.Inspect("construction-returns"));
+                if(this!=null && session==active && EstimateVersion==version)
+                    estimates=report["construction"]?["returns"] as JObject;
+            }
+            catch(Exception e){Debug.LogException(e);}
+            finally
+            {
+                try { if(this!=null && session==active)finish(estimates); }
+                finally { Ready(); }
+            }
+        }
         sealed class SectorChoices { public bool? expanded; }
 
         event Action BuildSubmitted;
@@ -807,7 +834,7 @@ namespace Ledger.Player
 
         sealed class QueueChoices
         {
-            public bool filters, spending, automaticPrivate;
+            public bool filters, spending, automaticPrivate, fetched;
             public bool? returns;
             public int? category;
             public int page, returnPage, sort, filter, projectSort;
@@ -818,9 +845,8 @@ namespace Ledger.Player
                 =new Dictionary<(string,string,string,int?,int?,int),bool>();
         }
 
-        static void Returns(QueueChoices choices,VisualElement root,GameTables tables,JObject q,CampaignScreen desktop,Func<string,string,double> levels)
+        static void Returns(QueueChoices choices,VisualElement root,GameTables tables,JObject plan,CampaignScreen desktop,Func<string,string,double> levels)
         {
-            if(!(q["returns"] is JObject plan)){Text(root,"Investment estimates unavailable.");return;}
             string Name(string table,string id)=>(string)tables.Find(table,id)?["name"]??id;
             string Building(string id)=>Name("buildings",id);
             string Good(string id)=>Name("goods",id);
@@ -1002,6 +1028,39 @@ namespace Ledger.Player
             Action refreshSectors=null;
             var choices=CampaignScreen.ReportMemory<QueueChoices>(root);
             VisualElement returns=null;
+            JObject estimates=null;
+            (int week,int orders) quoted=default;
+            bool fetching=false,failed=false;
+            void PaintReturns()
+            {
+                if(returns==null)return;
+                returns.Clear();
+                if(choices.returns!=true)return;
+                if(estimates!=null && quoted==desktop.EstimateVersion)
+                {
+                    Returns(choices,returns,tables,estimates,desktop,Ordered);
+                    return;
+                }
+                estimates=null;
+                if(fetching){Text(returns,"Loading investment estimates…");return;}
+                if(choices.fetched)Text(returns,"Estimates are out of date.");
+                if(failed)Text(returns,"Investment estimates unavailable.");
+                Text(returns,"Compare the expected returns on private construction projects.",14);
+                var fetch=Click(returns,"Fetch estimates",()=>{
+                    if(fetching || estimates!=null || choices.returns!=true)return;
+                    quoted=desktop.EstimateVersion;
+                    fetching=true;
+                    PaintReturns();
+                    desktop.FetchReturns(root,quoted,result=>{
+                        fetching=false;
+                        estimates=result;
+                        failed=result==null;
+                        if(result!=null)choices.fetched=true;
+                        PaintReturns();
+                    });
+                });
+                fetch.name="fetch-estimates";
+            }
             var body = new VisualElement();
             if(desktop!=null)
             {
@@ -1022,14 +1081,14 @@ namespace Ledger.Player
                     body.style.display=showReturns?DisplayStyle.None:DisplayStyle.Flex;
                     returns.style.display=showReturns?DisplayStyle.Flex:DisplayStyle.None;
                     Tab(national,!showReturns);Tab(investment,showReturns);
-                    if(showReturns && returns.childCount==0)Returns(choices,returns,tables,q,desktop,Ordered);
+                    if(showReturns)PaintReturns();
                 }
                 national.clicked+=()=>Switch(false);
                 investment.clicked+=()=>Switch(true);
                 if(choices.returns ?? (Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="construction-returns"))Switch(true);
             }
             scroll.Add(body);
-            var states = q["states"].OfType<JObject>().ToArray();
+            var states = (q["states"] as JArray)?.OfType<JObject>().ToArray() ?? Array.Empty<JObject>();
             Action redraw=null;
             bool Send(string kind, object args)
             {
@@ -1666,8 +1725,7 @@ namespace Ledger.Player
                     CountLevels();
                     UpdateQueueSummary();
                     refreshSectors?.Invoke();
-                    returns?.Clear();
-                    if(choices.returns==true && desktop!=null)Returns(choices,returns,tables,q,desktop,Ordered);
+                    PaintReturns();
                     if(choices.automaticPrivate && queue.Count>0 && group=="All" && kind==null)
                     {
                         choices.automaticPrivate=false;

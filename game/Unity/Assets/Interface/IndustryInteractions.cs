@@ -98,7 +98,7 @@ namespace Ledger.Player
             await RegistryMode("Group sites by building type"," building types","industry-registry-by-type");
 
             var sites=await Task.Run(()=>session.Inspect("buildings"));
-            OpenSite(sites,(string)sites["buildings"].First()["id"]);
+            Open("buildings","site:"+(string)sites["buildings"].First()["id"]);
             await destination("site");
             foreach(var tab in new[]{"Workforce","Modifiers","History","Information"})await Change(tab);
 

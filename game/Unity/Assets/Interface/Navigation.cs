@@ -623,7 +623,7 @@ namespace Ledger.Player
             await Wait("buildings");
             var directory=reportCache[2].data;
             Require(directory!=null && activeVisit.content.Q("directory-row-farm")!=null,"missing directory");
-            var freshDirectory=await Task.Run(()=>session.Inspect("buildings"));
+            var freshDirectory=await Task.Run(()=>session.Inspect("buildings-directory"));
             void CheckDirectory()
             {
                 var entry=reportCache[2];
@@ -636,7 +636,7 @@ namespace Ledger.Player
                 b["into"]?.Type is null or JTokenType.Null);
             string id=(string)farm["id"];
             var content=activeVisit.content;
-            OpenSite(directory,id);
+            Open("buildings","site:"+id);
             await Wait("site");
             Require(activeVisit.selection==id && !string.IsNullOrEmpty(id),"wrong site");
             CheckDirectory();
@@ -883,7 +883,7 @@ namespace Ledger.Player
             }
             else if(capture=="site" || capture.StartsWith("site-")){
                 var detail=await Task.Run(()=>session.Inspect("buildings"));
-                OpenSite(detail,(string)detail["buildings"].First()["id"]);
+                Open("buildings","site:"+(string)detail["buildings"].First()["id"]);
                 while(busy)await Task.Yield();
             }
             else if(capture=="construction-cancel" || capture=="construction-move" || capture=="construction-active")

@@ -337,7 +337,8 @@ namespace Ledger.Player
             Check();
             context.Read(w, nation, panel, view);
             Check();
-            industry.Read(w, nation, panel, view, selectedGoodOnly: true);
+            var industryPanel=(string)view["selectedBuilding"] is string siteId ? "ui/site|"+siteId : panel;
+            industry.Read(w, nation, industryPanel, view, selectedGoodOnly: true);
             Check();
             laws.Read(w, nation, panel, view);
             Check();
@@ -361,6 +362,12 @@ namespace Ledger.Player
 
         internal JObject Inspect(string panel,bool omitHouseholds,Func<bool> stopped) =>
             ReadPublished(w=>Describe(w,panel,omitHouseholds,stopped),stopped);
+
+        internal JObject PlannerForecast(string type,Func<bool> stopped) =>
+            ReadPublished(w=>buildings.PlannerForecast(w,nation,type,stopped),stopped);
+
+        internal JObject DirectPlan(string type,string state) =>
+            ReadPublished(w=>BuildingViews.DirectPlan(w,nation,type,state));
 
         internal JArray SectorChoices(string state) =>
             ReadPublished(w=>ConstructionViews.SectorChoices(w,nation,state));

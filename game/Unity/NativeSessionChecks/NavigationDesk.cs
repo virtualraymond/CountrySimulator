@@ -55,6 +55,7 @@ partial class NavigationDesk
     sealed class PaintingBatch : IDisposable
     {
         internal void Start(bool buildings){}
+        internal void Directory(JObject view){}
         public void Dispose(){}
     }
 
@@ -86,6 +87,7 @@ partial class NavigationDesk
     readonly List<(string scenario,double mount,double handler)> measurements=new();
     CampaignSession session;
     PaintingBatch mountingArt;
+    bool repaying=>false;
     Visit activeVisit,refreshVisit;
     PendingEarlyReport pendingEarlyReport;
     ReportSnapshot[] reportCache=new ReportSnapshot[4];

@@ -7,7 +7,7 @@ namespace Ledger.Simulation
 {
     public sealed partial class BuildingViews
     {
-        static void Offers(NativeWorld w,int n,JObject b,JObject copy)
+        static void Offers(NativeWorld w,int n,JObject b,JObject copy,bool saleOnly=false)
         {
             var x=w.State;
             var shares=b["shares"] as JArray;
@@ -33,7 +33,7 @@ namespace Ledger.Simulation
                 copy["sale"]=new JObject { ["levels"]=levels,["price"]=price,["wait"]=wait,["forced"]=forced,
                     ["blocked"]=blocked,["on"]=!blocked && (forced || (int?)b["saleNation"]==n) };
             }
-            if(!(x["politics"] is JObject)) return;
+            if(saleOnly || !(x["politics"] is JObject)) return;
             var owners=shares.Where(sh=>(int)sh["type"]==3 && !Has(sh["heldBy"]) && (double)sh["lv"]>0)
                 .OrderBy(sh=>sh["loanIds"]?.HasValues==true).ThenByDescending(sh=>(double)sh["lv"]).ThenBy(sh=>(int)sh["id"]).ToList();
             if(owners.Count==0) return;

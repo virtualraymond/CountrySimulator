@@ -116,6 +116,7 @@ namespace Ledger.Player
             if(end>=0)route=route.Substring(0,end);
             string title=route switch {
                 "budget-overview"=>"Budget", "market-panel"=>"Market", "markets"=>"Market orders", "trade-policy"=>"Trade policy", "trade-summary"=>"Trade",
+                "construction-queue" or "construction-returns" or "construction-planner"=>"Construction", "project" or "building-site" or "buildings-directory"=>"Buildings",
                 "registry"=>"Building registry", "good"=>"Goods", "setup"=>"New game",
                 _=>RailItems.FirstOrDefault(item=>item.route==route).title ??
                     (route.Length==0?"report":char.ToUpperInvariant(route[0])+route.Substring(1))
@@ -967,10 +968,10 @@ namespace Ledger.Player
             feedback.style.backgroundColor = string.IsNullOrEmpty(feedback.text) ? Color.clear : (Color)new Color32(25,34,43,235);
         }
 
-        // Construction waits for its smaller queue report.
+        // Only the queue avoids investment inspection.
         // An early report extends the running step, so expensive reports such as diplomacy stay out.
         static readonly System.Collections.Generic.HashSet<string> EarlyReports = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal) {
-            "budget-overview","market-panel","buildings","trade-summary","trade-policy",
+            "construction-queue","budget-overview","market-panel","buildings-directory","trade-summary","trade-policy",
             "workforce","population","laws","research","ui/good","ui/freight","ui/overseas",
             "ui/radicals","ui/log","ui/gazette","verdict","history","debt"
         };
@@ -1141,7 +1142,7 @@ namespace Ledger.Player
             if(session==null)return;
             if(Defer(()=>ReadReport(source,show,detail,readOnlyReport,omitHouseholds),source))
             {
-                if(EarlyReport(source) && (source!="buildings" || readOnlyReport) && stepping && automaticStep && !activeStep.IsCompleted &&
+                if(EarlyReport(source) && (source!="buildings-directory" || readOnlyReport) && stepping && automaticStep && !activeStep.IsCompleted &&
                    detail==null && refreshVisit==null && !goingBack && queuedActions.Count==0 &&
                    EarlyOrdersMatch(source) && !session.DisplayDay.WeekEnd)
                 {
@@ -1167,7 +1168,7 @@ namespace Ledger.Player
             var cache=reportCache;
             int slot=detail!=null ? -1 : source switch {
                 "budget"=>0, "budget-overview"=>1,
-                "buildings" when readOnlyReport && reload==null=>2,
+                "buildings-directory" when readOnlyReport && reload==null=>2,
                 "workforce" when readOnlyReport && reload==null=>3, _=>-1
             };
             if(reload==null)Opening(source);
@@ -1200,9 +1201,10 @@ namespace Ledger.Player
                         }
                         catch(OperationCanceledException){return null;}
                     });
-                    // Queue the report first. The directory shares the pool with just one decoder.
-                    art?.Start(source=="buildings");
+                    if(art!=null && source!="buildings-directory")art.Start(false);
                     view=await reportTask;
+                    if(art!=null && source=="buildings-directory" && view!=null && this!=null &&
+                        session==active && !Stopped())art.Directory(view);
                     // Even a fast cache hit must let the initiating click and feedback paint first.
                     if(requestedFrame==Time.frameCount && this!=null && session==active &&
                         version==navigationVersion && nextAction==null)await Awaitable.NextFrameAsync();
@@ -1253,6 +1255,8 @@ namespace Ledger.Player
 
         string ReportSource(string name,string state=null)
         {
+            if(name=="construction")return "construction-queue";
+            if(name=="buildings")return state?.StartsWith("site:")==true?"building-site/"+state.Substring(5):"buildings-directory";
             if(name=="interests")return "laws";
             if(ExtraPages.Contains(name))return "ui/"+name+"|"+state;
             bool overview=name=="trade" && (string.IsNullOrEmpty(state) || state is "foreign" or "domestic" ||
@@ -1260,7 +1264,7 @@ namespace Ledger.Player
             return overview ? "trade-summary" : name=="budget" && state==null && lastBudgetTab!=3 ? "budget-overview" : PanelSource(name,state);
         }
 
-        void Open(string name,string state=null)
+        void Open(string name,string state=null,VisualElement priorQueue=null)
         {
             var source=ReportSource(name,state);
             bool overview=source=="trade-summary";
@@ -1271,13 +1275,13 @@ namespace Ledger.Player
                 if(name=="budget" && state!=null)view["budgetTab"]=state;
                 if(name=="workforce" && state=="pool")view["workforceTab"]=1;
                 if(name=="buildings"&&state?.StartsWith("site:")==true){
-                    if(this!=null)OpenSite(view,state.Substring(5));
+                    if(this!=null)ShowSite(view,state.Substring(5),view["record"] as JObject);
                     return;
                 }
                 if(name=="workforce" && state?.StartsWith("profession:")==true)view["selectedProfession"]=state.Substring(11);
                 else if (state != null) view["selectedState"] = state;
                 LessonEvent("open",new {screen=name=="budget"?"money":name});
-                Render(name, view, state);
+                Render(name, view, state,priorQueue);
             },readOnlyReport:readOnlyReport,
                 omitHouseholds:name=="population" && state==null && refreshVisit==null);
         }
@@ -1289,7 +1293,7 @@ namespace Ledger.Player
             "marketorders"=>"markets","paths"=>"verdict",_=>name
         };
 
-        void Render(string name, JObject view, string state=null)
+        void Render(string name, JObject view, string state=null,VisualElement priorQueue=null)
         {
             void Issue(JObject cmd)
             {
@@ -1324,19 +1328,24 @@ namespace Ledger.Player
                     else if(route=="laws") Open("laws","group:"+id);
                     else Navigate(route,id);
                 });
-            else if (name == "construction") ConstructionScreen.Show(Panel(), setup.Tables, view, Issue, Back);
+            else if (name == "construction")
+            {
+                var panel=Panel();
+                if(priorQueue is ReportPanel prior)((ReportPanel)panel).memory=prior.memory;
+                ConstructionScreen.Show(panel, setup.Tables, view, Issue, Back);
+            }
             else if (name == "population") Population(view);
             else if (name == "census") CensusDirectory(view);
             else if (name == "events") ShowEvents(view, Issue);
             else if (name=="trade" && (bool?)view["tradeOverview"]==true)
             {
                 var overview=Panel();
-                TradeOverviewScreen.Show(overview, setup.Tables, view, Issue, Back, Open, (r,id)=>Navigate(r,id), Plan, BuildSeal);
+                TradeOverviewScreen.Show(overview, setup.Tables, view, Issue, Back, (r,id)=>Open(r,id), (r,id)=>Navigate(r,id), Plan, BuildSeal);
                 // After an order, Back rebuilds this visit. Read the tab and good selected before leaving.
                 Frame(name,()=>Open("trade",overview.userData as string ?? state),state);
                 return;
             }
-            else if (name == "trade") TradeScreen.Show(Panel(), setup.Tables, view, Issue, Back, Open, (r,id)=>Navigate(r,id), Plan, BuildSeal);
+            else if (name == "trade") TradeScreen.Show(Panel(), setup.Tables, view, Issue, Back, (r,id)=>Open(r,id), (r,id)=>Navigate(r,id), Plan, BuildSeal);
             else if (name == "history") History(view);
             else if (name == "alerts") Alerts();
             else if (name == "debt") Debt(view);

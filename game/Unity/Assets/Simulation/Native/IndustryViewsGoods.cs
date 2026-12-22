@@ -131,7 +131,7 @@ namespace Ledger.Simulation
                 }
             }
 
-            JArray Commodities(int cap,bool detailed,int selected,string requested)
+            JArray Commodities(int cap,bool detailed,int selected,string requested,bool localOnly)
             {
                 bool hasServices=t.Has("services");
                 bool Visible(JToken row)=>hasServices || (string)row["kind"] is not ("service" or "freight");
@@ -177,6 +177,8 @@ namespace Ledger.Simulation
                         double shelf=At(stock["qty"],i), inputs=At(stock["inQty"],i), store=At(stock["store"],i);
                         double sell=At(m["supply"],i), buy=At(m["demand"],i);
                         supply+=sell; demand+=buy; qty+=shelf+inputs+store;
+                        // State tabs share the selected location. Keep national totals for the picker.
+                        if(localOnly && st!=selected) continue;
                         var row=new JObject { ["price"]=At(m["price"],i),["base"]=At(m["base"],i),["supply"]=sell,
                             ["demand"]=buy,["fill"]=At(m["fill"],i),["made"]=At(flows["made"],i,sell),["used"]=At(flows["used"],i,buy),
                             ["imp"]=At(flows["shippedIn"],i),["exp"]=At(flows["shippedOut"],i),["balance"]=sell-buy,
