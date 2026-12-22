@@ -11,6 +11,7 @@ Use the private game folder. Check what is present before selecting a project. U
 - [audit.py](../runs/Documentation-audit/audit.py) inventories Markdown routes, skill links and imports from both instruction trees. See the [Documentation audit](../runs/Documentation-audit/README.md) for usage and limits.
 
 ## Unity
+- `Unity/SaveReaderChecks/check.mjs` verifies legacy quarantine cleanup with `--retired-disease`. `Unity/CityChecks/check.mjs` checks housing by map ID. See [fixtures and commands](../runs/Disease-removal/README.md#reuse).
 - `Unity/Assets/Simulation/*` owns native rules and time. [Staple and legacy campaign checks](../runs/Famine-removal/README.md#reuse) exercise NativeChecks --food-balance and --food-migration. [Factory smoke checks](../runs/Simulation09A/README.md) use Unity/NativeChecks/PollutionChecks.cs to compare actual Works production, living standards and monthly pressure. `Unity/Assets/Player/*` runs playback and player integration.
 - `Unity/Assets/Interface/*` contains screens and styling. `Unity/Assets/*.tss` selects the theme when present. `Unity/Assets/RealEarth/*` handles geography, camera and rendering.
 - `Unity/Assets/Editor/*` contains editor automation. `Unity/Tools/*` prepares content and `Unity/Parity/*` compares implementations. See `Unity/Parity/EarthPerformance.md` for isolated Chrome and IL2CPP measurements, autosave checks and the two-year growth report.

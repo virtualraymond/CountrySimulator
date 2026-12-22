@@ -1,5 +1,7 @@
 # Measuring simulation performance
 
+[Legacy disease saves](../runs/Disease-removal/README.md) covers retired orders, population columns and clean reloads.
+
 [Food shortages and famine retirement](../runs/Famine-removal/README.md) tracks household outcomes, political participation and campaign migration across matched Earth openings.
 
 For live stalls, open the [complete interactive report](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/USA-1836-full-profile.html#findings) or follow the [capture and method search instructions](../workflows/unity-tick-trace.md#whole-player-workflow) for the [whole player profiler](../runs/Method-profiling/README.md#whole-player-capture). Its [USA timeline and opportunities](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/README.md) separate simulation, navigation, frame, image decode and memory costs.
