@@ -339,10 +339,12 @@ namespace Ledger.Player
             var sorts=new Button[3];
             string[] columns={"Route / cargo","Moved","Freight"};
             var matches=new List<int>();
-            var previous=Key(paging,"prev","Previous",90,()=>{memory.page--;memory.selected=null;Draw();});
-            var position=ShippingText(paging,"",242,12);
+            Button previous=null,next=null;
+            Label position=null;
+            previous=Key(paging,"prev","Previous",90,()=>{memory.page--;memory.selected=null;Draw();});
+            position=ShippingText(paging,"",242,12);
             position.style.unityTextAlign=TextAnchor.MiddleCenter;
-            var next=Key(paging,"next","Next",90,()=>{memory.page++;memory.selected=null;Draw();});
+            next=Key(paging,"next","Next",90,()=>{memory.page++;memory.selected=null;Draw();});
             void Filter(bool reset)
             {
                 if(reset){memory.page=0;memory.selected=null;}
