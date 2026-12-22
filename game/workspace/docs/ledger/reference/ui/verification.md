@@ -6,6 +6,8 @@ For authorized checks, stay within the approved scope. Start with the remaining 
 
 ## Queue and menu clicks
 
+The [Construction Interaction selector](../../runs/UI-latency/README.md#construction-interaction-selector) passed all six category checks, the Grain farm state list, filter and restore, and a separate five-level Ohio order in paused USA. This verifies behavior only.
+
 At 179b37a4, [paused USA clicks and one week of construction](../../runs/UI-latency/README.md#queue-and-menu-fixes--22-december-2026) verified the queue, explicit Fetch estimates, stale Back, named and automatic orders, state placement and the affected menu destinations. Functional evidence only. Visual parity remains open.
 
 ## Selected Goods clicks
