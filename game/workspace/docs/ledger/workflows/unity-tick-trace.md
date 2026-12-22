@@ -2,7 +2,7 @@
 
 ## Whole player workflow
 
-Start with the [annotated USA tour](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/USA-1836-full-profile.html#findings) or [capture notes](../runs/Method-profiling/README.md#whole-player-capture). In the guarded game folder, follow `Unity/MethodProfiler/PLAYER.md` for prerequisites, preview creation, build flags and the short player copy. Use PowerShell 7. The commands below name the entry points for each phase.
+Start with the [annotated USA tour](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/USA-1836-full-profile.html#findings) or [capture notes](../runs/Method-profiling/README.md#whole-player-capture). In the private game folder, follow `Unity/MethodProfiler/PLAYER.md` for prerequisites, preview creation, build flags and the short player copy. Use PowerShell 7. The commands below name the entry points for each phase.
 
 | Phase | Command or action |
 | --- | --- |
@@ -21,7 +21,7 @@ Choose `tour` for the 84-day unpaused USA run with twelve orders and four tab ch
 3. For UI work use the frame scopes. For example, frame 8303 records 400.898 ms in `EarthImages.Decode` during the Buildings mount. Distinguish measured spans from methods inferred by reading source. Manual reports list available closed method intervals in `player.html` and exclude the unfinished interval.
 4. Keep the timing scope with each number. Player method blocks can include order entry and refreshes outside the advance loop. Nested calls and concurrent workers overlap. Input dispatch through frame end cannot establish device or monitor latency. Compare speed using matched clean runs.
 
-Start with [ledger-profile](ledger-profile.md), the [saved Unity Deep report](../runs/Method-profiling/deep16.html) and the [worked analysis](../runs/Earth-104-20pct/README.md). Use the guarded game directory for commands. The shared tool and its full build, launch and parity instructions are in `Unity/MethodProfiler/README.md`.
+Start with [ledger-profile](ledger-profile.md), the [saved Unity Deep report](../runs/Method-profiling/deep16.html) and the [worked analysis](../runs/Earth-104-20pct/README.md). Use the private game directory for commands. The shared tool and its full build, launch and parity instructions are in `Unity/MethodProfiler/README.md`.
 
 ## Read an existing capture
 
