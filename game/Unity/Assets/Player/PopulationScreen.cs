@@ -10,6 +10,71 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
+        static string PopulationSymbol(string id)
+        {
+            string key=id switch {
+                "cottagers"=>"bn-pop-straw-hat","servants"=>"bn-pop-cloche","hands"=>"bn-pop-spade",
+                "farmers"=>"bn-pop-pitchfork","operatives"=>"action-wrench","mechanics"=>"bn-pop-compass",
+                "bookkeepers"=>"bn-pop-spectacles","bureaucrats"=>"bn-pop-inkwell","merchants"=>"bn-pop-register",
+                "professionals"=>"bn-pop-mortarboard","proprietors"=>"bn-pop-top-hat","gentry"=>"bn-pop-signet",
+                "clergymen"=>"bn-pop-prayer","officers"=>"bn-pop-medal",_=>null
+            };
+            return key!=null&&Painting(key)!=null?key:"pf-"+id;
+        }
+
+        static void PopulationFrame(VisualElement area)
+        {
+            var rim=Painting("bn-pop-chart-rim",true);
+            if(!rim){FrameMarketChart(area,true);return;}
+            // The 998 px aperture is centred in the 1254 px painted surround.
+            if(!chartBacking)chartBacking=Resources.Load<Texture2D>("chart-backing");
+            void Layer(Texture2D texture,float inset)
+            {
+                var layer=new VisualElement{pickingMode=PickingMode.Ignore};
+                layer.style.position=Position.Absolute;
+                layer.style.left=layer.style.top=layer.style.right=layer.style.bottom=Length.Percent(-inset);
+                layer.style.backgroundImage=texture;
+                area.Add(layer);
+            }
+            Layer(chartBacking,1);
+            Layer(rim,12.7f);
+        }
+
+        static void PopulationWood(Button button,bool corners=false)
+        {
+            var normal=Painting("bn-pop-wood-normal",true);
+            if(!normal)return;
+            var hover=Painting("bn-pop-wood-hover",true);
+            var pressed=Painting("bn-pop-wood-pressed",true);
+            button.style.backgroundImage=normal;
+            bool inside=false;
+            button.RegisterCallback<PointerEnterEvent>(_=>{inside=true;if(button.enabledSelf&&hover)button.style.backgroundImage=hover;});
+            button.RegisterCallback<PointerLeaveEvent>(_=>{inside=false;if(button.enabledSelf)button.style.backgroundImage=normal;});
+            button.RegisterCallback<PointerDownEvent>(e=>{
+                if(e.button==0&&button.enabledSelf&&pressed)button.style.backgroundImage=pressed;
+            },TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerCaptureOutEvent>(_=>{if(button.enabledSelf)button.style.backgroundImage=inside&&hover?hover:normal;});
+            if(!corners)return;
+            foreach(bool top in new[]{true,false})
+            foreach(bool left in new[]{true,false})
+            {
+                var art=Art(button,top==left?"bn-pop-corner-left":"bn-pop-corner-right",18,18);
+                art.pickingMode=PickingMode.Ignore;
+                art.style.position=Position.Absolute;
+                if(left)art.style.left=1;else art.style.right=1;
+                if(top)art.style.top=1;
+                else {art.style.bottom=1;art.style.rotate=new Rotate(Angle.Degrees(180));}
+            }
+        }
+
+        static void PopulationArrow(Button button,string key)
+        {
+            if(!Painting(key))return;
+            button.text="";
+            button.style.alignItems=Align.Center;button.style.justifyContent=Justify.Center;
+            Art(button,key,14,14).pickingMode=PickingMode.Ignore;
+        }
+
         static Color MutedInk => new Color32(202,193,171,255);
         static Color FineRule => new Color32(189,157,98,80);
         // The three bindings and their inset strips share one cached grain per colour.
@@ -310,10 +375,10 @@ namespace Ledger.Player
             {
                 var strip=ReportLine(parent,29);
                 strip.name="census-fold-"+key;
-                strip.style.backgroundImage=Painting("bn-directory-building-title",true);
+                strip.style.backgroundImage=Painting("bn-pop-filters-heading",true)??Painting("bn-directory-building-title",true);
                 strip.style.paddingLeft=7;
                 strip.style.borderBottomColor=FineRule;strip.style.borderBottomWidth=1;
-                var glyph=Art(strip,"action-filter-chevron",16,16);
+                var glyph=Art(strip,Painting("bn-pop-fold")?"bn-pop-fold":"action-filter-chevron",16,16);
                 glyph.style.marginRight=4;
                 ReportCopy(strip,title,14,true).style.color=BarIvory;
                 var content=new VisualElement();parent.Add(content);
@@ -332,7 +397,7 @@ namespace Ledger.Player
             var reset=new Button{name="census-reset",text="Reset"};filters.Add(reset);Enamel(reset);
             reset.style.height=34;
             reset.style.marginTop=reset.style.marginBottom=6;
-            reset.style.backgroundImage=Painting("bn-directory-registry-footer",true);
+            PopulationWood(reset);
             var tools=ReportLine(filters,32);
             var search=new TextField{name="census-search",value=memory.search};
             tools.Add(search);
@@ -592,8 +657,12 @@ namespace Ledger.Player
                 purchaseHeading.style.display=purchaseTotal.style.display=memory.needs?DisplayStyle.Flex:DisplayStyle.None;
                 UpdateReset();
             }
-            void UpdateReset()=>reset.SetEnabled(memory.sort!="population"||!memory.descending||memory.needs||
+            void UpdateReset()
+            {
+                reset.SetEnabled(memory.sort!="population"||!memory.descending||memory.needs||
                 memory.search.Length>0||memory.professions.Count!=professions.Count||memory.states.Count!=states.Count);
+                reset.style.backgroundImage=Painting(reset.enabledSelf?"bn-pop-wood-normal":"bn-pop-reset-disabled",true)??Lacquer();
+            }
             toggle.clicked+=()=>{memory.needs=!memory.needs;ShowColumns();list.RefreshItems();};
             var buttons=new System.Collections.Generic.List<(Button tile,Label count,string key,bool job,double unfiltered)>();
             var choices=new System.Collections.Generic.List<(Button all,Button none,bool job)>();
@@ -652,6 +721,8 @@ namespace Ledger.Player
                     int n=(job?memory.professions:memory.states).Count;
                     Edge(all,n==(job?professions.Count:states.Count)?Brass:FineRule,1,2);
                     Edge(none,n==0?Brass:FineRule,1,2);
+                    all.style.backgroundImage=Painting(n==(job?professions.Count:states.Count)?"bn-pop-wood-selected":"bn-pop-wood-normal",true)??Lacquer();
+                    none.style.backgroundImage=Painting(n==0?"bn-pop-wood-selected":"bn-pop-wood-normal",true)??Lacquer();
                 }
                 clear.SetEnabled(memory.search.Length>0);
                 ShowColumns();
@@ -706,7 +777,7 @@ namespace Ledger.Player
                     tile.style.marginTop=tile.style.marginBottom=1;
                     tile.style.flexDirection=job?FlexDirection.Column:FlexDirection.Row;
                     tile.style.alignItems=Align.Center;tile.style.justifyContent=Justify.Center;
-                    if(job)Art(tile,"pf-"+key,28,28);
+                    if(job)Art(tile,PopulationSymbol(key),28,28);
                     else
                     {
                         var caption=ReportCopy(tile,options[key],11);
@@ -835,7 +906,7 @@ namespace Ledger.Player
             census.style.marginLeft=census.style.marginRight=0;
             var footerArt=Painting("bn-directory-registry-footer",true);
             if(footerArt!=null)census.style.backgroundImage=footerArt;
-            Edge(census,Brass,.7f,3);
+            Edge(census,Brass,.7f,3);PopulationWood(census,true);
             void Overview()
             {
                 var strata=report["strata"] as JArray;
@@ -1047,7 +1118,8 @@ namespace Ledger.Player
                     }
                 }
                 bool canExpand=false;
-                ReportStrip(body,"Profession","ui-ic-worker");
+                var professionStrip=ReportStrip(body,"Profession","ui-ic-worker");
+                if(Painting("bn-pop-profession-heading",true) is Texture2D headingArt)professionStrip.style.backgroundImage=headingArt;
                 var pair=ReportLine(body);
                 var stateChart=new VisualElement();
                 var paletteIndex=visit.chartDetails?report["profList"].ToDictionary(p=>(string)p["id"],p=>(int)p["p"]):null;
@@ -1074,14 +1146,14 @@ namespace Ledger.Player
                     }
                     double size=report[field].Sum(x=>(double)x["value"]);
                     if(size<=0){ReportCopy(column,political?"Political Strength · 0":title+" · nothing to show");continue;}
-                    // The frame extends 5.5% beyond each edge. Keep both painted layers behind the live tiles.
+                    // Keep the rim behind the live tiles with clearance for its outer leaves.
                     var surround=new VisualElement{pickingMode=PickingMode.Ignore};
                     column.Add(surround);
                     bool expandedJobs=jobs&&visit.chartDetails;
-                    int side=expandedJobs?106:172;
+                    int side=jobs?106:172;
                     surround.style.width=surround.style.height=side;surround.style.maxWidth=Length.Percent(90);
                     surround.style.alignSelf=Align.Center;surround.style.marginTop=15;surround.style.marginBottom=14;
-                    FrameMarketChart(surround,true);
+                    PopulationFrame(surround);
                     var chart=new VisualElement();surround.Add(chart);
                     chart.style.width=chart.style.height=side;chart.style.maxWidth=Length.Percent(100);
                     chart.style.backgroundColor=(Color)new Color32(21,24,25,255);
@@ -1126,9 +1198,11 @@ namespace Ledger.Player
                         var tile=new VisualElement();chart.Add(tile);
                         tile.style.position=Position.Absolute;
                         tile.style.left=Length.Percent((float)r["x"]/4);
-                        tile.style.top=(float)r["y"];
+                        // Composition reports a 400 by 170 rectangle. Only the profession maps shrink.
+                        float y=(float)r["y"],h=Math.Max(0,(float)r["h"]-1.5f);
+                        tile.style.top=jobs?Length.Percent(y*100/170):new Length(y);
                         tile.style.width=Length.Percent(Math.Max(0,(float)r["w"]-1.5f)/4);
-                        tile.style.height=Math.Max(0,(float)r["h"]-1.5f);
+                        tile.style.height=jobs?Length.Percent(h*100/170):new Length(h);
                         ColorUtility.TryParseHtmlString((string)r["color"],out var tint);
                         // Keep the treemap colours recognizable under a shallow, illuminated bevel.
                         tile.style.backgroundColor=Color.Lerp(tint,new Color32(22,28,37,255),.35f);
@@ -1170,8 +1244,8 @@ namespace Ledger.Player
                         var swatch=new VisualElement();legend.Add(swatch);
                         swatch.style.width=swatch.style.height=expandedJobs?14:10;swatch.style.backgroundColor=tile.style.backgroundColor;
                         swatch.style.marginRight=4;Edge(swatch,FineRule,.6f,2);
-                        if(jobs&&id!=null&&Painting("pf-"+id)!=null)
-                            Art(legend,"pf-"+id,14,14).style.marginRight=2;
+                        if(jobs&&id!=null&&Painting(PopulationSymbol(id))!=null)
+                            Art(legend,PopulationSymbol(id),14,14).style.marginRight=2;
                         var label=ReportCopy(legend,caption,expandedJobs?13:11);
                         label.style.whiteSpace=WhiteSpace.NoWrap;
                         label.style.overflow=Overflow.Hidden;label.style.textOverflow=TextOverflow.Ellipsis;
@@ -1206,7 +1280,7 @@ namespace Ledger.Player
                         if(visit.chartDetails)body.Q<VisualElement>(className:"population-chart-detail")?.Focus();
                         else body.Q<Button>(toggle)?.Focus();
                     });
-                    more.name=toggle;
+                    more.name=toggle;PopulationWood(more);
                     // A forced focus after a pointer click opens the first entry's hint over the chart.
                     more.RegisterCallback<NavigationSubmitEvent>(_=>restoreFocus=true,TrickleDown.TrickleDown);
                     more.RegisterCallback<PointerDownEvent>(_=>restoreFocus=false,TrickleDown.TrickleDown);
@@ -1386,7 +1460,7 @@ namespace Ledger.Player
                         ColorUtility.TryParseHtmlString((string)report["palette"][(int)prof["p"]],out var tint);
                         swatch.style.width=swatch.style.height=10;swatch.style.backgroundColor=tint;
                         swatch.style.marginRight=5;
-                        if(Painting("pf-"+profId)!=null)Art(key,"pf-"+profId,16,16).style.marginRight=3;
+                        if(Painting(PopulationSymbol(profId))!=null)Art(key,PopulationSymbol(profId),16,16).style.marginRight=3;
                         var job=ReportCopy(key,(string)prof["name"],12);
                         job.style.flexGrow=job.style.flexShrink=1;
                         job.style.color=BarBlue;
