@@ -1146,6 +1146,7 @@ namespace Ledger.Player
         static readonly System.Collections.Generic.HashSet<string> StoredReports = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal) {
             "ui/good",
             "buildings-directory","building-site",
+            "population",
         };
         ReportStore reports;
 
