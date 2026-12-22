@@ -95,6 +95,7 @@ partial class NavigationDesk
     Action nextAction;
     volatile bool stopPlayback;
     bool busy,stepping,readingReport,automaticStep,goingBack,orderDebug;
+    bool goodsHitPending;
     bool measure;
     int stepOrders,stepPending,navigationVersion,shownOrders,alertIndex,lastBudgetTab;
     double speed=1,credit;
@@ -269,6 +270,121 @@ partial class NavigationDesk
         Require(mounts.Count==before+1 && mounts[before].route=="markets","switch mounted wrong report");
     }
 
+    void SwitchGoods()
+    {
+        Console.Error.WriteLine("queue repeated scoped Goods navigation");
+        Desk();
+        var grain=session.Inspect("ui/good|grain",false,()=>false);
+        string state=(string)grain["capital"];
+        var goods=(JArray)grain["commodities"];
+        string second=(string)goods.First(row=>(string)row["id"]!="grain")["id"];
+        Require(!string.IsNullOrEmpty(state) && !string.IsNullOrEmpty(second),"Goods fixture");
+        string source="ui/good|grain|"+state;
+        var request=new Ledger.Simulation.GoodsRequest("grain",state,2,false);
+        var expected=session.Inspect(source,false,()=>false,request);
+        int orders=session.OrderVersion;
+        int accepted=0;
+        JObject result=null;
+        void Superseded(JObject view)=>failure=new InvalidDataException("superseded Goods callback");
+        void Accept(JObject view){accepted++;result=view;}
+        void CheckLocal()
+        {
+            var report=result?["goodsReport"];
+            Require(accepted==1 && opening==null && session.OrderVersion==orders,
+                "scoped Goods changed orders, left feedback or mounted incorrectly");
+            Require(report!=null && result["goodsFallback"]==null && (bool?)report["complete"]==true &&
+                (string)report["requested"]=="grain" && (string)report["good"]=="grain" &&
+                (string)report["state"]==state && (int?)report["tab"]==2 && (bool?)report["partners"]==false,
+                "wrong scoped Local Prices report or fallback");
+        }
+        ReadReport(source,Superseded,goodsRequest:new Ledger.Simulation.GoodsRequest("grain",state,1,true));
+        Require(readingReport,"first Goods read did not stay pending");
+        ReadReport("ui/good|"+second+"|"+state,Superseded,
+            goodsRequest:new Ledger.Simulation.GoodsRequest(second,state,1,true));
+        ReadReport(source,Accept,goodsRequest:request);
+        Idle();
+        CheckLocal();
+        Require(JToken.DeepEquals(result,expected),"wrong scoped Goods report");
+
+        // Hold the worker at the same stop callback as EarlyReportChecks so that
+        // neither admission nor delivery depends on how long a day takes.
+        void CheckDetached()
+        {
+            Console.Error.WriteLine("queue exact scoped Goods before day work");
+            var market=new Ledger.Simulation.GoodsRequest("grain",state,1,true);
+            string before=session.Snapshot().Serialize();
+            long day=session.DisplayDay.Index;
+            session.Inspect(source,false,()=>false,market);
+            expected=session.Inspect(source,false,()=>false,request);
+            orders=stepOrders=session.OrderVersion;
+            stepPending=session.PendingOrders.Count;
+            Require(!busy && stepPending==0 && !session.DisplayDay.WeekEnd,"expected idle Goods fixture");
+            accepted=0;
+            result=null;
+            using var entered=new ManualResetEventSlim();
+            using var release=new ManualResetEventSlim();
+            busy=stepping=automaticStep=true;
+            stopPlayback=false;
+            activeStep=session.StartStep(false,1,()=>{
+                entered.Set();
+                if(!release.Wait(TimeSpan.FromSeconds(10)))throw new TimeoutException("Blocked Goods desk");
+                return true; // Leave the fixture on the same day.
+            });
+            void Uninterrupted()
+            {
+                Require(stepping && !activeStep.IsCompleted && session.DisplayDay.Index==day &&
+                    !stopPlayback && !readingReport && pendingEarlyReport==null && session.earlyRequest==null &&
+                    nextAction==null && queuedActions.Count==0,"exact Goods request deferred or stopped playback");
+            }
+            try
+            {
+                Require(entered.Wait(TimeSpan.FromSeconds(10)),"missing held Goods worker");
+                ReadReport(source,Superseded,goodsRequest:market);
+                Uninterrupted();
+                Require(goodsHitPending,"missing Market admission");
+                CancelNavigation();
+                ReadReport(source,Accept,goodsRequest:request);
+                Uninterrupted();
+                Require(goodsHitPending && accepted==0,"missing Local Prices admission");
+                pump.Tick();
+                Check();
+                Uninterrupted();
+                CheckLocal();
+                Require(!goodsHitPending && !ReferenceEquals(result,expected) && JToken.DeepEquals(result,expected),
+                    "detached Local Prices payload mismatch");
+                result["goodsReport"]["state"]="presenter edit";
+                Require((string)expected["goodsReport"]["state"]==state &&
+                    !session.TryTakeGoods(source,request,day,orders,out _),"shared or reusable Goods report");
+            }
+            finally
+            {
+                release.Set();
+                try { activeStep.GetAwaiter().GetResult(); }
+                finally { session.AcceptStep();activeStep=Task.CompletedTask;Ready(); }
+            }
+            pump.Tick();
+            Check();
+            Require(accepted==1 && session.DisplayDay.Index==day && session.Snapshot().Serialize()==before,
+                "detached Goods navigation repeated or changed the campaign");
+        }
+        WeekStart();
+        if(session.ReuseGoods)CheckDetached();
+
+        Console.Error.WriteLine("queue scoped Goods during automatic step");
+        orders=session.OrderVersion;
+        accepted=0;
+        result=null;
+        StartDay();
+        ReadReport(source,Accept,goodsRequest:request);
+        // The worker can finish before admission or delivery. Both paths must retain the slice.
+        if(pendingEarlyReport!=null)
+            Require(pendingEarlyReport.request.goodsRequest is Ledger.Simulation.GoodsRequest early &&
+                early.Good=="grain" && early.State==state && early.Tab==2 && !early.Partners,
+                "early Goods request lost scope");
+        Idle();
+        CheckLocal();
+    }
+
     void Replace(CampaignSession other,bool early)
     {
         Console.Error.WriteLine("queue replace "+(early?"early":"ordinary"));
@@ -419,6 +535,7 @@ partial class NavigationDesk
             StartTab("workforce");
             StartTab("research");
             Switch();
+            SwitchGoods();
             Replace(other,false);
             Replace(other,true);
             ChangeOrders(build.command);

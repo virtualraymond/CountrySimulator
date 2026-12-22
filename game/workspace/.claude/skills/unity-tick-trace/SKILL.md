@@ -1,7 +1,9 @@
 ---
 name: unity-tick-trace
-description: Trace whole Unity player sessions, UI input, frame gaps and simulation stalls. Use Standard and Deep method profiles, allocation samples, workload counters and weekly stage traces.
+description: Trace whole Unity player sessions, UI input, frame gaps and simulation stalls. Read saved evidence or run only the batch Raymond requests, including Standard and Deep method profiles, allocation samples, workload counters and weekly stage traces.
 ---
+
+Only Raymond initiates and batches performance tests, profiling, traces and performance comparisons. Never start them automatically, including during delegated work or close-out. Use saved evidence and label unmeasured effects as estimates.
 
 Start with [profiling](../ledger-profile/SKILL.md), the [performance reference](../../../docs/ledger/reference/performance.md) and [worked Earth trial](../../../docs/ledger/runs/Earth-104-20pct/README.md).
 
