@@ -39,6 +39,8 @@ A later test advanced Real Earth as USA, seed 1, by 20 weeks with `f2cdb949` and
 
 ## Player timings
 
+Raymond chose to keep the change on 22 December 2026, knowing the later weeks are unclear.
+
 **The early gain faded, and weeks 17 to 20 are unclear.** Six fresh pairs of clean Windows IL2CPP Master players ran 20 weeks of Real Earth as USA, seed 1, fullscreen 3840 × 2160, with network, autosave and orders off, on 22 December 2026. The order was CB BC BC CB CB BC, with C the version after the change. The builds of `f2cdb949` and `dcde25c6` differ only in the three route files and share one content set. All 12 runs ended with world hash `9714475874521890`. No attempt was rejected and no pair was added after seeing results.
 
 | Weeks | Before, ms a week | After | Paired change (95% interval) | Faster in |
