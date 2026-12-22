@@ -10,6 +10,8 @@ The [private Earth 104-week trial](../runs/Earth-104-20pct/README.md) measured 3
 
 ## UI responsiveness
 
+The [Census purchases study](../runs/Census-purchases/README.md) measured 165,824 additional allocated bytes per full Population query on .NET 8. The eight paired batches could not establish a timing effect. Unity rendering and weekly simulation were outside the measurement.
+
 The [UI latency diagnostics](../runs/UI-latency/README.md) separate click feedback, report preparation and rendering. Use these instrumented traces for diagnosis. For final timings, compare matched runs of clean players with the same confirmed backend, build configuration, resolution and campaign state. Measure paused and live play separately.
 
 ## Method profiling
