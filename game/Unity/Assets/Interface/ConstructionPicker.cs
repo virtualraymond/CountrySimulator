@@ -551,7 +551,8 @@ namespace Ledger.Player
         {
             var panel = Panel();
             var expandedStates=ReportMemory<HashSet<(string type,string state)>>(panel);
-            if (!(view["construction"] is JObject plan) || !(plan["states"]?.First?["choices"] is JArray first) || first.Count==0)
+            if (!(view["construction"] is JObject plan) || plan["states"]?.First==null ||
+                !(plan["types"] is JArray plannerTypes) || plannerTypes.Count==0)
             {
                 Text(panel,"No government construction is available.",14);
                 Control(panel,"Construction queue",()=>Open("construction"));
@@ -574,7 +575,8 @@ namespace Ledger.Player
                 }
                 return false;
             }
-            var types=first.Select(x=>(string)x["type"]).ToArray();
+            var types=plannerTypes.Values<string>().ToArray();
+            var lockedTypes=plan["lockedTypes"].Values<string>().ToHashSet();
             JObject Building(string id)=>setup.Tables.Find("buildings",id);
             string Name(string id)=>(string)Building(id)?["name"] ?? id;
             string Group(string id)=>((string)Building(id)?["group"] ?? "Other").Split(':',',','(')[0].Split(new[]{" and "},StringSplitOptions.None)[0].Trim();
@@ -899,7 +901,7 @@ namespace Ledger.Player
                     var missing=plan["missing"]?[id]?.Values<string>().ToArray()??Array.Empty<string>();
                     var later=plan["later"]?[id]?.Values<string>().ToHashSet()??new HashSet<string>();
                     var blockers=methods[id].Select(m=>m["needs"]?.Values<string>().FirstOrDefault(later.Contains)).ToArray();
-                    bool locked=missing.Length>0 || (blockers.Length>0 && blockers.All(x=>x!=null));
+                    bool locked=lockedTypes.Contains(id);
                     string absent=locked?null:MissingBuildingResource(id,states);
                     string hint=Name(id);
                     if(fixedNote!=null)
@@ -913,8 +915,8 @@ namespace Ledger.Player
                         icon.style.position=Position.Absolute;
                         icon.style.right=2; icon.style.top=2;
                         item.style.opacity=.65f;
-                        string tech=missing.FirstOrDefault()??blockers[0];
-                        hint+=$" · Locked. Research {Tech(tech)} ({tech}) first.";
+                        string tech=missing.FirstOrDefault()??blockers.FirstOrDefault(x=>x!=null);
+                        hint+=tech==null?" · Locked. Check requirements.":$" · Locked. Research {Tech(tech)} ({tech}) first.";
                     }
                     else
                     {
@@ -1638,7 +1640,7 @@ namespace Ledger.Player
                     var caption=Text(card,Name(id)+"\n"+$"{built:0.#} built"+(queued>0?$" · {queued:0.#} queued":""),12);
                     caption.style.flexShrink=1;
                     caption.pickingMode=PickingMode.Ignore;
-                    bool locked=(string)first[Array.IndexOf(types,id)]["reason"]=="locked";
+                    bool locked=lockedTypes.Contains(id);
                     card.tooltip=locked?"Locked · check Technology":Name(id)+" · compare states";
                     if(locked)card.style.opacity=.6f;
                 }

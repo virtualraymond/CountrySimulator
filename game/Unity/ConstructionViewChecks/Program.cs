@@ -45,12 +45,17 @@ foreach(string route in new[]{"construction-queue","construction-returns","const
         if(field.Name=="states")
         {
             var expected=(JArray)field.Value.DeepClone();
-            foreach(JObject state in expected.Skip(1))state.Remove("choices");
+            foreach(JObject state in expected)
+                if(!state.Remove("choices"))throw new Exception("Full report missing choices");
+            if(q["states"].Any(state=>state["choices"]!=null))throw new Exception("Planner quoted an unselected building");
             if(!JToken.DeepEquals(q["states"],expected))throw new Exception("Planner overview changed");
             if(expected.Count==0)continue;
             var reader=new BuildingViews(views);
             var states=(JArray)field.Value;
             var types=states[0]["choices"].Select(x=>(string)x["type"]).ToArray();
+            if(!types.SequenceEqual(q["types"].Values<string>()))throw new Exception("Planner type order changed");
+            if(!types.Where(type=>!NativeConstruction.BuildingOpen(w,0,type)).SequenceEqual(q["lockedTypes"].Values<string>()))
+                throw new Exception("Planner national locks changed");
             foreach(string type in types.Take(1).Concat(types.Where(t=>t is "railway" or "farm")).Distinct())
             {
                 var forecast=reader.PlannerForecast(w,0,type,null);

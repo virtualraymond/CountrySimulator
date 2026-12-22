@@ -165,7 +165,7 @@ namespace Ledger.Simulation
             bool returns=panel is "construction" or "construction-returns";
             if(!planner && !returns && panel!="construction-queue")return;
             // The published queue is already read directly by WorksQueue.
-            using var inspection=planner || returns ? new NativeInvestment.Inspection(w) : (NativeInvestment.Inspection?)null;
+            using var inspection=returns ? new NativeInvestment.Inspection(w) : (NativeInvestment.Inspection?)null;
             var snapshot=inspection?.World??w;
             var q=QueueView(snapshot,n);
             if(planner)AddPlanner(w,snapshot,n,q,panel=="construction");
@@ -183,12 +183,25 @@ namespace Ledger.Simulation
             {
                 if(Host(w,s)!=n)continue;
                 var state=new JObject {["state"]=State(w,s)};
-                // The dock reads types and national locks from the first state.
-                // Local comparisons arrive with the selected building forecast.
-                if(full || states.Count==0)state["choices"]=new JArray(rows.Select(b=>Choice(snapshot,n,s,b)));
+                // Only the full report includes local quotes.
+
+                if(full)state["choices"]=new JArray(rows.Select(b=>Choice(snapshot,n,s,b)));
                 states.Add(state);
             }
             q["states"]=states;
+            if(!full)
+            {
+                var types=new JArray();
+                var locked=new JArray();
+                foreach(var row in rows)
+                {
+                    string type=(string)row["id"];
+                    types.Add(type);
+                    if(!NativeConstruction.BuildingOpen(w,n,type))locked.Add(type);
+                }
+                q["types"]=types;
+                q["lockedTypes"]=locked;
+            }
             Details(w,n,q,rows);
         }
 
