@@ -1,0 +1,86 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using Ledger.Simulation;
+using Newtonsoft.Json.Linq;
+
+string content=args[0]; int loops=int.Parse(args[1]);
+var setup=new CampaignSetup(content,JArray.Parse(File.ReadAllText(Path.Combine(content,"catalog.json"))).OfType<JObject>().Single(x=>(string)x["id"]=="earth1836"));
+var data=NativeData.Load(content,"earth1836");
+using var gz=new StreamReader(new System.IO.Compression.GZipStream(File.OpenRead(Path.Combine(content,"earth1836.opening.gz")),System.IO.Compression.CompressionMode.Decompress));
+var opening=GameTables.ReadJson(gz.ReadToEnd());
+var graph=RouteUnits.For(NativeData.Tables(data));
+var seedWorld=new NativeWorld(new SaveEnvelope(opening),data);
+var own=seedWorld.Column<int>(seedWorld.State["states"]["nation"]).ToArray();
+NativeTraders.Settle(seedWorld,new JArray(),new JObject());
+opening["state"]["continent"]=seedWorld.Capture().State["continent"].DeepClone();
+var side=seedWorld.Column<sbyte>(seedWorld.State["continent"]["overseas"]["side"]).ToArray();
+int G=(int)seedWorld.State["dims"]["nGoods"],legCount=NativeData.Tables(data)["legs"].Count;
+var list=new JArray();
+void Row(int src,int dst,int g,JArray legs,JObject sea)
+{
+    int k=list.Count;
+    list.Add(new JObject{["key"]="t"+k,["nation"]=own[dst<0?src:dst],["src"]=src,["dst"]=dst,["good"]=g,["blocked"]=null,
+        ["sea"]=sea,["age"]=0,["kept"]=0,["landed"]=0,["margin"]=0,["flow"]=0,["target"]=0,["bought"]=0,["unpaid"]=0,["arrived"]=0,["firstOrder"]=0,["anchor"]=0,
+        ["order"]=7.3,["waiting"]=3.7,["carry"]=null,["freightWait"]=0,["shipped"]=0,["guaranteed"]=-1,["border"]=2.47,["srcPrice"]=1.22,["tariff"]=.07,["expTariff"]=.21,
+        ["subsidy"]=0,["impSub"]=0,["costUnit"]=301.7,["seaUnits"]=.861,["legs"]=legs,["modes"]=new JArray(legs.Select(x=>(object)0)),["dir"]=new JArray(legs.Select(x=>(object)1)),["fill"]=new JArray(1.0)});
+}
+for(int round=0;list.Count<24000;round++)
+    for(int l=0;l<legCount && list.Count<24000;l++)
+    {
+        var leg=graph.GetLeg(l);
+        if((uint)leg.From>=(uint)own.Length || (uint)leg.To>=(uint)own.Length || own[leg.From]<0 || own[leg.To]<0)continue;
+        if(own[leg.From]==own[leg.To] && round%4!=0)continue;
+        Row(leg.From,leg.To,(l+round*7)%G,new JArray(l),null);
+        if(list.Count%40==0)
+        {
+            int cell=Array.FindIndex(side,(list.Count*13)%side.Length,x=>x==-1); if(cell<0)cell=Array.IndexOf(side,(sbyte)-1);
+            var sea=new JObject{["port"]=leg.To,["region"]=cell/G,["sailWeeks"]=5.5,["steam"]=list.Count%80==0};
+            Row(-1-cell/G,leg.To,cell%G,new JArray(),sea);
+            Row(leg.From,-1-cell/G,cell%G,new JArray(),(JObject)sea.DeepClone());
+        }
+    }
+opening["state"]["trade"]["routes"]=list;
+opening["state"]["trade"]["lots"]=new JArray();
+var world=new NativeWorld(new SaveEnvelope(opening),data);
+NativeRoutes.EnableTable(world);
+world.EnableAccountRows();
+var rows=TradeRows.Get(world);
+var owner=world.Column<int>(world.State["states"]["nation"]);
+int foreign=0;
+void Load()
+{
+    foreign=0;
+    for(int k=0;k<rows.Count;k++)
+    {
+        var r=rows[k];
+        r.Order=7.3; if(r.Src<0 || r.Dst<0){if(r.Fill!=null)Array.Fill(r.Fill,.8);continue;}
+        r.Waiting=3.7+k%11*.13; r.Unpaid=k%9/9.0;
+        if(r.Fill==null || r.Fill.Length==0)r.Fill=new[]{1.0};
+        for(int i=0;i<r.Fill.Length;i++)r.Fill[i]=k%3==0?.66:1;
+        r.Border=2.47+k%7*.01; r.SrcPrice=1.22; r.Tariff=.07; r.ExpTariff=.21; r.CostUnit=301.7;
+        if(k%50==0)r.Subsidy=.09; if(k%70==0)r.ImpSub=.12;
+        r.Guaranteed=k%90==0?owner[r.Dst]:-1;
+        if(owner[r.Src]!=owner[r.Dst])foreign++;
+    }
+}
+var times=new double[loops];
+string hash="";
+for(int i=0;i<loops;i++)
+{
+    Load();
+    world.Dispatched?.Clear();
+    var reasons=new JArray();
+    var scratch=new JObject{["tradeSpent"]=world.AddColumn(new double[(int)world.State["dims"]["nNations"]])};
+    var clock=System.Diagnostics.Stopwatch.StartNew();
+    NativeDispatch.Run(world,reasons,scratch);
+    times[i]=clock.Elapsed.TotalMilliseconds;
+    if(i==2){
+        var spent=string.Join(",",world.Column<double>(scratch["tradeSpent"]).Select(x=>BitConverter.DoubleToInt64Bits(x)));
+        hash=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(world.Capture().Serialize()+spent+reasons.ToString())));
+    }
+}
+Array.Sort(times,loops/2,loops-loops/2);
+Console.WriteLine($"routes {rows.Count} foreign {foreign} lots {world.Dispatched?.Count} live {world.ClearingCash==null} procs {Environment.ProcessorCount} median {times[loops/2+loops/4]:F2} ms hash {hash[..24]}");
