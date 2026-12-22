@@ -36,8 +36,8 @@ DEFAULT_OUT = os.path.join(GAME, "art")
 
 # Use -> (1x width, 2x width). build_plan.md 6.6.
 USES = {
-    "queueSymbol": (48, 96),
-    "queueFitting": (96, 192),
+    "queueSymbol": (36, 72),
+    "queueFitting": (64, 128),
     # Unity stages the first width >=96 and the largest. The two coincide here.
     "nativeHud": (48, 96),
     "hudFrame": (64, 128),
@@ -297,9 +297,9 @@ def main(argv=None):
     for folder, names, profile in (
         ("queue-controls", "queue-control-cancel-x-01 queue-control-navy-face-01 queue-control-rim-01", "queueSymbol"),
         ("header-buttons", "header-button-base-01 header-back-glyph-01 header-close-glyph-01", "queueFitting"),
-        ("header-ornaments-01", "upper-left crest upper-right lower-left divider lower-right leaf-left rail leaf-right", "queueFitting"),
-        ("picker-symbols-01", "sprout measure infrastructure productivity edit wheat check cross plus", "queueSymbol"),
-        ("picker-buttons-01", "rim-normal rim-focus rim-disabled face-normal face-hover face-pressed face-disabled bevel-inset rim-selected", "queueSymbol"),
+        ("header-ornaments-01", "upper-left crest upper-right lower-left divider lower-right rail", "queueFitting"),
+        ("picker-symbols-01", "measure productivity edit wheat check cross plus", "queueSymbol"),
+        ("picker-buttons-01", "rim-normal rim-focus rim-disabled face-normal face-hover face-pressed face-disabled rim-selected", "queueSymbol"),
     ):
         for stem in names.split():
             name = "cq-" + stem
@@ -447,8 +447,6 @@ def main(argv=None):
         print(f"made {name} ({len(files)} files)")
 
     # Drop stale outputs of ids that no longer exist, only inside our own category folders.
-    if args.queue_layers:
-        images.sort(key=lambda e: (e["category"], e["id"]))
     keep = {f["file"].replace("\\", "/") for e in images for f in e["files"]}
     removed = 0
     for cat in (() if args.queue_layers else PROFILES):
