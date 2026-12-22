@@ -95,6 +95,7 @@ partial class NavigationDesk
     Action nextAction;
     volatile bool stopPlayback;
     bool busy,stepping,readingReport,automaticStep,goingBack,orderDebug;
+    bool goodsHitPending;
     bool measure;
     int stepOrders,stepPending,navigationVersion,shownOrders,alertIndex,lastBudgetTab;
     double speed=1,credit;
@@ -305,8 +306,71 @@ partial class NavigationDesk
         CheckLocal();
         Require(JToken.DeepEquals(result,expected),"wrong scoped Goods report");
 
-        Console.Error.WriteLine("queue scoped Goods during automatic step");
+        // Hold the worker at the same stop callback as EarlyReportChecks so that
+        // neither admission nor delivery depends on how long a day takes.
+        void CheckDetached()
+        {
+            Console.Error.WriteLine("queue exact scoped Goods before day work");
+            var market=new Ledger.Simulation.GoodsRequest("grain",state,1,true);
+            string before=session.Snapshot().Serialize();
+            long day=session.DisplayDay.Index;
+            session.Inspect(source,false,()=>false,market);
+            expected=session.Inspect(source,false,()=>false,request);
+            orders=stepOrders=session.OrderVersion;
+            stepPending=session.PendingOrders.Count;
+            Require(!busy && stepPending==0 && !session.DisplayDay.WeekEnd,"expected idle Goods fixture");
+            accepted=0;
+            result=null;
+            using var entered=new ManualResetEventSlim();
+            using var release=new ManualResetEventSlim();
+            busy=stepping=automaticStep=true;
+            stopPlayback=false;
+            activeStep=session.StartStep(false,1,()=>{
+                entered.Set();
+                if(!release.Wait(TimeSpan.FromSeconds(10)))throw new TimeoutException("Blocked Goods desk");
+                return true; // Leave the fixture on the same day.
+            });
+            void Uninterrupted()
+            {
+                Require(stepping && !activeStep.IsCompleted && session.DisplayDay.Index==day &&
+                    !stopPlayback && !readingReport && pendingEarlyReport==null && session.earlyRequest==null &&
+                    nextAction==null && queuedActions.Count==0,"exact Goods request deferred or stopped playback");
+            }
+            try
+            {
+                Require(entered.Wait(TimeSpan.FromSeconds(10)),"missing held Goods worker");
+                ReadReport(source,Superseded,goodsRequest:market);
+                Uninterrupted();
+                Require(goodsHitPending,"missing Market admission");
+                CancelNavigation();
+                ReadReport(source,Accept,goodsRequest:request);
+                Uninterrupted();
+                Require(goodsHitPending && accepted==0,"missing Local Prices admission");
+                pump.Tick();
+                Check();
+                Uninterrupted();
+                CheckLocal();
+                Require(!goodsHitPending && !ReferenceEquals(result,expected) && JToken.DeepEquals(result,expected),
+                    "detached Local Prices payload mismatch");
+                result["goodsReport"]["state"]="presenter edit";
+                Require((string)expected["goodsReport"]["state"]==state &&
+                    !session.TryTakeGoods(source,request,day,orders,out _),"shared or reusable Goods report");
+            }
+            finally
+            {
+                release.Set();
+                try { activeStep.GetAwaiter().GetResult(); }
+                finally { session.AcceptStep();activeStep=Task.CompletedTask;Ready(); }
+            }
+            pump.Tick();
+            Check();
+            Require(accepted==1 && session.DisplayDay.Index==day && session.Snapshot().Serialize()==before,
+                "detached Goods navigation repeated or changed the campaign");
+        }
         WeekStart();
+        if(session.ReuseGoods)CheckDetached();
+
+        Console.Error.WriteLine("queue scoped Goods during automatic step");
         orders=session.OrderVersion;
         accepted=0;
         result=null;

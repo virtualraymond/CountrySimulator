@@ -94,13 +94,14 @@ namespace Ledger.Player
 
         // Only operations requiring an idle world wait. Keep the latest destination
         // while camera gestures, scrolling and playback controls remain live.
-        bool readingReport;
+        bool readingReport,goodsHitPending;
         string opening;
 
         bool Exclusive => busy && !stepping && !readingReport;
 
         void CancelNavigation()
         {
+            goodsHitPending=false;
             ClearEarlyRequest(false);
             navigationVersion++;
             nextAction=null;
@@ -130,6 +131,7 @@ namespace Ledger.Player
 
         bool Defer(Action action,string destination="report")
         {
+            if(goodsHitPending)CancelNavigation();
             if (!busy) return false;
             // Yield at the next atomic day boundary without changing the gear.
             if (stepping) stopPlayback = true;
@@ -141,6 +143,7 @@ namespace Ledger.Player
 
         bool QueueAction(Action action)
         {
+            if(goodsHitPending)CancelNavigation();
             if (!busy) return false;
             if (stepping) stopPlayback = true;
             ClearEarlyRequest(true);
@@ -164,7 +167,7 @@ namespace Ledger.Player
             if (busy) return;
             var action = nextAction;
             nextAction = null;
-            opening=null;
+            if(!goodsHitPending)opening=null;
             action?.Invoke();
         }
 
@@ -1068,7 +1071,7 @@ namespace Ledger.Player
                 // Only a new publication or an explicit outliner edit changes its rows.
                 Refresh();
             }
-            if (!busy && NeedsReport()) ReloadReport();
+            if (!busy && !goodsHitPending && NeedsReport()) ReloadReport();
             if (speed == 0) return;
             credit = double.IsInfinity(speed) ? 7 : Math.Min(7, credit + Time.unscaledDeltaTime * speed * 7);
             if (busy || credit < 1) return;
@@ -1140,6 +1143,47 @@ namespace Ledger.Player
         async void ReadReport(string source,Action<JObject> show,Func<JObject,string> detail=null,bool readOnlyReport=false,bool omitHouseholds=false,GoodsRequest? goodsRequest=null,bool budgetOverview=false,Func<Exception,bool> recoverBack=null)
         {
             if(session==null)return;
+            if(goodsHitPending)CancelNavigation();
+            // The detached snapshot represents the displayed day throughout a Max batch.
+            // Unlike a worker projection it needs neither a yield request nor an early window.
+            bool CanTakeGoods()=>busy && stepping && automaticStep && !stopPlayback &&
+                !session.DisplayDay.WeekEnd && session.OrderVersion==stepOrders && session.PendingOrders.Count==0 &&
+                !actionsWaiting && queuedActions.Count==0 && nextAction==null && pendingEarlyReport==null &&
+                session.earlyRequest==null && !goingBack && recoverBack==null && refreshVisit==null &&
+                detail==null && !activeStep.IsCompleted;
+            if(goodsRequest is GoodsRequest exact && CanTakeGoods())
+            {
+                var owner=session;
+                var step=activeStep;
+                long hitDay=owner.DisplayDay.Index;
+                int hitOrders=owner.OrderVersion;
+                if(owner.TryTakeGoods(source,exact,hitDay,hitOrders,out var hit))
+                {
+                    int intent=++navigationVersion;
+                    goodsHitPending=true;
+                    Opening(source);
+                    // Finish dispatching the initiating event before replacing its controls.
+                    await Task.Yield();
+                    if(this==null || session!=owner || navigationVersion!=intent || !goodsHitPending)return;
+                    goodsHitPending=false;
+                    opening=null;
+                    if(step==activeStep && owner.DisplayDay.Index==hitDay && owner.OrderVersion==hitOrders && CanTakeGoods())
+                    {
+                        try { show(hit); }
+                        catch(Exception error)
+                        {
+                            if(this!=null && session==owner && navigationVersion==intent && nextAction==null)
+                            {
+                                Pause();
+                                Failed(Panel(),error);
+                            }
+                        }
+                        return;
+                    }
+                    // The click is still current but the publication window closed.
+                    // Fall through to the ordinary guarded read with the same request.
+                }
+            }
             if(Defer(()=>ReadReport(source,show,detail,readOnlyReport,omitHouseholds,goodsRequest,budgetOverview,recoverBack),source))
             {
                 if(EarlyReport(source) && (source!="buildings-directory" || readOnlyReport) && stepping && automaticStep && !activeStep.IsCompleted &&
