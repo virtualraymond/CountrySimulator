@@ -35,7 +35,7 @@ The validation 83 campaign checks assert a paused clock, unchanged date and unch
 
 ## Sortable columns · 21 Dec · open
 
-Unity 6000.7.1f1 Editor checks for `b1ea975c` (sorting combined with master `9e098042`) used synthetic reports with Earth 1836 preview data. No play or simulation ran. The final [extended2.log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29c71-d293-77f0-84c6-9f31c7bc406f/extended2.log) recorded these results.
+Unity 6000.7.1f1 Editor checks for `29e24186` (sorting combined with master `b7337064`) used synthetic reports with Earth 1836 preview data. No play or simulation ran. The final [merged.log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29c71-d293-77f0-84c6-9f31c7bc406f/merged.log) recorded these results.
 
 - Project cards sorted by Progress, Status, Queue #, Paid, Weekly, Left, Funding and Levels. Checks covered missing costs, stable ties, redraw and the same controls on each card. No project was cancelled.
 - Foreign partner Exports and domestic shortage Demand sorted across both pages, survived redraw and returned to page one on reversal. Reset restored the original order.
