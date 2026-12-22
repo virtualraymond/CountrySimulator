@@ -445,8 +445,26 @@ namespace Ledger.Player
             static bool EmptyAccount(JObject site)=>
                 ((double?)site["revenue"]??0)==0 && ((double?)site["inputs"]??0)==0 &&
                 ((double?)site["wages"]??0)==0 && ((double?)site["profit"]??0)==0;
-            bool nationPending=opening && sites.Count>0 && sites.All(EmptyAccount);
-            string nationalBalance=nationPending?"Awaiting report":$"£{Sum(sites,"profit"):N2}/wk";
+            (double levels,double staff,bool awaiting,string balance) Totals(List<JObject> subset)
+            {
+                double levels=0,staff=0,profit=0;
+                bool awaiting=opening && subset.Count>0;
+                foreach(var site in subset)
+                {
+                    levels+=(double?)site["levels"]??0;
+                    staff+=(double?)site["staff"]??0;
+                    profit+=(double?)site["profit"]??0;
+                    if(awaiting && !EmptyAccount(site))awaiting=false;
+                }
+                return (levels,staff*1000,awaiting,subset.Count==0?"—":awaiting?"Awaiting report":$"£{profit:N2}/wk");
+            }
+            var national=Totals(sites);
+            bool nationPending=national.awaiting;
+            int unfunded=(int?)view["unfunded"]??0;
+            string queueLine=$"Nationwide: {view["queuedLevels"]} queued"+(unfunded>0?$" · {unfunded} unfunded":"");
+            string nationalTip=$"Nationwide: {national.staff:N0} staff · Weekly balance: {national.balance}\n"+
+                $"Queue: {view["queuedLevels"]} building levels nationwide, including work in progress."+
+                (unfunded>0?$" Unfunded projects: {unfunded}.":"");
             void Draw(int offset=0)
             {
                 RefreshHeading();
@@ -476,11 +494,11 @@ namespace Ledger.Player
                 int outside=selected.Count==0?0:selected.Count-filtered.Count(selected.Contains);
                 warning.style.display=outside>0?DisplayStyle.Flex:DisplayStyle.None;
                 warning.text=outside>0?$"{outside} selected outside results":"";
-                summary.text=$"{filtered.Count} {(filtered.Count==1?"site":"sites")} · {Sum(filtered,"levels"):N0} levels\n"+
-                    $"{view["queuedLevels"]} building · {Qty(Sum(sites,"staff")*1000)} staff\n"+
-                    nationalBalance+((int?)view["unfunded"]>0?$" · {view["unfunded"]} unfunded":"");
-                summary.tooltip="Filtered sites and levels. Construction, employment and weekly balance cover the nation."+
-                    (nationPending?" "+firstReport+".":"");
+                var matching=filtered.Count==sites.Count?national:Totals(filtered);
+                summary.text=$"{filtered.Count} {(filtered.Count==1?"site":"sites")} · {matching.levels:N0} levels\n"+
+                    $"{(matching.staff<10000?matching.staff.ToString("N0"):Qty(matching.staff))} staff · {matching.balance}\n"+queueLine;
+                summary.tooltip=$"All matches across all pages employ {matching.staff:N0} staff. Site counts, levels and weekly balance use the same filters.\n"+
+                    (matching.awaiting?firstReport+".\n":"")+nationalTip;
                 var rows=filtered.GroupBy(b=>grouped?Type(b):(string)b["id"]).Select(g=>g.ToList()).ToList();
                 IComparable Value(List<JObject> set)=>sort switch {
                     0=>Title(set[0]),1=>set.Count==1?State(set[0]):set.Count+" states",2=>Sum(set,"levels"),
