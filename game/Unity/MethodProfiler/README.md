@@ -6,6 +6,10 @@ Use Standard to find expensive simulation methods. Use Deep for call paths, allo
 
 Use [the player guide](PLAYER.md) for continuous frames, managed memory, UI dispatch, construction orders, report waits, mounting, artwork and rendering counters. The automated campaign also measures simulation methods during order handling and report preparation. For a simulation-only comparison keep using the stage below. The two clocks cover different work.
 
+For an existing capture, [rebuild from a fresh copy](PLAYER.md#rebuild-offline-in-powershell-7) with `python -B Unity/MethodProfiler/player_report.py CAPTURE_COPY`. Open `player.html` to identify the delay. In an automated capture, open `report.html` and search **Hotspots** for the method. The [saved USA investigation](PLAYER.md#read-a-saved-session-first) also includes a separately prepared standalone report with direct links from findings to measured methods.
+
+For a new capture, [prepare the campaign player](PLAYER.md#prepare-and-build) with `player_stage.py`, then [run one case](PLAYER.md#run-once-and-read-offline) using `player_launch.ps1`. Choose `tour` for the unpaused reference sequence or `manual` for other interactions. Manual reports cover frames and available closed method intervals.
+
 ## Prepare a stage
 
 From the guarded game folder, use PowerShell with Git, Python 3, Node, the .NET 8 SDK and the Unity editor version in `Unity/ProjectSettings/ProjectVersion.txt` with Windows IL2CPP support. Check STATUS, follow the project coordination rules and get clearance separately for builds and game time. During a timing hold, defer compilation, linking and player runs. Archive any local changes alongside the capture.
