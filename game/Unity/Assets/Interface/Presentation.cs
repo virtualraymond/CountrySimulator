@@ -369,6 +369,12 @@ namespace Ledger.Player
                         batch.Add("bn-directory-sort-selected",true);
                         batch.Add("bn-filter-normal",true);
                         batch.Add("bn-filter-selected",true);
+                        // Match the size requested by the queue's Art and Painting calls.
+                        foreach(var entry in paintings.Properties())
+                            if(entry.Name.StartsWith("queue-ui-",StringComparison.Ordinal))
+                                batch.Add(entry.Name,entry.Name is not ("queue-ui-bricks" or "queue-ui-expand" or
+                                    "queue-ui-collapse" or "queue-ui-all" or "queue-ui-administration" or
+                                    "queue-ui-agriculture" or "queue-ui-industry"));
                         break;
                     case "market-panel":
                         batch.Add("bn-harvest",true);

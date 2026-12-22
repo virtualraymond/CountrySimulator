@@ -299,10 +299,38 @@ namespace Ledger.Player
             if(icon.image==null) icon.image=Painting("ui-ic-crane");
             Edge(icon,Brass,1,3);
         }
-        internal static Texture2D QueueLayer(string key) => Painting(key,true);
+        internal static Texture2D QueueLayer(string key,bool large=true) => Painting(key,large);
         internal static void QueueStyle(Button button) => Enamel(button);
+        static Button ConstructionSeal(VisualElement root,string art,string tip,int diameter,Action action)
+        {
+            var button=Seal(root,art,tip,diameter,action);
+            if(Painting("queue-ui-navy-face",true) is Texture2D face &&
+                Painting("queue-ui-rim",true) is Texture2D rim)
+            {
+                button.style.backgroundImage=face;
+                var ring=new Image {image=rim,pickingMode=PickingMode.Ignore,scaleMode=ScaleMode.StretchToFill};
+                ring.style.position=Position.Absolute;
+                ring.style.left=ring.style.right=ring.style.top=ring.style.bottom=0;
+                button.Add(ring);
+            }
+            return button;
+        }
+
         internal static Button QueueSeal(VisualElement root,string key,string tip,Action action,string glyph=null)
         {
+            string mark=key switch {
+                "close"=>"queue-ui-cancel-x","coin"=>"queue-ui-balance",
+                "up-arrow" when glyph!="⇈"=>"queue-ui-move-up",
+                "down-arrow" when glyph!="⇊"=>"queue-ui-move-down",_=>null
+            };
+            if(mark!=null && Painting(mark)!=null)
+            {
+                var painted=ConstructionSeal(root,mark,tip,24,action);
+                var symbol=painted.Q<Image>();
+                symbol.style.width=symbol.style.height=key=="close"?12:key=="coin"?21:15;
+                painted.AddToClassList("construction-side-hint");
+                return painted;
+            }
             if(key=="close" && Painting("action-close") is Texture2D disc)
             {
                 var close=Seal(root,"ui-ic-coin",tip,24,action);
@@ -312,7 +340,7 @@ namespace Ledger.Player
                 close.AddToClassList("construction-side-hint");
                 return close;
             }
-            var button=Seal(root,"ui-ic-"+key,tip,24,action);
+            var button=ConstructionSeal(root,"ui-ic-"+key,tip,24,action);
             button.AddToClassList("construction-side-hint");
             if(key!="up-arrow" && key!="down-arrow")return button;
             var image=button.Q<Image>();
@@ -441,7 +469,7 @@ namespace Ledger.Player
             ConstructionScreen.Inset(capacity);
             capacity.style.alignItems=Align.Center;
             capacity.style.paddingLeft=capacity.style.paddingRight=5;
-            Art(capacity,"ui-ic-crane",18,18);
+            Art(capacity,"queue-ui-bricks",18,18);
             var eff=q["eff"];
             var points=Text(capacity,$"{eff["used"]:N1} / {eff["made"]:N1} pts",13);
             points.style.marginTop=points.style.marginBottom=0;
@@ -458,16 +486,16 @@ namespace Ledger.Player
             expenses.style.unityTextAlign=TextAnchor.MiddleCenter;
             expenses.tooltip=$"Government £{q["spend"]["gov"]["week"]:N2} · Private £{q["spend"]["priv"]["week"]:N2}\nOpen Spending for purchases and wages.";
             expenses.style.color=zeroCost?Paper:(Color)new Color32(242,153,122,255);
-            Seal(stats,"ui-ic-bank","Open the budget",28,()=>Open("budget")).style.marginLeft=StyleKeyword.Auto;
-            string buildIcon=Painting("action-build")!=null?"action-build":"ui-ic-crane";
-            Seal(stats,buildIcon,"Build one construction sector first in the queue",28,()=>DirectBuild("construction",null,1,true)).SetEnabled(!session.Ended);
+            ConstructionSeal(stats,"queue-ui-government","Open the budget",28,()=>Open("budget")).style.marginLeft=StyleKeyword.Auto;
+            const string buildIcon="queue-ui-add";
+            ConstructionSeal(stats,buildIcon,"Build one construction sector first in the queue",28,()=>DirectBuild("construction",null,1,true)).SetEnabled(!session.Ended);
             if(q["eff"]["sectors"] is JArray rows && rows.Count>0)
             {
                 var sectors=new VisualElement();
                 root.Add(sectors);
                 var choices=ReportMemory<SectorChoices>(root);
                 bool expanded=choices.expanded ?? (Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="construction-sectors");
-                var arrow=Art(title,"action-status-expand",13,13);
+                var arrow=Art(title,"queue-ui-expand",13,13);
                 arrow.style.position=Position.Absolute;
                 arrow.style.left=5;
                 arrow.style.top=7;
@@ -476,7 +504,8 @@ namespace Ledger.Player
                 {
                     choices.expanded=expanded;
                     sectors.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
-                    if(arrow.image!=null)arrow.style.rotate=new Rotate(Angle.Degrees(expanded?90:0));
+                    arrow.image=Painting(expanded?"queue-ui-collapse":"queue-ui-expand");
+                    if(arrow.image!=null)title.text="Construction Sector";
                     else title.text=(expanded?"▾ ":"▸ ")+"Construction Sector";
                 }
                 Fold();
@@ -530,7 +559,7 @@ namespace Ledger.Player
                     Enamel(open);
                     open.style.unityTextAlign=TextAnchor.MiddleLeft;
                     open.AddToClassList("construction-side-hint");
-                    Seal(sector,buildIcon,"Build one level in "+name+" first in the queue",27,()=>DirectBuild("construction",state,1,true)).SetEnabled(!session.Ended);
+                    ConstructionSeal(sector,buildIcon,"Build one level in "+name+" first in the queue",27,()=>DirectBuild("construction",state,1,true)).SetEnabled(!session.Ended);
                     var details=Row(card);
                     details.style.marginTop=2;
                     details.style.marginBottom=0;
@@ -608,6 +637,7 @@ namespace Ledger.Player
             }
             var band=Row(root);
             band.style.backgroundColor=(Color)new Color32(32,68,70,255);
+            band.style.backgroundImage=QueueLayer("queue-ui-investment");
             band.style.flexWrap=Wrap.NoWrap;
             band.style.flexShrink=0;
             band.style.marginBottom=0;
@@ -1137,7 +1167,7 @@ namespace Ledger.Player
             Metric("Produced /wk",$"{(double)p["made"]:N1}");
             var funding=Row(body);
             funding.style.flexWrap=Wrap.NoWrap;
-            funding.style.backgroundImage=CampaignScreen.Lacquer();
+            funding.style.backgroundImage=CampaignScreen.QueueLayer("queue-ui-queue-header")??CampaignScreen.Lacquer();
             CampaignScreen.Edge(funding,Gold,1,0);
             funding.style.paddingLeft=funding.style.paddingRight=5;
             funding.style.minHeight=29;
@@ -1346,12 +1376,12 @@ namespace Ledger.Player
             var filterBar=Click(body,"",()=>{});
             filterBar.name="queue-filters";
             filterBar.AddToClassList("construction-side-hint");
-            filterBar.style.backgroundImage=CampaignScreen.QueueLayer("bn-directory-building-title")??CampaignScreen.Lacquer(true);
+            filterBar.style.backgroundImage=CampaignScreen.QueueLayer("queue-ui-filters-header")??CampaignScreen.Lacquer(true);
             filterBar.style.flexDirection=FlexDirection.Row;
             filterBar.style.alignItems=Align.Center;
             filterBar.style.paddingTop=filterBar.style.paddingBottom=0;
             filterBar.style.marginLeft=filterBar.style.marginRight=0;
-            var arrow=CampaignScreen.Art(filterBar,"action-status-expand",13,13);
+            var arrow=CampaignScreen.Art(filterBar,"queue-ui-expand",13,13);
             var disclosure=Text(filterBar,"Filters",14);
             disclosure.pickingMode=PickingMode.Ignore;
             var activeHeader=Text(filterBar,"",14,true);
@@ -1367,7 +1397,8 @@ namespace Ledger.Player
             filters.style.display=choices.filters?DisplayStyle.Flex:DisplayStyle.None;
             void FilterArrow(bool open)
             {
-                if(arrow.image!=null)arrow.style.rotate=new Rotate(Angle.Degrees(open?90:0));
+                arrow.image=CampaignScreen.QueueLayer(open?"queue-ui-collapse":"queue-ui-expand",false);
+                if(arrow.image!=null)disclosure.text="Filters";
                 else disclosure.text=open?"▾  Filters":"▸  Filters";
             }
             FilterArrow(choices.filters);
@@ -1583,8 +1614,8 @@ namespace Ledger.Player
                 ban.SetEnabled(false);
             };
             var pager=new VisualElement();
-            var normalPlate=CampaignScreen.QueueLayer("bn-filter-normal");
-            var selectedPlate=CampaignScreen.QueueLayer("bn-filter-selected");
+            var normalPlate=CampaignScreen.QueueLayer("queue-ui-normal");
+            var selectedPlate=CampaignScreen.QueueLayer("queue-ui-selected");
             Action paintGroups=null;
             foreach(string value in new[]{"All","Development","Rural","Urban"})
             {
@@ -1604,7 +1635,10 @@ namespace Ledger.Player
                 style.paddingTop=style.paddingBottom=style.paddingLeft=style.paddingRight=0;
                 style.justifyContent=Justify.Center;
                 style.alignItems=Align.Center;
-                string symbol=value=="All"?"action-location-everywhere":"action-filter-"+value.ToLowerInvariant();
+                string symbol=value switch {
+                    "Development"=>"queue-ui-administration","Rural"=>"queue-ui-agriculture",
+                    "Urban"=>"queue-ui-industry",_=>"queue-ui-all"
+                };
                 var icon=CampaignScreen.Art(chip,symbol,18,18);
                 if(icon.image==null)
                 {
@@ -1622,7 +1656,7 @@ namespace Ledger.Player
                     if(plate!=null)
                     {
                         style.backgroundImage=plate;
-                        int bevel=Mathf.RoundToInt(14f*plate.width/640);
+                        int bevel=Mathf.RoundToInt(plate.height*.16f);
                         style.unitySliceLeft=style.unitySliceRight=style.unitySliceTop=style.unitySliceBottom=bevel;
                         style.unitySliceScale=27f/plate.height;
                     }

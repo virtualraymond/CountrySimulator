@@ -153,7 +153,7 @@ def centred_square(img, width, action=False):
     raise ValueError("Cannot centre square artwork at width " + str(width))
 
 
-def encode(img, width, has_alpha, lossless=False, market=False, action=False):
+def encode(img, width, has_alpha, lossless=False, market=False, action=False, building_use=None):
     w0, h0 = img.size
     height = max(1, round(h0 * width / w0))
     if market or action:
@@ -168,6 +168,14 @@ def encode(img, width, has_alpha, lossless=False, market=False, action=False):
         opts = dict(lossless=True, method=6)
     if has_alpha:
         opts["alpha_quality"] = ENCODER["alpha_quality"]
+    if building_use == "nativeBuilding":
+        opts = dict(lossless=True, method=4, quality=80)
+    elif building_use:
+        # Painted interiors contain near-opaque atlas noise. Keep the bevel's
+        # soft transition while avoiding a second detailed plane on small art.
+        small = small.copy()
+        small.putalpha(small.getchannel("A").point(lambda a: 0 if a < 12 else 255 if a > 239 else a))
+        opts.update(quality=40 if building_use == "icon" else 54, alpha_quality=50)
     small.save(buf, "WEBP", **opts)
     return buf.getvalue(), height
 
@@ -186,6 +194,45 @@ REGISTRY = {
     )
     for name in names.split()
 }
+
+
+QUEUE_UI = {
+    f"queue-ui-{name}": (
+        f"_original/construction/queue-controls/queue-control-{name}-01.png" if folder == "original"
+        else f"construction/queue-atlases/{folder}-01/{name}.png",
+        "registryPanel" if folder == "surfaces" else "nativeAction",
+    )
+    for folder, names in (
+        ("controls", "move-up move-down add expand collapse all"),
+        ("filters", "administration agriculture industry government bricks"),
+        ("surfaces", "normal selected filters-header queue-header investment"),
+        ("queue", "balance"),
+        ("original", "rim navy-face cancel-x"),
+    )
+    for name in names.split()
+}
+
+
+def queue_crop(img, name):
+    # Preserve the rectangular aspect of the background plates and a pixel
+    # of antialiasing around the painted outline of each glyph.
+    bounds = img.getchannel("A").point([0] * 100 + [255] * 156).getbbox()
+    if not bounds:
+        raise ValueError(f"Empty queue master: {name}")
+    x, y, right, bottom = bounds
+    return img.crop((x - 1, y - 1, right + 1, bottom + 1))
+
+
+def building_crop(img, name):
+    # The thin brass frame is the edge of the painting. Ignore faint atlas
+    # gutter noise when locating it, retaining two pixels for antialiasing.
+    bounds = img.getchannel("A").point([0] * 64 + [255] * 192).getbbox()
+    if not bounds:
+        raise ValueError(f"Empty building master: {name}")
+    left, top, right, bottom = bounds
+    extent = max(right - left, bottom - top) + 4
+    x, y = (left + right - extent) // 2, (top + bottom - extent) // 2
+    return img.crop((x, y, x + extent, y + extent))
 
 
 def registry_crop(img, name):
@@ -320,6 +367,9 @@ def main(argv=None):
     previous = load_previous(manifest_path)
     # A checkout may carry the published WebPs without the local PNG archive.
     # Keep those entries through stale-file cleanup when no master is available.
+    for name, (master, use) in QUEUE_UI.items():
+        if name not in catalogued and (name in previous or os.path.isfile(os.path.join(masters, master))):
+            source.append({"category": "construction", "name": name, "master": master})
     for name, (master, use) in REGISTRY.items():
         if name not in catalogued and (name in previous or os.path.isfile(os.path.join(masters, master))):
             category = "buildingactions" if use == "nativeAction" else "registry"
@@ -337,17 +387,34 @@ def main(argv=None):
             problems.append(f"{name}: duplicate id, skipped")
             continue
         seen.add(name)
+        prev = previous.get(name)
+        framed = False
+        if cat == "bicons":
+            # Prefer the approved square paintings without replacing the
+            # archived still lifes or reverting published art on another PC.
+            painting = f"building-art/queue-style-01/{name}.png"
+            if os.path.isfile(os.path.join(masters, painting)):
+                rec = dict(rec, master=painting, nativeBuilding=True)
+                framed = True
+            elif prev and prev["source"] == painting:
+                if not outputs_present(prev, out_dir):
+                    sys.exit(f"{name}: missing {painting} and published artwork")
+                images.append(prev)
+                skipped += 1
+                continue
         src_path = os.path.join(masters, rec["master"])
         registry = REGISTRY.get(name)
+        queue = QUEUE_UI.get(name)
         if not os.path.isfile(src_path):
-            if registry and name in previous and outputs_present(previous[name], out_dir):
+            if (registry or queue) and prev and outputs_present(prev, out_dir):
                 images.append(previous[name])
                 skipped += 1
                 continue
+            if queue and prev:
+                sys.exit(f"{name}: missing {rec['master']} and published artwork")
             problems.append(f"{name}: master missing at {rec['master']}")
             continue
         uses = [population_uses[name]] if cat == "population" and name in population_uses else PROFILES[cat]
-        prev = previous.get(name)
         # Opt in on the master record, retaining the profile on subsequent regenerations.
         if cat == "bicons" and rec.get("nativeBuilding", any(
                 f["use"] == "nativeBuilding" for f in (prev or {}).get("files", []))):
@@ -362,8 +429,13 @@ def main(argv=None):
         if registry:
             uses = [registry[1]]
             key = settings_key(cat, uses) + "-registry-trim8-centered"
+        if queue:
+            uses = [queue[1]]
+            key = settings_key(cat, uses) + "-trim100"
         if cat in ("hud", "population"):
             key += "-trim1-lossless"
+        if framed:
+            key += "-building-frame64-pad2-i40-c54-a50-native4"
         if not args.force and prev and prev.get("sourceHash") == src_hash and prev.get("settings") == key \
                 and outputs_present(prev, out_dir):
             images.append(prev)
@@ -382,16 +454,21 @@ def main(argv=None):
             if not bounds:
                 raise ValueError("Empty HUD master: " + name)
             img = img.crop(bounds)
+        elif framed:
+            img = building_crop(img, name)
         elif registry:
             img = registry_crop(img, name)
+        elif queue:
+            img = queue_crop(img, name)
         elif cat == "population":
             img = population_crop(img, uses[0])
         files = []
         os.makedirs(os.path.join(out_dir, cat), exist_ok=True)
         for use in uses:
             for scale, want in enumerate(sizes(cat, use), 1):
-                width = min(want, mw)
-                data, height = encode(img, width, has_alpha, cat in ("hud", "population", "registry") or use in ("nativeBuilding", "nativeAction", "queueProgress", "queueEdge"), market, use == "nativeAction")
+                width = min(want, img.width if framed else mw)
+                data, height = encode(img, width, has_alpha, cat in ("hud", "population", "registry") or use in ("nativeBuilding", "nativeAction", "queueProgress", "queueEdge"), market, use == "nativeAction",
+                                      use if framed else None)
                 rel = f"{cat}/{name}-{width}.webp"
                 # The same width can serve two uses (never happens with today's table,
                 # but a capped size could collide): write once, list under both.
@@ -401,7 +478,7 @@ def main(argv=None):
                          "file": rel, "bytes": len(data), "hash": sha256_bytes(data)}
                 if width < want:
                     entry["capped"] = want
-                    problems.append(f"{name}: {use} {scale}x wants {want}px, master is {mw}px; capped")
+                    problems.append(f"{name}: {use} {scale}x wants {want}px, available width is {width}px; capped")
                 files.append(entry)
         images.append({
             "id": name, "category": cat, "alpha": has_alpha,
