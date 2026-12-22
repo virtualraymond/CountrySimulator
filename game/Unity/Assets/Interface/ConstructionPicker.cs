@@ -1303,7 +1303,7 @@ namespace Ledger.Player
                     else {button.style.width=width;button.style.flexShrink=0;}
                     button.tooltip=tooltip;
                     string symbol=name switch {"Levels"=>"cq-measure","Workers"=>"cq-wheat","Output"=>"cq-productivity",_=>null};
-                    if(symbol!=null && Painting(symbol)!=null)
+                    if(symbol!=null && HasPainting(symbol))
                     {
                         button.style.paddingLeft=16;
                         button.style.fontSize=name=="Output" || width==45?9:11;
@@ -1320,7 +1320,7 @@ namespace Ledger.Player
                 Column("Workers","Labour",68,"Workers available for the largest occupation per level, including eligible peasants. Hover for total state unemployment.");
                 Column("Output","Productivity",72,"Predicted annual output less inputs per 1,000 workers");
                 Column("Balance","Earnings +1",72,"Forecast weekly change in earnings from one more level");
-                Art(header,Painting("cq-edit")!=null?"cq-edit":"ui-ic-crane",32,17);
+                Art(header,HasPainting("cq-edit")?"cq-edit":"ui-ic-crane",32,17);
                 var ranking=entries.OrderByDescending(x=>x.allowed).ThenByDescending(x=>x.earn??(double?)x.inv?["bal"]??double.NegativeInfinity).ThenBy(x=>State(x.id));
                 var sorted=sort switch {
                     "State"=>entries.OrderBy(x=>State(x.id)),
@@ -1424,7 +1424,7 @@ namespace Ledger.Player
                         double? need=(double?)r.inv?["staffPerUnit"];
                         bool known=need>0&&r.workers.HasValue;
                         bool sufficient=known && r.workers>=need;
-                        if(sufficient || (known && Painting("cq-cross")!=null))
+                        if(sufficient || (known && HasPainting("cq-cross")))
                         {
                             // Keep the indicator independent of font fallback and inside the Labour column.
                             var labour=new VisualElement{pickingMode=PickingMode.Ignore};
@@ -1436,7 +1436,7 @@ namespace Ledger.Player
                             line.Add(labour);
                             Cell(labour,Heads(r.workers),52).style.color=(Color)(sufficient
                                 ?new Color32(143,211,138,255):new Color32(244,139,116,255));
-                            Art(labour,sufficient?(Painting("cq-check")!=null?"cq-check":"ui-ic-check"):"cq-cross",14,14);
+                            Art(labour,sufficient?(HasPainting("cq-check")?"cq-check":"ui-ic-check"):"cq-cross",14,14);
                         }
                         else
                         {

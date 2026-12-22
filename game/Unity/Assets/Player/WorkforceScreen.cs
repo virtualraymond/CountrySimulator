@@ -162,7 +162,7 @@ namespace Ledger.Player
                 medal.style.backgroundImage=Medallion(false);
                 medal.style.overflow=Overflow.Hidden;
                 Edge(medal,Brass,.6f,size);
-                Art(medal,Painting(icon)!=null?icon:"ui-ic-worker",size,size);
+                Art(medal,HasPainting(icon)?icon:"ui-ic-worker",size,size);
                 var name=ReportCopy(cell,title,13,true);
                 name.style.flexShrink=1;
                 BarAction(line,title,()=>Toggle(expanded,key));
@@ -794,7 +794,7 @@ namespace Ledger.Player
                     var key=new VisualElement();line.Add(key);
                     key.style.width=key.style.height=11;key.style.marginRight=4;key.style.backgroundColor=tint;
                     Edge(key,FineRule,.6f,2);
-                    if(jobs&&Painting(PopulationSymbol(id))!=null)Art(line,PopulationSymbol(id),14,14).style.marginRight=3;
+                    if(jobs&&HasPainting(PopulationSymbol(id)))Art(line,PopulationSymbol(id),14,14).style.marginRight=3;
                     var caption=ReportCopy(line,label,12);
                     caption.style.color=BarGold;caption.style.flexGrow=1;caption.style.flexBasis=0;caption.style.minWidth=0;
                     caption.style.unityTextAlign=TextAnchor.MiddleLeft;

@@ -15,7 +15,7 @@ import { ALERTS, SEV, alertInfo } from '../../ui/screens/alerts.js';
 import { GAME_VERSION } from '../../worker/host.js';
 import { gzipSync } from 'node:zlib';
 // Build the player content from the same ordered, migrated rows the browser uses.
-import { readFile, readdir, mkdir, writeFile, copyFile, cp } from 'node:fs/promises';
+import { readFile, readdir, mkdir, writeFile, copyFile, cp, rm} from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DIFFS } from '../../ui/screens/setup.js';
@@ -113,6 +113,8 @@ if (!process.argv.includes('--simulation-only')) {
   const index={};
   const paintings=join(target,'Paintings');
   await mkdir(paintings,{recursive:true});
+  // A pack baked from earlier pictures must not outlive them.
+  for(const file of ['paintings.json','paintings.pack'])await rm(join(paintings,file),{force:true});
   for(const {id,files} of JSON.parse(await readFile(new URL('manifest.json',artRoot),'utf8')).images) {
     const sorted=files.slice().sort((a,b)=>a.width-b.width);
     const small=sorted.find(x=>x.width>=96)??sorted.at(-1);
