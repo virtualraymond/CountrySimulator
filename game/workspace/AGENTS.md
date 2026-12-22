@@ -8,7 +8,7 @@ Start on **`master`, the sole stable source**. Chrome is outdated, for historica
 
 Prefer the [Real Earth map](docs/ledger/SETUP.md#test-map-selection) for representative tests, UI evidence and other permitted runs when the map is optional. Honor explicit choices, scenario requirements, mandatory suites and matched benchmark conditions. This grants no gameplay permission.
 
-**Targeted tests only.** Test only the specific thing being changed. Before running any additional test, justify to Raymond why it is needed and what the targeted tests cannot show. Without that justification, skip it. Apply this to delegated work. The suite the guard runs at submission stays mandatory, so never run it separately without the same justification.
+**Targeted tests only.** Test only the specific thing being changed. Before running any additional test, justify to Raymond why it is needed and what the targeted tests cannot show. Without that justification, skip it. Apply this to delegated work. The suite that runs automatically at submission stays mandatory, so never run it separately without the same justification.
 
 ## Automatic skill selection
 Before each phase follow all matching local links even across checkouts. A new purpose within a task starts a new phase. Before writing any probe, check or helper, find and use the project's existing tool for that purpose. If none fits, say why. Check local descriptions for gaps. Skills grant no permissions.
