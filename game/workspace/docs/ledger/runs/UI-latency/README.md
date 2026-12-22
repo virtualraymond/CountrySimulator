@@ -1,6 +1,22 @@
 # UI latency diagnostics · 21 December 2026
 
-These private Windows Unity IL2CPP traces isolate delays in report navigation. Each configuration ran once on USA, Earth 1836, at 3840 × 2160. The staged player contains GameAssembly.dll and IL2CPP metadata, lacks MonoBleedingEdge and has standalone backend 1. The build configuration for the diagnostic runs was not confirmed. Logging adds overhead. The two builds have different base revisions and the visits share a process within each run. These observations cannot establish release speed, a typical latency distribution or repeatable improvements across all screens.
+The original 21 December private Windows Unity IL2CPP traces isolate delays in report navigation. Each configuration ran once on USA, Earth 1836, at 3840 × 2160. The staged player contains GameAssembly.dll and IL2CPP metadata, lacks MonoBleedingEdge and has standalone backend 1. The build configuration for the diagnostic runs was not confirmed. Logging adds overhead. The two builds have different base revisions and the visits share a process within each run. These observations cannot establish release speed, a typical latency distribution or repeatable improvements across all screens.
+
+## Selected Goods clicks · 22 December 2026
+
+At `e18b86a55fe68035d78f056fb45b2602f4d9c165`, the Goods panel requests details for the selected good and retains all picker names and IDs. This skips 63 unselected reports on Earth. Goods can now read published data between settlement stages, avoiding a wait for settlement to finish except on final days or when waiting for orders. Styling is unchanged. A private adaptation of the HUD outliner check used temporary `testPins` in a fresh paused USA campaign on Earth 1836, seed 1, at 3840 × 2160. Bee input confirmed IL2CPP Release for this separate run.
+
+Each hit-tested click opened the expected selection and dropdown. Repeated captures for each good had matching hashes. Every Back click restored the starting desk image exactly. Clock, orders and pins stayed unchanged. Timing ran from event dispatch through the settled end of frame, before capture. This single instrumented run included other machine activity and establishes neither a speedup nor visual parity. See the [UI tracker](../../reference/ui/verification.md#selected-goods-clicks) for local evidence.
+
+```text
+Goods click goods-iron-1 65.27 ms
+Goods click goods-grain-1 28.48 ms
+Goods click goods-iron-2 51.38 ms
+Goods click goods-grain-2 23.49 ms
+Paused HUD outliner review passed
+```
+
+Separately, `NativeSessionChecks panels` matched all 20 reports across 18 sources and the saves over the first four USA weeks. It visited `ui/good` once in week 3. `IndustryViewChecks` compared the selected details and all 64 picker entries for Earth nation 0 at opening and after settlement, covering a nonfirst good, a direct state suffix, absent selection and invalid ID.
 
 ## Reuse
 

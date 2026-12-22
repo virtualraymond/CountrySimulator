@@ -971,7 +971,7 @@ namespace Ledger.Player
         // An early report extends the running step, so expensive reports such as diplomacy stay out.
         static readonly System.Collections.Generic.HashSet<string> EarlyReports = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal) {
             "budget-overview","market-panel","buildings","trade-summary","trade-policy",
-            "workforce","population","laws","research","ui/freight","ui/overseas",
+            "workforce","population","laws","research","ui/good","ui/freight","ui/overseas",
             "ui/radicals","ui/log","ui/gazette","verdict","history","debt"
         };
 
