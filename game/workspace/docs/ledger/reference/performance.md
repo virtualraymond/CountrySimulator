@@ -16,6 +16,8 @@ The [Census purchases study](../runs/Census-purchases/README.md) measured 165,82
 
 The [UI latency diagnostics](../runs/UI-latency/README.md) separate click feedback, report preparation and rendering. Use these instrumented traces for diagnosis. For final timings, compare matched runs of clean players with the same confirmed backend, build configuration, resolution and campaign state. Measure paused and live play separately.
 
+[Weeks 9 and 10](../runs/Construction-playback/README.md#why-weeks-9-and-10-stalled) stalled during famine alert preparation even on the main map with no orders. The full weekly profile separates those stalls from Construction refreshes and a Buildings frame hitch.
+
 ## Method profiling
 
 The method profiler reached master at `6f2cef84` and the settlement report fixes at `ce87e3e4`. It uses separate Standard and Deep IL2CPP builds. Follow `Unity/MethodProfiler/README.md` in the guarded checkout for build isolation, workload definitions, CSV and JSON exports and the interactive offline report. Compare matched hashes, report overhead without a threshold and use clean builds for speed claims. See the [method profiler checks and saved inputs](../runs/Method-profiling/README.md), [Standard report](../runs/Method-profiling/verified/standard/report.html) and [Deep report](../runs/Method-profiling/verified/deep/report.html).
