@@ -81,8 +81,9 @@ namespace Ledger.Simulation
                     V(w,w.State["states"]["nation"],(int)b["state"])==n && (double)b["capacity"]>Math.Max(0,(double?)b["moth"]??0))
                     active.Add((string)b["type"]);
             var by=new Dictionary<string,JObject>();
-            // Forecast calculations can create temporary caches. Keep them off the live world.
-            var preview=NativeInvestment.ReportFork(w);
+            // Forecast calculations create temporary caches. Release them before returning.
+            using var inspection=new NativeInvestment.Inspection(w);
+            var preview=inspection.World;
             foreach(JObject c in NativeInvestment.Candidates(preview,new JArray(),new JObject(),n,n))
             {
                 string hold=(string)NativeInvestment.PrivateQuote(preview,n,c)["why"],type=(string)c["type"];

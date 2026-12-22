@@ -159,8 +159,7 @@ namespace Ledger.Simulation
                         if(owned && type!="school" && type!="trade_centre" && ConstructionViews.Crew(row)>0)
                         {
                             // Only legacy rail quotes can initialize columns. Never write them to the published world.
-                            var source=type=="railway" && NativeConstruction.LinesOn(w) && !(s["legs"]["railOwn"] is JObject)
-                                ? NativeInvestment.ReportFork(w) : w;
+                            var source=type=="railway" && !NativeConstruction.RailReady(w) ? w.Fork() : w;
                             var quote=ConstructionViews.Choice(source,n,selected,row);
                             entry["reason"]=(string)quote["reason"]??((double?)quote["cost"]==null?"no_quote":null);
                             if((string)entry["reason"]==null)
