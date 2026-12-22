@@ -31,6 +31,18 @@
    48,
    96
   ],
+  "registryPanel": [
+   192,
+   352
+  ],
+  "registryHint": [
+   96,
+   192
+  ],
+  "registryScene": [
+   192,
+   384
+  ],
   "nativeProfession": [
    48,
    96
@@ -91,9 +103,9 @@
   ]
  },
  "totals": {
-  "images": 938,
-  "files": 2564,
-  "bytes": 39588926,
+  "images": 960,
+  "files": 2608,
+  "bytes": 41529852,
   "firstScreenBytes": 6290818
  },
  "images": [
@@ -6957,6 +6969,358 @@
      "file": "buildingactions/action-queue-arrow-96.webp",
      "bytes": 12164,
      "hash": "39a3fb9752409bf71d55bcae1e9eef7401038ed83c310168bb06e762d4b22f91"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-buttons-brass",
+   "category": "buildingactions",
+   "alpha": true,
+   "source": "_original/building-registry/buttons/brass.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "2b56a8d376817222f6d295adbbcbb48ae4764cdfdeac7fe7954f7597a87f2d32",
+   "settings": "dbc14deb70721d55-registry-trim8-centered",
+   "files": [
+    {
+     "use": "nativeAction",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildingactions/action-reg-buttons-brass-48.webp",
+     "bytes": 3552,
+     "hash": "4c973e4dd384320467572150ef9b3ae46f4f974db5d6dcd943456c10b0654bf6"
+    },
+    {
+     "use": "nativeAction",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildingactions/action-reg-buttons-brass-96.webp",
+     "bytes": 11272,
+     "hash": "195eebe5da673d6707b12bf370a107ee528e873a7252c240b08f822e4000272d"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-buttons-brass-hover",
+   "category": "buildingactions",
+   "alpha": true,
+   "source": "_original/building-registry/buttons/brass-hover.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "44af70c8b77ec3ad72eb9051d9668373da6e7cf17ec0cb8db3722ca801c0dbe4",
+   "settings": "dbc14deb70721d55-registry-trim8-centered",
+   "files": [
+    {
+     "use": "nativeAction",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildingactions/action-reg-buttons-brass-hover-48.webp",
+     "bytes": 3932,
+     "hash": "beff60643e25a486491192158d2dff15f50a46c0ec861be7246b1068b11ae7e1"
+    },
+    {
+     "use": "nativeAction",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildingactions/action-reg-buttons-brass-hover-96.webp",
+     "bytes": 12194,
+     "hash": "662fd6014394f3d7e26b2a4b057ce789ad36e05932903b07ca2ff52b42542439"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-buttons-pewter",
+   "category": "buildingactions",
+   "alpha": true,
+   "source": "_original/building-registry/buttons/pewter.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "41bc848b9b70dd9d12753a662888cc83ae99ff9be7eb733e43352de4e3301879",
+   "settings": "dbc14deb70721d55-registry-trim8-centered",
+   "files": [
+    {
+     "use": "nativeAction",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildingactions/action-reg-buttons-pewter-48.webp",
+     "bytes": 3280,
+     "hash": "955767db02060be9e3262ac1f132678e86654129889d4b451ca6b4bcab01adb8"
+    },
+    {
+     "use": "nativeAction",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildingactions/action-reg-buttons-pewter-96.webp",
+     "bytes": 10216,
+     "hash": "8ba8f083c8646d74efb79cca882252cc21074e05d7dd57946b4e2f64ee8556d3"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-buttons-pewter-hover",
+   "category": "buildingactions",
+   "alpha": true,
+   "source": "_original/building-registry/buttons/pewter-hover.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "759e078a8a79d7d3a63823a019574d16069a9bf97deb0c876ccc158aeac9b9d3",
+   "settings": "dbc14deb70721d55-registry-trim8-centered",
+   "files": [
+    {
+     "use": "nativeAction",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildingactions/action-reg-buttons-pewter-hover-48.webp",
+     "bytes": 3396,
+     "hash": "46623bba764d65379b4889d5ccf5806b90897f4e66e00f90e0d76ea49cd4ebe9"
+    },
+    {
+     "use": "nativeAction",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildingactions/action-reg-buttons-pewter-hover-96.webp",
+     "bytes": 10628,
+     "hash": "a8cb19484f852d232e2a23ae171c0be0cff8934c0948816b63510ef7020292c4"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-method-variants-fruit",
+   "category": "buildingactions",
+   "alpha": true,
+   "source": "_original/building-registry/method-variants/fruit.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "6b606e25b55be818b2cf84b11aa04a7003304d4e5ae8b4adf01ef0e031f26873",
+   "settings": "dbc14deb70721d55-registry-trim8-centered",
+   "files": [
+    {
+     "use": "nativeAction",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildingactions/action-reg-method-variants-fruit-48.webp",
+     "bytes": 3982,
+     "hash": "f06b2ac75be77f2c6db8c83da91fa1ad792dd7f33a5792902a4bc532ba2b92fa"
+    },
+    {
+     "use": "nativeAction",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildingactions/action-reg-method-variants-fruit-96.webp",
+     "bytes": 11764,
+     "hash": "a355457a574719457198ef0dea7ee0aeeb433e3815751aaa531ec5a25548766b"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-method-variants-iron-frame",
+   "category": "buildingactions",
+   "alpha": true,
+   "source": "_original/building-registry/method-variants/iron-frame.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "02ef6953f5ed7f8de730c2e49cb783e98908a6e33d78acb02b196ff521481381",
+   "settings": "dbc14deb70721d55-registry-trim8-centered",
+   "files": [
+    {
+     "use": "nativeAction",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildingactions/action-reg-method-variants-iron-frame-48.webp",
+     "bytes": 4202,
+     "hash": "d2f06dad4be2372ad9e515bbc228c19e7abf698292069f4bb8c9f5c1fbb3e726"
+    },
+    {
+     "use": "nativeAction",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildingactions/action-reg-method-variants-iron-frame-96.webp",
+     "bytes": 13228,
+     "hash": "5bbb823dd3c39d8e412b309597d0c3c81c9e1afa401007c4f80c61a5414438a9"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-method-variants-subsistence",
+   "category": "buildingactions",
+   "alpha": true,
+   "source": "_original/building-registry/method-variants/subsistence.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "0aa4af17488b0904cacf4640352522d2ab406cba6146ede02c33021c6c939842",
+   "settings": "dbc14deb70721d55-registry-trim8-centered",
+   "files": [
+    {
+     "use": "nativeAction",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildingactions/action-reg-method-variants-subsistence-48.webp",
+     "bytes": 3932,
+     "hash": "b5d01daaad12df19418c302109ab75ef2a7d2ad05a9864e755225f45c5d69c35"
+    },
+    {
+     "use": "nativeAction",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildingactions/action-reg-method-variants-subsistence-96.webp",
+     "bytes": 11286,
+     "hash": "e5212ea1522d0e1f6a8d96a39915c5fac6136af5accf4233af8824d4ae447630"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-methods-planting",
+   "category": "buildingactions",
+   "alpha": true,
+   "source": "_original/building-registry/methods/planting.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "ce09c5e0bfc01266705624569462837bb459c506b2fe59bba72e40b327d36f48",
+   "settings": "dbc14deb70721d55-registry-trim8-centered",
+   "files": [
+    {
+     "use": "nativeAction",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildingactions/action-reg-methods-planting-48.webp",
+     "bytes": 3166,
+     "hash": "b0818a2229d81991f6b3ee407eaf3cdff3b827f6a130543ad40d84d3ffeab38b"
+    },
+    {
+     "use": "nativeAction",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildingactions/action-reg-methods-planting-96.webp",
+     "bytes": 9416,
+     "hash": "60bae90426326e7f108f8cb12c229b57b7327554876f939dfbce19dfec6a54db"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-methods-ship",
+   "category": "buildingactions",
+   "alpha": true,
+   "source": "_original/building-registry/methods/ship.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "27e8ba737d06b07636511acccdc2f3efedcf58883dd4b0357caa0d93ea3de1bf",
+   "settings": "dbc14deb70721d55-registry-trim8-centered",
+   "files": [
+    {
+     "use": "nativeAction",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildingactions/action-reg-methods-ship-48.webp",
+     "bytes": 4574,
+     "hash": "a268178796311a154c84a233c8dde698be75bbb6149274fb4afc394185d8f841"
+    },
+    {
+     "use": "nativeAction",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildingactions/action-reg-methods-ship-96.webp",
+     "bytes": 14216,
+     "hash": "7f66e09aaafd134f9b1ba335a08ec8284479771215ff8e528cb390020776c143"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-symbols-add",
+   "category": "buildingactions",
+   "alpha": true,
+   "source": "_original/building-registry/symbols/add.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "5db46b90e7e3e63a01ebd8d2b471796342dbdc0ba1bad51ff24cdf2bbb77d9f6",
+   "settings": "dbc14deb70721d55-registry-trim8-centered",
+   "files": [
+    {
+     "use": "nativeAction",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildingactions/action-reg-symbols-add-48.webp",
+     "bytes": 3334,
+     "hash": "864ab6e3e7153d9bcec7ee109aa6e768bdf6dcfcdfb30e1f4c43ae68f1084608"
+    },
+    {
+     "use": "nativeAction",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildingactions/action-reg-symbols-add-96.webp",
+     "bytes": 10252,
+     "hash": "5420c8f7d27874dd965df1a70f4e9704c8bad164aef489d16743786b19e98681"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-symbols-open",
+   "category": "buildingactions",
+   "alpha": true,
+   "source": "_original/building-registry/symbols/open.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "032995115a653c3c6ba7c087fe9d0136cc10d88787db3f15e4c79a3024d3bc29",
+   "settings": "dbc14deb70721d55-registry-trim8-centered",
+   "files": [
+    {
+     "use": "nativeAction",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildingactions/action-reg-symbols-open-48.webp",
+     "bytes": 2532,
+     "hash": "b97c7b1426c8ead3660c6d61d6393db373b8ede0f9dd2f5ba574d93a869aeeb1"
+    },
+    {
+     "use": "nativeAction",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildingactions/action-reg-symbols-open-96.webp",
+     "bytes": 8006,
+     "hash": "78a9513b28753be18928ad2f5403251a3ec94a0a0714fb00fbeaebc786601210"
     }
    ]
   },
@@ -30935,6 +31299,358 @@
      "file": "professions/pf-servants-256.webp",
      "bytes": 16632,
      "hash": "e16f4f0140d5905e5dc8223510337154777ba3b4cca580f821e92ca06b02cc10"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-surfaces-employment",
+   "category": "registry",
+   "alpha": true,
+   "source": "_original/building-registry/surfaces/employment.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "10b40cc45e99c968286f24e89728f8f69029d117214172370dfb092dc5898e66",
+   "settings": "697ac9236588186a-registry-trim8-centered",
+   "files": [
+    {
+     "use": "registryPanel",
+     "scale": 1,
+     "width": 192,
+     "height": 192,
+     "file": "registry/action-reg-surfaces-employment-192.webp",
+     "bytes": 45462,
+     "hash": "bc3587f63e83098c454b29d318ff117f42796f2693eecdf967d73d993b0c292e"
+    },
+    {
+     "use": "registryPanel",
+     "scale": 2,
+     "width": 352,
+     "height": 352,
+     "file": "registry/action-reg-surfaces-employment-352.webp",
+     "bytes": 157030,
+     "hash": "7e2bc3820e8384ecf9b26b18edca36bf42c189ed334bf783966c7575da3e2a4f"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-surfaces-reserves",
+   "category": "registry",
+   "alpha": true,
+   "source": "_original/building-registry/surfaces/reserves.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "47759f0e63db4bc123420fca3c2c944fb8e6df542589f1f211a25f5ad0b58344",
+   "settings": "697ac9236588186a-registry-trim8-centered",
+   "files": [
+    {
+     "use": "registryPanel",
+     "scale": 1,
+     "width": 192,
+     "height": 192,
+     "file": "registry/action-reg-surfaces-reserves-192.webp",
+     "bytes": 45918,
+     "hash": "647145995655f48a686b9bfbd1dac9e1a75106cfc9d508ca911864f405c15e82"
+    },
+    {
+     "use": "registryPanel",
+     "scale": 2,
+     "width": 352,
+     "height": 352,
+     "file": "registry/action-reg-surfaces-reserves-352.webp",
+     "bytes": 154138,
+     "hash": "d013eb46eb37db884e7ce39ea897b2b2835f85ac29338d4bbf83d82a92614120"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-surfaces-state",
+   "category": "registry",
+   "alpha": true,
+   "source": "_original/building-registry/surfaces/state.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "e2385ebf65dc679bfe74f172a96f4d189aa62da83d11af25d4742b601136dd7b",
+   "settings": "697ac9236588186a-registry-trim8-centered",
+   "files": [
+    {
+     "use": "registryPanel",
+     "scale": 1,
+     "width": 192,
+     "height": 192,
+     "file": "registry/action-reg-surfaces-state-192.webp",
+     "bytes": 37810,
+     "hash": "ede562b961f7a169c6c8d1709bb8df9d01e37cc031211aed38455e4e6838d890"
+    },
+    {
+     "use": "registryPanel",
+     "scale": 2,
+     "width": 352,
+     "height": 352,
+     "file": "registry/action-reg-surfaces-state-352.webp",
+     "bytes": 134052,
+     "hash": "c583bbab4ca63465f0b12988863f30083f158df69f9f2688d7706131fe869224"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-surfaces-state-hover",
+   "category": "registry",
+   "alpha": true,
+   "source": "_original/building-registry/surfaces/state-hover.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "881cd5ae1adcf439d6bf9f340e2323de78abfdd3b801a9038ca25e43708156ad",
+   "settings": "697ac9236588186a-registry-trim8-centered",
+   "files": [
+    {
+     "use": "registryPanel",
+     "scale": 1,
+     "width": 192,
+     "height": 192,
+     "file": "registry/action-reg-surfaces-state-hover-192.webp",
+     "bytes": 44488,
+     "hash": "f1fbf7b717a3758eb190f1aa2a950fda4cbe656f9a874c4c0fa1ea79c15aa7ab"
+    },
+    {
+     "use": "registryPanel",
+     "scale": 2,
+     "width": 352,
+     "height": 352,
+     "file": "registry/action-reg-surfaces-state-hover-352.webp",
+     "bytes": 150770,
+     "hash": "1c76e082151c9e6a3363a8a518814200d5b1fe951e94be155f85c1589c5c1e3c"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-surfaces-tooltip-cloth",
+   "category": "registry",
+   "alpha": true,
+   "source": "_original/building-registry/surfaces/tooltip-cloth.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "390aa0ed08724ea457747471eceaf7b92a6653e7d7fb8e09541371b58a94c3d6",
+   "settings": "42e45a1cc7d98be1-registry-trim8-centered",
+   "files": [
+    {
+     "use": "registryHint",
+     "scale": 1,
+     "width": 96,
+     "height": 96,
+     "file": "registry/action-reg-surfaces-tooltip-cloth-96.webp",
+     "bytes": 7592,
+     "hash": "147ac5a95983c9df0fcf1aedda1af33789bc20fbf3a8d05f56606ec6005f03df"
+    },
+    {
+     "use": "registryHint",
+     "scale": 2,
+     "width": 192,
+     "height": 192,
+     "file": "registry/action-reg-surfaces-tooltip-cloth-192.webp",
+     "bytes": 37796,
+     "hash": "2cddb6d9427fce7f8e02771f60fb9f67cc0f6c25680fbfac44d161d309cd20ce"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-surfaces-tooltip-rim",
+   "category": "registry",
+   "alpha": true,
+   "source": "_original/building-registry/surfaces/tooltip-rim.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "1f14dc614c776804e838997b8b35e3b37aa984e3b9b610b7f3cf0ea7a010db53",
+   "settings": "42e45a1cc7d98be1-registry-trim8-centered",
+   "files": [
+    {
+     "use": "registryHint",
+     "scale": 1,
+     "width": 96,
+     "height": 96,
+     "file": "registry/action-reg-surfaces-tooltip-rim-96.webp",
+     "bytes": 5256,
+     "hash": "2b4de77d5066f7033f08b7b3b1f1d191ece1792ec49ce9c2b523ceb19bbe8cdc"
+    },
+    {
+     "use": "registryHint",
+     "scale": 2,
+     "width": 192,
+     "height": 192,
+     "file": "registry/action-reg-surfaces-tooltip-rim-192.webp",
+     "bytes": 16684,
+     "hash": "42a6d20d6ffdbb0ed2d5f865c87ad4a430520ae51456e77e126e784a090b2d74"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-fishing",
+   "category": "registry",
+   "alpha": true,
+   "source": "_original/building-registry/vignettes/fishing.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "041e342fb5fb122e19a2a65f63131ff66651b3efafb7488450fc88ec28cb7475",
+   "settings": "89db639c72b306f0-registry-trim8-centered",
+   "files": [
+    {
+     "use": "registryScene",
+     "scale": 1,
+     "width": 192,
+     "height": 121,
+     "file": "registry/action-reg-vignettes-fishing-192.webp",
+     "bytes": 39702,
+     "hash": "b84593d19d3fa5e084d34730a6d93b836a8c386efc040909d501a0665a78fada"
+    },
+    {
+     "use": "registryScene",
+     "scale": 2,
+     "width": 384,
+     "height": 243,
+     "file": "registry/action-reg-vignettes-fishing-384.webp",
+     "bytes": 146554,
+     "hash": "9fdd507fdaccbc1603692356946716fd7ea3e3bc765486e069aa4b9edb68526f"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-food",
+   "category": "registry",
+   "alpha": true,
+   "source": "_original/building-registry/vignettes/food.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "2e0b0d37ea4806933d134f057eeb85af2360a795aaf1234d4e79df52c8cddd0a",
+   "settings": "89db639c72b306f0-registry-trim8-centered",
+   "files": [
+    {
+     "use": "registryScene",
+     "scale": 1,
+     "width": 192,
+     "height": 120,
+     "file": "registry/action-reg-vignettes-food-192.webp",
+     "bytes": 38378,
+     "hash": "f45c3bed4053c787d77a7b8c3d6a15c780184f53f8e7d229213c64342a727a9d"
+    },
+    {
+     "use": "registryScene",
+     "scale": 2,
+     "width": 384,
+     "height": 239,
+     "file": "registry/action-reg-vignettes-food-384.webp",
+     "bytes": 142636,
+     "hash": "07692e8c15cedd44defb7b43a4e903f9fb91dd713cf9d12a93388a2519af1850"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-shipyard",
+   "category": "registry",
+   "alpha": true,
+   "source": "_original/building-registry/vignettes/shipyard.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "3d4c5f8c25b34c6684ca6d8efa6a629031a5ea41c7066825eb60a335df6a845f",
+   "settings": "89db639c72b306f0-registry-trim8-centered",
+   "files": [
+    {
+     "use": "registryScene",
+     "scale": 1,
+     "width": 192,
+     "height": 124,
+     "file": "registry/action-reg-vignettes-shipyard-192.webp",
+     "bytes": 41166,
+     "hash": "9c72ae8a3897b446560555748d7544664e988a9a19016abf0426f3bc205cc08a"
+    },
+    {
+     "use": "registryScene",
+     "scale": 2,
+     "width": 384,
+     "height": 248,
+     "file": "registry/action-reg-vignettes-shipyard-384.webp",
+     "bytes": 149806,
+     "hash": "2abc7c183c76e05364cf98ee0f9e953991947fcd190fa0b1c004c343b49a9604"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-subsistence",
+   "category": "registry",
+   "alpha": true,
+   "source": "_original/building-registry/vignettes/subsistence.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "29099ed3bde694c0748967bbecbbca801cd727aa186e1232f274d5b3f6738047",
+   "settings": "89db639c72b306f0-registry-trim8-centered",
+   "files": [
+    {
+     "use": "registryScene",
+     "scale": 1,
+     "width": 192,
+     "height": 122,
+     "file": "registry/action-reg-vignettes-subsistence-192.webp",
+     "bytes": 40658,
+     "hash": "1b6706f8bb363fc43dbc5b960f22f6c8a23baf7cd98d7c7b49d047bcdb0adf3a"
+    },
+    {
+     "use": "registryScene",
+     "scale": 2,
+     "width": 384,
+     "height": 245,
+     "file": "registry/action-reg-vignettes-subsistence-384.webp",
+     "bytes": 151468,
+     "hash": "f9b17e04bbea6594b6da582814188b3d4919042b94796e16e0a0c6c4ac13534e"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-wheat",
+   "category": "registry",
+   "alpha": true,
+   "source": "_original/building-registry/vignettes/wheat.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "ce95633aa1cd3a315583ec4a81afec020903dc04dc4f6454b00522eb59055946",
+   "settings": "89db639c72b306f0-registry-trim8-centered",
+   "files": [
+    {
+     "use": "registryScene",
+     "scale": 1,
+     "width": 192,
+     "height": 121,
+     "file": "registry/action-reg-vignettes-wheat-192.webp",
+     "bytes": 40550,
+     "hash": "14e5308762938282a2c9eca900f7099c34fb0c77137fa8a1336e48787f022b2c"
+    },
+    {
+     "use": "registryScene",
+     "scale": 2,
+     "width": 384,
+     "height": 243,
+     "file": "registry/action-reg-vignettes-wheat-384.webp",
+     "bytes": 150652,
+     "hash": "35da72e5c0b333c8ac019215d51e9149ac8f45078d609dca6d19280e39af0aad"
     }
    ]
   },
