@@ -4,9 +4,21 @@ Raymond authorizes autonomous UI implementation and validation throughout the cu
 
 For authorized checks, stay within the approved scope. Start with the remaining fixes, then choose an uncovered action. Move an item to verified only when the observed result supports it. Keep partial results and the untested part together. Reuse unrelated evidence only when the action, its readers and the shared refresh path are unchanged. Retest affected actions after a change or a new failure report. For affected screens compare current 3840 × 2160 Unity captures with matching reference states and verify player actions and visible results separately. Fix and recheck each UI discrepancy. Track missing mechanics separately.
 
+## Registry panoramas
+
+**22 December 2026.** Larger grouped rows place a panorama in the building name column and keep the numbers in separate columns. Each of the 60 building table IDs and `plots` has its own painting. These 61 panoramas replace the five earlier runtime scene sets.
+
+The desktop artwork folder `assets/masters/_original/building-registry/` holds the lossless 840 × 210 PNG crops in `vignettes/pan-{id}.png`. The sibling folder `panoramas-2026-12-22/` preserves the eight original sheets, their index and `previous-exports.zip`.
+
+From the game root, run `python tools/art/make_web.py --registry-panoramas` to regenerate the Registry manifest and one 384 × 96 WebP per ID.
+
+### Earlier Registry checks
+
+These results cover the previous layout and artwork only.
+
 **22 December 2026 · Registry.** Raymond requested a high-level Registry overview with dropdowns. We chose a five-column layout that intentionally differs from the Victoria 3 reference. The private 3840 × 2160 USA preview on day 0 of 1836 showed 258 sites across 20 types, including 48 Grain farm sites. A temporary `NavigationSubmitEvent` diagnostic on the earlier Goods base `e2c7ad3e` with the same Registry edits expanded Grain farm, confirmed the owner shown for Maryland and the District and the presence of selection, open and pin controls, collapsed the group, switched to the table and restored the view. No orders were activated and the economy was unchanged. Pixel parity remains unverified.
 
-**22 December 2026 · Registry end artwork.** The five dedicated scenes remain in place. Catalog review confirmed packaged paintings for all 60 building IDs. Of these, 59 have a 236 px version and the research laboratory uses a larger painting. In paused USA on day 0 at 3840 × 2160, stage `4af2394d` showed artwork for all 20 available types across two pages. We activated Next via `NavigationSubmitEvent` and checked expanded and individual views. These checks preceded the concurrent artwork rebase.
+**22 December 2026 · Registry end artwork.** The five dedicated scenes were still in place at this stage. Catalog review confirmed packaged paintings for all 60 building IDs. Of these, 59 have a 236 px version and the research laboratory uses a larger painting. In paused USA on day 0 at 3840 × 2160, stage `4af2394d` showed artwork for all 20 available types across two pages. We activated Next via `NavigationSubmitEvent` and checked expanded and individual views. These checks preceded the concurrent artwork rebase.
 
 ## Queue and menu clicks
 
