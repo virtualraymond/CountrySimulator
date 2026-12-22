@@ -24,7 +24,7 @@ namespace Ledger.Simulation
         {
             var world=w.State;
             var tables=NativeData.Tables(w.Data);
-            var graph=RouteUnits.For(tables);
+            var graph=TradeMap.For(tables);
             var list=ShipmentList.Get(w);
             int goods=Scalar.Integer(world["dims"]["nGoods"]), states=Scalar.Integer(world["dims"]["nStates"]);
             int nations=Scalar.Integer(world["dims"]["nNations"]);
@@ -153,7 +153,7 @@ namespace Ledger.Simulation
             var owner=w.Column<int>(world["states"]["nation"]);
             var spent=Ensure(w,scratch,"tradeSpent",nations);
             var tolls=Ensure(w,(JObject)world["flows"],"roadTolls",nations);
-            var transport=NativeRoutes.Transport(w);
+            var transport=NativeCarriers.Transport(w);
             var rows=(JArray)world["buildings"];
             // Carriers of each state, with their open levels.
             var buffers=w.PoolBuffers??=new PoolPlanner.Buffers();
@@ -175,7 +175,7 @@ namespace Ledger.Simulation
             {
                 for(int i=0;i<from.Count;i++)
                 {
-                    double open=NativeRoutes.Open(from[i].Building);
+                    double open=NativeCarriers.Open(from[i].Building);
                     if(open>0)into[from[i].State].Add((ids[i],open));
                 }
             }

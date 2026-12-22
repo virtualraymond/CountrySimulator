@@ -13,11 +13,10 @@ namespace Ledger.Simulation
         {
             var t=NativeData.Tables(w.Data);
             var result=new JArray();
-            var book=NativeRoutes.Book(w);
+            var book=NativeTrade.Book(w);
             var mine=Enumerable.Range(0,book.Nation.Length).Where(s=>book.Nation[s]==n).ToArray();
             if(mine.Length==0)return result;
-            var graph=RouteUnits.For(t);
-            var costs=new RouteCosts(t,graph,book);
+            var graph=TradeMap.For(t);
             var shortage=new Shortage(w);
             var blocks=shortage.Blocks;
             var infra=shortage.Infra;
@@ -38,7 +37,7 @@ namespace Ledger.Simulation
             string Nation(int i) => (string)t["nations"][i]["id"];
             foreach(int g in ids)
             {
-                if(g<0 || g>=width || graph.ClassAt(g)==RouteUnits.Local)continue;
+                if(g<0 || g>=width || graph.ClassAt(g)==TradeMap.Local)continue;
                 int Cell(int s) => s*width+g;
                 bool needImports=importsOnly==null || importsOnly[g];
                 bool needExports=importsOnly==null || !importsOnly[g];
@@ -68,14 +67,14 @@ namespace Ledger.Simulation
                         noPort=blocks.PortState[blocks.Of[dst]]<0 ? dst : src;
                         if(!shortage.Coastal(noPort))return;
                     }
-                    double price=src<0 ? costs.SourcePrice(src,g) : book.Expected[Cell(src)];
+                    double price=src<0 ? book.SourcePrice(src,g) : book.Expected[Cell(src)];
                     double bulk=graph.BulkAt(g);
                     double before=src<0 ? 0 : bulk*infra.Half[src], after=dst<0 ? 0 : bulk*infra.Half[dst];
-                    var c=PoolPlanner.Duties(costs,book,width,sn,dn,g);
+                    var c=PoolPlanner.Duties(book,width,sn,dn,g);
                     double fx=Tariffs.FxRate(book.Par,sn,dn);
-                    var parts=sn==dn ? (border:price+before,duty:0d,sub:0d,margin:RouteCosts.MinimumMargin*price,
-                            landed:price+before+after+RouteCosts.MinimumMargin*price) :
-                        Tariffs.LandedInto(price,before,after,fx,c.Tariff,c.Subsidy,RouteCosts.MinimumMargin,c.ExpTariff,c.ImpSub);
+                    var parts=sn==dn ? (border:price+before,duty:0d,sub:0d,margin:TradeBook.MinimumMargin*price,
+                            landed:price+before+after+TradeBook.MinimumMargin*price) :
+                        Tariffs.LandedInto(price,before,after,fx,c.Tariff,c.Subsidy,TradeBook.MinimumMargin,c.ExpTariff,c.ImpSub);
                     double k=Tariffs.FxRate(book.Par,dn,n), x=price*(sn==dn ? 1 : fx);
                     var best_=(importing,importing ? sn : dn,region);
                     double landed=parts.landed*k;
@@ -88,8 +87,8 @@ namespace Ledger.Simulation
                         ["freight"]=(sn==dn ? before+after : before*fx*fee+after)*k,
                         ["fee"]=sn==dn ? 0 : x*(fee-1)*k, ["impDuty"]=c.Tariff*parts.border*k,
                         ["expDuty"]=c.ExpTariff*x*k, ["sub"]=(c.Subsidy*x+c.ImpSub*parts.border)*k,
-                        ["margin"]=RouteCosts.MinimumMargin*x*k };
-                    double buyer=dst<0 ? NativeRoutes.Bid(w,~dst,g) : book.Expected[Cell(dst)];
+                        ["margin"]=TradeBook.MinimumMargin*x*k };
+                    double buyer=dst<0 ? NativeTrade.BidPrice(w,~dst,g) : book.Expected[Cell(dst)];
                     var block=Tariffs.BlockedBy(t,trade["overrides"] as JArray,trade["exceptions"] as JArray,null,
                         sn,dn,src,g,null);
                     JObject Build(int state)
@@ -111,8 +110,8 @@ namespace Ledger.Simulation
                 if(needExports)for(int s=0;s<book.Nation.Length;s++)if(book.Nation[s]!=n && book.Nation[s]>=0)Offer(false,from,s);
                 for(int r=0;r<blocks.Regions;r++)
                 {
-                    if(needImports && costs.SourcePrice(~r,g)<double.PositiveInfinity)Offer(true,~r,into);
-                    if(needExports && NativeRoutes.Bid(w,r,g)>0)Offer(false,from,~r);
+                    if(needImports && book.SourcePrice(~r,g)<double.PositiveInfinity)Offer(true,~r,into);
+                    if(needExports && NativeTrade.BidPrice(w,r,g)>0)Offer(false,from,~r);
                 }
                 JArray Sort(List<JObject> rows) => new JArray(rows.OrderByDescending(q=>Scalar.Real(q["pay"])));
                 var item=new JObject { ["good"]=t["goods"][g]["id"] };

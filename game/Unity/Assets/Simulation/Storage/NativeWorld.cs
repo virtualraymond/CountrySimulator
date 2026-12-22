@@ -335,7 +335,7 @@ namespace Ledger.Simulation
                 if (token is JObject matrix) yield return matrix;
         }
 
-        internal void CompactTrade()
+        public void CompactTrade()
         {
             // A legacy import may contain several handles for one sparse grid.
             ClearHandles();
@@ -376,15 +376,6 @@ namespace Ledger.Simulation
         partial void ExportCampaign(JObject copy);
         readonly SaveEnvelope envelope;
         readonly JObject root;
-        internal interface ITradeRows
-        {
-            ITradeRows Fork(ITradeRows spare);
-            JArray Export(bool save, int? good=null, int? state=null, string key=null, bool overseas=false);
-        }
-
-        internal static JArray RouteView(JToken marker, int? good=null, int? state=null, string key=null, bool overseas=false) =>
-            marker?.Annotation<ITradeRows>()?.Export(false,good,state,key,overseas) ?? marker as JArray ?? new JArray();
-
         public JObject State { get; }
         public JArray Inbox => envelope.Inbox;
         public RandomStreams Random => envelope.Random;
@@ -691,7 +682,7 @@ namespace Ledger.Simulation
             return buffers;
         }
 
-        NativeWorld(JObject snapshot, JObject data, NativeWorld source,Dictionary<long,Array> buffers=null,ITradeRows spareRoutes=null,bool copied=false,ITradeRows tradeCopy=null)
+        NativeWorld(JObject snapshot, JObject data, NativeWorld source,Dictionary<long,Array> buffers=null,bool copied=false)
         {
             // The retired table contains only ids carried into this source.
             // Use its size as a lower-cost capacity hint. Every fork still
@@ -723,12 +714,6 @@ namespace Ledger.Simulation
                 (State["nations"] as JObject)?.Remove("quarantine");
             }
             ForkCampaign(source);
-            if (source?.State["trade"]?["routes"]?.Annotation<ITradeRows>() is ITradeRows routes)
-            {
-                var marker = State["trade"]["routes"];
-                marker.RemoveAnnotations<ITradeRows>();
-                marker.AddAnnotation(tradeCopy??routes.Fork(spareRoutes));
-            }
             // Empty page lists represent positive zero throughout. Keep these
             // grids sparse until a consumer actually needs a writable array.
             var grids = source == null ? new HashSet<JToken>(TradeMatrices(), new ByReference()) : null;
@@ -931,10 +916,10 @@ namespace Ledger.Simulation
         }
 
         public NativeWorld Fork() => Fork(null);
-        internal NativeWorld Fork(Dictionary<long,Array> buffers,Func<JObject,JObject> copyState=null,ITradeRows spareRoutes=null)
+        internal NativeWorld Fork(Dictionary<long,Array> buffers,Func<JObject,JObject> copyState=null)
         {
             if(copyState==null || buffers==null || buffers.Count==0 || Environment.ProcessorCount<6)
-                return new NativeWorld(envelope.Snapshot(copyState),Data,this,buffers,spareRoutes);
+                return new NativeWorld(envelope.Snapshot(copyState),Data,this,buffers);
 
             // RetireFor excludes every array still owned by this publication.
             // Copy dense columns while the row workers refresh detached containers.
@@ -950,14 +935,10 @@ namespace Ledger.Simulation
                         Array.Copy(original,spare,original.Length);
                 }
             }
-            // The route table is attached to an empty marker. Its retired
-            // rows and fill buffers are disjoint from the numeric columns and
-            // building rows. Join all three before exposing the working world.
-            var routes=State["trade"]?["routes"]?.Annotation<ITradeRows>();
-            ITradeRows tradeCopy=null;
-            System.Threading.Tasks.Parallel.Invoke(()=>snapshot=envelope.Snapshot(copyState),
-                CopyColumns,()=>tradeCopy=routes?.Fork(spareRoutes));
-            return new NativeWorld(snapshot,Data,this,buffers,spareRoutes,copied:true,tradeCopy:tradeCopy);
+            // Building rows and numeric columns are disjoint. Join both
+            // before exposing the working world.
+            System.Threading.Tasks.Parallel.Invoke(()=>snapshot=envelope.Snapshot(copyState),CopyColumns);
+            return new NativeWorld(snapshot,Data,this,buffers,copied:true);
         }
 
         public SaveEnvelope Capture()
@@ -970,8 +951,6 @@ namespace Ledger.Simulation
                     ? SaveArrays.SparsePages(trade.Length,(int[])trade.Positions(),i=>trade[i]) : null;
                 marker.Replace(pages ?? SaveArrays.Encode((string)marker["$ta"],trade?.Expand() ?? Column(marker)));
             }
-            if (State["trade"]?["routes"]?.Annotation<ITradeRows>() is ITradeRows routes)
-                copy["state"]["trade"]["routes"] = routes.Export(true);
             ExportCampaign(copy);
             return new SaveEnvelope(copy);
         }

@@ -137,7 +137,7 @@ namespace Ledger.Simulation
             // Route search uses the same shortfall and release as the orders.
             var bases = Values(w, markets["base"]);
             var price = Values(w, markets["pe"]);
-            var curves = FlowPlanning.Prices(t);
+            var curves = TradeModel.Prices(t);
             // Local stock decides the shortfall. Merchant stock joins the shelf
             // afterwards, because every seller can supply an export.
             // One ordinary three-week delivery counts towards the target.

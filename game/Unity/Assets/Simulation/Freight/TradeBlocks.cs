@@ -14,7 +14,7 @@ namespace Ledger.Simulation
         internal int[] PortState;      // most port levels, lowest index on ties, -1 if none
         internal bool[] Steam;
         int[] owners;
-        RouteUnits graph;
+        TradeMap graph;
 
         // Readers take the blocks as they are, on any thread. A missing or stale
         // set is built completely before one assignment publishes it.
@@ -23,7 +23,7 @@ namespace Ledger.Simulation
             var owner=w.Column<int>(w.State["states"]["nation"]);
             var blocks=w.Blocks;
             if(blocks!=null && blocks.Matches(owner))return blocks;
-            blocks=new TradeBlocks(RouteUnits.For(NativeData.Tables(w.Data)),owner);
+            blocks=new TradeBlocks(TradeMap.For(NativeData.Tables(w.Data)),owner);
             blocks.Ports(w);
             return w.Blocks=blocks;
         }
@@ -44,7 +44,7 @@ namespace Ledger.Simulation
             return true;
         }
 
-        TradeBlocks(RouteUnits units,int[] owner)
+        TradeBlocks(TradeMap units,int[] owner)
         {
             graph=units; owners=(int[])owner.Clone();
             int S=owner.Length;
@@ -63,7 +63,7 @@ namespace Ledger.Simulation
                     int s=stack.Pop();
                     foreach(int l in units.Connected(s))
                     {
-                        var leg=units.GetLeg(l);
+                        var leg=units.Leg(l);
                         int next=leg.From==s ? leg.To : leg.From;
                         if((uint)next>=(uint)S || land[next]>=0)continue;
                         land[next]=lands; stack.Push(next);
@@ -88,7 +88,7 @@ namespace Ledger.Simulation
                     var legs=units.Connected(s);
                     for(int i=legs.Length-1;i>=0;i--)
                     {
-                        var leg=units.GetLeg(legs[i]);
+                        var leg=units.Leg(legs[i]);
                         int next=leg.From==s ? leg.To : leg.From;
                         if((uint)next<(uint)S && Of[next]<0 && owner[next]==owner[s])stack.Push(next);
                     }
@@ -106,9 +106,9 @@ namespace Ledger.Simulation
             if(levels==null)levels=new double[Of.Length];
             Array.Clear(levels,0,levels.Length);
             steamPorts.Clear();
-            foreach(var (s,b) in NativeRoutes.Transport(w).Ports)
+            foreach(var (s,b) in NativeCarriers.Transport(w).Ports)
             {
-                double open=NativeRoutes.Open(b);
+                double open=NativeCarriers.Open(b);
                 levels[s]+=open;
                 var method=b["method"];
                 if(open>0 && method!=null && method.Type==Newtonsoft.Json.Linq.JTokenType.String &&

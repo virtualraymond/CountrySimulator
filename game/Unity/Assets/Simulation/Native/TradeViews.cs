@@ -60,7 +60,7 @@ namespace Ledger.Simulation
             readonly int n, width, week;
             readonly string nation;
             readonly GameTables t;
-            readonly RouteCosts.Book book;
+            readonly TradeBook book;
             readonly JObject trade, bloc, bands = new JObject();
             readonly JObject[] goods;
             readonly JArray orders;
@@ -75,7 +75,7 @@ namespace Ledger.Simulation
                 Name("overseas_regions",~s) : "Overseas" : Name("states",s);
             public Report(NativeWorld world,int player,TradeViews source)
             {
-                records=source; w = world; n = player; t = NativeData.Tables(w.Data); book = NativeRoutes.Book(w);
+                records=source; w = world; n = player; t = NativeData.Tables(w.Data); book = NativeTrade.Book(w);
                 week = (int)w.State["week"]; nation = (string)t["nations"][n]["id"];
                 width = t["goods"].Count; law = book.Law?[n] ?? 0;
                 trade = (JObject)w.State["trade"]; orders = trade["overrides"] as JArray ?? new JArray();
@@ -164,7 +164,7 @@ namespace Ledger.Simulation
                 var live = new JArray();
                 int count=0, noSpace=0, noCash=0;
                 var space=Infrastructure.Report(w);
-                var units=RouteUnits.For(t);
+                var units=TradeMap.For(t);
                 var pars=w.State["nations"]["par"] is JObject marker ? w.Column<double>(marker) : null;
                 var owners=w.Column<int>(w.State["states"]["nation"]);
                 var blocks=TradeBlocks.For(w);

@@ -102,11 +102,7 @@ namespace Ledger.Simulation
             var currentPrices=w.Column<double>(sv["price"]);
             NativePosting.Week production=null;
             NativeHouseholds.Orders households=null;
-            var freight=scratch.Annotation<NativeTraders.FreightOrders>();
-            var prepared=freight?.PrepareServices(w);
-            using var receipts=prepared==null ? null : freight.BeginReceipts(w);
             var curve=new PriceCurve(PriceCurve.ServiceCover,4,true);
-            var room=sv["room"] is JObject marker ? w.Column<double>(marker) : null;
             for (int k = 0; k < names.Length; k++)
             {
                 if (names[k] == "construction")
@@ -141,13 +137,6 @@ namespace Ledger.Simulation
                     double floor = floors.At(cell,Running(names[k]) ? .7 : .25)*basis;
                     double limit=cap>0 ? cap : double.PositiveInfinity;
                     bool watched=player>=0 && nation[s]==player;
-                    bool compact=prepared!=null && !watched && basis>0 && basis<double.PositiveInfinity &&
-                        floor>=0 && floor<double.PositiveInfinity && freight.TryCompact(w,book,cell,currentPrices[cell]*1.75);
-                    if(!compact)
-                    {
-                        if(prepared!=null)freight.PostPrepared(book,prepared,currentPrices,cell);
-                        else if(freight!=null)NativeTraders.PostFreightBuys(w,book,freight,currentPrices,cell);
-                    }
                     int slot=(uint)nation[s]<(uint)laws.Length ? nation[s] : laws.Length;
                     if(book.BuyCount>0 && seen[slot]!=k+1)
                     {
@@ -155,19 +144,9 @@ namespace Ledger.Simulation
                         seen[slot]=k+1;
                     }
                     var policy=policies[slot];
-                    if(compact)policy.TiedService=freight;
                     book.ClearUniform(basis,curve,policy,current:currentPrices[cell],cap:limit,floor:floor);
-                    if(room!=null)
-                    {
-                        // What merchants can have at their next bid, beside every
-                        // other buyer. Carriers hold back at lower prices.
-                        double others=0;
-                        foreach(ref readonly var buyer in book.Buyers)if(buyer.Type!=Holder.Trader)others+=buyer.Got;
-                        room[cell]=Math.Max(0,book.OfferedAt(book.Price*1.75,curve)-others);
-                    }
                     if(watched)observe(book);
-                    if(compact)NativeClearing.SettleFreight(w,reasons,scratch,book,freight);
-                    else NativeClearing.SettleBook(w,reasons,scratch,book,book.Price);
+                    NativeClearing.SettleBook(w,reasons,scratch,book,book.Price);
                     Record(w,reasons,book,columns,cell,names[k],book.Price);
                 }
             }

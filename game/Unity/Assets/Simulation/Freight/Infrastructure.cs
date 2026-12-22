@@ -62,14 +62,14 @@ namespace Ledger.Simulation
                     Convert.ToDouble(tech.GetValue(n*t["techs"].Count+planning))==1);
             }
             var perLevel=Levels(t);
-            var bonus=NativeRoutes.RailBonus(w,N);
-            var transport=NativeRoutes.Transport(w);
+            var bonus=NativeCarriers.RailBonus(w,N);
+            var transport=NativeCarriers.Transport(w);
             foreach(var (state,b) in transport.Ports)
-                infra.Port[state]+=NativeRoutes.Open(b)*PerLevel(perLevel,b,"port");
+                infra.Port[state]+=NativeCarriers.Open(b)*PerLevel(perLevel,b,"port");
             foreach(var (state,b) in transport.Railways)
             {
                 int n=owner[state];
-                infra.Rail[state]+=NativeRoutes.Open(b)*PerLevel(perLevel,b,"railway")*(1+((uint)n<(uint)N ? bonus[n] : 0));
+                infra.Rail[state]+=NativeCarriers.Open(b)*PerLevel(perLevel,b,"railway")*(1+((uint)n<(uint)N ? bonus[n] : 0));
             }
             var saved=s["infra"]?["half"] is JObject h ? w.Column<double>(h) : null;
             var par=Par(w);
@@ -157,7 +157,7 @@ namespace Ledger.Simulation
             var all=Levels(NativeData.Tables(w.Data));
             string method=NativeInvestment.OpeningMethod(w,n,type,s);
             if((method==null || !all.TryGetValue(method,out double v)) && !all.TryGetValue(type,out v))return 0;
-            if(type=="railway")v*=1+NativeRoutes.RailBonus(w,Scalar.Integer(w.State["dims"]["nNations"]))[n];
+            if(type=="railway")v*=1+NativeCarriers.RailBonus(w,Scalar.Integer(w.State["dims"]["nNations"]))[n];
             return v*PerInfra;
         }
 

@@ -21,7 +21,7 @@ static class RuleAudit
         // The saved fee is in gold. A quote is that amount in the owner's money.
         var rested=last??Enumerable.Repeat(HalfFee,S).ToArray(); last=next;
         var half=new double[S]; for(int s=0;s<S;s++)half[s]=owners[s]<0?rested[s]:rested[s]/pars[owners[s]];
-        var owner=w.Column<int>(w.State["states"]["nation"]); var units=RouteUnits.For(t); var ends=Legs(t);
+        var owner=w.Column<int>(w.State["states"]["nation"]); var units=TradeMap.For(t); var ends=Legs(t);
         int[] Join(bool own){ var id=Enumerable.Range(0,S).ToArray(); int F(int x){while(id[x]!=x)x=id[x]=id[id[x]];return x;}
             foreach(var (from,to) in ends)if((uint)from<(uint)S&&(uint)to<(uint)S&&(!own||owner[from]==owner[to]))id[F(from)]=F(to); return Enumerable.Range(0,S).Select(F).ToArray(); }
         var land=Join(false); var block=Join(true); var harbour=new HashSet<int>(); for(int s=0;s<S;s++)if(port[s]>0)harbour.Add(block[s]);
@@ -45,7 +45,7 @@ static class RuleAudit
             var r=list.Rows[k]; rows++; double bulk=units.BulkAt(r.Good); string at=$"row {k} {r.Src}->{r.Dst} good {r.Good}";
             if(!(r.Order>=0)||double.IsInfinity(r.Order)||!(r.Bought>=0))Fail("bad quantity",week,at);
             if(r.Bought>r.Order*(1+1e-9)+1e-9)Fail("bought over order",week,$"{at} {r.Bought} of {r.Order}");
-            if(units.ClassAt(r.Good)==RouteUnits.Local)Fail("local good moved",week,at);
+            if(units.ClassAt(r.Good)==TradeMap.Local)Fail("local good moved",week,at);
             if(r.Src==r.Dst||r.Src<0&&r.Dst<0)Fail("no journey",week,at);
             if(r.Src>=0){ load[r.Src]+=r.Order*bulk; if(Math.Abs(r.HalfOut-half[r.Src])>1e-9)Fail("5 quote not honoured",week,at+" out"); if(r.Guarantor<0&&r.Order>1e-9)outt.Add(r.Src*G+r.Good); toll[owner[r.Src]]+=(owner[r.Src]==r.Nation?1:1-Exchange)*r.HalfOut*bulk*r.Bought*basic[r.Src]/(basic[r.Src]+rail[r.Src]+port[r.Src]); }
             if(r.Dst>=0){ load[r.Dst]+=r.Order*bulk; if(Math.Abs(r.HalfIn-half[r.Dst])>1e-9)Fail("5 quote not honoured",week,at+" in"); if(r.Guarantor<0&&r.Order>1e-9)inn.Add(r.Dst*G+r.Good); toll[owner[r.Dst]]+=(owner[r.Dst]==r.Nation?1:1-Exchange)*r.HalfIn*bulk*r.Bought*basic[r.Dst]/(basic[r.Dst]+rail[r.Dst]+port[r.Dst]); }
@@ -96,7 +96,7 @@ static class RuleAudit
         var setup=new CampaignSetup(content,catalog.OfType<JObject>().Single(x=>(string)x["id"]==map));
         var save=SaveEnvelope.NewGame(content,setup,(string)setup.Nations.First()["id"],seed,"standard",false);
         var world=new NativeWorld(save,NativeData.Load(content,setup));
-        NativeRoutes.EnableTable(world); NativeMigration.EnableOrigins(world); world.EnableAccountRows();
+        world.CompactTrade(); NativeMigration.EnableOrigins(world); world.EnableAccountRows();
         using var tx=new Transactions(world,w=>NativeWeek.Run(w,new JArray()),reuseColumns:true);
         Before(tx.Published);
         for(int week=1;week<=weeks;week++)
