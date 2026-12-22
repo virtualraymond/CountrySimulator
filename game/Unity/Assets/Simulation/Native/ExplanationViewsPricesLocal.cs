@@ -132,7 +132,7 @@ namespace Ledger.Simulation
             foreach(var note in notes) lines.Insert(lines.Count-extra,note);
             e["extraInfo"]=extra+notes.Count;
             if(gap<=1e-9 && (bid>1e-9 || budget>1e-9)) e["hint"]="All orders at this price were filled. Lower prices could bring more buyers within reach.";
-            else if(gap>1e-9 && held>1e-9) e["hint"]="Check freight on the delayed route before adding more production.";
+            else if(gap>1e-9 && space.Full(s)) e["hint"]="Add infrastructure, such as a railway or port level, before more production.";
             else if(idle>0 && gap<=1e-9) e["hint"]="Existing producers have room for more buyers. Check export routes before expanding.";
             return e;
         }

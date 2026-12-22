@@ -134,7 +134,7 @@ namespace Ledger.Simulation
                 if(x==null) continue;
                 string state=(string)x["state"],type=(string)x["build"];
                 if(!(bool)x[type=="port"?"harbour":"railway"]["can"])continue;
-                string name=(string)Row("buildings",type)["name"]??type;
+                string name=StaffType(type);
                 return WalkLever("build",$"Build {name} in {x["name"]}",WalkCommand("state_build",new {type,state,size=1}),
                     state,cost:"Government Construction budget",time:"months to build",
                     side:"the carriers need workers",
