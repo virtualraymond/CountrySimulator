@@ -267,7 +267,7 @@ namespace Ledger.Player
                     if(!flows.HasValues)return "None";
                     return string.Join(", ",flows.Select(flow=>{
                         string label=CommodityName((string)flow["good"]);
-                        return (double?)flow["qty"] is double qty?$"{label} × {qty:0.###}":label;
+                        return (double?)flow["qty"] is double qty?$"{label}\u00a0×\u00a0{qty:0.###}":label;
                     }));
                 }
                 return recipeTips[id]="Weekly base per unit of capacity\nProduces   "+Lines("outputs")+"\nConsumes   "+Lines("inputs");
@@ -847,8 +847,8 @@ namespace Ledger.Player
                         Figure(cash.HasValue?"£"+Qty(cash.Value):"£—",
                             (cash.HasValue?$"£{cash:N2} held":"Cash unavailable")+(reserve.HasValue?$" · {ReserveRatio(b):P0} of target reserves":""),
                             93,reserve,true);
-                        string staffing=((double?)b["staffFill"])?.ToString("P0")??"—";
-                        var status=Text(detail,$"{b["owner"]} · {Status(b)} · Staff {staffing} · Run {(double?)b["run"]:P0}",12);
+                        string staffing=((double?)b["staffFill"])?.ToString("0%")??"—";
+                        var status=Text(detail,$"{b["owner"]} · {Status(b)} · Staff {staffing} · Run {(double?)b["run"]:0%}",12);
                         status.style.width=248;
                         status.style.whiteSpace=WhiteSpace.Normal;
                         BuildSeal(detail,type,sid,"Build in "+State(b),24);
