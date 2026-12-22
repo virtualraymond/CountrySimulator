@@ -10,7 +10,7 @@ const source=new URL('../../core/trade/traders.js',import.meta.url);
 const hooks=registerHooks({load(url,ctx,next){
   if(url!==source.href+'?native')return next(url,ctx);
   return {format:'module',shortCircuit:true,source:readFileSync(source,'utf8')+
-    '\nexport {shelvesOf,ownOutput,idleOutput,spareGoods,importGap,makerStates};'};
+    '\nexport {shelvesOf,ownOutput,idleOutput,spareGoods,importGap};'};
 }});
 const tr=await import(source.href+'?native');
 hooks.deregister();
@@ -27,9 +27,7 @@ for(const map of ['aurelith','earth1836']){
   const area=w.dims.nGoods*w.dims.nStates;
   for(let i=0;i<trade.held.length;i+=7)trade.held[i]=1.12+i%17;
   trade.inAvg[0]=4; trade.landed[0]=2;
-  trade.routes=[0,1].map(i=>({src:0,dst:1,good:0,nation:0,avg:3,order:3,waiting:3,unpaid:1,
-    key:null,blocked:null,carry:null,sea:null,age:0,guaranteed:-1,kept:0,margin:0,flow:0,
-    target:0,arrived:0,firstOrder:0,anchor:0,bought:0,landed:1,srcPrice:1,conv:1.03,legs:[1],modes:[0],dir:[1],fill:[0]}));
+  trade.routes=[]; trade.lots=[];
   w.markets.pe[w.dims.nGoods]=4;
   trade.network=true;
   for(let i=0;i<area;i++){
@@ -41,19 +39,23 @@ for(const map of ['aurelith','earth1836']){
   const got=JSON.parse(execFileSync('dotnet',['bin/Release/net8.0/TraderNativeChecks.dll',path],
       {cwd,input:JSON.stringify(save)+'\n',encoding:'utf8',maxBuffer:256*1024*1024}));
   const shelf=tr.shelvesOf(w,tables),own=tr.ownOutput(w,tables);
-  const inventory={shelf,own,idle:tr.idleOutput(w,tables),spare:tr.spareGoods(w,tables,own,shelf),
-    gap:Float64Array.from(own,(_,i)=>tr.importGap(w.markets,own,i)),makers:tr.makerStates(w,tables)};
+  const inventory={shelf,own,idle:tr.idleOutput(w,tables)};
   for(const [key,col] of Object.entries(inventory))assert.deepEqual(decodeValue(got.inventory[key]),col,key);
-  const orders=[],book={addSellAt(type,...args){orders.push(args)},addBuyAt(type,id,q,bid,c,p,b,tag){orders.push([id,q,bid,tag])}};
-  tr.postSells(ctx,book,0,0);tr.postBuys(ctx,book,0,0);
+  const spare=tr.spareGoods(w,tables,own,shelf);
+  assert.deepEqual(got.spare,[...spare],'spare');
+  assert.deepEqual(got.gap,Array.from(own,(_,i)=>tr.importGap(w.markets,own,i)),'gap');
+  const orders=[],book={addSellAt(type,...args){orders.push(args)}};
+  tr.postSells(ctx,book,0,0);
   assert.deepEqual(got.orders,orders);
   tr.takeTraderHeld(w,0,0,0,.23);tr.noteTraderSold(w,0,0,0,.23);
+  trade.routes.push({src:0,dst:1,good:0,nation:0,bought:0,waiting:0});
   tr.noteBuy(ctx,0,0,3,2,12,false,0);
-  ctx.scratch.freightPools=[[0,64]];
-  tr.noteBuy(ctx,0,-2,6,3,1,true,0);
+  assert.equal(got.bought,trade.routes[0].bought);
   tr.settle(ctx);
   assert.deepEqual(got.spent,[...ctx.scratch.tradeSpent]);
   const actual=decodeValue(got.state);
+  // Route rows are gone from the native trade state.
+  delete actual.trade.routes; delete w.trade.routes;
   for(const key of ['trade','stocks','flows','buildings','continent'])assert.deepEqual(actual[key],w[key],map+' '+key);
-  console.log(map,'native trader columns, orders, pooled fills and settlement matched');
+  console.log(map,'native trader columns, orders, purchases and settlement matched');
 }

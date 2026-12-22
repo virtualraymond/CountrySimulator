@@ -42,7 +42,7 @@ namespace Ledger.Simulation
             foreach(var cmd in w.Inbox)
             {
                 if((string)cmd["kind"]!="state_build" || (string)cmd["src"]=="ai" ||
-                    !(cmd["args"] is JObject args) || Has(args["leg"]) ||
+                    !(cmd["args"] is JObject args) ||
                     (string)cmd["nation"]!=(string)t["nations"][n]["id"]) continue;
                 int s=args["state"]?.Type==JTokenType.Integer?(int)args["state"]:t["states"].IndexOf((string)args["state"]??"");
                 if(s<0 || NativeConstruction.Check(w,n,args)!=null) continue;
@@ -71,11 +71,11 @@ namespace Ledger.Simulation
             foreach(var q in (w.State["sites"] as JArray??new JArray())
                 .Concat(w.State["fiscal"]?["queue"] as JArray??new JArray()).Concat(pending))
             {
-                if(Flag(q,"done") || Flag(q,"abandoned") || Has(q["retool"]) || (int?)q["leg"]>=0 ||
+                if(Flag(q,"done") || Flag(q,"abandoned") || Has(q["retool"]) ||
                     Nation(w,(int)q["state"])!=n || !((double?)q["size"]>0)) continue;
                 string id=(string)q["type"];
                 var row=t.Find("buildings",id);
-                if(row==null || row["output"]?.Type==JTokenType.String || id=="railway" ||
+                if(row==null || row["output"]?.Type==JTokenType.String ||
                     !Items(id,(int)q["state"]).Any(keys.Contains)) continue;
                 if(!by.ContainsKey(id)) { order.Add(id); by[id]=0; }
                 by[id]+=(double)q["size"];

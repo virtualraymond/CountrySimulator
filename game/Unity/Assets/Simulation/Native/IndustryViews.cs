@@ -175,20 +175,20 @@ namespace Ledger.Simulation
                     bool owned=own.Contains(selected);
                     foreach(var row in t.Rows("buildings"))
                     {
+                        if((bool?)row["retired"]==true)continue;
                         string type=(string)row["id"];
                         var entry=new JObject {["type"]=type,["levels"]=0};
                         Sector(entry,type,(string)row["group"]??"");
                         if(owned && type!="school" && type!="trade_centre" && ConstructionViews.Crew(row)>0)
                         {
-                            // Only legacy rail quotes can initialize columns. Never write them to the published world.
-                            var source=type=="railway" && !NativeConstruction.RailReady(w) ? w.Fork() : w;
-                            var quote=ConstructionViews.Choice(source,n,selected,row);
+                            var quote=ConstructionViews.Choice(w,n,selected,row);
                             entry["reason"]=(string)quote["reason"]??((double?)quote["cost"]==null?"no_quote":null);
                             if((string)entry["reason"]==null)
                             {
                                 entry["cost"]=quote["cost"];
                                 entry["weeks"]=quote["weeks"];
-                                if(type!="railway" && quote["materials"] is JArray materials && materials.Count>0)
+                                if(quote["infra"]!=null)entry["infra"]=quote["infra"];
+                                if(quote["materials"] is JArray materials && materials.Count>0)
                                 {
                                     // Transfer the local quote's rows without cloning each material.
                                     quote["materials"]=null;
@@ -207,7 +207,7 @@ namespace Ledger.Simulation
                         options[type]=entry;
                     }
                     var directory=new IndustryDirectory(w,n);
-                    var totals=new (double output,double transport,double used)[nations.Length];
+                    var totals=new double[nations.Length];
                     for(int index=0; index<buildings.Count; index++)
                     {
                         var b=(JObject)buildings[index];
@@ -215,13 +215,7 @@ namespace Ledger.Simulation
                         if(!own.Contains(i) && i!=target)continue;
                         // Books include plots and conversions too. Sum each state in original building order.
                         var acct=b["acct"] as JObject;
-                        totals[i].output+=(WeeklyAccount.Read(acct,WeeklyAccount.Field.Revenue)-WeeklyAccount.Read(acct,WeeklyAccount.Field.Inputs))*52;
-                        if((string)t.Find("buildings",(string)b["type"])?["group"]=="Transport" && !(D(b,"levels")<=0))
-                        {
-                            double levels=D(b,"levels");
-                            totals[i].transport+=levels;
-                            totals[i].used+=levels*Math.Max(0,Math.Min(1,BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??1));
-                        }
+                        totals[i]+=(WeeklyAccount.Read(acct,WeeklyAccount.Field.Revenue)-WeeklyAccount.Read(acct,WeeklyAccount.Field.Inputs))*52;
                         if (Flag(b,"plot") || b["into"]?.Type is not (null or JTokenType.Null)) continue;
                         var site=new JObject { ["state"]=State(i),["closed"]=Flag(b,"closed"),["short"]=Flag(b,"short") };
                         Copy(site,b,"id","type","method","levels","capacity");
@@ -247,6 +241,7 @@ namespace Ledger.Simulation
                     }
                     StateDetails(view,selected);
                     view["books"]=Books(totals,selectedGoodOnly ? selected : -1);
+                    Relieve(view,selected);
                     view["land"]=Land(target<0?cap:target);
                     view["mood"]=Mood(target<0?cap:target);
                 }

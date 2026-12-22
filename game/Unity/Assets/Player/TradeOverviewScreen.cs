@@ -231,9 +231,8 @@ namespace Ledger.Player
             var goods=(data?["goods"] as JArray??new JArray()).ToArray();
             var flows=(data?["domesticGoods"] as JArray??new JArray()).ToArray();
             var shortages=(data?["domestic"] as JArray??new JArray()).ToLookup(Key);
-            bool Held(JToken r)=>Value(r,"turned")>=.01;
+            bool Held(JToken r)=>(string)r["cause"] is "Infrastructure full" or "No port";
             // The stop that keeps goods from this state, when one has no room.
-            string Carriers(JToken r)=>(string)r["missing"]?["service"] switch {"haulage"=>"Haulage","railfreight"=>"Rail freight","shipping"=>"Shipping",_=>null};
             string Stop(JToken r)=>Name("states",(string)r["missing"]?["state"]);
             int week=(int?)data?["week"]??(int?)view["week"]??0;
             var banner=Strip(panel,60);
@@ -312,8 +311,7 @@ namespace Ledger.Player
                 var links=new List<(string,string,Action,string)> {
                     ("","Good information",()=>navigate?.Invoke("good",id),null),
                     ("","Local prices",()=>open?.Invoke("markets",State(r)),null),
-                    ("Transport","View freight capacity",()=>navigate?.Invoke("freight",null),null),
-                    ("Transport","Inspect railways",()=>open?.Invoke("trade","railways"),null),
+                    ("Transport","View infrastructure",()=>navigate?.Invoke("freight",null),null),
                     ("Transport","Open construction",()=>open?.Invoke("construction",null),null)
                 };
                 if(Held(r) && (bool?)r["missing"]?["mine"]==true && plan!=null)
@@ -330,9 +328,7 @@ namespace Ledger.Player
                     links.Add(("","Supplying state · "+name,()=>navigate?.Invoke("state",source),null));
                 }
                 links.Add(("","Orders",()=>open?.Invoke("trade","orders:"+id),null));
-                var bars=(double?)r["freight"] is double sent
-                    ? new[]{("Inbound cargo sent","",sent)}
-                    : Array.Empty<(string,string,double)>();
+                var bars=Array.Empty<(string,string,double)>();
                 Interactions(row,row.Q<Image>()?.image as Texture2D,Place(r)+" · "+Good(r),summary,detail,
                     new HoverData(bars,footer,true),links.ToArray());
             }
@@ -562,7 +558,7 @@ namespace Ledger.Player
                 Figures(body,("States",rows.Select(State).Distinct().Count().ToString(),"States with shortages"),
                     ("Goods",shortages.Count.ToString(),"Goods with shortages"),
                     ("Shortfalls",rows.Length.ToString(),"State and good pairs with demand above supply"),
-                    ("No transport",rows.Count(Held).ToString(),"Shortfalls that traders would fill if carriers had room"));
+                    ("Transport",rows.Count(Held).ToString(),"Shortfalls behind full infrastructure or a missing port"));
                 Heading(body,"Domestic shipments","National totals by good");
                 if(flows.Length==0)Explain(body,"No shipment figures available.");
                 Directory(flows,true);
@@ -577,8 +573,8 @@ namespace Ledger.Player
                     (r,_)=>Place(r),(r,key)=>(double?)r[key]??(order.Descending?double.NegativeInfinity:double.PositiveInfinity)).ToArray();
                 int index=Array.FindIndex(rows,r=>State(r)==detailState.selected);
                 if(index>=0)detailState.page=index/PageSize;
-                var bar=Heading(host,"Regional shortfalls",order.Key==null?"Missing transport first":"By "+(order.Key=="available"?"supply":order.Key));
-                bar.tooltip="Default order. Shortfalls that lack carriers come first. Within each group, rank by shortfall × local price, then share of demand unmet.";
+                var bar=Heading(host,"Regional shortfalls",order.Key==null?"Transport shortfalls first":"By "+(order.Key=="available"?"supply":order.Key));
+                bar.tooltip="Default order. Shortfalls behind full infrastructure or a missing port come first. Within each group, rank by shortfall × local price, then share of demand unmet.";
                 detailState.page=Math.Min(detailState.page,Math.Max(0,(rows.Length-1)/PageSize));
                 Pages(bar,detailState.page,rows.Length,i=>{
                     detailState.page=i;
@@ -604,7 +600,6 @@ namespace Ledger.Player
                     string state=State(r);
                     bool chosen=r==focus;
                     var row=Record(host,chosen,()=>{detailState.selected=state;refresh();});
-                    string sent=(double?)r["freight"] is double ratio?(ratio>.995 && ratio<1?">99%":Number(100*ratio)+"%"):"—";
                     row.name="TradeShortage-"+good+"-"+state;
                     CampaignScreen.GoodsPicture(row,Key(r),23);
                     var destination=Caption(row,Place(r),12,Ivory,TextAnchor.MiddleLeft);
@@ -615,18 +610,17 @@ namespace Ledger.Player
                     Metric(row,"shortfall",Quantity(r["shortfall"]),Coral,"unmet",Unmet(Value(r,"shortfall"),r["demand"]));
                     Metric(row,"price",(double?)r["price"] is double price?Cash(price):"—",Ivory);
                     string detail=((double?)r["shortfallValue"] is double cost?"Shortfall at local prices   "+Cash(cost)+"\n":"")+
-                        "Demand "+Quantity(r["demand"])+"   ·   Supply "+Quantity(r["available"])+"   ·   Unmet "+Unmet(Value(r,"shortfall"),r["demand"])+
-                        "\nSent = inbound dispatches ÷ (dispatches + units no carrier could take). A dash means no cargo.";
-                    DomesticMenu(row,r,"Shortfall "+Quantity(r["shortfall"])+"   ·   Sent "+sent,detail);
+                        "Demand "+Quantity(r["demand"])+"   ·   Supply "+Quantity(r["available"])+"   ·   Unmet "+Unmet(Value(r,"shortfall"),r["demand"]);
+                    DomesticMenu(row,r,"Shortfall "+Quantity(r["shortfall"])+(Held(r)?"   ·   "+r["cause"]:""),detail);
                 }
                 if(focus==null)return;
-                Heading(host,Place(focus)+"   ·   "+Good(focus),
-                    "Inbound sent   "+((double?)focus["freight"] is double fill?Number(100*fill)+"%":"—"));
+                Heading(host,Place(focus)+"   ·   "+Good(focus),(string)focus["cause"]);
                 Explain(host,"Demand "+Quantity(focus["demand"])+"   ·   Supply "+Quantity(focus["available"])+
                     "   ·   Shortfall "+Quantity(focus["shortfall"])+"\n"+
                     ((string)focus["source"] is string sourceId && Value(focus,"surplus")>=.01?Name("states",sourceId)+" has "+Quantity(focus["surplus"])+" surplus units. ":Held(focus)?"":"No domestic surplus reported. ")+
                     (!Held(focus)?"Review local supply and incoming shipments.":
-                        Quantity(focus["turned"])+" units a week found no carrier."+(Carriers(focus)==null?"":" "+Carriers(focus)+" is short at "+Stop(focus)+".")));
+                        (string)focus["cause"]=="No port"?(focus["missing"] is JObject?"No port in "+Stop(focus)+".":"The sources have no port."):
+                        focus["missing"] is JObject?"Infrastructure is full in "+Stop(focus)+".":"Infrastructure is full."));
                 if(Held(focus) && (bool?)focus["missing"]?["mine"]==true && buildSeal!=null)
                 {
                     string type=(string)focus["missing"]["build"],stop=(string)focus["missing"]["state"];
@@ -647,7 +641,7 @@ namespace Ledger.Player
                     "industrial"=>"Industrial goods","consumer"=>"Consumer goods","luxury"=>"Luxury goods",
                     "military"=>"Military goods","service"=>"Services",_=>"Goods"};
                 double Activity(JToken item)=>local?
-                    Value(item,"sent")+Value(item,"arrived")+Value(item,"transit")+shortages[Key(item)].Sum(r=>Value(r,"shortfall")):Total(item);
+                    Value(item,"sent")+Value(item,"transit")+shortages[Key(item)].Sum(r=>Value(r,"shortfall")):Total(item);
                 Heading(body,local?"Shipment units":"Foreign trade by good",
                     local?"Shortfall · % of national demand":"Units above · Estimated £ below");
                 foreach(var group in items.GroupBy(Category))
@@ -665,7 +659,7 @@ namespace Ledger.Player
                     var order=new CampaignScreen.ListSort(CampaignScreen.ReportOrder(root,(local?"domestic:":"foreign:")+group.Key));
                     order.Bind(category,"good",false,Draw);
                     category.tooltip="Sort goods by name within "+group.Key+". Click again to reverse, then restore activity order.";
-                    if(local)Headers(bar,order,Draw,("sent","Sent"),("arrived","Arrived"),("transit","In transit"),("shortfall","Shortfall"));
+                    if(local)Headers(bar,order,Draw,("sent","Sent"),("transit","In transit"),("shortfall","Shortfall"));
                     else ForeignHeaders(bar,order,Draw);
                     foreach(var item in order.Apply(group.OrderByDescending(Activity),(r,_)=>Good(r),UnitsByGood))
                     {
@@ -689,14 +683,13 @@ namespace Ledger.Player
                         {
                             double missing=shortages[id].Sum(r=>Value(r,"shortfall"));
                             Metric(row,"sent",Quantity(item["sent"]),Ivory);
-                            Metric(row,"arrived",Quantity(item["arrived"]),Ivory);
                             Metric(row,"transit",Quantity(item["transit"]),Ivory);
                             Metric(row,"shortfall",Units(missing),missing>0?Coral:Ivory,"unmet",Unmet(missing,item["demand"]));
                             Interactions(row,row.Q<Image>("TradeGoodArt")?.image as Texture2D,Good(item),
-                                "Sent "+Quantity(item["sent"])+"   ·   Arrived "+Quantity(item["arrived"]),
+                                "Sent "+Quantity(item["sent"])+" this week",
                                 "In transit now   "+Quantity(item["transit"])+" units\nRegional shortfalls   "+Units(missing)+" units\nNational demand unmet   "+Unmet(missing,item["demand"]),
                                 ("","Good information",()=>navigate?.Invoke("good",id),null),
-                                ("","Freight capacity",()=>navigate?.Invoke("freight",null),null),
+                                ("","Infrastructure",()=>navigate?.Invoke("freight",null),null),
                                 ("","Orders",()=>open?.Invoke("trade","orders:"+id),null));
                         }
                         else

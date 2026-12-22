@@ -34,7 +34,7 @@ namespace Ledger.Simulation
                     var q=orders[i];
                     if((int)q["nation"]!=n) continue;
                     queue.Add(new JObject { ["state"]=states[(int)q["state"]]["id"],
-                        ["type"]=q["type"],["size"]=q["size"],["leg"]=q["leg"],["week"]=q["week"] });
+                        ["type"]=q["type"],["size"]=q["size"],["week"]=q["week"] });
                 }
             }
             bool forced=At(w,f?["forced"],n)!=0;

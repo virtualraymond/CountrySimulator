@@ -80,7 +80,7 @@ namespace Ledger.Simulation
             double Price(Recipe.Flow f)=>f.IsService ? Col(w,x["services"]?["pe"])?[s*recipes.ServiceCount+f.Index]??1 :
                 Col(w,x["markets"]["pe"])[s*G+f.Index];
             double m=0;
-            foreach(var o in r.Outputs) m+=scale*Output(w,s,r,o)*Price(o);
+            foreach(var o in r.Outputs) if(!o.Unsold)m+=scale*Output(w,s,r,o)*Price(o);
             foreach(var i in r.Inputs.Concat(r.Running)) m-=scale*i.PerCapacity*Price(i);
             foreach(var j in r.Staff) m-=j.PerCapacity*Wage(w,s,j.Profession);
             return m;
@@ -214,6 +214,7 @@ namespace Ledger.Simulation
                 double m=0;
                 foreach(var o in r.Outputs)
                 {
+                    if(o.Unsold)continue;
                     double q=o.PerCapacity;
                     if(!o.IsService)q*=output?[s*ng+o.Index]??1;
                     if(r.YieldApplies)q*=Scalar.OptionalReal(tables["states"][s]["farmYield"])??Scalar.OptionalReal(tables["states"][s]["fertility"])??1;

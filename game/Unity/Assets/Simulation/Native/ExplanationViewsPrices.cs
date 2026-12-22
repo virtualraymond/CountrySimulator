@@ -27,7 +27,7 @@ namespace Ledger.Simulation
         public string EndName(int x) => x<0 ? (string)Row("overseas_regions",~x)?["id"] ?? $"region {~x}" : (string)Row("states",x)["id"];
         public string EndLabel(int x) => PriceLabel(Row(x<0?"overseas_regions":"states",x<0?~x:x)) ?? EndName(x);
         IEnumerable<JObject> PriceRoutes(int g) =>
-            (NativeWorld.RouteView((w["trade"] as JObject)?["routes"],good:g) as JArray ?? new JArray()).OfType<JObject>().Where(r=>(int)r["good"]==g);
+            ShipmentViews.Rows(world,good:g).OfType<JObject>();
         static bool PriceLive(JObject r) => (double?)r["flow"]>0 && string.IsNullOrEmpty((string)r["blocked"]);
         public JObject LiveRoute(int g,Func<JObject,bool> test) =>
             PriceRoutes(g).Where(r=>PriceLive(r) && (double?)r["srcPrice"]>0 && test(r))
@@ -38,12 +38,11 @@ namespace Ledger.Simulation
             int src=(int)r["src"], a=PriceNation(src), b=PriceNation(s);
             string good=(string)Row("goods",(int)r["good"])["id"];
             double fx=NativeTrade.Convert(world,1,a,b), price=(double)r["srcPrice"], border=(double?)r["border"]??0;
-            var modes=r["modes"] is JObject obj ? JArray.FromObject(world.Column(obj)) : r["modes"] as JArray ?? new JArray();
             var parts=new JArray(
                 Line("source",$"Source price in {EndLabel(src)}"+(Math.Abs(fx-1)>1e-9?", in our money":""),"coin",price*fx,
                     PriceExtra(null,src<0?null:$"price:{EndName(src)}:{good}")),
                 Line("freight","Freight","wagon",(double?)r["freightUnit"]??0,
-                    new JObject { ["link"]="route:"+r["key"], ["modes"]=modes }));
+                    new JObject { ["link"]="route:"+r["key"] }));
             if(a!=b)
             {
                 parts.Add(Line("fx_fee","Exchange fee","coin",border*.005));

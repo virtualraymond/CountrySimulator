@@ -106,13 +106,7 @@ namespace Ledger.Simulation
                     if (Need(site,p.Name)>1e-9 && (int?)w.Data["goods"]["index"][p.Name] is int g && Short(w,(int)site["state"],g)) result.Add(p.Name);
             return result;
         }
-        static string OtherEnd(NativeWorld w,int leg,int end)
-        {
-            var link=new RouteUnits(NativeData.Tables(w.Data)).GetLeg(leg);
-            return State(w,end==1?link.From:link.To);
-        }
-        // Government sectors have no investor ranking. Only rail orders can initialize
-        // rail columns during Check, so this sector-only query can read the published world.
+        // Government sectors have no investor ranking.
         public static JArray SectorChoices(NativeWorld w,int n,string state)
         {
             var choices=new JArray();
@@ -139,24 +133,23 @@ namespace Ledger.Simulation
             string type=(string)row["id"];
             var args=new JObject {["type"]=type,["size"]=1,["state"]=State(w,s)};
             string reason=w.State["fiscal"] is JObject?NativeConstruction.Check(w,n,args):"no_fiscal";
-            bool rail=type=="railway" && NativeConstruction.LinesOn(w);
-            var link=rail?NativeConstruction.LegsAt(w,NativeData.Tables(w.Data),s).OrderByDescending(x=>Num(x,"gap"))
-                .ThenByDescending(x=>Num(x,"want")).ThenBy(x=>(int)x["leg"]).FirstOrDefault():null;
-            double size=Num(link,"size",1), scale=NativeConstruction.BuildMult(w,type,s);
-            double? cost=rail && link==null?(double?)null:NativeInvestment.ProjectCost(w,type,s,size);
-            double room=rail?double.PositiveInfinity:NativeConstruction.OrderRoom(w,s,type);
+            double scale=NativeConstruction.BuildMult(w,type,s);
+            double? cost=NativeInvestment.ProjectCost(w,type,s,1);
+            double room=NativeConstruction.OrderRoom(w,s,type);
             var materials=new JArray();
             void Include(string id,double q)
             {
                 if (cost.HasValue && q>0 && (int?)w.Data["goods"]["index"][id] is int g)
-                    materials.Add(new JObject {["good"]=id,["qty"]=q*size*scale,["shortage"]=Short(w,s,g)});
+                    materials.Add(new JObject {["good"]=id,["qty"]=q*scale,["shortage"]=Short(w,s,g)});
             }
             if (row["output"]?.Type==JTokenType.String) Include("iron",Num(row,"buildIron"));
             else if (row["build"]?["materials"] is JArray mats) foreach (var m in mats) Include((string)m["good"],Num(m,"qty"));
-            return new JObject {["type"]=type,["reason"]=reason,["leg"]=link?["leg"],
-                ["end"]=link==null?null:OtherEnd(w,(int)link["leg"],(int)link["end"]),["cost"]=cost,
+            var choice=new JObject {["type"]=type,["reason"]=reason,["cost"]=cost,
                 ["weeks"]=Math.Max(1,Math.Ceiling(Crew(row)*scale/NativeServices.ProjectRate(w,s))),
                 ["room"]=double.IsInfinity(room)||double.IsNaN(room)?(double?)null:room,["materials"]=materials};
+            double adds=Infrastructure.LevelAdds(w,n,s,type);
+            if(adds>0)choice["infra"]=adds;
+            return choice;
         }
 
         public void Read(NativeWorld w,int n,string panel,JObject view)
@@ -178,7 +171,7 @@ namespace Ledger.Simulation
         {
             var states=new JArray();
             var rows=w.Data["buildings"]["rows"].OfType<JObject>().Where(b=>(string)b["id"]!="trade_centre" &&
-                (string)b["id"]!="school" && Crew(b)>0).ToArray();
+                (string)b["id"]!="school" && (bool?)b["retired"]!=true && Crew(b)>0).ToArray();
             for (int s=0;s<(int)w.State["dims"]["nStates"];s++)
             {
                 if(Host(w,s)!=n)continue;

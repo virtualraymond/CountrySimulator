@@ -141,20 +141,6 @@ namespace Ledger.Player
             await Show("trade","orders:grain");
             await Order(Find("Embargo imports"),"tariffException",new{good="grain",kind="embargo"},"Embargo "+grain);
             Require(Find("Lift embargo").parent.Q<DropdownField>().value==grain,"embargo product changed");
-            var mode=Body().Query<DropdownField>().ToList().Single(x=>x.choices.Contains("Close a leg"));
-            mode.value="Close a leg";
-            await Layout();
-            var place=Find("Place order");
-            var location=place.parent.Q<DropdownField>();
-            string leg=location.value.Substring(location.value.LastIndexOf(" · ",StringComparison.Ordinal)+3);
-            var duration=mode.parent.Q<IntegerField>();
-            duration.value=0;
-            int before=session.OrderVersion;
-            await Press(place);
-            Require(session.OrderVersion==before && Feedback("Choose 1–"),"invalid route duration accepted");
-            duration.value=2;
-            await Order(place,"override",new{weeks=2,kind="close_leg",leg},location.value+" · 2 weeks");
-            Require(Find("Lift embargo").parent.Q<DropdownField>().value==grain,"lost embargo after route order");
         }
 
         async Task CheckTradeOverview(Func<Button,Task> activate,Func<string,Button> named,Func<string,Task> pass)

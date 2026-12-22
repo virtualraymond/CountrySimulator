@@ -35,13 +35,15 @@ for(const map of process.argv.slice(3).length?process.argv.slice(3):['aurelith',
     w.research.src[4]=-15; w.research.rate[0]=40;
     w.research.exp[0]=.55;
   }
-  const previews=[];
+  const previews=[],shipments=[];
   if(w.trade){
     const dst=w.states.nation.indexOf(0),src=w.states.nation.indexOf(1);
+    w.trade.routes=[];
     for(const [i,margin] of [-1,1,0].entries()){
-      w.trade.routes.push({key:'test:'+i,src,dst,good:0,nation:0,margin,flow:1e7+i,target:100,srcPrice:1,
-        blocked:i===2?'embargo':null,landed:1000,tariff:.03,border:50,modes:new Float64Array([1,2]),fill:[.7,.8]});
-      ids.push('route:test:'+i);
+      // The native list keys a shipment by merchant, ends and good.
+      w.trade.routes.push({key:`0:${src}:${dst}:0`,src,dst,good:0,nation:0,margin,flow:1e7+i,target:100,srcPrice:1,
+        blocked:i===2?'embargo':null,landed:1000,tariff:.03,border:50});
+      shipments.push({src,dst,bought:i===2?0:1e7+i});
     }
     previews.push({nation:0,good:0,kind:'embargo'},{nation:0,good:0,kind:'protect'});
     for(let i=0;i<w.dims.nGoods;i++)ids.push('tariff:0:'+i);
@@ -59,7 +61,7 @@ for(const map of process.argv.slice(3).length?process.argv.slice(3):['aurelith',
   }
   save.state=encodeValue(w);
   const actual=execFileSync('dotnet',[resolve(root,'bin/Release/net8.0/TradeProgressChecks.dll'),dir,map],
-    {input:JSON.stringify({save,ids,previews})+'\n',encoding:'utf8',maxBuffer:100*1024*1024}).trim().split(/\r?\n/).map(x=>JSON.parse(x));
+    {input:JSON.stringify({save,ids,previews,shipments})+'\n',encoding:'utf8',maxBuffer:100*1024*1024}).trim().split(/\r?\n/).map(x=>JSON.parse(x));
   const expected=[...ids.map(id=>explain(env,id)),...previews.map(p=>PREVIEWS.tariffException(env,p))];
   assert.equal(actual.length,expected.length);
   expected.forEach((e,i)=>match(actual[i],JSON.parse(JSON.stringify(e)),ids[i]??'preview'));

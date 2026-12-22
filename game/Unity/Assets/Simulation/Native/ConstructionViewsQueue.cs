@@ -57,12 +57,6 @@ namespace Ledger.Simulation
                     (double?)site["workDone"]==0 && (double?)site["cpLast"]==0 && !Yes(site["stall"]) &&
                     needs.Count==0 && !row["shortages"].HasValues)
                     row["firstAllocation"]=true;
-                if ((int?)site["leg"]>=0)
-                {
-                    int leg=(int)site["leg"]; double size=NativeConstruction.LegSize(w,leg);
-                    row["levels"]=1; row["track"]=size>0?Num(site,"size")/size:0;
-                    row["to"]=OtherEnd(w,leg,(int?)site["end"]??0);
-                }
                 if (forecast) { row.Merge(Forecast(site)); row["allWeeks"]=row["weeksLeft"]; }
                 else if (crew-done>0 && got>0)
                 {
@@ -71,7 +65,7 @@ namespace Ledger.Simulation
                 }
                 sites.Add(row); ahead[side]+=got; queued+=left;
             }
-            foreach (var group in sites.Where(r=>Yes(r["public"]) && r["to"]==null && Num(r,"size")==1 && Num(r,"all")==1)
+            foreach (var group in sites.Where(r=>Yes(r["public"]) && Num(r,"size")==1 && Num(r,"all")==1)
                 .GroupBy(r=>((string)r["type"],(string)r["state"])))
             {
                 if (group.Count()>1) foreach (var r in group) if (r["cancel"] is JObject c) c["levels"]=group.Count();
@@ -82,10 +76,10 @@ namespace Ledger.Simulation
                 int s=(int)q["state"];
                 string why=paused || At(w,f["forced"],n)!=0?"paused":
                     !NativeConstruction.ShareAllows(w,n,type)?"share":
-                    (int?)q["ai"]!=1 && !((int?)q["leg"]>=0) && NativeConstruction.WaitingForPrivate(w,s,type)?"private_site":null;
-                queue.Add(new JObject {["state"]=State(w,s),["type"]=type,["size"]=q["size"],["leg"]=q["leg"],["week"]=q["week"],["why"]=why});
+                    (int?)q["ai"]!=1 && NativeConstruction.WaitingForPrivate(w,s,type)?"private_site":null;
+                queue.Add(new JObject {["state"]=State(w,s),["type"]=type,["size"]=q["size"],["week"]=q["week"],["why"]=why});
                 if ((int?)w.Data["buildings"]["index"][type] is int i)
-                    queued+=Crew(w.Data["buildings"]["rows"][i])*Num(q,"size")*((int?)q["leg"]>=0?NativeConstruction.LegSize(w,(int)q["leg"]):1);
+                    queued+=Crew(w.Data["buildings"]["rows"][i])*Num(q,"size");
             }
             double made=Num(eff,"made");
             var points=new JObject {["made"]=made,["queued"]=queued,["weeks"]=queued>.05&&made>.05?Math.Ceiling(queued/made):(double?)null};

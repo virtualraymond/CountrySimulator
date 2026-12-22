@@ -76,6 +76,7 @@ namespace Ledger.Simulation
                     revenue=Get(w,flows["levyWeek"],n);
                     for(int j=0;j<6;j++) revenue+=Get(w,taxes,n*6+j);
                 }
+                else if(flows["roadTolls"] is JObject tolls)revenue+=Get(w,tolls,n);
                 Values(w,"resSum")[n]+=reserves[n]-Num(w,"resRing",i);
                 Values(w,"resRing")[i]=reserves[n];
                 if(Num(w,"avgSet",n)!=0)

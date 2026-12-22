@@ -31,11 +31,12 @@ namespace Ledger.Simulation
         };
         public static int StartOrder(NativeWorld w,JArray reasons,JObject scratch,int n,JObject q,double size) {
             int count=Math.Max(1,(int)Math.Floor(size+.5)),first=-1;
-            double each=Scalar.OptionalInteger(q["leg"])>=0?size/count:1,total=0;
+            double total=0;
+            const double each=1;
             double cost=NativeInvestment.ProjectCost(w,Scalar.Text(q["type"]),Scalar.Integer(q["state"]),each);
             for(int j=0;j<count;j++){
                 var spec=new JObject{["state"]=q["state"],["type"]=q["type"],["owner"]=n,["ownerType"]=4,["purpose"]="state",
-                    ["size"]=each,["cost"]=cost,["priority"]=Yes(q["priority"]),["leg"]=q["leg"],["end"]=q["end"]};
+                    ["size"]=each,["cost"]=cost,["priority"]=Yes(q["priority"])};
                 int i=StartSite(w,reasons,scratch,spec);
                 if(Yes(q["front"]))w.State["sites"][i]["front"]=q["front"];
                 if(first<0)first=i;
@@ -61,7 +62,7 @@ namespace Ledger.Simulation
             foreach(var q in pending){
                 string type=Scalar.Text(q["type"]);
                 int s=Scalar.Integer(q["state"]);
-                bool ai=Scalar.OptionalInteger(q["ai"])==1,rail=Scalar.OptionalInteger(q["leg"])>=0;
+                bool ai=Scalar.OptionalInteger(q["ai"])==1;
                 void Drop(string factor=null){
                     q.Remove();
                     var reason=OrderReason(w,n,q,"state_build_dropped");
@@ -69,7 +70,7 @@ namespace Ledger.Simulation
                     Emit(w,reasons,reason);
                 }
                 if(Host(w,s)!=n){Drop();continue;}
-                if(!ShareAllows(w,n,type)||(!ai&&!rail&&LimitRoom(w,s,type)+1e-9<1&&PrivateLevels(w,s,type)>0))continue;
+                if(!ShareAllows(w,n,type)||(!ai&&LimitRoom(w,s,type)+1e-9<1&&PrivateLevels(w,s,type)>0))continue;
                 if(!BuildingOpen(w,n,type)){Drop();continue;}
                 if(At(w,f["forced"],n)!=0||At(w,f["worksPaused"],n)==1||
                     (At(w,f["worksAutoPause"],n)!=0&&At(w,w.State["nations"]["treasury"],n)<=0))continue;
@@ -81,16 +82,12 @@ namespace Ledger.Simulation
                     if(Scalar.Text(check["drop"])!=null){Drop(Scalar.Text(check["drop"]));continue;}
                     q["size"]=check["size"];
                 }
-                if(!ai&&!rail){
+                if(!ai){
                     double fit=Math.Floor(LimitRoom(w,s,type)+1e-9);
                     if(fit<1){Drop("no_room");continue;}
                     if(fit<Scalar.Real(q["size"]))q["size"]=fit;
                 }
                 double size=Scalar.Real(q["size"]);
-                if(rail){
-                    var t=NativeData.Tables(w.Data);
-                    size*=LegSize(w,t,RouteUnits.For(t),Scalar.Integer(q["leg"]));
-                }
                 q.Remove();
                 if(size>0)StartOrder(w,reasons,scratch,n,q,size);
             }

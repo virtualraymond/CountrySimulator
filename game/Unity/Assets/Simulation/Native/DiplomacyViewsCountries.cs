@@ -76,25 +76,13 @@ namespace Ledger.Simulation
                 homeTotal+=mutual[i];
             }
             var flows=new Dictionary<(int partner,bool sell),Dictionary<int,double>>();
-            var routes=state["trade"]?["routes"];
-            var native=routes?.Annotation<TradeRows>();
-            var legacy=native==null?NativeWorld.RouteView(routes) as JArray:null;
-            int count=native?.Count??legacy?.Count??0;
-            for(int r=0;r<count;r++)
+            var list=state["trade"] is JObject ? ShipmentList.Get(w) : null;
+            for(int r=0;r<(list?.Count??0);r++)
             {
-                int s,t,g;double avg;
-                if(native!=null)
-                {
-                    var route=native[r];
-                    if(!string.IsNullOrEmpty(route.Blocked) || !(route.Avg>0)) continue;
-                    s=route.Src;t=route.Dst;g=route.Good;avg=route.Avg.Value;
-                }
-                else
-                {
-                    var route=legacy[r];
-                    if(Truth(route["blocked"]) || !((double?)route["avg"]>0)) continue;
-                    s=(int)route["src"];t=(int)route["dst"];g=(int)route["good"];avg=(double)route["avg"];
-                }
+                ref var route=ref list.Rows[r];
+                if(!(route.Bought>0)) continue;
+                int s=route.Src,t=route.Dst,g=route.Good;
+                double avg=route.Bought;
                 if(s<0 || t<0) continue;
                 int a=Owner(s),b=Owner(t);
                 if(a==b || a!=me && b!=me) continue;

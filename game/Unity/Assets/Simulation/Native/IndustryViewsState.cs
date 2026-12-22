@@ -121,9 +121,21 @@ namespace Ledger.Simulation
                 return land;
             }
 
-            JObject Books((double output,double transport,double used)[] totals,int selected)
+            // A full state offers one building that would make room.
+            void Relieve(JObject view,int i)
+            {
+                if(!(view["books"]?[State(i)]?["infra"] is JObject infra) || !(bool)infra["full"])return;
+                string build=new Shortage(w).Relief(i);
+                if(build!=null){infra["relief"]=build;return;}
+                var method=t.Rows("methods").FirstOrDefault(m=>(string)m["building"]=="railway" && m["needs"]?.First!=null);
+                string tech=(string)method?["needs"].First;
+                infra["railTech"]=(string)t.Find("techs",tech)?["name"]??tech;
+            }
+
+            JObject Books(double[] totals,int selected)
             {
                 var result=new JObject();
+                var use=Infrastructure.Report(w);
                 foreach (int i in states)
                 {
                     if(selected>=0 && i!=selected) continue;
@@ -155,12 +167,14 @@ namespace Ledger.Simulation
                         profs.Add(row); heads+=count; living+=count*sol; fed+=count*food;
                     }
                     double basePlots=At(labour?["plotP0"],i);
-                    var (output,transport,used)=totals[i];
+                    double output=totals[i];
                     var book=new JObject { ["id"]=State(i),["professions"]=profs,["workforce"]=workforce,["heads"]=heads,["output"]=output,
                         ["headsAvailable"]=headsAvailable,
                         ["history"]=new JArray(owner.history.Select(x=>x.output[i])),["jobless"]=At(h["jobless"],i),
                         ["crowd"]=basePlots>0 ? (At(h["rural"],i)>0?plots:0)/basePlots : (double?)null,
-                        ["fed"]=heads>0 ? fed/heads : 1,["living"]=heads>0?living/heads:(double?)null,["transport"]=transport,["used"]=used };
+                        ["fed"]=heads>0 ? fed/heads : 1,["living"]=heads>0?living/heads:(double?)null,
+                        ["infra"]=new JObject { ["used"]=use.Used[i],["supply"]=use.Supply(i),["roads"]=use.Basic[i],
+                            ["rail"]=use.Rail[i],["port"]=use.Port[i],["fee"]=use.Half[i],["full"]=use.Full(i) } };
                     if (flows["taxState"] is JObject taxes) book["taxes"]=At(taxes,i);
                     result[State(i)]=book;
                 }

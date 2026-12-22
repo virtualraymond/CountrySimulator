@@ -20,13 +20,10 @@ namespace Ledger.Simulation
         static double[] Carried(NativeWorld w)
         {
             var units=new double[Scalar.Integer(w.State["dims"]["nStates"])];
-            foreach(var route in TradeRows.Get(w))
+            if(w.State["infra"]?["carried"] is JObject saved)
             {
-                double q=route.Avg??route.Flow;
-                if(!(q>0)) continue;
-                int src=route.Src,dst=route.Dst;
-                if(src>=0) units[src]+=q;
-                if(dst>=0) units[dst]+=q;
+                var carried=w.Column<double>(saved);
+                Array.Copy(carried,units,Math.Min(carried.Length,units.Length));
             }
             return units;
         }

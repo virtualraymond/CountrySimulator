@@ -68,7 +68,6 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/BlocDeskChecks/check.mjs` | blocOf, blocLed, checkForm | via `tools/verify.mjs` --native BlocDeskChecks |
 | G | `Unity/BlocMonthChecks/check.mjs` | dotnet, fixture | via `tools/verify.mjs` --native BlocMonthChecks |
 | G | `Unity/BlocOrderChecks/check.mjs` | context, drive | via `tools/verify.mjs` --native BlocOrderChecks |
-| G | `Unity/BlockChecks/check.mjs` | test | via `tools/verify.mjs` --native BlockChecks |
 | G | `Unity/BondChecks/check.mjs` | dotnet, fixture | via `tools/verify.mjs` --native BondChecks |
 | G | `Unity/BookBatchChecks/check.mjs` | snapshot, context | via `tools/verify.mjs` --native BookBatchChecks |
 | G | `Unity/BreadChecks/check.mjs` | --nologo | via `tools/verify.mjs` --native BreadChecks |
@@ -79,7 +78,6 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/BuildingViewChecks/check.mjs` | Run BuildingViewChecks | via `tools/verify.mjs` --native BuildingViewChecks |
 | G | `Unity/BullionChecks/check.mjs` | weekly | via `tools/verify.mjs` --native BullionChecks |
 | G | `Unity/CarrierChecks/check.mjs` | setup, drive | via `tools/verify.mjs` --native CarrierChecks |
-| G | `Unity/CashChecks/check.mjs` | reference | via `tools/verify.mjs` --native CashChecks |
 | G | `Unity/CentralBankChecks/check.mjs` | dotnet, fixture | via `tools/verify.mjs` --native CentralBankChecks |
 | G | `Unity/CentralDeskChecks/check.mjs` | dotnet, fixture | via `tools/verify.mjs` --native CentralDeskChecks |
 | G | `Unity/CityChecks/check.mjs` | fixture | via `tools/verify.mjs` --native CityChecks |
@@ -101,7 +99,6 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/DiplomaticMonthChecks/check.mjs` | context, setup, drive | via `tools/verify.mjs` --native DiplomaticMonthChecks |
 | G | `Unity/DiplomaticOrderChecks/check.mjs` | --nologo | via `tools/verify.mjs` --native DiplomaticOrderChecks |
 | G | `Unity/DirectoryChecks/check.mjs` | --no-build, --earth | via `tools/verify.mjs` --native DirectoryChecks |
-| G | `Unity/DispatchChecks/check.mjs` | --native, --nologo, --liquid | via `tools/verify.mjs` --native DispatchChecks |
 | G | `Unity/DistressChecks/check.mjs` | dotnet, fixture | via `tools/verify.mjs` --native DistressChecks |
 | G | `Unity/DividendChecks/check.mjs` | --no-build | via `tools/verify.mjs` --native DividendChecks |
 | G | `Unity/EarthChecks/Replay/build.ps1` | build | Review |
@@ -119,7 +116,6 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/ExperienceChecks/check.mjs` | fixture | via `tools/verify.mjs` --native ExperienceChecks |
 | G | `Unity/FirmChecks/check.mjs` | fixture | via `tools/verify.mjs` --native FirmChecks |
 | G | `Unity/FirmWorldChecks/check.mjs` | checkShares | via `tools/verify.mjs` --native FirmWorldChecks |
-| G | `Unity/FlowChecks/check.mjs` | reference | via `tools/verify.mjs` --native FlowChecks |
 | G | `Unity/ForecastChecks/check.mjs` | --project | via `tools/verify.mjs` --native ForecastChecks |
 | G | `Unity/GovernmentRefreshChecks/check.mjs` | dotnet, fixture | via `tools/verify.mjs` --native GovernmentRefreshChecks |
 | G | `Unity/GroupChecks/check.mjs` | dotnet, fixture | via `tools/verify.mjs` --native GroupChecks |
@@ -144,7 +140,6 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/InterfaceChecks/politics.mjs` | politics | Review |
 | G | `Unity/InterfaceChecks/tutorial.mjs` | tutorial | Review |
 | G | `Unity/InterfaceChecks/verdict.mjs` | verdict | Review |
-| G | `Unity/InventoryChecks/check.mjs` | dotnet, expected, checkSearch | via `tools/verify.mjs` --native InventoryChecks |
 | G | `Unity/LawDetailChecks/check.mjs` | Run LawDetailChecks | via `tools/verify.mjs` --native LawDetailChecks |
 | G | `Unity/LeadershipChecks/check.mjs` | dotnet, fixture | via `tools/verify.mjs` --native LeadershipChecks |
 | G | `Unity/LicenceChecks/check.mjs` | context, fixture, drive | via `tools/verify.mjs` --native LicenceChecks |
@@ -171,11 +166,6 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/NativeEventChecks/campaign.mjs` | campaign | Review |
 | G | `Unity/NativeEventChecks/check.mjs` | Run NativeEventChecks | via `tools/verify.mjs` --native NativeEventChecks |
 | G | `Unity/NativeExplanationChecks/check.mjs` | reference | via `tools/verify.mjs` --native NativeExplanationChecks |
-| G | `Unity/NativeFreightChecks/check.mjs` | compare | Review |
-| G | `Unity/NativeFreightChecks/native_results.py` | records, report | Review |
-| G | `Unity/NativeFreightChecks/offline.py` | digest, require, check_control | `Unity/NativeFreightChecks/Check.csproj`, `Unity/NativeFreightChecks/native_results.py` |
-| G | `Unity/NativeFreightChecks/outcomes.mjs` | read, measure, record | `Unity/NativeFreightChecks/offline.py` |
-| G | `Unity/NativeFreightChecks/reference.mjs` | components, inspect | `Unity/NativeFreightChecks/offline.py` |
 | G | `Unity/NativeGovernmentChecks/check.mjs` | Run NativeGovernmentChecks | via `tools/verify.mjs` --native NativeGovernmentChecks |
 | G | `Unity/NativeHistoryChecks/check.mjs` | Run NativeHistoryChecks | via `tools/verify.mjs` --native NativeHistoryChecks |
 | G | `Unity/NativeInvestmentChecks/check.mjs` | Run NativeInvestmentChecks | via `tools/verify.mjs` --native NativeInvestmentChecks |
@@ -185,16 +175,11 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/NativeMoneyChecks/check.mjs` | Run NativeMoneyChecks | via `tools/verify.mjs` --native NativeMoneyChecks |
 | G | `Unity/NativeOrderChecks/campaign.mjs` | --network, --reload, --trace | Review |
 | G | `Unity/NativeOrderChecks/check.mjs` | Run NativeOrderChecks | via `tools/verify.mjs` --native NativeOrderChecks |
-| G | `Unity/NativePathChecks/check.mjs` | --nologo | via `tools/verify.mjs` --native NativePathChecks |
 | G | `Unity/NativePeopleChecks/check.mjs` | --no-build, --nologo | via `tools/verify.mjs` --native NativePeopleChecks |
 | G | `Unity/NativePoliticsChecks/check.mjs` | Run NativePoliticsChecks | via `tools/verify.mjs` --native NativePoliticsChecks |
 | G | `Unity/NativePoliticsChecks/orders.mjs` | orders | `Unity/Parity/native-all.mjs` |
 | G | `Unity/NativeProgressChecks/check.mjs` | Run NativeProgressChecks | via `tools/verify.mjs` --native NativeProgressChecks |
-| G | `Unity/NativeRelayChecks/check.mjs` | reference | via `tools/verify.mjs` --native NativeRelayChecks |
 | G | `Unity/NativeResearchChecks/check.mjs` | Run NativeResearchChecks | via `tools/verify.mjs` --native NativeResearchChecks |
-| G | `Unity/NativeRouteChecks/check.mjs` | compare | via `tools/verify.mjs` --native NativeRouteChecks |
-| G | `Unity/NativeRouteChecks/rules.mjs` | loadTraders | `Unity/NativeRouteChecks/check.mjs`, `Unity/NativeRelayChecks/check.mjs` |
-| G | `Unity/NativeRouteChecks/trade.mjs` | check | Review |
 | G | `Unity/NativeServiceChecks/check.mjs` | Run NativeServiceChecks | `Unity/NativeServiceChecks/Program.cs` |
 | G | `Unity/NativeSessionChecks/check.mjs` | settle, issue | via `tools/verify.mjs` --native NativeSessionChecks |
 | G | `Unity/NativeSessionChecks/panels.mjs` | --interface-check | Review |
@@ -203,10 +188,6 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/NativeTreasuryChecks/check.mjs` | Run NativeTreasuryChecks | via `tools/verify.mjs` --native NativeTreasuryChecks |
 | G | `Unity/NativeWageChecks/check.mjs` | --no-build | via `tools/verify.mjs` --native NativeWageChecks |
 | G | `Unity/NativeWorksChecks/check.mjs` | --nologo | via `tools/verify.mjs` --native NativeWorksChecks |
-| G | `Unity/OfferChecks/check.mjs` | dotnet | via `tools/verify.mjs` --native OfferChecks |
-| G | `Unity/OfferGraphChecks/check.mjs` | dotnet | via `tools/verify.mjs` --native OfferGraphChecks |
-| G | `Unity/OfferGraphChecks/offer-graph.mjs` | offerGraphInputs | `Unity/TransportChecks/check.mjs`, `Unity/OfferGraphChecks/check.mjs` |
-| G | `Unity/OrderChecks/check.mjs` | reference | via `tools/verify.mjs` --native OrderChecks |
 | G | `Unity/OutcomeChecks/check.mjs` | view | via `tools/verify.mjs` --native OutcomeChecks |
 | G | `Unity/OverseasChecks/check.mjs` | context, fixture | via `tools/verify.mjs` --native OverseasChecks |
 | G | `Unity/OwnershipOrderChecks/check.mjs` | dotnet, table, context | via `tools/verify.mjs` --native OwnershipOrderChecks |
@@ -233,18 +214,12 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/QueuedBuildChecks/check.mjs` | context, setup, drive | via `tools/verify.mjs` --native QueuedBuildChecks |
 | G | `Unity/RankChecks/check.mjs` | --nologo | via `tools/verify.mjs` --native RankChecks |
 | G | `Unity/RecordChecks/check.mjs` | context | via `tools/verify.mjs` --native RecordChecks |
-| G | `Unity/RelayChecks/check.mjs` | dotnet, fixture | via `tools/verify.mjs` --native RelayChecks |
-| G | `Unity/RepriceChecks/check.mjs` | --nologo | via `tools/verify.mjs` --native RepriceChecks |
 | G | `Unity/ResearchCostChecks/check.mjs` | fixture, discover, run | via `tools/verify.mjs` --native ResearchCostChecks |
 | G | `Unity/ResearchOrderChecks/check.mjs` | context, drive, fixture | via `tools/verify.mjs` --native ResearchOrderChecks |
 | G | `Unity/ResearchPointChecks/check.mjs` | context, setup, drive | via `tools/verify.mjs` --native ResearchPointChecks |
 | G | `Unity/ResearchViewChecks/check.mjs` | Run ResearchViewChecks | via `tools/verify.mjs` --native ResearchViewChecks |
 | G | `Unity/ReturnChecks/check.mjs` | stress | via `tools/verify.mjs` --native ReturnChecks |
-| G | `Unity/ReviewOfferChecks/check.mjs` | reference | via `tools/verify.mjs` --native ReviewOfferChecks |
 | G | `Unity/RevolutionChecks/check.mjs` | dotnet, fixture | via `tools/verify.mjs` --native RevolutionChecks |
-| G | `Unity/RouteCostChecks/check.mjs` | --nologo | via `tools/verify.mjs` --native RouteCostChecks |
-| G | `Unity/RouteDemandChecks/check.mjs` | reference | via `tools/verify.mjs` --native RouteDemandChecks |
-| G | `Unity/RouteUnitChecks/check.mjs` | --nologo | via `tools/verify.mjs` --native RouteUnitChecks |
 | G | `Unity/SaveReaderChecks/check.mjs` | Run SaveReaderChecks | via `tools/verify.mjs` --native SaveReaderChecks |
 | G | `Unity/SaveReaderChecks/exports.mjs` | check | `Unity/Parity/native-all.mjs` |
 | G | `Unity/SeparationChecks/check.mjs` | dotnet, fixture | via `tools/verify.mjs` --native SeparationChecks |
@@ -273,7 +248,6 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/TransactionChecks/laws.mjs` | compare | Review |
 | G | `Unity/TransactionChecks/services.mjs` | services | `Unity/Parity/native-all.mjs` |
 | G | `Unity/TransitChecks/check.mjs` | dotnet, fixture | via `tools/verify.mjs` --native TransitChecks |
-| G | `Unity/TransportChecks/check.mjs` | dotnet, check | via `tools/verify.mjs` --native TransportChecks |
 | G | `Unity/TransportViewChecks/check.mjs` | Run TransportViewChecks | via `tools/verify.mjs` --native TransportViewChecks |
 | G | `Unity/VitalChecks/check.mjs` | dotnet, fixture | via `tools/verify.mjs` --native VitalChecks |
 | G | `Unity/WageChecks/check.mjs` | exercise | via `tools/verify.mjs` --native WageChecks |
@@ -299,7 +273,6 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/Parity/campaign-week.mjs` | --network, --reload, --legacy | `Unity/Parity/all.mjs` |
 | G | `Unity/Parity/campaigns.mjs` | context | `Unity/Parity/all.mjs` |
 | G | `Unity/Parity/candidates.mjs` | candidates | `Unity/Parity/all.mjs` |
-| G | `Unity/Parity/capacity.mjs` | capacity | `Unity/Parity/all.mjs` |
 | G | `Unity/Parity/check.mjs` | emit, dotnet | `Unity/Parity/all.mjs`, `Unity/Parity/native-all.mjs` |
 | G | `Unity/Parity/content.mjs` | --simulation-only, --interface-check | `Unity/Parity/all.mjs`, `Unity/Parity/native-all.mjs` |
 | G | `Unity/Parity/currency-orders.mjs` | add | `Unity/Parity/all.mjs` |
@@ -461,7 +434,6 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/Tools/views/bloc-desk.mjs` | blocDesk | `Unity/Tools/views/desks.mjs`, `Unity/BlocDeskChecks/check.mjs` |
 | G | `Unity/Tools/views/bloc-month.mjs` | blocMonth | `Unity/Tools/month-adapter.mjs`, `Unity/BlocMonthChecks/check.mjs` |
 | G | `Unity/Tools/views/bloc-orders.mjs` | blocOrders | `Unity/BlocOrderChecks/check.mjs`, `Unity/Tools/views/opening-orders.mjs` |
-| G | `Unity/Tools/views/blocks.mjs` | blocksInputs, applyBlocks | `Unity/BlockChecks/check.mjs`, `Unity/Tools/routes-adapter.mjs` |
 | G | `Unity/Tools/views/bonds.mjs` | bondInputs, applyBonds, bondMonthInputs | `Unity/BondChecks/check.mjs`, `Unity/Tools/views/finance.mjs` |
 | G | `Unity/Tools/views/book-batch.mjs` | bookInputs, applyBook | `Unity/BookBatchChecks/check.mjs`, `Unity/Tools/views/goods-clearing.mjs` |
 | G | `Unity/Tools/views/bread.mjs` | breadFlagsNative, unrestNative | `Unity/BreadChecks/check.mjs`, `Unity/Tools/month-adapter.mjs` |
@@ -476,7 +448,6 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/Tools/views/campaign-verdict.mjs` | campaignVerdict | `Unity/Tools/views/weekly-progress.mjs`, `Unity/WeeklyProgressChecks/verdict.mjs` |
 | G | `Unity/Tools/views/capacity.mjs` | capacityInputs, applyCapacity | Review |
 | G | `Unity/Tools/views/carrier-needs.mjs` | carrierNeeds | `Unity/CarrierChecks/check.mjs`, `Unity/Tools/views/public-works.mjs` |
-| G | `Unity/Tools/views/cash.mjs` | cashInputs, applyCash | `Unity/CashChecks/check.mjs`, `Unity/Tools/routes-adapter.mjs` |
 | G | `Unity/Tools/views/central-bank.mjs` | centralBankInputs, applyCentralBank | `Unity/Tools/views/finance.mjs`, `Unity/CentralBankChecks/check.mjs` |
 | G | `Unity/Tools/views/central-desk.mjs` | centralDesk | `Unity/Tools/views/desks.mjs`, `Unity/CentralDeskChecks/check.mjs` |
 | G | `Unity/Tools/views/checkpoint.mjs` | checkpoint | `Unity/Tools/settlement.mjs` |
@@ -501,7 +472,6 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/Tools/views/diplomacy.mjs` | recordMoves, diplomacy | `Unity/Tools/settlement.mjs`, `Unity/DiplomacyViewChecks/check.mjs` |
 | G | `Unity/Tools/views/diplomatic-month.mjs` | diplomaticMonth | `Unity/EmbassyChecks/check.mjs`, `Unity/Tools/month-adapter.mjs` |
 | G | `Unity/Tools/views/diplomatic-orders.mjs` | diplomaticOrders | `Unity/Tools/views/opening-orders.mjs`, `Unity/DiplomaticOrderChecks/check.mjs` |
-| G | `Unity/Tools/views/dispatch.mjs` | dispatchInputs, applyDispatch | `Unity/DispatchChecks/check.mjs`, `Unity/Tools/views/clearing.mjs` |
 | G | `Unity/Tools/views/distress.mjs` | distressInputs, applyDistress | `Unity/DistressChecks/check.mjs`, `Unity/MigrationLimitChecks/check.mjs` |
 | G | `Unity/Tools/views/embassies.mjs` | embassies | `Unity/EmbassyChecks/check.mjs`, `Unity/Tools/month-adapter.mjs` |
 | G | `Unity/Tools/views/emigration.mjs` | emigration | `Unity/Tools/views/monthly-population.mjs` |
@@ -512,7 +482,6 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/Tools/views/finance.mjs` | finance | `Unity/Tools/week.mjs` |
 | G | `Unity/Tools/views/firms.mjs` | firmsWeekly | `Unity/FirmChecks/check.mjs`, `Unity/Tools/views/finance.mjs` |
 | G | `Unity/Tools/views/floors.mjs` | floorInputs, applyFloors | Review |
-| G | `Unity/Tools/views/flows.mjs` | flowInputs, applyFlows | `Unity/FlowChecks/check.mjs`, `Unity/Tools/routes-adapter.mjs` |
 | G | `Unity/Tools/views/goods-clearing.mjs` | dependencies, clearGoods | `Unity/Tools/views/clearing.mjs` |
 | G | `Unity/Tools/views/goods-ledger.mjs` | goodsBegin, goodsEnd | `Unity/Tools/views/weekly-ledger.mjs` |
 | G | `Unity/Tools/views/government-refresh.mjs` | governmentRefresh | `Unity/Tools/week.mjs`, `Unity/Tools/month-adapter.mjs` |
@@ -573,7 +542,6 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/Tools/views/queued-builds.mjs` | queuedBuilds | `Unity/Tools/views/clearing.mjs`, `Unity/Tools/views/investment.mjs` |
 | G | `Unity/Tools/views/relay.mjs` | relayGraph, relayInputs, readOffers | `Unity/Tools/week.mjs`, `Unity/RelayChecks/check.mjs` |
 | G | `Unity/Tools/views/reopen-levels.mjs` | reopenLevels | Review |
-| G | `Unity/Tools/views/reprice.mjs` | reprice | `Unity/RepriceChecks/check.mjs`, `Unity/Tools/routes-adapter.mjs` |
 | G | `Unity/Tools/views/research-costs.mjs` | researchCosts | `Unity/Tools/month-adapter.mjs`, `Unity/ResearchCostChecks/check.mjs` |
 | G | `Unity/Tools/views/research-orders.mjs` | researchOrders | `Unity/ResearchOrderChecks/check.mjs`, `Unity/Tools/views/opening-orders.mjs` |
 | G | `Unity/Tools/views/research-points.mjs` | beginPoints, spendPoints | `Unity/Tools/month-adapter.mjs`, `Unity/ResearchPointChecks/check.mjs` |
@@ -582,7 +550,6 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/Tools/views/review-offers.mjs` | nativeReview | `Unity/Tools/routes-adapter.mjs`, `Unity/ReviewOfferChecks/check.mjs` |
 | G | `Unity/Tools/views/revolutions.mjs` | revolutions | `Unity/Tools/month-adapter.mjs`, `Unity/RevolutionChecks/check.mjs` |
 | G | `Unity/Tools/views/route-demand.mjs` | shipmentInputs, applyShipments, routeDemandInputs | `Unity/Tools/routes-adapter.mjs`, `Unity/RouteDemandChecks/check.mjs` |
-| G | `Unity/Tools/views/route-orders.mjs` | routeOrderInputs, applyRouteOrders | `Unity/OrderChecks/check.mjs`, `Unity/Tools/routes-adapter.mjs` |
 | G | `Unity/Tools/views/save-migration.mjs` | migrationInputs, applyMigration | Review |
 | G | `Unity/Tools/views/separation.mjs` | separationInputs, applySeparation | `Unity/Tools/week.mjs`, `Unity/SeparationChecks/check.mjs` |
 | G | `Unity/Tools/views/servants.mjs` | servantInputs, applyServants | `Unity/Tools/week.mjs`, `Unity/ServantChecks/check.mjs` |

@@ -208,7 +208,7 @@ def playback(log, mode, qp, rows, routes=()):
     marks = [(k,int(n),route) for k,n,route in
              re.findall(r"^QP [\d.]+ (\S+) (\d+) (\S+)", log, re.M)]
     count = 0 if mode == "empty" else 12
-    require(f"QP setup {mode} earth1836 usa 1 1 False 3840x2160" in log and marks and
+    require(f"QP setup {mode} earth1836 usa 1 1 3840x2160" in log and marks and
             marks[0][:2] == ("running",0) and marks[-1][:2] == (f"done-{count}",84) and
             "paused" not in [m[0] for m in marks], "Wrong setup or incomplete playback")
     hashes = re.findall(r"^QP hash (\w+)",log,re.M)

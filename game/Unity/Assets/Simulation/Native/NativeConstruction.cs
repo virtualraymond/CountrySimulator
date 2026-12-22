@@ -156,7 +156,7 @@ namespace Ledger.Simulation
         public static double OrderRoom(NativeWorld w,int s,string type) =>
             LimitRoom(w,s,type)+PrivateLevels(w,s,type)-QueuedLevels(w,s,type);
         static double QueuedLevels(NativeWorld w,int s,string type) =>
-            ((w.State["fiscal"] as JObject)?["queue"] as JArray??new JArray()).Where(q=>Scalar.Integer(q["state"])==s&&!(Scalar.OptionalInteger(q["leg"])>=0)&&Key(Scalar.Text(q["type"]))==Key(type)).Sum(q=>Scalar.Real(q["size"]));
+            ((w.State["fiscal"] as JObject)?["queue"] as JArray??new JArray()).Where(q=>Scalar.Integer(q["state"])==s&&Key(Scalar.Text(q["type"]))==Key(type)).Sum(q=>Scalar.Real(q["size"]));
         static double PrivateLevels(NativeWorld w,int s,string type) =>
             NativeInvestment.LocalSites(w,s).Where(a=>Live(a)&&Scalar.Integer(a["state"])==s&&Scalar.Text(a["purpose"])!="state"&&Key(Scalar.Text(a["type"]))==Key(type)).Sum(a=>Scalar.OptionalReal(a["size"])??0);
         public static JObject EnsureState(NativeWorld w) {

@@ -54,8 +54,8 @@ def driver(path, mode):
     replace('for(int w=0;w<int.Parse(Environment.GetEnvironmentVariable("CHECK_WEEKS"));w++){', '''
                     int requestedWeeks = int.Parse(Environment.GetEnvironmentVariable("CHECK_WEEKS"));
                     if (requestedWeeks <= 0 || !fresh || setup.Map != "earth1836" || nation != "usa" ||
-                        seed != "1" || network || level != 1 || session.Clock.Next.Week != 0)
-                        throw new Exception("Expected fresh Earth 1836 USA standard seed 1 network off");
+                        seed != "1" || level != 1 || session.Clock.Next.Week != 0)
+                        throw new Exception("Expected fresh Earth 1836 USA standard seed 1");
                     System.IO.Directory.CreateDirectory(folder);
                     foreach (var item in System.IO.Directory.EnumerateFileSystemEntries(folder))
                         if (System.IO.Path.GetFileName(item) != "slots" && System.IO.Path.GetFileName(item) != "player.log")
@@ -149,7 +149,7 @@ def stage(path, mode, configuration, preflight=False, weaver=None, source_unity=
     record = dict(schema=1, revision=revision, mode=mode, backend="IL2CPP",
                   source_sha256=source_sha256, source_dirty=dirty,
                   profiler_revision=profiler_revision, profiler_dirty=profiler_dirty,
-                  configuration=configuration, scenario="Earth 1836 USA standard network off",
+                  configuration=configuration, scenario="Earth 1836 USA standard",
                   seed=1, weeks=104, complete=False, world_hash=None, elapsed_ms=None, metrics=metrics)
     (bundle / "run.json").write_text(json.dumps(record, indent=2), encoding="utf8")
     print(project)

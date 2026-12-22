@@ -194,8 +194,8 @@ test('fuel choices: only two techniques both marked fuel; any other step is a la
 
 // ---- the tech tree (TECH-REWORK s.4): techs unlock things, never add %
 const techRows = tables.techs.rows;
-test('every tech unlocks something concrete (a method, building, law step, budget instrument, map project or order); none carries a % or a cost modifier', () => {
-  const kinds = new Set(['method', 'building', 'law', 'budget', 'project', 'order', 'movement']);
+test('every tech unlocks something concrete (a method, building, law step, budget instrument, map project, order or stated effect); none carries a % or a cost modifier', () => {
+  const kinds = new Set(['method', 'building', 'law', 'budget', 'project', 'order', 'movement', 'effect']);
   for (const t of techRows) {
     if (t.tier === 'retired') continue;   // kept only so saves load (P-35, 18 Dec 2026)
     if (t.id === 'S-PT1') continue;       // Empiricism: a prerequisite of Psychiatry; V3 unlocks only the Anti-Slavery movement, which cannot form here (no slavery)
@@ -206,7 +206,8 @@ test('every tech unlocks something concrete (a method, building, law step, budge
   }
   // the grants are what the tables say: every method, step, building and law that names a tech is in that tech's grants
   const has = (t, id) => techRows[tables.techs.index.get(t)].grants.some((g) => g.id === id);
-  for (const m of tables.methods.rows) for (const t of m.needs ?? []) assert.ok(has(t, m.id), `${t} grants ${m.id}`);
+  const retired = new Set(tables.buildings.rows.filter((x) => x.retired).map((x) => x.id));
+  for (const m of tables.methods.rows.filter((x) => !retired.has(x.building))) for (const t of m.needs ?? []) assert.ok(has(t, m.id), `${t} grants ${m.id}`);
   for (const m of tables.methodsteps.rows) if (m.group !== 'alias') for (const t of m.needs ?? []) assert.ok(has(t, m.id), `${t} grants ${m.id}`);
   for (const b of tables.buildings.rows) for (const t of b.unlockTechs ?? []) assert.ok(has(t, b.id), `${t} grants ${b.id}`);
   // every needs id exists and the tree is acyclic by decade

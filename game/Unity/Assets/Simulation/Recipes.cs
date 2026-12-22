@@ -29,6 +29,8 @@ namespace Ledger.Simulation
         {
             public int Index;
             public bool IsService;
+            // Haulage, rail freight and shipping: nothing buys them.
+            public bool Unsold;
             public double PerCapacity, CostShare;
             public bool Minor;
         }
@@ -122,7 +124,8 @@ namespace Ledger.Simulation
             bool service = services.TryGetValue(id, out int index);
             if (!service) index = tables["goods"].IndexOf(id);
             if (index < 0) throw new InvalidDataException("Unknown input or output " + id);
-            return new Recipe.Flow { Index = index, IsService = service, PerCapacity = qty };
+            return new Recipe.Flow { Index = index, IsService = service, PerCapacity = qty,
+                Unsold = id is "haulage" or "railfreight" or "shipping" };
         }
 
         Recipe.Flow[] Goods(JToken values, double scale) => (values as JArray ?? new JArray())

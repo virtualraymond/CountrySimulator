@@ -121,7 +121,7 @@ class PlayerReportTests(unittest.TestCase):
             labels.extend([("start",7*i),("accepted",7*i+7)])
         labels.append(("done-0",84))
         qp = [(k,n*10) for n,(k,day) in enumerate(labels)]
-        log = "QP setup empty earth1836 usa 1 1 False 3840x2160\n"
+        log = "QP setup empty earth1836 usa 1 1 3840x2160\n"
         log += "".join(f"QP {i*10} {k} {day} desk\n" for i,(k,day) in enumerate(labels))
         rows = reader.frames(self.folder)
         with self.assertRaises(ValueError):

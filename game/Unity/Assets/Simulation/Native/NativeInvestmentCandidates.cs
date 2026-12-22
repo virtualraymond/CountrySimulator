@@ -74,12 +74,13 @@ namespace Ledger.Simulation
         {
             public int State,ScanOrder;
             public string Type;
-            public int? Host,Leg,End;
+            public int? Host;
             public PrivateQuotes.Project Project;
             public (int Profession,double PerCap,double Free,double Pool) Staff;
             public double Return,Hurdle,Trend,Buys,Makes,Signal;
             public double? Priority;
             public bool Fresh;
+            public double Fees;
             // The funding loop already owns this bid. Keep repricing state
             // here and expose it to report readers only when a report exists.
             public ForecastBook Book;
@@ -352,6 +353,16 @@ namespace Ledger.Simulation
                         else (extra??=new Dictionary<int,double>())[k]=orders.add;
                     }
                 }
+                // Rail transport cannot leave its state, and nobody has spent
+                // on it where none is sold. Size a railway by the local orders
+                // that built and ordered levels do not already cover.
+                var rail=r.Outputs[0];
+                if(book!=null && type=="railway" && !rail.IsService)
+                {
+                    double levels=book.Levels(s,type),produced=book.Produced(s,r,rail),q=scale*produced;
+                    double left=Math.Max(0,book.Wanted(s,rail.Index)-levels*book.Mult(s,type,levels)*produced);
+                    sold=q>0?Math.Min(1,left/q):0;
+                }
             }
             double run=Math.Min(1,Math.Max(0,sold));
             int priorKey=-1;
@@ -382,14 +393,14 @@ namespace Ledger.Simulation
                 if(b!=null) active+=Open(b)*(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??1)*(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1);
                 double units=active*book.Mult(s,type,levels);
                 double Delta(Recipe.Flow a,bool output=false)=>PriceOf(a,output:output)-PriceOf(a,false,false);
-                foreach(var a in r.Outputs) impact+=units*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*Delta(a,true);
+                foreach(var a in r.Outputs) if(!a.Unsold)impact+=units*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*Delta(a,true);
                 foreach(var a in r.Inputs) impact-=units*a.PerCapacity*Delta(a);
                 foreach(var a in r.Running) impact-=units*a.PerCapacity*Delta(a);
             }
             double Revenue(bool best)
             {
                 double sum=0;
-                foreach(var a in r.Outputs) sum+=scale*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*PriceOf(a,best,output:true);
+                foreach(var a in r.Outputs) if(!a.Unsold)sum+=scale*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*PriceOf(a,best,output:true);
                 return sum;
             }
             // Both valuations buy the same inputs and labour. Quote
@@ -397,7 +408,8 @@ namespace Ledger.Simulation
             bool useBest=!(ringed && bid.Existing);
             double localRevenue=fresh?0:Revenue(false);
             double bestRevenue=useBest?Revenue(true):0;
-            double local=localRevenue,best=bestRevenue;
+            // Carriers also collect the state's cargo fee, per unit run like their sales.
+            double local=localRevenue+(fresh?0:bid.Fees),best=bestRevenue+(useBest?bid.Fees:0);
             void Charge(double cost)
             {
                 if(!fresh)local-=cost;
@@ -575,7 +587,6 @@ namespace Ledger.Simulation
             var output=new List<Bid>();
             var inputs=new ScoreInputs { World=w,Demand=demand,Prices=priceScan,Goods=ng,
                 SellOrders=sellOrders,HasLocal=hasLocal,PrivateRank=privateRank,Need=need,Confidence=conf };
-            double[] railCapacity=null;
             var audit=scratch?.Annotation<NativeInvestmentAudit>();
             // Unbuilt proposals avoid mutable building metrics. Resolve
             // every lazy lookup before the join, including national demand.
@@ -610,7 +621,7 @@ namespace Ledger.Simulation
                     {
                         if(Scalar.OptionalInteger(row["fromYear"])>(Scalar.OptionalInteger(x["startYear"])??1836)+Scalar.Integer(x["week"])/52) denied="year";
                     }
-                    else if(!(row["build"] is JObject)) denied="not_buildable";
+                    else if(!(row["build"] is JObject) || Yes(row["retired"])) denied="not_buildable";
                     else if(row["unlockTechs"] is JArray unlock)
                         foreach(string tech in unlock) if(!Knows(w,n,tech)) { denied="locked:"+tech; break; }
                     gates[j]=(id,test,test && Yes(row["restricted"]),denied);
@@ -692,10 +703,8 @@ namespace Ledger.Simulation
                     }
                     double crew=bill.CrewWeeks;
                     double duration=bill.Years(rate,Math.Min(fill,pointFill));
-                    if(type=="railway" && x["legs"] is JObject &&
-                        RailCandidates(w,t,recipes,s,host==n?null:host,row,r,conf,need,cost,signal,duration,output,privateRank?fc:null,report,audit?.Deferred==true,ref railCapacity)) continue;
-                    // Regular projects also depend on the inputs of the local
-                    // construction sector. Rail lines use their own bill above.
+                    // Projects also depend on the inputs of the local
+                    // construction sector.
                     if(pointShortage) signal=1;
                     bool fresh=all[i]<=0 && !(demand.Live(s,j)>0);
                     bool ringed=natCap[j]>0 && !fresh;
@@ -709,6 +718,7 @@ namespace Ledger.Simulation
                     // A detailed report exposes its bid to subsequent UI requests.
                     var bid=report || rows==null ? new Bid() : rows.Take();
                     bid.ScanOrder=output.Count;
+                    bid.Fees=Infrastructure.LevelFees(w,s,type);
                     bid.Keys=Keys(r);
                     bid.Inputs=inputs;bid.Recipe=r;bid.Current=current;
                     bid.TypeIndex=j;bid.Main=main;bid.CrewWeeks=crew;

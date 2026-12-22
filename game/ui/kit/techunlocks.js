@@ -107,6 +107,7 @@ const OTHER = {
   movement: { icon: 'flag', word: 'Political movement', kindWord: 'Movement', line: 'This movement can form once its other conditions are met.' },
   project: { icon: 'building', word: 'New works project', kindWord: 'Works Project', line: 'The government can now start it from the Construction panel.' },
   budget: { icon: 'coin', word: 'New budget line', kindWord: 'Budget Line', line: 'Set its funding on the Money screen.' },
+  effect: { icon: 'building', word: 'Effect', kindWord: 'Effect', line: 'It applies in your states without any order.' },
   order: { icon: 'log', word: 'New action', kindWord: 'Action', line: 'It is now available to your government.' },
 };
 

@@ -21,7 +21,7 @@ internal static class WeeklyChecks
             if (week == 3)
             {
                 using var probe = new CampaignSession(content,root,slots,setup,session.Snapshot(),false);
-                JObject Order(bool on) => new JObject { ["kind"]="debug_free_freight",["nation"]=start.Nation,["args"]=new JObject { ["on"]=on } };
+                JObject Order(bool on) => new JObject { ["kind"]="set_private_ban",["nation"]=start.Nation,["args"]=new JObject { ["on"]=on } };
                 probe.Issue(Order(true));
                 var checkpoints = new SaveEnvelope[6];
                 for (int d=0;d<6;d++)
@@ -34,7 +34,7 @@ internal static class WeeklyChecks
                 }
                 probe.Advance(false);
                 var final=probe.Snapshot();
-                if ((bool?)final.State["trade"]?["freeFreight"]!=true || (string)final.Inbox.Last?["kind"]!="debug_free_freight")
+                if ((int?)final.State["invest"]?["banPrivate"]!=1 || (string)final.Inbox.Last?["kind"]!="set_private_ban")
                     throw new Exception("Opening and deferred orders crossed the weekly boundary");
                 File.WriteAllText(Path.Combine(root,"settled.json"),final.Serialize());
                 foreach(var checkpoint in checkpoints)
@@ -45,8 +45,8 @@ internal static class WeeklyChecks
                 }
                 probe.Advance(true);
                 var deferred = probe.Snapshot();
-                if ((bool?)deferred.State["trade"]?["freeFreight"] != false ||
-                    deferred.Inbox.Any(c => (string)c["kind"] == "debug_free_freight"))
+                if ((int?)deferred.State["invest"]?["banPrivate"] != 0 ||
+                    deferred.Inbox.Any(c => (string)c["kind"] == "set_private_ban"))
                     throw new Exception("Deferred order did not clear at the following settlement");
                 File.WriteAllText(Path.Combine(root,"deferred.json"),deferred.Serialize());
             }

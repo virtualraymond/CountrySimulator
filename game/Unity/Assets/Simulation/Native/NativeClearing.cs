@@ -245,7 +245,6 @@ namespace Ledger.Simulation
 
         public static IEnumerable<string> Days(NativeWorld w, JArray reasons, JObject scratch)
         {
-            using var routeScope = TradeRows.Open(w);
             var state = w.State;
             int week = Scalar.Integer(state["week"]), states = Scalar.Integer(state["dims"]["nStates"]);
             bool end = new GameDate(week).MonthEnd;
@@ -265,7 +264,7 @@ namespace Ledger.Simulation
                     Act=p.Action, Target="good", Item=c.Goods.Id[p.Item], Amount=p.Price,
                     A=p.Buy, B=p.Sell, C=p.BuyFirst?1:0 }.Emit(reasons,week);
             };
-            // Caps and freight seeds are fixed before the first market opens.
+            // Caps are fixed before the first market opens.
             // Most goods have no cap. Allocate rows only for active goods.
             double[][] caps=null;
             if(state["politics"]?["priceCap"] is JArray active)
@@ -279,11 +278,7 @@ namespace Ledger.Simulation
                     caps[g][s]=Math.Min(caps[g][s],Scalar.Real(r["price"]));
                 }
             bool finance=state["fin"] is JObject, defaultBases=markets["base"]==null;
-            var seeds=scratch.Annotation<NativeTraders.FreightOrders>()?.Seeds;
-            var routes=TradeRows.Get(w);
-            Func<int,double> seed=tag => seeds!=null && tag<seeds.Length ? seeds[tag] :
-                routes!=null && tag<routes.Count ? routes[tag].SeedFlow : 0;
-            var curves=FlowPlanning.Prices(c.Tables);
+            var curves=TradeModel.Prices(c.Tables);
             var book = buffers.Book;
             var owners=w.Column<int>(state["states"]["nation"]);
             int player=NativeData.Tables(w.Data)["nations"].IndexOf(w.Nation??"");
@@ -417,7 +412,7 @@ namespace Ledger.Simulation
                         if(book.SellerFill>0 && book.BuyerFill>0)SettleBook(w, reasons, scratch, book, book.Price, c);
                         RecordSales(w, book, c.Goods.Id[g], c.TraderOrders);
                     }
-                    grid.RecordMarket(book, seed);
+                    grid.RecordMarket(book);
                     grid.UpdatePrice(book, curve.Cover);
                 }
             }

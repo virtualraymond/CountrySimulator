@@ -27,7 +27,7 @@ internal static class EarlyReportChecks
         Directory.CreateDirectory(root);
         var catalog=JArray.Parse(File.ReadAllText(Path.Combine(content,"catalog.json")));
         var setup=new CampaignSetup(content,catalog.OfType<JObject>().Single(x=>(string)x["id"]==map));
-        var start=SaveEnvelope.NewGame(content,setup,nation,"1","standard",false);
+        var start=SaveEnvelope.NewGame(content,setup,nation,"1","standard");
         var session=new CampaignSession(content,root,new SaveSlots(Path.Combine(root,"slots")),setup,start,true);
         session.AutosaveEnabled=false;
         return session;

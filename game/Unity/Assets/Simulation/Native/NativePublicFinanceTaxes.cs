@@ -187,7 +187,15 @@ namespace Ledger.Simulation
                     Book(n,4,due,Math.Max(0,paid));
                 }
                 if(nat["tariffWeek"] is JObject)
-                    for(int n=0;n<nn;n++) Book(n,5,V(nat,"tariffWeek",n),V(nat,"tariffWeek",n));
+                {
+                    // Road tolls are booked on the tariff line.
+                    var tolls=fl["roadTolls"] is JObject t ? w.Column<double>(t) : null;
+                    for(int n=0;n<nn;n++)
+                    {
+                        double paid=V(nat,"tariffWeek",n)+(tolls==null ? 0 : tolls[n]);
+                        Book(n,5,paid,paid);
+                    }
+                }
                 if(result.Mint!=null)
                 {
                     var mint=D(fl,"mintWeek",nn);

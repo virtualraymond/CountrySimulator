@@ -102,27 +102,6 @@ namespace Ledger.Simulation
             var crew = Id(row["output"]) != null ? row["buildLabourWeeks"] : (row["build"] as JObject)?["crewWeeks"];
             if (!((double?)crew > 0)) return "unknown_type";
 
-            JToken selected = null;
-            if ((bool)p["rail"])
-            {
-                bool specified = p["leg"] != null;
-                double leg = Index(tables,"legs",p["leg"]);
-                if (specified && (leg < 0 || leg % 1 != 0 || !tables.Has("legs") || leg >= tables["legs"].Count)) return "bad_leg";
-                if (p["legs"] == null) { r["observeRail"] = (int)state; return null; }
-                foreach (JToken x in p["legs"])
-                {
-                    if (specified)
-                    {
-                        if ((int)x["leg"] == leg) { selected = x; break; }
-                    }
-                    else if (selected == null || (double)x["gap"] > (double)selected["gap"] ||
-                        ((double)x["gap"] == (double)selected["gap"] &&
-                         ((double)x["want"] > (double)selected["want"] ||
-                           ((double)x["want"] == (double)selected["want"] && (int)x["leg"] < (int)selected["leg"]))))
-                        selected = x;
-                }
-                if (selected == null) return specified ? "bad_leg" : "no_leg";
-            }
             r["ensure"] = true;
             if (p["room"] != null && (double)p["room"] + (double)p["private"] - (double)p["queued"] + 1e-9 < (double)size)
                 return "no_room";
@@ -134,7 +113,6 @@ namespace Ledger.Simulation
             if (front) item["front"] = (double)p["serial"] + 1;
             if (ai) item["ai"] = 1;
             if (ai && (bool)p["freight"]) item["freight"] = 1;
-            if (selected != null) { item["leg"] = selected["leg"]; item["end"] = selected["end"]; }
             if (front || priority)
                 foreach (JToken q in p["own"])
                     if (front || !(bool)q["front"]) { r["before"] = q["i"]; break; }

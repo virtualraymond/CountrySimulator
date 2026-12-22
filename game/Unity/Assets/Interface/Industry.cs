@@ -1148,7 +1148,7 @@ namespace Ledger.Player
                     registry.review="Subsidies";
                     var names=selected.Select(b=>Name("buildings",(string)b["type"])).Distinct();
                     Text(preview,$"Subsidy for {selected.Count} {(selected.Count==1?"building":"buildings")} · "+string.Join(", ",names),16,true);
-                    Text(preview,"The treasury covers each selected building’s weekly losses under Subsidies so it can retain staff and wages, regardless of ownership. Wagon yards, railways and ports start subsidised. The coin on a type row changes every site of that type.",14).style.whiteSpace=WhiteSpace.Normal;
+                    Text(preview,"The treasury covers each selected building’s weekly losses under Subsidies so it can retain staff and wages, regardless of ownership. Railways and ports start subsidised. The coin on a type row changes every site of that type.",14).style.whiteSpace=WhiteSpace.Normal;
                     var actions=Row(preview);
                     Control(actions,"Start subsidy",()=>{Subsidise(true);CloseReview();}).SetEnabled(selected.Any(b=>Queued(b,"subsidy")!=true));
                     Control(actions,"Stop subsidy",()=>{Subsidise(false);CloseReview();}).SetEnabled(selected.Any(b=>Queued(b,"subsidy")!=false));
@@ -1701,6 +1701,64 @@ namespace Ledger.Player
                             Stat(parent,title,format switch{"%"=>value.ToString("P1"),"people"=>Qty(value*1000),"week"=>Qty(value)+" wk",_=>"£"+Qty(value)},why);
                     }
                 }
+                string BuildDetails(JToken option)
+                {
+                    var lines=new System.Text.StringBuilder();
+                    if((double?)option?["cost"] is double cost && (double?)option["weeks"] is double duration)
+                        lines.Append($"£{cost:N2} construction per level · {duration:0} weeks\n");
+                    if((double?)option?["infra"] is double adds)lines.Append($"+{adds:0.#} infrastructure per level\n");
+                    if(option?["materials"] is JArray materials && materials.Count>0)
+                    {
+                        lines.Append("Materials per level\n");
+                        foreach(var material in materials)
+                        {
+                            lines.Append(Name("goods",(string)material["good"])).Append(" × ")
+                                .Append(((double)material["qty"]).ToString("N2"));
+                            if((bool)material["shortage"])lines.Append(" · short");
+                            lines.Append('\n');
+                        }
+                    }
+                    return lines.ToString();
+                }
+                // Victoria 3's answer to a full state is more infrastructure, offered where it is shown.
+                void Relief(VisualElement host,string type,string railTech)
+                {
+                    if(type==null)
+                    {
+                        Text(host,"Railways need "+railTech+".",13).style.whiteSpace=WhiteSpace.Normal;
+                        return;
+                    }
+                    SyncBuildOrders(session.DisplayDay.Week);
+                    if(PendingRoom(type,sid)>0 || view["land"]["projects"].Concat(view["land"]["waiting"])
+                        .Any(x=>(string)x["type"]==type && (int?)x["retool"]!=1))
+                    {
+                        Text(host,Name("buildings",type)+" queued in "+State(sid)+".",14,true);
+                        return;
+                    }
+                    var option=view["stateConstruction"]?[type];
+                    string why=(string)option?["reason"];
+                    double sizeInfra=(double?)option?["infra"]??0;
+                    Button order=null;
+                    order=Small(host,"Build "+type,()=>{
+                        try
+                        {
+                            Queue("state_build",new JObject{["type"]=type,["state"]=sid,["size"]=1},Name("buildings",type));
+                            order.text=Name("buildings",type)+" queued";
+                            order.SetEnabled(false);
+                        }
+                        catch(Exception error){feedbackLine.text="Order failed. "+error.Message;}
+                    });
+                    order.name="state-relief-"+type;
+                    var mark=Art(order,why==null?"action-build":"action-unavailable",18,18);
+                    mark.style.position=Position.Absolute;
+                    mark.style.left=4;mark.style.top=4;
+                    order.style.paddingLeft=23;
+                    order.AddToClassList("construction-side-hint");
+                    order.tooltip=why==null?BuildDetails(option)+"Adds one level to the construction queue":
+                        why=="no_room"?"No room for another level here.":why.Replace('_',' ');
+                    order.SetEnabled(why==null && option!=null && !session.Ended);
+                    if(why==null && sizeInfra>0)Text(host,$"+{sizeInfra:0.#} infrastructure per level",13);
+                }
                 List<JToken> sortedProfessions=null;
                 List<JToken> ByPopulation()=>sortedProfessions??=book["professions"].OrderByDescending(x=>(double)x["heads"]).ToList();
                 void Professions(VisualElement body,double total,string foldKey)
@@ -1805,9 +1863,13 @@ namespace Ledger.Player
                         bool pendingGdp=(int?)view["week"]==0 && annualOutput==0;
                         Summary(economy,"ui-ic-gdp","GDP /yr",pendingGdp?"—":"£"+Qty(annualOutput),
                             pendingGdp?"GDP awaits the first weekly report.":"Annualized value added in this state");
-                        double capacity=(double)book["transport"],used=(double)book["used"];
-                        Summary(economy,"ui-ic-rail","Infrastructure used",capacity>0?(used/capacity).ToString("P0"):"—",
-                            capacity>0?$"{used:N2} of {capacity:N2} transport levels in use":"No transport capacity");
+                        var infra=book["infra"];
+                        double supply=(double)infra["supply"],used=(double)infra["used"];
+                        bool full=(bool)infra["full"];
+                        string sources=$"Roads {(double)infra["roads"]:N1} · Railways {(double)infra["rail"]:N1} · Ports {(double)infra["port"]:N1}";
+                        string fee=$"Fee next week £{(double)infra["fee"]:N3} per bulk unit loaded or unloaded";
+                        Summary(economy,"ui-ic-rail","Infrastructure",$"{used:N1} / {supply:N1}",
+                            $"{used:N2} used of {supply:N2} supplied\n{sources}\n{fee}");
                         Summary(economy,"ui-ic-coin","Taxes /wk",book["taxes"]==null?"—":"£"+Qty((double)book["taxes"]),"Weekly taxes in this state");
 
                         var people=Band(body,true);
@@ -1818,6 +1880,19 @@ namespace Ledger.Player
                         Summary(figures,"ui-ic-people",populationTitle,populationValue,populationTip,false);
                         Summary(figures,"ui-ic-level","Standard of living",((double?)book["living"])?.ToString("N1")??"—",
                             "Population-weighted standard of living",false);
+                        var detail=new VisualElement{name="state-infrastructure"};
+                        detail.style.flexShrink=0;
+                        detail.style.marginTop=5;
+                        detail.style.paddingLeft=detail.style.paddingRight=4;
+                        IndustryInset(detail,new Color32(40,39,34,255));
+                        body.Insert(body.IndexOf(people),detail);
+                        Text(detail,sources,13).style.whiteSpace=WhiteSpace.Normal;
+                        Text(detail,fee,13).style.whiteSpace=WhiteSpace.Normal;
+                        if(full)
+                        {
+                            Text(detail,"Infrastructure full",15,true).style.color=BarRed;
+                            if(!foreign)Relief(detail,(string)infra["relief"],(string)infra["railTech"]);
+                        }
                         var workers=new VisualElement();
                         workers.AddToClassList("construction-side-hint");
                         workers.style.width=Length.Percent(52);
@@ -2096,14 +2171,13 @@ namespace Ledger.Player
                                     var option=options[type];
                                     if((double?)option?["room"] is double availableRoom)knownRoom[(type,sid)]=availableRoom;
                                     double sent=PendingRoom(type,sid);
-                                    string reason=session.Ended?"Campaign ended.":FixedBuildingNote(type)??((string)option?["reason"] switch {
+                                    string reason=session.Ended?"Campaign ended.":FixedBuildingNote(type)??((option==null?"fixed":(string)option["reason"]) switch {
                                         "not_own"=>"You do not control "+State(sid)+".",
                                         "locked" when (string)option["requiredTech"] is string tech=>"Research "+Name("techs",tech)+" first.",
                                         "locked" when t.Find("buildings",type) is JObject definition && (bool?)definition["start"]!=true &&
                                             definition["unlockTechs"] is JArray unlock && unlock.Count==0=>Name("buildings",type)+" has no construction unlock.",
                                         "locked"=>"Unlock a production method for "+Name("buildings",type)+" first.",
                                         "no_room" when MissingBuildingResource(type,location) is string resource=>State(sid)+" lacks "+resource+".",
-                                        "no_leg"=>"No eligible railway connection in "+State(sid)+".",
                                         "no_fiscal"=>"Government construction is unavailable.",
                                         "fixed"=>"This building cannot be constructed manually.",
                                         "no_quote"=>"Construction costs are unavailable.",
@@ -2113,30 +2187,7 @@ namespace Ledger.Player
                                     if(siteId==null)
                                         plate.style.unityBackgroundImageTintColor=reason==null?
                                             (Color)new Color32(188,185,178,255):(Color)new Color32(112,108,102,255);
-                                    string buildHint=reason;
-                                    if(reason==null)
-                                    {
-                                        string details="";
-                                        if((double?)option?["cost"] is double cost && (double?)option?["weeks"] is double duration)
-                                        {
-                                            string basis=type=="railway"?"railway project":"construction per level";
-                                            details=$"£{cost:N2} {basis} · {duration:0} weeks\n";
-                                        }
-                                        if(type!="railway" && option?["materials"] is JArray materials && materials.Count>0)
-                                        {
-                                            var lines=new System.Text.StringBuilder(details);
-                                            lines.Append("Materials per level\n");
-                                            foreach(var material in materials)
-                                            {
-                                                lines.Append(Name("goods",(string)material["good"])).Append(" × ")
-                                                    .Append(((double)material["qty"]).ToString("N2"));
-                                                if((bool)material["shortage"])lines.Append(" · short");
-                                                lines.Append('\n');
-                                            }
-                                            details=lines.ToString();
-                                        }
-                                        buildHint=$"{(siteId==null?"Build":"Expand")} {building} in {State(sid)}\n{details}Open planner";
-                                    }
+                                    string buildHint=reason??$"{(siteId==null?"Build":"Expand")} {building} in {State(sid)}\n{BuildDetails(option)}Open planner";
                                     var slot=new VisualElement {tooltip=buildHint};
                                     slot.AddToClassList("construction-side-hint");
                                     slot.style.flexGrow=1;

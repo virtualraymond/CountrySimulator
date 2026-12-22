@@ -39,7 +39,7 @@ test('map tables: C1-C12 pass with no map warnings; counts as the spec (s.4, s.1
   // seed buildings: totals of s.4.5; one sail port level in each of 25 states
   const tot = {};
   for (const b of tables.seedBuildings.rows) tot[b.type] = (tot[b.type] ?? 0) + b.levels;
-  assert.deepEqual([tot.farm, tot.wagonyard, tot.fishery, tot.timbercamp, tot.port, tot.railway], [134, 69, 62, 39, 25, 2]);
+  assert.deepEqual([tot.farm, tot.wagonyard ?? 0, tot.fishery, tot.timbercamp, tot.port, tot.railway], [134, 0, 62, 39, 25, 2]);
   const ports = tables.seedBuildings.rows.filter((b) => b.type === 'port');
   assert.equal(new Set(ports.map((b) => b.state)).size, 25);
   assert.ok(ports.every((b) => b.levels === 1 && b.method === 'port.sailing_quays'));

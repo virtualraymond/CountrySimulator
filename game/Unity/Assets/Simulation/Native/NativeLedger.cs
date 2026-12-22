@@ -188,11 +188,6 @@ namespace Ledger.Simulation
                     double amount=held[i];
                     if(amount!=0)owned[i%owned.Length]+=amount;
                 }
-            foreach (var route in TradeRows.Get(world))
-            {
-                int i=route.Src*width+route.Good;
-                if (route.Waiting>0 && route.Src>=0 && (uint)i<(uint)owned.Length) owned[i]+=route.Waiting;
-            }
         }
 
         JObject Money(bool end)

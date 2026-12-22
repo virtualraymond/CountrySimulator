@@ -12,87 +12,6 @@ namespace Ledger.Simulation
 
     public static partial class NativeConstruction
     {
-        static double Bulk(GameTables t) {
-            var recipes=Recipes.Shared(t);
-            return (recipes.ForBuilding(new JObject {["type"]="railway"}).Outputs.FirstOrDefault(x=>x.IsService&&x.Index==recipes.ServiceIndex("railfreight"))?.PerCapacity??0)/.0125;
-        }
-        public static double LegSize(NativeWorld w,int leg) {
-            var t=NativeData.Tables(w.Data);
-            return LegSize(w,t,new RouteUnits(t),leg);
-        }
-        public static bool LinesOn(NativeWorld w) => w.State["legs"] is JObject && Bulk(NativeData.Tables(w.Data))>0;
-        // Reading rail lines writes only when EnsureRail has columns to add.
-        internal static bool RailReady(NativeWorld w) => !(w.State["legs"] is JObject legs) || legs["railOwn"] is JObject || !LinesOn(w);
-        static double LegSize(NativeWorld w,GameTables t,RouteUnits graph,int l) {
-            var e=graph.GetLeg(l);
-            double factor=At(w,w.State["legs"]["passBuilt"],l)>0&&Yes(t["legs"][l]["needsPass"])?3.5:e.Rail;
-            return factor>0?factor*e.Length:0;
-        }
-        static void EnsureRail(NativeWorld w,GameTables t,RouteUnits graph) {
-            var a=w.State["legs"];
-            if(a["railOwn"] is JObject)return;
-            int count=t["legs"].Count;
-            var own=new double[count*2];
-            a["railOwn"]=w.AddColumn(own);
-            foreach(var key in new[]{"want","railBulk"})
-                if(!(a[key] is JObject marker)||w.Column(marker).Length!=count)a[key]=w.AddColumn(new double[count]);
-            var has=new bool[Scalar.Integer(w.State["dims"]["nStates"])];
-            foreach(var b in w.State["buildings"])
-                if(Scalar.Text(b["type"])=="railway"&&!Yes(b["closed"])&&Scalar.Real(b["capacity"])>0)has[Scalar.Integer(b["state"])]=true;
-            for(int i=0;i<count;i++){
-                double lv=At(w,a["railLevels"],i);
-                var edge=graph.GetLeg(i);
-                if(lv<=0)continue;
-                if(has[edge.From])own[2*i]=lv;
-                else if(has[edge.To])own[2*i+1]=lv;
-            }
-            a["railVer"]=(Scalar.OptionalInteger(a["railVer"])??0)+1;
-        }
-        // One district loop only. Works appends sites but never completes buildings or changes track.
-        internal sealed class RailPlan
-        {
-            internal double[] Capacity;
-            readonly System.Collections.Generic.Dictionary<int,System.Collections.Generic.List<JToken>> pipeline =
-                new System.Collections.Generic.Dictionary<int,System.Collections.Generic.List<JToken>>();
-            int observed;
-
-            internal double Pipeline(NativeWorld w,int leg,double size,double bulk)
-            {
-                if(w.State["sites"] is JArray sites)
-                    while(observed<sites.Count)
-                    {
-                        var site=sites[observed++];
-                        if(!Live(site) || Scalar.Text(site["type"])!="railway" || !(Scalar.OptionalInteger(site["leg"]) is int l)) continue;
-                        if(!pipeline.TryGetValue(l,out var group)) pipeline[l]=group=new System.Collections.Generic.List<JToken>();
-                        group.Add(site);
-                    }
-                double total=0;
-                if(pipeline.TryGetValue(leg,out var entries))
-                    foreach(var site in entries) total+=Scalar.Real(site["size"])/size*bulk;
-                return total;
-            }
-        }
-
-        public static JArray LegsAt(NativeWorld w,GameTables t,int state) => LegsAt(w,t,state,new RailPlan());
-
-        internal static JArray LegsAt(NativeWorld w,GameTables t,int state,RailPlan plan) {
-            var graph=new RouteUnits(t);
-            var legs=new JArray();
-            var a=w.State["legs"];
-            double bulk=Bulk(t);
-            if((uint)state>=(uint)t["states"].Count)return legs;
-            foreach(int l in graph.Connected(state)){
-                var e=graph.GetLeg(l);
-                if((e.From!=state&&e.To!=state)||At(w,a["closed"],l)>0)continue;
-                double size=LegSize(w,t,graph,l);
-                if(size<=0)continue;
-                EnsureRail(w,t,graph);
-                var caps=plan.Capacity??=NativeRoutes.Book(w).RailCapacity;
-                double want=At(w,a["want"],l),pipeline=plan.Pipeline(w,l,size,bulk);
-                legs.Add(new JObject{["leg"]=l,["end"]=e.From==state?0:1,["size"]=size,["want"]=want,["gap"]=Math.Max(0,want-caps[l]-pipeline)});
-            }
-            return legs;
-        }
         public static string Check(NativeWorld w,int n,JObject args) => Decide(w,new JObject {["kind"]="state_build",["nation"]=w.Data["nations"]["rows"][n]["id"],["args"]=args},null,NativeData.Tables(w.Data));
         public static void Command(NativeWorld w,JObject cmd,JArray reasons,GameTables tables) => Decide(w,cmd,reasons,tables);
         static string Decide(NativeWorld w,JObject cmd,JArray reasons,GameTables tables) {
@@ -102,7 +21,7 @@ namespace Ledger.Simulation
             string kind=Scalar.Text(cmd["kind"]),type=Scalar.Text(args["type"]);
             int n=Id(w,"nations",Scalar.Text(cmd["nation"]));
             var p=new JObject{["kind"]=kind,["nation"]=cmd["nation"],["week"]=w.State["week"],["fiscal"]=f!=null};
-            foreach(string key in new[]{"state","type","site","started","size","leg","index","dir"})
+            foreach(string key in new[]{"state","type","site","started","size","index","dir"})
                 if(args[key]!=null)p[key]=args[key];
             var own=new JArray();
             if(f!=null&&n>=0) {
@@ -151,8 +70,7 @@ namespace Ledger.Simulation
                         if(Scalar.OptionalInteger(p["owner"])==n&&tables.Find("buildings",type)!=null){
                             p["fixed"]=type=="trade_centre"||type=="school";
                             p["open"]=BuildingOpen(w,n,type);
-                            p["rail"]=type=="railway"&&w.State["legs"] is JObject&&Bulk(tables)>0;
-                            if(!Scalar.Flag(p["rail"])&&Scalar.Flag(p["open"])&&!Scalar.Flag(p["fixed"])){
+                            if(Scalar.Flag(p["open"])&&!Scalar.Flag(p["fixed"])){
                                 double room=LimitRoom(w,s,type);
                                 if(!double.IsInfinity(room)){
                                     p["room"]=room;p["private"]=PrivateLevels(w,s,type);
@@ -164,7 +82,6 @@ namespace Ledger.Simulation
                 }
             }
             var r=ConstructionOrders.Run(p,tables);
-            if(r["observeRail"]!=null){ p["legs"]=LegsAt(reasons==null && !RailReady(w)?w.Fork():w,tables,Scalar.Integer(r["observeRail"]));r=ConstructionOrders.Run(p,tables); }
             if(reasons==null)return Scalar.Text(r["alert"]?["code"]);
             if(Yes(r["ensure"]))EnsureState(w);
             if(r["alert"] is JObject alert){ Emit(w,(JArray)w.State["alerts"],alert);return Scalar.Text(alert["code"]); }

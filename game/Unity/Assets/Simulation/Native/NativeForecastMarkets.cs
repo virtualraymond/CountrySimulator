@@ -99,44 +99,31 @@ namespace Ledger.Simulation
             Stock("shelf",stocks["qty"]); Stock("inputs",stocks["inQty"]); Stock("stores",stocks["store"]);
             Stock("spoiled",flows["spoiled"]); Stock("made",flows["made"]); Stock("pipeline",s["invest"]?["pipeline"]);
 
-            var incoming=new Dictionary<int,List<TradeRow>>();
+            // This week's purchases between nations, at both ends.
             var imports=new double[price.Length];
             var exports=new double[price.Length];
-            bool Blocked(TradeRow r) => !string.IsNullOrEmpty(r.Blocked);
-            foreach (var r in TradeRows.Get(w))
+            var list=ShipmentList.Get(w);
+            for(int k=0;k<list.Count;k++)
             {
-                int src=r.Src, dst=r.Dst, good=r.Good;
-                bool from=src>=0 && src<owners.Length && owners[src]==n, to=dst>=0 && dst<owners.Length && owners[dst]==n;
-                if (to)
-                {
-                    int i=dst*width+good;
-                    if (!incoming.TryGetValue(i,out var list)) incoming[i]=list=new List<TradeRow>();
-                    list.Add(r);
-                }
-                if (Blocked(r) || !(r.Avg>0) || from==to) continue;
-                if (from) exports[src*width+good]+=r.Avg.Value;
-                else imports[dst*width+good]+=r.Avg.Value;
+                ref var r=ref list.Rows[k];
+                bool from=r.Src>=0 && r.Src<owners.Length && owners[r.Src]==n, to=r.Dst>=0 && r.Dst<owners.Length && owners[r.Dst]==n;
+                if(!(r.Bought>0) || from==to)continue;
+                if(from)exports[r.Src*width+r.Good]+=r.Bought;
+                else imports[r.Dst*width+r.Good]+=r.Bought;
             }
             inventory["imports"]=Local(imports,width); inventory["exports"]=Local(exports,width);
             var losses=new JArray();
             var fill=w.Column<double>(m["fill"]);
+            var shortage=new Shortage(w);
             for (int local=0;local<states.Length;local++)
             for (int g=0;g<width;g++)
             {
                 int i=states[local]*width+g;
                 double lost=demand[i]*Math.Max(0,1-fill[i]);
                 if (!(lost>0) || lost<demand[i]*.005) continue;
-                incoming.TryGetValue(i,out var routes);
-                routes ??= new List<TradeRow>();
-                var live=routes.Where(r=>!Blocked(r) && (r.Flow>.01 || r.Target>.01 || r.Order>.01)).ToArray();
-                var blocked=routes.FirstOrDefault(Blocked);
-                double flow=live.Sum(r=>r.Flow), target=live.Sum(r=>r.Target), order=live.Sum(r=>r.Order);
-                // Goods that merchants wanted to bring here and no carrier could take.
-                double turned=routes.Where(r=>!Blocked(r)).Sum(r=>r.FreightWait);
-                string cause=turned>=.25*lost ? "No transport" : blocked!=null && flow<.01 ? "Blocked" : live.Length==0 ? "No route" :
-                    order>.01 && live.Sum(r=>r.Bought)<order*.95 ? "Supply short" : target>.01 && flow<target*.9 ? "Growing" : "At capacity";
+                var why=shortage.Find(states[local],g);
                 losses.Add(new JObject { ["state"]=local, ["g"]=g, ["lost"]=lost, ["worth"]=lost*price[i],
-                    ["cause"]=cause, ["block"]=cause=="Blocked"?blocked.Blocked:null });
+                    ["cause"]=why.Cause, ["block"]=why.Block, ["abroad"]=why.Abroad });
             }
             var output=new double[owners.Length];
             foreach (var b in s["buildings"])

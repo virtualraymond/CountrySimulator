@@ -199,7 +199,7 @@ namespace Ledger.Player
             nation = setup.Tables["nations"].IndexOf(save.Nation);
             if (nation < 0) throw new InvalidDataException("Nation absent from selected map");
             var world = restored ?? new NativeWorld(save, data);
-            NativeRoutes.EnableTable(world);
+            world.CompactTrade();
             NativeMigration.EnableOrigins(world);
             world.EnableAccountRows();
             reasons = new JArray();

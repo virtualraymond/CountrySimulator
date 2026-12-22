@@ -99,7 +99,7 @@ namespace Ledger.Simulation
             result["normalTotal"]=e?.Normal??0;
             if (e==null) return result;
             var tables=NativeData.Tables(w.Data);
-            var orders=TradeRows.Get(w);
+            var orders=ShipmentList.Get(w);
             var owners=w.Column(w.State["states"]["nation"]);
             string Id(string table,int i,string fallback=null) => tables.Has(table) && i>=0 && i<tables[table].Count ?
                 Scalar.Text(tables[table][i]["id"]) : fallback;
@@ -129,16 +129,16 @@ namespace Ledger.Simulation
                 else if (kind=="route")
                 {
                     int k=id;
-                    int? dst=(uint)k<orders.Count?(int?)orders[k].Dst:null;
+                    int? dst=(uint)k<orders.Count?(int?)orders.Rows[k].Dst:null;
                     Into(exports,dst?.ToString()??"undefined",dst.HasValue?Place(dst.Value):new JObject { ["state"]=null },q);
                 }
                 else if (kind=="import")
                 {
                     int s=id, trader=traderId;
-                    var land=orders.Where(r=>r.Dst==s && r.Good==g && r.Nation==trader && r.Flow>0).ToList();
-                    double total=land.Sum(r=>r.Flow);
+                    var land=orders.Rows.Take(orders.Count).Where(r=>r.Dst==s && r.Good==g && r.Nation==trader && r.Bought>0).ToList();
+                    double total=land.Sum(r=>r.Bought);
                     if (total<=0) Into(imports,"none",new JObject { ["state"]=null },q);
-                    else foreach (var r in land) Into(imports,r.Src.ToString(),Place(r.Src),q*r.Flow/total);
+                    else foreach (var r in land) Into(imports,r.Src.ToString(),Place(r.Src),q*r.Bought/total);
                 }
                 else
                 {

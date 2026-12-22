@@ -51,9 +51,9 @@ export const V3P = { fruit: 30, opium: 50, radios: 80, luxury_clothes: 60, small
   silk: 40, steel: 50, explosives: 50, wine: 50, tea: 50, coffee: 50, engines: 60, porcelain: 70, gold: 100, clippers: 60, steamers: 70,
   transportation: 30, merchant_marine: 50, electricity: 30, automobiles: 100, telephones: 70, luxury_furniture: 60 };
 export const V3G = { small_arms: 'arms', wood: 'timber', hardwood: 'timber',
-  sulfur: 'sulphur', transportation: 'railfreight', merchant_marine: 'shipping', automobiles: 'autos', dye: 'sulphur', lead: 'copper' };
+  sulfur: 'sulphur', merchant_marine: 'shipping', automobiles: 'autos', dye: 'sulphur', lead: 'copper' };
 /** our good id -> V3 good id, where they differ (services included: they keep their own prices) */
-export const OURS_V3 = { arms: 'small_arms', timber: 'wood', sulphur: 'sulfur', autos: 'automobiles', railfreight: 'transportation', shipping: 'merchant_marine' };
+export const OURS_V3 = { arms: 'small_arms', timber: 'wood', sulphur: 'sulfur', autos: 'automobiles', shipping: 'merchant_marine' };
 export const v3Of = (g) => OURS_V3[g] ?? g;
 /** goods.json basePrice before this rule (commit 0ae8e34): legacy rows and build bills convert from it at equal value */
 export const LEGACY_PRICE = {"grain":2,"potatoes":1.4,"fish":2.2,"meat":3,"canned":6.5,"timber":1.8,"cotton":2.4,"wool":2.2,"iron":3,"copper":4,"sulphur":3.5,"rubber":4,"gold":10,"silver":6,"coal":2.5,"oil":3,"lampoil":8,"electricity":5,"towngas":4,"steel":10,"tools":8,"machinery":15,"fertilizer":5,"explosives":9,"bricks":1.5,"cement":3,"glass":6,"paper":5,"ships":75,"cloth":5.5,"clothes":9.5,"furniture":6,"sugar":3,"tea":6,"coffee":5,"tobacco":3.5,"liquor":4.2,"wine":4,"silk":9,"spices":10,"porcelain":10,"finefurniture":14,"bicycles":18,"appliances":24,"autos":45,"engines":15,"luxury_furniture":14,"groceries":6.5,"telephones":24,"fabric":5.5,"clippers":64,"steamers":75};
@@ -154,6 +154,10 @@ function emptyRec(p) { return !Object.keys(p.in).length && !Object.keys(p.out).l
 const ourGood = (g) => V3G[g] ?? g;
 const sumGood = (side) => { const r = {}; for (const [g, q] of Object.entries(side)) { const o = ourGood(g); r[o] = (r[o] ?? 0) + q; } return r; };
 
+const INFRA = { 'port.sailing_quays': 3, 'port.industrial_port': 4, 'port.modern_port': 5,
+  'railway.iron_rails': 20, 'railway.steel_rails': 25, 'railway.steam_trains_principle_transport_3': 30,
+  'railway.electric_trains': 30, 'railway.electric_trains_principle_transport_3': 40,
+  'railway.diesel_trains': 40, 'railway.diesel_trains_principle_transport_3': 55 };
 export function build({ legacy = read('tools/methods-legacy.json'), goods = read('data/tables/goods.json'), services = read('data/tables/services.json'),
   profs = read('data/tables/professions.json'), techs = read('data/tables/techs.json'), buildings = read('data/tables/buildings.json'),
   prev = read('tools/methods-prev.json'), v3 = loadV3() } = {}) {
@@ -194,15 +198,17 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
   /** { inputs, outputs } of a V3 recipe at our units; a service building's goods at the one money rate svcK */
   function convert(b, p, signed) {
     const k = svcK[b];
-    const side = (m) => {
+    const side = (m, out) => {
       const r = {};
       for (const [g, q] of Object.entries(m)) {
-        const o = ourGood(g);
-        r[o] = (r[o] ?? 0) + (k != null ? k * q * V3P[g] / price[o] : q * V3P[g] / V3P[v3Of(o)] * V3_QTY * W2M);
+        // Railways sell the good transportation at Victoria 3's own quantities (Raymond, 22 Dec 2026).
+        const rail = out && b === 'railway' && g === 'transportation';
+        const o = rail ? g : ourGood(g);
+        r[o] = (r[o] ?? 0) + (rail ? q * V3_QTY * W2M : k != null ? k * q * V3P[g] / price[o] : q * V3P[g] / V3P[v3Of(o)] * V3_QTY * W2M);
       }
       return Object.entries(r).map(([good, v]) => ({ good, qty: r3(v) })).filter((x) => (signed ? x.qty !== 0 : x.qty > 0));
     };
-    return { inputs: side(p.in), outputs: side(p.out) };
+    return { inputs: side(p.in), outputs: side(p.out, true) };
   }
   const staffOf = (emp) => {
     const r = {};
@@ -318,6 +324,8 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
     for (const xid of EXTRA_TECHNIQUES[b] ?? []) { const r = prev.methods.find((x) => x.id === xid); techRows.push({ ...r, group: 'technique', order: techRows.length + 1 }); ids.add(xid); }
     if (!techRows.length) throw new Error(`${b}: no technique left`);
     replacements(techRows, v3);
+    // Victoria 3's state infrastructure per level (11_private_infrastructure.txt).
+    for (const r of techRows) if (INFRA[r.id]) r.infra = INFRA[r.id];
     out.methods.push(...techRows);
 
     // ---- step groups

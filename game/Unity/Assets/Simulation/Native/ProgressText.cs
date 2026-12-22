@@ -281,7 +281,7 @@ namespace Ledger.Simulation
                 "overseas.normal" => Line("check","neutral",$"{actor} buys {target} normally again"),
                 "overseas.thin_purse" => Line("coin","warn",$"{actor} is short of money for {target}"),
                 "overseas.barter" => Line("trade","info",$"{actor} pays for {target} in goods"),
-                "freight.full" => Line("warning","warn",$"{target} on {actor} is full ({Amount()} sent by road)"),
+                "freight.full" => Line("warning","warn",$"{target} on {actor} is full ({Amount()} sent)"),
                 "freight.free" => Line("check","pos",$"{target} on {actor} has room again"),
                 "lend.loan" => Line("bank","info",Positive(amount) ? $"{Bank()} lent {Amount("money")} for {On()}" : $"{Bank()} opened a credit line for {On()} at {Pct(Value("rate"))}"),
                 "lend.call" => Line("bank","neg",$"Banks in {actor} are calling in loans"),

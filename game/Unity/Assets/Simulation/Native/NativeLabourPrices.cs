@@ -50,8 +50,8 @@ namespace Ledger.Simulation
         public static JObject ExpectedWeek(NativeWorld w,JObject bd,double? wage=null)
         {
             var x=Price(w,bd,Staff(w,bd),wage??Scalar.Real(bd["wage"]),false,false,out _);
-
-            return new JObject { ["rev"]=x.Revenue, ["cost"]=x.Cost };
+            // Carriers also earn fees, which their method's outputs do not show.
+            return new JObject { ["rev"]=x.Revenue+(Scalar.OptionalReal(bd["fees"])??0), ["cost"]=x.Cost };
         }
 
         sealed class WagePrices
@@ -102,7 +102,7 @@ namespace Ledger.Simulation
                 double mult=f.IsService?1:prices.Output.At(Index(f));
                 double qty=f.PerCapacity*mult;
                 if(r.YieldApplies) qty*=fertility;
-                if(lines!=null)rev+=qty*Pe(f);
+                if(lines!=null && !f.Unsold)rev+=qty*Pe(f);
                 if(!sales || f.IsService) { sold=1;continue; }
                 double full=f.PerCapacity*cap*scale*mult;
                 if(r.YieldApplies) full*=fertility;

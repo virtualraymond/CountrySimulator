@@ -9,36 +9,15 @@ namespace Ledger.Simulation
             var t=NativeData.Tables(w.Data);
             var trade=w.State["trade"];
             var owners=w.Column<int>(w.State["states"]["nation"]);
-            int width=t["goods"].Count, count=0;
-            var offset=new int[owners.Length];
-            for(int s=0;s<owners.Length;s++) if(owners[s]==n) offset[s]=count++*width;
+            int width=t["goods"].Count;
             bool Own(int s) => (uint)s<(uint)owners.Length && owners[s]==n;
             var sent=new double[width];
-            var arrived=new double[width];
             var transit=new double[width];
-            var dispatched=new double[count*width];
-            var held=new double[count*width];
-            var worst=new TradeRow[count*width];
-
-            // FreightWait is what merchants wanted to move and no carrier could take.
-            // A shared leg has no dedicated capacity for an individual destination.
-            var native=trade["routes"]?.Annotation<TradeRows>();
-            var legacy=native==null?NativeWorld.RouteView(trade["routes"]):null;
-            int routes=native?.Count??legacy.Count;
-            for(int k=0;k<routes;k++)
+            var list=ShipmentList.Get(w);
+            for(int k=0;k<list.Count;k++)
             {
-                var route=native?[k];
-                var r=legacy?[k];
-                int src=route?.Src??(int)r["src"],dst=route?.Dst??(int)r["dst"];
-                if(!Own(src)||!Own(dst)) continue;
-                int g=route?.Good??(int)r["good"],i=offset[dst]+g;
-                double q=route!=null?(route.Shipped??0):((double?)r["shipped"]??0);
-                sent[g]+=q;
-                arrived[g]+=route?.Arrived??((double?)r["arrived"]??0);
-                dispatched[i]+=q;
-                double turned=route?.FreightWait??((double?)r["freightWait"]??0);
-                held[i]+=turned;
-                if(route!=null && turned>(worst[i]?.FreightWait??0)) worst[i]=route;
+                ref var r=ref list.Rows[k];
+                if(r.Bought>0 && Own(r.Src) && Own(r.Dst)) sent[r.Good]+=r.Bought;
             }
             // Live accounts append native lots alongside outstanding saved lots.
             if(trade["lots"] is JArray lots)
@@ -59,7 +38,7 @@ namespace Ledger.Simulation
             var ids=new string[width];
             for(int g=0;g<width;g++)
             {
-                if(RouteUnits.BulkClassOf((JObject)t["goods"][g])==RouteUnits.Local) continue;
+                if(TradeMap.BulkClassOf((JObject)t["goods"][g])==TradeMap.Local) continue;
                 ids[g]=(string)t["goods"][g]["id"];
                 // Demand includes satisfied states, even when the shortage table is empty.
                 double totalDemand=0;
@@ -75,36 +54,30 @@ namespace Ledger.Simulation
                     source[g]=(string)t["states"][s]["id"];
                 }
                 domesticGoods.Add(new JObject { ["good"]=ids[g],["sent"]=sent[g],
-                    ["arrived"]=arrived[g],["transit"]=transit[g],
+                    ["transit"]=transit[g],
                     ["demand"]=demand==null?(double?)null:totalDemand });
             }
             if(supply==null||demand==null) return rows;
-            // Only shown rows need the leg that stops them.
-            var graph=RouteUnits.For(t);
-            RouteCosts.Book book=null;
-            FreightGap carriers=null;
-            JObject Missing(TradeRow route)
-            {
-                if(route==null) return null;
-                if(book==null) { book=NativeRoutes.Book(w); carriers=FreightGap.Read(w,graph,book,n); }
-                return carriers?.Report(t,carriers.Weakest(route.Path,graph.StepUnitsNow(route.Path,book.Steam,book.Free),route.SeaUnits,true));
-            }
+            // Only shown rows ask what keeps the goods out.
+            var shortage=new Shortage(w);
             for(int s=0;s<owners.Length;s++)
             {
                 if(!Own(s)) continue;
                 for(int g=0;g<width;g++)
                 {
-                    int i=s*width+g,j=offset[s]+g;
+                    int i=s*width+g;
                     if(ids[g]==null||demand[i]<=supply[i]) continue;
-                    double cargo=dispatched[j]+held[j],shortfall=demand[i]-supply[i];
+                    double shortfall=demand[i]-supply[i];
+                    var why=shortage.Find(s,g);
                     rows.Add(new JObject { ["state"]=(string)t["states"][s]["id"],["good"]=ids[g],
                         ["demand"]=demand[i],["available"]=supply[i],["shortfall"]=shortfall,
                         ["price"]=price?[i],
                         ["shortfallValue"]=price==null?(double?)null:shortfall*price[i],
                         ["source"]=source[g],["surplus"]=source[g]==null?(double?)null:best[g],
-                        ["turned"]=held[j],["missing"]=Missing(worst[j]),
-                        ["freight"]=cargo>0?dispatched[j]/cargo:(double?)null,
-                        ["sent"]=sent[g],["arrived"]=arrived[g],["transit"]=transit[g] });
+                        ["cause"]=why.Cause,
+                        ["missing"]=why.Build==null||why.At<0?null:new JObject { ["state"]=(string)t["states"][why.At]["id"],
+                            ["build"]=why.Build,["mine"]=owners[why.At]==n },
+                        ["sent"]=sent[g],["transit"]=transit[g] });
                 }
             }
             return rows;
