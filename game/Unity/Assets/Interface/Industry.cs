@@ -2863,7 +2863,7 @@ namespace Ledger.Player
                         int level=(int)step["level"];
                         string label=(string)step["name"];
                         bool blocked=(bool)policy["locked"]||level!=0&&(double)step["cap"]<=0;
-                        var button=Small(tariff,level==0?"0":(level>0?"▲":"▼")+Math.Abs(level),()=>{
+                        var button=Small(tariff,level.ToString("+0;-0;0",System.Globalization.CultureInfo.InvariantCulture),()=>{
                             if(blocked || level==(requested??current) || tariff.panel==null)return;
                             if(session!=tariffSession || nation!=tariffNation || session.Ended || session.DisplayDay.Week!=(int)view["week"]){
                                 status.text="Refresh the panel before placing an order.";
@@ -2878,7 +2878,6 @@ namespace Ledger.Player
                             ShowTariff();
                         });
                         button.name=prefix+level;
-                        Enamel(button);
                         button.style.width=39;
                         button.style.paddingLeft=button.style.paddingRight=0;
                         button.style.color=level<0?BarGreen:level>0?BarGold:Color.white;

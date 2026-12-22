@@ -12,6 +12,10 @@ The [Construction Interaction selector](../../runs/UI-latency/README.md#construc
 
 At 179b37a4, [paused USA clicks and one week of construction](../../runs/UI-latency/README.md#queue-and-menu-fixes--22-december-2026) verified the queue, explicit Fetch estimates, stale Back, named and automatic orders, state placement and the affected menu destinations. Functional evidence only. Visual parity remains open.
 
+## Goods Market tariff feedback
+
+At `bfc50898`, [four hit-tested Grain tariff clicks](../../runs/UI-latency/README.md#goods-market-tariff-feedback) moved the gold highlight and updated the queued level within the input callback. The buttons stayed in place without a report reload. Both settled levels remained +1. Reopening showed queued import 0 and export +2. This paused USA check covers the Goods Market tab only. Settlement, physical presentation latency and visual parity remain unverified.
+
 ## Scoped Goods picker
 
 On `12f981b0` plus the private picker candidate, [paused USA and queue checks](../../runs/UI-latency/README.md#scoped-goods-picker) passed for state retention and repeated requests. The picker changed Grain to Potatoes within `usa` and Back restored scoped Grain. The combined paused preview also verified Local Prices row reuse, state navigation and restored sort and trade disclosure after panel eviction. Buildings, Population, Budget and Trade passed stale Back and new visit checks. At `76d0add5` on Plan 01 base `e2c7ad3e`, the typed rerun repeated these checks and verified rapid World → Market reselection and scoped Local Prices through an automatic step in the queue harness. Pointer interaction, live settlement in the player, visual parity and presentation timing remain open.

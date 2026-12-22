@@ -4,6 +4,12 @@ The original 21 December private Windows Unity IL2CPP traces isolate delays in r
 
 [Main menu and construction button audit](#main-menu-and-construction-button-audit) covers the current routing and earlier Unity timings.
 
+## Goods Market tariff feedback
+
+At `bfc50898`, a separate paused Earth 1836 USA preview (seed 1, week 0, day 0, 3840 × 2160) passed four hit-tested Grain tariff clicks. Both settled levels were +1. Each synthetic pointer activation issued one matching USA Grain command, moved the gold border and updated the queued label before the callback returned. Button identities and bounds held through the next layout without a report reload. The import sequence included a reversal to the settled level. Reopening retained queued import 0 and export +2.
+
+For an authorized rerun use the [preview setup below](#scoped-goods-picker) in a fresh disposable campaign with both `LEDGER_UI_ROUTE` and `LEDGER_UI_BATCH` set to `good-tariff-check`, capture `$d\good-tariff-check.png` and log `$d\tariffplayer.log`. The local evidence folder below contains both files. This check covers the Goods Market tab only. It measures neither physical input-to-display latency nor settlement outcomes and establishes no visual parity.
+
 ## Scoped Goods picker
 
 One correctness run on `12f981b0` plus the private picker candidate passed the native queue harness. Repeated scoped A → B → A requests accepted only the final callback with the same payload as a direct read, unchanged order version and cleared opening feedback. The harness does not render Unity controls.
