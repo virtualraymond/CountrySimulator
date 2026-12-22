@@ -1,4 +1,4 @@
-"""Read-only Unity integration and delivery check. Run from the guarded checkout."""
+"""Read-only Unity integration and delivery check. Run from the isolated checkout."""
 import argparse
 import re
 import subprocess
@@ -27,7 +27,7 @@ def main():
     stable = commit("refs/heads/master")
     print("Stable master", stable)
     if live != stable:
-        sys.exit("Master differs from the guard target. Recheck after any pending promotion before working.")
+        sys.exit("Master differs from the v2 backing branch. Recheck after any pending merge before working.")
     print("Checkout", branch, here)
     print("Only on master / only in checkout", git("rev-list", "--left-right", "--count", live + "..." + here))
     ready = contains(here, stable)
@@ -47,4 +47,4 @@ if __name__ == "__main__":
     try:
         main()
     except subprocess.CalledProcessError:
-        sys.exit("Cannot resolve required local Git history. Check the guarded checkout and branch refs.")
+        sys.exit("Cannot resolve required local Git history. Check the isolated checkout and branch refs.")

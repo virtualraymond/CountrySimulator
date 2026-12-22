@@ -4,7 +4,7 @@ Start with [STATUS](../../STATUS.md) and the [design index](design/INDEX.md). Re
 
 ## Where things live
 
-Use the private folder returned by the [checkout procedure](../../.agents/skills/ledger-coordination/GUIDE.md). Read MAP.md there and the relevant [code map](map/CODE.md) entries. Unity lives in Unity/, tables in data/tables/ and starts in data/aurelith/. The live checkout ~/lon/v2 is protected. Chrome and its preview are historical references only.
+Use the private folder returned by the [checkout procedure](../../.agents/skills/ledger-coordination/GUIDE.md). Read MAP.md there and the relevant [code map](map/CODE.md) entries. Unity lives in Unity/, tables in data/tables/ and starts in data/aurelith/. Keep ~/lon/v2 available for integration. Chrome and its preview are historical references only.
 
 ## Shared schedule
 
@@ -20,10 +20,12 @@ Use **Real Earth** by default for representative testing, UI evidence and other 
 
 Raymond selected **`master` as the single stable source of truth** on 20 Dec 2026. Resolve `git rev-parse refs/heads/master` at the time of use. Local master aliases refs/heads/v2. Preserve the alias and backing branch. Deliver once and verify the result.
 
+Use ordinary Git. Give each concurrent session a unique branch and worktree. From the repository run `git worktree add -b codex/TOPIC ../TOPIC master` and work in its game folder. Stage owned paths with `git add -- PATH` and review `git diff --cached` before committing. At delivery verify the integration checkout is clean, on v2 and still at the approved master base. Merge with `git merge --no-ff codex/TOPIC`. Inspect both parents and verify ancestry. To undo a merge use `git revert -m 1 MERGE_SHA` after reviewing subsequent changes. Keep history and other worktrees intact.
+
 1. **Start from master.** Read STATUS, record ownership in STATUS and run the read-only check in ledger-coordination from the private game folder. Record the full master SHA and current HEAD. Use master for documentation, new work and stable measurements. Label historical or experimental revisions explicitly.
 2. **Keep integration private.** A clean session behind master can run `git merge --ff-only master` inside its own private checkout. For divergent history inspect both sides and reconcile privately. Use the current delivery owner’s own private branch for integration checks. A private tip is staging only. Preserve local work and never reset or write through another session's index.
 3. **Prepare the production commits independently.** The requesting session owns its private checkout and submission unless explicitly reassigned. Only the owner edits that checkout. Re-read the tip, isolate the exact ordered production commits, exclude private experiments and reconcile overlaps by content. Keep commits small and independently reversible for fast iteration. During implementation only compile. The requesting owner handles builds, candidate review and correctness checks independently. Resolve conflicts, regressions and unexplained failures before requesting final review. Document unchanged baseline failures with evidence. Never invoke the integrator for testing or preparation, even when integration was requested.
-4. **Confirm stability on the combined change.** Require a clean checkout, coverage and mapped files. The lead reuses applicable evidence and runs only outstanding targeted automated correctness checks once at the end. Never manually launch a full suite or repeat automatic submission checks. Record evidence and gaps. Only run standalone simulations at the explicit request of Raymond.
+4. **Confirm stability on the combined change.** Require a clean checkout, coverage and mapped files. The lead reuses applicable evidence and runs only outstanding targeted automated correctness checks once at the end. Never manually launch a full suite. Record evidence and gaps. Only run standalone simulations at the explicit request of Raymond.
 5. **Review only when ready to merge to master.** After steps 1–4, Codex invokes [unity_integrator](runs/Unity-integrator/README.md) once for final read-only review of the ready Unity change. Provide the full base and ordered production SHAs, exclusions, net files, validation results and evidence paths. Wait for review. The owner resolves findings and reruns only failed checks independently. Never delegate testing or invoke the role recursively. If unavailable, disclose the fallback and apply the same checklist locally. Other clients use that checklist directly. Documentation-only submissions skip this role.
 
    **Deliver promptly.** Integrate the reviewed series into local master from a clean checkout. Reconcile concurrent changes privately and reuse valid evidence for unchanged behavior. Preserve the backing branch and existing work. External pushes and player releases require separate authorization.
@@ -56,12 +58,7 @@ Keep the chat open whenever a next step, suggestion, offer, check or decision re
 
 ## Documentation and skills
 
-A nonempty merged change skips game tests if every changed path is a regular file meeting one of these conditions.
-
-- The extension is .md, .markdown or .mdx anywhere, ignoring case.
-- The file lives under docs/, .agents/skills/, .claude/skills/ or .codex/skills/ at the repository root, game/, workspace/ or game/workspace/. This includes support scripts inside those directories.
-
-Check both sides of moves. Validate links, examples, skill metadata and any changed helper independently. For mixed changes target only affected behavior. The exemption grants no permission to launch the game.
+Commit documentation and skills with ordinary Git. Validate links, examples, metadata and changed helpers independently. For mixed changes check affected behavior. Merging runs no game tests.
 
 ## Old v1 game (purged 17 Dec 2026)
 

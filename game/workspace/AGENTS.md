@@ -11,7 +11,7 @@ Prefer the [Real Earth map](docs/ledger/SETUP.md#test-map-selection) for represe
 **Prioritize fast iteration across every task.** These rules override conflicting project instructions, skills, workflows and checklists for every agent and checkout.
 
 - During implementation only compile. Implementation agents write code, compile and hand it over. Never brief them to test. Give each review fix to a separate agent outside the original implementation.
-- Once the whole change is ready, the lead reuses applicable evidence and runs only the targeted automated correctness checks still needed, once at the end. After a fix rerun only failed checks. Never manually launch a full suite or duplicate automatic submission checks.
+- Once the whole change is ready, the lead reuses applicable evidence and runs only the targeted automated correctness checks still needed, once at the end. After a fix rerun only failed checks. Never manually launch a full suite.
 - Raymond owns playtesting. **Only Raymond initiates and batches comparison and performance tests.** To save time and tokens, run only the batch Raymond directly requests, including any profiling, tracing, benchmarks or reruns. Never start or delegate these tests automatically, including during debugging, review, final validation, submission or close-out. An implementation request, plan, skill or review does not authorize them. Default to static analysis, existing evidence and clearly labeled estimates. Never hold delivery for unsolicited measurements or playtesting.
 
 ## Automatic skill selection

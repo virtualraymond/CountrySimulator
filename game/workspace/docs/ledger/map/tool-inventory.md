@@ -4,9 +4,8 @@ Search by path, exported name or test. G is the private game at `e7a589fbd072da8
 
 ## Verification and retention
 
-The [documentation audit](../runs/Documentation-audit/README.md#recheck) owns the inventory check. Cover JS, MJS, CJS, Python, PowerShell, CMD, BAT and shell scripts plus guard-ref across K and P and under G tools, harness and Unity. Skip Git internals, node_modules and Python caches. Compiled projects, test suites outside these directories and runtime modules have separate [code maps](CODE.md).
+The [documentation audit](../runs/Documentation-audit/README.md#recheck) owns the inventory check. Cover JS, MJS, CJS, Python, PowerShell, CMD, BAT and shell scripts across K and P and under G tools, harness and Unity. Skip Git internals, node_modules and Python caches. Compiled projects, test suites outside these directories and runtime modules have separate [code maps](CODE.md).
 
-For static checks use Node 24 `node --check FILE`, Python 3.12+ `python -c "import ast,sys,pathlib; ast.parse(pathlib.Path(sys.argv[1]).read_bytes())" FILE`, PowerShell Language.Parser.ParseFile with an empty error array, or Git Bash `bash -n tools/guard-ref` from G. Expect successful parsing. CMD build files require separate Windows build review. Static checks leave runtime behavior, installed dependencies and output correctness open. Follow [clearance](../SETUP.md#unity-integration) before launches.
 
 Reader leads show up to two same-root filename mentions in source or configuration, including adjacent Python imports. Tests sort first. The scan skipped files larger than 1.5 MB. Mentions can be incidental. Review means no unambiguous lead here. Keep every entry until checking both assistants, scheduled jobs, external callers, dynamic loaders, package scripts and saved evidence. Trace actual calls with [dependency guidance](../workflows/ledger-context.md#finding-dependencies). No retirements follow from this list.
 
@@ -17,7 +16,7 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G registered commands, ledger and diagnostics, maintained | Checkout paths, Git refs, map text or observation directories to dependency lists, failure digests, weekly quantities and currency balances. Keep currencies separate. | From G run `node tools/coverage.mjs --changed` and `node tools/map-check.mjs`. Expect no errors or missing paths. Register toolkit flags in tools/ledger/common.mjs and diagnostic options in coverage.mjs. See [maintenance](../workflows/ledger-context.md#maintenance) and [close-out](../../../.agents/skills/ledger-close-out/SKILL.md). |
 | G native checks, Tools, View adapters and Parity, maintained | Scenarios, saves and reference fixtures to serialized content, ordered fields and comparison assertions. Preserve per-field units, indexes and array lengths from the matching reader. | [Native checks](code-tools-tests.md#unity) require .NET 8. Use the matching project driver and expect passing assertions. Imported adapters take their caller’s arguments. Verify through the consuming project. |
 | G MethodProfiler and K Method-profiling, maintained readers | Capture files and workload counts to per-method timing and parity comparisons. Separate deep from standard profiles. | See [method report](../runs/Method-profiling/README.md) for units and expected values and [profiling](../../../.agents/skills/ledger-profile/SKILL.md) for selection. |
-| G project tools, mixed | Guard and map tools maintain claims and file coverage. Generators transform source tables to JSON. Browser logs, harness, scenario keys, seed and host checks preserve historical reference behavior. | Use the [command descriptions](code-tools-tests.md#tools-one-line-per-script), named fixtures and [test guidance](../../../.agents/skills/ledger-test/SKILL.md). Generated comparisons should be clean unless the command explicitly reports historical differences. Art and music require original source assets. |
+| G project tools, mixed | Map tools check file coverage. Generators transform source tables to JSON. Browser logs, harness, scenario keys, seed and host checks preserve historical reference behavior. | Use the [command descriptions](code-tools-tests.md#tools-one-line-per-script), named fixtures and [test guidance](../../../.agents/skills/ledger-test/SKILL.md). Generated comparisons should be clean unless the command explicitly reports historical differences. Art and music require original source assets. |
 | K assistant automation and Documentation-audit, maintained | Session IDs, STATUS rows, hook JSON, trace files or Markdown trees to gate decisions, notices, timings or CSV paths and issue counts. | [Audit examples](../runs/Documentation-audit/README.md#recheck), [coordination fixtures](../../../.agents/skills/ledger-coordination/GUIDE.md), [trace](../../../.agents/skills/unity-tick-trace/SKILL.md) and [benchmark](../../../.agents/skills/runtime-benchmark/SKILL.md). Expect invalid notices rejected and clean trees to pass. |
 | K trade model checks, maintained | Planner states and routes to orders and values, and saved weekly rows to a before and after table. | Follow the [trade evidence](../runs/trade-model/README.md) for commands and expected output. Perf keeps its own older freight and market lab studies. |
 | P Earth and Settlement, historical | Week-indexed captures and paired run settings to timing summaries. Keep incomplete runs separate. | See [performance evidence](../reference/performance.md) and [Earth verification](../runs/Earth-104-20pct/README.md#reuse). Reproduce the named counts before comparing timings. |
@@ -41,7 +40,7 @@ Reader leads show up to two same-root filename mentions in source or configurati
 
 | Root | Script | Entry points, flags or subject | Reader or test leads |
 |---|---|---|---|
-| G | `Unity/MethodProfiler/Weaver/check.py` | ProfileAttribute, NoProfileAttribute, Demo | `tests/guard_cases.py` |
+| G | `Unity/MethodProfiler/Weaver/check.py` | ProfileAttribute, NoProfileAttribute, Demo | Method profiler tests |
 | G | `Unity/MethodProfiler/parity.py` | check | Review |
 | G | `Unity/MethodProfiler/player_capture.py` | apply frame and UI instrumentation with player_capture.cs.txt | `Unity/MethodProfiler/test_player_capture.py` |
 | G | `Unity/MethodProfiler/player_launch.ps1` | tour, manual, panel, orders, empty and PlayerRoot | [Whole player workflow](../workflows/unity-tick-trace.md#whole-player-workflow) |
@@ -355,14 +354,10 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `tools/earth-street.py` | face, prism, box | `Unity/Assets/RealEarth/Indianapolis.cs` |
 | G | `tools/earth1836.py` | split | Review |
 | G | `tools/full-log.mjs` | week, snapshot | Review |
-| G | `tools/guard-acl.ps1` | guard acl | `tools/guard.py` |
-| G | `tools/guard-ref` | guard ref | `tests/guard_cases.py`, `tools/guard.py` |
-| G | `tools/guard-results.mjs` | results | `tools/guard.py` |
-| G | `tools/guard.py` | require, run, git | `tests/guard_cases.py`, `tools/guard-ref` |
 | G | `tools/logs.js` | LOG_ROOT, parseLines, readSession | `tests/playlog.test.js`, `worker/playlog.js` |
 | G | `tools/make-test-maps.js` | writeIfChanged, writeSource | `tests/test-maps.test.js`, `maps/testmodel/laws.json` |
-| G | `tools/make-tutorials.js` | CHAPTERS, TUTORIAL_DIR, OUT_DIR | `tests/p9-tutorial.test.js`, `tools/guard.py` |
-| G | `tools/map-check.mjs` | DEFAULT_MAP_DIR, checkMap | `tests/code-map.test.js`, `tools/guard.py` |
+| G | `tools/make-tutorials.js` | CHAPTERS, TUTORIAL_DIR, OUT_DIR | `tests/p9-tutorial.test.js` |
+| G | `tools/map-check.mjs` | DEFAULT_MAP_DIR, checkMap | `tests/code-map.test.js` |
 | G | `tools/map-convert.js` | SEA_ZONES, ringWeeks, PASS_ROAD | `tests/earth.test.js`, `tests/p8-map.test.js` |
 | G | `tools/map-export.js` | EXPORT_DEFAULTS, generatorSource, runGenerator | `tests/p8-map.test.js`, `tools/md2json.js` |
 | G | `tools/map-hook.mjs` | map hook | Review |
@@ -383,7 +378,7 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `tools/stock-check.mjs` | stock check | Review |
 | G | `tools/swing-why.mjs` | swing why | Review |
 | G | `tools/swing-years.mjs` | swing years | Review |
-| G | `tools/techs-grants.js` | MANUAL, grantsOf, textOf | `tests/generated-tables.test.js`, `tools/guard.py` |
+| G | `tools/techs-grants.js` | MANUAL, grantsOf, textOf | `tests/generated-tables.test.js` |
 | G | `tools/v3-enactment-events.mjs` | tokenize, parse, flat | Review |
 | G | `tools/v3-ig-stances.mjs` | IG_V3, STEP, v3Stances | Review |
 | G | `tools/v3-pms.mjs` | V3_DIR, loadV3, recipeText | `tests/methods-v3.test.js`, `tests/hh-above-top.test.js` |
@@ -398,7 +393,7 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `tools/context.mjs` | termsFor, matches, index | `tests/ledger-toolkit.test.js`, `tests/diagnostic-brief.test.mjs` |
 | G | `tools/convergence.mjs` | --metric, --good, --target | `tools/coverage.mjs` |
 | G | `tools/coordinate.mjs` | intersections, overview | `tests/ledger-toolkit.test.js`, `tools/coverage.mjs` |
-| G | `tools/coverage.mjs` | guides, impact, affected | `tests/ledger-toolkit.test.js`, `tools/guard.py` |
+| G | `tools/coverage.mjs` | guides, impact, affected | `tests/ledger-toolkit.test.js` |
 | G | `tools/diagnostics/observe.mjs` | profiles, order, observer | Review |
 | G | `tools/economy-audit.mjs` | summarize | `tests/ledger-toolkit.test.js`, `tools/coverage.mjs` |
 | G | `tools/explain.mjs` | --dataset | `tests/diagnostic-brief.test.mjs`, `tools/coverage.mjs` |
@@ -425,7 +420,7 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `tools/start-markets.mjs` | --weeks, --dry | `tools/start-refit.mjs`, `tools/start-makers.mjs` |
 | G | `tools/start-methods.js` | techsOf, startMethodOf, stateTechs | `tools/warmup.js`, `tools/start-chain.mjs` |
 | G | `tools/start-refit.mjs` | --dry | Review |
-| G | `tools/start-settle.mjs` | --weeks, --dry, --out | `core/state.js`, `tools/guard.py` |
+| G | `tools/start-settle.mjs` | --weeks, --dry, --out | `core/state.js` |
 | G | `tools/start-shipyards.mjs` | shares, clipperUse, planShipyards | `tests/start-shipyards.test.js`, `tools/start-makers.mjs` |
 | G | `tools/start-size.mjs` | SIZED, perLevel, eosStart | `tests/start-size.test.js`, `tests/start-shipyards.test.js` |
 | G | `tools/start-staff.mjs` | --dry | `tools/start-size.mjs`, `tools/start-trim.mjs` |
@@ -721,7 +716,6 @@ Reader leads show up to two same-root filename mentions in source or configurati
 
 | Root | Script | Entry points, flags or subject | Reader or test leads |
 |---|---|---|---|
-| K | `docs/ledger/runs/Unity-integrator/session_start.py` | SessionStart instructions | `.codex/hooks.json`, Perf `.codex/hooks.json` |
 | K | `docs/ledger/runs/Documentation-audit/audit.py` | documents, lines, anchors | `.codex/test_archive_check.py`, `docs/ledger/runs/Documentation-audit/test_audit.py` |
 | K | `docs/ledger/runs/Documentation-audit/drift.py` | rows, files, duplicates | `docs/ledger/runs/Documentation-audit/test_drift.py` |
 | K | `docs/ledger/runs/Documentation-audit/test_audit.py` | AuditTests | Review |

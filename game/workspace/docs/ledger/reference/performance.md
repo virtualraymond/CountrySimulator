@@ -24,7 +24,7 @@ Use the [profiling skill](../../../.agents/skills/ledger-profile/SKILL.md) for f
 
 For backend selection follow [Unity backends](../SETUP.md#unity-backends). Keep historical Mono results separate from IL2CPP comparisons.
 
-The [private Earth 104-week trial](../runs/Earth-104-20pct/README.md) measured 30.85% less elapsed time for v6 against 7b649559 across six pairs (95% CI 29.39–32.28% less). Median times were 61.171 s and 89.1325 s respectively. These timings apply to candidate `12524770`. Guarded delivery was verified on master/v2 at `0a2c3ed5`. The integrated revision remains unbenchmarked and output parity remains unverified.
+The [private Earth 104-week trial](../runs/Earth-104-20pct/README.md) measured 30.85% less elapsed time for v6 against 7b649559 across six pairs (95% CI 29.39–32.28% less). Median times were 61.171 s and 89.1325 s respectively. These timings apply to candidate `12524770`. Git delivery was verified on master/v2 at `0a2c3ed5`. The integrated revision remains unbenchmarked and output parity remains unverified.
 
 ## UI responsiveness
 
@@ -142,3 +142,5 @@ Use the [Documentation audit](../runs/Documentation-audit/README.md) to check re
 [Codex Unity integration handoff and discovery check](../runs/Unity-integrator/README.md)
 
 [Day-one Earth balance](../runs/Seed-balance/README.md) records opening market coverage, limits, timings and a portable check.
+
+[Git delivery and rollback verification](../runs/Git-delivery/README.md) covers worktree isolation and merge reversal.

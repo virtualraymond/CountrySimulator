@@ -12,3 +12,5 @@ Only when the exact Unity production commits are ready to merge to master, Codex
 Read [STATUS](../../../STATUS.md) first. Claim before edits. Check [Unity integration](../../../docs/ledger/SETUP.md#unity-integration) and post your phase and recheck shared STATUS immediately before every launch. Direct messages to the active coordinator are always allowed by default without asking Raymond. Keep scheduling in STATUS. No broadcasts or coordination messages to other chats.
 
 Follow the [checkout, simulation notices and claims procedure](GUIDE.md).
+
+See [Git delivery](../../../docs/ledger/runs/Git-delivery/README.md) for isolated commits and reversible merges.

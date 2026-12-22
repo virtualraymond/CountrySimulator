@@ -1,6 +1,6 @@
 # Checkout, simulation notices and claims procedure
 
-Read STATUS.md first. Use `master` for stable source, comparisons, documentation and delivery checks. For Unity follow docs/ledger/SETUP.md#unity-integration. From the private game folder run the following with $skill set to this skill's absolute directory.
+Read STATUS.md first. Use `master` for stable source, comparisons, documentation and delivery checks. For Unity follow docs/ledger/SETUP.md#unity-integration. Create a unique worktree from the repository with `git worktree add -b codex/TOPIC ../TOPIC master`. From the private game folder run the following with $skill set to this skill's absolute directory.
 
     python "$skill/scripts/unity_base.py" --require-base
 
