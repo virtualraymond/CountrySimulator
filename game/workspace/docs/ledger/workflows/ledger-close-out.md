@@ -11,6 +11,7 @@ Follow the reporting and completion rules in [AGENTS.md](../../../AGENTS.md) or 
 ## Steps
 1. **Finished, not shown:** everything the task found is fixed, or shown not to be its doing. A screen that shows a problem lets the player act on it and see that it worked. A failure the change may have caused gets traced to its cause.
 2. **Checked:**
+   - At every close-out, check `INDEX.md` and the code maps against the final task diff. Update affected entries before committing, including additions, moves, deletions and changes in responsibility. Review `docs/ledger/map/CODE.md` and relevant `docs/ledger/map/code-*.md` pages. Verify `node tools/map-check.mjs` reports 0 unlisted and 0 missing.
    - Run `node tools/coverage.mjs --changed` before committing from the current game folder. For a committed range use `--base REF` with the pre-task commit. If unavailable inspect the corresponding readers manually. Repeat the [maintenance checks](ledger-context.md#maintenance) against actual behavior. Verify affected measurements and preserve lasting findings before cleanup. Register new toolkit commands in coverage.mjs. A clean structural check cannot establish economic correctness.
    - For [documentation and skills only](../SETUP.md#documentation-and-skills), check links, metadata and changed helpers and skip game tests. Otherwise confirm the [targeted checks](ledger-test.md) cover the change. Compare failures against the known failures in `STATUS.md`. A new failure is yours until shown otherwise.
    - For UI work follow the [verification tracker](../reference/ui/verification.md) and ledger-ui-check for all assigned states and player paths.
@@ -22,7 +23,6 @@ Follow the reporting and completion rules in [AGENTS.md](../../../AGENTS.md) or 
    - Numbers and reasons go in the commit message.
    - Push only when Raymond asks.
 4. **Docs, one line each, update and never append:**
-   - Code map: an added, moved or deleted file, or a file whose job changed, gets its line fixed in its `docs/ledger/map/code-*.md` page. `node tools/map-check.mjs` shows 0 unlisted and 0 missing.
    - A decision goes in its `docs/ledger/design/` topic file, replacing the older rule.
    - A lesson goes in `LESSONS.md`.
    - A question for Raymond goes in `OPEN-QUESTIONS.md`.

@@ -280,7 +280,7 @@ namespace Ledger.Player
             _=>null};
 
         // Same one-level quote and ordering as the browser's directbuild and stateRows.
-        async void DirectBuild(string type,string state=null,int size=1,bool front=false,bool received=false,VisualElement receipt=null)
+        async void DirectBuild(string type,string state=null,int size=1,bool front=false,bool received=false,VisualElement receipt=null,Action done=null)
         {
             string title=(string)setup.Tables.Find("buildings",type)?["name"]??type;
             void Note(string message,bool blocked,bool receiving=false)
@@ -312,9 +312,9 @@ namespace Ledger.Player
                 if(ahead>0)message+=ahead==1?" 1 order ahead.":$" {ahead} orders ahead.";
                 Note(message,false,true);
             }
-            if(QueueAction(()=>DirectBuild(type,state,size,front,true,receipt)))return;
-            if(session.Ended){Note("Construction orders are unavailable right now.",true);return;}
-            if(FixedBuildingNote(type)!=null){receipt?.RemoveFromHierarchy();Plan(type,state);return;}
+            if(QueueAction(()=>DirectBuild(type,state,size,front,true,receipt,done)))return;
+            if(session.Ended){Note("Construction orders are unavailable right now.",true);done?.Invoke();return;}
+            if(FixedBuildingNote(type)!=null){receipt?.RemoveFromHierarchy();Plan(type,state);done?.Invoke();return;}
             var active=session;
             busy=true;
             try
@@ -370,6 +370,7 @@ namespace Ledger.Player
             finally
             {
                 receipt?.RemoveFromHierarchy();
+                if(this!=null)done?.Invoke();
                 Ready();
             }
         }

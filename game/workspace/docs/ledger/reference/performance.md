@@ -68,7 +68,7 @@ Use the [temporary trade and freight toggle](../runs/Trade-toggle/README.md) to 
 
 [Why settlement slowed as trade grew](../runs/Settlement-columns/README.md) traces the week 8 peak to taxed shipments. Dispatch and merchant sales now reuse account columns with identical weekly saves. The gain in game speed is unmeasured.
 
-The [current trade rules](trade.md#results-on-real-earth) took 63.3 and 62.9 seconds for two years on Real Earth in clean IL2CPP Master players, against 93.6 to 96.0 seconds in three launches of the rules before and 111.8 in a fourth. The gain comes mostly from fewer trade routes and nothing stuck. The timed build predates the final accounting fixes. [Race logs and weekly rows](../runs/trade-model/README.md)
+The trade rules of 21 December, since replaced by [flat-fee freight](trade.md#results-on-real-earth), took 63.3 and 62.9 seconds for two years on Real Earth in clean IL2CPP Master players, against 93.6 to 96.0 seconds in three launches of the rules before and 111.8 in a fourth. The gain comes mostly from fewer trade routes and nothing stuck. The timed build predates the final accounting fixes. [Race logs and weekly rows](../runs/trade-model/README.md)
 
 A profile of the first weeks showed a gain for a version that later proved 18% slower over two years. Early weeks alone cannot establish late-game gains.
 

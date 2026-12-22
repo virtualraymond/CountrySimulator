@@ -20,6 +20,12 @@ These results cover the previous layout and artwork only.
 
 **22 December 2026 · Registry end artwork.** The five dedicated scenes were still in place at this stage. Catalog review confirmed packaged paintings for all 60 building IDs. Of these, 59 have a 236 px version and the research laboratory uses a larger painting. In paused USA on day 0 at 3840 × 2160, stage `4af2394d` showed artwork for all 20 available types across two pages. We activated Next via `NavigationSubmitEvent` and checked expanded and individual views. These checks preceded the concurrent artwork rebase.
 
+## Flat-fee freight screens · 22 December 2026
+
+Raymond accepted the Freight states table, Trade routes and quotes, railway and port site lists, and the state panel's infrastructure block as they are. No Victoria 3 comparison was made for these nine registered states and no parity is claimed. The construction and state panel screens still need one before any signoff.
+
+At `54f7301e` with private capture probes, a France campaign on Real Earth after 13 weeks was captured at 3840 × 2160. Presses on Build railway from the Freight table (Loiret) and the state panel (Aveyron) each sent one railway level. The queue showed Loiret as queued. The Queued label in the Freight table came later in `f67c40c4`. It compiles and has not been captured in a running player.
+
 ## Queue and menu clicks
 
 The [Construction Interaction selector](../../runs/UI-latency/README.md#construction-interaction-selector) passed all six category checks, the Grain farm state list, filter and restore, and a separate five-level Ohio order in paused USA. This verifies behavior only.
