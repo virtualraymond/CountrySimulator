@@ -282,6 +282,8 @@ namespace Ledger.Player
             else OverseasPanel(body,view);
         }
 
+        // Freight table orders still being planned, so a reopened row cannot send them twice.
+        readonly HashSet<(CampaignSession,string,string)> freightSending=new HashSet<(CampaignSession,string,string)>();
         bool? shippingPendingOff;
         CampaignSession shippingSession;
 
@@ -491,11 +493,18 @@ namespace Ledger.Player
                 full==0?"infrastructure used · no state is full":
                 $"infrastructure used · {full} {(full==1?"state is":"states are")} full",
                 "Infrastructure used against supply in your states this week. A full state charges a higher transport fee.");
-            Button Queue(VisualElement row,string caption,string type,string state,string tip)
+            Button Queue(VisualElement row,string caption,string type,string state,string tip,Action changed)
             {
                 bool ten=false,front=false;
                 var button=Control(row,caption,()=>{
-                    if(!session.Ended)DirectBuild(type,state,ten?10:1,front);
+                    var sending=(session,type,state);
+                    if(!session.Ended && freightSending.Add(sending))
+                    {
+                        int levels=ten?10:1;
+                        bool first=front;
+                        row.schedule.Execute(changed);
+                        DirectBuild(type,state,levels,first,done:()=>{freightSending.Remove(sending);changed();});
+                    }
                     ten=front=false;
                 });
                 button.RegisterCallback<PointerDownEvent>(e=>{ten=e.ctrlKey;front=e.altKey;},TrickleDown.TrickleDown);
@@ -525,6 +534,16 @@ namespace Ledger.Player
                         double inUse=(double)x["used"],of=(double)x["supply"],fee=(double)x["fee"];
                         var option=type==null?null:x[type=="port"?"harbour":"railway"];
                         string building=type=="port"?"port":"railway";
+                        Action paintCard=null;
+                        // Same test as the state panel. An order settlement rejects drops out of both.
+                        bool Ordered()
+                        {
+                            if(type==null)return false;
+                            if(freightSending.Contains((session,type,state)) || (double)option["coming"]>0)return true;
+                            SyncBuildOrders(session.DisplayDay.Week);
+                            return PendingRoom(type,state)>0;
+                        }
+                        string QueuedNote()=>(type=="port"?"Port":"Railway")+" queued in "+name+".";
                         ShippingRow(root,"infra:"+state,isFull?name+" · Infrastructure full":name,line=>{
                             line.name="freight-state-"+number++;
                             var link=ShippingStateLabel(line,name,135,26,BarIvory,true);
@@ -533,20 +552,34 @@ namespace Ledger.Player
                             ShippingText(line,Fee(fee),62,13,true,BarGold);
                             var build=BarBox(line,112,24);
                             build.style.paddingLeft=10;
-                            if(option!=null && (bool)option["can"])
+                            void Paint()
                             {
-                                var button=Queue(build,"Build "+building,type,state,"Build one "+building+" level in "+name);
-                                button.style.width=102;
-                                button.style.marginLeft=button.style.marginRight=0;
-                                button.style.paddingLeft=button.style.paddingRight=4;
+                                build.Clear();
+                                if(Ordered())
+                                {
+                                    var queued=BarBox(build,102,24);
+                                    queued.style.justifyContent=Justify.Center;
+                                    queued.tooltip=QueuedNote();
+                                    BarText(queued,"Queued",13,ShippingMuted);
+                                }
+                                else if(option!=null && (bool)option["can"])
+                                {
+                                    var button=Queue(build,"Build "+building,type,state,"Build one "+building+" level in "+name,
+                                        ()=>{Paint();paintCard?.Invoke();});
+                                    button.style.width=102;
+                                    button.style.marginLeft=button.style.marginRight=0;
+                                    button.style.paddingLeft=button.style.paddingRight=4;
+                                }
+                                else if(isFull)
+                                {
+                                    var mark=BarBox(build,102,24);
+                                    mark.style.justifyContent=Justify.Center;
+                                    mark.tooltip=type==null?RailwayNeeds():"No room for another "+building;
+                                    Art(mark,"ui-ic-lock",18,18);
+                                }
+                                Decorate(build);
                             }
-                            else if(isFull)
-                            {
-                                var mark=BarBox(build,102,24);
-                                mark.style.justifyContent=Justify.Center;
-                                mark.tooltip=type==null?RailwayNeeds():"No room for another "+building;
-                                Art(mark,"ui-ic-lock",18,18);
-                            }
+                            Paint();
                         },card=>{
                             card.style.paddingLeft=card.style.paddingRight=6;
                             card.style.backgroundColor=(Color)new Color32(26,33,37,245);
@@ -556,8 +589,16 @@ namespace Ledger.Player
                             Text(card,$"Transport fee next week   ·   {Fee(fee)} to load or unload one unit of bulk",13);
                             double rail=(double)x["railway"]["coming"],port=(double)x["harbour"]["coming"];
                             if(rail>0 || port>0)Text(card,$"Coming   ·   Railway {rail:N0}   ·   Port {port:N0}",13);
-                            if(isFull && type==null)Text(card,RailwayNeeds()+".",14,true);
-                            else if(isFull && !(bool)option["can"])Text(card,"No room for another "+building+".",14,true);
+                            var status=new VisualElement();
+                            card.Add(status);
+                            paintCard=()=>{
+                                status.Clear();
+                                if(Ordered())Text(status,QueuedNote(),14,true);
+                                else if(isFull && type==null)Text(status,RailwayNeeds()+".",14,true);
+                                else if(isFull && !(bool)option["can"])Text(status,"No room for another "+building+".",14,true);
+                                Decorate(status);
+                            };
+                            paintCard();
                         });
                     },("State",157,false,"State",x=>(string)x["name"]),
                       ("Used",86,true,"Infrastructure used against supply",x=>(double)x["supply"]>0?(double)x["used"]/(double)x["supply"]:0),
