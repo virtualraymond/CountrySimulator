@@ -404,7 +404,7 @@ namespace Ledger.Player
                 title[1].style.color=BarGold;
                 var summary=ReportLine(region,27);
                 summary.style.backgroundImage=Binding("summary");
-                ReportCopy(summary,"Weekly goods purchases · Services excluded",12).style.flexGrow=1;
+                ReportCopy(summary,"Weekly goods purchases",12).style.flexGrow=1;
                 var total=ReportCopy(summary,Amount(goods?.Total),14,true);
                 total.name="workforce-local-total-"+profession;total.style.color=BarGold;
                 total.style.marginRight=6;
