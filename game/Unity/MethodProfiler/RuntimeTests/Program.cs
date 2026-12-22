@@ -59,6 +59,14 @@ try
         Check(Rows("slow").Length == (deep ? 20 : 0), "sample limit");
         Check(Rows("weeks")[0][8] == (deep ? "24" : "0"), "discard count");
     }
+    Probe.Start(output, false);
+    Probe.BeginWeek(1);
+    Counter.Add(Metric.Items, 3);
+    using (Probe.Enter(5)) Counter.Add(Metric.Items, 2);
+    Probe.EndWeek();
+    var scoped = Rows("metrics");
+    Check(scoped.Length == 2 && scoped.Single(r => r[2] == "-1")[4] == "3", "counter outside scopes");
+    Check(scoped.Single(r => r[2] == "5")[4] == "2", "counter inside scope");
     long ms = System.Diagnostics.Stopwatch.Frequency / 1000;
     Probe.Start(output, true);
     Probe.TestTicks = 0;

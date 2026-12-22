@@ -204,15 +204,22 @@ namespace LedgerProfiling
             catch (MissingMethodException) { return false; }
         }
 
-        public static Scope Enter(int id)
+        // One worker per thread per week.
+        static Worker Current()
         {
-            if (!active) return default;
             var w = local;
             if (w == null || w.Epoch != epoch)
             {
                 local = w = new Worker();
                 lock (Workers) Workers.Add(w);
             }
+            return w;
+        }
+
+        public static Scope Enter(int id)
+        {
+            if (!active) return default;
+            var w = Current();
             var f = w.Free;
             if (f == null) f = new Frame { Owner = w };
             else w.Free = f.Parent;
@@ -228,10 +235,11 @@ namespace LedgerProfiling
 
         internal static void Add(Metric metric, long count)
         {
-            if (!active || local?.Top == null) return;
-            var key = (local.Top.Id, metric);
-            local.Metrics.TryGetValue(key, out long value);
-            local.Metrics[key] = value + count;
+            if (!active) return;
+            var w = Current();
+            var key = (w.Top?.Id ?? -1, metric); // -1: outside every method scope.
+            w.Metrics.TryGetValue(key, out long value);
+            w.Metrics[key] = value + count;
         }
 
         static string FileName(string name) => Path.Combine(directory, name + ".csv");
