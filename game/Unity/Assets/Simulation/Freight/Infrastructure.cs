@@ -9,6 +9,8 @@ namespace Ledger.Simulation
     internal sealed class Infrastructure
     {
         internal const double Fee=.24, PerInfra=1, Rise=.5, Fall=.25;
+        // Victoria 3: each motorcar households buy adds this much, and as much again with paved roads.
+        const double PerCar=.25;
         internal double[] Basic,Rail,Port;   // supply by source
         internal double[] Supply,Used;       // bulk units a week
         internal double[] Half;              // this week's fee per bulk at this state
@@ -38,6 +40,10 @@ namespace Ledger.Simulation
             int ages=people.Length/S;
             var tech=s["nations"]["tech"] is JObject known ? w.Column(known) : null;
             int planning=t.Has("techs") ? t["techs"].IndexOf("S-AD8") : -1;
+            var cars=s["infra"]?["autos"] is JObject bought ? w.Column<double>(bought) : null;
+            int lorries=t.Has("techs") ? t["techs"].IndexOf("T-24") : -1;
+            bool Knows(int nation,int id) => id>=0 && tech!=null &&
+                Convert.ToDouble(tech.GetValue(nation*t["techs"].Count+id))==1;
             var capital=new int[N];
             for(int n=0;n<N;n++)capital[n]=t["states"].IndexOf((string)t["nations"][n]["capital"]??"");
             for(int i=0;i<S;i++)
@@ -49,8 +55,9 @@ namespace Ledger.Simulation
                 int n=owner[i];
                 bool owned=(uint)n<(uint)N;
                 infra.Basic[i]=BasicFor(pop,zone!=null && zone.Type!=JTokenType.Null,owned && capital[n]==i,
-                    owned && planning>=0 && tech!=null &&
-                    Convert.ToDouble(tech.GetValue(n*t["techs"].Count+planning))==1);
+                    owned && Knows(n,planning));
+                // Last week's household motorcars, outside the population limit and percentages.
+                if(cars!=null && i<cars.Length)infra.Basic[i]+=cars[i]*(owned && Knows(n,lorries) ? 2*PerCar : PerCar);
             }
             var perLevel=Levels(t);
             var bonus=NativeRoutes.RailBonus(w,N);
@@ -200,6 +207,10 @@ namespace Ledger.Simulation
             var gold=new double[next.Length];
             for(int s=0;s<gold.Length;s++)gold[s]=next[s]/Local(par,owner[s]);
             Put("basic",Basic); Put("rail",Rail); Put("port",Port); Put("used",Used); Put("half",gold);
+            // The goods markets that follow count this week's household motorcars here.
+            if(row["autos"] is JObject cars && w.Column(cars) is double[] count && count.Length==next.Length)
+                Array.Clear(count,0,count.Length);
+            else row["autos"]=w.AddColumn(new double[next.Length]);
         }
     }
 }

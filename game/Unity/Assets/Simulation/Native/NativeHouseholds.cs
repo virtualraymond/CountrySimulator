@@ -119,6 +119,9 @@ namespace Ledger.Simulation
             internal readonly int[] Nations;
             internal readonly double[] Budget, Spent, BuyK, BuyG, Got, QSlot, StapleGot, NeedSpend;
             internal double[] Duty,DutyBase;
+            // Motorcars bought per state, for next week's infrastructure.
+            internal readonly int Autos;
+            internal readonly double[] CarsBought;
             internal readonly JObject Fiscal;
             internal readonly double?[] StapleRatio;
 
@@ -139,6 +142,8 @@ namespace Ledger.Simulation
                 QSlot=w.Column<double>(hh["qSlot"]);
                 StapleGot=w.Column<double>(hh["stapleGot"]);
                 NeedSpend=w.Column<double>(h["needSpend"]);
+                Autos=Tables["goods"].IndexOf("autos");
+                CarsBought=w.State["infra"]?["autos"] is JObject cars ? w.Column<double>(cars) : null;
             }
         }
 
@@ -169,6 +174,7 @@ namespace Ledger.Simulation
             }
             int ng = columns.Goods, s = id / needs.NP, k = id * ng + good;
             columns.BuyG[k] += cost;
+            if (good == columns.Autos && columns.CarsBought != null) columns.CarsBought[s] += got;
             var fills = columns.Got;
             double prior = fills[k], left = got;
             fills[k] += got;

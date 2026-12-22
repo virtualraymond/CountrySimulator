@@ -5,14 +5,14 @@ using Ledger.Simulation; using Newtonsoft.Json.Linq;
 // and never asks the game what infrastructure, fees or reach should be.
 static class RuleAudit
 {
-    static double[] last,pars; static int[] owners; static readonly SortedDictionary<string,(int Count,string First)> bad=new(); static double worstBasic,worstToll; static long rows,refused,unexplained,cash; static int firstOrder,firstRail; static Dictionary<string,double> feeLast=new();
+    static double[] last,pars,motors; static int[] owners; static readonly SortedDictionary<string,(int Count,string First)> bad=new(); static double worstBasic,worstToll; static long rows,refused,unexplained,cash; static int firstOrder,firstRail; static Dictionary<string,double> feeLast=new();
     const double PerInfra=1, HalfFee=.12, Exchange=.005;   // the agreed values, written out here on purpose
     static (int From,int To)[] Legs(GameTables t)=>legs??=t.Rows("legs").Select(l=>(t["states"].IndexOf((string)l["from"]),t["states"].IndexOf((string)l["to"]))).ToArray();
     static (int From,int To)[] legs;
     static double Made(NativeWorld w,GameTables t,int G,int S){ int g=t["goods"].IndexOf("transportation"); if(g<0||!(w.State["flows"]["made"] is JObject m))return -1; var a=w.Column<double>(m); double z=0; for(int s=0;s<S;s++)z+=a[s*G+g]; return z; }
     static void Fail(string rule,int week,string text){ bad.TryGetValue(rule,out var v); bad[rule]=(v.Count+1,v.First??$"week {week}: {text}"); }
     // Each nation's own par and each state's owner as the coming week is planned.
-    internal static void Before(NativeWorld w){ pars=(double[])w.Column<double>(w.State["nations"]["par"]).Clone(); owners=(int[])w.Column<int>(w.State["states"]["nation"]).Clone(); }
+    internal static void Before(NativeWorld w){ motors=w.State["infra"]?["autos"] is JObject cars ? (double[])w.Column<double>(cars).Clone() : null; pars=(double[])w.Column<double>(w.State["nations"]["par"]).Clone(); owners=(int[])w.Column<int>(w.State["states"]["nation"]).Clone(); }
     internal static void Week(NativeWorld w,int week)
     {
         var t=NativeData.Tables(w.Data); int S=(int)w.State["dims"]["nStates"],G=t["goods"].Count,N=(int)w.State["dims"]["nNations"];
@@ -26,12 +26,15 @@ static class RuleAudit
             foreach(var (from,to) in ends)if((uint)from<(uint)S&&(uint)to<(uint)S&&(!own||owner[from]==owner[to]))id[F(from)]=F(to); return Enumerable.Range(0,S).Select(F).ToArray(); }
         var land=Join(false); var block=Join(true); var harbour=new HashSet<int>(); for(int s=0;s<S;s++)if(port[s]>0)harbour.Add(block[s]);
         var pop=w.Column<double>(w.State["households"]["pop"]); int P=pop.Length/S; int plan=t["techs"].IndexOf("S-AD8"); var tech=w.Column(w.State["nations"]["tech"] as JObject);
+        int paved=t["techs"].IndexOf("T-24");
         for(int s=0;s<S;s++)
         {
             double people=0; for(int k=0;k<P;k++)people+=pop[s*P+k]*1000; int n=owner[s];
             bool sea=t["states"][s]["seaZone"]?.Type==JTokenType.String||t["states"][s]["seaZone"]?.Type==JTokenType.Integer, cap=n>=0&&(string)t["nations"][n]["capital"]==(string)t["states"][s]["id"], town=n>=0&&Convert.ToDouble(tech.GetValue(n*t["techs"].Count+plan))==1;
             double top=40,rate=2,mult=1; if(sea){top+=10;mult+=.05;} if(cap){top+=20;mult+=.1;} if(town){top+=20;rate+=1;}
-            double expect=(3+Math.Min(top,people/100000*rate)*mult)*PerInfra; double gap=Math.Abs(basic[s]/expect-1); worstBasic=Math.Max(worstBasic,gap);
+            // Motorcars households bought the week before add a flat part.
+            double car=n>=0&&Convert.ToDouble(tech.GetValue(n*t["techs"].Count+paved))==1 ? .5 : .25;
+            double expect=(3+Math.Min(top,people/100000*rate)*mult+(motors==null?0:motors[s]*car))*PerInfra; double gap=Math.Abs(basic[s]/expect-1); worstBasic=Math.Max(worstBasic,gap);
             if(gap>.02)Fail("3 basic roads",week,$"state {s} has {basic[s]:F2}, expected {expect:F2}");
             double supply=basic[s]+rail[s]+port[s];
             if(used[s]>supply+1e-6)Fail("2/4 over space",week,$"state {s} {used[s]:F3} of {supply:F3}");
