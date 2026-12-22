@@ -315,9 +315,27 @@ partial class NavigationDesk
         }
         int week=session.DisplayDay.Week;
         int before=mounts.Count;
-        Step(false,1);
-        Require(stepping,"final day did not start");
-        Click("markets");
+        // Final days have no early window, so hold the worker in Observe until the click.
+        var previousObserve=session.Observe;
+        int entered=0,release=0;
+        session.Observe=(reasons,alerts)=>{
+            Volatile.Write(ref entered,1);
+            SpinWait.SpinUntil(()=>Volatile.Read(ref release)!=0);
+            previousObserve?.Invoke(reasons,alerts);
+        };
+        try
+        {
+            Step(false,1);
+            Require(stepping,"final day did not start");
+            Require(SpinWait.SpinUntil(()=>Volatile.Read(ref entered)!=0 || activeStep.IsCompleted,10000),"start final day");
+            Require(Volatile.Read(ref entered)!=0 && !activeStep.IsCompleted,"missed final day");
+            Click("markets");
+        }
+        finally
+        {
+            session.Observe=previousObserve;
+            Volatile.Write(ref release,1);
+        }
         Idle();
         Require(session.DisplayDay.Week==week+1 && mounts.Count==before+1 &&
             mounts[before].week==week+1 && !mounts[before].early,"final-day mount");
